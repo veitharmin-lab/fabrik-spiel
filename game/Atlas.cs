@@ -71,8 +71,8 @@ public static class Atlas
     public static readonly Sprite[][] HouseLight = Many(4, t => Many(4, f => All[$"haus_{t}_{f + 1}_licht"]));
     public static readonly Sprite Lot = All["grundstueck"], LotShadow = All["grundstueck_schatten"];
 
-    /// <summary>[Füllstand 0 bis 2][0 = rechts, 1 = links]</summary>
-    public static readonly Figure[][] Player = Many(3, fill => Many(2, side => new Figure(new[] { "leer", "halb", "voll" }[fill], side == 0 ? "R" : "L")));
+    /// <summary>[Füllstand 0 bis 2][Blickrichtung 0 bis 7, im Uhrzeigersinn ab Osten]</summary>
+    public static readonly Figure[][] Player = Many(3, fill => Many(8, side => new Figure(new[] { "leer", "halb", "voll" }[fill], new[] { "E", "SE", "S", "SW", "W", "NW", "N", "NE" }[side])));
     public sealed class Figure(string fill, string side)
     {
         public readonly Sprite[] Stand = { All[$"figur_steht_{fill}_{side}"] }, Walk = Frames($"figur_geht_{fill}_{side}", 6), Mine = Frames($"figur_hackt_{fill}_{side}", 4);

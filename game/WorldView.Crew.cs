@@ -8,7 +8,9 @@ namespace Fabrik;
 // Zeichnet Figur, Gehilfen und Bauaufträge. Was jemand tut, sieht man am Werkzeug und an der Haltung.
 public partial class WorldView
 {
-    float _facing = 1, _walk;
+    /// <summary>Blickrichtung der Figur: 0 = Osten, dann im Uhrzeigersinn in Achteln.</summary>
+    internal int Facing { get; private set; } = 0;
+    float _walk;
     long _coalByHand;
 
     /// <summary>Fußpunkt in Weltkoordinaten, weich zwischen zwei Ticks.</summary>
@@ -23,11 +25,17 @@ public partial class WorldView
         var p = Sim.Player;
         bool walking = p.X != p.PrevX || p.Y != p.PrevY;
         _walk = walking && !Main.Paused ? _walk + delta * 11 : 0;
-        if (p.X != p.PrevX) _facing = Math.Sign(p.X - p.PrevX);
-        float look = Main.MouseWorld.X - PositionOf(p).X;
-        if ((p.Mining || Main.KindOf(Main.Tool) != null) && Math.Abs(look) > 4) _facing = Math.Sign(look);
+        // Beim Hacken zur Kohle, beim Laufen nach vorn, mit einem Bauteil in der Hand zur Baustelle, sonst wie zuletzt
+        if (p.Mining && p.MineTarget is var (mx, my)) Face(mx + 0.5 - p.X, my + 0.5 - p.Y);
+        else if (walking) Face(p.X - p.PrevX, p.Y - p.PrevY);
+        else if (Main.KindOf(Main.Tool) != null) Face(Main.MouseWorld.X / TileW - p.X, Main.MouseWorld.Y / TileH - p.Y);
         if (p.CoalByHand > _coalByHand && p.MineTarget is var (x, y)) Popup("+1", CellCenter(x, y));
         _coalByHand = p.CoalByHand;
+    }
+
+    void Face(double x, double y)
+    {
+        if (x * x + y * y > 1e-6) Facing = ((int)Math.Round(Math.Atan2(y, x) / (Math.PI / 4)) + 8) % 8;
     }
 
     /// <summary>Gebäude von hinten nach vorn, die Figur steht dazwischen.</summary>
@@ -54,6 +62,7 @@ public partial class WorldView
             }
             hidden |= drawn && cover.HasPoint(at - new Vector2(0, 20));
         }
+        if (ShowFigures) DrawAllFigures();
         if (!drawn) DrawPlayer(at, 1);
         else if (hidden) DrawPlayer(at, 0.35f); // hinter Gebäuden durchscheinen lassen
     }
@@ -124,15 +133,36 @@ public partial class WorldView
     {
         var p = Sim.Player;
         int fill = p.Pocket == 0 ? 0 : p.Pocket < CrewRules.PocketSize * 3 / 4 ? 1 : 2;
-        var figure = Atlas.Player[fill][_facing > 0 ? 0 : 1];
-        var (pic, shadow) = p.Mining ? (figure.Mine[(int)(_time * 10) % 4], figure.MineShadow)
-            : _walk > 0 ? (figure.Walk[(int)(_walk * 1.1f) % 6], figure.WalkShadow)
+        EntityKind? cargo = !p.Mining && alpha >= 1 ? Main.KindOf(Main.Tool) : null;
+        DrawFigure(at, fill, Facing, p.Mining, _walk, cargo, alpha);
+    }
+
+    /// <summary>Wo das Bauteil vor der Figur hängt, je Blickrichtung.</summary>
+    static readonly Vector2[] Hands = { new(16, -22), new(12, -18), new(0, -16), new(-12, -18), new(-16, -22), new(-12, -26), new(0, -28), new(12, -26) };
+
+    void DrawFigure(Vector2 at, int fill, int facing, bool mining, float walk, EntityKind? cargo, float alpha)
+    {
+        var figure = Atlas.Player[fill][facing];
+        var (pic, shadow) = mining ? (figure.Mine[(int)(_time * 10) % 4], figure.MineShadow)
+            : walk > 0 ? (figure.Walk[(int)(walk * 1.1f) % 6], figure.WalkShadow)
             : (figure.Stand[0], figure.StandShadow);
         float old = _alpha; _alpha = alpha;
         if (alpha >= 1) Pic(shadow, at);
+        bool away = facing >= 5; // von hinten gesehen verdeckt die Figur, was sie trägt
+        if (away && cargo is { } behind) DrawCargo(behind, at + Hands[facing]);
         Pic(pic, at);
-        if (!p.Mining && alpha >= 1 && Main.KindOf(Main.Tool) is { } kind) DrawCargo(kind, at + new Vector2(_facing * 16, -22));
+        if (!away && cargo is { } front) DrawCargo(front, at + Hands[facing]);
         _alpha = old;
+    }
+
+    /// <summary>Für Bilder zum Prüfen: alle Richtungen stehend, laufend, hackend und mit jedem Bauteil.</summary>
+    internal bool ShowFigures;
+    void DrawAllFigures()
+    {
+        var at = PositionOf(Sim.Player) + new Vector2(-280, -190);
+        for (int d = 0; d < 8; d++)
+            for (int row = 0; row < 6; row++)
+                DrawFigure(at + new Vector2(d * 80, row * 80), row % 3, d, row == 2, row == 1 ? 1 + d : 0, row < 3 ? null : new[] { EntityKind.Belt, EntityKind.Plant, EntityKind.Miner }[row - 3], 1);
     }
 
     // ---- Gehilfen ----

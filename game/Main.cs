@@ -334,6 +334,7 @@ public partial class Main : Node2D
         _view.Popup(sent ? (Sim.Post == null ? "folgt mir" : "hierher") : Sim.HelperLevel == 0 ? "noch kein Gehilfe" : "außer Sicht", MouseWorld);
     }
 
+    internal WorldView View => _view;
     internal void MoneyBack() => _hud.MoneyBack();
     /// <summary>Was das Abrisswerkzeug gerade treffen würde.</summary>
     internal Entity? DemolishTarget => _view.Pick(MouseWorld);

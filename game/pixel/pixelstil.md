@@ -74,7 +74,12 @@ Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und 
 - `firma` mit `_schatten`. Das leere Schild sitzt oben an der Halle. Rechts vorn ist die Luke mit Tresen und Waage.
 
 ### Figur und Gehilfen
-- `figur_{steht|geht|hackt}_{leer|halb|voll}_{R|L}`: Der Füllstand ist die Kohle im Rucksack. `geht` hat die Bilder 0 bis 5, `hackt` 0 bis 3, `steht` keine Nummer. Schatten: `figur_{…}_schatten`.
+- `figur_{steht|geht|hackt}_{leer|halb|voll}_{E|SE|S|SW|W|NW|N|NE}`: Der Füllstand ist die Kohle im Rucksack. `steht` hat keine Nummer, `geht` hängt `_0` bis `_5` an, `hackt` `_0` bis `_3`. Beispiel: `figur_geht_leer_N_3`. Nach oben (`N`, `NE`, `NW`) sieht man die Figur von hinten.
+- Schatten: `figur_{steht|geht|hackt}_{Füllstand}_{Richtung}_schatten`, einer je Haltung, ohne Nummer. Beispiel: `figur_geht_leer_N_schatten`. Er zeigt nur, was die Figur wirklich wirft.
+- Richtung aus der Bewegung (x nach rechts, y nach unten): `(1,0)=E, (1,1)=SE, (0,1)=S, (-1,1)=SW, (-1,0)=W, (-1,-1)=NW, (0,-1)=N, (1,-1)=NE`. Als Formel: `["E","SE","S","SW","W","NW","N","NE"][((int)Math.Round(Math.Atan2(y, x) / (Math.PI / 4)) + 8) % 8]`. Beim Stehen die letzte Richtung behalten, beim Hacken zum Kohlefeld schauen.
+- Schrittfolge: 0 bis 5 der Reihe nach, endlos. Tempo wie bisher. Beim Richtungswechsel die Bildnummer weiterlaufen lassen.
+- Die alten Namen mit `R` und `L` gibt es weiter, mit neuem Schatten. Neu bitte die acht Richtungen verwenden.
+- Vorschau: `figur-richtungen.png`, bewegt in `figur-animation.gif`.
 - `gehilfe_{1-3}_{0-3}`: Stufe und Drehung der Rotoren. Er schwebt, also etwa 20 Einheiten höher zeichnen. `gehilfe_schatten` bleibt am Boden.
 - `last_band`, `last_kabel`, `last_mine`, `last_kraftwerk`: getragene Bauteile.
 

@@ -27,6 +27,7 @@ public partial class DevTools : Node
             if (a == "--shapes") BuildShapes();
             if (a == "--cables") BuildCables();
             if (a == "--merge") BuildMerge();
+            if (a == "--figures") Main.View.ShowFigures = true;
             if (a.StartsWith("--city=")) // Stadt mit so vielen Stockwerken und genug Strom von allen Seiten
             {
                 var city = Sim.City;
@@ -88,9 +89,28 @@ public partial class DevTools : Node
         PlaytestSave();
         await PlaytestClose();
         await PlaytestHelper();
+        await PlaytestTurns();
         await Measure("Normale Ansicht");
         for (int i = 0; i < 15; i++) Mouse(Screen((int)Sim.Player.X, (int)Sim.Player.Y), MouseButton.WheelDown, true);
         await Measure("Ganz herausgezoomt");
+    }
+
+    /// <summary>In alle acht Richtungen laufen: Die Figur schaut dorthin und behält die Richtung beim Stehen.</summary>
+    async Task PlaytestTurns()
+    {
+        (Key[] keys, int facing)[] ways = { (new[] { Key.D }, 0), (new[] { Key.A }, 4), (new[] { Key.S }, 2), (new[] { Key.W }, 6),
+            (new[] { Key.D, Key.S }, 1), (new[] { Key.A, Key.W }, 5), (new[] { Key.A, Key.S }, 3), (new[] { Key.D, Key.W }, 7) };
+        int right = 0;
+        foreach (var (keys, facing) in ways)
+        {
+            foreach (var k in keys) Hold(k, true);
+            await Wait(0.25);
+            bool going = Main.View.Facing == facing;
+            foreach (var k in keys) Hold(k, false);
+            await Wait(0.15);
+            if (going && Main.View.Facing == facing) right++;
+        }
+        Check($"Figur schaut in {right} von 8 Richtungen richtig", right == 8);
     }
 
     async Task PlaytestFactory()
