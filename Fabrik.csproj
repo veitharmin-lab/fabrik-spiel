@@ -1,0 +1,13 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Fabrik</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Simulation und Tests sind eigene Projekte ohne Godot -->
+    <Compile Remove="sim/**;tests/**" />
+    <ProjectReference Include="sim/Fabrik.Sim.csproj" />
+  </ItemGroup>
+</Project>
