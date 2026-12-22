@@ -31,7 +31,7 @@ static class CrewTests
             var w = New();
             Earn(w, 1000);
             long money = w.Money;
-            int x = (int)w.Player.X - 1, y = w.Hub.Y + 9;
+            int x = (int)w.Player.X - 1, y = w.StartY + 9;
             w.TryPlan(EntityKind.Plant, x, y, Dir.East);
             Check("Geplantes zählt beim Preis mit", w.CostOf(EntityKind.Plant) > 50);
             Check("Geplantes Feld ist belegt", !w.TryPlan(EntityKind.Belt, x + 1, y + 1, Dir.East));
@@ -43,7 +43,7 @@ static class CrewTests
             Check("Zwei Kraftwerke gebaut", w.Plants.Count == 2 && w.Money == money - 50 - 61, $"{money - w.Money}");
             w.TryPlanRemove(x, y); w.TryPlanRemove(x - 1, y);
             Check("Abriss erstattet voll", w.Plants.Count == 0 && w.Money == money);
-            Check("Firmensitz und Stadt bleiben", !w.TryPlanRemove(w.Hub.X, w.Hub.Y) && !w.TryPlanRemove(w.City.X, w.City.Y));
+            Check("Stadt bleibt", !w.TryPlanRemove(w.City.X, w.City.Y));
         }
         {   // Abbauen und Laufen
             var w = New();
@@ -58,10 +58,10 @@ static class CrewTests
             Check("Abbau hat festes Tempo", p.CoalByHand == 100 / CrewRules.MineTicks && w.Money == money && p.Pocket == p.CoalByHand, $"{p.CoalByHand}");
             Steps(w, 2000);
             Check("Rucksack wird voll", p.Pocket == CrewRules.PocketSize);
+            w.TryPlace(EntityKind.Plant, w.StartX, w.StartY, Dir.East);
             p.MineTarget = null; p.MoveX = 1;
             Steps(w, 100);
-            Check("Gebäude halten die Figur auf", p.X < w.Hub.X);
-            Check("Firmensitz kauft Kohle aus dem Rucksack", w.SellPocket() == CrewRules.PocketSize / World.CoalPerDollar && p.Pocket == 0 && w.Money == money + 6);
+            Check("Gebäude halten die Figur auf", p.X < w.StartX);
             p.MoveX = -1; p.MoveY = -1;
             Steps(w, 1000);
             Check("Figur bleibt auf der Karte", p.X > 0 && p.Y > 0);
@@ -92,8 +92,17 @@ static class CrewTests
             Earn(w, 1_000_000);
             for (int i = 0; i < level; i++) w.TryBuyHelper();
             Check($"{stage.Name}: Anzahl", w.Helpers.Count == stage.Count);
-            int n = 0, y = w.Hub.Y + 9;
-            for (int i = 0; i < 6; i++) if (w.TryPlan(EntityKind.Belt, w.Hub.X - 5 + i, y, Dir.East)) n++;
+            double Away() => w.Helpers.Max(h => Math.Max(Math.Abs(h.X - w.Player.X), Math.Abs(h.Y - w.Player.Y)));
+            Check($"{stage.Name}: ist sofort bei der Figur", Away() < 0.01);
+            double far = 0;
+            w.Player.MoveY = 1;
+            for (int i = 0; i < 60; i++) { w.Step(); far = Math.Max(far, Away()); }
+            w.Player.MoveY = -1;
+            for (int i = 0; i < 60; i++) { w.Step(); far = Math.Max(far, Away()); }
+            w.Player.MoveY = 0;
+            Check($"{stage.Name}: bleibt beim Laufen an der Figur", far < 2.5, $"{far:F1} Felder");
+            int n = 0, y = w.StartY + 9;
+            for (int i = 0; i < 6; i++) if (w.TryPlan(EntityKind.Belt, w.StartX - 5 + i, y, Dir.East)) n++;
             int ticks = 0;
             while (w.Belts.Count < n && ticks < 4000) { w.Step(); ticks++; }
             Check($"{stage.Name}: baut allein", n == 6 && w.Belts.Count >= n, $"{ticks / 20.0:F1} s");

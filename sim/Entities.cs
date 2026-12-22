@@ -2,7 +2,7 @@ namespace Fabrik.Sim;
 
 public enum Dir : byte { East, South, West, North }
 public enum ItemType : byte { None, Coal }
-public enum EntityKind : byte { Belt, Miner, Plant, Cable, Hub, City }
+public enum EntityKind : byte { Belt, Miner, Plant, Cable, City }
 
 public static class DirExt
 {
@@ -114,10 +114,4 @@ public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityK
         }
         if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Coal, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
     }
-}
-
-/// <summary>Firmensitz und Startpunkt. Nimmt nur Kohle aus der Tasche der Figur an, keine Bänder.</summary>
-public sealed class Hub(int x, int y) : Entity(EntityKind.Hub, x, y, Dir.South)
-{
-    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
 }

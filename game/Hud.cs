@@ -131,7 +131,7 @@ public partial class Hud : CanvasLayer
         _helper.Text = next == null ? $"{CrewRules.Helpers[^1].Name}\nMaximum"
             : $"{next.Name}\n{next.Count} Stück, Baubereich {next.Reach:N0} Felder\n{next.Cost:N0} $";
         _helper.Visible = sim.HelperVisible;
-        _helper.Disabled = next == null || next.Cost > sim.Money;
+        _helper.Disabled = next == null || !sim.CanAfford(next.Cost);
 
         foreach (var (b, tool, text) in _tools)
         {
@@ -151,7 +151,7 @@ public partial class Hud : CanvasLayer
                 _ => $"Dickere Kabel ({Mw(sim.CableMaxKw)} MW)",
             };
             _upgrades[i].Text = $"{name}\n{(cost < 0 ? "Maximum" : $"Stufe {sim.LevelOf(u) + 1}: {cost:N0} $")}";
-            _upgrades[i].Disabled = cost < 0 || cost > sim.Money;
+            _upgrades[i].Disabled = !sim.CanAfford(cost);
         }
         _upgradePanel.Visible = sim.HelperVisible || Array.Exists(_upgrades, x => x.Visible);
     }

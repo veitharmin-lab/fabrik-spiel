@@ -8,7 +8,7 @@ public static class SaveGame
     public const int Version = 1;
 
     internal sealed record Data(int Version, int Width, int Height, int Seed, long Tick, long Money, long Earned,
-        long CoalMined, long CoalSold, long CoalBurned, long EnergySold, int[] Levels, string Coal,
+        long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
         long[]? Income = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
@@ -33,7 +33,7 @@ public static class SaveGame
 public sealed partial class World
 {
     internal SaveGame.Data ToData() => new(SaveGame.Version, Width, Height, Seed, Tick, Money, Earned,
-        CoalMined, CoalSold, CoalBurned, EnergySold, (int[])_levels.Clone(),
+        CoalMined, CoalBurned, EnergySold, (int[])_levels.Clone(),
         string.Concat(_coal.Select(c => c ? '1' : '0')),
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
             b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray())).ToArray(),
@@ -50,7 +50,7 @@ public sealed partial class World
         var w = new World(d.Width, d.Height, d.Seed)
         {
             Tick = d.Tick, Money = d.Money, Earned = d.Earned, CoalMined = d.CoalMined,
-            CoalSold = d.CoalSold, CoalBurned = d.CoalBurned, EnergySold = d.EnergySold,
+            CoalBurned = d.CoalBurned, EnergySold = d.EnergySold,
             HelperLevel = d.HelperLevel, Post = d.Post is { } p ? (p[0], p[1]) : null,
         };
         Array.Copy(d.Levels, w._levels, d.Levels.Length);
@@ -83,6 +83,7 @@ public sealed partial class World
             if (o.Type == OrderType.Build) w._planned[(int)o.Kind]++;
             w.AddOrder(new Order(o.Type, o.Kind, o.X, o.Y, o.Dir));
         }
+        w.HelpIfStuck();
         return w;
     }
 }

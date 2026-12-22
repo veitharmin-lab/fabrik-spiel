@@ -145,16 +145,38 @@ static class PowerTests
             var w = New(5);
             int x = (int)w.Player.X - 1, y = (int)w.Player.Y + 2;
             Check("Fehlendes Geld wird genannt", w.FitsPlan(EntityKind.Plant, x, y) && !w.CanPlan(EntityKind.Plant, x, y) && w.MissingFor(EntityKind.Plant, x, y) == 45);
-            Check("Belegter Platz passt nicht", !w.FitsPlan(EntityKind.Plant, w.Hub.X, w.Hub.Y));
+            Check("Belegter Platz passt nicht", !w.FitsPlan(EntityKind.Plant, w.City.X, w.City.Y));
         }
         {   // Spielstände der ersten Fassung haben die neuen Felder nicht
             var w = new World(64, 40, 7);
             Starter.Build(w); Steps(w, 600);
             var node = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject();
             node.Remove("Income");
+            node["CoalSold"] = 40; // stammt vom früheren Kohleverkauf
             foreach (var q in node["Plants"]!.AsArray()) q!.AsObject().Remove("Steam");
             var old = SaveGame.Read(node.ToJsonString()); Steps(old, 200);
             Check("Alter Spielstand lädt und läuft weiter", old.Money > w.Money && old.City.FullyLit);
+        }
+        {   // Alles abreißen und das Geld in Upgrades stecken: Ein Kraftwerk an der Stadt geht immer noch
+            var w = new World(64, 40, 7);
+            Starter.Build(w); w.Money += 1000;
+            foreach (var e in w.Belts.Concat<Entity>(w.Miners).Concat(w.Plants).Concat(w.Cables).ToList()) w.Remove(e.X, e.Y);
+            while (Enum.GetValues<Upgrade>().Any(w.TryBuy) || w.TryBuyHelper()) { }
+            Check("Ein Kraftwerk bleibt immer bezahlbar", w.Money >= w.CostOf(EntityKind.Plant) && w.Plants.Count == 0, $"{w.Money} $");
+            w.Money = 50;
+            var ore = (from y in Enumerable.Range(0, w.Height) from x in Enumerable.Range(0, w.Width) where w.CanMine(x, y) && w.Player.CanReach(x, y) select (x, y)).First();
+            w.Player.MineTarget = ore; Steps(w, CrewRules.PocketSize * CrewRules.MineTicks); w.Player.MineTarget = null;
+            bool built = w.TryPlace(EntityKind.Plant, w.City.X - 3, w.City.Y + 2, Dir.East);
+            w.Player.X = w.City.X - 4; w.Player.Y = w.City.Y + 3;
+            int coal = w.Shovel(w.Plants[0]); Steps(w, 20 * 60);
+            Check("Von dort kommt man mit Handkohle wieder hoch", built && coal == CrewRules.PocketSize && w.Money >= 40, $"{w.Money} $ nach einer Minute");
+        }
+        {   // Ein alter Spielstand ohne alles darf auch nicht festsitzen
+            var w = new World(64, 40, 7) { Money = 3 };
+            Check("Alter leerer Spielstand bekommt ein Kraftwerk zusammen", SaveGame.Read(SaveGame.Write(w)).Money == 50);
+            var rich = new World(64, 40, 7) { Money = 120 };
+            Starter.Build(rich); rich.Money = 0;
+            Check("Wer ein Kraftwerk hat, bekommt nichts geschenkt", SaveGame.Read(SaveGame.Write(rich)).Money == 0);
         }
         {   // Von Hand schaufeln
             var w = New();
@@ -173,7 +195,7 @@ static class PowerTests
             Starter.Build(w);
             w.TryBuyHelper(); w.TryBuy(Upgrade.PlantPower);
             Steps(w, 20 * 90);
-            w.TryPlan(EntityKind.Belt, w.Hub.X, w.Hub.Y + 14, Dir.South);
+            w.TryPlan(EntityKind.Belt, w.StartX, w.StartY + 14, Dir.South);
             w.TryPlan(EntityKind.Miner, 24, 18, Dir.East);
             w.Player.Pocket = 7;
             string json = SaveGame.Write(w);
@@ -225,7 +247,7 @@ static class Starter
 {
     public static bool Build(World w)
     {
-        int row = w.Hub.Y - 2, x = w.Hub.X - 5;
+        int row = w.StartY - 2, x = w.StartX - 5;
         bool ok = w.TryPlace(EntityKind.Miner, x - 2, row, Dir.East);
         int belt = row + 1;
         ok &= w.TryPlace(EntityKind.Belt, x, belt, Dir.East);

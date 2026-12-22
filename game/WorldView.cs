@@ -29,7 +29,7 @@ public partial class WorldView : Node2D
     public static Vector2 CellCenter(float x, float y) => new((x + 0.5f) * TileW, (y + 0.5f) * TileH);
     public void Popup(string text, Vector2 pos) => _popups.Add((text, pos, _time));
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.Hub => 40, EntityKind.City => 6, EntityKind.Cable => 0, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.City => 6, EntityKind.Cable => 0, _ => BeltHeight };
 
     /// <summary>Gebäude unter dem Mauszeiger, auch wenn man auf Dach oder Vorderseite zeigt.</summary>
     public Entity? Pick(Vector2 p)
@@ -123,7 +123,6 @@ public partial class WorldView : Node2D
         {
             case EntityKind.Miner: Pic(Atlas.MineShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
-            case EntityKind.Hub: Pic(Atlas.HubShadow, o); break;
             case EntityKind.City: DrawCityShadows(Sim.City); break;
         }
     }
@@ -243,7 +242,6 @@ public partial class WorldView : Node2D
             case EntityKind.Miner: DrawMiner(o, dir, m as Miner); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
-            case EntityKind.Hub: DrawHub(o); break;
             case EntityKind.City: DrawCity(Sim.City); break;
         }
     }

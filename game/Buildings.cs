@@ -5,7 +5,7 @@ using Godot;
 namespace Fabrik;
 
 /// <summary>
-/// Mine, Kraftwerk und Firmensitz. Regel fürs ganze Spiel: Anschlüsse und Funktion
+/// Mine und Kraftwerk. Regel fürs ganze Spiel: Anschlüsse und Funktion
 /// zeigt die Form (Rutsche, Trichter, Isolatoren), nie ein aufgemalter Pfeil.
 /// </summary>
 public partial class WorldView
@@ -91,24 +91,4 @@ public partial class WorldView
     {
         Dir.East => (x + n - 1, y + i), Dir.West => (x, y + i), Dir.South => (x + i, y + n - 1), _ => (x + i, y),
     };
-
-    // ---- Firmensitz: Halle mit Annahmeluke für Kohle aus dem Rucksack ----
-
-    static readonly string[] Sign =
-    {
-        "####  #  ####   #   #   ### ",
-        "#     #  #   #  ## ##  #   #",
-        "###   #  ####   # # #  #####",
-        "#     #  #  #   #   #  #   #",
-        "#     #  #   #  #   #  #   #",
-    };
-
-    void DrawHub(Vector2 o)
-    {
-        Pic(Atlas.Hub, o);
-        var at = o + Atlas.Hub.Offset + new Vector2(32, 37) * Atlas.Scale; // leeres Schild an der Halle
-        for (int y = 0; y < Sign.Length; y++)
-            for (int x = 0; x < Sign[y].Length; x++)
-                if (Sign[y][x] == '#') DrawRect(new Rect2(at + new Vector2(x, y) * Atlas.Scale, Vector2.One * Atlas.Scale), new Color(0.84f, 0.83f, 0.76f));
-    }
 }

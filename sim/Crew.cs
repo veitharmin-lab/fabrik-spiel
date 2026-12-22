@@ -111,11 +111,11 @@ public sealed partial class World
 
     public bool TryBuyHelper()
     {
-        if (NextHelper is not { } next || next.Cost > Money) return false;
+        if (NextHelper is not { } next || !CanAfford(next.Cost)) return false;
         Money -= next.Cost;
         HelperLevel++;
-        while (_helpers.Count < next.Count)
-            _helpers.Add(new Helper { X = Hub.X + 1.5, Y = Hub.Y + 1.5, PrevX = Hub.X + 1.5, PrevY = Hub.Y + 1.5 });
+        while (_helpers.Count < next.Count) // sie sind einfach da, bei der Figur
+            _helpers.Add(new Helper { X = Player.X, Y = Player.Y, PrevX = Player.X, PrevY = Player.Y });
         return true;
     }
 
@@ -212,18 +212,6 @@ public sealed partial class World
         int n = Math.Min(Player.Pocket, Plant.CoalCapacity - plant.Coal);
         Player.Pocket -= n; plant.Coal += n;
         return n;
-    }
-
-    /// <summary>Notgroschen: Der Firmensitz kauft Kohle aus dem Rucksack, damit man nie ganz festsitzt.</summary>
-    public int SellPocket()
-    {
-        if (!Player.CanReach(Hub.X, Hub.Y, Hub.Size)) return 0;
-        int dollars = Player.Pocket / CoalPerDollar;
-        Player.Pocket -= dollars * CoalPerDollar;
-        CoalSold += dollars * CoalPerDollar;
-        Credit(dollars);
-        _income[IncomeSlot] += (long)dollars * PowerRules.EnergyPerDollar;
-        return dollars;
     }
 
     // ---- Aufträge ----
@@ -361,7 +349,8 @@ public sealed partial class World
             else Carry(todo);
             return;
         }
-        // Ohne Arbeit am Posten oder um die Figur schweben
+        // Ohne Arbeit am Posten oder um die Figur schweben. Bei der Figur hält auch der langsamste Schritt.
+        if (Post == null) speed = Math.Max(speed, CrewRules.PlayerSpeed * 1.3 / TicksPerSecond);
         var (cx, cy) = Post ?? (Player.X, Player.Y);
         double angle = Math.PI * 0.85 + index * Math.Tau / _helpers.Count;
         FlyTo(h, cx + Math.Cos(angle) * 1.3, cy + Math.Sin(angle) * 1.1, speed);

@@ -14,8 +14,8 @@ long OnBelts(World w, ItemType t) { long n = 0; foreach (var b in w.Belts) forea
 
 (int x, int y) FullCoal(World w)
 {
-    int hy = w.Hub.Y;
-    for (int x = w.Hub.X - 3; x > 0; x--)
+    int hy = w.StartY;
+    for (int x = w.StartX - 3; x > 0; x--)
         if (w.HasCoal(x, hy) && w.HasCoal(x + 1, hy) && w.HasCoal(x, hy + 1) && w.HasCoal(x + 1, hy + 1)) return (x, hy);
     throw new Exception("keine Kohle");
 }
@@ -70,8 +70,8 @@ if (part is not ("perf" or "balance"))
     var w = new World(64, 40, 1);
     var (mx, my) = FullCoal(w);
     long before = w.Money;
-    Check("Mine ohne Kohle verboten", !w.TryPlace(EntityKind.Miner, w.Hub.X, w.Hub.Y - 3, Dir.East));
-    Check("Firmensitz und Stadt nicht abreißbar", !w.Remove(w.Hub.X, w.Hub.Y) && !w.Remove(w.City.X, w.City.Y));
+    Check("Mine ohne Kohle verboten", !w.TryPlace(EntityKind.Miner, w.StartX, w.StartY - 3, Dir.East));
+    Check("Stadt nicht abreißbar", !w.Remove(w.City.X, w.City.Y));
     w.TryPlace(EntityKind.Miner, mx, my, Dir.East);
     Check("Doppelt belegen verboten", !w.TryPlace(EntityKind.Plant, mx + 1, my + 1, Dir.East) && !w.TryPlace(EntityKind.Cable, mx, my, Dir.East));
     Check("Abriss erstattet voll", w.Remove(mx + 1, my + 1) && w.Money == before);

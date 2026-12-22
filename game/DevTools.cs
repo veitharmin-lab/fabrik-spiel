@@ -82,7 +82,7 @@ public partial class DevTools : Node
 
     async Task PlaytestFactory()
     {
-        int hx = Sim.Hub.X, row = Sim.Hub.Y + 1;
+        int hx = Sim.StartX, row = Sim.StartY + 1;
         GetWindow().MousePassthrough = true; // echte Mausbewegungen sollen den Test nicht stören
         await Frames(3);
         var coal = Screen(hx - 7, row - 1);
@@ -112,7 +112,7 @@ public partial class DevTools : Node
         await Drag(new(hx - 1, cy), new(hx + 6, cy));
         Check("Kabel per Ziehen verlegt", Sim.CableAt(hx - 1, cy) != null && Sim.Cables.Count + Sim.Orders.Count == 8);
         await Press(Key.Q);
-        // zwischen Kraftwerk und Firmensitz hindurch, dann nördlich an der Leitung entlang
+        // am Kraftwerk vorbei, dann nördlich an der Leitung entlang
         await Walk(Key.D, () => Sim.Player.X > hx - 0.6);
         await Walk(Key.W, () => Sim.Player.Y < cy - 0.5);
         await Walk(Key.D, () => Sim.Player.X > sx - 3);
@@ -324,7 +324,7 @@ public partial class DevTools : Node
         BuildDemo();
         Sim.Money = 1_000_000;
         while (Sim.HelperLevel < level) Sim.TryBuyHelper();
-        int hx = Sim.Hub.X, hy = Sim.Hub.Y;
+        int hx = Sim.StartX, hy = Sim.StartY;
         Sim.Player.Y = Sim.Player.PrevY = hy + 4;
         for (int i = 0; i < 60; i++) Sim.Step();
         for (int i = 0; i < 9; i++) Sim.TryPlan(EntityKind.Belt, hx + 5 + i % 3, hy - 2 + i / 3 * 3, Dir.East);
@@ -348,7 +348,7 @@ public partial class DevTools : Node
         foreach (bool clockwise in new[] { true, false })
         {
             var w = new World(64, 40, 7);
-            int hx = w.Hub.X, y0 = w.Hub.Y - 1;
+            int hx = w.StartX, y0 = w.StartY - 1;
             w.Money = 1000;
             int x0 = hx - 5, x1 = x0 + 3, y1 = y0 + 2;
             for (int x = x0; x <= x1; x++)
@@ -418,7 +418,7 @@ public partial class DevTools : Node
     void BuildShapes()
     {
         Sim.Money = 100_000;
-        int hx = Sim.Hub.X, hy = Sim.Hub.Y;
+        int hx = Sim.StartX, hy = Sim.StartY;
         foreach (Dir d in Enum.GetValues<Dir>())
         {
             bool done = false;
@@ -440,7 +440,7 @@ public partial class DevTools : Node
         }
         for (int i = 0; i < 300; i++) Sim.Step();
         HideHud();
-        Main.Select(Tool.Plant); // Bauvorschau rechts neben dem Firmensitz
+        Main.Select(Tool.Plant); // Bauvorschau rechts oben
         Push(new InputEventMouseMotion { Position = new Vector2(1300, 200) });
     }
 
@@ -473,7 +473,7 @@ public partial class DevTools : Node
     void BuildDemo()
     {
         Sim.Money = 1000;
-        int x = Sim.Hub.X - 5, belt = Sim.Hub.Y - 1, wire = belt - 1;
+        int x = Sim.StartX - 5, belt = Sim.StartY - 1, wire = belt - 1;
         Sim.TryPlace(EntityKind.Miner, x - 2, belt - 1, Dir.East);
         Sim.TryPlace(EntityKind.Miner, x - 4, belt - 2, Dir.South);
         for (int cx = x - 4; cx < x - 2; cx++) Sim.TryPlace(EntityKind.Belt, cx, belt, Dir.East);

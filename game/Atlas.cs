@@ -70,7 +70,6 @@ public static class Atlas
     public static readonly Sprite[][] HouseShadow = Many(4, t => Many(4, f => All[$"haus_{t}_{f + 1}_schatten"]));
     public static readonly Sprite[][] HouseLight = Many(4, t => Many(4, f => All[$"haus_{t}_{f + 1}_licht"]));
     public static readonly Sprite Lot = All["grundstueck"], LotShadow = All["grundstueck_schatten"];
-    public static readonly Sprite Hub = All["firma"], HubShadow = All["firma_schatten"];
 
     /// <summary>[Füllstand 0 bis 2][0 = rechts, 1 = links]</summary>
     public static readonly Figure[][] Player = Many(3, fill => Many(2, side => new Figure(new[] { "leer", "halb", "voll" }[fill], side == 0 ? "R" : "L")));

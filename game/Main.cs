@@ -250,7 +250,7 @@ public partial class Main : Node2D
                 if (Tool == Tool.Demolish) SetRemoving(true);
                 else if (Tool == Tool.None)
                 {
-                    if (Pointed is { Kind: EntityKind.Plant or EntityKind.Hub } e) { Use(e); break; }
+                    if (Pointed is Plant plant) { Use(plant); break; }
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
                     if (!Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);
@@ -266,14 +266,13 @@ public partial class Main : Node2D
         }
     }
 
-    /// <summary>Klick mit leerer Hand: Kohle aus dem Rucksack abgeben.</summary>
-    void Use(Entity e)
+    /// <summary>Klick mit leerer Hand aufs Kraftwerk: Kohle aus dem Rucksack hineinschaufeln.</summary>
+    void Use(Plant p)
     {
-        if (!Sim.Player.CanReach(e.X, e.Y, e.Size)) { _view.Popup("zu weit weg", MouseWorld); return; }
+        if (!Sim.Player.CanReach(p.X, p.Y, p.Size)) { _view.Popup("zu weit weg", MouseWorld); return; }
         if (Sim.Player.Pocket == 0) { _view.Popup("Rucksack leer", MouseWorld); return; }
-        if (e is Plant p) { int n = Sim.Shovel(p); _view.Popup(n > 0 ? $"{n} Kohle" : "Bunker voll", MouseWorld); }
-        else if (Sim.SellPocket() is > 0 and var dollars) _view.Popup($"+{dollars} $", MouseWorld);
-        else _view.Popup("zu wenig Kohle", MouseWorld);
+        int n = Sim.Shovel(p);
+        _view.Popup(n > 0 ? $"{n} Kohle" : "Bunker voll", MouseWorld);
     }
 
     void ZoomBy(float f)

@@ -11,17 +11,17 @@ public sealed partial class World
     public const int TicksPerSecond = 20;
     public const int MaxUpgradeLevel = 8;
     public const int UpgradeCount = 4;
-    public const int CoalPerDollar = 4; // am Firmensitz, im Kraftwerk ist Kohle viel mehr wert
 
     public readonly int Width, Height, Seed;
-    public readonly Hub Hub;
+    /// <summary>Ecke des freien Platzes (3 x 3 Felder), neben dem die Figur anfängt.</summary>
+    public int StartX => Width / 2 - 1;
+    public int StartY => Height / 2 - 1;
     public readonly City City;
     public long Tick { get; private set; }
     public long Money { get; internal set; } = 120;
     /// <summary>Alles, was je eingenommen wurde.</summary>
     public long Earned { get; private set; }
     public long CoalMined { get; internal set; }
-    public long CoalSold { get; private set; }
 
     readonly bool[] _coal;
     readonly Entity?[] _grid;
@@ -46,13 +46,11 @@ public sealed partial class World
         _coal = new bool[width * height];
         _grid = new Entity?[width * height];
         _cableGrid = new Cable?[width * height];
-        Hub = new Hub(width / 2 - 1, height / 2 - 1);
-        Occupy(Hub, Hub);
-        Player.X = Player.PrevX = Hub.X - 2.5;
-        Player.Y = Player.PrevY = Hub.Y + 1.5;
+        Player.X = Player.PrevX = StartX - 2.5;
+        Player.Y = Player.PrevY = StartY + 1.5;
 
         var rng = new Random(seed);
-        AddCoalPatch(rng, width / 2 - 8, height / 2 - 1, 3); // sicheres Startfeld neben dem Firmensitz
+        AddCoalPatch(rng, width / 2 - 8, height / 2 - 1, 3); // sicheres Startfeld neben der Figur
         for (int i = 0, n = width * height / 300; i < n; i++)
             AddCoalPatch(rng, rng.Next(width), rng.Next(height), rng.Next(2, 5));
 
@@ -69,7 +67,7 @@ public sealed partial class World
             for (int x = cx - r; x <= cx + r; x++)
             {
                 int d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-                if (InBounds(x, y) && _grid[y * Width + x] == null && d <= r * r - rng.Next(0, r + 1))
+                if (InBounds(x, y) && !(x >= StartX && x < StartX + 3 && y >= StartY && y < StartY + 3) && d <= r * r - rng.Next(0, r + 1))
                     _coal[y * Width + x] = true;
             }
     }
@@ -138,12 +136,29 @@ public sealed partial class World
     public int PlantMaxKw => 10_000 + 2_500 * LevelOf(Upgrade.PlantPower);
     public int CableMaxKw => 20_000 + 10_000 * LevelOf(Upgrade.CableCapacity);
 
+    /// <summary>
+    /// Reicht das Geld für ein Upgrade oder einen Gehilfen? Solange kein Kraftwerk steht, bleibt der Preis für
+    /// eines übrig. Alles andere gibt es beim Abriss zurück, so kann man sich nie festfahren.
+    /// </summary>
+    public bool CanAfford(long cost) => cost >= 0 && cost + PlantReserve <= Money;
+    long PlantReserve => _plants.Count + _planned[(int)EntityKind.Plant] > 0 ? 0 : CostOf(EntityKind.Plant);
+
+    /// <summary>Ältere Spielstände können ohne Kraftwerk und ohne Geld sein, dort half der Kohleverkauf.</summary>
+    void HelpIfStuck()
+    {
+        if (PlantReserve == 0) return;
+        long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable);
+        foreach (var o in _orders) if (o.Type == OrderType.Build && o.Kind != EntityKind.Miner) worth += CostOf(o.Kind);
+        for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += Scaled(10, 1.12, i);
+        Money += Math.Max(0, PlantReserve - worth);
+    }
+
     // ---- Befehle des Spielers ----
 
     public bool TryBuy(Upgrade u)
     {
         long cost = CostOf(u);
-        if (cost < 0 || cost > Money) return false;
+        if (!CanAfford(cost)) return false;
         Money -= cost;
         _levels[(int)u]++;
         _dirty = true; // Kabelgrenzen ändern sich
@@ -155,7 +170,7 @@ public sealed partial class World
     /// <summary>Ist der Platz geeignet? Das Geld spielt hier keine Rolle.</summary>
     public bool Fits(EntityKind k, int x, int y)
     {
-        if (k is EntityKind.Hub or EntityKind.City) return false;
+        if (k == EntityKind.City) return false;
         int size = SizeOf(k), coal = 0;
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
@@ -220,7 +235,7 @@ public sealed partial class World
         _dirty = true;
     }
 
-    public static bool CanRemove(Entity? e) => e != null && e.Kind is not (EntityKind.Hub or EntityKind.City);
+    public static bool CanRemove(Entity? e) => e != null && e.Kind != EntityKind.City;
 
     /// <summary>Reißt ab, was oben liegt, und erstattet den vollen Preis. Kohle darin geht verloren.</summary>
     public bool Remove(int x, int y) => Remove(Top(x, y));
