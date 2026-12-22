@@ -12,7 +12,10 @@ public partial class Hud : CanvasLayer
     Label _money = null!, _stats = null!;
     readonly List<(Button button, Tool tool, string text)> _tools = new();
     Button _helper = null!;
-    Control _upgradePanel = null!, _root = null!;
+    Control _upgradePanel = null!, _upgradeOpener = null!, _root = null!;
+    ColorRect _news = null!;
+    bool _upgradesOpen;
+    int _known = -1; // so viele Angebote waren beim letzten Blick ins Fenster zu sehen
     Label _tip = null!;
     Button _newGame = null!;
     ulong _newGameArmed;
@@ -31,9 +34,26 @@ public partial class Hud : CanvasLayer
         _stats = new Label();
         info.AddChild(_stats);
 
+        var open = MakeButton(new Vector2(190, 40));
+        open.Text = "[U] Upgrades";
+        open.Icon = UiTheme.Picture("zeichen_upgrades");
+        open.Pressed += ToggleUpgrades;
+        var corner = Panel(root, Control.LayoutPreset.TopRight);
+        corner.AddChild(open);
+        _upgradeOpener = (Control)corner.GetParent().GetParent();
+        _news = new ColorRect { Color = UiTheme.Text, Size = new Vector2(8, 8), MouseFilter = Control.MouseFilterEnum.Ignore }; // kleiner Punkt: neues Angebot
+        open.AddChild(_news);
+
         var ups = Panel(root, Control.LayoutPreset.TopRight);
         _upgradePanel = (Control)ups.GetParent().GetParent();
-        ups.AddChild(new Label { Text = "Upgrades", ThemeTypeVariation = UiTheme.Title });
+        var head = new HBoxContainer();
+        head.AddChild(new Label { Text = "Upgrades", ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        var close = MakeButton(new Vector2(44, 40));
+        close.Icon = UiTheme.Picture("zeichen_schliessen");
+        close.IconAlignment = HorizontalAlignment.Center;
+        close.Pressed += ToggleUpgrades;
+        head.AddChild(close);
+        ups.AddChild(head);
         for (int i = 0; i < _upgrades.Length; i++)
         {
             var u = (Upgrade)i;
@@ -153,8 +173,17 @@ public partial class Hud : CanvasLayer
             _upgrades[i].Text = $"{name}\n{(cost < 0 ? "Maximum" : $"Stufe {sim.LevelOf(u) + 1}: {cost:N0} $")}";
             _upgrades[i].Disabled = !sim.CanAfford(cost);
         }
-        _upgradePanel.Visible = sim.HelperVisible || Array.Exists(_upgrades, x => x.Visible);
+        int offers = Array.FindAll(_upgrades, x => x.Visible).Length + (sim.HelperVisible ? 1 + sim.HelperLevel : 0);
+        if (_known < 0 || _upgradesOpen) _known = offers;
+        _upgradePanel.Visible = offers > 0 && _upgradesOpen;
+        _upgradeOpener.Visible = offers > 0 && !_upgradesOpen; // der Knopf kommt erst, wenn es etwas zu kaufen gibt
+        _news.Visible = offers > _known;
+        _news.Position = new Vector2(_news.GetParent<Control>().Size.X - 14, 6);
     }
+
+    public void ToggleUpgrades() => _upgradesOpen = !_upgradesOpen;
+    /// <summary>Wahr, wenn das Fenster offen war.</summary>
+    public bool CloseUpgrades() { bool was = _upgradePanel.Visible; _upgradesOpen = false; return was; }
 
     void OnNewGame()
     {

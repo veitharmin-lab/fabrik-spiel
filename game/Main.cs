@@ -294,6 +294,8 @@ public partial class Main : Node2D
             case Key.M: ToggleCityView(); break;
             case Key.F: SendHelpers(); break;
             case Key.R: BuildDir = BuildDir.Next(); break;
+            case Key.U: _hud.ToggleUpgrades(); break;
+            case Key.Escape when _hud.CloseUpgrades(): break; // erst das Fenster, dann das Werkzeug
             case Key.Escape or Key.Q: Select(Tool.None); break;
             case Key.Space: Paused = !Paused; break;
         }

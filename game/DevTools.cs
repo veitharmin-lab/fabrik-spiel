@@ -28,6 +28,7 @@ public partial class DevTools : Node
             if (a == "--cables") BuildCables();
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
+            if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
             if (a == "--close-problem") Main.ShowCloseProblem();
             if (a == "--at-city") Main.ToggleCityView();
             if (a.StartsWith("--money=")) Sim.Money = long.Parse(a["--money=".Length..]);
@@ -83,6 +84,7 @@ public partial class DevTools : Node
     async Task PlaytestFactory()
     {
         int hx = Sim.StartX, row = Sim.StartY + 1;
+        GetWindow().Size = new Vector2I(1600, 900); // ohne Bildschirm ist das Fenster sonst quadratisch
         GetWindow().MousePassthrough = true; // echte Mausbewegungen sollen den Test nicht stören
         await Frames(3);
         var coal = Screen(hx - 7, row - 1);
@@ -130,8 +132,17 @@ public partial class DevTools : Node
         Check("Teure Upgrades sind am Anfang noch nicht zu sehen", !Sim.IsVisible(Upgrade.CableCapacity));
         Sim.Credit(cost);
         await Frames(3);
+        bool Shown(string text) { try { FindButton(text); return true; } catch (Exception) { return false; } }
+        Check("Upgrades sind am Anfang zugeklappt", !Shown("Schnellere Minen") && Shown("[U] Upgrades"));
+        await Press(Key.U); await Frames(2);
+        Check("Taste U öffnet das Fenster", Shown("Schnellere Minen") && !Shown("[U] Upgrades"));
+        await Press(Key.Escape); await Frames(2);
+        Check("Esc schließt es", !Shown("Schnellere Minen"));
+        await Click(FindButton("[U] Upgrades").GetGlobalRect().GetCenter()); await Frames(3);
         await Click(FindButton("Schnellere Minen").GetGlobalRect().GetCenter());
         Check("Upgrade per Knopf gekauft", Sim.LevelOf(Upgrade.MinerSpeed) == 1);
+        await Press(Key.U); await Frames(2);
+        Check("Taste U schließt es auch", !Shown("Schnellere Minen"));
 
         await Click(Screen(sx, cy), MouseButton.Right);
         await Until(() => Sim.City.SuppliedKw == 0, 3);
@@ -179,7 +190,7 @@ public partial class DevTools : Node
     /// <summary>Ein Band und ein Kabel quer durch die Leiste und dahinter wieder heraus, langsam und mit einem Sprung.</summary>
     async Task PlaytestThroughBar()
     {
-        var bar = FindButton("Kraftwerk").GetGlobalRect();
+        var bar = FindButton("[3] Kraftwerk").GetGlobalRect();
         var left = new Vector2(230, bar.GetCenter().Y); // zwischen den beiden unteren Leisten
         var right = new Vector2(1500, left.Y);
         foreach (var (key, steps) in new[] { (Key.Key1, 1), (Key.Key1, 40), (Key.Key4, 1), (Key.Key4, 40) })
@@ -189,7 +200,7 @@ public partial class DevTools : Node
             Move(left); Mouse(left, MouseButton.Left, true); await Frames(2);
             for (int i = 1; i <= steps; i++) { Move(left.Lerp(right, (float)i / steps)); await Frames(1); }
             await Frames(2); Mouse(right, MouseButton.Left, false); await Frames(2);
-            int hidden = 0, seen = 0;
+            int hidden = 0, seen = 0; // sichtbar: links und rechts neben der Leiste
             void Count(int x, int y) { if (Main.HudCovers(Screen(x, y))) hidden++; else if (Screen(x, y).Y > bar.Position.Y - 60) seen++; }
             foreach (var o in Sim.Orders) Count(o.X, o.Y);
             foreach (var b in Sim.Belts) Count(b.X, b.Y);
@@ -303,8 +314,10 @@ public partial class DevTools : Node
     {
         Sim.Credit(400);
         await Frames(2);
+        await Press(Key.U); await Frames(3);
         await Click(FindButton("Kleiner Gehilfe").GetGlobalRect().GetCenter());
         Check("Gehilfe per Knopf gekauft", Sim.Helpers.Count == 1);
+        await Press(Key.U);
         int x = (int)Sim.Player.X, y = (int)Sim.Player.Y - 6;
         await Press(Key.Key1);
         await Click(Screen(x, y)); await Press(Key.Q);
