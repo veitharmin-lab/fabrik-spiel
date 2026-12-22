@@ -77,6 +77,8 @@ public partial class Hud : CanvasLayer
         });
     }
 
+    internal Rect2 TipRect => _tip.Visible ? _tip.GetGlobalRect() : default;
+
     /// <summary>Liegt an dieser Stelle eine Leiste über der Welt?</summary>
     public bool Covers(Vector2 at)
     {
@@ -117,7 +119,11 @@ public partial class Hud : CanvasLayer
             + (sim.Orders.Count > 0 ? $"\nOffene Baupläne: {sim.Orders.Count:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
         _tip.Text = TipFor(Main.Tool == Tool.None ? Main.Pointed : null);
         _tip.Visible = _tip.Text != "";
-        _tip.Position = Main.MouseScreen + new Vector2(20, 16);
+        _tip.Size = _tip.GetCombinedMinimumSize();
+        var at = Main.MouseScreen + new Vector2(20, 16);
+        var room = _root.Size - _tip.Size;
+        if (at.X > room.X) at.X = Main.MouseScreen.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
+        _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));
         if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
         _newGame.Text = _newGameArmed != 0 ? "Wirklich? Nochmal" : "Neues Spiel";
 

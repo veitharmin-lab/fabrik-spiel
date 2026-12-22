@@ -37,6 +37,9 @@ public partial class Main : Node2D
 
     public override void _Ready()
     {
+        Leave = () => GetTree().Quit();
+        GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
+        KeepReadable();
         System.Globalization.CultureInfo.CurrentCulture = new("de-DE"); // 1.840 $ und 7,5 MW
         // VSync greift nicht auf jedem System, ohne Grenze liefe die Grafikkarte dauerhaft auf Volllast
         float hz = DisplayServer.ScreenGetRefreshRate();
@@ -59,6 +62,8 @@ public partial class Main : Node2D
 
     const double SaveEvery = 30; // Sekunden
     bool _saving;
+    internal bool Saving { set => _saving = value; } // nur für Prüfläufe
+    internal Action Leave = null!;
     double _sinceSave;
     Hud _hud = null!;
     /// <summary>Solange ein Problem mit dem Spielstand offen ist, läuft nichts und es wird nichts gespeichert.</summary>
@@ -84,27 +89,65 @@ public partial class Main : Node2D
         ask.PopupCentered();
     }
 
-    public void Save(bool show = false)
+    /// <summary>Die Oberfläche schrumpft mit dem Fenster. Kleiner als so wäre die Schrift nicht mehr zu lesen.</summary>
+    void KeepReadable()
     {
-        if (!_saving) return;
+        var room = DisplayServer.ScreenGetUsableRect().Size - new Vector2I(16, 48); // Platz für Rand und Titelzeile
+        if (room.X > 0 && room.Y > 0) GetWindow().MinSize = new Vector2I(1280, 720).Min(room);
+    }
+
+    ConfirmationDialog? _closing;
+    internal ConfirmationDialog? Closing => _closing;
+    internal bool HudCovers(Vector2 at) => _hud.Covers(at);
+    internal Rect2 TipRect => _hud.TipRect;
+    internal void LookBy(Vector2 by) => MoveCamera(by);
+
+    /// <summary>Fenster schließen: Lässt sich nicht speichern, wird gefragt, statt den Fortschritt still zu verlieren.</summary>
+    void Close()
+    {
+        if (!_saving || SaveFile.Write(Sim)) { Leave(); return; }
+        if (_closing == null) ShowCloseProblem();
+    }
+
+    internal ConfirmationDialog ShowCloseProblem()
+    {
+        _blocked = true;
+        var ask = _closing = new ConfirmationDialog
+        {
+            Theme = UiTheme.Shared, Title = "Speichern ging nicht", OkButtonText = "Nochmal versuchen", CancelButtonText = "Weiterspielen", Exclusive = true,
+            DialogText = "Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht benutzt gerade ein anderes Programm den Spielstand.",
+        };
+        ask.AddButton("Ohne Speichern beenden", true, "beenden");
+        void Done() { _closing = null; _blocked = false; ask.QueueFree(); }
+        ask.Confirmed += () => { Done(); Close(); };
+        ask.Canceled += Done;
+        ask.CustomAction += _ => Leave();
+        AddChild(ask);
+        ask.PopupCentered();
+        return ask;
+    }
+
+    public bool Save(bool show = false)
+    {
+        if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
         if (show || !ok) _view.Popup(ok ? "gespeichert" : "Speichern ging nicht", MouseWorld);
+        return ok;
     }
 
     /// <summary>Von vorn anfangen. Der alte Spielstand bleibt als Datei daneben liegen.</summary>
     public void NewGame()
     {
         if (!_saving) return;
-        Save();
-        if (!SaveFile.SetAside("alt")) { _view.Popup("alter Spielstand ist gesperrt", MouseWorld); return; }
+        if (!Save() || !SaveFile.SetAside("alt")) { _view.Popup("alter Spielstand ist gesperrt", MouseWorld); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }
 
     public override void _Notification(int what)
     {
-        if (what == NotificationWMCloseRequest) Save();
+        if (what == NotificationWMCloseRequest) Close();
     }
 
     public override void _Process(double delta)
@@ -257,7 +300,13 @@ public partial class Main : Node2D
         }
     }
 
-    /// <summary>Band oder Kabel ziehen: Feld für Feld zum Mauszeiger, die Richtung folgt der Bewegung.</summary>
+    /// <summary>Liegt das Feld hinter einer Leiste? Was man dort baut, sähe man nicht.</summary>
+    bool BehindBar(Vector2I cell) => cell != Hover && _hud.Covers(GetCanvasTransform() * WorldView.CellCenter(cell.X, cell.Y));
+
+    /// <summary>
+    /// Band oder Kabel ziehen: Feld für Feld zum Mauszeiger, die Richtung folgt der Bewegung.
+    /// Hinter den Leisten entsteht dabei nichts.
+    /// </summary>
     void DragBuild()
     {
         while (_lastCell != Hover)
@@ -267,14 +316,14 @@ public partial class Main : Node2D
             if (Tool == Tool.Cable)
             {
                 _lastCell += new Vector2I(dir.Dx(), dir.Dy());
-                Sim.TryPlan(EntityKind.Cable, _lastCell.X, _lastCell.Y, dir);
+                if (!BehindBar(_lastCell)) Sim.TryPlan(EntityKind.Cable, _lastCell.X, _lastCell.Y, dir);
                 continue;
             }
             BuildDir = dir;
-            if (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderAt(_lastCell.X, _lastCell.Y) != null) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
+            if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderAt(_lastCell.X, _lastCell.Y) != null)) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());
             // Bestehende Bänder nur anschließen, nicht umdrehen
-            if (Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderAt(_lastCell.X, _lastCell.Y) == null) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
+            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderAt(_lastCell.X, _lastCell.Y) == null) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
         }
     }
 

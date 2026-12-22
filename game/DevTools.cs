@@ -28,6 +28,7 @@ public partial class DevTools : Node
             if (a == "--cables") BuildCables();
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
+            if (a == "--close-problem") Main.ShowCloseProblem();
             if (a == "--at-city") Main.ToggleCityView();
             if (a.StartsWith("--money=")) Sim.Money = long.Parse(a["--money=".Length..]);
             if (a.StartsWith("--tool=")) Main.Select(Enum.Parse<Tool>(a["--tool=".Length..]));
@@ -72,6 +73,7 @@ public partial class DevTools : Node
         await Frames(3);
         CheckSmooth();
         PlaytestSave();
+        await PlaytestClose();
         await PlaytestHelper();
         await Measure("Normale Ansicht");
         for (int i = 0; i < 15; i++) Mouse(Screen((int)Sim.Player.X, (int)Sim.Player.Y), MouseButton.WheelDown, true);
@@ -141,6 +143,8 @@ public partial class DevTools : Node
         Check("Rechtsklick mit Bauteil legt nur weg", Main.Tool == Tool.None && Sim.At(hx - 3, row - 3) is Plant);
 
         await PlaytestBehindBar();
+        await PlaytestThroughBar();
+        await PlaytestTip();
 
         await Press(Key.Space);
         long tick = Sim.Tick; await Wait(0.3);
@@ -170,6 +174,77 @@ public partial class DevTools : Node
         Move(from + new Vector2(200, 0)); await Frames(3);
         Check($"Hinter der Leiste wird nichts gebaut ({Sim.Belts.Count + Sim.Orders.Count - before} statt 1)", Sim.Belts.Count + Sim.Orders.Count - before <= 1);
         await Press(Key.Q);
+    }
+
+    /// <summary>Ein Band und ein Kabel quer durch die Leiste und dahinter wieder heraus, langsam und mit einem Sprung.</summary>
+    async Task PlaytestThroughBar()
+    {
+        var bar = FindButton("Kraftwerk").GetGlobalRect();
+        var left = new Vector2(230, bar.GetCenter().Y); // zwischen den beiden unteren Leisten
+        var right = new Vector2(1500, left.Y);
+        foreach (var (key, steps) in new[] { (Key.Key1, 1), (Key.Key1, 40), (Key.Key4, 1), (Key.Key4, 40) })
+        {
+            Sim.Money = 1000;
+            await Press(key);
+            Move(left); Mouse(left, MouseButton.Left, true); await Frames(2);
+            for (int i = 1; i <= steps; i++) { Move(left.Lerp(right, (float)i / steps)); await Frames(1); }
+            await Frames(2); Mouse(right, MouseButton.Left, false); await Frames(2);
+            int hidden = 0, seen = 0;
+            void Count(int x, int y) { if (Main.HudCovers(Screen(x, y))) hidden++; else if (Screen(x, y).Y > bar.Position.Y - 60) seen++; }
+            foreach (var o in Sim.Orders) Count(o.X, o.Y);
+            foreach (var b in Sim.Belts) Count(b.X, b.Y);
+            foreach (var c in Sim.Cables) Count(c.X, c.Y);
+            Check($"{(key == Key.Key1 ? "Band" : "Kabel")} quer durch die Leiste: {hidden} unsichtbare, {seen} sichtbare Teile", hidden == 0 && seen > 2);
+            foreach (var o in new List<Order>(Sim.Orders)) Sim.CancelOrder(o.X, o.Y);
+            await Press(Key.Q);
+        }
+    }
+
+    /// <summary>Zeigt nacheinander auf die Stadt am rechten, dann am unteren Bildrand.</summary>
+    async Task PlaytestTip()
+    {
+        Main.ToggleCityView(); await Frames(3);
+        var size = GetViewport().GetVisibleRect().Size;
+        var city = Screen(Sim.City.X + 3, Sim.City.Y + 3);
+        foreach (var edge in new[] { new Vector2(size.X - 4, size.Y / 2), new Vector2(size.X / 2, size.Y - 4) })
+        {
+            Main.LookBy((city - edge) / Main.GetCanvasTransform().Scale); await Frames(3);
+            Move(edge); await Frames(3);
+            var tip = Main.TipRect;
+            Check($"Text an der Maus bleibt im Bild ({tip})", tip.Size.X > 0 && new Rect2(Vector2.Zero, size).Encloses(tip));
+            Main.LookBy((edge - city) / Main.GetCanvasTransform().Scale); await Frames(2);
+        }
+        Main.ToggleCityView(); await Frames(2);
+    }
+
+    /// <summary>Schließen, während ein anderes Programm die Datei sperrt. Eigener Ordner, der echte Spielstand bleibt unberührt.</summary>
+    async Task PlaytestClose()
+    {
+        string real = SaveFile.FilePath, dir = System.IO.Directory.CreateTempSubdirectory("fabrik-test").FullName;
+        var leave = Main.Leave;
+        int left = 0;
+        SaveFile.FilePath = System.IO.Path.Combine(dir, "spielstand.json");
+        Main.Leave = () => left++;
+        try
+        {
+            SaveFile.Open(); SaveFile.Write(Sim);
+            string before = System.IO.File.ReadAllText(SaveFile.FilePath);
+            Main.Saving = true;
+            using (new System.IO.FileStream(SaveFile.FilePath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None))
+            {
+                Main.Notification((int)Node.NotificationWMCloseRequest); await Frames(2);
+                Check("Schließen bei gesperrter Datei fragt nach", left == 0 && Main.Closing != null);
+                Main.Closing!.GetCancelButton().EmitSignal(BaseButton.SignalName.Pressed); await Frames(3);
+                long tick = Sim.Tick; await Wait(0.3);
+                Check("Weiterspielen geht danach", left == 0 && Main.Closing == null && Sim.Tick > tick);
+                Main.Notification((int)Node.NotificationWMCloseRequest); await Frames(2);
+                Main.Closing!.GetOkButton().EmitSignal(BaseButton.SignalName.Pressed); await Frames(3);
+                Check("Noch gesperrt, also wird wieder gefragt", left == 0 && Main.Closing != null);
+            }
+            Main.Closing!.GetOkButton().EmitSignal(BaseButton.SignalName.Pressed); await Frames(2);
+            Check("Wieder frei: gespeichert und beendet", left == 1 && System.IO.File.ReadAllText(SaveFile.FilePath) != before);
+        }
+        finally { Main.Saving = false; Main.Leave = leave; SaveFile.Unlock(); SaveFile.FilePath = real; System.IO.Directory.Delete(dir, true); }
     }
 
     async Task Drag(Vector2I from, Vector2I to)
