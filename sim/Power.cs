@@ -22,6 +22,8 @@ public enum PlantLimit : byte
     NoCity,     // das Kabel endet irgendwo
     NoCoal,     // Ofen aus
     LittleCoal, // Nachschub reicht nicht für mehr
+    Starting,   // Vorrat ist wieder da, der Druck steigt noch
+    Remainder,  // was übrig ist, reicht für kein weiteres Stockwerk
     CableFull,
     CityFull,   // die Stadt braucht nicht mehr
 }
@@ -40,10 +42,14 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
     public int AvailableKw { get; internal set; }
     /// <summary>So viel nimmt das Netz wirklich ab.</summary>
     public int LoadKw { get; internal set; }
-    public PlantLimit Limit { get; internal set; }
+    internal PlantLimit Limit;
+    /// <summary>Der Vorrat ändert sich öfter als das Netz, deshalb wird das Hochfahren erst beim Ablesen erkannt.</summary>
+    public PlantLimit LimitNow => Limit == PlantLimit.LittleCoal && Rising ? PlantLimit.Starting : Limit;
     /// <summary>So viele Ticks ist der Ofen schon aus.</summary>
     internal int Cold;
     internal bool ReachesCity;
+    /// <summary>Genug Vorrat, dass der Druck mit dem nächsten Stück steigt.</summary>
+    internal bool Rising => Steam < FullSteam && Coal >= Steam / 2 + 4;
     const int CoolTicks = 12 * World.TicksPerSecond;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
@@ -65,7 +71,7 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
         {
             Coal--; Fire += PowerRules.CoalEnergy; w.CoalBurned++;
             if (Steam > 2 * Coal + 2) Steam--;
-            else if (Steam is > 0 and < FullSteam && Coal >= Steam / 2 + 4) Steam++;
+            else if (Steam > 0 && Rising) Steam++;
         }
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
@@ -284,7 +290,11 @@ public sealed partial class World
         if (p.LoadKw >= PlantMaxKw) return PlantLimit.None;
         if (City.FullyLit) return PlantLimit.CityFull;
         if (bottleneck && p.AvailableKw - p.LoadKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
-        return p.AvailableKw < PlantMaxKw ? PlantLimit.LittleCoal : PlantLimit.None;
+        // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
+        int spare = PlantMaxKw - p.AvailableKw;
+        foreach (var q in _plants) if (q.ReachesCity) spare += q.AvailableKw - q.LoadKw;
+        if (spare < PowerRules.HouseKw || p.AvailableKw >= PlantMaxKw) return PlantLimit.Remainder;
+        return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
     }
 
     void StepPower()

@@ -149,10 +149,13 @@ public partial class Hud : CanvasLayer
         _money.Text = $"{sim.Money:N0} $";
         _moneyGlow = Mathf.Max(0, _moneyGlow - (float)delta * 1.6f);
         _money.AddThemeColorOverride("font_color", UiTheme.Text.Lerp(MoneyBackColor, _moneyGlow));
+        int removals = 0;
+        foreach (var o in sim.Orders) if (o.Type == OrderType.Remove) removals++;
         _stats.Text = $"{sim.IncomePerMinute:N0} $ pro Minute\nRucksack: {sim.Player.Pocket} / {CrewRules.PocketSize} Kohle"
             + (sim.EnergySold > 0 ? $"\nStadt: {Mw(sim.City.SuppliedKw)} von {Mw(sim.City.DemandKw)} MW" : "")
             + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
-            + (sim.Orders.Count > 0 ? $"\nOffene Baupläne: {sim.Orders.Count:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
+            + (sim.Orders.Count - removals is > 0 and var plans ? $"\nOffene Baupläne: {plans:N0}" : "")
+            + (removals > 0 ? $"\nVorgemerkter Abriss: {removals:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
         _tip.Text = Main.Tool == Tool.None ? TipFor(Main.Pointed) : PreviewTip();
         _tip.Visible = _tip.Text != "";
         _tip.Size = _tip.GetCombinedMinimumSize();
@@ -224,6 +227,8 @@ public partial class Hud : CanvasLayer
         PlantLimit.NoCity => ", Kabel führt nicht zur Stadt",
         PlantLimit.NoCoal => ", keine Kohle",
         PlantLimit.LittleCoal => ", zu wenig Kohle",
+        PlantLimit.Starting => ", fährt hoch",
+        PlantLimit.Remainder => ", Rest reicht für kein Stockwerk",
         PlantLimit.CableFull => ", Kabel ist voll",
         PlantLimit.CityFull => ", Stadt braucht nicht mehr",
         _ => "",
@@ -246,7 +251,7 @@ public partial class Hud : CanvasLayer
             if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? $"+{sim.RefundOf(o.Kind):N0} $" : "";
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
             int coal = World.CoalIn(e);
-            return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{coal} Kohle gehen verloren" : "");
+            return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{coal} Kohle {(coal == 1 ? "geht" : "gehen")} verloren" : "");
         }
         if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
         return kind switch
@@ -263,7 +268,7 @@ public partial class Hud : CanvasLayer
     {
         Belt b => Rate(Main.Sim.RateOf(b), Main.Sim.BeltMaxRate),
         Miner m => Rate(Main.Sim.RateOf(m), Main.Sim.MinerRate(m.CoalCells)),
-        Plant p => $"{Mw(p.LoadKw)} von {Mw(Main.Sim.PlantMaxKw)} MW{Reason(p.Limit)}\n{Rate(Main.Sim.RateOf(p), Main.Sim.PlantMaxRate)}\nKohle {p.Coal} / {Plant.CoalCapacity}",
+        Plant p => $"{Mw(p.LoadKw)} von {Mw(Main.Sim.PlantMaxKw)} MW{Reason(p.LimitNow)}\n{Rate(Main.Sim.RateOf(p), Main.Sim.PlantMaxRate)}\nKohle {p.Coal} / {Plant.CoalCapacity}",
         Cable c => $"{Mw(c.LoadKw)} von {Mw(Main.Sim.CableMaxKw)} MW",
         City t => $"{Mw(t.SuppliedKw)} von {Mw(t.DemandKw)} MW\n" + (t.Complete ? "fertig gebaut"
             : t.FullyLit ? $"satt, wächst bis {Mw(City.GoalKw)} MW" : "braucht mehr Strom"),

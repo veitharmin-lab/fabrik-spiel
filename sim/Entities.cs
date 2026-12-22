@@ -29,12 +29,13 @@ public abstract class Entity(EntityKind kind, int x, int y, Dir dir)
 }
 
 /// <summary>
-/// Misst Stücke pro Sekunde aus den Abständen der letzten acht Stücke. Kommt lange nichts mehr, sinkt der Wert auf null.
-/// Reine Anzeige: beeinflusst das Spiel nicht und wird nicht gespeichert.
+/// Misst Stücke pro Sekunde aus den letzten acht Abständen. Kommt lange nichts mehr, sinkt der Wert auf null.
+/// Sind die neuesten Abstände alle kürzer oder alle länger als die davor, zählen nur sie: So stimmt der Wert
+/// nach einem Upgrade schnell, ohne bei ungleichmäßigem Nachschub zu springen. Reine Anzeige.
 /// </summary>
 public struct RateMeter
 {
-    const int Marks = 8;
+    const int Marks = 9;
     [System.Runtime.CompilerServices.InlineArray(Marks)]
     struct Ring { long _first; }
     Ring _ticks;
@@ -42,11 +43,41 @@ public struct RateMeter
 
     internal void Mark(long tick) => _ticks[_count++ % Marks] = tick;
 
+    internal readonly long[]? Save()
+    {
+        int n = Math.Min(_count, Marks);
+        if (n == 0) return null;
+        var all = new long[n];
+        for (int i = 0; i < n; i++) all[i] = _ticks[(_count - n + i) % Marks];
+        return all;
+    }
+    internal void Load(long[]? ticks) { foreach (long t in ticks ?? []) Mark(t); }
+
+    readonly long Gap(int back) => _ticks[(_count - back) % Marks] - _ticks[(_count - back - 1) % Marks]; // 1 = neuester
+
+    /// <summary>So viele der neuesten Abstände gehören zum jetzigen Tempo.</summary>
+    readonly int Current(int gaps)
+    {
+        for (int k = 2; k < gaps; k++)
+        {
+            long lo = long.MaxValue, hi = 0, oldLo = long.MaxValue, oldHi = 0;
+            for (int i = 1; i <= gaps; i++)
+            {
+                long g = Gap(i);
+                if (i <= k) { lo = Math.Min(lo, g); hi = Math.Max(hi, g); }
+                else { oldLo = Math.Min(oldLo, g); oldHi = Math.Max(oldHi, g); }
+            }
+            if (hi * 10 < oldLo * 9 || lo * 9 > oldHi * 10) return k;
+        }
+        return gaps;
+    }
+
     /// <summary>Null, solange noch keine zwei Stücke vorbeikamen.</summary>
     public readonly double? PerSecond(long now)
     {
         int n = Math.Min(_count, Marks);
         if (n < 2) return null;
+        n = Current(n - 1) + 1;
         long gap = 0, last = _ticks[(_count - 1) % Marks], first = _ticks[(_count - n) % Marks];
         for (int i = _count - n + 1; i < _count; i++) gap = Math.Max(gap, _ticks[i % Marks] - _ticks[(i - 1) % Marks]);
         if (now - last > 2 * gap + World.TicksPerSecond) return 0;

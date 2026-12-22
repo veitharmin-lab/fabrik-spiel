@@ -12,9 +12,9 @@ public static class SaveGame
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
         long[]? Income = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
-    internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items);
+    internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
     internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
-    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output);
+    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null);
     internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0);
     internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
     internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir);
@@ -36,8 +36,8 @@ public sealed partial class World
         CoalMined, CoalBurned, EnergySold, (int[])_levels.Clone(),
         string.Concat(_coal.Select(c => c ? '1' : '0')),
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
-            b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray())).ToArray(),
-        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output)).ToArray(),
+            b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray(), b.Meter.Save())).ToArray(),
+        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save())).ToArray(),
         _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
         City.Steps, City.Growth, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
@@ -61,12 +61,14 @@ public sealed partial class World
         {
             var belt = new Belt(b.X, b.Y, b.Dir);
             foreach (var i in b.Items) belt.Slots[belt.Count++] = new BeltItem { Type = i.Type, From = i.From, Pos = i.Pos, Moved = i.Moved, Tick = d.Tick };
+            belt.Meter.Load(b.Rate);
             w.Add(belt);
         }
         foreach (var m in d.Miners)
         {
             var miner = (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir);
             miner.Progress = m.Progress; miner.Output = m.Output;
+            miner.Meter.Load(m.Rate);
             w.Add(miner);
         }
         foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir) { Coal = q.Coal, Fire = q.Fire, Steam = q.Steam, Cold = q.Cold });
