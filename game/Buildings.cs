@@ -58,7 +58,7 @@ public partial class WorldView
         if (load > 0)
         {
             Pic(Atlas.PlantGlow[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o);
-            DrawSmoke(o + dir switch { Dir.East => new Vector2(127, -80), Dir.West => new(65, -80), Dir.South => new(168, -34), _ => new(116, -4) }, load);
+            DrawSmoke(o + dir switch { Dir.East => new Vector2(127, -80), Dir.West => new(65, -80), Dir.South => new(168, -34), _ => new(128, -4) }, load);
         }
         DrawLeads(p.X, p.Y, 3, dir, 0);
     }

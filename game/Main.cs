@@ -27,6 +27,7 @@ public partial class Main : Node2D
     /// </summary>
     public Entity? Pointed => Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
         ? null : _view.Pick(MouseWorld);
+    public Vector2 MouseScreen => _mouse;
     Camera2D _camera = null!;
     double _accumulator;
     Vector2I _lastCell;
@@ -36,6 +37,7 @@ public partial class Main : Node2D
 
     public override void _Ready()
     {
+        System.Globalization.CultureInfo.CurrentCulture = new("de-DE"); // 1.840 $ und 7,5 MW
         // VSync greift nicht auf jedem System, ohne Grenze liefe die Grafikkarte dauerhaft auf Volllast
         float hz = DisplayServer.ScreenGetRefreshRate();
         Engine.MaxFps = hz > 0 ? Mathf.CeilToInt(hz) : 144;
@@ -65,7 +67,7 @@ public partial class Main : Node2D
     void ShowSaveProblem(SaveFile.State state)
     {
         _blocked = true;
-        var ask = new ConfirmationDialog { Title = "Spielstand", CancelButtonText = "Beenden", Exclusive = true, DialogCloseOnEscape = false };
+        var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = "Spielstand", CancelButtonText = "Beenden", Exclusive = true, DialogCloseOnEscape = false };
         (ask.DialogText, ask.OkButtonText) = state switch
         {
             SaveFile.State.OtherWindow => ("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.", "Nochmal versuchen"),

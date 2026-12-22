@@ -107,7 +107,7 @@ public partial class WorldView : Node2D
         foreach (var (text, pos, born) in _popups)
         {
             float t = (_time - born) / 0.8f;
-            _texts.Add(text, pos - new Vector2(8, 10 + 30 * t), 22, new Color(1, 0.9f, 0.4f, 1 - t));
+            _texts.Add(text, pos - new Vector2(8, 10 + 30 * t), 26, new Color(UiTheme.Text, 1 - t));
         }
     }
 
@@ -264,7 +264,7 @@ public partial class WorldView : Node2D
             DrawRect(r, new Color(col, 0.18f));
             DrawRect(r, col, false, 3);
             if (fits && missing > 0) // Platz passt, nur das Geld fehlt
-                _texts.Add($"es fehlen {missing:N0} $", new Vector2(r.Position.X, r.End.Y + 22), 20, new Color(1, 0.9f, 0.4f));
+                _texts.Add($"es fehlen {missing:N0} $", new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
         }
         else if (Main.Tool == Tool.Demolish)
         {
@@ -289,6 +289,6 @@ public partial class Label2D : Node2D
 
     public override void _Draw()
     {
-        foreach (var (text, at, size, color) in _lines) DrawString(ThemeDB.FallbackFont, at, text, HorizontalAlignment.Left, -1, size, color);
+        foreach (var (text, at, size, color) in _lines) DrawString(UiTheme.SemiBold, at, text, HorizontalAlignment.Left, -1, size, color);
     }
 }

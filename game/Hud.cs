@@ -20,22 +20,20 @@ public partial class Hud : CanvasLayer
 
     public override void _Ready()
     {
-        var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = UiTheme.Shared };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
         _root = root;
 
         var info = Panel(root, Control.LayoutPreset.TopLeft);
-        _money = new Label();
-        _money.AddThemeFontSizeOverride("font_size", 34);
-        _money.AddThemeColorOverride("font_color", new Color(1, 0.88f, 0.4f));
+        _money = new Label { ThemeTypeVariation = UiTheme.Money };
         info.AddChild(_money);
         _stats = new Label();
         info.AddChild(_stats);
 
         var ups = Panel(root, Control.LayoutPreset.TopRight);
         _upgradePanel = (Control)ups.GetParent().GetParent();
-        ups.AddChild(new Label { Text = "Upgrades" });
+        ups.AddChild(new Label { Text = "Upgrades", ThemeTypeVariation = UiTheme.Title });
         for (int i = 0; i < _upgrades.Length; i++)
         {
             var u = (Upgrade)i;
@@ -51,17 +49,23 @@ public partial class Hud : CanvasLayer
         _newGame = MakeButton(new Vector2(170, 34));
         _newGame.Pressed += OnNewGame;
         Panel(root, Control.LayoutPreset.BottomLeft).AddChild(_newGame);
-        _tip = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _tip.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
+        _tip = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Tip };
         root.AddChild(_tip);
 
         var bottom = Panel(root, Control.LayoutPreset.CenterBottom);
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         bottom.AddChild(row);
-        foreach (var (tool, text) in new[] { (Tool.Belt, "[1] Förderband"), (Tool.Miner, "[2] Mine"), (Tool.Plant, "[3] Kraftwerk"), (Tool.Cable, "[4] Kabel"), (Tool.Demolish, "[X] Abriss") })
+        foreach (var (tool, text, icon) in new[]
         {
-            var b = MakeButton(new Vector2(170, 60));
+            (Tool.Belt, "[1] Förderband", "symbol_band"), (Tool.Miner, "[2] Mine", "symbol_mine"), (Tool.Plant, "[3] Kraftwerk", "symbol_kraftwerk"),
+            (Tool.Cable, "[4] Kabel", "symbol_kabel"), (Tool.Demolish, "[X] Abriss", "zeichen_abreissen"),
+        })
+        {
+            var b = MakeButton(new Vector2(200, 100));
             b.ToggleMode = true;
+            b.ThemeTypeVariation = UiTheme.ToolButton;
+            b.Icon = UiTheme.Picture(icon, 34, 42); // gleiche Fläche, damit die Schrift überall gleich beginnt
+            b.Alignment = HorizontalAlignment.Left;
             b.Pressed += () => Main.Select(tool);
             _tools.Add((b, tool, text));
             row.AddChild(b);
@@ -69,7 +73,7 @@ public partial class Hud : CanvasLayer
         bottom.AddChild(new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
-            Text = "WASD laufen   |   Q weglegen   |   R drehen   |   F Bots schicken   |   Rechtsklick abreißen   |   Mausrad Zoom   |   M Stadt   |   Leertaste Pause",
+            Text = "WASD laufen  |  Q weglegen  |  R drehen  |  F Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  M Stadt  |  Leertaste Pause",
         });
     }
 
@@ -94,7 +98,7 @@ public partial class Hud : CanvasLayer
         };
         if (preset is Control.LayoutPreset.CenterBottom or Control.LayoutPreset.BottomLeft) panel.GrowVertical = Control.GrowDirection.Begin;
         var margin = new MarginContainer();
-        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 10);
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 2);
         panel.AddChild(margin);
         var box = new VBoxContainer();
         margin.AddChild(box);
@@ -112,7 +116,8 @@ public partial class Hud : CanvasLayer
             + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
             + (sim.Orders.Count > 0 ? $"\nOffene Baupläne: {sim.Orders.Count:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
         _tip.Text = TipFor(Main.Tool == Tool.None ? Main.Pointed : null);
-        _tip.Position = GetViewport().GetMousePosition() + new Vector2(20, 16);
+        _tip.Visible = _tip.Text != "";
+        _tip.Position = Main.MouseScreen + new Vector2(20, 16);
         if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
         _newGame.Text = _newGameArmed != 0 ? "Wirklich? Nochmal" : "Neues Spiel";
 

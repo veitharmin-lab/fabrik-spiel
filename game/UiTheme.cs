@@ -1,0 +1,114 @@
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>
+/// Aussehen der Oberfläche im Material „Stahl“, ein gemeinsames Theme für alles. Farben und Regeln stehen in ui/ui-material.md.
+/// </summary>
+public static class UiTheme
+{
+    const string Folder = "res://game/ui/";
+    const int Scale = 2; // ein Bildpixel = 2 x 2 Einheiten, wie in der Welt
+    /// <summary>Namen für Sonderformen, zu setzen als ThemeTypeVariation.</summary>
+    public const string ToolButton = "Werkzeug", Title = "Titel", Money = "Geld", Tip = "Hinweis";
+
+    public static readonly Color Surface = new("262d35"), Text = new("e2dfd2"), Muted = new("b0b5b1");
+    static readonly Color Bright = new("f4f1e6"), Off = new("949b9b");
+    public static readonly Font Medium = LoadFont("Barlow-Medium.ttf"), SemiBold = LoadFont("Barlow-SemiBold.ttf");
+    public static readonly Theme Shared = Build();
+
+    static Theme Build()
+    {
+        var t = new Theme { DefaultFont = Medium, DefaultFontSize = 18 };
+        t.SetColor("font_color", "Label", Muted);
+        t.SetStylebox("panel", "PanelContainer", Frame());
+
+        t.SetStylebox("normal", "Button", Key("knopf"));
+        t.SetStylebox("hover", "Button", Key("knopf_maus"));
+        t.SetStylebox("pressed", "Button", Key("knopf_gedrueckt"));
+        t.SetStylebox("hover_pressed", "Button", Key("knopf_gedrueckt"));
+        t.SetStylebox("disabled", "Button", Key("knopf_aus"));
+        t.SetStylebox("focus", "Button", new StyleBoxEmpty());
+        t.SetFont("font", "Button", SemiBold);
+        t.SetConstant("h_separation", "Button", 10);
+        t.SetColor("font_color", "Button", Text);
+        foreach (var state in new[] { "hover", "pressed", "hover_pressed", "focus" }) t.SetColor($"font_{state}_color", "Button", Bright);
+        t.SetColor("font_disabled_color", "Button", Off);
+
+        t.SetTypeVariation(ToolButton, "Button"); // das Werkzeug in der Hand bleibt hell umrandet
+        t.SetStylebox("pressed", ToolButton, Key("knopf_gewaehlt"));
+        t.SetStylebox("hover_pressed", ToolButton, Key("knopf_gewaehlt"));
+
+        Label(Title, 24);
+        Label(Money, 34);
+        Label(Tip, 18);
+        t.SetStylebox("normal", Tip, new StyleBoxFlat { BgColor = Surface, ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 5, ContentMarginBottom = 6 });
+        void Label(string name, int size)
+        {
+            t.SetTypeVariation(name, "Label");
+            t.SetFont("font", name, SemiBold);
+            t.SetFontSize("font_size", name, size);
+            t.SetColor("font_color", name, Text);
+        }
+
+        // Dialogfenster: Der Rahmen reicht über das Fenster hinaus und trägt oben den Titel
+        var window = Frame();
+        (window.ExpandMarginLeft, window.ExpandMarginTop, window.ExpandMarginRight, window.ExpandMarginBottom) = (16, 52, 16, 20);
+        t.SetStylebox("embedded_border", "Window", window);
+        t.SetStylebox("embedded_unfocused_border", "Window", window);
+        t.SetFont("title_font", "Window", SemiBold);
+        t.SetFontSize("title_font_size", "Window", 24);
+        t.SetColor("title_color", "Window", Text);
+        t.SetConstant("title_height", "Window", 40);
+        t.SetConstant("close_h_offset", "Window", 24);
+        t.SetConstant("close_v_offset", "Window", 32);
+        t.SetIcon("close", "Window", Picture("zeichen_schliessen"));
+        t.SetIcon("close_pressed", "Window", Picture("zeichen_schliessen"));
+        t.SetStylebox("panel", "AcceptDialog", new StyleBoxFlat { BgColor = Surface, ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6 });
+        return t;
+    }
+
+    /// <summary>Die untersten 2 Zeilen des Rahmenbilds sind Schatten, innen bleibt der Abstand gleich.</summary>
+    static StyleBoxTexture Frame() => Box("rahmen_stahl", 8, 10);
+
+    static StyleBoxTexture Key(string name)
+    {
+        var box = Box(name, 5, 5);
+        (box.ContentMarginLeft, box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (14, 14, 6, 10); // unten sitzt die Kante des Knopfs
+        return box;
+    }
+
+    static StyleBoxTexture Box(string name, int margin, int bottom) => new()
+    {
+        Texture = Picture(name),
+        TextureMarginLeft = margin * Scale, TextureMarginTop = margin * Scale, TextureMarginRight = margin * Scale, TextureMarginBottom = bottom * Scale,
+    };
+
+    /// <summary>
+    /// Bild in doppelter Größe. Godot vergrößert Ränder nicht mit, und schon vergrößert bleiben die Pixel auch
+    /// scharf, wenn das Fenster krumm skaliert. Mit Breite und Höhe wird es mittig auf eine Fläche gesetzt.
+    /// </summary>
+    public static ImageTexture Picture(string name, int width = 0, int height = 0)
+    {
+        var img = new Image();
+        var err = img.LoadPngFromBuffer(FileAccess.GetFileAsBytes($"{Folder}{name}.png")); // ohne Import durch den Editor, wie beim Atlas
+        if (err != Error.Ok) throw new System.InvalidOperationException($"{name}.png lässt sich nicht laden: {err}");
+        img.Convert(Image.Format.Rgba8);
+        if (width > 0)
+        {
+            var area = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+            area.BlitRect(img, new Rect2I(Vector2I.Zero, img.GetSize()), (new Vector2I(width, height) - img.GetSize()) / 2);
+            img = area;
+        }
+        img.Resize(img.GetWidth() * Scale, img.GetHeight() * Scale, Image.Interpolation.Nearest);
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    /// <summary>Alle Ziffern gleich breit, sonst zappelt das Geld.</summary>
+    static FontVariation LoadFont(string file) => new()
+    {
+        BaseFont = new FontFile { Data = FileAccess.GetFileAsBytes(Folder + file) },
+        SpacingSpace = 2, // Barlows Leerzeichen ist sehr schmal
+        OpentypeFeatures = new Godot.Collections.Dictionary { [TextServerManager.GetPrimaryInterface().NameToTag("tnum")] = 1 },
+    };
+}

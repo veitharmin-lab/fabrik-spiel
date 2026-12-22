@@ -48,7 +48,7 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 ### Kraftwerk (3 × 3)
 - `kraftwerk_{Richtung}` und `_schatten`. Darüber je nach Zustand `kraftwerk_{Richtung}_vorrat_{1-4}` (Kohle im Bunker) und `kraftwerk_{Richtung}_glut_{1-3}` (Feuer nach Last). Bei null nichts darüberlegen.
 - Kohle kommt an den drei gespreizten Backen herein, Strom geht an den drei hellen Isolatoren hinaus. Das entspricht `Dir.Opposite()` und `Dir`.
-- `rauch_{0-5}`: steigt auf und wird größer. Nur bei Last, mehr Last heißt dichtere Folge. Mündung des Schornsteins in Einheiten ab Ursprung: E 127, -80. W 65, -80. S 168, -34. N 116, -4.
+- `rauch_{0-5}`: steigt auf und wird größer. Nur bei Last, mehr Last heißt dichtere Folge. Mündung des Schornsteins in Einheiten ab Ursprung: E 127, -80. W 65, -80. S 168, -34. N 128, -4 (bis 22.12., 21:10 Uhr: 116, -4).
 - `anschluss_{Richtung}`: kurze Leitung vom Isolator zum Kabel. Ursprung ist das Randfeld des Gebäudes. Nur zeichnen, wenn dort ein Kabel liegt, und nach dem Gebäude. Gilt auch für die Stadt.
 
 ### Kabel
@@ -102,6 +102,7 @@ Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und 
 | Gerüst der Mine | `#a4834c` |
 | Turbinendach | `#587080` |
 | Kohle | `#262a33` |
+| Bandgummi | `#51555b`, heller als die Kohle, damit sie sich abhebt |
 | Kabel | `#a66a47` |
 | Kupferteile | `#99694f` |
 | Fenster mit Licht, ohne Licht | `#f0c878`, `#2f3b4a` |

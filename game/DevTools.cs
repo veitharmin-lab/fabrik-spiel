@@ -29,6 +29,9 @@ public partial class DevTools : Node
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
             if (a == "--at-city") Main.ToggleCityView();
+            if (a.StartsWith("--money=")) Sim.Money = long.Parse(a["--money=".Length..]);
+            if (a.StartsWith("--tool=")) Main.Select(Enum.Parse<Tool>(a["--tool=".Length..]));
+            if (a.StartsWith("--mouse=")) { var at = a["--mouse=".Length..].Split('x'); await Frames(3); Move(new Vector2(int.Parse(at[0]), int.Parse(at[1]))); GetWindow().MousePassthrough = true; }
             if (a is "--playtest" or "--playtest=fabrik") play = factory = true;
             if (a is "--playtest" or "--playtest=team") play = team = true;
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
