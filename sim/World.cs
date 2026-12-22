@@ -32,7 +32,7 @@ public sealed partial class World
     readonly List<Cable> _cables = new();
     readonly List<Belt> _order = new();
     readonly int[] _levels = new int[UpgradeCount];
-    readonly long[] _income = new long[10]; // Einnahmen der letzten 10 Sekunden
+    readonly long[] _income = new long[11]; // je Sekunde, in Energie zum Festpreis: 10 volle und die laufende
     bool _dirty = true;
 
     public IReadOnlyList<Belt> Belts => _belts;
@@ -100,7 +100,9 @@ public sealed partial class World
         _ => (x, y - 1),
     };
 
-    public long IncomePerMinute => _income.Sum() * 6;
+    /// <summary>Hochgerechnet aus den letzten 10 vollen Sekunden, die angefangene zählt noch nicht mit.</summary>
+    public long IncomePerMinute => (long)Math.Round((_income.Sum() - _income[IncomeSlot]) * 6.0 / PowerRules.EnergyPerDollar);
+    long IncomeSlot => Tick / TicksPerSecond % _income.Length;
 
     // ---- Preise und Upgrades ----
 
@@ -148,7 +150,10 @@ public sealed partial class World
         return true;
     }
 
-    public bool CanPlace(EntityKind k, int x, int y)
+    public bool CanPlace(EntityKind k, int x, int y) => Fits(k, x, y) && Money >= CostOf(k);
+
+    /// <summary>Ist der Platz geeignet? Das Geld spielt hier keine Rolle.</summary>
+    public bool Fits(EntityKind k, int x, int y)
     {
         if (k is EntityKind.Hub or EntityKind.City) return false;
         int size = SizeOf(k), coal = 0;
@@ -165,7 +170,7 @@ public sealed partial class World
                 if (!free) return false;
                 if (HasCoal(cx, cy)) coal++;
             }
-        return (k != EntityKind.Miner || coal > 0) && Money >= CostOf(k);
+        return k != EntityKind.Miner || coal > 0;
     }
 
     public bool TryPlace(EntityKind k, int x, int y, Dir dir)
@@ -247,7 +252,6 @@ public sealed partial class World
     {
         Money += value;
         Earned += value;
-        _income[Tick / TicksPerSecond % _income.Length] += value;
     }
 
     // ---- Ablauf ----
@@ -256,7 +260,7 @@ public sealed partial class World
     {
         if (_dirty) Rebuild();
         Tick++;
-        if (Tick % TicksPerSecond == 0) _income[Tick / TicksPerSecond % _income.Length] = 0;
+        if (Tick % TicksPerSecond == 0) _income[IncomeSlot] = 0;
         int speed = BeltSpeed;
         foreach (var b in _order) b.Step(this, speed);
         foreach (var m in _miners) m.Step(this);

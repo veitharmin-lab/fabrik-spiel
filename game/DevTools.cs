@@ -134,6 +134,11 @@ public partial class DevTools : Node
         await Press(Key.Key4); await Click(Screen(sx, cy)); await Press(Key.Q); await Wait(0.3);
         Check("Kabel geflickt, Stadt ist wieder hell", Sim.City.FullyLit);
 
+        await Press(Key.Key3); await Click(Screen(hx - 3, row - 3), MouseButton.Right);
+        Check("Rechtsklick mit Bauteil legt nur weg", Main.Tool == Tool.None && Sim.At(hx - 3, row - 3) is Plant);
+
+        await PlaytestBehindBar();
+
         await Press(Key.Space);
         long tick = Sim.Tick; await Wait(0.3);
         Check("Pause hält an", Sim.Tick == tick);
@@ -150,6 +155,20 @@ public partial class DevTools : Node
         if (!there()) throw new Exception($"Figur kommt mit {k} nicht weiter: {Sim.Player.X:F1}, {Sim.Player.Y:F1}");
     }
 
+    /// <summary>Band über die untere Leiste ziehen und dort loslassen.</summary>
+    async Task PlaytestBehindBar()
+    {
+        var bar = FindButton("Förderband").GetGlobalRect().GetCenter();
+        var from = bar - new Vector2(0, 260);
+        int before = Sim.Belts.Count + Sim.Orders.Count;
+        await Press(Key.Key1);
+        Move(from); Mouse(from, MouseButton.Left, true); await Frames(2);
+        Move(bar); await Frames(3); Mouse(bar, MouseButton.Left, false); await Frames(2);
+        Move(from + new Vector2(200, 0)); await Frames(3);
+        Check($"Hinter der Leiste wird nichts gebaut ({Sim.Belts.Count + Sim.Orders.Count - before} statt 1)", Sim.Belts.Count + Sim.Orders.Count - before <= 1);
+        await Press(Key.Q);
+    }
+
     async Task Drag(Vector2I from, Vector2I to)
     {
         Move(Screen(from.X, from.Y)); Mouse(Screen(from.X, from.Y), MouseButton.Left, true); await Frames(2);
@@ -164,13 +183,21 @@ public partial class DevTools : Node
         SaveFile.FilePath = System.IO.Path.Combine(dir, "spielstand.json");
         try
         {
-            Check("Ohne Datei beginnt ein neues Spiel", SaveFile.Load() == null);
+            Check("Ohne Datei beginnt ein neues Spiel", SaveFile.Open().State == SaveFile.State.None);
             bool ok = SaveFile.Write(Sim) && SaveFile.Write(Sim);
-            Check("Gespeichert und gleich wieder geladen", ok && SaveFile.Load() is { } w && SaveGame.Write(w) == SaveGame.Write(Sim));
+            string saved = SaveGame.Write(Sim);
+            Check("Gespeichert und gleich wieder geladen", ok && SaveFile.Open().World is { } w && SaveGame.Write(w) == saved);
+            using (new System.IO.FileStream(SaveFile.FilePath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None))
+                Check("Gesperrte Datei wird erkannt und nicht ersetzt", SaveFile.Open().State == SaveFile.State.Busy);
+            Check("Danach ist alles noch da", System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
+            SaveFile.Unlock();
+            using (new System.IO.FileStream(SaveFile.FilePath + ".offen", System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+                Check("Zweites Fenster darf weder laden noch speichern", SaveFile.Open().State == SaveFile.State.OtherWindow && !SaveFile.Write(Sim));
             System.IO.File.WriteAllText(SaveFile.FilePath, "{ kaputt");
-            Check("Kaputte Datei wird beiseitegelegt", SaveFile.Load() == null && System.IO.Directory.GetFiles(dir, "*defekt*").Length == 1);
+            Check("Kaputte Datei wird gemeldet und bleibt liegen", SaveFile.Open().State == SaveFile.State.Unreadable && System.IO.File.ReadAllText(SaveFile.FilePath) == "{ kaputt");
+            Check("Beiseitelegen", SaveFile.SetAside("defekt") && System.IO.Directory.GetFiles(dir, "*defekt*").Length == 1);
         }
-        finally { SaveFile.FilePath = real; System.IO.Directory.Delete(dir, true); }
+        finally { SaveFile.Unlock(); SaveFile.FilePath = real; System.IO.Directory.Delete(dir, true); }
     }
 
     /// <summary>Warten, bis alle Baupläne umgesetzt sind.</summary>

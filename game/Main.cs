@@ -21,8 +21,12 @@ public partial class Main : Node2D
     Vector2 _mouse;
 
     WorldView _view = null!;
-    /// <summary>Was gerade unter dem Mauszeiger liegt.</summary>
-    public Entity? Pointed => _view.Pick(MouseWorld);
+    /// <summary>
+    /// Was gerade unter dem Mauszeiger liegt. Kohle, die man abbauen könnte, geht vor, auch wenn ein
+    /// hohes Gebäude davor sie halb verdeckt.
+    /// </summary>
+    public Entity? Pointed => Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
+        ? null : _view.Pick(MouseWorld);
     Camera2D _camera = null!;
     double _accumulator;
     Vector2I _lastCell;
@@ -36,13 +40,16 @@ public partial class Main : Node2D
         float hz = DisplayServer.ScreenGetRefreshRate();
         Engine.MaxFps = hz > 0 ? Mathf.CeilToInt(hz) : 144;
         bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen den Spielstand nie an
-        Sim = (testing ? null : SaveFile.Load()) ?? NewWorld();
-        _saving = !testing;
+        var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
+        Sim = start.World ?? NewWorld();
+        _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
         _view = new WorldView { Main = this };
         AddChild(_view);
         _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(0.7f, 0.7f) };
         AddChild(_camera);
-        AddChild(new Hud { Main = this });
+        _hud = new Hud { Main = this };
+        AddChild(_hud);
+        if (!testing && !_saving) ShowSaveProblem(start.State);
         if (testing) AddChild(new DevTools { Main = this });
     }
 
@@ -51,6 +58,29 @@ public partial class Main : Node2D
     const double SaveEvery = 30; // Sekunden
     bool _saving;
     double _sinceSave;
+    Hud _hud = null!;
+    /// <summary>Solange ein Problem mit dem Spielstand offen ist, läuft nichts und es wird nichts gespeichert.</summary>
+    bool _blocked;
+
+    void ShowSaveProblem(SaveFile.State state)
+    {
+        _blocked = true;
+        var ask = new ConfirmationDialog { Title = "Spielstand", CancelButtonText = "Beenden", Exclusive = true, DialogCloseOnEscape = false };
+        (ask.DialogText, ask.OkButtonText) = state switch
+        {
+            SaveFile.State.OtherWindow => ("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.", "Nochmal versuchen"),
+            SaveFile.State.Busy => ("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert.", "Nochmal versuchen"),
+            _ => ("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.", "Neues Spiel anfangen"),
+        };
+        ask.Confirmed += () =>
+        {
+            if (state == SaveFile.State.Unreadable) SaveFile.SetAside("defekt"); // geht das nicht, kommt die Frage noch einmal
+            GetTree().ReloadCurrentScene();
+        };
+        ask.Canceled += () => GetTree().Quit();
+        AddChild(ask);
+        ask.PopupCentered();
+    }
 
     public void Save(bool show = false)
     {
@@ -65,7 +95,7 @@ public partial class Main : Node2D
     {
         if (!_saving) return;
         Save();
-        SaveFile.SetAside("alt");
+        if (!SaveFile.SetAside("alt")) { _view.Popup("alter Spielstand ist gesperrt", MouseWorld); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }
@@ -87,7 +117,7 @@ public partial class Main : Node2D
         Sim.Player.MineTarget = _mining && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
 
         const double step = 1.0 / World.TicksPerSecond;
-        if (!Paused)
+        if (!Paused && !_blocked)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
             while (_accumulator >= step) { Sim.Step(); _accumulator -= step; }
@@ -98,8 +128,11 @@ public partial class Main : Node2D
         MoveCamera(Vector2.Zero);
 
         Hover = WorldView.ToCell(MouseWorld);
-        if (_building) DragBuild();
-        if (_removing) RemoveAtMouse();
+        if (!_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut
+        {
+            if (_building) DragBuild();
+            if (_removing) RemoveAtMouse();
+        }
         _view.QueueRedraw();
     }
 
@@ -133,10 +166,17 @@ public partial class Main : Node2D
     public override void _Input(InputEvent ev)
     {
         if (ev is InputEventMouse m) _mouse = m.Position;
+        // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
+        if (ev is InputEventMouseButton { Pressed: false } up)
+        {
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); }
+            if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
+        }
     }
 
     public override void _UnhandledInput(InputEvent ev)
     {
+        if (_blocked) return;
         switch (ev)
         {
             case InputEventMouseMotion mm when (mm.ButtonMask & MouseButtonMask.Middle) != 0:
@@ -158,13 +198,14 @@ public partial class Main : Node2D
         {
             case MouseButton.WheelUp when mb.Pressed: ZoomBy(1.1f); break;
             case MouseButton.WheelDown when mb.Pressed: ZoomBy(1 / 1.1f); break;
-            case MouseButton.Right: SetRemoving(mb.Pressed); break;
-            case MouseButton.Left when !mb.Pressed: _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); break;
-            case MouseButton.Left:
+            case MouseButton.Right when mb.Pressed: // mit etwas in der Hand nur weglegen
+                if (Tool != Tool.None) Select(Tool.None); else SetRemoving(true);
+                break;
+            case MouseButton.Left when mb.Pressed:
                 if (Tool == Tool.Demolish) SetRemoving(true);
                 else if (Tool == Tool.None)
                 {
-                    if (_view.Pick(MouseWorld) is { Kind: EntityKind.Plant or EntityKind.Hub } e) { Use(e); break; }
+                    if (Pointed is { Kind: EntityKind.Plant or EntityKind.Hub } e) { Use(e); break; }
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
                     if (!Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);

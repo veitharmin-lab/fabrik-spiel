@@ -33,7 +33,7 @@ static class PowerTests
             Check("Kabel zeigt Richtung und Menge", c.State == CableState.Flowing && c.FlowTo(Dir.East) == 3000 && c.FlowTo(Dir.West) == -3000 && c.LoadKw == 3000);
             long money = w.Money;
             Steps(w, 20 * 60 * 5);
-            Check("Energie geht nicht verloren", w.EnergySold == 20L * PowerRules.CoalEnergy - p.Fire && p.Fire == 0 && p.Coal == 0, $"{w.EnergySold}");
+            Check("Energie geht nicht verloren", w.EnergySold == 20L * PowerRules.CoalEnergy - p.Fire && p.Fire < PowerRules.HouseKw && p.Coal == 0, $"{w.EnergySold}");
             Check("Ein Stück Kohle bringt 4 $", w.Money - money is 79 or 80, $"{w.Money - money}");
             Check("Danach ist es wieder dunkel", w.City.SuppliedKw == 0 && c.State == CableState.Dead);
         }
@@ -44,7 +44,7 @@ static class PowerTests
             Check("Versorgte Stadt wächst", w.City.Steps is >= 6 and <= 8, $"{w.City.Steps}");
             for (int i = 0; i < 600; i++) { Fuel(w); Steps(w, 20); }
             int lit = Enumerable.Range(0, City.LotCount).Count(w.City.IsLit), built = Enumerable.Range(0, City.LotCount).Count(l => w.City.Floors(l) > 0);
-            Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Steps == 11 && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
+            Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Steps == 11 && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built && Enumerable.Range(0, City.LotCount).Sum(w.City.LitFloors) == 10, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
             w.TryPlace(EntityKind.Plant, p.X, p.Y + 4, Dir.East);
             for (int y = p.Y + 4; y > p.Y + 1; y--) w.TryPlace(EntityKind.Cable, p.X + 3, y, Dir.East);
             for (int i = 0; i < 60; i++) { Fuel(w); Steps(w, 20); }
@@ -89,6 +89,72 @@ static class PowerTests
             int dark = 0;
             for (int t = 0; t < 20 * 120; t++) { if (t % 80 == 0) p.Coal++; w.Step(); if (t > 400 && w.City.SuppliedKw == 0) dark++; }
             Check("Halber Nachschub flackert nicht auf null", dark == 0, $"{dark} dunkle Ticks");
+        }
+        {   // Volles Kabel ohne Mangel ist keine Überlast
+            var w = New();
+            w.City.SetSteps(20);
+            int y = w.City.Y + 2, x = w.City.X - 1;
+            Line(w, 9, 2);
+            w.TryPlace(EntityKind.Plant, x - 3, y - 3, Dir.South);
+            Fuel(w); w.Step();
+            var last = w.CableAt(x, y)!;
+            Check("20 von 20 MW bei heller Stadt ist keine Überlast", last.LoadKw == 20_000 && w.City.FullyLit && last.State == CableState.Flowing, $"{last.LoadKw} {last.State}");
+            w.City.SetSteps(25); w.Step();
+            Check("Fehlt nur Kraftwerksleistung, ist das Kabel nicht schuld", last.LoadKw == 20_000 && last.State == CableState.Flowing);
+            w.TryPlace(EntityKind.Plant, x - 6, y - 3, Dir.South); Fuel(w); w.Step();
+            Check("Hält das Kabel Strom zurück, ist es überlastet", last.State == CableState.Strained);
+        }
+        foreach (Dir d in Enum.GetValues<Dir>())
+        {   // Kraftwerk direkt an der Stadt
+            var w = New();
+            var c = w.City;
+            var (x, y) = d switch { Dir.East => (c.X - 3, c.Y + 2), Dir.West => (c.X + 7, c.Y + 2), Dir.South => (c.X + 2, c.Y - 3), _ => (c.X + 2, c.Y + 7) };
+            w.TryPlace(EntityKind.Plant, x, y, d); Fuel(w); w.Step();
+            Check($"Kraftwerk direkt an der Stadt liefert ({d})", c.FullyLit && w.Plants[0].LoadKw == 3000);
+            w.Remove(x, y); w.TryPlace(EntityKind.Plant, x, y, d.Next()); Fuel(w); w.Step();
+            Check($"Mit der Seite zur Stadt liefert es nicht ({d})", c.SuppliedKw == 0);
+        }
+        foreach (int rate in new[] { 54, 60, 75, 107, 160 })
+        {   // Knapper Nachschub: Licht ruhig, Geld und Licht passen zusammen
+            var w = New();
+            w.City.SetSteps(10);
+            var p = Line(w, 6);
+            int changes = 0, last = -1; bool match = true; long sold = 0;
+            for (int t = 0; t < 20 * 600; t++)
+            {
+                if (t % rate == 0 && p.Coal < Plant.CoalCapacity) p.Coal++;
+                w.Step();
+                match &= w.EnergySold - sold == 1000L * Enumerable.Range(0, City.LotCount).Sum(w.City.LitFloors);
+                sold = w.EnergySold;
+                if (t > 20 * 120 && last != w.City.SuppliedKw) changes++;
+                last = w.City.SuppliedKw;
+            }
+            Check($"Ein Stück Kohle alle {rate / 20.0:0.0} s: Licht bleibt ruhig", changes <= 16, $"{changes} Wechsel in 8 Minuten, zuletzt {last / 1000} MW");
+            Check("Geld kommt nur für Stockwerke mit Licht", match);
+        }
+        {   // Anzeige der Einnahmen
+            var w = New();
+            w.City.SetSteps(11);
+            Line(w, 6);
+            var seen = new HashSet<long>();
+            for (int t = 0; t < 20 * 60; t++) { Fuel(w); w.Step(); if (t > 20 * 15) seen.Add(w.IncomePerMinute); }
+            Check("Gleichmäßige Einnahmen stehen ruhig", seen.SetEquals(new long[] { 120 }), string.Join(" ", seen));
+            Check("Nach dem Laden stehen sie sofort da", SaveGame.Read(SaveGame.Write(w)).IncomePerMinute == 120);
+        }
+        {   // Zu wenig Geld ist etwas anderes als ein belegter Platz
+            var w = New(5);
+            int x = (int)w.Player.X - 1, y = (int)w.Player.Y + 2;
+            Check("Fehlendes Geld wird genannt", w.FitsPlan(EntityKind.Plant, x, y) && !w.CanPlan(EntityKind.Plant, x, y) && w.MissingFor(EntityKind.Plant, x, y) == 45);
+            Check("Belegter Platz passt nicht", !w.FitsPlan(EntityKind.Plant, w.Hub.X, w.Hub.Y));
+        }
+        {   // Spielstände der ersten Fassung haben die neuen Felder nicht
+            var w = new World(64, 40, 7);
+            Starter.Build(w); Steps(w, 600);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject();
+            node.Remove("Income");
+            foreach (var q in node["Plants"]!.AsArray()) q!.AsObject().Remove("Steam");
+            var old = SaveGame.Read(node.ToJsonString()); Steps(old, 200);
+            Check("Alter Spielstand lädt und läuft weiter", old.Money > w.Money && old.City.FullyLit);
         }
         {   // Von Hand schaufeln
             var w = New();

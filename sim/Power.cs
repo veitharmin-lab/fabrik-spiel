@@ -18,10 +18,12 @@ public static class PowerRules
 public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y, dir)
 {
     public const int CoalCapacity = 24;
-    const int FullSteam = 4;
+    public const int FullSteam = 10;
     public int Coal { get; internal set; }
     /// <summary>Energie, die gerade im Ofen brennt.</summary>
     public int Fire { get; internal set; }
+    /// <summary>Dampfdruck von 1 bis FullSteam, 0 = kalt.</summary>
+    public int Steam { get; internal set; }
     /// <summary>So viel könnte es gerade liefern.</summary>
     public int AvailableKw { get; internal set; }
     /// <summary>So viel nimmt das Netz wirklich ab.</summary>
@@ -36,13 +38,21 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
 
     /// <summary>
     /// Mit wenig Vorrat sinkt der Dampfdruck, statt dass das Licht flackert: Knapper Nachschub
-    /// pendelt sich bei einer kleineren Leistung ein.
+    /// pendelt sich bei einer kleineren Leistung ein. Der Druck steigt erst wieder, wenn sich
+    /// ein Polster angesammelt hat, sonst ginge es bei jedem Stück Kohle auf und ab.
     /// </summary>
     internal bool Stoke(World w)
     {
-        if (Fire < w.PlantMaxKw && Coal > 0) { Coal--; Fire += PowerRules.CoalEnergy; w.CoalBurned++; }
+        if (Fire < w.PlantMaxKw && Coal > 0)
+        {
+            Coal--; Fire += PowerRules.CoalEnergy; w.CoalBurned++;
+            if (Steam > 2 * Coal + 2) Steam--;
+            else if (Steam is > 0 and < FullSteam && Coal >= Steam / 2 + 4) Steam++;
+        }
+        if (Fire < PowerRules.HouseKw) Steam = 0; // Rest reicht für kein Licht mehr
+        else if (Steam == 0) Steam = Math.Min(FullSteam, 2 * Coal + 2); // frisch angeheizt
         int before = AvailableKw;
-        AvailableKw = Math.Min(Fire, w.PlantMaxKw / FullSteam * Math.Min(Coal + 1, FullSteam));
+        AvailableKw = Math.Min(Fire, w.PlantMaxKw * Steam / FullSteam);
         return AvailableKw != before;
     }
 }
@@ -52,7 +62,7 @@ public enum CableState : byte
     Dead,     // hängt an keinem laufenden Kraftwerk
     Idle,     // unter Spannung, aber niemand nimmt hier Strom ab
     Flowing,
-    Strained, // an der Grenze, mehr geht nicht durch
+    Strained, // voll, und deshalb fehlt in der Stadt Strom
 }
 
 public sealed class Cable(int x, int y) : Entity(EntityKind.Cable, x, y, Dir.East)
@@ -72,7 +82,7 @@ public sealed class Cable(int x, int y) : Entity(EntityKind.Cable, x, y, Dir.Eas
 
 /// <summary>
 /// Stadt auf festem Grundstück. Sie wächst Stockwerk für Stockwerk, solange alle Lichter an sind.
-/// Fehlt Strom, werden ganze Häuser dunkel und das Wachstum hält an.
+/// Fehlt Strom, wird es Stockwerk für Stockwerk dunkel und das Wachstum hält an.
 /// </summary>
 public sealed class City : Entity
 {
@@ -83,7 +93,7 @@ public sealed class City : Entity
     readonly int[] _sequence = new int[MaxSteps]; // welches Grundstück bei welchem Schritt wächst
     readonly int[] _priority;                     // Reihenfolge, in der das Licht bleibt
     readonly int[] _floors = new int[LotCount];
-    readonly bool[] _lit = new bool[LotCount];
+    readonly int[] _lit = new int[LotCount];
 
     public int Steps { get; private set; }
     public int Growth { get; internal set; }
@@ -109,7 +119,9 @@ public sealed class City : Entity
     }
 
     public int Floors(int lot) => _floors[lot];
-    public bool IsLit(int lot) => _lit[lot];
+    /// <summary>So viele Stockwerke haben Licht, von unten gezählt.</summary>
+    public int LitFloors(int lot) => _lit[lot];
+    public bool IsLit(int lot) => _lit[lot] > 0 && _lit[lot] == _floors[lot];
 
     /// <summary>Kabel schließen an den drei mittleren Feldern jeder Seite an.</summary>
     public bool IsSocket(int x, int y, Dir side)
@@ -127,13 +139,8 @@ public sealed class City : Entity
 
     internal void UpdateLights()
     {
-        int left = SuppliedKw;
-        foreach (int lot in _priority)
-        {
-            int need = _floors[lot] * PowerRules.HouseKw;
-            _lit[lot] = need > 0 && need <= left;
-            if (_lit[lot]) left -= need;
-        }
+        int left = SuppliedKw / PowerRules.HouseKw;
+        foreach (int lot in _priority) left -= _lit[lot] = Math.Min(left, _floors[lot]);
     }
 
     /// <summary>Gibt true zurück, wenn ein Stockwerk dazukam.</summary>
@@ -169,6 +176,7 @@ public sealed partial class World
     // Knoten: erst alle Kabel, dann alle Kraftwerke, zuletzt die Stadt
     List<Edge>[] _net = [];
     bool _gridDirty = true;
+    int _solvedDemand = -1;
 
     /// <summary>Ist das Kabel auf dieser Seite mit einem Kabel, Kraftwerk oder der Stadt verbunden?</summary>
     public bool Links(int x, int y, Dir d)
@@ -179,6 +187,19 @@ public sealed partial class World
         {
             Plant p => p.Dir == d.Opposite(),
             City c => c.IsSocket(nx, ny, d.Opposite()),
+            _ => false,
+        };
+    }
+
+    /// <summary>Hängt am Isolator auf diesem Randfeld etwas, ein Kabel oder direkt Kraftwerk an Stadt?</summary>
+    public bool Wired(int x, int y, Dir side)
+    {
+        int nx = x + side.Dx(), ny = y + side.Dy();
+        if (CableAt(nx, ny) != null) return true;
+        return (At(x, y), At(nx, ny)) switch
+        {
+            (Plant p, City c) => p.Dir == side && c.IsSocket(nx, ny, side.Opposite()),
+            (City c, Plant p) => p.Dir == side.Opposite() && c.IsSocket(x, y, side),
             _ => false,
         };
     }
@@ -194,7 +215,7 @@ public sealed partial class World
         index[City] = city;
 
         int cap = CableMaxKw;
-        void Join(int a, int b, int ab, int ba, Cable ca, Cable? cb, Dir side)
+        void Join(int a, int b, int ab, int ba, Cable? ca, Cable? cb, Dir side)
         {
             var e = new Edge(b, ab, ca, side);
             var f = new Edge(a, ba, cb, side.Opposite());
@@ -215,59 +236,44 @@ public sealed partial class World
                 else Join(i, city, cap, 0, c, null, d);                                 // und geht nur hinein
             }
         }
+        foreach (var p in _plants) // steht das Kraftwerk direkt an der Stadt, greifen die Isolatoren ineinander
+            for (int i = 0; i < p.Size; i++)
+            {
+                int x = p.X + (p.Dir is Dir.East or Dir.West ? (p.Dir == Dir.East ? p.Size - 1 : 0) : i);
+                int y = p.Y + (p.Dir is Dir.South or Dir.North ? (p.Dir == Dir.South ? p.Size - 1 : 0) : i);
+                if (At(x + p.Dir.Dx(), y + p.Dir.Dy()) is City && Wired(x, y, p.Dir)) Join(index[p], city, cap, 0, null, null, p.Dir);
+            }
         _gridDirty = true;
     }
 
     void StepPower()
     {
         foreach (var p in _plants) _gridDirty |= p.Stoke(this);
-        if (_gridDirty) SolveGrid();
+        if (_gridDirty || City.DemandKw != _solvedDemand) SolveGrid();
 
         foreach (var p in _plants) p.Fire -= p.LoadKw;
         long before = EnergySold / PowerRules.EnergyPerDollar;
         EnergySold += City.SuppliedKw;
+        _income[IncomeSlot] += City.SuppliedKw;
         Credit(EnergySold / PowerRules.EnergyPerDollar - before);
-        if (City.Grow()) { _gridDirty = true; City.UpdateLights(); }
+        if (City.Grow()) City.UpdateLights();
     }
 
-    /// <summary>
-    /// Größtmöglicher Fluss: immer wieder den kürzesten Weg mit freiem Platz füllen. Dadurch ist erst
-    /// die kurze Leitung voll, bevor der Rest einen Umweg nimmt.
-    /// </summary>
+    /// <summary>Verteilt den Strom neu. Die Stadt nimmt nur ganze Stockwerke ab, damit Licht und Geld zusammenpassen.</summary>
     void SolveGrid()
     {
         _gridDirty = false;
-        int n = _cables.Count, city = n + _plants.Count;
-        foreach (var edges in _net) foreach (var e in edges) e.Flow = 0;
-        foreach (var p in _plants) p.LoadKw = 0;
-        int open = City.DemandKw;
-        var via = new Edge?[_net.Length];
+        _solvedDemand = City.DemandKw;
+        int n = _cables.Count;
         var seen = new bool[_net.Length];
-        var queue = new Queue<int>();
-
-        while (open > 0)
-        {
-            Array.Clear(via); Array.Clear(seen); queue.Clear();
-            for (int i = 0; i < _plants.Count; i++)
-                if (_plants[i].AvailableKw > _plants[i].LoadKw) { seen[n + i] = true; queue.Enqueue(n + i); }
-            while (queue.Count > 0 && !seen[city])
-                foreach (var e in _net[queue.Dequeue()])
-                    if (!seen[e.To] && e.Cap > e.Flow) { seen[e.To] = true; via[e.To] = e; queue.Enqueue(e.To); }
-            if (!seen[city]) break;
-
-            int amount = open, node = city;
-            for (; via[node] is { } e; node = e.Back.To) amount = Math.Min(amount, e.Cap - e.Flow);
-            var source = _plants[node - n];
-            amount = Math.Min(amount, source.AvailableKw - source.LoadKw);
-            for (node = city; via[node] is { } e; node = e.Back.To) { e.Flow += amount; e.Back.Flow -= amount; }
-            source.LoadKw += amount;
-            open -= amount;
-        }
-        City.SuppliedKw = City.DemandKw - open;
+        int supplied = Distribute(City.DemandKw, seen, out bool bottleneck);
+        if (supplied % PowerRules.HouseKw is > 0 and var rest) supplied = Distribute(supplied - rest, seen, out _);
+        City.SuppliedKw = supplied;
         City.UpdateLights();
 
         // Unter Spannung steht alles, was mit einem laufenden Kraftwerk verbunden ist
-        Array.Clear(seen); queue.Clear();
+        var queue = new Queue<int>();
+        Array.Clear(seen);
         for (int i = 0; i < _plants.Count; i++) if (_plants[i].AvailableKw > 0) queue.Enqueue(n + i);
         while (queue.Count > 0)
             foreach (var e in _net[queue.Dequeue()])
@@ -279,7 +285,47 @@ public sealed partial class World
             Array.Clear(c.Flow);
             c.LoadKw = 0;
             foreach (var e in _net[i]) { c.Flow[(int)e.Side] = e.Flow; c.LoadKw = Math.Max(c.LoadKw, Math.Abs(e.Flow)); }
-            c.State = c.LoadKw >= CableMaxKw ? CableState.Strained : c.LoadKw > 0 ? CableState.Flowing : seen[i] ? CableState.Idle : CableState.Dead;
+            c.State = bottleneck && c.LoadKw >= CableMaxKw - PowerRules.HouseKw ? CableState.Strained : c.LoadKw > 0 ? CableState.Flowing : seen[i] ? CableState.Idle : CableState.Dead;
         }
+    }
+
+    /// <summary>
+    /// Größtmöglicher Fluss: immer wieder den kürzesten Weg mit freiem Platz füllen. Dadurch ist erst
+    /// die kurze Leitung voll, bevor der Rest einen Umweg nimmt. bottleneck heißt: Ein Kraftwerk
+    /// könnte noch liefern, aber eine volle Leitung lässt nichts mehr durch.
+    /// </summary>
+    int Distribute(int demand, bool[] seen, out bool bottleneck)
+    {
+        bottleneck = false;
+        int n = _cables.Count, city = n + _plants.Count, open = demand;
+        foreach (var edges in _net) foreach (var e in edges) e.Flow = 0;
+        foreach (var p in _plants) p.LoadKw = 0;
+        var via = new Edge?[_net.Length];
+        var queue = new Queue<int>();
+
+        while (open > 0)
+        {
+            Array.Clear(via); Array.Clear(seen); queue.Clear();
+            for (int i = 0; i < _plants.Count; i++)
+                if (_plants[i].AvailableKw > _plants[i].LoadKw) { seen[n + i] = true; queue.Enqueue(n + i); }
+            while (queue.Count > 0 && !seen[city])
+                foreach (var e in _net[queue.Dequeue()])
+                    if (!seen[e.To] && e.Cap > e.Flow) { seen[e.To] = true; via[e.To] = e; queue.Enqueue(e.To); }
+            if (!seen[city])
+            {
+                for (int i = 0; i < _net.Length; i++)
+                    if (seen[i]) foreach (var e in _net[i]) bottleneck |= !seen[e.To] && e.Cap > 0;
+                break;
+            }
+
+            int amount = open, node = city;
+            for (; via[node] is { } e; node = e.Back.To) amount = Math.Min(amount, e.Cap - e.Flow);
+            var source = _plants[node - n];
+            amount = Math.Min(amount, source.AvailableKw - source.LoadKw);
+            for (node = city; via[node] is { } e; node = e.Back.To) { e.Flow += amount; e.Back.Flow -= amount; }
+            source.LoadKw += amount;
+            open -= amount;
+        }
+        return demand - open;
     }
 }

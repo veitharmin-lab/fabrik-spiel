@@ -12,7 +12,7 @@ public partial class Hud : CanvasLayer
     Label _money = null!, _stats = null!;
     readonly List<(Button button, Tool tool, string text)> _tools = new();
     Button _helper = null!;
-    Control _upgradePanel = null!;
+    Control _upgradePanel = null!, _root = null!;
     Label _tip = null!;
     Button _newGame = null!;
     ulong _newGameArmed;
@@ -23,6 +23,7 @@ public partial class Hud : CanvasLayer
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
+        _root = root;
 
         var info = Panel(root, Control.LayoutPreset.TopLeft);
         _money = new Label();
@@ -70,6 +71,14 @@ public partial class Hud : CanvasLayer
             HorizontalAlignment = HorizontalAlignment.Center,
             Text = "WASD laufen   |   Q weglegen   |   R drehen   |   F Bots schicken   |   Rechtsklick abreißen   |   Mausrad Zoom   |   M Stadt   |   Leertaste Pause",
         });
+    }
+
+    /// <summary>Liegt an dieser Stelle eine Leiste über der Welt?</summary>
+    public bool Covers(Vector2 at)
+    {
+        foreach (var c in _root.GetChildren())
+            if (c is PanelContainer { Visible: true } p && p.GetGlobalRect().HasPoint(at)) return true;
+        return false;
     }
 
     static VBoxContainer Panel(Control root, Control.LayoutPreset preset)

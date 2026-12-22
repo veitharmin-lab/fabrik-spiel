@@ -93,7 +93,7 @@ public partial class WorldView
             for (int i = 2; i <= 4; i++)
             {
                 var (cx, cy) = Edge(city.X, city.Y, City.Cells, side, i);
-                DrawTerminal(cx, cy, side, Sim.CableAt(cx + side.Dx(), cy + side.Dy()) != null);
+                DrawTerminal(cx, cy, side, Sim.Wired(cx, cy, side));
             }
         }
         Station(Dir.North); Station(Dir.West); Station(Dir.East);
@@ -110,7 +110,8 @@ public partial class WorldView
             DrawRect(new Rect2(p + new Vector2(7, 6), new Vector2(TileW - 14, TileH - 12)), new Color(0.37f, 0.40f, 0.32f)); // freies Grundstück
             return;
         }
-        bool lit = city.IsLit(lot);
+        int litFloors = city.LitFloors(lot);
+        bool lit = litFloors > 0;
         const float floor = 15;
         float w = TileW - 18, h = floors * floor;
         var at = p + new Vector2(9, 12);
@@ -119,9 +120,8 @@ public partial class WorldView
         DrawColoredPolygon(new[] { at + new Vector2(w, 0), at + new Vector2(w + h * 0.35f, 8), at + new Vector2(w + h * 0.35f, 30), at + new Vector2(w, 30) }, ShadowColor);
         if (lit) Ellipse(at + new Vector2(w / 2, 34), w * 0.62f, 9, new Color(0.95f, 0.80f, 0.50f, 0.22f)); // Licht auf dem Gehweg
         Box(at, new Vector2(w, 30), 0, h, roof, 0.78f);
-        var pane = lit ? new Color(0.97f, 0.84f, 0.55f) : new Color(0.07f, 0.08f, 0.11f);
         for (int f = 0; f < floors; f++)
             for (int i = 0; i < 3; i++)
-                DrawRect(new Rect2(at.X + 6 + i * 13, at.Y + 30 - (f + 1) * floor + 4, 8, 8), pane);
+                DrawRect(new Rect2(at.X + 6 + i * 13, at.Y + 30 - (f + 1) * floor + 4, 8, 8), f < litFloors ? new Color(0.97f, 0.84f, 0.55f) : new Color(0.07f, 0.08f, 0.11f));
     }
 }

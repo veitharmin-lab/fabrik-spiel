@@ -292,13 +292,16 @@ public partial class WorldView : Node2D
         if (Main.KindOf(Main.Tool) is { } kind)
         {
             int size = World.SizeOf(kind);
-            bool ok = Sim.CanPlan(kind, c.X, c.Y);
+            bool fits = Sim.FitsPlan(kind, c.X, c.Y);
+            long missing = Sim.MissingFor(kind, c.X, c.Y);
             DrawReach(true);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
             var r = new Rect2(c.X * TileW, c.Y * TileH, size * TileW, size * TileH);
-            var col = ok ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
+            var col = fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
             DrawRect(r, new Color(col, 0.18f));
             DrawRect(r, col, false, 3);
+            if (fits && missing > 0) // Platz passt, nur das Geld fehlt
+                DrawString(ThemeDB.FallbackFont, new Vector2(r.Position.X, r.End.Y + 22), $"es fehlen {missing:N0} $", HorizontalAlignment.Left, -1, 20, new Color(1, 0.9f, 0.4f));
         }
         else if (Main.Tool == Tool.Demolish)
         {

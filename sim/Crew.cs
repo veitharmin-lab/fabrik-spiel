@@ -127,7 +127,17 @@ public sealed partial class World
         return true;
     }
 
-    public bool CanPlan(EntityKind k, int x, int y)
+    public bool CanPlan(EntityKind k, int x, int y) => FitsPlan(k, x, y) && MissingFor(k, x, y) == 0;
+
+    /// <summary>So viel Geld fehlt noch. Was schon da ist, zum Beispiel ein Band zum Umdrehen, kostet nichts.</summary>
+    public long MissingFor(EntityKind k, int x, int y)
+    {
+        bool there = k == EntityKind.Belt && (At(x, y) is Belt || OrderAt(x, y) is { Kind: EntityKind.Belt }) || k == EntityKind.Cable && CableAt(x, y) != null;
+        return there ? 0 : Math.Max(0, CostOf(k) - Money);
+    }
+
+    /// <summary>Ist der Platz geeignet und in Sicht? Das Geld spielt hier keine Rolle.</summary>
+    public bool FitsPlan(EntityKind k, int x, int y)
     {
         if (!InSight(x + SizeOf(k) / 2.0, y + SizeOf(k) / 2.0)) return false;
         if (k == EntityKind.Belt)
@@ -140,7 +150,7 @@ public sealed partial class World
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
                 if (_orderAt.ContainsKey((cx, cy))) return false;
-        return CanPlace(k, x, y);
+        return Fits(k, x, y);
     }
 
     /// <summary>
@@ -212,6 +222,7 @@ public sealed partial class World
         Player.Pocket -= dollars * CoalPerDollar;
         CoalSold += dollars * CoalPerDollar;
         Credit(dollars);
+        _income[IncomeSlot] += (long)dollars * PowerRules.EnergyPerDollar;
         return dollars;
     }
 

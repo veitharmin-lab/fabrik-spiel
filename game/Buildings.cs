@@ -164,7 +164,7 @@ public partial class WorldView
             for (int i = 0; i < 3; i++)
             {
                 var (cx, cy) = Edge(x, y, 3, dir, i);
-                DrawTerminal(cx, cy, dir, Sim.CableAt(cx + dir.Dx(), cy + dir.Dy()) != null && p != null);
+                DrawTerminal(cx, cy, dir, p != null && Sim.Wired(cx, cy, dir));
             }
         }
         if (dir == Dir.North) { Yard(); Hall(); Bunker(); } // von hinten nach vorn
