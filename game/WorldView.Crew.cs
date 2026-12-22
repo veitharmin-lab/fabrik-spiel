@@ -9,7 +9,7 @@ namespace Fabrik;
 public partial class WorldView
 {
     float _facing = 1, _walk;
-    long _oreByHand;
+    long _coalByHand;
 
     /// <summary>Fußpunkt in Weltkoordinaten, weich zwischen zwei Ticks.</summary>
     public Vector2 PositionOf(Worker w) => new(
@@ -26,8 +26,8 @@ public partial class WorldView
         if (p.X != p.PrevX) _facing = Math.Sign(p.X - p.PrevX);
         float look = Main.MouseWorld.X - PositionOf(p).X;
         if ((p.Mining || Main.KindOf(Main.Tool) != null) && Math.Abs(look) > 4) _facing = Math.Sign(look);
-        if (p.OreByHand > _oreByHand && p.MineTarget is var (x, y)) Popup("+1", CellCenter(x, y));
-        _oreByHand = p.OreByHand;
+        if (p.CoalByHand > _coalByHand && p.MineTarget is var (x, y)) Popup("+1", CellCenter(x, y));
+        _coalByHand = p.CoalByHand;
     }
 
     /// <summary>Gebäude von hinten nach vorn, die Figur steht dazwischen.</summary>
@@ -39,7 +39,7 @@ public partial class WorldView
         foreach (var e in _buildings)
         {
             if (!drawn && e.Y + e.Size > at.Y / TileH) { DrawPlayer(at, 1); drawn = true; }
-            DrawBuilding(e.Kind, e.X, e.Y, e.Dir, e as Machine, 1);
+            DrawBuilding(e.Kind, e.X, e.Y, e.Dir, e, 1);
             hidden |= drawn && new Rect2(e.X * TileW, e.Y * TileH - HeightOf(e.Kind), e.Size * TileW, e.Size * TileH + HeightOf(e.Kind)).HasPoint(at - new Vector2(0, 20));
         }
         if (!drawn) DrawPlayer(at, 1);
@@ -119,9 +119,9 @@ public partial class WorldView
         DrawRect(new Rect2(at.X - 9 + swing * 4, at.Y - 13, 7, 13), C(0.22f, 0.25f, 0.32f));
         DrawRect(new Rect2(at.X + 2 - swing * 4, at.Y - 13, 7, 13), C(0.27f, 0.30f, 0.38f));
         var body = at - new Vector2(0, 12 + bob);
-        // Rucksack mit herausschauendem Material
+        // Rucksack, der Kohlehaufen wächst mit dem Inhalt
         Box(body + new Vector2(f > 0 ? -20 : 8, -24), new Vector2(12, 7), 0, 15, C(0.42f, 0.33f, 0.22f));
-        DrawRect(new Rect2(body.X + (f > 0 ? -17 : 11), body.Y - 45, 4, 9), C(0.80f, 0.83f, 0.87f));
+        if (p.Pocket > 0) Ellipse(new Vector2(body.X + (f > 0 ? -14 : 14), body.Y - 38), 7, 3 + 5f * p.Pocket / CrewRules.PocketSize, new Color(OreDark, alpha)); // Kohle schaut heraus
         // Körper und Kopf
         Box(body + new Vector2(-11, -7), new Vector2(22, 7), 0, 18, C(0.93f, 0.50f, 0.16f));
         DrawRect(new Rect2(body.X - 11, body.Y - 9, 22, 3), C(0.95f, 0.90f, 0.55f)); // Warnstreifen
@@ -192,6 +192,9 @@ public partial class WorldView
             case EntityKind.Belt:
                 Box(c - new Vector2(8, 3), new Vector2(16, 8), 0, 4, new Color(0.24f, 0.24f, 0.27f));
                 DrawRect(new Rect2(c.X - 8, c.Y - 7, 16, 2), new Color(0.52f, 0.50f, 0.42f));
+                break;
+            case EntityKind.Cable:
+                Ellipse(c, 9, 7, new Color(0.16f, 0.16f, 0.17f)); Ellipse(c, 4, 3, new Color(0.62f, 0.47f, 0.25f)); // Kabelrolle
                 break;
             case EntityKind.Miner: Box(c - new Vector2(7, 3), new Vector2(14, 8), 0, 8, new Color(0.85f, 0.62f, 0.20f)); break;
             default: Box(c - new Vector2(7, 3), new Vector2(14, 8), 0, 8, new Color(0.50f, 0.43f, 0.42f)); break;

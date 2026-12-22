@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Smelter, Demolish }
+public enum Tool { None, Belt, Miner, Plant, Cable, Demolish }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -21,6 +21,8 @@ public partial class Main : Node2D
     Vector2 _mouse;
 
     WorldView _view = null!;
+    /// <summary>Was gerade unter dem Mauszeiger liegt.</summary>
+    public Entity? Pointed => _view.Pick(MouseWorld);
     Camera2D _camera = null!;
     double _accumulator;
     Vector2I _lastCell;
@@ -33,17 +35,49 @@ public partial class Main : Node2D
         // VSync greift nicht auf jedem System, ohne Grenze liefe die Grafikkarte dauerhaft auf Volllast
         float hz = DisplayServer.ScreenGetRefreshRate();
         Engine.MaxFps = hz > 0 ? Mathf.CeilToInt(hz) : 144;
-        Sim = new World(64, 40, 7);
+        bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen den Spielstand nie an
+        Sim = (testing ? null : SaveFile.Load()) ?? NewWorld();
+        _saving = !testing;
         _view = new WorldView { Main = this };
         AddChild(_view);
-        _camera = new Camera2D { Position = WorldView.CellCenter(Sim.Width / 2 - 3, Sim.Height / 2) };
+        _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(0.7f, 0.7f) };
         AddChild(_camera);
         AddChild(new Hud { Main = this });
-        if (OS.GetCmdlineUserArgs().Length > 0) AddChild(new DevTools { Main = this });
+        if (testing) AddChild(new DevTools { Main = this });
+    }
+
+    static World NewWorld() => new(64, 40, 7);
+
+    const double SaveEvery = 30; // Sekunden
+    bool _saving;
+    double _sinceSave;
+
+    public void Save(bool show = false)
+    {
+        if (!_saving) return;
+        _sinceSave = 0;
+        bool ok = SaveFile.Write(Sim);
+        if (show || !ok) _view.Popup(ok ? "gespeichert" : "Speichern ging nicht", MouseWorld);
+    }
+
+    /// <summary>Von vorn anfangen. Der alte Spielstand bleibt als Datei daneben liegen.</summary>
+    public void NewGame()
+    {
+        if (!_saving) return;
+        Save();
+        SaveFile.SetAside("alt");
+        _saving = false;
+        GetTree().ReloadCurrentScene();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) Save();
     }
 
     public override void _Process(double delta)
     {
+        if ((_sinceSave += delta) >= SaveEvery) Save();
         var walk = Vector2.Zero;
         if (Input.IsPhysicalKeyPressed(Key.A)) walk.X--;
         if (Input.IsPhysicalKeyPressed(Key.D)) walk.X++;
@@ -69,13 +103,13 @@ public partial class Main : Node2D
         _view.QueueRedraw();
     }
 
-    /// <summary>Blickt zum Markt und beim nächsten Mal zurück zur Figur.</summary>
-    public void ToggleMarketView()
+    /// <summary>Blickt zur Stadt und beim nächsten Mal zurück zur Figur.</summary>
+    public void ToggleCityView()
     {
-        var market = WorldView.CellCenter(Sim.Market.X + 1, Sim.Market.Y + 1);
-        bool atMarket = _camera.Position.DistanceTo(market) < WorldView.TileW;
+        var city = WorldView.CellCenter(Sim.City.X + 3, Sim.City.Y + 3);
+        bool atCity = _camera.Position.DistanceTo(city) < WorldView.TileW;
         _look = Vector2.Zero;
-        MoveCamera(atMarket ? Vector2.Zero : market - _view.PositionOf(Sim.Player));
+        MoveCamera(atCity ? Vector2.Zero : city - _view.PositionOf(Sim.Player));
     }
 
     void MoveCamera(Vector2 by)
@@ -91,7 +125,8 @@ public partial class Main : Node2D
     {
         Tool.Belt => EntityKind.Belt,
         Tool.Miner => EntityKind.Miner,
-        Tool.Smelter => EntityKind.Smelter,
+        Tool.Plant => EntityKind.Plant,
+        Tool.Cable => EntityKind.Cable,
         _ => null,
     };
 
@@ -129,17 +164,30 @@ public partial class Main : Node2D
                 if (Tool == Tool.Demolish) SetRemoving(true);
                 else if (Tool == Tool.None)
                 {
+                    if (_view.Pick(MouseWorld) is { Kind: EntityKind.Plant or EntityKind.Hub } e) { Use(e); break; }
                     _mining = true;
-                    if (Sim.HasOre(Hover.X, Hover.Y) && !Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);
+                    if (!Sim.CanMine(Hover.X, Hover.Y)) break;
+                    if (!Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);
+                    else if (Sim.Player.Pocket == CrewRules.PocketSize) _view.Popup("Rucksack voll", MouseWorld);
                 }
                 else
                 {
                     _lastCell = Hover;
-                    _building = Tool == Tool.Belt;
+                    _building = Tool is Tool.Belt or Tool.Cable;
                     Sim.TryPlan(KindOf(Tool)!.Value, Hover.X, Hover.Y, BuildDir);
                 }
                 break;
         }
+    }
+
+    /// <summary>Klick mit leerer Hand: Kohle aus dem Rucksack abgeben.</summary>
+    void Use(Entity e)
+    {
+        if (!Sim.Player.CanReach(e.X, e.Y, e.Size)) { _view.Popup("zu weit weg", MouseWorld); return; }
+        if (Sim.Player.Pocket == 0) { _view.Popup("Rucksack leer", MouseWorld); return; }
+        if (e is Plant p) { int n = Sim.Shovel(p); _view.Popup(n > 0 ? $"{n} Kohle" : "Bunker voll", MouseWorld); }
+        else if (Sim.SellPocket() is > 0 and var dollars) _view.Popup($"+{dollars} $", MouseWorld);
+        else _view.Popup("zu wenig Kohle", MouseWorld);
     }
 
     void ZoomBy(float f)
@@ -154,9 +202,11 @@ public partial class Main : Node2D
         {
             case Key.Key1: Select(Tool.Belt); break;
             case Key.Key2: Select(Tool.Miner); break;
-            case Key.Key3: Select(Tool.Smelter); break;
+            case Key.Key3: Select(Tool.Plant); break;
+            case Key.Key4: Select(Tool.Cable); break;
+            case Key.F5: Save(true); break;
             case Key.X: Select(Tool.Demolish); break;
-            case Key.M: ToggleMarketView(); break;
+            case Key.M: ToggleCityView(); break;
             case Key.F: SendHelpers(); break;
             case Key.R: BuildDir = BuildDir.Next(); break;
             case Key.Escape or Key.Q: Select(Tool.None); break;
@@ -164,13 +214,19 @@ public partial class Main : Node2D
         }
     }
 
-    /// <summary>Band ziehen: Feld für Feld zum Mauszeiger, die Richtung folgt der Bewegung.</summary>
+    /// <summary>Band oder Kabel ziehen: Feld für Feld zum Mauszeiger, die Richtung folgt der Bewegung.</summary>
     void DragBuild()
     {
         while (_lastCell != Hover)
         {
             var d = Hover - _lastCell;
             Dir dir = Math.Abs(d.X) >= Math.Abs(d.Y) ? (d.X > 0 ? Dir.East : Dir.West) : (d.Y > 0 ? Dir.South : Dir.North);
+            if (Tool == Tool.Cable)
+            {
+                _lastCell += new Vector2I(dir.Dx(), dir.Dy());
+                Sim.TryPlan(EntityKind.Cable, _lastCell.X, _lastCell.Y, dir);
+                continue;
+            }
             BuildDir = dir;
             if (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderAt(_lastCell.X, _lastCell.Y) != null) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());

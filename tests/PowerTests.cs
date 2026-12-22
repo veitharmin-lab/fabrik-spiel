@@ -1,0 +1,172 @@
+using Fabrik.Sim;
+
+/// <summary>Kohle, Kraftwerk, Kabel, Stadt und Speichern.</summary>
+static class PowerTests
+{
+    static void Steps(World w, int n) { for (int i = 0; i < n; i++) w.Step(); }
+    static World New(long money = 100_000) => new(64, 40, 1) { Money = money };
+
+    /// <summary>Kraftwerk mit Ausgang nach Osten und gerader Leitung zum Stadtanschluss in Zeile row (2 bis 4).</summary>
+    static Plant Line(World w, int distance, int row = 3)
+    {
+        int y = w.City.Y + row, x = w.City.X - distance;
+        w.TryPlace(EntityKind.Plant, x - 3, y - 1, Dir.East);
+        for (; x < w.City.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+        return w.Plants[^1];
+    }
+
+    static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = Plant.CoalCapacity; }
+
+    public static void Run(Action<string, bool, string> check)
+    {
+        void Check(string name, bool ok, string info = "") => check(name, ok, info);
+
+        {   // Strom fließt, bringt Geld, und jede Kohle wird abgerechnet
+            var w = New();
+            var p = Line(w, 6);
+            var c = w.Cables[2];
+            Steps(w, 5);
+            Check("Ohne Kohle ist alles dunkel", w.City.SuppliedKw == 0 && c.State == CableState.Dead && !Enumerable.Range(0, City.LotCount).Any(w.City.IsLit));
+            p.Coal = 20;
+            w.Step();
+            Check("Mit Kohle geht das Licht an", w.City.FullyLit && p.LoadKw == 3000);
+            Check("Kabel zeigt Richtung und Menge", c.State == CableState.Flowing && c.FlowTo(Dir.East) == 3000 && c.FlowTo(Dir.West) == -3000 && c.LoadKw == 3000);
+            long money = w.Money;
+            Steps(w, 20 * 60 * 5);
+            Check("Energie geht nicht verloren", w.EnergySold == 20L * PowerRules.CoalEnergy - p.Fire && p.Fire == 0 && p.Coal == 0, $"{w.EnergySold}");
+            Check("Ein Stück Kohle bringt 4 $", w.Money - money is 79 or 80, $"{w.Money - money}");
+            Check("Danach ist es wieder dunkel", w.City.SuppliedKw == 0 && c.State == CableState.Dead);
+        }
+        {   // Stadt wächst nur bei vollem Licht
+            var w = New();
+            var p = Line(w, 6);
+            for (int i = 0; i < 60; i++) { Fuel(w); Steps(w, 20); }
+            Check("Versorgte Stadt wächst", w.City.Steps is >= 6 and <= 8, $"{w.City.Steps}");
+            for (int i = 0; i < 600; i++) { Fuel(w); Steps(w, 20); }
+            int lit = Enumerable.Range(0, City.LotCount).Count(w.City.IsLit), built = Enumerable.Range(0, City.LotCount).Count(l => w.City.Floors(l) > 0);
+            Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Steps == 11 && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
+            w.TryPlace(EntityKind.Plant, p.X, p.Y + 4, Dir.East);
+            for (int y = p.Y + 4; y > p.Y + 1; y--) w.TryPlace(EntityKind.Cable, p.X + 3, y, Dir.East);
+            for (int i = 0; i < 60; i++) { Fuel(w); Steps(w, 20); }
+            Check("Zweites Kraftwerk hilft", w.City.Steps > 12, $"{w.City.Steps}");
+        }
+        {   // Grenze eines Kabels, zweite Leitung
+            var w = New();
+            w.City.SetSteps(50);
+            int y = w.City.Y + 2, x = w.City.X - 1;
+            Line(w, 9, 2);                                                   // speist von Westen
+            w.TryPlace(EntityKind.Plant, x - 3, y - 3, Dir.South);           // zwei von Norden dazu
+            w.TryPlace(EntityKind.Plant, x - 6, y - 3, Dir.South);
+            Fuel(w); Steps(w, 1);
+            Check("Drei Kraftwerke am Netz", w.Plants.Count == 3 && w.Plants.All(p => p.AvailableKw == 10_000));
+            Check("Ein Kabel hat eine Grenze", w.City.SuppliedKw == w.CableMaxKw && w.CableAt(x, y)!.State == CableState.Strained, $"{w.City.SuppliedKw}");
+            w.TryPlace(EntityKind.Cable, x, y + 1, Dir.East);
+            Fuel(w); Steps(w, 1);
+            Check("Engpass bleibt im einzelnen Stück davor", w.City.SuppliedKw == w.CableMaxKw);
+            for (int i = x - 8; i < x; i++) w.TryPlace(EntityKind.Cable, i, y + 1, Dir.East);
+            Fuel(w); Steps(w, 1);
+            Check("Zweite Leitung hebt die Grenze auf", w.City.SuppliedKw == 30_000, $"{w.City.SuppliedKw}");
+            Check("Was hineinfließt, fließt auch hinaus", w.Cables.All(c => c.Flow.Sum() == 0));
+        }
+        {   // Anschlüsse
+            var w = New();
+            var p = Line(w, 6);
+            Fuel(w);
+            Check("Bänder liefern nur in den Bunker", p.TryInsert(w, ItemType.Coal, Dir.West, 0, 0) == false && !p.TryInsert(w, ItemType.Coal, Dir.East, 0, 0));
+            p.Coal = 0;
+            Check("Bunker nimmt Kohle", p.TryInsert(w, ItemType.Coal, Dir.West, 0, 0) && !p.TryInsert(w, ItemType.Coal, Dir.North, 0, 0) && !p.TryInsert(w, ItemType.Coal, Dir.East, 0, 0));
+            w.TryPlace(EntityKind.Cable, p.X, p.Y + 3, Dir.East);
+            Fuel(w); w.Step();
+            Check("Kabel neben der Halle bleibt tot", w.CableAt(p.X, p.Y + 3)!.State == CableState.Dead);
+            Check("Stadt nimmt Kabel nur an den Anschlüssen", !w.Links(w.City.X - 1, w.City.Y, Dir.East) && w.Links(w.City.X - 1, w.City.Y + 3, Dir.East));
+            w.Remove(w.City.X - 1, w.City.Y + 3); w.Step();
+            Check("Durchtrenntes Kabel: Spannung ja, Fluss nein", w.City.SuppliedKw == 0 && w.CableAt(w.City.X - 3, w.City.Y + 3)!.State == CableState.Idle);
+        }
+        {   // Knapper Nachschub gibt schwaches, aber ruhiges Licht
+            var w = New();
+            w.City.SetSteps(50);
+            var p = Line(w, 6);
+            int dark = 0;
+            for (int t = 0; t < 20 * 120; t++) { if (t % 80 == 0) p.Coal++; w.Step(); if (t > 400 && w.City.SuppliedKw == 0) dark++; }
+            Check("Halber Nachschub flackert nicht auf null", dark == 0, $"{dark} dunkle Ticks");
+        }
+        {   // Von Hand schaufeln
+            var w = New();
+            w.TryPlace(EntityKind.Plant, (int)w.Player.X - 1, (int)w.Player.Y + 2, Dir.East);
+            w.Player.Pocket = 10;
+            Check("Kohle ins Kraftwerk schaufeln", w.Shovel(w.Plants[0]) == 10 && w.Player.Pocket == 0 && w.Plants[0].Coal == 10);
+        }
+        {   // Der ganze Weg vom Startgeld: Mine, Band, Kraftwerk, Kabel, Stadt
+            var w = new World(64, 40, 7);
+            Check("Startgeld reicht für die erste Leitung", Starter.Build(w), $"übrig {w.Money} $");
+            Steps(w, 20 * 60);
+            Check("Erste Fabrik versorgt die Stadt", w.City.FullyLit && w.EnergySold > 0, $"{w.IncomePerMinute} $ pro Minute");
+        }
+        {   // Speichern und Laden
+            var w = new World(64, 40, 7) { Money = 5000 };
+            Starter.Build(w);
+            w.TryBuyHelper(); w.TryBuy(Upgrade.PlantPower);
+            Steps(w, 20 * 90);
+            w.TryPlan(EntityKind.Belt, w.Hub.X, w.Hub.Y + 14, Dir.South);
+            w.TryPlan(EntityKind.Miner, 24, 18, Dir.East);
+            w.Player.Pocket = 7;
+            string json = SaveGame.Write(w);
+            var copy = SaveGame.Read(json);
+            Check("Laden ergibt denselben Stand", SaveGame.Write(copy) == json, $"{json.Length / 1024} KB");
+            Steps(w, 3000); Steps(copy, 3000);
+            Check("Geladenes Spiel läuft genau gleich weiter", SaveGame.Write(copy) == SaveGame.Write(w));
+            bool refused = false;
+            try { SaveGame.Read(json[..(json.Length / 2)]); } catch (Exception) { refused = true; }
+            Check("Kaputter Spielstand wird erkannt", refused);
+        }
+    }
+
+    /// <summary>Wie schnell wächst die Stadt, wenn man Geld sofort in Kraftwerk, Mine und Kabel steckt?</summary>
+    public static void Balance()
+    {
+        var w = New(0);
+        long spent = 120, shown = 0; int plants = 0;
+        for (int i = 0; i < 12; i++) { w.TryPlaceFree(i); }
+        for (int t = 0; t < 20 * 3600 && !w.City.Complete; t++)
+        {
+            long price = w.CostAt(plants);
+            if (w.Money >= price && w.City.DemandKw > plants * w.PlantMaxKw * 0.8 && plants < 12) { w.Money -= price; spent += price; plants++; }
+            for (int i = 0; i < plants; i++) w.Plants[i].Coal = Plant.CoalCapacity;
+            if (!w.City.FullyLit && plants * w.PlantMaxKw > w.City.DemandKw) w.TryBuy(Upgrade.CableCapacity);
+            w.Step();
+            if (t / 3600 > shown / 3) { shown = t / 1200; Console.WriteLine($"Minute {shown,2}: {w.City.Steps,3} MW, {plants} Kraftwerke, {w.Money} $, {w.IncomePerMinute} $/min"); }
+        }
+        Console.WriteLine($"Fertig nach {w.Tick / 1200.0:F1} Minuten, {spent} $ ausgegeben");
+    }
+
+    static long CostAt(this World _, int n) => n == 0 ? 0 : (long)(50 * Math.Pow(1.22, n) + 10 * Math.Pow(1.12, n) + 50);
+
+    static void TryPlaceFree(this World w, int i)
+    {
+        // Abstrakt: zwölf Kraftwerke auf zwei Leitungen, ohne Kohle bleiben sie aus
+        w.Money = 100_000;
+        bool west = i % 2 == 0;
+        int x = w.City.X - 5 - i / 2 * 4, y = west ? w.City.Y - 4 : w.City.Y + City.Cells + 1;
+        w.TryPlace(EntityKind.Plant, x, y, west ? Dir.South : Dir.North);
+        int row = west ? y + 3 : y - 1;
+        for (int cx = x; cx < w.City.X + 5; cx++) w.TryPlace(EntityKind.Cable, cx, row, Dir.East);
+        w.Money = 0;
+    }
+}
+
+/// <summary>Kleinste sinnvolle Fabrik auf der Karte mit Startwert 7, nur mit dem Startgeld.</summary>
+static class Starter
+{
+    public static bool Build(World w)
+    {
+        int row = w.Hub.Y - 2, x = w.Hub.X - 5;
+        bool ok = w.TryPlace(EntityKind.Miner, x - 2, row, Dir.East);
+        int belt = row + 1;
+        ok &= w.TryPlace(EntityKind.Belt, x, belt, Dir.East);
+        ok &= w.TryPlace(EntityKind.Plant, x + 1, belt - 2, Dir.East);
+        for (int cx = x + 4; cx < w.City.X; cx++) ok &= w.TryPlace(EntityKind.Cable, cx, belt - 1, Dir.East);
+        ok &= w.TryPlace(EntityKind.Cable, w.City.X - 1, belt, Dir.East); // hinunter zum Stadtanschluss
+        ok &= w.TryPlace(EntityKind.Cable, w.City.X - 1, belt + 1, Dir.East);
+        return ok;
+    }
+}

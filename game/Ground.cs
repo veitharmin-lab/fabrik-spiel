@@ -26,7 +26,7 @@ public static class Shapes
         on.DrawTextureRect(Disc(), new Rect2(c.X - rx, c.Y - ry, rx * 2, ry * 2), false, col);
 }
 
-/// <summary>Ein Stück Boden mit Erz. Wird nur einmal gezeichnet, Godot blendet unsichtbare Stücke aus.</summary>
+/// <summary>Ein Stück Boden mit Kohle. Wird nur einmal gezeichnet, Godot blendet unsichtbare Stücke aus.</summary>
 public partial class GroundChunk : Node2D
 {
     public const int Size = 8;
@@ -46,15 +46,15 @@ public partial class GroundChunk : Node2D
         for (int y = CellY; y < Mathf.Min(CellY + Size, Sim.Height); y++)
             for (int x = CellX; x < Mathf.Min(CellX + Size, Sim.Width); x++)
             {
-                if (!Sim.HasOre(x, y)) continue;
-                for (int i = 0; i < 4; i++) // Erzbrocken mit Oberseite und Schatten
+                if (!Sim.HasCoal(x, y)) continue;
+                for (int i = 0; i < 4; i++) // Kohlebrocken mit Oberseite und Schatten
                 {
                     uint r = Hash(x, y) >> (i * 7);
                     var q = new Vector2(x * w + 10 + i % 2 * 28 + (r & 7) * 2, y * h + 14 + i / 2 * 22 + (r >> 3 & 3) * 2);
                     float s = 7 + (r >> 5 & 3);
                     Shapes.Ellipse(this, q + new Vector2(3, 3), s + 1, s * 0.6f, WorldView.ShadowColor);
-                    Shapes.Ellipse(this, q, s, s * 0.75f, new Color(0.30f, 0.38f, 0.47f));
-                    Shapes.Ellipse(this, q - new Vector2(1, 3), s * 0.7f, s * 0.4f, new Color(0.47f, 0.57f, 0.67f));
+                    Shapes.Ellipse(this, q, s, s * 0.75f, new Color(0.14f, 0.14f, 0.16f));
+                    Shapes.Ellipse(this, q - new Vector2(1, 3), s * 0.7f, s * 0.4f, new Color(0.29f, 0.30f, 0.33f));
                 }
             }
     }

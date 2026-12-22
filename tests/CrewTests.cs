@@ -8,7 +8,7 @@ static class CrewTests
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
         void Steps(World w, int n) { for (int i = 0; i < n; i++) w.Step(); }
         World New() => new(64, 40, 1);
-        void Earn(World w, long amount) { while (w.Money < amount) w.Sell(ItemType.IronOre); }
+        void Earn(World w, long amount) { w.Money = Math.Max(w.Money, amount); }
 
         {   // In Reichweite sofort, sonst Bauplan
             var w = New();
@@ -32,33 +32,36 @@ static class CrewTests
             Earn(w, 1000);
             long money = w.Money;
             int x = (int)w.Player.X - 1, y = w.Hub.Y + 9;
-            w.TryPlan(EntityKind.Smelter, x, y, Dir.East);
-            Check("Geplantes zählt beim Preis mit", w.CostOf(EntityKind.Smelter) > 25);
+            w.TryPlan(EntityKind.Plant, x, y, Dir.East);
+            Check("Geplantes zählt beim Preis mit", w.CostOf(EntityKind.Plant) > 50);
             Check("Geplantes Feld ist belegt", !w.TryPlan(EntityKind.Belt, x + 1, y + 1, Dir.East));
             w.CancelOrder(x + 1, y + 1);
-            Check("Abbruch erstattet voll", w.Money == money && w.Orders.Count == 0 && w.CostOf(EntityKind.Smelter) == 25);
-            w.TryPlan(EntityKind.Smelter, x, y, Dir.East);
-            w.TryPlan(EntityKind.Smelter, x - 2, y, Dir.East);
+            Check("Abbruch erstattet voll", w.Money == money && w.Orders.Count == 0 && w.CostOf(EntityKind.Plant) == 50);
+            w.TryPlan(EntityKind.Plant, x, y, Dir.East);
+            w.TryPlan(EntityKind.Plant, x - 3, y, Dir.East);
             w.Player.MoveY = 1; Steps(w, 40); w.Player.MoveY = 0;
-            Check("Zwei Öfen gebaut", w.Machines.Count == 2 && w.Money == money - 25 - 29, $"{money - w.Money}");
+            Check("Zwei Kraftwerke gebaut", w.Plants.Count == 2 && w.Money == money - 50 - 61, $"{money - w.Money}");
             w.TryPlanRemove(x, y); w.TryPlanRemove(x - 1, y);
-            Check("Abriss erstattet voll", w.Machines.Count == 0 && w.Money == money);
-            Check("Basis und Markt bleiben", !w.TryPlanRemove(w.Hub.X, w.Hub.Y) && !w.TryPlanRemove(w.Market.X, w.Market.Y));
+            Check("Abriss erstattet voll", w.Plants.Count == 0 && w.Money == money);
+            Check("Firmensitz und Stadt bleiben", !w.TryPlanRemove(w.Hub.X, w.Hub.Y) && !w.TryPlanRemove(w.City.X, w.City.Y));
         }
         {   // Abbauen und Laufen
             var w = New();
             var p = w.Player;
-            var ore = (from oy in Enumerable.Range(0, w.Height) from ox in Enumerable.Range(0, w.Width) where w.HasOre(ox, oy) select (ox, oy)).ToList();
+            var ore = (from oy in Enumerable.Range(0, w.Height) from ox in Enumerable.Range(0, w.Width) where w.HasCoal(ox, oy) select (ox, oy)).ToList();
             p.MineTarget = ore.OrderByDescending(o => Math.Abs(o.ox - p.X)).First();
             Steps(w, 100);
-            Check("Fernes Erz geht nicht", p.OreByHand == 0);
+            Check("Ferne Kohle geht nicht", p.CoalByHand == 0);
             p.MineTarget = ore.First(o => p.CanReach(o.ox, o.oy));
             long money = w.Money;
             Steps(w, 100);
-            Check("Abbau hat festes Tempo", p.OreByHand == 100 / CrewRules.MineTicks && w.Money == money + p.OreByHand, $"{p.OreByHand}");
+            Check("Abbau hat festes Tempo", p.CoalByHand == 100 / CrewRules.MineTicks && w.Money == money && p.Pocket == p.CoalByHand, $"{p.CoalByHand}");
+            Steps(w, 2000);
+            Check("Rucksack wird voll", p.Pocket == CrewRules.PocketSize);
             p.MineTarget = null; p.MoveX = 1;
             Steps(w, 100);
             Check("Gebäude halten die Figur auf", p.X < w.Hub.X);
+            Check("Firmensitz kauft Kohle aus dem Rucksack", w.SellPocket() == CrewRules.PocketSize / World.CoalPerDollar && p.Pocket == 0 && w.Money == money + 6);
             p.MoveX = -1; p.MoveY = -1;
             Steps(w, 1000);
             Check("Figur bleibt auf der Karte", p.X > 0 && p.Y > 0);
@@ -67,8 +70,19 @@ static class CrewTests
             var w = New();
             var p = w.Player;
             Earn(w, 1000);
-            w.TryPlan(EntityKind.Smelter, (int)p.X, (int)p.Y, Dir.East);
-            Check("Figur rückt beiseite", w.Machines.Count == 1 && w.At((int)p.X, (int)p.Y) == null);
+            w.TryPlan(EntityKind.Plant, (int)p.X, (int)p.Y, Dir.East);
+            Check("Figur rückt beiseite", w.Plants.Count == 1 && w.At((int)p.X, (int)p.Y) == null);
+        }
+        {   // Kabel aus der Ferne unter einem Band planen und wieder abreißen
+            var w = New();
+            Earn(w, 1000);
+            int x = (int)w.Player.X, y = (int)w.Player.Y + 8;
+            w.TryPlace(EntityKind.Belt, x, y, Dir.East);
+            Check("Kabel unter dem Band planen", w.TryPlan(EntityKind.Cable, x, y, Dir.East) && w.Orders.Count == 1);
+            w.Player.MoveY = 1; Steps(w, 30); w.Player.MoveY = 0;
+            Check("Kabel liegt unter dem Band", w.CableAt(x, y) != null && w.At(x, y) is Belt);
+            Check("Abriss nimmt erst das Band, dann das Kabel", w.TryPlanRemove(x, y) && w.At(x, y) == null && w.CableAt(x, y) != null
+                && w.TryPlanRemove(x, y) && w.CableAt(x, y) == null && w.Money == 1000);
         }
         foreach (int level in Enumerable.Range(1, CrewRules.Helpers.Length))
         {   // Gehilfen bauen, was die Figur nicht erreicht

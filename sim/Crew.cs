@@ -12,15 +12,16 @@ public static class CrewRules
     public const double PlayerSpeed = 5;    // Felder pro Sekunde
     public const double PlayerReach = 4;    // Felder, für Bauen, Abreißen und Abbauen
     public const double Sight = 20;         // Felder, so weit kann man planen und Bots schicken
-    public const int MineTicks = 8;         // ein Erz von Hand
+    public const int MineTicks = 16;        // ein Stück Kohle von Hand
+    public const int PocketSize = 24;       // so viel Kohle passt in den Rucksack
 
     /// <summary>Stufen der Gehilfen. Eine neue Zeile genügt für eine weitere Stufe.</summary>
     public static readonly HelperStage[] Helpers =
     {
         new("Kleiner Gehilfe", 150, 1, 3.5, 2),
-        new("Flinker Gehilfe", 1_500, 1, 6, 3),
-        new("Baudrohnen", 10_000, 3, 9, 3),
-        new("Bauschwarm", 80_000, 8, 14, 5),
+        new("Flinker Gehilfe", 1_000, 1, 6, 3),
+        new("Baudrohnen", 5_000, 3, 9, 3),
+        new("Bauschwarm", 20_000, 8, 14, 5),
     };
 }
 
@@ -59,11 +60,13 @@ public sealed class Player : Worker
 {
     /// <summary>Gewünschte Laufrichtung, wird von der Eingabe gesetzt.</summary>
     public double MoveX, MoveY;
-    /// <summary>Erzfeld, das gerade abgebaut werden soll.</summary>
+    /// <summary>Kohlefeld, das gerade abgebaut werden soll.</summary>
     public (int x, int y)? MineTarget;
     /// <summary>Im letzten Tick wurde wirklich abgebaut.</summary>
     public bool Mining { get; internal set; }
-    public long OreByHand { get; internal set; }
+    public long CoalByHand { get; internal set; }
+    /// <summary>Kohle im Rucksack.</summary>
+    public int Pocket { get; internal set; }
     internal int MineProgress;
 
     public bool CanReach(int x, int y, int size = 1) => Distance(X, Y, x, y, size) <= CrewRules.PlayerReach;
@@ -132,6 +135,7 @@ public sealed partial class World
             if (OrderAt(x, y) is { } o) return o.Kind == EntityKind.Belt && o.Type != OrderType.Remove;
             if (At(x, y) is Belt) return true;
         }
+        if (k == EntityKind.Cable && CableAt(x, y) != null) return true; // liegt schon
         int size = SizeOf(k);
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
@@ -146,6 +150,7 @@ public sealed partial class World
     public bool TryPlan(EntityKind k, int x, int y, Dir dir)
     {
         if (!CanPlan(k, x, y)) return false;
+        if (k == EntityKind.Cable && CableAt(x, y) != null) return true;
         if (OrderAt(x, y) == null && InReach(x, y, SizeOf(k)))
         {
             TryPlace(k, x, y, dir);
@@ -170,15 +175,14 @@ public sealed partial class World
     /// <summary>In Reichweite sofort abreißen, sonst vormerken.</summary>
     public bool TryPlanRemove(int x, int y)
     {
-        if (!CanRemove(x, y)) return false;
-        var e = At(x, y)!;
+        if (Top(x, y) is not { } e || !CanRemove(e)) return false;
         if (!InSight(x + 0.5, y + 0.5)) return false;
         if (OrderAt(x, y) is { } o)
         {
             if (o.Type == OrderType.Remove) return true;
             CancelOrder(x, y);
         }
-        if (InReach(e.X, e.Y, e.Size)) return Remove(x, y);
+        if (InReach(e.X, e.Y, e.Size)) return Remove(e);
         AddOrder(new Order(OrderType.Remove, e.Kind, e.X, e.Y, e.Dir));
         return true;
     }
@@ -189,6 +193,26 @@ public sealed partial class World
         Close(o);
         if (o.Type == OrderType.Build) Refund(o.Kind);
         return true;
+    }
+
+    /// <summary>Kohle aus dem Rucksack ins Kraftwerk schaufeln. Gibt die Stückzahl zurück.</summary>
+    public int Shovel(Plant plant)
+    {
+        if (!Player.CanReach(plant.X, plant.Y, plant.Size)) return 0;
+        int n = Math.Min(Player.Pocket, Plant.CoalCapacity - plant.Coal);
+        Player.Pocket -= n; plant.Coal += n;
+        return n;
+    }
+
+    /// <summary>Notgroschen: Der Firmensitz kauft Kohle aus dem Rucksack, damit man nie ganz festsitzt.</summary>
+    public int SellPocket()
+    {
+        if (!Player.CanReach(Hub.X, Hub.Y, Hub.Size)) return 0;
+        int dollars = Player.Pocket / CoalPerDollar;
+        Player.Pocket -= dollars * CoalPerDollar;
+        CoalSold += dollars * CoalPerDollar;
+        Credit(dollars);
+        return dollars;
     }
 
     // ---- Aufträge ----
@@ -224,7 +248,7 @@ public sealed partial class World
                 TryPlace(o.Kind, o.X, o.Y, o.Dir);
                 break;
             case OrderType.Remove:
-                Remove(o.X, o.Y);
+                if ((o.Kind == EntityKind.Cable ? CableAt(o.X, o.Y) : At(o.X, o.Y)) is { } e && e.Kind == o.Kind) Remove(e);
                 break;
         }
     }
@@ -251,14 +275,15 @@ public sealed partial class World
             WalkTo(p.X, p.Y + p.MoveY * step);
         }
 
-        p.Mining = p.MineTarget is var (mx, my) && HasOre(mx, my) && At(mx, my) == null && p.CanReach(mx, my);
+        p.Mining = p.MineTarget is var (mx, my) && CanMine(mx, my) && p.CanReach(mx, my) && p.Pocket < CrewRules.PocketSize;
         if (p.Mining)
         {
             if (++p.MineProgress >= CrewRules.MineTicks)
             {
                 p.MineProgress = 0;
-                p.OreByHand++;
-                HandMine(p.MineTarget!.Value.x, p.MineTarget.Value.y);
+                p.CoalByHand++;
+                p.Pocket++;
+                CoalMined++;
             }
         }
         else p.MineProgress = 0;

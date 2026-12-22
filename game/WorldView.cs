@@ -27,7 +27,7 @@ public partial class WorldView : Node2D
     public static Vector2 CellCenter(float x, float y) => new((x + 0.5f) * TileW, (y + 0.5f) * TileH);
     public void Popup(string text, Vector2 pos) => _popups.Add((text, pos, _time));
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Smelter => 34, EntityKind.Hub => 40, EntityKind.Market => 64, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.Hub => 40, EntityKind.City => 6, EntityKind.Cable => 0, _ => BeltHeight };
 
     /// <summary>Gebäude unter dem Mauszeiger, auch wenn man auf Dach oder Vorderseite zeigt.</summary>
     public Entity? Pick(Vector2 p)
@@ -39,7 +39,7 @@ public partial class WorldView : Node2D
                 float h = HeightOf(e.Kind);
                 if (new Rect2(e.X * TileW, e.Y * TileH - h, e.Size * TileW, e.Size * TileH + h).HasPoint(p)) return e;
             }
-        return Sim.At(c.X, c.Y);
+        return Sim.Top(c.X, c.Y);
     }
 
     public override void _Ready()
@@ -68,6 +68,9 @@ public partial class WorldView : Node2D
         int x0 = Math.Max(a.X, 0), y0 = Math.Max(a.Y, 0), x1 = Math.Min(b.X, Sim.Width - 1), y1 = Math.Min(b.Y, Sim.Height - 1);
 
         _buildings.Clear();
+        for (int y = y0; y <= y1; y++) // Kabel zuerst, sie laufen unter Bändern durch
+            for (int x = x0; x <= x1; x++)
+                if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 switch (Sim.At(x, y))
@@ -82,6 +85,10 @@ public partial class WorldView : Node2D
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 if (Sim.At(x, y) is Belt belt) DrawItems(belt);
+
+        if (Main.Tool is Tool.Cable or Tool.Demolish) // beim Verlegen scheinen Kabel durch Bänder
+            foreach (var cable in Sim.Cables)
+                if (Sim.At(cable.X, cable.Y) is Belt) DrawCable(cable.X, cable.Y, cable, 0.55f);
 
         DrawOrders();
         foreach (var e in _buildings) DrawShadow(e.X, e.Y, e.Size, HeightOf(e.Kind));
@@ -130,7 +137,7 @@ public partial class WorldView : Node2D
             if (side != dir && !FeedsFrom(x, y, side)) DrawRect(EdgeStrip(x, y, side, 5), rail);
         }
         var next = Sim.At(x + dir.Dx(), y + dir.Dy());
-        if (next == null || next is Miner || (next is Belt b && b.Dir == dir.Opposite())) // freies Ende: Umlenkrolle
+        if (!(next is Belt b && b.Dir != dir.Opposite() || next is Plant p2 && p2.Dir == dir)) // freies Ende: Umlenkrolle
         {
             DrawRect(EdgeStrip(x, y, dir, 10), new Color(0.12f, 0.12f, 0.13f));
             DrawRect(EdgeStrip(x, y, dir, 7), Steel.Darkened(0.2f));
@@ -239,17 +246,17 @@ public partial class WorldView : Node2D
     {
         var n = Sim.At(x + side.Dx(), y + side.Dy());
         if (n is Belt b) return b.Dir == side.Opposite();
-        return (n is Machine || (n is Hub && Sim.Market.Open)) && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
+        return n is Miner && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
     }
 
     void DrawItems(Belt belt)
     {
-        float reach = ReachInto(belt);
-        foreach (var it in belt.Items) DrawItem(it.Type, ItemPosition(belt, it, Main.Alpha, reach));
+        float reach = Sim.At(belt.X + belt.Dir.Dx(), belt.Y + belt.Dir.Dy()) is Plant p && p.Dir == belt.Dir ? 0.3f : 0; // bis in den Trichter
+        foreach (var it in belt.Items) DrawItem(ItemPosition(belt, it, Main.Alpha, reach));
     }
 
     /// <summary>alpha unter 1 zeichnet durchscheinend, etwa für die Bauvorschau.</summary>
-    void DrawBuilding(EntityKind kind, int x, int y, Dir dir, Machine? m, float alpha)
+    void DrawBuilding(EntityKind kind, int x, int y, Dir dir, Entity? m, float alpha)
     {
         _alpha = alpha;
         DrawShape(kind, x, y, dir, m);
@@ -265,77 +272,17 @@ public partial class WorldView : Node2D
     void DrawColoredPolygon(Vector2[] p, Color c) => base.DrawColoredPolygon(p, Fade(c));
     void Ellipse(Vector2 c, float rx, float ry, Color col) => Shapes.Ellipse(this, c, rx, ry, Fade(col));
 
-    void DrawShape(EntityKind kind, int x, int y, Dir dir, Machine? m)
+    void DrawShape(EntityKind kind, int x, int y, Dir dir, Entity? m)
     {
         switch (kind)
         {
             case EntityKind.Belt: DrawBelt(x, y, dir); DrawRibs(x, y, dir); break;
             case EntityKind.Miner: DrawMiner(x, y, dir, m as Miner); break;
-            case EntityKind.Smelter: DrawSmelter(x, y, dir, m as Smelter); break;
+            case EntityKind.Plant: DrawPlant(x, y, dir, m as Plant); break;
+            case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Hub: DrawHub(x, y); break;
-            case EntityKind.Market:
-                DrawMarket(x, y, new Vector2(x * TileW + 4, y * TileH + 4), new Vector2(3 * TileW - 8, 3 * TileH - 6), HeightOf(kind));
-                break;
+            case EntityKind.City: DrawCity(Sim.City); break;
         }
-    }
-
-    /// <summary>Rollenbahn auf Bandhöhe. Zeigt an der Form, wo ein Band anschließt.</summary>
-    void DrawRollers(Rect2 r, bool alongX, float dim = 1)
-    {
-        DrawRect(r, new Color(0.15f * dim, 0.15f * dim, 0.17f * dim));
-        var roller = new Color(0.55f * dim, 0.56f * dim, 0.58f * dim);
-        for (float d = 3; d < (alongX ? r.Size.X : r.Size.Y) - 2; d += 7)
-            DrawRect(alongX ? new Rect2(r.Position.X + d, r.Position.Y + 3, 3, r.Size.Y - 6)
-                            : new Rect2(r.Position.X + 3, r.Position.Y + d, r.Size.X - 6, 3), roller);
-    }
-
-    /// <summary>
-    /// Markthalle auf niedrigem Ladedeck. Rollenbahnen auf jedem Feld ringsum führen in die Halle,
-    /// denn der Markt nimmt von allen Seiten an. Geschlossen sind die Tore mit Rollläden zu.
-    /// </summary>
-    void DrawMarket(int x, int y, Vector2 p, Vector2 s, float h)
-    {
-        var market = Sim.Market;
-        float dim = market.Open ? 1 : 0.6f;
-        Color C(float r, float g, float b) => new(r * dim, g * dim, b * dim);
-        var cell = new Vector2(x * TileW, y * TileH);
-        var size = new Vector2(3 * TileW, 3 * TileH);
-        const float deck = BeltHeight;
-        Box(cell, size, 0, deck, C(0.42f, 0.36f, 0.30f));
-
-        var hallPos = cell + new Vector2(28, 24);
-        var hall = size - new Vector2(56, 48);
-        for (int i = 0; i < 3; i++)
-        {
-            float ry = cell.Y + i * TileH - deck + 7, rx = cell.X + i * TileW + 8;
-            DrawRollers(new Rect2(cell.X, ry, 28, TileH - 14), true, dim);
-            DrawRollers(new Rect2(cell.X + size.X - 28, ry, 28, TileH - 14), true, dim);
-            DrawRollers(new Rect2(rx, cell.Y + size.Y - deck - 24, TileW - 16, 24), false, dim);
-        }
-        Box(hallPos, hall, deck, h - deck, C(0.62f, 0.30f, 0.26f));
-
-        // Tore in der Vorderseite, dahinter stapelt sich das Lager
-        float floor = hallPos.Y + hall.Y - deck, door = hall.X / 3;
-        int crates = Mathf.CeilToInt(market.Stock * 6f / Market.Capacity);
-        for (int i = 0; i < 3; i++)
-        {
-            var gate = new Rect2(hallPos.X + i * door + 4, floor - 34, door - 8, 34);
-            DrawRect(gate, market.Open ? new Color(0.09f, 0.07f, 0.07f) : new Color(0.36f, 0.36f, 0.37f));
-            if (!market.Open)
-                for (int k = 1; k < 7; k++) DrawRect(new Rect2(gate.Position.X, gate.Position.Y + k * 5, gate.Size.X, 1), new Color(0.22f, 0.22f, 0.23f));
-            else
-                for (int k = 0; k < 2 && i * 2 + k < crates; k++)
-                    Box(new Vector2(gate.Position.X + 1 + k * 18, floor - 7), new Vector2(16, 6), 0, 11, C(0.72f, 0.56f, 0.34f));
-        }
-        const int stripes = 9;
-        float w = (hall.X + 8) / stripes;
-        for (int i = 0; i < stripes; i++)
-            DrawRect(new Rect2(hallPos.X - 4 + i * w, floor - 48, w, 14), i % 2 == 0 ? C(0.92f, 0.88f, 0.80f) : C(0.80f, 0.28f, 0.22f));
-        DrawRect(new Rect2(hallPos.X - 4, floor - 34, hall.X + 8, 4), ShadowColor);
-
-        var mid = hallPos + new Vector2(0, hall.Y / 2 - h);
-        DrawString(ThemeDB.FallbackFont, mid, "MARKT", HorizontalAlignment.Center, hall.X, 24, new Color(1, 0.96f, 0.88f));
-        DrawString(ThemeDB.FallbackFont, mid + new Vector2(0, 24), market.Open ? $"Kurs {market.Price} %" : "geschlossen", HorizontalAlignment.Center, hall.X, 18, new Color(1, 0.88f, 0.5f));
     }
 
     void DrawCursor()
@@ -355,12 +302,12 @@ public partial class WorldView : Node2D
         }
         else if (Main.Tool == Tool.Demolish)
         {
-            if (Pick(Main.MouseWorld) is { } e && e is not (Hub or Market))
+            if (Pick(Main.MouseWorld) is { } e && World.CanRemove(e))
                 DrawRect(new Rect2(e.X * TileW, e.Y * TileH - HeightOf(e.Kind), e.Size * TileW, e.Size * TileH + HeightOf(e.Kind)), new Color(1, 0.2f, 0.15f, 0.35f));
         }
         else
         {
-            bool ore = Sim.HasOre(c.X, c.Y) && Sim.At(c.X, c.Y) == null, near = Sim.Player.CanReach(c.X, c.Y);
+            bool ore = Sim.CanMine(c.X, c.Y), near = Sim.Player.CanReach(c.X, c.Y);
             if (ore && !near) DrawReach(false);
             DrawRect(new Rect2(c.X * TileW, c.Y * TileH, TileW, TileH), new Color(1, 1, 1, ore && near ? 0.6f : 0.15f), false, 2);
         }

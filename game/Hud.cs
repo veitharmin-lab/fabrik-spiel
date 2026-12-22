@@ -5,13 +5,17 @@ using Godot;
 
 namespace Fabrik;
 
-/// <summary>Geldanzeige, Bauleiste und Upgrades.</summary>
+/// <summary>Geldanzeige, Bauleiste, Upgrades und Zahlen am Mauszeiger.</summary>
 public partial class Hud : CanvasLayer
 {
     public required Main Main;
     Label _money = null!, _stats = null!;
     readonly List<(Button button, Tool tool, string text)> _tools = new();
     Button _helper = null!;
+    Control _upgradePanel = null!;
+    Label _tip = null!;
+    Button _newGame = null!;
+    ulong _newGameArmed;
     readonly Button[] _upgrades = new Button[World.UpgradeCount];
 
     public override void _Ready()
@@ -29,6 +33,7 @@ public partial class Hud : CanvasLayer
         info.AddChild(_stats);
 
         var ups = Panel(root, Control.LayoutPreset.TopRight);
+        _upgradePanel = (Control)ups.GetParent().GetParent();
         ups.AddChild(new Label { Text = "Upgrades" });
         for (int i = 0; i < _upgrades.Length; i++)
         {
@@ -42,12 +47,17 @@ public partial class Hud : CanvasLayer
         _helper.Pressed += () => Main.Sim.TryBuyHelper();
         ups.AddChild(_helper);
 
-        Panel(root, Control.LayoutPreset.CenterLeft).AddChild(new MarketPanel { Main = Main });
+        _newGame = MakeButton(new Vector2(170, 34));
+        _newGame.Pressed += OnNewGame;
+        Panel(root, Control.LayoutPreset.BottomLeft).AddChild(_newGame);
+        _tip = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _tip.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
+        root.AddChild(_tip);
 
         var bottom = Panel(root, Control.LayoutPreset.CenterBottom);
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         bottom.AddChild(row);
-        foreach (var (tool, text) in new[] { (Tool.Belt, "[1] Förderband"), (Tool.Miner, "[2] Mine"), (Tool.Smelter, "[3] Schmelzofen"), (Tool.Demolish, "[X] Abriss") })
+        foreach (var (tool, text) in new[] { (Tool.Belt, "[1] Förderband"), (Tool.Miner, "[2] Mine"), (Tool.Plant, "[3] Kraftwerk"), (Tool.Cable, "[4] Kabel"), (Tool.Demolish, "[X] Abriss") })
         {
             var b = MakeButton(new Vector2(170, 60));
             b.ToggleMode = true;
@@ -58,7 +68,7 @@ public partial class Hud : CanvasLayer
         bottom.AddChild(new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
-            Text = "WASD laufen   |   Maus auf Erz gedrückt halten: abbauen   |   Q weglegen   |   R drehen   |   F Bots schicken   |   Rechtsklick abreißen   |   Mausrad Zoom   |   M Markt   |   Leertaste Pause",
+            Text = "WASD laufen   |   Q weglegen   |   R drehen   |   F Bots schicken   |   Rechtsklick abreißen   |   Mausrad Zoom   |   M Stadt   |   Leertaste Pause",
         });
     }
 
@@ -73,8 +83,7 @@ public partial class Hud : CanvasLayer
             Control.LayoutPreset.CenterBottom => Control.GrowDirection.Both,
             _ => Control.GrowDirection.End,
         };
-        if (preset == Control.LayoutPreset.CenterLeft) panel.GrowVertical = Control.GrowDirection.Both;
-        if (preset == Control.LayoutPreset.CenterBottom) panel.GrowVertical = Control.GrowDirection.Begin;
+        if (preset is Control.LayoutPreset.CenterBottom or Control.LayoutPreset.BottomLeft) panel.GrowVertical = Control.GrowDirection.Begin;
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 10);
         panel.AddChild(margin);
@@ -89,11 +98,19 @@ public partial class Hud : CanvasLayer
     {
         var sim = Main.Sim;
         _money.Text = $"{sim.Money:N0} $";
-        _stats.Text = $"{sim.IncomePerMinute:N0} $ pro Minute\nPlatten verkauft: {sim.PlatesSold:N0}{(sim.Orders.Count > 0 ? $"\nOffene Baupläne: {sim.Orders.Count:N0}" : "")}{(Main.Paused ? "\nPAUSE" : "")}";
+        _stats.Text = $"{sim.IncomePerMinute:N0} $ pro Minute\nRucksack: {sim.Player.Pocket} / {CrewRules.PocketSize} Kohle"
+            + (sim.EnergySold > 0 ? $"\nStadt: {Mw(sim.City.SuppliedKw)} von {Mw(sim.City.DemandKw)} MW" : "")
+            + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
+            + (sim.Orders.Count > 0 ? $"\nOffene Baupläne: {sim.Orders.Count:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
+        _tip.Text = TipFor(Main.Tool == Tool.None ? Main.Pointed : null);
+        _tip.Position = GetViewport().GetMousePosition() + new Vector2(20, 16);
+        if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
+        _newGame.Text = _newGameArmed != 0 ? "Wirklich? Nochmal" : "Neues Spiel";
 
         var next = sim.NextHelper;
         _helper.Text = next == null ? $"{CrewRules.Helpers[^1].Name}\nMaximum"
             : $"{next.Name}\n{next.Count} Stück, Baubereich {next.Reach:N0} Felder\n{next.Cost:N0} $";
+        _helper.Visible = sim.HelperVisible;
         _helper.Disabled = next == null || next.Cost > sim.Money;
 
         foreach (var (b, tool, text) in _tools)
@@ -104,18 +121,35 @@ public partial class Hud : CanvasLayer
         for (int i = 0; i < _upgrades.Length; i++)
         {
             var u = (Upgrade)i;
-            _upgrades[i].Visible = u != Upgrade.MarketDemand || sim.Market.Open;
+            _upgrades[i].Visible = sim.IsVisible(u);
             long cost = sim.CostOf(u);
             string name = u switch
             {
                 Upgrade.MinerSpeed => $"Schnellere Minen ({sim.MinerSpeedPercent} %)",
                 Upgrade.BeltSpeed => $"Schnellere Bänder ({sim.BeltSpeed * 100 / 12} %)",
-                Upgrade.SmelterSpeed => $"Schnellere Öfen ({sim.SmelterSpeedPercent} %)",
-                Upgrade.MarketDemand => $"Werbung für den Markt ({sim.MarketDemandPercent} %)",
-                _ => $"Wertvollere Platten ({sim.PlateValue} $)",
+                Upgrade.PlantPower => $"Stärkere Kraftwerke ({Mw(sim.PlantMaxKw)} MW)",
+                _ => $"Dickere Kabel ({Mw(sim.CableMaxKw)} MW)",
             };
             _upgrades[i].Text = $"{name}\n{(cost < 0 ? "Maximum" : $"Stufe {sim.LevelOf(u) + 1}: {cost:N0} $")}";
             _upgrades[i].Disabled = cost < 0 || cost > sim.Money;
         }
+        _upgradePanel.Visible = sim.HelperVisible || Array.Exists(_upgrades, x => x.Visible);
     }
+
+    void OnNewGame()
+    {
+        if (_newGameArmed == 0) _newGameArmed = Time.GetTicksMsec();
+        else { _newGameArmed = 0; Main.NewGame(); }
+    }
+
+    static string Mw(int kw) => (kw / 1000.0).ToString("0.#");
+
+    /// <summary>Kurze Zahlen zu dem, worauf man zeigt.</summary>
+    string TipFor(Entity? e) => e switch
+    {
+        Plant p => $"{Mw(p.LoadKw)} von {Mw(Main.Sim.PlantMaxKw)} MW\nKohle {p.Coal} / {Plant.CoalCapacity}",
+        Cable c => $"{Mw(c.LoadKw)} von {Mw(Main.Sim.CableMaxKw)} MW",
+        City t => $"{Mw(t.SuppliedKw)} von {Mw(t.DemandKw)} MW",
+        _ => "",
+    };
 }

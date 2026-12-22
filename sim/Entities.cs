@@ -1,8 +1,8 @@
 namespace Fabrik.Sim;
 
 public enum Dir : byte { East, South, West, North }
-public enum ItemType : byte { None, IronOre, IronPlate }
-public enum EntityKind : byte { Belt, Miner, Smelter, Hub, Market }
+public enum ItemType : byte { None, Coal }
+public enum EntityKind : byte { Belt, Miner, Plant, Cable, Hub, City }
 
 public static class DirExt
 {
@@ -92,94 +92,32 @@ public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, 
     }
 }
 
-/// <summary>Gebäude mit Arbeitsfortschritt und Ausgabepuffer.</summary>
-public abstract class Machine(EntityKind kind, int x, int y, Dir dir) : Entity(kind, x, y, dir)
+/// <summary>Holt Kohle aus dem Boden und gibt sie auf das Band vor der Rutsche.</summary>
+public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityKind.Miner, x, y, dir)
 {
     public const int OutputCapacity = 4;
-    public int Progress { get; protected set; }
-    public abstract int ProgressNeeded { get; }
-    public int Output { get; protected set; }
-    public bool Working { get; protected set; }
-
-    internal abstract void Step(World w);
-
-    protected void Eject(World w, ItemType type)
-    {
-        if (Output > 0 && Target != null && Target.TryInsert(w, type, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
-    }
-}
-
-public sealed class Miner(int x, int y, Dir dir, int oreCells) : Machine(EntityKind.Miner, x, y, dir)
-{
-    public readonly int OreCells = oreCells;
-    public override int ProgressNeeded => 16000; // 4 Erzfelder bei 100 % = 40 Ticks
+    public const int ProgressNeeded = 16000; // 4 Kohlefelder bei 100 % = 40 Ticks
+    public readonly int CoalCells = coalCells;
+    public int Progress { get; internal set; }
+    public int Output { get; internal set; }
+    public bool Working { get; private set; }
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
 
-    internal override void Step(World w)
+    internal void Step(World w)
     {
         Working = Output < OutputCapacity;
         if (Working)
         {
-            Progress += OreCells * w.MinerSpeedPercent;
-            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; w.OreMined++; }
+            Progress += CoalCells * w.MinerSpeedPercent;
+            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; w.CoalMined++; }
         }
-        Eject(w, ItemType.IronOre);
+        if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Coal, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
     }
 }
 
-public sealed class Smelter(int x, int y, Dir dir) : Machine(EntityKind.Smelter, x, y, dir)
+/// <summary>Firmensitz und Startpunkt. Nimmt nur Kohle aus der Tasche der Figur an, keine Bänder.</summary>
+public sealed class Hub(int x, int y) : Entity(EntityKind.Hub, x, y, Dir.South)
 {
-    public const int OrePerPlate = 2, InputCapacity = 6;
-    public int Input { get; private set; }
-    public override int ProgressNeeded => 4000; // 40 Ticks bei 100 %
-
-    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
-    {
-        if (type != ItemType.IronOre || Input >= InputCapacity) return false;
-        Input++;
-        return true;
-    }
-
-    internal override void Step(World w)
-    {
-        // Das Erz wird erst am Ende verbraucht, dadurch geht beim Warten nichts verloren.
-        Working = Input >= OrePerPlate && Output < OutputCapacity;
-        if (Working)
-        {
-            Progress += w.SmelterSpeedPercent;
-            if (Progress >= ProgressNeeded) { Progress = 0; Input -= OrePerPlate; Output++; w.PlatesMade++; }
-        }
-        Eject(w, ItemType.IronPlate);
-    }
-}
-
-/// <summary>
-/// Basis. Verkauft alles sofort oder lagert Platten und gibt sie rechts auf ein Band Richtung Markt aus.
-/// </summary>
-public sealed class Hub(int x, int y) : Entity(EntityKind.Hub, x, y, Dir.East)
-{
-    public const int Capacity = 200;
-    public int Stock { get; private set; }
-    public bool Shipping { get; private set; }
-    public bool Connected => Target is Belt b && b.Dir != Dir.Opposite();
-
-    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
-    {
-        // Volles Lager: Überschuss geht zum Basispreis weg, damit die Fabrik nie stillsteht
-        if (Shipping && type == ItemType.IronPlate && Stock < Capacity) Stock++;
-        else w.Sell(type);
-        return true;
-    }
-
-    internal void SetShipping(World w, bool on)
-    {
-        Shipping = on;
-        if (!on) for (; Stock > 0; Stock--) w.Sell(ItemType.IronPlate);
-    }
-
-    internal void Step(World w)
-    {
-        if (Stock > 0 && Target != null && Target.TryInsert(w, ItemType.IronPlate, Dir.Opposite(), 0, w.BeltSpeed)) Stock--;
-    }
+    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
 }

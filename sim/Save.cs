@@ -1,0 +1,86 @@
+using System.Text.Json;
+
+namespace Fabrik.Sim;
+
+/// <summary>Spielstand als JSON-Text. Wohin er geschrieben wird, entscheidet die Oberfläche.</summary>
+public static class SaveGame
+{
+    public const int Version = 1;
+
+    internal sealed record Data(int Version, int Width, int Height, int Seed, long Tick, long Money, long Earned,
+        long CoalMined, long CoalSold, long CoalBurned, long EnergySold, int[] Levels, string Coal,
+        BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
+        int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders);
+    internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items);
+    internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
+    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output);
+    internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire);
+    internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
+    internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir);
+
+    public static string Write(World w) => JsonSerializer.Serialize(w.ToData());
+
+    /// <summary>Wirft eine Ausnahme, wenn der Text kein passender Spielstand ist.</summary>
+    public static World Read(string json)
+    {
+        var d = JsonSerializer.Deserialize<Data>(json) ?? throw new InvalidDataException("leerer Spielstand");
+        if (d.Version != Version) throw new InvalidDataException($"Spielstand hat Version {d.Version}, erwartet {Version}");
+        return World.FromData(d);
+    }
+}
+
+public sealed partial class World
+{
+    internal SaveGame.Data ToData() => new(SaveGame.Version, Width, Height, Seed, Tick, Money, Earned,
+        CoalMined, CoalSold, CoalBurned, EnergySold, (int[])_levels.Clone(),
+        string.Concat(_coal.Select(c => c ? '1' : '0')),
+        _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
+            b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray())).ToArray(),
+        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output)).ToArray(),
+        _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire)).ToArray(),
+        _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
+        City.Steps, City.Growth, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
+        HelperLevel, _helpers.Select(h => new[] { h.X, h.Y }).ToArray(),
+        Post is var (px, py) ? new[] { px, py } : null,
+        _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray());
+
+    internal static World FromData(SaveGame.Data d)
+    {
+        var w = new World(d.Width, d.Height, d.Seed)
+        {
+            Tick = d.Tick, Money = d.Money, Earned = d.Earned, CoalMined = d.CoalMined,
+            CoalSold = d.CoalSold, CoalBurned = d.CoalBurned, EnergySold = d.EnergySold,
+            HelperLevel = d.HelperLevel, Post = d.Post is { } p ? (p[0], p[1]) : null,
+        };
+        Array.Copy(d.Levels, w._levels, d.Levels.Length);
+        for (int i = 0; i < w._coal.Length; i++) w._coal[i] = d.Coal[i] == '1';
+
+        foreach (var b in d.Belts)
+        {
+            var belt = new Belt(b.X, b.Y, b.Dir);
+            foreach (var i in b.Items) belt.Slots[belt.Count++] = new BeltItem { Type = i.Type, From = i.From, Pos = i.Pos, Moved = i.Moved, Tick = d.Tick };
+            w.Add(belt);
+        }
+        foreach (var m in d.Miners)
+        {
+            var miner = (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir);
+            miner.Progress = m.Progress; miner.Output = m.Output;
+            w.Add(miner);
+        }
+        foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir) { Coal = q.Coal, Fire = q.Fire });
+        foreach (var c in d.Cables) w.Add(new Cable(c[0], c[1]));
+        w.City.SetSteps(d.CitySteps);
+        w.City.Growth = d.CityGrowth;
+
+        var me = w.Player;
+        me.X = me.PrevX = d.Player.X; me.Y = me.PrevY = d.Player.Y;
+        me.Pocket = d.Player.Pocket; me.CoalByHand = d.Player.CoalByHand;
+        foreach (var h in d.Helpers) w._helpers.Add(new Helper { X = h[0], Y = h[1], PrevX = h[0], PrevY = h[1] });
+        foreach (var o in d.Orders)
+        {
+            if (o.Type == OrderType.Build) w._planned[(int)o.Kind]++;
+            w.AddOrder(new Order(o.Type, o.Kind, o.X, o.Y, o.Dir));
+        }
+        return w;
+    }
+}
