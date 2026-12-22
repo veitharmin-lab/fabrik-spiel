@@ -38,6 +38,8 @@ public partial class DevTools : Node
                 foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
                 for (int i = 0; i < 60; i++) Sim.Step();
             }
+            if (a.StartsWith("--steps=")) for (int i = int.Parse(a["--steps=".Length..]); i > 0; i--) Sim.Step();
+            if (a == "--blackout") { while (Sim.Plants.Count > 1) Sim.Remove(Sim.Plants[^1].X, Sim.Plants[^1].Y); Sim.Step(); }
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }

@@ -61,9 +61,14 @@ public static class Atlas
         : Many(16, i => All[$"kabel_{Strength[s]}_{d}_{(i < 8 ? "raus" : "rein")}_{i % 8}"])));
     public static readonly Sprite[][] CableShadow = Many(6, s => PerDir(d => All[$"kabel_{Strength[s]}_{d}_schatten"]));
     public static readonly Sprite CableFoot = All["kabel_bock"], CableFootShadow = All["kabel_bock_schatten"];
+    public static readonly Sprite CableJoint = All["kabel_klemme"], CableJointShadow = All["kabel_klemme_schatten"];
     public static readonly Sprite CablePlug = All["kabel_stecker"], CablePlugShadow = All["kabel_stecker_schatten"];
 
-    public static readonly Sprite CityGround = All["stadt_boden"];
+    public static readonly Sprite CityGround = All["stadt_boden"], CityGroundDone = All["stadt_boden_fertig"];
+    public static readonly Sprite CityDone = All["stadt_fertig"], CityDoneShadow = All["stadt_fertig_schatten"];
+    /// <summary>[Haustyp][Stockwerk, das entsteht - 1][Baustufe]</summary>
+    public static readonly Sprite[][][] Scaffold = Many(4, t => Many(4, f => Frames($"geruest_{t}_{f + 1}", 4)));
+    public static readonly Sprite[][] ScaffoldShadow = Many(4, t => Many(4, s => All[$"geruest_{t}_1_{s}_schatten"]));
     public static readonly Sprite[] CitySocket = PerDir(d => All[$"stadt_anschluss_{d}"]), CitySocketShadow = PerDir(d => All[$"stadt_anschluss_{d}_schatten"]);
     /// <summary>[Haustyp][Stockwerke - 1]</summary>
     public static readonly Sprite[][] House = Many(4, t => Many(4, f => All[$"haus_{t}_{f + 1}"]));

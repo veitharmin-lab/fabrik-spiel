@@ -42,7 +42,11 @@ public partial class WorldView
             // Alle Kabel nutzen dieselbe Bildnummer, dann läuft das Muster nahtlos über die Felder
             Pic(Atlas.Cable[s][d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], s == Strained ? o + shake : o);
         }
-        if (links >= 3) DrawJoint(o);
+        if (links >= 3) // Abzweigklemme hält die Leitungen zusammen
+        {
+            Pic(Atlas.CableJointShadow, o);
+            Pic(Atlas.CableJoint, o);
+        }
         if (links <= 1) // loses Ende: blanker Stecker
         {
             Pic(Atlas.CablePlugShadow, o);
@@ -51,37 +55,31 @@ public partial class WorldView
         _alpha = old;
     }
 
-    /// <summary>Abzweigklemme: Ein kleiner Stahlblock mit vier Schrauben hält die Leitungen zusammen.</summary>
-    void DrawJoint(Vector2 o)
-    {
-        var at = o + JointCenter;
-        void Px(float x, float y, float w, float h, Color c) => DrawRect(new Rect2(at + new Vector2(x, y) * Atlas.Scale, new Vector2(w, h) * Atlas.Scale), c with { A = c.A * _alpha });
-        Px(-5, -4, 10, 8, JointDark);
-        Px(-4, -3, 8, 5, JointSteel);
-        Px(-4, -3, 8, 1, JointLight);
-        Px(-3, -2, 1, 1, JointDark); Px(2, -2, 1, 1, JointDark);
-        Px(-3, 0, 1, 1, JointDark); Px(2, 0, 1, 1, JointDark);
-        Px(-1, -2, 2, 4, JointCopper);
-    }
-    static readonly Vector2 JointCenter = new(TileW / 2f, TileH / 2f);
-    static readonly Color JointDark = new("1b1f25"), JointSteel = new("5d6a75"), JointLight = new("9aa6ad"), JointCopper = new("a66a47");
-
     int _cableFrame;
     void StepCables() => _cableFrame = (int)((Sim.Tick + Main.Alpha) / World.TicksPerSecond * 10 % 8);
 
     // ---- Stadt ----
 
     static readonly Color Unlit = new(0.72f, 0.76f, 0.86f);
-    static int HouseType(int lot) => (lot * 7 + lot % City.LotsPerSide) % 4;
+    /// <summary>Nachbarn in Zeile und Spalte sehen immer verschieden aus.</summary>
+    static int HouseType(int lot)
+    {
+        int column = lot % City.LotsPerSide, row = lot / City.LotsPerSide;
+        return (column + row * 2 + row / 2) % 4;
+    }
+    /// <summary>Alle Stockwerke stehen. Bleibt auch bei Stromausfall so, dann wird es nur dunkel.</summary>
+    static bool Finished(City city) => city.Steps == City.MaxSteps;
     static Vector2 LotOrigin(City city, int lot) => new((city.X + 1 + lot % City.LotsPerSide) * TileW, (city.Y + 1 + lot / City.LotsPerSide) * TileH);
 
     void DrawCityShadows(City city)
     {
         var o = new Vector2(city.X * TileW, city.Y * TileH);
-        Pic(Atlas.CityGround, o); // liegt flach und damit unter allen Schatten
+        Pic(Finished(city) ? Atlas.CityGroundDone : Atlas.CityGround, o); // liegt flach und damit unter allen Schatten
         foreach (var s in Atlas.CitySocketShadow) Pic(s, o);
         for (int lot = 0; lot < City.LotCount; lot++)
             Pic(city.Floors(lot) is > 0 and var f ? Atlas.HouseShadow[HouseType(lot)][f - 1] : Atlas.LotShadow, LotOrigin(city, lot));
+        if (city.BuildingLot is >= 0 and var next && city.Floors(next) == 0) Pic(Atlas.ScaffoldShadow[HouseType(next)][ScaffoldStage(city)], LotOrigin(city, next));
+        if (Finished(city)) Pic(Atlas.CityDoneShadow, o);
     }
 
     void DrawCity(City city)
@@ -95,25 +93,19 @@ public partial class WorldView
         Socket(Dir.North); Socket(Dir.West); Socket(Dir.East);
         for (int lot = 0; lot < City.LotCount; lot++) DrawHouse(city, lot);
         Socket(Dir.South);
+        if (Finished(city)) Pic(Atlas.CityDone, o, city.FullyLit ? Colors.White : Unlit); // Bäume, Hecken und Laternen am Rand
     }
+
+    static int ScaffoldStage(City city) => Math.Min(3, (int)(city.BuildingProgress * 4));
 
     /// <summary>
     /// Baugerüst am Haus, das gerade wächst: Bretter kommen von unten nach oben dazu. Kein Gerüst heißt:
-    /// Es fehlt Strom oder die Stadt ist fertig. Platzhalter, bis es dafür Bilder gibt.
+    /// Es fehlt Strom oder die Stadt ist fertig.
     /// </summary>
     void DrawScaffold(City city, int lot, Vector2 o)
     {
-        if (lot != city.BuildingLot) return;
-        int floor = city.Floors(lot); // dieses Stockwerk entsteht
-        var next = Atlas.House[HouseType(lot)][floor];
-        var size = next.Source.Size;
-        void Px(float x, float y, float w, float h, Color c) => DrawRect(new Rect2(o + next.Offset + new Vector2(x, y) * Atlas.Scale, new Vector2(w, h) * Atlas.Scale), c with { A = c.A * _alpha });
-        float left = 0, right = size.X - 2, bottom = size.Y - 1, height = size.Y - 3;
-        foreach (float x in new[] { left, Mathf.Floor((left + right) / 2), right }) { Px(x, 2, 2, height, WoodDark); Px(x, 2, 1, height, Wood); }
-        int boards = 1 + (int)(city.BuildingProgress * (height / 5 - 1));
-        for (int i = 0; i < boards; i++) { float y = bottom - 4 - i * 5; Px(left, y, size.X, 1, Wood); Px(left, y + 1, size.X, 1, WoodDark); }
+        if (lot == city.BuildingLot) Pic(Atlas.Scaffold[HouseType(lot)][city.Floors(lot)][ScaffoldStage(city)], o);
     }
-    static readonly Color Wood = new("b08a55"), WoodDark = new("4a3a28");
 
     void DrawHouse(City city, int lot)
     {
@@ -122,8 +114,12 @@ public partial class WorldView
         if (floors == 0) { Pic(Atlas.Lot, o); DrawScaffold(city, lot, o); return; }
         int type = HouseType(lot);
         Pic(Atlas.House[type][floors - 1], o, lit > 0 ? Colors.White : Unlit);
-        DrawScaffold(city, lot, o);
-        if (lit == 0) return;
+        if (lit > 0) DrawLight(type, floors, lit, o);
+        DrawScaffold(city, lot, o); // vor den Fenstern, sonst leuchten sie durch die Bretter
+    }
+
+    void DrawLight(int type, int floors, int lit, Vector2 o)
+    {
         // Reicht der Strom nicht für alle Stockwerke, leuchten nur die unteren. Ein Stockwerk ist 6 Bildpixel hoch.
         var light = Atlas.HouseLight[type][floors - 1];
         float cut = Math.Max(0, floors - lit) * 6;
