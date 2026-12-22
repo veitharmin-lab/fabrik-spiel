@@ -28,3 +28,20 @@ Stand 22.12.2026. Es geht nur um das Aussehen, nicht um das Layout. **Veith hat 
 - **Verteilung (Veith):** Spielwelt und Oberfläche teilen sich die Arbeit. Was die Welt gut zeigen kann, zeigt sie, zum Beispiel dunkle Fenster und Rauch. Genaue Zahlen zeigt die Oberfläche.
 - **Layout:** kommt später als eigenes Thema. Vorarbeit liegt in `../layout-spaeter/` und ist nicht abgestimmt.
 - **Neu erzeugen:** `quelle/teile.py` zeichnet Rahmen, Knöpfe und Zeichen. Die Symbole kommen aus den Modellen in `kit.js`, nur kleiner gerendert.
+
+## Icons für die Upgrades
+
+Fünf Bilder, alle 30 x 26 Bildpixel (im Spiel 60 x 52), Hintergrund durchsichtig. Sie sitzen links am Feld.
+
+| Datei | Upgrade im Code | Was man sieht |
+|---|---|---|
+| `upgrade_minen.png` | `Upgrade.MinerSpeed` | Förderrad mit Schwungstrichen: schneller |
+| `upgrade_baender.png` | `Upgrade.BeltSpeed` | Band, Kohle zieht Striche hinter sich her: schneller |
+| `upgrade_kraftwerke.png` | `Upgrade.PlantPower` | offener Kessel mit großem Feuer: stärker |
+| `upgrade_kabel.png` | `Upgrade.CableCapacity` | dünnes Kabel, davor ein dickes: mehr Strom passt durch |
+| `upgrade_gehilfe.png` | Gehilfen kaufen (alle Stufen) | zwei Gehilfen: mehr |
+
+- Laden mit `UiTheme.Picture("upgrade_minen")`, Text linksbündig.
+- Mit den Rändern des Knopfs (6 oben, 10 unten) braucht ein Feld mindestens 68 Einheiten Höhe. Die Felder sind derzeit 58 hoch.
+- Gesperrt nicht mit Godots Standard abdunkeln (Deckkraft 0,4), dann verschwinden Band und Gehilfen fast. Vorschlag: `t.SetColor("icon_disabled_color", "Button", new Color(0.8f, 0.8f, 0.8f, 0.7f));`
+- Erzeugt mit `quelle/upgrades.py`, Aufrufe für die Rohbilder stehen dort oben.

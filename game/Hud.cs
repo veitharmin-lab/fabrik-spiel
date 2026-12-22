@@ -57,12 +57,18 @@ public partial class Hud : CanvasLayer
         for (int i = 0; i < _upgrades.Length; i++)
         {
             var u = (Upgrade)i;
-            var b = MakeButton(new Vector2(270, 58));
+            var b = UpgradeButton(u switch
+            {
+                Upgrade.MinerSpeed => "upgrade_minen",
+                Upgrade.BeltSpeed => "upgrade_baender",
+                Upgrade.PlantPower => "upgrade_kraftwerke",
+                _ => "upgrade_kabel",
+            });
             b.Pressed += () => Main.Sim.TryBuy(u);
             _upgrades[i] = b;
             ups.AddChild(b);
         }
-        _helper = MakeButton(new Vector2(270, 80));
+        _helper = UpgradeButton("upgrade_gehilfe");
         _helper.Pressed += () => Main.Sim.TryBuyHelper();
         ups.AddChild(_helper);
 
@@ -125,6 +131,14 @@ public partial class Hud : CanvasLayer
         var box = new VBoxContainer();
         margin.AddChild(box);
         return box;
+    }
+
+    static Button UpgradeButton(string icon)
+    {
+        var b = MakeButton(new Vector2(270, 68));
+        b.Icon = UiTheme.Picture(icon);
+        b.Alignment = HorizontalAlignment.Left;
+        return b;
     }
 
     internal static Button MakeButton(Vector2 size) => new() { CustomMinimumSize = size, FocusMode = Control.FocusModeEnum.None };

@@ -34,6 +34,7 @@ public static class UiTheme
         t.SetColor("font_color", "Button", Text);
         foreach (var state in new[] { "hover", "pressed", "hover_pressed", "focus" }) t.SetColor($"font_{state}_color", "Button", Bright);
         t.SetColor("font_disabled_color", "Button", Off);
+        t.SetColor("icon_disabled_color", "Button", new Color(0.8f, 0.8f, 0.8f, 0.7f)); // sonst verschwinden dunkle Bilder
 
         t.SetTypeVariation(ToolButton, "Button"); // das Werkzeug in der Hand bleibt hell umrandet
         t.SetStylebox("pressed", ToolButton, Key("knopf_gewaehlt"));
