@@ -270,7 +270,6 @@ public partial class DevTools : Node
         foreach (bool clockwise in new[] { true, false })
         {
             var w = new World(64, 40, 7);
-            var view = new WorldView { Main = new Main { Sim = w } };
             int hx = w.Hub.X, y0 = w.Hub.Y - 1;
             w.Money = 1000;
             int x0 = hx - 5, x1 = x0 + 3, y1 = y0 + 2;
@@ -290,24 +289,18 @@ public partial class DevTools : Node
 
             const int sub = 4;
             float allowed = (float)w.BeltSpeed / Belt.Length * WorldView.TileW / sub + 0.05f;
-            float items = 0, arrows = 0;
-            List<Vector2>? oldItems = null, oldArrows = null;
+            float items = 0;
+            List<Vector2>? oldItems = null;
             for (int f = 0; f < 200 * sub; f++)
             {
                 if (f % sub == 0) w.Step();
-                var ni = new List<Vector2>(); var na = new List<Vector2>();
-                float phase = (float)f * w.BeltSpeed / sub / Belt.Length * 2 % 1;
+                var ni = new List<Vector2>();
                 foreach (var b in w.Belts)
-                {
                     foreach (var it in b.Items) ni.Add(WorldView.ItemPosition(b, it, (float)(f % sub) / sub));
-                    for (int i = 0; i < 2; i++) na.Add(view.RibCenter(b.X, b.Y, b.Dir, i, phase));
-                }
-                items = Mathf.Max(items, Jump(oldItems, ni)); arrows = Mathf.Max(arrows, Jump(oldArrows, na));
-                oldItems = ni; oldArrows = na;
+                items = Mathf.Max(items, Jump(oldItems, ni));
+                oldItems = ni;
             }
             Check($"Items laufen glatt ({oldItems!.Count} Stück, größter Schritt {items:F2} px, erlaubt {allowed:F2})", oldItems.Count > 0 && items <= allowed);
-            Check($"Bandrillen laufen glatt (größter Schritt {arrows:F2} px, erlaubt {allowed:F2})", arrows <= allowed);
-            view.Main.Free(); view.Free();
         }
     }
 

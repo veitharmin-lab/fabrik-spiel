@@ -20,3 +20,4 @@ project/assembly_name="Fabrik"
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.25, 0.28, 0.23, 1)

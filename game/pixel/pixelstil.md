@@ -1,0 +1,117 @@
+# Pixel-Stil: Anleitung zum Einbauen
+
+Stil „Pixel, dunkler“, von Veith am 22.12.2026 gewählt. Alles hier wurde in Godot 4.8 (gl_compatibility) in einer eigenen Probeszene gezeichnet und angesehen, siehe `vorschau.png` und `vorschau-nah.png`. In das Spiel selbst ist noch nichts eingebaut, und die C#-Seite ist nicht getestet.
+
+Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Version auf GitHub (22.12.2026).
+
+## Dateien
+
+| Datei | Zweck |
+| --- | --- |
+| `atlas.png` | Alle Einzelbilder mit durchsichtigem Hintergrund |
+| `atlas.json` | Name → `[x, y, breite, höhe, versatzX, versatzY]` in Bildpixeln |
+| `pixel.gdshader` | Scharfe, gleich große Pixel bei jeder Zoomstufe |
+| `boden.gdshader` | Boden mit Wiese, Erde und Kohlegrund ohne Kachelraster |
+| `beispiel_probe.gd` | Zeichnet die Vorschau, zeigt Reihenfolge und Aufrufe |
+| `quelle/` | Code, der alle Bilder erzeugt. Änderungen dort machen, nicht im Bild malen |
+
+## Grundregeln
+
+- **Raster:** 1 Bildpixel = 2 × 2 Einheiten im Spiel. Ein Feld (64 × 50) ist also 32 × 25 Bildpixel. `TileW` und `TileH` bleiben.
+- **Zeichnen:** `ziel = ursprung + versatz * 2`, Größe `* 2`. Ursprung ist die linke obere Ecke des Gebäudes oder Feldes. Bei `figur_*`, `gehilfe_*` und `baum_*` ist er der Punkt am Boden.
+- **Filter:** `pixel.gdshader` auf den Knoten legen, der den Atlas zeichnet, dazu `TextureFilter = Linear`. Mit „Nearest“ werden die Pixel beim Standardzoom 0,7 ungleich groß. Atlas ohne verlustbehaftete Kompression laden.
+- **Positionen:** Stehende Dinge auf gerade Einheiten runden. Kohle, Figur und Gehilfen dürfen weich gleiten.
+- **Schatten:** Eigene Bilder mit `_schatten`. Reihenfolge wie bisher: Boden, Kabel, Bänder, Kohle auf Bändern, alle Schatten, dann Gebäude von hinten nach vorn. Die Schattenbilder von Kabeln, Kohlefeldern und Bäumen direkt vor dem jeweiligen Bild zeichnen.
+- **Licht:** Kommt überall von links vorn. Bilder deshalb nie spiegeln, es gibt jede Richtung einzeln.
+- **Richtungen:** `E S W N` = `Dir.East, South, West, North`.
+
+## Bildnamen
+
+### Band
+- `band_{Richtung}_{0-7}`: gerade. `_offen_l`, `_offen_r`, `_offen_lr` vor der Bildnummer lässt das Geländer weg, wo von der Seite etwas zuläuft. Links und rechts in Laufrichtung gesehen. Beispiel: `band_E_offen_l_3`.
+- `band_{Eintrittsseite}_nach_{Richtung}_{0-7}`: Kurve, passend zu `EntrySide`. Beispiel: `band_W_nach_S_0`.
+- `band_anfang_{Richtung}`: schließt ein Band ohne Zulauf von hinten. `band_ende_{Richtung}`: Rolle am freien Ende. Beide über das Band zeichnen.
+- Acht Bilder bewegen die Rillen um ein Viertelfeld. Bild = `floor(weg_in_feldern * 32) % 8`. Damit laufen sie so schnell wie die Kohle.
+- `kohle_{0-3}`: Kohlestück, Ursprung ist die linke obere Ecke eines Feldes, dessen Mitte die Kohle markiert. Auf dem Band 8 bis 9 Einheiten höher zeichnen.
+
+### Mine (2 × 2)
+- `mine_{Richtung}_{0-5}`, dazu `mine_{Richtung}_schatten`. Die sechs Bilder drehen das Förderrad. Steht die Mine, bleibt das Bild stehen.
+- Die Rutsche ist leer. Wartende Kohle zeichnet der Code darauf, von oben nach unten, in Einheiten ab Ursprung:
+
+| Richtung | Anfang | Ende |
+| --- | --- | --- |
+| E | 87, 55 | 130, 63 |
+| W | 41, 55 | -2, 63 |
+| S | 32, 35 | 32, 90 |
+| N | 32, 24 | 32, -14 |
+
+### Kraftwerk (3 × 3)
+- `kraftwerk_{Richtung}` und `_schatten`. Darüber je nach Zustand `kraftwerk_{Richtung}_vorrat_{1-4}` (Kohle im Bunker) und `kraftwerk_{Richtung}_glut_{1-3}` (Feuer nach Last). Bei null nichts darüberlegen.
+- Kohle kommt an den drei gespreizten Backen herein, Strom geht an den drei hellen Isolatoren hinaus. Das entspricht `Dir.Opposite()` und `Dir`.
+- `rauch_{0-5}`: steigt auf und wird größer. Nur bei Last, mehr Last heißt dichtere Folge. Mündung des Schornsteins in Einheiten ab Ursprung: E 127, -80. W 65, -80. S 168, -34. N 116, -4.
+- `anschluss_{Richtung}`: kurze Leitung vom Isolator zum Kabel. Ursprung ist das Randfeld des Gebäudes. Nur zeichnen, wenn dort ein Kabel liegt, und nach dem Gebäude. Gilt auch für die Stadt.
+
+### Kabel
+Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und Arm. Bei höchstens einer Verbindung zuletzt `kabel_stecker`.
+
+| Zustand | Name | Aussehen |
+| --- | --- | --- |
+| `Dead` | `kabel_tot_{Seite}` | grau, dünn, liegt schlaff am Boden |
+| `Idle` | `kabel_spannung_{Seite}` | mattes Kupfer, still |
+| `Flowing` bis 1/3 Last | `kabel_wenig_{Seite}_{raus oder rein}_{0-7}` | dünn, kurze helle Abschnitte |
+| `Flowing` bis 2/3 | `kabel_mittel_…` | dicker, längere Abschnitte |
+| `Flowing` darüber | `kabel_viel_…` | noch dicker, dichte Folge |
+| `Strained` | `kabel_grenze_…` | am dicksten, rötlich, straff gespannt |
+
+- `raus`, wenn `FlowTo(Seite)` positiv ist, sonst `rein`. Arme ohne Strom (0) an einem Feld unter Spannung bekommen `kabel_spannung`.
+- Acht Bilder bewegen das Muster um ein ganzes Feld. Alle Kabel nutzen dieselbe Bildnummer, dann läuft es über die Felder nahtlos.
+- Bei `Strained` darf das Kabel weiter um höchstens 2 Einheiten zittern.
+- Schatten: `kabel_{zustand}_{Seite}_schatten`, ohne `raus` oder `rein`.
+
+### Stadt (7 × 7) und Firmensitz (3 × 3)
+- `stadt_boden`, `stadt_anschluss_{Richtung}` mit `_schatten`. Reihenfolge: Boden, N, W, E, Häuser, S.
+- `haus_{0-3}_{1-4}`: Haustyp und Stockwerke, mit `_schatten`. Hat das Haus Strom, `haus_…_licht` darüber. Ohne Strom mit Farbe (0,72, 0,76, 0,86) abdunkeln. `grundstueck` ist der leere Platz.
+- `firma` mit `_schatten`. Das leere Schild sitzt oben an der Halle. Rechts vorn ist die Luke mit Tresen und Waage.
+
+### Figur und Gehilfen
+- `figur_{steht|geht|hackt}_{leer|halb|voll}_{R|L}`: Der Füllstand ist die Kohle im Rucksack. `geht` hat die Bilder 0 bis 5, `hackt` 0 bis 3, `steht` keine Nummer. Schatten: `figur_{…}_schatten`.
+- `gehilfe_{1-3}_{0-3}`: Stufe und Drehung der Rotoren. Er schwebt, also etwa 20 Einheiten höher zeichnen. `gehilfe_schatten` bleibt am Boden.
+- `last_band`, `last_kabel`, `last_mine`, `last_kraftwerk`: getragene Bauteile.
+
+### Umgebung
+- `kohlefeld_{0-7}` mit `_schatten` auf jedes Kohlefeld, Auswahl per Hash.
+- `gras_{0-5}`, `stein_{0-2}`, `baum_{0-3}` sind nur Schmuck. Sie blockieren nichts und verschwinden, wo gebaut wird. Bäume sparsam und nicht auf Kohle.
+- `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
+
+## Stilregeln für alles Neue
+
+- **Größte Schwäche des Stils:** Kleine Hinweise gehen in Pixeln unter. Ein- und Ausgänge sind deshalb mindestens 8 Bildpixel breit und haben den stärksten Hell-Dunkel-Kontrast am Gebäude. Eingänge: helle Backen vor dunkler Öffnung. Ausgang für Kohle: offene Rutsche mit hellen Kanten. Strom: heller Isolator mit Kupferspitze.
+- **Blickwinkel:** Man sieht nur Oberseite und Vorderseite. Anschlüsse nach hinten und zur Seite müssen von oben sichtbar sein. Hohe Teile nie davor stellen.
+- **Umriss:** 1 Bildpixel, dunkler Ton der eigenen Farbe, kein Schwarz. Obere Kanten im Inneren leicht aufgehellt.
+- **Licht:** Sechs Helligkeitsstufen. Schatten kippen ins Blaue, Licht leicht ins Warme. Übergänge nur mit feinem 4 × 4-Punktmuster.
+- **Kein Leuchten:** Kein Glow, keine farbigen Lämpchen. Warmes Gelb gehört Fenstern, Orange dem Feuer, Kupfer dem Strom.
+- **Bewegung zeigt Betrieb:** Läuft etwas, dreht oder fließt es. Steht es, steht auch das Bild.
+- **Kohle ist eckig und massiv:** Ziegel, Beton, Stahl, dicke Kanten.
+
+| Material | Grundfarbe |
+| --- | --- |
+| Wiese | `#66735c` |
+| Beton | `#8f928f`, dunkel `#73777a` |
+| Stahl | `#7d8a94`, dunkel `#49535e` |
+| Ziegel | `#84574f` |
+| Gerüst der Mine | `#a4834c` |
+| Turbinendach | `#587080` |
+| Kohle | `#262a33` |
+| Kabel | `#a66a47` |
+| Kupferteile | `#99694f` |
+| Fenster mit Licht, ohne Licht | `#f0c878`, `#2f3b4a` |
+| Dächer | `#765250`, `#515a62`, `#655a55` |
+| Jacke, Helm der Figur | `#b58447`, `#d2b365` |
+
+## Abweichung vom Stilbild
+
+Im Stilbild hingen die Kabel an Masten. Im Spiel liegen sie Feld für Feld am Boden und laufen unter Bändern durch. Das bleibt so, die Kabel ruhen auf niedrigen Böcken.
+
+## Bilder neu erzeugen
+
+In `quelle/`: `npm i three esbuild`, Ordner `out` anlegen, dann `bash kit.sh`. Braucht Node, Playwright mit Chrome und Python mit Pillow und NumPy. Dauert etwa 30 Sekunden. Formen stehen in `kit.js`, Farben in `styles.js` (Block C), Licht und Umriss in `comp.glsl.js`.
