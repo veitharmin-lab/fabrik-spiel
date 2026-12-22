@@ -6,8 +6,25 @@ public enum Upgrade { MinerSpeed, BeltSpeed, PlantPower, CableCapacity }
 /// Kompletter Spielzustand. Kennt Godot nicht und läuft in festen Ticks,
 /// die Grafik liest nur mit. Strom steht in Power.cs, Figur und Gehilfen in Crew.cs, Speichern in Save.cs.
 /// </summary>
+/// <summary>Geld, das ein Abriss oder abgebrochener Bauplan gerade zurückgab, und Kohle, die dabei verloren ging.</summary>
+public readonly record struct Refund(int X, int Y, int Size, long Money, int CoalLost);
+
 public sealed partial class World
 {
+    readonly List<Refund> _refunds = new();
+    /// <summary>Für die Anzeige: alles seit dem letzten Aufruf.</summary>
+    public Refund[] TakeRefunds() { var all = _refunds.ToArray(); _refunds.Clear(); return all; }
+    void Note(Refund r) { if (_refunds.Count < 1000) _refunds.Add(r); }
+
+    /// <summary>So viel gibt es für den Abriss zurück: den vollen Preis des zuletzt gekauften.</summary>
+    public long RefundOf(EntityKind k) => k switch
+    {
+        EntityKind.Miner => Scaled(10, 1.12, _miners.Count + _planned[(int)k] - 1),
+        EntityKind.Plant => Scaled(50, 1.22, _plants.Count + _planned[(int)k] - 1),
+        _ => CostOf(k),
+    };
+    public static int CoalIn(Entity e) => e switch { Belt b => b.Count, Miner m => m.Output, Plant p => p.Coal, _ => 0 };
+
     public const int TicksPerSecond = 20;
     public const int MaxUpgradeLevel = 8;
     public const int UpgradeCount = 4;
@@ -153,6 +170,25 @@ public sealed partial class World
         Money += Math.Max(0, PlantReserve - worth);
     }
 
+    // ---- Kohle pro Sekunde, für die Anzeige ----
+
+    public double MinerRate(int coalCells) => (double)coalCells * MinerSpeedPercent * TicksPerSecond / Miner.ProgressNeeded;
+    public double PlantMaxRate => (double)PlantMaxKw * TicksPerSecond / PowerRules.CoalEnergy;
+    public double BeltMaxRate => (double)BeltSpeed * TicksPerSecond / Belt.Spacing;
+    /// <summary>So viel fördert die Mine wirklich. Staut es sich davor, ist es weniger als möglich.</summary>
+    public double RateOf(Miner m) => Math.Min(MinerRate(m.CoalCells), m.Meter.PerSecond(Tick) ?? (m.Working ? MinerRate(m.CoalCells) : 0));
+    /// <summary>So viel verbrennt das Kraftwerk für den Strom, den es gerade liefert.</summary>
+    public double RateOf(Plant p) => (double)p.LoadKw * TicksPerSecond / PowerRules.CoalEnergy;
+    public double RateOf(Belt b) => Math.Min(BeltMaxRate, b.Meter.PerSecond(Tick) ?? 0);
+
+    /// <summary>Kohlefelder unter einer Mine an dieser Stelle.</summary>
+    public int CoalUnder(int x, int y)
+    {
+        int coal = 0;
+        for (int i = 0; i < 4; i++) if (HasCoal(x + i % 2, y + i / 2)) coal++;
+        return coal;
+    }
+
     // ---- Befehle des Spielers ----
 
     public bool TryBuy(Upgrade u)
@@ -205,9 +241,7 @@ public sealed partial class World
             case EntityKind.Plant: return new Plant(x, y, dir);
             case EntityKind.Cable: return new Cable(x, y);
             case EntityKind.Miner:
-                int coal = 0;
-                for (int i = 0; i < 4; i++) if (HasCoal(x + i % 2, y + i / 2)) coal++;
-                return new Miner(x, y, dir, coal);
+                return new Miner(x, y, dir, CoalUnder(x, y));
             default: throw new ArgumentException($"{k} kann man nicht bauen");
         }
     }
@@ -243,6 +277,7 @@ public sealed partial class World
     bool Remove(Entity? e)
     {
         if (e == null || !CanRemove(e)) return false;
+        Note(new Refund(e.X, e.Y, e.Size, RefundOf(e.Kind), CoalIn(e)));
         switch (e)
         {
             case Cable c: _cables.Remove(c); _cableGrid[c.Y * Width + c.X] = null; break;

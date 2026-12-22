@@ -55,9 +55,10 @@ public partial class WorldView
         if (p == null) return;
         if (p.Coal > 0) Pic(Atlas.PlantStock[d][Math.Min(3, (p.Coal * 4 - 1) / Plant.CoalCapacity)], o);
         float load = (float)p.LoadKw / Sim.PlantMaxKw;
+        // Glut ohne Rauch: Der Ofen ist an, aber niemand nimmt Strom ab
+        if (p.AvailableKw > 0) Pic(Atlas.PlantGlow[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o);
         if (load > 0)
         {
-            Pic(Atlas.PlantGlow[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o);
             DrawSmoke(o + dir switch { Dir.East => new Vector2(127, -80), Dir.West => new(65, -80), Dir.South => new(168, -34), _ => new(128, -4) }, load);
         }
         DrawLeads(p.X, p.Y, 3, dir, 0);

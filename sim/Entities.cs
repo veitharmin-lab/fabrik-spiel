@@ -28,6 +28,33 @@ public abstract class Entity(EntityKind kind, int x, int y, Dir dir)
     internal abstract bool TryInsert(World w, ItemType type, Dir from, int pos, int moved);
 }
 
+/// <summary>
+/// Misst Stücke pro Sekunde aus den Abständen der letzten acht Stücke. Kommt lange nichts mehr, sinkt der Wert auf null.
+/// Reine Anzeige: beeinflusst das Spiel nicht und wird nicht gespeichert.
+/// </summary>
+public struct RateMeter
+{
+    const int Marks = 8;
+    [System.Runtime.CompilerServices.InlineArray(Marks)]
+    struct Ring { long _first; }
+    Ring _ticks;
+    int _count;
+
+    internal void Mark(long tick) => _ticks[_count++ % Marks] = tick;
+
+    /// <summary>Null, solange noch keine zwei Stücke vorbeikamen.</summary>
+    public readonly double? PerSecond(long now)
+    {
+        int n = Math.Min(_count, Marks);
+        if (n < 2) return null;
+        long gap = 0, last = _ticks[(_count - 1) % Marks], first = _ticks[(_count - n) % Marks];
+        for (int i = _count - n + 1; i < _count; i++) gap = Math.Max(gap, _ticks[i % Marks] - _ticks[(i - 1) % Marks]);
+        if (now - last > 2 * gap + World.TicksPerSecond) return 0;
+        double mean = (last - first) / (n - 1.0);
+        return World.TicksPerSecond * (n - 1) / Math.Max(1, Math.Max(last - first, now - first - mean));
+    }
+}
+
 public struct BeltItem
 {
     public ItemType Type;
@@ -44,12 +71,14 @@ public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, 
     public int Count { get; internal set; }
     public ReadOnlySpan<BeltItem> Items => Slots.AsSpan(0, Count);
     internal bool Visited;
+    internal RateMeter Meter;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
         if (from == Dir || Count == Capacity) return false; // nie gegen die Laufrichtung
         if (Count > 0 && Slots[Count - 1].Pos < pos + Spacing) return false;
         Slots[Count++] = new BeltItem { Type = type, From = from, Pos = pos, Moved = moved, Tick = w.Tick };
+        Meter.Mark(w.Tick);
         return true;
     }
 
@@ -101,6 +130,7 @@ public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityK
     public int Progress { get; internal set; }
     public int Output { get; internal set; }
     public bool Working { get; private set; }
+    internal RateMeter Meter;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
 
@@ -110,7 +140,7 @@ public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityK
         if (Working)
         {
             Progress += CoalCells * w.MinerSpeedPercent;
-            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; w.CoalMined++; }
+            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; w.CoalMined++; Meter.Mark(w.Tick); }
         }
         if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Coal, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
     }

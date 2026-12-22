@@ -14,6 +14,18 @@ public static class PowerRules
     public static int GrowthPerTick(int steps) => 100 + 3 * steps;
 }
 
+/// <summary>Warum ein Kraftwerk gerade nicht mehr liefert.</summary>
+public enum PlantLimit : byte
+{
+    None,       // läuft voll
+    NoCable,    // am Ausgang hängt nichts
+    NoCity,     // das Kabel endet irgendwo
+    NoCoal,     // Ofen aus
+    LittleCoal, // Nachschub reicht nicht für mehr
+    CableFull,
+    CityFull,   // die Stadt braucht nicht mehr
+}
+
 /// <summary>Kohle kommt hinten in den Bunker (gegenüber von Dir), Strom geht vorn auf der Seite Dir ins Kabel.</summary>
 public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y, dir)
 {
@@ -28,6 +40,11 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
     public int AvailableKw { get; internal set; }
     /// <summary>So viel nimmt das Netz wirklich ab.</summary>
     public int LoadKw { get; internal set; }
+    public PlantLimit Limit { get; internal set; }
+    /// <summary>So viele Ticks ist der Ofen schon aus.</summary>
+    internal int Cold;
+    internal bool ReachesCity;
+    const int CoolTicks = 12 * World.TicksPerSecond;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
@@ -37,7 +54,8 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
     }
 
     /// <summary>
-    /// Mit wenig Vorrat sinkt der Dampfdruck, statt dass das Licht flackert: Knapper Nachschub
+    /// Schon das erste Stück Kohle bringt volle Leistung. Kommt laufend zu wenig nach, sinkt mit
+    /// jedem Stück der Dampfdruck, statt dass das Licht flackert: Knapper Nachschub
     /// pendelt sich bei einer kleineren Leistung ein. Der Druck steigt erst wieder, wenn sich
     /// ein Polster angesammelt hat, sonst ginge es bei jedem Stück Kohle auf und ab.
     /// </summary>
@@ -49,10 +67,11 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
             if (Steam > 2 * Coal + 2) Steam--;
             else if (Steam is > 0 and < FullSteam && Coal >= Steam / 2 + 4) Steam++;
         }
-        if (Fire < PowerRules.HouseKw) Steam = 0; // Rest reicht für kein Licht mehr
-        else if (Steam == 0) Steam = Math.Min(FullSteam, 2 * Coal + 2); // frisch angeheizt
+        bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
+        if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
+        else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
         int before = AvailableKw;
-        AvailableKw = Math.Min(Fire, w.PlantMaxKw * Steam / FullSteam);
+        AvailableKw = !lit ? 0 : Math.Min(Fire, w.PlantMaxKw * Steam / FullSteam);
         return AvailableKw != before;
     }
 }
@@ -101,6 +120,11 @@ public sealed class City : Entity
     public int DemandKw => Steps * PowerRules.HouseKw;
     public bool FullyLit => SuppliedKw >= DemandKw;
     public bool Complete => Steps == MaxSteps && FullyLit;
+    public const int GoalKw = MaxSteps * PowerRules.HouseKw;
+    /// <summary>Auf diesem Grundstück entsteht gerade das nächste Stockwerk, -1 wenn nichts wächst.</summary>
+    public int BuildingLot => FullyLit && Steps < MaxSteps ? _sequence[Steps] : -1;
+    /// <summary>Wie weit das Stockwerk ist, von 0 bis 1.</summary>
+    public float BuildingProgress => (float)Growth / PowerRules.GrowthNeeded;
 
     public City(int x, int y, int seed) : base(EntityKind.City, x, y, Dir.South)
     {
@@ -243,7 +267,24 @@ public sealed partial class World
                 int y = p.Y + (p.Dir is Dir.South or Dir.North ? (p.Dir == Dir.South ? p.Size - 1 : 0) : i);
                 if (At(x + p.Dir.Dx(), y + p.Dir.Dy()) is City && Wired(x, y, p.Dir)) Join(index[p], city, cap, 0, null, null, p.Dir);
             }
+        var reach = new bool[_net.Length]; // welche Kraftwerke haben überhaupt einen Weg zur Stadt?
+        var queue = new Queue<int>();
+        reach[city] = true; queue.Enqueue(city);
+        while (queue.Count > 0)
+            foreach (var e in _net[queue.Dequeue()])
+                if (!reach[e.To] && e.Back.Cap > 0) { reach[e.To] = true; queue.Enqueue(e.To); }
+        for (int i = 0; i < _plants.Count; i++) _plants[i].ReachesCity = reach[n + i];
         _gridDirty = true;
+    }
+
+    PlantLimit LimitOf(Plant p, bool wired, bool bottleneck)
+    {
+        if (!p.ReachesCity) return wired ? PlantLimit.NoCity : PlantLimit.NoCable;
+        if (p.AvailableKw == 0) return PlantLimit.NoCoal;
+        if (p.LoadKw >= PlantMaxKw) return PlantLimit.None;
+        if (City.FullyLit) return PlantLimit.CityFull;
+        if (bottleneck && p.AvailableKw - p.LoadKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
+        return p.AvailableKw < PlantMaxKw ? PlantLimit.LittleCoal : PlantLimit.None;
     }
 
     void StepPower()
@@ -268,8 +309,12 @@ public sealed partial class World
         var seen = new bool[_net.Length];
         int supplied = Distribute(City.DemandKw, seen, out bool bottleneck);
         if (supplied % PowerRules.HouseKw is > 0 and var rest) supplied = Distribute(supplied - rest, seen, out _);
+        // Bremst ein Kabel, wird die Menge, die durchpasst, noch einmal gerecht auf alle verteilt
+        if (bottleneck) supplied = Distribute(supplied, seen, out _);
         City.SuppliedKw = supplied;
         City.UpdateLights();
+
+        for (int i = 0; i < _plants.Count; i++) _plants[i].Limit = LimitOf(_plants[i], _net[n + i].Count > 0, bottleneck);
 
         // Unter Spannung steht alles, was mit einem laufenden Kraftwerk verbunden ist
         var queue = new Queue<int>();
@@ -291,7 +336,8 @@ public sealed partial class World
 
     /// <summary>
     /// Größtmöglicher Fluss: immer wieder den kürzesten Weg mit freiem Platz füllen. Dadurch ist erst
-    /// die kurze Leitung voll, bevor der Rest einen Umweg nimmt. bottleneck heißt: Ein Kraftwerk
+    /// die kurze Leitung voll, bevor der Rest einen Umweg nimmt. Alle Kraftwerke, die noch durchkommen,
+    /// teilen sich die Last nach ihrer Leistung, so sieht man jedes davon einspeisen. bottleneck heißt: Ein Kraftwerk
     /// könnte noch liefern, aber eine volle Leitung lässt nichts mehr durch.
     /// </summary>
     int Distribute(int demand, bool[] seen, out bool bottleneck)
@@ -302,15 +348,38 @@ public sealed partial class World
         foreach (var p in _plants) p.LoadKw = 0;
         var via = new Edge?[_net.Length];
         var queue = new Queue<int>();
+        var limit = new int[_plants.Count];
+        int rounds = 0;
+        Share();
+
+        // Anteil jedes Kraftwerks am offenen Bedarf. Bremst ein Kabel, übernehmen in der nächsten Runde die anderen.
+        void Share()
+        {
+            bool all = ++rounds > 4; // danach darf jedes, was es kann
+            Array.Clear(seen); queue.Clear();
+            seen[city] = true; queue.Enqueue(city);
+            while (queue.Count > 0) // rückwärts von der Stadt: Wer kommt noch durch?
+                foreach (var e in _net[queue.Dequeue()])
+                    if (!seen[e.To] && e.Back.Cap > e.Back.Flow) { seen[e.To] = true; queue.Enqueue(e.To); }
+            long spare = 0;
+            for (int i = 0; i < _plants.Count; i++) if (seen[n + i]) spare += _plants[i].AvailableKw - _plants[i].LoadKw;
+            for (int i = 0; i < _plants.Count; i++)
+            {
+                var p = _plants[i];
+                long free = p.AvailableKw - p.LoadKw;
+                limit[i] = all || spare <= open ? p.AvailableKw : p.LoadKw + (seen[n + i] ? (int)((free * open + spare - 1) / spare) : 0);
+            }
+        }
 
         while (open > 0)
         {
             Array.Clear(via); Array.Clear(seen); queue.Clear();
             for (int i = 0; i < _plants.Count; i++)
-                if (_plants[i].AvailableKw > _plants[i].LoadKw) { seen[n + i] = true; queue.Enqueue(n + i); }
+                if (limit[i] > _plants[i].LoadKw) { seen[n + i] = true; queue.Enqueue(n + i); }
             while (queue.Count > 0 && !seen[city])
                 foreach (var e in _net[queue.Dequeue()])
                     if (!seen[e.To] && e.Cap > e.Flow) { seen[e.To] = true; via[e.To] = e; queue.Enqueue(e.To); }
+            if (!seen[city] && rounds <= 4) { Share(); continue; }
             if (!seen[city])
             {
                 for (int i = 0; i < _net.Length; i++)
@@ -321,7 +390,7 @@ public sealed partial class World
             int amount = open, node = city;
             for (; via[node] is { } e; node = e.Back.To) amount = Math.Min(amount, e.Cap - e.Flow);
             var source = _plants[node - n];
-            amount = Math.Min(amount, source.AvailableKw - source.LoadKw);
+            amount = Math.Min(amount, limit[node - n] - source.LoadKw);
             for (node = city; via[node] is { } e; node = e.Back.To) { e.Flow += amount; e.Back.Flow -= amount; }
             source.LoadKw += amount;
             open -= amount;

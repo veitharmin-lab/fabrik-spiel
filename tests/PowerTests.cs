@@ -40,6 +40,12 @@ static class PowerTests
         {   // Stadt wächst nur bei vollem Licht
             var w = New();
             var p = Line(w, 6);
+            Check("Ohne Strom wird nicht gebaut", w.City.BuildingLot == -1);
+            Fuel(w); w.Step();
+            int lot = w.City.BuildingLot, high = w.City.Floors(lot);
+            while (w.City.BuildingProgress > 0) { Fuel(w); w.Step(); }
+            Check("Das Gerüst steht dort, wo das nächste Stockwerk entsteht", w.City.Floors(lot) == high + 1);
+            w = New(); p = Line(w, 6);
             for (int i = 0; i < 60; i++) { Fuel(w); Steps(w, 20); }
             Check("Versorgte Stadt wächst", w.City.Steps is >= 6 and <= 8, $"{w.City.Steps}");
             for (int i = 0; i < 600; i++) { Fuel(w); Steps(w, 20); }
@@ -67,6 +73,65 @@ static class PowerTests
             Fuel(w); Steps(w, 1);
             Check("Zweite Leitung hebt die Grenze auf", w.City.SuppliedKw == 30_000, $"{w.City.SuppliedKw}");
             Check("Was hineinfließt, fließt auch hinaus", w.Cables.All(c => c.Flow.Sum() == 0));
+        }
+        {   // Zwei Kraftwerke laufen in ein Kabel zusammen
+            var w = New();
+            int y = w.City.Y + 3, x = w.City.X - 1;
+            var a = Line(w, 10);
+            w.TryPlace(EntityKind.Plant, x - 12, y + 3, Dir.East);
+            var b = w.Plants[^1];
+            for (int i = x - 9; i <= x - 4; i++) w.TryPlace(EntityKind.Cable, i, y + 4, Dir.East);
+            for (int i = y + 3; i > y; i--) w.TryPlace(EntityKind.Cable, x - 4, i, Dir.North);
+            Cable joint = w.CableAt(x - 4, y)!, last = w.CableAt(x, y)!, side = w.CableAt(x - 4, y + 2)!;
+            w.City.SetSteps(8); Fuel(w); w.Step();
+            Check("Beide Kraftwerke speisen ein", a.LoadKw == 4000 && b.LoadKw == 4000 && side.State == CableState.Flowing, $"{a.LoadKw} {b.LoadKw}");
+            Check("An der Verbindung addiert sich der Strom", joint.FlowTo(Dir.West) == -4000 && joint.FlowTo(Dir.South) == -4000 && joint.FlowTo(Dir.East) == 8000);
+            var copy = SaveGame.Read(SaveGame.Write(w)); copy.Step();
+            Check("Zusammengeführte Kabel laden", copy.Plants.All(p => p.LoadKw == 4000));
+            w.City.SetSteps(30); w.TryPlace(EntityKind.Plant, x - 10, y - 4, Dir.South);
+            w.TryPlace(EntityKind.Cable, x - 9, y - 1, Dir.South);
+            Fuel(w); w.Step();
+            Check("Die Grenze gilt für die Summe", w.City.SuppliedKw == w.CableMaxKw && last.State == CableState.Strained && side.State != CableState.Strained, $"{w.City.SuppliedKw} {last.State} {side.State}");
+            Check("Volles Kabel wird als Grund genannt", w.Plants.All(p => p.Limit == PlantLimit.CableFull));
+            Check("Auch dann speist jedes ein", w.Plants.Count == 3 && w.Plants.All(p => p.LoadKw > 5000), string.Join(" ", w.Plants.Select(p => p.LoadKw)));
+            w.TryPlace(EntityKind.Plant, 2, 2, Dir.East); w.City.SetSteps(8); Fuel(w); w.Step();
+            Check("Ein Kraftwerk ohne Anschluss stört die Aufteilung nicht", w.Plants[3].LoadKw == 0 && w.Plants.Take(3).All(p => p.LoadKw is > 2600 and < 2700), string.Join(" ", w.Plants.Select(p => p.LoadKw)));
+        }
+        {   // Eine einzige Kohle reicht für volle Leistung, und der Grund für den Wert stimmt
+            var w = New();
+            var p = Line(w, 6);
+            w.City.SetSteps(10); w.Step();
+            Check("Ohne Kohle steht das dabei", p.Limit == PlantLimit.NoCoal);
+            p.Coal = 1; w.Step();
+            Check("Eine Kohle startet sofort mit voller Leistung", p.LoadKw == 10_000 && w.City.FullyLit && p.Limit == PlantLimit.None);
+            Steps(w, 60);
+            Check("Danach ist der Ofen aus", p.AvailableKw == 0 && p.Limit == PlantLimit.NoCoal);
+            Steps(w, 20 * 15); p.Coal = 1; w.Step();
+            Check("Auch die nächste einzelne Kohle bringt volle Leistung", p.LoadKw == 10_000);
+            w.City.SetSteps(3); Fuel(w); w.Step();
+            Check("Stadt braucht nicht mehr", p.LoadKw == 3000 && p.Limit == PlantLimit.CityFull);
+            w.City.SetSteps(10);
+            for (int t = 0; t < 20 * 120; t++) { if (t % 80 == 0) p.Coal = Math.Min(p.Coal + 1, 2); w.Step(); }
+            Check("Zu wenig Kohle", p.LoadKw is > 0 and < 10_000 && p.Limit == PlantLimit.LittleCoal, $"{p.LoadKw} {p.Limit}");
+            w.Remove(w.City.X - 1, w.City.Y + 3); Fuel(w); w.Step();
+            Check("Kabel führt nicht zur Stadt", p.Limit == PlantLimit.NoCity);
+            foreach (var c in w.Cables.ToList()) w.Remove(c.X, c.Y);
+            w.Step();
+            Check("Kein Kabel", p.Limit == PlantLimit.NoCable);
+        }
+        {   // Kohle pro Sekunde
+            var w = new World(64, 40, 7);
+            Starter.Build(w);
+            var m = w.Miners[0]; var b = w.Belts[0]; var p = w.Plants[0];
+            Check("Neue Mine zeigt gleich ihren möglichen Wert", w.MinerRate(4) == 0.5 && w.PlantMaxRate == 0.5 && w.BeltMaxRate == 3.75);
+            w.City.SetSteps(6);
+            for (int i = 0; i < 20 * 40; i++) { w.City.SetSteps(6); w.City.Growth = 0; w.Step(); }
+            Check("Anzeige stimmt mit der Förderung überein", Math.Abs(w.RateOf(m) - w.MinerRate(m.CoalCells)) < 0.02 && Math.Abs(w.RateOf(b) - w.RateOf(m)) < 0.02, $"{w.RateOf(m):0.00} {w.RateOf(b):0.00}");
+            long burned = w.CoalBurned; int kw = p.LoadKw; double rate = w.RateOf(p);
+            for (int i = 0; i < 20 * 100; i++) { w.City.SetSteps(6); w.City.Growth = 0; w.Step(); }
+            Check("Anzeige stimmt mit dem Verbrauch überein", Math.Abs((w.CoalBurned - burned) / 100.0 - rate) < 0.02, $"{(w.CoalBurned - burned) / 100.0:0.00} {rate:0.00}");
+            w.Remove(p.X, p.Y); Steps(w, 20 * 60);
+            Check("Bei Stau zeigen Mine und Band null", w.RateOf(m) == 0 && w.RateOf(b) == 0);
         }
         {   // Anschlüsse
             var w = New();

@@ -133,15 +133,18 @@ public partial class Hud : CanvasLayer
     {
         var sim = Main.Sim;
         _money.Text = $"{sim.Money:N0} $";
+        _moneyGlow = Mathf.Max(0, _moneyGlow - (float)delta * 1.6f);
+        _money.AddThemeColorOverride("font_color", UiTheme.Text.Lerp(MoneyBackColor, _moneyGlow));
         _stats.Text = $"{sim.IncomePerMinute:N0} $ pro Minute\nRucksack: {sim.Player.Pocket} / {CrewRules.PocketSize} Kohle"
             + (sim.EnergySold > 0 ? $"\nStadt: {Mw(sim.City.SuppliedKw)} von {Mw(sim.City.DemandKw)} MW" : "")
             + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
             + (sim.Orders.Count > 0 ? $"\nOffene Baupläne: {sim.Orders.Count:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
-        _tip.Text = TipFor(Main.Tool == Tool.None ? Main.Pointed : null);
+        _tip.Text = Main.Tool == Tool.None ? TipFor(Main.Pointed) : PreviewTip();
         _tip.Visible = _tip.Text != "";
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Main.MouseScreen + new Vector2(20, 16);
         var room = _root.Size - _tip.Size;
+        if (Main.KindOf(Main.Tool) != null) at.Y = Main.MouseScreen.Y - _tip.Size.Y - 60; // über der Bauvorschau
         if (at.X > room.X) at.X = Main.MouseScreen.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
         _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));
         if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
@@ -149,7 +152,9 @@ public partial class Hud : CanvasLayer
 
         var next = sim.NextHelper;
         _helper.Text = next == null ? $"{CrewRules.Helpers[^1].Name}\nMaximum"
-            : $"{next.Name}\n{next.Count} Stück, Baubereich {next.Reach:N0} Felder\n{next.Cost:N0} $";
+            : $"{next.Name}\n{next.Count} Stück, Baubereich {next.Reach:N0} Felder\n{next.Cost:N0} ${Why(next.Cost)}";
+        // Geld wäre da, aber es muss noch für das erste Kraftwerk reichen
+        string Why(long cost) => cost <= sim.Money && !sim.CanAfford(cost) ? "\nerst ein Kraftwerk bauen" : "";
         _helper.Visible = sim.HelperVisible;
         _helper.Disabled = next == null || !sim.CanAfford(next.Cost);
 
@@ -170,7 +175,7 @@ public partial class Hud : CanvasLayer
                 Upgrade.PlantPower => $"Stärkere Kraftwerke ({Mw(sim.PlantMaxKw)} MW)",
                 _ => $"Dickere Kabel ({Mw(sim.CableMaxKw)} MW)",
             };
-            _upgrades[i].Text = $"{name}\n{(cost < 0 ? "Maximum" : $"Stufe {sim.LevelOf(u) + 1}: {cost:N0} $")}";
+            _upgrades[i].Text = $"{name}\n{(cost < 0 ? "Maximum" : $"Stufe {sim.LevelOf(u) + 1}: {cost:N0} ${Why(cost)}")}";
             _upgrades[i].Disabled = !sim.CanAfford(cost);
         }
         int offers = Array.FindAll(_upgrades, x => x.Visible).Length + (sim.HelperVisible ? 1 + sim.HelperLevel : 0);
@@ -181,7 +186,13 @@ public partial class Hud : CanvasLayer
         _news.Position = new Vector2(_news.GetParent<Control>().Size.X - 14, 6);
     }
 
-    public void ToggleUpgrades() => _upgradesOpen = !_upgradesOpen;
+    static readonly Color MoneyBackColor = new("9fd08c");
+    float _moneyGlow;
+    /// <summary>Die Geldanzeige leuchtet kurz auf, wenn ein Abriss Geld zurückbringt.</summary>
+    public void MoneyBack() => _moneyGlow = 1;
+
+    /// <summary>Solange es noch nichts zu kaufen gibt, passiert nichts.</summary>
+    public void ToggleUpgrades() { if (_upgradePanel.Visible || _upgradeOpener.Visible) _upgradesOpen = !_upgradesOpen; }
     /// <summary>Wahr, wenn das Fenster offen war.</summary>
     public bool CloseUpgrades() { bool was = _upgradePanel.Visible; _upgradesOpen = false; return was; }
 
@@ -193,12 +204,55 @@ public partial class Hud : CanvasLayer
 
     static string Mw(int kw) => (kw / 1000.0).ToString("0.#");
 
+    static string Reason(PlantLimit limit) => limit switch
+    {
+        PlantLimit.NoCable => ", kein Kabel",
+        PlantLimit.NoCity => ", Kabel führt nicht zur Stadt",
+        PlantLimit.NoCoal => ", keine Kohle",
+        PlantLimit.LittleCoal => ", zu wenig Kohle",
+        PlantLimit.CableFull => ", Kabel ist voll",
+        PlantLimit.CityFull => ", Stadt braucht nicht mehr",
+        _ => "",
+    };
+
+    /// <summary>„0,5 Kohle/s“, oder „0,3 von 0,5 Kohle/s“, wenn mehr möglich wäre.</summary>
+    static string Rate(double now, double max)
+    {
+        string a = now.ToString("0.##"), b = max.ToString("0.##");
+        return a == b ? $"{a} Kohle/s" : $"{a} von {b} Kohle/s";
+    }
+
+    /// <summary>Beim Platzieren: was das Gebäude hier schaffen würde.</summary>
+    string PreviewTip()
+    {
+        var (sim, at) = (Main.Sim, Main.Hover);
+        if (Covers(Main.MouseScreen)) return "";
+        if (Main.Tool == Tool.Demolish)
+        {
+            if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? $"+{sim.RefundOf(o.Kind):N0} $" : "";
+            if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
+            int coal = World.CoalIn(e);
+            return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{coal} Kohle gehen verloren" : "");
+        }
+        if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
+        return kind switch
+        {
+            EntityKind.Miner => $"{sim.MinerRate(sim.CoalUnder(at.X, at.Y)):0.##} Kohle/s",
+            EntityKind.Plant => $"bis {sim.PlantMaxRate:0.##} Kohle/s",
+            EntityKind.Belt => $"bis {sim.BeltMaxRate:0.##} Kohle/s",
+            _ => "",
+        };
+    }
+
     /// <summary>Kurze Zahlen zu dem, worauf man zeigt.</summary>
     string TipFor(Entity? e) => e switch
     {
-        Plant p => $"{Mw(p.LoadKw)} von {Mw(Main.Sim.PlantMaxKw)} MW\nKohle {p.Coal} / {Plant.CoalCapacity}",
+        Belt b => Rate(Main.Sim.RateOf(b), Main.Sim.BeltMaxRate),
+        Miner m => Rate(Main.Sim.RateOf(m), Main.Sim.MinerRate(m.CoalCells)),
+        Plant p => $"{Mw(p.LoadKw)} von {Mw(Main.Sim.PlantMaxKw)} MW{Reason(p.Limit)}\n{Rate(Main.Sim.RateOf(p), Main.Sim.PlantMaxRate)}\nKohle {p.Coal} / {Plant.CoalCapacity}",
         Cable c => $"{Mw(c.LoadKw)} von {Mw(Main.Sim.CableMaxKw)} MW",
-        City t => $"{Mw(t.SuppliedKw)} von {Mw(t.DemandKw)} MW",
+        City t => $"{Mw(t.SuppliedKw)} von {Mw(t.DemandKw)} MW\n" + (t.Complete ? "fertig gebaut"
+            : t.FullyLit ? $"satt, wächst bis {Mw(City.GoalKw)} MW" : "braucht mehr Strom"),
         _ => "",
     };
 }

@@ -201,7 +201,11 @@ public sealed partial class World
     {
         if (OrderAt(x, y) is not { } o) return false;
         Close(o);
-        if (o.Type == OrderType.Build) Refund(o.Kind);
+        if (o.Type == OrderType.Build)
+        {
+            Note(new Refund(o.X, o.Y, o.Size, RefundOf(o.Kind), 0));
+            Refund(o.Kind);
+        }
         return true;
     }
 

@@ -26,8 +26,20 @@ public partial class DevTools : Node
             if (a == "--demo") BuildDemo();
             if (a == "--shapes") BuildShapes();
             if (a == "--cables") BuildCables();
+            if (a == "--merge") BuildMerge();
+            if (a.StartsWith("--city=")) // Stadt mit so vielen Stockwerken und genug Strom von allen Seiten
+            {
+                var city = Sim.City;
+                Sim.Money = 1_000_000; city.SetSteps(int.Parse(a["--city=".Length..]));
+                for (int i = 0; i < 8; i++) Sim.TryBuy(Upgrade.PlantPower);
+                Sim.TryPlace(EntityKind.Plant, city.X - 3, city.Y + 2, Dir.East); Sim.TryPlace(EntityKind.Plant, city.X + 7, city.Y + 2, Dir.West);
+                Sim.TryPlace(EntityKind.Plant, city.X + 2, city.Y - 3, Dir.South); Sim.TryPlace(EntityKind.Plant, city.X + 2, city.Y + 7, Dir.North);
+                foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
+                for (int i = 0; i < 60; i++) Sim.Step();
+            }
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
+            if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
             if (a == "--close-problem") Main.ShowCloseProblem();
             if (a == "--at-city") Main.ToggleCityView();
@@ -84,6 +96,7 @@ public partial class DevTools : Node
     async Task PlaytestFactory()
     {
         int hx = Sim.StartX, row = Sim.StartY + 1;
+        await Frames(3); await Press(Key.U); // zu früh, darf das Fenster später nicht aufspringen lassen
         GetWindow().Size = new Vector2I(1600, 900); // ohne Bildschirm ist das Fenster sonst quadratisch
         GetWindow().MousePassthrough = true; // echte Mausbewegungen sollen den Test nicht stören
         await Frames(3);
@@ -133,7 +146,7 @@ public partial class DevTools : Node
         Sim.Credit(cost);
         await Frames(3);
         bool Shown(string text) { try { FindButton(text); return true; } catch (Exception) { return false; } }
-        Check("Upgrades sind am Anfang zugeklappt", !Shown("Schnellere Minen") && Shown("[U] Upgrades"));
+        Check("Upgrades sind zugeklappt, auch wenn man U zu früh gedrückt hat", !Shown("Schnellere Minen") && Shown("[U] Upgrades"));
         await Press(Key.U); await Frames(2);
         Check("Taste U öffnet das Fenster", Shown("Schnellere Minen") && !Shown("[U] Upgrades"));
         await Press(Key.Escape); await Frames(2);
@@ -480,6 +493,23 @@ public partial class DevTools : Node
         Sim.Player.X = Sim.Player.PrevX = x - 3; Sim.Player.Y = Sim.Player.PrevY = y + 7;
         for (int i = 0; i < 5; i++) Sim.Step();
         HideHud();
+    }
+
+    /// <summary>Zwei Kraftwerke, deren Kabel vor der Stadt in eines zusammenlaufen.</summary>
+    void BuildMerge()
+    {
+        Sim.Money = 100_000;
+        var city = Sim.City;
+        city.SetSteps(14);
+        int x = city.X - 1, y = city.Y + 3;
+        void Row(int from, int row) { for (int cx = from; cx < x - 3; cx++) Sim.TryPlace(EntityKind.Cable, cx, row, Dir.East); }
+        Sim.TryPlace(EntityKind.Plant, x - 11, y - 1, Dir.East); Row(x - 8, y);
+        Sim.TryPlace(EntityKind.Plant, x - 11, y + 2, Dir.East); Row(x - 8, y + 3);
+        for (int cy = y; cy <= y + 3; cy++) Sim.TryPlace(EntityKind.Cable, x - 3, cy, Dir.North);
+        for (int cx = x - 2; cx <= x; cx++) Sim.TryPlace(EntityKind.Cable, cx, y, Dir.East);
+        foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
+        Sim.Player.X = Sim.Player.PrevX = x - 4; Sim.Player.Y = Sim.Player.PrevY = y + 5;
+        for (int i = 0; i < 5; i++) Sim.Step();
     }
 
     /// <summary>Kleine laufende Fabrik mit Leitung zur Stadt.</summary>

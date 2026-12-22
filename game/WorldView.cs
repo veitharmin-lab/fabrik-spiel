@@ -29,6 +29,19 @@ public partial class WorldView : Node2D
     public static Vector2 CellCenter(float x, float y) => new((x + 0.5f) * TileW, (y + 0.5f) * TileH);
     public void Popup(string text, Vector2 pos) => _popups.Add((text, pos, _time));
 
+    float LifeOf(string popup) => popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger
+
+    long _refund; int _coalLost; float _refundAt = -1; string _refundText = "";
+    /// <summary>„+50 $“ am Abriss. Beim Ziehen über viele Teile zählt ein einziger Text hoch.</summary>
+    void ShowRefund(Refund r)
+    {
+        if (_time - _refundAt > 0.5f) (_refund, _coalLost) = (0, 0);
+        else _popups.RemoveAll(p => p.text == _refundText && p.born == _refundAt);
+        _refund += r.Money; _coalLost += r.CoalLost; _refundAt = _time;
+        _refundText = $"+{_refund:N0} $" + (_coalLost > 0 ? $", {_coalLost} Kohle weg" : "");
+        Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
+    }
+
     static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.City => 6, EntityKind.Cable => 0, _ => BeltHeight };
 
     /// <summary>Gebäude unter dem Mauszeiger, auch wenn man auf Dach oder Vorderseite zeigt.</summary>
@@ -64,7 +77,8 @@ public partial class WorldView : Node2D
         _beltTime = now;
         StepCables();
         ProcessCrew((float)delta);
-        _popups.RemoveAll(p => _time - p.born > 0.8f);
+        foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Main.MoneyBack(); }
+        _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
 
     public override void _Draw()
@@ -106,7 +120,7 @@ public partial class WorldView : Node2D
         DrawCursor();
         foreach (var (text, pos, born) in _popups)
         {
-            float t = (_time - born) / 0.8f;
+            float t = (_time - born) / LifeOf(text);
             _texts.Add(text, pos - new Vector2(8, 10 + 30 * t), 26, new Color(UiTheme.Text, 1 - t));
         }
     }

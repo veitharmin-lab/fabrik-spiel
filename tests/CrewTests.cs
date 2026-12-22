@@ -42,6 +42,8 @@ static class CrewTests
             w.Player.MoveY = 1; Steps(w, 40); w.Player.MoveY = 0;
             Check("Zwei Kraftwerke gebaut", w.Plants.Count == 2 && w.Money == money - 50 - 61, $"{money - w.Money}");
             w.TryPlanRemove(x, y); w.TryPlanRemove(x - 1, y);
+            var back = w.TakeRefunds();
+            Check("Anzeige nennt den Betrag, der zurückkam", back.Length == 3 && back[1].Money == 61 && back[2].Money == 50 && w.TakeRefunds().Length == 0, string.Join(" ", back.Select(r => r.Money)));
             Check("Abriss erstattet voll", w.Plants.Count == 0 && w.Money == money);
             Check("Stadt bleibt", !w.TryPlanRemove(w.City.X, w.City.Y));
         }
