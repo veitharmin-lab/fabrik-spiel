@@ -89,7 +89,8 @@ public partial class DevTools : Node
         await Frames(3);
         CheckSmooth();
         PlaytestSave();
-        await PlaytestClose();
+        if (OperatingSystem.IsWindows()) await PlaytestClose(); // nur dort sperrt eine offene Datei auch das Ersetzen
+        else GD.Print("--     Schließen bei gesperrter Datei: nur unter Windows prüfbar");
         await PlaytestHelper();
         await PlaytestTurns();
         await Measure("Normale Ansicht");

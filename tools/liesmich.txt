@@ -1,0 +1,15 @@
+Fabrik, Version {version}
+
+Starten
+1. Den ganzen Ordner aus der Zip-Datei entpacken (Rechtsklick, "Alle extrahieren").
+2. Im entpackten Ordner "Fabrik.exe" doppelklicken. Installieren muss man nichts.
+3. Windows warnt beim ersten Start vielleicht vor einer unbekannten App, weil das
+   Programm noch nicht signiert ist. Dann "Weitere Informationen" und "Trotzdem ausführen".
+
+Die Dateien im Ordner gehören zusammen, die Fabrik.exe läuft nicht allein.
+
+Spielstand
+Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
+%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand.json
+Eine neue Version übernimmt ihn also von selbst. Willst du ihn auf einen anderen PC
+mitnehmen, kopiere diese Datei dort an dieselbe Stelle.
