@@ -98,7 +98,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         if (Fire < max && Stock > 0)
         {
             if (Dust > 0) { Dust--; Fuel = ItemType.Dust; } else { Coal--; Fuel = ItemType.Coal; }
-            Fire += Spec.EnergyOf(Fuel); w.CoalBurned++;
+            Fire += Spec.EnergyOf(Fuel); w.CoalBurned++; if (Fuel == ItemType.Dust) w.DustBurned++;
             if (Hungry && Steam > 2 * Stock + 1) Steam--;
             else if (Steam > 0 && Rising) Steam++;
             Hungry = false;
@@ -154,12 +154,14 @@ public sealed class Cable(int x, int y) : Entity(EntityKind.Cable, x, y, Dir.Eas
 
 public sealed partial class World
 {
+    /// <summary>Alles Verbrannte, Kohle und Kohlenstaub.</summary>
     public long CoalBurned { get; internal set; }
+    public long DustBurned { get; internal set; }
     /// <summary>Gelieferte Energie in kW mal Tick.</summary>
     public long EnergySold { get; private set; }
     /// <summary>Dasselbe mal Preis in $/MWh, daraus wird das Geld.</summary>
     long _revenue;
-    const long RevenuePerDollar = (long)PowerRules.EnergyPerDollar * PowerRules.BasePrice;
+    internal const long RevenuePerDollar = (long)PowerRules.EnergyPerDollar * PowerRules.BasePrice;
 
     /// <summary>Verbindung zwischen zwei Knoten. Flow ist in der Gegenrichtung immer das Negative.</summary>
     sealed class Edge(int to, int cap, Cable? cable, Dir side)
@@ -394,7 +396,8 @@ public sealed partial class World
         foreach (var c in _cities)
         {
             EnergySold += c.SuppliedKw;
-            _revenue += (long)c.SuppliedKw * c.Plan.DollarsPerMwh;
+            long paid = (long)c.SuppliedKw * c.Plan.DollarsPerMwh;
+            _revenue += paid; c.Revenue += paid;
             c.Step();
         }
         _income[IncomeSlot] += _revenue - now;

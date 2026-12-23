@@ -58,6 +58,9 @@ public sealed class City : Entity
     public int SuppliedKw { get; internal set; }
     /// <summary>So viel mehr könnte ankommen, höchstens so viel, wie ihr etwas nützt.</summary>
     public int ReserveKw { get; internal set; }
+    /// <summary>Alles, was sie je gezahlt hat, in kW mal Tick mal Preis.</summary>
+    internal long Revenue;
+    public long Earned => Revenue / World.RevenuePerDollar;
     public bool Connected { get; internal set; }
     /// <summary>Ein Kohlekraftwerk steht näher, als sie duldet.</summary>
     internal bool Sooty;
@@ -254,12 +257,12 @@ public sealed class City : Entity
     internal int[][] SaveSites() => _sites.Select(s => new[] { s.Lot, s.Growth }).ToArray();
 
     internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
-        (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null);
+        (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue);
 
     internal void Load(SaveGame.CityData d)
     {
         Load(d.Floors, d.Sites);
-        (Coal, _burnt) = (d.Coal, d.Burnt);
+        (Coal, _burnt, Revenue) = (d.Coal, d.Burnt, d.Revenue);
         Meter.Load(d.Rate);
     }
 

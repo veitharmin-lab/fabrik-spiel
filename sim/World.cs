@@ -53,6 +53,7 @@ public sealed partial class World
     public readonly int StartX, StartY;
     readonly List<City> _cities = new();
     public IReadOnlyList<City> Cities => _cities;
+    public History History { get; private set; } = null!;
     /// <summary>Die erste und kleinste.</summary>
     public City City => _cities[0];
     public long Tick { get; private set; }
@@ -101,6 +102,7 @@ public sealed partial class World
             foreach (var c in _cities) Settle(c);
             Player.X = Player.PrevX = StartX + 1.5;
             Player.Y = Player.PrevY = StartY + 1.5;
+            History = new History(this);
             return;
         }
         Player.X = Player.PrevX = StartX - 2.5;
@@ -114,6 +116,7 @@ public sealed partial class World
         // Erst nach der Kohle setzen, damit die Karte gleich bleibt
         _cities.AddRange(cities ?? [City.Square(width * 3 / 4 - 2, height / 2 - City.Cells / 2)]);
         foreach (var c in _cities) Settle(c);
+        History = new History(this);
     }
 
     void AddCoalPatch(Random rng, int cx, int cy, int r)
@@ -370,6 +373,7 @@ public sealed partial class World
         foreach (var m in _miners) m.Step(this);
         foreach (var m in _mills) m.Step(this);
         StepCrew();
+        if (Tick % TicksPerSecond == 0) History.Record(this);
     }
 
     /// <summary>Verbindungen neu bestimmen und Bänder so ordnen, dass das vorderste zuerst läuft.</summary>
