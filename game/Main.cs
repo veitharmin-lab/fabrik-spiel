@@ -26,7 +26,15 @@ public partial class Main : Node2D
     /// hohes Gebäude davor sie halb verdeckt.
     /// </summary>
     public Entity? Pointed => Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
-        ? null : _view.Pick(MouseWorld);
+        ? null : _view.Pick(MouseWorld) ?? CityAround(Hover);
+
+    /// <summary>Auch zwischen den Häusern zeigt man auf die Stadt.</summary>
+    Entity? CityAround(Vector2I c)
+    {
+        foreach (var city in Sim.Cities)
+            if (c.X >= city.X && c.Y >= city.Y && c.X < city.X + city.Layout.Width && c.Y < city.Y + city.Layout.Height) return city;
+        return null;
+    }
     public Vector2 MouseScreen => _mouse;
     Camera2D _camera = null!;
     double _accumulator;

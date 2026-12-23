@@ -115,5 +115,19 @@ static class CityTests
             c.SetSteps(20); Run(w, 20);
             Check("Mit einem Viertel Reserve wächst sie", c.Limit == CityLimit.None && c.ActiveSites > 0, $"{c.ReserveKw} kW");
         }
+        {
+            // Spielstand von 0.4: Häuser zeilenweise, ein Stockwerk waren 40.000 Punkte, nur ein Preis
+            var w = new World(64, 40, 1);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject();
+            node.Remove("Cities"); node.Remove("Revenue"); node["EnergySold"] = 1_000_000;
+            var floors = new int[25]; floors[12] = 3; floors[1] = 2; floors[24] = 1;
+            node["CitySteps"] = 6;
+            node["CityFloors"] = System.Text.Json.JsonSerializer.SerializeToNode(floors);
+            node["CitySites"] = System.Text.Json.JsonSerializer.SerializeToNode(new[] { new[] { 1, 10_000 } });
+            var c = SaveGame.Read(node.ToJsonString()).City;
+            int At(int x, int y) => c.Layout.Lots.FindIndex(l => l.X == x && l.Y == y);
+            Check("Stadt aus Version 0.4 steht wieder genauso da", c.Steps == 6 && c.Floors(At(3, 3)) == 3 && c.Floors(At(2, 1)) == 2 && c.Floors(At(5, 5)) == 1
+                && c.SaveSites() is [[var lot, 60_000]] && lot == At(2, 1));
+        }
     }
 }

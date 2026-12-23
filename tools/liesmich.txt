@@ -15,6 +15,13 @@ Bauen
 Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden und ihren Werten.
 Von dort zieht man sie auf einen Platz der Leiste, oder klickt sie an und baut sofort.
 
+Karte und Städte
+Im Menü unter "Neues Spiel" wählt man eine Landschaft und kann ein Kartenwort eingeben. Dasselbe Wort
+ergibt immer dieselbe Karte. Ein Spielstand aus einer älteren Version läuft auf seiner alten kleinen Karte weiter.
+Auf der neuen Karte liegen vier Städte. Zeigt man auf eine, steht dort, was sie braucht, was ankommt und
+was ihr zum Wachsen fehlt. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
+Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
+
 Kohlemühle und Kraftwerk 2
 Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgebauter Kohle frei.
 Kraftwerk 2 holt mehr Strom aus der Kohle, und aus Kohlenstaub noch mehr.
