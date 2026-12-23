@@ -58,7 +58,7 @@ public sealed record CityPlan(int Stage, CityType Type, int StartKw, int GoalKw,
 public static class CityPlans
 {
     /// <summary>Erhöhen, sobald derselbe Seed andere Stadtwerte ergibt.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
     public const int BaseDollarsPerMwh = 360; // wie der Festpreis im Spiel: 1 MW bringt 6 $ pro Minute
     public const int PriceSpreadPercent = 10;
 
@@ -70,8 +70,10 @@ public static class CityPlans
         new((260, 350), (45, 65), 6),
         new((400, 550), (55, 80), 6),
     ];
-    /// <summary>Ab Stadt 5 wächst das Ziel je Stadt um so viel Prozent, die Dauer bleibt wie bei Stufe 4.</summary>
-    public const int GrowthAfterLastStage = 60;
+    /// <summary>Ab Stadt 5 wächst das Ziel je Stadt um so viel Prozent, vom Ziel der vierten Stadt aus. Die Dauer bleibt wie bei Stufe 4.</summary>
+    public const int GrowthAfterLastStage = 25;
+    /// <summary>Damit die Reihe nicht zu glatt wird, weicht jedes dieser Ziele um bis zu so viel Prozent ab.</summary>
+    public const int GoalSpreadPercent = 5;
 
     public static List<CityPlan> Roll(int seed, int count) => Enumerable.Range(1, count).Select(stage => Of(seed, stage)).ToList();
 
@@ -81,7 +83,12 @@ public static class CityPlans
         var rng = Stream(seed, stage);
         var s = Stages[Math.Min(stage, Stages.Count) - 1];
         long goal = rng.Int(s.GoalMw.Min / 5, s.GoalMw.Max / 5) * 5;
-        for (int i = Stages.Count; i < stage; i++) goal = Math.Min(goal * (100 + GrowthAfterLastStage) / 100 / 5 * 5, 1_000_000);
+        if (stage > Stages.Count)
+        {
+            goal = Of(seed, Stages.Count).GoalKw / 1000;
+            for (int i = Stages.Count; i < stage; i++) goal = Math.Min(goal * (100 + GrowthAfterLastStage) / 100, 1_000_000);
+            goal = goal * (100 + rng.Int(-GoalSpreadPercent, GoalSpreadPercent)) / 100 / 5 * 5;
+        }
         int minutes = rng.Int(s.Minutes.Min, s.Minutes.Max);
         var type = TypeOf(seed, stage);
         int spread = stage == 1 ? 0 : rng.Int(-PriceSpreadPercent, PriceSpreadPercent);
@@ -92,11 +99,20 @@ public static class CityPlans
     static CityType TypeOf(int seed, int stage)
     {
         if (stage == 1) return CityTypes.Small;
-        int n = CityTypes.Drawn.Count, round = (stage - 2) / n;
+        int n = CityTypes.Drawn.Count;
+        var order = Order(seed, (stage - 2) / n);
+        return CityTypes.Drawn[order[(stage - 2) % n]];
+    }
+
+    /// <summary>Reihenfolge der Arten in einer Runde. Nie zweimal dieselbe hintereinander, auch nicht von Runde zu Runde.</summary>
+    static int[] Order(int seed, int round)
+    {
+        int n = CityTypes.Drawn.Count;
         var order = Enumerable.Range(0, n).ToArray(); // je Runde einmal mischen
         var rng = Stream(seed, -1 - round);
         for (int i = n - 1; i > 0; i--) { int j = rng.Int(0, i); (order[i], order[j]) = (order[j], order[i]); }
-        return CityTypes.Drawn[order[(stage - 2) % n]];
+        if (round > 0 && order[0] == Order(seed, round - 1)[^1]) (order[0], order[1]) = (order[1], order[0]);
+        return order;
     }
 
     /// <summary>Eigener Zufallsstrom, getrennt von dem der Karte.</summary>

@@ -1,6 +1,6 @@
 # Kartengenerator
 
-Baut aus einem Seed und einem Biom eine Karte mit vier Städten, 384 x 384 Felder. Reines C# ohne Godot und ohne Zusatzpakete, noch **nicht** im Spiel eingebaut.
+Baut aus einem Seed und einem Biom eine Karte: eine ganze Region mit 8 bis 12 Städten oder, ohne besondere Einstellung, vier Städte auf 384 x 384 Feldern. Reines C# ohne Godot und ohne Zusatzpakete, noch **nicht** im Spiel eingebaut.
 
 - `sim/MapGen/` ist der Generator, Namensraum `Fabrik.Sim`.
 - `sim/Cities/` sind Stadttypen und Stadtwerte, getrennt vom Gelände.
@@ -18,6 +18,15 @@ Baut aus einem Seed und einem Biom eine Karte mit vier Städten, 384 x 384 Felde
     dotnet run -c Release -- bild bilder 1 2 3 --biom=wueste
     dotnet run -c Release -- pruefen 400 --biom=bergland
     dotnet run -c Release -- selbsttest
+
+## Region
+
+    var einstellung = MapSettings.Region(seed, Difficulty.Normal);
+    var karte = MapGenerator.Generate(seed, biom, einstellung);
+
+Der Seed lost 8 bis 12 Städte aus, `Difficulty` verschiebt die Chancen (leicht im Mittel 9,1, mittel 10, schwer 10,9). Die Karte ist 496 bis 608 Felder breit. Stadt 2 und 3 liegen höchstens 105 und 135 Felder von der ersten entfernt, alle weiteren weiter draußen. `new MapSettings()` ergibt weiterhin vier Städte auf 384 x 384. In den Spielstand gehört auch die Schwierigkeit. Wer nur Seed und Biom weitergibt, bekommt sonst eine andere Karte.
+
+Ab Stadt 5 steigt das Ziel je Stadt um 25 Prozent (`CityPlans.GrowthAfterLastStage`), die Arten wechseln sich ab, nie zweimal dieselbe hintereinander.
 
 ## Städte
 
@@ -39,15 +48,29 @@ Ein `CityLayout` liegt auf ganzen Feldern: `Ground` (Straße, Platz, Hof, Garten
 - `Occupies(x, y)` mit Kartenkoordinaten: dort darf der Spieler nicht bauen. Das ersetzt `MapData.InCity`, das Rechteck `CitySite` ist nur noch der Suchort. `Blocks(x, y)`: dort kann man nicht laufen, Straßen und Gärten sind frei.
 - Städte ragen über `CitySite` hinaus. Kabel liegen auf dem Nachbarfeld eines Anschlusses, immer drei Anschlüsse nebeneinander, 12 bei den ersten beiden Städten, sonst 18.
 - Ein Baufeld hat vier Ausbaustufen. Leistung je Feld und Stufe = Ziel / (`BuiltCells` * 4), große Gebäude zählen nach Fläche.
-- `Build` prüft jede Stadt mit `CityLayoutCheck`: jeder Anschluss führt ins Kabelnetz, alles bleibt erreichbar. Findet sich nichts, gibt es eine Ausnahme. Das kam bei 7.800 geprüften Städten nicht vor.
+- `Build` zeichnet mehrere Entwürfe und nimmt den schönsten, bei dem jeder Anschluss ins Kabelnetz führt und alles erreichbar bleibt. Passt keiner, entsteht mit `Plain` eine schlichte Stadt genau auf dem Grundstück. `Build` scheitert also nie.
+- Nach `BuildAll` einmal `CityLayouts.TidyRoads(karte, staedte)` aufrufen, bevor die Welt entsteht. Es macht kurze Wegreste an den Städten zu Wiese.
+- Vor Anschlüssen im Norden liegt immer ein Feld Boden, damit kein Haus sie verdeckt.
 - Neuer Stadttyp: Form in `CityShapes.cs` zeichnen und in `CityLayouts.Shapes` eintragen, oder eine vorhandene mitbenutzen.
 - Der Grundriss lässt sich aus Karte und Plan jederzeit neu berechnen. In den Spielstand gehört er trotzdem oder `CityLayouts.Version`.
 
 Prüfen: `dotnet run -c Release -- staedte 100 --biom=bergland`. Einzelne Stadt als JSON: `grundriss <ordner> <seed> <stadt> <typ>`.
 
+## Spielbar durch die Bauweise
+
+`MapGenerator` baut jede Karte in einem Durchgang. Im Spiel prüft und würfelt er nichts neu. Findet der Zufall keinen Platz für Stadt oder Kohle, nimmt eine feste Suche den ersten passenden und schüttet notfalls Wasser zu. Am Ende stehen die Garantien (`FillUpCoal`, `MakeRoom`, `ShortenCables`, `ClosePockets`): genug Kohle bei jeder Stadt, Bauplatz, kein Kabel mit zu großem Umweg, alles zu Fuß erreichbar.
+
+`MapCheck` läuft nur hier im Werkzeug (`pruefen`, `selbsttest`). Eine Ausnahme wirft der Generator nur bei Einstellungen, die gar nicht zusammenpassen, etwa mehr Städte, als auf die Karte gehen. Nach jeder Änderung an Biomen oder Einstellungen deshalb `pruefen` laufen lassen.
+
 ## Neues Biom
 
 In `sim/MapGen/Biome.cs` einen Eintrag ergänzen und in `Biomes.All` hinten anhängen. Es besteht nur aus Werten (Fluss, Seen, Gebirge, Wald, Kohle, Grenzen für die Prüfung). Der Generator bleibt unverändert, solange das Biom keine neue Geländeart braucht. Farben fürs Übersichtsbild: `Looks` in `MapImage.cs`. Danach `pruefen` laufen lassen.
+
+## Mehrere Biome auf einer Karte (vorbereitet)
+
+Das Biom steht je Feld: `MapData.BiomeAt(x, y)`, gespeichert als Nummer in `BiomeCells`, die Liste dazu ist `Palette`. `MapData.Biome` ist das Biom der Startstadt. Bisher füllt der Generator alles mit einem Biom.
+
+Fürs Mischen fehlt noch: Generator und `MapCheck` rechnen mit den Werten von `Biome` für die ganze Karte, `MapImage` und die Grafik im Spiel färben die ganze Karte gleich, und der Spielstand muss `Palette` und `BiomeCells` aufnehmen. Fehlen sie in einem alten Stand, gilt überall `Biome`.
 
 ## Beim Einbau beachten
 
@@ -55,5 +78,5 @@ In `sim/MapGen/Biome.cs` einen Eintrag ergänzen und in `Biomes.All` hinten anh�
 - `World` leitet Startplatz, Stadt und Kohle bisher selbst aus der Größe ab (`StartX`, `StartY`, `City`, `AddCoalPatch`). Das kommt künftig aus `MapData`. Die Tests rechnen mit der alten Karte 64 x 40.
 - Neu fürs Spiel: Wasser und Fels sperren Laufen und Bauen, Wald sperrt Bauen, Kabel und Bänder dürfen über Brücken. Das steht nur in `MapData.Walkable`, `Buildable`, `Connectable`.
 - Grafik fehlt noch für Wasser, Ufer, Fels, dichten Wald, Straße, Brücke und Wüstenboden.
-- Erzeugen dauert auf einem Kern etwa eine Sekunde, im Bergland mehrere. Nicht im Zeichentakt aufrufen.
+- Erzeugen dauert auf einem Kern für eine Region etwa 1,2 bis 2,7 Sekunden mit Städten (Befehl `tempo`). Nicht im Zeichentakt aufrufen.
 - Offen gehalten: Aufdecken beim Laufen ist Sache der Anzeige. Anzahl der Städte: `MapSettings.Cities`.

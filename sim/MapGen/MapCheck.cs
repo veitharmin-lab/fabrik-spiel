@@ -1,7 +1,7 @@
 namespace Fabrik.Sim;
 
 /// <summary>
-/// Prüft eine fertige Karte auf Spielbarkeit. Schaut nur auf das Ergebnis und verlässt sich nicht auf den Generator.
+/// Prüft eine fertige Karte auf Spielbarkeit, nur für die Entwicklung (maptool). Schaut nur auf das Ergebnis und verlässt sich nicht auf den Generator.
 /// </summary>
 public static class MapCheck
 {
@@ -9,7 +9,7 @@ public static class MapCheck
 
     public sealed record Stats(double Water, double Rock, double Forest, double Open, double FreeNearCity, double Reachable,
         int StartCoal, int StartMines, int StartCable, int LargeCoal, int LongestBridge, double WorstDetour,
-        int Mines, double NearestCity, double FarthestCity, double CityDetour);
+        int Mines, int Cities, double SecondCity, double ThirdCity, double FarthestCity, double CityDetour);
 
     public static List<string> Problems(MapData m, MapSettings s) => Problems(m, s, out _);
 
@@ -98,13 +98,14 @@ public static class MapCheck
         for (int i = 0; i < slots.Length; i++) Need(slots[i] >= MinMinesPerCity, "zu wenig Kohle bei einer Stadt");
 
         // Städte: genug Abstand, der Reihe nach weiter weg und per Kabel mit der ersten verbindbar
-        double nearestCity = 0, farthestCity = 0, cityDetour = 0;
+        double secondCity = 0, thirdCity = 0, farthestCity = 0, cityDetour = 0;
         var fromFirst = Distances(m, m.Cities[0].Sockets(), MapData.Connectable, throughCity: false);
         for (int i = 1; i < m.Cities.Count; i++)
         {
             var c = m.Cities[i];
             double away = m.Cities[0].DistanceTo(c.X + c.Size / 2, c.Y + c.Size / 2) - c.Size / 2;
-            if (i == 1) nearestCity = away; else Need(away >= farthestCity, "Städte in falscher Reihenfolge");
+            if (i == 1) secondCity = away; else if (i == 2) thirdCity = away;
+            Need(away >= farthestCity, "Städte in falscher Reihenfolge");
             farthestCity = away;
             for (int k = 0; k < i; k++) Need(m.Cities[k].DistanceTo(c.X + c.Size / 2, c.Y + c.Size / 2) - c.Size / 2 >= s.CitySpacing - 1, "Städte zu nah beieinander");
             var ends = c.Sockets().Where(p => fromFirst[p.Y * m.Width + p.X] >= 0).ToList();
@@ -124,22 +125,23 @@ public static class MapCheck
         double openLand = m.Cells.Count(MapData.Buildable) / (double)n;
         Need(b.OpenShare.Has(openLand), "Bauplatz auf der Karte unpassend");
 
-        stats = new Stats(water, rock, forest, openLand, freeNear, reachable, startCoal, startMines, startCable, largeCoal, bridge, worst, allMines, nearestCity, farthestCity, cityDetour);
+        stats = new Stats(water, rock, forest, openLand, freeNear, reachable, startCoal, startMines, startCable, largeCoal, bridge, worst, allMines, m.Cities.Count, secondCity, thirdCity, farthestCity, cityDetour);
         return bad;
     }
 
-    /// <summary>Alle Kohlefelder, die mit der Mitte des Vorkommens zusammenhängen (eine Straße darf es teilen).</summary>
-    static List<int> FieldCells(MapData m, CoalField f)
+    /// <summary>Alle Kohle eines Vorkommens (eine Straße darf es teilen). Was näher an einem Nachbarn liegt, gehört zu ihm.</summary>
+    internal static List<int> FieldCells(MapData m, CoalField f)
     {
         var cells = new List<int>(); int r = f.Radius * 3 / 2 + 2;
         for (int y = Math.Max(0, f.Y - r); y <= Math.Min(m.Height - 1, f.Y + r); y++)
             for (int x = Math.Max(0, f.X - r); x <= Math.Min(m.Width - 1, f.X + r); x++)
-                if (m[x, y] == Terrain.Coal) cells.Add(y * m.Width + x);
+                if (m[x, y] == Terrain.Coal && m.Coal.All(o => To(f, x, y) <= To(o, x, y))) cells.Add(y * m.Width + x);
         return cells;
+        static double To(CoalField f, int x, int y) => Math.Sqrt((f.X - x) * (f.X - x) + (f.Y - y) * (f.Y - y)) - f.Radius;
     }
 
     /// <summary>So viele Minen (2 x 2) passen nebeneinander ganz auf die Kohle, vorsichtig gezählt.</summary>
-    static int Mines(MapData m, List<int> cells)
+    internal static int Mines(MapData m, List<int> cells)
     {
         var left = cells.ToHashSet(); int count = 0;
         foreach (int c in cells)
