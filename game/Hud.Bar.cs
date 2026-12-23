@@ -188,7 +188,7 @@ public partial class Hud
             _ghost.Size = _ghost.Texture.GetSize();
         }
         if (ev is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) return;
-        if (_dragging && SlotAt(Mouse) is >= 0 and var slot) Main.Sim.SetBar(slot, kind);
+        if (_dragging && SlotAt(Mouse) is >= 0 and var slot) Main.Sim.Do(CommandType.SetBar, slot, kind: kind);
         _held = null;
         // Der Knopf meldet sich erst nach diesem Ereignis, das Loslassen nach dem Ziehen darf nicht als Klick zählen
         Callable.From(() => _dragging = false).CallDeferred();

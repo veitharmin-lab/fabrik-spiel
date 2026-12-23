@@ -1,0 +1,82 @@
+using Fabrik.Sim;
+
+/// <summary>Dieselben Befehle ergeben dasselbe Spiel, Tick für Tick.</summary>
+static class ReplayTests
+{
+    const int Ticks = 20 * 150;
+
+    /// <summary>Ein wilder Spieler: läuft, baut, reißt ab und kauft ohne Plan, aber immer gleich beim selben Seed.</summary>
+    static void Act(World w, Random r)
+    {
+        int x = (int)w.Player.X + r.Next(-14, 15), y = (int)w.Player.Y + r.Next(-10, 11);
+        EntityKind[] kinds = [EntityKind.Belt, EntityKind.Belt, EntityKind.Miner, EntityKind.Miner, EntityKind.Plant, EntityKind.Cable, EntityKind.Pole, EntityKind.Mill, EntityKind.Plant2];
+        switch (r.Next(12))
+        {
+            case 0: w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2)); break;
+            case 1: w.Do(CommandType.Mine, x, y); break;
+            case 2: w.Do(CommandType.StopMining); break;
+            case 3: w.Do(CommandType.Remove, x, y); break;
+            case 4: w.Do(CommandType.Cancel, x, y); break;
+            case 5: w.Do(CommandType.SendHelpers, x * Command.Fine + 345, y * Command.Fine + 678); break;
+            case 6: w.Do(CommandType.BuyUpgrade, r.Next(World.UpgradeCount)); break;
+            case 7: w.Do(CommandType.BuyHelper); w.Do(CommandType.SetBar, r.Next(World.BarSlots), kind: kinds[r.Next(kinds.Length)]); break;
+            case 8: if (w.Plants.Count > 0) { var p = w.Plants[r.Next(w.Plants.Count)]; w.Do(CommandType.Shovel, p.X, p.Y); } break;
+            default: w.Do(CommandType.Plan, x, y, kinds[r.Next(kinds.Length)], (Dir)r.Next(4)); break;
+        }
+    }
+
+    /// <summary>Eine kleine laufende Fabrik mit Leitung zur Stadt, damit auch ohne Geschick etwas geschieht.</summary>
+    static World Start(int seed)
+    {
+        var w = new World(64, 40, seed) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+        int x = w.StartX - 5, y = w.StartY - 1;
+        w.TryPlace(EntityKind.Miner, x - 2, y - 1, Dir.East);
+        w.TryPlace(EntityKind.Belt, x, y, Dir.East);
+        w.TryPlace(EntityKind.Pole, x, y - 2, Dir.East);
+        w.TryPlace(EntityKind.Plant, x + 1, y - 2, Dir.East);
+        for (int cx = x + 4; cx < w.City.X; cx++) w.TryPlace(EntityKind.Cable, cx, y - 1, Dir.East);
+        for (int cy = y; cy <= w.City.Y + 2; cy++) w.TryPlace(EntityKind.Cable, w.City.X - 1, cy, Dir.South);
+        w.Plants[0].Coal = 6;
+        return w;
+    }
+
+    static List<ulong> Replay(World w, List<Command> log)
+    {
+        var sums = new List<ulong>();
+        int next = 0;
+        for (int t = 0; t < Ticks; t++)
+        {
+            while (next < log.Count && log[next].Tick == w.Tick) w.Do(log[next++]);
+            w.Step();
+            if (t % 20 == 0) sums.Add(w.Checksum());
+        }
+        return sums;
+    }
+
+    public static void Run(Action<string, bool, string> check)
+    {
+        foreach (int seed in new[] { 1, 2, 3 })
+        {
+            var w = Start(seed); w.Log = new();
+            var r = new Random(seed);
+            var sums = new List<ulong>();
+            for (int t = 0; t < Ticks; t++)
+            {
+                if (r.Next(4) == 0) Act(w, r);
+                w.Step();
+                if (t % 20 == 0) sums.Add(w.Checksum());
+            }
+            var again = Replay(Start(seed), w.Log);
+            int first = Enumerable.Range(0, sums.Count).FirstOrDefault(i => sums[i] != again[i], -1);
+            string info = $"{w.Log.Count} Befehle, {w.Belts.Count} Bänder, {w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke, {w.Mills.Count} Mühlen, {w.Helpers.Count} Bots";
+            check($"Dieselben Befehle, dasselbe Spiel (Karte {seed})", first < 0, first < 0 ? info : $"auseinander ab Sekunde {first}");
+            check("Dabei ist auch wirklich etwas passiert", w.Belts.Count > 5 && w.Miners.Count > 2 && w.Plants.Count > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle");
+
+            // Ein einziger anderer Befehl muss auffallen
+            var other = new List<Command>(w.Log);
+            int at = other.FindIndex(c => c.Type == CommandType.Walk && (c.A != 0 || c.B != 0));
+            other[at] = other[at] with { A = -other[at].A, B = -other[at].B };
+            check("Ein anderer Befehl ändert den Prüfwert", !Replay(Start(seed), other).SequenceEqual(sums), "");
+        }
+    }
+}

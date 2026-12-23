@@ -163,8 +163,10 @@ public partial class Main : Node2D
             if (Settings.Held(Act.Up)) walk.Y--;
             if (Settings.Held(Act.Down)) walk.Y++;
         }
-        (Sim.Player.MoveX, Sim.Player.MoveY) = (walk.X, walk.Y);
-        Sim.Player.MineTarget = _mining && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
+        // Nur Änderungen sind Befehle, sonst käme in jedem Bild einer
+        if (((double)walk.X, (double)walk.Y) != (Sim.Player.MoveX, Sim.Player.MoveY)) Sim.Do(CommandType.Walk, (int)walk.X, (int)walk.Y);
+        (int, int)? dig = _mining && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
+        if (dig != Sim.Player.MineTarget) Sim.Do(dig == null ? CommandType.StopMining : CommandType.Mine, Hover.X, Hover.Y);
 
         const double step = 1.0 / World.TicksPerSecond;
         if (!Paused && !_blocked && !_hud.MenuOpen)
@@ -279,7 +281,7 @@ public partial class Main : Node2D
                 {
                     _lastCell = Hover;
                     _building = Tool is Tool.Belt or Tool.Cable;
-                    Sim.TryPlan(KindOf(Tool)!.Value, Hover.X, Hover.Y, BuildDir);
+                    Sim.Do(CommandType.Plan, Hover.X, Hover.Y, KindOf(Tool)!.Value, BuildDir);
                 }
                 break;
         }
@@ -290,7 +292,7 @@ public partial class Main : Node2D
     {
         if (!Sim.Player.CanReach(p.X, p.Y, p.Size)) { _view.Popup("zu weit weg", MouseWorld); return; }
         if (Sim.Player.Pocket == 0) { _view.Popup("Rucksack leer", MouseWorld); return; }
-        int n = Sim.Shovel(p);
+        int n = Sim.Do(CommandType.Shovel, p.X, p.Y);
         _view.Popup(n > 0 ? $"{Units.Mass(n)} Kohle" : "Bunker voll", MouseWorld);
     }
 
@@ -341,20 +343,20 @@ public partial class Main : Node2D
             if (Tool == Tool.Cable)
             {
                 _lastCell += new Vector2I(dir.Dx(), dir.Dy());
-                if (!BehindBar(_lastCell)) Sim.TryPlan(EntityKind.Cable, _lastCell.X, _lastCell.Y, dir);
+                if (!BehindBar(_lastCell)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Cable, dir);
                 continue;
             }
             BuildDir = dir;
-            if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderAt(_lastCell.X, _lastCell.Y) != null)) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
+            if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderAt(_lastCell.X, _lastCell.Y) != null)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());
             // Bestehende Bänder nur anschließen, nicht umdrehen
-            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderAt(_lastCell.X, _lastCell.Y) == null) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
+            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderAt(_lastCell.X, _lastCell.Y) == null) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
         }
     }
 
     void SendHelpers()
     {
-        bool sent = Sim.SendHelpers(MouseWorld.X / WorldView.TileW, MouseWorld.Y / WorldView.TileH);
+        bool sent = Sim.Do(CommandType.SendHelpers, (int)(MouseWorld.X / WorldView.TileW * Command.Fine), (int)(MouseWorld.Y / WorldView.TileH * Command.Fine)) != 0;
         _view.Popup(sent ? (Sim.Post == null ? "folgt mir" : "hierher") : Sim.HelperLevel == 0 ? "noch kein Gehilfe" : "außer Sicht", MouseWorld);
     }
 
@@ -370,7 +372,7 @@ public partial class Main : Node2D
         // Ein Klick auf schon Vorgemerktes nimmt den Abriss zurück
         if (on && _view.Pick(MouseWorld) is { } e && Sim.OrderAt(e.X, e.Y) is { Type: OrderType.Remove })
         {
-            Sim.CancelOrder(e.X, e.Y);
+            Sim.Do(CommandType.Cancel, e.X, e.Y);
             _removing = false;
         }
     }
@@ -380,7 +382,7 @@ public partial class Main : Node2D
     {
         if (_lastRemoved == Hover) return;
         _lastRemoved = Hover;
-        if (Sim.OrderAt(Hover.X, Hover.Y) is { Type: not OrderType.Remove }) Sim.CancelOrder(Hover.X, Hover.Y);
-        else if (_view.Pick(MouseWorld) is { } e) Sim.TryPlanRemove(e.X, e.Y);
+        if (Sim.OrderAt(Hover.X, Hover.Y) is { Type: not OrderType.Remove }) Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
+        else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y);
     }
 }

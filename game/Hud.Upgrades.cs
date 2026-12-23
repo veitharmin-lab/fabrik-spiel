@@ -92,10 +92,10 @@ public partial class Hud
                 Upgrade.PlantPower => ("upgrade_kraftwerke", "Stärkere Kraftwerke"),
                 _ => ("upgrade_kabel", "Mehr Strom"),
             };
-            _upgrades[i] = new UpgradeRow(icon, name, World.MaxUpgradeLevel, () => Main.Sim.TryBuy(u));
+            _upgrades[i] = new UpgradeRow(icon, name, World.MaxUpgradeLevel, () => Main.Sim.Do(CommandType.BuyUpgrade, (int)u));
             _pages[(int)(u == Upgrade.CableCapacity ? Page.Cables : Page.Factory)].AddChild(_upgrades[i]);
         }
-        _helper = new UpgradeRow("upgrade_gehilfe", "", CrewRules.Helpers.Length, () => Main.Sim.TryBuyHelper());
+        _helper = new UpgradeRow("upgrade_gehilfe", "", CrewRules.Helpers.Length, () => Main.Sim.Do(CommandType.BuyHelper));
         _pages[(int)Page.Factory].AddChild(_helper);
     }
 

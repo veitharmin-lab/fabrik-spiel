@@ -97,11 +97,12 @@ public sealed partial class World
     public const EntityKind Empty = EntityKind.City;
 
     /// <summary>Legt etwas auf einen Platz. Lag es schon woanders, tauschen die beiden.</summary>
-    public void SetBar(int slot, EntityKind k)
+    public bool SetBar(int slot, EntityKind k)
     {
-        if (StateOf(k) != BuildState.Free) return;
+        if (StateOf(k) != BuildState.Free) return false;
         int old = Array.IndexOf(Bar, k);
         if (old >= 0 && k != Empty) Bar[old] = Bar[slot];
         Bar[slot] = k;
+        return true;
     }
 }
