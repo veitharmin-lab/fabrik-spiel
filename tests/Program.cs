@@ -28,6 +28,7 @@ if (part is not ("perf" or "balance"))
     var w = new World(64, 40, 1) { Money = 1000 };
     var (mx, my) = FullCoal(w);
     Check("Mine platzieren", w.TryPlace(EntityKind.Miner, mx, my, Dir.East));
+    w.Miners[0].OwnPower = true; // hier geht es nur um den Weg der Kohle
     w.TryPlace(EntityKind.Belt, mx + 2, my + 1, Dir.South); w.TryPlace(EntityKind.Belt, mx + 2, my + 2, Dir.South);
     w.TryPlace(EntityKind.Belt, mx + 2, my + 3, Dir.East);
     var p = Sink(w, mx + 3, my + 2);
@@ -43,7 +44,7 @@ if (part is not ("perf" or "balance"))
 {   // Stau und Ring
     var w = new World(64, 40, 1) { Money = 1000 };
     var (mx, my) = FullCoal(w);
-    w.TryPlace(EntityKind.Miner, mx, my, Dir.East);
+    w.TryPlace(EntityKind.Miner, mx, my, Dir.East); w.Miners[0].OwnPower = true;
     int a = mx + 2, b = my + 1;
     w.TryPlace(EntityKind.Belt, a, b, Dir.East); w.TryPlace(EntityKind.Belt, a + 1, b, Dir.South);
     w.TryPlace(EntityKind.Belt, a + 1, b + 1, Dir.West); w.TryPlace(EntityKind.Belt, a, b + 1, Dir.North);
@@ -95,6 +96,6 @@ if (part is not ("logic" or "balance"))
     double ms = sw.Elapsed.TotalMilliseconds / 500;
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
-if (part is not ("perf" or "balance")) { CrewTests.Run(Check); PowerTests.Run(Check); }
+if (part is not ("perf" or "balance")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); }
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
 return failed == 0 ? 0 : 1;

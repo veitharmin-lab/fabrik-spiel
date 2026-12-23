@@ -285,15 +285,17 @@ static class PowerTests
             node["CityGrowth"] = 20_000;
             node["CoalSold"] = 40; // stammt vom früheren Kohleverkauf
             foreach (var q in node["Plants"]!.AsArray()) q!.AsObject().Remove("Steam");
+            foreach (var q in node["Miners"]!.AsArray()) q!.AsObject().Remove("OwnPower");
+            node.Remove("Poles");
             var old = SaveGame.Read(node.ToJsonString());
             Check("Alter Spielstand behält die Stadt", old.City.Steps == w.City.Steps && old.City.SaveSites() is [[_, 20_000]]);
             Steps(old, 200);
-            Check("Alter Spielstand lädt und läuft weiter", old.Money > w.Money && old.City.FullyLit);
+            Check("Alter Spielstand lädt und läuft weiter, auch ohne Masten", old.Money > w.Money && old.City.FullyLit && old.Miners[0] is { Working: true, Feeder: null });
         }
         {   // Alles abreißen und das Geld in Upgrades stecken: Ein Kraftwerk an der Stadt geht immer noch
             var w = new World(64, 40, 7);
             Starter.Build(w); w.Money += 1000;
-            foreach (var e in w.Belts.Concat<Entity>(w.Miners).Concat(w.Plants).Concat(w.Cables).ToList()) w.Remove(e.X, e.Y);
+            foreach (var e in w.Belts.Concat<Entity>(w.Miners).Concat(w.Plants).Concat(w.Cables).Concat(w.Poles).ToList()) w.Remove(e.X, e.Y);
             while (Enum.GetValues<Upgrade>().Any(w.TryBuy) || w.TryBuyHelper()) { }
             Check("Ein Kraftwerk bleibt immer bezahlbar", w.Money >= w.CostOf(EntityKind.Plant) && w.Plants.Count == 0, $"{w.Money} $");
             w.Money = 50;
@@ -376,8 +378,8 @@ static class PowerTests
             var log = new List<string>();
             while (w.Tick < 20 * 3600 * 4 && !w.City.Complete)
             {
-                double mineKw = (double)PlantBase / PowerRules.MinesPerPlant * w.MinerSpeedPercent / 100;
-                supply += mines * w.MinerRate(4) / World.TicksPerSecond; // Bänder verteilen die Kohle gleichmäßig
+                double mineKw = (double)PlantBase / PowerRules.MinesPerPlant * w.MinerSpeedPercent / 100 - w.MinerKw; // abzüglich Eigenverbrauch
+                supply += mines * mineKw / PowerRules.CoalEnergy; // Bänder verteilen die Kohle gleichmäßig
                 for (int k = 0; k < plants && supply >= 1; k++)
                 {
                     next = (next + 1) % plants;
@@ -388,9 +390,9 @@ static class PowerTests
                 if (now < until) { busy++; run = 0; }
                 else
                 {
-                    double plantKw = (double)plants * w.PlantMaxKw, coalKw = mines * mineKw;
+                    double plantKw = (double)plants * w.PlantMaxKw - mines * w.MinerKw, coalKw = mines * mineKw;
                     bool stuck = !w.City.FullyLit && Math.Min(plantKw, coalKw) > w.City.DemandKw + 1000;
-                    long mine = (long)(Prices.Mine * Math.Pow(Prices.MineGrowth, mines)) + 8, plant = (long)(Prices.Plant * Math.Pow(Prices.PlantGrowth, plants)) + 15;
+                    long mine = (long)(Prices.Mine * Math.Pow(Prices.MineGrowth, mines)) + 10, plant = (long)(Prices.Plant * Math.Pow(Prices.PlantGrowth, plants)) + 15;
                     long price; Action buy; string what;
                     void Take(Upgrade u, out long c, out Action a, out string n) { c = w.CostOf(u); a = () => w.TryBuy(u); n = u.ToString(); }
                     if (stuck) Take(Upgrade.CableCapacity, out price, out buy, out what);
@@ -448,6 +450,8 @@ static class Starter
         for (int cx = x + 4; cx < w.City.X; cx++) ok &= w.TryPlace(EntityKind.Cable, cx, belt - 1, Dir.East);
         ok &= w.TryPlace(EntityKind.Cable, w.City.X - 1, belt, Dir.East); // hinunter zum Stadtanschluss
         ok &= w.TryPlace(EntityKind.Cable, w.City.X - 1, belt + 1, Dir.East);
+        ok &= w.TryPlace(EntityKind.Pole, x, row, Dir.East);
+        w.Plants[^1].Coal = 4; // von Hand angeheizt
         return ok;
     }
 }

@@ -1,0 +1,114 @@
+namespace Fabrik.Sim;
+
+// Strommasten: Sie verteilen Strom in der Fabrik an alles im Umkreis, ohne Verlust und ohne Grenze.
+// Hinein kommt er aus einem Kraftwerk im Umkreis oder aus einem Kabel am Mast, zurück ins Kabel fließt nichts.
+// Weite Strecken und die Stadt bleiben Sache der Kabel.
+
+public static class PoleRules
+{
+    public const double Reach = 4; // Felder von der Mitte des Masts bis zum Rand eines Gebäudes
+    public const double Link = 9;  // Masten bis zu diesem Abstand verbinden sich von selbst
+}
+
+public sealed class Pole(int x, int y) : Entity(EntityKind.Pole, x, y, Dir.East)
+{
+    internal PoleNet? Net;
+    /// <summary>Hier kommt Strom an.</summary>
+    public bool Live => Net is { Live: true };
+    /// <summary>Alles, was an verbundenen Masten hängt: gebraucht und bekommen.</summary>
+    public int NetNeedKw => Net?.NeedKw ?? 0;
+    public int NetSuppliedKw => Net?.SuppliedKw ?? 0;
+    internal double DistanceTo(Entity e) => DistanceTo(X, Y, e.X, e.Y, e.Size);
+    internal static double DistanceTo(int px, int py, int x, int y, int size) => Worker.Distance(px + 0.5, py + 0.5, x, y, size);
+    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
+}
+
+/// <summary>Verbundene Masten.</summary>
+internal sealed class PoleNet
+{
+    public int NeedKw, SuppliedKw;
+    public bool Live;
+}
+
+public sealed partial class World
+{
+    readonly List<Pole> _poles = new();
+    readonly List<PoleNet> _poleNets = new();
+    readonly List<(Pole a, Pole b)> _poleWires = new();
+    public IReadOnlyList<Pole> Poles => _poles;
+    /// <summary>Leitungen von Mast zu Mast, so wenige wie möglich.</summary>
+    public IReadOnlyList<(Pole a, Pole b)> PoleWires => _poleWires;
+
+    /// <summary>So viel Strom braucht die eigene Fabrik, und so viel bekommt sie. Sie kommt vor der Stadt dran.</summary>
+    public int FactoryNeedKw { get; private set; }
+    public int FactoryKw { get; private set; }
+
+    /// <summary>Strombedarf eines Gebäudes. Wer neue Verbraucher baut, trägt sie hier ein. Bänder brauchen keinen.</summary>
+    public int NeedKw(Entity e) => e switch
+    {
+        Miner { OwnPower: false } => MinerKw,
+        _ => 0,
+    };
+    public int MinerKw => PowerRules.MinerKw * MinerSpeedPercent / 100;
+
+    /// <summary>Gebäude, die ein Mast an dieser Stelle versorgt oder anzapft.</summary>
+    public IEnumerable<Entity> InPoleReach(int x, int y) =>
+        _miners.Concat<Entity>(_plants).Where(e => Pole.DistanceTo(x, y, e.X, e.Y, e.Size) <= PoleRules.Reach);
+    /// <summary>Masten, mit denen sich einer an dieser Stelle verbindet.</summary>
+    public IEnumerable<Pole> PolesNear(int x, int y) => _poles.Where(p => Apart(p, x, y) <= PoleRules.Link);
+    static double Apart(Pole p, int x, int y) => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2));
+
+    /// <summary>Welche Masten gehören zusammen, und wer hängt an welchem?</summary>
+    void RebuildPoles()
+    {
+        var root = new int[_poles.Count];
+        for (int i = 0; i < root.Length; i++) root[i] = i;
+        int Find(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; }
+        bool Union(int a, int b) { a = Find(a); b = Find(b); root[b] = a; return a != b; }
+
+        _poleWires.Clear();
+        var near = new List<(double d, int a, int b)>();
+        for (int a = 0; a < _poles.Count; a++)
+            for (int b = a + 1; b < _poles.Count; b++)
+                if (Apart(_poles[a], _poles[b].X, _poles[b].Y) is <= PoleRules.Link and var d) near.Add((d, a, b));
+        near.Sort();
+        foreach (var (_, a, b) in near) if (Union(a, b)) _poleWires.Add((_poles[a], _poles[b]));
+
+        foreach (var e in _miners.Concat<Entity>(_plants))
+        {
+            e.Feeder = null;
+            int first = -1; double best = double.MaxValue;
+            for (int i = 0; i < _poles.Count; i++)
+            {
+                double d = _poles[i].DistanceTo(e);
+                if (d > PoleRules.Reach) continue;
+                if (first >= 0) Union(first, i); else first = i; // über ein gemeinsames Gebäude hängen sie auch zusammen
+                if (d < best) { best = d; e.Feeder = _poles[i]; }
+            }
+        }
+
+        _poleNets.Clear();
+        var nets = new PoleNet?[_poles.Count];
+        for (int i = 0; i < _poles.Count; i++)
+        {
+            ref var net = ref nets[Find(i)];
+            if (net == null) _poleNets.Add(net = new PoleNet());
+            _poles[i].Net = net;
+        }
+        FactoryNeedKw = 0;
+        foreach (var m in _miners)
+        {
+            if (m.Feeder?.Net is { } net) net.NeedKw += NeedKw(m);
+            FactoryNeedKw += NeedKw(m);
+        }
+    }
+
+    /// <summary>Reicht es nicht für alle an einem Netz, laufen dort alle gleich viel langsamer.</summary>
+    void PowerFactory()
+    {
+        FactoryKw = 0;
+        foreach (var net in _poleNets) FactoryKw += net.SuppliedKw;
+        foreach (var m in _miners)
+            m.Power = NeedKw(m) == 0 ? 100 : m.Feeder?.Net is { NeedKw: > 0 } net ? (int)(100L * net.SuppliedKw / net.NeedKw) : 0;
+    }
+}

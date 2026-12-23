@@ -319,11 +319,11 @@ public sealed partial class World
             }
     }
 
-    /// <summary>Über Bänder kann man laufen, durch Gebäude nicht.</summary>
+    /// <summary>Über Bänder und an Masten vorbei kann man laufen, durch Gebäude nicht.</summary>
     bool Blocked(double x, double y)
     {
         for (int i = 0; i < 4; i++)
-            if (At((int)(x + (i % 2 == 0 ? -0.22 : 0.22)), (int)(y + (i < 2 ? -0.15 : 0.15))) is { } e and not Belt) return true;
+            if (At((int)(x + (i % 2 == 0 ? -0.22 : 0.22)), (int)(y + (i < 2 ? -0.15 : 0.15))) is { } e and not (Belt or Pole)) return true;
         return false;
     }
 

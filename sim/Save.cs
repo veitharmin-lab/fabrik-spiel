@@ -11,11 +11,11 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
     internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
-    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null);
-    internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false);
+    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null, bool OwnPower = true); // ohne Angabe von vor den Masten
+    internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false, bool Saving = false, int FactoryKw = 0);
     internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
     internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir);
 
@@ -37,14 +37,14 @@ public sealed partial class World
         string.Concat(_coal.Select(c => c ? '1' : '0')),
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
             b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray(), b.Meter.Save())).ToArray(),
-        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save())).ToArray(),
-        _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry)).ToArray(),
+        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save(), m.OwnPower)).ToArray(),
+        _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry, p.Saving, p.FactoryKw)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
         City.Steps, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
         HelperLevel, _helpers.Select(h => new[] { h.X, h.Y }).ToArray(),
         Post is var (px, py) ? new[] { px, py } : null,
         _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone(),
-        City.SaveFloors(), City.SaveSites());
+        City.SaveFloors(), City.SaveSites(), _poles.Select(p => new[] { p.X, p.Y }).ToArray());
 
     internal static World FromData(SaveGame.Data d)
     {
@@ -68,12 +68,13 @@ public sealed partial class World
         foreach (var m in d.Miners)
         {
             var miner = (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir);
-            miner.Progress = m.Progress; miner.Output = m.Output;
+            miner.Progress = m.Progress; miner.Output = m.Output; miner.OwnPower = m.OwnPower;
             miner.Meter.Load(m.Rate);
             w.Add(miner);
         }
-        foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir) { Coal = q.Coal, Fire = q.Fire, Steam = q.Steam, Cold = q.Cold, Hungry = q.Hungry });
+        foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir) { Coal = q.Coal, Fire = q.Fire, Steam = q.Steam, Cold = q.Cold, Hungry = q.Hungry, Saving = q.Saving, FactoryKw = q.FactoryKw });
         foreach (var c in d.Cables) w.Add(new Cable(c[0], c[1]));
+        foreach (var at in d.Poles ?? []) w.Add(new Pole(at[0], at[1]));
         if (d.CityFloors?.Length == City.LotCount) w.City.Load(d.CityFloors, d.CitySites ?? []);
         else // früher wuchs immer nur ein Haus
         {

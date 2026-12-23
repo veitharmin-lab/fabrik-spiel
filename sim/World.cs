@@ -5,7 +5,7 @@ public enum Upgrade { MinerSpeed, BeltSpeed, PlantPower, CableCapacity }
 /// <summary>Alle Preise in $. Jedes weitere Gebäude und jede weitere Stufe kostet um den Faktor Growth mehr.</summary>
 public static class Prices
 {
-    public const int Belt = 1, Cable = 2;
+    public const int Belt = 1, Cable = 2, Pole = 4;
     public const double Mine = 10, MineGrowth = 1.13;
     public const double Plant = 50, PlantGrowth = 1.25;
     public const double MinerSpeed = 300, BeltSpeed = 250, PlantPower = 500, CableCapacity = 200, UpgradeGrowth = 1.8;
@@ -110,7 +110,7 @@ public sealed partial class World
 
     public static int SizeOf(EntityKind k) => k switch
     {
-        EntityKind.Belt or EntityKind.Cable => 1,
+        EntityKind.Belt or EntityKind.Cable or EntityKind.Pole => 1,
         EntityKind.Miner => 2,
         EntityKind.City => City.Cells,
         _ => 3,
@@ -135,6 +135,7 @@ public sealed partial class World
     {
         EntityKind.Belt => Prices.Belt,
         EntityKind.Cable => Prices.Cable,
+        EntityKind.Pole => Prices.Pole,
         EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, _miners.Count + _planned[(int)k]),
         EntityKind.Plant => Scaled(Prices.Plant, Prices.PlantGrowth, _plants.Count + _planned[(int)k]),
         _ => 0,
@@ -174,7 +175,7 @@ public sealed partial class World
     void HelpIfStuck()
     {
         if (PlantReserve == 0) return;
-        long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable);
+        long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable) + _poles.Count * CostOf(EntityKind.Pole);
         foreach (var o in _orders) if (o.Type == OrderType.Build && o.Kind != EntityKind.Miner) worth += CostOf(o.Kind);
         for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += Scaled(Prices.Mine, Prices.MineGrowth, i);
         Money += Math.Max(0, PlantReserve - worth);
@@ -183,6 +184,8 @@ public sealed partial class World
     // ---- Kohle pro Sekunde, für die Anzeige ----
 
     public double MinerRate(int coalCells) => (double)coalCells * MinerSpeedPercent * TicksPerSecond / Miner.ProgressNeeded;
+    /// <summary>Fortschritt je Tick.</summary>
+    public int MinerStep(Miner m) => m.CoalCells * MinerSpeedPercent * m.Power / 100;
     public double PlantMaxRate => (double)PlantMaxKw * TicksPerSecond / PowerRules.CoalEnergy;
     public double BeltMaxRate => (double)BeltSpeed * TicksPerSecond / Belt.Spacing;
     /// <summary>So viel fördert die Mine wirklich. Staut es sich davor, ist es weniger als möglich.</summary>
@@ -250,6 +253,7 @@ public sealed partial class World
             case EntityKind.Belt: return new Belt(x, y, dir);
             case EntityKind.Plant: return new Plant(x, y, dir);
             case EntityKind.Cable: return new Cable(x, y);
+            case EntityKind.Pole: return new Pole(x, y);
             case EntityKind.Miner:
                 return new Miner(x, y, dir, CoalUnder(x, y));
             default: throw new ArgumentException($"{k} kann man nicht bauen");
@@ -264,6 +268,7 @@ public sealed partial class World
             case Belt b: _belts.Add(b); break;
             case Miner m: _miners.Add(m); break;
             case Plant p: _plants.Add(p); break;
+            case Pole p: _poles.Add(p); break;
         }
         Occupy(e, e);
         _dirty = true;
@@ -294,6 +299,7 @@ public sealed partial class World
             case Belt b: _belts.Remove(b); break;
             case Miner m: _miners.Remove(m); break;
             case Plant p: _plants.Remove(p); break;
+            case Pole p: _poles.Remove(p); break;
         }
         if (e is not Cable) Occupy(e, null);
         Money += CostOf(e.Kind);
@@ -323,8 +329,8 @@ public sealed partial class World
         if (Tick % TicksPerSecond == 0) _income[IncomeSlot] = 0;
         int speed = BeltSpeed;
         foreach (var b in _order) b.Step(this, speed);
-        foreach (var m in _miners) m.Step(this);
         StepPower();
+        foreach (var m in _miners) m.Step(this);
         StepCrew();
     }
 

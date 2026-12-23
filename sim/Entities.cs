@@ -2,7 +2,7 @@ namespace Fabrik.Sim;
 
 public enum Dir : byte { East, South, West, North }
 public enum ItemType : byte { None, Coal }
-public enum EntityKind : byte { Belt, Miner, Plant, Cable, City }
+public enum EntityKind : byte { Belt, Miner, Plant, Cable, City, Pole } // Zahlen stehen in Spielständen, Neues nur anhängen
 
 public static class DirExt
 {
@@ -23,6 +23,8 @@ public abstract class Entity(EntityKind kind, int x, int y, Dir dir)
 
     /// <summary>Nachbar, an den dieses Gebäude ausgibt. Wird nach jedem Umbau neu bestimmt.</summary>
     internal Entity? Target;
+    /// <summary>Der nächste Mast in Reichweite.</summary>
+    public Pole? Feeder { get; internal set; }
 
     /// <summary>Nimmt ein Item an. <paramref name="from"/> ist die Seite, von der es kommt.</summary>
     internal abstract bool TryInsert(World w, ItemType type, Dir from, int pos, int moved);
@@ -161,16 +163,20 @@ public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityK
     public int Progress { get; internal set; }
     public int Output { get; internal set; }
     public bool Working { get; private set; }
+    /// <summary>So viel Prozent des nötigen Stroms kommen an. Ohne Strom steht sie still.</summary>
+    public int Power { get; internal set; }
+    /// <summary>Stammt aus einem Spielstand von vor den Strommasten und läuft weiter ohne Strom.</summary>
+    public bool OwnPower { get; internal set; }
     internal RateMeter Meter;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
 
     internal void Step(World w)
     {
-        Working = Output < OutputCapacity;
+        Working = Output < OutputCapacity && Power > 0;
         if (Working)
         {
-            Progress += CoalCells * w.MinerSpeedPercent;
+            Progress += w.MinerStep(this);
             if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; w.CoalMined++; Meter.Mark(w.Tick); }
         }
         if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Coal, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
