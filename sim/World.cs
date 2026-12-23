@@ -136,6 +136,8 @@ public sealed partial class World
     };
 
     /// <summary>Hochgerechnet aus den letzten 10 vollen Sekunden, die angefangene zählt noch nicht mit.</summary>
+    /// <summary>So viel bringt diese Leistung in einer Minute.</summary>
+    public static long IncomeAt(int kw) => (long)kw * TicksPerSecond * 60 / PowerRules.EnergyPerDollar;
     public long IncomePerMinute => (long)Math.Round((_income.Sum() - _income[IncomeSlot]) * 6.0 / PowerRules.EnergyPerDollar);
     long IncomeSlot => Tick / TicksPerSecond % _income.Length;
 

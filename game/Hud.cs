@@ -240,10 +240,23 @@ public partial class Hud : CanvasLayer
                 + $"\n{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))} {(p.Fuel == ItemType.Dust ? "Kohlenstaub" : "Kohle")}\nBunker: {Units.Filled(p.Coal, p.Spec.Capacity)} Kohle"
                 + (p.Spec.DustPercent > 0 ? $"\n{Units.Filled(p.Dust, p.Spec.Capacity)} Kohlenstaub" : ""),
             Cable c => Units.Power(c.LoadKw, sim.CableMaxKw),
-            City t => $"{Units.Power(t.SuppliedKw, t.DemandKw)}\n" + (t.Complete ? "fertig gebaut"
-                : t.FullyLit ? $"baut an {t.ActiveSites} {(t.ActiveSites == 1 ? "Haus" : "Häusern")}, {(t.ReserveKw >= City.UsefulReserveKw ? "viel" : t.ReserveKw >= PowerRules.ReservePerSite ? "etwas" : "kaum")} Strom in Reserve\nwächst bis {Units.Power(City.GoalKw)}" : "braucht mehr Strom, der Bau ruht"),
+            City t => CityTip(t),
             _ => "",
         };
+    }
+
+    /// <summary>Was sie braucht, was ankommt, wie groß sie wird und was zum Weiterwachsen fehlt. Fertig: was sie einbringt.</summary>
+    static string CityTip(City t)
+    {
+        string text = $"braucht {Units.Power(t.DemandKw)}, bekommt {Units.Power(t.SuppliedKw)}";
+        if (t.Steps == City.MaxSteps) // größer wird sie nicht mehr
+            return text + (t.FullyLit ? "\nfertig gebaut" : $"\nfertig gebaut, es fehlen {Units.Power(t.DemandKw - t.SuppliedKw)}")
+                + $"\nbringt voll versorgt {World.IncomeAt(t.DemandKw):N0} $ pro Minute";
+        text += $"\nfertig gebaut braucht sie {Units.Power(City.GoalKw)}";
+        if (!t.FullyLit) return text + $"\nder Bau ruht, es fehlen {Units.Power(t.DemandKw - t.SuppliedKw)}";
+        text += $"\nbaut an {t.ActiveSites} {(t.ActiveSites == 1 ? "Haus" : "Häusern")}, Strom in Reserve: {(t.ReserveKw >= City.UsefulReserveKw ? "mindestens " : "")}{Units.Power(t.ReserveKw)}";
+        int more = t.ActiveSites * PowerRules.ReservePerSite - t.ReserveKw;
+        return text + (t.ActiveSites < Math.Min(PowerRules.MaxSites, City.MaxSteps - t.Steps) && more > 0 ? $"\nmit {Units.Power(more)} mehr Reserve baut sie schneller" : "");
     }
 
     string OwnPower(Entity e, int percent)
