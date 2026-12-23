@@ -14,9 +14,10 @@ public partial class WorldView
 
     static readonly Vector2[] PoleTips;
     static readonly Vector2 RoofTip;
-    static readonly Vector2[] MineRoof = new Vector2[4];
+    static readonly Vector2[] MineRoof = new Vector2[4], MillRoof = new Vector2[4];
+    static Vector2 Roof(EntityKind kind, Dir dir) => (kind == EntityKind.Mill ? MillRoof : MineRoof)[(int)dir];
     /// <summary>Spitzen der Isolatoren am Kraftwerk, dort geht der Strom hinaus, auch zum Mast.</summary>
-    static readonly Vector2[][] PlantTips = new Vector2[4][];
+    static readonly Vector2[][] PlantTips = new Vector2[4][], Plant2Tips = new Vector2[4][];
 
     static WorldView()
     {
@@ -28,10 +29,13 @@ public partial class WorldView
         RoofTip = Point(points.RootElement.GetProperty("isolator_spitze"));
         var roof = points.RootElement.GetProperty("dach");
         var plant = points.RootElement.GetProperty("kraftwerk_isolatoren");
+        var plant2 = points.RootElement.GetProperty("kraftwerk2_isolatoren");
         foreach (var (side, dir) in new[] { ("E", Dir.East), ("S", Dir.South), ("W", Dir.West), ("N", Dir.North) })
         {
             MineRoof[(int)dir] = Point(roof.GetProperty("mine_" + side));
+            MillRoof[(int)dir] = Point(roof.GetProperty("muehle_" + side));
             PlantTips[(int)dir] = Points(plant.GetProperty(side));
+            Plant2Tips[(int)dir] = Points(plant2.GetProperty(side));
         }
         var colors = points.RootElement.GetProperty("farben");
         Color Paint(string name) => new(colors.GetProperty(name).GetString()!);
@@ -58,9 +62,10 @@ public partial class WorldView
     static Vector2 WireEnd(EntityKind kind, int x, int y, Dir dir, Vector2 pole)
     {
         var o = Corner(x, y);
-        if (kind == EntityKind.Miner) return o + MineRoof[(int)dir] + RoofTip;
-        var best = o + PlantTips[(int)dir][0];
-        foreach (var tip in PlantTips[(int)dir])
+        if (kind is EntityKind.Miner or EntityKind.Mill) return o + Roof(kind, dir) + RoofTip;
+        var tips = (kind == EntityKind.Plant2 ? Plant2Tips : PlantTips)[(int)dir];
+        var best = o + tips[0];
+        foreach (var tip in tips)
             if (pole.DistanceSquaredTo(o + tip) < pole.DistanceSquaredTo(best)) best = o + tip;
         return best;
     }
@@ -92,6 +97,7 @@ public partial class WorldView
     {
         foreach (var (a, b) in Sim.PoleWires) DrawWireBetween(PoleFoot(a.X, a.Y), PoleFoot(b.X, b.Y), a.Live);
         foreach (var m in Sim.Miners) DrawFeed(m);
+        foreach (var m in Sim.Mills) DrawFeed(m);
         foreach (var p in Sim.Plants) DrawFeed(p);
 
         void DrawFeed(Entity e)
@@ -106,12 +112,12 @@ public partial class WorldView
     // ---- Beim Bauen ----
 
     /// <summary>
-    /// Mit einem Mast, einer Mine oder einem Kraftwerk in der Hand sieht man, wie weit die Masten reichen und was sich
+    /// Mit einem Mast oder etwas, das an Masten hängt, in der Hand sieht man, wie weit die Masten reichen und was sich
     /// an dieser Stelle verbinden würde.
     /// </summary>
     void DrawPolePlan(EntityKind kind, int x, int y, Dir dir)
     {
-        if (kind is not (EntityKind.Pole or EntityKind.Miner or EntityKind.Plant)) return;
+        if (kind is not (EntityKind.Pole or EntityKind.Miner or EntityKind.Mill or EntityKind.Plant or EntityKind.Plant2)) return;
         foreach (var p in Sim.Poles) PoleRing(p.X, p.Y, 0.05f, 0.22f);
         foreach (var o in Sim.Orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Pole }) PoleRing(o.X, o.Y, 0.05f, 0.22f);
         if (!Sim.FitsPlan(kind, x, y)) return;

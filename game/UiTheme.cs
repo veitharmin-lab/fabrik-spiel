@@ -10,7 +10,7 @@ public static class UiTheme
     const string Folder = "res://game/ui/";
     const int Scale = 2; // ein Bildpixel = 2 x 2 Einheiten, wie in der Welt
     /// <summary>Namen für Sonderformen, zu setzen als ThemeTypeVariation.</summary>
-    public const string ToolButton = "Werkzeug", Title = "Titel", Money = "Geld", Tip = "Hinweis";
+    public const string ToolButton = "Werkzeug", Title = "Titel", Money = "Geld", Tip = "Hinweis", Name = "Name", KeyCap = "Taste";
 
     public static readonly Color Surface = new("262d35"), Text = new("e2dfd2"), Muted = new("b0b5b1");
     static readonly Color Bright = new("f4f1e6"), Off = new("949b9b");
@@ -42,6 +42,12 @@ public static class UiTheme
 
         Label(Title, 24);
         Label(Money, 34);
+        Label(Name, 20);
+        Label(KeyCap, 18);
+        t.SetStylebox("normal", KeyCap, new StyleBoxFlat { BgColor = Surface, ContentMarginLeft = 6, ContentMarginRight = 6 });
+        t.SetStylebox("background", "ProgressBar", new StyleBoxFlat { BgColor = new("14181d"), BorderColor = Surface });
+        t.SetStylebox("fill", "ProgressBar", new StyleBoxFlat { BgColor = new("9aa9b2") });
+        t.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = new Color(Muted, 0.35f), Thickness = 2 });
         Label(Tip, 18);
         t.SetStylebox("normal", Tip, new StyleBoxFlat { BgColor = Surface, ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 5, ContentMarginBottom = 6 });
         void Label(string name, int size)
@@ -102,6 +108,20 @@ public static class UiTheme
             img = area;
         }
         img.Resize(img.GetWidth() * Scale, img.GetHeight() * Scale, Image.Interpolation.Nearest);
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    /// <summary>Dasselbe Bild in Grau, für Gesperrtes.</summary>
+    public static ImageTexture Gray(string name)
+    {
+        var img = Picture(name).GetImage();
+        for (int y = 0; y < img.GetHeight(); y++)
+            for (int x = 0; x < img.GetWidth(); x++)
+            {
+                var c = img.GetPixel(x, y);
+                float l = c.Luminance * 0.72f;
+                img.SetPixel(x, y, new Color(l, l, l, c.A));
+            }
         return ImageTexture.CreateFromImage(img);
     }
 

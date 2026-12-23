@@ -38,11 +38,11 @@ public partial class WorldView : Node2D
         if (_time - _refundAt > 0.5f) (_refund, _coalLost) = (0, 0);
         else _popups.RemoveAll(p => p.text == _refundText && p.born == _refundAt);
         _refund += r.Money; _coalLost += r.CoalLost; _refundAt = _time;
-        _refundText = $"+{_refund:N0} $" + (_coalLost > 0 ? $", {_coalLost} Kohle weg" : "");
+        _refundText = $"+{_refund:N0} $" + (_coalLost > 0 ? $", {Units.Mass(_coalLost)} Kohle weg" : "");
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.City => 6, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 => 40, EntityKind.City => 6, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
@@ -143,7 +143,9 @@ public partial class WorldView : Node2D
         switch (e.Kind)
         {
             case EntityKind.Miner: Pic(Atlas.MineShadow[(int)e.Dir], o); break;
+            case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
+            case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
             case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
             case EntityKind.City: DrawCityShadows(Sim.City); break;
         }
@@ -189,8 +191,11 @@ public partial class WorldView : Node2D
             if (!FeedsFrom(x, y, dir.Opposite())) Pic(Atlas.BeltStart[(int)dir], o);
         }
         var next = Sim.At(x + dir.Dx(), y + dir.Dy());
-        if (!(next is Belt b && b.Dir != dir.Opposite() || next is Plant p && p.Dir == dir)) Pic(Atlas.BeltEnd[(int)dir], o); // freies Ende: Umlenkrolle
+        if (!(next is Belt b && b.Dir != dir.Opposite() || TakesFrom(next, dir))) Pic(Atlas.BeltEnd[(int)dir], o); // freies Ende: Umlenkrolle
     }
+
+    /// <summary>Nimmt dieses Gebäude Ware an, die in diese Richtung läuft?</summary>
+    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill) && e.Dir == dir;
 
     /// <summary>
     /// Weg über ein Feld in Feldbreiten ab der Mitte: gerade durch, in Kurven als Viertelkreis.
@@ -233,13 +238,13 @@ public partial class WorldView : Node2D
     {
         var n = Sim.At(x + side.Dx(), y + side.Dy());
         if (n is Belt b) return b.Dir == side.Opposite();
-        return n is Miner && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
+        return n is (Miner or Mill) && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
     }
 
     void DrawItems(Belt belt)
     {
-        float reach = Sim.At(belt.X + belt.Dir.Dx(), belt.Y + belt.Dir.Dy()) is Plant p && p.Dir == belt.Dir ? 0.3f : 0; // bis in den Trichter
-        foreach (var it in belt.Items) DrawItem(ItemPosition(belt, it, Main.Alpha, reach));
+        float reach = TakesFrom(Sim.At(belt.X + belt.Dir.Dx(), belt.Y + belt.Dir.Dy()), belt.Dir) ? 0.3f : 0; // bis in den Trichter
+        foreach (var it in belt.Items) DrawItem(it.Type, ItemPosition(belt, it, Main.Alpha, reach));
     }
 
     /// <summary>alpha unter 1 zeichnet durchscheinend, etwa für die Bauvorschau.</summary>
@@ -262,7 +267,9 @@ public partial class WorldView : Node2D
         {
             case EntityKind.Belt: DrawBelt(x, y, dir); break;
             case EntityKind.Miner: DrawMiner(o, dir, m as Miner); break;
+            case EntityKind.Mill: DrawMill(o, dir, m as Mill); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
+            case EntityKind.Plant2: DrawPlant2(o, dir, m as Plant); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
             case EntityKind.City: DrawCity(Sim.City); break;

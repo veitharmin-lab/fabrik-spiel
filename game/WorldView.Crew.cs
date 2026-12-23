@@ -29,7 +29,7 @@ public partial class WorldView
         if (p.Mining && p.MineTarget is var (mx, my)) Face(mx + 0.5 - p.X, my + 0.5 - p.Y);
         else if (walking) Face(p.X - p.PrevX, p.Y - p.PrevY);
         else if (Main.KindOf(Main.Tool) != null) Face(Main.MouseWorld.X / TileW - p.X, Main.MouseWorld.Y / TileH - p.Y);
-        if (p.CoalByHand > _coalByHand && p.MineTarget is var (x, y)) Popup("+1", CellCenter(x, y));
+        if (p.CoalByHand > _coalByHand && p.MineTarget is var (x, y)) Popup($"+{Units.Mass(1)}", CellCenter(x, y));
         _coalByHand = p.CoalByHand;
     }
 

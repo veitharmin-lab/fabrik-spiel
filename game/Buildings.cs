@@ -13,10 +13,11 @@ public partial class WorldView
     static readonly Vector2 CellHalf = new(TileW / 2, TileH / 2);
 
     /// <summary>c ist die Mitte des Kohlestücks.</summary>
-    void DrawItem(Vector2 c)
+    void DrawItem(ItemType type, Vector2 c)
     {
-        Pic(Atlas.CoalShadow, c - CellHalf);
-        Pic(Atlas.Coal, c - CellHalf);
+        bool dust = type == ItemType.Dust;
+        Pic(dust ? Atlas.DustShadow : Atlas.CoalShadow, c - CellHalf);
+        Pic(dust ? Atlas.Dust : Atlas.Coal, c - CellHalf);
     }
 
     /// <summary>Arbeitsfortschritt 0 bis 1, weich zwischen zwei Ticks.</summary>
@@ -31,8 +32,14 @@ public partial class WorldView
         int frame = m == null ? 0 : (int)(SmoothProgress(m, Sim.MinerStep(m)) * 12) % 6;
         Pic(Atlas.Mine[(int)dir][frame], o);
         if (m == null) return;
-        if (OnPole(m)) Pic(Atlas.RoofInsulator, o + MineRoof[(int)dir]);
+        if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(EntityKind.Miner, dir));
 
+        DrawChute(o, dir, ItemType.Coal, m.Output, SmoothProgress(m, Sim.MinerStep(m)));
+    }
+
+    /// <summary>Wartende Ware staut sich sichtbar auf der Rutsche, frische rutscht nach.</summary>
+    void DrawChute(Vector2 o, Dir dir, ItemType type, int waiting, float progress)
+    {
         var (from, to) = dir switch
         {
             Dir.East => (new Vector2(87, 55), new Vector2(130, 63)),
@@ -40,11 +47,53 @@ public partial class WorldView
             Dir.South => (new Vector2(32, 35), new Vector2(32, 90)),
             _ => (new Vector2(32, 24), new Vector2(32, -14)),
         };
-        // Wartende Kohle staut sich sichtbar auf der Rutsche, frische rutscht nach
-        float end = 1 - 0.24f * m.Output;
-        float t = (SmoothProgress(m, Sim.MinerStep(m)) - 0.6f) / 0.4f;
-        if (t > 0 && end > 0) DrawItem(o + from.Lerp(to, Mathf.Min(t, end)));
-        for (int i = m.Output - 1; i >= 0; i--) DrawItem(o + from.Lerp(to, 1 - 0.24f * i));
+        waiting = Math.Min(waiting, 4); // mehr passt nicht darauf
+        float end = 1 - 0.24f * waiting;
+        float t = (progress - 0.6f) / 0.4f;
+        if (t > 0 && end > 0) DrawItem(type, o + from.Lerp(to, Mathf.Min(t, end)));
+        for (int i = waiting - 1; i >= 0; i--) DrawItem(type, o + from.Lerp(to, 1 - 0.24f * i));
+    }
+
+    // ---- Kohlemühle: hinten der Trog, in der Mitte die Trommel, vorn dieselbe Rutsche wie bei der Mine ----
+
+    void DrawMill(Vector2 o, Dir dir, Mill? m)
+    {
+        int d = (int)dir;
+        float progress = m == null ? 0 : Mathf.Max(0, m.Progress - (m.Working ? World.MillStep(m) * (1 - Main.Alpha) : 0)) / Mill.ProgressNeeded;
+        // Ein Stück braucht nur zwei Drittel einer Sekunde, deshalb eine Umdrehung auf zwei Stück
+        int frame = m == null ? 0 : (int)((m.Turns + progress) * 3) % 6;
+        Pic(Atlas.Mill[d][frame], o);
+        if (m == null) return;
+        if (m.Input > 0) Pic(Atlas.MillStock[d][Math.Min(2, (m.Input * 3 - 1) / MillRules.Capacity)], o);
+        if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(EntityKind.Mill, dir));
+        DrawChute(o, dir, ItemType.Dust, m.Output, progress);
+    }
+
+    // ---- Kraftwerk 2: zwei Kammern, untere Ofenreihe für Kohle, obere für Staub ----
+
+    void DrawPlant2(Vector2 o, Dir dir, Plant? p)
+    {
+        int d = (int)dir;
+        Pic(Atlas.Plant2[d], o);
+        if (p == null) return;
+        int Level(int n) => Math.Min(3, (n * 4 - 1) / p.Spec.Capacity);
+        if (p.Coal > 0) Pic(Atlas.Plant2Coal[d][Level(p.Coal)], o);
+        if (p.Dust > 0) Pic(Atlas.Plant2Dust[d][Level(p.Dust)], o);
+        float load = (float)p.LoadKw / Sim.MaxKwOf(p);
+        if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o);
+        if (load > 0)
+        {
+            var (a, b) = dir switch
+            {
+                Dir.East => (new Vector2(190, -84), new Vector2(218, -66)),
+                Dir.West => (new Vector2(66, -84), new Vector2(38, -66)),
+                Dir.South => (new Vector2(212, 6), new Vector2(238, 6)),
+                _ => (new Vector2(134, 14), new Vector2(160, 14)),
+            };
+            DrawSmoke(o + a, load);
+            DrawSmoke(o + b, load, 0.37f);
+        }
+        DrawLeads(p.X, p.Y, p.Size, dir, 0);
     }
 
     // ---- Kraftwerk: hinten Kohlebunker mit Trichtern, vorn Isolatoren für die Kabel ----
@@ -62,18 +111,18 @@ public partial class WorldView
         {
             DrawSmoke(o + dir switch { Dir.East => new Vector2(127, -80), Dir.West => new(65, -80), Dir.South => new(168, -34), _ => new(128, -4) }, load);
         }
-        DrawLeads(p.X, p.Y, 3, dir, 0);
+        DrawLeads(p.X, p.Y, p.Size, dir, 0);
     }
 
     /// <summary>Rauch wird mit der Last dichter.</summary>
-    void DrawSmoke(Vector2 mouth, float load)
+    void DrawSmoke(Vector2 mouth, float load, float phase = 0)
     {
         const int puffs = 8;
         int shown = 3 + Mathf.RoundToInt(5 * load);
         for (int i = 0; i < puffs; i++)
         {
             if (i * 5 % puffs >= shown) continue; // verteilt auslassen, damit keine Lücke entsteht
-            float t = (_time * 0.22f + (float)i / puffs) % 1;
+            float t = (_time * 0.22f + (float)i / puffs + phase) % 1;
             Pic(Atlas.Smoke[(int)(t * 6)], mouth + new Vector2(t * 60, -4 - t * (75 + 40 * t)), new Color(1, 1, 1, Mathf.Min(1, (1 - t) * 2.5f)));
         }
     }

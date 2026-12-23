@@ -5,7 +5,7 @@ using Godot;
 namespace Fabrik;
 
 /// <summary>Alles, was eine Taste haben kann. Die Namen stehen in der Einstellungsdatei, Umbenennen vergisst die Belegung.</summary>
-public enum Act { Up, Left, Down, Right, Belt, Miner, Plant, Cable, Pole, Demolish, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save }
+public enum Act { Up, Left, Down, Right, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Demolish, Catalog, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save }
 
 /// <summary>
 /// Bild und Tastenbelegung. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
@@ -17,9 +17,10 @@ public static class Settings
     {
         (Act.Up, "Nach oben", Key.W), (Act.Left, "Nach links", Key.A), (Act.Down, "Nach unten", Key.S), (Act.Right, "Nach rechts", Key.D),
         (Act.Rotate, "Drehen", Key.R), (Act.PutAway, "Weglegen", Key.Q), (Act.Helpers, "Bots schicken", Key.F), (Act.City, "Zur Stadt schauen", Key.M),
-        (Act.Pause, "Pause", Key.Space),
-        (Act.Belt, "Förderband", Key.Key1), (Act.Miner, "Mine", Key.Key2), (Act.Plant, "Kraftwerk", Key.Key3), (Act.Cable, "Kabel", Key.Key4), (Act.Pole, "Strommast", Key.Key5),
-        (Act.Demolish, "Abriss", Key.X), (Act.Upgrades, "Upgrades", Key.U), (Act.Save, "Speichern", Key.F5),
+        (Act.Pause, "Pause", Key.Space), (Act.Upgrades, "Upgrades", Key.U), (Act.Save, "Speichern", Key.F5),
+        (Act.Slot1, "Leiste Platz 1", Key.Key1), (Act.Slot2, "Leiste Platz 2", Key.Key2), (Act.Slot3, "Leiste Platz 3", Key.Key3), (Act.Slot4, "Leiste Platz 4", Key.Key4),
+        (Act.Slot5, "Leiste Platz 5", Key.Key5), (Act.Slot6, "Leiste Platz 6", Key.Key6), (Act.Slot7, "Leiste Platz 7", Key.Key7), (Act.Slot8, "Leiste Platz 8", Key.Key8),
+        (Act.Demolish, "Abriss", Key.X), (Act.Catalog, "Baukatalog", Key.B),
     };
     public static readonly Vector2I[] Sizes = { new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1440), new(3840, 2160) };
     /// <summary>0 = so viele, wie der Bildschirm zeigt, -1 = ohne Grenze.</summary>
@@ -128,11 +129,14 @@ public static class Settings
             UiScale = Number("oberflaeche", Scales, 100);
             WindowSize = file.GetValue("bild", "fenster", Vector2I.Zero) is { VariantType: Variant.Type.Vector2I } w && Array.IndexOf(Sizes, w.AsVector2I()) >= 0 ? w.AsVector2I() : null;
             foreach (var (act, _, key) in Defaults)
-                Set(act, Enum.TryParse(file.GetValue("tasten", act.ToString(), "").AsString(), out Key k) && k is not (Key.None or Key.Escape) ? k : key);
+                Set(act, Enum.TryParse(file.GetValue("tasten", act.ToString(), file.GetValue("tasten", OldName(act), "")).AsString(), out Key k) && k is not (Key.None or Key.Escape) ? k : key);
         }
         FilePath = path;
         Version++;
     }
+
+    /// <summary>In Version 0.3 hingen die Tasten noch fest an den Gebäuden.</summary>
+    static string OldName(Act a) => a switch { Act.Slot1 => "Belt", Act.Slot2 => "Miner", Act.Slot3 => "Plant", Act.Slot4 => "Cable", Act.Slot5 => "Pole", _ => "-" };
 
     static void Write()
     {

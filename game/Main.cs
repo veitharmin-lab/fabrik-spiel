@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Demolish }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Demolish }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -99,6 +99,8 @@ public partial class Main : Node2D
     internal ConfirmationDialog? Closing => _closing;
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
     internal Rect2 TipRect => _hud.TipRect;
+    internal void ToggleCatalog() => _hud.ToggleCatalog();
+    internal Rect2 SlotRect(int slot) => _hud.SlotRect(slot);
     internal bool BarFits => _hud.BarFits;
     internal void LookBy(Vector2 by) => MoveCamera(by);
 
@@ -209,8 +211,20 @@ public partial class Main : Node2D
         Tool.Plant => EntityKind.Plant,
         Tool.Cable => EntityKind.Cable,
         Tool.Pole => EntityKind.Pole,
+        Tool.Mill => EntityKind.Mill,
+        Tool.Plant2 => EntityKind.Plant2,
         _ => null,
     };
+    static Tool ToolOf(EntityKind k)
+    {
+        foreach (var t in Enum.GetValues<Tool>()) if (KindOf(t) == k) return t;
+        return Tool.None;
+    }
+
+    /// <summary>Gebäude in die Hand nehmen, das schon gewählte wieder weglegen.</summary>
+    public void SelectSlot(int slot) { if (Sim.Bar[slot] != World.Empty) Select(ToolOf(Sim.Bar[slot])); }
+    /// <summary>In die Hand nehmen, auch wenn es dort schon ist.</summary>
+    public void Take(EntityKind k) { Tool = Tool.None; Select(ToolOf(k)); }
 
     public override void _Input(InputEvent ev)
     {
@@ -277,7 +291,7 @@ public partial class Main : Node2D
         if (!Sim.Player.CanReach(p.X, p.Y, p.Size)) { _view.Popup("zu weit weg", MouseWorld); return; }
         if (Sim.Player.Pocket == 0) { _view.Popup("Rucksack leer", MouseWorld); return; }
         int n = Sim.Shovel(p);
-        _view.Popup(n > 0 ? $"{n} Kohle" : "Bunker voll", MouseWorld);
+        _view.Popup(n > 0 ? $"{Units.Mass(n)} Kohle" : "Bunker voll", MouseWorld);
     }
 
     void ZoomBy(float f)
@@ -298,11 +312,8 @@ public partial class Main : Node2D
     {
         switch (a)
         {
-            case Act.Belt: Select(Tool.Belt); break;
-            case Act.Miner: Select(Tool.Miner); break;
-            case Act.Plant: Select(Tool.Plant); break;
-            case Act.Cable: Select(Tool.Cable); break;
-            case Act.Pole: Select(Tool.Pole); break;
+            case >= Act.Slot1 and <= Act.Slot8: SelectSlot(a - Act.Slot1); break;
+            case Act.Catalog: _hud.ToggleCatalog(); break;
             case Act.Demolish: Select(Tool.Demolish); break;
             case Act.Save: Save(true); break;
             case Act.City: ToggleCityView(); break;

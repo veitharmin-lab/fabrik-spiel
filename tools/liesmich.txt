@@ -11,8 +11,16 @@ Die Dateien im Ordner gehören zusammen, die Fabrik.exe läuft nicht allein.
 Einstellungen
 Esc oder der Knopf oben rechts öffnet das Menü mit Bild und Tastenbelegung.
 
+Bauen
+Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden und ihren Werten.
+Von dort zieht man sie auf einen Platz der Leiste, oder klickt sie an und baut sofort.
+
+Kohlemühle und Kraftwerk 2
+Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgebauter Kohle frei.
+Kraftwerk 2 holt mehr Strom aus der Kohle, und aus Kohlenstaub noch mehr.
+
 Strommasten
-Minen brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk
+Minen und Mühlen brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk
 steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand ins Kraftwerk schaufeln.
 
 Spielstand

@@ -47,9 +47,12 @@ public partial class DevTools : Node
             if (a == "--cable-page") { await Frames(3); await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); }
             if (a.StartsWith("--earned=")) Sim.Credit(long.Parse(a["--earned=".Length..]));
             if (a == "--menu") { await Frames(3); await Press(Key.Escape); }
-            if (a == "--double") Settings.Bind(Act.Pole, Key.Q);
+            if (a == "--double") Settings.Bind(Act.Slot5, Key.Q);
             if (a.StartsWith("--ui=")) Settings.SetUiScale(int.Parse(a["--ui=".Length..]));
             if (a == "--poles") BuildPoles();
+            if (a == "--mills") BuildMills();
+            if (a.StartsWith("--catalog=")) { Main.ToggleCatalog(); await Frames(3); await Click(FindExact(Catalog.Groups[int.Parse(a["--catalog=".Length..])]).GetGlobalRect().GetCenter()); Move(new Vector2(1500, 60)); }
+            if (a.StartsWith("--mined=")) { Sim.SecondStageSeen = true; Sim.CoalMined = long.Parse(a["--mined=".Length..]); }
             if (a == "--close-problem") Main.ShowCloseProblem();
             if (a == "--at-city") Main.ToggleCityView();
             if (a.StartsWith("--money=")) Sim.Money = long.Parse(a["--money=".Length..]);
@@ -179,23 +182,23 @@ public partial class DevTools : Node
         Check("Teure Upgrades sind am Anfang noch nicht zu sehen", !Sim.IsVisible(Upgrade.CableCapacity));
         Sim.Credit(cost);
         await Frames(3);
-        bool Shown(string text) { try { FindButton(text); return true; } catch (Exception) { return false; } }
+        bool Shown(string text) => FindLabel(text) != null || TryButton(text) != null;
         Check("Upgrades sind zugeklappt, auch wenn man U zu früh gedrückt hat", !Shown("Schnellere Minen") && Shown("[U] Upgrades"));
         await Press(Key.U); await Frames(2);
         Check("Taste U öffnet das Fenster", Shown("Schnellere Minen") && !Shown("[U] Upgrades"));
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt es", !Shown("Schnellere Minen"));
         await Click(FindButton("[U] Upgrades").GetGlobalRect().GetCenter()); await Frames(3);
-        await Click(FindButton("Schnellere Minen").GetGlobalRect().GetCenter());
+        await Click(BuyButton("Schnellere Minen").GetGlobalRect().GetCenter());
         Check("Upgrade per Knopf gekauft", Sim.LevelOf(Upgrade.MinerSpeed) == 1);
         await Press(Key.U); await Frames(2);
         Check("Taste U schließt es auch", !Shown("Schnellere Minen"));
         Sim.Credit(200);
         await Press(Key.U); await Frames(3);
         await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); await Frames(2);
-        Check("Reiter Kabel zeigt nur Kabel", Shown("Standardkabel") && !Shown("Schnellere Minen"));
+        Check("Reiter Kabel zeigt nur Kabel", Shown("Mehr Strom") && !Shown("Schnellere Minen"));
         int carried = Sim.CableMaxKw;
-        await Click(FindButton("Standardkabel").GetGlobalRect().GetCenter()); await Frames(2);
+        await Click(BuyButton("Mehr Strom").GetGlobalRect().GetCenter()); await Frames(2);
         Check("Kabel-Upgrade gilt sofort", Sim.CableMaxKw > carried);
         await Press(Key.U);
 
@@ -212,6 +215,7 @@ public partial class DevTools : Node
         await PlaytestThroughBar();
         await PlaytestTip();
         await PlaytestFacts();
+        await PlaytestCatalog();
         await PlaytestSettings();
 
         await Press(Key.Space);
@@ -224,31 +228,31 @@ public partial class DevTools : Node
     /// <summary>Menü öffnen, eine Taste umlegen, doppelt belegen, zurücksetzen und die Datei wieder einlesen.</summary>
     async Task PlaytestSettings()
     {
-        bool Any(string text)
+        bool Any(string text, bool exact = false)
         {
             foreach (var n in GetTree().Root.FindChildren("*", "", true, false))
-                if (n is Control { } c && c.IsVisibleInTree() && (c is Label l && l.Text.Contains(text) || c is Button b && b.Text.Contains(text))) return true;
+                if (n is Control { } c && c.IsVisibleInTree() && (c is Label l && (exact ? l.Text == text : l.Text.Contains(text)) || c is Button b && b.Text.Contains(text))) return true;
             return false;
         }
         await Press(Key.Escape); await Frames(3);
         Check("Esc öffnet das Menü", Any("Einstellungen"));
         long tick = Sim.Tick; await Wait(0.3);
         Check("Im Menü steht das Spiel", Sim.Tick == tick);
-        await Click(KeyButton(Act.Cable).GetGlobalRect().GetCenter()); await Frames(2);
+        await Click(KeyButton(Act.Slot4).GetGlobalRect().GetCenter()); await Frames(2);
         await Press(Key.K); await Frames(3);
-        Check("Neue Taste steht im Menü und in der Bauleiste", Settings.KeyOf(Act.Cable) == Key.K && Any("[K] Kabel"));
-        await Click(KeyButton(Act.Pole).GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Neue Taste steht im Menü und in der Bauleiste", Settings.KeyOf(Act.Slot4) == Key.K && Any("K", true));
+        await Click(KeyButton(Act.Slot5).GetGlobalRect().GetCenter()); await Frames(2);
         await Press(Key.K); await Frames(3);
-        Check("Doppelte Belegung wird gemeldet", Any("K liegt doppelt: Kabel, Strommast"));
+        Check("Doppelte Belegung wird gemeldet", Any("K liegt doppelt: Leiste Platz 4, Leiste Platz 5"));
         string path = ProjectSettings.GlobalizePath("user://pruefung.cfg");
         Settings.Load(path); // gibt es noch nicht
-        Settings.Bind(Act.Pole, Key.P); Settings.SetUiScale(125); await Frames(3);
-        Settings.ResetKeys(); Settings.Bind(Act.Pole, Key.P); Settings.SetUiScale(125); Settings.Load(path); await Frames(3);
-        Check("Einstellungen überstehen einen Neustart", Settings.KeyOf(Act.Pole) == Key.P && Settings.UiScale == 125);
+        Settings.Bind(Act.Slot5, Key.P); Settings.SetUiScale(125); await Frames(3);
+        Settings.ResetKeys(); Settings.Bind(Act.Slot5, Key.P); Settings.SetUiScale(125); Settings.Load(path); await Frames(3);
+        Check("Einstellungen überstehen einen Neustart", Settings.KeyOf(Act.Slot5) == Key.P && Settings.UiScale == 125);
         Check($"Bei 125 % passt die Bauleiste ins Bild", Main.BarFits);
         System.IO.File.WriteAllText(path, "[bild]\nbilder=\"quatsch\"\n[tasten]\nPole=\"Escape\"\n");
         Settings.Load(path);
-        Check("Falsche Werte in der Datei schaden nicht", Settings.Rate == 0 && Settings.KeyOf(Act.Pole) == Key.Key5);
+        Check("Falsche Werte in der Datei schaden nicht", Settings.Rate == 0 && Settings.KeyOf(Act.Slot5) == Key.Key5);
         System.IO.File.Delete(path); Settings.FilePath = null;
         Settings.SetUiScale(100); Settings.ResetKeys(); await Frames(3);
         await Press(Key.Escape); await Frames(2);
@@ -291,7 +295,7 @@ public partial class DevTools : Node
     /// <summary>Band über die untere Leiste ziehen und dort loslassen.</summary>
     async Task PlaytestBehindBar()
     {
-        var bar = FindButton("Förderband").GetGlobalRect().GetCenter();
+        var bar = Main.SlotRect(0).GetCenter();
         var from = bar - new Vector2(0, 260);
         int before = Sim.Belts.Count + Sim.Orders.Count;
         await Press(Key.Key1);
@@ -305,8 +309,8 @@ public partial class DevTools : Node
     /// <summary>Ein Band und ein Kabel quer durch die Leiste und dahinter wieder heraus, langsam und mit einem Sprung.</summary>
     async Task PlaytestThroughBar()
     {
-        var bar = FindButton("[3] Kraftwerk").GetGlobalRect();
-        float edge = FindButton("[1] Förderband").GetGlobalRect().Position.X; // links und rechts der Leiste ist gleich viel Platz
+        var bar = Main.SlotRect(2);
+        float edge = Main.SlotRect(0).Position.X; // links und rechts der Leiste ist gleich viel Platz
         var left = new Vector2(edge / 2, bar.GetCenter().Y);
         var right = new Vector2(1600 - edge / 2, left.Y);
         foreach (var (key, steps) in new[] { (Key.Key1, 1), (Key.Key1, 40), (Key.Key4, 1), (Key.Key4, 40) })
@@ -330,9 +334,11 @@ public partial class DevTools : Node
     /// <summary>Zeigt auf jeden Knopf der Bauleiste: Die Werte stehen darüber und verdecken keinen Knopf.</summary>
     async Task PlaytestFacts()
     {
-        foreach (var name in new[] { "[1] Förderband", "[2] Mine", "[3] Kraftwerk", "[4] Kabel", "[5] Strommast" })
+        for (int i = 0; i < World.BarSlots; i++)
         {
-            var button = FindButton(name).GetGlobalRect();
+            if (Sim.Bar[i] == World.Empty) continue;
+            string name = Catalog.Of(Sim.Bar[i]).Name;
+            var button = Main.SlotRect(i);
             Move(button.GetCenter()); await Frames(3);
             Check($"Werte zu {name} beim Draufzeigen", Main.TipRect.Size.X > 0 && Main.TipRect.End.Y <= button.Position.Y);
         }
@@ -442,7 +448,7 @@ public partial class DevTools : Node
         Sim.Credit(400);
         await Frames(2);
         await Press(Key.U); await Frames(3);
-        await Click(FindButton("Kleiner Gehilfe").GetGlobalRect().GetCenter());
+        await Click(BuyButton("Kleiner Gehilfe").GetGlobalRect().GetCenter());
         Check("Gehilfe per Knopf gekauft", Sim.Helpers.Count == 1);
         await Press(Key.U);
         int x = (int)Sim.Player.X, y = (int)Sim.Player.Y - 6;
@@ -472,11 +478,75 @@ public partial class DevTools : Node
         Main.Select(Tool.Plant);
     }
 
-    Button FindButton(string text)
+    Button? TryButton(string text)
     {
         foreach (var n in GetTree().Root.FindChildren("*", "Button", true, false))
             if (n is Button b && b.IsVisibleInTree() && b.Text.Contains(text)) return b;
-        throw new Exception($"Knopf fehlt: {text}");
+        return null;
+    }
+    Button FindButton(string text) => TryButton(text) ?? throw new Exception($"Knopf fehlt: {text}");
+
+    Label? FindLabel(string text)
+    {
+        foreach (var n in GetTree().Root.FindChildren("*", "Label", true, false))
+            if (n is Label l && l.IsVisibleInTree() && l.Text == text) return l;
+        return null;
+    }
+    /// <summary>Preisknopf in der Zeile eines Upgrades.</summary>
+    Button BuyButton(string name) => FindLabel(name)!.GetParent().GetParent().GetChild<Button>(-1);
+    /// <summary>Karte im Baukatalog.</summary>
+    Vector2 CardAt(string name) => FindLabel(name)!.GetParent<Button>().GetGlobalRect().GetCenter();
+
+    async Task DragTo(Vector2 from, Vector2 to)
+    {
+        Move(from); Mouse(from, MouseButton.Left, true); await Frames(2);
+        for (int i = 1; i <= 5; i++) { Move(from.Lerp(to, i / 5f)); await Frames(1); }
+        Mouse(to, MouseButton.Left, false); await Frames(3);
+    }
+
+    /// <summary>Baukatalog: Freischaltung, in die Leiste ziehen, Plätze tauschen, anklicken und bauen.</summary>
+    async Task PlaytestCatalog()
+    {
+        Sim.Money = 100_000;
+        long mined = Sim.CoalMined;
+        await Press(Key.B); await Frames(3);
+        Check("Taste B öffnet den Baukatalog, die Mühle fehlt noch", FindLabel("Mine") != null && FindLabel("Kohlemühle") == null);
+        Sim.SecondStageSeen = true; Sim.CoalMined = 312; await Frames(3);
+        Check("Dann steht sie gesperrt darin", FindLabel("Kohlemühle") != null && FindLabel("noch gesperrt") != null && FindLabel("Kohle abgebaut: 312 von 500 kg") != null);
+        await DragTo(CardAt("Kohlemühle"), Main.SlotRect(5).GetCenter()); await Click(CardAt("Kohlemühle")); await Frames(2);
+        Check("Gesperrtes lässt sich weder ziehen noch wählen", Sim.Bar[5] == World.Empty && Main.Tool == Tool.None);
+        Sim.CoalMined = Math.Max(mined, MillRules.CoalToUnlock); await Frames(3);
+        await DragTo(CardAt("Kohlemühle"), Main.SlotRect(5).GetCenter());
+        Check("Mühle in die Leiste gezogen, Katalog bleibt offen", Sim.Bar[5] == EntityKind.Mill && Main.Tool == Tool.None && FindLabel("Kohlemühle") != null);
+        await DragTo(Main.SlotRect(5).GetCenter(), Main.SlotRect(0).GetCenter());
+        Check("Zwei Plätze getauscht", Sim.Bar[0] == EntityKind.Mill && Sim.Bar[5] == EntityKind.Belt && Main.Tool == Tool.None);
+        await DragTo(Main.SlotRect(0).GetCenter(), Main.SlotRect(5).GetCenter());
+        await Click(FindExact("Kraftwerke").GetGlobalRect().GetCenter()); await Frames(3);
+        await Click(CardAt("Kraftwerk 2")); await Frames(3);
+        Check("Anklicken schließt den Katalog und nimmt es in die Hand", Main.Tool == Tool.Plant2 && FindLabel("Kraftwerk 2") == null);
+        await Place(EntityKind.Plant2);
+        await Click(Main.SlotRect(5).GetCenter()); await Frames(2);
+        Check("Klick auf die Leiste nimmt die Mühle", Main.Tool == Tool.Mill);
+        await Place(EntityKind.Mill);
+        await Press(Key.Q); await Press(Key.B); await Frames(2); await Press(Key.Escape); await Frames(2);
+        Check("Esc schließt den Katalog", FindLabel("In die Leiste ziehen, oder anklicken und gleich bauen") == null);
+    }
+
+    /// <summary>Setzt, was in der Hand ist, auf einen freien Platz in Reichweite und reißt es wieder ab.</summary>
+    async Task Place(EntityKind kind)
+    {
+        int size = World.SizeOf(kind), px = (int)Sim.Player.X, py = (int)Sim.Player.Y;
+        for (int y = py - 5; y < py + 5; y++)
+            for (int x = px - 5; x < px + 5; x++)
+            {
+                if (!Sim.Fits(kind, x, y) || Main.HudCovers(Screen(x, y)) || !Sim.Player.CanReach(x + size / 2, y + size / 2)) continue;
+                // Der Mauszeiger sitzt in der Mitte des Gebäudes
+                await Click(Screen(x + (size - 1) / 2, y + (size - 1) / 2)); await Built();
+                foreach (var e in new Entity?[] { Sim.At(x, y), Sim.At(x + 1, y + 1) })
+                    if (e?.Kind == kind) { Check($"{Catalog.Of(kind).Name} per Klick gebaut", true); Sim.Remove(e.X, e.Y); return; }
+                Check($"{Catalog.Of(kind).Name} per Klick gebaut", false); return;
+            }
+        throw new Exception($"Kein Platz für {kind}");
     }
 
     Button FindExact(string text)
@@ -650,6 +720,29 @@ public partial class DevTools : Node
         Sim.TryPlace(EntityKind.Pole, hx - 2, hy + 14, Dir.East); // allein, tot
         foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
         for (int i = 0; i < 60; i++) Sim.Step();
+    }
+
+    /// <summary>Mühle und Kraftwerk 2 in allen vier Richtungen, zwei mit Staub und zwei mit Kohle.</summary>
+    void BuildMills()
+    {
+        Sim.Money = 1_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
+        Sim.City.SetSteps(60);
+        int hx = Sim.StartX - 16, hy = Sim.StartY - 4;
+        foreach (Dir d in Enum.GetValues<Dir>())
+        {
+            int x = hx + (int)d * 8, dx = d.Dx(), dy = d.Dy();
+            Sim.TryPlace(EntityKind.Mill, x, hy, d);
+            var (ox, oy) = World.OutputCell(x, hy, 2, d);
+            for (int i = 0; i < 2; i++) Sim.TryPlace(EntityKind.Belt, ox + dx * i, oy + dy * i, d);
+            Sim.TryPlace(EntityKind.Pole, x + 3, hy + 3, d);
+            Sim.TryPlace(EntityKind.Plant2, x, hy + 6, d);
+        }
+        for (int i = 0; i < 600; i++)
+        {
+            foreach (var m in Sim.Mills) m.Input = 4;
+            foreach (var p in Sim.Plants) { p.Coal = 12 * (1 + (int)p.Dir); p.Dust = p.Dir is Dir.East or Dir.South ? 40 : 0; }
+            Sim.Step();
+        }
     }
 
     /// <summary>Kleine laufende Fabrik mit Leitung zur Stadt.</summary>

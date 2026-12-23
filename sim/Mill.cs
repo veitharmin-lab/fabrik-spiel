@@ -35,6 +35,8 @@ public sealed class Mill(int x, int y, Dir dir) : Entity(EntityKind.Mill, x, y, 
     public bool Working { get; private set; }
     /// <summary>So viel Prozent des nötigen Stroms kommen an.</summary>
     public int Power { get; internal set; }
+    /// <summary>Zählt mit, damit sich die Trommel gleichmäßig weiterdreht. Reine Anzeige.</summary>
+    public int Turns { get; private set; }
     internal RateMeter Meter;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
@@ -50,7 +52,7 @@ public sealed class Mill(int x, int y, Dir dir) : Entity(EntityKind.Mill, x, y, 
         if (Working)
         {
             Progress += World.MillStep(this);
-            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Input--; Output++; w.CoalMilled++; Meter.Mark(w.Tick); }
+            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Input--; Output++; Turns ^= 1; w.CoalMilled++; Meter.Mark(w.Tick); }
         }
         if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Dust, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
     }

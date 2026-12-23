@@ -72,9 +72,9 @@ public partial class SettingsPanel : ColorRect
         VBoxContainer? list = null;
         for (int i = 0; i < Settings.Defaults.Length; i++)
         {
-            if (i % 9 == 0) grid.AddChild(list = new VBoxContainer());
+            if (i % 11 == 0) grid.AddChild(list = new VBoxContainer());
             var (act, name, _) = Settings.Defaults[i];
-            var b = Hud.MakeButton(new Vector2(130, 40));
+            var b = Hud.MakeButton(new Vector2(130, 36));
             b.Pressed += () => { _waiting = act; _version = -1; };
             _keys[act] = b;
             Row(list!, name, 150).AddChild(b);
@@ -190,7 +190,7 @@ public partial class SettingsPanel : ColorRect
         }
         var lines = new List<string>();
         foreach (var (key, names) in twice) lines.Add($"{key} liegt doppelt: {string.Join(", ", names)}");
-        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Esc ist fest: Fenster schließen und dieses Menü";
+        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen";
         if (_waiting == null && lines.Count > 0) _note.AddThemeColorOverride("font_color", Double); else _note.RemoveThemeColorOverride("font_color");
     }
 
