@@ -58,14 +58,14 @@ public sealed record CityPlan(int Stage, CityType Type, int StartKw, int GoalKw,
 public static class CityPlans
 {
     /// <summary>Erhöhen, sobald derselbe Seed andere Stadtwerte ergibt.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
     public const int BaseDollarsPerMwh = 360; // wie der Festpreis im Spiel: 1 MW bringt 6 $ pro Minute
     public const int PriceSpreadPercent = 10;
 
     /// <summary>Stadt 1 ist auf jeder Karte gleich, damit der Einstieg immer gleich leicht ist.</summary>
     public static readonly IReadOnlyList<CityStage> Stages =
     [
-        new((100, 100), (43, 43), 3),
+        new((100, 100), (40, 40), 3),
         new((150, 200), (35, 50), 6),
         new((260, 350), (45, 65), 6),
         new((400, 550), (55, 80), 6),

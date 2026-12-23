@@ -27,12 +27,23 @@ switch (args.FirstOrDefault())
         {
             var m = MapGenerator.Generate(MapGenerator.SeedFromText(text), biome, settings);
             string file = Path.Combine(args[1], $"karte-{m.Biome.Id}-{m.Seed}.png");
-            MapImage.Save(m, file);
+            MapImage.Save(m, file, CityLayouts.BuildAll(m, CityPlans.Roll(m.Seed, m.Cities.Count)));
             Console.WriteLine($"{file};{m.Seed};{m.Biome.Id};{string.Join(' ', m.Cities.Select(c => $"{c.X},{c.Y},{c.Size}"))};{m.Start.X},{m.Start.Y};" +
                 string.Join(' ', m.Coal.Select(c => $"{c.Size}:{c.X},{c.Y},{c.Radius}")) + ";" +
                 string.Join('|', CityPlans.Roll(m.Seed, m.Cities.Count).Select(p => $"{p.Type.Name}#{p.Type.Wish}#{p.StartKw / 1000}#{p.GoalKw / 1000}#{p.MinutesToGoal}#{p.DollarsPerMwh}#{p.CoalGramsPerSecondAtGoal}#{p.Type.CleanAirRadius}")));
         }
         return 0;
+    case "grundriss": // grundriss <ordner> <seed> <stadt 1-4> <typ>: eine Stadt als JSON, mit Gelände drumherum
+    {
+        Directory.CreateDirectory(args[1]);
+        var m = MapGenerator.Generate(MapGenerator.SeedFromText(args[2]), biome, settings);
+        int city = int.Parse(args[3]) - 1;
+        MapImage.Save(m, Path.Combine(args[1], $"karte-{m.Biome.Id}-{m.Seed}.png"), []);
+        File.WriteAllText(Path.Combine(args[1], $"{args[4]}-{m.Biome.Id}-{m.Seed}-{city + 1}.json"), LayoutJson.Write(m, CityLayouts.Build(m, city, args[4], [])));
+        return 0;
+    }
+    case "staedte": // staedte <anzahl> [erster seed]: jeden Typ an jedem Platz versuchen
+        return CheckLayouts(int.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 1);
     case "pruefen":
         return Check(int.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 1);
     case "selbsttest":
@@ -82,6 +93,41 @@ int Check(int count, int first)
     Row("Große Felder zusammen", s => s.LargeCoal, "0"); Row("Längste Brücke", s => s.LongestBridge, "0"); Row("Größter Umweg", s => s.WorstDetour, "0.00");
     Row("Minenplätze ganze Karte", s => s.Mines, "0"); Row("Nächste Stadt", s => s.NearestCity, "0"); Row("Fernste Stadt", s => s.FarthestCity, "0"); Row("Umweg zwischen Städten", s => s.CityDetour, "0.00");
     return rows.Any(r => r.Error != null) ? 1 : 0;
+}
+
+// Baut auf jeder Karte jeden Stadttyp auf jeden Platz, dazu einmal alle vier echten Städte zusammen
+int CheckLayouts(int count, int first)
+{
+    var watch = Stopwatch.StartNew();
+    var errors = new System.Collections.Concurrent.ConcurrentBag<string>();
+    var shapes = new System.Collections.Concurrent.ConcurrentBag<(string Type, int W, int H, int Lots, string Print)>();
+    Parallel.For(first, first + count, seed =>
+    {
+        MapData m;
+        try { m = MapGenerator.Generate(seed, biome, settings); } catch (Exception e) { errors.Add(e.Message); return; }
+        void Try(Action a) { try { a(); } catch (InvalidOperationException e) { errors.Add(e.Message); } }
+        for (int city = 0; city < m.Cities.Count; city++)
+            foreach (var type in city == 0 ? [CityTypes.Small] : CityTypes.Drawn)
+                Try(() =>
+                {
+                    var l = CityLayouts.Build(m, city, type.Id, []);
+                    string print = string.Join(' ', l.Lots.Select(b => $"{b.X},{b.Y},{b.Kind}"));
+                    if (seed % 10 == 0 && string.Join(' ', CityLayouts.Build(m, city, type.Id, []).Lots.Select(b => $"{b.X},{b.Y},{b.Kind}")) != print) errors.Add("zweimal gebaut, zwei verschiedene Städte");
+                    shapes.Add((type.Id, l.Width, l.Height, l.Lots.Count, print));
+                });
+        Try(() =>
+        {
+            ulong before = m.Fingerprint();
+            var all = CityLayouts.BuildAll(m, CityPlans.Roll(seed, m.Cities.Count));
+            for (int i = 0; i < all.Count; i++)
+                foreach (string p in CityLayoutCheck.Problems(m, i, all[i], all.Where((_, k) => k != i).ToList())) errors.Add($"Seed {seed}, alle zusammen, Stadt {i + 1}: {p}");
+            if (m.Fingerprint() != before) errors.Add("Grundriss hat die Karte verändert");
+        });
+    });
+    Console.WriteLine($"{count} Karten, {shapes.Count} einzelne Städte, {watch.Elapsed.TotalSeconds:0} s, Fehler: {errors.Count}");
+    foreach (string e in errors.Take(15)) Console.WriteLine("  " + e);
+    foreach (var g in shapes.GroupBy(s => s.Type)) Console.WriteLine($"  {g.Key,-15} {g.Count(),4} gebaut, {g.Select(s => s.Print).Distinct().Count(),4} verschieden, lange Seite {g.Average(s => Math.Max(s.W, s.H)):0}, kurze {g.Average(s => Math.Min(s.W, s.H)):0}, Gebäude {g.Min(s => s.Lots)} bis {g.Max(s => s.Lots)}");
+    return errors.IsEmpty ? 0 : 1;
 }
 
 // Macht gute Karten absichtlich kaputt. Die Prüfung muss jeden Schaden melden.
