@@ -56,7 +56,7 @@ public partial class WorldView
             }
             else
             {
-                var tree = Atlas.Tree[s.Tree];
+                var tree = _style.Trees[s.Tree];
                 Pic(tree, s.At);
                 cover = new Rect2(s.At + tree.Offset, tree.Source.Size * Atlas.Scale);
             }

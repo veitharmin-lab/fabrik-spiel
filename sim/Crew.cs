@@ -323,7 +323,10 @@ public sealed partial class World
     bool Blocked(double x, double y)
     {
         for (int i = 0; i < 4; i++)
-            if (At((int)(x + (i % 2 == 0 ? -0.22 : 0.22)), (int)(y + (i < 2 ? -0.15 : 0.15))) is { } e and not (Belt or Pole)) return true;
+        {
+            int cx = (int)(x + (i % 2 == 0 ? -0.22 : 0.22)), cy = (int)(y + (i < 2 ? -0.15 : 0.15));
+            if (At(cx, cy) is { } e and not (Belt or Pole) || !Walkable(cx, cy)) return true;
+        }
         return false;
     }
 

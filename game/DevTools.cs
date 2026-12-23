@@ -41,6 +41,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--steps=")) for (int i = int.Parse(a["--steps=".Length..]); i > 0; i--) Sim.Step();
             if (a == "--blackout") { while (Sim.Plants.Count > 1) Sim.Remove(Sim.Plants[^1].X, Sim.Plants[^1].Y); Sim.Step(); }
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
+            if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }

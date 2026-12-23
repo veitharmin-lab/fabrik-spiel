@@ -54,7 +54,7 @@ public sealed partial class World
     public ulong Checksum()
     {
         ulong h = 14695981039346656037;
-        foreach (char c in $"{SaveGame.Write(this)}{Player.MoveX}{Player.MoveY}{Player.MineTarget}{Player.MineProgress}") h = (h ^ c) * 1099511628211;
+        foreach (char c in $"{SaveGame.Write(this, land: false)}{Player.MoveX}{Player.MoveY}{Player.MineTarget}{Player.MineProgress}") h = (h ^ c) * 1099511628211;
         return h;
     }
 }

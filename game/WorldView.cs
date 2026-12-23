@@ -65,15 +65,40 @@ public partial class WorldView : Node2D
     {
         Material = Atlas.PixelMaterial();
         TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
-        AddChild(new Ground(Sim));
-        for (int y = 0; y < Sim.Height; y += GroundChunk.Size)
-            for (int x = 0; x < Sim.Width; x += GroundChunk.Size)
-                AddChild(new GroundChunk { Sim = Sim, CellX = x, CellY = y, ZIndex = -1, Material = Material });
+        _style = new LandStyle(Sim);
+        AddChild(new Ground(Sim, _style));
+        _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
+    }
+
+    LandStyle _style = null!;
+    GroundChunk?[,] _chunks = null!;
+
+    /// <summary>Ausschnitt der Welt auf dem Schirm in Feldern, mit Rand für alles, was hineinragt.</summary>
+    (int x0, int y0, int x1, int y1) InView()
+    {
+        var view = GetCanvasTransform().AffineInverse() * GetViewportRect();
+        var a = ToCell(view.Position) - new Vector2I(3, 3);
+        var b = ToCell(view.End) + new Vector2I(3, 3);
+        return (Math.Max(a.X, 0), Math.Max(a.Y, 0), Math.Min(b.X, Sim.Width - 1), Math.Min(b.Y, Sim.Height - 1));
+    }
+
+    /// <summary>Bodenstücke entstehen erst, wenn man sie sieht. Auf einer großen Karte wären es sonst Tausende.</summary>
+    void ShowGround()
+    {
+        var (x0, y0, x1, y1) = InView();
+        for (int y = y0 / GroundChunk.Size; y <= y1 / GroundChunk.Size; y++)
+            for (int x = x0 / GroundChunk.Size; x <= x1 / GroundChunk.Size; x++)
+            {
+                if (_chunks[x, y] == null)
+                    AddChild(_chunks[x, y] = new GroundChunk { Sim = Sim, Style = _style, CellX = x * GroundChunk.Size, CellY = y * GroundChunk.Size, ZIndex = -1, Material = Material });
+                _chunks[x, y]!.Refresh();
+            }
     }
 
     public override void _Process(double delta)
     {
+        ShowGround();
         _time += (float)delta;
         // Strecke aufsummieren statt aus dem Tick berechnen, sonst springen die Rillen beim Tempo-Upgrade
         double now = Sim.Tick + Main.Alpha;
@@ -87,10 +112,7 @@ public partial class WorldView : Node2D
 
     public override void _Draw()
     {
-        var view = GetCanvasTransform().AffineInverse() * GetViewportRect();
-        var a = ToCell(view.Position) - new Vector2I(3, 3);
-        var b = ToCell(view.End) + new Vector2I(3, 3);
-        int x0 = Math.Max(a.X, 0), y0 = Math.Max(a.Y, 0), x1 = Math.Min(b.X, Sim.Width - 1), y1 = Math.Min(b.Y, Sim.Height - 1);
+        var (x0, y0, x1, y1) = InView();
 
         _texts.Clear();
         _standing.Clear();
@@ -103,7 +125,7 @@ public partial class WorldView : Node2D
                 switch (Sim.At(x, y))
                 {
                     case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir); break;
-                    case null when TreeAt(x, y) is >= 0 and var tree: _standing.Add(new(y + 0.7f, null, tree, TreeFoot(x, y))); break;
+                    case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
                     case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
                     case { } e when x == e.X && y == e.Y + e.Size - 1: _standing.Add(new(y + 1, e, -1, default)); break;
@@ -138,7 +160,7 @@ public partial class WorldView : Node2D
 
     void DrawShadow(in Standing s)
     {
-        if (s.Building is not { } e) { Pic(Atlas.TreeShadow[s.Tree], s.At); return; }
+        if (s.Building is not { } e) { if (_style.TreeShadows[s.Tree] is { } shadow) Pic(shadow, s.At); return; }
         var o = new Vector2(e.X * TileW, e.Y * TileH);
         switch (e.Kind)
         {
@@ -151,29 +173,7 @@ public partial class WorldView : Node2D
         }
     }
 
-    // ---- Bäume: reiner Schmuck, sie blockieren nichts ----
-
     public static bool IsFree(World w, int x, int y) => w.At(x, y) == null && w.CableAt(x, y) == null;
-
-    static Vector2 TreeFoot(int x, int y)
-    {
-        uint r = Shapes.Hash(x, y) >> 12;
-        return new Vector2(x * TileW + 16 + r % 16 * 2, y * TileH + 34);
-    }
-
-    /// <summary>
-    /// Baumart auf diesem Feld oder -1. Bäume stehen in lockeren Gruppen. Sie weichen, sobald auf ihrem Feld
-    /// oder dahinter etwas gebaut ist oder Kohle liegt, damit sie nie einen Anschluss verdecken.
-    /// </summary>
-    int TreeAt(int x, int y)
-    {
-        uint r = Shapes.Hash(x, y);
-        if (r % 100 >= (Shapes.Hash(x / 5 + 91, y / 5 + 17) % 4 == 0 ? 16 : 2)) return -1;
-        for (int cy = y - 2; cy <= y; cy++)
-            for (int cx = x - 1; cx <= x + 1; cx++)
-                if (Sim.InBounds(cx, cy) && (!IsFree(Sim, cx, cy) || Sim.HasCoal(cx, cy))) return -1;
-        return (int)(r / 100 % 4);
-    }
 
     // ---- Band ----
 

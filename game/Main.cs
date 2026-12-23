@@ -57,7 +57,13 @@ public partial class Main : Node2D
         if (testing) AddChild(new DevTools { Main = this });
     }
 
-    static World NewWorld() => new(64, 40, 7);
+    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte.</summary>
+    static World NewWorld()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs())
+            if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return new(MapGenerator.Generate(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null)); }
+        return new(64, 40, 7);
+    }
 
     const double SaveEvery = 30; // Sekunden
     bool _saving;

@@ -22,7 +22,11 @@ public static class Atlas
 
     /// <summary>Material für jeden Knoten, der den Atlas zeichnet. Hält die Pixel bei jeder Zoomstufe gleich groß.</summary>
     public static ShaderMaterial PixelMaterial() => new() { Shader = GD.Load<Shader>(Folder + "pixel.gdshader") };
-    public static Shader GroundShader() => GD.Load<Shader>(Folder + "boden.gdshader");
+    public static Shader GroundShader() => GD.Load<Shader>(Folder + "gelaende.gdshader");
+    /// <summary>Muster für den Bodenshader.</summary>
+    public static Texture2D Noise() => ImageTexture.CreateFromImage(ReadImage("rauschen.png"));
+    public static Sprite Named(string name) => All[name];
+    public static Sprite? Find(string name) => All.TryGetValue(name, out var s) ? s : null;
 
     static readonly string[] Side = { "E", "S", "W", "N" };
     static readonly Dir[] Dirs = { Dir.East, Dir.South, Dir.West, Dir.North };
@@ -99,16 +103,14 @@ public static class Atlas
     public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, EntityKind.Pole => CargoPole, EntityKind.Mill => CargoMill, EntityKind.Plant2 => CargoPlant2, _ => CargoPlant };
 
     public static readonly Sprite[] Ore = Frames("kohlefeld", 8), OreShadow = Many(8, i => All[$"kohlefeld_{i}_schatten"]);
-    public static readonly Sprite[] Grass = Frames("gras", 6), Stone = Frames("stein", 3), StoneShadow = Many(3, i => All[$"stein_{i}_schatten"]);
-    public static readonly Sprite[] Tree = Frames("baum", 4), TreeShadow = Many(4, i => All[$"baum_{i}_schatten"]);
 
     /// <summary>Direkt aus der Datei, damit das Spiel ohne Import durch den Godot-Editor startet.</summary>
-    static ImageTexture LoadTexture()
+    static ImageTexture LoadTexture() => ImageTexture.CreateFromImage(ReadImage("atlas.png"));
+    static Image ReadImage(string name)
     {
         var img = new Image();
-        var err = img.LoadPngFromBuffer(FileAccess.GetFileAsBytes(Folder + "atlas.png"));
-        if (err != Error.Ok) throw new InvalidOperationException($"atlas.png lässt sich nicht laden: {err}");
-        return ImageTexture.CreateFromImage(img);
+        var err = img.LoadPngFromBuffer(FileAccess.GetFileAsBytes(Folder + name));
+        return err == Error.Ok ? img : throw new InvalidOperationException($"{name} lässt sich nicht laden: {err}");
     }
 
     static Dictionary<string, Sprite> LoadIndex()

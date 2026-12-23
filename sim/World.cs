@@ -50,8 +50,7 @@ public sealed partial class World
 
     public readonly int Width, Height, Seed;
     /// <summary>Ecke des freien Platzes (3 x 3 Felder), neben dem die Figur anfängt.</summary>
-    public int StartX => Width / 2 - 1;
-    public int StartY => Height / 2 - 1;
+    public readonly int StartX, StartY;
     public readonly City City;
     public long Tick { get; private set; }
     public long Money { get; internal set; } = 120;
@@ -76,12 +75,26 @@ public sealed partial class World
     public IReadOnlyList<Plant> Plants => _plants;
     public IReadOnlyList<Cable> Cables => _cables;
 
-    public World(int width, int height, int seed)
+    /// <summary>Kleine Wiese ohne Gelände, für die Tests und alte Spielstände.</summary>
+    public World(int width, int height, int seed) : this(width, height, seed, null) { }
+
+    World(int width, int height, int seed, MapData? map)
     {
         Width = width; Height = height; Seed = seed;
+        (StartX, StartY) = map?.Start ?? (width / 2 - 1, height / 2 - 1);
         _coal = new bool[width * height];
         _grid = new Entity?[width * height];
         _cableGrid = new Cable?[width * height];
+        if (map != null)
+        {
+            _land = map.Cells; BiomeId = map.Biome.Id; Sites = map.Cities.ToArray();
+            for (int i = 0; i < _coal.Length; i++) _coal[i] = _land[i] == Terrain.Coal;
+            City = new City(Sites[0].X, Sites[0].Y, seed);
+            Occupy(City, City);
+            Player.X = Player.PrevX = StartX + 1.5;
+            Player.Y = Player.PrevY = StartY + 1.5;
+            return;
+        }
         Player.X = Player.PrevX = StartX - 2.5;
         Player.Y = Player.PrevY = StartY + 1.5;
 
@@ -92,6 +105,7 @@ public sealed partial class World
 
         // Erst nach der Kohle setzen, damit die Karte gleich bleibt
         City = new City(width * 3 / 4 - 2, height / 2 - City.Cells / 2, seed);
+        Sites = [new CitySite(City.X, City.Y, City.Cells)];
         Occupy(City, City);
         for (int y = City.Y; y < City.Y + City.Size; y++)
             for (int x = City.X; x < City.X + City.Size; x++) _coal[y * width + x] = false;
@@ -239,7 +253,7 @@ public sealed partial class World
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
             {
-                if (!InBounds(cx, cy)) return false;
+                if (!InBounds(cx, cy) || !GroundFits(k, cx, cy)) return false;
                 bool free = k switch
                 {
                     EntityKind.Cable => At(cx, cy) is null or Belt && CableAt(cx, cy) == null,

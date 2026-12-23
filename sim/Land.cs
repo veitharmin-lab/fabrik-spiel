@@ -1,0 +1,64 @@
+namespace Fabrik.Sim;
+
+// Gelände einer Welt aus dem Kartengenerator. Was es erlaubt, steht nur in MapData.
+
+public sealed partial class World
+{
+    readonly Terrain[]? _land; // ohne: überall Wiese, so rechnen die Tests und alte Spielstände
+    public string BiomeId { get; } = Biomes.Meadow.Id;
+    /// <summary>Grundstücke aller Städte. Bebaut ist bisher nur das erste.</summary>
+    public IReadOnlyList<CitySite> Sites { get; }
+
+    /// <summary>Neue Welt auf einer fertigen Karte.</summary>
+    public World(MapData map) : this(map.Width, map.Height, map.Seed, map) { }
+
+    public Terrain TerrainAt(int x, int y) => !InBounds(x, y) ? Terrain.Rock : _land?[y * Width + x] ?? (HasCoal(x, y) ? Terrain.Coal : Terrain.Meadow);
+
+    /// <summary>Lässt der Boden das hier zu? Was sonst dort steht, zählt nicht.</summary>
+    public bool GroundFits(EntityKind k, int x, int y)
+    {
+        if (_land == null) return true;
+        foreach (var s in Sites) if (s.Contains(x, y)) return false;
+        var t = _land[y * Width + x];
+        return k is EntityKind.Belt or EntityKind.Cable ? MapData.Connectable(t) : MapData.Buildable(t);
+    }
+
+    bool Walkable(int x, int y) => _land == null || !InBounds(x, y) || MapData.Walkable(_land[y * Width + x]);
+
+    /// <summary>Gelände als kurzer Text: Anzahl und Buchstabe, etwa „12a3c“. Der Generator darf sich ändern, die Karte eines Spielstands nicht.</summary>
+    static string Pack(Terrain[] land)
+    {
+        var text = new System.Text.StringBuilder();
+        for (int i = 0, n; i < land.Length; i += n)
+        {
+            for (n = 1; i + n < land.Length && land[i + n] == land[i]; n++) { }
+            if (n > 1) text.Append(n);
+            text.Append((char)('a' + (int)land[i]));
+        }
+        return text.ToString();
+    }
+
+    static void Unpack(string text, Terrain[] land)
+    {
+        int at = 0, n = 0;
+        foreach (char c in text)
+        {
+            if (c is >= '0' and <= '9') { n = n * 10 + c - '0'; continue; }
+            if (c < 'a' || c > 'a' + (int)Terrain.Coal) throw new InvalidDataException($"Gelände „{c}“ ist unbekannt");
+            Array.Fill(land, (Terrain)(c - 'a'), at, Math.Max(n, 1));
+            at += Math.Max(n, 1); n = 0;
+        }
+        if (at != land.Length) throw new InvalidDataException("Gelände passt nicht zur Kartengröße");
+    }
+
+    internal SaveGame.LandData? SaveLand() => _land == null ? null
+        : new(BiomeId, Pack(_land), StartX, StartY, Sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version);
+
+    internal static World FromLand(int width, int height, int seed, SaveGame.LandData d)
+    {
+        var map = new MapData(width, height, seed, Biomes.Find(d.Biome) ?? Biomes.Meadow) { Start = (d.StartX, d.StartY) };
+        Unpack(d.Cells, map.Cells);
+        foreach (var s in d.Cities) map.Cities.Add(new CitySite(s[0], s[1], s[2]));
+        return new World(map);
+    }
+}
