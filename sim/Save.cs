@@ -11,9 +11,9 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, HistoryData? History = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, HistoryData? History = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record LandData(string Biome, string Cells, int StartX, int StartY, int[][] Cities, int MapVersion, int CityVersion);
-    internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout, long Revenue = 0);
+    internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout, long Revenue = 0, long CoalGot = 0);
     /// <summary>Verläufe. Steps und Sizes sind die Auflösungen, Values alle Kurven in der Reihenfolge von Ids.</summary>
     internal sealed record HistoryData(long Since, long Seconds, int[] Steps, int[] Sizes, string[] Ids, string Values);
     /// <summary>Der ganze Grundriss, damit ein geänderter Generator keinen Spielstand zerlegt. Boden ein Zeichen je Feld, Bauarten als Nummer in Kinds.</summary>
@@ -54,7 +54,7 @@ public sealed partial class World
         _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone(),
         null, null, _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
         _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone(), land ? SaveLand() : null,
-        _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue, DustBurned, land ? History.Save() : null);
+        _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue, DustBurned, ShortSeconds, land ? History.Save() : null);
 
     internal static World FromData(SaveGame.Data d)
     {
@@ -105,7 +105,7 @@ public sealed partial class World
             w.AddOrder(new Order(o.Type, o.Kind, o.X, o.Y, o.Dir));
         }
         w.HelpIfStuck();
-        w.DustBurned = d.DustBurned;
+        w.DustBurned = d.DustBurned; w.ShortSeconds = d.ShortSeconds;
         w.History.Load(w, d.History);
         return w;
     }

@@ -90,6 +90,8 @@ public sealed class City : Entity
 
     /// <summary>Kohle im Lager der Stadt, kommt per Band.</summary>
     public int Coal { get; private set; }
+    /// <summary>Alle Kohle, die je ankam.</summary>
+    public long CoalGot { get; private set; }
     long _burnt; // Gramm mal kW, noch nicht als ganzes Stück abgezogen
     internal RateMeter Meter;
     /// <summary>So viel Kohle kommt gerade an, in Stück pro Sekunde.</summary>
@@ -248,7 +250,7 @@ public sealed class City : Entity
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
         if (!WantsCoal || Built || type != ItemType.Coal || Coal >= CoalCapacity) return false;
-        Coal++; Meter.Mark(w.Tick);
+        Coal++; CoalGot++; Meter.Mark(w.Tick);
         return true;
     }
 
@@ -257,12 +259,12 @@ public sealed class City : Entity
     internal int[][] SaveSites() => _sites.Select(s => new[] { s.Lot, s.Growth }).ToArray();
 
     internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
-        (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue);
+        (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue, CoalGot);
 
     internal void Load(SaveGame.CityData d)
     {
         Load(d.Floors, d.Sites);
-        (Coal, _burnt, Revenue) = (d.Coal, d.Burnt, d.Revenue);
+        (Coal, _burnt, Revenue, CoalGot) = (d.Coal, d.Burnt, d.Revenue, d.CoalGot);
         Meter.Load(d.Rate);
     }
 

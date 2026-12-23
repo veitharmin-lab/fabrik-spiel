@@ -10,10 +10,11 @@ namespace Fabrik;
 public partial class Hud : CanvasLayer
 {
     public required Main Main;
-    Label _money = null!, _stats = null!, _tip = null!, _hints = null!;
+    Label _money = null!, _income = null!, _pocket = null!, _power = null!, _cities = null!, _stats = null!, _tip = null!, _hints = null!;
     Control _root = null!, _infoPanel = null!, _corner = null!, _toolBar = null!;
     Button _openUpgrades = null!;
     SettingsPanel _menu = null!;
+    Overview _overview = null!;
     int _texts = -1; // Stand der Tastenbelegung in den Texten
 
     public override void _Ready()
@@ -24,10 +25,13 @@ public partial class Hud : CanvasLayer
         _root = root;
 
         var info = Panel(root, Control.LayoutPreset.TopLeft);
+        info.AddThemeConstantOverride("separation", 0);
         _money = new Label { ThemeTypeVariation = UiTheme.Money };
-        info.AddChild(_money);
-        _stats = new Label();
-        info.AddChild(_stats);
+        Readout(info, Overview.Page.Money, _money, _income = new Label());
+        Readout(info, Overview.Page.Resources, _pocket = new Label());
+        Readout(info, Overview.Page.Power, _power = new Label());
+        Readout(info, Overview.Page.Cities, _cities = new Label());
+        Readout(info, null, _stats = new Label());
         _infoPanel = (Control)info.GetParent().GetParent();
 
         var open = MakeButton(new Vector2(190, 40));
@@ -49,11 +53,37 @@ public partial class Hud : CanvasLayer
         BuildUpgrades(root);
         BuildCatalog(root);
         BuildBar(root);
+        root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
         _tip = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Tip };
         root.AddChild(_tip);
         _menu = new SettingsPanel { Main = Main };
         root.AddChild(_menu); // zuletzt, liegt über allem
     }
+
+    /// <summary>Ein Stück der Anzeige oben links. Führt es zu einem Reiter der Übersicht, wird es unter der Maus heller.</summary>
+    void Readout(Control parent, Overview.Page? page, params Label[] labels)
+    {
+        var field = new PanelContainer();
+        void Light(bool on) => field.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = on ? new("3b4853") : new(0, 0, 0, 0), ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 1, ContentMarginBottom = 2 });
+        Light(false);
+        var box = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        field.AddChild(box);
+        foreach (var l in labels) box.AddChild(l);
+        parent.AddChild(field);
+        if (page is not { } target) return;
+        field.MouseEntered += () => Light(true);
+        field.MouseExited += () => Light(false);
+        field.GuiInput += ev => { if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) OpenOverview(target); };
+    }
+
+    /// <summary>Schreibt, was es gerade gibt, untereinander. Ohne Zeilen verschwindet das Stück.</summary>
+    static void Lines(Label label, params string?[] lines)
+    {
+        label.Text = string.Join('\n', lines.Where(l => l != null));
+        label.GetParent().GetParent<Control>().Visible = label.Text != "";
+    }
+
+    public void OpenOverview(Overview.Page page) { _upgradesOpen = _catalogOpen = false; _overview.Toggle(page); }
 
     /// <summary>Alle Texte, in denen Tasten vorkommen.</summary>
     void WriteKeys()
@@ -73,6 +103,7 @@ public partial class Hud : CanvasLayer
     public bool CloseWindow()
     {
         if (_menu.Visible) { _menu.Close(); return true; }
+        if (_overview.Visible) { _overview.Visible = false; return true; }
         bool was = _upgradePanel.Visible || _catalogOpen; _upgradesOpen = _catalogOpen = false; return was;
     }
 
@@ -115,7 +146,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>Titelzeile eines Fensters mit Knopf zum Schließen.</summary>
-    static HBoxContainer Head(string title, Action close)
+    internal static HBoxContainer Head(string title, Action close)
     {
         var head = new HBoxContainer();
         head.AddChild(new Label { Text = title, ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
@@ -140,18 +171,23 @@ public partial class Hud : CanvasLayer
         _money.AddThemeColorOverride("font_color", UiTheme.Text.Lerp(MoneyBackColor, _moneyGlow));
         int removals = 0;
         foreach (var o in sim.Orders) if (o.Type == OrderType.Remove) removals++;
-        _stats.Text = $"{sim.IncomePerMinute:N0} $ pro Minute\nRucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle"
-            // Wohin der Strom geht: Kraftwerke = eigene Fabrik + Stadt
-            + (sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"\nKraftwerke liefern {Units.Power(sim.PlantsKw)}" : "")
-            + (sim.FactoryNeedKw > 0 ? $"\nEigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : "")
-            + (sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"\nVerlust in Kabeln: {Units.Power(sim.LossKw)}" : "") // erst ab 5 %, vorher ist er unwichtig
-            + (sim.EnergySold > 0 ? $"\n{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : "")
-            + (sim.EnergySold > 0 && sim.SpareKw >= PowerRules.HouseKw ? $"\nNoch frei: {Units.Power(sim.SpareKw)}" : "")
-            + (sim.Cities.Count(c => c.Complete) is > 0 and var done ? done == 1 ? "\nEine Stadt ist fertig gebaut und hell" : $"\n{done} Städte sind fertig gebaut und hell" : "")
-            + (sim.Orders.Count - removals is > 0 and var plans ? $"\nOffene Baupläne: {plans:N0}" : "")
-            + (removals > 0 ? $"\nVorgemerkter Abriss: {removals:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
+        // Wohin der Strom geht: Kraftwerke = eigene Fabrik + Stadt
+        _income.Text = $"{sim.IncomePerMinute:N0} $ pro Minute";
+        _pocket.Text = $"Rucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle";
+        Lines(_power,
+            sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"Kraftwerke liefern {Units.Power(sim.PlantsKw)}" : null,
+            sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
+            sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
+            sim.EnergySold > 0 && sim.SpareKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.SpareKw)}" : null);
+        int done = sim.Cities.Count(c => c.Complete);
+        Lines(_cities,
+            sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
+            done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
+        int plans = sim.Orders.Count - removals;
+        Lines(_stats, plans > 0 ? $"Offene Baupläne: {plans:N0}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
+        if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
-        var shown = slot >= 0 && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
+        var shown = slot >= 0 && !_overview.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
         _tip.Text = shown is { } k ? SlotTip(k) : Covers(Main.MouseScreen) ? "" : Main.Tool == Tool.None ? TipFor(Main.Pointed) : PreviewTip();
         _tip.Visible = _tip.Text != "" && !MenuOpen;
         _tip.Size = _tip.GetCombinedMinimumSize();
@@ -164,6 +200,8 @@ public partial class Hud : CanvasLayer
 
         UpdateUpgrades();
         UpdateBar();
+        // Was halb hinter der Übersicht läge, verschwindet so lange ganz
+        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
     }
 
     static readonly Color MoneyBackColor = new("9fd08c");

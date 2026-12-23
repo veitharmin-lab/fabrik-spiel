@@ -157,6 +157,8 @@ public sealed partial class World
     /// <summary>Alles Verbrannte, Kohle und Kohlenstaub.</summary>
     public long CoalBurned { get; internal set; }
     public long DustBurned { get; internal set; }
+    /// <summary>So viele Sekunden lang bekam eine angeschlossene Stadt zu wenig Strom.</summary>
+    public long ShortSeconds { get; internal set; }
     /// <summary>Gelieferte Energie in kW mal Tick.</summary>
     public long EnergySold { get; private set; }
     /// <summary>Dasselbe mal Preis in $/MWh, daraus wird das Geld.</summary>

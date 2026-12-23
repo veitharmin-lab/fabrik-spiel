@@ -22,8 +22,13 @@ static class HistoryTests
         var fine = h.Read("strom.erzeugt", 0); var rough = h.Read("strom.erzeugt", 1);
         Check("Stände werden gemittelt", Enumerable.Range(0, 25).All(i => rough[i] == fine.Skip(i * 10).Take(10).Sum() / 10));
         Go(3600 * 2);
-        Check("Ältere Punkte fallen heraus, gröbere bleiben", h.Read("strom.erzeugt", 0).Length == 300 && h.Read("strom.erzeugt", 1).Length == 360 && h.Read("strom.erzeugt", 2).Length == 74 && h.Read("strom.erzeugt", 3).Length == 7
+        Check("Ältere Punkte fallen heraus, gröbere bleiben", h.Read("strom.erzeugt", 0).Length == 660 && h.Read("strom.erzeugt", 1).Length == 360 && h.Read("strom.erzeugt", 2).Length == 124 && h.Read("strom.erzeugt", 3).Length == 12
             && Math.Abs(h.Read("kohle.verbrannt", 2).Sum() - w.CoalBurned) <= w.CoalBurned / 50);
+        var spans = h.Spans(0);
+        Check("Vom Start bis jetzt ohne Lücke", spans[0].From == 0 && spans[^1].To == h.Seconds && spans.Zip(spans.Skip(1)).All(p => p.First.To == p.Second.From)
+            && spans.Sum(p => h.Value("kohle.verbrannt", p)) == w.CoalBurned && spans.Sum(p => h.Value("geld.verdient", p)) == w.Earned);
+        Check("Letzte Stunde fein, letzte Minute je Sekunde", h.Spans(h.Seconds - 3600).Count == 360 && h.Spans(h.Seconds - 60).Count == 60);
+        Check("Einnahmen und Ausgaben ergeben den Kontostand", 120 + w.Earned - w.SpentOnBuildings - w.SpentOnUpgrades - w.SpentOnHelpers == w.Money);
         string json = SaveGame.Write(w), bare = SaveGame.Write(w, land: false);
         var again = SaveGame.Read(json);
         bool same = h.All.All(q => Enumerable.Range(0, History.Levels.Length).All(l => h.Read(q.Type.Id, l).SequenceEqual(again.History.Read(q.Type.Id, l))));
@@ -39,7 +44,7 @@ static class HistoryTests
         for (int i = 0; i < 20 * 15; i++) old.Step();
         Check("Und zeichnet ab dann auf", old.History.Read("strom.erzeugt", 0).Length == 15 && old.History.Read("geld.verdient", 0).Max() < 1000);
         node["History"] = System.Text.Json.Nodes.JsonNode.Parse(json)!["History"]!.DeepClone();
-        node["History"]!["Ids"]![2] = "gibt.es.nicht.mehr";
+        node["History"]!["Ids"]![Array.IndexOf(h.All.Select(q => q.Type.Id).ToArray(), "strom.staedte")] = "gibt.es.nicht.mehr";
         old = SaveGame.Read(node.ToJsonString());
         Check("Fehlende und unbekannte Kurven stören nicht", old.History.Read("strom.staedte", 1).All(v => v == 0) && old.History.Read("geld.stand", 1).SequenceEqual(SaveGame.Read(json).History.Read("geld.stand", 1)));
         var sw = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 20; i++) w.ToData(true); sw.Stop();

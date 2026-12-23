@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Fabrik.Sim;
 using Godot;
@@ -38,6 +39,15 @@ public partial class DevTools : Node
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
             if (a == "--cable-page") { await Frames(3); await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); }
             if (a.StartsWith("--earned=")) Sim.Credit(long.Parse(a["--earned=".Length..]));
+            if (a.StartsWith("--story=")) Story(int.Parse(a["--story=".Length..]));
+            if (a.StartsWith("--overview=")) // Reiter und Zeitraum, z. B. --overview=2,3
+            {
+                var p = a["--overview=".Length..].Split(',');
+                await Frames(3);
+                Main.OpenOverview((Overview.Page)int.Parse(p[0]));
+                await Frames(3);
+                if (p.Length > 1) await Click(FindExact(new[] { "1 min", "10 min", "1 Std", "Alles" }[int.Parse(p[1])]).GetGlobalRect().GetCenter());
+            }
             if (a == "--menu") { await Frames(3); await Press(Key.Escape); }
             if (a == "--double") Settings.Bind(Act.Slot5, Key.Q);
             if (a.StartsWith("--ui=")) Settings.SetUiScale(int.Parse(a["--ui=".Length..]));
@@ -51,7 +61,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--at-city")) for (int i = a.Contains('=') ? int.Parse(a["--at-city=".Length..]) : 1; i > 0; i--) { Main.ToggleCityView(); await Frames(2); }
             if (a.StartsWith("--money=")) Sim.Money = long.Parse(a["--money=".Length..]);
             if (a.StartsWith("--tool=")) Main.Select(Enum.Parse<Tool>(a["--tool=".Length..]));
-            if (a.StartsWith("--mouse=")) { var at = a["--mouse=".Length..].Split('x'); await Frames(3); Move(new Vector2(int.Parse(at[0]), int.Parse(at[1]))); GetWindow().MousePassthrough = true; }
+            if (a.StartsWith("--mouse=")) { var at = a["--mouse=".Length..].Split('x'); GetWindow().MousePassthrough = true; await Frames(8); Move(new Vector2(int.Parse(at[0]), int.Parse(at[1]))); }
             if (a is "--playtest" or "--playtest=fabrik") play = factory = true;
             if (a is "--playtest" or "--playtest=team") play = team = true;
             if (a == "--start") { await PlaytestStart(); play = true; }
@@ -212,6 +222,7 @@ public partial class DevTools : Node
         await PlaytestTip();
         await PlaytestFacts();
         await PlaytestCatalog();
+        await PlaytestOverview();
         await PlaytestSettings();
 
         await Press(Key.Space);
@@ -569,6 +580,32 @@ public partial class DevTools : Node
         Check("Esc schließt den Katalog", FindLabel("In die Leiste ziehen, oder anklicken und gleich bauen") == null);
     }
 
+    /// <summary>Übersicht: Klick auf die Anzeigen öffnet den passenden Reiter, Zeitraum, Zeile anklicken, schließen.</summary>
+    async Task PlaytestOverview()
+    {
+        Label Shown(string start)
+        {
+            foreach (var n in GetTree().Root.FindChildren("*", "Label", true, false)) if (n is Label l && l.IsVisibleInTree() && l.Text.StartsWith(start)) return l;
+            throw new Exception($"Text fehlt: {start}");
+        }
+        async Task Open(string start) { await Click(Shown(start).GetGlobalRect().GetCenter()); await Frames(3); }
+        await Open("Rucksack");
+        Check("Klick auf den Rucksack öffnet die Rohstoffe", FindLabel("Übersicht") != null && FindLabel("Kohle abgebaut") != null && FindLabel(Units.Mass(Sim.CoalMined)) != null);
+        long tick = Sim.Tick; await Frames(20);
+        Check("Das Spiel läuft dahinter weiter", Sim.Tick > tick);
+        await Click(FindExact("Strom").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Reiter Strom", FindLabel("Kraftwerke könnten liefern") != null && FindLabel("Kohle abgebaut") == null);
+        await Click(FindExact("Alles").GetGlobalRect().GetCenter()); await Click(Shown("Verlust in Kabeln").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Zeitraum und Zeile angeklickt, das Fenster bleibt offen", FindLabel("Höchstwert") != null && FindExact("Alles").ButtonPressed);
+        await Press(Key.Escape); await Frames(2);
+        Check("Esc schließt die Übersicht", FindLabel("Übersicht") == null);
+        await Open($"{Sim.IncomePerMinute:N0} $ pro");
+        Check("Klick auf das Geld öffnet das Geld", FindLabel("Strom verkauft") != null && FindLabel("Gehilfen") != null);
+        await Press(Key.B); await Frames(2);
+        Check("Der Baukatalog löst sie ab", FindLabel("Übersicht") == null && FindLabel("Bauen") != null);
+        await Press(Key.B); await Frames(2);
+    }
+
     /// <summary>Setzt, was in der Hand ist, auf einen freien Platz in Reichweite und reißt es wieder ab.</summary>
     async Task Place(EntityKind kind)
     {
@@ -741,6 +778,35 @@ public partial class DevTools : Node
             }
         }
         for (int i = 0; i < 60; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); }
+    }
+
+    /// <summary>
+    /// Ein erfundenes Spiel von so vielen Minuten, damit die Übersicht etwas zu zeigen hat: Städte wachsen nacheinander,
+    /// Kraftwerke und Upgrades kommen dazu, ab und zu fehlt eine Weile die Kohle.
+    /// </summary>
+    void Story(int minutes)
+    {
+        Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
+        var spots = Sim.Cities.SelectMany((c, i) => c.Layout.Sockets.Select((s, k) => (c, s, minute: 2 + i * 45 + k * 14))).OrderBy(e => e.minute).ToList();
+        for (int t = 0; t < minutes * 60; t++)
+        {
+            while (spots.Count > 0 && spots[0].minute * 60 <= t)
+            {
+                var (c, s, _) = spots[0]; spots.RemoveAt(0);
+                var kind = c == Sim.City ? EntityKind.Plant : EntityKind.Plant2;
+                int size = World.SizeOf(kind), x = c.X + s.X, y = c.Y + s.Y;
+                var (px, py) = s.Dir switch { Dir.East => (x + 1, y - 1), Dir.West => (x - size, y - 1), Dir.South => (x - 1, y + 1), _ => (x - 1, y - size) };
+                Sim.Credit(Math.Max(0, Sim.CostOf(kind) - Sim.Money));
+                Sim.TryPlace(kind, px, py, s.Dir.Opposite());
+            }
+            if (t % 1500 == 1499) { Sim.TryBuy((Upgrade)(t / 1500 % 4)); Sim.TryBuyHelper(); }
+            bool short_ = t % 2400 is > 2250 and < 2300 || minutes * 60 - t is > 200 and < 235;
+            for (int i = 0; i < World.TicksPerSecond; i++)
+            {
+                if (!short_) foreach (var p in Sim.Plants) { int need = p.Spec.Capacity - p.Coal; if (need < 5) continue; p.Coal += need; Sim.CoalMined += need; }
+                Sim.Step();
+            }
+        }
     }
 
     /// <summary>Zwei Kraftwerke, deren Kabel vor der Stadt in eines zusammenlaufen.</summary>

@@ -22,6 +22,11 @@ Auf der neuen Karte liegen vier Städte. Zeigt man auf eine, steht dort, was sie
 was ihr zum Wachsen fehlt. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
 Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
 
+Übersicht
+Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und
+Tabellen. Zeigt man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle
+hebt ihre Kurve hervor. Bei älteren Spielständen beginnt die Aufzeichnung mit dieser Version.
+
 Kohlemühle und Kraftwerk 2
 Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgebauter Kohle frei.
 Kraftwerk 2 holt mehr Strom aus der Kohle, und aus Kohlenstaub noch mehr.

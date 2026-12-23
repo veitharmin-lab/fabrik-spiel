@@ -1,0 +1,412 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>
+/// Fenster „Übersicht“: das ganze Spiel in Graphen und Tabellen, live. Aufbau nach ui/uebersicht/uebersicht.md.
+/// Die Zahlen kommen aus World.History. Ein neuer Reiter ist ein Eintrag in Pages und eine Methode, die Graph und Zeilen füllt.
+/// </summary>
+public partial class Overview : PanelContainer
+{
+    public enum Page { Power, Resources, Money, Cities }
+
+    public required Main Main;
+    public required Action Closed;
+    World Sim => Main.Sim;
+    History Log => Sim.History;
+
+    static readonly (Page page, string name)[] Pages = [(Page.Power, "Strom"), (Page.Resources, "Rohstoffe"), (Page.Money, "Geld"), (Page.Cities, "Städte")];
+    /// <summary>Zeiträume in Sekunden, 0 = alles.</summary>
+    static readonly (int seconds, string name)[] Ranges = [(60, "1 min"), (600, "10 min"), (3600, "1 Std"), (0, "Alles")];
+
+    // Auch bei Farbenblindheit unterscheidbar. Farben gehören zur Sache und wechseln nie
+    static readonly Color Ochre = new("b98528"), Blue = new("58a6e0"), Violet = new("7f58b8"), Rose = new("c85f7f"), Light = new("d5d3c8"), Off = new("949b9b");
+    static readonly Color[] CityColors = [Ochre, Blue, Violet, Rose];
+    const float Faded = 0.28f, Solid = 0.82f;
+
+    Page _page;
+    int _range = 1;
+    int _picked = -1; // angeklickte Zeile
+    long _shown = -1; // Spielsekunde, die gerade zu sehen ist
+    readonly Button[] _tabs = new Button[Pages.Length], _times = new Button[Ranges.Length];
+    Chart _chart = null!, _second = null!;
+    readonly Label[] _heads = new Label[4];
+    Row[] _rows = null!;
+    const int MostRows = 6;
+
+    public override void _Ready()
+    {
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 6);
+        AddChild(margin);
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 12);
+        margin.AddChild(box);
+        box.AddChild(Hud.Head("Übersicht", Closed));
+
+        var bar = new HBoxContainer();
+        bar.AddThemeConstantOverride("separation", 8);
+        box.AddChild(bar);
+        Button Choice(string text, float width, Action pick)
+        {
+            var b = Hud.MakeButton(new Vector2(width, 52));
+            b.ToggleMode = true;
+            b.ThemeTypeVariation = UiTheme.ToolButton;
+            b.Text = text;
+            b.Pressed += () => { pick(); Refresh(); };
+            bar.AddChild(b);
+            return b;
+        }
+        for (int i = 0; i < Pages.Length; i++) { var page = Pages[i].page; _tabs[i] = Choice(Pages[i].name, 152, () => { if (_page != page) _picked = -1; _page = page; }); }
+        bar.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        for (int i = 0; i < Ranges.Length; i++) { int mine = i; _times[i] = Choice(Ranges[i].name, 104, () => _range = mine); }
+
+        var charts = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        charts.AddThemeConstantOverride("separation", 20);
+        box.AddChild(charts);
+        charts.AddChild(_chart = new Chart { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        charts.AddChild(_second = new Chart { SizeFlagsHorizontal = SizeFlags.ExpandFill, NamesAtEnd = false });
+
+        var table = new VBoxContainer { CustomMinimumSize = new Vector2(0, 34 + 5 * Row.Height) };
+        table.AddThemeConstantOverride("separation", 0);
+        box.AddChild(table);
+        var head = new HBoxContainer { CustomMinimumSize = new Vector2(0, 32) };
+        head.AddThemeConstantOverride("separation", 0);
+        head.AddChild(new Control { CustomMinimumSize = new Vector2(Row.NameWidth, 0) });
+        for (int i = 0; i < _heads.Length; i++) head.AddChild(_heads[i] = Row.Cell());
+        head.AddChild(new Control { CustomMinimumSize = new Vector2(Row.Side, 0) });
+        table.AddChild(head);
+        _rows = new Row[MostRows];
+        for (int i = 0; i < _rows.Length; i++)
+        {
+            int mine = i;
+            table.AddChild(_rows[i] = new Row(() => { _picked = _picked == mine ? -1 : mine; Refresh(); }));
+        }
+        Visible = false;
+    }
+
+    /// <summary>Öffnet den Reiter oder schließt das Fenster, wenn er schon offen ist.</summary>
+    public void Toggle(Page page)
+    {
+        if (Visible && _page == page) { Visible = false; return; }
+        if (_page != page) _picked = -1;
+        _page = page;
+        Visible = true;
+        Refresh();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        var room = GetParent<Control>().Size;
+        Size = new Vector2(Math.Min(1520, room.X - 32), Math.Min(856, room.Y - 32));
+        Position = ((room - Size) / 2).Round();
+        if (_shown != Log.Seconds) Refresh();
+    }
+
+    void Refresh()
+    {
+        _shown = Log.Seconds;
+        for (int i = 0; i < _tabs.Length; i++) _tabs[i].SetPressedNoSignal(Pages[i].page == _page);
+        for (int i = 0; i < _times.Length; i++) _times[i].SetPressedNoSignal(i == _range);
+        _second.Visible = _page == Page.Money;
+        _chart.NamesAtEnd = _page != Page.Money;
+        _used = 0;
+        _spans = Log.Spans(From);
+        Reset(_chart, _spans.Select(s => (s.From, s.To)));
+        switch (_page)
+        {
+            case Page.Power: ShowPower(); break;
+            case Page.Resources: ShowResources(); break;
+            case Page.Money: ShowMoney(); break;
+            case Page.Cities: ShowCities(); break;
+        }
+        for (int i = 0; i < _rows.Length; i++) { _rows[i].Visible = i < _used; _rows[i].Picked = i == _picked; }
+        _chart.Update();
+        if (_second.Visible) _second.Update();
+    }
+
+    // ---- Zeit ----
+
+    List<History.Span> _spans = [];
+    bool All => Ranges[_range].seconds == 0;
+    long From => All ? Log.Since : Math.Max(Log.Since, Log.Seconds - Ranges[_range].seconds);
+    string InRange => $"in {Ranges[_range].name}";
+
+    void Reset(Chart c, IEnumerable<(long, long)> times)
+    {
+        c.Times = times.ToArray();
+        (c.Start, c.End) = (From, Math.Max(From + 1, Log.Seconds));
+        c.Areas = []; c.Bars = []; c.Lines = []; c.Marks = []; c.Tip = null; c.Title = c.Unit = ""; c.UnitSize = 1;
+        c.Ticks = TimeTicks(c.Start, c.End, c == _chart && _page != Page.Money ? 6 : 4);
+    }
+
+    /// <summary>„vor 10 min, 8, 6 … jetzt“, bei „Alles“ die Spielzeit ab dem Start.</summary>
+    List<(long, string)> TimeTicks(long start, long end, int most)
+    {
+        long span = end - start;
+        long step = new long[] { 5, 10, 20, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18000, 36000, 72000, 180000, 360000 }.FirstOrDefault(s => span / s < most, 720000);
+        var all = new List<(long, string)>();
+        long near = span / 9; // so nah am Rand ist kein Platz mehr
+        if (All)
+        {
+            all.Add((start, start == 0 ? "Start" : "ab hier aufgezeichnet"));
+            for (long t = (start / step + 1) * step; t < end - near; t += step) if (t - start > (start == 0 ? near : near * 2)) all.Add((t, Clock(t)));
+        }
+        else
+        {
+            bool whole = span < Ranges[_range].seconds; // das Spiel ist jünger als der Zeitraum
+            if (whole) all.Add((start, start == 0 ? "Start" : "ab hier aufgezeichnet"));
+            bool first = true;
+            for (long back = span / step * step; back > 0; back -= step)
+            {
+                if (back < near || whole && end - back - start < near * (start == 0 ? 1 : 2)) continue;
+                string number = step < 60 ? $"{back}" : $"{back / 60}";
+                all.Add((end - back, first ? $"vor {number} {(step < 60 ? "s" : "min")}" : number));
+                first = false;
+            }
+        }
+        all.Add((end, "jetzt"));
+        return all;
+    }
+
+    static string Clock(long t) => t < 60 ? $"{t} s" : t < 3600 ? $"{t / 60} min" : t % 3600 == 0 ? $"{t / 3600} Std" : $"{t / 3600} Std {t % 3600 / 60}";
+
+    string Ago(long from, long to)
+    {
+        if (All) return $"nach {Long(from)}";
+        long back = Log.Seconds - to;
+        return back <= 0 ? "jetzt" : $"vor {Long(back)}";
+    }
+    static string Long(long s) => s < 60 ? $"{s} s" : s < 3600 ? $"{s / 60} min" + (s % 60 > 0 ? $" {s % 60} s" : "") : $"{s / 3600} Std" + (s % 3600 >= 60 ? $" {s % 3600 / 60} min" : "");
+
+    // ---- Zahlen ----
+
+    double[] Values(string id) => _spans.Select(s => (double)Log.Value(id, s)).ToArray();
+    long Sum(string id) => _spans.Sum(s => Log.Value(id, s));
+    double Mean(string id) => _spans.Count == 0 ? 0 : _spans.Sum(s => (double)Log.Value(id, s) * s.Seconds) / _spans.Sum(s => s.Seconds);
+    double Most(string id) => _spans.Count == 0 ? 0 : _spans.Max(s => Log.Value(id, s));
+
+    /// <summary>
+    /// Menge je Sekunde. Sekundenweise sind das nur einzelne Brocken, deshalb zählt immer der Schnitt der letzten zehn Sekunden.
+    /// </summary>
+    double[] Rate(string id)
+    {
+        if (_spans.Count == 0) return [];
+        var all = _spans[0].Level > 0 ? _spans : Log.Spans(From - 10, 0);
+        var rates = new double[_spans.Count];
+        for (int i = 0, skip = all.Count - _spans.Count; i < rates.Length; i++)
+        {
+            long amount = 0, time = 0;
+            for (int j = i + skip; j >= 0 && time < 10; j--) { amount += Log.Value(id, all[j]); time += all[j].Seconds; }
+            rates[i] = (double)amount / time;
+        }
+        return rates;
+    }
+
+    float Strength(int row, float full = 1) => _picked < 0 || _picked == row ? full : Faded;
+
+    static void PowerScale(Chart c, double most) => (c.Unit, c.UnitSize) = most >= 999_999.5 ? ("GW", 1e6) : most >= 999.5 ? ("MW", 1000) : ("kW", 1);
+
+    // ---- Tabelle ----
+
+    int _used;
+    void Heads(params string[] names) { for (int i = 0; i < _heads.Length; i++) { _heads[i].Visible = i < names.Length; if (i < names.Length) _heads[i].Text = names[i]; } }
+    Row AddRow(string name, Color color, Swatch kind, params string[] cells) { var r = _rows[_used++]; r.Show(name, color, kind, cells); return r; }
+
+    // ---- Reiter ----
+
+    void ShowPower()
+    {
+        double[] can = Values("strom.moeglich"), cities = Values("strom.staedte"), need = Values("strom.bedarf"), own = Values("strom.fabrik"), loss = Values("strom.verlust"), missing = Values("strom.fehlt");
+        _chart.Areas = [new("Städte", Ochre, cities, Strength(1, Solid)), new("Eigene Fabrik", Blue, own, Strength(2, Solid)), new("Verlust", Rose, loss, Strength(3, Solid))];
+        _chart.Lines = [new("Möglich", Light, can, _picked == 4 ? 1 : Strength(0))];
+        _chart.Marks = missing.Select(m => m > 0).ToArray();
+        PowerScale(_chart, can.DefaultIfEmpty().Max());
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
+        [
+            new("Möglich", Units.Power(can[i]), Light, Swatch.Line),
+            new("Städte", Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
+            new("Eigene Fabrik", Units.Power(own[i]), Blue, Swatch.Fill),
+            new("Verlust", Units.Power(loss[i]), Rose, Swatch.Fill),
+        ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? $"{Long((long)missing[i])} lang zu wenig Strom" : "Zu wenig Strom");
+
+        Heads("jetzt", "Durchschnitt", "Höchstwert");
+        void Line(string name, Color c, Swatch kind, string id, int now) => AddRow(name, c, kind, Units.Power(now), Units.Power(Mean("strom." + id)), Units.Power(Most($"strom.{id}.hoch")));
+        Line("Kraftwerke könnten liefern", Light, Swatch.Line, "moeglich", Sim.PlantsKw + Sim.SpareKw);
+        Line("Städte", Ochre, Swatch.Fill, "staedte", Sim.SuppliedKw);
+        Line("Eigene Fabrik", Blue, Swatch.Fill, "fabrik", Sim.FactoryKw);
+        Line("Verlust in Kabeln", Rose, Swatch.Fill, "verlust", Sim.LossKw);
+        Line("Noch frei", Off, Swatch.Frame, "frei", Sim.SpareKw);
+    }
+
+    void ShowResources()
+    {
+        // Was es noch nicht gibt, steht auch nicht da
+        var all = new (string id, string name, string end, Color color, long total)[]
+        {
+            ("kohle.abgebaut", "Kohle abgebaut", "Kohle abgebaut", Blue, Sim.CoalMined), ("kohle.verbrannt", "Kohle verbrannt", "Kohle verbrannt", Ochre, Sim.CoalBurned - Sim.DustBurned),
+            ("staub.verbrannt", "Kohlenstaub verbrannt", "Kohlenstaub", Violet, Sim.DustBurned), ("kohle.staedte", "Kohle an Städte", "Kohle an Städte", Rose, Sim.Cities.Sum(c => c.CoalGot)),
+        }.Where((e, i) => i < 2 || e.total > 0).ToArray();
+        var rates = all.Select(e => Rate(e.id)).ToArray();
+        for (int i = 0; i < all.Length; i++) _chart.Lines.Add(new(all[i].end, all[i].color, rates[i], Strength(i)));
+        double most = rates.SelectMany(r => r).DefaultIfEmpty().Max();
+        (_chart.Unit, _chart.UnitSize) = most * Units.KgPerPiece >= 999.5 ? ("t/s", 1000 / Units.KgPerPiece) : ("kg/s", 1 / Units.KgPerPiece);
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), all.Select((e, k) => new Chart.TipLine(e.end, Units.Rate(rates[k][i]), e.color, Swatch.Fill)).ToList(), null);
+
+        Heads(All ? ["jetzt", "Durchschnitt", "ganzes Spiel"] : ["jetzt", "Durchschnitt", InRange, "ganzes Spiel"]);
+        for (int i = 0; i < all.Length; i++)
+        {
+            double mean = _spans.Count == 0 ? 0 : (double)Sum(all[i].id) / _spans.Sum(s => s.Seconds);
+            string now = Units.Rate(rates[i].LastOrDefault()), total = Units.Mass(all[i].total);
+            if (All) AddRow(all[i].name, all[i].color, Swatch.Fill, now, Units.Rate(mean), total);
+            else AddRow(all[i].name, all[i].color, Swatch.Fill, now, Units.Rate(mean), Units.Mass(Sum(all[i].id)), total);
+        }
+    }
+
+    /// <summary>Breite der Säulen: eine runde Zeit, höchstens sechzig Säulen.</summary>
+    static readonly (int seconds, string name)[] Bins =
+    [
+        (5, "5 Sekunden"), (20, "20 Sekunden"), (60, "Minute"), (300, "5 Minuten"), (600, "10 Minuten"), (1800, "halbe Stunde"), (3600, "Stunde"), (21600, "6 Stunden"), (86400, "24 Stunden"),
+    ];
+
+    void ShowMoney()
+    {
+        var balance = Values("geld.stand");
+        _chart.Title = "Kontostand in $";
+        _chart.Areas = [new("", Ochre, balance, 0.16f)];
+        _chart.Lines = [new("", Ochre, balance, Strength(4))];
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new("Kontostand", $"{balance[i]:N0} $", Ochre, Swatch.Fill)], null);
+
+        string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen"], names = ["Gebäude", "Upgrades", "Gehilfen"];
+        long span = Log.Seconds - From;
+        var (bin, word) = Bins.FirstOrDefault(b => span <= b.seconds * 60L, Bins[^1]);
+        long first = From / bin, bins = Math.Max(0, (Log.Seconds + bin - 1) / bin - first);
+        Reset(_second, Enumerable.Range(0, (int)bins).Select(i => (Math.Max(From, (first + i) * bin), Math.Min(Log.Seconds, (first + i + 1) * bin))));
+        double[] Binned(string id) { var sum = new double[bins]; foreach (var s in _spans) sum[Math.Clamp(s.From / bin - first, 0, bins - 1)] += Log.Value(id, s); return sum; }
+        var income = Binned("geld.verdient");
+        var costs = spent.Select(Binned).ToArray();
+        // Angeklickt bleibt nur diese Art Ausgaben stehen
+        var bars = Enumerable.Range(0, (int)bins).Select(i => _picked is >= 1 and <= 3 ? Math.Max(0, costs[_picked - 1][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
+        bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
+        _second.Title = $"Je {word} in $";
+        _second.Bars = [new("Ausgaben", Rose, bars, _picked is 0 or 4 ? Faded : 1)];
+        _second.Lines = [new("Einnahmen", Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked is <= 0 ? 1 : Faded)];
+        var times = _second.Times;
+        _second.Tip = i =>
+        {
+            var lines = new List<Chart.TipLine> { new("Strom verkauft", Plus(income[i]), Blue, Swatch.Line) };
+            for (int k = 0; k < costs.Length; k++) if (costs[k][i] != 0) lines.Add(new(names[k], Minus(costs[k][i]), Rose, Swatch.Fill));
+            return (Ago(times[i].Item1, times[i].Item2), lines, null);
+        };
+
+        Heads(All ? ["ganzes Spiel"] : [InRange, "ganzes Spiel"]);
+        void Line(string name, Color c, string inRange, string total) { if (All) AddRow(name, c, Swatch.Fill, total); else AddRow(name, c, Swatch.Fill, inRange, total); }
+        Line("Strom verkauft", Blue, Plus(Sum("geld.verdient")), Plus(Sim.Earned));
+        long[] totals = [Sim.SpentOnBuildings, Sim.SpentOnUpgrades, Sim.SpentOnHelpers];
+        for (int k = 0; k < spent.Length; k++) Line(names[k], Rose, Minus(Sum(spent[k])), Minus(totals[k]));
+        long change = Sum("geld.verdient") - spent.Sum(Sum);
+        Line("Kontostand", Ochre, Plus(change), $"{Sim.Money:N0} $");
+    }
+    static string Plus(double v) => Minus(-v);
+    static string Minus(double v) => v == 0 ? "0 $" : v < 0 ? $"+{-v:N0} $" : $"−{v:N0} $";
+
+    void ShowCities()
+    {
+        var got = Sim.Cities.Select((_, i) => Values($"stadt{i + 1}.bekommt")).ToArray();
+        var need = Sim.Cities.Select((_, i) => Values($"stadt{i + 1}.braucht")).ToArray();
+        var since = Sim.Cities.Select((c, i) => Log.TotalOf($"stadt{i + 1}.verdient") > Sum($"stadt{i + 1}.verdient") ? 0 : Array.FindIndex(got[i], v => v > 0) is var f && f < 0 ? int.MaxValue : f).ToArray();
+        // Mehr als vier Farben kann niemand auseinanderhalten: Dann ist nur die angeklickte Stadt farbig
+        Color Of(int i) => Sim.Cities.Count <= CityColors.Length ? CityColors[i] : _picked == i ? Ochre : Off;
+        for (int i = 0; i < got.Length; i++) if (since[i] < got[i].Length) _chart.Lines.Add(new(Sim.Cities[i].Type.Name, Of(i), got[i], Strength(i), since[i]));
+        PowerScale(_chart, got.SelectMany(v => v).DefaultIfEmpty().Max());
+        _chart.Tip = i =>
+        {
+            var on = Enumerable.Range(0, got.Length).Where(k => since[k] <= i).ToList();
+            return (Ago(_spans[i].From, _spans[i].To), on.Select(k => new Chart.TipLine(Sim.Cities[k].Type.Name, Units.Power(got[k][i], Math.Max(got[k][i], need[k][i])), Of(k), Swatch.Fill)).ToList(), null);
+        };
+
+        Heads("bekommt", "braucht", "wächst bis", "zahlt");
+        for (int i = 0; i < Math.Min(MostRows, Sim.Cities.Count); i++)
+        {
+            var c = Sim.Cities[i];
+            var row = AddRow(c.Type.Name + (c.Connected ? "" : ", noch ohne Kabel"), c.Connected ? Of(i) : new Color(Of(i), 0.5f), Swatch.Fill,
+                Units.Power(c.SuppliedKw), Units.Power(c.DemandKw), Units.Power(c.GoalKw), $"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh):N0} $ pro min");
+            row.ShowBar(2, (float)c.Steps / c.MaxSteps);
+            row.Faint = !c.Connected;
+        }
+    }
+
+    /// <summary>Eine Zeile der Tabelle, zugleich Legende. Ein Klick hebt ihre Kurve hervor.</summary>
+    sealed partial class Row : PanelContainer
+    {
+        public const int Height = 42, NameWidth = 400, Side = 16;
+        static readonly StyleBoxFlat Plain = Box(new Color(0, 0, 0, 0)), Over = Box(new("2e3740")), Chosen = Box(new("34404b"));
+        static StyleBoxFlat Box(Color c) => new() { BgColor = c, BorderColor = new("3f4954"), BorderWidthTop = 2 };
+
+        readonly Label _name = new() { ThemeTypeVariation = UiTheme.Name, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        readonly Control _swatch = new() { CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        readonly Label[] _cells = new Label[4];
+        readonly ProgressBar _bar = new() { ShowPercentage = false, MaxValue = 1, CustomMinimumSize = new Vector2(0, 16), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        Color _color;
+        Swatch _kind;
+        bool _over;
+
+        public Row(Action click)
+        {
+            CustomMinimumSize = new Vector2(0, Height);
+            MouseEntered += () => { _over = true; Paint(); };
+            MouseExited += () => { _over = false; Paint(); };
+            GuiInput += ev => { if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) click(); };
+            var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            line.AddThemeConstantOverride("separation", 0);
+            AddChild(line);
+            var first = new HBoxContainer { CustomMinimumSize = new Vector2(NameWidth, 0), MouseFilter = MouseFilterEnum.Ignore };
+            first.AddThemeConstantOverride("separation", 12);
+            line.AddChild(first);
+            first.AddChild(new Control { CustomMinimumSize = new Vector2(4, 0), MouseFilter = MouseFilterEnum.Ignore });
+            _swatch.MouseFilter = MouseFilterEnum.Ignore;
+            _swatch.Draw += () => Chart.DrawSwatch(_swatch, Vector2.Zero, _color, _kind);
+            first.AddChild(_swatch);
+            first.AddChild(_name);
+            for (int i = 0; i < _cells.Length; i++) { line.AddChild(_cells[i] = Cell()); _cells[i].ThemeTypeVariation = UiTheme.Name; }
+            line.AddChild(new Control { CustomMinimumSize = new Vector2(Side, 0), MouseFilter = MouseFilterEnum.Ignore });
+            Paint();
+        }
+
+        /// <summary>Alle Spalten gleich breit, Zahlen rechtsbündig.</summary>
+        public static Label Cell() => new() { HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(10, 0), ClipText = true };
+
+        bool _picked;
+        public bool Picked { set { if (_picked != value) { _picked = value; Paint(); } } }
+        public bool Faint { set { var c = value ? Off : UiTheme.Text; _name.AddThemeColorOverride("font_color", c); foreach (var l in _cells) l.AddThemeColorOverride("font_color", c); } }
+        void Paint() => AddThemeStyleboxOverride("panel", _picked ? Chosen : _over ? Over : Plain);
+
+        public void Show(string name, Color color, Swatch kind, string[] cells)
+        {
+            (_name.Text, _color, _kind) = (name, color, kind);
+            for (int i = 0; i < _cells.Length; i++) { _cells[i].Visible = i < cells.Length; if (i < cells.Length) _cells[i].Text = cells[i]; }
+            _bar.Visible = false;
+            Faint = false;
+            _swatch.QueueRedraw();
+        }
+
+        /// <summary>Balken links neben der Zahl.</summary>
+        public void ShowBar(int cell, float part)
+        {
+            if (_bar.GetParent() == null)
+            {
+                _cells[cell].AddChild(_bar);
+                _bar.SetAnchorsPreset(LayoutPreset.CenterRight);
+                (_bar.OffsetLeft, _bar.OffsetRight, _bar.OffsetTop, _bar.OffsetBottom) = (0, -106, -8, 8);
+            }
+            _bar.OffsetLeft = -Math.Clamp(_cells[cell].Size.X - 20, 130, 226); // schmales Fenster, kürzerer Balken
+            _bar.Visible = true;
+            _bar.Value = part;
+        }
+    }
+}

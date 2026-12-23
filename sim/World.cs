@@ -62,7 +62,7 @@ public sealed partial class World
     const int FirstMorning = DayTicks / 20;
     /// <summary>Ticks seit dem letzten Sonnenaufgang.</summary>
     public int DayTick => (int)((Tick + FirstMorning) % DayTicks);
-    public long Money { get; internal set; } = 120;
+    public long Money { get; internal set; } = StartMoney;
     /// <summary>Alles, was je eingenommen wurde.</summary>
     public long Earned { get; private set; }
     public long CoalMined { get; internal set; }
@@ -180,13 +180,21 @@ public sealed partial class World
     public int LevelOf(Upgrade u) => _levels[(int)u];
 
     /// <summary>Preis der nächsten Stufe oder -1, wenn die höchste Stufe erreicht ist.</summary>
-    public long CostOf(Upgrade u) => LevelOf(u) >= MaxUpgradeLevel ? -1 : u switch
+    public long CostOf(Upgrade u) => LevelOf(u) >= MaxUpgradeLevel ? -1 : CostOf(u, LevelOf(u));
+    static long CostOf(Upgrade u, int level) => Scaled(u switch
     {
-        Upgrade.MinerSpeed => Scaled(Prices.MinerSpeed, Prices.UpgradeGrowth, LevelOf(u)),
-        Upgrade.BeltSpeed => Scaled(Prices.BeltSpeed, Prices.UpgradeGrowth, LevelOf(u)),
-        Upgrade.PlantPower => Scaled(Prices.PlantPower, Prices.UpgradeGrowth, LevelOf(u)),
-        _ => Scaled(Prices.CableCapacity, Prices.UpgradeGrowth, LevelOf(u)),
-    };
+        Upgrade.MinerSpeed => Prices.MinerSpeed,
+        Upgrade.BeltSpeed => Prices.BeltSpeed,
+        Upgrade.PlantPower => Prices.PlantPower,
+        _ => Prices.CableCapacity,
+    }, Prices.UpgradeGrowth, level);
+
+    const long StartMoney = 120;
+    /// <summary>Bisher ausgegeben. Aus dem Stand gerechnet, damit es auch für ältere Spielstände stimmt.</summary>
+    public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
+    public long SpentOnHelpers => CrewRules.Helpers.Take(HelperLevel).Sum(h => h.Cost);
+    /// <summary>Gebäude samt Planungen. Was der Abriss zurückgibt, ist schon abgezogen.</summary>
+    public long SpentOnBuildings => StartMoney + Earned - Money - SpentOnUpgrades - SpentOnHelpers;
 
     /// <summary>Ein Upgrade taucht erst auf, wenn es in Reichweite kommt. So bleibt der Anfang übersichtlich.</summary>
     public bool IsVisible(Upgrade u) => LevelOf(u) > 0 || Earned * 2 >= CostOf(u);
@@ -373,7 +381,9 @@ public sealed partial class World
         foreach (var m in _miners) m.Step(this);
         foreach (var m in _mills) m.Step(this);
         StepCrew();
-        if (Tick % TicksPerSecond == 0) History.Record(this);
+        if (Tick % TicksPerSecond != 0) return;
+        if (SuppliedKw < DemandKw) ShortSeconds++;
+        History.Record(this);
     }
 
     /// <summary>Verbindungen neu bestimmen und Bänder so ordnen, dass das vorderste zuerst läuft.</summary>

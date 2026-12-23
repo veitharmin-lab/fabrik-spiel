@@ -126,6 +126,7 @@ public partial class Main : Node2D
     internal ConfirmationDialog? Closing => _closing;
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
     internal Rect2 TipRect => _hud.TipRect;
+    internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
     internal void ToggleCatalog() => _hud.ToggleCatalog();
     internal Rect2 SlotRect(int slot) => _hud.SlotRect(slot);
     internal bool BarFits => _hud.BarFits;

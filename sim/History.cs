@@ -11,6 +11,7 @@ public enum Measure : byte
     Mean,  // Stand wie Leistung in kW, zusammengefasst als Durchschnitt
     Count, // Menge im Zeitraum wie geförderte Kohle, zusammengefasst als Summe
     Last,  // Stand am Ende wie Geld
+    Peak,  // Stand, zusammengefasst als Höchstwert
 }
 
 /// <summary>Beschreibung einer Kurve. Read liest bei Count den Zähler seit Spielbeginn, sonst den jetzigen Stand.</summary>
@@ -29,32 +30,39 @@ public sealed class History
 {
     /// <summary>Eine Auflösung: Abstand der Messpunkte in Sekunden und wie viele es gibt.</summary>
     public readonly record struct Level(int Seconds, int Capacity) { public int Span => Seconds * Capacity; }
-    /// <summary>5 Minuten, 1 Stunde, 10 Stunden und 100 Stunden. Jede Stufe fasst zehn Punkte der vorigen zusammen.</summary>
-    public static readonly Level[] Levels = [new(1, 300), new(10, 360), new(100, 360), new(1000, 360)];
-    const int Merge = 10;
+    /// <summary>10 Minuten und etwas mehr, 1 Stunde, 10, 100 und 1000 Stunden. Jeder Abstand ist ein Vielfaches des vorigen.</summary>
+    public static readonly Level[] Levels = [new(1, 660), new(10, 360), new(60, 600), new(600, 600), new(3600, 1000)];
 
     static readonly SeriesType[] Fixed =
     [
+        .. Power("moeglich", w => w.PlantsKw + w.SpareKw), // so viel käme mit den vorhandenen Kabeln an, wenn es jemand brauchte
+        .. Power("staedte", w => w.SuppliedKw),
+        .. Power("fabrik", w => w.FactoryKw),
+        .. Power("verlust", w => w.LossKw),
+        .. Power("frei", w => w.SpareKw),
         new("strom.erzeugt", Measure.Mean, w => w.PlantsKw),
-        new("strom.moeglich", Measure.Mean, w => w.Plants.Sum(p => (long)p.AvailableKw)),
-        new("strom.staedte", Measure.Mean, w => w.SuppliedKw),
         new("strom.bedarf", Measure.Mean, w => w.DemandKw),
-        new("strom.fabrik", Measure.Mean, w => w.FactoryKw),
         new("strom.fabrikbedarf", Measure.Mean, w => w.FactoryNeedKw),
-        new("strom.verlust", Measure.Mean, w => w.LossKw),
+        new("strom.fehlt", Measure.Count, w => w.ShortSeconds),
         new("strom.kraftwerk1", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant).Sum(p => (long)p.LoadKw)),
         new("strom.kraftwerk2", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant2).Sum(p => (long)p.LoadKw)),
-        new("kohle.minen", Measure.Count, w => w.CoalMined - w.Player.CoalByHand),
+        new("kohle.abgebaut", Measure.Count, w => w.CoalMined),
         new("kohle.hand", Measure.Count, w => w.Player.CoalByHand),
         new("kohle.verbrannt", Measure.Count, w => w.CoalBurned - w.DustBurned),
         new("kohle.gemahlen", Measure.Count, w => w.CoalMilled),
         new("staub.verbrannt", Measure.Count, w => w.DustBurned),
+        new("kohle.staedte", Measure.Count, w => w.Cities.Sum(c => c.CoalGot)),
         new("kohle.bunker", Measure.Mean, w => w.Plants.Sum(p => (long)p.Coal)),
         new("staub.bunker", Measure.Mean, w => w.Plants.Sum(p => (long)p.Dust)),
         new("geld.stand", Measure.Last, w => w.Money),
         new("geld.verdient", Measure.Count, w => w.Earned),
-        new("geld.ausgegeben", Measure.Count, w => w.Earned - w.Money), // Erstattungen beim Abriss zählen als weniger ausgegeben
+        new("geld.gebaeude", Measure.Count, w => w.SpentOnBuildings),
+        new("geld.upgrades", Measure.Count, w => w.SpentOnUpgrades),
+        new("geld.gehilfen", Measure.Count, w => w.SpentOnHelpers),
     ];
+
+    /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>
+    static SeriesType[] Power(string name, Func<World, long> read) => [new("strom." + name, Measure.Mean, read), new($"strom.{name}.hoch", Measure.Peak, read)];
 
     static IEnumerable<SeriesType> PerCity(int i) =>
     [
@@ -97,11 +105,11 @@ public sealed class History
             s.Values[0][Seconds % Levels[0].Capacity] = value;
         }
         Seconds++;
-        long done = Seconds;
-        for (int l = 1; l < Levels.Length && done % Merge == 0; l++)
+        for (int l = 1; l < Levels.Length && Seconds % Levels[l].Seconds == 0; l++)
         {
-            done /= Merge;
-            foreach (var s in _series) s.Values[l][(done - 1) % Levels[l].Capacity] = Join(s, l - 1, (done - 1) * Merge, Merge);
+            int merge = Levels[l].Seconds / Levels[l - 1].Seconds;
+            long at = Seconds / Levels[l].Seconds - 1;
+            foreach (var s in _series) s.Values[l][at % Levels[l].Capacity] = Join(s, l - 1, at * merge, merge);
         }
     }
 
@@ -112,6 +120,7 @@ public sealed class History
         if (from >= to) return 0;
         var values = s.Values[level];
         if (s.Type.Measure == Measure.Last) return values[(to - 1) % values.Length];
+        if (s.Type.Measure == Measure.Peak) { for (long i = from; i < to; i++) sum = Math.Max(sum, values[i % values.Length]); return sum; }
         for (long i = from; i < to; i++) sum += values[i % values.Length];
         return s.Type.Measure == Measure.Count ? sum : sum / (to - from);
     }
@@ -132,6 +141,36 @@ public sealed class History
         for (long i = first; i < end; i++) all[i - first] = values[i % values.Length];
         return all;
     }
+
+    // ---- Lesen für die Anzeige ----
+
+    /// <summary>Ein Messpunkt in Spielsekunden, To gehört nicht mehr dazu.</summary>
+    public readonly record struct Span(long From, long To, int Level, long Index) { public long Seconds => To - From; }
+
+    /// <summary>Feinste Auflösung, die bis zu dieser Spielsekunde zurückreicht.</summary>
+    public int LevelFor(long from)
+    {
+        for (int l = 0; l < Levels.Length; l++) if (FirstOf(l) * Levels[l].Seconds <= Math.Max(from, Since)) return l;
+        return Levels.Length - 1;
+    }
+
+    /// <summary>Lückenlos von dort bis jetzt. Was für die Auflösung noch nicht voll ist, kommt aus den feineren.</summary>
+    public List<Span> Spans(long from, int? level = null)
+    {
+        var all = new List<Span>();
+        long at = Math.Max(from, Since);
+        for (int l = level ?? LevelFor(from); l >= 0; l--)
+        {
+            int step = Levels[l].Seconds;
+            for (long i = Math.Max(at / step, FirstOf(l)); i < EndOf(l); i++) all.Add(new(Math.Max(Since, i * step), (i + 1) * step, l, i));
+            at = Math.Max(at, EndOf(l) * step);
+        }
+        return all;
+    }
+
+    /// <summary>Zählerstand einer Menge beim letzten Messen, also alles seit Spielbeginn.</summary>
+    public long TotalOf(string id) => _byId[id].Total;
+    public long Value(string id, Span s) => _byId[id].Values[s.Level][s.Index % Levels[s.Level].Capacity];
 
     // ---- Spielstand: je Kurve alle Punkte als Abstände zum vorigen, zusammen gepackt ----
 
