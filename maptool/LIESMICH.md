@@ -28,8 +28,22 @@ Der Generator bestimmt nur, wo Städte liegen und wie groß ihr Grundstück ist 
 - **Stufen** (`CityPlans.Stages`): Grenzen für Zielbedarf und Dauer. Stadt 1 ist immer gleich, ab Stadt 5 wächst das Ziel um 60 % je Stadt.
 - **Typen** (`CityTypes.Drawn`): neuer Typ = neuer Eintrag aus Werten. Braucht er eine neue Regel, kommt ein Feld in `CityType` dazu und das Verhalten in die Simulation.
 - Das Verhalten selbst (Abendspitze, Kohlelieferung, Luft, Reserve) gibt es noch nicht im Spiel.
-- `City` rechnet bisher fest mit 7 x 7 Feldern, 25 Häusern und 100 MW. Größere Grundstücke haben (Größe - 2)² Häuser. Die Leistung je Stockwerk ergibt sich aus Ziel geteilt durch Stockwerke.
 - Einheiten: kW/MW, $/MWh, 1 Stück Kohle = 1 kg. Entfernungen stehen in Feldern, Meter je Feld legt das Spiel fest.
+
+## Grundrisse
+
+    var staedte = CityLayouts.BuildAll(karte, plaene);       // staedte[i] gehört zu karte.Cities[i]
+
+Ein `CityLayout` liegt auf ganzen Feldern: `Ground` (Straße, Platz, Hof, Garten), `Lots` in Wachstumsreihenfolge mit Bauart und Variante, `Sockets` am Rand mit Richtung, `Decor`. Koordinaten zählen ab `X`, `Y`. Er entsteht nach der Karte und verändert sie nie.
+
+- `Occupies(x, y)` mit Kartenkoordinaten: dort darf der Spieler nicht bauen. Das ersetzt `MapData.InCity`, das Rechteck `CitySite` ist nur noch der Suchort. `Blocks(x, y)`: dort kann man nicht laufen, Straßen und Gärten sind frei.
+- Städte ragen über `CitySite` hinaus. Kabel liegen auf dem Nachbarfeld eines Anschlusses, immer drei Anschlüsse nebeneinander, 12 bei den ersten beiden Städten, sonst 18.
+- Ein Baufeld hat vier Ausbaustufen. Leistung je Feld und Stufe = Ziel / (`BuiltCells` * 4), große Gebäude zählen nach Fläche.
+- `Build` prüft jede Stadt mit `CityLayoutCheck`: jeder Anschluss führt ins Kabelnetz, alles bleibt erreichbar. Findet sich nichts, gibt es eine Ausnahme. Das kam bei 7.800 geprüften Städten nicht vor.
+- Neuer Stadttyp: Form in `CityShapes.cs` zeichnen und in `CityLayouts.Shapes` eintragen, oder eine vorhandene mitbenutzen.
+- Der Grundriss lässt sich aus Karte und Plan jederzeit neu berechnen. In den Spielstand gehört er trotzdem oder `CityLayouts.Version`.
+
+Prüfen: `dotnet run -c Release -- staedte 100 --biom=bergland`. Einzelne Stadt als JSON: `grundriss <ordner> <seed> <stadt> <typ>`.
 
 ## Neues Biom
 

@@ -22,7 +22,8 @@ static class MapImage
         return (H01(ix, iy, k) * (1 - u) + H01(ix + 1, iy, k) * u) * (1 - v) + (H01(ix, iy + 1, k) * (1 - u) + H01(ix + 1, iy + 1, k) * u) * v;
     }
 
-    public static void Save(MapData m, string file)
+    /// <param name="layouts">Grundrisse der Städte. Ohne Angabe einfache Rechtecke, leere Liste: keine Städte</param>
+    public static void Save(MapData m, string file, IReadOnlyList<CityLayout>? layouts = null)
     {
         var look = Looks.GetValueOrDefault(m.Biome.Id) ?? Looks["wiese"];
         int w = m.Width * PX, h = m.Height * PY;
@@ -112,7 +113,30 @@ static class MapImage
         }
 
         // Städte, dann Bäume von hinten nach vorn
-        foreach (var (cx, cy, size) in m.Cities)
+        foreach (var l in layouts ?? [])
+        {
+            for (int y = 0; y < l.Height * PY; y++) for (int x = 0; x < l.Width * PX; x++)
+                switch (l.Ground[y / PY * l.Width + x / PX])
+                {
+                    case CityGround.Street: Set(l.X * PX + x, l.Y * PY + y, 0x8d8a84); break;
+                    case CityGround.Square: Set(l.X * PX + x, l.Y * PY + y, 0xb0a894); break;
+                    case CityGround.Yard: Set(l.X * PX + x, l.Y * PY + y, 0x85888a); break;
+                    case CityGround.Garden: Set(l.X * PX + x, l.Y * PY + y, 0x6f8a55); break;
+                }
+            foreach (var b in l.Lots.OrderBy(b => b.Y))
+            {
+                int roof = b.Kind switch
+                {
+                    "werkhalle" => 0x6f7a80, "ofen" => 0x84574f, "tank" => 0xa9aaa4, "rechenhalle" => 0xc3c7c6, "kuehlung" => 0x6c8794, "buero" => 0x51606b,
+                    "villa" or "hotel" => 0xb08a5c, "kurhaus" or "rathaus" => 0x5c7a68, _ => (b.Variant % 3) switch { 0 => 0x8a5550, 1 => 0x5a636b, _ => 0x7a5a50 },
+                };
+                int bx = (l.X + b.X) * PX, by = (l.Y + b.Y) * PY;
+                for (int y = 0; y < b.H * PY; y++) for (int x = 0; x < b.W * PX; x++)
+                    if (x < b.W * PX - (b.W == 1 ? 1 : 0)) Set(bx + x, by + y, y < b.H * PY - 1 ? roof : 0x3d3a3c, y == 0 ? 1.18 : 1);
+            }
+            foreach (var s in l.Sockets) for (int y = 0; y < PY; y++) for (int x = 0; x < PX; x++) Set((l.X + s.X) * PX + x, (l.Y + s.Y) * PY + y, x is 2 && y < 2 ? 0xd9d6cc : 0x587080);
+        }
+        foreach (var (cx, cy, size) in layouts == null ? m.Cities : [])
         {
             int x0 = cx * PX, y0 = cy * PY, cw = size * PX, ch = size * PY, lots = size - 2;
             for (int y = 0; y < ch; y++) for (int x = 0; x < cw + 5; x++) if (x < cw) Set(x0 + x, y0 + y, 0x8f928f); else Shade(x0 + x, y0 + y + 2, 0.75);
@@ -127,7 +151,7 @@ static class MapImage
         for (int cy = 0; cy < m.Height; cy++) for (int cx = 0; cx < m.Width; cx++)
         {
             var t = m[cx, cy];
-            double chance = t == Terrain.Forest ? 0.72 : t == Terrain.Meadow && !m.InCity(cx, cy) && !(cx >= m.Start.X - 1 && cx < m.Start.X + 4 && cy >= m.Start.Y - 1 && cy < m.Start.Y + 4) ? look.LooseTrees : 0;
+            double chance = t == Terrain.Forest ? 0.72 : t == Terrain.Meadow && !(layouts == null ? m.InCity(cx, cy) : layouts.Any(l => l.Occupies(cx, cy))) && !(cx >= m.Start.X - 1 && cx < m.Start.X + 4 && cy >= m.Start.Y - 1 && cy < m.Start.Y + 4) ? look.LooseTrees : 0;
             if (H01(cx, cy, 10) >= chance) continue;
             int x = cx * PX + 1 + (int)(H01(cx, cy, 11) * 4), y = cy * PY + 1 + (int)(H01(cx, cy, 12) * 3), tone = (int)(Hash(cx, cy, 13) % 4);
             int col = look.Trees[tone];
