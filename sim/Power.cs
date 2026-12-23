@@ -11,6 +11,9 @@ public static class PowerRules
     public const int MinerKw = 300;             // Eigenverbrauch einer Mine, wächst mit ihrem Tempo. Die erste lässt genug für 3 MW Licht
     public const int KeepTicks = 3 * World.TicksPerSecond; // so lange reicht der Rest, den ein Kraftwerk für die Fabrik aufhebt
     public const int EnergyPerDollar = 200_000; // fester Preis: 1 MW bringt 6 $ pro Minute
+    /// <summary>Verlust je Feld Standardkabel in Millionsteln. 1000 sind bei 5 m je Feld 20 % je Kilometer.</summary>
+    public const int CableLossPpm = 1_000;
+    public const int CableFreeCells = 30; // so weit kommt Strom ohne Verlust, das erste Kabel zur Stadt ist nie länger
     public const int HouseKw = 1_000;           // ein Stockwerk
     public const int StartSteps = 3;
     public const int GrowthNeeded = 40_000;     // ein neues Stockwerk
@@ -125,6 +128,17 @@ public enum CableState : byte
     Strained, // voll, und deshalb fehlt in der Stadt Strom
 }
 
+/// <summary>Zusammenhängende Kabel mit ihrem gemeinsamen Verlust.</summary>
+public sealed class CableLine
+{
+    public int Cells { get; internal set; }
+    /// <summary>Was die Kraftwerke hineingeben und was davon unterwegs verloren geht.</summary>
+    public int InKw { get; internal set; }
+    public int LossKw { get; internal set; }
+    internal long Through; // Summe über alle Felder von dem, was hindurchläuft
+    public double LossPercent => InKw == 0 ? 0 : 100.0 * LossKw / InKw;
+}
+
 public sealed class Cable(int x, int y) : Entity(EntityKind.Cable, x, y, Dir.East)
 {
     internal readonly int[] Flow = new int[4];
@@ -132,6 +146,8 @@ public sealed class Cable(int x, int y) : Entity(EntityKind.Cable, x, y, Dir.Eas
     public CableState State { get; internal set; }
     /// <summary>Größter Strom an einer der vier Seiten.</summary>
     public int LoadKw { get; internal set; }
+    /// <summary>Alles, was über Kabel zusammenhängt.</summary>
+    public CableLine Line { get; internal set; } = new();
 
     public bool Linked(Dir d) => (Links & 1 << (int)d) != 0;
     /// <summary>Strom über diese Seite in kW. Positiv fließt hinaus, negativ herein.</summary>
@@ -356,7 +372,75 @@ public sealed partial class World
             foreach (var e in _net[queue.Dequeue()])
                 if (!reach[e.To] && e.Back.Cap > 0) { reach[e.To] = true; queue.Enqueue(e.To); }
         for (int i = 0; i < _plants.Count; i++) _plants[i].ReachesCity = reach[n + i];
+        FindLines();
         _gridDirty = true;
+    }
+
+    readonly List<CableLine> _lines = new();
+
+    void FindLines()
+    {
+        _lines.Clear();
+        int n = _cables.Count;
+        foreach (var c in _cables) c.Line = null!;
+        var queue = new Queue<int>();
+        for (int i = 0; i < n; i++)
+        {
+            if (_cables[i].Line != null) continue;
+            var line = new CableLine();
+            _lines.Add(line);
+            _cables[i].Line = line; queue.Enqueue(i);
+            while (queue.Count > 0)
+            {
+                line.Cells++;
+                foreach (var e in _net[queue.Dequeue()])
+                    if (e.To < n && _cables[e.To].Line == null) { _cables[e.To].Line = line; queue.Enqueue(e.To); }
+            }
+        }
+    }
+
+    /// <summary>Verlust je Feld in Millionsteln. Dickere Kabel verlieren etwas weniger.</summary>
+    public int CableLossPpmAt(int level) => PowerRules.CableLossPpm * 10 / (10 + level);
+    public int CableLossPpm => CableLossPpmAt(LevelOf(Upgrade.CableCapacity));
+    /// <summary>So viel geht gerade in allen Kabeln verloren.</summary>
+    public int LossKw { get; private set; }
+
+    /// <summary>Verlust aller Kabel beim jetzigen Fluss. Jedes Feld hinter der freien Strecke kostet einen festen Anteil von dem, was hindurchläuft.</summary>
+    int CountLoss()
+    {
+        foreach (var l in _lines) { l.InKw = 0; l.LossKw = 0; }
+        int n = _cables.Count, ppm = CableLossPpm;
+        long all = 0;
+        foreach (var line in _lines) line.Through = 0;
+        for (int i = 0; i < n; i++)
+        {
+            long through = 0;
+            foreach (var e in _net[i])
+            {
+                if (e.Flow > 0) through += e.Flow;
+                else if (e.To >= n) _cables[i].Line.InKw -= e.Flow; // kommt aus einem Kraftwerk
+            }
+            _cables[i].Line.Through += through;
+        }
+        // Was hindurchläuft, geteilt durch den Zufluss, ist der mittlere Weg. Nur was über die freie Strecke hinausgeht, kostet
+        foreach (var line in _lines) { line.LossKw = (int)((Math.Max(0, line.Through - (long)line.InKw * PowerRules.CableFreeCells) * ppm + 999_999) / 1_000_000); all += line.LossKw; }
+        return (int)all;
+    }
+
+    /// <summary>
+    /// Bringt der Stadt so viel wie möglich vom Gewünschten. Die Kraftwerke müssen den Verlust der Kabel zusätzlich liefern,
+    /// deshalb wird so lange etwas draufgelegt, bis genug ankommt oder nichts mehr geht. Zählt alles der Stadt an, auch was auf dem Weg zu Masten verloren geht.
+    /// </summary>
+    int Deliver(int wanted, bool[] seen, out bool bottleneck)
+    {
+        int send = wanted;
+        for (int round = 0; ; round++)
+        {
+            int sent = Supply(send, seen, out bottleneck);
+            int loss = CountLoss(), arrived = Math.Max(0, sent - loss);
+            if (arrived >= wanted || sent < send || round == 6) return Math.Min(arrived, wanted);
+            send = arrived == 0 ? wanted + loss + 1 : (int)Math.Min((long)wanted * sent / arrived + 2, int.MaxValue / 8); // der Verlust wächst mit dem Strom
+        }
     }
 
     PlantLimit LimitOf(Plant p, bool wired, bool bottleneck)
@@ -398,15 +482,15 @@ public sealed partial class World
         int n = _cables.Count;
         var seen = new bool[_net.Length];
         // Was käme mit mehr Bedarf noch durch die Kabel? Davon zählt nur, was gut gefüllte Kraftwerke übrig haben.
-        int most = Supply(City.DemandKw + City.UsefulReserveKw, seen, out _);
-        int supplied = Supply(City.DemandKw, seen, out bool bottleneck);
+        int most = Deliver(City.DemandKw + City.UsefulReserveKw, seen, out _);
+        int supplied = Deliver(City.DemandKw, seen, out bool bottleneck);
         int free = 0;
         foreach (var p in _plants) if (p.ReachesCity && p.Stocked) free += p.AvailableKw - p.LoadKw;
         SpareKw = free;
         City.ReserveKw = Math.Max(0, Math.Min(most - City.DemandKw, free));
-        if (supplied % PowerRules.HouseKw is > 0 and var rest) supplied = Supply(supplied - rest, seen, out _);
+        if (supplied % PowerRules.HouseKw is > 0 and var rest) supplied = Deliver(supplied - rest, seen, out _);
         // Bremst ein Kabel, wird die Menge, die durchpasst, noch einmal gerecht auf alle verteilt
-        if (bottleneck) supplied = Supply(supplied, seen, out _);
+        if (bottleneck) supplied = Deliver(supplied, seen, out _);
         City.SuppliedKw = supplied;
         City.UpdateLights();
         int factory = n + _plants.Count + 1;
@@ -416,6 +500,7 @@ public sealed partial class World
             _poleNets[i].Live = false;
         }
         PowerFactory();
+        LossKw = PlantsKw - FactoryKw - supplied;
 
         for (int i = 0; i < _plants.Count; i++) _plants[i].Limit = LimitOf(_plants[i], _net[n + i].Count > 0, bottleneck);
 

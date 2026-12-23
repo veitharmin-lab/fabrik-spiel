@@ -113,7 +113,7 @@ static class PoleTests
                 Steps(w, 2);
                 int load = w.Plants.Sum(p => p.LoadKw);
                 served += w.FactoryKw;
-                if (load != w.City.SuppliedKw + w.FactoryKw || w.FactoryKw > w.FactoryNeedKw || w.Plants.Any(p => p.LoadKw > p.AvailableKw || p.LoadKw < 0) || w.Cables.Any(c => c.LoadKw > w.CableMaxKw)) wrong++;
+                if (load != w.City.SuppliedKw + w.FactoryKw + w.LossKw || w.LossKw < 0 || w.FactoryKw > w.FactoryNeedKw || w.Plants.Any(p => p.LoadKw > p.AvailableKw || p.LoadKw < 0) || w.Cables.Any(c => c.LoadKw > w.CableMaxKw)) wrong++;
                 if (w.Miners.Any(m => m.Power > 100 || m.Feeder == null && m.Power > 0)) wrong++;
             }
             Check("In 150 zufälligen Fabriken geht die Strombilanz auf", wrong == 0 && served > 0, $"{wrong} falsch");

@@ -15,9 +15,15 @@ public partial class WorldView
     /// An der Grenze: rötlich, straff gespannt, und es zittert.
     /// Jede Seite zeigt ihren eigenen Strom: Wo Leitungen zusammenlaufen, kommen dünne an und eine dicke geht weg.
     /// </summary>
+    const double FlickerFrom = 5; // Prozent Verlust
+
     void DrawCable(int x, int y, Cable? c, float alpha)
     {
         float old = _alpha; _alpha = alpha;
+        // Viel Verlust sieht man: Die ganze Leitung flimmert leicht
+        float glow = c is { State: CableState.Flowing or CableState.Strained } && c.Line.LossPercent >= FlickerFrom && !Main.Paused
+            ? 1 + 0.16f * Mathf.Min(1, (float)c.Line.LossPercent / 25) * Mathf.Sin(_time * 31 + (x + y) * 1.7f) * Mathf.Sin(_time * 7.3f + x * 0.6f) : 1;
+        var light = new Color(glow, glow, glow);
         var o = new Vector2(x * TileW, y * TileH);
         Pic(Atlas.CableFootShadow, o);
         Pic(Atlas.CableFoot, o);
@@ -31,7 +37,7 @@ public partial class WorldView
             int s = StrengthOf(c, flow);
             Pic(Atlas.CableShadow[s][d], o);
             // Alle Kabel nutzen dieselbe Bildnummer, dann läuft das Muster nahtlos über die Felder
-            Pic(Atlas.Cable[s][d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], s == Strained ? o + shake : o);
+            Pic(Atlas.Cable[s][d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], s == Strained ? o + shake : o, light);
         }
         if (links >= 3) // Abzweigklemme hält die Leitungen zusammen
         {

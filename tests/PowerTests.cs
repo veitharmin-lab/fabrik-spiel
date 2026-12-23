@@ -19,6 +19,23 @@ static partial class PowerTests
 
     public static void Run(Action<string, bool, string> check)
     {
+        {   // Kabelverluste: kurz nichts, lang spürbar, dickere Kabel helfen, nichts verschwindet
+            (int loss, int city, bool balanced) Line(int cells, int level)
+            {
+                var w = new World(260, 40, 7) { Money = 10_000_000 };
+                w.City.SetSteps(10);
+                for (int i = 0; i < level; i++) { w.Credit(1_000_000); w.TryBuy(Upgrade.CableCapacity); }
+                int y = w.City.Y + 3, x0 = w.City.X - cells;
+                w.TryPlace(EntityKind.Plant, x0 - 3, y - 1, Dir.East); w.TryPlace(EntityKind.Plant, x0 + 1, y - 3, Dir.South);
+                for (int x = x0; x < w.City.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+                for (int t = 0; t < 40; t++) { foreach (var p in w.Plants) p.Coal = 20; w.Step(); }
+                return (w.LossKw, w.City.SuppliedKw, w.Plants.Sum(p => p.LoadKw) >= w.City.SuppliedKw + w.LossKw);
+            }
+            var (near, far, thick) = (Line(28, 0), Line(150, 0), Line(150, 5));
+            check("Kurze Kabel verlieren nichts", near == (0, 10_000, true), $"{near}");
+            check("Lange Kabel verlieren Strom, die Kraftwerke gleichen es aus", far.city == 10_000 && far.loss is > 1_200 and < 1_600 && far.balanced, $"{far}");
+            check("Dickere Kabel verlieren weniger", thick.city == 10_000 && thick.loss < far.loss * 3 / 4, $"{thick}");
+        }
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
 
         {   // Strom fließt, bringt Geld, und jede Kohle wird abgerechnet

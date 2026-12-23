@@ -143,6 +143,7 @@ public partial class Hud : CanvasLayer
             // Wohin der Strom geht: Kraftwerke = eigene Fabrik + Stadt
             + (sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"\nKraftwerke liefern {Units.Power(sim.PlantsKw)}" : "")
             + (sim.FactoryNeedKw > 0 ? $"\nEigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : "")
+            + (sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"\nVerlust in Kabeln: {Units.Power(sim.LossKw)}" : "") // erst ab 5 %, vorher ist er unwichtig
             + (sim.EnergySold > 0 ? $"\nStadt: {Units.Power(sim.City.SuppliedKw, sim.City.DemandKw)}" : "")
             + (sim.EnergySold > 0 && sim.SpareKw >= PowerRules.HouseKw ? $"\nNoch frei: {Units.Power(sim.SpareKw)}" : "")
             + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
@@ -239,7 +240,7 @@ public partial class Hud : CanvasLayer
             Plant p => $"{Units.Power(p.LoadKw, sim.MaxKwOf(p))}{Reason(p.LimitNow)}{(p.FactoryKw > 0 ? $"\ndavon {Units.Power(p.FactoryKw)} für die eigene Fabrik" : "")}"
                 + $"\n{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))} {(p.Fuel == ItemType.Dust ? "Kohlenstaub" : "Kohle")}\nBunker: {Units.Filled(p.Coal, p.Spec.Capacity)} Kohle"
                 + (p.Spec.DustPercent > 0 ? $"\n{Units.Filled(p.Dust, p.Spec.Capacity)} Kohlenstaub" : ""),
-            Cable c => Units.Power(c.LoadKw, sim.CableMaxKw),
+            Cable c => $"{Units.Power(c.LoadKw, sim.CableMaxKw)}\nLeitung {Units.Length(c.Line.Cells)}" + (c.Line.LossKw > 0 ? $", Verlust {Units.Power(c.Line.LossKw)} ({c.Line.LossPercent:0.#} %)" : ""),
             City t => CityTip(t),
             _ => "",
         };

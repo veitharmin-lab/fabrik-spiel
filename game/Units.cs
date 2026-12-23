@@ -20,6 +20,8 @@ public static class Units
     public static string Filled(double pieces, double of) => Write(pieces * KgPerPiece, of * KgPerPiece, Masses, "", 2, true);
     public static string Rate(double perSecond) => Write(perSecond * KgPerPiece, null, Masses, "/s", 2);
     public static string Rate(double perSecond, double of) => Write(perSecond * KgPerPiece, of * KgPerPiece, Masses, "/s", 2);
+    /// <summary>Verlust in Millionsteln je Feld als Prozent je Kilometer.</summary>
+    public static string LossPerKm(int ppm) => $"{ppm / 10_000.0 * 1000 / MetersPerCell:0.#} % je km";
     public static string Length(double cells) => Write(cells * MetersPerCell, null, Meters, "", 1);
 
     /// <summary>Die Einheit steht einmal am Ende und richtet sich nach dem größeren Wert.</summary>

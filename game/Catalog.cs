@@ -29,7 +29,7 @@ public static class Catalog
         EntityKind.Plant => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle") },
         EntityKind.Plant2 => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle"), ("oder", $"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub") },
         EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },
-        EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)) },
+        EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
         EntityKind.Pole => new() { ("reicht", $"{Units.Length(PoleRules.Reach)} im Umkreis"), ("bis zum nächsten", Units.Length(PoleRules.Link)) },
         _ => new(),
     };

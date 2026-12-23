@@ -114,9 +114,9 @@ public partial class Hud
             {
                 Upgrade.MinerSpeed or Upgrade.BeltSpeed => $"{100 + 25 * l} %",
                 Upgrade.PlantPower => $"{100 + 25 * l} %",
-                _ => Units.Power(sim.CableMaxKwAt(l)),
+                _ => $"{Units.Power(sim.CableMaxKwAt(l))}, {Units.LossPerKm(sim.CableLossPpmAt(l))} Verlust",
             };
-            _upgrades[i].Show(Why(cost, cost < 0 ? At(level) : $"{At(level)} auf {At(level + 1)}"), level, cost, sim.CanAfford(cost));
+            _upgrades[i].Show(Why(cost, cost < 0 ? At(level) : u == Upgrade.CableCapacity ? $"{Units.Power(sim.CableMaxKwAt(level))} auf {Units.Power(sim.CableMaxKwAt(level + 1))}, Verlust {Units.LossPerKm(sim.CableLossPpmAt(level))} auf {Units.LossPerKm(sim.CableLossPpmAt(level + 1))}" : $"{At(level)} auf {At(level + 1)}"), level, cost, sim.CanAfford(cost));
         }
         var next = sim.NextHelper;
         _helper.Visible = sim.HelperVisible;

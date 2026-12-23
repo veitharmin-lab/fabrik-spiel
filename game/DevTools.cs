@@ -52,6 +52,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--ui=")) Settings.SetUiScale(int.Parse(a["--ui=".Length..]));
             if (a == "--poles") BuildPoles();
             if (a == "--mills") BuildMills();
+            if (a == "--loss") BuildLongLine();
             if (a.StartsWith("--catalog=")) { Main.ToggleCatalog(); await Frames(3); await Click(FindExact(Catalog.Groups[int.Parse(a["--catalog=".Length..])]).GetGlobalRect().GetCenter()); Move(new Vector2(1500, 60)); }
             if (a.StartsWith("--mined=")) { Sim.SecondStageSeen = true; Sim.CoalMined = long.Parse(a["--mined=".Length..]); }
             if (a == "--close-problem") Main.ShowCloseProblem();
@@ -763,6 +764,19 @@ public partial class DevTools : Node
         Sim.TryPlace(EntityKind.Pole, hx - 2, hy + 14, Dir.East); // allein, tot
         foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
         for (int i = 0; i < 60; i++) Sim.Step();
+    }
+
+    /// <summary>Eine lange Leitung in Schleifen, für Verlust und Flimmern.</summary>
+    void BuildLongLine()
+    {
+        Sim.Money = 100_000; Sim.City.SetSteps(12);
+        int y = Sim.City.Y + 2, right = Sim.City.X - 1, left = 6;
+        void Line(int x0, int x1, int row) { for (int x = Math.Min(x0, x1); x <= Math.Max(x0, x1); x++) Sim.TryPlace(EntityKind.Cable, x, row, Dir.East); }
+        Line(left, right, y);
+        for (int i = 1; i <= 4; i++) { int row = y + i * 2; Line(left, right - 1, row); Sim.TryPlace(EntityKind.Cable, i % 2 == 1 ? left : right - 1, row - 1, Dir.South); }
+        Sim.TryPlace(EntityKind.Plant, right - 1, y + 7, Dir.West); Sim.TryPlace(EntityKind.Plant, right - 4, y + 9, Dir.North);
+        foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
+        for (int i = 0; i < 20; i++) Sim.Step();
     }
 
     /// <summary>Mühle und Kraftwerk 2 in allen vier Richtungen, zwei mit Staub und zwei mit Kohle.</summary>
