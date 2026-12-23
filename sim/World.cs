@@ -99,6 +99,7 @@ public sealed partial class World
             _land = map.Cells; BiomeId = map.Biome.Id; _sites = map.Cities.ToArray();
             for (int i = 0; i < _coal.Length; i++) _coal[i] = _land[i] == Terrain.Coal;
             _cities.AddRange(cities ?? NewCities(map));
+            NameCities(_cities);
             foreach (var c in _cities) Settle(c);
             Player.X = Player.PrevX = StartX + 1.5;
             Player.Y = Player.PrevY = StartY + 1.5;
@@ -115,6 +116,7 @@ public sealed partial class World
 
         // Erst nach der Kohle setzen, damit die Karte gleich bleibt
         _cities.AddRange(cities ?? [City.Square(width * 3 / 4 - 2, height / 2 - City.Cells / 2)]);
+        NameCities(_cities);
         foreach (var c in _cities) Settle(c);
         History = new History(this);
     }

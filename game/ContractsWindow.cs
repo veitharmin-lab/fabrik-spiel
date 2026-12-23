@@ -283,7 +283,7 @@ public partial class ContractsWindow : Control
         if (first)
         {
             _picture.Show(Sim, city);
-            _cityName.Text = city.Type.Name;
+            _cityName.Text = city.Name;
             _cityWish.Text = city.Type.Wish;
         }
         else ShowList();
@@ -358,7 +358,7 @@ public partial class ContractsWindow : Control
         {
             if (_picked != picked) { _picked = picked; Paint(); }
             _icon.Show(w, c);
-            _name.Text = c.Type.Name;
+            _name.Text = c.Name;
             bool failing = c.Contract is { Failing: true };
             _info.Text = failing ? WhyShort(w, c) : c.Contract != null ? c.Offer != null ? "Vertrag läuft, bietet mehr an" : "Vertrag läuft" : c.Offer != null ? "Neues Angebot" : !c.Connected ? "Noch ohne Kabel" : "Normaler Verkauf";
             _info.AddThemeColorOverride("font_color", failing ? Warning : UiTheme.Muted);
@@ -440,7 +440,7 @@ public partial class ContractsWindow : Control
 
         public void Show(World w, City c, bool first, bool sure)
         {
-            _title.Text = $"Vertrag: {c.Type.Name}";
+            _title.Text = $"Vertrag: {c.Name}";
             _trust.Value = c.Trust;
             if (c.Contract is { } v) ShowRunning(w, c, v, sure); else if (c.Offer is { } o) ShowOffer(w, c, o, first);
         }

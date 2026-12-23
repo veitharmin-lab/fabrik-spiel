@@ -35,8 +35,11 @@ public partial class Overview : PanelContainer
     readonly Button[] _tabs = new Button[Pages.Length], _times = new Button[Ranges.Length];
     Chart _chart = null!, _second = null!;
     readonly Label[] _heads = new Label[4];
-    Row[] _rows = null!;
-    const int MostRows = 6;
+    readonly List<Row> _rows = [];
+    VBoxContainer _rowBox = null!;
+    ScrollContainer _scroll = null!;
+    Control _headEnd = null!; // hält die Überschriften über den Zahlen, auch neben dem Rollbalken
+    const int MostRows = 6; // mehr passt nicht unter die Graphen, dann wird gerollt
 
     public override void _Ready()
     {
@@ -78,14 +81,12 @@ public partial class Overview : PanelContainer
         head.AddThemeConstantOverride("separation", 0);
         head.AddChild(new Control { CustomMinimumSize = new Vector2(Row.NameWidth, 0) });
         for (int i = 0; i < _heads.Length; i++) head.AddChild(_heads[i] = Row.Cell());
-        head.AddChild(new Control { CustomMinimumSize = new Vector2(Row.Side, 0) });
+        head.AddChild(_headEnd = new Control());
         table.AddChild(head);
-        _rows = new Row[MostRows];
-        for (int i = 0; i < _rows.Length; i++)
-        {
-            int mine = i;
-            table.AddChild(_rows[i] = new Row(() => { _picked = _picked == mine ? -1 : mine; Refresh(); }));
-        }
+        _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        table.AddChild(_scroll);
+        _scroll.AddChild(_rowBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _rowBox.AddThemeConstantOverride("separation", 0);
         Visible = false;
     }
 
@@ -125,7 +126,9 @@ public partial class Overview : PanelContainer
             case Page.Money: ShowMoney(); break;
             case Page.Cities: ShowCities(); break;
         }
-        for (int i = 0; i < _rows.Length; i++) { _rows[i].Visible = i < _used; _rows[i].Picked = i == _picked; }
+        for (int i = 0; i < _rows.Count; i++) { _rows[i].Visible = i < _used; _rows[i].Picked = i == _picked; }
+        _scroll.CustomMinimumSize = new Vector2(0, Math.Min(_used, MostRows) * Row.Height);
+        _headEnd.CustomMinimumSize = new Vector2(Row.Side + (_used > MostRows ? _scroll.GetVScrollBar().GetCombinedMinimumSize().X : 0), 0);
         _chart.Update();
         if (_second.Visible) _second.Update();
     }
@@ -151,7 +154,7 @@ public partial class Overview : PanelContainer
         long span = end - start;
         long step = new long[] { 5, 10, 20, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18000, 36000, 72000, 180000, 360000 }.FirstOrDefault(s => span / s < most, 720000);
         var all = new List<(long, string)>();
-        long near = span / 9; // so nah am Rand ist kein Platz mehr
+        long near = Math.Max(1, span / 9); // so nah am Rand ist kein Platz mehr
         if (All)
         {
             all.Add((start, start == 0 ? "Start" : "ab hier aufgezeichnet"));
@@ -216,7 +219,17 @@ public partial class Overview : PanelContainer
 
     int _used;
     void Heads(params string[] names) { for (int i = 0; i < _heads.Length; i++) { _heads[i].Visible = i < names.Length; if (i < names.Length) _heads[i].Text = names[i]; } }
-    Row AddRow(string name, Color color, Swatch kind, params string[] cells) { var r = _rows[_used++]; r.Show(name, color, kind, cells); return r; }
+    Row AddRow(string name, Color color, Swatch kind, params string[] cells)
+    {
+        int mine = _used++;
+        if (mine == _rows.Count)
+        {
+            var added = new Row(() => { _picked = _picked == mine ? -1 : mine; Refresh(); });
+            _rows.Add(added); _rowBox.AddChild(added);
+        }
+        _rows[mine].Show(name, color, kind, cells);
+        return _rows[mine];
+    }
 
     // ---- Reiter ----
 
@@ -325,21 +338,22 @@ public partial class Overview : PanelContainer
         var got = Sim.Cities.Select((_, i) => Values($"stadt{i + 1}.bekommt")).ToArray();
         var need = Sim.Cities.Select((_, i) => Values($"stadt{i + 1}.braucht")).ToArray();
         var since = Sim.Cities.Select((c, i) => Log.TotalOf($"stadt{i + 1}.verdient") > Sum($"stadt{i + 1}.verdient") ? 0 : Array.FindIndex(got[i], v => v > 0) is var f && f < 0 ? int.MaxValue : f).ToArray();
-        // Mehr als vier Farben kann niemand auseinanderhalten: Dann ist nur die angeklickte Stadt farbig
-        Color Of(int i) => Sim.Cities.Count <= CityColors.Length ? CityColors[i] : _picked == i ? Ochre : Off;
-        for (int i = 0; i < got.Length; i++) if (since[i] < got[i].Length) _chart.Lines.Add(new(Sim.Cities[i].Type.Name, Of(i), got[i], Strength(i), since[i]));
+        // Mehr als vier Farben kann niemand auseinanderhalten: Alle weiteren Städte sind grau, die angeklickte wird hell und bekommt ihren Namen
+        Color Of(int i) => i < CityColors.Length ? CityColors[i] : _picked == i ? Light : Off;
+        string EndName(int i) => i < CityColors.Length || _picked == i ? Sim.Cities[i].Name : "";
+        for (int i = 0; i < got.Length; i++) if (since[i] < got[i].Length) _chart.Lines.Add(new(EndName(i), Of(i), got[i], Strength(i), since[i]));
         PowerScale(_chart, got.SelectMany(v => v).DefaultIfEmpty().Max());
         _chart.Tip = i =>
         {
             var on = Enumerable.Range(0, got.Length).Where(k => since[k] <= i).ToList();
-            return (Ago(_spans[i].From, _spans[i].To), on.Select(k => new Chart.TipLine(Sim.Cities[k].Type.Name, Units.Power(got[k][i], Math.Max(got[k][i], need[k][i])), Of(k), Swatch.Fill)).ToList(), null);
+            return (Ago(_spans[i].From, _spans[i].To), on.Select(k => new Chart.TipLine(Sim.Cities[k].Name, Units.Power(got[k][i], Math.Max(got[k][i], need[k][i])), Of(k), Swatch.Fill)).ToList(), null);
         };
 
         Heads("bekommt", "braucht", "wächst bis", "zahlt");
-        for (int i = 0; i < Math.Min(MostRows, Sim.Cities.Count); i++)
+        for (int i = 0; i < Sim.Cities.Count; i++)
         {
             var c = Sim.Cities[i];
-            var row = AddRow(c.Type.Name + (c.Connected ? "" : ", noch ohne Kabel"), c.Connected ? Of(i) : new Color(Of(i), 0.5f), Swatch.Fill,
+            var row = AddRow(c.Name + (c.Connected ? "" : ", noch ohne Kabel"), c.Connected ? Of(i) : new Color(Of(i), 0.5f), Swatch.Fill,
                 Units.Power(c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0)), Units.Power(c.DemandKw + (c.Contract?.Kw ?? 0)), Units.Power(c.GoalKw + (c.Contract?.Kw ?? 0)),
                 $"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh) + (c.Contract is { } v ? World.IncomeAt(v.SuppliedKw, v.Price) : 0):N0} $ pro min");
             row.ShowBar(2, (float)c.Steps / c.MaxSteps);

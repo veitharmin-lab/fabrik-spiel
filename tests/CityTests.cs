@@ -58,6 +58,21 @@ static class CityTests
             for (int i = 0; i < 1200; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; foreach (var c in w.Cities) c.SetSteps(10); w.Step(); }
             Check("Jede Stadt zahlt ihren eigenen Preis", w.Money - money is >= 179 and <= 181 && w.IncomePerMinute is >= 179 and <= 181, $"{w.Money - money} $ in einer Minute, Anzeige {w.IncomePerMinute}");
         }
+        foreach (var biome in Biomes.All)
+            foreach (var difficulty in Enum.GetValues<Difficulty>())
+            {
+                // Eine ganze Region, wie sie ein neues Spiel erzeugt
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var w = World.NewRegion(77, biome, difficulty);
+                long made = clock.ElapsedMilliseconds; clock.Restart();
+                string json = SaveGame.Write(w);
+                var again = SaveGame.Read(json);
+                long saved = clock.ElapsedMilliseconds;
+                string where = $"({biome.Name}, {difficulty})";
+                Check($"Region mit 8 bis 12 Städten {where}", w.Cities.Count is >= 8 and <= 12 && w.Cities.Select(c => c.Name).Distinct().Count() == w.Cities.Count, $"{w.Cities.Count} Städte, {w.Width} Felder, erzeugt in {made} ms");
+                Check($"Speichern behält Karte, Namen und Schwierigkeit {where}", SaveGame.Write(again) == json && again.Difficulty == difficulty && again.Cities.Select(c => c.Name).SequenceEqual(w.Cities.Select(c => c.Name)), $"{json.Length / 1024} KB, {saved} ms");
+                Check($"Gleiche Angaben, gleiche Region {where}", SaveGame.Write(World.NewRegion(77, biome, difficulty)) == json);
+            }
         {
             // Ein Kraftwerk zwischen zwei Städten: Bei Mangel kommt die frühere zuerst
             var w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100));

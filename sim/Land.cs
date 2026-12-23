@@ -11,10 +11,29 @@ public sealed partial class World
     /// <summary>Neue Welt auf einer fertigen Karte.</summary>
     public World(MapData map) : this(map.Width, map.Height, map.Seed, map, null) { }
 
+    /// <summary>Eine neue Region mit 8 bis 12 Städten. Dieselben drei Angaben ergeben immer dieselbe Welt.</summary>
+    public static World NewRegion(int seed, Biome? biome, Difficulty difficulty) =>
+        new(MapGenerator.Generate(seed, biome, MapSettings.Region(seed, difficulty))) { Difficulty = difficulty };
+
+    /// <summary>Wie die Region beim Start eingestellt war. Karten von vor Version 0.8 gelten als mittel.</summary>
+    public Difficulty Difficulty { get; private init; } = Difficulty.Normal;
+
     static List<City> NewCities(MapData map)
     {
         var plans = CityPlans.Roll(map.Seed, map.Cities.Count);
-        return CityLayouts.BuildAll(map, plans).Select((l, i) => new City(l, plans[i])).ToList();
+        var layouts = CityLayouts.BuildAll(map, plans);
+        CityLayouts.TidyRoads(map, layouts);
+        return layouts.Select((l, i) => new City(l, plans[i])).ToList();
+    }
+
+    /// <summary>Städte derselben Art bekommen eine Nummer, sonst weiß man in Listen nicht, welche gemeint ist.</summary>
+    static void NameCities(List<City> cities)
+    {
+        for (int i = 0; i < cities.Count; i++)
+        {
+            int before = cities.Take(i).Count(c => c.Type == cities[i].Type);
+            cities[i].Name = before == 0 ? cities[i].Type.Name : $"{cities[i].Type.Name} {before + 1}";
+        }
     }
 
     void Settle(City c)
@@ -64,13 +83,13 @@ public sealed partial class World
     }
 
     internal SaveGame.LandData? SaveLand() => _land == null ? null
-        : new(BiomeId, Pack(_land), StartX, StartY, _sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version);
+        : new(BiomeId, Pack(_land), StartX, StartY, _sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version, Difficulty);
 
     internal static World FromLand(int width, int height, int seed, SaveGame.LandData d, List<City>? cities)
     {
         var map = new MapData(width, height, seed, Biomes.Find(d.Biome) ?? Biomes.Meadow) { Start = (d.StartX, d.StartY) };
         Unpack(d.Cells, map.Cells);
         foreach (var s in d.Cities) map.Cities.Add(new CitySite(s[0], s[1], s[2]));
-        return new World(width, height, seed, map, cities);
+        return new World(width, height, seed, map, cities) { Difficulty = d.Difficulty };
     }
 }

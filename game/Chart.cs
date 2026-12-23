@@ -228,7 +228,7 @@ public partial class Chart : Control
         double sum = 0;
         foreach (var a in Areas) { if (a.Values[^1] > 0) ends.Add((y(sum + a.Values[^1] / 2), a)); sum += a.Values[^1]; }
         foreach (var l in Lines) if (l.From < l.Values.Length) ends.Add((y(l.Values[^1]), l));
-        ends = ends.OrderBy(e => e.y).ToList();
+        ends = ends.Where(e => e.c.Name != "").OrderBy(e => e.y).ToList();
         const float room = 24;
         for (int round = 0; round < 60; round++)
             for (int i = 1; i < ends.Count; i++)

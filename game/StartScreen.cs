@@ -12,6 +12,7 @@ public partial class StartScreen : CanvasLayer
     VBoxContainer _choice = null!;
     Label _wait = null!;
     LineEdit _word = null!;
+    Difficulty _difficulty = Difficulty.Normal;
 
     public override void _Ready()
     {
@@ -37,11 +38,25 @@ public partial class StartScreen : CanvasLayer
         Choice("Zufällig", "Die Karte entscheidet.", null);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 14);
-        row.AddChild(new Label { Text = "Kartenwort" });
+        row.AddChild(new Label { Text = "Kartenwort", CustomMinimumSize = new Vector2(124, 0) });
         _word = new LineEdit { PlaceholderText = "leer = jedes Mal eine andere", MaxLength = 40, CustomMinimumSize = new Vector2(330, 44) };
         row.AddChild(_word);
         _choice.AddChild(row);
-        _choice.AddChild(new Label { Text = "Dasselbe Wort ergibt immer dieselbe Karte, auch bei deinen Freunden." });
+        var level = new HBoxContainer();
+        level.AddThemeConstantOverride("separation", 8);
+        level.AddChild(new Label { Text = "Schwierigkeit", CustomMinimumSize = new Vector2(130, 0) });
+        var group = new ButtonGroup();
+        foreach (var (difficulty, name) in new[] { (Difficulty.Easy, "Leicht"), (Difficulty.Normal, "Mittel"), (Difficulty.Hard, "Schwer") })
+        {
+            var b = Hud.MakeButton(new Vector2(140, 44));
+            b.ThemeTypeVariation = UiTheme.ToolButton;
+            (b.Text, b.ToggleMode, b.ButtonGroup, b.ButtonPressed) = (name, true, group, difficulty == _difficulty);
+            b.Pressed += () => _difficulty = difficulty;
+            level.AddChild(b);
+        }
+        level.AddChild(new Label { Text = "Schwerer heißt meist mehr Städte." });
+        _choice.AddChild(level);
+        _choice.AddChild(new Label { Text = "Eine Karte hat 8 bis 12 Städte. Gleiches Wort, gleiche Landschaft und gleiche Schwierigkeit\nergeben immer dieselbe Karte, auch bei deinen Freunden." });
     }
 
     void Choice(string name, string text, Biome? biome)
@@ -61,7 +76,7 @@ public partial class StartScreen : CanvasLayer
         int seed = _word.Text.Trim() == "" ? Random.Shared.Next(1, int.MaxValue) : MapGenerator.SeedFromText(_word.Text);
         _choice.Visible = false; _wait.Visible = true;
         World world;
-        try { world = await Task.Run(() => new World(MapGenerator.Generate(seed, biome))); } // nebenher, damit das Fenster nicht einfriert
+        try { world = await Task.Run(() => World.NewRegion(seed, biome, _difficulty)); } // nebenher, damit das Fenster nicht einfriert
         catch (Exception e)
         {
             GD.PrintErr(e.ToString());

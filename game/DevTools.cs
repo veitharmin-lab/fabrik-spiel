@@ -276,11 +276,12 @@ public partial class DevTools : Node
         await Frames(5);
         Check("Am Anfang wählt man eine Landschaft", FindLabel("Neues Spiel") != null && FindLabel("Bergland") != null);
         foreach (var n in GetTree().Root.FindChildren("*", "LineEdit", true, false)) if (n is LineEdit { } e && e.IsVisibleInTree()) e.Text = "Kohle";
+        await Click(FindExact("Schwer").GetGlobalRect().GetCenter()); await Frames(2);
         await Click(FindLabel("Bergland")!.GetGlobalRect().GetCenter()); await Frames(3);
         Check("Währenddessen steht da, dass man wartet", Sim == null && FindLabel("Die Karte entsteht, das dauert ein paar Sekunden.") != null);
         for (double t = 0; t < 60 && Sim == null; t += 0.1) await Wait(0.1);
         await Frames(5);
-        Check("Danach steht man auf der Karte", Sim is { BiomeId: "bergland", Width: 384 } && Sim.Seed == MapGenerator.SeedFromText("Kohle") && FindLabel("Neues Spiel") == null);
+        Check("Danach steht man auf der Karte", Sim is { BiomeId: "bergland", Difficulty: Difficulty.Hard, Cities.Count: >= 8 and <= 12 } && Sim.Seed == MapGenerator.SeedFromText("Kohle") && FindLabel("Neues Spiel") == null);
         string saved = SaveGame.Write(Sim!);
         Check($"Der Spielstand ist klein ({saved.Length / 1024} KB) und lädt gleich", saved.Length < 400_000 && SaveGame.Write(SaveGame.Read(saved)) == saved);
         long tick = Sim!.Tick; await Wait(0.5);

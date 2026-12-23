@@ -39,6 +39,8 @@ public sealed partial class City : Entity
     public const int Cells = 7; // Kantenlänge der alten quadratischen Stadt
     public const int MaxFloors = 4;
 
+    public string Name { get; internal set; } = "";
+
     /// <summary>Ein Haus, das gerade ein Stockwerk bekommt.</summary>
     internal sealed class Site(int lot, int growth = 0) { public readonly int Lot = lot; public int Growth = growth; }
 
