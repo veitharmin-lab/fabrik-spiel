@@ -293,10 +293,17 @@ internal sealed class CityDraft
                 if (!ok || street + touch < 2) continue;
                 double out_ = (x - CX) * ax + (y - CY) * ay, across = Math.Abs((x - CX) * bx + (y - CY) * by);
                 double s = out_ - across * 0.6 + street;
+                if (ay == 0 && On(x, y + 2) && _solid[At(x, y + 2)]) s -= 8; // ein Haus direkt davor würde das unterste verdecken
                 foreach (var o in _sockets) if (o.Dir == (Dir)dir && Math.Abs(o.X - x) + Math.Abs(o.Y - y) < 7) s -= 100; // zweite Gruppe woanders
                 if (s > best) { best = s; gx = x; gy = y; }
             }
         if (best < -20) return false;
+        // Im Norden stünden Häuser davor und würden die Umspannhäuser verdecken, deshalb ein Streifen Boden dazwischen
+        if ((Dir)dir == Dir.North && Enumerable.Range(-1, 3).Any(k => _solid[At(gx + k, gy + 1)]))
+        {
+            for (int k = -1; k <= 1; k++) Paint(gx + k, gy, _ground.Contains(CityGround.Garden) ? CityGround.Garden : CityGround.Yard);
+            gy--;
+        }
         for (int k = -1; k <= 1; k++)
         {
             int x = gx + bx * k, y = gy + by * k;

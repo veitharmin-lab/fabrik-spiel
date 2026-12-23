@@ -1,15 +1,15 @@
 namespace Fabrik.Sim;
 
 /// <summary>
-/// Baut aus Seed und Biom eine Karte. Reihenfolge: erste Stadt, Fluss, weitere Städte, Seen, Kohle, Felsen, Straßen, Wald, Schneisen.
-/// Danach prüft MapCheck die Regeln. Fällt die Karte durch, wird mit demselben Seed neu gewürfelt,
-/// ein Seed ergibt also trotzdem immer dieselbe Karte.
+/// Baut aus Seed und Biom eine Karte. Reihenfolge: erste Stadt, Fluss, weitere Städte, Seen, Kohle, Felsen, Straßen, Wald, Schneisen,
+/// am Ende die Garantien. Die Karte entsteht in einem Durchgang und ist durch ihre Bauweise spielbar: Findet der Zufall keinen Platz,
+/// nimmt eine feste Suche den ersten passenden, und was danach noch fehlt, bessert der Generator an Ort und Stelle aus.
+/// MapCheck kontrolliert das nur in der Entwicklung, im Spiel läuft keine Prüfung.
 /// </summary>
 public sealed class MapGenerator
 {
     /// <summary>Erhöhen, sobald derselbe Seed eine andere Karte ergibt. Gehört in den Spielstand.</summary>
-    public const int Version = 2;
-    public const int MaxAttempts = 40;
+    public const int Version = 3;
 
     readonly MapSettings _s;
     readonly MapData _m;
@@ -24,16 +24,9 @@ public sealed class MapGenerator
     {
         settings ??= new MapSettings();
         biome ??= Biomes.Random(seed);
-        for (int attempt = 0; attempt < MaxAttempts; attempt++)
-            if (TryOnce(seed, attempt, biome, settings) is { } map && MapCheck.Problems(map, settings).Count == 0) return map;
-        throw new InvalidOperationException($"Seed {seed}, {biome.Name}: nach {MaxAttempts} Versuchen keine gültige Karte. Passen die Einstellungen zusammen?");
-    }
-
-    /// <summary>Ein einzelner Wurf ohne Prüfung. Null, wenn schon das Verteilen nicht aufging.</summary>
-    public static MapData? TryOnce(int seed, int attempt, Biome biome, MapSettings settings)
-    {
-        var g = new MapGenerator(seed, attempt, biome, settings);
-        return g.Build() ? g._m : null;
+        var g = new MapGenerator(seed, biome, settings);
+        g.Build();
+        return g._m;
     }
 
     /// <summary>Macht aus einem Wort eine Seed-Zahl. Eine eingegebene Zahl bleibt, wie sie ist.</summary>
@@ -46,30 +39,34 @@ public sealed class MapGenerator
         return (int)(h & 0x7FFFFFFF);
     }
 
-    MapGenerator(int seed, int attempt, Biome biome, MapSettings s)
+    MapGenerator(int seed, Biome biome, MapSettings s)
     {
         _s = s; _b = biome; W = s.Width; H = s.Height;
-        _rng = new Rng(Rng.Mix(Rng.Mix((uint)seed) + (ulong)attempt));
+        _rng = new Rng(Rng.Mix(Rng.Mix((uint)seed)));
         _shape = new Noise(_rng.Next()); _detail = new Noise(_rng.Next()); _forest = new Noise(_rng.Next());
         _hills = new int[W * H];
-        _m = new MapData(W, H, seed, biome) { Attempt = attempt };
+        _m = new MapData(W, H, seed, biome);
     }
 
-    bool Build()
+    void Build()
     {
         PlaceFirstCity();
         if (_rng.Unit() < _b.RiverChance) CarveRiver();
-        if (!PlaceMoreCities()) return false;
+        PlaceMoreCities();
         for (int i = PerArea(_rng.Int(_b.Lakes)); i > 0; i--) PlaceLake();
-        if (!PlaceCoal()) return false;
+        FloodStrips();
+        PlaceCoal();
         if (_b.Mountains > 0) RaiseMountains();
         PlaceRidges();
         Smooth();
-        if (!BuildRoads()) return false;
+        BuildRoads();
         CutDetours();
+        FillUpCoal();
         GrowForest();
         ClearCableRoutes();
-        return true;
+        foreach (var c in _m.Cities) MakeRoom(c);
+        ShortenCables();
+        ClosePockets();
     }
 
     /// <summary>Anzahlen im Biom gelten für 256 x 256 Felder, größere Karten bekommen entsprechend mehr.</summary>
@@ -92,7 +89,7 @@ public sealed class MapGenerator
     }
 
     /// <summary>Jede weitere Stadt liegt trocken, mit Abstand zu allen anderen und weiter weg von der ersten als die davor.</summary>
-    bool PlaceMoreCities()
+    void PlaceMoreCities()
     {
         double last = 0;
         for (int i = 1; i < _s.Cities; i++)
@@ -108,10 +105,39 @@ public sealed class MapGenerator
                 found++;
                 if (away < bestAway) { best = c; bestAway = away; }
             }
-            if (best is not { } site) return false;
+            if (best is not { } site) { PackCities(); return; }
             _m.Cities.Add(site); last = bestAway;
         }
-        return true;
+    }
+
+    /// <summary>
+    /// Falls der Zufall keinen Platz fand: alle weiteren Städte neu setzen, jede auf den nächsten freien Platz. So passen sie
+    /// am dichtesten und liegen von selbst der Reihe nach weiter weg. Steht dort Wasser, wird es zugeschüttet.
+    /// </summary>
+    void PackCities()
+    {
+        _m.Cities.RemoveRange(1, _m.Cities.Count - 1);
+        double last = 0;
+        for (int i = 1; i < _s.Cities; i++)
+        {
+            int size = _s.CitySize(i), edge = _s.CityClearing + 6, half = size / 2;
+            CitySite? best = null; double bestAway = double.MaxValue;
+            for (int y = edge; y <= H - edge - size; y += 2)
+                for (int x = edge; x <= W - edge - size; x += 2)
+                {
+                    double away = _m.Cities[0].DistanceTo(x + half, y + half) - half;
+                    if (away > last && away < bestAway && CityDistance(x + half, y + half) - half >= _s.CitySpacing) { best = new CitySite(x, y, size); bestAway = away; }
+                }
+            var site = best ?? throw new ArgumentException($"{_s.Cities} Städte passen nicht auf {W} x {H} Felder"); // falsche Einstellung, hängt nicht am Seed
+            _m.Cities.Add(site); last = bestAway;
+            Drain(site.X + half, site.Y + half, half + _s.CityClearing + 2);
+        }
+    }
+
+    void Drain(int x, int y, int r)
+    {
+        for (int cy = y - r; cy <= y + r; cy++) for (int cx = x - r; cx <= x + r; cx++)
+            if (_m.InBounds(cx, cy) && _m[cx, cy] == Terrain.Water) _m[cx, cy] = Terrain.Meadow;
     }
 
     // ---- Wasser ----
@@ -158,75 +184,115 @@ public sealed class MapGenerator
         }
     }
 
+    /// <summary>Schmale Streifen zwischen einem See und dem Kartenrand gehören zum See. Sonst führte eine lange Brücke ins Nichts.</summary>
+    void FloodStrips()
+    {
+        var land = Areas(Terrain.Water, out var sizes);
+        for (int i = 0; i < land.Length; i++) if (land[i] >= 0 && sizes[land[i]] < 400) _m.Cells[i] = Terrain.Water;
+    }
+
     /// <summary>Unregelmäßiger runder Fleck.</summary>
     IEnumerable<(int X, int Y)> Blob(int x, int y, double r)
+    {
+        foreach (var (cx, cy, d) in Around(x, y, r)) if (d < 1) yield return (cx, cy);
+    }
+
+    /// <summary>Felder um eine Mitte mit ihrem verzerrten Abstand, 1 ist der Rand des Flecks.</summary>
+    IEnumerable<(int X, int Y, double D)> Around(int x, int y, double r)
     {
         int reach = (int)(r * 1.5) + 1;
         for (int cy = Math.Max(0, y - reach); cy <= Math.Min(H - 1, y + reach); cy++)
             for (int cx = Math.Max(0, x - reach); cx <= Math.Min(W - 1, x + reach); cx++)
             {
                 double d = Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)) / r;
-                if (d + (_detail.Fbm(cx, cy, r * 0.9 + 2, 3) - 0.5) * 1.3 < 1) yield return (cx, cy);
+                yield return (cx, cy, d + (_detail.Fbm(cx, cy, r * 0.9 + 2, 3) - 0.5) * 1.3);
             }
     }
 
     // ---- Kohle ----
 
-    bool PlaceCoal()
+    void PlaceCoal()
     {
+        for (int city = 0; city < _m.Cities.Count; city++) PlaceStartCoal(city);
         for (int city = 0; city < _m.Cities.Count; city++)
-            if (!PlaceStartCoal(city)) return false;
-        for (int city = 0; city < _m.Cities.Count; city++)
-            for (int i = 0; i < _b.MediumCount(city); i++)
-                if (!PlaceField(CoalSize.Medium, _b.MediumCoal, city)) return false;
-        for (int i = PerArea(_b.LargeCoal.Count); i > 0; i--)
-            if (!PlaceField(CoalSize.Large, _b.LargeCoal, 0)) return false;
-        return true;
+            for (int i = 0; i < _b.MediumCount(city); i++) PlaceField(CoalSize.Medium, _b.MediumCoal, city);
+        for (int i = PerArea(_b.LargeCoal.Count); i > 0; i--) PlaceField(CoalSize.Large, _b.LargeCoal, 0);
     }
 
     /// <summary>Kleines Feld neben der Stadt, ohne Wasser dazwischen. Neben dem der ersten Stadt beginnt die Figur.</summary>
-    bool PlaceStartCoal(int city)
+    void PlaceStartCoal(int city)
     {
-        var c = _m.Cities[city];
-        double mx = c.X + c.Size / 2, my = c.Y + c.Size / 2;
         for (int tries = 0; tries < 200; tries++)
         {
             var (dx, dy) = _rng.Direction();
-            int r = _rng.Int(_b.StartCoal.Radius);
-            double away = _rng.Int(_b.StartCoal.Distance) + r + c.Size / 2.0;
-            int x = (int)Math.Round(mx + dx * away), y = (int)Math.Round(my + dy * away);
-            if (!Dry(x, y, r + 3) || !DryLine(mx, my, x, y) || !FarFromCoal(x, y, r)) continue;
-
-            // Startplatz auf der Seite zur Stadt, aber nicht genau in der Kabelstrecke
-            double back = r * 1.5 + 3, side = _rng.Unit() < 0.5 ? 3 : -3;
-            int sx = (int)Math.Round(x - dx * back - dy * side) - 1, sy = (int)Math.Round(y - dy * back + dx * side) - 1;
-            if (city == 0 && !Dry(sx + 1, sy + 1, 3)) continue;
-
-            AddCoal(CoalSize.Start, x, y, r);
-            if (city != 0) return true;
-            _m.Start = (sx, sy);
-            for (int cy = sy; cy < sy + 3; cy++) for (int cx = sx; cx < sx + 3; cx++) _m[cx, cy] = Terrain.Meadow;
-            return true;
+            int r = _rng.Int(_b.StartCoal.Radius), away = _rng.Int(_b.StartCoal.Distance);
+            if (StartCoalAt(city, dx, dy, r, away, _rng.Unit() < 0.5, drain: false)) return;
         }
-        return false;
+        // Der Reihe nach: erst auf trockenem Boden, dann wird Wasser zugeschüttet. Zur Kartenmitte hin ist immer Platz.
+        var c = _m.Cities[city];
+        double mx = W / 2.0 - c.X, my = H / 2.0 - c.Y, l = Math.Max(1, Math.Sqrt(mx * mx + my * my));
+        (double X, double Y)[] around = [(1, 0), (0, 1), (-1, 0), (0, -1), (0.6, 0.8), (-0.6, 0.8), (-0.6, -0.8), (0.6, -0.8), (mx / l, my / l)];
+        foreach (bool drain in new[] { false, true })
+            foreach (var (dx, dy) in around)
+                foreach (bool left in new[] { false, true })
+                    if (StartCoalAt(city, dx, dy, (int)_b.StartCoal.Radius.Min, (int)_b.StartCoal.Distance.Min, left, drain)) return;
+        throw new ArgumentException($"Startkohle passt nicht zu den Einstellungen von {_b.Name}");
     }
 
-    bool PlaceField(CoalSize size, CoalRule rule, int city)
+    bool StartCoalAt(int city, double dx, double dy, int r, int distance, bool left, bool drain)
+    {
+        var c = _m.Cities[city];
+        double mx = c.X + c.Size / 2, my = c.Y + c.Size / 2, away = distance + r + c.Size / 2.0;
+        int x = (int)Math.Round(mx + dx * away), y = (int)Math.Round(my + dy * away);
+        // Startplatz auf der Seite zur Stadt, aber nicht genau in der Kabelstrecke
+        double back = r * 1.5 + 3, side = left ? 3 : -3;
+        int sx = (int)Math.Round(x - dx * back - dy * side) - 1, sy = (int)Math.Round(y - dy * back + dx * side) - 1;
+        if (!FarFromCoal(x, y, r, CoalSpacing) || x < r + 4 || y < r + 4 || x >= W - r - 4 || y >= H - r - 4) return false;
+        // Das erste Kabel muss bezahlbar bleiben, zwei Felder Reserve für ausgefranste Ränder
+        if (city == 0 && Blob(x, y, r).Where(p => CityDistance(p.X, p.Y) > _s.CityClearing).Select(p => CableSteps(c, p.X, p.Y)).DefaultIfEmpty(999).Min() > _s.MaxStartCable - 2) return false;
+        if (drain)
+        {
+            Drain(x, y, r + 4); Drain(sx + 1, sy + 1, 4);
+            for (int i = 0; i <= 60; i++) Drain((int)(mx + (x - mx) * i / 60), (int)(my + (y - my) * i / 60), 2);
+        }
+        else if (!Dry(x, y, r + 3) || !DryLine(mx, my, x, y) || city == 0 && !Dry(sx + 1, sy + 1, 3)) return false;
+
+        AddCoal(CoalSize.Start, x, y, r);
+        if (city != 0) return true;
+        _m.Start = (sx, sy);
+        for (int cy = sy; cy < sy + 3; cy++) for (int cx = sx; cx < sx + 3; cx++) _m[cx, cy] = Terrain.Meadow;
+        return true;
+    }
+
+    /// <summary>Felder eines Kabels bis zum nächsten Anschluss, wenn nichts im Weg steht.</summary>
+    static int CableSteps(CitySite c, int x, int y) => c.Sockets().Min(p => Math.Abs(p.X - x) + Math.Abs(p.Y - y)) + 1;
+
+    void PlaceField(CoalSize size, CoalRule rule, int city)
     {
         int r = _rng.Int(rule.Radius);
         var home = _m.Cities[city];
+        // Nur dort würfeln, wo das Feld nach seiner Regel überhaupt liegen darf
+        int edge = r + 4, reach = (int)Math.Min(rule.Distance.Max, W + H) + r + home.Size;
+        int x0 = Math.Max(edge, home.X - reach), x1 = Math.Min(W - 1 - edge, home.X + home.Size + reach);
+        int y0 = Math.Max(edge, home.Y - reach), y1 = Math.Min(H - 1 - edge, home.Y + home.Size + reach);
         for (int tries = 0; tries < 600; tries++)
+            if (At(_rng.Int(x0, x1), _rng.Int(y0, y1), r, CoalSpacing, dry: true)) return;
+
+        // Kein Platz gefunden: alle Stellen absuchen, dabei erst kleiner werden, dann enger zusammenrücken, zuletzt Wasser zuschütten
+        int small = (int)rule.Radius.Min;
+        foreach (var (spacing, dry) in new[] { (CoalSpacing, true), (CoalSpacing / 2, true), (2, true), (2, false), (-small, false) })
+            for (int y = y0; y <= y1; y += 2) for (int x = x0; x <= x1; x += 2)
+                if (At(x, y, small, spacing, dry)) return;
+        throw new ArgumentException($"Kohlefelder passen nicht zu den Einstellungen von {_b.Name}");
+
+        bool At(int x, int y, int r, int spacing, bool dry)
         {
-            // Nur dort würfeln, wo das Feld nach seiner Regel überhaupt liegen darf
-            int edge = r + 4, reach = (int)Math.Min(rule.Distance.Max, W + H) + r + home.Size;
-            int x = _rng.Int(Math.Max(edge, home.X - reach), Math.Min(W - 1 - edge, home.X + home.Size + reach));
-            int y = _rng.Int(Math.Max(edge, home.Y - reach), Math.Min(H - 1 - edge, home.Y + home.Size + reach));
             double first = home.DistanceTo(x, y) - r, any = CityDistance(x, y) - r;
-            if (!rule.Distance.Has(first) || any < 20 || !Dry(x, y, r * 0.8) || !FarFromCoal(x, y, r)) continue;
+            if (!rule.Distance.Has(first) || any < 20 || dry && !Dry(x, y, r * 0.8) || !FarFromCoal(x, y, r, spacing)) return false;
+            if (!dry) Drain(x, y, r + 1);
             AddCoal(size, x, y, r);
             return true;
         }
-        return false;
     }
 
     void AddCoal(CoalSize size, int x, int y, int r)
@@ -238,11 +304,11 @@ public sealed class MapGenerator
 
     const int CoalSpacing = 16; // freier Abstand zwischen zwei Kohlefeldern
 
-    bool FarFromCoal(int x, int y, int r)
+    bool FarFromCoal(int x, int y, int r, int spacing)
     {
         foreach (var f in _m.Coal)
         {
-            double need = r + f.Radius + CoalSpacing;
+            double need = r + f.Radius + spacing;
             if ((f.X - x) * (f.X - x) + (f.Y - y) * (f.Y - y) < need * need) return false;
         }
         return true;
@@ -374,18 +440,19 @@ public sealed class MapGenerator
 
     static readonly (int X, int Y)[] Steps = { (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1) };
 
-    bool BuildRoads()
+    void BuildRoads()
     {
-        // Die Landstraße kommt von einem Kartenrand und führt durch die Stadt zu einem anderen, möglichst ans andere Ufer
-        var area = Areas(Terrain.Water, out _);
+        // Die Landstraße kommt von einem Kartenrand und führt durch die Stadt zu einem anderen, möglichst ans andere Ufer.
+        // Ein schmaler Streifen hinter einem See am Rand zählt nicht als anderes Ufer
+        var area = Areas(Terrain.Water, out var parts);
         int home = area[(_m.Cities[0].Y - 1) * W + _m.Cities[0].X];
         var (ax, ay) = EdgePoint(area, i => i == home, null);
-        var (bx, by) = EdgePoint(area, i => i != home && i >= 0, (ax, ay));
-        if (!Road(ax, ay, InFirstCity) || !Road(bx, by, InFirstCity)) return false;
+        var (bx, by) = EdgePoint(area, i => i != home && i >= 0 && parts[i] > W * H / 30, (ax, ay));
+        Road(ax, ay, InFirstCity); Road(bx, by, InFirstCity);
         for (int c = 1; c < _m.Cities.Count; c++)
         {
             var site = _m.Cities[c];
-            if (!Road(site.X + site.Size / 2, site.Y + site.Size, (gx, gy) => _m[gx, gy] == Terrain.Road)) return false;
+            Road(site.X + site.Size / 2, site.Y + site.Size, (gx, gy) => _m[gx, gy] == Terrain.Road);
         }
 
         // Abgeschnittene Gebiete bekommen einen Weg, über Wasser als Brücke, durch Fels als Pass
@@ -394,16 +461,15 @@ public sealed class MapGenerator
             var walk = Areas(null, out var sizes);
             int main = walk[_m.Start.Y * W + _m.Start.X], cut = -1;
             for (int i = 0; i < sizes.Count; i++) if (i != main && sizes[i] >= 40 && (cut < 0 || sizes[i] > sizes[cut])) cut = i;
-            if (cut < 0) return true;
+            if (cut < 0) return;
             // Von der Mitte des Gebiets aus, damit der Weg nicht am Ufer klebt
             long sx = 0, sy = 0; int best = -1; long bestD = long.MaxValue;
             for (int i = 0; i < walk.Length; i++) if (walk[i] == cut) { sx += i % W; sy += i / W; }
             sx /= sizes[cut]; sy /= sizes[cut];
             for (int i = 0; i < walk.Length; i++)
                 if (walk[i] == cut && (i % W - sx) * (i % W - sx) + (i / W - sy) * (i / W - sy) is var d && d < bestD) { bestD = d; best = i; }
-            if (!Road(best % W, best / W, (gx, gy) => walk[gy * W + gx] == main && _m[gx, gy] == Terrain.Road || InFirstCity(gx, gy))) return false;
+            if (!Road(best % W, best / W, (gx, gy) => walk[gy * W + gx] == main && _m[gx, gy] == Terrain.Road || InFirstCity(gx, gy))) return;
         }
-        return true;
     }
 
     /// <summary>Wo ein Kabel zu einem Kohlefeld oder zu einer anderen Stadt zu weit außen herum müsste, entsteht ein kurzer Pass oder eine Brücke.</summary>
@@ -463,6 +529,7 @@ public sealed class MapGenerator
             int side = _rng.Int(0, 3), x = side == 0 ? 1 : side == 1 ? W - 3 : _rng.Int(8, W - 9), y = side == 2 ? 1 : side == 3 ? H - 3 : _rng.Int(8, H - 9);
             if (_m[x, y] != Terrain.Meadow) continue;
             double s = _rng.Range(0, 60) + (wanted(area[y * W + x]) ? 1000 : 0);
+            if (!Dry(Math.Clamp(x, 9, W - 10), Math.Clamp(y, 9, H - 10), 8)) s -= 2000; // nicht auf den Streifen zwischen See und Kartenrand
             if (other is var (ox, oy)) s += Math.Sqrt((x - ox) * (x - ox) + (y - oy) * (y - oy));
             if (s > score) { score = s; best = (x, y); }
         }
@@ -604,7 +671,8 @@ public sealed class MapGenerator
     }
 
     /// <summary>Zu jedem Feld das nächste in Richtung der billigsten Stadt, -1 am Ziel.</summary>
-    int[] CableRoutes(IEnumerable<CitySite> goals, out int[] costs)
+    /// <param name="dig">Darf durch alles hindurch. Teurer als freier Boden, aber so wenig, dass die Strecke fast gerade bleibt.</param>
+    int[] CableRoutes(IEnumerable<CitySite> goals, out int[] costs, bool dig = false)
     {
         var cost = new int[W * H]; Array.Fill(cost, int.MaxValue);
         var came = new int[W * H];
@@ -624,12 +692,128 @@ public sealed class MapGenerator
                 int x = i % W + Steps[k].X, y = i / W + Steps[k].Y;
                 if (!_m.InBounds(x, y) || _m.InCity(x, y)) continue;
                 var t = _m[x, y];
-                if (t == Terrain.Forest) Push(y * W + x, c + 25 + (int)(_shape.Fbm(x, y, 12, 2) * 12), i);
+                if (dig) Push(y * W + x, c + (t == Terrain.Water ? 15 : MapData.Connectable(t) ? 10 : 12), i);
+                else if (t == Terrain.Forest) Push(y * W + x, c + 25 + (int)(_shape.Fbm(x, y, 12, 2) * 12), i);
                 else if (MapData.Connectable(t)) Push(y * W + x, c + 10, i);
             }
         }
         costs = cost;
         return came;
+    }
+
+    // ---- Garantien ----
+    // Meist ist hier nichts mehr zu tun. Jede Regel gilt danach sicher, ohne dass jemand die fertige Karte prüfen muss.
+
+    /// <summary>Jedes Feld hat seine Mindestgröße, und jede Stadt hat genug Kohle für eine eigene Fabrik in der Gegend.</summary>
+    void FillUpCoal()
+    {
+        foreach (var f in _m.Coal) Grow(f, 5 + f.Size switch { CoalSize.Start => MapCheck.MinStartCoal, CoalSize.Medium => MapCheck.MinMediumCoal, _ => MapCheck.MinLargeCoal });
+        foreach (var c in _m.Cities)
+        {
+            // Das Startfeld gehört immer zur eigenen Stadt, eins zum Wachsen gibt es also sicher
+            var own = _m.Coal.Where(f => _m.Cities.MinBy(t => t.DistanceTo(f.X, f.Y)) == c).OrderByDescending(f => f.Radius).ToList();
+            foreach (var f in own)
+                for (int round = 0; round < 12 && own.Sum(o => MapCheck.Mines(_m, MapCheck.FieldCells(_m, o))) is var mines && mines < MapCheck.MinMinesPerCity + 1; round++)
+                    Grow(f, MapCheck.FieldCells(_m, f).Count + (MapCheck.MinMinesPerCity + 1 - mines) * 5);
+        }
+    }
+
+    /// <summary>Ein Feld, das am Ufer, an Felsen oder unter der Straße zu klein geraten ist, wächst von der Mitte aus.</summary>
+    void Grow(CoalField f, int want)
+    {
+        var near = Around(f.X, f.Y, f.Radius).ToList();
+        int have = near.Count(c => _m[c.X, c.Y] == Terrain.Coal);
+        if (have >= want) return;
+        foreach (var kinds in new Terrain[][] { [Terrain.Meadow, Terrain.Rock], [Terrain.Water] })
+            foreach (var (x, y, _) in near.Where(c => kinds.Contains(_m[c.X, c.Y]) && CityDistance(c.X, c.Y) > _s.CityClearing && !OnStart(c.X, c.Y)).OrderBy(c => c.D).Take(want - have).ToList())
+            {
+                _m[x, y] = Terrain.Coal; have++;
+            }
+    }
+
+    bool OnStart(int x, int y) => x >= _m.Start.X && x < _m.Start.X + 3 && y >= _m.Start.Y && y < _m.Start.Y + 3;
+
+    /// <summary>Ist um eine Stadt zu wenig Bauplatz, weichen Wald und Fels, die nächsten zuerst.</summary>
+    void MakeRoom(CitySite c)
+    {
+        const int Reach = 20; // so weit schaut auch MapCheck
+        int all = 0, free = 0;
+        var blocked = new List<(int X, int Y)>();
+        for (int y = c.Y - Reach; y < c.Y + c.Size + Reach; y++) for (int x = c.X - Reach; x < c.X + c.Size + Reach; x++)
+        {
+            if (!_m.InBounds(x, y) || c.Contains(x, y)) continue;
+            all++;
+            if (MapData.Buildable(_m[x, y])) free++; else if (_m[x, y] is Terrain.Forest or Terrain.Rock) blocked.Add((x, y));
+        }
+        int missing = (int)Math.Ceiling(all * (_b.MinOpenNearCity + 0.01)) - free;
+        if (missing > 0) foreach (var (x, y) in blocked.OrderBy(p => c.DistanceTo(p.X, p.Y)).Take(missing)) _m[x, y] = Terrain.Meadow;
+    }
+
+    /// <summary>
+    /// Kein Kabel macht einen zu großen Umweg, weder von der Kohle zur nächsten Stadt noch von Stadt zu Stadt.
+    /// Wo doch, entsteht ein fast gerader Durchgang durch Fels und Wald und über das Wasser.
+    /// </summary>
+    void ShortenCables()
+    {
+        double limit = _b.MaxDetour * 0.97;
+        int[]? toCity = null, toFirst = null;
+        var wire = Wire(_m.Cities);
+        foreach (var f in _m.Coal)
+        {
+            var coal = Around(f.X, f.Y, f.Radius).Where(c => _m[c.X, c.Y] == Terrain.Coal).Select(c => (c.X, c.Y)).ToList();
+            var from = coal.MinBy(c => _m.Cities.Min(t => t.StepsTo(c.X, c.Y)));
+            int straight = _m.Cities.Min(t => t.StepsTo(from.X, from.Y));
+            if (coal.Min(c => wire[c.Y * W + c.X]) <= limit * straight) continue;
+            Dig(toCity ??= CableRoutes(_m.Cities, out _, dig: true), from.Y * W + from.X);
+            wire = Wire(_m.Cities);
+        }
+        if (_m.Cities.Count == 1) return;
+        wire = Wire([_m.Cities[0]]);
+        foreach (var c in _m.Cities.Skip(1))
+        {
+            if (c.Sockets().Min(p => wire[p.Y * W + p.X] / (double)_m.Cities[0].StepsTo(p.X, p.Y)) <= limit) continue;
+            var (x, y) = c.Sockets().MinBy(p => _m.Cities[0].StepsTo(p.X, p.Y));
+            Dig(toFirst ??= CableRoutes([_m.Cities[0]], out _, dig: true), y * W + x);
+            wire = Wire([_m.Cities[0]]);
+        }
+    }
+
+    /// <summary>Kabellänge von jedem Feld bis zum nächsten Anschluss, so wie der Spieler es legen kann. Sehr groß, wo keins hinkommt.</summary>
+    int[] Wire(IEnumerable<CitySite> goals)
+    {
+        var length = new int[W * H]; Array.Fill(length, int.MaxValue / 2);
+        var queue = new Queue<int>();
+        void Visit(int x, int y, int l)
+        {
+            if (!_m.InBounds(x, y) || length[y * W + x] <= l || !MapData.Connectable(_m[x, y]) || _m.InCity(x, y)) return;
+            length[y * W + x] = l; queue.Enqueue(y * W + x);
+        }
+        foreach (var goal in goals) foreach (var (x, y) in goal.Sockets()) Visit(x, y, 1);
+        while (queue.TryDequeue(out int i))
+            for (int k = 0; k < 4; k++) Visit(i % W + Steps[k].X, i / W + Steps[k].Y, length[i] + 1);
+        return length;
+    }
+
+    /// <summary>Macht eine Strecke drei Felder breit frei: Wald und Fels werden Wiese, Wasser bekommt eine Brücke.</summary>
+    void Dig(int[] came, int at)
+    {
+        for (; at >= 0; at = came[at])
+            for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++)
+            {
+                int x = at % W + ox, y = at / W + oy;
+                if (!_m.InBounds(x, y)) continue;
+                if (_m[x, y] is Terrain.Forest or Terrain.Rock) _m[x, y] = Terrain.Meadow;
+                else if (_m[x, y] == Terrain.Water) _m[x, y] = Terrain.Bridge;
+            }
+    }
+
+    /// <summary>Winzige eingeschlossene Flecken, die niemand erreicht, werden Fels. Alles, was wie Land aussieht, ist damit begehbar.</summary>
+    void ClosePockets()
+    {
+        var area = Areas(null, out _);
+        int main = area[_m.Start.Y * W + _m.Start.X];
+        for (int i = 0; i < area.Length; i++)
+            if (area[i] >= 0 && area[i] != main && _m.Cells[i] is Terrain.Meadow or Terrain.Forest) _m.Cells[i] = Terrain.Rock;
     }
 
     /// <summary>Neben Straßen, Brücken und Kohle bleibt ein Streifen frei.</summary>

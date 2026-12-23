@@ -27,7 +27,9 @@ switch (args.FirstOrDefault())
         {
             var m = MapGenerator.Generate(MapGenerator.SeedFromText(text), biome, settings);
             string file = Path.Combine(args[1], $"karte-{m.Biome.Id}-{m.Seed}.png");
-            MapImage.Save(m, file, CityLayouts.BuildAll(m, CityPlans.Roll(m.Seed, m.Cities.Count)));
+            var cities = CityLayouts.BuildAll(m, CityPlans.Roll(m.Seed, m.Cities.Count));
+            CityLayouts.TidyRoads(m, cities);
+            MapImage.Save(m, file, cities);
             Console.WriteLine($"{file};{m.Seed};{m.Biome.Id};{string.Join(' ', m.Cities.Select(c => $"{c.X},{c.Y},{c.Size}"))};{m.Start.X},{m.Start.Y};" +
                 string.Join(' ', m.Coal.Select(c => $"{c.Size}:{c.X},{c.Y},{c.Radius}")) + ";" +
                 string.Join('|', CityPlans.Roll(m.Seed, m.Cities.Count).Select(p => $"{p.Type.Name}#{p.Type.Wish}#{p.StartKw / 1000}#{p.GoalKw / 1000}#{p.MinutesToGoal}#{p.DollarsPerMwh}#{p.CoalGramsPerSecondAtGoal}#{p.Type.CleanAirRadius}")));
@@ -38,48 +40,57 @@ switch (args.FirstOrDefault())
         Directory.CreateDirectory(args[1]);
         var m = MapGenerator.Generate(MapGenerator.SeedFromText(args[2]), biome, settings);
         int city = int.Parse(args[3]) - 1;
+        var layout = CityLayouts.Build(m, city, args[4], []);
+        CityLayouts.TidyRoads(m, [layout]);
         MapImage.Save(m, Path.Combine(args[1], $"karte-{m.Biome.Id}-{m.Seed}.png"), []);
-        File.WriteAllText(Path.Combine(args[1], $"{args[4]}-{m.Biome.Id}-{m.Seed}-{city + 1}.json"), LayoutJson.Write(m, CityLayouts.Build(m, city, args[4], [])));
+        File.WriteAllText(Path.Combine(args[1], $"{args[4]}-{m.Biome.Id}-{m.Seed}-{city + 1}.json"), LayoutJson.Write(m, layout));
         return 0;
     }
     case "staedte": // staedte <anzahl> [erster seed]: jeden Typ an jedem Platz versuchen
         return CheckLayouts(int.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 1);
     case "pruefen":
         return Check(int.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 1);
+    case "tempo": // tempo <anzahl>: Dauer für eine Karte und ihre vier Städte auf einem Kern
+        foreach (var b in Biomes.All)
+        {
+            MapGenerator.Generate(1, b, settings);
+            var times = Enumerable.Range(1, int.Parse(args[1])).Select(seed =>
+            {
+                var w = Stopwatch.StartNew(); var m = MapGenerator.Generate(seed, b, settings); double map = w.Elapsed.TotalSeconds;
+                CityLayouts.BuildAll(m, CityPlans.Roll(seed, m.Cities.Count)); return (Map: map, Cities: w.Elapsed.TotalSeconds - map);
+            }).ToList();
+            Console.WriteLine($"{b.Name}: Karte {times.Average(t => t.Map):0.00} s, längste {times.Max(t => t.Map):0.00} s, Städte {times.Average(t => t.Cities):0.00} s, längste {times.Max(t => t.Cities):0.00} s");
+        }
+        return 0;
     case "selbsttest":
         return SelfTest();
     default:
-        Console.WriteLine("bild <ordner> <seed> ... | pruefen <anzahl> [erster] | selbsttest");
+        Console.WriteLine("bild <ordner> <seed> ... | pruefen <anzahl> [erster] | staedte <anzahl> [erster] | tempo <anzahl> | selbsttest");
         return 2;
 }
 
 int Check(int count, int first)
 {
     var watch = Stopwatch.StartNew();
-    var rows = new (MapData? Map, MapCheck.Stats? Stats, string? Error, List<string> Rejected)[count];
+    var rows = new (MapData? Map, MapCheck.Stats? Stats, string? Error)[count];
     Parallel.For(0, count, i =>
     {
         int seed = first + i;
-        var rejected = new List<string>();
         try
         {
             var m = MapGenerator.Generate(seed, biome, settings);
-            for (int a = 0; a < m.Attempt; a++)
-                rejected.AddRange(MapGenerator.TryOnce(seed, a, m.Biome, settings) is { } r ? MapCheck.Problems(r, settings).Distinct() : ["Verteilen ging nicht auf"]);
             var problems = MapCheck.Problems(m, settings, out var stats);
-            string? error = problems.Count > 0 ? string.Join(", ", problems) : null;
+            string? error = problems.Count > 0 ? $"Seed {seed}: {string.Join(", ", problems.Distinct())}" : null;
             if (i % 10 == 0 && MapGenerator.Generate(seed, biome, settings).Fingerprint() != m.Fingerprint()) error = "zweimal erzeugt, zwei verschiedene Karten";
-            rows[i] = (m, stats, error, rejected);
+            rows[i] = (m, stats, error);
         }
-        catch (Exception e) { rows[i] = (null, null, e.Message, rejected); }
+        catch (Exception e) { rows[i] = (null, null, $"Seed {seed}: {e.Message}"); }
     });
     var good = rows.Where(r => r.Map != null).ToList();
     Console.WriteLine($"{count} Seeds ab {first}, {watch.Elapsed.TotalSeconds:0} s");
     Console.WriteLine($"Durchgefallen: {rows.Count(r => r.Error != null)}");
     foreach (var r in rows.Where(r => r.Error != null).Take(10)) Console.WriteLine("  " + r.Error);
     Console.WriteLine($"Verschiedene Karten: {good.Select(r => r.Map!.Fingerprint()).Distinct().Count()}");
-    Console.WriteLine($"Beim ersten Wurf gut: {good.Count(r => r.Map!.Attempt == 0)}, meiste Würfe: {good.Max(r => r.Map!.Attempt) + 1}");
-    foreach (var g in good.SelectMany(r => r.Rejected).GroupBy(x => x).OrderByDescending(g => g.Count())) Console.WriteLine($"  aussortiert: {g.Count(),5} x {g.Key}");
     foreach (var g in good.GroupBy(r => r.Map!.Biome.Name)) Console.WriteLine($"  {g.Key}: {g.Count()}");
     void Row(string name, Func<MapCheck.Stats, double> f, string format)
     {
@@ -100,6 +111,7 @@ int CheckLayouts(int count, int first)
 {
     var watch = Stopwatch.StartNew();
     var errors = new System.Collections.Concurrent.ConcurrentBag<string>();
+    int tidied = 0;
     var shapes = new System.Collections.Concurrent.ConcurrentBag<(string Type, int W, int H, int Lots, string Print)>();
     Parallel.For(first, first + count, seed =>
     {
@@ -122,9 +134,14 @@ int CheckLayouts(int count, int first)
             for (int i = 0; i < all.Count; i++)
                 foreach (string p in CityLayoutCheck.Problems(m, i, all[i], all.Where((_, k) => k != i).ToList())) errors.Add($"Seed {seed}, alle zusammen, Stadt {i + 1}: {p}");
             if (m.Fingerprint() != before) errors.Add("Grundriss hat die Karte verändert");
+            CityLayouts.TidyRoads(m, all);
+            if (m.Fingerprint() != before) Interlocked.Increment(ref tidied);
+            foreach (string p in MapCheck.Problems(m, settings)) errors.Add($"Seed {seed}, nach dem Aufräumen der Wege: {p}");
+            foreach (var l in all) foreach (var a in l.Sockets.Where(a => a.Dir == Dir.North && l.Lots.Any(b => b.Y == a.Y + 1 && a.X >= b.X && a.X < b.X + b.W))) errors.Add($"Seed {seed}: Haus verdeckt Anschluss");
         });
     });
     Console.WriteLine($"{count} Karten, {shapes.Count} einzelne Städte, {watch.Elapsed.TotalSeconds:0} s, Fehler: {errors.Count}");
+    Console.WriteLine($"Wegreste entfernt auf {tidied} Karten");
     foreach (string e in errors.Take(15)) Console.WriteLine("  " + e);
     foreach (var g in shapes.GroupBy(s => s.Type)) Console.WriteLine($"  {g.Key,-15} {g.Count(),4} gebaut, {g.Select(s => s.Print).Distinct().Count(),4} verschieden, lange Seite {g.Average(s => Math.Max(s.W, s.H)):0}, kurze {g.Average(s => Math.Min(s.W, s.H)):0}, Gebäude {g.Min(s => s.Lots)} bis {g.Max(s => s.Lots)}");
     return errors.IsEmpty ? 0 : 1;
@@ -170,6 +187,39 @@ int SelfTest()
         try { MapGenerator.Generate(seed, lakes, settings); }
         catch (Exception e) { failed++; Console.WriteLine("FEHLER Zusätzliches Biom: " + e.Message); }
     if (failed == 0) Console.WriteLine("ok     Zusätzliches Biom ohne Änderung am Generator, 10 Seeds");
+
+    // Extreme Biome: Hier findet der Zufall oft keinen Platz, dann müssen die festen Regeln greifen. Nur das Aussehen darf abweichen.
+    foreach (var hard in new[]
+    {
+        lakes with { Name = "Fast nur Wasser", Lakes = (40, 45), LakeRadius = (14, 24), RiverChance = 1 },
+        Biomes.Mountains with { Name = "Fast nur Fels", Mountains = 0.6, Lakes = (5, 8), RiverChance = 1 },
+        Biomes.Desert with { Name = "Kohle dicht an dicht", MediumCoal = new(14, (20, 40), (5, 7)), MediumCoalAtNextCities = 10 },
+        Biomes.Meadow with { Name = "Fast nur Wald", Forest = 0.75 },
+    })
+    {
+        int broken = 0;
+        Parallel.For(1, 25, seed =>
+        {
+            string text;
+            try { text = string.Join(", ", MapCheck.Problems(MapGenerator.Generate(seed, hard, settings), settings).Distinct().Where(p => !p.EndsWith("unpassend") && p != "Brücke zu lang")); }
+            catch (Exception e) { text = e.Message; }
+            if (text != "") { Interlocked.Increment(ref broken); Console.WriteLine($"         Seed {seed}: {text}"); }
+        });
+        if (broken > 0) failed++;
+        Console.WriteLine($"{(broken == 0 ? "ok    " : "FEHLER")} {hard.Name}: 24 Seeds spielbar");
+    }
+
+    // Notlösung der Stadtformen, sie kommt sonst nie vor
+    int unplain = 0;
+    foreach (var land in Biomes.All)
+        for (int seed = 1; seed <= 4; seed++)
+        {
+            var m = MapGenerator.Generate(seed, land, settings);
+            for (int city = 0; city < m.Cities.Count; city++)
+                foreach (string p in CityLayoutCheck.Problems(m, city, CityLayouts.Plain(m.Cities[city], "wohnstadt", 1), [])) { unplain++; Console.WriteLine($"         {land.Id} {seed}, Stadt {city + 1}: {p}"); }
+        }
+    if (unplain > 0) failed++;
+    Console.WriteLine($"{(unplain == 0 ? "ok    " : "FEHLER")} Schlichte Notlösung passt auf jeden Platz");
 
     // Stadtwerte: für viele Seeds in den Grenzen, jede Stadt größer als die davor, die ersten vier verschieden
     int wrong = 0;

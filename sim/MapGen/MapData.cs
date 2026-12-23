@@ -47,8 +47,6 @@ public sealed class MapData(int width, int height, int seed, Biome biome)
     public readonly List<CoalField> Coal = new();
     /// <summary>Ecke des freien Platzes (3 x 3 Felder), auf dem die Figur anfängt.</summary>
     public (int X, int Y) Start { get; internal set; }
-    /// <summary>Wie oft neu gewürfelt wurde, bis alle Regeln erfüllt waren.</summary>
-    public int Attempt { get; internal set; }
 
     public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
     public Terrain this[int x, int y]

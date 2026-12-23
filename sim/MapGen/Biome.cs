@@ -68,7 +68,7 @@ public static class Biomes
         StartCoal = new(1, (10, 14), (4, 5)),
         MediumCoal = new(4, (24, 48), (5, 7)),
         LargeCoal = new(5, (52, 999), (9, 13)),
-        WaterShare = (0.02, 0.14), RockShare = (0.005, 0.06), ForestShare = (0.12, 0.26), OpenShare = (0.6, 0.85),
+        WaterShare = (0.015, 0.14), RockShare = (0.005, 0.06), ForestShare = (0.12, 0.26), OpenShare = (0.6, 0.85),
     };
 
     public static readonly Biome Desert = new("wueste", "Wüste", "Riesige freie Flächen, aber die Kohle liegt weit weg. Lange Bänder und Kabel zählen.")

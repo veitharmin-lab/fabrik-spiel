@@ -1,7 +1,7 @@
 namespace Fabrik.Sim;
 
 /// <summary>
-/// Prüft eine fertige Karte auf Spielbarkeit. Schaut nur auf das Ergebnis und verlässt sich nicht auf den Generator.
+/// Prüft eine fertige Karte auf Spielbarkeit, nur für die Entwicklung (maptool). Schaut nur auf das Ergebnis und verlässt sich nicht auf den Generator.
 /// </summary>
 public static class MapCheck
 {
@@ -128,18 +128,19 @@ public static class MapCheck
         return bad;
     }
 
-    /// <summary>Alle Kohlefelder, die mit der Mitte des Vorkommens zusammenhängen (eine Straße darf es teilen).</summary>
-    static List<int> FieldCells(MapData m, CoalField f)
+    /// <summary>Alle Kohle eines Vorkommens (eine Straße darf es teilen). Was näher an einem Nachbarn liegt, gehört zu ihm.</summary>
+    internal static List<int> FieldCells(MapData m, CoalField f)
     {
         var cells = new List<int>(); int r = f.Radius * 3 / 2 + 2;
         for (int y = Math.Max(0, f.Y - r); y <= Math.Min(m.Height - 1, f.Y + r); y++)
             for (int x = Math.Max(0, f.X - r); x <= Math.Min(m.Width - 1, f.X + r); x++)
-                if (m[x, y] == Terrain.Coal) cells.Add(y * m.Width + x);
+                if (m[x, y] == Terrain.Coal && m.Coal.All(o => To(f, x, y) <= To(o, x, y))) cells.Add(y * m.Width + x);
         return cells;
+        static double To(CoalField f, int x, int y) => Math.Sqrt((f.X - x) * (f.X - x) + (f.Y - y) * (f.Y - y)) - f.Radius;
     }
 
     /// <summary>So viele Minen (2 x 2) passen nebeneinander ganz auf die Kohle, vorsichtig gezählt.</summary>
-    static int Mines(MapData m, List<int> cells)
+    internal static int Mines(MapData m, List<int> cells)
     {
         var left = cells.ToHashSet(); int count = 0;
         foreach (int c in cells)

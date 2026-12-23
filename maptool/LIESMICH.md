@@ -39,11 +39,19 @@ Ein `CityLayout` liegt auf ganzen Feldern: `Ground` (Straße, Platz, Hof, Garten
 - `Occupies(x, y)` mit Kartenkoordinaten: dort darf der Spieler nicht bauen. Das ersetzt `MapData.InCity`, das Rechteck `CitySite` ist nur noch der Suchort. `Blocks(x, y)`: dort kann man nicht laufen, Straßen und Gärten sind frei.
 - Städte ragen über `CitySite` hinaus. Kabel liegen auf dem Nachbarfeld eines Anschlusses, immer drei Anschlüsse nebeneinander, 12 bei den ersten beiden Städten, sonst 18.
 - Ein Baufeld hat vier Ausbaustufen. Leistung je Feld und Stufe = Ziel / (`BuiltCells` * 4), große Gebäude zählen nach Fläche.
-- `Build` prüft jede Stadt mit `CityLayoutCheck`: jeder Anschluss führt ins Kabelnetz, alles bleibt erreichbar. Findet sich nichts, gibt es eine Ausnahme. Das kam bei 7.800 geprüften Städten nicht vor.
+- `Build` zeichnet mehrere Entwürfe und nimmt den schönsten, bei dem jeder Anschluss ins Kabelnetz führt und alles erreichbar bleibt. Passt keiner, entsteht mit `Plain` eine schlichte Stadt genau auf dem Grundstück. `Build` scheitert also nie.
+- Nach `BuildAll` einmal `CityLayouts.TidyRoads(karte, staedte)` aufrufen, bevor die Welt entsteht. Es macht kurze Wegreste an den Städten zu Wiese.
+- Vor Anschlüssen im Norden liegt immer ein Feld Boden, damit kein Haus sie verdeckt.
 - Neuer Stadttyp: Form in `CityShapes.cs` zeichnen und in `CityLayouts.Shapes` eintragen, oder eine vorhandene mitbenutzen.
 - Der Grundriss lässt sich aus Karte und Plan jederzeit neu berechnen. In den Spielstand gehört er trotzdem oder `CityLayouts.Version`.
 
 Prüfen: `dotnet run -c Release -- staedte 100 --biom=bergland`. Einzelne Stadt als JSON: `grundriss <ordner> <seed> <stadt> <typ>`.
+
+## Spielbar durch die Bauweise
+
+`MapGenerator` baut jede Karte in einem Durchgang. Im Spiel prüft und würfelt er nichts neu. Findet der Zufall keinen Platz für Stadt oder Kohle, nimmt eine feste Suche den ersten passenden und schüttet notfalls Wasser zu. Am Ende stehen die Garantien (`FillUpCoal`, `MakeRoom`, `ShortenCables`, `ClosePockets`): genug Kohle bei jeder Stadt, Bauplatz, kein Kabel mit zu großem Umweg, alles zu Fuß erreichbar.
+
+`MapCheck` läuft nur hier im Werkzeug (`pruefen`, `selbsttest`). Eine Ausnahme wirft der Generator nur bei Einstellungen, die gar nicht zusammenpassen, etwa mehr Städte, als auf die Karte gehen. Nach jeder Änderung an Biomen oder Einstellungen deshalb `pruefen` laufen lassen.
 
 ## Neues Biom
 
@@ -61,5 +69,5 @@ Fürs Mischen fehlt noch: Generator und `MapCheck` rechnen mit den Werten von `B
 - `World` leitet Startplatz, Stadt und Kohle bisher selbst aus der Größe ab (`StartX`, `StartY`, `City`, `AddCoalPatch`). Das kommt künftig aus `MapData`. Die Tests rechnen mit der alten Karte 64 x 40.
 - Neu fürs Spiel: Wasser und Fels sperren Laufen und Bauen, Wald sperrt Bauen, Kabel und Bänder dürfen über Brücken. Das steht nur in `MapData.Walkable`, `Buildable`, `Connectable`.
 - Grafik fehlt noch für Wasser, Ufer, Fels, dichten Wald, Straße, Brücke und Wüstenboden.
-- Erzeugen dauert auf einem Kern etwa eine Sekunde, im Bergland mehrere. Nicht im Zeichentakt aufrufen.
+- Erzeugen dauert auf einem Kern etwa eine halbe bis eine Sekunde, mit Städten (Befehl `tempo`). Nicht im Zeichentakt aufrufen.
 - Offen gehalten: Aufdecken beim Laufen ist Sache der Anzeige. Anzahl der Städte: `MapSettings.Cities`.
