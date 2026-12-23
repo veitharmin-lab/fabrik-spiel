@@ -14,7 +14,7 @@ public static class SaveGame
         long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record LandData(string Biome, string Cells, int StartX, int StartY, int[][] Cities, int MapVersion, int CityVersion, Difficulty Difficulty = Difficulty.Normal);
     internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout, long Revenue = 0, long CoalGot = 0, DealData? Deal = null);
-    /// <summary>Vertrauen und Vertrag einer Stadt, fehlt vor dem ersten Angebot. Contract: Leistung, Preis, unterschrieben, Ausfall, ohne Ausfall, Bonus minus Strafen.</summary>
+    /// <summary>Vertrauen und Vertrag einer Stadt, fehlt vor dem ersten Angebot. Contract: Leistung, Preis, unterschrieben, Ausfall, ohne Ausfall, Bonus minus Strafen, dann seit 0.8 Strom seit der letzten Lücke und Korrektur am Bonus.</summary>
     internal sealed record DealData(int Trust, int Days, long NoOfferUntil, long[]? Contract);
     /// <summary>Verläufe. Steps und Sizes sind die Auflösungen, Values alle Kurven in der Reihenfolge von Ids.</summary>
     internal sealed record HistoryData(long Since, long Seconds, int[] Steps, int[] Sizes, string[] Ids, string Values);
@@ -51,7 +51,7 @@ public sealed partial class World
         _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry, p.Saving, p.FactoryKw, p.Kind, p.Dust, p.Fuel)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
         0, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
-        HelperLevel, _helpers.Select(h => new[] { h.X, h.Y }).ToArray(),
+        HelperLevel, _helpers.Select(h => new[] { h.X, h.Y, h.Job == null ? -1 : _orders.IndexOf(h.Job) }).ToArray(),
         Post is var (px, py) ? new[] { px, py } : null,
         _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone(),
         null, null, _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
@@ -106,6 +106,8 @@ public sealed partial class World
             if (o.Type == OrderType.Build) w._planned[(int)o.Kind]++;
             w.AddOrder(new Order(o.Type, o.Kind, o.X, o.Y, o.Dir));
         }
+        for (int i = 0; i < d.Helpers.Length; i++) // woran jeder gerade arbeitet, fehlt bis Version 0.7
+            if (d.Helpers[i] is [_, _, >= 0 and var job] && job < w._orders.Count) { w._helpers[i].Job = w._orders[(int)job]; w._orders[(int)job].Claim = w._helpers[i]; }
         w.HelpIfStuck();
         w.DustBurned = d.DustBurned; w.ShortSeconds = d.ShortSeconds;
         w._contractRevenue = d.ContractRevenue; w.ContractBonus = d.ContractBonus; w.Fines = d.Fines;

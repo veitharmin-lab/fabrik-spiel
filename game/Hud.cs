@@ -200,7 +200,7 @@ public partial class Hud : CanvasLayer
             sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
             done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
         // Nur wenn wirklich etwas ausfällt
-        Lines(_alarm, sim.Cities.Where(c => c.Contract is { Failing: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
+        Lines(_alarm, sim.Cities.Where(c => c.Contract is { Lacking: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
         _openContracts.Visible = sim.ContractsKnown;
         PlaceDot(_contractNews, _contracts.News);
         int plans = sim.Orders.Count - removals;

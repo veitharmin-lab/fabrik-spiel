@@ -2,7 +2,7 @@ namespace Fabrik.Sim;
 
 public enum Upgrade { MinerSpeed, BeltSpeed, PlantPower, CableCapacity }
 
-/// <summary>Alle Preise in $. Jedes weitere Gebäude und jede weitere Stufe kostet um den Faktor Growth mehr.</summary>
+/// <summary>Alle Preise in $. Jedes weitere Gebäude und jede weitere Stufe kostet um den Faktor Growth mehr, Gebäude nur bis zur Stückzahl Calm.</summary>
 public static class Prices
 {
     public const int Belt = 1, Cable = 2, Pole = 4;
@@ -10,6 +10,7 @@ public static class Prices
     public const double Plant = 50, PlantGrowth = 1.25;
     public const double Mill = 60, MillGrowth = 1.15;
     public const double Plant2 = 300, Plant2Growth = 1.35;
+    public const int MineCalm = 30, MillCalm = 15, PlantCalm = 10, Plant2Calm = 5; // ab hier steigt der Preis nur noch gleichmäßig, siehe Scaled
     public const double MinerSpeed = 300, BeltSpeed = 250, PlantPower = 500, CableCapacity = 200, UpgradeGrowth = 1.8;
 }
 
@@ -35,12 +36,12 @@ public sealed partial class World
     };
     /// <summary>Gebaut oder geplant.</summary>
     int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, _ => _plants.Count(p => p.Kind == k) });
-    static long PriceOf(EntityKind k, int n) => k switch
+    internal static long PriceOf(EntityKind k, int n) => k switch
     {
-        EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, n),
-        EntityKind.Mill => Scaled(Prices.Mill, Prices.MillGrowth, n),
-        EntityKind.Plant2 => Scaled(Prices.Plant2, Prices.Plant2Growth, n),
-        _ => Scaled(Prices.Plant, Prices.PlantGrowth, n),
+        EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, n, Prices.MineCalm),
+        EntityKind.Mill => Scaled(Prices.Mill, Prices.MillGrowth, n, Prices.MillCalm),
+        EntityKind.Plant2 => Scaled(Prices.Plant2, Prices.Plant2Growth, n, Prices.Plant2Calm),
+        _ => Scaled(Prices.Plant, Prices.PlantGrowth, n, Prices.PlantCalm),
     };
     public static int CoalIn(Entity e) => e switch { Belt b => b.Count, Miner m => m.Output, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, _ => 0 };
 
@@ -177,13 +178,15 @@ public sealed partial class World
         _ => PriceOf(k, Owned(k)),
     };
 
-    static long Scaled(double basis, double growth, int n) => (long)Math.Round(basis * Math.Pow(growth, n));
+    /// <param name="calm">Ab so vielen Stück wird jedes weitere nur noch um denselben Betrag teurer, sonst bezahlt später niemand eine große Fabrik</param>
+    static long Scaled(double basis, double growth, int n, int calm = int.MaxValue) =>
+        (long)Math.Round(basis * Math.Pow(growth, Math.Min(n, calm)) * (1 + Math.Max(0L, (long)n - calm) * (growth - 1)));
 
     public int LevelOf(Upgrade u) => _levels[(int)u];
 
     /// <summary>Preis der nächsten Stufe oder -1, wenn die höchste Stufe erreicht ist.</summary>
     public long CostOf(Upgrade u) => LevelOf(u) >= MaxUpgradeLevel ? -1 : CostOf(u, LevelOf(u));
-    static long CostOf(Upgrade u, int level) => Scaled(u switch
+    internal static long CostOf(Upgrade u, int level) => Scaled(u switch
     {
         Upgrade.MinerSpeed => Prices.MinerSpeed,
         Upgrade.BeltSpeed => Prices.BeltSpeed,
@@ -223,7 +226,7 @@ public sealed partial class World
         if (PlantReserve == 0) return;
         long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable) + _poles.Count * CostOf(EntityKind.Pole);
         foreach (var o in _orders) if (o.Type == OrderType.Build && o.Kind is not (EntityKind.Miner or EntityKind.Mill)) worth += CostOf(o.Kind);
-        for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += Scaled(Prices.Mine, Prices.MineGrowth, i);
+        for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += PriceOf(EntityKind.Miner, i);
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         Money += Math.Max(0, PlantReserve - worth);
     }

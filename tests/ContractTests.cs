@@ -92,6 +92,37 @@ static class ContractTests
         Go(far, 40);
         Check("Danach kein Ausfall", there.Contract!.ShortTicks == 0 && there.FullyLit && far.Cities[0].FullyLit, $"frei {far.SpareKw}, Verlust {far.LossKw}");
 
+        // Flackern: Aus und an in kurzen Abständen ist ein einziger Ausfall
+        void Switch(bool on, int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in far.Plants) { p.Coal = on ? p.Spec.Capacity : 0; if (!on) p.Fire = p.Steam = p.Dust = 0; } far.Step(); } }
+        void Settle() { Switch(true, 600); Check("Strom ist wieder da", there.Contract is { ShortTicks: 0 }); }
+        Settle(); there.Trust = 3;
+        long paid = far.Fines;
+        for (int i = 0; i < 10; i++) { Switch(false, 120); Switch(true, 20); }
+        Check("Zehnmal kurz weg: ein Ausfall, höchstens eine Stufe Vertrauen weniger", there.Trust == 2 && far.Fines - paid <= 2 * there.Contract!.Fine && far.Fines > paid, $"Strafe {far.Fines - paid} $, je Minute {there.Contract!.Fine} $");
+        Settle(); there.Trust = 3; paid = far.Fines;
+        for (int i = 0; i < 6; i++) { Switch(false, 70); Switch(true, 10); }
+        Check("Flackern unter der Schonfrist zählt trotzdem", there.Trust == 2 && far.Fines > paid, $"Vertrauen {there.Trust}");
+        Settle();
+
+        // Erweitern kurz vor Tagesende bringt nicht den ganzen neuen Bonus
+        there.Trust = 1; there.TrustDays = 0; far.Cities[0].SetSteps(1); Switch(true, 5);
+        int guard2 = 0; while (there.Contract!.CleanTicks % World.DayTicks != World.DayTicks - 30 && guard2++ < World.DayTicks + 5) Switch(true, 1);
+        long small = there.Contract.Bonus, before2 = far.ContractBonus;
+        foreach (var c in far.Cities) c.SetSteps(1); Switch(true, 1);
+        bool grown = far.TrySign(1); Switch(true, 40);
+        Check("Erweitert kurz vor Tagesende: fast nur der alte Bonus", grown && there.Contract.Bonus > small && far.ContractBonus - before2 - small is >= 0 and <= 5, $"{small} $, jetzt {there.Contract.Bonus} $, bezahlt {far.ContractBonus - before2} $");
+
+        // Kündigen in der Schonfrist, und Strafen lassen das Geld fürs erste Kraftwerk stehen
+        far.CoalMined = 0; paid = far.Fines; Switch(false, 200); // bis alles leer ist
+        Settle(); paid = far.Fines;
+        int guard3 = 0; while (there.Contract!.ShortTicks == 0 && guard3++ < 1000) Switch(false, 1);
+        far.TryCancel(1);
+        Check("Kündigen in der Schonfrist kostet die Strafe", far.Fines > paid);
+        far.TrySign(1); there.Contract = new Contract { Kw = 40_000, Price = 400 };
+        foreach (var p in far.Plants.ToList()) far.Remove(p.X, p.Y);
+        far.Money = 300; for (int i = 0; i < 10 * ContractRules.FineEvery; i++) far.Step();
+        Check("Ohne Kraftwerk bleibt das Geld für eines übrig", far.Money == far.CostOf(EntityKind.Plant), $"{far.Money} $");
+
         var single = new World(64, 40, 7) { Money = 10_000 };
         single.City.SetSteps(single.City.MaxSteps); Go(single, 10);
         Check("Alte Karten mit einer Stadt haben keine Verträge", !single.ContractsKnown);

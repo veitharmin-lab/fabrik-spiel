@@ -15,6 +15,7 @@ public static class ContractRules
     public const int BonusPercent = 10, FinePercent = 4;    // gemessen an den Einnahmen eines vollen Tages
     public const int MaxTrust = 5;
     public const int GraceTicks = 5 * World.TicksPerSecond;  // so lange darf der Strom kurz wegbleiben
+    public const int SteadyTicks = 5 * World.TicksPerSecond; // so lange muss er danach fließen, bis der Ausfall vorbei ist, Flackern zählt so als einer
     public const int FineEvery = 60 * World.TicksPerSecond;  // danach kostet jede angefangene Minute
     public const int CancelWaitDays = 1;         // so lange bietet sie nach einer Kündigung nichts an
     /// <summary>So viele Tage ohne Ausfall braucht es für die nächste Stufe Vertrauen. Die erste geht schnell.</summary>
@@ -31,8 +32,12 @@ public sealed class Contract
     public int Price { get; internal set; }
     public long SignedAt { get; internal init; }
     public int SuppliedKw { get; internal set; }
-    /// <summary>So lange fehlt schon Strom, in Ticks.</summary>
+    /// <summary>So lange fehlte im laufenden Ausfall schon Strom, in Ticks. Kurze Pausen dazwischen beenden ihn nicht.</summary>
     public int ShortTicks { get; internal set; }
+    /// <summary>So lange fließt er seit der letzten Lücke wieder, zählt nur bis der Ausfall vorbei ist.</summary>
+    internal int Steady;
+    /// <summary>Korrektur am nächsten Bonus: Die Zeit vor einer Erweiterung zählt nur mit der alten Leistung.</summary>
+    internal long BonusShift;
     /// <summary>So lange läuft es ohne Ausfall.</summary>
     public long CleanTicks { get; internal set; }
     /// <summary>Bonus abzüglich Strafen bisher.</summary>
@@ -42,6 +47,10 @@ public sealed class Contract
     public long DayIncome => IncomePerDay(Kw, Price);
     public long Bonus => BonusFor(Kw, Price);
     public long Fine => FineFor(Kw, Price);
+    /// <summary>Was am Ende des laufenden Tages wirklich kommt.</summary>
+    public long NextBonus => Bonus + BonusShift;
+    /// <summary>Der Ausfall ist über die Schonfrist, und es fehlt auch gerade etwas.</summary>
+    public bool Lacking => Failing && SuppliedKw < Kw;
 
     public static long IncomePerDay(int kw, int price) => (long)kw * price * World.DayTicks / World.RevenuePerDollar;
     public static long BonusFor(int kw, int price) => IncomePerDay(kw, price) * ContractRules.BonusPercent / 100;
@@ -152,22 +161,32 @@ public sealed partial class World
             var city = _cities[i];
             if ((city.Offer != null) != MayOffer(city)) _gridDirty = true; // Wartezeit vorbei
             if (city.Contract is not { } c) continue;
-            if (c.SuppliedKw >= c.Kw)
+            bool full = c.SuppliedKw >= c.Kw;
+            if (full && c.ShortTicks > 0 && ++c.Steady >= ContractRules.SteadyTicks) c.ShortTicks = c.Steady = 0;
+            if (c.ShortTicks == 0 && full)
             {
-                c.ShortTicks = 0;
                 if (++c.CleanTicks % DayTicks != 0) continue;
-                Credit(c.Bonus); ContractBonus += c.Bonus; c.Extra += c.Bonus;
+                long bonus = c.NextBonus;
+                c.BonusShift = 0;
+                Credit(bonus); ContractBonus += bonus; c.Extra += bonus;
                 if (city.Trust < ContractRules.MaxTrust && ++city.TrustDays >= ContractRules.DaysFor(city.Trust)) { city.Trust++; city.TrustDays = 0; _gridDirty = true; }
                 continue;
             }
-            c.ShortTicks++;
+            if (!full) { c.ShortTicks++; c.Steady = 0; }
             if (!c.Failing) { c.CleanTicks++; if (c.CleanTicks % DayTicks == 0) c.CleanTicks--; continue; } // ein Tag endet nicht mitten in der Schonfrist
-            c.CleanTicks = 0; city.TrustDays = 0;
+            if (full) continue; // die Pause ist zu kurz, der Ausfall läuft weiter, kostet aber gerade nichts
+            c.CleanTicks = c.BonusShift = 0; city.TrustDays = 0;
             if (c.ShortTicks == ContractRules.GraceTicks) { city.Trust = Math.Max(0, city.Trust - 1); _gridDirty = true; }
             if ((c.ShortTicks - ContractRules.GraceTicks) % ContractRules.FineEvery != 0) continue;
-            long fine = Math.Clamp(c.Fine, 0, Math.Max(0, Money)); // niemand geht pleite
-            Money -= fine; Fines += fine; c.Extra -= fine;
+            PayFine(c);
         }
+    }
+
+    /// <summary>Niemand geht pleite: Das Geld für ein erstes Kraftwerk bleibt immer übrig.</summary>
+    void PayFine(Contract c)
+    {
+        long fine = Math.Clamp(Money - PlantReserve, 0, c.Fine);
+        Money -= fine; Fines += fine; c.Extra -= fine;
     }
 
     /// <summary>Nimmt das Angebot der Stadt an, neu oder statt des laufenden Vertrags. Nur, wenn der Strom dafür reicht.</summary>
@@ -175,8 +194,8 @@ public sealed partial class World
     {
         if (city < 0 || city >= _cities.Count || _cities[city] is not { Offer: { Fits: true } o } c) return false;
         if (c.Contract == null) c.Contract = new Contract { SignedAt = Tick };
+        c.Contract.BonusShift -= (o.Bonus - c.Contract.Bonus) * (c.Contract.CleanTicks % DayTicks) / DayTicks;
         (c.Contract.Kw, c.Contract.Price) = (o.Kw, o.Price);
-        c.Contract.ShortTicks = 0;
         c.Offer = null;
         c.Contract.SuppliedKw = o.Kw; // genau so kommt es ab dem nächsten Tick an
         _gridDirty = true;
@@ -186,6 +205,7 @@ public sealed partial class World
     public bool TryCancel(int city)
     {
         if (city < 0 || city >= _cities.Count || _cities[city] is not { Contract: not null } c) return false;
+        if (c.Contract is { ShortTicks: > 0, Failing: false } late) PayFine(late); // Kündigen rettet nicht vor der Strafe
         c.Contract = null;
         c.Trust = Math.Max(0, c.Trust - 1); c.TrustDays = 0;
         c.NoOfferUntil = Tick + ContractRules.CancelWaitDays * DayTicks;

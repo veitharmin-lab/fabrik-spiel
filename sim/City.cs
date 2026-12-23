@@ -262,7 +262,7 @@ public sealed partial class City : Entity
 
     internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
         (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue, CoalGot,
-        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra] : null) : null);
+        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra, c.Steady, c.BonusShift] : null) : null);
 
     internal void Load(SaveGame.CityData d)
     {
@@ -271,7 +271,7 @@ public sealed partial class City : Entity
         Meter.Load(d.Rate);
         if (d.Deal is not { } deal) return;
         (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil);
-        if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5] };
+        if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5], Steady = v.Length > 6 ? (int)v[6] : 0, BonusShift = v.Length > 7 ? v[7] : 0 };
     }
 
     /// <summary>Stadt aus einem Spielstand bis 0.4: Häuser zeilenweise gezählt, ein Stockwerk waren 40.000 Punkte.</summary>

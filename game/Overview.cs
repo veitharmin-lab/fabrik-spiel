@@ -295,6 +295,7 @@ public partial class Overview : PanelContainer
         bool deals = Sim.ContractsKnown;
         int last = deals ? 5 : 4, cost = deals ? 2 : 1; // Zeile des Kontostands und erste Zeile der Ausgaben
         _chart.Lines = [new("", Ochre, balance, Strength(last))];
+        (_chart.Unit, _chart.UnitSize) = balance.DefaultIfEmpty().Max() >= 10_000_000 ? ("Mio.", 1e6) : ("", 1);
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new("Kontostand", $"{balance[i]:N0} $", Ochre, Swatch.Fill)], null);
 
         string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen"], names = ["Gebäude", "Upgrades", "Gehilfen", "Strafen"];

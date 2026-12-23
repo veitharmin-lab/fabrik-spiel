@@ -487,9 +487,9 @@ public partial class ContractsWindow : Control
         void ShowRunning(World w, City c, Contract v, bool sure)
         {
             long days = (w.Tick - v.SignedAt) / World.DayTicks;
-            _sub.Text = v.Failing ? $"{WhyShort(w, c)}, der Vertrag fällt gerade aus" : days == 0 ? "Läuft seit heute" : $"Läuft seit {days} {(days == 1 ? "Tag" : "Tagen")}";
-            _sub.AddThemeColorOverride("font_color", v.Failing ? WarnInk : SoftInk);
-            Terms(Units.Filled(v.SuppliedKw, v.Kw, power: true), "Tag und Nacht, zusätzlich zum normalen Verkauf", v.Price, $"{World.IncomeAt(v.SuppliedKw, v.Price):N0} $ pro Minute", v.Bonus, v.Fine);
+            _sub.Text = v.Lacking ? $"{WhyShort(w, c)}, der Vertrag fällt gerade aus" : days == 0 ? "Läuft seit heute" : $"Läuft seit {days} {(days == 1 ? "Tag" : "Tagen")}";
+            _sub.AddThemeColorOverride("font_color", v.Lacking ? WarnInk : SoftInk);
+            Terms(Units.Filled(v.SuppliedKw, v.Kw, power: true), "Tag und Nacht, zusätzlich zum normalen Verkauf", v.Price, $"{World.IncomeAt(v.SuppliedKw, v.Price):N0} $ pro Minute", v.NextBonus, v.Fine);
             _trustRow.Visible = true;
             bool most = c.Trust == ContractRules.MaxTrust;
             int need = ContractRules.DaysFor(c.Trust);
@@ -499,7 +499,7 @@ public partial class ContractsWindow : Control
             _barValue.Text = $"{Math.Floor(part * 100):0} %";
             _bar.Set(null, (part, new Color("9aa9b2")));
             var o = c.Offer;
-            _note.Text = sure ? "Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot."
+            _note.Text = sure ? "Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot." + (v is { ShortTicks: > 0, Failing: false } ? " Weil gerade Strom fehlt, kostet es auch die Strafe." : "")
                 : o is { } more ? $"Angebot: {Units.Power(more.Kw)} statt {Units.Power(v.Kw)} für {more.Price:N0} $ je MWh. Dafür sind {Units.Power(more.NeedKw)} mehr nötig, frei sind {Units.Power(w.SpareKw)}."
                 : most ? "Mehr Vertrauen geht nicht." : "Danach steigt das Vertrauen, und die Stadt bietet dir einen größeren Vertrag an.";
             _verdict.Visible = o is { Fits: false } && !sure;

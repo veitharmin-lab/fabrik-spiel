@@ -78,5 +78,22 @@ static class ReplayTests
             other[at] = other[at] with { A = -other[at].A, B = -other[at].B };
             check("Ein anderer Befehl ändert den Prüfwert", !Replay(Start(seed), other).SequenceEqual(sums), "");
         }
+
+        // Laden mitten im Spiel: Beide laufen danach genau gleich weiter, auch die Bots bleiben bei ihrer Arbeit
+        int compared = 0, apart = 0;
+        foreach (int seed in Enumerable.Range(11, 12))
+        {
+            var w = Start(seed);
+            var r = new Random(seed);
+            for (int round = 0; round < 8; round++)
+            {
+                for (int t = 300 + r.Next(400); t > 0; t--) { if (r.Next(4) == 0) Act(w, r); w.Step(); }
+                var loaded = SaveGame.Read(SaveGame.Write(w));
+                (loaded.Player.MoveX, loaded.Player.MoveY, loaded.Player.MineTarget, loaded.Player.MineProgress) = (w.Player.MoveX, w.Player.MoveY, w.Player.MineTarget, w.Player.MineProgress); // Tasten gehören nicht in den Spielstand
+                compared++;
+                for (int t = 0; t < 200; t++) { w.Step(); loaded.Step(); if (w.Checksum() != loaded.Checksum()) { apart++; break; } }
+            }
+        }
+        check("Geladenes Spiel läuft genauso weiter", apart == 0, $"{compared} Vergleiche, {apart} auseinander");
     }
 }
