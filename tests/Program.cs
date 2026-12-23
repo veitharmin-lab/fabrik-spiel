@@ -80,7 +80,7 @@ if (part is not ("perf" or "balance"))
     w.Money = w.CostOf(Upgrade.PlantPower) + w.CostOf(EntityKind.Plant);
     Check("Upgrade wirkt", w.TryBuy(Upgrade.PlantPower) && w.PlantMaxKw == 12_500 && w.Money == w.CostOf(EntityKind.Plant));
 }
-if (part == "balance") PowerTests.Balance(args.Length > 1);
+if (part == "balance") Balance.Run(args.Length > 1);
 if (part is not ("logic" or "balance"))
 {   // Leistung: große Fabrik
     var w = new World(400, 200, 1) { Money = 200_000 };
@@ -96,6 +96,6 @@ if (part is not ("logic" or "balance"))
     double ms = sw.Elapsed.TotalMilliseconds / 500;
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
-if (part is not ("perf" or "balance")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); }
+if (part is not ("perf" or "balance")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); MillTests.Run(Check); }
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
 return failed == 0 ? 0 : 1;

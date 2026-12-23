@@ -1,7 +1,7 @@
 using Fabrik.Sim;
 
 /// <summary>Kohle, Kraftwerk, Kabel, Stadt und Speichern.</summary>
-static class PowerTests
+static partial class PowerTests
 {
     static void Steps(World w, int n) { for (int i = 0; i < n; i++) w.Step(); }
     static World New(long money = 100_000) => new(64, 40, 1) { Money = money };
@@ -52,7 +52,7 @@ static class PowerTests
             w.City.SetSteps(5); Fuel(w); w.Step();
             Check("Mehr Reserve: zwei Häuser", w.City.ReserveKw == 5000 && Lots().Length == 2);
             w.City.SetSteps(2); Fuel(w); w.Step();
-            Check("Viel Reserve: drei verschiedene Häuser", w.City.ReserveKw == City.UsefulReserveKw && Lots().Length == 3);
+            Check("Viel Reserve: drei verschiedene Häuser", w.City.ReserveKw == 8000 && Lots().Length == 3);
             var json = SaveGame.Write(w); var again = SaveGame.Read(json);
             Check("Baustellen überstehen Speichern", SaveGame.Write(again) == json && again.City.SaveSites().Length == 3);
             for (int t = 0; t < 40; t++) { p.Coal = 4; w.Step(); }
@@ -62,8 +62,8 @@ static class PowerTests
             Check("Am Ende geht die Stadt genau auf", w.City.Complete && Lots().Length == 0 && Enumerable.Range(0, City.LotCount).All(l => w.City.Floors(l) == City.MaxFloors));
             w = New(); p = Line(w, 6);
             for (int i = 0; i < 300; i++) { Fuel(w); Steps(w, 20); }
-            Check("Versorgte Stadt wächst", w.City.Steps is >= 6 and <= 9, $"{w.City.Steps}");
-            for (int i = 0; i < 600; i++) { Fuel(w); Steps(w, 20); }
+            Check("Versorgte Stadt wächst", w.City.Steps is >= 5 and <= 8, $"{w.City.Steps}");
+            for (int i = 0; i < 800; i++) { Fuel(w); Steps(w, 20); }
             int lit = Enumerable.Range(0, City.LotCount).Count(w.City.IsLit), built = Enumerable.Range(0, City.LotCount).Count(l => w.City.Floors(l) > 0);
             Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Steps is >= 11 and <= 13 && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built && Enumerable.Range(0, City.LotCount).Sum(w.City.LitFloors) == 10, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
             w.TryPlace(EntityKind.Plant, p.X, p.Y + 4, Dir.East);
@@ -356,84 +356,6 @@ static class PowerTests
             try { SaveGame.Read(json[..(json.Length / 2)]); } catch (Exception) { refused = true; }
             Check("Kaputter Spielstand wird erkannt", refused);
         }
-    }
-
-    /// <param name="Seconds">Zeit je Handgriff: hinlaufen, überlegen, Mine samt Band oder Kraftwerk samt Kabel bauen</param>
-    /// <param name="AheadKw">So viel Reserve will er haben, bevor er aufhört zu bauen</param>
-    sealed record Style(string Name, double Seconds, int AheadKw, bool Upgrades);
-
-    /// <summary>
-    /// Wie lange dauert die erste Stadt? Preise, Netz und Stadt sind echt, nur der Weg der Kohle ist vereinfacht:
-    /// Alle Minen speisen alle Kraftwerke. Wer nicht baut, wartet entweder auf Geld oder darauf, dass die Stadt wächst.
-    /// </summary>
-    public static void Balance(bool verbose)
-    {
-        foreach (var style in new[] { new Style("gut", 25, 10_000, true), new Style("mittel", 45, 5_000, true), new Style("langsam", 75, 0, true), new Style("ohne Upgrades", 25, 10_000, false) })
-        {
-            var w = New(0);
-            for (int i = 0; i < 12; i++) w.TryPlaceFree(i);
-            w.Money = 30; // nach der ersten Mine, dem ersten Kraftwerk und der Leitung
-            int plants = 1, mines = 1; double busy = 0, poor = 0, idle = 0, until = 0;
-            double supply = 0; int next = 0; long sites = 0; int longestIdle = 0, run = 0;
-            var log = new List<string>();
-            while (w.Tick < 20 * 3600 * 4 && !w.City.Complete)
-            {
-                double mineKw = (double)PlantBase / PowerRules.MinesPerPlant * w.MinerSpeedPercent / 100 - w.MinerKw; // abzüglich Eigenverbrauch
-                supply += mines * mineKw / PowerRules.CoalEnergy; // Bänder verteilen die Kohle gleichmäßig
-                for (int k = 0; k < plants && supply >= 1; k++)
-                {
-                    next = (next + 1) % plants;
-                    if (w.Plants[next].Coal < Plant.CoalCapacity) { supply--; w.Plants[next].Coal++; }
-                }
-                supply = Math.Min(supply, mines); // sonst stehen die Minen
-                double now = w.Tick / 20.0;
-                if (now < until) { busy++; run = 0; }
-                else
-                {
-                    double plantKw = (double)plants * w.PlantMaxKw - mines * w.MinerKw, coalKw = mines * mineKw;
-                    bool stuck = !w.City.FullyLit && Math.Min(plantKw, coalKw) > w.City.DemandKw + 1000;
-                    long mine = (long)(Prices.Mine * Math.Pow(Prices.MineGrowth, mines)) + 10, plant = (long)(Prices.Plant * Math.Pow(Prices.PlantGrowth, plants)) + 15;
-                    long price; Action buy; string what;
-                    void Take(Upgrade u, out long c, out Action a, out string n) { c = w.CostOf(u); a = () => w.TryBuy(u); n = u.ToString(); }
-                    if (stuck) Take(Upgrade.CableCapacity, out price, out buy, out what);
-                    else if (coalKw <= plantKw && mines < plants * PowerRules.MinesPerPlant)
-                    {
-                        (price, buy, what) = (mine, () => { w.Money -= mine; mines++; }, "Mine");
-                        long c = w.CostOf(Upgrade.MinerSpeed);
-                        if (style.Upgrades && c > 0 && c / (coalKw * 25 / w.MinerSpeedPercent) < mine / mineKw) Take(Upgrade.MinerSpeed, out price, out buy, out what);
-                    }
-                    else
-                    {
-                        (price, buy, what) = (plant, () => { w.Money -= plant; plants++; }, "Kraftwerk");
-                        long c = w.CostOf(Upgrade.PlantPower);
-                        if (plants == 12 || style.Upgrades && c > 0 && c / (plants * 2500.0) < (double)plant / w.PlantMaxKw) Take(Upgrade.PlantPower, out price, out buy, out what);
-                    }
-                    int goal = Math.Min(City.GoalKw, w.City.DemandKw + style.AheadKw);
-                    if (!stuck && w.City.FullyLit && Math.Min(plantKw, coalKw) >= goal) { idle++; longestIdle = Math.Max(longestIdle, ++run); }
-                    else if (price < 0 || w.Money < price) { poor++; longestIdle = Math.Max(longestIdle, ++run); }
-                    else { buy(); until = now + (what is "Mine" or "Kraftwerk" ? style.Seconds : 5); log.Add($"{now / 60:F0}:{what}"); run = 0; }
-                }
-                w.Step();
-                sites += w.City.ActiveSites;
-                if (verbose && w.Tick % (20 * 300) == 0) Console.WriteLine($"  Minute {w.Tick / 1200,2}: {w.City.Steps,3} MW, {plants} Kraftwerke, {mines} Minen, {w.Money} $, {w.IncomePerMinute} $/min");
-            }
-            double all = w.Tick;
-            Console.WriteLine($"{style.Name}: {(w.City.Complete ? "fertig" : "NICHT fertig")} nach {all / 1200:F0} Minuten, {plants} Kraftwerke, {mines} Minen, {log.Count} Käufe, baut {busy / all:P0}, wartet auf Geld {poor / all:P0}, auf die Stadt {idle / all:P0}, am längsten {longestIdle / 20} s, im Schnitt {sites / all:F1} Baustellen, übrig {w.Money} $");
-            if (verbose) Console.WriteLine("  " + string.Join(" ", log));
-        }
-    }
-    const int PlantBase = World.PlantBaseKw;
-
-    static void TryPlaceFree(this World w, int i)
-    {
-        // Abstrakt: zwölf Kraftwerke auf zwei Leitungen, ohne Kohle bleiben sie aus
-        w.Money = 100_000;
-        bool west = i % 2 == 0;
-        int x = w.City.X - 5 - i / 2 * 4, y = west ? w.City.Y - 4 : w.City.Y + City.Cells + 1;
-        w.TryPlace(EntityKind.Plant, x, y, west ? Dir.South : Dir.North);
-        int row = west ? y + 3 : y - 1;
-        for (int cx = x; cx < w.City.X + 5; cx++) w.TryPlace(EntityKind.Cable, cx, row, Dir.East);
-        w.Money = 0;
     }
 }
 

@@ -11,11 +11,12 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
     internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
     internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null, bool OwnPower = true); // ohne Angabe von vor den Masten
-    internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false, bool Saving = false, int FactoryKw = 0);
+    internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false, bool Saving = false, int FactoryKw = 0, EntityKind Kind = EntityKind.Plant, int Dust = 0, ItemType Fuel = ItemType.Coal);
+    internal sealed record MillData(int X, int Y, Dir Dir, int Input, int Output, int Progress, long[]? Rate = null);
     internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
     internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir);
 
@@ -38,13 +39,14 @@ public sealed partial class World
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
             b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray(), b.Meter.Save())).ToArray(),
         _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save(), m.OwnPower)).ToArray(),
-        _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry, p.Saving, p.FactoryKw)).ToArray(),
+        _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry, p.Saving, p.FactoryKw, p.Kind, p.Dust, p.Fuel)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
         City.Steps, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
         HelperLevel, _helpers.Select(h => new[] { h.X, h.Y }).ToArray(),
         Post is var (px, py) ? new[] { px, py } : null,
         _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone(),
-        City.SaveFloors(), City.SaveSites(), _poles.Select(p => new[] { p.X, p.Y }).ToArray());
+        City.SaveFloors(), City.SaveSites(), _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
+        _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone());
 
     internal static World FromData(SaveGame.Data d)
     {
@@ -72,7 +74,15 @@ public sealed partial class World
             miner.Meter.Load(m.Rate);
             w.Add(miner);
         }
-        foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir) { Coal = q.Coal, Fire = q.Fire, Steam = q.Steam, Cold = q.Cold, Hungry = q.Hungry, Saving = q.Saving, FactoryKw = q.FactoryKw });
+        foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir, q.Kind) { Dust = q.Dust, Fuel = q.Fuel, Coal = q.Coal, Fire = q.Fire, Steam = q.Steam, Cold = q.Cold, Hungry = q.Hungry, Saving = q.Saving, FactoryKw = q.FactoryKw });
+        foreach (var q in d.Mills ?? [])
+        {
+            var mill = new Mill(q.X, q.Y, q.Dir) { Input = q.Input, Output = q.Output, Progress = q.Progress };
+            mill.Meter.Load(q.Rate);
+            w.Add(mill);
+        }
+        w.SecondStageSeen |= d.SecondStageSeen; w.CoalMilled = d.CoalMilled;
+        if (d.Bar?.Length == BarSlots) d.Bar.CopyTo(w.Bar, 0);
         foreach (var c in d.Cables) w.Add(new Cable(c[0], c[1]));
         foreach (var at in d.Poles ?? []) w.Add(new Pole(at[0], at[1]));
         if (d.CityFloors?.Length == City.LotCount) w.City.Load(d.CityFloors, d.CitySites ?? []);

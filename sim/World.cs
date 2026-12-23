@@ -8,6 +8,8 @@ public static class Prices
     public const int Belt = 1, Cable = 2, Pole = 4;
     public const double Mine = 10, MineGrowth = 1.13;
     public const double Plant = 50, PlantGrowth = 1.25;
+    public const double Mill = 60, MillGrowth = 1.15;
+    public const double Plant2 = 300, Plant2Growth = 1.35;
     public const double MinerSpeed = 300, BeltSpeed = 250, PlantPower = 500, CableCapacity = 200, UpgradeGrowth = 1.8;
 }
 
@@ -28,11 +30,19 @@ public sealed partial class World
     /// <summary>So viel gibt es für den Abriss zurück: den vollen Preis des zuletzt gekauften.</summary>
     public long RefundOf(EntityKind k) => k switch
     {
-        EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, _miners.Count + _planned[(int)k] - 1),
-        EntityKind.Plant => Scaled(Prices.Plant, Prices.PlantGrowth, _plants.Count + _planned[(int)k] - 1),
+        EntityKind.Miner or EntityKind.Mill or EntityKind.Plant or EntityKind.Plant2 => PriceOf(k, Owned(k) - 1),
         _ => CostOf(k),
     };
-    public static int CoalIn(Entity e) => e switch { Belt b => b.Count, Miner m => m.Output, Plant p => p.Coal, _ => 0 };
+    /// <summary>Gebaut oder geplant.</summary>
+    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, _ => _plants.Count(p => p.Kind == k) });
+    static long PriceOf(EntityKind k, int n) => k switch
+    {
+        EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, n),
+        EntityKind.Mill => Scaled(Prices.Mill, Prices.MillGrowth, n),
+        EntityKind.Plant2 => Scaled(Prices.Plant2, Prices.Plant2Growth, n),
+        _ => Scaled(Prices.Plant, Prices.PlantGrowth, n),
+    };
+    public static int CoalIn(Entity e) => e switch { Belt b => b.Count, Miner m => m.Output, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, _ => 0 };
 
     public const int TicksPerSecond = 20;
     public const int MaxUpgradeLevel = 8;
@@ -111,7 +121,8 @@ public sealed partial class World
     public static int SizeOf(EntityKind k) => k switch
     {
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole => 1,
-        EntityKind.Miner => 2,
+        EntityKind.Miner or EntityKind.Mill => 2,
+        EntityKind.Plant2 => 4,
         EntityKind.City => City.Cells,
         _ => 3,
     };
@@ -136,9 +147,8 @@ public sealed partial class World
         EntityKind.Belt => Prices.Belt,
         EntityKind.Cable => Prices.Cable,
         EntityKind.Pole => Prices.Pole,
-        EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, _miners.Count + _planned[(int)k]),
-        EntityKind.Plant => Scaled(Prices.Plant, Prices.PlantGrowth, _plants.Count + _planned[(int)k]),
-        _ => 0,
+        EntityKind.City => 0,
+        _ => PriceOf(k, Owned(k)),
     };
 
     static long Scaled(double basis, double growth, int n) => (long)Math.Round(basis * Math.Pow(growth, n));
@@ -161,7 +171,8 @@ public sealed partial class World
     public int MinerSpeedPercent => 100 + 25 * LevelOf(Upgrade.MinerSpeed);
     public int BeltSpeed => 12 + 3 * LevelOf(Upgrade.BeltSpeed); // Einheiten pro Tick
     public const int PlantBaseKw = 10_000;
-    public int PlantMaxKw => PlantBaseKw + 2_500 * LevelOf(Upgrade.PlantPower);
+    /// <summary>Kraftwerk 1.</summary>
+    public int PlantMaxKw => MaxKwOf(EntityKind.Plant);
     public int CableMaxKw => CableMaxKwAt(LevelOf(Upgrade.CableCapacity));
     public int CableMaxKwAt(int level) => 20_000 + 10_000 * level;
 
@@ -170,15 +181,16 @@ public sealed partial class World
     /// eines übrig. Alles andere gibt es beim Abriss zurück, so kann man sich nie festfahren.
     /// </summary>
     public bool CanAfford(long cost) => cost >= 0 && cost + PlantReserve <= Money;
-    long PlantReserve => _plants.Count + _planned[(int)EntityKind.Plant] > 0 ? 0 : CostOf(EntityKind.Plant);
+    long PlantReserve => _plants.Count + _planned[(int)EntityKind.Plant] + _planned[(int)EntityKind.Plant2] > 0 ? 0 : CostOf(EntityKind.Plant);
 
     /// <summary>Ältere Spielstände können ohne Kraftwerk und ohne Geld sein, dort half der Kohleverkauf.</summary>
     void HelpIfStuck()
     {
         if (PlantReserve == 0) return;
         long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable) + _poles.Count * CostOf(EntityKind.Pole);
-        foreach (var o in _orders) if (o.Type == OrderType.Build && o.Kind != EntityKind.Miner) worth += CostOf(o.Kind);
+        foreach (var o in _orders) if (o.Type == OrderType.Build && o.Kind is not (EntityKind.Miner or EntityKind.Mill)) worth += CostOf(o.Kind);
         for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += Scaled(Prices.Mine, Prices.MineGrowth, i);
+        for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         Money += Math.Max(0, PlantReserve - worth);
     }
 
@@ -187,12 +199,12 @@ public sealed partial class World
     public double MinerRate(int coalCells) => (double)coalCells * MinerSpeedPercent * TicksPerSecond / Miner.ProgressNeeded;
     /// <summary>Fortschritt je Tick.</summary>
     public int MinerStep(Miner m) => m.CoalCells * MinerSpeedPercent * m.Power / 100;
-    public double PlantMaxRate => (double)PlantMaxKw * TicksPerSecond / PowerRules.CoalEnergy;
+    public double PlantMaxRate => MaxRateOf(EntityKind.Plant, ItemType.Coal);
     public double BeltMaxRate => (double)BeltSpeed * TicksPerSecond / Belt.Spacing;
     /// <summary>So viel fördert die Mine wirklich. Staut es sich davor, ist es weniger als möglich.</summary>
     public double RateOf(Miner m) => Math.Min(MinerRate(m.CoalCells), m.Meter.PerSecond(Tick) ?? (m.Working ? MinerRate(m.CoalCells) : 0));
     /// <summary>So viel verbrennt das Kraftwerk für den Strom, den es gerade liefert.</summary>
-    public double RateOf(Plant p) => (double)p.LoadKw * TicksPerSecond / PowerRules.CoalEnergy;
+    public double RateOf(Plant p) => (double)p.LoadKw * TicksPerSecond / p.Spec.EnergyOf(p.Fuel);
     public double RateOf(Belt b) => Math.Min(BeltMaxRate, b.Meter.PerSecond(Tick) ?? 0);
 
     /// <summary>Kohlefelder unter einer Mine an dieser Stelle.</summary>
@@ -220,7 +232,7 @@ public sealed partial class World
     /// <summary>Ist der Platz geeignet? Das Geld spielt hier keine Rolle.</summary>
     public bool Fits(EntityKind k, int x, int y)
     {
-        if (k == EntityKind.City) return false;
+        if (k == EntityKind.City || StateOf(k) != BuildState.Free) return false;
         int size = SizeOf(k), coal = 0;
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
@@ -252,7 +264,8 @@ public sealed partial class World
         switch (k)
         {
             case EntityKind.Belt: return new Belt(x, y, dir);
-            case EntityKind.Plant: return new Plant(x, y, dir);
+            case EntityKind.Plant or EntityKind.Plant2: return new Plant(x, y, dir, k);
+            case EntityKind.Mill: return new Mill(x, y, dir);
             case EntityKind.Cable: return new Cable(x, y);
             case EntityKind.Pole: return new Pole(x, y);
             case EntityKind.Miner:
@@ -268,7 +281,8 @@ public sealed partial class World
             case Cable c: _cables.Add(c); _cableGrid[c.Y * Width + c.X] = c; _dirty = true; return;
             case Belt b: _belts.Add(b); break;
             case Miner m: _miners.Add(m); break;
-            case Plant p: _plants.Add(p); break;
+            case Mill m: _mills.Add(m); break;
+            case Plant p: _plants.Add(p); NoteStage(); break;
             case Pole p: _poles.Add(p); break;
         }
         Occupy(e, e);
@@ -299,6 +313,7 @@ public sealed partial class World
             case Cable c: _cables.Remove(c); _cableGrid[c.Y * Width + c.X] = null; break;
             case Belt b: _belts.Remove(b); break;
             case Miner m: _miners.Remove(m); break;
+            case Mill m: _mills.Remove(m); break;
             case Plant p: _plants.Remove(p); break;
             case Pole p: _poles.Remove(p); break;
         }
@@ -332,6 +347,7 @@ public sealed partial class World
         foreach (var b in _order) b.Step(this, speed);
         StepPower();
         foreach (var m in _miners) m.Step(this);
+        foreach (var m in _mills) m.Step(this);
         StepCrew();
     }
 
@@ -344,7 +360,7 @@ public sealed partial class World
             b.Target = At(b.X + b.Dir.Dx(), b.Y + b.Dir.Dy());
             b.Visited = false;
         }
-        foreach (var m in _miners)
+        foreach (var m in _miners.Concat<Entity>(_mills))
         {
             var (ox, oy) = OutputCell(m.X, m.Y, m.Size, m.Dir);
             m.Target = At(ox, oy);

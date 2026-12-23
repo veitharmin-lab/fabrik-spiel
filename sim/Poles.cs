@@ -51,13 +51,14 @@ public sealed partial class World
     public int NeedKw(Entity e) => e switch
     {
         Miner { OwnPower: false } => MinerKw,
+        Mill => MillRules.Kw,
         _ => 0,
     };
     public int MinerKw => PowerRules.MinerKw * MinerSpeedPercent / 100;
 
     /// <summary>Gebäude, die ein Mast an dieser Stelle versorgt oder anzapft.</summary>
     public IEnumerable<Entity> InPoleReach(int x, int y) =>
-        _miners.Concat<Entity>(_plants).Where(e => Pole.DistanceTo(x, y, e.X, e.Y, e.Size) <= PoleRules.Reach);
+        Wired().Where(e => Pole.DistanceTo(x, y, e.X, e.Y, e.Size) <= PoleRules.Reach);
     /// <summary>Masten, mit denen sich einer an dieser Stelle verbinden kann, der nächste zuerst.</summary>
     public IEnumerable<Pole> PolesNear(int x, int y) => _poles.Where(p => Apart(p, x, y) <= PoleRules.Link).OrderBy(p => Apart(p, x, y));
     /// <summary>Der nächste Mast, der ein Gebäude dieser Größe an dieser Stelle versorgen würde.</summary>
@@ -81,7 +82,7 @@ public sealed partial class World
         near.Sort();
         foreach (var (_, a, b) in near) if (Union(a, b)) _poleWires.Add((_poles[a], _poles[b]));
 
-        foreach (var e in _miners.Concat<Entity>(_plants))
+        foreach (var e in Wired())
         {
             e.Feeder = null;
             int first = -1; double best = double.MaxValue;
@@ -103,7 +104,7 @@ public sealed partial class World
             _poles[i].Net = net;
         }
         FactoryNeedKw = 0;
-        foreach (var m in _miners)
+        foreach (var m in _miners.Concat<Entity>(_mills))
         {
             if (m.Feeder?.Net is { } net) net.NeedKw += NeedKw(m);
             FactoryNeedKw += NeedKw(m);
@@ -115,7 +116,8 @@ public sealed partial class World
     {
         FactoryKw = 0;
         foreach (var net in _poleNets) FactoryKw += net.SuppliedKw;
-        foreach (var m in _miners)
-            m.Power = NeedKw(m) == 0 ? 100 : m.Feeder?.Net is { NeedKw: > 0 } net ? (int)(100L * net.SuppliedKw / net.NeedKw) : 0;
+        foreach (var m in _miners) m.Power = NeedKw(m) == 0 ? 100 : Share(m);
+        foreach (var m in _mills) m.Power = Share(m);
+        static int Share(Entity e) => e.Feeder?.Net is { NeedKw: > 0 } net ? (int)(100L * net.SuppliedKw / net.NeedKw) : 0;
     }
 }

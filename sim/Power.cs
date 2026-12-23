@@ -14,9 +14,9 @@ public static class PowerRules
     public const int HouseKw = 1_000;           // ein Stockwerk
     public const int StartSteps = 3;
     public const int GrowthNeeded = 40_000;     // ein neues Stockwerk
-    /// <summary>Wachstum je Tick und Baustelle. Je größer die Stadt, desto schneller: ein Stockwerk dauert erst knapp zwei Minuten, am Ende 48 Sekunden.</summary>
-    public static int GrowthPerTick(int steps) => 17 + steps / 4;
-    public const int MaxSites = 3;              // so viele Häuser wachsen höchstens zugleich
+    /// <summary>Wachstum je Tick und Baustelle. Je größer die Stadt, desto schneller: ein Stockwerk dauert erst gut zwei Minuten, am Ende eine. Reserve zählt deshalb viel.</summary>
+    public static int GrowthPerTick(int steps) => 14 + steps / 6;
+    public const int MaxSites = 5;              // so viele Häuser wachsen höchstens zugleich
     public const int ReservePerSite = 4_000;    // so viel Strom in Reserve braucht jede weitere Baustelle
 }
 
@@ -35,11 +35,17 @@ public enum PlantLimit : byte
 }
 
 /// <summary>Kohle kommt hinten in den Bunker (gegenüber von Dir), Strom geht vorn auf der Seite Dir ins Kabel.</summary>
-public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y, dir)
+public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant) : Entity(kind, x, y, dir)
 {
+    public readonly PlantSpec Spec = PlantSpec.Of(kind);
     public const int CoalCapacity = 24;
     public const int FullSteam = 10;
     public int Coal { get; internal set; }
+    /// <summary>Kohlenstaub liegt in einer eigenen Kammer und wird zuerst verbrannt.</summary>
+    public int Dust { get; internal set; }
+    /// <summary>Womit der Ofen zuletzt gefüttert wurde.</summary>
+    public ItemType Fuel { get; internal set; } = ItemType.Coal;
+    int Stock => Coal + Dust;
     /// <summary>Energie, die gerade im Ofen brennt.</summary>
     public int Fire { get; internal set; }
     /// <summary>Dampfdruck von 1 bis FullSteam, 0 = kalt.</summary>
@@ -69,16 +75,17 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
     /// Nur mit gut gefülltem Bunker zählt freie Leistung als Reserve. Sonst sähe eine einzige Mine nach viel
     /// Reserve aus, und die Stadt wüchse sofort über den Nachschub hinaus.
     /// </summary>
-    internal bool Stocked => Coal >= CoalCapacity * 3 / 4;
+    internal bool Stocked => Stock >= Spec.Capacity * 3 / 4;
     /// <summary>Genug Vorrat, dass der Druck mit dem nächsten Stück steigt.</summary>
-    internal bool Rising => Steam < FullSteam && Coal >= Steam + 4;
+    internal bool Rising => Steam < FullSteam && Stock >= Steam + 4;
     const int CoolTicks = 12 * World.TicksPerSecond;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
-        if (type != ItemType.Coal || from != Dir.Opposite() || Coal >= CoalCapacity) return false;
-        Coal++;
-        return true;
+        if (from != Dir.Opposite()) return false;
+        if (type == ItemType.Coal && Coal < Spec.Capacity) { Coal++; return true; }
+        if (type == ItemType.Dust && Spec.DustPercent > 0 && Dust < Spec.Capacity) { Dust++; return true; }
+        return false;
     }
 
     /// <summary>
@@ -89,21 +96,23 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
     /// </summary>
     internal bool Stoke(World w)
     {
-        if (Fire < w.PlantMaxKw && Coal > 0)
+        int max = w.MaxKwOf(this);
+        if (Fire < max && Stock > 0)
         {
-            Coal--; Fire += PowerRules.CoalEnergy; w.CoalBurned++;
-            if (Hungry && Steam > 2 * Coal + 1) Steam--;
+            if (Dust > 0) { Dust--; Fuel = ItemType.Dust; } else { Coal--; Fuel = ItemType.Coal; }
+            Fire += Spec.EnergyOf(Fuel); w.CoalBurned++;
+            if (Hungry && Steam > 2 * Stock + 1) Steam--;
             else if (Steam > 0 && Rising) Steam++;
             Hungry = false;
         }
-        else Hungry |= Fire < w.PlantMaxKw;
+        else Hungry |= Fire < max;
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
         else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
         int before = AvailableKw; bool saved = Saving;
-        Saving = Coal == 0 && Fire < FactoryKw * PowerRules.KeepTicks;
+        Saving = Stock == 0 && Fire < FactoryKw * PowerRules.KeepTicks;
         Hungry |= Saving; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
-        AvailableKw = !lit ? 0 : Math.Min(Fire, w.PlantMaxKw * Steam / FullSteam);
+        AvailableKw = !lit ? 0 : Math.Min(Fire, max * Steam / FullSteam);
         return AvailableKw != before || Saving != saved;
     }
 }
@@ -355,13 +364,14 @@ public sealed partial class World
         if (!p.ReachesCity) return wired ? PlantLimit.NoCity : PlantLimit.NoCable;
         if (p.AvailableKw == 0) return PlantLimit.NoCoal;
         if (p.Saving && !City.FullyLit) return PlantLimit.LittleCoal;
-        if (p.LoadKw >= PlantMaxKw) return PlantLimit.None;
+        int max = MaxKwOf(p);
+        if (p.LoadKw >= max) return PlantLimit.None;
         if (City.FullyLit) return PlantLimit.CityFull;
         if (bottleneck && p.AvailableKw - p.LoadKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
         // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
-        int spare = PlantMaxKw - p.AvailableKw;
+        int spare = max - p.AvailableKw;
         foreach (var q in _plants) if (q.ReachesCity) spare += q.AvailableKw - q.LoadKw;
-        if (spare < PowerRules.HouseKw || p.AvailableKw >= PlantMaxKw) return PlantLimit.Remainder;
+        if (spare < PowerRules.HouseKw || p.AvailableKw >= max) return PlantLimit.Remainder;
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
     }
 

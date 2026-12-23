@@ -1,8 +1,8 @@
 namespace Fabrik.Sim;
 
 public enum Dir : byte { East, South, West, North }
-public enum ItemType : byte { None, Coal }
-public enum EntityKind : byte { Belt, Miner, Plant, Cable, City, Pole } // Zahlen stehen in Spielständen, Neues nur anhängen
+public enum ItemType : byte { None, Coal, Dust }
+public enum EntityKind : byte { Belt, Miner, Plant, Cable, City, Pole, Mill, Plant2 } // Zahlen stehen in Spielständen, Neues nur anhängen
 
 public static class DirExt
 {

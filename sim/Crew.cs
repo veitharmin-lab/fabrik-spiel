@@ -213,7 +213,7 @@ public sealed partial class World
     public int Shovel(Plant plant)
     {
         if (!Player.CanReach(plant.X, plant.Y, plant.Size)) return 0;
-        int n = Math.Min(Player.Pocket, Plant.CoalCapacity - plant.Coal);
+        int n = Math.Min(Player.Pocket, plant.Spec.Capacity - plant.Coal);
         Player.Pocket -= n; plant.Coal += n;
         return n;
     }

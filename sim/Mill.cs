@@ -1,0 +1,105 @@
+namespace Fabrik.Sim;
+
+// Kohlemühle und Kraftwerk 2: Was sie können und ab wann es sie gibt. Alle Zahlen stehen in MillRules und PlantSpec.
+
+public static class MillRules
+{
+    public const int TicksPer3 = 40;   // drei Stück in so vielen Ticks: 1,5 je Sekunde, so viel wie drei Minen
+    public const int Kw = 800;         // Eigenverbrauch. Der Gewinn durch Staub ist größer, sonst lohnte sie sich nicht
+    public const int Capacity = 6;     // so viel wartet vor und hinter dem Mahlwerk
+    public const int CoalToUnlock = 500;
+    public const int PlantsToReveal = 2;
+}
+
+/// <summary>Bauart eines Kraftwerks.</summary>
+/// <param name="BaseKw">Leistung ohne Upgrades</param>
+/// <param name="CoalPercent">Strom aus einem Stück Kohle, 100 = Kraftwerk 1</param>
+/// <param name="DustPercent">Strom aus einem Stück Kohlenstaub, 0 = nimmt keinen</param>
+/// <param name="Capacity">Platz im Bunker, je Brennstoff</param>
+public sealed record PlantSpec(int BaseKw, int CoalPercent, int DustPercent, int Capacity)
+{
+    public static readonly PlantSpec First = new(World.PlantBaseKw, 100, 0, Plant.CoalCapacity);
+    public static readonly PlantSpec Second = new(3 * World.PlantBaseKw, 120, 150, 48);
+    public static PlantSpec Of(EntityKind k) => k == EntityKind.Plant2 ? Second : First;
+
+    public int EnergyOf(ItemType fuel) => (int)((long)PowerRules.CoalEnergy * (fuel == ItemType.Dust ? DustPercent : CoalPercent) / 100);
+}
+
+/// <summary>Mahlt Kohle zu Staub. Kohle kommt hinten herein, Staub geht vorn über die Rutsche hinaus, an derselben Stelle wie bei der Mine.</summary>
+public sealed class Mill(int x, int y, Dir dir) : Entity(EntityKind.Mill, x, y, dir)
+{
+    public const int ProgressNeeded = MillRules.TicksPer3 * 100; // bei vollem Strom kommen je Tick 300 dazu
+    public int Input { get; internal set; }
+    public int Output { get; internal set; }
+    public int Progress { get; internal set; }
+    public bool Working { get; private set; }
+    /// <summary>So viel Prozent des nötigen Stroms kommen an.</summary>
+    public int Power { get; internal set; }
+    internal RateMeter Meter;
+
+    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
+    {
+        if (type != ItemType.Coal || from != Dir.Opposite() || Input >= MillRules.Capacity) return false;
+        Input++;
+        return true;
+    }
+
+    internal void Step(World w)
+    {
+        Working = Input > 0 && Output < MillRules.Capacity && Power > 0;
+        if (Working)
+        {
+            Progress += World.MillStep(this);
+            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Input--; Output++; w.CoalMilled++; Meter.Mark(w.Tick); }
+        }
+        if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Dust, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
+    }
+}
+
+/// <summary>Was der Baukatalog von einem Gebäude zeigt.</summary>
+public enum BuildState : byte { Hidden, Locked, Free }
+
+public sealed partial class World
+{
+    readonly List<Mill> _mills = new();
+    public IReadOnlyList<Mill> Mills => _mills;
+    public long CoalMilled { get; internal set; }
+
+    /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_plants);
+
+    public static int MillStep(Mill m) => 3 * m.Power;
+    public const double MillMaxRate = 3.0 * TicksPerSecond / MillRules.TicksPer3;
+    public double RateOf(Mill m) => Math.Min(MillMaxRate, m.Meter.PerSecond(Tick) ?? (m.Working ? MillMaxRate : 0));
+
+    /// <summary>Einmal gesehen bleibt gesehen, auch wenn man ein Kraftwerk wieder abreißt.</summary>
+    public bool SecondStageSeen { get; internal set; }
+
+    public BuildState StateOf(EntityKind k) => k is not (EntityKind.Mill or EntityKind.Plant2) ? BuildState.Free
+        : !SecondStageSeen ? BuildState.Hidden
+        : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free;
+
+    void NoteStage() => SecondStageSeen |= _plants.Count >= MillRules.PlantsToReveal;
+
+    /// <summary>Leistung eines Kraftwerks mit allen Upgrades. Jede Stufe bringt ein Viertel der Grundleistung.</summary>
+    public int MaxKwOf(EntityKind k) => PlantSpec.Of(k).BaseKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    public int MaxKwOf(Plant p) => MaxKwOf(p.Kind);
+    /// <summary>So viele Stück je Sekunde verbrennt es bei voller Leistung.</summary>
+    public double MaxRateOf(EntityKind k, ItemType fuel) => (double)MaxKwOf(k) * TicksPerSecond / PlantSpec.Of(k).EnergyOf(fuel);
+
+    // ---- Bauleiste ----
+
+    public const int BarSlots = 8;
+    /// <summary>Was auf welchem Platz der Bauleiste liegt. City steht für einen leeren Platz, die kann man nicht bauen.</summary>
+    public readonly EntityKind[] Bar = [EntityKind.Belt, EntityKind.Miner, EntityKind.Plant, EntityKind.Cable, EntityKind.Pole, EntityKind.City, EntityKind.City, EntityKind.City];
+    public const EntityKind Empty = EntityKind.City;
+
+    /// <summary>Legt etwas auf einen Platz. Lag es schon woanders, tauschen die beiden.</summary>
+    public void SetBar(int slot, EntityKind k)
+    {
+        if (StateOf(k) != BuildState.Free) return;
+        int old = Array.IndexOf(Bar, k);
+        if (old >= 0 && k != Empty) Bar[old] = Bar[slot];
+        Bar[slot] = k;
+    }
+}
