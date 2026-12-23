@@ -40,6 +40,11 @@ public static class UiTheme
         t.SetStylebox("pressed", ToolButton, Key("knopf_gewaehlt"));
         t.SetStylebox("hover_pressed", ToolButton, Key("knopf_gewaehlt"));
 
+        foreach (var state in new[] { "normal", "focus", "read_only" }) t.SetStylebox(state, "LineEdit", new StyleBoxFlat { BgColor = new("14181d"), ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 6 });
+        t.SetColor("font_color", "LineEdit", Text);
+        t.SetColor("caret_color", "LineEdit", Text);
+        t.SetColor("font_placeholder_color", "LineEdit", Off);
+
         Label(Title, 24);
         Label(Money, 34);
         Label(Name, 20);

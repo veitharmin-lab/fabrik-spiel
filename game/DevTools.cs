@@ -61,6 +61,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--mouse=")) { var at = a["--mouse=".Length..].Split('x'); await Frames(3); Move(new Vector2(int.Parse(at[0]), int.Parse(at[1]))); GetWindow().MousePassthrough = true; }
             if (a is "--playtest" or "--playtest=fabrik") play = factory = true;
             if (a is "--playtest" or "--playtest=team") play = team = true;
+            if (a == "--start") { await PlaytestStart(); play = true; }
+            if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
@@ -258,6 +260,46 @@ public partial class DevTools : Node
         Settings.SetUiScale(100); Settings.ResetKeys(); await Frames(3);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Menü", !Any("Einstellungen"));
+    }
+
+    /// <summary>Startbildschirm: Wort eintippen, Landschaft wählen, warten, loslaufen.</summary>
+    async Task PlaytestStart()
+    {
+        await Frames(5);
+        Check("Am Anfang wählt man eine Landschaft", FindLabel("Neues Spiel") != null && FindLabel("Bergland") != null);
+        foreach (var n in GetTree().Root.FindChildren("*", "LineEdit", true, false)) if (n is LineEdit { } e && e.IsVisibleInTree()) e.Text = "Kohle";
+        await Click(FindLabel("Bergland")!.GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Währenddessen steht da, dass man wartet", Sim == null && FindLabel("Die Karte entsteht, das dauert ein paar Sekunden.") != null);
+        for (double t = 0; t < 60 && Sim == null; t += 0.1) await Wait(0.1);
+        await Frames(5);
+        Check("Danach steht man auf der Karte", Sim is { BiomeId: "bergland", Width: 384 } && Sim.Seed == MapGenerator.SeedFromText("Kohle") && FindLabel("Neues Spiel") == null);
+        string saved = SaveGame.Write(Sim!);
+        Check($"Der Spielstand ist klein ({saved.Length / 1024} KB) und lädt gleich", saved.Length < 400_000 && SaveGame.Write(SaveGame.Read(saved)) == saved);
+        long tick = Sim!.Tick; await Wait(0.5);
+        Check("Und es läuft", Sim.Tick > tick);
+    }
+
+    /// <summary>Bildrate im dichtesten Wald und zwischen den Felsen, nah und ganz herausgezoomt.</summary>
+    async Task PlaytestLand()
+    {
+        await Frames(5);
+        foreach (var (kind, name) in new[] { (Terrain.Forest, "Wald"), (Terrain.Rock, "Felsen") })
+        {
+            int best = -1, bx = 0, by = 0;
+            for (int y = 25; y < Sim.Height - 25; y += 6)
+                for (int x = 32; x < Sim.Width - 32; x += 6)
+                {
+                    int n = 0;
+                    for (int cy = y - 24; cy < y + 24; cy += 3) for (int cx = x - 30; cx < x + 30; cx += 3) if (Sim.TerrainAt(cx, cy) == kind) n++;
+                    if (n > best) (best, bx, by) = (n, x, y);
+                }
+            Main.LookBy(WorldView.CellCenter(bx, by) - Main.View.PositionOf(Sim.Player)); await Frames(3);
+            await Measure($"{Sim.BiomeId}, {name}, normal");
+            for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
+            await Measure($"{Sim.BiomeId}, {name}, ganz herausgezoomt");
+            for (int i = 0; i < 6; i++) Mouse(new Vector2(800, 400), MouseButton.WheelUp, true);
+            Main.LookBy(Main.View.PositionOf(Sim.Player) - WorldView.CellCenter(bx, by));
+        }
     }
 
     /// <summary>Vollbild und Fenstergröße, braucht einen echten Bildschirm.</summary>

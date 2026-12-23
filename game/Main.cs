@@ -45,7 +45,21 @@ public partial class Main : Node2D
         if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
         Settings.ApplyAll();
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
-        Sim = start.World ?? NewWorld();
+        if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
+        {
+            SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); // noch gibt es keine Welt
+            AddChild(new StartScreen { Chosen = w => Begin(w, start, testing) });
+            if (testing) AddChild(new DevTools { Main = this });
+            return;
+        }
+        Begin(start.World ?? NewWorld(), start, testing);
+        if (testing) AddChild(new DevTools { Main = this });
+    }
+
+    void Begin(World world, SaveFile.Result start, bool testing)
+    {
+        Sim = world;
+        SetProcess(true); SetProcessInput(true); SetProcessUnhandledInput(true);
         _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
         _view = new WorldView { Main = this };
         AddChild(_view);
@@ -54,7 +68,6 @@ public partial class Main : Node2D
         _hud = new Hud { Main = this };
         AddChild(_hud);
         if (!testing && !_saving) ShowSaveProblem(start.State);
-        if (testing) AddChild(new DevTools { Main = this });
     }
 
     /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte.</summary>
@@ -302,9 +315,12 @@ public partial class Main : Node2D
         _view.Popup(n > 0 ? $"{Units.Mass(n)} Kohle" : "Bunker voll", MouseWorld);
     }
 
+    /// <summary>Grenzen der Fabrikansicht. Hinter FarZoom soll später die Regionsansicht beginnen.</summary>
+    const float FarZoom = 0.4f, NearZoom = 2.5f;
+
     void ZoomBy(float f)
     {
-        float z = Mathf.Clamp(_camera.Zoom.X * f, 0.4f, 2.5f);
+        float z = Mathf.Clamp(_camera.Zoom.X * f, FarZoom, NearZoom);
         _camera.Zoom = new Vector2(z, z); // zur Mitte, damit die Figur im Bild bleibt
     }
 
