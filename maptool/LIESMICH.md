@@ -1,6 +1,6 @@
 # Kartengenerator
 
-Baut aus einem Seed und einem Biom eine Karte mit vier Städten, 384 x 384 Felder. Reines C# ohne Godot und ohne Zusatzpakete, noch **nicht** im Spiel eingebaut.
+Baut aus einem Seed und einem Biom eine Karte: eine ganze Region mit 8 bis 12 Städten oder, ohne besondere Einstellung, vier Städte auf 384 x 384 Feldern. Reines C# ohne Godot und ohne Zusatzpakete, noch **nicht** im Spiel eingebaut.
 
 - `sim/MapGen/` ist der Generator, Namensraum `Fabrik.Sim`.
 - `sim/Cities/` sind Stadttypen und Stadtwerte, getrennt vom Gelände.
@@ -18,6 +18,15 @@ Baut aus einem Seed und einem Biom eine Karte mit vier Städten, 384 x 384 Felde
     dotnet run -c Release -- bild bilder 1 2 3 --biom=wueste
     dotnet run -c Release -- pruefen 400 --biom=bergland
     dotnet run -c Release -- selbsttest
+
+## Region
+
+    var einstellung = MapSettings.Region(seed, Difficulty.Normal);
+    var karte = MapGenerator.Generate(seed, biom, einstellung);
+
+Der Seed lost 8 bis 12 Städte aus, `Difficulty` verschiebt die Chancen (leicht im Mittel 9,1, mittel 10, schwer 10,9). Die Karte ist 496 bis 608 Felder breit. Stadt 2 und 3 liegen höchstens 105 und 135 Felder von der ersten entfernt, alle weiteren weiter draußen. `new MapSettings()` ergibt weiterhin vier Städte auf 384 x 384. In den Spielstand gehört auch die Schwierigkeit. Wer nur Seed und Biom weitergibt, bekommt sonst eine andere Karte.
+
+Ab Stadt 5 steigt das Ziel je Stadt um 25 Prozent (`CityPlans.GrowthAfterLastStage`), die Arten wechseln sich ab, nie zweimal dieselbe hintereinander.
 
 ## Städte
 
@@ -69,5 +78,5 @@ Fürs Mischen fehlt noch: Generator und `MapCheck` rechnen mit den Werten von `B
 - `World` leitet Startplatz, Stadt und Kohle bisher selbst aus der Größe ab (`StartX`, `StartY`, `City`, `AddCoalPatch`). Das kommt künftig aus `MapData`. Die Tests rechnen mit der alten Karte 64 x 40.
 - Neu fürs Spiel: Wasser und Fels sperren Laufen und Bauen, Wald sperrt Bauen, Kabel und Bänder dürfen über Brücken. Das steht nur in `MapData.Walkable`, `Buildable`, `Connectable`.
 - Grafik fehlt noch für Wasser, Ufer, Fels, dichten Wald, Straße, Brücke und Wüstenboden.
-- Erzeugen dauert auf einem Kern etwa eine halbe bis eine Sekunde, mit Städten (Befehl `tempo`). Nicht im Zeichentakt aufrufen.
+- Erzeugen dauert auf einem Kern für eine Region etwa 1,2 bis 2,7 Sekunden mit Städten (Befehl `tempo`). Nicht im Zeichentakt aufrufen.
 - Offen gehalten: Aufdecken beim Laufen ist Sache der Anzeige. Anzahl der Städte: `MapSettings.Cities`.

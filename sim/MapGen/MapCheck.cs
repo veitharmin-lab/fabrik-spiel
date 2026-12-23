@@ -9,7 +9,7 @@ public static class MapCheck
 
     public sealed record Stats(double Water, double Rock, double Forest, double Open, double FreeNearCity, double Reachable,
         int StartCoal, int StartMines, int StartCable, int LargeCoal, int LongestBridge, double WorstDetour,
-        int Mines, double NearestCity, double FarthestCity, double CityDetour);
+        int Mines, int Cities, double SecondCity, double ThirdCity, double FarthestCity, double CityDetour);
 
     public static List<string> Problems(MapData m, MapSettings s) => Problems(m, s, out _);
 
@@ -98,13 +98,14 @@ public static class MapCheck
         for (int i = 0; i < slots.Length; i++) Need(slots[i] >= MinMinesPerCity, "zu wenig Kohle bei einer Stadt");
 
         // Städte: genug Abstand, der Reihe nach weiter weg und per Kabel mit der ersten verbindbar
-        double nearestCity = 0, farthestCity = 0, cityDetour = 0;
+        double secondCity = 0, thirdCity = 0, farthestCity = 0, cityDetour = 0;
         var fromFirst = Distances(m, m.Cities[0].Sockets(), MapData.Connectable, throughCity: false);
         for (int i = 1; i < m.Cities.Count; i++)
         {
             var c = m.Cities[i];
             double away = m.Cities[0].DistanceTo(c.X + c.Size / 2, c.Y + c.Size / 2) - c.Size / 2;
-            if (i == 1) nearestCity = away; else Need(away >= farthestCity, "Städte in falscher Reihenfolge");
+            if (i == 1) secondCity = away; else if (i == 2) thirdCity = away;
+            Need(away >= farthestCity, "Städte in falscher Reihenfolge");
             farthestCity = away;
             for (int k = 0; k < i; k++) Need(m.Cities[k].DistanceTo(c.X + c.Size / 2, c.Y + c.Size / 2) - c.Size / 2 >= s.CitySpacing - 1, "Städte zu nah beieinander");
             var ends = c.Sockets().Where(p => fromFirst[p.Y * m.Width + p.X] >= 0).ToList();
@@ -124,7 +125,7 @@ public static class MapCheck
         double openLand = m.Cells.Count(MapData.Buildable) / (double)n;
         Need(b.OpenShare.Has(openLand), "Bauplatz auf der Karte unpassend");
 
-        stats = new Stats(water, rock, forest, openLand, freeNear, reachable, startCoal, startMines, startCable, largeCoal, bridge, worst, allMines, nearestCity, farthestCity, cityDetour);
+        stats = new Stats(water, rock, forest, openLand, freeNear, reachable, startCoal, startMines, startCable, largeCoal, bridge, worst, allMines, m.Cities.Count, secondCity, thirdCity, farthestCity, cityDetour);
         return bad;
     }
 

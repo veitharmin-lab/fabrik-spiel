@@ -9,7 +9,7 @@ namespace Fabrik.Sim;
 public sealed class MapGenerator
 {
     /// <summary>Erhöhen, sobald derselbe Seed eine andere Karte ergibt. Gehört in den Spielstand.</summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     readonly MapSettings _s;
     readonly MapData _m;
@@ -88,27 +88,41 @@ public sealed class MapGenerator
         _m.Cities.Add(new CitySite(W / 2 - half + _rng.Int(-W / 12, W / 12), H / 2 - half + _rng.Int(-H / 12, H / 12), size));
     }
 
-    /// <summary>Jede weitere Stadt liegt trocken, mit Abstand zu allen anderen und weiter weg von der ersten als die davor.</summary>
+    /// <summary>
+    /// Jede weitere Stadt liegt trocken, mit Abstand zu allen anderen und weiter weg von der ersten als die davor.
+    /// Die zweite und dritte bleiben in der Nähe, die übrigen verteilen sich über die Karte und bekommen ihre Nummer nach Entfernung.
+    /// </summary>
     void PlaceMoreCities()
     {
-        double last = 0;
+        // Gerechnet wird mit dem größten Grundstück, dann passt an jeden Platz jede Stadt
+        int half = Enumerable.Range(0, _s.Cities).Max(_s.CitySize) / 2, edge = _s.CityClearing + 6 + half;
+        var home = _m.Cities[0];
+        var spots = new List<(int X, int Y, double Away)>();
         for (int i = 1; i < _s.Cities; i++)
         {
-            int size = _s.CitySize(i), edge = _s.CityClearing + 6, half = size / 2, tries = 0;
-            // Von mehreren möglichen Plätzen den nächsten nehmen, damit die Reihe nicht sofort am Rand landet
-            CitySite? best = null; double bestAway = double.MaxValue;
-            for (int found = 0; found < 6 && tries < 400; tries++)
+            bool near = i <= _s.NearCities.Count;
+            double max = near ? _s.NearCities[i - 1] : W + H, min = near ? spots.LastOrDefault().Away + 3 : spots.Take(_s.NearCities.Count).LastOrDefault().Away + 3;
+            int reach = (int)Math.Min(max, W + H) + 2 * half + home.Size;
+            bool found = false;
+            for (int tries = 0; tries < 600 && !found; tries++)
             {
-                var c = new CitySite(_rng.Int(edge, W - edge - size), _rng.Int(edge, H - edge - size), size);
-                double away = _m.Cities[0].DistanceTo(c.X + half, c.Y + half) - half;
-                if (away <= last || CityDistance(c.X + half, c.Y + half) - half < _s.CitySpacing || !Dry(c.X + half, c.Y + half, half + _s.CityClearing + 2)) continue;
-                found++;
-                if (away < bestAway) { best = c; bestAway = away; }
+                int x = _rng.Int(Math.Max(edge, home.X - reach), Math.Min(W - 1 - edge, home.X + reach)), y = _rng.Int(Math.Max(edge, home.Y - reach), Math.Min(H - 1 - edge, home.Y + reach));
+                double away = home.DistanceTo(x, y) - half;
+                // Drei Felder Unterschied, damit die Reihenfolge auch mit verschieden großen Grundstücken eindeutig bleibt
+                found = away >= Math.Max(min, _s.CitySpacing) && away <= max && spots.All(s => Math.Abs(s.Away - away) >= 3 && Apart(s.X, s.Y, x, y, half)) && Dry(x, y, half + _s.CityClearing + 2);
+                if (found) spots.Add((x, y, away));
             }
-            if (best is not { } site) { PackCities(); return; }
-            _m.Cities.Add(site); last = bestAway;
+            if (!found) { PackCities(); return; }
+        }
+        foreach (var (x, y, _) in spots.OrderBy(s => s.Away))
+        {
+            int size = _s.CitySize(_m.Cities.Count);
+            _m.Cities.Add(new CitySite(x - size / 2, y - size / 2, size));
         }
     }
+
+    /// <summary>Abstand von Rand zu Rand, wie bei CitySite.DistanceTo.</summary>
+    bool Apart(int x0, int y0, int x1, int y1, int half) => new CitySite(x0 - half, y0 - half, 2 * half + 1).DistanceTo(x1, y1) - half >= _s.CitySpacing;
 
     /// <summary>
     /// Falls der Zufall keinen Platz fand: alle weiteren Städte neu setzen, jede auf den nächsten freien Platz. So passen sie
@@ -543,21 +557,20 @@ public sealed class MapGenerator
     bool Road(int fromX, int fromY, Func<int, int, bool> goal, bool direct = false)
     {
         int n = W * H;
-        var cost = new int[n * 8]; Array.Fill(cost, int.MaxValue);
-        var came = new int[n * 8];
-        var open = new PriorityQueue<int, long>();
+        int[] cost = _roadCost ??= new int[n * 8], came = _roadCame ??= new int[n * 8]; // groß, deshalb nur einmal anlegen
+        Array.Fill(cost, int.MaxValue);
+        var open = new CostQueue();
         void Push(int state, int c, int from)
         {
             if (c >= cost[state]) return;
             cost[state] = c; came[state] = from;
-            open.Enqueue(state, (long)c << 24 | (uint)state); // eindeutige Reihenfolge, auch bei gleichen Kosten
+            open.Add(state, c);
         }
         for (int d = 0; d < 8; d++) Push((fromY * W + fromX) * 8 + d, 0, -1);
 
         int end = -1;
-        while (open.TryDequeue(out int state, out long key))
+        while (open.TryTake(out int state, out int c))
         {
-            int c = (int)(key >> 24);
             if (c > cost[state]) continue;
             int x = state / 8 % W, y = state / 8 / W, dir = state % 8;
             if (goal(x, y)) { end = state; break; }
@@ -600,6 +613,8 @@ public sealed class MapGenerator
                     if (_m[x + ox, y + oy] is Terrain.Meadow or Terrain.Rock or Terrain.Coal && !_m.InCity(x + ox, y + oy)) _m[x + ox, y + oy] = Terrain.Road;
         return true;
     }
+
+    int[]? _roadCost, _roadCame;
 
     static int Angle(int d) => d < 4 ? d * 2 : (d - 4) * 2 + 1;
 
@@ -676,16 +691,15 @@ public sealed class MapGenerator
     {
         var cost = new int[W * H]; Array.Fill(cost, int.MaxValue);
         var came = new int[W * H];
-        var open = new PriorityQueue<int, long>();
+        var open = new CostQueue();
         void Push(int i, int c, int from)
         {
             if (c >= cost[i]) return;
-            cost[i] = c; came[i] = from; open.Enqueue(i, (long)c << 24 | (uint)i);
+            cost[i] = c; came[i] = from; open.Add(i, c);
         }
         foreach (var goal in goals) foreach (var (x, y) in goal.Sockets()) Push(y * W + x, 0, -1);
-        while (open.TryDequeue(out int i, out long key))
+        while (open.TryTake(out int i, out int c))
         {
-            int c = (int)(key >> 24);
             if (c > cost[i]) continue;
             for (int k = 0; k < 4; k++)
             {
@@ -823,5 +837,31 @@ public sealed class MapGenerator
             for (int ox = -2; ox <= 2; ox++)
                 if (_m.InBounds(x + ox, y + oy) && _m[x + ox, y + oy] is Terrain.Road or Terrain.Bridge or Terrain.Coal) return true;
         return false;
+    }
+
+    /// <summary>
+    /// Warteschlange für die Wegsuche: gibt immer das Billigste zuerst heraus, bei gleichen Kosten das zuletzt Eingetragene.
+    /// Viel schneller als PriorityQueue, weil die Kosten kleine ganze Zahlen sind und nie sinken. Ein Schritt darf höchstens Size - 1 kosten.
+    /// </summary>
+    sealed class CostQueue
+    {
+        const int Size = 2048;
+        readonly Stack<int>[] _slots = Enumerable.Range(0, Size).Select(_ => new Stack<int>()).ToArray();
+        int _cost, _count;
+
+        public void Add(int item, int cost)
+        {
+            if (cost - _cost >= Size) throw new ArgumentOutOfRangeException(nameof(cost));
+            _slots[cost % Size].Push(item); _count++;
+        }
+
+        public bool TryTake(out int item, out int cost)
+        {
+            item = cost = 0;
+            if (_count == 0) return false;
+            while (!_slots[_cost % Size].TryPop(out item)) _cost++;
+            _count--; cost = _cost;
+            return true;
+        }
     }
 }

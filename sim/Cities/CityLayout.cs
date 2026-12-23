@@ -100,12 +100,14 @@ public static class CityLayouts
         var nature = CityDraft.NatureAround(map, site);
         int style = (int)(Rng.Mix(root ^ 77) % 6);
         // Erst nah an der Mitte des Grundstücks, in engem Gelände dann auch weiter weg
-        for (int round = 0; round < 3; round++)
+        // und zuletzt mit weniger Gebäuden, damit die Form ihres Typs erhalten bleibt
+        for (int round = 0; round < 5; round++)
         {
+            int size = round < 3 ? target : target * (round == 3 ? 75 : 55) / 100, shift = 4 + Math.Min(round, 2) * 7;
             var drafts = new List<CityDraft>();
             for (int i = 0; i < Drafts; i++)
             {
-                var d = new CityDraft(map, site, others, nature, new Rng(Rng.Mix(root + (ulong)(round * 1000 + i))), target, style, 4 + round * 7);
+                var d = new CityDraft(map, site, others, nature, new Rng(Rng.Mix(root + (ulong)(round * 1000 + i))), size, style, shift);
                 shape(d);
                 if (d.Complete()) drafts.Add(d);
             }
@@ -137,7 +139,9 @@ public static class CityLayouts
         for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
         {
             if (l.Sockets.Any(s => s.X == x && s.Y == y)) continue;
-            if (Street(x, y)) l.Ground[y * size + x] = CityGround.Street; else lots.Add((x, y));
+            bool under = y == 1 && Math.Abs(x - mid) <= 1; // ein Haus dort würde die Anschlüsse im Norden verdecken
+            if (under) l.Ground[y * size + x] = CityGround.Garden;
+            else if (Street(x, y)) l.Ground[y * size + x] = CityGround.Street; else lots.Add((x, y));
         }
         foreach (var (x, y) in lots.OrderBy(p => (p.X - mid) * (p.X - mid) + (p.Y - mid) * (p.Y - mid)))
             if (Street(x + 1, y) || Street(x - 1, y) || y + 1 < size && Street(x, y + 1) || y > 0 && Street(x, y - 1)) l.Lots.Add(new(x, y, 1, 1, kind, rng.Int(0, 11)));
