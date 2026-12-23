@@ -43,7 +43,7 @@ static partial class PowerTests
             var p = Line(w, 6);
             var c = w.Cables[2];
             Steps(w, 5);
-            Check("Ohne Kohle ist alles dunkel", w.City.SuppliedKw == 0 && c.State == CableState.Dead && !Enumerable.Range(0, City.LotCount).Any(w.City.IsLit));
+            Check("Ohne Kohle ist alles dunkel", w.City.SuppliedKw == 0 && c.State == CableState.Dead && !Enumerable.Range(0, w.City.LotCount).Any(w.City.IsLit));
             p.Coal = 20;
             w.Step();
             Check("Mit Kohle geht das Licht an", w.City.FullyLit && p.LoadKw == 3000);
@@ -57,7 +57,7 @@ static partial class PowerTests
         {   // Stadt wächst nur bei vollem Licht
             var w = New();
             var p = Line(w, 6);
-            int[] Lots() => Enumerable.Range(0, City.LotCount).Where(l => w.City.BuildingProgress(l) >= 0).ToArray();
+            int[] Lots() => Enumerable.Range(0, w.City.LotCount).Where(l => w.City.BuildingProgress(l) >= 0).ToArray();
             Check("Ohne Strom wird nicht gebaut", w.City.ActiveSites == 0 && Lots().Length == 0);
             p.Coal = 6; w.Step();
             Check("Ohne vollen Bunker wächst nur ein Haus", w.City.ActiveSites == 1 && w.City.ReserveKw == 0);
@@ -74,15 +74,15 @@ static partial class PowerTests
             Check("Baustellen überstehen Speichern", SaveGame.Write(again) == json && again.City.SaveSites().Length == 3);
             for (int t = 0; t < 40; t++) { p.Coal = 4; w.Step(); }
             Check("Angefangenes wird fertig gebaut, auch ohne Reserve", w.City.ReserveKw == 0 && Lots().Length == 3);
-            w.City.SetSteps(City.MaxSteps - 2); w.City.SuppliedKw = City.GoalKw; w.City.ReserveKw = 99_000;
-            for (int t = 0; t < 20 * 600 && w.City.Steps < City.MaxSteps; t++) { w.City.SuppliedKw = City.GoalKw; w.City.Grow(); }
-            Check("Am Ende geht die Stadt genau auf", w.City.Complete && Lots().Length == 0 && Enumerable.Range(0, City.LotCount).All(l => w.City.Floors(l) == City.MaxFloors));
+            w.City.SetSteps(w.City.MaxSteps - 2); w.City.SuppliedKw = w.City.GoalKw; w.City.ReserveKw = 99_000;
+            for (int t = 0; t < 20 * 600 && w.City.Steps < w.City.MaxSteps; t++) { w.City.SuppliedKw = w.City.GoalKw; w.City.Grow(); }
+            Check("Am Ende geht die Stadt genau auf", w.City.Complete && Lots().Length == 0 && Enumerable.Range(0, w.City.LotCount).All(l => w.City.Floors(l) == City.MaxFloors));
             w = New(); p = Line(w, 6);
             for (int i = 0; i < 300; i++) { Fuel(w); Steps(w, 20); }
             Check("Versorgte Stadt wächst", w.City.Steps is >= 5 and <= 8, $"{w.City.Steps}");
             for (int i = 0; i < 800; i++) { Fuel(w); Steps(w, 20); }
-            int lit = Enumerable.Range(0, City.LotCount).Count(w.City.IsLit), built = Enumerable.Range(0, City.LotCount).Count(l => w.City.Floors(l) > 0);
-            Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Steps is >= 11 and <= 13 && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built && Enumerable.Range(0, City.LotCount).Sum(w.City.LitFloors) == 10, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
+            int lit = Enumerable.Range(0, w.City.LotCount).Count(w.City.IsLit), built = Enumerable.Range(0, w.City.LotCount).Count(l => w.City.Floors(l) > 0);
+            Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Steps is >= 11 and <= 13 && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built && Enumerable.Range(0, w.City.LotCount).Sum(w.City.LitFloors) == 10, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
             w.TryPlace(EntityKind.Plant, p.X, p.Y + 4, Dir.East);
             for (int y = p.Y + 4; y > p.Y + 1; y--) w.TryPlace(EntityKind.Cable, p.X + 3, y, Dir.East);
             for (int i = 0; i < 180; i++) { Fuel(w); Steps(w, 20); }
@@ -270,7 +270,7 @@ static partial class PowerTests
             {
                 if (t % rate == 0 && p.Coal < Plant.CoalCapacity) p.Coal++;
                 w.Step();
-                match &= w.EnergySold - sold == 1000L * Enumerable.Range(0, City.LotCount).Sum(w.City.LitFloors);
+                match &= w.EnergySold - sold == 1000L * Enumerable.Range(0, w.City.LotCount).Sum(w.City.LitFloors);
                 sold = w.EnergySold;
                 if (t > 20 * 120 && last != w.City.SuppliedKw) changes++;
                 last = w.City.SuppliedKw;
@@ -298,14 +298,14 @@ static partial class PowerTests
             Starter.Build(w); Steps(w, 600);
             var node = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject();
             node.Remove("Income");
-            node.Remove("CityFloors"); node.Remove("CitySites");
+            node.Remove("Cities"); node.Remove("Revenue"); node["CitySteps"] = w.City.Steps;
             node["CityGrowth"] = 20_000;
             node["CoalSold"] = 40; // stammt vom früheren Kohleverkauf
             foreach (var q in node["Plants"]!.AsArray()) q!.AsObject().Remove("Steam");
             foreach (var q in node["Miners"]!.AsArray()) q!.AsObject().Remove("OwnPower");
             node.Remove("Poles");
             var old = SaveGame.Read(node.ToJsonString());
-            Check("Alter Spielstand behält die Stadt", old.City.Steps == w.City.Steps && old.City.SaveSites() is [[_, 20_000]]);
+            Check("Alter Spielstand behält die Stadt", old.City.Steps == w.City.Steps && old.City.SaveSites() is [[_, 120_000]]);
             Steps(old, 200);
             Check("Alter Spielstand lädt und läuft weiter, auch ohne Masten", old.Money > w.Money && old.City.FullyLit && old.Miners[0] is { Working: true, Feeder: null });
         }

@@ -11,8 +11,11 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record LandData(string Biome, string Cells, int StartX, int StartY, int[][] Cities, int MapVersion, int CityVersion);
+    internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout);
+    /// <summary>Der ganze Grundriss, damit ein geänderter Generator keinen Spielstand zerlegt. Boden ein Zeichen je Feld, Bauarten als Nummer in Kinds.</summary>
+    internal sealed record LayoutData(int X, int Y, int Width, int Height, string Ground, string[] Kinds, int[][] Lots, int[][] Sockets, int[][] Decor);
     internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
     internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
     internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null, bool OwnPower = true); // ohne Angabe von vor den Masten
@@ -43,21 +46,23 @@ public sealed partial class World
         _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save(), m.OwnPower)).ToArray(),
         _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry, p.Saving, p.FactoryKw, p.Kind, p.Dust, p.Fuel)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
-        City.Steps, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
+        0, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
         HelperLevel, _helpers.Select(h => new[] { h.X, h.Y }).ToArray(),
         Post is var (px, py) ? new[] { px, py } : null,
         _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone(),
-        City.SaveFloors(), City.SaveSites(), _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
-        _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone(), land ? SaveLand() : null);
+        null, null, _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
+        _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone(), land ? SaveLand() : null,
+        _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue);
 
     internal static World FromData(SaveGame.Data d)
     {
-        var w = d.Land == null ? new World(d.Width, d.Height, d.Seed) : FromLand(d.Width, d.Height, d.Seed, d.Land);
+        var w = d.Land == null ? new World(d.Width, d.Height, d.Seed) : FromLand(d.Width, d.Height, d.Seed, d.Land, d.Cities?.Select(City.Restore).ToList());
         (w.Tick, w.Money, w.Earned, w.CoalMined) = (d.Tick, d.Money, d.Earned, d.CoalMined);
         (w.CoalBurned, w.EnergySold, w.HelperLevel) = (d.CoalBurned, d.EnergySold, d.HelperLevel);
+        w._revenue = d.Revenue ?? d.EnergySold * PowerRules.BasePrice; // früher gab es nur einen Preis
         w.Post = d.Post is { } p ? (p[0], p[1]) : null;
         Array.Copy(d.Levels, w._levels, d.Levels.Length);
-        if (d.Income?.Length == w._income.Length) Array.Copy(d.Income, w._income, d.Income.Length);
+        if (d.Income?.Length == w._income.Length) for (int i = 0; i < d.Income.Length; i++) w._income[i] = d.Income[i] * (d.Revenue == null ? PowerRules.BasePrice : 1);
         if (d.Land == null) for (int i = 0; i < w._coal.Length; i++) w._coal[i] = d.Coal[i] == '1';
 
         foreach (var b in d.Belts)
@@ -85,12 +90,8 @@ public sealed partial class World
         if (d.Bar?.Length == BarSlots) d.Bar.CopyTo(w.Bar, 0);
         foreach (var c in d.Cables) w.Add(new Cable(c[0], c[1]));
         foreach (var at in d.Poles ?? []) w.Add(new Pole(at[0], at[1]));
-        if (d.CityFloors?.Length == City.LotCount) w.City.Load(d.CityFloors, d.CitySites ?? []);
-        else // früher wuchs immer nur ein Haus
-        {
-            w.City.SetSteps(d.CitySteps);
-            if (w.City.NextLot() is >= 0 and var lot) w.City.Load(w.City.SaveFloors(), [[lot, d.CityGrowth]]);
-        }
+        if (d.Cities is { } cities) for (int i = 0; i < cities.Length; i++) w._cities[i].Load(cities[i]);
+        else w.City.LoadOld(d);
 
         var me = w.Player;
         me.X = me.PrevX = d.Player.X; me.Y = me.PrevY = d.Player.Y;

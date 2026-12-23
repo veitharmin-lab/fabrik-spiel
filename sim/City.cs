@@ -1,0 +1,304 @@
+namespace Fabrik.Sim;
+
+// Eine Stadt: Grundriss, Werte und Wachstum. Typen und Zahlen kommen aus CityPlan, die Form aus CityLayout.
+
+public static class CityRules
+{
+    public const int GrowthNeeded = 60_000_000; // teilt sich mit der Dauer aus dem Plan auf alle Felder und Stufen auf
+    public const int MaxSites = 5;              // so viele Häuser wachsen höchstens zugleich
+    public const int ReserveShare = 25;         // jede weitere Baustelle braucht diesen Teil vom Ziel als Strom in Reserve, in der ersten Stadt 4 MW
+    /// <summary>Bedarf ändert sich nur in Schritten von zehn Sekunden, sonst müsste das Netz am Abend in jedem Tick neu gerechnet werden.</summary>
+    public const int DemandStep = 10 * World.TicksPerSecond;
+
+    /// <summary>Tagesverlauf in Tausendsteln eines Tages: Anfang des Abends, Spitze, Ende der Spitze, Nacht, nach 1000 beginnt der Morgen.</summary>
+    const int Dusk = 580, Peak = 680, Late = 800, Night = 900, Morning = 50;
+
+    /// <summary>Bedarf in Prozent des Tagesbedarfs. Abends steigt er, nachts gilt der Nachtwert, bis es hell ist.</summary>
+    public static int LoadPercent(CityType type, int dayTick)
+    {
+        int t = (int)((long)(dayTick / DemandStep * DemandStep) * 1000 / World.DayTicks);
+        static int Between(int from, int to, int a, int b, int t) => from + (to - from) * (t - a) / (b - a);
+        return t < Morning ? Between(type.NightPercent, 100, 0, Morning, t)
+            : t < Dusk ? 100
+            : t < Peak ? Between(100, type.EveningPercent, Dusk, Peak, t)
+            : t < Late ? type.EveningPercent
+            : t < Night ? Between(type.EveningPercent, type.NightPercent, Late, Night, t)
+            : type.NightPercent;
+    }
+}
+
+/// <summary>Warum eine Stadt gerade nicht wächst.</summary>
+public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done }
+
+/// <summary>
+/// Stadt auf ihrem Grundriss. Sie wächst Stockwerk für Stockwerk, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist.
+/// Fehlt Strom, wird es Stockwerk für Stockwerk dunkel und das Wachstum hält an. Gezählt wird in Schritten: ein Feld, eine Stufe höher.
+/// </summary>
+public sealed class City : Entity
+{
+    public const int Cells = 7; // Kantenlänge der alten quadratischen Stadt
+    public const int MaxFloors = 4;
+
+    /// <summary>Ein Haus, das gerade ein Stockwerk bekommt.</summary>
+    internal sealed class Site(int lot, int growth = 0) { public readonly int Lot = lot; public int Growth = growth; }
+
+    public readonly CityPlan Plan;
+    public readonly CityLayout Layout;
+    readonly int[] _sequence; // in dieser Reihenfolge kommen die Grundstücke dran
+    readonly int[] _floors, _lit;
+    readonly List<Site> _sites = new();
+    readonly int _growthPerCell;
+
+    public CityType Type => Plan.Type;
+    public int LotCount => _floors.Length;
+    public int MaxSteps { get; }
+    public int Steps { get; private set; }
+    /// <summary>Bedarf nach der Uhrzeit, 100 = wie am Tag.</summary>
+    public int LoadPercent { get; private set; } = 100;
+    public int SuppliedKw { get; internal set; }
+    /// <summary>So viel mehr könnte ankommen, höchstens so viel, wie ihr etwas nützt.</summary>
+    public int ReserveKw { get; internal set; }
+    public bool Connected { get; internal set; }
+    /// <summary>Ein Kohlekraftwerk steht näher, als sie duldet.</summary>
+    internal bool Sooty;
+
+    public int DemandKw => KwOf(Steps, LoadPercent);
+    /// <summary>Fertig gebaut am Tag und zur teuersten Stunde.</summary>
+    public int GoalKw => Plan.GoalKw;
+    public int PeakKw => KwOf(MaxSteps, Math.Max(100, Type.EveningPercent));
+    public int StepKw => KwOf(Layout.Lots.Min(AreaOf), LoadPercent);
+    public bool FullyLit => SuppliedKw >= DemandKw;
+    public bool Built => Steps == MaxSteps;
+    public bool Complete => Built && FullyLit;
+
+    /// <summary>Aufgerundet, damit aus der Leistung wieder genau die Schritte werden.</summary>
+    int KwOf(int steps, int percent) => (int)(((long)Plan.GoalKw * steps * percent + MaxSteps * 100L - 1) / (MaxSteps * 100L));
+    static int AreaOf(CityLot l) => l.W * l.H;
+    int AreaOf(int lot) => AreaOf(Layout.Lots[lot]);
+
+    // ---- Sonderwünsche ----
+
+    public int ReservePerSite => Plan.GoalKw / CityRules.ReserveShare;
+    /// <summary>So viel Reserve will sie haben, damit sie überhaupt wächst.</summary>
+    public int NeededReserveKw => (int)((long)DemandKw * Type.ReservePercent / 100);
+    public int UsefulReserveKw => Built ? 0 : Math.Max((CityRules.MaxSites - 1) * ReservePerSite, NeededReserveKw);
+
+    /// <summary>Kohle im Lager der Stadt, kommt per Band.</summary>
+    public int Coal { get; private set; }
+    long _burnt; // Gramm mal kW, noch nicht als ganzes Stück abgezogen
+    internal RateMeter Meter;
+    const long BurntPerCoal = 1000L * 1000 * World.TicksPerSecond;
+    /// <summary>Kohle in Stück pro Sekunde beim jetzigen und beim höchsten Bedarf.</summary>
+    public double CoalNeed => DemandKw / 1000.0 * Type.CoalGramsPerMw / 1000;
+    public double CoalNeedAtPeak => PeakKw / 1000.0 * Type.CoalGramsPerMw / 1000;
+    public bool WantsCoal => Type.CoalGramsPerMw > 0;
+    public int CoalCapacity => Math.Max(40, Plan.GoalKw / 1000 * Type.CoalGramsPerMw * 20 / 1000);
+
+    /// <summary>Steht dieses Kraftwerk näher am Grundriss, als sie es duldet?</summary>
+    internal bool IsNear(Plant p)
+    {
+        int r = Type.CleanAirRadius;
+        return r > 0 && p.X < Layout.X + Layout.Width + r && p.X + p.Size > Layout.X - r && p.Y < Layout.Y + Layout.Height + r && p.Y + p.Size > Layout.Y - r;
+    }
+
+    public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !FullyLit ? CityLimit.NoPower
+        : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
+
+    /// <summary>So viele Häuser wachsen gerade.</summary>
+    public int ActiveSites => Limit == CityLimit.None ? _sites.Count : 0;
+    /// <summary>Wie weit das neue Stockwerk hier ist, von 0 bis 1. Negativ, wenn hier nichts wächst.</summary>
+    public float BuildingProgress(int lot)
+    {
+        if (Limit == CityLimit.None) foreach (var s in _sites) if (s.Lot == lot) return (float)s.Growth / NeededFor(lot);
+        return -1;
+    }
+
+    // ---- Aufbau ----
+
+    public City(CityLayout layout, CityPlan plan) : base(EntityKind.City, layout.X, layout.Y, Dir.South)
+    {
+        (Layout, Plan) = (layout, plan);
+        int n = layout.Lots.Count;
+        (_floors, _lit) = (new int[n], new int[n]);
+        MaxSteps = layout.BuiltCells * MaxFloors;
+        _growthPerCell = Math.Max(1, (int)((long)CityRules.GrowthNeeded / 100 * plan.MinutesToGoal / MaxSteps));
+        // Von der Mitte nach außen. Innen kommt schon das nächste Stockwerk, bevor außen das erste Haus steht
+        _sequence = Enumerable.Range(0, n * MaxFloors).OrderBy(i => i % MaxFloors * 1000 + i / MaxFloors * 2400 / n).ThenBy(i => i).Select(i => i / MaxFloors).ToArray();
+        SetSteps(Math.Max(1, (int)((long)plan.StartKw * MaxSteps / plan.GoalKw)));
+    }
+
+    /// <summary>Quadratische Stadt mit 25 Häusern, wie bis Version 0.4. Für alte Spielstände und die Tests, dort bleibt der Bedarf auch abends gleich.</summary>
+    internal static City Square(int x, int y)
+    {
+        var l = new CityLayout(CityTypes.Small.Id, x, y, Cells, Cells);
+        Array.Fill(l.Ground, CityGround.Street);
+        for (int i = 0; i < 25; i++) l.Ground[(i / 5 + 1) * Cells + i % 5 + 1] = CityGround.Square;
+        // Feste, etwas unregelmäßige Reihenfolge nach Abstand zur Mitte
+        foreach (int i in Enumerable.Range(0, 25).OrderBy(i => ((i % 5 - 2) * (i % 5 - 2) + (i / 5 - 2) * (i / 5 - 2)) * 4 + i * 7 % 5))
+            l.Lots.Add(new CityLot(i % 5 + 1, i / 5 + 1, 1, 1, "haus", (i % 5 + i / 5 * 2 + i / 10) % 4));
+        for (int i = 2; i <= 4; i++) { l.Sockets.Add(new(Cells - 1, i, Dir.East)); l.Sockets.Add(new(i, Cells - 1, Dir.South)); l.Sockets.Add(new(0, i, Dir.West)); l.Sockets.Add(new(i, 0, Dir.North)); }
+        l.Finish();
+        return new City(l, CityPlans.Of(0, 1) with { Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
+    }
+
+    public int Floors(int lot) => _floors[lot];
+    /// <summary>So viele Stockwerke haben Licht, von unten gezählt.</summary>
+    public int LitFloors(int lot) => _lit[lot];
+    public bool IsLit(int lot) => _lit[lot] > 0 && _lit[lot] == _floors[lot];
+
+    /// <summary>Steht hier ein Umspannhaus, das zu dieser Seite offen ist? Kartenkoordinaten.</summary>
+    public bool IsSocket(int x, int y, Dir side)
+    {
+        foreach (var s in Layout.Sockets) if (s.Dir == side && s.X == x - X && s.Y == y - Y) return true;
+        return false;
+    }
+
+    /// <summary>Stadt mit mindestens so vielen Schritten, ohne Baustellen.</summary>
+    internal void SetSteps(int steps)
+    {
+        var floors = new int[LotCount];
+        int built = 0;
+        foreach (int lot in _sequence) { if (built >= steps) break; floors[lot]++; built += AreaOf(lot); }
+        Load(floors, []);
+    }
+
+    void Load(int[] floors, int[][] sites)
+    {
+        Steps = 0;
+        for (int i = 0; i < LotCount; i++) { _floors[i] = Math.Clamp(floors[i], 0, MaxFloors); Steps += _floors[i] * AreaOf(i); }
+        _sites.Clear();
+        foreach (var s in sites) _sites.Add(new Site(s[0], s[1]));
+    }
+
+    /// <summary>Das nächste Grundstück, auf dem noch nicht gebaut wird, -1 wenn keins mehr frei ist.</summary>
+    internal int NextLot()
+    {
+        Span<int> seen = stackalloc int[LotCount];
+        seen.Clear();
+        foreach (int lot in _sequence)
+            if (++seen[lot] > _floors[lot] && !_sites.Exists(s => s.Lot == lot)) return lot;
+        return -1;
+    }
+
+    // ---- Strom ----
+
+    internal void SetTime(int dayTick) => LoadPercent = CityRules.LoadPercent(Type, dayTick);
+
+    /// <summary>So viel davon reicht für ganze Stockwerke.</summary>
+    internal int WholeFloors(int kw) => kw >= DemandKw ? DemandKw : KwOf(Light(kw, false), LoadPercent);
+
+    internal void Supply(int kw)
+    {
+        int steps = Light(kw, true);
+        SuppliedKw = steps == Steps ? DemandKw : KwOf(steps, LoadPercent);
+    }
+
+    /// <summary>Verteilt Licht von der Mitte nach außen und gibt die beleuchteten Schritte zurück.</summary>
+    int Light(int kw, bool set)
+    {
+        int left = kw >= DemandKw ? Steps : (int)((long)kw * MaxSteps * 100 / ((long)Plan.GoalKw * LoadPercent)), lit = 0;
+        for (int lot = 0; lot < LotCount; lot++)
+        {
+            int area = AreaOf(lot), floors = Math.Min((left - lit) / area, _floors[lot]);
+            lit += floors * area;
+            if (set) _lit[lot] = floors;
+        }
+        return lit;
+    }
+
+    // ---- Wachstum ----
+
+    int NeededFor(int lot) => _growthPerCell * AreaOf(lot);
+
+    internal void Step()
+    {
+        if (WantsCoal && Coal > 0)
+        {
+            _burnt += (long)SuppliedKw * Type.CoalGramsPerMw;
+            if (_burnt >= BurntPerCoal) { _burnt -= BurntPerCoal; Coal--; }
+        }
+        if (Grow()) Supply(SuppliedKw);
+    }
+
+    /// <summary>
+    /// Eine Baustelle läuft immer, weitere kommen mit Strom in Reserve dazu. Was angefangen ist, wird fertig, auch wenn
+    /// die Reserve inzwischen weg ist. Gibt true zurück, wenn ein Stockwerk dazukam.
+    /// </summary>
+    internal bool Grow()
+    {
+        if (Limit != CityLimit.None) return false;
+        int wanted = Math.Min(CityRules.MaxSites, 1 + ReserveKw / ReservePerSite);
+        while (_sites.Count < wanted && NextLot() is >= 0 and var lot) _sites.Add(new Site(lot));
+        // Je größer die Stadt, desto schneller: Am Ende dauert ein Stockwerk weniger als halb so lange. Reserve zählt deshalb viel
+        int perTick = 84 + 100 * Steps / MaxSteps;
+        foreach (var s in _sites) s.Growth += perTick;
+        foreach (var s in _sites) if (s.Growth >= NeededFor(s.Lot)) { _floors[s.Lot]++; Steps += AreaOf(s.Lot); }
+        return _sites.RemoveAll(s => s.Growth >= NeededFor(s.Lot)) > 0;
+    }
+
+    /// <summary>Nur die Industriestadt nimmt Kohle, und zwar von jedem Band, das auf sie zuläuft.</summary>
+    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
+    {
+        if (!WantsCoal || type != ItemType.Coal || Coal >= CoalCapacity) return false;
+        Coal++; Meter.Mark(w.Tick);
+        return true;
+    }
+
+    // ---- Spielstand ----
+
+    internal int[][] SaveSites() => _sites.Select(s => new[] { s.Lot, s.Growth }).ToArray();
+
+    internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
+        (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null);
+
+    internal void Load(SaveGame.CityData d)
+    {
+        Load(d.Floors, d.Sites);
+        (Coal, _burnt) = (d.Coal, d.Burnt);
+        Meter.Load(d.Rate);
+    }
+
+    /// <summary>Stadt aus einem Spielstand bis 0.4: Häuser zeilenweise gezählt, ein Stockwerk waren 40.000 Punkte.</summary>
+    internal void LoadOld(SaveGame.Data d)
+    {
+        int Lot(int old) => Layout.Lots.FindIndex(l => (l.Y - 1) * 5 + l.X - 1 == old);
+        int Growth(int old) => (int)((long)old * _growthPerCell / 40_000);
+        if (d.CityFloors?.Length == LotCount)
+        {
+            var floors = new int[LotCount];
+            for (int i = 0; i < LotCount; i++) floors[Lot(i)] = d.CityFloors[i];
+            Load(floors, (d.CitySites ?? []).Select(s => new[] { Lot(s[0]), Growth(s[1]) }).ToArray());
+            return;
+        }
+        SetSteps(d.CitySteps); // noch früher wuchs immer nur ein Haus
+        if (NextLot() is >= 0 and var lot) _sites.Add(new Site(lot, Growth(d.CityGrowth)));
+    }
+
+    internal static City Restore(SaveGame.CityData d, int index)
+    {
+        var type = CityTypes.Find(d.Type) ?? throw new InvalidDataException($"Stadttyp „{d.Type}“ ist unbekannt");
+        var layout = Unpack(d.Type, d.Layout ?? throw new InvalidDataException("Grundriss fehlt"));
+        return new City(layout, new CityPlan(index + 1, type, d.StartKw, d.GoalKw, d.Minutes, d.Price));
+    }
+
+    static SaveGame.LayoutData Pack(CityLayout l)
+    {
+        var kinds = l.Lots.Select(q => q.Kind).Concat(l.Decor.Select(q => q.Kind)).Distinct().ToArray();
+        return new(l.X, l.Y, l.Width, l.Height, string.Concat(l.Ground.Select(g => (char)('0' + (int)g))), kinds,
+            l.Lots.Select(q => new[] { q.X, q.Y, q.W, q.H, Array.IndexOf(kinds, q.Kind), q.Variant }).ToArray(),
+            l.Sockets.Select(q => new[] { q.X, q.Y, (int)q.Dir }).ToArray(),
+            l.Decor.Select(q => new[] { q.X, q.Y, Array.IndexOf(kinds, q.Kind) }).ToArray());
+    }
+
+    static CityLayout Unpack(string type, SaveGame.LayoutData d)
+    {
+        var l = new CityLayout(type, d.X, d.Y, d.Width, d.Height);
+        if (d.Ground.Length != l.Ground.Length) throw new InvalidDataException("Grundriss passt nicht zu seiner Größe");
+        for (int i = 0; i < l.Ground.Length; i++) l.Ground[i] = (CityGround)(d.Ground[i] - '0');
+        foreach (var q in d.Lots) l.Lots.Add(new(q[0], q[1], q[2], q[3], d.Kinds[q[4]], q[5]));
+        foreach (var q in d.Sockets) l.Sockets.Add(new(q[0], q[1], (Dir)q[2]));
+        foreach (var q in d.Decor) l.Decor.Add(new(q[0], q[1], d.Kinds[q[2]]));
+        l.Finish();
+        return l;
+    }
+}

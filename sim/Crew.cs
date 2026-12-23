@@ -319,13 +319,13 @@ public sealed partial class World
             }
     }
 
-    /// <summary>Über Bänder und an Masten vorbei kann man laufen, durch Gebäude nicht.</summary>
+    /// <summary>Über Bänder und an Masten vorbei kann man laufen, durch Städte auf ihren Straßen, durch Gebäude nicht.</summary>
     bool Blocked(double x, double y)
     {
         for (int i = 0; i < 4; i++)
         {
             int cx = (int)(x + (i % 2 == 0 ? -0.22 : 0.22)), cy = (int)(y + (i < 2 ? -0.15 : 0.15));
-            if (At(cx, cy) is { } e and not (Belt or Pole) || !Walkable(cx, cy)) return true;
+            if (At(cx, cy) is { } e and not (Belt or Pole) && !(e is City c && !c.Layout.Blocks(cx, cy)) || !Walkable(cx, cy)) return true;
         }
         return false;
     }

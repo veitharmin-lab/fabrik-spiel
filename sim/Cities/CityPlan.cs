@@ -26,7 +26,7 @@ public sealed record CityType(string Id, string Name, string Wish)
 public static class CityTypes
 {
     /// <summary>Immer die erste Stadt, ohne Sonderwunsch.</summary>
-    public static readonly CityType Small = new("kleinstadt", "Kleinstadt", "Will nur Strom");
+    public static readonly CityType Small = new("kleinstadt", "Kleinstadt", "Will nur Strom") { EveningPercent = 110 };
 
     /// <summary>Hieraus lost der Seed ab der zweiten Stadt. Erst wenn alle dran waren, wiederholt sich eine Art. Neue hinten anhängen.</summary>
     public static readonly IReadOnlyList<CityType> Drawn =

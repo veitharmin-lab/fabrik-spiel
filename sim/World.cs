@@ -51,7 +51,10 @@ public sealed partial class World
     public readonly int Width, Height, Seed;
     /// <summary>Ecke des freien Platzes (3 x 3 Felder), neben dem die Figur anfängt.</summary>
     public readonly int StartX, StartY;
-    public readonly City City;
+    readonly List<City> _cities = new();
+    public IReadOnlyList<City> Cities => _cities;
+    /// <summary>Die erste und kleinste.</summary>
+    public City City => _cities[0];
     public long Tick { get; private set; }
     /// <summary>Ein Tag dauert 20 Minuten, davon rund 6 Minuten Nacht. Das Spiel beginnt kurz nach Sonnenaufgang.</summary>
     public const int DayTicks = 20 * 60 * TicksPerSecond;
@@ -72,7 +75,7 @@ public sealed partial class World
     readonly List<Cable> _cables = new();
     readonly List<Belt> _order = new();
     readonly int[] _levels = new int[UpgradeCount];
-    readonly long[] _income = new long[11]; // je Sekunde, in Energie zum Festpreis: 10 volle und die laufende
+    readonly long[] _income = new long[11]; // je Sekunde, in Energie mal Preis: 10 volle und die laufende
     bool _dirty = true;
 
     public IReadOnlyList<Belt> Belts => _belts;
@@ -81,9 +84,9 @@ public sealed partial class World
     public IReadOnlyList<Cable> Cables => _cables;
 
     /// <summary>Kleine Wiese ohne Gelände, für die Tests und alte Spielstände.</summary>
-    public World(int width, int height, int seed) : this(width, height, seed, null) { }
+    public World(int width, int height, int seed) : this(width, height, seed, null, null) { }
 
-    World(int width, int height, int seed, MapData? map)
+    World(int width, int height, int seed, MapData? map, List<City>? cities)
     {
         Width = width; Height = height; Seed = seed;
         (StartX, StartY) = map?.Start ?? (width / 2 - 1, height / 2 - 1);
@@ -92,10 +95,10 @@ public sealed partial class World
         _cableGrid = new Cable?[width * height];
         if (map != null)
         {
-            _land = map.Cells; BiomeId = map.Biome.Id; Sites = map.Cities.ToArray();
+            _land = map.Cells; BiomeId = map.Biome.Id; _sites = map.Cities.ToArray();
             for (int i = 0; i < _coal.Length; i++) _coal[i] = _land[i] == Terrain.Coal;
-            City = new City(Sites[0].X, Sites[0].Y, seed);
-            Occupy(City, City);
+            _cities.AddRange(cities ?? NewCities(map));
+            foreach (var c in _cities) Settle(c);
             Player.X = Player.PrevX = StartX + 1.5;
             Player.Y = Player.PrevY = StartY + 1.5;
             return;
@@ -109,11 +112,8 @@ public sealed partial class World
             AddCoalPatch(rng, rng.Next(width), rng.Next(height), rng.Next(2, 5));
 
         // Erst nach der Kohle setzen, damit die Karte gleich bleibt
-        City = new City(width * 3 / 4 - 2, height / 2 - City.Cells / 2, seed);
-        Sites = [new CitySite(City.X, City.Y, City.Cells)];
-        Occupy(City, City);
-        for (int y = City.Y; y < City.Y + City.Size; y++)
-            for (int x = City.X; x < City.X + City.Size; x++) _coal[y * width + x] = false;
+        _cities.Add(City.Square(width * 3 / 4 - 2, height / 2 - City.Cells / 2));
+        Settle(City);
     }
 
     void AddCoalPatch(Random rng, int cx, int cy, int r)
@@ -142,7 +142,7 @@ public sealed partial class World
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole => 1,
         EntityKind.Miner or EntityKind.Mill => 2,
         EntityKind.Plant2 => 4,
-        EntityKind.City => City.Cells,
+        EntityKind.City => City.Cells, // nur die alte quadratische, sonst gilt der Grundriss
         _ => 3,
     };
 
@@ -156,8 +156,8 @@ public sealed partial class World
 
     /// <summary>Hochgerechnet aus den letzten 10 vollen Sekunden, die angefangene zählt noch nicht mit.</summary>
     /// <summary>So viel bringt diese Leistung in einer Minute.</summary>
-    public static long IncomeAt(int kw) => (long)kw * TicksPerSecond * 60 / PowerRules.EnergyPerDollar;
-    public long IncomePerMinute => (long)Math.Round((_income.Sum() - _income[IncomeSlot]) * 6.0 / PowerRules.EnergyPerDollar);
+    public static long IncomeAt(int kw, int dollarsPerMwh = PowerRules.BasePrice) => (long)kw * dollarsPerMwh * TicksPerSecond * 60 / RevenuePerDollar;
+    public long IncomePerMinute => (long)Math.Round((_income.Sum() - _income[IncomeSlot]) * 6.0 / RevenuePerDollar);
     long IncomeSlot => Tick / TicksPerSecond % _income.Length;
 
     // ---- Preise und Upgrades ----

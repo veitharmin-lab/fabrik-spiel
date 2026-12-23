@@ -107,7 +107,7 @@ static class Balance
                 }
                 double price = PriceOf(best, have);
                 if (stuck) (best, price) = ("Kabel", w.CostOf(Upgrade.CableCapacity) is > 0 and var cc ? cc : 1e12);
-                int goal = Math.Min(City.GoalKw, w.City.DemandKw + style.AheadKw);
+                int goal = Math.Min(w.City.GoalKw, w.City.DemandKw + style.AheadKw);
                 if (!stuck && w.City.FullyLit && net >= goal) { idle++; longest = Math.Max(longest, ++run); }
                 else if (w.Money < price) { poor++; longest = Math.Max(longest, ++run); }
                 else

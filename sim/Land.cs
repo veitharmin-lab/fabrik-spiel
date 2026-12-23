@@ -6,11 +6,24 @@ public sealed partial class World
 {
     readonly Terrain[]? _land; // ohne: überall Wiese, so rechnen die Tests und alte Spielstände
     public string BiomeId { get; } = Biomes.Meadow.Id;
-    /// <summary>Grundstücke aller Städte. Bebaut ist bisher nur das erste.</summary>
-    public IReadOnlyList<CitySite> Sites { get; }
+    readonly CitySite[] _sites = []; // nur für den Spielstand, was eine Stadt belegt, steht im Grundriss
 
     /// <summary>Neue Welt auf einer fertigen Karte.</summary>
-    public World(MapData map) : this(map.Width, map.Height, map.Seed, map) { }
+    public World(MapData map) : this(map.Width, map.Height, map.Seed, map, null) { }
+
+    static List<City> NewCities(MapData map)
+    {
+        var plans = CityPlans.Roll(map.Seed, map.Cities.Count);
+        return CityLayouts.BuildAll(map, plans).Select((l, i) => new City(l, plans[i])).ToList();
+    }
+
+    void Settle(City c)
+    {
+        var l = c.Layout;
+        for (int y = l.Y; y < l.Y + l.Height; y++)
+            for (int x = l.X; x < l.X + l.Width; x++)
+                if (l.Occupies(x, y)) { _grid[y * Width + x] = c; _coal[y * Width + x] = false; }
+    }
 
     public Terrain TerrainAt(int x, int y) => !InBounds(x, y) ? Terrain.Rock : _land?[y * Width + x] ?? (HasCoal(x, y) ? Terrain.Coal : Terrain.Meadow);
 
@@ -18,7 +31,6 @@ public sealed partial class World
     public bool GroundFits(EntityKind k, int x, int y)
     {
         if (_land == null) return true;
-        foreach (var s in Sites) if (s.Contains(x, y)) return false;
         var t = _land[y * Width + x];
         return k is EntityKind.Belt or EntityKind.Cable ? MapData.Connectable(t) : MapData.Buildable(t);
     }
@@ -52,13 +64,13 @@ public sealed partial class World
     }
 
     internal SaveGame.LandData? SaveLand() => _land == null ? null
-        : new(BiomeId, Pack(_land), StartX, StartY, Sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version);
+        : new(BiomeId, Pack(_land), StartX, StartY, _sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version);
 
-    internal static World FromLand(int width, int height, int seed, SaveGame.LandData d)
+    internal static World FromLand(int width, int height, int seed, SaveGame.LandData d, List<City>? cities)
     {
         var map = new MapData(width, height, seed, Biomes.Find(d.Biome) ?? Biomes.Meadow) { Start = (d.StartX, d.StartY) };
         Unpack(d.Cells, map.Cells);
         foreach (var s in d.Cities) map.Cities.Add(new CitySite(s[0], s[1], s[2]));
-        return new World(map);
+        return new World(width, height, seed, map, cities);
     }
 }
