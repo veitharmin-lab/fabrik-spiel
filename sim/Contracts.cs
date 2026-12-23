@@ -1,0 +1,196 @@
+namespace Fabrik.Sim;
+
+// Verträge mit Städten: feste Leistung rund um die Uhr, zusätzlich zu dem, was die Stadt selbst verbraucht.
+// Sie bringen mehr je MWh und einen Bonus je Tag ohne Ausfall, dafür kostet ein Ausfall Strafe und Vertrauen.
+// Laufzeit und Kündigung sind noch nicht entschieden: Verträge laufen, bis man kündigt, das kostet eine Stufe Vertrauen und einen Tag Wartezeit.
+
+/// <summary>Stellschrauben der Verträge.</summary>
+public static class ContractRules
+{
+    public const int FirstCityPercent = 60;      // so weit muss die erste Stadt gebaut sein, bevor das erste Angebot kommt
+    public const int SharePercent = 20;          // Leistung des ersten Vertrags, gemessen an der Endgröße der Stadt
+    public const int RoundKw = 5_000;
+    public const int GrowPercent = 25;           // je Stufe Vertrauen bietet sie so viel mehr Leistung an
+    public const int PricePercent = 120, PricePerTrust = 5; // gemessen am normalen Preis der Stadt
+    public const int BonusPercent = 10, FinePercent = 4;    // gemessen an den Einnahmen eines vollen Tages
+    public const int MaxTrust = 5;
+    public const int GraceTicks = 5 * World.TicksPerSecond;  // so lange darf der Strom kurz wegbleiben
+    public const int FineEvery = 60 * World.TicksPerSecond;  // danach kostet jede angefangene Minute
+    public const int CancelWaitDays = 1;         // so lange bietet sie nach einer Kündigung nichts an
+    /// <summary>So viele Tage ohne Ausfall braucht es für die nächste Stufe Vertrauen. Die erste geht schnell.</summary>
+    public static int DaysFor(int trust) => trust == 0 ? 1 : 2;
+    /// <summary>In dieser Reihenfolge kommen die Städte mit Angeboten: Stadt 2 zuerst, die erste zuletzt.</summary>
+    public static int CityAt(int turn, int cities) => (turn + 1) % cities;
+}
+
+/// <summary>Ein laufender Vertrag.</summary>
+public sealed class Contract
+{
+    public int Kw { get; internal set; }
+    /// <summary>In $ je MWh.</summary>
+    public int Price { get; internal set; }
+    public long SignedAt { get; internal init; }
+    public int SuppliedKw { get; internal set; }
+    /// <summary>So lange fehlt schon Strom, in Ticks.</summary>
+    public int ShortTicks { get; internal set; }
+    /// <summary>So lange läuft es ohne Ausfall.</summary>
+    public long CleanTicks { get; internal set; }
+    /// <summary>Bonus abzüglich Strafen bisher.</summary>
+    public long Extra { get; internal set; }
+    /// <summary>Der Ausfall ist länger als die Schonfrist.</summary>
+    public bool Failing => ShortTicks >= ContractRules.GraceTicks;
+    public long DayIncome => IncomePerDay(Kw, Price);
+    public long Bonus => BonusFor(Kw, Price);
+    public long Fine => FineFor(Kw, Price);
+
+    public static long IncomePerDay(int kw, int price) => (long)kw * price * World.DayTicks / World.RevenuePerDollar;
+    public static long BonusFor(int kw, int price) => IncomePerDay(kw, price) * ContractRules.BonusPercent / 100;
+    public static long FineFor(int kw, int price) => IncomePerDay(kw, price) * ContractRules.FinePercent / 100;
+}
+
+/// <summary>Was eine Stadt gerade anbietet, als neuen Vertrag oder statt des laufenden.</summary>
+/// <param name="NeedKw">So viel müssten die Kraftwerke dafür zusätzlich liefern, mit Verlust im Kabel</param>
+/// <param name="Fits">Es käme ganz an, ohne dass irgendwo etwas fehlt</param>
+public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits)
+{
+    public long Bonus => Contract.BonusFor(Kw, Price);
+    public long Fine => Contract.FineFor(Kw, Price);
+}
+
+public sealed partial class City
+{
+    public Contract? Contract { get; internal set; }
+    /// <summary>0 bis MaxTrust. Bleibt nach einer Kündigung bestehen.</summary>
+    public int Trust { get; internal set; }
+    /// <summary>Volle Tage ohne Ausfall seit der letzten Stufe.</summary>
+    public int TrustDays { get; internal set; }
+    public long NoOfferUntil { get; internal set; }
+    /// <summary>Hat sie sich schon einmal gemeldet?</summary>
+    public bool Offered { get; internal set; }
+    public Offer? Offer { get; internal set; }
+
+    public int OfferKw
+    {
+        get
+        {
+            long first = Math.Max(1, ((long)GoalKw * ContractRules.SharePercent / 100 + ContractRules.RoundKw / 2) / ContractRules.RoundKw) * ContractRules.RoundKw;
+            return (int)((first * (100 + ContractRules.GrowPercent * Trust) / 100 + 500) / 1000 * 1000);
+        }
+    }
+    public int OfferPrice => Plan.DollarsPerMwh * (ContractRules.PricePercent + ContractRules.PricePerTrust * Trust) / 100;
+}
+
+public sealed partial class World
+{
+    /// <summary>Einmal gesehen bleibt gesehen.</summary>
+    public bool ContractsKnown => _cities.Exists(c => c.Offered);
+    /// <summary>Alles aus Verträgen: Strom, dazu Bonus.</summary>
+    public long ContractIncome => _contractRevenue / RevenuePerDollar + ContractBonus;
+    public long ContractBonus { get; internal set; }
+    public long Fines { get; internal set; }
+    internal long _contractRevenue;
+
+    bool MayOffer(City c) => c.Offered && Tick >= c.NoOfferUntil && (c.Contract == null || c.OfferKw > c.Contract.Kw);
+
+    /// <summary>Welche Stadt meldet sich neu? Die nächste kommt erst, wenn die vorige Vertrauen gefasst hat.</summary>
+    void FindOffers()
+    {
+        if (_cities.Count < 2 || _cities[0].Steps * 100L < (long)_cities[0].MaxSteps * ContractRules.FirstCityPercent) return;
+        for (int turn = 0; turn < _cities.Count; turn++)
+        {
+            var c = _cities[ContractRules.CityAt(turn, _cities.Count)];
+            if (!c.Offered) { c.Offered = true; _gridDirty = true; return; }
+            if (c.Trust == 0) return;
+        }
+    }
+
+    /// <summary>Zusätzliche Leistung je Stadt, die sie gern hätte. Null, wo es kein Angebot gibt oder kein Kabel.</summary>
+    int ExtraOf(City c) => MayOffer(c) && c.Connected ? c.OfferKw - (c.Contract?.Kw ?? 0) : 0;
+
+    /// <summary>Rechnet jedes Angebot einmal durch das Netz. Danach muss das echte Netz neu gerechnet werden.</summary>
+    (int needKw, int[] arrived, int lossPermille)?[] TryOffers(int[] demand, int[] first, bool[] seen)
+    {
+        var tried = new (int, int[], int)?[_cities.Count];
+        for (int i = 0; i < tried.Length; i++)
+        {
+            int extra = ExtraOf(_cities[i]);
+            if (extra == 0) continue;
+            int[] wanted = [.. demand], ahead = [.. first];
+            wanted[i] += extra; ahead[i] += extra;
+            var arrived = Deliver(wanted, ahead, seen, out _);
+            tried[i] = (PlantsKw, arrived, (int)Math.Min(500, 1000L * _lastLoss[i] / Math.Max(1, arrived[i])));
+        }
+        return tried;
+    }
+
+    void SetOffers((int needKw, int[] arrived, int lossPermille)?[] tried, int[] demand, int[] supplied, int plantsKw)
+    {
+        for (int i = 0; i < tried.Length; i++)
+        {
+            var c = _cities[i];
+            if (!MayOffer(c)) { c.Offer = null; continue; }
+            int extra = c.OfferKw - (c.Contract?.Kw ?? 0);
+            bool fits = false;
+            int need = extra;
+            if (tried[i] is { } t)
+            {
+                fits = supplied[i] >= demand[i] && t.arrived[i] >= demand[i] + extra;
+                for (int k = 0; k < tried.Length && fits; k++) fits = k == i || t.arrived[k] >= supplied[k];
+                if (fits) need = t.needKw - plantsKw;
+                else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
+                    need = extra + (int)((long)extra * t.lossPermille / 1000);
+            }
+            c.Offer = new(c.OfferKw, c.OfferPrice, need, fits);
+        }
+    }
+
+    void StepContracts()
+    {
+        FindOffers();
+        for (int i = 0; i < _cities.Count; i++)
+        {
+            var city = _cities[i];
+            if ((city.Offer != null) != MayOffer(city)) _gridDirty = true; // Wartezeit vorbei
+            if (city.Contract is not { } c) continue;
+            if (c.SuppliedKw >= c.Kw)
+            {
+                c.ShortTicks = 0;
+                if (++c.CleanTicks % DayTicks != 0) continue;
+                Credit(c.Bonus); ContractBonus += c.Bonus; c.Extra += c.Bonus;
+                if (city.Trust < ContractRules.MaxTrust && ++city.TrustDays >= ContractRules.DaysFor(city.Trust)) { city.Trust++; city.TrustDays = 0; _gridDirty = true; }
+                continue;
+            }
+            c.ShortTicks++;
+            if (!c.Failing) { c.CleanTicks++; if (c.CleanTicks % DayTicks == 0) c.CleanTicks--; continue; } // ein Tag endet nicht mitten in der Schonfrist
+            c.CleanTicks = 0; city.TrustDays = 0;
+            if (c.ShortTicks == ContractRules.GraceTicks) { city.Trust = Math.Max(0, city.Trust - 1); _gridDirty = true; }
+            if ((c.ShortTicks - ContractRules.GraceTicks) % ContractRules.FineEvery != 0) continue;
+            long fine = Math.Clamp(c.Fine, 0, Math.Max(0, Money)); // niemand geht pleite
+            Money -= fine; Fines += fine; c.Extra -= fine;
+        }
+    }
+
+    /// <summary>Nimmt das Angebot der Stadt an, neu oder statt des laufenden Vertrags. Nur, wenn der Strom dafür reicht.</summary>
+    public bool TrySign(int city)
+    {
+        if (city < 0 || city >= _cities.Count || _cities[city] is not { Offer: { Fits: true } o } c) return false;
+        if (c.Contract == null) c.Contract = new Contract { SignedAt = Tick };
+        (c.Contract.Kw, c.Contract.Price) = (o.Kw, o.Price);
+        c.Contract.ShortTicks = 0;
+        c.Offer = null;
+        c.Contract.SuppliedKw = o.Kw; // genau so kommt es ab dem nächsten Tick an
+        _gridDirty = true;
+        return true;
+    }
+
+    public bool TryCancel(int city)
+    {
+        if (city < 0 || city >= _cities.Count || _cities[city] is not { Contract: not null } c) return false;
+        c.Contract = null;
+        c.Trust = Math.Max(0, c.Trust - 1); c.TrustDays = 0;
+        c.NoOfferUntil = Tick + ContractRules.CancelWaitDays * DayTicks;
+        c.Offer = null;
+        _gridDirty = true;
+        return true;
+    }
+}

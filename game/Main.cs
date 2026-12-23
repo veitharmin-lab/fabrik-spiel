@@ -127,6 +127,7 @@ public partial class Main : Node2D
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
     internal Rect2 TipRect => _hud.TipRect;
     internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
+    internal void ToggleContracts() => _hud.ToggleContracts();
     internal void ToggleCatalog() => _hud.ToggleCatalog();
     internal Rect2 SlotRect(int slot) => _hud.SlotRect(slot);
     internal bool BarFits => _hud.BarFits;
@@ -355,6 +356,7 @@ public partial class Main : Node2D
             case Act.Helpers: SendHelpers(); break;
             case Act.Rotate: BuildDir = BuildDir.Next(); break;
             case Act.Upgrades: _hud.ToggleUpgrades(); break;
+            case Act.Contracts: _hud.ToggleContracts(); break;
             case Act.PutAway: Select(Tool.None); break;
             case Act.Pause: Paused = !Paused; break;
         }

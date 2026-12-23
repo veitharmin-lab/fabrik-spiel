@@ -56,6 +56,8 @@ public sealed class History
         new("staub.bunker", Measure.Mean, w => w.Plants.Sum(p => (long)p.Dust)),
         new("geld.stand", Measure.Last, w => w.Money),
         new("geld.verdient", Measure.Count, w => w.Earned),
+        new("geld.vertraege", Measure.Count, w => w.ContractIncome), // steckt auch in geld.verdient
+        new("geld.strafen", Measure.Count, w => w.Fines),
         new("geld.gebaeude", Measure.Count, w => w.SpentOnBuildings),
         new("geld.upgrades", Measure.Count, w => w.SpentOnUpgrades),
         new("geld.gehilfen", Measure.Count, w => w.SpentOnHelpers),
@@ -66,8 +68,8 @@ public sealed class History
 
     static IEnumerable<SeriesType> PerCity(int i) =>
     [
-        new($"stadt{i + 1}.bekommt", Measure.Mean, w => w.Cities[i].SuppliedKw),
-        new($"stadt{i + 1}.braucht", Measure.Mean, w => w.Cities[i].DemandKw),
+        new($"stadt{i + 1}.bekommt", Measure.Mean, w => w.Cities[i].SuppliedKw + (w.Cities[i].Contract?.SuppliedKw ?? 0)),
+        new($"stadt{i + 1}.braucht", Measure.Mean, w => w.Cities[i].DemandKw + (w.Cities[i].Contract?.Kw ?? 0)),
         new($"stadt{i + 1}.gebaut", Measure.Last, w => 1000L * w.Cities[i].Steps / w.Cities[i].MaxSteps), // Tausendstel
         new($"stadt{i + 1}.verdient", Measure.Count, w => w.Cities[i].Revenue / World.RevenuePerDollar),
     ];

@@ -18,6 +18,7 @@ public static class Units
     public static string Mass(double pieces) => Write(pieces * KgPerPiece, null, Masses, "", 2);
     /// <summary>Immer beide Zahlen, auch wenn sie gleich sind: „24 von 24 kg“.</summary>
     public static string Filled(double pieces, double of) => Write(pieces * KgPerPiece, of * KgPerPiece, Masses, "", 2, true);
+    public static string Filled(double kw, double of, bool power) => power ? Write(kw, of, Watts, "", 1, true) : Filled(kw, of);
     public static string Rate(double perSecond) => Write(perSecond * KgPerPiece, null, Masses, "/s", 2);
     public static string Rate(double perSecond, double of) => Write(perSecond * KgPerPiece, of * KgPerPiece, Masses, "/s", 2);
     /// <summary>Verlust in Millionsteln je Feld als Prozent je Kilometer.</summary>

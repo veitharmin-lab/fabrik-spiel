@@ -22,6 +22,12 @@ Auf der neuen Karte liegen vier Städte. Zeigt man auf eine, steht dort, was sie
 was ihr zum Wachsen fehlt. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
 Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
 
+Verträge
+Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. Dann gibt es oben rechts den Knopf
+"Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
+dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
+Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
+
 Übersicht
 Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und
 Tabellen. Zeigt man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle

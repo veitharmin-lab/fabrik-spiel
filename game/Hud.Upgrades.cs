@@ -145,6 +145,6 @@ public partial class Hud
     {
         if (!_upgradePanel.Visible && !_openUpgrades.Visible) return;
         _upgradesOpen = !_upgradesOpen;
-        if (_upgradesOpen) _catalogOpen = _overview.Visible = false;
+        if (_upgradesOpen) _catalogOpen = _overview.Visible = _contracts.Visible = false;
     }
 }

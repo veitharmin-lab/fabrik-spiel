@@ -194,7 +194,7 @@ public sealed partial class World
     public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
     public long SpentOnHelpers => CrewRules.Helpers.Take(HelperLevel).Sum(h => h.Cost);
     /// <summary>Gebäude samt Planungen. Was der Abriss zurückgibt, ist schon abgezogen.</summary>
-    public long SpentOnBuildings => StartMoney + Earned - Money - SpentOnUpgrades - SpentOnHelpers;
+    public long SpentOnBuildings => StartMoney + Earned - Money - SpentOnUpgrades - SpentOnHelpers - Fines;
 
     /// <summary>Ein Upgrade taucht erst auf, wenn es in Reichweite kommt. So bleibt der Anfang übersichtlich.</summary>
     public bool IsVisible(Upgrade u) => LevelOf(u) > 0 || Earned * 2 >= CostOf(u);
@@ -378,6 +378,7 @@ public sealed partial class World
         int speed = BeltSpeed;
         foreach (var b in _order) b.Step(this, speed);
         StepPower();
+        StepContracts();
         foreach (var m in _miners) m.Step(this);
         foreach (var m in _mills) m.Step(this);
         StepCrew();

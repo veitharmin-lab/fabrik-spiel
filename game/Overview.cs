@@ -279,36 +279,41 @@ public partial class Overview : PanelContainer
         var balance = Values("geld.stand");
         _chart.Title = "Kontostand in $";
         _chart.Areas = [new("", Ochre, balance, 0.16f)];
-        _chart.Lines = [new("", Ochre, balance, Strength(4))];
+        bool deals = Sim.ContractsKnown;
+        int last = deals ? 5 : 4, cost = deals ? 2 : 1; // Zeile des Kontostands und erste Zeile der Ausgaben
+        _chart.Lines = [new("", Ochre, balance, Strength(last))];
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new("Kontostand", $"{balance[i]:N0} $", Ochre, Swatch.Fill)], null);
 
-        string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen"], names = ["Gebäude", "Upgrades", "Gehilfen"];
+        string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen"], names = ["Gebäude", "Upgrades", "Gehilfen", "Strafen"];
         long span = Log.Seconds - From;
         var (bin, word) = Bins.FirstOrDefault(b => span <= b.seconds * 60L, Bins[^1]);
         long first = From / bin, bins = Math.Max(0, (Log.Seconds + bin - 1) / bin - first);
         Reset(_second, Enumerable.Range(0, (int)bins).Select(i => (Math.Max(From, (first + i) * bin), Math.Min(Log.Seconds, (first + i + 1) * bin))));
         double[] Binned(string id) { var sum = new double[bins]; foreach (var s in _spans) sum[Math.Clamp(s.From / bin - first, 0, bins - 1)] += Log.Value(id, s); return sum; }
         var income = Binned("geld.verdient");
+        var fromDeals = Binned("geld.vertraege");
         var costs = spent.Select(Binned).ToArray();
         // Angeklickt bleibt nur diese Art Ausgaben stehen
-        var bars = Enumerable.Range(0, (int)bins).Select(i => _picked is >= 1 and <= 3 ? Math.Max(0, costs[_picked - 1][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
+        var bars = Enumerable.Range(0, (int)bins).Select(i => _picked >= cost && _picked < last ? Math.Max(0, costs[_picked - cost][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
         bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
         _second.Title = $"Je {word} in $";
-        _second.Bars = [new("Ausgaben", Rose, bars, _picked is 0 or 4 ? Faded : 1)];
-        _second.Lines = [new("Einnahmen", Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked is <= 0 ? 1 : Faded)];
+        _second.Bars = [new("Ausgaben", Rose, bars, _picked >= 0 && (_picked < cost || _picked == last) ? Faded : 1)];
+        _second.Lines = [new("Einnahmen", Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked < cost ? 1 : Faded)];
         var times = _second.Times;
         _second.Tip = i =>
         {
-            var lines = new List<Chart.TipLine> { new("Strom verkauft", Plus(income[i]), Blue, Swatch.Line) };
+            var lines = new List<Chart.TipLine> { new("Strom verkauft", Plus(income[i] - fromDeals[i]), Blue, Swatch.Line) };
+            if (fromDeals[i] > 0) lines.Add(new("Verträge", Plus(fromDeals[i]), Blue, Swatch.Line));
             for (int k = 0; k < costs.Length; k++) if (costs[k][i] != 0) lines.Add(new(names[k], Minus(costs[k][i]), Rose, Swatch.Fill));
             return (Ago(times[i].Item1, times[i].Item2), lines, null);
         };
 
         Heads(All ? ["ganzes Spiel"] : [InRange, "ganzes Spiel"]);
         void Line(string name, Color c, string inRange, string total) { if (All) AddRow(name, c, Swatch.Fill, total); else AddRow(name, c, Swatch.Fill, inRange, total); }
-        Line("Strom verkauft", Blue, Plus(Sum("geld.verdient")), Plus(Sim.Earned));
+        Line("Strom verkauft", Blue, Plus(Sum("geld.verdient") - Sum("geld.vertraege")), Plus(Sim.Earned - Sim.ContractIncome));
+        if (deals) Line("Verträge, abzüglich Strafen", Blue, Plus(Sum("geld.vertraege") - Sum("geld.strafen")), Plus(Sim.ContractIncome - Sim.Fines));
         long[] totals = [Sim.SpentOnBuildings, Sim.SpentOnUpgrades, Sim.SpentOnHelpers];
-        for (int k = 0; k < spent.Length; k++) Line(names[k], Rose, Minus(Sum(spent[k])), Minus(totals[k]));
+        for (int k = 0; k < totals.Length; k++) Line(names[k], Rose, Minus(Sum(spent[k])), Minus(totals[k]));
         long change = Sum("geld.verdient") - spent.Sum(Sum);
         Line("Kontostand", Ochre, Plus(change), $"{Sim.Money:N0} $");
     }
@@ -335,7 +340,8 @@ public partial class Overview : PanelContainer
         {
             var c = Sim.Cities[i];
             var row = AddRow(c.Type.Name + (c.Connected ? "" : ", noch ohne Kabel"), c.Connected ? Of(i) : new Color(Of(i), 0.5f), Swatch.Fill,
-                Units.Power(c.SuppliedKw), Units.Power(c.DemandKw), Units.Power(c.GoalKw), $"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh):N0} $ pro min");
+                Units.Power(c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0)), Units.Power(c.DemandKw + (c.Contract?.Kw ?? 0)), Units.Power(c.GoalKw + (c.Contract?.Kw ?? 0)),
+                $"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh) + (c.Contract is { } v ? World.IncomeAt(v.SuppliedKw, v.Price) : 0):N0} $ pro min");
             row.ShowBar(2, (float)c.Steps / c.MaxSteps);
             row.Faint = !c.Connected;
         }

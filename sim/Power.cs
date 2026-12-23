@@ -345,14 +345,17 @@ public sealed partial class World
     /// Bringt jeder Stadt so viel wie möglich vom Gewünschten, die früheren zuerst. Die Kraftwerke müssen den Verlust der Kabel zusätzlich liefern,
     /// deshalb wird so lange etwas draufgelegt, bis genug ankommt oder nichts mehr geht.
     /// </summary>
-    int[] Deliver(int[] wanted, bool[] seen, out bool bottleneck)
+    /// <param name="first">So viel davon geht an Verträge und damit vor allem anderen</param>
+    int[] Deliver(int[] wanted, int[] first, bool[] seen, out bool bottleneck)
     {
         var send = (int[])wanted.Clone();
         var arrived = new int[wanted.Length];
         for (int round = 0; ; round++)
         {
-            var sent = Supply(send, seen, out bottleneck);
-            var loss = CountLoss(sent);
+            var ahead = new int[first.Length]; // Verträge samt ihrem Anteil am Verlust
+            for (int i = 0; i < ahead.Length; i++) if (first[i] > 0) ahead[i] = (int)(((long)first[i] * send[i] + wanted[i] - 1) / wanted[i]);
+            var sent = Supply(send, ahead, seen, out bottleneck);
+            var loss = _lastLoss = CountLoss(sent);
             bool done = true;
             for (int i = 0; i < wanted.Length; i++)
             {
@@ -366,6 +369,7 @@ public sealed partial class World
         }
     }
 
+    int[] _lastLoss = [];
     int _stepKw; // so viel bräuchte die nächste dunkle Etage
 
     PlantLimit LimitOf(Plant p, bool wired, bool bottleneck)
@@ -397,8 +401,11 @@ public sealed partial class World
         long before = _revenue / RevenuePerDollar, now = _revenue;
         foreach (var c in _cities)
         {
-            EnergySold += c.SuppliedKw;
-            long paid = (long)c.SuppliedKw * c.Plan.DollarsPerMwh;
+            var deal = c.Contract;
+            long fixedPay = deal == null ? 0 : (long)deal.SuppliedKw * deal.Price;
+            EnergySold += c.SuppliedKw + (deal?.SuppliedKw ?? 0);
+            long paid = (long)c.SuppliedKw * c.Plan.DollarsPerMwh + fixedPay;
+            _contractRevenue += fixedPay;
             _revenue += paid; c.Revenue += paid;
             c.Step();
         }
@@ -412,11 +419,14 @@ public sealed partial class World
         _gridDirty = false;
         int n = _cables.Count, k = _cities.Count;
         _solvedDemand = _cities.Select(c => c.DemandKw).ToArray();
-        var demand = _cities.Select(c => c.Connected ? c.DemandKw : 0).ToArray();
+        var demand = _cities.Select(c => c.Connected ? c.DemandKw + (c.Contract?.Kw ?? 0) : 0).ToArray();
+        var first = _cities.Select(c => c.Connected ? c.Contract?.Kw ?? 0 : 0).ToArray();
         var seen = new bool[_net.Length];
         // Was käme mit mehr Bedarf noch durch die Kabel? Davon zählt nur, was gut gefüllte Kraftwerke übrig haben.
-        var most = Deliver(_cities.Select((c, i) => c.Connected ? demand[i] + c.UsefulReserveKw : 0).ToArray(), seen, out _);
-        var supplied = Deliver(demand, seen, out bool bottleneck);
+        var most = Deliver(_cities.Select((c, i) => c.Connected ? demand[i] + c.UsefulReserveKw : 0).ToArray(), first, seen, out _);
+        var tried = TryOffers(demand, first, seen);
+        var supplied = Deliver(demand, first, seen, out bool bottleneck);
+        SetOffers(tried, demand, supplied, PlantsKw);
         int free = 0;
         foreach (var p in _plants) if (p.ReachesCity && p.Stocked) free += p.AvailableKw - p.LoadKw;
         SpareKw = free;
@@ -424,17 +434,20 @@ public sealed partial class World
         for (int i = 0; i < k; i++)
         {
             free -= _cities[i].ReserveKw = Math.Clamp(most[i] - demand[i], 0, free); // dieselbe Reserve zählt nicht zweimal
-            int whole = _cities[i].WholeFloors(supplied[i]);
+            int deal = Math.Min(first[i], supplied[i]), whole = deal + _cities[i].WholeFloors(supplied[i] - deal);
             rest |= whole < supplied[i]; supplied[i] = whole;
         }
-        if (rest) supplied = Deliver(supplied, seen, out _);
+        if (rest) supplied = Deliver(supplied, Least(first, supplied), seen, out _);
         // Bremst ein Kabel, wird die Menge, die durchpasst, noch einmal gerecht auf alle verteilt
-        if (bottleneck) supplied = Deliver(supplied, seen, out _);
+        if (bottleneck) supplied = Deliver(supplied, Least(first, supplied), seen, out _);
+        static int[] Least(int[] a, int[] b) => a.Zip(b, Math.Min).ToArray();
         _allLit = true; _stepKw = int.MaxValue;
         for (int i = 0; i < k; i++)
         {
             var c = _cities[i];
-            c.Supply(supplied[i]);
+            int deal = Math.Min(first[i], supplied[i]);
+            if (c.Contract is { } v) { v.SuppliedKw = deal; if (deal < v.Kw) { _allLit = false; _stepKw = Math.Min(_stepKw, v.Kw - deal); } }
+            c.Supply(supplied[i] - deal);
             if (c.Connected && !c.FullyLit) { _allLit = false; _stepKw = Math.Min(_stepKw, c.StepKw); }
         }
         int factory = n + _plants.Count + k;
@@ -467,12 +480,12 @@ public sealed partial class World
         }
     }
 
-    /// <summary>Was in allen Städten zusammen ankommt und was sie brauchen. Nur angeschlossene zählen.</summary>
-    public int SuppliedKw => _cities.Sum(c => c.SuppliedKw);
-    public int DemandKw => _cities.Sum(c => c.Connected ? c.DemandKw : 0);
+    /// <summary>Was in allen Städten zusammen ankommt und was sie brauchen, mit Verträgen. Nur angeschlossene zählen.</summary>
+    public int SuppliedKw => _cities.Sum(c => c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0));
+    public int DemandKw => _cities.Sum(c => (c.Connected ? c.DemandKw : 0) + (c.Contract?.Kw ?? 0));
 
-    /// <summary>Erst die eigene Fabrik, sonst fehlte ihr gleich die Kohle, dann mit dem Rest die Städte der Reihe nach. Gibt zurück, was dort ankommt.</summary>
-    int[] Supply(int[] cityKw, bool[] seen, out bool bottleneck)
+    /// <summary>Erst die eigene Fabrik, sonst fehlte ihr gleich die Kohle, dann die Verträge, dann mit dem Rest die Städte der Reihe nach. Gibt zurück, was dort ankommt.</summary>
+    int[] Supply(int[] cityKw, int[] first, bool[] seen, out bool bottleneck)
     {
         foreach (var edges in _net) foreach (var e in edges) e.Flow = 0;
         foreach (var p in _plants) p.LoadKw = 0;
@@ -483,8 +496,13 @@ public sealed partial class World
         foreach (var p in _plants) { p.FactoryKw = p.LoadKw; if (p.Saving) p.OfferKw = p.LoadKw; }
         bottleneck = false;
         var came = new int[cityKw.Length];
-        for (int i = 0; i < came.Length; i++)
-            if (cityKw[i] > 0) { came[i] = Distribute(cityKw[i], cities + i, factory, seen, out bool narrow); bottleneck |= narrow; }
+        foreach (bool deals in new[] { true, false })
+            for (int i = 0; i < came.Length; i++)
+            {
+                int kw = deals ? Math.Min(first[i], cityKw[i]) : cityKw[i] - came[i];
+                if (kw <= 0 || !deals && came[i] < Math.Min(first[i], cityKw[i])) continue; // kam schon der Vertrag nicht ganz an, geht auch nicht mehr
+                came[i] += Distribute(kw, cities + i, factory, seen, out bool narrow); bottleneck |= narrow;
+            }
         return came;
     }
 

@@ -3,10 +3,10 @@ namespace Fabrik.Sim;
 // Alles, was ein Spieler tun kann, läuft als Befehl durch World.Do. Wer dieselbe Welt mit denselben Befehlen
 // in denselben Ticks füttert, bekommt exakt dasselbe Spiel. Darauf baut später das Spielen zu mehreren auf.
 
-public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar }
+public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract }
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
-/// <param name="A">je nach Art: x, Laufrichtung, Upgrade oder Platz der Leiste</param>
+/// <param name="A">je nach Art: x, Laufrichtung, Upgrade, Platz der Leiste oder Nummer der Stadt</param>
 /// <param name="Kind">was gebaut oder in die Leiste gelegt wird</param>
 public readonly record struct Command(long Tick, int Player, CommandType Type, int A = 0, int B = 0, EntityKind Kind = default, Dir Dir = default)
 {
@@ -43,6 +43,8 @@ public sealed partial class World
             CommandType.BuyUpgrade => c.A is >= 0 and < UpgradeCount && TryBuy((Upgrade)c.A),
             CommandType.BuyHelper => TryBuyHelper(),
             CommandType.SetBar => c.A is >= 0 and < BarSlots && SetBar(c.A, c.Kind),
+            CommandType.SignContract => TrySign(c.A),
+            CommandType.CancelContract => TryCancel(c.A),
             _ => false,
         } ? 1 : 0;
     }

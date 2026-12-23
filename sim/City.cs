@@ -34,7 +34,7 @@ public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, 
 /// Stadt auf ihrem Grundriss. Sie wächst Stockwerk für Stockwerk, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist.
 /// Fehlt Strom, wird es Stockwerk für Stockwerk dunkel und das Wachstum hält an. Gezählt wird in Schritten: ein Feld, eine Stufe höher.
 /// </summary>
-public sealed class City : Entity
+public sealed partial class City : Entity
 {
     public const int Cells = 7; // Kantenlänge der alten quadratischen Stadt
     public const int MaxFloors = 4;
@@ -259,13 +259,17 @@ public sealed class City : Entity
     internal int[][] SaveSites() => _sites.Select(s => new[] { s.Lot, s.Growth }).ToArray();
 
     internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
-        (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue, CoalGot);
+        (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue, CoalGot,
+        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra] : null) : null);
 
     internal void Load(SaveGame.CityData d)
     {
         Load(d.Floors, d.Sites);
         (Coal, _burnt, Revenue, CoalGot) = (d.Coal, d.Burnt, d.Revenue, d.CoalGot);
         Meter.Load(d.Rate);
+        if (d.Deal is not { } deal) return;
+        (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil);
+        if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5] };
     }
 
     /// <summary>Stadt aus einem Spielstand bis 0.4: Häuser zeilenweise gezählt, ein Stockwerk waren 40.000 Punkte.</summary>

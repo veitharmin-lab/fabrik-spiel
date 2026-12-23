@@ -176,8 +176,13 @@ public partial class WorldView
     /// <summary>Reicht der Strom nicht für alle Stockwerke, leuchten nur die unteren. Ein Stockwerk ist 6 Bildpixel hoch.</summary>
     void DrawLight(in Sprite light, int dark, Vector2 o)
     {
+        Pic(LowerFloors(light, dark), o, _daylight.Bright);
+    }
+
+    internal static Sprite LowerFloors(in Sprite light, int dark)
+    {
         float cut = dark * 6;
         var src = light.Source;
-        Pic(new Sprite(new Rect2(src.Position + new Vector2(0, cut), src.Size - new Vector2(0, cut)), light.Offset + new Vector2(0, cut * Atlas.Scale)), o, _daylight.Bright);
+        return new(new Rect2(src.Position + new Vector2(0, cut), src.Size - new Vector2(0, cut)), light.Offset + new Vector2(0, cut * Atlas.Scale));
     }
 }

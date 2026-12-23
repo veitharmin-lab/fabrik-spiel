@@ -48,6 +48,9 @@ public partial class DevTools : Node
                 await Frames(3);
                 if (p.Length > 1) await Click(FindExact(new[] { "1 min", "10 min", "1 Std", "Alles" }[int.Parse(p[1])]).GetGlobalRect().GetCenter());
             }
+            if (a == "--contracts") { await Frames(3); Main.ToggleContracts(); await Frames(3); }
+            if (a == "--sign") Sim.Do(CommandType.SignContract, 1);
+            if (a == "--region") await Click(FindExact("Region").GetGlobalRect().GetCenter());
             if (a == "--menu") { await Frames(3); await Press(Key.Escape); }
             if (a == "--double") Settings.Bind(Act.Slot5, Key.Q);
             if (a.StartsWith("--ui=")) Settings.SetUiScale(int.Parse(a["--ui=".Length..]));
@@ -223,6 +226,7 @@ public partial class DevTools : Node
         await PlaytestFacts();
         await PlaytestCatalog();
         await PlaytestOverview();
+        await PlaytestContracts();
         await PlaytestSettings();
 
         await Press(Key.Space);
@@ -604,6 +608,40 @@ public partial class DevTools : Node
         await Press(Key.B); await Frames(2);
         Check("Der Baukatalog löst sie ab", FindLabel("Übersicht") == null && FindLabel("Bauen") != null);
         await Press(Key.B); await Frames(2);
+    }
+
+    /// <summary>Verträge: Knopf erscheint mit dem Angebot, unterschreiben, Reiter, kündigen nur mit zweitem Klick.</summary>
+    async Task PlaytestContracts()
+    {
+        var old = Sim;
+        await Press(Key.V); await Frames(2);
+        Check("Ohne Angebot gibt es kein Vertragsfenster", FindLabel("Verträge") == null);
+        // Eine eigene kleine Welt mit zwei Städten nebeneinander
+        var two = CityPlans.Roll(1, 2);
+        var w = new World(old.Width, old.Height, 1, null, two.Select((p, i) => City.Square(6 + i * 40, 16, p)).ToList()) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+        w.Cities[0].SetSteps(w.Cities[0].MaxSteps);
+        for (int i = 0; i < 4; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+        foreach (var (x, y, d) in new[] { (53, 17, Dir.West), (42, 17, Dir.East), (47, 23, Dir.North), (47, 12, Dir.South) }) w.TryPlace(EntityKind.Plant2, x, y, d);
+        void Fuel() { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+        Fuel(); for (int i = 0; i < 5; i++) w.Step();
+        Main.Sim = w; Main.Saving = false;
+        var city = w.Cities[1];
+        await Frames(3);
+        await Click(FindExact("[V] Verträge").GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
+        Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
+        Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
+        await Click(FindExact("Region").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Reiter Region zeigt nur den Ausblick", FindLabel("Läuft seit heute") == null && FindLabel("Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.") != null);
+        await Click(FindExact("Städte").GetGlobalRect().GetCenter()); await Frames(2);
+        await Click(FindExact("Kündigen").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Kündigen fragt nach", city.Contract != null);
+        await Click(FindExact("Wirklich kündigen").GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Zweiter Klick kündigt", city.Contract == null && city.Offer == null);
+        await Press(Key.Escape); await Frames(2);
+        Check("Esc schließt das Fenster", FindLabel("Verträge") == null);
+        Main.Sim = old;
+        await Frames(2);
     }
 
     /// <summary>Setzt, was in der Hand ist, auf einen freien Platz in Reichweite und reißt es wieder ab.</summary>

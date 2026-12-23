@@ -15,6 +15,10 @@ public partial class Hud : CanvasLayer
     Button _openUpgrades = null!;
     SettingsPanel _menu = null!;
     Overview _overview = null!;
+    ContractsWindow _contracts = null!;
+    Button _openContracts = null!;
+    ColorRect _contractNews = null!;
+    Label _alarm = null!;
     int _texts = -1; // Stand der Tastenbelegung in den Texten
 
     public override void _Ready()
@@ -27,10 +31,12 @@ public partial class Hud : CanvasLayer
         var info = Panel(root, Control.LayoutPreset.TopLeft);
         info.AddThemeConstantOverride("separation", 0);
         _money = new Label { ThemeTypeVariation = UiTheme.Money };
-        Readout(info, Overview.Page.Money, _money, _income = new Label());
-        Readout(info, Overview.Page.Resources, _pocket = new Label());
-        Readout(info, Overview.Page.Power, _power = new Label());
-        Readout(info, Overview.Page.Cities, _cities = new Label());
+        Readout(info, () => OpenOverview(Overview.Page.Money), _money, _income = new Label());
+        Readout(info, () => OpenOverview(Overview.Page.Resources), _pocket = new Label());
+        Readout(info, () => OpenOverview(Overview.Page.Power), _power = new Label());
+        Readout(info, () => OpenOverview(Overview.Page.Cities), _cities = new Label());
+        Readout(info, ToggleContracts, _alarm = new Label());
+        _alarm.AddThemeColorOverride("font_color", Chart.Warning);
         Readout(info, null, _stats = new Label());
         _infoPanel = (Control)info.GetParent().GetParent();
 
@@ -40,6 +46,10 @@ public partial class Hud : CanvasLayer
         var corner = Panel(root, Control.LayoutPreset.TopRight);
         var cornerRow = new HBoxContainer();
         corner.AddChild(cornerRow);
+        _openContracts = MakeButton(new Vector2(150, 40));
+        _openContracts.Pressed += ToggleContracts;
+        cornerRow.AddChild(_openContracts);
+        _contractNews = Dot(_openContracts);
         cornerRow.AddChild(open);
         _openUpgrades = open;
         var menu = MakeButton(new Vector2(52, 40));
@@ -53,6 +63,7 @@ public partial class Hud : CanvasLayer
         BuildUpgrades(root);
         BuildCatalog(root);
         BuildBar(root);
+        root.AddChild(_contracts = new ContractsWindow { Main = Main, Closed = () => _contracts.Visible = false });
         root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
         _tip = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Tip };
         root.AddChild(_tip);
@@ -60,8 +71,8 @@ public partial class Hud : CanvasLayer
         root.AddChild(_menu); // zuletzt, liegt über allem
     }
 
-    /// <summary>Ein Stück der Anzeige oben links. Führt es zu einem Reiter der Übersicht, wird es unter der Maus heller.</summary>
-    void Readout(Control parent, Overview.Page? page, params Label[] labels)
+    /// <summary>Ein Stück der Anzeige oben links. Führt ein Klick irgendwohin, wird es unter der Maus heller.</summary>
+    void Readout(Control parent, Action? click, params Label[] labels)
     {
         var field = new PanelContainer();
         void Light(bool on) => field.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = on ? new("3b4853") : new(0, 0, 0, 0), ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 1, ContentMarginBottom = 2 });
@@ -70,10 +81,10 @@ public partial class Hud : CanvasLayer
         field.AddChild(box);
         foreach (var l in labels) box.AddChild(l);
         parent.AddChild(field);
-        if (page is not { } target) return;
+        if (click == null) return;
         field.MouseEntered += () => Light(true);
         field.MouseExited += () => Light(false);
-        field.GuiInput += ev => { if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) OpenOverview(target); };
+        field.GuiInput += ev => { if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) click(); };
     }
 
     /// <summary>Schreibt, was es gerade gibt, untereinander. Ohne Zeilen verschwindet das Stück.</summary>
@@ -83,7 +94,10 @@ public partial class Hud : CanvasLayer
         label.GetParent().GetParent<Control>().Visible = label.Text != "";
     }
 
-    public void OpenOverview(Overview.Page page) { _upgradesOpen = _catalogOpen = false; _overview.Toggle(page); }
+    public void OpenOverview(Overview.Page page) { _upgradesOpen = _catalogOpen = _contracts.Visible = false; _overview.Toggle(page); }
+
+    /// <summary>Solange es noch kein Angebot gab, passiert nichts.</summary>
+    public void ToggleContracts() { _contracts.Toggle(); if (_contracts.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = false; }
 
     /// <summary>Alle Texte, in denen Tasten vorkommen.</summary>
     void WriteKeys()
@@ -94,6 +108,7 @@ public partial class Hud : CanvasLayer
         if (Array.TrueForAll(walk, k => k.StartsWith("Pfeil"))) keys = "Pfeiltasten";
         _hints.Text = $"{keys} laufen  |  {K(Act.PutAway)} weglegen  |  {K(Act.Rotate)} drehen  |  {K(Act.Helpers)} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.City)} Stadt  |  {K(Act.Pause)} Pause  |  Esc Menü";
         _openUpgrades.Text = $"[{K(Act.Upgrades)}] Upgrades";
+        _openContracts.Text = $"[{K(Act.Contracts)}] Verträge";
         foreach (var (label, act) in _keyLabels) label.Text = K(act);
     }
 
@@ -103,6 +118,7 @@ public partial class Hud : CanvasLayer
     public bool CloseWindow()
     {
         if (_menu.Visible) { _menu.Close(); return true; }
+        if (_contracts.Visible) { _contracts.Visible = false; return true; }
         if (_overview.Visible) { _overview.Visible = false; return true; }
         bool was = _upgradePanel.Visible || _catalogOpen; _upgradesOpen = _catalogOpen = false; return was;
     }
@@ -118,7 +134,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Liegt an dieser Stelle eine Leiste über der Welt?</summary>
     public bool Covers(Vector2 at)
     {
-        if (_menu.Visible) return true;
+        if (_menu.Visible || _contracts.Visible) return true;
         at /= Scale;
         foreach (var c in _root.GetChildren())
             if (c is PanelContainer { Visible: true } p && p.GetGlobalRect().HasPoint(at)) return true;
@@ -183,11 +199,15 @@ public partial class Hud : CanvasLayer
         Lines(_cities,
             sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
             done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
+        // Nur wenn wirklich etwas ausfällt
+        Lines(_alarm, sim.Cities.Where(c => c.Contract is { Failing: true }).Select(c => $"Vertrag {c.Type.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
+        _openContracts.Visible = sim.ContractsKnown;
+        PlaceDot(_contractNews, _contracts.News);
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? $"Offene Baupläne: {plans:N0}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
-        var shown = slot >= 0 && !_overview.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
+        var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
         _tip.Text = shown is { } k ? SlotTip(k) : Covers(Main.MouseScreen) ? "" : Main.Tool == Tool.None ? TipFor(Main.Pointed) : PreviewTip();
         _tip.Visible = _tip.Text != "" && !MenuOpen;
         _tip.Size = _tip.GetCombinedMinimumSize();
@@ -201,7 +221,7 @@ public partial class Hud : CanvasLayer
         UpdateUpgrades();
         UpdateBar();
         // Was halb hinter der Übersicht läge, verschwindet so lange ganz
-        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
+        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
     }
 
     static readonly Color MoneyBackColor = new("9fd08c");
@@ -289,6 +309,7 @@ public partial class Hud : CanvasLayer
     string CityTip(City t)
     {
         string text = t.Type.Name + (t.Built ? "" : $": {t.Type.Wish}") + $"\nbraucht {Units.Power(t.DemandKw)}, bekommt {Units.Power(t.SuppliedKw)}";
+        if (t.Contract is { } v) text += $"\nVertrag: dazu {Units.Filled(v.SuppliedKw, v.Kw, power: true)}";
         if (t.EveningKw > t.DemandKw) text += $"\nabends braucht sie {Units.Power(t.EveningKw)}";
         if (t.Built)
             return text + (t.FullyLit ? "\nfertig gebaut" : $"\nfertig gebaut, es fehlen {Units.Power(t.DemandKw - t.SuppliedKw)}")
