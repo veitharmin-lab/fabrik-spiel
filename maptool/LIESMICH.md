@@ -1,8 +1,9 @@
 # Kartengenerator
 
-Baut aus einem Seed und einem Biom eine Karte, 256 x 256 Felder. Reines C# ohne Godot und ohne Zusatzpakete, noch **nicht** im Spiel eingebaut.
+Baut aus einem Seed und einem Biom eine Karte mit vier Städten, 384 x 384 Felder. Reines C# ohne Godot und ohne Zusatzpakete, noch **nicht** im Spiel eingebaut.
 
 - `sim/MapGen/` ist der Generator, Namensraum `Fabrik.Sim`.
+- `sim/Cities/` sind Stadttypen und Stadtwerte, getrennt vom Gelände.
 - `maptool/` ist nur Werkzeug: Übersichtsbilder und Prüfung. Gehört nicht ins Spiel.
 
 ## Benutzen
@@ -18,6 +19,18 @@ Baut aus einem Seed und einem Biom eine Karte, 256 x 256 Felder. Reines C# ohne 
     dotnet run -c Release -- pruefen 400 --biom=bergland
     dotnet run -c Release -- selbsttest
 
+## Städte
+
+    var plaene = CityPlans.Roll(seed, karte.Cities.Count);   // plaene[i] gehört zu karte.Cities[i]
+
+Der Generator bestimmt nur, wo Städte liegen und wie groß ihr Grundstück ist (`MapSettings.CitySizes`). Was sie wollen, steht in `sim/Cities/CityPlan.cs` und nutzt einen eigenen Zufallsstrom. Andere Stadtwerte ändern deshalb nie eine Karte und umgekehrt. Beide haben eine eigene `Version`.
+
+- **Stufen** (`CityPlans.Stages`): Grenzen für Zielbedarf und Dauer. Stadt 1 ist immer gleich, ab Stadt 5 wächst das Ziel um 60 % je Stadt.
+- **Typen** (`CityTypes.Drawn`): neuer Typ = neuer Eintrag aus Werten. Braucht er eine neue Regel, kommt ein Feld in `CityType` dazu und das Verhalten in die Simulation.
+- Das Verhalten selbst (Abendspitze, Kohlelieferung, Luft, Reserve) gibt es noch nicht im Spiel.
+- `City` rechnet bisher fest mit 7 x 7 Feldern, 25 Häusern und 100 MW. Größere Grundstücke haben (Größe - 2)² Häuser. Die Leistung je Stockwerk ergibt sich aus Ziel geteilt durch Stockwerke.
+- Einheiten: kW/MW, $/MWh, 1 Stück Kohle = 1 kg. Entfernungen stehen in Feldern, Meter je Feld legt das Spiel fest.
+
 ## Neues Biom
 
 In `sim/MapGen/Biome.cs` einen Eintrag ergänzen und in `Biomes.All` hinten anhängen. Es besteht nur aus Werten (Fluss, Seen, Gebirge, Wald, Kohle, Grenzen für die Prüfung). Der Generator bleibt unverändert, solange das Biom keine neue Geländeart braucht. Farben fürs Übersichtsbild: `Looks` in `MapImage.cs`. Danach `pruefen` laufen lassen.
@@ -28,5 +41,5 @@ In `sim/MapGen/Biome.cs` einen Eintrag ergänzen und in `Biomes.All` hinten anh�
 - `World` leitet Startplatz, Stadt und Kohle bisher selbst aus der Größe ab (`StartX`, `StartY`, `City`, `AddCoalPatch`). Das kommt künftig aus `MapData`. Die Tests rechnen mit der alten Karte 64 x 40.
 - Neu fürs Spiel: Wasser und Fels sperren Laufen und Bauen, Wald sperrt Bauen, Kabel und Bänder dürfen über Brücken. Das steht nur in `MapData.Walkable`, `Buildable`, `Connectable`.
 - Grafik fehlt noch für Wasser, Ufer, Fels, dichten Wald, Straße, Brücke und Wüstenboden.
-- Erzeugen dauert auf einem Kern meist unter einer Sekunde, im Bergland auch länger. Nicht im Zeichentakt aufrufen.
-- Offen gehalten: Aufdecken beim Laufen ist Sache der Anzeige. Weitere Städte: `MapSettings.Cities`.
+- Erzeugen dauert auf einem Kern etwa eine Sekunde, im Bergland mehrere. Nicht im Zeichentakt aufrufen.
+- Offen gehalten: Aufdecken beim Laufen ist Sache der Anzeige. Anzahl der Städte: `MapSettings.Cities`.

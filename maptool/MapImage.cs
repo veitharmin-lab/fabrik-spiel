@@ -112,14 +112,14 @@ static class MapImage
         }
 
         // Städte, dann Bäume von hinten nach vorn
-        foreach (var (cx, cy) in m.Cities)
+        foreach (var (cx, cy, size) in m.Cities)
         {
-            int x0 = cx * PX, y0 = cy * PY, cw = m.CitySize * PX, ch = m.CitySize * PY;
+            int x0 = cx * PX, y0 = cy * PY, cw = size * PX, ch = size * PY, lots = size - 2;
             for (int y = 0; y < ch; y++) for (int x = 0; x < cw + 5; x++) if (x < cw) Set(x0 + x, y0 + y, 0x8f928f); else Shade(x0 + x, y0 + y + 2, 0.75);
             int[] roofs = { 0x8a5550, 0x515a62, 0x765250, 0x655a55 };
-            for (int b = 0; b < 25; b++)
+            for (int b = 0; b < lots * lots; b++)
             {
-                int hx = x0 + 2 + b % 5 * 6 + b % 5 / 2, hy = y0 + 1 + b / 5 * 5;
+                int hx = x0 + 2 + b % lots * (cw - 3) / lots, hy = y0 + 1 + b / lots * (ch - 2) / lots;
                 for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) Set(hx + x, hy + y, y < 3 ? roofs[Hash(b, cx, 3) % 4] : 0x3d3a3c, y == 0 ? 1.2 : 1);
                 if (Hash(b, cy, 4) % 2 == 0) Set(hx + 1 + (int)(Hash(b, 1, 1) % 3), hy + 3, 0xf0c878);
             }

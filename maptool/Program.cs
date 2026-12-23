@@ -28,8 +28,9 @@ switch (args.FirstOrDefault())
             var m = MapGenerator.Generate(MapGenerator.SeedFromText(text), biome, settings);
             string file = Path.Combine(args[1], $"karte-{m.Biome.Id}-{m.Seed}.png");
             MapImage.Save(m, file);
-            Console.WriteLine($"{file};{m.Seed};{m.Biome.Id};{string.Join(' ', m.Cities.Select(c => $"{c.X},{c.Y}"))};{m.Start.X},{m.Start.Y};" +
-                string.Join(' ', m.Coal.Select(c => $"{c.Size}:{c.X},{c.Y},{c.Radius}")));
+            Console.WriteLine($"{file};{m.Seed};{m.Biome.Id};{string.Join(' ', m.Cities.Select(c => $"{c.X},{c.Y},{c.Size}"))};{m.Start.X},{m.Start.Y};" +
+                string.Join(' ', m.Coal.Select(c => $"{c.Size}:{c.X},{c.Y},{c.Radius}")) + ";" +
+                string.Join('|', CityPlans.Roll(m.Seed, m.Cities.Count).Select(p => $"{p.Type.Name}#{p.Type.Wish}#{p.StartKw / 1000}#{p.GoalKw / 1000}#{p.MinutesToGoal}#{p.DollarsPerMwh}#{p.CoalGramsPerSecondAtGoal}#{p.Type.CleanAirRadius}")));
         }
         return 0;
     case "pruefen":
@@ -79,6 +80,7 @@ int Check(int count, int first)
     Row("Bauplatz ganze Karte", s => s.Open, "P0"); Row("Bauplatz um die Stadt", s => s.FreeNearCity, "P0"); Row("Zu Fuß erreichbar", s => s.Reachable, "P1");
     Row("Startkohle Felder", s => s.StartCoal, "0"); Row("Minen auf Startkohle", s => s.StartMines, "0"); Row("Kabel Startkohle-Stadt", s => s.StartCable, "0");
     Row("Große Felder zusammen", s => s.LargeCoal, "0"); Row("Längste Brücke", s => s.LongestBridge, "0"); Row("Größter Umweg", s => s.WorstDetour, "0.00");
+    Row("Minenplätze ganze Karte", s => s.Mines, "0"); Row("Nächste Stadt", s => s.NearestCity, "0"); Row("Fernste Stadt", s => s.FarthestCity, "0"); Row("Umweg zwischen Städten", s => s.CityDetour, "0.00");
     return rows.Any(r => r.Error != null) ? 1 : 0;
 }
 
@@ -122,5 +124,25 @@ int SelfTest()
         try { MapGenerator.Generate(seed, lakes, settings); }
         catch (Exception e) { failed++; Console.WriteLine("FEHLER Zusätzliches Biom: " + e.Message); }
     if (failed == 0) Console.WriteLine("ok     Zusätzliches Biom ohne Änderung am Generator, 10 Seeds");
+
+    // Stadtwerte: für viele Seeds in den Grenzen, jede Stadt größer als die davor, die ersten vier verschieden
+    int wrong = 0;
+    var seen = new HashSet<string>();
+    for (int seed = 0; seed < 5000; seed++)
+    {
+        var plans = CityPlans.Roll(seed, 8);
+        seen.Add(string.Join(',', plans.Take(4).Select(p => $"{p.Type.Id}{p.GoalKw}")));
+        bool fine = plans[0] == CityPlans.Of(12345, 1) && plans.Take(5).Select(p => p.Type.Id).Distinct().Count() == 5
+            && plans.Zip(plans.Skip(1)).All(p => p.First.GoalKw < p.Second.GoalKw) && plans.All(p => p.StartKw > 0 && p.StartKw < p.GoalKw && p.DollarsPerMwh > 0)
+            && plans.Take(4).SequenceEqual(CityPlans.Roll(seed, 4));
+        for (int i = 0; i < 4; i++)
+        {
+            var (goal, minutes) = (CityPlans.Stages[i].GoalMw, CityPlans.Stages[i].Minutes);
+            fine &= plans[i].GoalKw / 1000 >= goal.Min && plans[i].GoalKw / 1000 <= goal.Max && plans[i].MinutesToGoal >= minutes.Min && plans[i].MinutesToGoal <= minutes.Max;
+        }
+        if (!fine) wrong++;
+    }
+    if (wrong > 0) failed++;
+    Console.WriteLine($"{(wrong == 0 ? "ok    " : "FEHLER")} Stadtwerte bei 5000 Seeds in den Grenzen, {seen.Count} verschiedene Zusammenstellungen");
     return failed == 0 ? 0 : 1;
 }

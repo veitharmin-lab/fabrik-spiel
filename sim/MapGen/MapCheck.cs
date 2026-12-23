@@ -5,10 +5,11 @@ namespace Fabrik.Sim;
 /// </summary>
 public static class MapCheck
 {
-    public const int MinStartCoal = 35, MinStartMines = 4, MinMediumCoal = 45, MinLargeCoal = 160;
+    public const int MinStartCoal = 35, MinStartMines = 4, MinMediumCoal = 45, MinLargeCoal = 160, MinMinesPerCity = 30;
 
     public sealed record Stats(double Water, double Rock, double Forest, double Open, double FreeNearCity, double Reachable,
-        int StartCoal, int StartMines, int StartCable, int LargeCoal, int LongestBridge, double WorstDetour);
+        int StartCoal, int StartMines, int StartCable, int LargeCoal, int LongestBridge, double WorstDetour,
+        int Mines, double NearestCity, double FarthestCity, double CityDetour);
 
     public static List<string> Problems(MapData m, MapSettings s) => Problems(m, s, out _);
 
@@ -17,23 +18,27 @@ public static class MapCheck
         var bad = new List<string>();
         void Need(bool ok, string text) { if (!ok) bad.Add(text); }
         var b = m.Biome;
-        int n = m.Width * m.Height, city = m.CitySize;
+        int n = m.Width * m.Height;
         double Share(Terrain t) => m.Cells.Count(c => c == t) / (double)n;
 
         // Stadt: Grundstück und Ring darum frei, damit Kabel von jeder Seite herankommen
-        foreach (var (cx, cy) in m.Cities)
-            for (int y = cy - s.CityClearing + 1; y < cy + city + s.CityClearing - 1; y++)
-                for (int x = cx - s.CityClearing + 1; x < cx + city + s.CityClearing - 1; x++)
+        Need(m.Cities.Count == s.Cities, "Städte fehlen");
+        foreach (var c in m.Cities)
+            for (int y = c.Y - s.CityClearing + 1; y < c.Y + c.Size + s.CityClearing - 1; y++)
+                for (int x = c.X - s.CityClearing + 1; x < c.X + c.Size + s.CityClearing - 1; x++)
                     if (!m.InBounds(x, y) || !MapData.Buildable(m[x, y]) || m.InCity(x, y) && m[x, y] != Terrain.Meadow)
                     { bad.Add("Stadt nicht frei"); goto cityDone; }
         cityDone:
 
-        var (hx, hy) = m.Cities[0];
-        int free = 0, around = 0;
-        for (int y = hy - 20; y < hy + city + 20; y++)
-            for (int x = hx - 20; x < hx + city + 20; x++)
-                if (m.InBounds(x, y) && !m.InCity(x, y)) { around++; if (MapData.Buildable(m[x, y])) free++; }
-        double freeNear = free / (double)around;
+        double freeNear = 1; // schlechteste Stadt zählt
+        foreach (var c in m.Cities)
+        {
+            int free = 0, around = 0;
+            for (int y = c.Y - 20; y < c.Y + c.Size + 20; y++)
+                for (int x = c.X - 20; x < c.X + c.Size + 20; x++)
+                    if (m.InBounds(x, y) && !m.InCity(x, y)) { around++; if (MapData.Buildable(m[x, y])) free++; }
+            freeNear = Math.Min(freeNear, free / (double)around);
+        }
         Need(freeNear >= b.MinOpenNearCity, "zu wenig Bauplatz um die Stadt");
 
         // Start: freier Platz, von dort kommt man überall hin
@@ -49,8 +54,10 @@ public static class MapCheck
         Need(reachable >= 0.98, "Teile der Karte sind zu Fuß nicht erreichbar");
 
         // Kohle: Größe, Abstand und eine Strecke für Kabel oder Bänder bis zur Stadt
-        var wire = Distances(m, CityRim(m, 0), MapData.Connectable, throughCity: false);
+        var wire = Distances(m, m.Cities.SelectMany(c => c.Sockets()), MapData.Connectable, throughCity: false);
         int startCoal = 0, startMines = 0, startCable = 0, largeCoal = 0, large = 0, medium = 0; double worst = 0;
+        var slots = new int[m.Cities.Count]; // Minenplätze je nächster Stadt
+        int allMines = 0;
         foreach (var f in m.Coal)
         {
             var cells = FieldCells(m, f);
@@ -63,9 +70,11 @@ public static class MapCheck
             var joined = cells.Where(c => wire[c] >= 0).ToList();
             if (joined.Count == 0) { bad.Add(name + " nicht anschließbar"); continue; }
             int cable = joined.Min(c => wire[c]);
-            double straight = cells.Min(c => Gap(m, 0, c % m.Width, c / m.Width));
+            int nearest = Enumerable.Range(0, m.Cities.Count).MinBy(i => m.Cities[i].DistanceTo(f.X, f.Y));
+            double straight = cells.Min(c => m.Cities[f.Size == CoalSize.Large ? 0 : nearest].DistanceTo(c % m.Width, c / m.Width));
+            int mines = Mines(m, cells); allMines += mines; slots[nearest] += mines;
             // Kabel laufen nur waagerecht und senkrecht, deshalb mit dieser Entfernung vergleichen
-            int direct = cells.Min(c => Manhattan(m, 0, c % m.Width, c / m.Width));
+            int direct = cells.Min(c => m.Cities.Min(t => t.StepsTo(c % m.Width, c / m.Width)));
             worst = Math.Max(worst, cable / (double)Math.Max(direct, 1));
 
             if (f.Size == CoalSize.Large)
@@ -75,15 +84,35 @@ public static class MapCheck
             }
             else if (f.Size == CoalSize.Start && startCoal == 0)
             {
-                startCoal = cells.Count; startMines = Mines(m, cells); startCable = cable;
+                startCoal = cells.Count; startMines = mines; startCable = cable;
                 Need(startMines >= MinStartMines, "zu wenig Platz für Minen auf der Startkohle");
                 Need(straight >= b.StartCoal.Distance.Min * 0.6, "Startkohle zu nah");
                 Need(cable <= s.MaxStartCable, "erstes Kabel zu teuer");
                 Need(cells.Min(c => walk[c] < 0 ? 999 : walk[c]) <= 14, "Startkohle zu weit vom Startplatz");
             }
         }
-        Need(large == b.LargeCoal.Count && medium == b.MediumCoal.Count, "Kohlefelder fehlen");
+        Need(large == (int)Math.Round(b.LargeCoal.Count * n / 65536.0) && medium == Enumerable.Range(0, m.Cities.Count).Sum(b.MediumCount), "Kohlefelder fehlen");
         Need(worst <= b.MaxDetour, "zu großer Umweg zu einem Kohlefeld");
+
+        // Für jede Stadt genug Kohle in der Gegend, damit sich auch eine neue Fabrik vor Ort lohnt
+        for (int i = 0; i < slots.Length; i++) Need(slots[i] >= MinMinesPerCity, "zu wenig Kohle bei einer Stadt");
+
+        // Städte: genug Abstand, der Reihe nach weiter weg und per Kabel mit der ersten verbindbar
+        double nearestCity = 0, farthestCity = 0, cityDetour = 0;
+        var fromFirst = Distances(m, m.Cities[0].Sockets(), MapData.Connectable, throughCity: false);
+        for (int i = 1; i < m.Cities.Count; i++)
+        {
+            var c = m.Cities[i];
+            double away = m.Cities[0].DistanceTo(c.X + c.Size / 2, c.Y + c.Size / 2) - c.Size / 2;
+            if (i == 1) nearestCity = away; else Need(away >= farthestCity, "Städte in falscher Reihenfolge");
+            farthestCity = away;
+            for (int k = 0; k < i; k++) Need(m.Cities[k].DistanceTo(c.X + c.Size / 2, c.Y + c.Size / 2) - c.Size / 2 >= s.CitySpacing - 1, "Städte zu nah beieinander");
+            var ends = c.Sockets().Where(p => fromFirst[p.Y * m.Width + p.X] >= 0).ToList();
+            if (ends.Count == 0) { bad.Add("Stadt nicht mit der ersten verbindbar"); continue; }
+            Need(c.Sockets().Any(p => walk[p.Y * m.Width + p.X] >= 0), "Stadt zu Fuß nicht erreichbar");
+            cityDetour = Math.Max(cityDetour, ends.Min(p => fromFirst[p.Y * m.Width + p.X] / (double)m.Cities[0].StepsTo(p.X, p.Y)));
+        }
+        Need(cityDetour <= b.MaxDetour, "zu großer Umweg zwischen zwei Städten");
 
         int bridge = LongestBridge(m);
         Need(bridge <= 16, "Brücke zu lang");
@@ -95,28 +124,8 @@ public static class MapCheck
         double openLand = m.Cells.Count(MapData.Buildable) / (double)n;
         Need(b.OpenShare.Has(openLand), "Bauplatz auf der Karte unpassend");
 
-        stats = new Stats(water, rock, forest, openLand, freeNear, reachable, startCoal, startMines, startCable, largeCoal, bridge, worst);
+        stats = new Stats(water, rock, forest, openLand, freeNear, reachable, startCoal, startMines, startCable, largeCoal, bridge, worst, allMines, nearestCity, farthestCity, cityDetour);
         return bad;
-    }
-
-    static double Gap(MapData m, int city, int x, int y)
-    {
-        var (cx, cy) = m.Cities[city];
-        double dx = Math.Max(Math.Max(cx - x, x - cx - m.CitySize + 1), 0), dy = Math.Max(Math.Max(cy - y, y - cy - m.CitySize + 1), 0);
-        return Math.Sqrt(dx * dx + dy * dy);
-    }
-
-    static int Manhattan(MapData m, int city, int x, int y)
-    {
-        var (cx, cy) = m.Cities[city];
-        return Math.Max(Math.Max(cx - x, x - cx - m.CitySize + 1), 0) + Math.Max(Math.Max(cy - y, y - cy - m.CitySize + 1), 0);
-    }
-
-    static List<(int, int)> CityRim(MapData m, int city)
-    {
-        var (cx, cy) = m.Cities[city]; int c = m.CitySize; var rim = new List<(int, int)>();
-        for (int i = 2; i < c - 2; i++) { rim.Add((cx + i, cy - 1)); rim.Add((cx + i, cy + c)); rim.Add((cx - 1, cy + i)); rim.Add((cx + c, cy + i)); }
-        return rim;
     }
 
     /// <summary>Alle Kohlefelder, die mit der Mitte des Vorkommens zusammenhängen (eine Straße darf es teilen).</summary>

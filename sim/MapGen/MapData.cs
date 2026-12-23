@@ -8,14 +8,37 @@ public enum CoalSize : byte { Start, Medium, Large }
 /// <param name="Radius">ungefährer Radius, der Rand ist unregelmäßig</param>
 public readonly record struct CoalField(CoalSize Size, int X, int Y, int Radius);
 
-/// <summary>Fertige Karte. Reine Daten, kennt weder Godot noch den Spielzustand.</summary>
-public sealed class MapData(int width, int height, int seed, Biome biome, int citySize)
+/// <summary>Grundstück einer Stadt, X und Y sind die linke obere Ecke.</summary>
+public readonly record struct CitySite(int X, int Y, int Size)
 {
-    public readonly int Width = width, Height = height, Seed = seed, CitySize = citySize;
+    public bool Contains(int x, int y) => x >= X && y >= Y && x < X + Size && y < Y + Size;
+    /// <summary>Abstand zum Rand des Grundstücks, 0 = darauf.</summary>
+    public double DistanceTo(double x, double y)
+    {
+        double dx = Math.Max(Math.Max(X - x, x - X - Size + 1), 0), dy = Math.Max(Math.Max(Y - y, y - Y - Size + 1), 0);
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+    /// <summary>Länge des kürzesten Kabels ohne Hindernisse, es läuft nur waagerecht und senkrecht.</summary>
+    public int StepsTo(int x, int y) => Math.Max(Math.Max(X - x, x - X - Size + 1), 0) + Math.Max(Math.Max(Y - y, y - Y - Size + 1), 0);
+    /// <summary>Felder vor den drei mittleren Anschlüssen jeder Seite.</summary>
+    public IEnumerable<(int X, int Y)> Sockets()
+    {
+        for (int i = Size / 2 - 1; i <= Size / 2 + 1; i++)
+        {
+            yield return (X + i, Y - 1); yield return (X + i, Y + Size);
+            yield return (X - 1, Y + i); yield return (X + Size, Y + i);
+        }
+    }
+}
+
+/// <summary>Fertige Karte. Reine Daten, kennt weder Godot noch den Spielzustand.</summary>
+public sealed class MapData(int width, int height, int seed, Biome biome)
+{
+    public readonly int Width = width, Height = height, Seed = seed;
     public readonly Terrain[] Cells = new Terrain[width * height];
     public readonly Biome Biome = biome;
-    /// <summary>Linke obere Ecken der Stadtgrundstücke. Die erste Stadt ist die Startstadt.</summary>
-    public readonly List<(int X, int Y)> Cities = new();
+    /// <summary>Die erste Stadt ist die Startstadt, danach nach Entfernung von ihr.</summary>
+    public readonly List<CitySite> Cities = new();
     public readonly List<CoalField> Coal = new();
     /// <summary>Ecke des freien Platzes (3 x 3 Felder), auf dem die Figur anfängt.</summary>
     public (int X, int Y) Start { get; internal set; }
@@ -31,8 +54,7 @@ public sealed class MapData(int width, int height, int seed, Biome biome, int ci
 
     public bool InCity(int x, int y)
     {
-        foreach (var (cx, cy) in Cities)
-            if (x >= cx && y >= cy && x < cx + CitySize && y < cy + CitySize) return true;
+        foreach (var c in Cities) if (c.Contains(x, y)) return true;
         return false;
     }
 
@@ -49,7 +71,7 @@ public sealed class MapData(int width, int height, int seed, Biome biome, int ci
         ulong h = 14695981039346656037;
         void Add(int v) { h = (h ^ (uint)v) * 1099511628211; }
         Add(Width); Add(Height); Add(Start.X); Add(Start.Y);
-        foreach (var (x, y) in Cities) { Add(x); Add(y); }
+        foreach (var c in Cities) { Add(c.X); Add(c.Y); Add(c.Size); }
         foreach (var t in Cells) Add((int)t);
         return h;
     }

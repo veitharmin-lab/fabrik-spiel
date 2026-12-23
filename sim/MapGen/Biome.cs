@@ -7,7 +7,8 @@ public readonly record struct Span(double Min, double Max)
     public static implicit operator Span((double, double) t) => new(t.Item1, t.Item2);
 }
 
-/// <param name="Distance">vom Stadtrand bis zum Rand des Feldes</param>
+/// <param name="Count">beim Startfeld je Stadt, bei mittleren Feldern an der ersten Stadt, bei großen je 256 x 256 Felder Karte</param>
+/// <param name="Distance">bei großen Feldern von der ersten Stadt aus gemessen, vom Stadtrand bis zum Rand des Feldes</param>
 public readonly record struct CoalRule(int Count, Span Distance, Span Radius);
 
 /// <summary>
@@ -43,6 +44,9 @@ public sealed record Biome(string Id, string Name, string Description)
     public CoalRule StartCoal { get; init; }
     public CoalRule MediumCoal { get; init; }
     public CoalRule LargeCoal { get; init; }
+    /// <summary>So viele mittlere Felder bekommt jede weitere Stadt.</summary>
+    public int MediumCoalAtNextCities { get; init; } = 3;
+    public int MediumCount(int city) => city == 0 ? MediumCoal.Count : MediumCoalAtNextCities;
 
     // Was die Prüfung in diesem Biom erwartet, als Anteile von 0 bis 1
     public Span WaterShare { get; init; } = (0, 1);
@@ -81,7 +85,7 @@ public static class Biomes
         RiverChance = 0.5, RiverDistance = (17, 30), RiverHalfWidth = (1.4, 2.4), Lakes = (0, 2), LakeRadius = (6, 11), Mountains = 0.36, Forest = 0.12,
         StartCoal = new(1, (10, 14), (4, 5)),
         MediumCoal = new(8, (20, 50), (5, 7)),
-        LargeCoal = new(8, (52, 999), (9, 12)),
+        LargeCoal = new(7, (52, 999), (9, 12)), MediumCoalAtNextCities = 4,
         WaterShare = (0, 0.08), RockShare = (0.26, 0.42), ForestShare = (0.06, 0.18), OpenShare = (0.35, 0.62), MinOpenNearCity = 0.5, MaxDetour = 3,
     };
 
