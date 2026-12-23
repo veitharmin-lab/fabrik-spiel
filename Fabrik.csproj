@@ -6,8 +6,8 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Simulation und Tests sind eigene Projekte ohne Godot -->
-    <Compile Remove="sim/**;tests/**" />
+    <!-- Simulation, Tests und Kartenwerkzeug sind eigene Projekte ohne Godot -->
+    <Compile Remove="sim/**;tests/**;maptool/**" />
     <ProjectReference Include="sim/Fabrik.Sim.csproj" />
   </ItemGroup>
 </Project>
