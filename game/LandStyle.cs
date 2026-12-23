@@ -109,9 +109,9 @@ public sealed class LandStyle
             if (t == Terrain.Coal && _w.HasCoal(i % w, i / w)) coal[i] = 255;
             (depth[i * 3], depth[i * 3 + 1], depth[i * 3 + 2]) = (Eighth(inRock[i]), Eighth(inWater[i]), Eighth(toRock[i]));
         }
-        foreach (var s in _w.Sites) // der Weg reicht bis an die Stadt
-            for (int y = s.Y; y < s.Y + s.Size; y++)
-                for (int x = s.X; x < s.X + s.Size; x++) land[(y * w + x) * 4 + 2] = 255;
+        foreach (var c in _w.Cities) // der Weg läuft unter dem ersten Stück Stadtstraße weiter
+            for (int y = c.Y; y < c.Y + c.Layout.Height; y++)
+                for (int x = c.X; x < c.X + c.Layout.Width; x++) if (CityGrounds.MeetsRoad(_w, c, x, y)) land[(y * w + x) * 4 + 2] = 255;
 
         var mat = new ShaderMaterial { Shader = Atlas.GroundShader() };
         void Map(string name, Image.Format format, byte[] data) => mat.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(w, h, false, format, data)));
@@ -152,7 +152,7 @@ public sealed class LandStyle
     // ---- Brücken ----
 
     static readonly Dir[] Sides = { Dir.East, Dir.South, Dir.West, Dir.North };
-    static string Letter(Dir d) => d switch { Dir.East => "E", Dir.South => "S", Dir.West => "W", _ => "N" };
+    public static string Letter(Dir d) => d switch { Dir.East => "E", Dir.South => "S", Dir.West => "W", _ => "N" };
 
     /// <summary>Zusammenhängende Brückenfelder laufen in die Richtung, in der mehr Weg anschließt.</summary>
     void FindBridges()

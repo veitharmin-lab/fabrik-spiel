@@ -66,6 +66,8 @@ public sealed class City : Entity
     /// <summary>Fertig gebaut am Tag und zur teuersten Stunde.</summary>
     public int GoalKw => Plan.GoalKw;
     public int PeakKw => KwOf(MaxSteps, Math.Max(100, Type.EveningPercent));
+    /// <summary>So viel braucht sie heute Abend, wie sie jetzt dasteht.</summary>
+    public int EveningKw => KwOf(Steps, Math.Max(100, Type.EveningPercent));
     public int StepKw => KwOf(Layout.Lots.Min(AreaOf), LoadPercent);
     public bool FullyLit => SuppliedKw >= DemandKw;
     public bool Built => Steps == MaxSteps;
@@ -87,6 +89,9 @@ public sealed class City : Entity
     public int Coal { get; private set; }
     long _burnt; // Gramm mal kW, noch nicht als ganzes Stück abgezogen
     internal RateMeter Meter;
+    /// <summary>So viel Kohle kommt gerade an, in Stück pro Sekunde.</summary>
+    public double CoalRate(long tick) => Meter.PerSecond(tick) ?? 0;
+    public bool HasFreeLot => NextLot() >= 0;
     const long BurntPerCoal = 1000L * 1000 * World.TicksPerSecond;
     /// <summary>Kohle in Stück pro Sekunde beim jetzigen und beim höchsten Bedarf.</summary>
     public double CoalNeed => DemandKw / 1000.0 * Type.CoalGramsPerMw / 1000;
@@ -122,13 +127,13 @@ public sealed class City : Entity
         (_floors, _lit) = (new int[n], new int[n]);
         MaxSteps = layout.BuiltCells * MaxFloors;
         _growthPerCell = Math.Max(1, (int)((long)CityRules.GrowthNeeded / 100 * plan.MinutesToGoal / MaxSteps));
-        // Von der Mitte nach außen. Innen kommt schon das nächste Stockwerk, bevor außen das erste Haus steht
-        _sequence = Enumerable.Range(0, n * MaxFloors).OrderBy(i => i % MaxFloors * 1000 + i / MaxFloors * 2400 / n).ThenBy(i => i).Select(i => i / MaxFloors).ToArray();
+        // Von der Mitte nach außen. Was viel größer ist als der Rest, etwa das Rathaus, kommt eine Runde später, sonst stünde der Anfang lange still. Innen kommt schon das nächste Stockwerk, bevor außen das erste Haus steht
+        _sequence = Enumerable.Range(0, n * MaxFloors).OrderBy(i => (i % MaxFloors + (AreaOf(i / MaxFloors) * n > 2 * layout.BuiltCells ? 1 : 0)) * 1000 + i / MaxFloors * 2400 / n).ThenBy(i => i).Select(i => i / MaxFloors).ToArray();
         SetSteps(Math.Max(1, (int)((long)plan.StartKw * MaxSteps / plan.GoalKw)));
     }
 
     /// <summary>Quadratische Stadt mit 25 Häusern, wie bis Version 0.4. Für alte Spielstände und die Tests, dort bleibt der Bedarf auch abends gleich.</summary>
-    internal static City Square(int x, int y)
+    internal static City Square(int x, int y, CityPlan? plan = null)
     {
         var l = new CityLayout(CityTypes.Small.Id, x, y, Cells, Cells);
         Array.Fill(l.Ground, CityGround.Street);
@@ -138,7 +143,7 @@ public sealed class City : Entity
             l.Lots.Add(new CityLot(i % 5 + 1, i / 5 + 1, 1, 1, "haus", (i % 5 + i / 5 * 2 + i / 10) % 4));
         for (int i = 2; i <= 4; i++) { l.Sockets.Add(new(Cells - 1, i, Dir.East)); l.Sockets.Add(new(i, Cells - 1, Dir.South)); l.Sockets.Add(new(0, i, Dir.West)); l.Sockets.Add(new(i, 0, Dir.North)); }
         l.Finish();
-        return new City(l, CityPlans.Of(0, 1) with { Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
+        return new City(l, plan ?? CityPlans.Of(0, 1) with { Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
     }
 
     public int Floors(int lot) => _floors[lot];
@@ -153,12 +158,12 @@ public sealed class City : Entity
         return false;
     }
 
-    /// <summary>Stadt mit mindestens so vielen Schritten, ohne Baustellen.</summary>
+    /// <summary>Stadt mit so vielen Schritten, ohne Baustellen. Passt ein großes Haus nicht mehr hinein, werden es etwas weniger.</summary>
     internal void SetSteps(int steps)
     {
         var floors = new int[LotCount];
         int built = 0;
-        foreach (int lot in _sequence) { if (built >= steps) break; floors[lot]++; built += AreaOf(lot); }
+        foreach (int lot in _sequence) { if (built + AreaOf(lot) > steps) { if (built > 0) break; continue; } floors[lot]++; built += AreaOf(lot); }
         Load(floors, []);
     }
 
@@ -212,7 +217,7 @@ public sealed class City : Entity
 
     internal void Step()
     {
-        if (WantsCoal && Coal > 0)
+        if (WantsCoal && !Built && Coal > 0) // fertig gebaut braucht sie keine mehr
         {
             _burnt += (long)SuppliedKw * Type.CoalGramsPerMw;
             if (_burnt >= BurntPerCoal) { _burnt -= BurntPerCoal; Coal--; }
@@ -239,7 +244,7 @@ public sealed class City : Entity
     /// <summary>Nur die Industriestadt nimmt Kohle, und zwar von jedem Band, das auf sie zuläuft.</summary>
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
-        if (!WantsCoal || type != ItemType.Coal || Coal >= CoalCapacity) return false;
+        if (!WantsCoal || Built || type != ItemType.Coal || Coal >= CoalCapacity) return false;
         Coal++; Meter.Mark(w.Tick);
         return true;
     }

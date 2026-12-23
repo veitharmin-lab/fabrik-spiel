@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -22,7 +23,7 @@ public partial class WorldView : Node2D
     readonly Label2D _texts = new();
 
     /// <summary>Alles, was hoch steht und die Figur verdecken kann. Front ist die vordere Kante in Feldern.</summary>
-    readonly record struct Standing(float Front, Entity? Building, int Tree, Vector2 At);
+    readonly record struct Standing(float Front, Entity? Building, int Tree, Vector2 At, CityPart? Part = null);
     readonly List<(string text, Vector2 pos, float born)> _popups = new();
 
     public static Vector2I ToCell(Vector2 p) => new(Mathf.FloorToInt(p.X / TileW), Mathf.FloorToInt(p.Y / TileH));
@@ -42,7 +43,7 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 => 40, EntityKind.City => 6, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
@@ -56,7 +57,7 @@ public partial class WorldView : Node2D
     {
         var c = ToCell(p);
         for (int dy = 2; dy >= 0; dy--)
-            if (Sim.At(c.X, c.Y + dy) is { } e && e.Kind != EntityKind.Belt)
+            if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or City)) // eine Stadt zählt nur auf ihren eigenen Feldern
                 if (BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e;
         return Sim.Top(c.X, c.Y);
     }
@@ -66,6 +67,7 @@ public partial class WorldView : Node2D
         Material = Atlas.PixelMaterial();
         TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
         _style = new LandStyle(Sim);
+        _cityParts = Sim.Cities.Select(c => CityPart.Of(Sim, c).ToArray()).ToArray();
         AddChild(new Ground(Sim, _style));
         _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
@@ -134,8 +136,10 @@ public partial class WorldView : Node2D
                     case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
                     case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
+                    case City: break; // steht als viele einzelne Teile da
                     case { } e when x == e.X && y == e.Y + e.Size - 1: _standing.Add(new(y + 1, e, -1, default)); break;
                 }
+        StandCities(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 if (Sim.At(x, y) is Belt belt) DrawItems(belt);
@@ -146,6 +150,7 @@ public partial class WorldView : Node2D
 
         DrawOrders();
         foreach (var s in _standing) DrawShadow(s);
+        if (_daylight.Pool.A > 0) foreach (var s in _standing) if (s.Part is { } part) DrawPartPool(part);
         DrawBuildingsAndPlayer();
         DrawPoleWires();
         DrawOrderMarks();
@@ -166,6 +171,7 @@ public partial class WorldView : Node2D
 
     void DrawShadow(in Standing s)
     {
+        if (s.Part is { } part) { DrawPartShadow(part); return; }
         if (s.Building is not { } e) { if (_style.TreeShadows[s.Tree] is { } shadow) Pic(shadow, s.At); return; }
         var o = new Vector2(e.X * TileW, e.Y * TileH);
         switch (e.Kind)
@@ -175,7 +181,6 @@ public partial class WorldView : Node2D
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
             case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
-            case EntityKind.City: DrawCityShadows(Sim.City); break;
         }
     }
 
@@ -201,7 +206,7 @@ public partial class WorldView : Node2D
     }
 
     /// <summary>Nimmt dieses Gebäude Ware an, die in diese Richtung läuft?</summary>
-    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill) && e.Dir == dir;
+    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill) && e.Dir == dir || e is City { WantsCoal: true };
 
     /// <summary>
     /// Weg über ein Feld in Feldbreiten ab der Mitte: gerade durch, in Kurven als Viertelkreis.
@@ -278,7 +283,6 @@ public partial class WorldView : Node2D
             case EntityKind.Plant2: DrawPlant2(o, dir, m as Plant); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
-            case EntityKind.City: DrawCity(Sim.City); break;
         }
     }
 

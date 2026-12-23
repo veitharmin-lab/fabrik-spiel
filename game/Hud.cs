@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -144,9 +145,9 @@ public partial class Hud : CanvasLayer
             + (sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"\nKraftwerke liefern {Units.Power(sim.PlantsKw)}" : "")
             + (sim.FactoryNeedKw > 0 ? $"\nEigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : "")
             + (sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"\nVerlust in Kabeln: {Units.Power(sim.LossKw)}" : "") // erst ab 5 %, vorher ist er unwichtig
-            + (sim.EnergySold > 0 ? $"\nStadt: {Units.Power(sim.City.SuppliedKw, sim.City.DemandKw)}" : "")
+            + (sim.EnergySold > 0 ? $"\n{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : "")
             + (sim.EnergySold > 0 && sim.SpareKw >= PowerRules.HouseKw ? $"\nNoch frei: {Units.Power(sim.SpareKw)}" : "")
-            + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
+            + (sim.Cities.Count(c => c.Complete) is > 0 and var done ? done == 1 ? "\nEine Stadt ist fertig gebaut und hell" : $"\n{done} Städte sind fertig gebaut und hell" : "")
             + (sim.Orders.Count - removals is > 0 and var plans ? $"\nOffene Baupläne: {plans:N0}" : "")
             + (removals > 0 ? $"\nVorgemerkter Abriss: {removals:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
         int slot = _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
@@ -246,18 +247,32 @@ public partial class Hud : CanvasLayer
         };
     }
 
-    /// <summary>Was sie braucht, was ankommt, wie groß sie wird und was zum Weiterwachsen fehlt. Fertig: was sie einbringt.</summary>
-    static string CityTip(City t)
+    /// <summary>Was sie braucht, was ankommt, was sie höchstens braucht und was zum Weiterwachsen fehlt. Fertig: was sie einbringt.</summary>
+    string CityTip(City t)
     {
-        string text = $"braucht {Units.Power(t.DemandKw)}, bekommt {Units.Power(t.SuppliedKw)}";
-        if (t.Steps == City.MaxSteps) // größer wird sie nicht mehr
+        string text = t.Type.Name + (t.Built ? "" : $": {t.Type.Wish}") + $"\nbraucht {Units.Power(t.DemandKw)}, bekommt {Units.Power(t.SuppliedKw)}";
+        if (t.EveningKw > t.DemandKw) text += $"\nabends braucht sie {Units.Power(t.EveningKw)}";
+        if (t.Built)
             return text + (t.FullyLit ? "\nfertig gebaut" : $"\nfertig gebaut, es fehlen {Units.Power(t.DemandKw - t.SuppliedKw)}")
-                + $"\nbringt voll versorgt {World.IncomeAt(t.DemandKw):N0} $ pro Minute";
-        text += $"\nfertig gebaut braucht sie {Units.Power(City.GoalKw)}";
-        if (!t.FullyLit) return text + $"\nder Bau ruht, es fehlen {Units.Power(t.DemandKw - t.SuppliedKw)}";
-        text += $"\nbaut an {t.ActiveSites} {(t.ActiveSites == 1 ? "Haus" : "Häusern")}, Strom in Reserve: {(t.ReserveKw >= City.UsefulReserveKw ? "mindestens " : "")}{Units.Power(t.ReserveKw)}";
-        int more = t.ActiveSites * PowerRules.ReservePerSite - t.ReserveKw;
-        return text + (t.ActiveSites < Math.Min(PowerRules.MaxSites, City.MaxSteps - t.Steps) && more > 0 ? $"\nmit {Units.Power(more)} mehr Reserve baut sie schneller" : "");
+                + $"\nbringt voll versorgt {World.IncomeAt(t.GoalKw, t.Plan.DollarsPerMwh):N0} $ pro Minute";
+        text += $"\nfertig gebaut braucht sie höchstens {Units.Power(t.PeakKw)}";
+        if (t.WantsCoal) text += $"\nKohle: bekommt {Units.Rate(t.CoalRate(Main.Sim.Tick), t.CoalNeed)}, fertig gebaut höchstens {Units.Rate(t.CoalNeedAtPeak)}";
+        if (t.NeededReserveKw > 0) text += $"\nReserve: hat {Units.Power(t.ReserveKw)}, will {Units.Power(t.NeededReserveKw)}";
+        text += $"\nzahlt {t.Plan.DollarsPerMwh} $ je MWh";
+        string? missing = t.Limit switch
+        {
+            CityLimit.NoCable => "wächst, sobald ein Kabel Strom bringt",
+            CityLimit.NoPower => $"der Bau ruht, es fehlen {Units.Power(t.DemandKw - t.SuppliedKw)}",
+            CityLimit.NoReserve => $"der Bau ruht, es fehlen {Units.Power(t.NeededReserveKw - t.ReserveKw)} Reserve",
+            CityLimit.NoCoal => "der Bau ruht, es fehlt Kohle, sie kommt per Band",
+            CityLimit.Soot => $"der Bau ruht, ein Kohlekraftwerk steht näher als {Units.Length(t.Type.CleanAirRadius)}",
+            _ => null,
+        };
+        if (missing != null) return $"{text}\n{missing}";
+        text += $"\nbaut an {t.ActiveSites} {(t.ActiveSites == 1 ? "Haus" : "Häusern")}";
+        if (t.NeededReserveKw == 0) text += $", Strom in Reserve: {(t.ReserveKw >= t.UsefulReserveKw ? "mindestens " : "")}{Units.Power(t.ReserveKw)}";
+        int more = t.ActiveSites * t.ReservePerSite - t.ReserveKw;
+        return text + (t.ActiveSites < CityRules.MaxSites && t.HasFreeLot && more > 0 ? $"\nmit {Units.Power(more)} mehr Reserve baut sie schneller" : "");
     }
 
     string OwnPower(Entity e, int percent)

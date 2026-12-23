@@ -60,7 +60,7 @@ public static class Atlas
     public static readonly Sprite[][] Mill = PerDir(d => Frames($"kohlemuehle_{d}", 6)), MillStock = PerDir(d => Many(3, i => All[$"kohlemuehle_{d}_vorrat_{i + 1}"]));
     public static readonly Sprite[] MillShadow = PerDir(d => All[$"kohlemuehle_{d}_schatten"]);
     public static readonly Sprite Dust = All["kohlenstaub_3"], DustShadow = All["kohlenstaub_3_schatten"];
-    public static readonly Sprite LightPool = All["lichtschein_klein"];
+    public static readonly Sprite LightPool = All["lichtschein_klein"], LightPoolWide = All["lichtschein_gross"];
     public static readonly Sprite[] Smoke = Frames("rauch", 6);
     public static readonly Sprite[] Lead = PerDir(d => All[$"anschluss_{d}"]);
 
@@ -78,18 +78,6 @@ public static class Atlas
     public static readonly Sprite Pole = All["strommast"], PoleShadow = All["strommast_schatten"], RoofInsulator = All["dachisolator"];
     /// <summary>In der Hand trägt man die Spitze des Masts.</summary>
     static readonly Sprite CargoPole = new(new Rect2(Pole.Source.Position + new Vector2(11, 0), new Vector2(14, 17)), new Vector2(9, 2) * Scale);
-
-    public static readonly Sprite CityGround = All["stadt_boden"], CityGroundDone = All["stadt_boden_fertig"];
-    public static readonly Sprite CityDone = All["stadt_fertig"], CityDoneShadow = All["stadt_fertig_schatten"];
-    /// <summary>[Haustyp][Stockwerk, das entsteht - 1][Baustufe]</summary>
-    public static readonly Sprite[][][] Scaffold = Many(4, t => Many(4, f => Frames($"geruest_{t}_{f + 1}", 4)));
-    public static readonly Sprite[][] ScaffoldShadow = Many(4, t => Many(4, s => All[$"geruest_{t}_1_{s}_schatten"]));
-    public static readonly Sprite[] CitySocket = PerDir(d => All[$"stadt_anschluss_{d}"]), CitySocketShadow = PerDir(d => All[$"stadt_anschluss_{d}_schatten"]);
-    /// <summary>[Haustyp][Stockwerke - 1]</summary>
-    public static readonly Sprite[][] House = Many(4, t => Many(4, f => All[$"haus_{t}_{f + 1}"]));
-    public static readonly Sprite[][] HouseShadow = Many(4, t => Many(4, f => All[$"haus_{t}_{f + 1}_schatten"]));
-    public static readonly Sprite[][] HouseLight = Many(4, t => Many(4, f => All[$"haus_{t}_{f + 1}_licht"]));
-    public static readonly Sprite Lot = All["grundstueck"], LotShadow = All["grundstueck_schatten"];
 
     /// <summary>[Füllstand 0 bis 2][Blickrichtung 0 bis 7, im Uhrzeigersinn ab Osten]</summary>
     public static readonly Figure[][] Player = Many(3, fill => Many(8, side => new Figure(new[] { "leer", "halb", "voll" }[fill], new[] { "E", "SE", "S", "SW", "W", "NW", "N", "NE" }[side])));

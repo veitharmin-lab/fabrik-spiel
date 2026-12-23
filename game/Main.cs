@@ -207,14 +207,16 @@ public partial class Main : Node2D
         _view.QueueRedraw();
     }
 
-    /// <summary>Blickt zur Stadt und beim nächsten Mal zurück zur Figur.</summary>
+    /// <summary>Blickt zur ersten Stadt, beim nächsten Mal zur nächsten und zuletzt zurück zur Figur.</summary>
     public void ToggleCityView()
     {
-        var city = WorldView.CellCenter(Sim.City.X + 3, Sim.City.Y + 3);
-        bool atCity = _camera.Position.DistanceTo(city) < WorldView.TileW;
+        int next = 0;
+        for (int i = 0; i < Sim.Cities.Count; i++) if (_camera.Position.DistanceTo(CenterOf(Sim.Cities[i])) < WorldView.TileW) next = i + 1;
         _look = Vector2.Zero;
-        MoveCamera(atCity ? Vector2.Zero : city - _view.PositionOf(Sim.Player));
+        MoveCamera(next == Sim.Cities.Count ? Vector2.Zero : CenterOf(Sim.Cities[next]) - _view.PositionOf(Sim.Player));
     }
+
+    static Vector2 CenterOf(City c) => new((c.X + c.Layout.Width / 2f) * WorldView.TileW, (c.Y + c.Layout.Height / 2f) * WorldView.TileH);
 
     void MoveCamera(Vector2 by)
     {

@@ -54,6 +54,12 @@ public partial class WorldView
                 DrawBuilding(e.Kind, e.X, e.Y, e.Dir, e, 1);
                 cover = BoxOf(e.Kind, e.X, e.Y);
             }
+            else if (s.Part is { } part)
+            {
+                DrawPart(part);
+                var body = part.Body[StageOf(part)];
+                cover = new Rect2(s.At + body.Offset, body.Source.Size * Atlas.Scale);
+            }
             else
             {
                 var tree = _style.Trees[s.Tree];
@@ -115,13 +121,14 @@ public partial class WorldView
     void DrawSight()
     {
         var at = PositionOf(Sim.Player);
-        Color clear = new(0.03f, 0.04f, 0.06f, 0), dark = new(clear, 0.6f);
+        Color clear = new(0.03f, 0.04f, 0.06f, 0), dark = new(clear, 0.6f * _daylight.Color.G); // nachts ist es ohnehin dunkel
+        int far = 2 * Math.Max(Sim.Width, Sim.Height); // bis über jeden Rand der Karte hinaus
         for (int i = 0; i < 48; i++)
         {
             Vector2 a = OnRing(at, i, CrewRules.Sight - 0.5), b = OnRing(at, i + 1, CrewRules.Sight - 0.5);
             Vector2 c = OnRing(at, i, CrewRules.Sight + 2), d = OnRing(at, i + 1, CrewRules.Sight + 2);
             DrawPolygon(new[] { a, b, d, c }, new[] { clear, clear, dark, dark });
-            DrawPolygon(new[] { c, d, OnRing(at, i + 1, 150), OnRing(at, i, 150) }, new[] { dark, dark, dark, dark });
+            DrawPolygon(new[] { c, d, OnRing(at, i + 1, far), OnRing(at, i, far) }, new[] { dark, dark, dark, dark });
         }
     }
 

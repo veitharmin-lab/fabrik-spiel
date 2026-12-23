@@ -86,7 +86,7 @@ public sealed partial class World
     /// <summary>Kleine Wiese ohne Gelände, für die Tests und alte Spielstände.</summary>
     public World(int width, int height, int seed) : this(width, height, seed, null, null) { }
 
-    World(int width, int height, int seed, MapData? map, List<City>? cities)
+    internal World(int width, int height, int seed, MapData? map, List<City>? cities)
     {
         Width = width; Height = height; Seed = seed;
         (StartX, StartY) = map?.Start ?? (width / 2 - 1, height / 2 - 1);
@@ -112,8 +112,8 @@ public sealed partial class World
             AddCoalPatch(rng, rng.Next(width), rng.Next(height), rng.Next(2, 5));
 
         // Erst nach der Kohle setzen, damit die Karte gleich bleibt
-        _cities.Add(City.Square(width * 3 / 4 - 2, height / 2 - City.Cells / 2));
-        Settle(City);
+        _cities.AddRange(cities ?? [City.Square(width * 3 / 4 - 2, height / 2 - City.Cells / 2)]);
+        foreach (var c in _cities) Settle(c);
     }
 
     void AddCoalPatch(Random rng, int cx, int cy, int r)

@@ -1,0 +1,119 @@
+namespace Fabrik.Sim;
+
+/// <summary>Städte mit eigenem Grundriss, eigenen Werten und Wünschen, auch mehrere zugleich.</summary>
+static class CityTests
+{
+    static CityPlan Plan(string type, int goalMw, int price = 360) => new(2, CityTypes.Find(type)!, goalMw * 60, goalMw * 1000, 40, price);
+
+    /// <summary>Eine kleine Wiese mit quadratischen Städten, an jeder ein Kraftwerk 2 mit reichlich Kohle.</summary>
+    static World With(params CityPlan[] plans)
+    {
+        var w = new World(40 + plans.Length * 40, 60, 1, null, plans.Select((p, i) => City.Square(30 + i * 40, 25, p)).ToList()) { Money = 1_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+        return w;
+    }
+    static void PlantAt(World w, City c) => w.TryPlace(EntityKind.Plant2, c.X - 4, c.Y + 1, Dir.East);
+    static void Run(World w, int ticks, Action? each = null)
+    {
+        for (int i = 0; i < ticks; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; each?.Invoke(); w.Step(); }
+    }
+    const int Noon = World.DayTicks * 3 / 10, Evening = World.DayTicks * 7 / 10;
+
+    public static void Run(Action<string, bool, string> check)
+    {
+        void Check(string name, bool ok, string info = "") => check(name, ok, info);
+
+        foreach (var biome in Biomes.All)
+            for (int seed = 1; seed <= 4; seed++)
+            {
+                var map = MapGenerator.Generate(seed, biome);
+                var w = new World(map);
+                string where = $"({biome.Name}, Karte {seed})";
+                bool start = w.Cities.All(c => c.DemandKw <= c.Plan.StartKw + c.StepKw && c.DemandKw > 0) && w.City.DemandKw == 3000 && w.City.GoalKw == 100_000;
+                Check($"Vier Städte mit ihrem Anfangsbedarf {where}", w.Cities.Count == 4 && start, string.Join(" ", w.Cities.Select(c => $"{c.Type.Id} {c.DemandKw} von {c.GoalKw} kW")));
+                bool closed = true;
+                foreach (var c in w.Cities)
+                    for (int y = c.Y; y < c.Y + c.Layout.Height; y++)
+                        for (int x = c.X; x < c.X + c.Layout.Width; x++) if (c.Layout.Occupies(x, y)) closed &= w.At(x, y) == c && !w.Fits(EntityKind.Belt, x, y) && !w.Fits(EntityKind.Cable, x, y);
+                Check($"In der Stadt baut man nicht {where}", closed);
+                Check($"Alle Anschlüsse lassen sich verkabeln {where}", w.Cities.All(c => c.Layout.Sockets.All(s =>
+                    w.Fits(EntityKind.Cable, c.X + s.X + s.Dir.Dx(), c.Y + s.Y + s.Dir.Dy()) && w.Links(c.X + s.X + s.Dir.Dx(), c.Y + s.Y + s.Dir.Dy(), s.Dir.Opposite()))));
+                foreach (var c in w.Cities) c.SetSteps(c.MaxSteps / 2);
+                Run(w, 30);
+                string json = SaveGame.Write(w);
+                var again = SaveGame.Read(json);
+                Check($"Städte überstehen Speichern {where}", SaveGame.Write(again) == json && again.Checksum() == w.Checksum(), $"{json.Length / 1024} KB");
+                foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+                Check($"Fertig gebaut heißt Ziel erreicht {where}", w.Cities.All(c => c.Built && c.DemandKw == c.GoalKw * c.LoadPercent / 100));
+            }
+
+        {
+            var w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100, 720));
+            Run(w, 20);
+            Check("Ohne Kabel bekommt keine Stadt etwas", w.SuppliedKw == 0 && w.Cities.All(c => c.Limit == CityLimit.NoCable));
+            PlantAt(w, w.Cities[1]); Run(w, 20);
+            Check("Die zweite Stadt geht auch allein", w.Cities[1].FullyLit && w.City.SuppliedKw == 0 && w.Plants[0].LoadKw == w.Cities[1].DemandKw);
+            w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100, 720));
+            foreach (var c in w.Cities) { PlantAt(w, c); c.SetSteps(10); }
+            Run(w, 20); long money = w.Money, both = w.IncomePerMinute;
+            for (int i = 0; i < 1200; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; foreach (var c in w.Cities) c.SetSteps(10); w.Step(); }
+            Check("Jede Stadt zahlt ihren eigenen Preis", w.Money - money is >= 179 and <= 181 && w.IncomePerMinute is >= 179 and <= 181, $"{w.Money - money} $ in einer Minute, Anzeige {w.IncomePerMinute}");
+        }
+        {
+            // Ein Kraftwerk zwischen zwei Städten: Bei Mangel kommt die frühere zuerst
+            var w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100));
+            foreach (var c in w.Cities) c.SetSteps(20);
+            var (a, b) = (w.Cities[0], w.Cities[1]);
+            int y = a.Y + 3;
+            for (int x = a.X + City.Cells; x < b.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+            w.TryPlace(EntityKind.Plant2, a.X + 20, y + 1, Dir.North);
+            Run(w, 5);
+            Check("Reicht der Strom nicht für beide, kommt die frühere zuerst", a.FullyLit && b.SuppliedKw == 10_000, $"{a.SuppliedKw} und {b.SuppliedKw} kW");
+            Check("Nichts geht verloren oder entsteht aus dem Nichts", w.Plants.Sum(p => p.LoadKw) == w.SuppliedKw + w.FactoryKw + w.LossKw, $"Verlust {w.LossKw} kW");
+            Check("Es fehlt Strom, die zweite baut nicht", b.Limit == CityLimit.NoPower && b.ActiveSites == 0 && a.Limit == CityLimit.None);
+        }
+        {
+            var w = With(Plan("wohnstadt", 100));
+            var c = w.City; PlantAt(w, c); c.SetSteps(10);
+            Run(w, Noon, () => c.SetSteps(10));
+            Check("Wohnstadt am Mittag", c.LoadPercent == 100 && c.DemandKw == 10_000);
+            Run(w, Evening - Noon, () => c.SetSteps(10));
+            Check("Wohnstadt am Abend: halb so viel dazu", c.DemandKw == 15_000 && c.FullyLit && c.PeakKw == 150_000, $"{c.DemandKw} kW");
+            Run(w, World.DayTicks / 5, () => c.SetSteps(10));
+            Check("Wohnstadt in der Nacht: die Hälfte", c.DemandKw == 5_000 && c.FullyLit, $"{c.DemandKw} kW");
+            var small = CityTypes.Small;
+            Check("Kleinstadt braucht abends nur wenig mehr", CityRules.LoadPercent(small, Evening) == 110 && CityRules.LoadPercent(small, Noon) == 100);
+            bool smooth = true; int last = CityRules.LoadPercent(c.Type, World.DayTicks - 1);
+            for (int t = 0; t < World.DayTicks; t++) { int now = CityRules.LoadPercent(c.Type, t); smooth &= Math.Abs(now - last) <= 13; last = now; }
+            Check("Der Bedarf springt nie", smooth);
+        }
+        {
+            var w = With(Plan("industriestadt", 100));
+            var c = w.City; PlantAt(w, c); Run(w, 20 * 60);
+            int before = c.Steps;
+            Check("Industriestadt ohne Kohle wächst nicht, ist aber hell", c.FullyLit && c.Limit == CityLimit.NoCoal && c.ActiveSites == 0);
+            w.TryPlace(EntityKind.Belt, c.X + 3, c.Y - 1, Dir.South);
+            int used = 0;
+            Run(w, 20 * 600, () => { if (w.Belts[0].TryInsert(w, ItemType.Coal, Dir.North, 0, 0)) used++; });
+            Check("Mit Kohle vom Band wächst sie", c.Steps > before && c.Limit == CityLimit.None && used > 0, $"{c.Steps} Schritte, {used} kg Kohle");
+            double expected = 0.035 * c.DemandKw / 1000;
+            Check("Sie verbraucht nach Bedarf", Math.Abs(c.CoalNeed - expected) < 0.001 && used > c.Coal);
+        }
+        {
+            var w = With(Plan("kurort", 100));
+            var c = w.City; PlantAt(w, c); Run(w, 20);
+            Check("Kurort mag kein Kraftwerk vor der Tür", c.FullyLit && c.Limit == CityLimit.Soot);
+            w = With(Plan("kleinstadt", 100), Plan("kurort", 100)); c = w.Cities[1];
+            for (int x = 20; x < c.X; x++) w.TryPlace(EntityKind.Cable, x, 40, Dir.East);
+            for (int y = 40; y >= c.Y + 3; y--) w.TryPlace(EntityKind.Cable, c.X - 1, y, Dir.East);
+            w.TryPlace(EntityKind.Plant2, 16, 39, Dir.East); Run(w, 20);
+            Check("Weit weg stört es nicht", c.Limit == CityLimit.None && c.ActiveSites > 0, $"{c.Limit}");
+        }
+        {
+            var w = With(Plan("rechenstadt", 100));
+            var c = w.City; PlantAt(w, c); c.SetSteps(26); Run(w, 20);
+            Check("Rechenstadt ohne genug Reserve wächst nicht", c.FullyLit && c.Limit == CityLimit.NoReserve && c.NeededReserveKw == 6_500, $"{c.ReserveKw} kW");
+            c.SetSteps(20); Run(w, 20);
+            Check("Mit einem Viertel Reserve wächst sie", c.Limit == CityLimit.None && c.ActiveSites > 0, $"{c.ReserveKw} kW");
+        }
+    }
+}

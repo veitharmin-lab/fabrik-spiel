@@ -93,7 +93,7 @@ public partial class WorldView
             DrawSmoke(o + a, load);
             DrawSmoke(o + b, load, 0.37f);
         }
-        DrawLeads(p.X, p.Y, p.Size, dir, 0);
+        DrawLeads(p.X, p.Y, p.Size, dir);
     }
 
     // ---- Kraftwerk: hinten Kohlebunker mit Trichtern, vorn Isolatoren für die Kabel ----
@@ -111,7 +111,7 @@ public partial class WorldView
         {
             DrawSmoke(o + dir switch { Dir.East => new Vector2(127, -80), Dir.West => new(65, -80), Dir.South => new(168, -34), _ => new(128, -4) }, load);
         }
-        DrawLeads(p.X, p.Y, p.Size, dir, 0);
+        DrawLeads(p.X, p.Y, p.Size, dir);
     }
 
     /// <summary>Rauch wird mit der Last dichter.</summary>
@@ -128,9 +128,9 @@ public partial class WorldView
     }
 
     /// <summary>Kurze Leitungen vom Isolator zu jedem anliegenden Kabel.</summary>
-    void DrawLeads(int x, int y, int size, Dir side, int skip)
+    void DrawLeads(int x, int y, int size, Dir side)
     {
-        for (int i = skip; i < size - skip; i++)
+        for (int i = 0; i < size; i++)
         {
             var (cx, cy) = Edge(x, y, size, side, i);
             if (Sim.Wired(cx, cy, side)) Pic(Atlas.Lead[(int)side], new Vector2(cx * TileW, cy * TileH));

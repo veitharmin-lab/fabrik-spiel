@@ -28,16 +28,7 @@ public partial class DevTools : Node
             if (a == "--cables") BuildCables();
             if (a == "--merge") BuildMerge();
             if (a == "--figures") Main.View.ShowFigures = true;
-            if (a.StartsWith("--city=")) // Stadt mit so vielen Stockwerken und genug Strom von allen Seiten
-            {
-                var city = Sim.City;
-                Sim.Money = 1_000_000; city.SetSteps(int.Parse(a["--city=".Length..]));
-                for (int i = 0; i < 8; i++) Sim.TryBuy(Upgrade.PlantPower);
-                Sim.TryPlace(EntityKind.Plant, city.X - 3, city.Y + 2, Dir.East); Sim.TryPlace(EntityKind.Plant, city.X + 7, city.Y + 2, Dir.West);
-                Sim.TryPlace(EntityKind.Plant, city.X + 2, city.Y - 3, Dir.South); Sim.TryPlace(EntityKind.Plant, city.X + 2, city.Y + 7, Dir.North);
-                foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
-                for (int i = 0; i < 60; i++) Sim.Step();
-            }
+            if (a.StartsWith("--city=")) BuildCities(int.Parse(a["--city=".Length..]));
             if (a.StartsWith("--steps=")) for (int i = int.Parse(a["--steps=".Length..]); i > 0; i--) Sim.Step();
             if (a == "--blackout") { while (Sim.Plants.Count > 1) Sim.Remove(Sim.Plants[^1].X, Sim.Plants[^1].Y); Sim.Step(); }
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
@@ -57,7 +48,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--catalog=")) { Main.ToggleCatalog(); await Frames(3); await Click(FindExact(Catalog.Groups[int.Parse(a["--catalog=".Length..])]).GetGlobalRect().GetCenter()); Move(new Vector2(1500, 60)); }
             if (a.StartsWith("--mined=")) { Sim.SecondStageSeen = true; Sim.CoalMined = long.Parse(a["--mined=".Length..]); }
             if (a == "--close-problem") Main.ShowCloseProblem();
-            if (a == "--at-city") Main.ToggleCityView();
+            if (a.StartsWith("--at-city")) for (int i = a.Contains('=') ? int.Parse(a["--at-city=".Length..]) : 1; i > 0; i--) { Main.ToggleCityView(); await Frames(2); }
             if (a.StartsWith("--money=")) Sim.Money = long.Parse(a["--money=".Length..]);
             if (a.StartsWith("--tool=")) Main.Select(Enum.Parse<Tool>(a["--tool=".Length..]));
             if (a.StartsWith("--mouse=")) { var at = a["--mouse=".Length..].Split('x'); await Frames(3); Move(new Vector2(int.Parse(at[0]), int.Parse(at[1]))); GetWindow().MousePassthrough = true; }
@@ -394,7 +385,7 @@ public partial class DevTools : Node
     {
         Main.ToggleCityView(); await Frames(3);
         var size = GetViewport().GetVisibleRect().Size;
-        var city = Screen(Sim.City.X + 3, Sim.City.Y + 3);
+        var city = Screen(Sim.City.X + Sim.City.Layout.Width / 2, Sim.City.Y + Sim.City.Layout.Height / 2);
         foreach (var edge in new[] { new Vector2(size.X - 4, size.Y / 2), new Vector2(size.X / 2, size.Y - 4) })
         {
             Main.LookBy((city - edge) / Main.GetCanvasTransform().Scale); await Frames(3);
@@ -731,6 +722,25 @@ public partial class DevTools : Node
         Sim.Player.X = Sim.Player.PrevX = x - 3; Sim.Player.Y = Sim.Player.PrevY = y + 7;
         for (int i = 0; i < 5; i++) Sim.Step();
         HideHud();
+    }
+
+    /// <summary>Alle Städte zu so viel Prozent gebaut, mit Kraftwerken direkt an ihren Anschlüssen.</summary>
+    void BuildCities(int percent)
+    {
+        Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
+        for (int i = 0; i < World.MaxUpgradeLevel; i++) { Sim.TryBuy(Upgrade.PlantPower); Sim.TryBuy(Upgrade.CableCapacity); }
+        foreach (var c in Sim.Cities)
+        {
+            c.SetSteps(c.MaxSteps * percent / 100);
+            foreach (var s in c.Layout.Sockets)
+            {
+                const int size = 4;
+                int x = c.X + s.X, y = c.Y + s.Y;
+                var (px, py) = s.Dir switch { Dir.East => (x + 1, y - 1), Dir.West => (x - size, y - 1), Dir.South => (x - 1, y + 1), _ => (x - 1, y - size) };
+                Sim.TryPlace(EntityKind.Plant2, px, py, s.Dir.Opposite());
+            }
+        }
+        for (int i = 0; i < 60; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); }
     }
 
     /// <summary>Zwei Kraftwerke, deren Kabel vor der Stadt in eines zusammenlaufen.</summary>
