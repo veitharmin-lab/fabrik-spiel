@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Demolish }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Demolish }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -41,10 +41,9 @@ public partial class Main : Node2D
         GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
         KeepReadable();
         System.Globalization.CultureInfo.CurrentCulture = new("de-DE"); // 1.840 $ und 7,5 MW
-        // VSync greift nicht auf jedem System, ohne Grenze liefe die Grafikkarte dauerhaft auf Volllast
-        float hz = DisplayServer.ScreenGetRefreshRate();
-        Engine.MaxFps = hz > 0 ? Mathf.CeilToInt(hz) : 144;
-        bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen den Spielstand nie an
+        bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
+        if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
+        Settings.ApplyAll();
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
         Sim = start.World ?? NewWorld();
         _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
@@ -100,10 +99,11 @@ public partial class Main : Node2D
     internal ConfirmationDialog? Closing => _closing;
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
     internal Rect2 TipRect => _hud.TipRect;
+    internal bool BarFits => _hud.BarFits;
     internal void LookBy(Vector2 by) => MoveCamera(by);
 
     /// <summary>Fenster schließen: Lässt sich nicht speichern, wird gefragt, statt den Fortschritt still zu verlieren.</summary>
-    void Close()
+    internal void Close()
     {
         if (!_saving || SaveFile.Write(Sim)) { Leave(); return; }
         if (_closing == null) ShowCloseProblem();
@@ -154,15 +154,18 @@ public partial class Main : Node2D
     {
         if ((_sinceSave += delta) >= SaveEvery) Save();
         var walk = Vector2.Zero;
-        if (Input.IsPhysicalKeyPressed(Key.A)) walk.X--;
-        if (Input.IsPhysicalKeyPressed(Key.D)) walk.X++;
-        if (Input.IsPhysicalKeyPressed(Key.W)) walk.Y--;
-        if (Input.IsPhysicalKeyPressed(Key.S)) walk.Y++;
+        if (!_hud.MenuOpen)
+        {
+            if (Settings.Held(Act.Left)) walk.X--;
+            if (Settings.Held(Act.Right)) walk.X++;
+            if (Settings.Held(Act.Up)) walk.Y--;
+            if (Settings.Held(Act.Down)) walk.Y++;
+        }
         (Sim.Player.MoveX, Sim.Player.MoveY) = (walk.X, walk.Y);
         Sim.Player.MineTarget = _mining && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
 
         const double step = 1.0 / World.TicksPerSecond;
-        if (!Paused && !_blocked)
+        if (!Paused && !_blocked && !_hud.MenuOpen)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
             while (_accumulator >= step) { Sim.Step(); _accumulator -= step; }
@@ -205,6 +208,7 @@ public partial class Main : Node2D
         Tool.Miner => EntityKind.Miner,
         Tool.Plant => EntityKind.Plant,
         Tool.Cable => EntityKind.Cable,
+        Tool.Pole => EntityKind.Pole,
         _ => null,
     };
 
@@ -231,7 +235,8 @@ public partial class Main : Node2D
                 OnMouseButton(mb);
                 break;
             case InputEventKey { Pressed: true, Echo: false } key:
-                OnKey(key.PhysicalKeycode);
+                if (key.PhysicalKeycode == Key.Escape) Back();
+                else if (!_hud.MenuOpen && Settings.ActOf(key.PhysicalKeycode) is { } act) Do(act);
                 break;
         }
     }
@@ -281,23 +286,31 @@ public partial class Main : Node2D
         _camera.Zoom = new Vector2(z, z); // zur Mitte, damit die Figur im Bild bleibt
     }
 
-    void OnKey(Key k)
+    /// <summary>Esc: erst das offene Fenster, dann das Werkzeug, dann das Menü.</summary>
+    void Back()
     {
-        switch (k)
+        if (_hud.CloseWindow()) return;
+        if (Tool != Tool.None) Select(Tool.None);
+        else _hud.OpenMenu();
+    }
+
+    void Do(Act a)
+    {
+        switch (a)
         {
-            case Key.Key1: Select(Tool.Belt); break;
-            case Key.Key2: Select(Tool.Miner); break;
-            case Key.Key3: Select(Tool.Plant); break;
-            case Key.Key4: Select(Tool.Cable); break;
-            case Key.F5: Save(true); break;
-            case Key.X: Select(Tool.Demolish); break;
-            case Key.M: ToggleCityView(); break;
-            case Key.F: SendHelpers(); break;
-            case Key.R: BuildDir = BuildDir.Next(); break;
-            case Key.U: _hud.ToggleUpgrades(); break;
-            case Key.Escape when _hud.CloseUpgrades(): break; // erst das Fenster, dann das Werkzeug
-            case Key.Escape or Key.Q: Select(Tool.None); break;
-            case Key.Space: Paused = !Paused; break;
+            case Act.Belt: Select(Tool.Belt); break;
+            case Act.Miner: Select(Tool.Miner); break;
+            case Act.Plant: Select(Tool.Plant); break;
+            case Act.Cable: Select(Tool.Cable); break;
+            case Act.Pole: Select(Tool.Pole); break;
+            case Act.Demolish: Select(Tool.Demolish); break;
+            case Act.Save: Save(true); break;
+            case Act.City: ToggleCityView(); break;
+            case Act.Helpers: SendHelpers(); break;
+            case Act.Rotate: BuildDir = BuildDir.Next(); break;
+            case Act.Upgrades: _hud.ToggleUpgrades(); break;
+            case Act.PutAway: Select(Tool.None); break;
+            case Act.Pause: Paused = !Paused; break;
         }
     }
 

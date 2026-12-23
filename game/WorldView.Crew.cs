@@ -52,7 +52,7 @@ public partial class WorldView
             if (s.Building is { } e)
             {
                 DrawBuilding(e.Kind, e.X, e.Y, e.Dir, e, 1);
-                cover = new Rect2(e.X * TileW, e.Y * TileH - HeightOf(e.Kind), e.Size * TileW, e.Size * TileH + HeightOf(e.Kind));
+                cover = BoxOf(e.Kind, e.X, e.Y);
             }
             else
             {
@@ -85,8 +85,7 @@ public partial class WorldView
         foreach (var o in Sim.Orders)
             if (o.Type == OrderType.Remove)
             {
-                float h = HeightOf(o.Kind);
-                var r = new Rect2(o.X * TileW, o.Y * TileH - h, o.Size * TileW, o.Size * TileH + h);
+                var r = BoxOf(o.Kind, o.X, o.Y);
                 DrawRect(r, new Color(1, 0.25f, 0.15f, 0.22f));
                 DrawRect(r.Grow(-2), new Color(1, 0.35f, 0.25f, 0.7f), false, 2);
             }

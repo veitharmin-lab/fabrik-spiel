@@ -42,6 +42,10 @@ public sealed partial class World
     /// <summary>So viel Strom braucht die eigene Fabrik, und so viel bekommt sie. Sie kommt vor der Stadt dran.</summary>
     public int FactoryNeedKw { get; private set; }
     public int FactoryKw { get; private set; }
+    /// <summary>Was alle Kraftwerke zusammen gerade liefern.</summary>
+    public int PlantsKw => _plants.Sum(p => p.LoadKw);
+    /// <summary>Was gut gefüllte Kraftwerke mit Anschluss zur Stadt noch dauerhaft mehr liefern könnten.</summary>
+    public int SpareKw { get; private set; }
 
     /// <summary>Strombedarf eines Gebäudes. Wer neue Verbraucher baut, trägt sie hier ein. Bänder brauchen keinen.</summary>
     public int NeedKw(Entity e) => e switch
@@ -54,8 +58,11 @@ public sealed partial class World
     /// <summary>Gebäude, die ein Mast an dieser Stelle versorgt oder anzapft.</summary>
     public IEnumerable<Entity> InPoleReach(int x, int y) =>
         _miners.Concat<Entity>(_plants).Where(e => Pole.DistanceTo(x, y, e.X, e.Y, e.Size) <= PoleRules.Reach);
-    /// <summary>Masten, mit denen sich einer an dieser Stelle verbindet.</summary>
-    public IEnumerable<Pole> PolesNear(int x, int y) => _poles.Where(p => Apart(p, x, y) <= PoleRules.Link);
+    /// <summary>Masten, mit denen sich einer an dieser Stelle verbinden kann, der nächste zuerst.</summary>
+    public IEnumerable<Pole> PolesNear(int x, int y) => _poles.Where(p => Apart(p, x, y) <= PoleRules.Link).OrderBy(p => Apart(p, x, y));
+    /// <summary>Der nächste Mast, der ein Gebäude dieser Größe an dieser Stelle versorgen würde.</summary>
+    public Pole? PoleFor(int x, int y, int size) =>
+        _poles.Where(p => Pole.DistanceTo(p.X, p.Y, x, y, size) <= PoleRules.Reach).MinBy(p => Pole.DistanceTo(p.X, p.Y, x, y, size));
     static double Apart(Pole p, int x, int y) => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2));
 
     /// <summary>Welche Masten gehören zusammen, und wer hängt an welchem?</summary>

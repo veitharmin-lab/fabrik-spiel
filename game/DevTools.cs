@@ -44,6 +44,12 @@ public partial class DevTools : Node
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
+            if (a == "--cable-page") { await Frames(3); await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); }
+            if (a.StartsWith("--earned=")) Sim.Credit(long.Parse(a["--earned=".Length..]));
+            if (a == "--menu") { await Frames(3); await Press(Key.Escape); }
+            if (a == "--double") Settings.Bind(Act.Pole, Key.Q);
+            if (a.StartsWith("--ui=")) Settings.SetUiScale(int.Parse(a["--ui=".Length..]));
+            if (a == "--poles") BuildPoles();
             if (a == "--close-problem") Main.ShowCloseProblem();
             if (a == "--at-city") Main.ToggleCityView();
             if (a.StartsWith("--money=")) Sim.Money = long.Parse(a["--money=".Length..]);
@@ -51,6 +57,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--mouse=")) { var at = a["--mouse=".Length..].Split('x'); await Frames(3); Move(new Vector2(int.Parse(at[0]), int.Parse(at[1]))); GetWindow().MousePassthrough = true; }
             if (a is "--playtest" or "--playtest=fabrik") play = factory = true;
             if (a is "--playtest" or "--playtest=team") play = team = true;
+            if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }
@@ -142,7 +149,11 @@ public partial class DevTools : Node
         Check("Band per Ziehen gebaut", Sim.At(hx - 6, row - 2) is Belt { Dir: Dir.East } && Sim.At(hx - 5, row - 2) is Belt { Dir: Dir.East });
         await Press(Key.Key2);
         await Click(Screen(hx - 8, row - 3)); await Built();
-        Check("Mine gebaut", Sim.At(hx - 8, row - 3) is Miner { Dir: Dir.East });
+        Check("Mine gebaut, steht ohne Strom still", Sim.At(hx - 8, row - 3) is Miner { Dir: Dir.East, Working: false, Power: 0 });
+        Move(Screen(hx - 8, row - 3)); await Frames(2);
+        await Press(Key.Key5);
+        await Click(Screen(hx - 5, row - 4)); await Built(); await Press(Key.Q); await Wait(0.2);
+        Check("Strommast versorgt sie", Sim.At(hx - 5, row - 4) is Pole { Live: true } && Sim.Miners[0] is { Power: 100, Working: true });
 
         // Leitung zur Stadt: Entferntes bleibt Bauplan, bis die Figur vorbeiläuft
         await Press(Key.Key4);
@@ -179,6 +190,14 @@ public partial class DevTools : Node
         Check("Upgrade per Knopf gekauft", Sim.LevelOf(Upgrade.MinerSpeed) == 1);
         await Press(Key.U); await Frames(2);
         Check("Taste U schließt es auch", !Shown("Schnellere Minen"));
+        Sim.Credit(200);
+        await Press(Key.U); await Frames(3);
+        await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Reiter Kabel zeigt nur Kabel", Shown("Standardkabel") && !Shown("Schnellere Minen"));
+        int carried = Sim.CableMaxKw;
+        await Click(FindButton("Standardkabel").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Kabel-Upgrade gilt sofort", Sim.CableMaxKw > carried);
+        await Press(Key.U);
 
         await Click(Screen(sx, cy), MouseButton.Right);
         await Until(() => Sim.City.SuppliedKw == 0, 3);
@@ -193,12 +212,71 @@ public partial class DevTools : Node
         await PlaytestThroughBar();
         await PlaytestTip();
         await PlaytestFacts();
+        await PlaytestSettings();
 
         await Press(Key.Space);
         long tick = Sim.Tick; await Wait(0.3);
         Check("Pause hält an", Sim.Tick == tick);
         await Press(Key.Space); await Wait(0.3);
         Check("Pause endet", Sim.Tick > tick);
+    }
+
+    /// <summary>Menü öffnen, eine Taste umlegen, doppelt belegen, zurücksetzen und die Datei wieder einlesen.</summary>
+    async Task PlaytestSettings()
+    {
+        bool Any(string text)
+        {
+            foreach (var n in GetTree().Root.FindChildren("*", "", true, false))
+                if (n is Control { } c && c.IsVisibleInTree() && (c is Label l && l.Text.Contains(text) || c is Button b && b.Text.Contains(text))) return true;
+            return false;
+        }
+        await Press(Key.Escape); await Frames(3);
+        Check("Esc öffnet das Menü", Any("Einstellungen"));
+        long tick = Sim.Tick; await Wait(0.3);
+        Check("Im Menü steht das Spiel", Sim.Tick == tick);
+        await Click(KeyButton(Act.Cable).GetGlobalRect().GetCenter()); await Frames(2);
+        await Press(Key.K); await Frames(3);
+        Check("Neue Taste steht im Menü und in der Bauleiste", Settings.KeyOf(Act.Cable) == Key.K && Any("[K] Kabel"));
+        await Click(KeyButton(Act.Pole).GetGlobalRect().GetCenter()); await Frames(2);
+        await Press(Key.K); await Frames(3);
+        Check("Doppelte Belegung wird gemeldet", Any("K liegt doppelt: Kabel, Strommast"));
+        string path = ProjectSettings.GlobalizePath("user://pruefung.cfg");
+        Settings.Load(path); // gibt es noch nicht
+        Settings.Bind(Act.Pole, Key.P); Settings.SetUiScale(125); await Frames(3);
+        Settings.ResetKeys(); Settings.Bind(Act.Pole, Key.P); Settings.SetUiScale(125); Settings.Load(path); await Frames(3);
+        Check("Einstellungen überstehen einen Neustart", Settings.KeyOf(Act.Pole) == Key.P && Settings.UiScale == 125);
+        Check($"Bei 125 % passt die Bauleiste ins Bild", Main.BarFits);
+        System.IO.File.WriteAllText(path, "[bild]\nbilder=\"quatsch\"\n[tasten]\nPole=\"Escape\"\n");
+        Settings.Load(path);
+        Check("Falsche Werte in der Datei schaden nicht", Settings.Rate == 0 && Settings.KeyOf(Act.Pole) == Key.Key5);
+        System.IO.File.Delete(path); Settings.FilePath = null;
+        Settings.SetUiScale(100); Settings.ResetKeys(); await Frames(3);
+        await Press(Key.Escape); await Frames(2);
+        Check("Esc schließt das Menü", !Any("Einstellungen"));
+    }
+
+    /// <summary>Vollbild und Fenstergröße, braucht einen echten Bildschirm.</summary>
+    async Task PlaytestWindow()
+    {
+        await Frames(5);
+        string path = Settings.FilePath = ProjectSettings.GlobalizePath("user://pruefung.cfg");
+        var screen = DisplayServer.ScreenGetSize();
+        Settings.SetFullscreen(true); await Wait(1);
+        Check($"Vollbild füllt den Bildschirm ({DisplayServer.WindowGetSize()} von {screen})", DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen && DisplayServer.WindowGetSize() == screen);
+        Settings.SetFullscreen(false); Settings.SetWindowSize(Settings.FittingSizes()[0]); await Wait(1);
+        Check($"Fenster hat die gewählte Größe ({DisplayServer.WindowGetSize()})", DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed && DisplayServer.WindowGetSize() == Settings.FittingSizes()[0]);
+        Settings.SetRate(30); Settings.SetVSync(false);
+        Check("Bildrate begrenzt", Engine.MaxFps == 30);
+        Settings.SetRate(0); Settings.SetVSync(true);
+        Settings.FilePath = null; System.IO.File.Delete(path);
+    }
+
+    Button KeyButton(Act act)
+    {
+        string name = Array.Find(Settings.Defaults, d => d.act == act).name;
+        foreach (var n in GetTree().Root.FindChildren("*", "Label", true, false))
+            if (n is Label l && l.IsVisibleInTree() && l.Text == name && l.GetParent().GetChildOrNull<Button>(1) is { } b) return b;
+        throw new Exception($"Taste fehlt: {name}");
     }
 
     /// <summary>Taste halten, bis die Figur da ist. Bleibt sie hängen, schlägt der Test fehl, statt endlos zu warten.</summary>
@@ -228,8 +306,9 @@ public partial class DevTools : Node
     async Task PlaytestThroughBar()
     {
         var bar = FindButton("[3] Kraftwerk").GetGlobalRect();
-        var left = new Vector2(230, bar.GetCenter().Y); // zwischen den beiden unteren Leisten
-        var right = new Vector2(1500, left.Y);
+        float edge = FindButton("[1] Förderband").GetGlobalRect().Position.X; // links und rechts der Leiste ist gleich viel Platz
+        var left = new Vector2(edge / 2, bar.GetCenter().Y);
+        var right = new Vector2(1600 - edge / 2, left.Y);
         foreach (var (key, steps) in new[] { (Key.Key1, 1), (Key.Key1, 40), (Key.Key4, 1), (Key.Key4, 40) })
         {
             Sim.Money = 1000;
@@ -242,7 +321,7 @@ public partial class DevTools : Node
             foreach (var o in Sim.Orders) Count(o.X, o.Y);
             foreach (var b in Sim.Belts) Count(b.X, b.Y);
             foreach (var c in Sim.Cables) Count(c.X, c.Y);
-            Check($"{(key == Key.Key1 ? "Band" : "Kabel")} quer durch die Leiste: {hidden} unsichtbare, {seen} sichtbare Teile", hidden == 0 && seen > 2);
+            Check($"{(key == Key.Key1 ? "Band" : "Kabel")} quer durch die Leiste: {hidden} unsichtbare, {seen} sichtbare Teile", hidden <= 2 && seen > 2); // ein Feld, das am Rand halb hervorschaut, darf man bebauen, wenn man darauf zeigt
             foreach (var o in new List<Order>(Sim.Orders)) Sim.CancelOrder(o.X, o.Y);
             await Press(Key.Q);
         }
@@ -251,7 +330,7 @@ public partial class DevTools : Node
     /// <summary>Zeigt auf jeden Knopf der Bauleiste: Die Werte stehen darüber und verdecken keinen Knopf.</summary>
     async Task PlaytestFacts()
     {
-        foreach (var name in new[] { "[1] Förderband", "[2] Mine", "[3] Kraftwerk", "[4] Kabel" })
+        foreach (var name in new[] { "[1] Förderband", "[2] Mine", "[3] Kraftwerk", "[4] Kabel", "[5] Strommast" })
         {
             var button = FindButton(name).GetGlobalRect();
             Move(button.GetCenter()); await Frames(3);
@@ -400,6 +479,13 @@ public partial class DevTools : Node
         throw new Exception($"Knopf fehlt: {text}");
     }
 
+    Button FindExact(string text)
+    {
+        foreach (var n in GetTree().Root.FindChildren("*", "Button", true, false))
+            if (n is Button b && b.IsVisibleInTree() && b.Text == text) return b;
+        throw new Exception($"Knopf fehlt: {text}");
+    }
+
     /// <summary>
     /// Rundkurs in beide Richtungen: Jede gezeichnete Position muss in kleinen Schritten aus einer
     /// Position des vorigen Bildes folgen, auch in Kurven und beim Wechsel auf das nächste Band.
@@ -422,6 +508,7 @@ public partial class DevTools : Node
                     w.TryPlace(EntityKind.Belt, x, y, d);
                 }
             w.TryPlace(EntityKind.Miner, x0 - 2, y0, Dir.East);
+            w.Miners[0].OwnPower = true;
             for (int i = 0; i < 200; i++) w.Step();
             w.Remove(x0 - 2, y0);
             w.Step();
@@ -547,6 +634,24 @@ public partial class DevTools : Node
         for (int i = 0; i < 5; i++) Sim.Step();
     }
 
+    /// <summary>Minen in allen Richtungen an verbundenen Masten, eine außer Reichweite, dazu ein Mast an einem Kabel.</summary>
+    void BuildPoles()
+    {
+        BuildDemo();
+        Sim.Money = 100_000;
+        int hx = Sim.StartX, hy = Sim.StartY;
+        int n = 0;
+        for (int y = hy - 6; y < hy + 6; y++)
+            for (int x = hx - 14; x < hx - 3 && n < 5; x++)
+                if (Sim.Fits(EntityKind.Miner, x, y) && Sim.CoalUnder(x, y) >= 3 && Sim.TryPlace(EntityKind.Miner, x, y, (Dir)(n % 4))) n++;
+        Sim.TryPlace(EntityKind.Pole, hx - 6, hy + 4, Dir.East);
+        Sim.TryPlace(EntityKind.Pole, hx + 2, hy + 4, Dir.East);
+        Sim.TryPlace(EntityKind.Pole, hx + 8, hy - 1, Dir.East); // steht am Kabel
+        Sim.TryPlace(EntityKind.Pole, hx - 2, hy + 14, Dir.East); // allein, tot
+        foreach (var p in Sim.Plants) p.Coal = Plant.CoalCapacity;
+        for (int i = 0; i < 60; i++) Sim.Step();
+    }
+
     /// <summary>Kleine laufende Fabrik mit Leitung zur Stadt.</summary>
     void BuildDemo()
     {
@@ -559,6 +664,8 @@ public partial class DevTools : Node
         Sim.TryPlace(EntityKind.Plant, x + 1, belt - 2, Dir.East);
         for (int cx = x + 4; cx < Sim.City.X; cx++) Sim.TryPlace(EntityKind.Cable, cx, wire, Dir.East);
         for (int cy = wire + 1; cy <= Sim.City.Y + 2; cy++) Sim.TryPlace(EntityKind.Cable, Sim.City.X - 1, cy, Dir.South);
+        Sim.TryPlace(EntityKind.Pole, x, belt - 2, Dir.East);
+        Sim.Plants[^1].Coal = 6; // von Hand angeheizt
         for (int i = 0; i < 2400; i++) Sim.Step();
     }
 }

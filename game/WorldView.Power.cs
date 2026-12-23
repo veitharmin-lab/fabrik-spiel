@@ -19,25 +19,16 @@ public partial class WorldView
     {
         float old = _alpha; _alpha = alpha;
         var o = new Vector2(x * TileW, y * TileH);
-        int strength = c?.State switch
-        {
-            null or CableState.Dead => Dead,
-            CableState.Idle => Idle,
-            CableState.Strained => Strained,
-            _ => 2,
-        };
         Pic(Atlas.CableFootShadow, o);
         Pic(Atlas.CableFoot, o);
-        var shake = strength == Strained && !Main.Paused ? new Vector2(Mathf.Sin(_time * 47 + x * 3), Mathf.Cos(_time * 53 + y * 5)) * 1.3f : Vector2.Zero;
+        var shake = c?.State == CableState.Strained && !Main.Paused ? new Vector2(Mathf.Sin(_time * 47 + x * 3), Mathf.Cos(_time * 53 + y * 5)) * 1.3f : Vector2.Zero;
         int links = 0;
         for (int d = 0; d < 4; d++)
         {
             if (!Sim.Links(x, y, (Dir)d)) continue;
             links++;
             int flow = c?.FlowTo((Dir)d) ?? 0;
-            int s = strength <= Idle ? strength : flow == 0 ? Idle
-                : strength == Strained && Math.Abs(flow) >= Sim.CableMaxKw - PowerRules.HouseKw ? Strained
-                : 2 + Math.Clamp((int)(Math.Abs(flow) * 3L / Math.Max(1, Sim.CableMaxKw)), 0, 2);
+            int s = StrengthOf(c, flow);
             Pic(Atlas.CableShadow[s][d], o);
             // Alle Kabel nutzen dieselbe Bildnummer, dann läuft das Muster nahtlos über die Felder
             Pic(Atlas.Cable[s][d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], s == Strained ? o + shake : o);
@@ -54,6 +45,16 @@ public partial class WorldView
         }
         _alpha = old;
     }
+
+    /// <summary>Aussehen eines Kabelarms mit diesem Strom.</summary>
+    int StrengthOf(Cable? c, int flow) => c?.State switch
+    {
+        null or CableState.Dead => Dead,
+        CableState.Idle => Idle,
+        _ when flow == 0 => Idle,
+        CableState.Strained when Math.Abs(flow) >= Sim.CableMaxKw - PowerRules.HouseKw => Strained,
+        _ => 2 + Math.Clamp((int)(Math.Abs(flow) * 3L / Math.Max(1, Sim.CableMaxKw)), 0, 2),
+    };
 
     int _cableFrame;
     void StepCables() => _cableFrame = (int)((Sim.Tick + Main.Alpha) / World.TicksPerSecond * 10 % 8);

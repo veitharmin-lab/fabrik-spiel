@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>Alles, was eine Taste haben kann. Die Namen stehen in der Einstellungsdatei, Umbenennen vergisst die Belegung.</summary>
+public enum Act { Up, Left, Down, Right, Belt, Miner, Plant, Cable, Pole, Demolish, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save }
+
+/// <summary>
+/// Bild und Tastenbelegung. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
+/// Esc ist fest: Es schließt Fenster und öffnet das Menü, sonst käme man nach einem Vertun nicht mehr heraus.
+/// </summary>
+public static class Settings
+{
+    public static readonly (Act act, string name, Key key)[] Defaults =
+    {
+        (Act.Up, "Nach oben", Key.W), (Act.Left, "Nach links", Key.A), (Act.Down, "Nach unten", Key.S), (Act.Right, "Nach rechts", Key.D),
+        (Act.Rotate, "Drehen", Key.R), (Act.PutAway, "Weglegen", Key.Q), (Act.Helpers, "Bots schicken", Key.F), (Act.City, "Zur Stadt schauen", Key.M),
+        (Act.Pause, "Pause", Key.Space),
+        (Act.Belt, "Förderband", Key.Key1), (Act.Miner, "Mine", Key.Key2), (Act.Plant, "Kraftwerk", Key.Key3), (Act.Cable, "Kabel", Key.Key4), (Act.Pole, "Strommast", Key.Key5),
+        (Act.Demolish, "Abriss", Key.X), (Act.Upgrades, "Upgrades", Key.U), (Act.Save, "Speichern", Key.F5),
+    };
+    public static readonly Vector2I[] Sizes = { new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1440), new(3840, 2160) };
+    /// <summary>0 = so viele, wie der Bildschirm zeigt, -1 = ohne Grenze.</summary>
+    public static readonly int[] Rates = { 0, 30, 60, 120, 144, 240, -1 };
+    public static readonly int[] Scales = { 80, 100, 125 };
+
+    public static bool Fullscreen { get; private set; }
+    public static bool VSync { get; private set; } = true;
+    public static int Rate { get; private set; }
+    public static int UiScale { get; private set; } = 100;
+    /// <summary>Fenstergröße, null = nie geändert.</summary>
+    public static Vector2I? WindowSize { get; private set; }
+
+    static readonly Dictionary<Act, Key> Keys = new();
+    static readonly Dictionary<Act, string> Labels = new();
+    /// <summary>Zählt bei jeder Änderung hoch, daran erkennt die Oberfläche, dass Texte neu müssen.</summary>
+    public static int Version { get; private set; }
+    /// <summary>Ohne Pfad wird nichts gelesen und geschrieben, so laufen Prüfungen immer mit den Grundeinstellungen.</summary>
+    internal static string? FilePath;
+
+    static Settings() => ResetKeys();
+
+    public static Key KeyOf(Act a) => Keys[a];
+    /// <summary>Beschriftung der Taste auf der eigenen Tastatur.</summary>
+    public static string Label(Act a) => Labels[a];
+    public static bool Held(Act a) => Input.IsPhysicalKeyPressed(Keys[a]);
+
+    /// <summary>Liegt eine Taste doppelt, zählt die Aktion, die in der Liste zuerst kommt.</summary>
+    public static Act? ActOf(Key k)
+    {
+        foreach (var (act, _, _) in Defaults) if (Keys[act] == k) return act;
+        return null;
+    }
+
+    public static bool IsDouble(Act a)
+    {
+        foreach (var (other, key) in Keys) if (other != a && key == Keys[a]) return true;
+        return false;
+    }
+
+    public static void Bind(Act a, Key k) { Set(a, k); Changed(); }
+    static void Set(Act a, Key k) { Keys[a] = k; Labels[a] = LabelOf(k); }
+    public static void ResetKeys()
+    {
+        foreach (var (act, _, key) in Defaults) Set(act, key);
+        Changed();
+    }
+
+    public static void SetFullscreen(bool on) { Fullscreen = on; Changed(); ApplyWindow(); }
+    public static void SetWindowSize(Vector2I size) { WindowSize = size; Changed(); ApplyWindow(); }
+    public static void SetVSync(bool on) { VSync = on; Changed(); ApplyRate(); }
+    public static void SetRate(int rate) { Rate = rate; Changed(); ApplyRate(); }
+    public static void SetUiScale(int percent) { UiScale = percent; Changed(); }
+
+    static void Changed() { Version++; Write(); }
+
+    // ---- Anwenden ----
+
+    public static Rect2I Room => DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
+
+    /// <summary>Größen, die auf diesen Bildschirm passen.</summary>
+    public static List<Vector2I> FittingSizes()
+    {
+        var all = new List<Vector2I>();
+        foreach (var s in Sizes) if (s.X <= Room.Size.X && s.Y <= Room.Size.Y) all.Add(s);
+        if (all.Count == 0) all.Add(Sizes[0]);
+        return all;
+    }
+
+    public static void ApplyAll() { ApplyRate(); if (Fullscreen || WindowSize != null) ApplyWindow(); }
+
+    static void ApplyWindow()
+    {
+        if (FilePath == null) return;
+        var mode = Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
+        if (DisplayServer.WindowGetMode() != mode) DisplayServer.WindowSetMode(mode);
+        if (Fullscreen || WindowSize is not { } size) return;
+        var fitting = FittingSizes();
+        if (!fitting.Contains(size)) size = fitting[^1]; // zuletzt an einem größeren Bildschirm gespielt
+        DisplayServer.WindowSetSize(size);
+        DisplayServer.WindowSetPosition(Room.Position + ((Room.Size - size) / 2).Max(new Vector2I(0, 32))); // Titelzeile bleibt greifbar
+    }
+
+    static void ApplyRate()
+    {
+        DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        // VSync greift nicht auf jedem System, ohne Grenze liefe die Grafikkarte dauerhaft auf Volllast
+        float hz = DisplayServer.ScreenGetRefreshRate();
+        Engine.MaxFps = Rate switch { 0 => hz > 0 ? Mathf.CeilToInt(hz) : 144, < 0 => 0, _ => Rate };
+    }
+
+    // ---- Datei ----
+
+    public static void Load(string path)
+    {
+        FilePath = null; // beim Einlesen nicht gleich wieder schreiben
+        var file = new ConfigFile();
+        if (file.Load(path) == Error.Ok) // fehlt sie oder ist sie kaputt, gelten die Grundeinstellungen
+        {
+            // Jeder Wert einzeln geprüft, damit ein falscher nicht alles verstellt
+            int Number(string key, int[] allowed, int otherwise) =>
+                file.GetValue("bild", key, otherwise) is { VariantType: Variant.Type.Int } v && Array.IndexOf(allowed, v.AsInt32()) >= 0 ? v.AsInt32() : otherwise;
+            Fullscreen = file.GetValue("bild", "vollbild", false).AsBool();
+            VSync = file.GetValue("bild", "vsync", true).AsBool();
+            Rate = Number("bilder", Rates, 0);
+            UiScale = Number("oberflaeche", Scales, 100);
+            WindowSize = file.GetValue("bild", "fenster", Vector2I.Zero) is { VariantType: Variant.Type.Vector2I } w && Array.IndexOf(Sizes, w.AsVector2I()) >= 0 ? w.AsVector2I() : null;
+            foreach (var (act, _, key) in Defaults)
+                Set(act, Enum.TryParse(file.GetValue("tasten", act.ToString(), "").AsString(), out Key k) && k is not (Key.None or Key.Escape) ? k : key);
+        }
+        FilePath = path;
+        Version++;
+    }
+
+    static void Write()
+    {
+        if (FilePath == null) return;
+        var file = new ConfigFile();
+        file.SetValue("bild", "vollbild", Fullscreen);
+        file.SetValue("bild", "vsync", VSync);
+        file.SetValue("bild", "bilder", Rate);
+        file.SetValue("bild", "oberflaeche", UiScale);
+        if (WindowSize is { } size) file.SetValue("bild", "fenster", size);
+        foreach (var (act, key) in Keys) file.SetValue("tasten", act.ToString(), key.ToString());
+        if (file.Save(FilePath) is not Error.Ok and var err) GD.PushWarning($"Einstellungen nicht gespeichert: {err}");
+    }
+
+    static string LabelOf(Key physical)
+    {
+        var k = physical;
+        // Gespeichert ist der Platz auf der Tastatur. Auf einer deutschen steht dort, wo die englische Y hat, ein Z.
+        if (DisplayServer.GetName() != "headless" && DisplayServer.KeyboardGetLabelFromPhysical(physical) is not Key.None and var printed) k = printed;
+        return k switch
+        {
+            Key.Space => "Leertaste",
+            Key.Shift => "Umschalt",
+            Key.Ctrl => "Strg",
+            Key.Enter => "Eingabe",
+            Key.KpEnter => "Num Eingabe",
+            Key.Backspace => "Rücktaste",
+            Key.Tab => "Tab",
+            Key.Capslock => "Feststell",
+            Key.Up => "Pfeil hoch",
+            Key.Down => "Pfeil runter",
+            Key.Left => "Pfeil links",
+            Key.Right => "Pfeil rechts",
+            Key.Delete => "Entf",
+            Key.Insert => "Einfg",
+            Key.Home => "Pos1",
+            Key.End => "Ende",
+            Key.Pageup => "Bild hoch",
+            Key.Pagedown => "Bild runter",
+            _ => OS.GetKeycodeString(k) is { Length: > 0 } name ? name.Replace("Kp ", "Num ") : $"Taste {(long)k}",
+        };
+    }
+}

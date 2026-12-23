@@ -8,6 +8,13 @@ Starten
 
 Die Dateien im Ordner gehören zusammen, die Fabrik.exe läuft nicht allein.
 
+Einstellungen
+Esc oder der Knopf oben rechts öffnet das Menü mit Bild und Tastenbelegung.
+
+Strommasten
+Minen brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk
+steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand ins Kraftwerk schaufeln.
+
 Spielstand
 Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
 %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand.json

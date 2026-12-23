@@ -62,6 +62,15 @@ jobs:
           $p = Start-Process $exe -ArgumentList "--log-file $pwd\bild.log -- --demo --shot=$pwd\bild.png" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); 'Zeit abgelaufen' }
           Get-Content bild.log -Encoding utf8
+      - name: Vollbild und Fenstergröße
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem spiel -Recurse -Filter Fabrik.exe).FullName
+          $p = Start-Process $exe -ArgumentList "--log-file $pwd\fenster.log -- --windowtest" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); 'Zeit abgelaufen' }
+          Get-Content fenster.log -Encoding utf8
       - uses: actions/upload-artifact@v4
         if: always()
         with:

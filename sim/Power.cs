@@ -102,6 +102,7 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
         else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
         int before = AvailableKw; bool saved = Saving;
         Saving = Coal == 0 && Fire < FactoryKw * PowerRules.KeepTicks;
+        Hungry |= Saving; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
         AvailableKw = !lit ? 0 : Math.Min(Fire, w.PlantMaxKw * Steam / FullSteam);
         return AvailableKw != before || Saving != saved;
     }
@@ -391,6 +392,7 @@ public sealed partial class World
         int supplied = Supply(City.DemandKw, seen, out bool bottleneck);
         int free = 0;
         foreach (var p in _plants) if (p.ReachesCity && p.Stocked) free += p.AvailableKw - p.LoadKw;
+        SpareKw = free;
         City.ReserveKw = Math.Max(0, Math.Min(most - City.DemandKw, free));
         if (supplied % PowerRules.HouseKw is > 0 and var rest) supplied = Supply(supplied - rest, seen, out _);
         // Bremst ein Kabel, wird die Menge, die durchpasst, noch einmal gerecht auf alle verteilt

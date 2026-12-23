@@ -64,6 +64,10 @@ public static class Atlas
     public static readonly Sprite CableJoint = All["kabel_klemme"], CableJointShadow = All["kabel_klemme_schatten"];
     public static readonly Sprite CablePlug = All["kabel_stecker"], CablePlugShadow = All["kabel_stecker_schatten"];
 
+    public static readonly Sprite Pole = All["strommast"], PoleShadow = All["strommast_schatten"], RoofInsulator = All["dachisolator"];
+    /// <summary>In der Hand trägt man die Spitze des Masts.</summary>
+    static readonly Sprite CargoPole = new(new Rect2(Pole.Source.Position + new Vector2(11, 0), new Vector2(14, 17)), new Vector2(9, 2) * Scale);
+
     public static readonly Sprite CityGround = All["stadt_boden"], CityGroundDone = All["stadt_boden_fertig"];
     public static readonly Sprite CityDone = All["stadt_fertig"], CityDoneShadow = All["stadt_fertig_schatten"];
     /// <summary>[Haustyp][Stockwerk, das entsteht - 1][Baustufe]</summary>
@@ -86,7 +90,7 @@ public static class Atlas
     public static readonly Sprite[][] Helper = Many(3, l => Frames($"gehilfe_{l + 1}", 4));
     public static readonly Sprite HelperShadow = All["gehilfe_schatten"];
     static readonly Sprite CargoBelt = All["last_band"], CargoCable = All["last_kabel"], CargoMine = All["last_mine"], CargoPlant = All["last_kraftwerk"];
-    public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, _ => CargoPlant };
+    public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, EntityKind.Pole => CargoPole, _ => CargoPlant };
 
     public static readonly Sprite[] Ore = Frames("kohlefeld", 8), OreShadow = Many(8, i => All[$"kohlefeld_{i}_schatten"]);
     public static readonly Sprite[] Grass = Frames("gras", 6), Stone = Frames("stein", 3), StoneShadow = Many(3, i => All[$"stein_{i}_schatten"]);

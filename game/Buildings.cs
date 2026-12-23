@@ -28,9 +28,10 @@ public partial class WorldView
     void DrawMiner(Vector2 o, Dir dir, Miner? m)
     {
         // Das Rad dreht nur, solange gefördert wird, und bleibt sonst stehen, wo es war
-        int frame = m == null ? 0 : (int)(SmoothProgress(m, m.CoalCells * Sim.MinerSpeedPercent) * 12) % 6;
+        int frame = m == null ? 0 : (int)(SmoothProgress(m, Sim.MinerStep(m)) * 12) % 6;
         Pic(Atlas.Mine[(int)dir][frame], o);
         if (m == null) return;
+        if (OnPole(m)) Pic(Atlas.RoofInsulator, o + MineRoof[(int)dir]);
 
         var (from, to) = dir switch
         {
@@ -41,7 +42,7 @@ public partial class WorldView
         };
         // Wartende Kohle staut sich sichtbar auf der Rutsche, frische rutscht nach
         float end = 1 - 0.24f * m.Output;
-        float t = (SmoothProgress(m, m.CoalCells * Sim.MinerSpeedPercent) - 0.6f) / 0.4f;
+        float t = (SmoothProgress(m, Sim.MinerStep(m)) - 0.6f) / 0.4f;
         if (t > 0 && end > 0) DrawItem(o + from.Lerp(to, Mathf.Min(t, end)));
         for (int i = m.Output - 1; i >= 0; i--) DrawItem(o + from.Lerp(to, 1 - 0.24f * i));
     }

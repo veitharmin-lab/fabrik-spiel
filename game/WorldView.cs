@@ -42,7 +42,14 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.City => 6, EntityKind.Cable => 0, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.City => 6, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
+    /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
+    static Rect2 BoxOf(EntityKind k, int x, int y)
+    {
+        float h = HeightOf(k), side = k == EntityKind.Pole ? 14 : 0;
+        int size = World.SizeOf(k);
+        return new Rect2(x * TileW + side, y * TileH - h, size * TileW - 2 * side, size * TileH + h);
+    }
 
     /// <summary>Gebäude unter dem Mauszeiger, auch wenn man auf Dach oder Vorderseite zeigt.</summary>
     public Entity? Pick(Vector2 p)
@@ -50,10 +57,7 @@ public partial class WorldView : Node2D
         var c = ToCell(p);
         for (int dy = 2; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is { } e && e.Kind != EntityKind.Belt)
-            {
-                float h = HeightOf(e.Kind);
-                if (new Rect2(e.X * TileW, e.Y * TileH - h, e.Size * TileW, e.Size * TileH + h).HasPoint(p)) return e;
-            }
+                if (BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e;
         return Sim.Top(c.X, c.Y);
     }
 
@@ -93,12 +97,14 @@ public partial class WorldView : Node2D
         for (int y = y0; y <= y1; y++) // Kabel zuerst, sie laufen unter Bändern durch
             for (int x = x0; x <= x1; x++)
                 if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
+                else if (Sim.At(x, y) is Pole) DrawPoleArms(x, y);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 switch (Sim.At(x, y))
                 {
                     case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir); break;
                     case null when TreeAt(x, y) is >= 0 and var tree: _standing.Add(new(y + 0.7f, null, tree, TreeFoot(x, y))); break;
+                    case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
                     case { } e when x == e.X && y == e.Y + e.Size - 1: _standing.Add(new(y + 1, e, -1, default)); break;
                 }
@@ -113,6 +119,7 @@ public partial class WorldView : Node2D
         DrawOrders();
         foreach (var s in _standing) DrawShadow(s);
         DrawBuildingsAndPlayer();
+        DrawPoleWires();
         DrawOrderMarks();
         DrawHelpers();
         DrawSight();
@@ -137,6 +144,7 @@ public partial class WorldView : Node2D
         {
             case EntityKind.Miner: Pic(Atlas.MineShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
+            case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
             case EntityKind.City: DrawCityShadows(Sim.City); break;
         }
     }
@@ -256,6 +264,7 @@ public partial class WorldView : Node2D
             case EntityKind.Miner: DrawMiner(o, dir, m as Miner); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
+            case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
             case EntityKind.City: DrawCity(Sim.City); break;
         }
     }
@@ -270,6 +279,7 @@ public partial class WorldView : Node2D
             bool fits = Sim.FitsPlan(kind, c.X, c.Y);
             long missing = Sim.MissingFor(kind, c.X, c.Y);
             DrawReach(true);
+            DrawPolePlan(kind, c.X, c.Y, Main.BuildDir);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
             var r = new Rect2(c.X * TileW, c.Y * TileH, size * TileW, size * TileH);
             var col = fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
@@ -281,7 +291,7 @@ public partial class WorldView : Node2D
         else if (Main.Tool == Tool.Demolish)
         {
             if (Pick(Main.MouseWorld) is { } e && World.CanRemove(e))
-                DrawRect(new Rect2(e.X * TileW, e.Y * TileH - HeightOf(e.Kind), e.Size * TileW, e.Size * TileH + HeightOf(e.Kind)), new Color(1, 0.2f, 0.15f, 0.35f));
+                DrawRect(BoxOf(e.Kind, e.X, e.Y), new Color(1, 0.2f, 0.15f, 0.35f));
         }
         else
         {

@@ -87,6 +87,18 @@ static class PoleTests
             for (int t = 0; t < 20 * 600; t++) { w.Step(); if (w.Miners[0].Power < 100) stopped++; }
             Check("Bei Strommangel laufen die Minen weiter", stopped == 0 && w.City.SuppliedKw > 0, $"{stopped} Ticks ohne Strom, Stadt {w.City.SuppliedKw}");
         }
+        {   // Eine einzige Mine: weniger Licht, aber ruhig
+            var w = new World(64, 40, 7) { Money = 1000 };
+            int x = w.StartX - 5, y = w.StartY - 1;
+            w.TryPlace(EntityKind.Miner, x - 2, y - 1, Dir.East); w.TryPlace(EntityKind.Belt, x, y, Dir.East);
+            w.TryPlace(EntityKind.Plant, x + 1, y - 2, Dir.East); w.TryPlace(EntityKind.Pole, x, y - 2, Dir.East);
+            for (int cx = x + 4; cx < w.City.X; cx++) w.TryPlace(EntityKind.Cable, cx, y - 1, Dir.East);
+            for (int cy = y; cy <= w.City.Y + 2; cy++) w.TryPlace(EntityKind.Cable, w.City.X - 1, cy, Dir.East);
+            w.Plants[0].Coal = 6; Steps(w, 20 * 240);
+            int dark = 0, changes = 0, last = w.City.SuppliedKw;
+            for (int t = 0; t < 20 * 120; t++) { w.Step(); if (w.City.SuppliedKw == 0) dark++; if (w.City.SuppliedKw != last) changes++; last = w.City.SuppliedKw; }
+            Check("Eine einzige Mine hält die Stadt ruhig hell", dark == 0 && changes <= 4, $"{dark} Ticks dunkel, {changes} Wechsel, Stadt {last} von {w.City.DemandKw}, Dampf {w.Plants[0].Steam}, {w.Miners[0].CoalCells} Felder");
+        }
         {   // Zufällige Fabriken: nichts geht verloren, nichts kommt dazu, niemand bekommt zu viel
             var rng = new Random(3); int wrong = 0, served = 0;
             for (int n = 0; n < 150; n++)

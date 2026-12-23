@@ -162,7 +162,8 @@ public sealed partial class World
     public int BeltSpeed => 12 + 3 * LevelOf(Upgrade.BeltSpeed); // Einheiten pro Tick
     public const int PlantBaseKw = 10_000;
     public int PlantMaxKw => PlantBaseKw + 2_500 * LevelOf(Upgrade.PlantPower);
-    public int CableMaxKw => 20_000 + 10_000 * LevelOf(Upgrade.CableCapacity);
+    public int CableMaxKw => CableMaxKwAt(LevelOf(Upgrade.CableCapacity));
+    public int CableMaxKwAt(int level) => 20_000 + 10_000 * level;
 
     /// <summary>
     /// Reicht das Geld für ein Upgrade oder einen Gehilfen? Solange kein Kraftwerk steht, bleibt der Preis für
