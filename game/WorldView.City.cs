@@ -28,12 +28,13 @@ public sealed class CityPart
     public static IEnumerable<CityPart> Of(World w, City c)
     {
         var l = c.Layout;
-        for (int i = 0; i < l.Lots.Count; i++) yield return House(c, i);
+        var look = CityLook.Of(w.BiomeId);
+        for (int i = 0; i < l.Lots.Count; i++) yield return House(c, i, look);
         foreach (var s in l.Sockets)
             yield return Single(c, "umspann_" + LandStyle.Letter(s.Dir), s.X, s.Y, 0.9f, s.Dir);
         foreach (var d in l.Decor)
         {
-            string name = d.Kind switch { "baum" => $"stadtbaum_{LandStyle.Hash(c.X + d.X, c.Y + d.Y) % 3}", "hecke" => "hecke_quer", var k => k };
+            string name = look.Decor(d.Kind, LandStyle.Hash(c.X + d.X, c.Y + d.Y));
             var part = Single(c, name, d.X, d.Y, 0.6f);
             if (Atlas.Find(name + "_licht") is { } light) part.Light = [light];
             yield return part;
@@ -42,7 +43,7 @@ public sealed class CityPart
             for (int x = 0; x < l.Width; x++)
                 if (l.Ground[y * l.Width + x] == CityGround.Street && CityGrounds.StreetShape(w, c, c.X + x, c.Y + y) == 5 && LandStyle.Hash(c.X + x + 7, c.Y + y) is var r && r % 8 == 0)
                 {
-                    var car = Single(c, $"auto_{(r >> 4) % 4}", x, y, 0.5f);
+                    var car = Single(c, look.Cars[(r >> 4) % look.Cars.Length], x, y, 0.5f);
                     car.Dy = (r >> 8) % 2 == 0 ? 0.2f : -0.12f;
                     yield return car;
                 }
@@ -53,22 +54,23 @@ public sealed class CityPart
         City = c, X = c.X + x, Y = c.Y + y, Front = c.Y + y + front, Socket = socket, Body = [Atlas.Named(name)], Shadow = [Atlas.Find(name + "_schatten")],
     };
 
-    static CityPart House(City c, int lot)
+    static CityPart House(City c, int lot, CityLook look)
     {
         var l = c.Layout.Lots[lot];
         bool house = l.Kind == "haus";
-        string kind = Atlas.Find(l.Kind + "_0_1") != null ? l.Kind : l.Kind + (l.W > l.H ? "_quer" : "_hoch");
-        int variants = 1;
-        while (Atlas.Find($"{kind}_{variants}_1") != null) variants++;
-        int v = l.Variant % variants;
+        string kind = look.HasBuilding(l.Kind) ? l.Kind : l.Kind + (l.W > l.H ? "_quer" : "_hoch");
+        var pictures = look.Building(kind);
+        string pic = pictures[l.Variant % pictures.Length];
+        // Gewöhnliche Häuser haben ein Gerüst je Variante, alle anderen eins je Bauart
+        string scaffold = Atlas.Find($"geruest_{kind}_1_0") != null ? kind : pic[(pic.LastIndexOf('_') + 1)..];
         string empty = house ? "grundstueck" : $"bauplatz_{l.W}x{l.H}";
-        string[] names = [empty, .. Enumerable.Range(1, City.MaxFloors).Select(f => $"{kind}_{v}_{f}")];
+        string[] names = [empty, .. Enumerable.Range(1, City.MaxFloors).Select(f => $"{pic}_{f}")];
         return new CityPart
         {
             City = c, Lot = lot, X = c.X + l.X, Y = c.Y + l.Y, W = l.W, H = l.H, Front = c.Y + l.Y + (house ? 0.85f : l.H - 0.1f),
             Body = names.Select(Atlas.Named).ToArray(), Shadow = names.Select(n => Atlas.Find(n + "_schatten")).ToArray(), OneLight = house,
-            Light = Enumerable.Range(1, City.MaxFloors).Select(f => Atlas.Named(house ? $"haus_{v}_{f}_licht" : $"{kind}_{v}_licht_{f}")).ToArray(),
-            Scaffold = Enumerable.Range(1, City.MaxFloors).Select(f => Enumerable.Range(0, 4).Select(s => Atlas.Named($"geruest_{(house ? v.ToString() : kind)}_{f}_{s}")).ToArray()).ToArray(),
+            Light = Enumerable.Range(1, City.MaxFloors).Select(f => Atlas.Named(house ? $"{pic}_{f}_licht" : $"{pic}_licht_{f}")).ToArray(),
+            Scaffold = Enumerable.Range(1, City.MaxFloors).Select(f => Enumerable.Range(0, 4).Select(s => Atlas.Named($"geruest_{scaffold}_{f}_{s}")).ToArray()).ToArray(),
         };
     }
 }
@@ -99,7 +101,7 @@ public static class CityGrounds
     }
 
     /// <summary>Fester Boden auf diesem Feld als Anfang des Bildnamens, null = das Gelände bleibt sichtbar.</summary>
-    static string? Paving(City c, int x, int y)
+    static string? Paving(CityLook look, City c, int x, int y)
     {
         var l = c.Layout;
         if (!l.Occupies(x, y)) return null;
@@ -111,28 +113,28 @@ public static class CityGrounds
             case CityGround.Garden: return null;
         }
         foreach (var s in l.Sockets) if (s.X == x - l.X && s.Y == y - l.Y) return "hof";
-        return l.Type switch { "kleinstadt" => "platz", "industriestadt" or "rechenstadt" => "hof", _ => null };
+        return look.UnderLots(l.Type);
     }
 
     public static void Draw(CanvasItem on, World w, City c, int x, int y, Vector2 o)
     {
         void Pic(string name) { if (Atlas.Find(name) is { } s) Atlas.Draw(on, s, o, Colors.White); }
+        var look = CityLook.Of(w.BiomeId);
         if (c.Layout.GroundAt(x, y) == CityGround.Garden)
         {
-            string garden = $"garten_{LandStyle.Hash(x, y) % 6}";
+            string garden = $"{look.Ground("garten")}_{LandStyle.Hash(x, y) % 6}";
             Pic(garden + "_schatten"); Pic(garden);
             return;
         }
-        if (Paving(c, x, y) is not { } paving) return;
-        if (paving == "strasse") { Pic($"strasse_{StreetShape(w, c, x, y)}"); return; }
-        Pic($"{paving}_{LandStyle.Hash(x, y) % 3}");
-        foreach (var d in Sides) if (Paving(c, x + d.Dx(), y + d.Dy()) == null) Pic("bordstein_" + LandStyle.Letter(d));
+        if (Paving(look, c, x, y) is not { } paving) return;
+        if (paving == "strasse") { Pic($"{look.Ground("strasse")}_{StreetShape(w, c, x, y)}"); return; }
+        Pic($"{look.Ground(paving)}_{LandStyle.Hash(x, y) % 3}");
+        foreach (var d in Sides) if (Paving(look, c, x + d.Dx(), y + d.Dy()) == null) Pic($"{look.Ground("bordstein")}_{LandStyle.Letter(d)}");
     }
 }
 
 public partial class WorldView
 {
-    static readonly Color Unlit = new(0.72f, 0.76f, 0.86f);
     CityPart[][] _cityParts = [];
 
     void StandCities(int x0, int y0, int x1, int y1)
@@ -162,7 +164,7 @@ public partial class WorldView
         var o = p.Origin;
         int stage = StageOf(p), lit = p.Lot >= 0 ? p.City.LitFloors(p.Lot) : 0;
         bool house = p.Lot >= 0 && stage > 0;
-        Pic(p.Body[stage], o, house && lit == 0 ? Unlit : Colors.White);
+        Pic(p.Body[stage], o, house && lit == 0 ? CityLook.Of(Sim.BiomeId).Unlit : Colors.White);
         if (p.Socket is { } side && Sim.Wired(p.X, p.Y, side)) Pic(Atlas.Lead[(int)side], o);
         if (p.Lot < 0) { if (p.Light.Length > 0 && p.City.SuppliedKw > 0 && _daylight.Pool.A > 0) Pic(p.Light[0], o, _daylight.Bright); return; }
         if (p.OneLight) { if (lit > 0) DrawLight(p.Light[stage - 1], stage - lit, o); }
