@@ -69,8 +69,12 @@ public partial class WorldView : Node2D
         AddChild(new Ground(Sim, _style));
         _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
+        AddChild(_daylight);
     }
 
+    readonly Daylight _daylight = new();
+    /// <summary>Feste Uhrzeit für Bilder.</summary>
+    internal float? TimeOfDay;
     LandStyle _style = null!;
     GroundChunk?[,] _chunks = null!;
 
@@ -99,6 +103,8 @@ public partial class WorldView : Node2D
     public override void _Process(double delta)
     {
         ShowGround();
+        _daylight.Show(TimeOfDay ?? (Sim.DayTick + Main.Alpha) / World.DayTicks);
+        _texts.Modulate = _daylight.Bright;
         _time += (float)delta;
         // Strecke aufsummieren statt aus dem Tick berechnen, sonst springen die Rillen beim Tempo-Upgrade
         double now = Sim.Tick + Main.Alpha;

@@ -60,6 +60,7 @@ public static class Atlas
     public static readonly Sprite[][] Mill = PerDir(d => Frames($"kohlemuehle_{d}", 6)), MillStock = PerDir(d => Many(3, i => All[$"kohlemuehle_{d}_vorrat_{i + 1}"]));
     public static readonly Sprite[] MillShadow = PerDir(d => All[$"kohlemuehle_{d}_schatten"]);
     public static readonly Sprite Dust = All["kohlenstaub_3"], DustShadow = All["kohlenstaub_3_schatten"];
+    public static readonly Sprite LightPool = All["lichtschein_klein"];
     public static readonly Sprite[] Smoke = Frames("rauch", 6);
     public static readonly Sprite[] Lead = PerDir(d => All[$"anschluss_{d}"]);
 

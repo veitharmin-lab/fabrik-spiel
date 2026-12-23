@@ -53,6 +53,11 @@ public sealed partial class World
     public readonly int StartX, StartY;
     public readonly City City;
     public long Tick { get; private set; }
+    /// <summary>Ein Tag dauert 20 Minuten, davon rund 6 Minuten Nacht. Das Spiel beginnt kurz nach Sonnenaufgang.</summary>
+    public const int DayTicks = 20 * 60 * TicksPerSecond;
+    const int FirstMorning = DayTicks / 20;
+    /// <summary>Ticks seit dem letzten Sonnenaufgang.</summary>
+    public int DayTick => (int)((Tick + FirstMorning) % DayTicks);
     public long Money { get; internal set; } = 120;
     /// <summary>Alles, was je eingenommen wurde.</summary>
     public long Earned { get; private set; }

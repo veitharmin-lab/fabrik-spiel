@@ -1,0 +1,17 @@
+{
+ "tag_minuten": 20,
+ "_verlauf": "Anteil am Tag (0 = Sonnenaufgang), Farbe zum Multiplizieren, Stärke der Lichtscheine. Dazwischen gleichmäßig mischen, nach 1 geht es bei 0 weiter",
+ "verlauf": [
+  [0.00, [0.80, 0.76, 0.84], 0.5],
+  [0.04, [1.00, 0.95, 0.88], 0.0],
+  [0.10, [1.00, 1.00, 1.00], 0.0],
+  [0.58, [1.00, 1.00, 1.00], 0.0],
+  [0.66, [1.00, 0.86, 0.72], 0.3],
+  [0.72, [0.76, 0.67, 0.78], 0.8],
+  [0.77, [0.56, 0.62, 0.82], 1.0],
+  [0.95, [0.56, 0.62, 0.82], 1.0]
+ ],
+ "licht": "ffe0a8",
+ "schein": "f0b868",
+ "schein_staerke": 0.30
+}

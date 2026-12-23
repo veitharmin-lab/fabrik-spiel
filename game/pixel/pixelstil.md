@@ -13,6 +13,9 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 | `pixel.gdshader` | Scharfe, gleich große Pixel bei jeder Zoomstufe |
 | `boden.gdshader` | Boden mit Wiese, Erde und Kohlegrund ohne Kachelraster |
 | `gelaende.md`, `gelaende/` | Biome, Wasser, Felsen, Wald, Brücken, Wege und Strommast, mit eigener Anleitung |
+| `kraftwerk2-kohlemuehle.md` | Kohlemühle, Kraftwerk 2 und Kohlenstaub, eigene Anleitung |
+| `staedte.md`, `stadt/` | Fünf Stadttypen mit Boden, Straßen und Anschlüssen |
+| `tag-und-nacht.md` | Farbstimmung für Abend und Nacht |
 | `beispiel_probe.gd` | Zeichnet die Vorschau, zeigt Reihenfolge und Aufrufe |
 | `quelle/` | Code, der alle Bilder erzeugt. Änderungen dort machen, nicht im Bild malen |
 
@@ -125,4 +128,4 @@ Im Stilbild hingen die Kabel an Masten. Im Spiel liegen sie Feld für Feld am Bo
 
 ## Bilder neu erzeugen
 
-In `quelle/`: `npm i three esbuild`, Ordner `out` anlegen, dann `bash kit.sh`. Braucht Node, Playwright mit Chrome und Python mit Pillow und NumPy. Dauert etwa 30 Sekunden. Formen stehen in `kit.js`, Farben in `styles.js` (Block C), Licht und Umriss in `comp.glsl.js`.
+In `quelle/`: `npm i three esbuild`, Ordner `out` anlegen, dann `bash kit.sh`. Braucht Node, Playwright mit Chrome und Python mit Pillow und NumPy. Dauert etwa 30 Sekunden. Formen stehen in `kit.js`, `kit2.js` und `kit3.js`, Farben in `styles.js` (Block C), Licht und Umriss in `comp.glsl.js`.

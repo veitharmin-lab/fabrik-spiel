@@ -80,7 +80,7 @@ public partial class WorldView
         if (p.Coal > 0) Pic(Atlas.Plant2Coal[d][Level(p.Coal)], o);
         if (p.Dust > 0) Pic(Atlas.Plant2Dust[d][Level(p.Dust)], o);
         float load = (float)p.LoadKw / Sim.MaxKwOf(p);
-        if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o);
+        if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
         if (load > 0)
         {
             var (a, b) = dir switch
@@ -106,7 +106,7 @@ public partial class WorldView
         if (p.Coal > 0) Pic(Atlas.PlantStock[d][Math.Min(3, (p.Coal * 4 - 1) / Plant.CoalCapacity)], o);
         float load = (float)p.LoadKw / Sim.PlantMaxKw;
         // Glut ohne Rauch: Der Ofen ist an, aber niemand nimmt Strom ab
-        if (p.AvailableKw > 0) Pic(Atlas.PlantGlow[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o);
+        if (p.AvailableKw > 0) Pic(Atlas.PlantGlow[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
         if (load > 0)
         {
             DrawSmoke(o + dir switch { Dir.East => new Vector2(127, -80), Dir.West => new(65, -80), Dir.South => new(168, -34), _ => new(128, -4) }, load);

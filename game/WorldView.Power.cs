@@ -88,6 +88,9 @@ public partial class WorldView
         for (int lot = 0; lot < City.LotCount; lot++)
             if (city.Floors(lot) == 0 && city.BuildingProgress(lot) is >= 0 and var p) Pic(Atlas.ScaffoldShadow[HouseType(lot)][ScaffoldStage(p)], LotOrigin(city, lot));
         if (Finished(city)) Pic(Atlas.CityDoneShadow, o);
+        if (_daylight.Pool.A > 0)
+            for (int lot = 0; lot < City.LotCount; lot++)
+                if (city.LitFloors(lot) > 0) Pic(Atlas.LightPool, LotOrigin(city, lot) + new Vector2(TileW / 2, TileH), _daylight.Pool);
     }
 
     void DrawCity(City city)
@@ -132,6 +135,6 @@ public partial class WorldView
         var light = Atlas.HouseLight[type][floors - 1];
         float cut = Math.Max(0, floors - lit) * 6;
         var src = light.Source;
-        Pic(new Sprite(new Rect2(src.Position + new Vector2(0, cut), src.Size - new Vector2(0, cut)), light.Offset + new Vector2(0, cut * Atlas.Scale)), o);
+        Pic(new Sprite(new Rect2(src.Position + new Vector2(0, cut), src.Size - new Vector2(0, cut)), light.Offset + new Vector2(0, cut * Atlas.Scale)), o, _daylight.Bright);
     }
 }
