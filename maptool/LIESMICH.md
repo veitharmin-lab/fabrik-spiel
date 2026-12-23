@@ -49,6 +49,12 @@ Prüfen: `dotnet run -c Release -- staedte 100 --biom=bergland`. Einzelne Stadt 
 
 In `sim/MapGen/Biome.cs` einen Eintrag ergänzen und in `Biomes.All` hinten anhängen. Es besteht nur aus Werten (Fluss, Seen, Gebirge, Wald, Kohle, Grenzen für die Prüfung). Der Generator bleibt unverändert, solange das Biom keine neue Geländeart braucht. Farben fürs Übersichtsbild: `Looks` in `MapImage.cs`. Danach `pruefen` laufen lassen.
 
+## Mehrere Biome auf einer Karte (vorbereitet)
+
+Das Biom steht je Feld: `MapData.BiomeAt(x, y)`, gespeichert als Nummer in `BiomeCells`, die Liste dazu ist `Palette`. `MapData.Biome` ist das Biom der Startstadt. Bisher füllt der Generator alles mit einem Biom.
+
+Fürs Mischen fehlt noch: Generator und `MapCheck` rechnen mit den Werten von `Biome` für die ganze Karte, `MapImage` und die Grafik im Spiel färben die ganze Karte gleich, und der Spielstand muss `Palette` und `BiomeCells` aufnehmen. Fehlen sie in einem alten Stand, gilt überall `Biome`.
+
 ## Beim Einbau beachten
 
 - In den Spielstand gehören Seed, `Biome.Id`, Kartengröße und `MapGenerator.Version`. Das zugeteilte Biom eines Seeds ändert sich, sobald Biome dazukommen. Ändert sich der Generator, ergibt ein alter Seed eine andere Karte, deshalb besser auch das Gelände selbst speichern.

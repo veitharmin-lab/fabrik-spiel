@@ -36,7 +36,12 @@ public sealed class MapData(int width, int height, int seed, Biome biome)
 {
     public readonly int Width = width, Height = height, Seed = seed;
     public readonly Terrain[] Cells = new Terrain[width * height];
+    /// <summary>Biom der Startstadt. Was an einer bestimmten Stelle gilt, sagt BiomeAt.</summary>
     public readonly Biome Biome = biome;
+    /// <summary>Biome, die auf dieser Karte vorkommen. Eintrag 0 ist immer Biome.</summary>
+    public readonly List<Biome> Palette = [biome];
+    /// <summary>Je Feld die Nummer in Palette. Der Generator lässt bisher überall 0, gemischt wird noch nicht.</summary>
+    public readonly byte[] BiomeCells = new byte[width * height];
     /// <summary>Die erste Stadt ist die Startstadt, danach nach Entfernung von ihr.</summary>
     public readonly List<CitySite> Cities = new();
     public readonly List<CoalField> Coal = new();
@@ -51,6 +56,8 @@ public sealed class MapData(int width, int height, int seed, Biome biome)
         get => Cells[y * Width + x];
         set => Cells[y * Width + x] = value;
     }
+
+    public Biome BiomeAt(int x, int y) => Palette[BiomeCells[y * Width + x]];
 
     public bool InCity(int x, int y)
     {
@@ -73,6 +80,7 @@ public sealed class MapData(int width, int height, int seed, Biome biome)
         Add(Width); Add(Height); Add(Start.X); Add(Start.Y);
         foreach (var c in Cities) { Add(c.X); Add(c.Y); Add(c.Size); }
         foreach (var t in Cells) Add((int)t);
+        if (Palette.Count > 1) foreach (byte b in BiomeCells) Add(b); // Karten mit einem Biom behalten ihren alten Wert
         return h;
     }
 }
