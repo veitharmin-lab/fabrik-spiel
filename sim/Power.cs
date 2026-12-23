@@ -5,13 +5,17 @@ namespace Fabrik.Sim;
 
 public static class PowerRules
 {
-    public const int CoalEnergy = 400_000;      // ein Stück Kohle: 10 MW für 2 Sekunden
-    public const int EnergyPerDollar = 100_000; // fester Preis: ein Stück Kohle bringt als Strom 4 $
+    public const int MinesPerPlant = 3;         // so viele volle Minen braucht ein Kraftwerk, beides ohne Upgrades
+    /// <summary>Ein Stück Kohle: 10 MW für zwei Drittel einer Sekunde. Aufgerundet, damit die Minen wirklich reichen.</summary>
+    public const int CoalEnergy = (World.PlantBaseKw * (Miner.ProgressNeeded / 400) + MinesPerPlant - 1) / MinesPerPlant;
+    public const int EnergyPerDollar = 200_000; // fester Preis: 1 MW bringt 6 $ pro Minute
     public const int HouseKw = 1_000;           // ein Stockwerk
     public const int StartSteps = 3;
     public const int GrowthNeeded = 40_000;     // ein neues Stockwerk
-    /// <summary>Wachstum je Tick. Je größer die Stadt, desto schneller: erst alle 18 Sekunden, am Ende alle 5.</summary>
-    public static int GrowthPerTick(int steps) => 100 + 3 * steps;
+    /// <summary>Wachstum je Tick und Baustelle. Je größer die Stadt, desto schneller: ein Stockwerk dauert erst knapp zwei Minuten, am Ende 48 Sekunden.</summary>
+    public static int GrowthPerTick(int steps) => 17 + steps / 4;
+    public const int MaxSites = 3;              // so viele Häuser wachsen höchstens zugleich
+    public const int ReservePerSite = 4_000;    // so viel Strom in Reserve braucht jede weitere Baustelle
 }
 
 /// <summary>Warum ein Kraftwerk gerade nicht mehr liefert.</summary>
@@ -47,9 +51,16 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
     public PlantLimit LimitNow => Limit == PlantLimit.LittleCoal && Rising ? PlantLimit.Starting : Limit;
     /// <summary>So viele Ticks ist der Ofen schon aus.</summary>
     internal int Cold;
+    /// <summary>Der Ofen hat auf das nächste Stück gewartet. Reicht der Nachschub für die Last, kommt das nicht vor.</summary>
+    internal bool Hungry;
     internal bool ReachesCity;
+    /// <summary>
+    /// Nur mit gut gefülltem Bunker zählt freie Leistung als Reserve. Sonst sähe eine einzige Mine nach viel
+    /// Reserve aus, und die Stadt wüchse sofort über den Nachschub hinaus.
+    /// </summary>
+    internal bool Stocked => Coal >= CoalCapacity * 3 / 4;
     /// <summary>Genug Vorrat, dass der Druck mit dem nächsten Stück steigt.</summary>
-    internal bool Rising => Steam < FullSteam && Coal >= Steam / 2 + 4;
+    internal bool Rising => Steam < FullSteam && Coal >= Steam + 4;
     const int CoolTicks = 12 * World.TicksPerSecond;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
@@ -60,7 +71,7 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
     }
 
     /// <summary>
-    /// Schon das erste Stück Kohle bringt volle Leistung. Kommt laufend zu wenig nach, sinkt mit
+    /// Schon das erste Stück Kohle bringt volle Leistung. Muss der Ofen auf Kohle warten, sinkt mit
     /// jedem Stück der Dampfdruck, statt dass das Licht flackert: Knapper Nachschub
     /// pendelt sich bei einer kleineren Leistung ein. Der Druck steigt erst wieder, wenn sich
     /// ein Polster angesammelt hat, sonst ginge es bei jedem Stück Kohle auf und ab.
@@ -70,9 +81,11 @@ public sealed class Plant(int x, int y, Dir dir) : Entity(EntityKind.Plant, x, y
         if (Fire < w.PlantMaxKw && Coal > 0)
         {
             Coal--; Fire += PowerRules.CoalEnergy; w.CoalBurned++;
-            if (Steam > 2 * Coal + 2) Steam--;
+            if (Hungry && Steam > 2 * Coal + 1) Steam--;
             else if (Steam > 0 && Rising) Steam++;
+            Hungry = false;
         }
+        else Hungry |= Fire < w.PlantMaxKw;
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
         else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
@@ -115,22 +128,32 @@ public sealed class City : Entity
     public const int LotsPerSide = 5, LotCount = LotsPerSide * LotsPerSide, MaxFloors = 4;
     public const int MaxSteps = LotCount * MaxFloors;
 
-    readonly int[] _sequence = new int[MaxSteps]; // welches Grundstück bei welchem Schritt wächst
+    /// <summary>Ein Haus, das gerade ein Stockwerk bekommt.</summary>
+    internal sealed class Site(int lot, int growth = 0) { public readonly int Lot = lot; public int Growth = growth; }
+
+    readonly int[] _sequence = new int[MaxSteps]; // in dieser Reihenfolge kommen die Grundstücke dran
     readonly int[] _priority;                     // Reihenfolge, in der das Licht bleibt
     readonly int[] _floors = new int[LotCount];
     readonly int[] _lit = new int[LotCount];
+    readonly List<Site> _sites = new();
 
     public int Steps { get; private set; }
-    public int Growth { get; internal set; }
     public int SuppliedKw { get; internal set; }
+    /// <summary>So viel mehr könnte ankommen, höchstens so viel, wie für alle Baustellen nötig ist.</summary>
+    public int ReserveKw { get; internal set; }
     public int DemandKw => Steps * PowerRules.HouseKw;
     public bool FullyLit => SuppliedKw >= DemandKw;
     public bool Complete => Steps == MaxSteps && FullyLit;
     public const int GoalKw = MaxSteps * PowerRules.HouseKw;
-    /// <summary>Auf diesem Grundstück entsteht gerade das nächste Stockwerk, -1 wenn nichts wächst.</summary>
-    public int BuildingLot => FullyLit && Steps < MaxSteps ? _sequence[Steps] : -1;
-    /// <summary>Wie weit das Stockwerk ist, von 0 bis 1.</summary>
-    public float BuildingProgress => (float)Growth / PowerRules.GrowthNeeded;
+    public const int UsefulReserveKw = (PowerRules.MaxSites - 1) * PowerRules.ReservePerSite;
+    /// <summary>So viele Häuser wachsen gerade. Fehlt Strom, ruht der Bau.</summary>
+    public int ActiveSites => FullyLit ? _sites.Count : 0;
+    /// <summary>Wie weit das neue Stockwerk hier ist, von 0 bis 1. Negativ, wenn hier nichts wächst.</summary>
+    public float BuildingProgress(int lot)
+    {
+        if (FullyLit) foreach (var s in _sites) if (s.Lot == lot) return (float)s.Growth / PowerRules.GrowthNeeded;
+        return -1;
+    }
 
     public City(int x, int y, int seed) : base(EntityKind.City, x, y, Dir.South)
     {
@@ -160,11 +183,31 @@ public sealed class City : Entity
         return i is >= 2 and <= 4;
     }
 
+    /// <summary>Stadt mit so vielen Stockwerken, ohne Baustellen.</summary>
     internal void SetSteps(int steps)
     {
-        Steps = Math.Clamp(steps, 0, MaxSteps);
-        Array.Clear(_floors);
-        for (int i = 0; i < Steps; i++) _floors[_sequence[i]]++;
+        var floors = new int[LotCount];
+        for (int i = 0; i < Math.Clamp(steps, 0, MaxSteps); i++) floors[_sequence[i]]++;
+        Load(floors, []);
+    }
+
+    internal void Load(int[] floors, int[][] sites)
+    {
+        for (int i = 0; i < LotCount; i++) _floors[i] = Math.Clamp(floors[i], 0, MaxFloors);
+        Steps = _floors.Sum();
+        _sites.Clear();
+        foreach (var s in sites) _sites.Add(new Site(s[0], s[1]));
+    }
+    internal int[] SaveFloors() => (int[])_floors.Clone();
+    internal int[][] SaveSites() => _sites.Select(s => new[] { s.Lot, s.Growth }).ToArray();
+
+    /// <summary>Das nächste Grundstück, auf dem noch nicht gebaut wird, -1 wenn keins mehr frei ist.</summary>
+    internal int NextLot()
+    {
+        Span<int> seen = stackalloc int[LotCount];
+        foreach (int lot in _sequence)
+            if (++seen[lot] > _floors[lot] && !_sites.Exists(s => s.Lot == lot)) return lot;
+        return -1;
     }
 
     internal void UpdateLights()
@@ -173,15 +216,19 @@ public sealed class City : Entity
         foreach (int lot in _priority) left -= _lit[lot] = Math.Min(left, _floors[lot]);
     }
 
-    /// <summary>Gibt true zurück, wenn ein Stockwerk dazukam.</summary>
+    /// <summary>
+    /// Eine Baustelle läuft immer, weitere kommen mit Strom in Reserve dazu. Was angefangen ist, wird fertig, auch wenn
+    /// die Reserve inzwischen weg ist. Gibt true zurück, wenn ein Stockwerk dazukam.
+    /// </summary>
     internal bool Grow()
     {
         if (!FullyLit || Steps == MaxSteps) return false;
-        Growth += PowerRules.GrowthPerTick(Steps);
-        if (Growth < PowerRules.GrowthNeeded) return false;
-        Growth = 0;
-        SetSteps(Steps + 1);
-        return true;
+        int wanted = Math.Min(PowerRules.MaxSites, 1 + ReserveKw / PowerRules.ReservePerSite);
+        while (_sites.Count < wanted && NextLot() is >= 0 and var lot) _sites.Add(new Site(lot));
+        int perTick = PowerRules.GrowthPerTick(Steps);
+        foreach (var s in _sites) s.Growth += perTick;
+        foreach (var s in _sites) if (s.Growth >= PowerRules.GrowthNeeded) { _floors[s.Lot]++; Steps++; }
+        return _sites.RemoveAll(s => s.Growth >= PowerRules.GrowthNeeded) > 0;
     }
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
@@ -206,7 +253,7 @@ public sealed partial class World
     // Knoten: erst alle Kabel, dann alle Kraftwerke, zuletzt die Stadt
     List<Edge>[] _net = [];
     bool _gridDirty = true;
-    int _solvedDemand = -1;
+    int _solvedDemand = -1, _solvedStock = -1;
 
     /// <summary>Ist das Kabel auf dieser Seite mit einem Kabel, Kraftwerk oder der Stadt verbunden?</summary>
     public bool Links(int x, int y, Dir d)
@@ -300,7 +347,9 @@ public sealed partial class World
     void StepPower()
     {
         foreach (var p in _plants) _gridDirty |= p.Stoke(this);
-        if (_gridDirty || City.DemandKw != _solvedDemand) SolveGrid();
+        int stocked = 0;
+        foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
+        if (_gridDirty || City.DemandKw != _solvedDemand || stocked != _solvedStock) { _solvedStock = stocked; SolveGrid(); }
 
         foreach (var p in _plants) p.Fire -= p.LoadKw;
         long before = EnergySold / PowerRules.EnergyPerDollar;
@@ -317,7 +366,12 @@ public sealed partial class World
         _solvedDemand = City.DemandKw;
         int n = _cables.Count;
         var seen = new bool[_net.Length];
+        // Was käme mit mehr Bedarf noch durch die Kabel? Davon zählt nur, was gut gefüllte Kraftwerke übrig haben.
+        int most = Distribute(City.DemandKw + City.UsefulReserveKw, seen, out _);
         int supplied = Distribute(City.DemandKw, seen, out bool bottleneck);
+        int free = 0;
+        foreach (var p in _plants) if (p.ReachesCity && p.Stocked) free += p.AvailableKw - p.LoadKw;
+        City.ReserveKw = Math.Max(0, Math.Min(most - City.DemandKw, free));
         if (supplied % PowerRules.HouseKw is > 0 and var rest) supplied = Distribute(supplied - rest, seen, out _);
         // Bremst ein Kabel, wird die Menge, die durchpasst, noch einmal gerecht auf alle verteilt
         if (bottleneck) supplied = Distribute(supplied, seen, out _);

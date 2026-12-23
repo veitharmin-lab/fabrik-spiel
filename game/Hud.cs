@@ -13,6 +13,7 @@ public partial class Hud : CanvasLayer
     readonly List<(Button button, Tool tool, string text)> _tools = new();
     Button _helper = null!;
     Control _upgradePanel = null!, _upgradeOpener = null!, _root = null!;
+    Control _toolBar = null!;
     ColorRect _news = null!;
     bool _upgradesOpen;
     int _known = -1; // so viele Angebote waren beim letzten Blick ins Fenster zu sehen
@@ -79,6 +80,7 @@ public partial class Hud : CanvasLayer
         root.AddChild(_tip);
 
         var bottom = Panel(root, Control.LayoutPreset.CenterBottom);
+        _toolBar = (Control)bottom.GetParent().GetParent();
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         bottom.AddChild(row);
         foreach (var (tool, text, icon) in new[]
@@ -156,12 +158,14 @@ public partial class Hud : CanvasLayer
             + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
             + (sim.Orders.Count - removals is > 0 and var plans ? $"\nOffene Baupläne: {plans:N0}" : "")
             + (removals > 0 ? $"\nVorgemerkter Abriss: {removals:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
-        _tip.Text = Main.Tool == Tool.None ? TipFor(Main.Pointed) : PreviewTip();
+        var shown = _tools.Find(t => t.button.GetGlobalRect().HasPoint(Main.MouseScreen)); // Maus auf der Bauleiste
+        _tip.Text = shown.button != null ? Facts(shown.tool) : Main.Tool == Tool.None ? TipFor(Main.Pointed) : PreviewTip();
         _tip.Visible = _tip.Text != "";
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Main.MouseScreen + new Vector2(20, 16);
         var room = _root.Size - _tip.Size;
-        if (Main.KindOf(Main.Tool) != null) at.Y = Main.MouseScreen.Y - _tip.Size.Y - 60; // über der Bauvorschau
+        if (shown.button != null) at = new Vector2(shown.button.GlobalPosition.X, _toolBar.GlobalPosition.Y - _tip.Size.Y - 8);
+        else if (Main.KindOf(Main.Tool) != null) at.Y = Main.MouseScreen.Y - _tip.Size.Y - 60; // über der Bauvorschau
         if (at.X > room.X) at.X = Main.MouseScreen.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
         _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));
         if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
@@ -241,6 +245,16 @@ public partial class Hud : CanvasLayer
         return a == b ? $"{a} Kohle/s" : $"{a} von {b} Kohle/s";
     }
 
+    /// <summary>Werte eines Gebäudes vor dem Bauen, mit allen Upgrades. Die Verhältnisse rechnet man selbst aus.</summary>
+    string Facts(Tool tool) => tool switch
+    {
+        Tool.Belt => $"Trägt bis {Main.Sim.BeltMaxRate:0.##} Kohle/s",
+        Tool.Miner => $"Fördert {Main.Sim.MinerRate(4):0.##} Kohle/s auf 4 Kohlefeldern\nJedes fehlende Feld kostet ein Viertel",
+        Tool.Plant => $"Liefert bis {Mw(Main.Sim.PlantMaxKw)} MW\nVerbrennt dabei {Main.Sim.PlantMaxRate:0.##} Kohle/s\nBunker fasst {Plant.CoalCapacity} Kohle",
+        Tool.Cable => $"Trägt bis {Mw(Main.Sim.CableMaxKw)} MW",
+        _ => "",
+    };
+
     /// <summary>Beim Platzieren: was das Gebäude hier schaffen würde.</summary>
     string PreviewTip()
     {
@@ -271,7 +285,7 @@ public partial class Hud : CanvasLayer
         Plant p => $"{Mw(p.LoadKw)} von {Mw(Main.Sim.PlantMaxKw)} MW{Reason(p.LimitNow)}\n{Rate(Main.Sim.RateOf(p), Main.Sim.PlantMaxRate)}\nKohle {p.Coal} / {Plant.CoalCapacity}",
         Cable c => $"{Mw(c.LoadKw)} von {Mw(Main.Sim.CableMaxKw)} MW",
         City t => $"{Mw(t.SuppliedKw)} von {Mw(t.DemandKw)} MW\n" + (t.Complete ? "fertig gebaut"
-            : t.FullyLit ? $"satt, wächst bis {Mw(City.GoalKw)} MW" : "braucht mehr Strom"),
+            : t.FullyLit ? $"baut an {t.ActiveSites} {(t.ActiveSites == 1 ? "Haus" : "Häusern")}, {(t.ReserveKw >= City.UsefulReserveKw ? "viel" : t.ReserveKw >= PowerRules.ReservePerSite ? "etwas" : "kaum")} Strom in Reserve\nwächst bis {Mw(City.GoalKw)} MW" : "braucht mehr Strom, der Bau ruht"),
         _ => "",
     };
 }

@@ -73,7 +73,7 @@ Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemm
 ### Stadt (7 × 7) und Firmensitz (3 × 3)
 - `stadt_boden`, `stadt_anschluss_{Richtung}` mit `_schatten`. Reihenfolge: Boden, N, W, E, Häuser, S.
 - `haus_{0-3}_{1-4}`: Haustyp und Stockwerke, mit `_schatten`. Hat das Haus Strom, `haus_…_licht` darüber. Ohne Strom mit Farbe (0,72, 0,76, 0,86) abdunkeln. `grundstueck` ist der leere Platz.
-- `geruest_{Haustyp 0-3}_{Stockwerk 1-4}_{0-3}`: Baugerüst, Ursprung wie `haus_*`. Stockwerk ist das, das gerade entsteht, also `Floors(lot) + 1`. Baustufe = `min(3, (int)(BuildingProgress * 4))`. Nach `haus_…` und nach `haus_…_licht` zeichnen. Beim ersten Stockwerk über `grundstueck`, es zeigt Fundament und Rohbauwände. Nur dort gibt es `geruest_{Typ}_1_{Stufe}_schatten`, sonst reicht der Schatten des Hauses.
+- `geruest_{Haustyp 0-3}_{Stockwerk 1-4}_{0-3}`: Baugerüst, Ursprung wie `haus_*`. Stockwerk ist das, das gerade entsteht, also `Floors(lot) + 1`. Baustufe = `min(3, (int)(BuildingProgress(lot) * 4))`. Nach `haus_…` und nach `haus_…_licht` zeichnen. Beim ersten Stockwerk über `grundstueck`, es zeigt Fundament und Rohbauwände. Nur dort gibt es `geruest_{Typ}_1_{Stufe}_schatten`, sonst reicht der Schatten des Hauses.
 - `stadt_boden_fertig`: ersetzt `stadt_boden`, gleicher Ursprung, gepflastert bis zum Rand des Grundstücks. `stadt_fertig` mit `_schatten`: Bäume, Hecken und Laternen, ganz zuletzt nach `stadt_anschluss_S`. Beides, sobald alle Stockwerke stehen. Fehlt danach Strom, `stadt_fertig` abdunkeln wie die Häuser, der Boden bleibt.
 - `firma` mit `_schatten`. Das leere Schild sitzt oben an der Halle. Rechts vorn ist die Luke mit Tresen und Waage.
 

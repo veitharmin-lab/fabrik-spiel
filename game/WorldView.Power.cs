@@ -78,7 +78,8 @@ public partial class WorldView
         foreach (var s in Atlas.CitySocketShadow) Pic(s, o);
         for (int lot = 0; lot < City.LotCount; lot++)
             Pic(city.Floors(lot) is > 0 and var f ? Atlas.HouseShadow[HouseType(lot)][f - 1] : Atlas.LotShadow, LotOrigin(city, lot));
-        if (city.BuildingLot is >= 0 and var next && city.Floors(next) == 0) Pic(Atlas.ScaffoldShadow[HouseType(next)][ScaffoldStage(city)], LotOrigin(city, next));
+        for (int lot = 0; lot < City.LotCount; lot++)
+            if (city.Floors(lot) == 0 && city.BuildingProgress(lot) is >= 0 and var p) Pic(Atlas.ScaffoldShadow[HouseType(lot)][ScaffoldStage(p)], LotOrigin(city, lot));
         if (Finished(city)) Pic(Atlas.CityDoneShadow, o);
     }
 
@@ -96,15 +97,15 @@ public partial class WorldView
         if (Finished(city)) Pic(Atlas.CityDone, o, city.FullyLit ? Colors.White : Unlit); // Bäume, Hecken und Laternen am Rand
     }
 
-    static int ScaffoldStage(City city) => Math.Min(3, (int)(city.BuildingProgress * 4));
+    static int ScaffoldStage(float progress) => Math.Min(3, (int)(progress * 4));
 
     /// <summary>
-    /// Baugerüst am Haus, das gerade wächst: Bretter kommen von unten nach oben dazu. Kein Gerüst heißt:
+    /// Baugerüst an jedem Haus, das gerade wächst: Bretter kommen von unten nach oben dazu. Mehr Gerüste heißen: Strom in Reserve. Kein Gerüst heißt:
     /// Es fehlt Strom oder die Stadt ist fertig.
     /// </summary>
     void DrawScaffold(City city, int lot, Vector2 o)
     {
-        if (lot == city.BuildingLot) Pic(Atlas.Scaffold[HouseType(lot)][city.Floors(lot)][ScaffoldStage(city)], o);
+        if (city.BuildingProgress(lot) is >= 0 and var p) Pic(Atlas.Scaffold[HouseType(lot)][city.Floors(lot)][ScaffoldStage(p)], o);
     }
 
     void DrawHouse(City city, int lot)

@@ -76,10 +76,10 @@ if (part is not ("perf" or "balance"))
     Check("Doppelt belegen verboten", !w.TryPlace(EntityKind.Plant, mx + 1, my + 1, Dir.East) && !w.TryPlace(EntityKind.Cable, mx, my, Dir.East));
     Check("Abriss erstattet voll", w.Remove(mx + 1, my + 1) && w.Money == before);
     Check("Upgrade zu teuer", !w.TryBuy(Upgrade.PlantPower));
-    w.Money = 200;
-    Check("Upgrade wirkt", w.TryBuy(Upgrade.PlantPower) && w.PlantMaxKw == 12_500 && w.Money == 50);
+    w.Money = w.CostOf(Upgrade.PlantPower) + w.CostOf(EntityKind.Plant);
+    Check("Upgrade wirkt", w.TryBuy(Upgrade.PlantPower) && w.PlantMaxKw == 12_500 && w.Money == w.CostOf(EntityKind.Plant));
 }
-if (part == "balance") PowerTests.Balance();
+if (part == "balance") PowerTests.Balance(args.Length > 1);
 if (part is not ("logic" or "balance"))
 {   // Leistung: große Fabrik
     var w = new World(400, 200, 1) { Money = 200_000 };

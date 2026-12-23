@@ -69,3 +69,19 @@ jobs:
           path: |
             *.log
             *.png
+  # Nur was die Prüfung bestanden hat, steht danach unter "Releases" zum Herunterladen
+  veroeffentlichen:
+    needs: pruefen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - run: |
+          version=$(ls Fabrik-*-Windows.zip | sed 's/^Fabrik-//; s/-Windows.zip$//')
+          gh release create "v$version" Fabrik-*-Windows.zip $(ls *.log bild.png 2>/dev/null) --prerelease --target "$GITHUB_SHA" --title "Version $version" --notes "Windows-Programm, automatisch gebaut und auf Windows durchgespielt."

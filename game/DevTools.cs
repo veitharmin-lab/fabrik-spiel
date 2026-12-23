@@ -192,6 +192,7 @@ public partial class DevTools : Node
         await PlaytestBehindBar();
         await PlaytestThroughBar();
         await PlaytestTip();
+        await PlaytestFacts();
 
         await Press(Key.Space);
         long tick = Sim.Tick; await Wait(0.3);
@@ -244,6 +245,17 @@ public partial class DevTools : Node
             Check($"{(key == Key.Key1 ? "Band" : "Kabel")} quer durch die Leiste: {hidden} unsichtbare, {seen} sichtbare Teile", hidden == 0 && seen > 2);
             foreach (var o in new List<Order>(Sim.Orders)) Sim.CancelOrder(o.X, o.Y);
             await Press(Key.Q);
+        }
+    }
+
+    /// <summary>Zeigt auf jeden Knopf der Bauleiste: Die Werte stehen darüber und verdecken keinen Knopf.</summary>
+    async Task PlaytestFacts()
+    {
+        foreach (var name in new[] { "[1] Förderband", "[2] Mine", "[3] Kraftwerk", "[4] Kabel" })
+        {
+            var button = FindButton(name).GetGlobalRect();
+            Move(button.GetCenter()); await Frames(3);
+            Check($"Werte zu {name} beim Draufzeigen", Main.TipRect.Size.X > 0 && Main.TipRect.End.Y <= button.Position.Y);
         }
     }
 

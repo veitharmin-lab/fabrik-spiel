@@ -11,11 +11,11 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
     internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
     internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null);
-    internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0);
+    internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false);
     internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
     internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir);
 
@@ -38,12 +38,13 @@ public sealed partial class World
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
             b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray(), b.Meter.Save())).ToArray(),
         _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save())).ToArray(),
-        _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold)).ToArray(),
+        _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
-        City.Steps, City.Growth, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
+        City.Steps, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
         HelperLevel, _helpers.Select(h => new[] { h.X, h.Y }).ToArray(),
         Post is var (px, py) ? new[] { px, py } : null,
-        _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone());
+        _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone(),
+        City.SaveFloors(), City.SaveSites());
 
     internal static World FromData(SaveGame.Data d)
     {
@@ -71,10 +72,14 @@ public sealed partial class World
             miner.Meter.Load(m.Rate);
             w.Add(miner);
         }
-        foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir) { Coal = q.Coal, Fire = q.Fire, Steam = q.Steam, Cold = q.Cold });
+        foreach (var q in d.Plants) w.Add(new Plant(q.X, q.Y, q.Dir) { Coal = q.Coal, Fire = q.Fire, Steam = q.Steam, Cold = q.Cold, Hungry = q.Hungry });
         foreach (var c in d.Cables) w.Add(new Cable(c[0], c[1]));
-        w.City.SetSteps(d.CitySteps);
-        w.City.Growth = d.CityGrowth;
+        if (d.CityFloors?.Length == City.LotCount) w.City.Load(d.CityFloors, d.CitySites ?? []);
+        else // früher wuchs immer nur ein Haus
+        {
+            w.City.SetSteps(d.CitySteps);
+            if (w.City.NextLot() is >= 0 and var lot) w.City.Load(w.City.SaveFloors(), [[lot, d.CityGrowth]]);
+        }
 
         var me = w.Player;
         me.X = me.PrevX = d.Player.X; me.Y = me.PrevY = d.Player.Y;
