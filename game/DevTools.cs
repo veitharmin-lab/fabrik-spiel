@@ -36,7 +36,13 @@ public partial class DevTools : Node
             if (a.StartsWith("--plans=")) await BuildPlans(a["--plans=".Length..]);
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
-            if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
+            if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
+            if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
+            if (a == "--regiontest") { await PlaytestRegion(); play = true; }
+            if (a == "--regionplates") { await Frames(3); await RegionReady(); Main.JumpTo(0); await Frames(10); CheckPlates("Karte"); play = true; }
+            if (a == "--regionfilm") { await FilmRegion(); GetTree().Quit(); return; }
+            if (a == "--regionpace") { await PaceRegion(); play = true; }
+            if (a == "--wide") { await Frames(2); Main.JumpTo(0.4f); }
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
             if (a == "--cable-page") { await Frames(3); await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); }
@@ -59,7 +65,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--points=")) { var n = a["--points=".Length..].Split(',').Select(int.Parse).ToArray(); Sim.Points = n[0]; for (int i = 1; i < n.Length; i++) Sim.GiveProbes((Probe)(i - 1), n[i]); }
             if (a == "--research") { await Frames(3); Main.ToggleResearch(); await Frames(3); }
             if (a.StartsWith("--pick=")) { await Click(FindExactLabel(a["--pick=".Length..].Replace('_', ' ')) + new Vector2(0, -50)); Move(new Vector2(60, 880)); }
-            if (a == "--at-lab") { await Frames(2); var l = Sim.Labs[0]; Main.LookBy(WorldView.CellCenter(l.X + 1, l.Y + 1) - Main.View.PositionOf(Sim.Player)); await Frames(3); }
+            if (a == "--at-lab") { await Frames(2); foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; var l = Sim.Labs[0]; Main.LookBy(WorldView.CellCenter(l.X + 1, l.Y + 1) - Main.View.PositionOf(Sim.Player)); await Frames(3); }
             if (a == "--lab-open") { await Click(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); Move(new Vector2(60, 880)); }
             if (a == "--lab-hover") { GetWindow().MousePassthrough = true; await Frames(3); Move(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); }
             if (a == "--double") Settings.Bind(Act.Slot5, Key.Q);
@@ -318,9 +324,9 @@ public partial class DevTools : Node
                 }
             Main.LookBy(WorldView.CellCenter(bx, by) - Main.View.PositionOf(Sim.Player)); await Frames(3);
             await Measure($"{Sim.BiomeId}, {name}, normal");
-            for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
-            await Measure($"{Sim.BiomeId}, {name}, ganz herausgezoomt");
-            for (int i = 0; i < 6; i++) Mouse(new Vector2(800, 400), MouseButton.WheelUp, true);
+            Main.JumpTo(0.4f);
+            await Measure($"{Sim.BiomeId}, {name}, ganze Fabrikansicht");
+            Main.JumpTo(0.7f);
             Main.LookBy(Main.View.PositionOf(Sim.Player) - WorldView.CellCenter(bx, by));
         }
     }

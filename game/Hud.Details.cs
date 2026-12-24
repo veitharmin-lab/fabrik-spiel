@@ -46,7 +46,7 @@ public partial class Hud
         _ => null,
     };
 
-    static string? Problem(City c) => c.Limit switch
+    internal static string? Problem(City c) => c.Limit switch
     {
         _ when c.Connected && !c.FullyLit => $"es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}",
         CityLimit.NoCable => "noch kein Kabel",
