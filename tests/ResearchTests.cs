@@ -312,6 +312,16 @@ static class ResearchTests
         foreach (var p in node["Plants"]!.AsArray()) p!.AsObject().Remove("FeedsLabs");
         var back = SaveGame.Read(node.ToJsonString());
         check("Spielstand von vor der Forschung lädt", !back.LabsFree && back.Labs.Count == 0 && back.Points == 0 && back.Cities.All(c => c.SmokeRadius == c.Type.CleanAirRadius), "");
+        {   // Echter Spielstand aus Version 0.9: Bauplan gespeichert, Bauaufträge offen, übriger Strom verkauft, noch keine Forschung
+            using var file = new StreamReader(typeof(ResearchTests).Assembly.GetManifestResourceStream("0.9.json")!);
+            var w = SaveGame.Read(file.ReadToEnd());
+            long money = w.Money, earned = w.Earned;
+            check("Spielstand aus 0.9 lädt", w.Blueprints.Count == 1 && w.Orders.Count > 0 && w.SurplusIncome > 0 && w.Labs.Count == 0 && ResearchTree.All.All(t => !w.Knows(t.Tech)), $"{money} $, {w.Orders.Count} Aufträge");
+            for (int i = 0; i < 20 * 600; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+            check("und das Labor ist darin frei", w.LabsFree && w.Earned > earned && w.Cities.Where(c => c.Connected && c.FullyLit).All(c => w.ProbesOf(ResearchTree.ProbeOf(c.Type)) > 0) && w.Cities.Any(c => c.Connected && c.FullyLit), $"{w.Earned - earned} $ verdient");
+            var again = SaveGame.Read(SaveGame.Write(w));
+            check("Neu gespeichert bleibt er gleich", again.Checksum() == w.Checksum(), "");
+        }
     }
 
     /// <summary>Wild gebaute Netze aus Kraftwerken, Masten, Kabeln und Laboren. Die Bilanz muss in jedem Tick stimmen.</summary>

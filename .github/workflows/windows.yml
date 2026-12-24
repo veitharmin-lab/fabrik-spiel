@@ -28,6 +28,8 @@ jobs:
           unzip -q -j Godot_v4.8-stable_mono_export_templates.tpz templates/version.txt 'templates/windows_*_x86_64*.exe' -d $vorlagen
       - name: Regeln testen
         run: dotnet run --project tests -c Release -- logic
+      - name: Forschung prüfen
+        run: dotnet run --project tests -c Release -- research
       - name: Windows-Programm bauen
         run: tools/windows-bauen.sh
       - uses: actions/upload-artifact@v4
@@ -35,7 +37,7 @@ jobs:
   pruefen:
     needs: bauen
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with: { name: windows }
