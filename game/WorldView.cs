@@ -153,6 +153,12 @@ public partial class WorldView : Node2D
                     case City: break; // steht als viele einzelne Teile da
                     case { } e when x == e.X && y == e.Y + e.Size - 1: _standing.Add(new(y + 1, e, -1, default)); break;
                 }
+        foreach (var t in Sim.Turbines) // Turm und Schatten ragen weit ins Bild, auch wenn der Fuß noch draußen steht
+        {
+            int foot = t.Y + t.Size - 1;
+            bool near = t.X >= x0 - 9 && t.X <= x1 && foot >= y0 && foot <= y1 + 7, seen = t.X >= x0 && foot <= y1;
+            if (near && !seen) _standing.Add(new(foot + 1, t, -1, default));
+        }
         StandCities(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)

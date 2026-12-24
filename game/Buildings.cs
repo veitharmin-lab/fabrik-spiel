@@ -54,11 +54,13 @@ public partial class WorldView
             Dir.South => (new Vector2(32, 35), new Vector2(32, 90)),
             _ => (new Vector2(32, 24), new Vector2(32, -14)),
         };
-        waiting = Math.Min(waiting, 4); // mehr passt nicht darauf
-        float end = 1 - 0.24f * waiting;
+        int most = type is ItemType.Generator or ItemType.Blade ? 3 : 4; // mehr passt nicht darauf
+        float gap = 0.96f / most;
+        waiting = Math.Min(waiting, most);
+        float end = 1 - gap * waiting;
         float t = (progress - 0.6f) / 0.4f;
         if (t > 0 && end > 0) DrawItem(type, o + from.Lerp(to, Mathf.Min(t, end)));
-        for (int i = waiting - 1; i >= 0; i--) DrawItem(type, o + from.Lerp(to, 1 - 0.24f * i));
+        for (int i = waiting - 1; i >= 0; i--) DrawItem(type, o + from.Lerp(to, 1 - gap * i));
     }
 
     // ---- Kohlemühle: hinten der Trog, in der Mitte die Trommel, vorn dieselbe Rutsche wie bei der Mine ----
@@ -95,10 +97,14 @@ public partial class WorldView
         }
         // Bewegung heißt: Es arbeitet. Steht es, bleibt alles, wo es war
         float ticks = m == null ? 0 : (m.Done + step) * m.Recipe.StepTicks;
-        if (art.Run[d].Length > 0) Pic(art.Run[d][(int)(ticks / 4) % art.Run[d].Length], o);
+        if (art.Run[d].Length > 0) Pic(art.Run[d][(int)(ticks / (kind == EntityKind.RotorWorks ? 5 : 2)) % art.Run[d].Length], o); // Pressen langsam, Spulen schneller
+        bool behind = kind == EntityKind.BatteryWorks && dir == Dir.North; // dort liegt der Hof hinter dem Bauplatz
+        if (behind) Yard();
         if (art.Making[d].Length > 0) Pic(art.Making[d][part <= 0 ? 0 : Math.Min(art.Making[d].Length - 1, 1 + (int)(part * (art.Making[d].Length - 1)))], o);
-        if (m is { YardCount: > 0 })
+        if (!behind) Yard();
+        void Yard()
         {
+            if (m is not { YardCount: > 0 }) return;
             // Liegt Großes und Kleines da, zeigt der Hof, wovon mehr da ist
             var pics = kind == EntityKind.Hall && m.Yard[0] * 2 > m.YardCount && art.Yard2[d].Length > 0 ? art.Yard2[d] : art.Yard[d];
             if (pics.Length > 0) Pic(pics[Math.Min(m.YardCount, pics.Length) - 1], o);

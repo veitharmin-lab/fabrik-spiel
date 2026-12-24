@@ -10,6 +10,8 @@ public partial class Hud
 {
     Control _planGrid = null!;
     Label _catalogHint = null!;
+    HBoxContainer _catalogBody = null!;
+    GridContainer _catalogGrid = null!;
     readonly List<(Blueprint plan, Button card, Label gives, Label price, Button delete)> _plans = new();
     Blueprint? _asking;
     bool _plansNew;

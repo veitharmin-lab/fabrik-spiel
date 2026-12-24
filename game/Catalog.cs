@@ -44,9 +44,9 @@ public static class Catalog
         _ => new("Kohle", "keine Kohle"),
     };
 
-    /// <summary>„1,5 kg/s Eisenerz“ oder „3 Rotorblätter pro Minute“.</summary>
-    public static string Flow(ItemType t, double perSecond) => Of(t) is { Pieces: true } g ? $"{perSecond * 60:0.#} {(t == ItemType.Generator && Math.Abs(perSecond * 60 - 1) < 0.05 ? "Generator" : g.Name)} pro Minute" : $"{Units.Rate(perSecond)} {Of(t).Name}";
-    public static string Flow(ItemType t, double perSecond, double of) => Of(t) is { Pieces: true } g ? $"{Units.PerMinute(perSecond, of)} {g.Name} pro Minute" : $"{Units.Rate(perSecond, of)} {Of(t).Name}";
+    /// <summary>„1,5 kg/s Eisenerz“ oder „3 Rotorblätter/min“.</summary>
+    public static string Flow(ItemType t, double perSecond) => Of(t) is { Pieces: true } g ? $"{perSecond * 60:0.#} {(t == ItemType.Generator && Math.Abs(perSecond * 60 - 1) < 0.05 ? "Generator" : g.Name)}/min" : $"{Units.Rate(perSecond)} {Of(t).Name}";
+    public static string Flow(ItemType t, double perSecond, double of) => Of(t) is { Pieces: true } g ? $"{Units.PerMinute(perSecond, of)} {g.Name}/min" : $"{Units.Rate(perSecond, of)} {Of(t).Name}";
 
     /// <summary>Was eine Fabrik nach und nach bekommen kann, ohne was es noch gar nicht gibt. Das letzte Rezept ist immer das erste, das man bauen kann.</summary>
     public static Recipe FirstOf(EntityKind k) => WorksSpec.Of(k)!.Recipes[^1];
@@ -110,7 +110,7 @@ public static class Catalog
 
     static List<(string, string)> Factory(WorksSpec spec, Recipe r)
     {
-        var facts = new List<(string, string)> { ("liefert", r.Builds is { } big ? $"{60 / r.Seconds:0.#} {Piece(big)} pro Minute" : Flow(r.Out, World.MaxRateOf(r))) };
+        var facts = new List<(string, string)> { ("liefert", r.Builds is { } big ? $"{60 / r.Seconds:0.#} {Piece(big)}/min" : Flow(r.Out, World.MaxRateOf(r))) };
         foreach (var p in r.In) facts.Add((facts.Count == 1 ? "braucht" : "und", Flow(p.Item, p.Count / r.Seconds)));
         facts.Add(("und", Units.Power(spec.Kw)));
         return facts;

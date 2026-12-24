@@ -22,6 +22,7 @@ public partial class DevTools
         Sim.Money = 1_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
         foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind, Tech.Batteries, Tech.ElectricFurnace }) Sim.Learn(t);
         foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) Sim.GivePieces(k, 20);
+        for (int i = 0; i < PartRules.TurbinesToUnlock; i++) Sim.CountBuilt(EntityKind.Turbine);
         if (what == "alle") BuildAllWorks(); else BuildChain();
     }
 

@@ -48,6 +48,22 @@ Die Taste T öffnet den Forschungsbaum. Für jede Richtung sieht man, was als N�
 braucht man dazu Proben. Die liefern die Städte von selbst, jede Art ihre eigene Farbe, mit Vertrag doppelt so schnell.
 Drei weitere Richtungen zeigen sich mit der dritten Stadt.
 
+Windräder
+Erforschst du in der Richtung "Grün" die Windkraft, kommt im Baukatalog die Kategorie "Fabriken" dazu. Windräder kauft
+man nicht, man baut sie: Eine Mine auf Eisen (rostrot) und eine auf Kohle füllen den Schmelzofen, der macht Stahl. Stahl
+und Kupfererz (grünlich) laufen hinten in die Montagehalle, vorn auf dem Hof stehen dann fertige Windräder. Jedes davon
+kannst du einmal aufstellen, wo du willst. Reißt du es ab, hast du es wieder.
+Ein Windrad hängt an einem Kabel oder an einem anderen Windrad, so entstehen ganze Reihen. Stehen sie zu dicht,
+nehmen sie sich den Wind weg, beim Aufstellen steht dabei, wie viel. Der Wind wechselt, und manchmal ist Flaute. Dann
+springt die Kohle ein. Verträge bieten die Städte deshalb nur an, wenn dein Strom auch in der Flaute reicht.
+Nach zehn gebauten Windrädern kommen Generatorwerk und Rotorwerk dazu. Liefern beide in die Montagehalle, baut sie
+große Windräder.
+
+Batterien und Elektro-Ofen
+Das sind die nächsten Stufen derselben Richtung. Aus Lithium (hell) und Kupfererz werden Zellen, aus Zellen und Stahl
+Batterien. Sie laden sich, wenn mehr Wind weht, als gebraucht wird, und geben den Strom in der Flaute zurück. Wie voll
+eine ist, zeigt die Platte in ihrem Schlitz. Der Elektro-Ofen macht Stahl ohne Kohle, aber mit viel Strom.
+
 Übriger Strom
 Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.
 Verkauft wird erst, wenn der Bunker des Kraftwerks voll ist. Jedes neue Stadt-Level bringt dazu einmal etwas Geld.
@@ -66,7 +82,7 @@ Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgeba
 Kraftwerk 2 holt mehr Strom aus der Kohle, und aus Kohlenstaub noch mehr.
 
 Strommasten
-Minen und Mühlen brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk
+Minen, Mühlen und Fabriken brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk
 steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand ins Kraftwerk schaufeln.
 
 Spielstand

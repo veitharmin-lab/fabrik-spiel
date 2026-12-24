@@ -203,7 +203,7 @@ public partial class Hud
                 {
                     Bar(sim.RateOf(m), World.MaxRateOf(m.Recipe));
                     var made = Catalog.Of(m.Recipe.Out);
-                    Pair($"macht {made.Name}", made.Pieces ? $"{Units.PerMinute(sim.RateOf(m), World.MaxRateOf(m.Recipe))} pro Minute" : Units.Rate(sim.RateOf(m), World.MaxRateOf(m.Recipe)));
+                    Pair($"macht {made.Name}", made.Pieces ? $"{Units.PerMinute(sim.RateOf(m), World.MaxRateOf(m.Recipe))}/min" : Units.Rate(sim.RateOf(m), World.MaxRateOf(m.Recipe)));
                 }
                 Line();
                 Title("Im Lager");
