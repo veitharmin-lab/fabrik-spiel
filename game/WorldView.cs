@@ -43,7 +43,7 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
@@ -188,6 +188,7 @@ public partial class WorldView : Node2D
             case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
+            case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
             case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
         }
     }
@@ -289,6 +290,7 @@ public partial class WorldView : Node2D
             case EntityKind.Mill: DrawMill(o, dir, m as Mill); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
             case EntityKind.Plant2: DrawPlant2(o, dir, m as Plant); break;
+            case EntityKind.Lab: DrawLab(o, m as Lab); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
         }

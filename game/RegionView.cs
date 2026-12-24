@@ -302,14 +302,14 @@ public partial class RegionNetwork : Node2D
 
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
-        foreach (var e in Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Plants)) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
+        foreach (var e in Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Labs).Concat(Sim.Plants)) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
         void Wire(Entity a, Entity b, bool on) { var l = on ? live : cut; l.Add(Middle(a)); l.Add(Middle(b)); }
         Lines(cut, Dead, Wide(4, 1)); Lines(live, Flowing, Wide(4, 1));
 
         // Schatten zuerst, dann von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Plants).OrderBy(e => e.Y + e.Size).ToList();
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Labs).Concat(Sim.Plants).OrderBy(e => e.Y + e.Size).ToList();
         foreach (var e in buildings)
-            Pic(e.Kind switch { EntityKind.Miner => Atlas.MineShadow, EntityKind.Mill => Atlas.MillShadow, EntityKind.Plant2 => Atlas.Plant2Shadow, _ => Atlas.PlantShadow } is var set ? set[(int)e.Dir] : default, e.X, e.Y);
+            Pic(e.Kind switch { EntityKind.Miner => Atlas.MineShadow, EntityKind.Mill => Atlas.MillShadow, EntityKind.Plant2 => Atlas.Plant2Shadow, EntityKind.Lab => null, _ => Atlas.PlantShadow } is { } set ? set[(int)e.Dir] : Atlas.LabShadow, e.X, e.Y);
         foreach (var e in buildings)
         {
             int d = (int)e.Dir;
@@ -317,6 +317,7 @@ public partial class RegionNetwork : Node2D
             {
                 case Miner: Pic(Atlas.Mine[d][0], e.X, e.Y); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
+                case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;
                 case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant2Glow[d][1], e.X, e.Y); break;
                 case Plant p: Pic(Atlas.Plant[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.PlantGlow[d][1], e.X, e.Y); break;
             }

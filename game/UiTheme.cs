@@ -83,7 +83,7 @@ public static class UiTheme
     /// <summary>Die untersten 2 Zeilen des Rahmenbilds sind Schatten, innen bleibt der Abstand gleich.</summary>
     static StyleBoxTexture Frame() => Box("rahmen_stahl", 8, 10);
 
-    static StyleBoxTexture Key(string name)
+    internal static StyleBoxTexture Key(string name)
     {
         var box = Box(name, 5, 5);
         (box.ContentMarginLeft, box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (14, 14, 6, 10); // unten sitzt die Kante des Knopfs
@@ -117,16 +117,15 @@ public static class UiTheme
     }
 
     /// <summary>Dasselbe Bild in Grau, für Gesperrtes.</summary>
-    public static ImageTexture Gray(string name)
+    public static ImageTexture Gray(string name) => Recolored(name, c => { float l = c.Luminance * 0.72f; return new Color(l, l, l, c.A); });
+    /// <summary>Nur der Umriss, für alles, was noch weiter weg ist.</summary>
+    public static ImageTexture Black(string name) => Recolored(name, c => new Color(0.04f, 0.05f, 0.06f, c.A));
+
+    static ImageTexture Recolored(string name, System.Func<Color, Color> paint)
     {
         var img = Picture(name).GetImage();
         for (int y = 0; y < img.GetHeight(); y++)
-            for (int x = 0; x < img.GetWidth(); x++)
-            {
-                var c = img.GetPixel(x, y);
-                float l = c.Luminance * 0.72f;
-                img.SetPixel(x, y, new Color(l, l, l, c.A));
-            }
+            for (int x = 0; x < img.GetWidth(); x++) img.SetPixel(x, y, paint(img.GetPixel(x, y)));
         return ImageTexture.CreateFromImage(img);
     }
 

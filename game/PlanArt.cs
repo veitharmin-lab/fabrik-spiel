@@ -42,6 +42,7 @@ public sealed class PlanArt
                 case EntityKind.Pole: Atlas.Draw(on, Atlas.Pole, o + new Vector2(W, H) / 2, c); break;
                 case EntityKind.Miner: Atlas.Draw(on, Atlas.Mine[(int)p.Dir][0], o, c); break;
                 case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
+                case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
                 case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant[(int)p.Dir], o, c); break;
                 case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
             }

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance" oder "region".
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region" oder "research".
 // Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten" (siehe ThoroughTests.cs, Waiting.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
@@ -30,7 +30,7 @@ if (part is "zufall" or "robust" or "gross" or "warten")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
-if (part is not ("perf" or "balance" or "region"))
+if (part is not ("perf" or "balance" or "region" or "research"))
 {   // Mine -> Band -> Kraftwerk
     var w = new World(64, 40, 1) { Money = 1000 };
     var (mx, my) = FullCoal(w);
@@ -47,7 +47,7 @@ if (part is not ("perf" or "balance" or "region"))
     for (int i = 0; i < 20 * 300; i++) w.Step();
     Check("Volles Kraftwerk staut das Band und hält die Mine an", p.Coal == Plant.CoalCapacity && !w.Miners[0].Working);
 }
-if (part is not ("perf" or "balance" or "region"))
+if (part is not ("perf" or "balance" or "region" or "research"))
 {   // Stau und Ring
     var w = new World(64, 40, 1) { Money = 1000 };
     var (mx, my) = FullCoal(w);
@@ -73,7 +73,7 @@ if (part is not ("perf" or "balance" or "region"))
     Check("Abstand bleibt gewahrt", spacing);
     Check("Kein Item bewegt sich doppelt", moved);
 }
-if (part is not ("perf" or "balance" or "region"))
+if (part is not ("perf" or "balance" or "region" or "research"))
 {   // Bauen, Abreißen, Upgrades
     var w = new World(64, 40, 1);
     var (mx, my) = FullCoal(w);
@@ -89,7 +89,7 @@ if (part is not ("perf" or "balance" or "region"))
 }
 if (part == "balance") Balance.Run(args.Length > 1);
 if (part == "region") RegionBalance.Run();
-if (part is not ("logic" or "balance" or "region"))
+if (part is not ("logic" or "balance" or "region" or "research"))
 {   // Leistung: große Fabrik
     var w = new World(400, 200, 1) { Money = 200_000 };
     for (int y = 0; y < w.Height; y++) for (int x = 0; x < w.Width; x++)
@@ -104,6 +104,7 @@ if (part is not ("logic" or "balance" or "region"))
     double ms = sw.Elapsed.TotalMilliseconds / 500;
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
-if (part is not ("perf" or "balance" or "region")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); MillTests.Run(Check); ReplayTests.Run(Check); CityTests.Run(Check); HistoryTests.Run(Check); ContractTests.Run(Check); BlueprintTests.Run(Check); SurplusTests.Run(Check); }
+if (part is not ("perf" or "balance" or "region" or "research")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); MillTests.Run(Check); ReplayTests.Run(Check); CityTests.Run(Check); HistoryTests.Run(Check); ContractTests.Run(Check); BlueprintTests.Run(Check); SurplusTests.Run(Check); }
+if (part is "all" or "research") ResearchTests.Run(Check);
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
 return failed == 0 ? 0 : 1;

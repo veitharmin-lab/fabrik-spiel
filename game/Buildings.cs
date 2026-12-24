@@ -59,7 +59,7 @@ public partial class WorldView
     void DrawMill(Vector2 o, Dir dir, Mill? m)
     {
         int d = (int)dir;
-        float progress = m == null ? 0 : Mathf.Max(0, m.Progress - (m.Working ? World.MillStep(m) * (1 - Main.Alpha) : 0)) / Mill.ProgressNeeded;
+        float progress = m == null ? 0 : Mathf.Max(0, m.Progress - (m.Working ? Sim.MillStep(m) * (1 - Main.Alpha) : 0)) / Mill.ProgressNeeded;
         // Ein Stück braucht nur zwei Drittel einer Sekunde, deshalb eine Umdrehung auf zwei Stück
         int frame = m == null ? 0 : (int)((m.Turns + progress) * 3) % 6;
         Pic(Atlas.Mill[d][frame], o);
@@ -67,6 +67,16 @@ public partial class WorldView
         if (m.Input > 0) Pic(Atlas.MillStock[d][Math.Min(2, (m.Input * 3 - 1) / MillRules.Capacity)], o);
         if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(EntityKind.Mill, dir));
         DrawChute(o, dir, ItemType.Dust, m.Output, progress);
+    }
+
+    // ---- Labor: kein Ein- oder Ausgang, nur der Isolator auf dem Dach. Licht heißt, es kommt Strom an ----
+
+    void DrawLab(Vector2 o, Lab? l)
+    {
+        Pic(Atlas.Lab, o);
+        if (l == null) return;
+        if (l.Power > 0) Pic(Atlas.LabLight, o, _daylight.Bright);
+        if (OnPole(l)) Pic(Atlas.RoofInsulator, o + LabRoof);
     }
 
     // ---- Kraftwerk 2: zwei Kammern, untere Ofenreihe für Kohle, obere für Staub ----
