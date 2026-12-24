@@ -770,8 +770,8 @@ public partial class DevTools : Node
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Fenster, die Werte des Labors sind wieder da", FindLabel("Messtechnik") == null && FindLabel("Strom für alle Labore") != null);
         await Press(Key.T); await Frames(2); await Press(Key.V); await Press(Key.B); await Frames(3);
-        Check("Der Baukatalog löst es ab", FindLabel("Messtechnik") == null && FindLabel("Bauen") != null);
-        await Press(Key.Escape); await Press(Key.Escape); Main.LookBy(Main.View.PositionOf(w.Player) - WorldView.CellCenter(lab.X + 1, lab.Y + 1));
+        Check("Der Baukatalog löst es ab, auch die Werte des Labors", FindLabel("Messtechnik") == null && FindLabel("Strom für alle Labore") == null && FindLabel("Bauen") != null);
+        await Press(Key.Escape); Main.LookBy(Main.View.PositionOf(w.Player) - WorldView.CellCenter(lab.X + 1, lab.Y + 1));
         Main.Sim = old;
         await Frames(2);
     }

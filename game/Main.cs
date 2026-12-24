@@ -294,6 +294,7 @@ public partial class Main : Node2D
 
     void OnMouseButton(InputEventMouseButton mb)
     {
+        if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _hud.Covers(_mouse)) return; // Fenster und Leisten halten das Mausrad auf
         if (IsFar) { OnFarButton(mb); return; }
         Hover = WorldView.ToCell(MouseWorld);
         switch (mb.ButtonIndex)

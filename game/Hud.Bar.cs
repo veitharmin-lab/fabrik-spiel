@@ -170,7 +170,9 @@ public partial class Hud
     public void ToggleCatalog()
     {
         _catalogOpen = !_catalogOpen;
-        if (_catalogOpen) _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = false; // beide zusammen verdecken zu viel
+        if (!_catalogOpen) return;
+        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = false; // beide zusammen verdecken zu viel
+        Detail = null;
     }
 
     /// <summary>Etwas in der Leiste, das man noch nicht oder nicht mehr bauen darf, gibt es nicht. Nur Freies lässt sich ziehen.</summary>
