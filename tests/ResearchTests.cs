@@ -20,7 +20,7 @@ static class ResearchTests
     }
 
     /// <summary>Ein Labor mit Mast in der Nähe dieses Kraftwerks.</summary>
-    static Lab? AddLab(World w, Plant p, int labs = 1)
+    internal static Lab? AddLab(World w, Plant p, int labs = 1)
     {
         Lab? last = null;
         for (int r = 1; r < 12 && labs > 0; r++)
