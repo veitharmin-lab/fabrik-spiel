@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Demolish, Mark, Blueprint }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -25,7 +25,7 @@ public partial class Main : Node2D
     /// Was gerade unter dem Mauszeiger liegt. Kohle, die man abbauen könnte, geht vor, auch wenn ein
     /// hohes Gebäude davor sie halb verdeckt.
     /// </summary>
-    public Entity? Pointed => Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
+    public Entity? Pointed => IsFar ? _region!.CityAt(_mouse, MouseWorld) : Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
         ? null : _view.Pick(MouseWorld) ?? CityAround(Hover);
 
     /// <summary>Auch zwischen den Häusern zeigt man auf die Stadt.</summary>
@@ -71,18 +71,20 @@ public partial class Main : Node2D
         _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
         _view = new WorldView { Main = this };
         AddChild(_view);
-        _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(0.7f, 0.7f) };
+        if (RegionView.Fits(world)) AddChild(_region = new RegionView(this, _view));
+        _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(HomeZoom, HomeZoom) };
         AddChild(_camera);
         _hud = new Hud { Main = this };
         AddChild(_hud);
         if (!testing && !_saving) ShowSaveProblem(start.State);
     }
 
-    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte.</summary>
+    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte, mit --laden=datei.json in einem Spielstand.</summary>
     static World NewWorld()
     {
         foreach (var a in OS.GetCmdlineUserArgs())
-            if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
+            if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
+            else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
         return new(64, 40, 7);
     }
 
@@ -125,10 +127,12 @@ public partial class Main : Node2D
     ConfirmationDialog? _closing;
     internal ConfirmationDialog? Closing => _closing;
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
+    internal System.Collections.Generic.IEnumerable<Rect2> HudPanels => _hud.Panels;
     internal Entity? Detail => _hud.Detail;
     internal Rect2 TipRect => _hud.TipRect;
     internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
     internal void ToggleContracts() => _hud.ToggleContracts();
+    internal void ToggleResearch() => _hud.ToggleResearch();
     internal void ToggleCatalog() => _hud.ToggleCatalog();
     internal Rect2 SlotRect(int slot) => _hud.SlotRect(slot);
     internal bool BarFits => _hud.BarFits;
@@ -195,7 +199,7 @@ public partial class Main : Node2D
         }
         // Nur Änderungen sind Befehle, sonst käme in jedem Bild einer
         if (((double)walk.X, (double)walk.Y) != (Sim.Player.MoveX, Sim.Player.MoveY)) Sim.Do(CommandType.Walk, (int)walk.X, (int)walk.Y);
-        (int, int)? dig = _mining && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
+        (int, int)? dig = _mining && !IsFar && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
         if (dig != Sim.Player.MineTarget) Sim.Do(dig == null ? CommandType.StopMining : CommandType.Mine, Hover.X, Hover.Y);
 
         const double step = 1.0 / World.TicksPerSecond;
@@ -206,11 +210,10 @@ public partial class Main : Node2D
         }
         Alpha = (float)(_accumulator / step);
 
-        if (walk != Vector2.Zero) _look *= Mathf.Exp(-6 * (float)delta);
-        MoveCamera(Vector2.Zero);
+        StepCamera((float)delta, walk != Vector2.Zero);
 
         Hover = WorldView.ToCell(MouseWorld);
-        if (!_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut
+        if (!IsFar && !_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut
         {
             if (_building) DragBuild();
             if (_removing) RemoveAtMouse();
@@ -223,20 +226,19 @@ public partial class Main : Node2D
     {
         int next = 0;
         for (int i = 0; i < Sim.Cities.Count; i++) if (_camera.Position.DistanceTo(CenterOf(Sim.Cities[i])) < WorldView.TileW) next = i + 1;
+        if (IsFar) { var goal = CenterOf(Sim.Cities[next % Sim.Cities.Count]); FlyTo(() => goal); return; }
         _look = Vector2.Zero;
+        _flyTo = null;
         MoveCamera(next == Sim.Cities.Count ? Vector2.Zero : CenterOf(Sim.Cities[next]) - _view.PositionOf(Sim.Player));
     }
 
     static Vector2 CenterOf(City c) => new((c.X + c.Layout.Width / 2f) * WorldView.TileW, (c.Y + c.Layout.Height / 2f) * WorldView.TileH);
 
-    void MoveCamera(Vector2 by)
+    public void Select(Tool t)
     {
-        var player = _view.PositionOf(Sim.Player);
-        _camera.Position = (player + _look + by).Clamp(Vector2.Zero, new Vector2(Sim.Width * WorldView.TileW, Sim.Height * WorldView.TileH));
-        _look = _camera.Position - player;
+        Tool = Tool == t ? Tool.None : t; _building = false; _markFrom = null; if (Tool != Tool.Blueprint) Held = null;
+        if (IsFar && Tool != Tool.None) FlyHome(); // gebaut wird bei der Figur
     }
-
-    public void Select(Tool t) { Tool = Tool == t ? Tool.None : t; _building = false; _markFrom = null; if (Tool != Tool.Blueprint) Held = null; }
 
     public static EntityKind? KindOf(Tool t) => t switch
     {
@@ -247,6 +249,7 @@ public partial class Main : Node2D
         Tool.Pole => EntityKind.Pole,
         Tool.Mill => EntityKind.Mill,
         Tool.Plant2 => EntityKind.Plant2,
+        Tool.Lab => EntityKind.Lab,
         _ => null,
     };
     static Tool ToolOf(EntityKind k)
@@ -291,6 +294,7 @@ public partial class Main : Node2D
 
     void OnMouseButton(InputEventMouseButton mb)
     {
+        if (IsFar) { OnFarButton(mb); return; }
         Hover = WorldView.ToCell(MouseWorld);
         switch (mb.ButtonIndex)
         {
@@ -334,19 +338,11 @@ public partial class Main : Node2D
         _view.Popup($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle", MouseWorld);
     }
 
-    /// <summary>Grenzen der Fabrikansicht. Hinter FarZoom soll später die Regionsansicht beginnen.</summary>
-    const float FarZoom = 0.4f, NearZoom = 2.5f;
-
-    void ZoomBy(float f)
-    {
-        float z = Mathf.Clamp(_camera.Zoom.X * f, FarZoom, NearZoom);
-        _camera.Zoom = new Vector2(z, z); // zur Mitte, damit die Figur im Bild bleibt
-    }
-
-    /// <summary>Esc: erst das offene Fenster, dann das Werkzeug, dann das Menü.</summary>
+    /// <summary>Esc: erst das offene Fenster, dann aus der Region zurück zur Figur, dann das Werkzeug, dann das Menü.</summary>
     void Back()
     {
         if (_hud.CloseWindow()) return;
+        if (IsFar) { FlyHome(); return; }
         if (Tool != Tool.None) Select(Tool.None);
         else _hud.OpenMenu();
     }
@@ -365,6 +361,7 @@ public partial class Main : Node2D
             case Act.Rotate: BuildDir = BuildDir.Next(); break;
             case Act.Upgrades: _hud.ToggleUpgrades(); break;
             case Act.Contracts: _hud.ToggleContracts(); break;
+            case Act.Research: _hud.ToggleResearch(); break;
             case Act.PutAway: Select(Tool.None); break;
             case Act.Pause: Paused = !Paused; break;
         }
@@ -399,6 +396,7 @@ public partial class Main : Node2D
 
     void SendHelpers()
     {
+        if (IsFar) return;
         bool sent = Sim.Do(CommandType.SendHelpers, (int)(MouseWorld.X / WorldView.TileW * Command.Fine), (int)(MouseWorld.Y / WorldView.TileH * Command.Fine)) != 0;
         _view.Popup(sent ? (Sim.Post == null ? "folgt mir" : "hierher") : Sim.HelperLevel == 0 ? "noch kein Gehilfe" : "außer Sicht", MouseWorld);
     }

@@ -22,6 +22,11 @@ Ein Spielstand aus einer älteren Version läuft auf seiner alten Karte weiter. 
 Level und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
 Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
 
+Ganze Region ansehen
+Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt steht
+ihr Level, der Balken zeigt, wie viel von ihrem Strom ankommt. Ein Klick zeigt alle Werte, ein Doppelklick oder das
+Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut wird nur in der Nähe.
+
 Verträge
 Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. Dann gibt es oben rechts den Knopf
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
@@ -34,6 +39,14 @@ Sobald drei Städte an deinem Netz hängen, gibt es im Baukatalog die Kategorie 
 ein Klick legt es hin, auch mehrmals. Die Gehilfen bauen es auf, auch wenn du weitergehst. Rot ist, was dort
 nicht passt, das bleibt weg. Bezahlt wird jedes Teil erst, wenn es gebaut wird. Reicht das Geld nicht, warten die
 Gehilfen. Ein Rechtsklick auf noch nicht gebaute Teile nimmt den ganzen Rest zurück.
+
+Labor und Forschung
+Sobald zwei Städte an deinem Netz hängen, steht im Baukatalog unter "Forschung" das Labor. Es braucht einen Strommast
+in der Nähe und 10 MW, so viel wie ein ganzes Kraftwerk, und macht daraus Forschungspunkte. Von selbst nimmt es nur
+Strom, den die Städte übrig lassen. Ein Klick auf das Labor zeigt die Werte, dort kann man ihm auch Vorrang geben.
+Die Taste T öffnet den Forschungsbaum. Für jede Richtung sieht man, was als Nächstes kommt. Ab der zweiten Stufe
+braucht man dazu Proben. Die liefern die Städte von selbst, jede Art ihre eigene Farbe, mit Vertrag doppelt so schnell.
+Drei weitere Richtungen zeigen sich mit der dritten Stadt.
 
 Übriger Strom
 Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.

@@ -16,8 +16,8 @@ public sealed class Pole(int x, int y) : Entity(EntityKind.Pole, x, y, Dir.East)
     /// <summary>Hier kommt Strom an.</summary>
     public bool Live => Net is { Live: true };
     /// <summary>Alles, was an verbundenen Masten hängt: gebraucht und bekommen.</summary>
-    public int NetNeedKw => Net?.NeedKw ?? 0;
-    public int NetSuppliedKw => Net?.SuppliedKw ?? 0;
+    public int NetNeedKw => Net == null ? 0 : Net.NeedKw + Net.LabNeedKw;
+    public int NetSuppliedKw => Net == null ? 0 : Net.SuppliedKw + Net.LabKw;
     internal double DistanceTo(Entity e) => DistanceTo(X, Y, e.X, e.Y, e.Size);
     internal static double DistanceTo(int px, int py, int x, int y, int size) => Worker.Distance(px + 0.5, py + 0.5, x, y, size);
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
@@ -26,7 +26,7 @@ public sealed class Pole(int x, int y) : Entity(EntityKind.Pole, x, y, Dir.East)
 /// <summary>Verbundene Masten.</summary>
 internal sealed class PoleNet
 {
-    public int NeedKw, SuppliedKw;
+    public int NeedKw, SuppliedKw, LabNeedKw, LabKw;
     public bool Live;
 }
 
@@ -46,24 +46,27 @@ public sealed partial class World
     public int PlantsKw => _plants.Sum(p => p.LoadKw);
     /// <summary>Was gut gefüllte Kraftwerke mit Anschluss zur Stadt noch dauerhaft mehr liefern könnten.</summary>
     public int SpareKw { get; private set; }
+    /// <summary>So viel käme insgesamt zusammen, wenn es Fabrik und Städte brauchten. Was Labore vom Rest nehmen, steckt schon darin.</summary>
+    public int PossibleKw { get; private set; }
 
     /// <summary>Strombedarf eines Gebäudes. Wer neue Verbraucher baut, trägt sie hier ein. Bänder brauchen keinen.</summary>
     public int NeedKw(Entity e) => e switch
     {
         Miner { OwnPower: false } => MinerKw,
-        Mill => MillRules.Kw,
+        Mill => MillKw,
+        Lab => LabMode != LabMode.Off && ResearchLeft ? ResearchRules.LabKw : 0,
         _ => 0,
     };
-    public int MinerKw => PowerRules.MinerKw * MinerSpeedPercent / 100;
+    public int MinerKw => PowerRules.MinerKw * MinerSpeedPercent / 100 * Saving / 100;
 
     /// <summary>Gebäude, die ein Mast an dieser Stelle versorgt oder anzapft.</summary>
     public IEnumerable<Entity> InPoleReach(int x, int y) =>
-        Wired().Where(e => Pole.DistanceTo(x, y, e.X, e.Y, e.Size) <= PoleRules.Reach);
+        Wired().Where(e => Pole.DistanceTo(x, y, e.X, e.Y, e.Size) <= PoleReach);
     /// <summary>Masten, mit denen sich einer an dieser Stelle verbinden kann, der nächste zuerst.</summary>
-    public IEnumerable<Pole> PolesNear(int x, int y) => _poles.Where(p => Apart(p, x, y) <= PoleRules.Link).OrderBy(p => Apart(p, x, y));
+    public IEnumerable<Pole> PolesNear(int x, int y) => _poles.Where(p => Apart(p, x, y) <= PoleLink).OrderBy(p => Apart(p, x, y));
     /// <summary>Der nächste Mast, der ein Gebäude dieser Größe an dieser Stelle versorgen würde.</summary>
     public Pole? PoleFor(int x, int y, int size) =>
-        _poles.Where(p => Pole.DistanceTo(p.X, p.Y, x, y, size) <= PoleRules.Reach).MinBy(p => Pole.DistanceTo(p.X, p.Y, x, y, size));
+        _poles.Where(p => Pole.DistanceTo(p.X, p.Y, x, y, size) <= PoleReach).MinBy(p => Pole.DistanceTo(p.X, p.Y, x, y, size));
     static double Apart(Pole p, int x, int y) => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2));
 
     /// <summary>Welche Masten gehören zusammen, und wer hängt an welchem?</summary>
@@ -78,7 +81,7 @@ public sealed partial class World
         var near = new List<(double d, int a, int b)>();
         for (int a = 0; a < _poles.Count; a++)
             for (int b = a + 1; b < _poles.Count; b++)
-                if (Apart(_poles[a], _poles[b].X, _poles[b].Y) is <= PoleRules.Link and var d) near.Add((d, a, b));
+                if (Apart(_poles[a], _poles[b].X, _poles[b].Y) is var d && d <= PoleLink) near.Add((d, a, b));
         near.Sort();
         foreach (var (_, a, b) in near) if (Union(a, b)) _poleWires.Add((_poles[a], _poles[b]));
 
@@ -89,7 +92,7 @@ public sealed partial class World
             for (int i = 0; i < _poles.Count; i++)
             {
                 double d = _poles[i].DistanceTo(e);
-                if (d > PoleRules.Reach) continue;
+                if (d > PoleReach) continue;
                 if (first >= 0) Union(first, i); else first = i; // über ein gemeinsames Gebäude hängen sie auch zusammen
                 if (d < best) { best = d; e.Feeder = _poles[i]; }
             }
@@ -109,6 +112,8 @@ public sealed partial class World
             if (m.Feeder?.Net is { } net) net.NeedKw += NeedKw(m);
             FactoryNeedKw += NeedKw(m);
         }
+        LabNeedKw = 0;
+        foreach (var l in _labs) if (l.Feeder?.Net is { } net) { net.LabNeedKw += NeedKw(l); LabNeedKw += NeedKw(l); }
     }
 
     /// <summary>Reicht es nicht für alle an einem Netz, laufen dort alle gleich viel langsamer.</summary>

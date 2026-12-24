@@ -43,7 +43,7 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
@@ -68,13 +68,17 @@ public partial class WorldView : Node2D
         TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
         _style = new LandStyle(Sim);
         _cityParts = Sim.Cities.Select(c => CityPart.Of(Sim, c).ToArray()).ToArray();
-        AddChild(new Ground(Sim, _style));
+        AddChild(_land);
+        _land.AddChild(new Ground(Sim, _style));
         _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
         AddChild(_daylight);
     }
 
     readonly Daylight _daylight = new();
+    internal Daylight Daylight => _daylight;
+    internal LandStyle Style => _style;
+    readonly Node2D _land = new(); // alles am Boden
     /// <summary>Feste Uhrzeit für Bilder.</summary>
     internal float? TimeOfDay;
     LandStyle _style = null!;
@@ -97,14 +101,15 @@ public partial class WorldView : Node2D
             for (int x = x0 / GroundChunk.Size; x <= x1 / GroundChunk.Size; x++)
             {
                 if (_chunks[x, y] == null)
-                    AddChild(_chunks[x, y] = new GroundChunk { Sim = Sim, Style = _style, CellX = x * GroundChunk.Size, CellY = y * GroundChunk.Size, ZIndex = -1, Material = Material });
+                    _land.AddChild(_chunks[x, y] = new GroundChunk { Sim = Sim, Style = _style, CellX = x * GroundChunk.Size, CellY = y * GroundChunk.Size, ZIndex = -1, Material = Material });
                 _chunks[x, y]!.Refresh();
             }
     }
 
     public override void _Process(double delta)
     {
-        ShowGround();
+        _land.Visible = !Main.OnlyRegion;
+        if (_land.Visible) ShowGround();
         _daylight.Show(TimeOfDay ?? (Sim.DayTick + Main.Alpha) / World.DayTicks);
         _texts.Modulate = _daylight.Bright;
         _time += (float)delta;
@@ -125,6 +130,7 @@ public partial class WorldView : Node2D
 
         _texts.Clear();
         _standing.Clear();
+        if (Main.OnlyRegion) return;
         for (int y = y0; y <= y1; y++) // Kabel zuerst, sie laufen unter Bändern durch
             for (int x = x0; x <= x1; x++)
                 if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
@@ -182,6 +188,7 @@ public partial class WorldView : Node2D
             case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
+            case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
             case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
         }
     }
@@ -283,6 +290,7 @@ public partial class WorldView : Node2D
             case EntityKind.Mill: DrawMill(o, dir, m as Mill); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
             case EntityKind.Plant2: DrawPlant2(o, dir, m as Plant); break;
+            case EntityKind.Lab: DrawLab(o, m as Lab); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
         }

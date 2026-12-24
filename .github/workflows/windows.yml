@@ -48,8 +48,9 @@ jobs:
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0
-          foreach ($part in 'fabrik', 'team') {
-            $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- --playtest=$part" -PassThru
+          $runs = [ordered]@{ fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; region = '--karte=3,wiese --regiontest' }
+          foreach ($part in $runs.Keys) {
+            $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $($runs[$part])" -PassThru
             if (-not $p.WaitForExit(180000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
             Get-Content "$part.log" -Encoding utf8
           }

@@ -25,9 +25,9 @@ static class ThoroughTests
     {
         if (w.Money < 0) return $"Geld {w.Money}";
         long worth = 0;
-        foreach (var k in new[] { EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2 })
+        foreach (var k in new[] { EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab })
         {
-            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, _ => w.Plants.Count(p => p.Kind == k) };
+            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, _ => w.Plants.Count(p => p.Kind == k) };
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
         foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count) })
@@ -36,7 +36,11 @@ static class ThoroughTests
         long sold = w.SurplusIncome + w.Cities.Sum(c => c.Earned) + w.ContractBonus + w.LevelBonus;
         if (Math.Abs(w.Earned - sold) > w.Cities.Count + 2) return $"Eingenommen {w.Earned} $, einzeln gezählt {sold} $";
         foreach (var c in w.Cities) if (c.Level < 1 || c.Level > c.MaxLevel || c.Built != (c.Level == c.MaxLevel)) return $"{c.Name}: Level {c.Level} von {c.MaxLevel}";
-        if (settled && w.PlantsKw != w.FactoryKw + w.SuppliedKw + w.LossKw) return $"Kraftwerke liefern {w.PlantsKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Verlust {w.LossKw}";
+        if (settled && w.PlantsKw != w.FactoryKw + w.SuppliedKw + w.LabKw + w.LossKw) return $"Kraftwerke liefern {w.PlantsKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, Verlust {w.LossKw}";
+        if (w.LabKw < 0 || w.LabKw > w.LabNeedKw) return $"Labore bekommen {w.LabKw} von {w.LabNeedKw}";
+        foreach (var l in w.Labs) if (l.Power is < 0 or > 100) return $"Labor mit {l.Power} % Strom";
+        if (w.Points < 0 || Enum.GetValues<Probe>().Any(p => w.ProbesOf(p) < 0)) return $"{w.Points} Forschungspunkte";
+        foreach (var t in ResearchTree.All) if (w.Knows(t.Tech) && t.Step > 0 && !w.Knows(ResearchTree.All[(int)t.Tech - 1].Tech)) return $"{t.Name} ohne die Stufe davor";
         if (w.LossKw < 0) return $"Verlust {w.LossKw}";
         foreach (var p in w.Plants)
         {
@@ -67,7 +71,7 @@ static class ThoroughTests
     static void Wild(int count, Action<string, bool, string> check)
     {
         var errors = new ConcurrentBag<string>();
-        long commands = 0, signed = 0, saves = 0, lit = 0, copied = 0;
+        long commands = 0, signed = 0, saves = 0, lit = 0, copied = 0, studied = 0, learned = 0;
         Parallel.For(1, count + 1, seed =>
         {
             string where = $"Karte {seed}";
@@ -75,7 +79,7 @@ static class ThoroughTests
             {
                 var site = new Site(seed, Biomes.All[seed % Biomes.All.Count], (Difficulty)(seed % 3));
                 var w = site.World;
-                w.Money = seed % 4 == 0 ? 20_000 : 5_000_000; w.SecondStageSeen = w.BlueprintsFree = true; // jede vierte Karte wird knapp mit Geld
+                w.Money = seed % 4 == 0 ? 20_000 : 5_000_000; w.SecondStageSeen = w.BlueprintsFree = w.LabsFree = true; // jede vierte Karte wird knapp mit Geld
                 w.CoalMined = MillRules.CoalToUnlock;
                 long gift = w.Money - 120, lost = MillRules.CoalToUnlock;
                 var r = new Random(seed);
@@ -103,11 +107,21 @@ static class ThoroughTests
                     }
                     if (r.Next(60) == 0 && w.Do(CommandType.SignContract, r.Next(w.Cities.Count)) == 1) Interlocked.Increment(ref signed);
                     if (r.Next(2500) == 0) w.Do(CommandType.CancelContract, r.Next(w.Cities.Count));
+                    if (r.Next(300) == 0 && w.Plants.Count > 0) // Labore mit Mast an ein Kraftwerk
+                    {
+                        var p = w.Plants[r.Next(w.Plants.Count)];
+                        w.TryPlace(EntityKind.Pole, p.X + r.Next(-3, 7), p.Y + r.Next(-3, 7), Dir.East);
+                        for (int k = 0; k < 8; k++) w.TryPlace(EntityKind.Lab, p.X + r.Next(-6, 9), p.Y + r.Next(-6, 9), Dir.East);
+                    }
+                    if (r.Next(200) == 0) w.Do(CommandType.SetLabs, r.Next(-1, 4));
+                    if (r.Next(1500) == 0) { w.Points += r.Next(12_000); w.GiveProbes((Probe)r.Next(4), 200); }
+                    if (r.Next(100) == 0 && w.Do(CommandType.Research, r.Next(-1, ResearchTree.All.Length + 1)) == 1) Interlocked.Increment(ref learned);
                     var plants = w.Plants.ToArray(); long steps = w.Cities.Sum(c => (long)c.Steps);
                     w.Step();
                     bool settled = plants.SequenceEqual(w.Plants) && steps == w.Cities.Sum(c => (long)c.Steps); // ein neues Stockwerk rechnet erst der nächste Schritt ein
                     foreach (var back in w.TakeRefunds()) lost += back.CoalLost;
                     if (w.SuppliedKw > 0) Interlocked.Increment(ref lit);
+                    if (w.LabKw > 0) Interlocked.Increment(ref studied);
                     string? bad = Broken(w, settled, gift);
                     if (bad == null && CoalFound(w) + lost != w.CoalMined) bad = $"Kohle: gefördert {w.CoalMined}, gefunden {CoalFound(w)}, verloren {lost}";
                     if (bad != null) { errors.Add($"{where}, Tick {w.Tick}: {bad}"); return; }
@@ -126,6 +140,7 @@ static class ThoroughTests
         foreach (var e in errors.Take(10)) Console.WriteLine("       " + e);
         check($"Wilde Spieler auf {count} Karten: Geld, Kohle und Strom stimmen in jedem Schritt", errors.IsEmpty, $"{commands} Befehle, {signed} Verträge, {copied} Teile aus Bauplänen, {saves} Spielstände, {errors.Count} Karten mit Fehlern");
         check("Dabei floss auch Strom, und es gab Verträge", lit > count * 1000 && signed > 0 && copied > 0, $"{lit} Schritte mit Strom");
+        check("Labore liefen mit, und es wurde geforscht", studied > count * 100 && learned > count, $"{studied} Schritte mit Strom im Labor, {learned} Stufen erforscht");
     }
 
     // ---- Unsinn ----

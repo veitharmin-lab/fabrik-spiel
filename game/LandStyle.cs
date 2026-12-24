@@ -83,6 +83,9 @@ public sealed class LandStyle
         return tree;
     }
 
+    /// <summary>Baum, der hier ohne alles Gebaute stünde, oder -1.</summary>
+    internal int PlantedAt(int x, int y) => _tree[y * _w.Width + x];
+
     /// <summary>Fußpunkt in Feldern. Jede zweite Zeile ist versetzt, sonst stünde der Wald in Spalten.</summary>
     public static Vector2 FootOf(int x, int y)
     {
@@ -123,10 +126,14 @@ public sealed class LandStyle
         return mat;
     }
 
+    /// <summary>Farbe oder Zahl aus biome.json, für die Regionsansicht.</summary>
+    internal Vector3 Paint(string name) { var c = _colors.GetProperty(name); return new(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()); }
+    internal float Number(string name) => _colors.GetProperty(name).GetSingle();
+
     static byte Eighth(float cells) => (byte)(Math.Min(cells / 8, 1) * 255);
 
     /// <summary>Abstand zum nächsten passenden Feld, schräge Schritte zählen 1,414.</summary>
-    float[] Distance(Terrain[] cells, Func<Terrain, bool> zero)
+    internal float[] Distance(Terrain[] cells, Func<Terrain, bool> zero)
     {
         int w = _w.Width, h = _w.Height;
         var d = new float[cells.Length];

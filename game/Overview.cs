@@ -235,9 +235,10 @@ public partial class Overview : PanelContainer
 
     void ShowPower()
     {
-        double[] can = Values("strom.moeglich"), cities = Values("strom.staedte"), need = Values("strom.bedarf"), own = Values("strom.fabrik"), loss = Values("strom.verlust"), missing = Values("strom.fehlt");
-        _chart.Areas = [new("Städte", Ochre, cities, Strength(1, Solid)), new("Eigene Fabrik", Blue, own, Strength(2, Solid)), new("Verlust", Rose, loss, Strength(3, Solid))];
-        _chart.Lines = [new("Möglich", Light, can, _picked == 4 ? 1 : Strength(0))];
+        double[] can = Values("strom.moeglich"), cities = Values("strom.staedte"), need = Values("strom.bedarf"), own = Values("strom.fabrik"), loss = Values("strom.verlust"), labs = Values("strom.labore"), missing = Values("strom.fehlt");
+        int lab = Sim.PointsMade > 0 || Sim.Labs.Count > 0 ? 1 : 0; // Labore stehen erst da, wenn es welche gibt
+        _chart.Areas = [new("Städte", Ochre, cities, Strength(1, Solid)), new("Eigene Fabrik", Blue, own, Strength(2, Solid)), .. lab > 0 ? new Chart.Curve[] { new("Labore", Violet, labs, Strength(3, Solid)) } : [], new("Verlust", Rose, loss, Strength(3 + lab, Solid))];
+        _chart.Lines = [new("Möglich", Light, can, _picked == 4 + lab ? 1 : Strength(0))];
         _chart.Marks = missing.Select(m => m > 0).ToArray();
         PowerScale(_chart, can.DefaultIfEmpty().Max());
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
@@ -245,14 +246,16 @@ public partial class Overview : PanelContainer
             new("Möglich", Units.Power(can[i]), Light, Swatch.Line),
             new("Städte", Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
             new("Eigene Fabrik", Units.Power(own[i]), Blue, Swatch.Fill),
+            .. lab > 0 ? new Chart.TipLine[] { new("Labore", Units.Power(labs[i]), Violet, Swatch.Fill) } : [],
             new("Verlust", Units.Power(loss[i]), Rose, Swatch.Fill),
         ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? $"{Long((long)missing[i])} lang zu wenig Strom" : "Zu wenig Strom");
 
         Heads("jetzt", "Durchschnitt", "Höchstwert");
         void Line(string name, Color c, Swatch kind, string id, int now) => AddRow(name, c, kind, Units.Power(now), Units.Power(Mean("strom." + id)), Units.Power(Most($"strom.{id}.hoch")));
-        Line("Kraftwerke könnten liefern", Light, Swatch.Line, "moeglich", Sim.PlantsKw + Sim.SpareKw);
+        Line("Kraftwerke könnten liefern", Light, Swatch.Line, "moeglich", Sim.PossibleKw);
         Line("Städte", Ochre, Swatch.Fill, "staedte", Sim.SuppliedKw);
         Line("Eigene Fabrik", Blue, Swatch.Fill, "fabrik", Sim.FactoryKw);
+        if (lab > 0) Line("Labore", Violet, Swatch.Fill, "labore", Sim.LabKw);
         Line("Verlust in Kabeln", Rose, Swatch.Fill, "verlust", Sim.LossKw);
         Line("Noch frei", Off, Swatch.Frame, "frei", Sim.SpareKw);
     }

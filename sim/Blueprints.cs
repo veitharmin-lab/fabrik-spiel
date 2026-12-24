@@ -53,7 +53,7 @@ public sealed class Blueprint
         Dir Around(Dir d) => (Dir)(((int)d + times) & 3);
 
         var before = Cells(Parts);
-        var turned = Parts.Select(p => { var (x, y) = Move(p.X, p.Y, p.Size); return new BlueprintPart(p.Kind, x, y, p.Kind is EntityKind.Cable or EntityKind.Pole ? Dir.East : Around(p.Dir)); }).ToList();
+        var turned = Parts.Select(p => { var (x, y) = Move(p.X, p.Y, p.Size); return new BlueprintPart(p.Kind, x, y, p.Kind is EntityKind.Cable or EntityKind.Pole or EntityKind.Lab ? Dir.East : Around(p.Dir)); }).ToList();
         var after = Cells(turned);
         for (int i = 0; i < Parts.Length; i++)
         {
@@ -104,7 +104,7 @@ public sealed partial class World
                 if (At(x, y) is { Kind: not EntityKind.City } e) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
                 if (CableAt(x, y) != null) parts.Add(new(EntityKind.Cable, x, y, Dir.East));
                 foreach (var o in new[] { OrderOn(EntityKind.Belt, x, y), OrderOn(EntityKind.Cable, x, y) })
-                    if (o is { Type: OrderType.Build }) parts.Add(new(o.Kind, o.X, o.Y, o.Kind is EntityKind.Cable or EntityKind.Pole ? Dir.East : o.Dir));
+                    if (o is { Type: OrderType.Build }) parts.Add(new(o.Kind, o.X, o.Y, o.Kind is EntityKind.Cable or EntityKind.Pole or EntityKind.Lab ? Dir.East : o.Dir));
             }
         if (parts.Count == 0) return null;
         var plan = new Blueprint(parts);
@@ -133,7 +133,7 @@ public sealed partial class World
     public PartFit FitOf(in BlueprintPart p, int left, int top)
     {
         int x = left + p.X, y = top + p.Y;
-        bool turns = p.Kind is not (EntityKind.Cable or EntityKind.Pole);
+        bool turns = p.Kind is not (EntityKind.Cable or EntityKind.Pole or EntityKind.Lab);
         Entity? e = p.Kind == EntityKind.Cable ? CableAt(x, y) : At(x, y);
         if (e != null && e.Kind == p.Kind && e.X == x && e.Y == y && (!turns || e.Dir == p.Dir) && OrderOn(p.Kind, x, y) == null) return PartFit.There;
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
