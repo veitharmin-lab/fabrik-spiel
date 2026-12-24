@@ -70,6 +70,25 @@ public sealed class Works(EntityKind kind, int x, int y, Dir dir) : Entity(kind,
     public double Part => (Done + (double)Progress / (Recipe.StepTicks * 100)) / Recipe.Steps;
     internal RateMeter Meter;
 
+    const int Watch = 5 * World.TicksPerSecond;
+    int _busy; readonly int[] _idle = new int[(int)ItemType.Cell + 1];
+    /// <summary>In den letzten fünf Sekunden im Schnitt so viel Prozent der Zeit gearbeitet. Reine Anzeige wie Lacks, steht nicht im Spielstand.</summary>
+    public int BusyPercent { get; private set; }
+    /// <summary>Teile, auf die es dabei am längsten gewartet hat. None, wenn alles rechtzeitig kam.</summary>
+    public ItemType Lacks { get; private set; }
+
+    void Note(World w)
+    {
+        if (Working) _busy++;
+        else if (Power > 0 && !Full) foreach (var t in Missing()) { _idle[(int)t]++; break; }
+        if (w.Tick % Watch != 0) return;
+        int most = 0;
+        for (int i = 1; i < _idle.Length; i++) if (_idle[i] > _idle[most]) most = i;
+        Lacks = _idle[most] * 10 > Watch ? (ItemType)most : ItemType.None; // kurze Lücken zählen nicht
+        BusyPercent = _busy * 100 / Watch;
+        _busy = 0; Array.Clear(_idle);
+    }
+
     public int StockOf(ItemType t) => Stock[(int)t];
     /// <summary>Teile, die für den nächsten Schritt fehlen. Leer, wenn alles da ist.</summary>
     public IEnumerable<ItemType> Missing()
@@ -96,6 +115,7 @@ public sealed class Works(EntityKind kind, int x, int y, Dir dir) : Entity(kind,
         // Solange noch nichts drinsteckt, gilt das erste Rezept, für das alles da ist
         if (Done == 0) for (int i = 0; i < Spec.Recipes.Length; i++) if (Can(i, 0)) { if (Making != i) (Making, Progress) = (i, 0); break; }
         Working = Power > 0 && !Full && Can(Making, Done);
+        Note(w);
         if (Working)
         {
             var r = Recipe;

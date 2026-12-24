@@ -300,26 +300,32 @@ public partial class RegionNetwork : Node2D
         Lines(all, Shade, width * 1.8f);
         Lines(dead, Dead, width); Lines(idle, Idle, width); Lines(flowing, Flowing, width); Lines(full, Full, width);
 
+        // Von hinten nach vorn
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Batteries).OrderBy(e => e.Y + e.Size).ToList();
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
-        foreach (var e in Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Labs).Concat(Sim.Plants)) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
+        foreach (var e in buildings) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
         void Wire(Entity a, Entity b, bool on) { var l = on ? live : cut; l.Add(Middle(a)); l.Add(Middle(b)); }
         Lines(cut, Dead, Wide(4, 1)); Lines(live, Flowing, Wide(4, 1));
 
-        // Schatten zuerst, dann von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Labs).Concat(Sim.Plants).OrderBy(e => e.Y + e.Size).ToList();
-        foreach (var e in buildings)
-            Pic(e.Kind switch { EntityKind.Miner => Atlas.MineShadow, EntityKind.Mill => Atlas.MillShadow, EntityKind.Plant2 => Atlas.Plant2Shadow, EntityKind.Lab => null, _ => Atlas.PlantShadow } is { } set ? set[(int)e.Dir] : Atlas.LabShadow, e.X, e.Y);
+        foreach (var e in buildings) // Schatten zuerst
+            Pic(e.Kind switch
+            {
+                EntityKind.Miner => Atlas.MineShadow[(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.PlantShadow[(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
+                var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, _ => Atlas.LabShadow,
+            }, e.X, e.Y);
         foreach (var e in buildings)
         {
             int d = (int)e.Dir;
             switch (e)
             {
-                case Miner: Pic(Atlas.Mine[d][0], e.X, e.Y); break;
+                case Miner m: Pic(Atlas.MineOf(m.Ore)[d][0], e.X, e.Y); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;
                 case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant2Glow[d][1], e.X, e.Y); break;
                 case Plant p: Pic(Atlas.Plant[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.PlantGlow[d][1], e.X, e.Y); break;
+                case Works w when Atlas.Works.TryGetValue(w.Kind, out var art): Pic(art.Body[d], e.X, e.Y); if (art.Crane[d] is [var crane, ..]) Pic(crane, e.X, e.Y); break;
+                case Source s when Atlas.Hubs.TryGetValue(s.Kind, out var hub): Pic(hub.Body, e.X, e.Y); if (hub.Rotor.Length > 0) Pic(hub.Rotor[Shapes.Hash(e.X, e.Y) % 12], e.X, e.Y); break;
             }
         }
     }

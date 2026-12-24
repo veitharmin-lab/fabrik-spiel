@@ -36,6 +36,7 @@ public partial class WorldView : Node2D
     /// <summary>„+50 $“ am Abriss. Beim Ziehen über viele Teile zählt ein einziger Text hoch.</summary>
     void ShowRefund(Refund r)
     {
+        if (r.Money == 0 && r.CoalLost == 0) return; // Windräder und Batterien gehen zurück ins Lager
         if (_time - _refundAt > 0.5f) (_refund, _coalLost) = (0, 0);
         else _popups.RemoveAll(p => p.text == _refundText && p.born == _refundAt);
         _refund += r.Money; _coalLost += r.CoalLost; _refundAt = _time;
@@ -43,7 +44,7 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt => BeltHeight, _ => 40 };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
@@ -52,10 +53,15 @@ public partial class WorldView : Node2D
         return new Rect2(x * TileW + side, y * TileH - h, size * TileW - 2 * side, size * TileH + h);
     }
 
+    /// <summary>Schlanker Turm eines Windrads, ab der linken oberen Ecke der Grundfläche.</summary>
+    static Rect2 TowerOf(Turbine t) => t.Size == 3 ? new(t.X * TileW + 84, t.Y * TileH - 230, 24, 300) : new(t.X * TileW + 45, t.Y * TileH - 125, 20, 180);
+
     /// <summary>Gebäude unter dem Mauszeiger, auch wenn man auf Dach oder Vorderseite zeigt.</summary>
     public Entity? Pick(Vector2 p)
     {
         var c = ToCell(p);
+        for (int dy = 6; dy >= 0; dy--)
+            if (Sim.At(c.X, c.Y + dy) is Turbine t && TowerOf(t).HasPoint(p)) return t;
         for (int dy = 2; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or City)) // eine Stadt zählt nur auf ihren eigenen Feldern
                 if (BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e;
@@ -118,8 +124,9 @@ public partial class WorldView : Node2D
         _beltWay = (float)((_beltWay + Math.Max(0, now - _beltTime) * Sim.BeltSpeed / Belt.Length) % 1);
         _beltTime = now;
         StepCables();
+        StepRotors((float)delta);
         ProcessCrew((float)delta);
-        foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Main.MoneyBack(); }
+        foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); if (r.Money > 0) Main.MoneyBack(); }
         foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = $"Level {c.Level}, +{bonus:N0} $", new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
@@ -185,6 +192,11 @@ public partial class WorldView : Node2D
         switch (e.Kind)
         {
             case EntityKind.Miner: Pic(Atlas.MineShadow[(int)e.Dir], o); break;
+            case var k when Atlas.Works.TryGetValue(k, out var works): Pic(works.Shadow[(int)e.Dir], o); break;
+            case var k when Atlas.Hubs.TryGetValue(k, out var hub):
+                Pic(hub.Shadow, o);
+                if (hub.RotorShadow.Length > 0) Pic(hub.RotorShadow[RotorFrame(e as Turbine) % hub.RotorShadow.Length], o);
+                break;
             case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
@@ -215,7 +227,7 @@ public partial class WorldView : Node2D
     }
 
     /// <summary>Nimmt dieses Gebäude Ware an, die in diese Richtung läuft?</summary>
-    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill) && e.Dir == dir || e is City { WantsCoal: true };
+    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill or Works) && e.Dir == dir || e is City { WantsCoal: true };
 
     /// <summary>
     /// Weg über ein Feld in Feldbreiten ab der Mitte: gerade durch, in Kurven als Viertelkreis.
@@ -258,7 +270,7 @@ public partial class WorldView : Node2D
     {
         var n = Sim.At(x + side.Dx(), y + side.Dy());
         if (n is Belt b) return b.Dir == side.Opposite();
-        return n is (Miner or Mill) && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
+        return n != null && World.HasChute(n.Kind) && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
     }
 
     void DrawItems(Belt belt)
@@ -293,6 +305,8 @@ public partial class WorldView : Node2D
             case EntityKind.Lab: DrawLab(o, m as Lab); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
+            case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery: DrawHub(kind, o, m as Source); break;
+            default: DrawWorks(kind, o, dir, m as Works); break;
         }
     }
 
@@ -314,7 +328,7 @@ public partial class WorldView : Node2D
     {
         int size = World.SizeOf(kind);
         Vector2 at;
-        if (kind is EntityKind.Miner or EntityKind.Mill) { var (ox, oy) = World.OutputCell(x, y, size, dir); at = CellCenter(ox, oy); }
+        if (World.HasChute(kind)) { var (ox, oy) = World.OutputCell(x, y, size, dir); at = CellCenter(ox, oy); }
         else if (kind is EntityKind.Plant or EntityKind.Plant2) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
         else return;
         Vector2 along = new(dir.Dx() * TileW, dir.Dy() * TileH), across = new(-dir.Dy() * TileW, dir.Dx() * TileH);
@@ -335,6 +349,7 @@ public partial class WorldView : Node2D
             long missing = Sim.MissingFor(kind, c.X, c.Y);
             DrawReach(true);
             DrawPolePlan(kind, c.X, c.Y, Main.BuildDir);
+            if (kind is EntityKind.Turbine or EntityKind.Turbine2) DrawWindPlan(kind, c.X, c.Y);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
             DrawExit(kind, c.X, c.Y, Main.BuildDir);
             var r = new Rect2(c.X * TileW, c.Y * TileH, size * TileW, size * TileH);

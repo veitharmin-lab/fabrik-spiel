@@ -9,17 +9,57 @@ namespace Fabrik;
 public static class Catalog
 {
     public sealed record Item(EntityKind Kind, string Name, string Icon, int Group);
-    public static readonly string[] Groups = { "Rohstoffe", "Kraftwerke", "Verbindungen", "Forschung", "Baupläne" };
+    public static readonly string[] Groups = { "Rohstoffe", "Kraftwerke", "Fabriken", "Verbindungen", "Forschung", "Baupläne" };
     /// <summary>Die gibt es erst später, und statt Gebäuden stehen dort die gemerkten.</summary>
-    public const int Blueprints = 4;
+    public const int Blueprints = 5;
     public static readonly Item[] Items =
     {
         new(EntityKind.Miner, "Mine", "symbol_mine", 0), new(EntityKind.Mill, "Kohlemühle", "symbol_kohlemuehle", 0),
         new(EntityKind.Plant, "Kraftwerk 1", "symbol_kraftwerk", 1), new(EntityKind.Plant2, "Kraftwerk 2", "symbol_kraftwerk2", 1),
-        new(EntityKind.Belt, "Förderband", "symbol_band", 2), new(EntityKind.Cable, "Kabel", "symbol_kabel", 2), new(EntityKind.Pole, "Strommast", "symbol_mast", 2),
-        new(EntityKind.Lab, "Labor", "symbol_labor", 3),
+        new(EntityKind.Turbine, "Windrad", "symbol_windrad", 1), new(EntityKind.Turbine2, "Großes Windrad", "symbol_windrad2", 1), new(EntityKind.Battery, "Batterie", "symbol_batterie", 1),
+        new(EntityKind.Furnace, "Schmelzofen", "symbol_schmelzofen", 2), new(EntityKind.Hall, "Montagehalle", "symbol_montagehalle", 2),
+        new(EntityKind.GeneratorWorks, "Generatorwerk", "symbol_generatorwerk", 2), new(EntityKind.RotorWorks, "Rotorwerk", "symbol_rotorwerk", 2), new(EntityKind.ElectricFurnace, "Elektro-Ofen", "symbol_elektroofen", 2),
+        new(EntityKind.CellWorks, "Zellenwerk", "symbol_zellenwerk", 2), new(EntityKind.BatteryWorks, "Batteriewerk", "symbol_batteriewerk", 2),
+        new(EntityKind.Belt, "Förderband", "symbol_band", 3), new(EntityKind.Cable, "Kabel", "symbol_kabel", 3), new(EntityKind.Pole, "Strommast", "symbol_mast", 3),
+        new(EntityKind.Lab, "Labor", "symbol_labor", 4),
     };
     public static Item Of(EntityKind k) => Array.Find(Items, i => i.Kind == k)!;
+
+    // ---- Rohstoffe und Teile ----
+
+    /// <param name="Name">wie es heißt, auch als Menge: „1 kg/s Stahl“</param>
+    /// <param name="None">„keine Kohle“</param>
+    /// <param name="Pieces">zählt in Stück statt in Kilogramm</param>
+    public sealed record Good(string Name, string None, bool Pieces = false);
+    public static Good Of(ItemType t) => t switch
+    {
+        ItemType.Dust => new("Kohlenstaub", "kein Kohlenstaub"),
+        ItemType.IronOre => new("Eisenerz", "kein Eisenerz"),
+        ItemType.CopperOre => new("Kupfererz", "kein Kupfererz"),
+        ItemType.Steel => new("Stahl", "kein Stahl"),
+        ItemType.Generator => new("Generatoren", "keine Generatoren", true),
+        ItemType.Blade => new("Rotorblätter", "keine Rotorblätter", true),
+        ItemType.Lithium => new("Lithium", "kein Lithium"),
+        ItemType.Cell => new("Zellen", "keine Zellen"),
+        _ => new("Kohle", "keine Kohle"),
+    };
+
+    /// <summary>„1,5 kg/s Eisenerz“ oder „3 Rotorblätter pro Minute“.</summary>
+    public static string Flow(ItemType t, double perSecond) => Of(t) is { Pieces: true } g ? $"{perSecond * 60:0.#} {(t == ItemType.Generator && Math.Abs(perSecond * 60 - 1) < 0.05 ? "Generator" : g.Name)} pro Minute" : $"{Units.Rate(perSecond)} {Of(t).Name}";
+    public static string Flow(ItemType t, double perSecond, double of) => Of(t) is { Pieces: true } g ? $"{Units.PerMinute(perSecond, of)} {g.Name} pro Minute" : $"{Units.Rate(perSecond, of)} {Of(t).Name}";
+
+    /// <summary>Was eine Fabrik nach und nach bekommen kann, ohne was es noch gar nicht gibt. Das letzte Rezept ist immer das erste, das man bauen kann.</summary>
+    public static Recipe FirstOf(EntityKind k) => WorksSpec.Of(k)!.Recipes[^1];
+
+    /// <summary>Große Stücke mitten im Satz: „1 großes Windrad“, „3 Batterien“.</summary>
+    public static string Piece(EntityKind k, int n = 1) => k switch
+    {
+        EntityKind.Turbine2 => n == 1 ? "großes Windrad" : "große Windräder",
+        EntityKind.Battery => n == 1 ? "Batterie" : "Batterien",
+        _ => n == 1 ? "Windrad" : "Windräder",
+    };
+    /// <summary>Die Fabrik, aus der es kommt.</summary>
+    public static Item MakerOf(EntityKind k) => Of(k == EntityKind.Battery ? EntityKind.BatteryWorks : EntityKind.Hall);
 
     /// <summary>Forschungspunkte pro Minute aus einem Labor, das so viel Prozent seines Stroms bekommt.</summary>
     public static string Points(World w, int percent) => (w.LabPoints * percent / 100).ToString("0.#");
@@ -27,12 +67,20 @@ public static class Catalog
     /// <summary>Was ein Bauplan kann und was darin steht.</summary>
     public static (string gives, string holds) About(World w, Blueprint plan)
     {
-        int kw = plan.Count(EntityKind.Plant) * w.MaxKwOf(EntityKind.Plant) + plan.Count(EntityKind.Plant2) * w.MaxKwOf(EntityKind.Plant2), mines = plan.Count(EntityKind.Miner), mills = plan.Count(EntityKind.Mill);
-        string gives = kw > 0 ? Units.Power(kw) : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} Kohle" : mills > 0 ? $"{Units.Rate(mills * w.MillRate)} Staub" : plan.Count(EntityKind.Lab) > 0 ? "Forschung" : "Verbindungen";
-        int plants = plan.Count(EntityKind.Plant) + plan.Count(EntityKind.Plant2);
+        int Count(params EntityKind[] kinds) { int n = 0; foreach (var k in kinds) n += plan.Count(k); return n; }
+        int kw = 0;
+        foreach (var k in new[] { EntityKind.Plant, EntityKind.Plant2 }) kw += plan.Count(k) * w.MaxKwOf(k);
+        foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2 }) kw += plan.Count(k) * w.TurbineKwOf(k);
+        int plants = Count(EntityKind.Plant, EntityKind.Plant2), turbines = Count(EntityKind.Turbine, EntityKind.Turbine2), mines = Count(EntityKind.Miner), mills = Count(EntityKind.Mill), works = 0;
+        EntityKind? main = null; // die letzte Fabrik in der Kette zeigt, was herauskommt
+        foreach (var s in WorksSpec.All) if (plan.Count(s.Kind) is > 0 and var n) { works += n; if (main == null || !s.HasChute) main = s.Kind; }
+        string gives = kw > 0 ? (plants == 0 ? "bis " : "") + Units.Power(kw)
+            : main is { } k0 ? (FirstOf(k0) is { Builds: { } big } ? Of(big).Name : Flow(FirstOf(k0).Out, plan.Count(k0) * World.MaxRateOf(FirstOf(k0))))
+            : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {(w.Digs(ItemType.IronOre) ? "Rohstoffe" : "Kohle")}" : mills > 0 ? $"{Units.Rate(mills * w.MillRate)} Staub" : plan.Count(EntityKind.Lab) > 0 ? "Forschung" : plan.Count(EntityKind.Battery) > 0 ? "Speicher" : "Verbindungen";
         var holds = new List<string>();
         void Add(int n, string one, string many) { if (n > 0) holds.Add($"{n} {(n == 1 ? one : many)}"); }
-        Add(plants, "Kraftwerk", "Kraftwerke"); Add(mines, "Mine", "Minen"); Add(mills, "Mühle", "Mühlen"); Add(plan.Count(EntityKind.Lab), "Labor", "Labore");
+        Add(plants, "Kraftwerk", "Kraftwerke"); Add(turbines, "Windrad", "Windräder"); Add(plan.Count(EntityKind.Battery), "Batterie", "Batterien"); Add(works, "Fabrik", "Fabriken");
+        Add(mines, "Mine", "Minen"); Add(mills, "Mühle", "Mühlen"); Add(plan.Count(EntityKind.Lab), "Labor", "Labore");
         if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Cable), "Kabel", "Kabel"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
         return (gives, string.Join(", ", holds));
     }
@@ -41,16 +89,30 @@ public static class Catalog
     /// Werte mit allen gekauften Upgrades, immer mit denselben Wörtern: liefert, braucht, und (zusätzlich), steht auf, oder (stattdessen).
     /// Die Verhältnisse rechnet man selbst aus.
     /// </summary>
-    public static List<(string word, string value)> Facts(World w, EntityKind k) => k switch
+    public static List<(string word, string value)> Facts(World w, EntityKind k)
     {
-        EntityKind.Miner => new() { ("liefert", $"{Units.Rate(w.MinerRate(4))} Kohle"), ("braucht", Units.Power(w.MinerKw)), ("steht auf", $"Kohle, {2 * Units.MetersPerCell:0} × {2 * Units.MetersPerCell:0} m") },
-        EntityKind.Mill => new() { ("liefert", $"{Units.Rate(w.MillRate)} Kohlenstaub"), ("braucht", $"{Units.Rate(w.MillRate)} Kohle"), ("und", Units.Power(w.MillKw)) },
-        EntityKind.Plant => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle") },
-        EntityKind.Plant2 => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle"), ("oder", $"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub") },
-        EntityKind.Lab => new() { ("liefert", $"{Points(w, 100)} Punkte pro Minute"), ("braucht", Units.Power(ResearchRules.LabKw)) },
-        EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },
-        EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
-        EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} im Umkreis"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
-        _ => new(),
-    };
+        if (WorksSpec.Of(k) is { } spec) return Factory(spec, k == EntityKind.Hall && w.StateOf(EntityKind.Turbine2) == BuildState.Free ? spec.Recipes[0] : FirstOf(k));
+        return k switch
+        {
+            EntityKind.Miner => new() { ("liefert", $"{Units.Rate(w.MinerRate(4))} {(w.Digs(ItemType.IronOre) ? "Kohle oder Erz" : "Kohle")}"), ("braucht", Units.Power(w.MinerKw)), ("steht auf", $"{(w.Digs(ItemType.IronOre) ? "Kohle, Erz" : "Kohle")}, {2 * Units.MetersPerCell:0} × {2 * Units.MetersPerCell:0} m") },
+            EntityKind.Mill => new() { ("liefert", $"{Units.Rate(w.MillRate)} Kohlenstaub"), ("braucht", $"{Units.Rate(w.MillRate)} Kohle"), ("und", Units.Power(w.MillKw)) },
+            EntityKind.Plant => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle") },
+            EntityKind.Plant2 => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle"), ("oder", $"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub") },
+            EntityKind.Turbine or EntityKind.Turbine2 => new() { ("liefert", $"bis {Units.Power(w.TurbineKwOf(k))}"), ("im Schnitt", Units.Power(w.TurbineKwOf(k) * WindRules.MeanPercent / 100)), ("voller Wind ab", $"{Units.Length(k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand") },
+            EntityKind.Battery => new() { ("speichert", Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(BatteryRules.Kw)}"), ("lädt", "übrigen Wind") },
+            EntityKind.Lab => new() { ("liefert", $"{Points(w, 100)} Punkte pro Minute"), ("braucht", Units.Power(ResearchRules.LabKw)) },
+            EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },
+            EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
+            EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} im Umkreis"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
+            _ => new(),
+        };
+    }
+
+    static List<(string, string)> Factory(WorksSpec spec, Recipe r)
+    {
+        var facts = new List<(string, string)> { ("liefert", r.Builds is { } big ? $"{60 / r.Seconds:0.#} {Piece(big)} pro Minute" : Flow(r.Out, World.MaxRateOf(r))) };
+        foreach (var p in r.In) facts.Add((facts.Count == 1 ? "braucht" : "und", Flow(p.Item, p.Count / r.Seconds)));
+        facts.Add(("und", Units.Power(spec.Kw)));
+        return facts;
+    }
 }

@@ -315,7 +315,7 @@ public partial class ContractsWindow : Control
     }
 
     /// <summary>Warum kommt der Strom für einen Vertrag nicht an?</summary>
-    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : w.SpareKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
+    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : w.Turbines.Count > 0 && WindRules.IsCalm(w.WindPercent) ? "Zu wenig Strom in der Flaute" : w.SpareKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
 
     sealed partial class CityRow : PanelContainer
     {
@@ -484,7 +484,7 @@ public partial class ContractsWindow : Control
 
         static string Verdict(World w, City c, Offer o) => o.Fits ? $"Reicht, {Units.Power(Math.Max(0, w.SpareKw - o.NeedKw))} bleiben übrig"
             : !c.Connected ? "Zu dieser Stadt führt noch kein Kabel"
-            : w.SpareKw < o.NeedKw ? $"Es fehlen {Units.Power(o.NeedKw - w.SpareKw)}" : "Hier kommt davon zu wenig an, es fehlen Kabel";
+            : w.SpareKw < o.NeedKw ? $"Es fehlen {Units.Power(o.NeedKw - w.SpareKw)}" : !o.Calm ? "Bei Flaute reicht es nicht, dafür braucht es Kohle oder volle Batterien" : "Hier kommt davon zu wenig an, es fehlen Kabel";
 
         void ShowRunning(World w, City c, Contract v, bool sure)
         {

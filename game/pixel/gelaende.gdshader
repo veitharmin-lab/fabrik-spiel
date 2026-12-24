@@ -4,7 +4,7 @@ shader_type canvas_item;
 // Ersetzt boden.gdshader. Mit den Vorgabewerten und leerem Gelände sieht die Wiese aus wie dort.
 uniform sampler2D gelaende : filter_linear, repeat_disable; // ein Texel je Feld: Rot Wasser, Grün Fels, Blau Weg, Alpha Wald (je 0 oder 1)
 uniform sampler2D tiefe : filter_linear, repeat_disable;    // ein Texel je Feld, Felder / 8: Rot Weg bis zum Felsrand, Grün bis zum Ufer, Blau bis zum nächsten Fels
-uniform sampler2D kohle : filter_linear, repeat_disable;    // ein Texel je Feld: Rot 1 = Kohlefeld
+uniform sampler2D erze : filter_linear, repeat_disable;     // ein Texel je Feld: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium (je 0 oder 1)
 uniform sampler2D rauschen : filter_nearest, repeat_enable; // rauschen.png
 uniform vec2 karte = vec2(256.0, 256.0);                    // Kartengröße in Feldern
 // Alles ab hier kommt aus biome.json
@@ -13,7 +13,7 @@ uniform vec3 flecken = vec3(0.400, 0.451, 0.361);           // zweiter Bodenton,
 uniform float flecken_anteil = 0.0;
 uniform float duenen = 0.0;                                 // 0 keine, 1 deutliche Dünen
 uniform vec3 waldboden = vec3(0.300, 0.345, 0.275);
-uniform vec3 erde = vec3(0.46, 0.42, 0.35);                 // Saum um die Kohle
+uniform vec3 erde = vec3(0.46, 0.42, 0.35);                 // Saum um Kohle und Erz
 uniform vec3 weg = vec3(0.50, 0.455, 0.375);
 uniform float weg_bewuchs = 0.5;                            // Gras zwischen den Fahrspuren
 uniform vec3 ufer = vec3(0.50, 0.465, 0.365);
@@ -108,11 +108,13 @@ void fragment() {
 		else if (spur >= 0.96 && n.r * 0.5 + s * 0.5 > 1.0 - weg_bewuchs) w = mix(w, g, 0.65);
 		g = a.b < 0.56 ? w * 0.90 : w;
 	}
-	// Kohle
-	vec3 saum = erde * (0.9 + 0.2 * m), russ = vec3(0.27, 0.275, 0.285) * (0.86 + 0.28 * m);
-	float nah = 0.0;
+	// Kohle und Erz, zwei Sorten liegen nie direkt nebeneinander
+	vec4 je = vec4(0.0);
 	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
-		nah += texture(kohle, (p + vec2(float(x), float(y)) * 0.55) / karte).r * (x == 0 && y == 0 ? 0.28 : 0.09);
+		je += texture(erze, (p + vec2(float(x), float(y)) * 0.55) / karte) * (x == 0 && y == 0 ? 0.28 : 0.09);
+	float nah = je.r + je.g + je.b + je.a;
+	vec3 grund = je.g > je.r ? vec3(0.36, 0.335, 0.32) : je.b > je.r ? vec3(0.33, 0.345, 0.34) : je.a > je.r ? vec3(0.46, 0.455, 0.44) : vec3(0.27, 0.275, 0.285);
+	vec3 saum = erde * (0.9 + 0.2 * m), russ = grund * (0.86 + 0.28 * m);
 	float rand = nah + (m - 0.5) * 0.5 + (s - 0.5) * 0.2;
 	g = mix(g, saum, step(0.20, rand) * step(0.02, nah));
 	g = mix(g, russ, step(0.42, rand) * step(0.02, nah));

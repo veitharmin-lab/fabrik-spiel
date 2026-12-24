@@ -14,9 +14,10 @@ public sealed class RegionGround
     readonly World _w;
     readonly LandStyle _style;
     readonly int _width, _height;
-    readonly float[] _water, _rock, _road, _forest, _coal; // 1 = gehört dazu
+    readonly float[] _water, _rock, _road, _forest, _ore; // 1 = gehört dazu
     readonly float[] _inRock, _inWater;
-    readonly bool[] _byRock, _byCoal; // selbst oder ein Nachbarfeld, alle anderen Felder überspringen die teure Rechnung
+    readonly bool[] _byRock; // selbst oder ein Nachbarfeld, alle anderen Felder überspringen die teure Rechnung
+    readonly ItemType[] _byOre; // ebenso, welcher Rohstoff dort liegt
     readonly byte[] _noise;
     const int NoiseSize = 512;
 
@@ -33,9 +34,11 @@ public sealed class RegionGround
         _rock = Where(t => t == Terrain.Rock);
         _road = Where(t => t is Terrain.Road or Terrain.Bridge);
         _forest = Where(t => t == Terrain.Forest);
-        _coal = new float[cells.Length];
-        for (int i = 0; i < cells.Length; i++) _coal[i] = w.HasCoal(i % _width, i / _width) ? 1 : 0;
-        _byRock = Around(_rock); _byCoal = Around(_coal);
+        _ore = new float[cells.Length]; _byOre = new ItemType[cells.Length];
+        for (int i = 0; i < cells.Length; i++) _ore[i] = w.OreAt(i % _width, i / _width) != ItemType.None ? 1 : 0;
+        for (int i = 0; i < cells.Length; i++) if (_ore[i] > 0) Around(i, n => _byOre[n] = w.OreAt(i % _width, i / _width)); // zwischen zwei Feldern ist immer Platz
+        _byRock = new bool[cells.Length];
+        for (int i = 0; i < cells.Length; i++) if (_rock[i] > 0) Around(i, n => _byRock[n] = true);
         _inRock = style.Distance(cells, t => t != Terrain.Rock);
         _inWater = style.Distance(cells, t => t is not (Terrain.Water or Terrain.Bridge));
         var noise = Atlas.ReadImage("rauschen.png");
@@ -65,15 +68,11 @@ public sealed class RegionGround
         return picture;
     }
 
-    bool[] Around(float[] map)
+    void Around(int i, Action<int> set)
     {
-        var near = new bool[map.Length];
-        for (int y = 0; y < _height; y++)
-            for (int x = 0; x < _width; x++)
-                if (map[y * _width + x] > 0)
-                    for (int ny = Math.Max(0, y - 2); ny <= Math.Min(_height - 1, y + 2); ny++)
-                        for (int nx = Math.Max(0, x - 2); nx <= Math.Min(_width - 1, x + 2); nx++) near[ny * _width + nx] = true;
-        return near;
+        int x = i % _width, y = i / _width;
+        for (int ny = Math.Max(0, y - 2); ny <= Math.Min(_height - 1, y + 2); ny++)
+            for (int nx = Math.Max(0, x - 2); nx <= Math.Min(_width - 1, x + 2); nx++) set(ny * _width + nx);
     }
 
     static byte Byte(float v) => (byte)(Math.Clamp(Mathf.Floor(v * 40 + 0.5f) / 40, 0, 1) * 255 + 0.5f);
@@ -113,8 +112,8 @@ public sealed class RegionGround
         else if (wood > 0.40f) g *= 0.93f;
         if (Cover(_road, x, y) + ragged > 0.5f) g = _way * (0.95f + 0.10f * m);
 
-        float near = Coal(x, y), edge = near + (m - 0.5f) * 0.5f;
-        if (near >= 0.02f && edge >= 0.42f) g = new Vector3(0.235f, 0.24f, 0.25f) * (0.86f + 0.28f * m); // Boden und Brocken zusammen
+        float near = Ore(x, y), edge = near + (m - 0.5f) * 0.5f;
+        if (near >= 0.02f && edge >= 0.42f) g = OreColor(_byOre[CellOf(x, y)]) * (0.86f + 0.28f * m);
         else if (near >= 0.02f && edge >= 0.20f) g = _earth * (0.9f + 0.2f * m);
 
         float wetRaw = Cover(_water, x, y), wet = wetRaw + ragged;
@@ -158,11 +157,14 @@ public sealed class RegionGround
         return shade ? c * dark : c;
     }
 
-    float Coal(float x, float y)
+    /// <summary>Boden und Brocken zusammen.</summary>
+    static Vector3 OreColor(ItemType ore) => ore switch { ItemType.IronOre => new(0.355f, 0.285f, 0.25f), ItemType.CopperOre => new(0.29f, 0.345f, 0.315f), ItemType.Lithium => new(0.50f, 0.49f, 0.49f), _ => new(0.235f, 0.24f, 0.25f) };
+
+    float Ore(float x, float y)
     {
-        if (!_byCoal[CellOf(x, y)]) return 0;
+        if (_byOre[CellOf(x, y)] == ItemType.None) return 0;
         float near = 0;
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) near += Cover(_coal, x + i * 0.55f, y + j * 0.55f) * (i == 0 && j == 0 ? 0.28f : 0.09f);
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) near += Cover(_ore, x + i * 0.55f, y + j * 0.55f) * (i == 0 && j == 0 ? 0.28f : 0.09f);
         return near;
     }
 

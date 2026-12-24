@@ -21,6 +21,14 @@ public static class Units
     public static string Filled(double kw, double of, bool power) => power ? Write(kw, of, Watts, "", 1, true) : Filled(kw, of);
     public static string Rate(double perSecond) => Write(perSecond * KgPerPiece, null, Masses, "/s", 2);
     public static string Rate(double perSecond, double of) => Write(perSecond * KgPerPiece, of * KgPerPiece, Masses, "/s", 2);
+    /// <summary>Stück pro Minute, nur die Zahl: „2 von 3“.</summary>
+    public static string PerMinute(double perSecond, double of)
+    {
+        string now = (perSecond * 60).ToString("0.#"), all = (of * 60).ToString("0.#");
+        return now == all ? now : $"{now} von {all}";
+    }
+    public static string Energy(double kwh) => Write(kwh, null, Watts, "h", 2);
+    public static string Energy(double kwh, double of) => Write(kwh, of, Watts, "h", 2, true);
     /// <summary>Verlust in Millionsteln je Feld als Prozent je Kilometer.</summary>
     public static string LossPerKm(int ppm) => $"{ppm / 10_000.0 * 1000 / MetersPerCell:0.#} % je km";
     public static string Length(double cells) => Write(cells * MetersPerCell, null, Meters, "", 1);

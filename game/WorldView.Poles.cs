@@ -14,8 +14,11 @@ public partial class WorldView
 
     static readonly Vector2[] PoleTips;
     static readonly Vector2 RoofTip, LabRoof;
-    static readonly Vector2[] MineRoof = new Vector2[4], MillRoof = new Vector2[4];
-    static Vector2 Roof(EntityKind kind, Dir dir) => kind == EntityKind.Lab ? LabRoof : (kind == EntityKind.Mill ? MillRoof : MineRoof)[(int)dir];
+    static readonly Dictionary<EntityKind, Vector2[]> Roofs = new();
+    /// <summary>Fuß des Isolators auf dem Dach.</summary>
+    static Vector2 Roof(EntityKind kind, Dir dir) => kind == EntityKind.Lab ? LabRoof : Roofs.TryGetValue(kind, out var roof) ? roof[(int)dir] : default;
+    /// <summary>Isolatoren an Windrad und Batterie, überall gleich.</summary>
+    static readonly Dictionary<EntityKind, Vector2[]> HubTips = new();
     /// <summary>Spitzen der Isolatoren am Kraftwerk, dort geht der Strom hinaus, auch zum Mast.</summary>
     static readonly Vector2[][] PlantTips = new Vector2[4][], Plant2Tips = new Vector2[4][];
 
@@ -33,11 +36,12 @@ public partial class WorldView
         var plant2 = points.RootElement.GetProperty("kraftwerk2_isolatoren");
         foreach (var (side, dir) in new[] { ("E", Dir.East), ("S", Dir.South), ("W", Dir.West), ("N", Dir.North) })
         {
-            MineRoof[(int)dir] = Point(roof.GetProperty("mine_" + side));
-            MillRoof[(int)dir] = Point(roof.GetProperty("muehle_" + side));
+            foreach (var (kind, name) in Atlas.Names)
+                if (roof.TryGetProperty($"{name}_{side}", out var at)) { if (!Roofs.TryGetValue(kind, out var all)) Roofs[kind] = all = new Vector2[4]; all[(int)dir] = Point(at); }
             PlantTips[(int)dir] = Points(plant.GetProperty(side));
             Plant2Tips[(int)dir] = Points(plant2.GetProperty(side));
         }
+        foreach (var (kind, name) in Atlas.Names) if (points.RootElement.TryGetProperty(name + "_isolatoren", out var list)) HubTips[kind] = Points(list);
         var colors = points.RootElement.GetProperty("farben");
         Color Paint(string name) => new(colors.GetProperty(name).GetString()!);
         (WireLive, WireDead, WireShade, ReachColor) = (Paint("strom"), Paint("tot"), Paint("schatten"), Paint("umkreis"));
@@ -63,8 +67,8 @@ public partial class WorldView
     static Vector2 WireEnd(EntityKind kind, int x, int y, Dir dir, Vector2 pole)
     {
         var o = Corner(x, y);
-        if (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab) return o + Roof(kind, dir) + RoofTip;
-        var tips = (kind == EntityKind.Plant2 ? Plant2Tips : PlantTips)[(int)dir];
+        var tips = kind switch { EntityKind.Plant => PlantTips[(int)dir], EntityKind.Plant2 => Plant2Tips[(int)dir], _ => HubTips.GetValueOrDefault(kind) };
+        if (tips == null) return o + Roof(kind, dir) + RoofTip;
         var best = o + tips[0];
         foreach (var tip in tips)
             if (pole.DistanceSquaredTo(o + tip) < pole.DistanceSquaredTo(best)) best = o + tip;
@@ -92,15 +96,18 @@ public partial class WorldView
     void DrawWireBetween(Vector2 footA, Vector2 footB, bool live, float alpha = 1) => DrawWire(PoleTip(footA, footB), PoleTip(footB, footA), live, alpha);
 
     /// <summary>Braucht oder liefert das Gebäude Strom über einen Mast?</summary>
-    bool OnPole(Entity e) => e.Feeder != null && (e is Plant or Lab || Sim.NeedKw(e) > 0);
+    bool OnPole(Entity e) => e.Feeder != null && (e is Source or Lab || Sim.NeedKw(e) > 0);
 
     void DrawPoleWires()
     {
         foreach (var (a, b) in Sim.PoleWires) DrawWireBetween(PoleFoot(a.X, a.Y), PoleFoot(b.X, b.Y), a.Live);
         foreach (var m in Sim.Miners) DrawFeed(m);
         foreach (var m in Sim.Mills) DrawFeed(m);
+        foreach (var m in Sim.Factories) DrawFeed(m);
         foreach (var l in Sim.Labs) DrawFeed(l);
         foreach (var p in Sim.Plants) DrawFeed(p);
+        foreach (var t in Sim.Turbines) DrawFeed(t);
+        foreach (var b in Sim.Batteries) DrawFeed(b);
 
         void DrawFeed(Entity e)
         {
@@ -119,7 +126,7 @@ public partial class WorldView
     /// </summary>
     void DrawPolePlan(EntityKind kind, int x, int y, Dir dir)
     {
-        if (kind is not (EntityKind.Pole or EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Plant or EntityKind.Plant2)) return;
+        if (kind is EntityKind.Belt or EntityKind.Cable) return;
         foreach (var p in Sim.Poles) PoleRing(p.X, p.Y, 0.05f, 0.22f);
         foreach (var o in Sim.Orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Pole }) PoleRing(o.X, o.Y, 0.05f, 0.22f);
         if (!Sim.FitsPlan(kind, x, y)) return;

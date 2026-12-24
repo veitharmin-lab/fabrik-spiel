@@ -40,11 +40,19 @@ public sealed class PlanArt
                 case EntityKind.Cable: Cable(on, p, o, c); break;
                 case EntityKind.Belt: Belt(on, p, o, c); break;
                 case EntityKind.Pole: Atlas.Draw(on, Atlas.Pole, o + new Vector2(W, H) / 2, c); break;
-                case EntityKind.Miner: Atlas.Draw(on, Atlas.Mine[(int)p.Dir][0], o, c); break;
+                case EntityKind.Miner: Atlas.Draw(on, Atlas.MineOf(world?.OreUnder(left + p.X, top + p.Y).Item ?? ItemType.Coal)[(int)p.Dir][0], o, c); break;
                 case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
                 case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant[(int)p.Dir], o, c); break;
                 case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
+                case var k when Atlas.Works.TryGetValue(k, out var works):
+                    Atlas.Draw(on, works.Body[(int)p.Dir], o, c);
+                    foreach (var layer in new[] { works.Run, works.Making, works.Crane }) if (layer[(int)p.Dir] is [var first, ..]) Atlas.Draw(on, first, o, c);
+                    break;
+                case var k when Atlas.Hubs.TryGetValue(k, out var hub):
+                    Atlas.Draw(on, hub.Body, o, c);
+                    if (hub.Rotor.Length > 0) Atlas.Draw(on, hub.Rotor[0], o, c);
+                    break;
             }
         }
     }
@@ -65,12 +73,12 @@ public sealed class PlanArt
             if (!back) Atlas.Draw(on, Atlas.BeltStart[d], o, c);
         }
         var next = Top(p.X + p.Dir.Dx(), p.Y + p.Dir.Dy());
-        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { Kind: EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill } m && m.Dir == p.Dir;
+        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { } m && (m.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill || WorksSpec.Of(m.Kind) != null) && m.Dir == p.Dir;
         if (!goesOn) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
     }
 
     bool Feeds(BlueprintPart p, Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { } n && n.Dir == side.Opposite()
-        && (n.Kind == EntityKind.Belt || n.Kind is EntityKind.Miner or EntityKind.Mill && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (p.X, p.Y));
+        && (n.Kind == EntityKind.Belt || World.HasChute(n.Kind) && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (p.X, p.Y));
 
     void Cable(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
     {
@@ -80,7 +88,7 @@ public sealed class PlanArt
         {
             var d = (Dir)i;
             int x = p.X + d.Dx(), y = p.Y + d.Dy();
-            bool linked = _cables.Contains((x, y)) || _top.TryGetValue((x, y), out var n) && (n.Kind == EntityKind.Pole || n.Kind is EntityKind.Plant or EntityKind.Plant2 && n.Dir == d.Opposite())
+            bool linked = _cables.Contains((x, y)) || _top.TryGetValue((x, y), out var n) && (n.Kind is EntityKind.Pole or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery || n.Kind is EntityKind.Plant or EntityKind.Plant2 && n.Dir == d.Opposite())
                 || _world != null && _world.Links(_left + p.X, _topRow + p.Y, d);
             if (!linked) continue;
             links++;

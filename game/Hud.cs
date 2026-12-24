@@ -207,7 +207,9 @@ public partial class Hud : CanvasLayer
         _income.Text = $"{sim.IncomePerMinute:N0} $ pro Minute";
         _pocket.Text = $"Rucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle";
         Lines(_power,
-            sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"Kraftwerke liefern {Units.Power(sim.PlantsKw)}" : null,
+            sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"{(sim.Turbines.Count > 0 ? "Alle Quellen" : "Kraftwerke")} liefern {Units.Power(sim.PlantsKw)}" : null,
+            sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? $"Flaute, Windräder: {Units.Power(sim.WindKw)}" : $"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind" : null,
+            sim.Batteries.Count > 0 ? $"Batterien: {Units.Energy(sim.Stored / KwhTicks, sim.Batteries.Count * (BatteryRules.Capacity / KwhTicks))}" : null,
             sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
             sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
@@ -224,19 +226,19 @@ public partial class Hud : CanvasLayer
         _openResearch.Visible = sim.LabsFree;
         PlaceDot(_researchNews, _research.News);
         int plans = sim.Orders.Count - removals;
-        Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
+        Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : Waits(sim) is { } big ? $", wartet auf {Catalog.Piece(big, 2)}" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(MenuOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? TipFor(Main.Pointed) : Plain(PreviewTip()));
+        _tip.Show(MenuOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);
         var room = _root.Size - _tip.Size;
         if (shown != null) at = new Vector2(_slots[slot].GlobalPosition.X, _toolBar.GlobalPosition.Y - _tip.Size.Y - 8);
         else if (!Main.IsFar && Main.KindOf(Main.Tool) != null) at.Y = Mouse.Y - _tip.Size.Y - 60; // über der Bauvorschau
-        else if (Main.Tool == Tool.None && Main.Pointed is Miner or Mill or Plant && Main.Pointed!.Dir != Dir.North) at.Y = Mouse.Y - _tip.Size.Y - 14; // der Pfeil am Ausgang bleibt frei
+        else if (Main.Tool == Tool.None && Main.Pointed is Miner or Mill or Plant or Works { Spec.HasChute: true } && Main.Pointed!.Dir != Dir.North) at.Y = Mouse.Y - _tip.Size.Y - 14; // der Pfeil am Ausgang bleibt frei
         if (at.X > room.X) at.X = Mouse.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
         _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));
 
@@ -245,6 +247,20 @@ public partial class Hud : CanvasLayer
         UpdateBar();
         // Was halb hinter der Übersicht läge, verschwindet so lange ganz
         foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _research.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
+    }
+
+    /// <summary>Erz im Boden, solange nichts darauf steht. Kohle kennt jeder.</summary>
+    TipCard.Content GroundTip()
+    {
+        var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
+        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, Main.Sim.Digs(ore) ? "" : "noch nicht zu gebrauchen");
+    }
+
+    /// <summary>Sind Windräder oder Batterien geplant, aber keine mehr fertig?</summary>
+    static EntityKind? Waits(World w)
+    {
+        foreach (var o in w.Orders) if (o.Type == OrderType.Build && World.NeedsPiece(o.Kind) && w.PiecesOf(o.Kind) == 0) return o.Kind;
+        return null;
     }
 
     static readonly Color MoneyBackColor = new("9fd08c");
@@ -258,10 +274,13 @@ public partial class Hud : CanvasLayer
     /// <summary>Name, Preis und Werte zu einem Platz der Leiste.</summary>
     string SlotTip(EntityKind k)
     {
-        string text = $"{Catalog.Of(k).Name}, {Main.Sim.CostOf(k):N0} $";
+        string text = $"{Catalog.Of(k).Name}, {PriceOf(k)}";
         foreach (var (word, value) in Catalog.Facts(Main.Sim, k)) text += $"\n{word} {value}";
         return text;
     }
+
+    /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
+    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? $"{n} fertig" : "keins fertig" : $"{Main.Sim.CostOf(k):N0} $";
 
     /// <summary>Beim Platzieren: was das Gebäude hier schaffen würde.</summary>
     string PreviewTip()
@@ -273,14 +292,18 @@ public partial class Hud : CanvasLayer
             if (sim.OrderAt(at.X, at.Y) is { Site: > 0 }) return "ganzen Bauplan zurücknehmen";
             if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? $"+{sim.RefundOf(o.Kind):N0} $" : "";
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
+            if (World.NeedsPiece(e.Kind)) return $"{Catalog.Piece(e.Kind)} zurück ins Lager";
             int coal = World.CoalIn(e);
             return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{Units.Mass(coal)} Kohle gehen verloren" : "");
         }
         if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
-        string pole = kind is (EntityKind.Miner or EntityKind.Mill or EntityKind.Lab) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
+        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
+        if (WorksSpec.Of(kind) != null) return $"bis {Catalog.Facts(sim, kind)[0].value}{pole}";
         return kind switch
         {
-            EntityKind.Miner => $"{Units.Rate(sim.MinerRate(sim.CoalUnder(at.X, at.Y)))} Kohle{pole}",
+            EntityKind.Miner => $"{Catalog.Flow(sim.OreUnder(at.X, at.Y).Item, sim.MinerRate(sim.OreUnder(at.X, at.Y).Cells))}{pole}",
+            EntityKind.Turbine or EntityKind.Turbine2 => TurbinePreview(kind, at),
+            EntityKind.Battery => sim.PiecesOf(kind) == 0 ? "noch keine fertig, nur geplant" : $"noch {sim.PiecesOf(kind)} fertig",
             EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
             EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
             EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
@@ -290,10 +313,21 @@ public partial class Hud : CanvasLayer
         };
     }
 
+    /// <summary>Wie viel es hier im Schnitt bringt, und ob ein Nachbar Wind wegnimmt.</summary>
+    string TurbinePreview(EntityKind kind, Vector2I at)
+    {
+        var sim = Main.Sim;
+        int yield = sim.YieldAt(kind, at.X, at.Y), left = sim.PiecesOf(kind);
+        return $"im Schnitt {Units.Power((double)sim.TurbineKwOf(kind) * yield / 100 * WindRules.MeanPercent / 100)}, {(left == 0 ? "aber keins fertig" : $"noch {left} fertig")}" + (yield < 100 ? $"\nzu nah am nächsten, nur {yield} % vom Wind" : "");
+    }
+
     string PolePreview(Vector2I at)
     {
-        int mines = 0, mills = 0, labs = 0, plants = 0;
-        foreach (var e in Main.Sim.InPoleReach(at.X, at.Y)) if (e is Miner) mines++; else if (e is Mill) mills++; else if (e is Lab) labs++; else plants++;
-        return $"{mines} {(mines == 1 ? "Mine" : "Minen")}, {(mills > 0 ? $"{mills} {(mills == 1 ? "Mühle" : "Mühlen")}, " : "")}{(labs > 0 ? $"{labs} {(labs == 1 ? "Labor" : "Labore")}, " : "")}{plants} {(plants == 1 ? "Kraftwerk" : "Kraftwerke")} im Umkreis";
+        var all = Main.Sim.InPoleReach(at.X, at.Y).ToList();
+        var words = new List<string>();
+        void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {(n == 1 ? one : many)}"); }
+        Add(e => e is Miner, "Mine", "Minen", true); Add(e => e is Mill, "Mühle", "Mühlen"); Add(e => e is Works, "Fabrik", "Fabriken"); Add(e => e is Lab, "Labor", "Labore");
+        Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Plant, "Kraftwerk", "Kraftwerke", true);
+        return $"{string.Join(", ", words)} im Umkreis";
     }
 }

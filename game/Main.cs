@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Demolish, Mark, Blueprint }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -240,23 +240,10 @@ public partial class Main : Node2D
         if (IsFar && Tool != Tool.None) FlyHome(); // gebaut wird bei der Figur
     }
 
-    public static EntityKind? KindOf(Tool t) => t switch
-    {
-        Tool.Belt => EntityKind.Belt,
-        Tool.Miner => EntityKind.Miner,
-        Tool.Plant => EntityKind.Plant,
-        Tool.Cable => EntityKind.Cable,
-        Tool.Pole => EntityKind.Pole,
-        Tool.Mill => EntityKind.Mill,
-        Tool.Plant2 => EntityKind.Plant2,
-        Tool.Lab => EntityKind.Lab,
-        _ => null,
-    };
-    static Tool ToolOf(EntityKind k)
-    {
-        foreach (var t in Enum.GetValues<Tool>()) if (KindOf(t) == k) return t;
-        return Tool.None;
-    }
+    /// <summary>Jedes Gebäude hat ein Werkzeug mit demselben Namen.</summary>
+    static readonly EntityKind?[] Kinds = Array.ConvertAll(Enum.GetValues<Tool>(), t => Enum.TryParse<EntityKind>(t.ToString(), out var k) ? k : (EntityKind?)null);
+    public static EntityKind? KindOf(Tool t) => Kinds[(int)t];
+    static Tool ToolOf(EntityKind k) => (Tool)Math.Max(0, Array.IndexOf(Kinds, k));
 
     /// <summary>Gebäude in die Hand nehmen, das schon gewählte wieder weglegen.</summary>
     public void SelectSlot(int slot) { if (Sim.Bar[slot] != World.Empty) Select(ToolOf(Sim.Bar[slot])); }

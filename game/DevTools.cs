@@ -73,6 +73,10 @@ public partial class DevTools : Node
             if (a.StartsWith("--ui=")) Settings.SetUiScale(int.Parse(a["--ui=".Length..]));
             if (a == "--poles") BuildPoles();
             if (a == "--mills") BuildMills();
+            if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
+            if (a.StartsWith("--cell=")) { GetWindow().MousePassthrough = true; await Frames(8); var c = a["--cell=".Length..].Split('x'); Move(Screen(int.Parse(c[0]), int.Parse(c[1]))); await Frames(3); } // auf dieses Feld zeigen
+            if (a.StartsWith("--open=")) { GetWindow().MousePassthrough = true; await Frames(8); var c = a["--open=".Length..].Split('x'); await Click(Screen(int.Parse(c[0]), int.Parse(c[1]))); }
+            if (a == "--to-ore") { await Frames(2); var at = (from y in Enumerable.Range(4, Sim.Height - 8) from x in Enumerable.Range(4, Sim.Width - 8) where Sim.OreAt(x, y) == ItemType.IronOre && Sim.OreAt(x + 3, y + 3) == ItemType.IronOre orderby Math.Abs(x - Sim.StartX) + Math.Abs(y - Sim.StartY) select (x, y)).First(); GD.Print($"Eisen bei {at}"); (Sim.Player.X, Sim.Player.Y) = (at.x, at.y); (Sim.Player.PrevX, Sim.Player.PrevY) = (at.x, at.y); await Frames(5); }
             if (a.StartsWith("--time=")) Main.View.TimeOfDay = float.Parse(a["--time=".Length..], System.Globalization.CultureInfo.InvariantCulture);
             if (a == "--loss") BuildLongLine();
             if (a.StartsWith("--catalog=")) { Main.ToggleCatalog(); await Frames(3); await Click(FindExact(Catalog.Groups[int.Parse(a["--catalog=".Length..])]).GetGlobalRect().GetCenter()); Move(new Vector2(1500, 60)); }

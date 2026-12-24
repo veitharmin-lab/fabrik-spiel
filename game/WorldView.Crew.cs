@@ -47,7 +47,10 @@ public partial class WorldView
         _standing.Sort((a, b) => a.Front != b.Front ? a.Front.CompareTo(b.Front) : (a.Building?.X ?? a.At.X / TileW).CompareTo(b.Building?.X ?? b.At.X / TileW));
         foreach (var s in _standing)
         {
-            if (!drawn && s.Front > at.Y / TileH) { DrawPlayer(at, 1); drawn = true; }
+            // Rotoren ragen über die Nachbarn, deshalb kommen sie erst nach allem, was in derselben Reihe steht
+            if (_rotors.Count > 0 && s.Front > _rotorRow) DrawRotors();
+            if (!drawn && s.Front > at.Y / TileH) { DrawRotors(); DrawPlayer(at, 1); drawn = true; }
+            if (s.Building is Turbine t) { _rotors.Add(t); _rotorRow = s.Front; }
             Rect2 cover;
             if (s.Building is { } e)
             {
@@ -68,9 +71,18 @@ public partial class WorldView
             }
             hidden |= drawn && cover.HasPoint(at - new Vector2(0, 20));
         }
+        DrawRotors();
         if (ShowFigures) DrawAllFigures();
         if (!drawn) DrawPlayer(at, 1);
         else if (hidden) DrawPlayer(at, 0.35f); // hinter Gebäuden durchscheinen lassen
+    }
+
+    readonly List<Turbine> _rotors = new();
+    float _rotorRow;
+    void DrawRotors()
+    {
+        foreach (var t in _rotors) DrawRotor(t.Kind, Corner(t.X, t.Y), t);
+        _rotors.Clear();
     }
 
     // ---- Aufträge ----

@@ -5,7 +5,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Swatch { Fill, Line, Frame }
+public enum Swatch { Fill, Line, Frame, None }
 
 /// <summary>
 /// Ein Graph über der Zeit: gestapelte Flächen, Säulen und Linien. Gezeichnet wird in halber Größe in ein Bild,

@@ -28,7 +28,7 @@ public partial class Ground : ColorRect
     }
 }
 
-/// <summary>Kohlebrocken, Brücken, Stadtboden, Gras und Steine auf einem Stück Boden. Wird nur neu gezeichnet, wenn dort gebaut oder abgerissen wurde.</summary>
+/// <summary>Kohle- und Erzbrocken, Brücken, Stadtboden, Gras und Steine auf einem Stück Boden. Wird nur neu gezeichnet, wenn dort gebaut oder abgerissen wurde.</summary>
 public partial class GroundChunk : Node2D
 {
     public const int Size = 8;
@@ -61,11 +61,11 @@ public partial class GroundChunk : Node2D
             for (int x = CellX; x < Mathf.Min(CellX + Size, Sim.Width); x++)
             {
                 var o = new Vector2(x * WorldView.TileW, y * WorldView.TileH);
-                if (Sim.HasCoal(x, y))
+                if (Atlas.Fields.TryGetValue(Sim.OreAt(x, y), out var field))
                 {
                     int i = (int)(Shapes.Hash(x, y) % 8);
-                    Atlas.Draw(this, Atlas.OreShadow[i], o, Colors.White);
-                    Atlas.Draw(this, Atlas.Ore[i], o, Colors.White);
+                    Atlas.Draw(this, field.Shadows[i], o, Colors.White);
+                    Atlas.Draw(this, field.Lumps[i], o, Colors.White);
                 }
                 else if (Sim.TerrainAt(x, y) == Terrain.Bridge) Style.DrawBridge(this, x, y, o);
                 else if (Sim.At(x, y) is City city) CityGrounds.Draw(this, Sim, city, x, y, o);

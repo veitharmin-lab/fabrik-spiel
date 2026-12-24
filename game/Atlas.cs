@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Fabrik.Sim;
 using Godot;
@@ -46,9 +47,52 @@ public static class Atlas
     /// <summary>[Eintrittsseite][Richtung][Bild], nur für echte Kurven gefüllt.</summary>
     public static readonly Sprite[][][] Curve = PerDir(from => PerDir(to => All.ContainsKey($"band_{from}_nach_{to}_0") ? Frames($"band_{from}_nach_{to}", 8) : Array.Empty<Sprite>()));
     public static readonly Sprite[] BeltStart = PerDir(d => All[$"band_anfang_{d}"]), BeltEnd = PerDir(d => All[$"band_ende_{d}"]);
-    public static readonly Sprite Coal = All["kohle_3"], CoalShadow = All["kohle_3_schatten"];
 
-    public static readonly Sprite[][] Mine = PerDir(d => Frames($"mine_{d}", 6));
+    // ---- Rohstoffe und Teile: der Name im Atlas und die Nummer, die auf dem Band liegt ----
+
+    static readonly (ItemType Item, string Name, int Pick)[] ItemNames = [(ItemType.Coal, "kohle", 3), (ItemType.Dust, "kohlenstaub", 3), (ItemType.IronOre, "eisenerz", 3), (ItemType.CopperOre, "kupfererz", 3), (ItemType.Steel, "stahl", 1),
+        (ItemType.Generator, "generator", 0), (ItemType.Blade, "blatt", 0), (ItemType.Lithium, "lithium", 3), (ItemType.Cell, "zelle", 0)];
+    /// <summary>Index ist (int)ItemType. Was noch kein Bild hat, sieht aus wie Kohle.</summary>
+    public static readonly Sprite[] Item = PerItem(""), ItemShadow = PerItem("_schatten");
+    static Sprite[] PerItem(string end)
+    {
+        var a = new Sprite[Enum.GetValues<ItemType>().Length];
+        Array.Fill(a, All["kohle_3" + end]);
+        foreach (var (item, name, pick) in ItemNames) if (Find($"{name}_{pick}{end}") is { } s) a[(int)item] = s;
+        return a;
+    }
+
+    /// <summary>Alle Bilder, die es zu einem Namen mit fortlaufender Nummer gibt.</summary>
+    static Sprite[] Numbered(string name, int from = 0)
+    {
+        var all = new List<Sprite>();
+        while (Find($"{name}_{from + all.Count}") is { } s) all.Add(s);
+        return all.ToArray();
+    }
+
+    // ---- Was im Boden liegt, und die Mine dazu ----
+
+    static readonly (ItemType Item, string Name)[] Ores = [(ItemType.Coal, "kohle"), (ItemType.IronOre, "eisen"), (ItemType.CopperOre, "kupfer"), (ItemType.Lithium, "lithium")];
+    /// <summary>Brocken auf dem Boden, acht Bilder je Rohstoff.</summary>
+    public static readonly Dictionary<ItemType, (Sprite[] Lumps, Sprite[] Shadows)> Fields = MakeFields();
+    static Dictionary<ItemType, (Sprite[], Sprite[])> MakeFields()
+    {
+        var all = new Dictionary<ItemType, (Sprite[], Sprite[])>();
+        foreach (var (item, name) in Ores) { string n = Find(name + "feld_0") != null ? name : "kohle"; all[item] = (Frames(n + "feld", 8), Many(8, i => All[$"{n}feld_{i}_schatten"])); }
+        return all;
+    }
+
+    /// <summary>[Richtung][Bild]</summary>
+    static readonly Sprite[][] Mine = PerDir(d => Frames($"mine_{d}", 6));
+    static readonly Dictionary<ItemType, Sprite[][]> Mines = MakeMines();
+    static Dictionary<ItemType, Sprite[][]> MakeMines()
+    {
+        var all = new Dictionary<ItemType, Sprite[][]>();
+        foreach (var (item, name) in Ores) all[item] = Find($"mine_{name}_E_0") == null ? Mine : PerDir(d => Frames($"mine_{name}_{d}", 6));
+        return all;
+    }
+    /// <summary>Im Schacht sieht man, was sie fördert.</summary>
+    public static Sprite[][] MineOf(ItemType ore) => Mines.TryGetValue(ore, out var m) ? m : Mine;
     public static readonly Sprite[] MineShadow = PerDir(d => All[$"mine_{d}_schatten"]);
 
     public static readonly Sprite[] Plant = PerDir(d => All[$"kraftwerk_{d}"]), PlantShadow = PerDir(d => All[$"kraftwerk_{d}_schatten"]);
@@ -60,7 +104,48 @@ public static class Atlas
     public static readonly Sprite[][] Mill = PerDir(d => Frames($"kohlemuehle_{d}", 6)), MillStock = PerDir(d => Many(3, i => All[$"kohlemuehle_{d}_vorrat_{i + 1}"]));
     public static readonly Sprite[] MillShadow = PerDir(d => All[$"kohlemuehle_{d}_schatten"]);
     public static readonly Sprite Lab = All["labor"], LabShadow = All["labor_schatten"], LabLight = All["labor_licht"];
-    public static readonly Sprite Dust = All["kohlenstaub_3"], DustShadow = All["kohlenstaub_3_schatten"];
+
+    // ---- Fabriken, Windräder und Batterien (Namen und Lagen in pixel/pixelstil.md) ----
+
+    /// <summary>Anfang der Bildnamen.</summary>
+    public static readonly Dictionary<EntityKind, string> Names = new()
+    {
+        [EntityKind.Miner] = "mine", [EntityKind.Mill] = "kohlemuehle", [EntityKind.Furnace] = "schmelzofen", [EntityKind.Hall] = "montagehalle", [EntityKind.GeneratorWorks] = "generatorwerk", [EntityKind.RotorWorks] = "rotorwerk",
+        [EntityKind.ElectricFurnace] = "elektroofen", [EntityKind.CellWorks] = "zellenwerk", [EntityKind.BatteryWorks] = "batteriewerk", [EntityKind.Turbine] = "windrad", [EntityKind.Turbine2] = "windrad2", [EntityKind.Battery] = "batterie",
+    };
+
+    /// <summary>Eine Fabrik mit allen Lagen, die es für sie gibt. Was fehlt, ist leer.</summary>
+    public sealed class WorksArt(string name)
+    {
+        static Sprite[][] Layer(string name, string layer, int from) => PerDir(d => Numbered($"{name}_{d}_{layer}", from));
+        public readonly Sprite[] Body = PerDir(d => All[$"{name}_{d}"]), Shadow = PerDir(d => All[$"{name}_{d}_schatten"]);
+        /// <summary>Feuer, flackert.</summary>
+        public readonly Sprite[][] Glow = Layer(name, "glut", 1);
+        /// <summary>Was sich beim Arbeiten bewegt.</summary>
+        public readonly Sprite[][] Run = Layer(name, "lauf", 0);
+        /// <summary>Teile in den Trögen, alle zusammen oder Erz und Kohle einzeln.</summary>
+        public readonly Sprite[][] Stock = Layer(name, "vorrat", 1), Ore = Layer(name, "erz", 1), Fuel = Layer(name, "kohle", 1);
+        /// <summary>Das Werkstück, vom leeren Gestell bis fast fertig.</summary>
+        public readonly Sprite[][] Making = Layer(name, "bau", 0);
+        /// <summary>Fertiges auf dem Hof, eins bis drei. Yard2 zeigt das Große der Montagehalle.</summary>
+        public readonly Sprite[][] Yard = Layer(name, "hof", 1), Yard2 = Layer(name, "hofgross", 1);
+        public readonly Sprite[][] Crane = Layer(name, "kran", 0);
+    }
+
+    /// <summary>Turm oder Batterie: überall gleich, mit Anschlüssen auf allen vier Seiten.</summary>
+    public sealed class HubArt(string name)
+    {
+        public readonly Sprite Body = All[name], Shadow = All[name + "_schatten"];
+        public readonly Sprite[] Rotor = Numbered(name + "_rotor"), RotorShadow = Many(12, i => Find($"{name}_rotor_{i}_schatten")).Where(s => s != null).Select(s => s!.Value).ToArray();
+        /// <summary>[Seite][Feld von links oder oben], Ursprung ist das Gebäude.</summary>
+        public readonly Sprite[][] Lead = PerDir(d => Numbered($"{name}_anschluss_{d}"));
+        /// <summary>Füllstand einer Batterie, eins bis sechs.</summary>
+        public readonly Sprite[] Level = Numbered(name + "_stand", 1);
+    }
+
+    public static readonly Dictionary<EntityKind, WorksArt> Works = WorksSpec.All.Where(w => Find(Names[w.Kind] + "_E") != null).ToDictionary(w => w.Kind, w => new WorksArt(Names[w.Kind]));
+    public static readonly Dictionary<EntityKind, HubArt> Hubs = new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }.Where(k => Find(Names[k]) != null).ToDictionary(k => k, k => new HubArt(Names[k]));
+
     public static readonly Sprite LightPool = All["lichtschein_klein"], LightPoolWide = All["lichtschein_gross"];
     public static readonly Sprite[] Smoke = Frames("rauch", 6);
     public static readonly Sprite[] Lead = PerDir(d => All[$"anschluss_{d}"]);
@@ -90,9 +175,7 @@ public static class Atlas
     public static readonly Sprite[][] Helper = Many(3, l => Frames($"gehilfe_{l + 1}", 4));
     public static readonly Sprite HelperShadow = All["gehilfe_schatten"];
     static readonly Sprite CargoBelt = All["last_band"], CargoCable = All["last_kabel"], CargoMine = All["last_mine"], CargoPlant = All["last_kraftwerk"], CargoMill = All["last_kohlemuehle"], CargoPlant2 = All["last_kraftwerk2"], CargoLab = All["last_labor"];
-    public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, EntityKind.Pole => CargoPole, EntityKind.Mill => CargoMill, EntityKind.Plant2 => CargoPlant2, EntityKind.Lab => CargoLab, _ => CargoPlant };
-
-    public static readonly Sprite[] Ore = Frames("kohlefeld", 8), OreShadow = Many(8, i => All[$"kohlefeld_{i}_schatten"]);
+    public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, EntityKind.Pole => CargoPole, EntityKind.Mill => CargoMill, EntityKind.Plant2 => CargoPlant2, EntityKind.Lab => CargoLab, _ when Names.TryGetValue(kind, out var n) && Find("last_" + n) is { } s => s, _ => CargoPlant };
 
     /// <summary>Direkt aus der Datei, damit das Spiel ohne Import durch den Godot-Editor startet.</summary>
     static ImageTexture LoadTexture() => ImageTexture.CreateFromImage(ReadImage("atlas.png"));

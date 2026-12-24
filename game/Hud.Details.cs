@@ -61,9 +61,14 @@ public partial class Hud
         : e.Feeder == null ? "kein Mast in der Nähe" : percent == 0 ? "kein Strom" : percent < 100 ? "zu wenig Strom" : null;
     string OwnPower(Entity e, int percent) => Main.Sim.NeedKw(e) is > 0 and var need ? Units.Power(need * percent / 100, need) : "";
 
+    /// <summary>„kein Stahl“, wenn gar nichts mehr geht, sonst „zu wenig Stahl“.</summary>
+    static string? PartsProblem(Works m) => m.Lacks == ItemType.None ? null : m.BusyPercent == 0 ? Catalog.Of(m.Lacks).None : $"zu wenig {Catalog.Of(m.Lacks).Name}";
+
     string? Problem(Entity e) => e switch
     {
         Miner m => PowerProblem(m, m.Power),
+        Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
+        Turbine or Battery when !Main.View.Connected((Source)e) => "kein Kabel",
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
@@ -81,7 +86,11 @@ public partial class Hud
         return e switch
         {
             Belt b => Two(Units.Rate(sim.RateOf(b), sim.BeltMaxRate)),
-            Miner m => Two($"{Units.Rate(sim.RateOf(m), sim.MinerRate(m.Cells))} Kohle", OwnPower(m, m.Power)),
+            Miner m => Two(Catalog.Flow(m.Ore, sim.RateOf(m), sim.MinerRate(m.Cells)), OwnPower(m, m.Power)),
+            Works { Spec.HasChute: true } m => Two(Catalog.Flow(m.Recipe.Out, sim.RateOf(m), World.MaxRateOf(m.Recipe)), OwnPower(m, m.Power)),
+            Works m => Two(m.Full ? "Hof ist voll" : m.Part > 0 ? $"{Catalog.Of(m.Recipe.Builds!.Value).Name} zu {m.Part * 100:0} % fertig" : Catalog.Of(m.Kind).Name, m.YardCount > 0 ? $"{m.YardCount} fertig auf dem Hof" : OwnPower(m, m.Power)),
+            Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), $"Wind {sim.WindPercent} %" + (t.YieldPercent < 100 ? ", steht zu eng" : "")),
+            Battery b => Two(Stored(b), BatteryDoes(b)),
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
@@ -92,6 +101,10 @@ public partial class Hud
             _ => default,
         };
     }
+
+    static string Stored(Battery b) => Units.Energy(b.Stored / KwhTicks, BatteryRules.Capacity / KwhTicks);
+    const double KwhTicks = 3600.0 * World.TicksPerSecond;
+    static string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? "leer, wartet auf Wind" : "wartet auf übrigen Wind";
 
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? "alles erforscht" : Main.Sim.LabMode == LabMode.Off ? "ausgeschaltet" : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? "Labor" : "wartet auf übrigen Strom";
@@ -163,8 +176,8 @@ public partial class Hud
             case Miner m:
                 Head(icon, name, about != "" ? about : m.Working ? "fördert" : "wartet, das Band ist voll", about != ""); Line();
                 Bar(sim.RateOf(m), sim.MinerRate(m.Cells));
-                Pair("fördert Kohle", Units.Rate(sim.RateOf(m), sim.MinerRate(m.Cells)));
-                Pair("Kohle unter der Mine", $"{m.Cells * 25} %");
+                Pair($"fördert {Catalog.Of(m.Ore).Name}", Units.Rate(sim.RateOf(m), sim.MinerRate(m.Cells)));
+                Pair($"{Catalog.Of(m.Ore).Name} unter der Mine", $"{m.Cells * 25} %");
                 OwnUse(m, m.Power);
                 Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
                 break;
@@ -175,6 +188,54 @@ public partial class Hud
                 Pair("Kohle im Trog", m.Input == 0 ? "leer" : Units.Filled(m.Input, MillRules.Capacity));
                 OwnUse(m, m.Power);
                 Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                break;
+            case Works m:
+                bool big = !m.Spec.HasChute;
+                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut ein {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
+                if (big)
+                {
+                    Bar(m.Part, 1);
+                    Pair($"nächstes {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
+                    for (int i = m.Spec.Recipes.Length - 1; i >= 0; i--) if (i == m.Spec.Recipes.Length - 1 || m.Yard[i] > 0) Pair(m.Spec.Recipes.Length > 1 ? $"{Catalog.Piece(m.Spec.Recipes[i].Builds!.Value, 2)} auf dem Hof" : "auf dem Hof", $"{m.Yard[i]}");
+                    Pair("Platz auf dem Hof", $"{m.YardCount} von {WorksSpec.YardRoom}");
+                }
+                else
+                {
+                    Bar(sim.RateOf(m), World.MaxRateOf(m.Recipe));
+                    var made = Catalog.Of(m.Recipe.Out);
+                    Pair($"macht {made.Name}", made.Pieces ? $"{Units.PerMinute(sim.RateOf(m), World.MaxRateOf(m.Recipe))} pro Minute" : Units.Rate(sim.RateOf(m), World.MaxRateOf(m.Recipe)));
+                }
+                Line();
+                Title("Im Lager");
+                foreach (var part in m.Spec.Inputs)
+                    if (part is not (ItemType.Generator or ItemType.Blade) || m.StockOf(part) > 0 || sim.StateOf(EntityKind.GeneratorWorks) == BuildState.Free)
+                        Pair(Catalog.Of(part).Name, m.StockOf(part) == 0 ? "leer" : Catalog.Of(part).Pieces ? $"{m.StockOf(part)} von {m.Spec.RoomFor(part)}" : Units.Filled(m.StockOf(part), m.Spec.RoomFor(part)));
+                OwnUse(m, m.Power);
+                if (big) { Line(); Text($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen."); }
+                Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                break;
+            case Turbine t:
+                Head(icon, name, about != "" ? about : WindRules.IsCalm(sim.WindPercent) ? "Flaute" : t.LoadKw > 0 ? "läuft" : "niemand braucht gerade Strom", about != ""); Line();
+                Bar(t.LoadKw, t.MaxKw, t.AvailableKw, power: true);
+                Pair("liefert", Units.Filled(t.LoadKw, t.MaxKw, power: true));
+                Pair("möglich bei diesem Wind", Units.Power(t.AvailableKw));
+                Pair("im Schnitt möglich", Units.Power(t.MaxKw * WindRules.MeanPercent / 100));
+                if (t.FactoryKw > 0) Pair("an die eigene Fabrik", Units.Power(t.FactoryKw));
+                if (t.SurplusKw >= PowerRules.HouseKw) Pair("übrig, ins Netz", Units.Power(t.SurplusKw));
+                Line();
+                Pair("Wind", $"{sim.WindPercent} %");
+                if (t.YieldPercent < 100) { Pair("davon kommt hier an", $"{t.YieldPercent} %"); Text($"Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {Units.Length(t.Kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand."); }
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+            case Battery b:
+                Head(icon, name, about != "" ? about : BatteryDoes(b), about != ""); Line();
+                Bar(b.Level, 1, power: true);
+                Pair("Vorrat", Stored(b));
+                if (b.ChargeKw > 0) Pair("lädt mit", Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair("liefert", Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
+                Pair("kommt wieder heraus", $"{BatteryRules.EfficiencyPercent} %");
+                if (sim.Batteries.Count > 1) Pair($"alle {sim.Batteries.Count} Batterien", Units.Energy(sim.Stored / KwhTicks, sim.Batteries.Count * (BatteryRules.Capacity / KwhTicks)));
+                Text("Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
             case Lab l:
                 Head(icon, name, about != "" ? about : l.Power > 0 ? "forscht" : LabRests(l), about != ""); Line();
@@ -205,7 +266,10 @@ public partial class Hud
                 var around = sim.InPoleReach(p.X, p.Y).ToList();
                 Pair("Minen im Umkreis", $"{around.Count(o => o is Miner)}");
                 if (around.Exists(o => o is Mill)) Pair("Mühlen im Umkreis", $"{around.Count(o => o is Mill)}");
+                if (around.Exists(o => o is Works)) Pair("Fabriken im Umkreis", $"{around.Count(o => o is Works)}");
                 if (around.Exists(o => o is Lab)) Pair("Labore im Umkreis", $"{around.Count(o => o is Lab)}");
+                if (around.Exists(o => o is Turbine)) Pair("Windräder im Umkreis", $"{around.Count(o => o is Turbine)}");
+                if (around.Exists(o => o is Battery)) Pair("Batterien im Umkreis", $"{around.Count(o => o is Battery)}");
                 Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant)}");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;

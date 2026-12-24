@@ -6,10 +6,18 @@
   "mine_S": [7, -5],
   "mine_W": [47, 7],
   "mine_N": [7, 24],
-  "muehle_E": [30, 30],
-  "muehle_S": [52, 37],
-  "muehle_W": [34, 30],
-  "muehle_N": [48, -7],
+  "kohlemuehle_E": [30, 30],
+  "kohlemuehle_S": [52, 37],
+  "kohlemuehle_W": [34, 30],
+  "kohlemuehle_N": [48, -7],
+  "schmelzofen_E": [84, 22],
+  "schmelzofen_S": [84, 42],
+  "schmelzofen_W": [12, 22],
+  "schmelzofen_N": [84, 18],
+  "montagehalle_E": [64, -16],
+  "montagehalle_S": [116, 15],
+  "montagehalle_W": [64, -16],
+  "montagehalle_N": [96, 59],
   "labor": [10, -8]
  },
  "kraftwerk_isolatoren": {
@@ -18,6 +26,7 @@
   "W": [[8, -3], [8, 22], [8, 47]],
   "N": [[15, -9], [47, -9], [79, -9]]
  },
+ "windrad_isolatoren": [[10, -6], [54, -6], [10, 28], [54, 28]],
  "farben": {"strom": "b27a54", "tot": "5c5a5c", "schatten": "1f1f248c", "umkreis": "c9a287"},
  "kraftwerk2_isolatoren": {
   "E": [[119, -3], [119, 22], [119, 47], [119, 72]],

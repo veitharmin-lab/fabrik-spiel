@@ -121,7 +121,7 @@ public partial class Hud
         for (int g = 0; g < _groups.Length; g++)
         {
             int mine = g;
-            var b = _groups[g] = MakeButton(new Vector2(172, 60));
+            var b = _groups[g] = MakeButton(new Vector2(172, 56));
             b.ToggleMode = true;
             b.ThemeTypeVariation = UiTheme.ToolButton;
             b.Alignment = HorizontalAlignment.Left;
@@ -255,18 +255,26 @@ public partial class Hud
         if (!c.Button.Visible) return;
         bool free = state == BuildState.Free;
         c.Button.Disabled = !free;
-        c.Button.CustomMinimumSize = new Vector2(286, free ? 202 : 272);
         c.Picture.Texture = Icon(kind, !free);
-        c.Price.Text = free ? $"{sim.CostOf(kind):N0} $" : "noch gesperrt";
-        c.Price.AddThemeColorOverride("font_color", free && sim.CostOf(kind) <= sim.Money ? UiTheme.Text : TooExpensive);
+        c.Price.Text = free ? PriceOf(kind) : "noch gesperrt";
+        c.Price.AddThemeColorOverride("font_color", free && (World.NeedsPiece(kind) ? sim.PiecesOf(kind) > 0 : sim.CostOf(kind) <= sim.Money) ? UiTheme.Text : TooExpensive);
         c.Lock.Visible = !free;
-        bool lab = kind == EntityKind.Lab; // alles andere hängt an der Kohle
-        long done = lab ? sim.Cities.Count(o => o.Connected) : sim.CoalMined, need = lab ? ResearchRules.FromCity : MillRules.CoalToUnlock;
-        c.Progress.Text = lab ? $"Städte am Netz: {Math.Min(done, need)} von {need}" : $"Kohle abgebaut: {Units.Filled(Math.Min(done, need), need)}";
+        // Was noch fehlt, bis es frei ist
+        (long done, long need, string text0) = kind switch
+        {
+            EntityKind.Lab => (sim.Cities.Count(o => o.Connected), ResearchRules.FromCity, "Städte am Netz: {0} von {1}"),
+            EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 => (sim.BuiltOf(EntityKind.Turbine), PartRules.TurbinesToUnlock, "Windräder gebaut: {0} von {1}"),
+            _ when World.NeededFor(kind) is { } tech => (Math.Min(sim.Points, ResearchTree.Of(tech).Points), ResearchTree.Of(tech).Points, $"Erst erforschen: {ResearchTree.Of(tech).Name}"),
+            _ => (sim.CoalMined, MillRules.CoalToUnlock, ""),
+        };
+        c.Progress.Text = text0 == "" ? $"Kohle abgebaut: {Units.Filled(Math.Min(done, need), need)}" : string.Format(text0, Math.Min(done, need), need);
         c.Bar.MaxValue = need;
         c.Bar.Value = done;
 
         var facts = Catalog.Facts(sim, kind);
+        int low = Math.Max(202, 118 + 28 * facts.Count); // Platz für alle Werte
+        c.Button.CustomMinimumSize = new Vector2(286, free ? low : low + 70);
+        c.Lock.Position = new Vector2(14, low - 8);
         string text = string.Join("|", facts);
         if (text == c.Shown) return;
         c.Shown = text;
