@@ -4,26 +4,27 @@ using Fabrik.Sim;
 /// <summary>
 /// Teil "netz": viele kleine Zufallsnetze mit Schleifen, Doppelleitungen, geschlossenen Ringen, Masten, Verträgen, Laboren, Forschung, Abriss und Laden mitten im Betrieb.
 /// Nach jedem Schritt wird jedes Kabelfeld nachgerechnet. Ein zweites Argument schreibt alle Ergebnisse in eine Datei, zum Vergleich mit einer anderen Fassung.
+/// Teil "netzwind" dasselbe mit Windrädern und Batterien dazwischen, auch in Ketten und Seite an Seite.
 /// </summary>
 static class GridTests
 {
-    public static void Run(int count, Action<string, bool, string> check, string? dump = null)
+    public static void Run(int count, Action<string, bool, string> check, string? dump = null, bool windy = false)
     {
         var bad = new ConcurrentBag<(int seed, string text)>(); var lines = new string[count];
-        long solved = 0, narrow = 0, rings = 0, loaded = 0, labs = 0;
+        long solved = 0, narrow = 0, rings = 0, loaded = 0, labs = 0, charging = 0, helping = 0;
         Parallel.For(0, count, seed =>
         {
             var log = new List<string>();
-            try { Play(seed, log, t => bad.Add((seed, t)), ref solved, ref narrow, ref rings, ref loaded, ref labs); }
+            try { Play(seed, log, t => bad.Add((seed, t)), ref solved, ref narrow, ref rings, ref loaded, ref labs, ref charging, ref helping, windy); }
             catch (Exception e) { bad.Add((seed, "Absturz " + e)); }
             lines[seed] = string.Join("\n", log);
         });
         if (dump != null) File.WriteAllLines(dump, lines);
         foreach (var g in bad.GroupBy(b => b.text.Split(':')[0])) Console.WriteLine($"       {g.Count()}x, Netze {string.Join(" ", g.Select(b => b.seed).Order().Take(12))}: {g.OrderBy(b => b.seed).First().text}");
-        check("Zufallsnetze: Strom stimmt in jedem Feld", bad.IsEmpty, $"{count} Netze, {solved} Schritte, {narrow} mit vollem Kabel, {rings} mit geschlossenem Ring, {loaded} mal geladen, {labs} mit laufendem Labor, {bad.Count} Fehler");
+        check(windy ? "Zufallsnetze mit Wind und Batterien: Strom stimmt in jedem Feld" : "Zufallsnetze: Strom stimmt in jedem Feld", bad.IsEmpty, $"{count} Netze, {solved} Schritte, {narrow} mit vollem Kabel, {rings} mit geschlossenem Ring, {loaded} mal geladen, {labs} mit laufendem Labor, {(windy ? $"{charging} mal geladen, {helping} mal half eine Batterie aus, " : "")}{bad.Count} Fehler");
     }
 
-    static void Play(int seed, List<string> log, Action<string> bad, ref long solved, ref long narrow, ref long rings, ref long loaded, ref long labs)
+    static void Play(int seed, List<string> log, Action<string> bad, ref long solved, ref long narrow, ref long rings, ref long loaded, ref long labs, ref long charging, ref long helping, bool windy)
     {
         var r = new Random(seed);
         int towns = 1 + r.Next(3);
@@ -40,6 +41,13 @@ static class GridTests
             w.TryPlace(EntityKind.Miner, x, y, Dir.East); w.TryPlace(EntityKind.Miner, x, y + 3, Dir.East); w.TryPlace(EntityKind.Pole, x + r.Next(2), y + 2, Dir.East);
         }
         for (int i = r.Next(5); i > 0; i--) Lab();
+        if (windy)
+        {
+            w.Learn(Tech.Wind); w.Learn(Tech.Batteries); w.GivePieces(EntityKind.Turbine, 999); w.GivePieces(EntityKind.Turbine2, 999); w.GivePieces(EntityKind.Battery, 999);
+            for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine);
+            for (int i = 2 + r.Next(9); i > 0; i--) Hub();
+            w.JumpTo(r.Next(2_000_000));
+        }
         for (int i = 6 + r.Next(14); i > 0; i--) Wire();
         for (int turn = 0; turn < 24; turn++)
         {
@@ -51,6 +59,14 @@ static class GridTests
                     case 2: if (w.Plants.Count > 0 && r.Next(2) == 0) { var p = w.Plants[r.Next(w.Plants.Count)]; w.Remove(p.X, p.Y); } break;
                     default: if (w.Cables.Count > 0) { var c = w.Cables[r.Next(w.Cables.Count)]; w.Remove(c.X, c.Y); } break;
                 }
+            if (windy)
+            {
+                if (r.Next(3) == 0) Hub();
+                if (r.Next(5) == 0 && w.Turbines.Count > 0) { var t = w.Turbines[r.Next(w.Turbines.Count)]; w.Remove(t.X, t.Y); }
+                if (r.Next(8) == 0 && w.Batteries.Count > 0) { var b = w.Batteries[r.Next(w.Batteries.Count)]; w.Remove(b.X, b.Y); }
+                foreach (var b in w.Batteries) if (r.Next(2) == 0) b.Stored = r.Next(3) switch { 0 => 0, 1 => BatteryRules.Capacity, _ => r.NextInt64(BatteryRules.Capacity) };
+                if (r.Next(2) == 0) w.JumpTo(r.Next(2_000_000));
+            }
             if (w.LabsFree && r.Next(3) == 0) { Lab(); w.Do(CommandType.SetLabs, r.Next(4) % 3); }
             if (w.LabsFree && r.Next(12) == 0) w.Learn((Tech)r.Next(ResearchTree.All.Length));
             if (r.Next(3) == 0) foreach (var c in w.Cities) c.SetSteps(1 + r.Next(c.MaxSteps));
@@ -62,6 +78,15 @@ static class GridTests
                 without.Do(CommandType.SetLabs, (int)LabMode.Off); with.Step(); without.Step();
                 if (Cities(with) != Cities(without)) { bad($"Labore nehmen anderen Strom weg: Schritt {turn}, mit {Cities(with)}, ohne {Cities(without)}"); return; }
             }
+            if (w.ChargeKw > 0)
+            {   // Laden darf auch keinem etwas nehmen
+                foreach (var b in w.Batteries) b.Stored = BatteryRules.Capacity / 100 * 98;
+                string json = SaveGame.Write(w); World roomy = SaveGame.Read(json), full = SaveGame.Read(json);
+                foreach (var b in roomy.Batteries) b.Room = true;
+                foreach (var b in full.Batteries) b.Room = false;
+                roomy.Step(); full.Step();
+                if (Cities(roomy) != Cities(full) || full.ChargeKw > 0) { bad($"Laden nimmt anderen Strom weg: Schritt {turn}, mit {Cities(roomy)}, ohne {Cities(full)}"); return; }
+            }
             World? twin = null;
             if (turn % 6 == 5) { for (int i = r.Next(60); i >= 0; i--) w.Step(); twin = SaveGame.Read(SaveGame.Write(w)); twin.Step(); Interlocked.Increment(ref loaded); }
             w.Step(); Interlocked.Increment(ref solved);
@@ -72,6 +97,8 @@ static class GridTests
             }
             if (Wrong(w, out bool ring, out bool strained) is { } text) { bad($"{text}, Schritt {turn}"); return; }
             if (w.LabKw > 0) Interlocked.Increment(ref labs);
+            if (w.ChargeKw > 0) Interlocked.Increment(ref charging);
+            if (w.BatteryKw > 0) Interlocked.Increment(ref helping);
             if (ring) Interlocked.Increment(ref rings);
             if (strained) Interlocked.Increment(ref narrow);
             log.Add($"{seed} {turn} {Sum(w)}");
@@ -91,6 +118,17 @@ static class GridTests
         {
             for (int k = 0; k < 20; k++) if (w.TryPlace(r.Next(2) == 0 ? EntityKind.Plant : EntityKind.Plant2, r.Next(52), r.Next(36), (Dir)r.Next(4))) return;
         }
+        void Hub() // Windrad oder Batterie, oft Seite an Seite mit etwas anderem
+        {
+            var kind = r.Next(5) switch { < 2 => EntityKind.Battery, 2 => EntityKind.Turbine2, _ => EntityKind.Turbine };
+            var near = w.Turbines.Concat<Entity>(w.Batteries).Concat(w.Plants).Concat(w.Cities).ToList();
+            for (int k = 0; k < 20; k++)
+            {
+                int size = World.SizeOf(kind), x = r.Next(52), y = r.Next(36);
+                if (r.Next(2) == 0) { var e = near[r.Next(near.Count)]; int edge = e.Size + size; (x, y) = r.Next(4) switch { 0 => (e.X + e.Size, e.Y + r.Next(edge) - size + 1), 1 => (e.X - size, e.Y + r.Next(edge) - size + 1), 2 => (e.X + r.Next(edge) - size + 1, e.Y + e.Size), _ => (e.X + r.Next(edge) - size + 1, e.Y - size) }; }
+                if (w.TryPlace(kind, x, y, Dir.East)) return;
+            }
+        }
         // Zufälliger Weg zwischen Kraftwerken, Städten und vorhandenen Kabeln, oft zweimal nebeneinander oder zurück zu sich selbst
         void Wire()
         {
@@ -107,6 +145,11 @@ static class GridTests
         }
         (int, int) Spot()
         {
+            if (windy && r.Next(2) == 0 && w.Turbines.Count + w.Batteries.Count > 0)
+            {
+                var hubs = w.Turbines.Concat<Entity>(w.Batteries).ToArray(); var h = hubs[r.Next(hubs.Length)]; int i = r.Next(h.Size);
+                return r.Next(4) switch { 0 => (h.X + h.Size, h.Y + i), 1 => (h.X - 1, h.Y + i), 2 => (h.X + i, h.Y + h.Size), _ => (h.X + i, h.Y - 1) };
+            }
             int kind = r.Next(5);
             if (kind < 2 && w.Plants.Count > 0) { var p = w.Plants[r.Next(w.Plants.Count)]; int i = r.Next(p.Size); return p.Dir switch { Dir.East => (p.X + p.Size, p.Y + i), Dir.West => (p.X - 1, p.Y + i), Dir.South => (p.X + i, p.Y + p.Size), _ => (p.X + i, p.Y - 1) }; }
             if (kind < 4) { var c = w.Cities[r.Next(w.Cities.Count)]; var s = c.Layout.Sockets[r.Next(c.Layout.Sockets.Count)]; return (c.X + s.X + s.Dir.Dx(), c.Y + s.Y + s.Dir.Dy()); }
@@ -116,20 +159,21 @@ static class GridTests
     }
 
     static string Cities(World w) => $"fabrik={w.FactoryKw} staedte={string.Join("/", w.Cities.Select(c => $"{c.SuppliedKw}+{c.Contract?.SuppliedKw}+{c.ReserveKw}"))}";
-    static string Sum(World w) => $"labor={w.LabKw} stadt={string.Join("/", w.Cities.Select(c => c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0)))} von={w.DemandKw} fabrik={w.FactoryKw} last={w.Plants.Sum(p => p.LoadKw)} verlust={w.LossKw} rest={string.Join("/", w.Cities.Select(c => c.ReserveKw))} verkauf={w.Plants.Sum(p => p.OutletKw)} grund={string.Join("", w.Plants.Select(p => (int)p.Limit))} tot={w.Cables.Count(c => c.State == CableState.Dead)} voll={w.Cables.Count(c => c.State == CableState.Strained)}";
+    static string Sum(World w) => $"labor={w.LabKw} stadt={string.Join("/", w.Cities.Select(c => c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0)))} von={w.DemandKw} fabrik={w.FactoryKw} last={w.Plants.Sum(p => p.LoadKw)} verlust={w.LossKw} rest={string.Join("/", w.Cities.Select(c => c.ReserveKw))} verkauf={w.Plants.Sum(p => p.OutletKw)} grund={string.Join("", w.Plants.Select(p => (int)p.Limit))} tot={w.Cables.Count(c => c.State == CableState.Dead)} voll={w.Cables.Count(c => c.State == CableState.Strained)}" + (w.Turbines.Count + w.Batteries.Count == 0 ? "" : $" wind={w.WindKw} von {w.Turbines.Sum(t => t.AvailableKw)} verkauf={w.Turbines.Sum(t => t.OutletKw)} batterie={w.BatteryKw} laden={w.ChargeKw} vorrat={w.Stored}");
 
     /// <summary>Rechnet jedes Kabelfeld nach, ohne die Rechnung des Spiels zu benutzen.</summary>
     static string? Wrong(World w, out bool ring, out bool strained)
     {
         ring = strained = false;
-        var live = new HashSet<Cable>(); var queue = new Queue<Cable>();
-        void Visit(Cable? c) { if (c != null && live.Add(c)) queue.Enqueue(c); }
-        void Flood() { while (queue.TryDequeue(out var c)) for (var d = Dir.East; d <= Dir.North; d++) Visit(w.CableAt(c.X + d.Dx(), c.Y + d.Dy())); }
-        foreach (var p in w.Plants.Where(p => p.AvailableKw > 0))
-            for (int i = 0; i < p.Size; i++)
-                Visit(p.Dir switch { Dir.East => w.CableAt(p.X + p.Size, p.Y + i), Dir.West => w.CableAt(p.X - 1, p.Y + i), Dir.South => w.CableAt(p.X + i, p.Y + p.Size), _ => w.CableAt(p.X + i, p.Y - 1) });
-        Flood();
-        if (w.Plants.Sum(p => p.LoadKw) != w.FactoryKw + w.SuppliedKw + w.LabKw + w.LossKw || w.LossKw < 0) return $"Bilanz stimmt nicht: {Sum(w)}";
+        // Unter Spannung: alles, was von einer Quelle aus über Kabel, Windräder und Batterien zu erreichen ist
+        var hubs = w.Turbines.Concat<Source>(w.Batteries).ToArray(); var sources = w.Plants.Concat(hubs).ToArray();
+        var live = new HashSet<Entity>(); var queue = new Queue<Entity>();
+        void Visit(int x, int y) { Entity? c = w.CableAt(x, y); c ??= w.At(x, y) as Source is { IsHub: true } hub ? hub : null; if (c != null && live.Add(c)) queue.Enqueue(c); }
+        void Leave(Entity e, Dir d) { for (int i = 0; i < e.Size; i++) { var (x, y) = d switch { Dir.East => (e.X + e.Size, e.Y + i), Dir.West => (e.X - 1, e.Y + i), Dir.South => (e.X + i, e.Y + e.Size), _ => (e.X + i, e.Y - 1) }; Visit(x, y); } }
+        foreach (var p in w.Plants.Where(p => p.AvailableKw > 0)) Leave(p, p.Dir);
+        foreach (var h in hubs.Where(h => h.AvailableKw > 0)) if (live.Add(h)) queue.Enqueue(h);
+        while (queue.TryDequeue(out var c)) for (var d = Dir.East; d <= Dir.North; d++) Leave(c, d);
+        if (sources.Sum(p => p.LoadKw) != w.FactoryKw + w.SuppliedKw + w.LabKw + w.ChargeKw + w.LossKw || w.LossKw < 0) return $"Bilanz stimmt nicht: {Sum(w)}";
         if (w.LabKw < 0 || w.LabKw > w.LabNeedKw || w.Labs.Any(l => l.Power is < 0 or > 100)) return $"Labore bekommen das Falsche: {w.LabKw} von {w.LabNeedKw}";
         var fed = new Dictionary<Entity, long>();
         foreach (var c in w.Cables)
@@ -156,7 +200,23 @@ static class GridTests
             strained |= c.State == CableState.Strained;
         }
         foreach (var p in w.Plants) if (fed.GetValueOrDefault(p) > p.LoadKw) return $"Aus dem Kraftwerk kommt mehr als seine Last: {p.X},{p.Y}";
-        foreach (var p in w.Plants) if (p.LoadKw > p.AvailableKw || p.LoadKw + p.OutletKw > p.AvailableKw) return $"Kraftwerk überlastet: {p.X},{p.Y}";
+        foreach (var p in sources) if (p.LoadKw < 0 || p.LoadKw > p.AvailableKw || p.LoadKw + p.OutletKw > p.AvailableKw) return $"Quelle überlastet: {p.Kind} {p.X},{p.Y} gibt {p.LoadKw} und {p.OutletKw} von {p.AvailableKw}";
+        foreach (var b in w.Batteries) if (b.ChargeKw < 0 || b.ChargeKw > BatteryRules.Kw || b.ChargeKw > 0 && b.LoadKw > 0 || b.OutletKw > 0 || b.Stored < 0 || b.Stored > BatteryRules.Capacity) return $"Batterie falsch: {b.X},{b.Y} lädt {b.ChargeKw}, gibt {b.LoadKw}, Vorrat {b.Stored}";
+        if (w.ChargeKw != w.Batteries.Sum(b => b.ChargeKw)) return "Ladeleistung passt nicht zur Summe: " + Sum(w);
+        foreach (var h in hubs)
+        {   // Steht nichts direkt daneben, muss an den Kabeln genau herauskommen, was es gibt, und beim Laden hinein
+            bool alone = h.Feeder == null; long outward = 0;
+            for (var d = Dir.East; d <= Dir.North; d++)
+                for (int i = 0; i < h.Size; i++)
+                {
+                    var (x, y) = d switch { Dir.East => (h.X + h.Size, h.Y + i), Dir.West => (h.X - 1, h.Y + i), Dir.South => (h.X + i, h.Y + h.Size), _ => (h.X + i, h.Y - 1) };
+                    if (w.CableAt(x, y) is { } c) outward -= c.FlowTo(d.Opposite()); else if (w.At(x, y) is Source or City) alone = false;
+                }
+            int charge = (h as Battery)?.ChargeKw ?? 0;
+            if (alone && (h is Battery && h.LoadKw == 0 ? outward > -charge || outward < -BatteryRules.Kw : outward != h.LoadKw)) // ein letztes kW kann ganz im Kabel bleiben
+                return $"Am {h.Kind} kommt nicht heraus, was es gibt: {h.X},{h.Y} heraus {outward}, gibt {h.LoadKw}, lädt {charge}";
+        }
+        if (w.Plants.Any(p => p.LoadKw > 0) && w.Cables.All(c => c.State != CableState.Strained) && w.Cables.Select(c => c.Line).Distinct().Count() == 1 && w.Poles.Count == 0 && sources.All(s => s.ReachesCity) && w.Turbines.Any(t => t.LoadKw < t.AvailableKw)) return $"Kohle brennt, obwohl noch Wind da ist: {Sum(w)}";
         // Ein Ring, an dem nichts hängt: lauter Felder mit genau zwei Kabelnachbarn und sonst nichts
         foreach (var g in w.Cables.GroupBy(c => c.Line)) ring |= g.All(c => Enumerable.Range(0, 4).Count(d => c.Linked((Dir)d)) == 2 && Enumerable.Range(0, 4).Count(d => w.CableAt(c.X + ((Dir)d).Dx(), c.Y + ((Dir)d).Dy()) != null) == 2);
         return null;

@@ -38,15 +38,7 @@ static class WindTests
 
     public static void Run(Action<string, bool, string> check, int maps = 12)
     {
-        // Die Teile hängen nicht voneinander ab, jeder schreibt am Ende seine Zeilen
-        var parts = new Action<Checker>[] { Wind, Recipes, c => Ores(c, maps), Line, Grid, Pieces, Storage, Saves };
-        var lines = parts.Select(_ => new List<(string, bool, string)>()).ToArray();
-        Parallel.For(0, parts.Length, i =>
-        {
-            try { parts[i]((name, ok, info) => lines[i].Add((name, ok, info))); }
-            catch (Exception e) { lines[i].Add(($"{parts[i].Method.Name} läuft durch", false, e.ToString())); }
-        });
-        foreach (var (name, ok, info) in lines.SelectMany(l => l)) check(name, ok, info);
+        TestParts.Run(check, Wind, Recipes, c => Ores(c, maps), Line, Grid, Pieces, Storage, Saves);
     }
 
     // ---- Wind ----
@@ -240,13 +232,21 @@ static class WindTests
         return w;
     }
 
+    internal static long Found(World w, ItemType t)
+    {
+        long n = w.UsedOf(t);
+        foreach (var b in w.Belts) foreach (var i in b.Items) if (i.Type == t) n++;
+        foreach (var m in w.Factories) n += m.StockOf(t) + (m.Recipe.Out == t ? m.Output : 0);
+        foreach (var m in w.Miners) if (m.Ore == t) n += m.Output;
+        return n;
+    }
+
     /// <summary>Jedes Teil muss irgendwo sein: auf einem Band, in einem Gebäude oder verbraucht. Kohle zählt nicht mit.</summary>
     internal static string? Lost(World w)
     {
         foreach (var t in new[] { ItemType.IronOre, ItemType.CopperOre, ItemType.Steel, ItemType.Generator, ItemType.Blade, ItemType.Lithium, ItemType.Cell })
         {
-            long there = w.UsedOf(t) + w.Belts.Sum(b => { long n = 0; foreach (var i in b.Items) if (i.Type == t) n++; return n; })
-                + w.Factories.Sum(m => (long)m.StockOf(t) + (m.Recipe.Out == t ? m.Output : 0)) + w.Miners.Where(m => m.Ore == t).Sum(m => (long)m.Output);
+            long there = Found(w, t);
             if (there != w.MadeOf(t)) return $"{t}: hergestellt {w.MadeOf(t)}, gefunden {there}";
         }
         return null;
@@ -406,3 +406,20 @@ static class WindTests
     }
 }
 delegate void Checker(string name, bool ok, string info = "");
+
+static class TestParts
+{
+    /// <summary>Teile, die nicht voneinander abhängen, gleichzeitig. Ihre Zeilen stehen am Ende trotzdem der Reihe nach da.</summary>
+    public static void Run(Action<string, bool, string> check, params Action<Checker>[] parts)
+    {
+        var lines = parts.Select(_ => new List<(string, bool, string)>()).ToArray();
+        Parallel.For(0, parts.Length, i =>
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try { parts[i]((name, ok, info) => lines[i].Add((name, ok, info))); }
+            catch (Exception e) { lines[i].Add(($"{parts[i].Method.Name} läuft durch", false, e.ToString())); }
+            if (Environment.GetEnvironmentVariable("ZEITEN") != null) Console.WriteLine($"       Teil {i}: {clock.Elapsed.TotalSeconds:0} s");
+        });
+        foreach (var (name, ok, info) in lines.SelectMany(l => l)) check(name, ok, info);
+    }
+}

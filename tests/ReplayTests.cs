@@ -10,6 +10,7 @@ static class ReplayTests
     {
         int x = (int)w.Player.X + r.Next(-14, 15), y = (int)w.Player.Y + r.Next(-10, 11);
         EntityKind[] kinds = [EntityKind.Belt, EntityKind.Belt, EntityKind.Miner, EntityKind.Miner, EntityKind.Plant, EntityKind.Cable, EntityKind.Pole, EntityKind.Mill, EntityKind.Plant2];
+        if (w.Knows(Tech.Wind)) kinds = [.. kinds, .. WorksSpec.All.Select(s => s.Kind), EntityKind.Turbine, EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery, EntityKind.Battery];
         switch (r.Next(14))
         {
             case 0: w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2)); break;
@@ -39,6 +40,11 @@ static class ReplayTests
         for (int cx = x + 4; cx < w.City.X; cx++) w.TryPlace(EntityKind.Cable, cx, y - 1, Dir.East);
         for (int cy = y; cy <= w.City.Y + 2; cy++) w.TryPlace(EntityKind.Cable, w.City.X - 1, cy, Dir.South);
         w.Plants[0].Coal = 6;
+        if (seed % 4 != 0) return w;
+        for (var t = Tech.SmokeFilters; t <= Tech.ElectricFurnace; t++) w.Learn(t); // jede vierte mit Wind und allem, was dazugehört
+        for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine);
+        foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) w.GivePieces(k, 5);
+        w.PutOre(ItemType.IronOre, x - 8, y - 7, 5); w.PutOre(ItemType.CopperOre, x + 2, y + 5, 3); w.PutOre(ItemType.Lithium, x + 10, y - 6, 4);
         return w;
     }
 
@@ -57,7 +63,7 @@ static class ReplayTests
 
     public static void Run(Action<string, bool, string> check)
     {
-        foreach (int seed in new[] { 1, 2, 3 })
+        foreach (int seed in new[] { 1, 2, 3, 4 })
         {
             var w = Start(seed); w.Log = new();
             var r = new Random(seed);
@@ -70,9 +76,9 @@ static class ReplayTests
             }
             var again = Replay(Start(seed), w.Log);
             int first = Enumerable.Range(0, sums.Count).FirstOrDefault(i => sums[i] != again[i], -1);
-            string info = $"{w.Log.Count} Befehle, {w.Belts.Count} Bänder, {w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke, {w.Mills.Count} Mühlen, {w.Helpers.Count} Bots";
+            string info = $"{w.Log.Count} Befehle, {w.Belts.Count} Bänder, {w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke, {w.Mills.Count} Mühlen, {w.Factories.Count} Fabriken, {w.Turbines.Count} Windräder, {w.Batteries.Count} Batterien, {w.Helpers.Count} Bots";
             check($"Dieselben Befehle, dasselbe Spiel (Karte {seed})", first < 0, first < 0 ? info : $"auseinander ab Sekunde {first}");
-            check("Dabei ist auch wirklich etwas passiert", w.Belts.Count > 5 && w.Miners.Count > 2 && w.Plants.Count > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle");
+            check("Dabei ist auch wirklich etwas passiert", w.Belts.Count > 5 && w.Miners.Count + w.Factories.Count > 2 && w.Plants.Count > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle");
 
             // Ein einziger anderer Befehl muss auffallen
             var other = new List<Command>(w.Log);

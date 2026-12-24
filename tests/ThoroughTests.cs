@@ -25,9 +25,9 @@ static class ThoroughTests
     {
         if (w.Money < 0) return $"Geld {w.Money}";
         long worth = 0;
-        foreach (var k in new[] { EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab })
+        foreach (var k in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab]))
         {
-            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, _ => w.Plants.Count(p => p.Kind == k) };
+            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, _ => w.Plants.Count(p => p.Kind == k) + w.Factories.Count(p => p.Kind == k) };
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
         foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count) })
@@ -36,7 +36,7 @@ static class ThoroughTests
         long sold = w.SurplusIncome + w.Cities.Sum(c => c.Earned) + w.ContractBonus + w.LevelBonus;
         if (Math.Abs(w.Earned - sold) > w.Cities.Count + 2) return $"Eingenommen {w.Earned} $, einzeln gezählt {sold} $";
         foreach (var c in w.Cities) if (c.Level < 1 || c.Level > c.MaxLevel || c.Built != (c.Level == c.MaxLevel)) return $"{c.Name}: Level {c.Level} von {c.MaxLevel}";
-        if (settled && w.PlantsKw != w.FactoryKw + w.SuppliedKw + w.LabKw + w.LossKw) return $"Kraftwerke liefern {w.PlantsKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, Verlust {w.LossKw}";
+        if (settled && WindTests.Balance(w) is { } odd) return odd;
         if (w.LabKw < 0 || w.LabKw > w.LabNeedKw) return $"Labore bekommen {w.LabKw} von {w.LabNeedKw}";
         foreach (var l in w.Labs) if (l.Power is < 0 or > 100) return $"Labor mit {l.Power} % Strom";
         if (w.Points < 0 || Enum.GetValues<Probe>().Any(p => w.ProbesOf(p) < 0)) return $"{w.Points} Forschungspunkte";
@@ -46,6 +46,13 @@ static class ThoroughTests
         {
             if (p.LoadKw < 0 || p.LoadKw > w.MaxKwOf(p)) return $"Kraftwerk liefert {p.LoadKw} von {w.MaxKwOf(p)}";
             if (p.Fire < 0 || p.Coal < 0 || p.Dust < 0 || p.Coal > p.Spec.Capacity || p.Dust > p.Spec.Capacity) return $"Kraftwerk mit {p.Coal} Kohle, {p.Dust} Staub, Feuer {p.Fire}";
+        }
+        foreach (var t in w.Turbines) if (t.LoadKw < 0 || t.LoadKw > t.AvailableKw || t.AvailableKw > w.TurbineKwOf(t.Kind) || t.YieldPercent is < 40 or > 100) return $"Windrad liefert {t.LoadKw} von {t.AvailableKw}, Ertrag {t.YieldPercent}";
+        foreach (var b in w.Batteries) if (b.Stored < 0 || b.Stored > BatteryRules.Capacity || b.LoadKw > BatteryRules.Kw || b.ChargeKw > BatteryRules.Kw || b.LoadKw > 0 && b.ChargeKw > 0) return $"Batterie mit {b.Stored}, gibt {b.LoadKw}, lädt {b.ChargeKw}";
+        foreach (var m in w.Factories)
+        {
+            foreach (var t in Enum.GetValues<ItemType>()) if (m.StockOf(t) < 0 || m.StockOf(t) > m.Spec.RoomFor(t)) return $"{m.Kind} mit {m.StockOf(t)} {t}";
+            if (m.Output is < 0 or > WorksSpec.OutputRoom + 1 || m.YardCount is < 0 or > WorksSpec.YardRoom || m.Power is < 0 or > 100 || m.Part is < 0 or > 1) return $"{m.Kind}: {m.Output} fertig, {m.YardCount} auf dem Hof, {m.Power} % Strom, {m.Part:P0}";
         }
         foreach (var c in w.Cables) if (c.LoadKw > w.CableMaxKw) return $"Kabel trägt {c.LoadKw} von {w.CableMaxKw}";
         foreach (var b in w.Belts)
@@ -63,7 +70,7 @@ static class ThoroughTests
     }
 
     /// <summary>Alle Kohle, die noch irgendwo liegt oder verbraucht ist. Muss der geförderten gleichen, bis auf das beim Abriss Verlorene.</summary>
-    static long CoalFound(World w) => w.Belts.Sum(b => (long)b.Count) + w.Miners.Sum(m => (long)m.Output) + w.Mills.Sum(m => (long)m.Input + m.Output)
+    static long CoalFound(World w) => w.Belts.Sum(b => (long)World.CoalIn(b)) + w.Miners.Sum(m => (long)World.CoalIn(m)) + w.Factories.Sum(m => (long)World.CoalIn(m)) + w.UsedOf(ItemType.Coal) + w.Mills.Sum(m => (long)m.Input + m.Output)
         + w.Plants.Sum(p => (long)p.Coal + p.Dust) + w.CoalBurned + w.Player.Pocket + w.Cities.Sum(c => c.CoalGot);
 
     // ---- Wilde Spieler ----
@@ -71,7 +78,7 @@ static class ThoroughTests
     static void Wild(int count, Action<string, bool, string> check)
     {
         var errors = new ConcurrentBag<string>();
-        long commands = 0, signed = 0, saves = 0, lit = 0, copied = 0, studied = 0, learned = 0;
+        long commands = 0, signed = 0, saves = 0, lit = 0, copied = 0, studied = 0, learned = 0, windy = 0, made = 0, raised = 0, charged = 0;
         Parallel.For(1, count + 1, seed =>
         {
             string where = $"Karte {seed}";
@@ -83,6 +90,9 @@ static class ThoroughTests
                 w.CoalMined = MillRules.CoalToUnlock;
                 long gift = w.Money - 120, lost = MillRules.CoalToUnlock;
                 var r = new Random(seed);
+                bool wind = seed % 2 == 1; // jede zweite Karte mit Erz, Fabriken, Windrädern und Batterien
+                EntityKind[] big = [EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery]; var given = new long[3]; var gaps = new long[(int)ItemType.Cell + 1];
+                if (wind) { for (var tech = Tech.SmokeFilters; tech <= Tech.ElectricFurnace; tech++) w.Learn(tech); for (int i = 0; i < seed % 4 * 4; i++) { w.CountBuilt(EntityKind.Turbine); given[0]--; } }
                 for (int i = 0; i < 4; i++) // Fabriken an den ersten beiden Städten, damit Strom fließt und Verträge kommen
                 {
                     var c = w.Cities[i % 2];
@@ -94,6 +104,7 @@ static class ThoroughTests
                     if (t % 400 == 0) // von Ort zu Ort springen, die wilden Befehle wirken nur in Sichtweite
                     {
                         var at = r.Next(3) switch { 0 when w.Plants.Count > 0 => (w.Plants[r.Next(w.Plants.Count)].X - 2, w.Plants[0].Y), 1 => (w.Cities[r.Next(2)].X - 3, w.Cities[0].Y - 3), _ => (w.StartX, w.StartY) };
+                        if (wind && r.Next(3) == 0) for (int tries = 0; tries < 4000; tries++) { int ox = r.Next(w.Width), oy = r.Next(w.Height); if (w.OreAt(ox, oy) is not (ItemType.None or ItemType.Coal)) { at = (ox, oy); break; } }
                         w.Player.X = w.Player.PrevX = Math.Clamp(at.Item1 + 0.5, 1, w.Width - 1); w.Player.Y = w.Player.PrevY = Math.Clamp(at.Item2 + 0.5, 1, w.Height - 1);
                     }
                     if (r.Next(3) == 0) { ReplayTests.Act(w, r); Interlocked.Increment(ref commands); }
@@ -113,17 +124,38 @@ static class ThoroughTests
                         w.TryPlace(EntityKind.Pole, p.X + r.Next(-3, 7), p.Y + r.Next(-3, 7), Dir.East);
                         for (int k = 0; k < 8; k++) w.TryPlace(EntityKind.Lab, p.X + r.Next(-6, 9), p.Y + r.Next(-6, 9), Dir.East);
                     }
+                    if (wind && r.Next(4) == 0 && w.Factories.Count > 0) // Teile, als kämen sie per Band
+                    {
+                        var m = w.Factories[r.Next(w.Factories.Count)];
+                        foreach (var item in m.Spec.Inputs) while (r.Next(8) > 0 && m.TryInsert(w, item, m.Dir.Opposite(), 0, 0)) if (item == ItemType.Coal) w.CoalMined++; else w.Made[(int)item]++;
+                    }
+                    if (wind && r.Next(150) == 0) { int k = r.Next(3); w.GivePieces(big[k], 1); given[k]++; }
+                    if (wind && r.Next(400) == 0) w.JumpTo(w.Tick + r.Next(20_000) / World.TicksPerSecond * World.TicksPerSecond);
                     if (r.Next(200) == 0) w.Do(CommandType.SetLabs, r.Next(-1, 4));
                     if (r.Next(1500) == 0) { w.Points += r.Next(12_000); w.GiveProbes((Probe)r.Next(4), 200); }
                     if (r.Next(100) == 0 && w.Do(CommandType.Research, r.Next(-1, ResearchTree.All.Length + 1)) == 1) Interlocked.Increment(ref learned);
-                    var plants = w.Plants.ToArray(); long steps = w.Cities.Sum(c => (long)c.Steps);
+                    Entity[] Sources() => [.. w.Plants, .. w.Turbines, .. w.Batteries];
+                    var sources = Sources(); long steps = w.Cities.Sum(c => (long)c.Steps);
                     w.Step();
-                    bool settled = plants.SequenceEqual(w.Plants) && steps == w.Cities.Sum(c => (long)c.Steps); // ein neues Stockwerk rechnet erst der nächste Schritt ein
-                    foreach (var back in w.TakeRefunds()) lost += back.CoalLost;
+                    bool settled = sources.SequenceEqual(Sources()) && steps == w.Cities.Sum(c => (long)c.Steps); // ein neues Stockwerk rechnet erst der nächste Schritt ein
+                    bool torn = false; foreach (var back in w.TakeRefunds()) { lost += back.CoalLost; torn = true; }
                     if (w.SuppliedKw > 0) Interlocked.Increment(ref lit);
                     if (w.LabKw > 0) Interlocked.Increment(ref studied);
                     string? bad = Broken(w, settled, gift);
                     if (bad == null && CoalFound(w) + lost != w.CoalMined) bad = $"Kohle: gefördert {w.CoalMined}, gefunden {CoalFound(w)}, verloren {lost}";
+                    for (int k = 0; k < 3 && bad == null; k++)
+                    {
+                        long there = w.PiecesOf(big[k]) + (k == 2 ? w.Batteries.Count : w.Turbines.Count(q => q.Kind == big[k])), should = w.BuiltOf(big[k]) + given[k];
+                        if (there != should) bad = $"{big[k]}: {should} gebaut, {there} da";
+                    }
+                    for (var item = ItemType.IronOre; item <= ItemType.Cell; item++)
+                    {   // Teile verschwinden nur beim Abriss
+                        long gap = w.MadeOf(item) - WindTests.Found(w, item);
+                        if (gap < gaps[(int)item] || gap > gaps[(int)item] && !torn) bad ??= $"{item}: es fehlen {gap}, vorher {gaps[(int)item]}";
+                        gaps[(int)item] = gap;
+                    }
+                    if (w.WindKw > 0) Interlocked.Increment(ref windy);
+                    if (w.ChargeKw > 0) Interlocked.Increment(ref charged);
                     if (bad != null) { errors.Add($"{where}, Tick {w.Tick}: {bad}"); return; }
                     if (t % 1999 != 1998) continue;
                     string json = SaveGame.Write(w);
@@ -134,12 +166,14 @@ static class ThoroughTests
                     for (int k = 0; k < 60; k++) { again.Step(); copy.Step(); }
                     if (again.Checksum() != copy.Checksum()) { errors.Add($"{where}, Tick {w.Tick}: zweimal geladen, zwei Verläufe"); return; }
                 }
+                Interlocked.Add(ref made, w.MadeOf(ItemType.Steel)); Interlocked.Add(ref raised, w.Turbines.Count + w.Batteries.Count);
             }
             catch (Exception e) { errors.Add($"{where}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
         });
         foreach (var e in errors.Take(10)) Console.WriteLine("       " + e);
         check($"Wilde Spieler auf {count} Karten: Geld, Kohle und Strom stimmen in jedem Schritt", errors.IsEmpty, $"{commands} Befehle, {signed} Verträge, {copied} Teile aus Bauplänen, {saves} Spielstände, {errors.Count} Karten mit Fehlern");
         check("Dabei floss auch Strom, und es gab Verträge", lit > count * 1000 && signed > 0 && copied > 0, $"{lit} Schritte mit Strom");
+        check("Windräder drehten sich, Fabriken machten Stahl, Batterien luden", windy > count * 500 && made > count * 10 && raised > count && charged > count * 5, $"{windy} Schritte mit Windstrom, {charged} mit ladender Batterie, {made} Stahl, {raised} Windräder und Batterien stehen");
         check("Labore liefen mit, und es wurde geforscht", studied > count * 100 && learned > count, $"{studied} Schritte mit Strom im Labor, {learned} Stufen erforscht");
     }
 
@@ -171,6 +205,8 @@ static class ThoroughTests
     static World NewSmall()
     {
         var w = new World(64, 40, 7) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
+        for (var tech = Tech.SmokeFilters; tech <= Tech.ElectricFurnace; tech++) w.Learn(tech); for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine);
+        foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) w.GivePieces(k, 20);
         for (int i = 0; i < 4; i++) w.TryPlace(EntityKind.Belt, w.StartX + i, w.StartY - 4, Dir.East);
         w.Do(CommandType.SaveBlueprint, 0, w.Width * w.Height - 1); // zu groß, wird abgelehnt oder nicht, beides ist recht
         w.Do(CommandType.SaveBlueprint, (w.StartY - 4) * w.Width + w.StartX, (w.StartY - 4) * w.Width + w.StartX + 3);
