@@ -315,6 +315,10 @@ public sealed partial class City : Entity
     {
         var type = CityTypes.Find(d.Type) ?? throw new InvalidDataException($"Stadttyp „{d.Type}“ ist unbekannt");
         var layout = Unpack(d.Type, d.Layout ?? throw new InvalidDataException("Grundriss fehlt"));
+        // Eine Null hier fiele erst mitten im Spiel auf
+        if (d.StartKw <= 0 || d.GoalKw < d.StartKw || d.Minutes <= 0 || d.Price < 0 || layout.Lots.Count == 0 || layout.Lots.Any(l => l.W <= 0 || l.H <= 0)
+            || layout.Lots.Any(l => l.X < 0 || l.Y < 0 || l.X + l.W > layout.Width || l.Y + l.H > layout.Height) || d.Floors.Length != layout.Lots.Count || d.Sites.Any(s => s[0] < 0 || s[0] >= layout.Lots.Count))
+            throw new InvalidDataException("Stadtwerte im Spielstand sind beschädigt");
         return new City(layout, new CityPlan(index + 1, type, d.StartKw, d.GoalKw, d.Minutes, d.Price));
     }
 

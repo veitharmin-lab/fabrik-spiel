@@ -214,7 +214,9 @@ public sealed partial class World
     /// <summary>Kraftwerk 1.</summary>
     public int PlantMaxKw => MaxKwOf(EntityKind.Plant);
     public int CableMaxKw => CableMaxKwAt(LevelOf(Upgrade.CableCapacity));
-    public int CableMaxKwAt(int level) => 20_000 + 10_000 * level;
+    /// <summary>Oben steigt sie schneller: An die größten Städte passen nur 18 Leitungen, und sie wollen abends samt Reserve fast 4 GW.</summary>
+    static readonly int[] CableKw = [20_000, 30_000, 40_000, 50_000, 60_000, 85_000, 120_000, 170_000, 250_000];
+    public int CableMaxKwAt(int level) => CableKw[level];
 
     /// <summary>
     /// Reicht das Geld für ein Upgrade oder einen Gehilfen? Solange kein Kraftwerk steht, bleibt der Preis für

@@ -172,7 +172,7 @@ public sealed partial class World
     /// <summary>Legt den Bauplan hin. Was nicht passt, bleibt weg, der Rest wird gebaut. Ergebnis: Zahl der neuen Teile.</summary>
     int PlaceBlueprint(int number, int left, int top, Dir dir)
     {
-        if (!BlueprintsFree || number < 0 || number >= _blueprints.Count) return 0;
+        if (!BlueprintsFree || number < 0 || number >= _blueprints.Count || dir is < Dir.East or > Dir.North) return 0;
         var plan = _blueprints[number].Turned(dir);
         if (!InSight(left + plan.Width / 2.0, top + plan.Height / 2.0)) return 0;
         int added = 0;

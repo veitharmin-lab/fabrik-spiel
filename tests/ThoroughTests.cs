@@ -201,7 +201,7 @@ static class ThoroughTests
         var small = NewSmall();
         {   // Mehr als eine volle Leitung kommt durch einen Anschluss wirklich nicht hinein
             var w = NewSmall(); w.Money = long.MaxValue / 4;
-            while (w.TryBuy(Upgrade.CableCapacity)) { }
+            while (w.CableMaxKw < 80_000 && w.TryBuy(Upgrade.CableCapacity)) { } // weniger, als die Stadt will
             while (w.TryBuy(Upgrade.PlantPower)) { }
             var c = w.City; c.SetSteps(c.MaxSteps);
             int x = c.X + 3;

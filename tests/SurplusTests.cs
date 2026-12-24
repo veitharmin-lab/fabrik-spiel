@@ -107,5 +107,25 @@ static class SurplusTests
             var again = SaveGame.Read(SaveGame.Write(w));
             Check("Neu gespeichert bleibt alles gleich", again.Checksum() == w.Checksum());
         }
+        {   // Jede einzelne Zahl einer Stadt verdreht: Entweder lehnt das Laden ab, oder das Spiel läuft
+            var w = World.NewRegion(77, null, Difficulty.Normal); w.Step();
+            string text = SaveGame.Write(w); int refused = 0, fine = 0; string broken = "";
+            foreach (var key in new[] { "StartKw", "GoalKw", "Minutes", "Price", "Coal", "Burnt", "PaidLevel" })
+                foreach (long bad in new long[] { 0, -1, 1, 2_000_000_000 })
+                {
+                    var data = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+                    data["Cities"]![0]![key] = bad;
+                    World again;
+                    try { again = SaveGame.Read(data.ToJsonString()); } catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException) { refused++; continue; } catch (Exception e) { broken += $"{key}={bad} beim Laden {e.GetType().Name}, "; continue; }
+                    try { foreach (var c in again.Cities) c.Connected = true; for (int i = 0; i < 100; i++) again.Step(); fine++; } catch (Exception e) { broken += $"{key}={bad} {e.GetType().Name}, "; }
+                }
+            foreach (int part in new[] { 2, 3 })
+            {
+                var data = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+                data["Cities"]![0]!["Layout"]!["Lots"]![0]![part] = 0;
+                try { SaveGame.Read(data.ToJsonString()); broken += $"Haus {part}, "; } catch (InvalidDataException) { refused++; }
+            }
+            Check("Verdrehte Stadtwerte stürzen nicht ab", broken == "" && refused >= 6, $"{refused} abgelehnt, {fine} spielbar {broken}");
+        }
     }
 }

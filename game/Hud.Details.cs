@@ -143,6 +143,8 @@ public partial class Hud
                 Pair("liefert", Units.Filled(p.LoadKw, sim.MaxKwOf(p), power: true));
                 if (p.FactoryKw > 0) { Pair("an die Städte", Units.Power(p.LoadKw - p.FactoryKw)); Pair("an die eigene Fabrik", Units.Power(p.FactoryKw)); }
                 if (p.SurplusKw > 0) { Pair("übrig, ins Netz", Units.Power(p.SurplusKw)); Pair("bringt", $"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute"); }
+                // Übriges lohnt sich in einer Stadt mehr: die nächste ohne Kabel nennen
+                if (p.SurplusKw > 0 && sim.Cities.Where(c => !c.Connected).MinBy(c => Away(p, c)) is { } next) Pair("nächste Stadt ohne Kabel", $"{next.Name}, {Units.Length(Away(p, next))}");
                 Line();
                 Pair(p.Fuel == ItemType.Dust ? "verbrennt Kohlenstaub" : "verbrennt Kohle", $"{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))}");
                 Line();
@@ -186,6 +188,8 @@ public partial class Hud
                 break;
         }
         return rows;
+
+        static int Away(Plant p, City c) => Math.Max(0, Math.Max(c.X - p.X, p.X - c.X - c.Layout.Width)) + Math.Max(0, Math.Max(c.Y - p.Y, p.Y - c.Y - c.Layout.Height)); // so viel Kabel braucht es etwa
 
         // Genau ein Grund, warum sie ruht, oder was sie schneller macht
         void Growth(City c)
