@@ -17,10 +17,8 @@ public sealed partial class Board
 
     // ---- Von unten und nach oben ----
 
-    /// <summary>So viel gibt die Ebene darunter gerade her, bei der Landkarte die eigene Fabrik.</summary>
-    public int HomeOffer;
-    /// <summary>So viel davon wurde genommen.</summary>
-    public int HomeTaken { get; private set; }
+    /// <summary>So viel nimmt diese Ebene gerade von der darunter.</summary>
+    public int HomeTaken => _places[0].TakenMw;
     /// <summary>So viel will die Ebene darüber haben, sie kommt nach allen eigenen Orten dran.</summary>
     public int ExportWish;
     public int ExportMw { get; private set; }
@@ -60,7 +58,7 @@ public sealed partial class Board
         _dirty = false;
         int n = _places.Count;
         foreach (var p in _places) p.Connected = false;
-        foreach (var s in _stations) { s.Node = s.Kind == StationKind.Home ? 0 : HasPower(s.Kind) ? n++ : -1; s.Edge = -1; }
+        foreach (var s in _stations) { s.Node = HasPower(s.Kind) ? n++ : -1; s.Edge = -1; }
         _realNodes = n;
         // Rohrnetze: alles, was über Rohre zusammenhängt, teilt sich das Gas
         _pipes.Clear();
@@ -100,7 +98,7 @@ public sealed partial class Board
         foreach (var s in _stations) if (s.Edge >= 0) _component[Root(s.Node)] = Root(s.Kind == StationKind.Gas ? _realNodes + pipeOf[s.Cell] : _skyNode);
         for (int i = 0; i < nodes; i++) _component[i] = Root(i);
         foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower) foreach (var p in _places) if (_component[p.Index] == _component[s.Node]) p.Connected = true;
-        foreach (var p in _places) if (p.Copy > 0 || p.FactoryMw > 0) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
+        foreach (var p in _places) if (p.Copy > 0 || p.Own) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
     }
 
     // ---- Eine Sekunde ----
@@ -132,7 +130,7 @@ public sealed partial class Board
         DemandMw = 0;
         foreach (var p in _places)
         {
-            p.DemandMw = p.IsHome ? 0 : DemandAt(p, DayTick);
+            p.DemandMw = p.Own ? 0 : DemandAt(p, DayTick);
             DemandMw += p.DemandMw;
         }
     }
@@ -167,7 +165,6 @@ public sealed partial class Board
             int x = Map.X(s.Cell), y = Map.Y(s.Cell);
             switch (s.Kind)
             {
-                case StationKind.Home: s.Can = HomeOffer; break;
                 case StationKind.Coal: s.Can = CoalNear(s.Cell) == null ? 0 : Math.Min(peak, s.Last + peak / 150 + 1); break;
                 case StationKind.Gas: s.Can = s.Edge >= 0 ? peak : 0; break;
                 case StationKind.Oil: s.Can = (int)Math.Min(peak, OilStock); break;
@@ -237,9 +234,8 @@ public sealed partial class Board
         Array.Clear(_want); Array.Clear(_spare); Array.Clear(_spareFuel); Array.Clear(MwOf);
         if (_source.Length != _give.Length) _source = new Station?[_give.Length];
         Array.Clear(_source);
-        foreach (var s in _stations) if (s.Node >= 0 && s.Kind != StationKind.Home) _source[s.Node] = s;
-        var home = _stations.Count > 0 && _stations[0].Kind == StationKind.Home ? _stations[0] : null;
-        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad, p.FactoryLoad) = (0, 0, 0, 0); }
+        foreach (var s in _stations) if (s.Node >= 0) _source[s.Node] = s;
+        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad, p.TakenMw) = (0, 0, 0, 0); }
 
         void Sent(int from, int to, int sent, int got)
         {
@@ -248,8 +244,7 @@ public sealed partial class Board
             if (from >= _realNodes) { bool sky = from == _skyNode; clean = sky; run = (sky ? StationKind.Receiver : StationKind.Gas).Spec().Run; MwOf[(int)(sky ? StationKind.Receiver : StationKind.Gas)] += sent; }
             else if (_source[from] is { } s) { s.Load += sent; clean = s.Spec.Clean; run = s.Spec.Run; MwOf[(int)s.Kind] += sent; }
             else if (_phase == PhaseCopy) { _places[from].CopyLoad += sent; clean = false; run = StationKind.Copy.Spec().Run; MwOf[(int)StationKind.Copy] += sent; }
-            else if (_phase == PhaseFactory) { _places[from].FactoryLoad += sent; MwOf[(int)StationKind.Home] += sent; }
-            else if (home != null) { home.Load += sent; MwOf[(int)StationKind.Home] += sent; }
+            else { _places[from].TakenMw += sent; MwOf[(int)StationKind.Home] += sent; }
             cents -= (long)sent * run;
             if (_phase >= PhaseExport) { Received(to, got); return; }
             var p = _places[to];
@@ -293,9 +288,9 @@ public sealed partial class Board
             {
                 // Eigene Fabriken und Baupläne sitzen im Ort selbst und dürfen auch den Nachbarn helfen
                 Array.Clear(_give);
-                foreach (var p in _places) _give[p.Index] = p.FactoryMw;
-                _phase = PhaseFactory;
+                foreach (var p in _places) if (p.Own) _give[p.Index] = p.OfferMw;
                 _net.Run(_give, _want, Sent);
+                Keep(_spareFuel);
                 Array.Clear(_give);
                 foreach (var p in _places) if (p.Copy > 0) _give[p.Index] = CopyMw(p);
                 _phase = PhaseCopy;
@@ -331,18 +326,17 @@ public sealed partial class Board
 
         foreach (var s in _stations) if (s.Edge >= 0) { s.Load = _net.Flow[s.Edge]; if (s.Kind == StationKind.Gas) TakeGas(s); }
         foreach (var l in _lines) l.Flow = l.Edge >= 0 ? _net.Flow[l.Edge] : 0;
-        HomeTaken = home?.Load ?? 0;
         LostMw = lost; SuppliedMw = _places.Sum(p => p.SuppliedMw);
         if (_places.Any(p => p.Connected && !p.FullyLit)) ShortSeconds++;
         foreach (var p in _places)
         {
-            if (p.IsHome) continue;
+            if (p.Own) continue;
             p.CleanMean += Math.Clamp(p.CleanPercent * 100 - p.CleanMean, -40, 40);
             p.Earned += _paid[p.Index] / 3600; _paid[p.Index] %= 3600;
         }
         return cents;
     }
-    const int PhasePlaces = 0, PhaseFactory = 1, PhaseCopy = 2, PhaseExport = 3, PhaseStore = 4, PhaseUse = 5;
+    const int PhasePlaces = 0, PhaseCopy = 1, PhaseExport = 2, PhaseStore = 3, PhaseUse = 4;
     static readonly Merit[] Ranks = [Merit.Constant, Merit.Weather, Merit.Cheap, Merit.Fuel, Merit.Dear, Merit.Reserve];
     readonly long[] _paid = new long[16];
 
@@ -435,11 +429,11 @@ public sealed partial class Board
         }
         for (int i = 0; i < _pipes.Count; i++) _give[_realNodes + i] = (int)Math.Min(int.MaxValue / 4, _pipes[i].Sum(w => (long)WellMw(_stations[w])));
         _give[_skyNode] = SkyMw;
-        foreach (var p in _places) if (CopyMw(p) + p.FactoryMw is > 0 and var own) { _give[p.Index] += own; average[_component[p.Index]] += own; }
+        foreach (var p in _places) if (CopyMw(p) + (p.Own ? p.OfferMw : 0) is > 0 and var own) { _give[p.Index] += own; average[_component[p.Index]] += own; }
         var wish = new int[_places.Count];
         foreach (var p in _places)
         {
-            if (p.IsHome) continue;
+            if (p.Own) continue;
             wish[p.Index] = _want[p.Index] = (int)((long)PlanMw(p) * (100 + (p.Built ? 0 : p.Type.ReservePercent)) / 100);
             need[_component[p.Index]] += (long)p.YourDayMw * MeanLoad(p.Type) / 100;
         }
@@ -447,7 +441,7 @@ public sealed partial class Board
         foreach (var p in _places)
         {
             p.Firm = _want[p.Index] * 100L <= wish[p.Index];
-            p.Limit = p.IsHome || p.Built ? PlaceLimit.Done : !p.Connected ? PlaceLimit.NoLine : !p.FullyLit ? PlaceLimit.NoPower
+            p.Limit = p.Own || p.Built ? PlaceLimit.Done : !p.Connected ? PlaceLimit.NoLine : !p.FullyLit ? PlaceLimit.NoPower
                 : !p.Firm ? PlaceLimit.Evening
                 : average[_component[p.Index]] * 93 < need[_component[p.Index]] * 100 ? PlaceLimit.Average
                 : p.CleanMean < p.Type.CleanPercent * 100 ? PlaceLimit.Dirty
@@ -468,7 +462,6 @@ public sealed partial class Board
         int peak = PeakMw(s);
         return s.Kind switch
         {
-            StationKind.Home => HomeOffer,
             StationKind.Coal => CoalNear(s.Cell) == null ? 0 : peak,
             StationKind.Gas => s.Edge >= 0 ? peak : 0,
             StationKind.Oil => _stations.Any(o => o.Kind == StationKind.OilRig) ? peak : 0,
@@ -487,7 +480,7 @@ public sealed partial class Board
     /// <summary>So viel bringt es im Schnitt über viele Tage.</summary>
     public int MeanMw(Station s) => s.Kind switch
     {
-        StationKind.Home or StationKind.Coal or StationKind.Gas or StationKind.Oil or StationKind.Geo or StationKind.Waste or StationKind.Fusion => FirmMw(s),
+        StationKind.Coal or StationKind.Gas or StationKind.Oil or StationKind.Geo or StationKind.Waste or StationKind.Fusion => FirmMw(s),
         StationKind.Algae => s.Can,
         StationKind.Hydro => Inflow(s),
         _ => s.Spec.IsStore || !s.Spec.MakesPower ? 0 : (int)((long)PeakMw(s) * MeanPercent(s.Kind, s.Cell) / 100),
@@ -500,7 +493,8 @@ public sealed partial class Board
         long bonus = 0;
         foreach (var p in _places)
         {
-            if (p.IsHome || p.Limit != PlaceLimit.None || !p.FullyLit) continue;
+            if (p.Own) { if (p.Built) Learned.Add(p.Site.Climate); continue; }
+            if (p.Limit != PlaceLimit.None || !p.FullyLit) continue;
             p.Size = Math.Min(Place.Full, p.Size + Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100 * p.GrowthPercent / 100);
             if (p.Built) { Learned.Add(p.Site.Climate); Changes++; }
             if (p.Level <= p.PaidLevel) continue;

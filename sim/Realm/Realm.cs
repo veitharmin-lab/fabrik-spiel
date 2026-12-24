@@ -21,7 +21,7 @@ public sealed partial class Realm(World world)
     readonly BoardMap?[] _preview = new BoardMap?[Layers.All.Count];
     int HomeOf(Layer l) => l == Layer.Country ? HomeMw : MapOf(l - 1).Places.Sum(p => p.GoalMw);
 
-    /// <summary>So viel gibt die eigene Fabrik an das Land ab, in MW. Kommt von der Fernleitung.</summary>
+    /// <summary>So viel gibt die Fabrik der Heimat über die Fernleitung ab, in MW.</summary>
     public int FactoryMw;
     /// <summary>Bedarf der Heimatregion, danach richtet sich ihre Größe auf der Landkarte.</summary>
     int HomeMw => Math.Max(5_000, _w.Cities.Sum(c => c.GoalKw / 1000));
@@ -41,7 +41,6 @@ public sealed partial class Realm(World world)
     internal Board Start(Layer l)
     {
         var b = new Board(_w.Seed, MapOf(l));
-        b.Add(new Station(StationKind.Home, b.Places[0].Cell));
         _boards[(int)l] = b;
         Equip(b);
         return b;
@@ -59,7 +58,7 @@ public sealed partial class Realm(World world)
         for (int i = 0; i < _boards.Length; i++)
         {
             if (_boards[i] is not { } b) return;
-            b.HomeOffer = i == 0 ? FactoryMw : _boards[i - 1]!.ExportOffer;
+            b.Places[0].OfferMw = i == 0 ? FactoryMw : _boards[i - 1]!.ExportOffer;
             b.ExportWish = i + 1 < _boards.Length ? _boards[i + 1]?.HomeTaken ?? 0 : 0;
             BeforeStep(b);
             long money = b.Step(_w.Tick, _w.DayTick);
@@ -129,7 +128,7 @@ public sealed partial class Realm(World world)
     internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0);
     internal sealed record BoardData(string[] Map, double Lon, double Lat, FieldData[] Fields, PlaceData[] Places, long[][] Stations, int[][] Lines, Climate[] Learned, long Earned, long Study, long ShortSeconds, long OilStock, int Satellites, long LaunchDone, long[] Exam, int Version = BoardGenerator.Version);
     internal sealed record FieldData(Deposit Kind, int[] Cells, long Max, long Left);
-    internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean);
+    internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean, bool Own, int OfferMw, int TakenMw);
 
     internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance);
 
@@ -151,7 +150,7 @@ public sealed partial class Board
     /// <summary>Höchste Ausbaustufe, die schon erforscht ist.</summary>
     public int MaxLevel = 3;
 
-    public bool CanCopy(Place p) => !p.IsHome && p.Copy < CopyLevels && Learned.Contains(p.Site.Climate) && IsUnlocked(StationKind.Copy);
+    public bool CanCopy(Place p) => !p.Own && p.Copy < CopyLevels && Learned.Contains(p.Site.Climate) && IsUnlocked(StationKind.Copy);
     internal bool PlaceCopy(Place p) { if (!CanCopy(p)) return false; p.Copy++; Touch(); return true; }
     public long ConvertCost(Station s) => Scaled((long)StationKind.HeatStore.Spec().Cost * StationSpec.PaidPercent(s.Level) / 100);
     internal bool Ignite(Station s)
@@ -168,10 +167,10 @@ public sealed partial class Board
     }
 
     internal Realm.BoardData Save() => new(Map.Pack(), Map.Lon, Map.Lat, Map.Fields.Select(f => new Realm.FieldData(f.Kind, f.Cells, f.Max, f.Left)).ToArray(),
-        _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean)).ToArray(),
+        _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean, p.Own, p.OfferMw, p.TakenMw)).ToArray(),
         _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat }).ToArray(),
         _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now) }).ToArray(),
-        Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, HomeTaken, _cents]);
+        Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, _cents]);
 
     internal static Board Load(int seed, Layer layer, Realm.BoardData d)
     {
@@ -180,10 +179,10 @@ public sealed partial class Board
         foreach (var p in d.Places) map.Places.Add(new PlaceSite(p.X, p.Y, p.Name, PlaceTypes.Find(p.Type), p.Climate, p.StartMw, p.GoalMw, p.Price, p.Law));
         foreach (var f in d.Fields) map.AddField(new Field(f.Kind, f.Cells, f.Max) { Left = f.Left });
         var b = new Board(seed, map) { Earned = d.Earned, Study = d.Study, ShortSeconds = d.ShortSeconds, OilStock = d.OilStock, Satellites = d.Satellites, LaunchDone = d.LaunchDone };
-        for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean); }
+        for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean, p.Own, p.OfferMw, p.TakenMw) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean, q.Own, q.OfferMw, q.TakenMw); }
         foreach (var s in d.Stations) b.Add(new Station((StationKind)s[0], (int)s[1]) { Level = (int)s[2], Stock = s[3], Last = (int)s[4], Rest = (int)s[5], Unsold = (int)s[6], Lit = s[7] != 0, Heat = (int)s[8] });
         foreach (var c in d.Learned) b.Learned.Add(c);
-        (b.Exam, b.ExamStart, b.ExamDark, b.Now, b.ExportMw, b.ExportOffer, b.HomeTaken, b._cents) = ((ExamState)d.Exam[0], d.Exam[1], (int)d.Exam[2], d.Exam[3], (int)d.Exam[4], (int)d.Exam[5], (int)d.Exam[6], d.Exam[7]);
+        (b.Exam, b.ExamStart, b.ExamDark, b.Now, b.ExportMw, b.ExportOffer, b._cents) = ((ExamState)d.Exam[0], d.Exam[1], (int)d.Exam[2], d.Exam[3], (int)d.Exam[4], (int)d.Exam[5], d.Exam[6]);
         foreach (var l in d.Lines) b.AddLine(new Line((LineKind)l[0], l[1], l[2], map.Distance(l[1], l[2])) { Level = l[3], OutUntil = l[4] == 0 ? 0 : b.Now + l[4] });
         return b;
     }

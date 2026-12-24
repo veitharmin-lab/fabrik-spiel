@@ -15,15 +15,15 @@ Entwurf: https://claude.ai/artifact/VwB5za6TKhMS5BUritKY3n. Führender Zweig: `c
 Gemeinsame Dateien (Main, Hud, Save, World, Commands, Entities, Research, Atlas, Catalog): nur wenige Anschlusszeilen, je Bereich in einem eigenen Commit. Sonst eigene `partial`-Dateien.
 
 ## Nummern (stehen im Spielstand oder in Befehlen, nie umnummerieren)
-| Liste | Belegt | S4 | S6 | S7 |
-| --- | --- | --- | --- | --- |
-| `EntityKind` | 0 bis 18 (Wind) | 20 bis 24 | – | 30 bis 79 |
-| `ItemType` | 0 bis 9 (Wind) | – | – | 20 bis 59 |
-| `Terrain` | bis Lithium | – | – | direkt dahinter |
-| `Tech` | bis Wind | – | – | 40 bis 79 |
-| `CommandType` | 0 bis 28 | 40 bis 59 | 60 bis 79 | 80 bis 99 |
+| Liste | Wind | S4 | S7 |
+| --- | --- | --- | --- |
+| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | ab 21 |
+| `ItemType` | bis 9 | – | ab 10 |
+| `Terrain` | bis `Lithium` | – | dahinter |
+| `Tech` | bis Wind | – | dahinter |
 
-Bitte die Nummern in der Liste ausdrücklich hinschreiben (`Solar = 30`). Achtung: Einige Felder sind so lang wie die Liste (`new int[Enum.GetValues<EntityKind>().Length]`). Mit Lücken muss dort der höchste Wert plus eins stehen, das ändert S7 mit seiner ersten neuen Art.
+Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdrücklich hinschreiben (`Solar = 21`), dann passt es beim Zusammenführen in jeder Reihenfolge.
+`CommandType` steht in keinem Spielstand: 18 bis 28 Ebenen, ab 40 S4, ab 60 S6, ab 80 S7.
 `Tech` der Fabrik bleibt für die Region. Land, Kontinent und Planet bekommen eine eigene Liste `RealmTech` (S5).
 
 ## Spielstand
@@ -37,5 +37,5 @@ Mehrere Regionen (S4), Vorschlag: Es rechnet immer nur eine Region als `World`. 
 - Karte: `BoardMap` (Boden, Fluss mit Richtung, Relief, Besitz, Vorkommen, Orte). Wetter: `Weather` (Wind, Wolken, Sonne, Starkwind, Gezeiten, Sonnensturm), hängt nur an Seed, Ort und Tick.
 - Brett: `Stations`, `Lines` (Flow, Limit, EveningFlow), `Places` (Level, DemandMw, SuppliedMw, Limit), `Changes` zählt Umbauten. `Why`, `MeanPercent`, `Quote` sagen, ob, wie gut und wie teuer etwas an einem Feld ist. `Forecast` für den nächsten Tag.
 - Befehle: `World.Do(CommandType.BoardBuild, feld, werk, c: ebene)`, alle in `Realm.Do`.
-- S4 setzt: `Realm.RegionDone`, `Realm.FactoryMw` (Strom der Heimatfabrik über die Fernleitung), `Place.FactoryMw` (selbst gebaute Fabrik in einer anderen Region). Liest: `Realm.Top.HomeTaken`, `Place.FactoryLoad`.
+- S4 setzt: `Realm.RegionDone`, `Realm.FactoryMw` (wird zum Angebot von Ort 0) und an jedem Ort mit eigener Fabrik `Place.Own`, `Place.OfferMw`, `Place.Size`. Der Rechenkern setzt `Place.TakenMw`. Eigene Orte haben auf der Karte Bedarf 0, bei voller Größe gibt es ihr Klima als Bauplan.
 - S6 setzt je Sekunde vor `Board.Step`: `Place.RivalPermille`, `Place.PricePercent`, `Place.GrowthPercent`. Aufruf aus `Realm.Step`, bitte als `partial void BeforeStep(Board b)`.

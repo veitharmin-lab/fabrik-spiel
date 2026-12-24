@@ -30,7 +30,7 @@ public sealed partial class Board
         if (Exam == ExamState.Coming && Now >= ExamStart) Exam = ExamState.Running;
         Broken = null;
         if (Exam != ExamState.Running) return;
-        if (_places.Any(p => !p.IsHome && p.SuppliedMw * 100L < p.DemandMw * 99L) && Now > ExamStart) ExamDark++;
+        if (_places.Any(p => !p.Own && p.SuppliedMw * 100L < p.DemandMw * 99L) && Now > ExamStart) ExamDark++;
         if (ExamDark > ExamSlack) { Exam = ExamState.Failed; return; }
         if (Now >= ExamStart + ExamLength) { Exam = ExamState.Passed; return; }
         if (Spec.Layer != Layer.Continent) return;
@@ -74,7 +74,7 @@ public sealed partial class Board
     /// </summary>
     public (int Demand, int Weather, int Steady, int Store) Forecast(long tick, int dayTick)
     {
-        int demand = _places.Sum(p => p.IsHome ? 0 : DemandAt(p, dayTick)), weather = 0, steady = _places.Sum(p => CopyMw(p) + p.FactoryMw), store = 0;
+        int demand = _places.Sum(p => p.Own ? 0 : DemandAt(p, dayTick)), weather = 0, steady = _places.Sum(p => CopyMw(p) + (p.Own ? p.OfferMw : 0)), store = 0;
         foreach (var s in _stations)
         {
             if (s.Kind == StationKind.Receiver || !s.Spec.MakesPower && !s.Spec.IsStore) continue;

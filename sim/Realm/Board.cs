@@ -88,8 +88,15 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public PlaceLimit Limit { get; internal set; }
     /// <summary>Alles, was er je gezahlt hat, in Dollar.</summary>
     public long Earned { get; internal set; }
-    /// <summary>Die Heimat versorgt sich selbst und gibt ab, was übrig ist.</summary>
+    /// <summary>Hier fing alles an.</summary>
     public bool IsHome => Index == 0;
+    /// <summary>Hier steht eine eigene Fabrik oder die Ebene darunter. Er versorgt sich selbst und gibt ab, was übrig ist.</summary>
+    public bool Own { get; internal set; } = index == 0;
+    /// <summary>So viel könnte er gerade abgeben, in MW. Kommt von unten.</summary>
+    public int OfferMw { get; internal set; }
+    /// <summary>So viel davon wurde in der letzten Sekunde genommen.</summary>
+    public int TakenMw { get; internal set; }
+    internal int Exported; // davon ging so viel nach oben
     internal bool Firm;
 
     // ---- Von außen gesetzt, jede Sekunde vor dem Rechnen ----
@@ -100,10 +107,6 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int PricePercent { get; internal set; } = 100;
     /// <summary>Schneller oder langsamer wachsen, 100 = normal.</summary>
     public int GrowthPercent { get; internal set; } = 100;
-    /// <summary>So viel gibt eine selbst gebaute Fabrik in dieser Region ab, in MW.</summary>
-    public int FactoryMw { get; internal set; }
-    /// <summary>So viel davon wurde genommen.</summary>
-    public int FactoryLoad { get; internal set; }
 }
 
 /// <summary>Warum hier nicht gebaut werden kann.</summary>
@@ -359,7 +362,7 @@ public sealed partial class Board
     public long RefundOf(Station s) => Scaled((long)s.Spec.Cost * StationSpec.PaidPercent(s.Level) / 100) / 2;
     internal bool Remove(int cell)
     {
-        if (_at[cell] is not { } s || s.Kind == StationKind.Home) return false;
+        if (_at[cell] is not { } s) return false;
         _stations.Remove(s); _at[cell] = null;
         _lines.RemoveAll(l => l.A == cell || l.B == cell);
         Touch();
