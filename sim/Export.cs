@@ -1,0 +1,302 @@
+namespace Fabrik.Sim;
+
+// Der Weg aus der Region hinaus: Umspannwerk, Fernmasten bis zum Kartenrand und die Abschlussaufgabe. Danach geht über dieselbe
+// Leitung ins Land, was die Fabrik übrig hat. Alle Stellschrauben stehen in ExportRules, der Strom läuft durch das Netz in Power.cs.
+
+public static class ExportRules
+{
+    public const long StationPrice = 400_000, TowerPrice = 40_000;
+    public const int Span = 40;          // Felder von Mast zu Mast, 200 m
+    public const int EdgeReach = 20;     // so nah am Kartenrand spannt sich die Leitung von selbst hinaus
+    /// <summary>So viel vom Tagesbedarf aller fertigen Städte muss während der Aufgabe zusätzlich hinaus.</summary>
+    public const int SharePercent = 10;
+    public const int RoundKw = 10_000;
+    /// <summary>Ein Tag und eine Nacht.</summary>
+    public const int CleanTicks = World.DayTicks;
+}
+
+/// <summary>Nimmt an drei Seiten Kabel auf und gibt den Strom an der vierten über ein Portal auf die Fernleitung.</summary>
+public sealed class GridStation(int x, int y, Dir dir) : Entity(EntityKind.GridStation, x, y, dir)
+{
+    /// <summary>Isolatoren sitzen überall außer unter dem Portal.</summary>
+    public bool TakesOn(Dir side) => side != Dir;
+    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
+}
+
+/// <summary>Gittermast. Er hängt sich von selbst an das nächste Stück Fernleitung in Reichweite.</summary>
+public sealed class GridTower(int x, int y) : Entity(EntityKind.GridTower, x, y, Dir.East)
+{
+    /// <summary>Umspannwerk oder Mast, von dem die Leitung kommt. Null, solange er zu weit weg steht.</summary>
+    public Entity? From { get; internal set; }
+    internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
+}
+
+/// <summary>Wie weit man auf dem Weg aus der Region ist.</summary>
+public enum FinaleStage : byte
+{
+    Cities,  // noch nicht alle Städte fertig gebaut
+    Line,    // die Fernleitung reicht noch nicht hinaus
+    Power,   // irgendwo fehlt Strom
+    Running, // die Zeit läuft
+    Done,
+}
+
+public sealed partial class World
+{
+    readonly List<GridTower> _towers = new();
+    public IReadOnlyList<GridTower> Towers => _towers;
+    /// <summary>Es gibt höchstens eins.</summary>
+    public GridStation? Station { get; private set; }
+
+    public bool CitiesBuilt { get { foreach (var c in _cities) if (!c.Built) return false; return true; } }
+    static bool IsExport(EntityKind k) => k is EntityKind.GridStation or EntityKind.GridTower;
+    BuildState StateOfExport() => CitiesBuilt ? BuildState.Free : Realm.RegionDone || _cities.Count(c => c.Built) * 2 >= _cities.Count ? BuildState.Locked : BuildState.Hidden;
+
+    // ---- Leitung ----
+
+    /// <summary>Der letzte Mast vor dem Kartenrand. Null, solange die Leitung nicht hinausreicht.</summary>
+    public GridTower? ExitTower { get; private set; }
+    /// <summary>Über diese Seite der Karte geht sie hinaus.</summary>
+    public Dir ExitSide { get; private set; }
+    public bool LineComplete => ExitTower != null;
+    /// <summary>Alle Masten vom Umspannwerk bis zum Kartenrand.</summary>
+    public List<GridTower> LineWay()
+    {
+        var way = new List<GridTower>();
+        for (var t = ExitTower; t != null; t = t.From as GridTower) way.Add(t);
+        way.Reverse();
+        return way;
+    }
+
+    /// <summary>Doppelte Koordinaten der Mitte, so bleibt es bei ganzen Zahlen.</summary>
+    static (int x, int y) Center(Entity e) => (2 * e.X + e.Size, 2 * e.Y + e.Size);
+    static bool Spans(int ax, int ay, int bx, int by, out long square)
+    {
+        long dx = ax - bx, dy = ay - by;
+        return (square = dx * dx + dy * dy) <= 4L * ExportRules.Span * ExportRules.Span;
+    }
+    /// <summary>Reicht die Leitung von hier bis zu einem Mast an dieser Stelle? Vom Umspannwerk geht sie nur auf der Seite mit dem Portal weg.</summary>
+    static bool Hangs(Entity from, int x, int y, out long square)
+    {
+        var (fx, fy) = Center(from); int size = SizeOf(EntityKind.GridTower), tx = 2 * x + size, ty = 2 * y + size;
+        return Spans(fx, fy, tx, ty, out square) && (from is not GridStation || (tx - fx) * from.Dir.Dx() + (ty - fy) * from.Dir.Dy() >= from.Size + size);
+    }
+
+    /// <summary>Woran sich ein Mast an dieser Stelle hängen würde. Nur was schon mit dem Umspannwerk verbunden ist, zählt.</summary>
+    public Entity? LineFrom(int x, int y)
+    {
+        Entity? best = null; long least = long.MaxValue;
+        if (Station != null && Hangs(Station, x, y, out long d)) (best, least) = (Station, d);
+        foreach (var t in _towers) if (t.From != null && Hangs(t, x, y, out d) && d < least) (best, least) = (t, d);
+        return best;
+    }
+    /// <summary>Die Seite, über die eine Leitung von einem Mast an dieser Stelle hinausginge. Null, wenn der Kartenrand zu weit weg ist.</summary>
+    public Dir? EdgeAt(int x, int y)
+    {
+        var (side, far) = MapEdge(x, y);
+        return far <= 2 * ExportRules.EdgeReach ? side : null;
+    }
+    (Dir side, int far) MapEdge(int x, int y)
+    {
+        int size = SizeOf(EntityKind.GridTower), cx = 2 * x + size, cy = 2 * y + size;
+        var best = (Dir.East, 2 * Width - cx);
+        foreach (var next in new[] { (Dir.South, 2 * Height - cy), (Dir.West, cx), (Dir.North, cy) }) if (next.Item2 < best.Item2) best = next;
+        return best;
+    }
+
+    /// <summary>Hängt jeden Mast an das nächste verbundene Stück und sucht, wo die Leitung hinausgeht.</summary>
+    void RebuildLine()
+    {
+        ExitTower = null;
+        foreach (var t in _towers) t.From = null;
+        if (Station == null) return;
+        var open = new List<GridTower>(_towers);
+        while (open.Count > 0)
+        {
+            GridTower? next = null; Entity? from = null; long least = long.MaxValue;
+            foreach (var t in open)
+            {
+                if (Hangs(Station, t.X, t.Y, out long d) && d < least) (next, from, least) = (t, Station, d);
+                foreach (var o in _towers) if (o.From != null && Hangs(o, t.X, t.Y, out d) && d < least) (next, from, least) = (t, o, d);
+            }
+            if (next == null) break;
+            next.From = from; open.Remove(next);
+        }
+        int near = 2 * ExportRules.EdgeReach + 1;
+        foreach (var t in _towers) if (t.From != null && MapEdge(t.X, t.Y) is var (side, far) && far < near) (ExitTower, ExitSide, near) = (t, side, far);
+    }
+
+    // ---- Strom ----
+
+    /// <summary>Knoten des Umspannwerks, der letzte im Netz.</summary>
+    int ExportNode => ChargeNode + 1;
+    /// <summary>So viel soll hinaus, und so viel kommt am Umspannwerk an.</summary>
+    public int ExportWantKw { get; private set; }
+    public int ExportKw { get; private set; }
+    /// <summary>So viel könnte auf Dauer hinaus, auch am Abend. Erst nach der Abschlussaufgabe.</summary>
+    public int ExportOfferKw { get; private set; }
+    public bool ExportFull => ExportKw >= ExportWantKw;
+
+    /// <summary>Bringt dem Umspannwerk, was nach Fabrik, Verträgen und Städten noch da ist, höchstens aber so viel, wie hinaussoll. Der Verlust im Kabel kommt obendrauf.</summary>
+    /// <returns>Eine volle Leitung ließ nicht mehr durch</returns>
+    bool PowerExport(bool[] seen)
+    {
+        ExportKw = 0;
+        if (ExportWantKw == 0 || Station == null) return false;
+        foreach (var p in _sources) p.OfferKw = p.Saving ? p.LoadKw : p.AvailableKw;
+        int[] closed = [.. _sinks, LabNode, ChargeNode];
+        long before = _lines.Sum(l => (long)l.LossKw);
+        int came = 0, there = 0; bool narrow = false;
+        for (int round = 0; round < 10 && there < ExportWantKw; round++)
+        {
+            // Der Verlust wächst mit dem Strom, deshalb im selben Verhältnis etwas mehr
+            int more = there <= 0 ? ExportWantKw : (int)Math.Min((long)(ExportWantKw - there) * came / there + 2, int.MaxValue / 8);
+            int got = Distribute(more, ExportNode, closed, seen, out narrow);
+            if (got == 0) break;
+            came += got;
+            CountLoss(new int[_cities.Count]);
+            there = came - Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
+        }
+        ExportKw = Math.Min(there, ExportWantKw);
+        return narrow && !ExportFull;
+    }
+
+    int[] _flows = [], _loads = [];
+
+    /// <summary>
+    /// Was könnte auf Dauer hinaus? Gemessen wird wie bei den Städten nur, was gut gefüllte Kraftwerke übrig haben und die Kabel durchlassen.
+    /// Abgezogen ist, was die Städte am Abend mehr brauchen, und was die Minen auf Dauer nicht nachliefern. Alle Flüsse stehen danach wieder wie vorher.
+    /// </summary>
+    void MeasureExport(bool[] seen)
+    {
+        ExportOfferKw = 0;
+        if (!FinaleDone || !LineComplete) return;
+        long rest = -MissingCoalKw();
+        foreach (var p in _sources) if (p.ReachesCity) rest += p.ReserveKw;
+        foreach (var c in _cities) if (c.Connected) rest -= Math.Max(0, c.EveningKw - c.DemandKw);
+        if (rest > 0)
+        {
+            int edges = 0, at = 0;
+            foreach (var list in _net) edges += list.Count;
+            if (_flows.Length < edges) _flows = new int[edges];
+            if (_loads.Length < _sources.Count) _loads = new int[_sources.Count];
+            foreach (var list in _net) foreach (var e in list) _flows[at++] = e.Flow;
+            long ask = 0;
+            for (int i = 0; i < _sources.Count; i++)
+            {
+                var p = _sources[i];
+                _loads[i] = p.LoadKw; p.OfferKw = p.LoadKw + Math.Max(0, p.ReserveKw); ask += p.OfferKw - p.LoadKw;
+            }
+            long before = _lines.Sum(l => (long)l.LossKw);
+            int came = Distribute((int)Math.Min(ask, int.MaxValue / 8), ExportNode, [.. _sinks, LabNode, ChargeNode], seen, out _);
+            CountLoss(new int[_cities.Count]);
+            came -= Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
+            rest = Math.Min(rest, came);
+            at = 0;
+            foreach (var list in _net) foreach (var e in list) e.Flow = _flows[at++];
+            for (int i = 0; i < _sources.Count; i++) _sources[i].LoadKw = _loads[i];
+            CountLoss(new int[_cities.Count]);
+        }
+        ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
+    }
+
+    /// <summary>So viel mehr verbrauchten alle Kohlekraftwerke bei voller Reserve, als die Minen auf Dauer fördern. Ein voller Bunker sähe sonst nach mehr aus, als dahintersteckt.</summary>
+    long MissingCoalKw()
+    {
+        if (_plants.Count == 0) return 0;
+        long could = 0, energy = 0, size = 0, steps = 0;
+        foreach (var p in _plants)
+        {
+            could += p.LoadKw + p.ReserveKw;
+            energy += (long)MaxKwOf(p) * EnergyOf(p.Kind, p.Fuel); size += MaxKwOf(p);
+        }
+        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += MinerStep(m);
+        long mined = steps * (energy / size) / Miner.ProgressNeeded;
+        foreach (var m in _works)
+            foreach (var part in m.Recipe.In)
+                if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
+        return Math.Max(0, could - Math.Max(0, mined));
+    }
+
+    // ---- Abschlussaufgabe ----
+
+    /// <summary>Diese Region ist geschafft. Das bleibt so, auch wenn später etwas ausfällt.</summary>
+    public bool FinaleDone { get; internal set; }
+    /// <summary>So lange läuft schon alles ohne Ausfall.</summary>
+    public long FinaleClean { get; private set; }
+    int _finaleShort = ContractRules.GraceTicks, _finaleSteady;
+    /// <summary>Wo beim letzten Abbruch der Strom fehlte: Nummer der Stadt, -1 = an der Fernleitung, null = noch kein Abbruch.</summary>
+    public int? FinaleOutage { get; private set; }
+    /// <summary>Steigt mit jedem Abbruch, daran merkt die Anzeige ihn.</summary>
+    public int FinaleTries { get; private set; }
+
+    /// <summary>So viel muss während der Aufgabe hinaus.</summary>
+    public int FinaleKw
+    {
+        get
+        {
+            long all = 0;
+            foreach (var c in _cities) all += c.GoalKw;
+            return (int)Math.Max(1, (all * ExportRules.SharePercent / 100 + ExportRules.RoundKw / 2) / ExportRules.RoundKw) * ExportRules.RoundKw;
+        }
+    }
+    public FinaleStage Finale => FinaleDone ? FinaleStage.Done : !CitiesBuilt ? FinaleStage.Cities : !LineComplete ? FinaleStage.Line : _finaleShort >= ContractRules.GraceTicks ? FinaleStage.Power : FinaleStage.Running;
+    public double FinaleProgress => FinaleDone ? 1 : (double)FinaleClean / ExportRules.CleanTicks;
+
+    /// <summary>Wo gerade Strom fehlt: Nummer der ersten Stadt, -1 = an der Fernleitung, null = nirgends.</summary>
+    public int? DarkSpot()
+    {
+        for (int i = 0; i < _cities.Count; i++)
+            if (_cities[i] is var c && (!c.Connected || !c.FullyLit || c.Contract is { } v && v.SuppliedKw < v.Kw)) return i;
+        return ExportFull ? null : -1;
+    }
+
+    void StepExport()
+    {
+        int want = 0;
+        if (FinaleDone)
+        {
+            want = !LineComplete ? 0 : Tick % CityRules.DemandStep == 0 ? Regions.TakenMw * 1000 : ExportWantKw; // im selben Takt wie die Städte, sonst rechnete das Netz dauernd neu
+            if (Tick % TicksPerSecond == 0) Regions.SetOffer(ExportOfferKw / 1000);
+        }
+        else if (LineComplete && CitiesBuilt) { want = FinaleKw; StepFinale(want); }
+        else { FinaleClean = 0; _finaleShort = ContractRules.GraceTicks; _finaleSteady = 0; if (Station == null) (FinaleTries, FinaleOutage) = (0, null); }
+        if (want != ExportWantKw) { ExportWantKw = want; _gridDirty = true; }
+    }
+
+    /// <summary>Dieselbe Regel wie bei Verträgen: Ein kurzes Flackern zählt nicht, alles darüber fängt von vorn an.</summary>
+    void StepFinale(int want)
+    {
+        int? dark = want == ExportWantKw ? DarkSpot() : -1; // eben erst angeschlossen
+        if (dark != null)
+        {
+            _finaleSteady = 0;
+            if (_finaleShort < ContractRules.GraceTicks && ++_finaleShort == ContractRules.GraceTicks) { FinaleClean = 0; FinaleOutage = dark; FinaleTries++; }
+        }
+        else if (_finaleShort > 0 && ++_finaleSteady >= ContractRules.SteadyTicks) _finaleShort = _finaleSteady = 0;
+        if (_finaleShort >= ContractRules.GraceTicks) return;
+        if (FinaleClean < ExportRules.CleanTicks) FinaleClean++;
+        if (FinaleClean < ExportRules.CleanTicks || _finaleShort > 0) return; // sie endet nicht mitten in der Schonfrist
+        FinaleDone = true;
+        Regions.Finish();
+    }
+
+    // ---- Spielstand ----
+
+    /// <param name="Station">x, y, Richtung</param>
+    /// <param name="Finale">ohne Ausfall, Ausfall, wieder da, Zahl der Abbrüche, wo zuletzt</param>
+    internal sealed record ExportData(int[]? Station, int[][] Towers, int WantKw, bool Done, long[] Finale);
+
+    internal ExportData? SaveExport() => Station == null && _towers.Count == 0 && !FinaleDone ? null
+        : new(Station is { } s ? [s.X, s.Y, (int)s.Dir] : null, _towers.Select(t => new[] { t.X, t.Y }).ToArray(), ExportWantKw, FinaleDone,
+            [FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage ?? -2]);
+
+    internal void LoadExport(ExportData? d)
+    {
+        if (d == null) return;
+        if (d.Station is { } s) Add(new GridStation(s[0], s[1], (Dir)s[2]));
+        foreach (var t in d.Towers) Add(new GridTower(t[0], t[1]));
+        (ExportWantKw, FinaleDone) = (d.WantKw, d.Done);
+        (FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage) = (d.Finale[0], (int)d.Finale[1], (int)d.Finale[2], (int)d.Finale[3], d.Finale[4] == -2 ? null : (int)d.Finale[4]);
+    }
+}

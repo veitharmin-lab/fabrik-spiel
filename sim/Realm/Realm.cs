@@ -17,14 +17,14 @@ public sealed partial class Realm(World world)
     internal void MoveTo(World w) => _w = w;
 
     /// <summary>Karte einer Ebene, auch wenn sie noch im Nebel liegt. Für Umrisse und zum Zoomen.</summary>
-    public BoardMap MapOf(Layer l) => this[l]?.Map ?? (_preview[(int)l] ??= BoardGenerator.Generate(_w.Seed, l, Climates.Of(_w.BiomeId), HomeOf(l)));
+    public BoardMap MapOf(Layer l) => this[l]?.Map ?? (_preview[(int)l] ??= BoardGenerator.Generate(_w.Regions.HomeSeed, l, Climates.Of(_w.Regions.HomeBiomeId), HomeOf(l)));
     readonly BoardMap?[] _preview = new BoardMap?[Layers.All.Count];
     int HomeOf(Layer l) => l == Layer.Country ? HomeMw : MapOf(l - 1).Places.Sum(p => p.GoalMw);
 
     /// <summary>So viel gibt die Fabrik der Heimat über die Fernleitung ab, in MW.</summary>
     public int FactoryMw;
     /// <summary>Bedarf der Heimatregion, danach richtet sich ihre Größe auf der Landkarte.</summary>
-    int HomeMw => Math.Max(5_000, _w.Cities.Sum(c => c.GoalKw / 1000));
+    int HomeMw => Math.Max(5_000, _w.Regions.HomeGoalMw);
 
     /// <summary>Kommt diese Ebene als Nächstes, und ist alles davor geschafft?</summary>
     public bool CanOpen(Layer l) => this[l] == null && (l == Layer.Country ? RegionDone : this[l - 1] is { Exam: ExamState.Passed });
@@ -40,7 +40,7 @@ public sealed partial class Realm(World world)
 
     internal Board Start(Layer l)
     {
-        var b = new Board(_w.Seed, MapOf(l));
+        var b = new Board(_w.Regions.HomeSeed, MapOf(l));
         _boards[(int)l] = b;
         Equip(b);
         return b;
@@ -139,7 +139,7 @@ public sealed partial class Realm(World world)
         for (int i = 0; i < Math.Min(d.Boards.Length, _boards.Length); i++)
         {
             if (d.Boards[i] is not { } q) continue;
-            _boards[i] = Board.Load(_w.Seed, (Layer)i, q);
+            _boards[i] = Board.Load(_w.Regions.HomeSeed, (Layer)i, q);
             Equip(_boards[i]!);
         }
     }

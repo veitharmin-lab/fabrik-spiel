@@ -6,7 +6,8 @@ namespace Fabrik.Sim;
 public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract, SaveBlueprint, PlaceBlueprint, DeleteBlueprint, Research, SetLabs,
     // Land, Kontinent, Planet, siehe Realm.Do
     RealmOpen = 18, BoardBuild, BoardRemove, BoardUpgrade, BoardJoin, BoardCut, BoardUpgradeLine, BoardCopy, BoardAct, BoardExam, BoardResearch,
-    // Reserviert: ab 40 Abschluss und Wechsel der Region, ab 60 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
+    Travel = 40, // in eine andere Region, siehe Regions.Travel
+    // Reserviert: bis 59 Abschluss und Wechsel der Region, ab 60 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
 }
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
@@ -30,6 +31,7 @@ public sealed partial class World
     public int Do(Command c)
     {
         if (c.Tick != Tick) throw new InvalidOperationException($"Befehl für Tick {c.Tick} kommt in Tick {Tick}");
+        if (Successor != null) throw new InvalidOperationException("Diese Region ruht, es gilt World.Successor");
         if (c.Player != 0) throw new InvalidOperationException($"Spieler {c.Player} gibt es noch nicht");
         Log?.Add(c);
         switch (c.Type)
@@ -55,6 +57,7 @@ public sealed partial class World
             CommandType.DeleteBlueprint => DeleteBlueprint(c.C),
             CommandType.Research => TryResearch(c.A),
             CommandType.SetLabs => SetLabMode(c.A),
+            CommandType.Travel => TryTravel(c.A),
             >= CommandType.RealmOpen and <= CommandType.BoardExam => Realm.Do(c),
             _ => false,
         } ? 1 : 0;
@@ -64,10 +67,11 @@ public sealed partial class World
     /// Prüfwert über den ganzen Zustand. Laufen zwei Rechner auseinander, unterscheidet er sich.
     /// Er liest den Spielstand, deshalb ist Neues automatisch dabei, dazu kommt, was nicht gespeichert wird.
     /// </summary>
-    public ulong Checksum()
+    public ulong Checksum() => Hash($"{SaveGame.Write(this, land: false)}{Player.MoveX}{Player.MoveY}{Player.MineTarget}{Player.MineProgress}");
+    internal static ulong Hash(string text)
     {
         ulong h = 14695981039346656037;
-        foreach (char c in $"{SaveGame.Write(this, land: false)}{Player.MoveX}{Player.MoveY}{Player.MineTarget}{Player.MineProgress}") h = (h ^ c) * 1099511628211;
+        foreach (char c in text) h = (h ^ c) * 1099511628211;
         return h;
     }
 }
