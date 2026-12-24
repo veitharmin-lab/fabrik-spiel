@@ -1,0 +1,271 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using Fabrik.Sim;
+
+/// <summary>
+/// Umfangreiche Prüfungen vor jeder Version, in Teilen, die gleichzeitig laufen dürfen:
+/// "zufall" wilde Spieler auf echten Karten mit Buchhaltung in jedem Schritt, "robust" unsinnige Befehle und beschädigte Spielstände,
+/// "gross" späte Fabriken und die größten Städte.
+/// </summary>
+static class ThoroughTests
+{
+    public static void Run(string part, int count, Action<string, bool, string> check)
+    {
+        if (part == "zufall") Wild(count, check);
+        if (part == "robust") { Nonsense(check); Damaged(check); }
+        if (part == "gross") { Sockets(check); Large(check); }
+    }
+
+    // ---- Buchhaltung ----
+
+    /// <summary>Alles, was in jedem Augenblick stimmen muss. Gibt den ersten Fehler zurück.</summary>
+    /// <param name="settled">false, wenn Figur oder Bots am Ende des Schritts noch gebaut haben. Der Strom wird dann erst im nächsten neu verteilt.</param>
+    public static string? Broken(World w, bool settled = true)
+    {
+        if (w.Money < 0) return $"Geld {w.Money}";
+        long worth = 0;
+        foreach (var k in new[] { EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2 })
+        {
+            int n = w.Orders.Count(o => o.Type == OrderType.Build && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, _ => w.Plants.Count(p => p.Kind == k) };
+            for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
+        }
+        foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count) })
+            worth += w.CostOf(k) * (n + w.Orders.Count(o => o.Type == OrderType.Build && o.Kind == k));
+        if (worth != w.SpentOnBuildings) return $"Gebäude sind {worth} $ wert, ausgegeben wurden {w.SpentOnBuildings} $";
+        if (settled && w.PlantsKw != w.FactoryKw + w.SuppliedKw + w.LossKw) return $"Kraftwerke liefern {w.PlantsKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Verlust {w.LossKw}";
+        if (w.LossKw < 0) return $"Verlust {w.LossKw}";
+        foreach (var p in w.Plants)
+        {
+            if (p.LoadKw < 0 || p.LoadKw > w.MaxKwOf(p)) return $"Kraftwerk liefert {p.LoadKw} von {w.MaxKwOf(p)}";
+            if (p.Fire < 0 || p.Coal < 0 || p.Dust < 0 || p.Coal > p.Spec.Capacity || p.Dust > p.Spec.Capacity) return $"Kraftwerk mit {p.Coal} Kohle, {p.Dust} Staub, Feuer {p.Fire}";
+        }
+        foreach (var c in w.Cables) if (c.LoadKw > w.CableMaxKw) return $"Kabel trägt {c.LoadKw} von {w.CableMaxKw}";
+        foreach (var b in w.Belts)
+            for (int i = 0; i < b.Count; i++)
+                if (b.Items[i].Pos is < 0 or >= Belt.Length || i > 0 && b.Items[i - 1].Pos - b.Items[i].Pos < Belt.Spacing) return $"Kohle liegt falsch auf dem Band {b.X},{b.Y}";
+        foreach (var c in w.Cities)
+        {
+            if (c.SuppliedKw < 0 || c.SuppliedKw > c.DemandKw) return $"{c.Name} bekommt {c.SuppliedKw} von {c.DemandKw}";
+            if (c.Steps < 0 || c.Steps > c.MaxSteps || c.ReserveKw < 0 || c.Coal < 0) return $"{c.Name}: {c.Steps} Schritte, Reserve {c.ReserveKw}, Kohle {c.Coal}";
+            if (c.Contract is { } v && (v.SuppliedKw < 0 || v.SuppliedKw > v.Kw)) return $"Vertrag bekommt {v.SuppliedKw} von {v.Kw}";
+        }
+        var p0 = w.Player;
+        if (double.IsNaN(p0.X) || p0.X < 0 || p0.Y < 0 || p0.X > w.Width || p0.Y > w.Height) return $"Figur steht bei {p0.X},{p0.Y}";
+        return null;
+    }
+
+    /// <summary>Alle Kohle, die noch irgendwo liegt oder verbraucht ist. Muss der geförderten gleichen, bis auf das beim Abriss Verlorene.</summary>
+    static long CoalFound(World w) => w.Belts.Sum(b => (long)b.Count) + w.Miners.Sum(m => (long)m.Output) + w.Mills.Sum(m => (long)m.Input + m.Output)
+        + w.Plants.Sum(p => (long)p.Coal + p.Dust) + w.CoalBurned + w.Player.Pocket + w.Cities.Sum(c => c.CoalGot);
+
+    // ---- Wilde Spieler ----
+
+    static void Wild(int count, Action<string, bool, string> check)
+    {
+        var errors = new ConcurrentBag<string>();
+        long commands = 0, signed = 0, saves = 0, lit = 0;
+        Parallel.For(1, count + 1, seed =>
+        {
+            string where = $"Karte {seed}";
+            try
+            {
+                var site = new Site(seed, Biomes.All[seed % Biomes.All.Count], (Difficulty)(seed % 3));
+                var w = site.World;
+                w.Money = 5_000_000; w.SecondStageSeen = true;
+                w.CoalMined = MillRules.CoalToUnlock;
+                long gift = w.Money - 120, lost = MillRules.CoalToUnlock;
+                var r = new Random(seed);
+                for (int i = 0; i < 4; i++) // Fabriken an den ersten beiden Städten, damit Strom fließt und Verträge kommen
+                {
+                    var c = w.Cities[i % 2];
+                    if (site.Find(i < 2 ? EntityKind.Plant2 : EntityKind.Plant, 6, Site.Middle(c, true), Site.Middle(c, false), 110, 16) is { } line && site.Build(line) is { } p) site.Connect(p, c);
+                }
+                w.City.SetSteps(w.City.MaxSteps * 65 / 100);
+                for (int t = 0; t < 20 * 400; t++)
+                {
+                    if (t % 400 == 0) // von Ort zu Ort springen, die wilden Befehle wirken nur in Sichtweite
+                    {
+                        var at = r.Next(3) switch { 0 when w.Plants.Count > 0 => (w.Plants[r.Next(w.Plants.Count)].X - 2, w.Plants[0].Y), 1 => (w.Cities[r.Next(2)].X - 3, w.Cities[0].Y - 3), _ => (w.StartX, w.StartY) };
+                        w.Player.X = w.Player.PrevX = Math.Clamp(at.Item1 + 0.5, 1, w.Width - 1); w.Player.Y = w.Player.PrevY = Math.Clamp(at.Item2 + 0.5, 1, w.Height - 1);
+                    }
+                    if (r.Next(3) == 0) { ReplayTests.Act(w, r); Interlocked.Increment(ref commands); }
+                    if (r.Next(60) == 0 && w.Do(CommandType.SignContract, r.Next(w.Cities.Count)) == 1) Interlocked.Increment(ref signed);
+                    if (r.Next(2500) == 0) w.Do(CommandType.CancelContract, r.Next(w.Cities.Count));
+                    var plants = w.Plants.ToArray();
+                    w.Step();
+                    bool settled = plants.SequenceEqual(w.Plants);
+                    foreach (var back in w.TakeRefunds()) lost += back.CoalLost;
+                    if (w.SuppliedKw > 0) Interlocked.Increment(ref lit);
+                    w.Money -= gift; // Startgeld des Tests gehört nicht in die Buchhaltung
+                    string? bad = w.Money < 0 && w.Money + gift >= 0 ? BrokenWith(w, gift, settled) : Broken(w, settled);
+                    w.Money += gift;
+                    if (bad == null && CoalFound(w) + lost != w.CoalMined) bad = $"Kohle: gefördert {w.CoalMined}, gefunden {CoalFound(w)}, verloren {lost}";
+                    if (bad != null) { errors.Add($"{where}, Tick {w.Tick}: {bad}"); return; }
+                    if (t % 1999 != 1998) continue;
+                    string json = SaveGame.Write(w);
+                    var again = SaveGame.Read(json);
+                    Interlocked.Increment(ref saves);
+                    if (SaveGame.Write(again) != json) { errors.Add($"{where}, Tick {w.Tick}: Spielstand ändert sich beim Laden"); return; }
+                    var copy = SaveGame.Read(json);
+                    for (int k = 0; k < 60; k++) { again.Step(); copy.Step(); }
+                    if (again.Checksum() != copy.Checksum()) { errors.Add($"{where}, Tick {w.Tick}: zweimal geladen, zwei Verläufe"); return; }
+                }
+            }
+            catch (Exception e) { errors.Add($"{where}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
+        });
+        foreach (var e in errors.Take(10)) Console.WriteLine("       " + e);
+        check($"Wilde Spieler auf {count} Karten: Geld, Kohle und Strom stimmen in jedem Schritt", errors.IsEmpty, $"{commands} Befehle, {signed} Verträge, {saves} Spielstände, {errors.Count} Karten mit Fehlern");
+        check("Dabei floss auch Strom, und es gab Verträge", lit > count * 1000 && signed > 0, $"{lit} Schritte mit Strom");
+    }
+
+    /// <summary>Die Prüfung verträgt kein Minus. Hier ist es nur das abgezogene Startgeld.</summary>
+    static string? BrokenWith(World w, long gift, bool settled)
+    {
+        long money = w.Money; string? bad = null;
+        // SpentOnBuildings rechnet mit Money, deshalb getrennt prüfen
+        if (money + gift < 0) bad = $"Geld {money + gift}";
+        string? rest = Broken(w, settled);
+        return bad ?? (rest != null && rest.StartsWith("Geld ") ? BrokenButMoney(w, settled) : rest);
+    }
+    static string? BrokenButMoney(World w, bool settled)
+    {
+        long money = w.Money, earned = w.Earned;
+        w.Credit(-money); // beide Seiten gleich verschoben, die Summe bleibt
+        string? bad = Broken(w, settled);
+        w.Credit(money);
+        return bad;
+    }
+
+    // ---- Unsinn ----
+
+    static void Nonsense(Action<string, bool, string> check)
+    {
+        int[] odd = [int.MinValue, -1_000_000, -1, 0, 1, 3, 4, 8, 63, 64, 1000, int.MaxValue - 1, int.MaxValue];
+        var types = Enum.GetValues<CommandType>().Append((CommandType)99).ToArray();
+        var kinds = Enum.GetValues<EntityKind>().Append((EntityKind)77).ToArray();
+        var failed = new Dictionary<string, string>();
+        int tried = 0;
+        foreach (var type in types)
+            foreach (int a in odd)
+                foreach (int b in odd)
+                    foreach (var kind in kinds)
+                        foreach (var dir in new[] { Dir.East, Dir.North, (Dir)9 })
+                        {
+                            if (type is not (CommandType.Plan or CommandType.SetBar) && (kind != 0 || dir != 0)) continue;
+                            var w = Small.Value;
+                            if (type != CommandType.Walk && tried % 4000 == 0) Small = new(NewSmall);
+                            tried++;
+                            try { w.Do(type, a, b, kind, dir); w.Step(); if (Broken(w) is { } bad && !bad.Contains("wert")) failed.TryAdd($"{type}", $"a={a} b={b} {kind} {dir}: {bad}"); }
+                            catch (Exception e) { failed.TryAdd($"{type}", $"a={a} b={b} {kind} {(int)dir}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); Small = new(NewSmall); }
+                        }
+        foreach (var (type, text) in failed) Console.WriteLine($"       {type}: {text}");
+        check("Unsinnige Befehle bringen nichts durcheinander", failed.Count == 0, $"{tried} Befehle, {failed.Count} Arten mit Fehlern");
+    }
+    static World NewSmall() => new(64, 40, 7) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+    static Lazy<World> Small = new(NewSmall);
+
+    /// <summary>Beschädigte Spielstände müssen beim Lesen auffallen. Ein Absturz mitten im Spiel wäre schlimmer als „nicht lesbar“.</summary>
+    static void Damaged(Action<string, bool, string> check)
+    {
+        var site = new Site(5, Biomes.Meadow);
+        var w = site.World; w.Money = 1_000_000; w.SecondStageSeen = true; w.CoalMined = 500;
+        var line = site.Find(EntityKind.Plant, 6, Site.Middle(w.City, true), Site.Middle(w.City, false), 120, 16)!;
+        site.Connect(site.Build(line)!, w.City);
+        for (int i = 0; i < 2000; i++) w.Step();
+        string json = SaveGame.Write(w);
+        int unread = 0, fine = 0; var later = new Dictionary<string, string>();
+        void Try(string what, string text)
+        {
+            World loaded;
+            try { loaded = SaveGame.Read(text); } catch { unread++; return; }
+            try { for (int i = 0; i < 100; i++) loaded.Step(); SaveGame.Write(loaded); fine++; }
+            catch (Exception e) { later.TryAdd(what, $"{e.GetType().Name} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
+        }
+        var r = new Random(1);
+        foreach (int cut in new[] { 0, 1, json.Length / 3, json.Length / 2, json.Length - 1 }) Try("abgeschnitten", json[..cut]);
+        for (int i = 0; i < 60; i++) { var s = json.ToCharArray(); s[r.Next(s.Length)] = (char)('0' + r.Next(10)); Try("eine Ziffer verändert", new string(s)); }
+        foreach (string key in JsonNode.Parse(json)!.AsObject().Select(p => p.Key).ToArray())
+        {
+            var o = JsonNode.Parse(json)!.AsObject(); o.Remove(key); Try($"ohne {key}", o.ToJsonString());
+            o = JsonNode.Parse(json)!.AsObject(); o[key] = null; Try($"{key} leer", o.ToJsonString());
+        }
+        foreach (var (what, text) in later) Console.WriteLine($"       {what}: {text}");
+        check("Beschädigte Spielstände fallen beim Laden auf, nicht erst im Spiel", later.Count == 0, $"{unread} abgelehnt, {fine} spielbar, {later.Count} stürzen später ab");
+    }
+
+    // ---- Große Fabriken ----
+
+    /// <summary>Kann überhaupt genug Strom in jede Stadt? Je Anschluss passt ein Kabel, und das trägt höchstens die letzte Stufe.</summary>
+    static void Sockets(Action<string, bool, string> check)
+    {
+        var small = NewSmall();
+        {   // Mehr als eine volle Leitung kommt durch einen Anschluss wirklich nicht hinein
+            var w = NewSmall(); w.Money = long.MaxValue / 4;
+            while (w.TryBuy(Upgrade.CableCapacity)) { }
+            while (w.TryBuy(Upgrade.PlantPower)) { }
+            var c = w.City; c.SetSteps(c.MaxSteps);
+            int x = c.X + 3;
+            for (int y = c.Y - 10; y < c.Y; y++) w.TryPlace(EntityKind.Cable, x, y, Dir.South);
+            for (int i = 0; i < 2; i++) { w.TryPlace(EntityKind.Plant2, x + 1, c.Y - 9 + i * 4, Dir.West); w.TryPlace(EntityKind.Plant2, x - 4, c.Y - 9 + i * 4, Dir.East); }
+            int had = 0;
+            for (int i = 0; i < 40; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); had = w.Plants.Sum(p => p.AvailableKw); }
+            check("Ein Anschluss lässt genau eine volle Leitung durch", had > 300_000 && c.SuppliedKw <= w.CableMaxKw && c.SuppliedKw >= w.CableMaxKw * 95 / 100, $"{had / 1000} MW bereit, {c.SuppliedKw / 1000} MW kommen an");
+        }
+        long most = small.CableMaxKwAt(World.MaxUpgradeLevel);
+        var bad = new ConcurrentBag<(int stage, string text)>(); int cities = 0, dark = 0;
+        Parallel.For(1, 25, seed =>
+        {
+            var w = World.NewRegion(seed, Biomes.All[seed % Biomes.All.Count], (Difficulty)(seed % 3));
+            foreach (var (c, i) in w.Cities.Select((c, i) => (c, i)))
+            {
+                Interlocked.Increment(ref cities);
+                long into = c.Layout.Sockets.Count * most, day = (long)c.GoalKw * Math.Min(100, c.Type.NightPercent) / 100 * (100 + c.Type.ReservePercent) / 100; // nachts zu wachsen genügt
+                if (into < c.PeakKw) Interlocked.Increment(ref dark);
+                if (into < day) bad.Add((i + 1, $"Karte {seed}, Stadt {i + 1} ({c.Name}): braucht {day / 1000} MW, hinein passen {into / 1000} MW"));
+            }
+        });
+        foreach (var (_, text) in bad.OrderBy(b => b.stage).Take(6)) Console.WriteLine("       " + text);
+        check("In jede Stadt passt genug Strom, um sie fertig zu bauen", bad.IsEmpty, $"{bad.Count} von {cities} Städten nicht, die früheste ist Stadt {(bad.IsEmpty ? 0 : bad.Min(b => b.stage))}. Fertig gebaut bliebe es abends in {dark} Städten teilweise dunkel");
+    }
+
+    /// <summary>Region mit wachsender Fabrik: Wie lange rechnet ein Tick, und wie lange der Tick nach einem Bau?</summary>
+    static void Large(Action<string, bool, string> check)
+    {
+        foreach (int cities in new[] { 2, 4, 6, 8, 10 }) Large(cities, check);
+    }
+
+    static void Large(int cities, Action<string, bool, string> check)
+    {
+        var site = new Site(77, Biomes.Meadow);
+        var w = site.World; w.Money = long.MaxValue / 4; w.SecondStageSeen = true; w.CoalMined = 500;
+        while (w.TryBuy(Upgrade.CableCapacity)) { }
+        int wired = 0, blocked = 0;
+        foreach (var c in w.Cities.Take(cities))
+            for (int i = 0; i < 9; i++)
+            {
+                if (site.Find(EntityKind.Plant2, 8, Site.Middle(c, true), Site.Middle(c, false), 150, 24) is not { } l || site.Build(l) is not { } p) { blocked++; continue; }
+                if (site.Connect(p, c) > 0) wired++;
+            }
+        foreach (var c in w.Cities) c.SetSteps(c.MaxSteps / 4);
+        for (int i = 0; i < 1200; i++) w.Step();
+        var times = new List<double>(); var builds = new List<double>();
+        var clock = new System.Diagnostics.Stopwatch();
+        for (int i = 0; i < 1000; i++) { clock.Restart(); w.Step(); times.Add(clock.Elapsed.TotalMilliseconds); }
+        for (int i = 0; i < 40; i++)
+        {
+            int x = w.StartX + i % 3, y = w.StartY + i / 3 % 3;
+            if (w.At(x, y) == null) w.TryPlace(EntityKind.Belt, x, y, Dir.East); else w.Remove(x, y);
+            clock.Restart(); w.Step(); builds.Add(clock.Elapsed.TotalMilliseconds);
+        }
+        double solves = times.Count(t => t > times.Max() / 3) / (times.Count / (double)World.TicksPerSecond), mean = times.Average();
+        times.Sort(); builds.Sort();
+        string size = $"{w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke ({wired} verkabelt, {blocked} ohne Platz), {w.Cables.Count} Kabel, {w.Poles.Count} Masten";
+        check($"Fabrik an {cities} Städten läuft wirklich", w.Miners.Count(m => m.Working) > 20 && w.SuppliedKw > w.DemandKw / 2, $"{w.Miners.Count(m => m.Working)} Minen arbeiten, {w.SuppliedKw / 1000} von {w.DemandKw / 1000} MW");
+        check($"Fabrik an {cities} Städten: Ein Tick bleibt unter 10 ms", times[times.Count * 99 / 100] < 10, $"Mitte {times[times.Count / 2]:F2}, 99 % unter {times[times.Count * 99 / 100]:F2}, höchstens {times[^1]:F1}, im Schnitt {mean:F1} ms, {solves:F1} lange Ticks je Sekunde. {size}");
+        check($"Fabrik an {cities} Städten: Bauen ruckelt nicht (unter 16 ms)", builds[builds.Count / 2] < 16, $"Mitte {builds[builds.Count / 2]:F1}, höchstens {builds[^1]:F1} ms");
+        string json = ""; var writes = new List<double>();
+        for (int i = 0; i < 7; i++) { clock.Restart(); json = SaveGame.Write(w); writes.Add(clock.Elapsed.TotalMilliseconds); }
+        writes.Sort(); double write = writes[3];
+        check($"Fabrik an {cities} Städten: Speichern ruckelt nicht (unter 50 ms)", write < 50, $"{write:F0} ms, {json.Length / 1024} KB, alle 30 s");
+    }
+}

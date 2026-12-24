@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance" oder "region"
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance" oder "region".
+// Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten" (siehe ThoroughTests.cs, Waiting.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
 void Check(string name, bool ok, string info = "")
@@ -23,6 +24,12 @@ long OnBelts(World w, ItemType t) { long n = 0; foreach (var b in w.Belts) forea
 // Kraftwerk, das endlos schluckt, als Ziel für Bänder
 Plant Sink(World w, int x, int y) { w.TryPlace(EntityKind.Plant, x, y, Dir.East); return w.Plants[^1]; }
 
+if (part is "zufall" or "robust" or "gross" or "warten")
+{
+    if (part == "warten") Waiting.Run(); else ThoroughTests.Run(part, args.Length > 1 ? int.Parse(args[1]) : 24, Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
 if (part is not ("perf" or "balance" or "region"))
 {   // Mine -> Band -> Kraftwerk
     var w = new World(64, 40, 1) { Money = 1000 };
