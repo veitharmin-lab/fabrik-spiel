@@ -9,7 +9,9 @@ namespace Fabrik;
 public static class Catalog
 {
     public sealed record Item(EntityKind Kind, string Name, string Icon, int Group);
-    public static readonly string[] Groups = { "Rohstoffe", "Kraftwerke", "Verbindungen" };
+    public static readonly string[] Groups = { "Rohstoffe", "Kraftwerke", "Verbindungen", "Baupläne" };
+    /// <summary>Die gibt es erst später, und statt Gebäuden stehen dort die gemerkten.</summary>
+    public const int Blueprints = 3;
     public static readonly Item[] Items =
     {
         new(EntityKind.Miner, "Mine", "symbol_mine", 0), new(EntityKind.Mill, "Kohlemühle", "symbol_kohlemuehle", 0),
@@ -17,6 +19,19 @@ public static class Catalog
         new(EntityKind.Belt, "Förderband", "symbol_band", 2), new(EntityKind.Cable, "Kabel", "symbol_kabel", 2), new(EntityKind.Pole, "Strommast", "symbol_mast", 2),
     };
     public static Item Of(EntityKind k) => Array.Find(Items, i => i.Kind == k)!;
+
+    /// <summary>Was ein Bauplan kann und was darin steht.</summary>
+    public static (string gives, string holds) About(World w, Blueprint plan)
+    {
+        int kw = plan.Count(EntityKind.Plant) * w.MaxKwOf(EntityKind.Plant) + plan.Count(EntityKind.Plant2) * w.MaxKwOf(EntityKind.Plant2), mines = plan.Count(EntityKind.Miner), mills = plan.Count(EntityKind.Mill);
+        string gives = kw > 0 ? Units.Power(kw) : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} Kohle" : mills > 0 ? $"{Units.Rate(mills * World.MillMaxRate)} Staub" : "Verbindungen";
+        int plants = plan.Count(EntityKind.Plant) + plan.Count(EntityKind.Plant2);
+        var holds = new List<string>();
+        void Add(int n, string one, string many) { if (n > 0) holds.Add($"{n} {(n == 1 ? one : many)}"); }
+        Add(plants, "Kraftwerk", "Kraftwerke"); Add(mines, "Mine", "Minen"); Add(mills, "Mühle", "Mühlen");
+        if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Cable), "Kabel", "Kabel"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
+        return (gives, string.Join(", ", holds));
+    }
 
     /// <summary>
     /// Werte mit allen gekauften Upgrades, immer mit denselben Wörtern: liefert, braucht, und (zusätzlich), steht auf, oder (stattdessen).

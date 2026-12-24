@@ -3,12 +3,13 @@ namespace Fabrik.Sim;
 // Alles, was ein Spieler tun kann, läuft als Befehl durch World.Do. Wer dieselbe Welt mit denselben Befehlen
 // in denselben Ticks füttert, bekommt exakt dasselbe Spiel. Darauf baut später das Spielen zu mehreren auf.
 
-public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract }
+public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract, SaveBlueprint, PlaceBlueprint, DeleteBlueprint }
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
 /// <param name="A">je nach Art: x, Laufrichtung, Upgrade, Platz der Leiste oder Nummer der Stadt</param>
+/// <param name="C">Nummer des Bauplans</param>
 /// <param name="Kind">was gebaut oder in die Leiste gelegt wird</param>
-public readonly record struct Command(long Tick, int Player, CommandType Type, int A = 0, int B = 0, EntityKind Kind = default, Dir Dir = default)
+public readonly record struct Command(long Tick, int Player, CommandType Type, int A = 0, int B = 0, EntityKind Kind = default, Dir Dir = default, int C = 0)
 {
     /// <summary>Orte zwischen den Feldern stehen in Tausendsteln, damit nur ganze Zahlen übertragen werden.</summary>
     public const int Fine = 1000;
@@ -19,8 +20,8 @@ public sealed partial class World
     /// <summary>Schreibt alle Befehle mit, wenn gesetzt.</summary>
     public List<Command>? Log;
 
-    /// <summary>Befehl des Spielers an diesem Rechner, gilt sofort. Ergebnis: 0 = ging nicht, beim Schaufeln die Stückzahl.</summary>
-    public int Do(CommandType type, int a = 0, int b = 0, EntityKind kind = default, Dir dir = default) => Do(new Command(Tick, 0, type, a, b, kind, dir));
+    /// <summary>Befehl des Spielers an diesem Rechner, gilt sofort. Ergebnis: 0 = ging nicht, beim Schaufeln die Stückzahl, bei Bauplänen Nummer oder Zahl der Teile.</summary>
+    public int Do(CommandType type, int a = 0, int b = 0, EntityKind kind = default, Dir dir = default, int c = 0) => Do(new Command(Tick, 0, type, a, b, kind, dir, c));
 
     public int Do(Command c)
     {
@@ -33,6 +34,8 @@ public sealed partial class World
             case CommandType.Mine: Player.MineTarget = (c.A, c.B); return 1;
             case CommandType.StopMining: Player.MineTarget = null; return 1;
             case CommandType.Shovel: return At(c.A, c.B) is Plant p ? Shovel(p) : 0;
+            case CommandType.SaveBlueprint: return SaveBlueprint(c.A, c.B);
+            case CommandType.PlaceBlueprint: return PlaceBlueprint(c.C, c.A, c.B, c.Dir);
         }
         return c.Type switch
         {
@@ -45,6 +48,7 @@ public sealed partial class World
             CommandType.SetBar => c.A is >= 0 and < BarSlots && SetBar(c.A, c.Kind),
             CommandType.SignContract => TrySign(c.A),
             CommandType.CancelContract => TryCancel(c.A),
+            CommandType.DeleteBlueprint => DeleteBlueprint(c.C),
             _ => false,
         } ? 1 : 0;
     }

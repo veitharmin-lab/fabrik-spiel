@@ -16,9 +16,9 @@ static class RegionBalance
 
     public static void Run()
     {
-        (int seed, double seconds)[] runs = [(77, 25), (3, 25), (77, 45)];
+        (int seed, double seconds, bool plans)[] runs = [(77, 25, false), (77, 25, true), (3, 25, false), (3, 25, true), (77, 45, false), (77, 45, true)];
         var texts = new string[runs.Length];
-        Parallel.For(0, runs.Length, i => texts[i] = Play(runs[i].seed, runs[i].seconds));
+        Parallel.For(0, runs.Length, i => texts[i] = Play(runs[i].seed, runs[i].seconds, runs[i].plans));
         foreach (var t in texts) Console.WriteLine(t + "\n");
     }
 
@@ -34,13 +34,14 @@ static class RegionBalance
         return made + Math.Min(room1, coal * energy) - f.Mines * PowerRules.MinerKw * (4 + speed) / 4.0 - f.Mills * MillRules.Kw;
     }
 
-    static string Play(int seed, double seconds)
+    static string Play(int seed, double seconds, bool plans)
     {
         var w = World.NewRegion(seed, Biomes.Meadow, Difficulty.Normal);
         var cities = w.Cities;
         var f = new Fleet { Mines = 1, First = 1 };
         double money = 30, mined = 0, until = 0;
-        int speed = 0, power = 0, open = 1, ready = 0, wait = 0;
+        double earned = 0, surplus = 0, bonuses = 0, spareKw = 0;
+        int planned = 0, speed = 0, power = 0, open = 1, ready = 0, wait = 0;
         long tick = 0;
         cities[0].Connected = true;
         var lines = new List<string>();
@@ -74,16 +75,19 @@ static class RegionBalance
                         if (c.WantsCoal) for (int q = 0; q < 10; q++) c.TryInsert(w, ItemType.Coal, Dir.East, 0, 0);
                     }
                     c.Step();
-                    money += (double)c.SuppliedKw * c.Plan.DollarsPerMwh / World.RevenuePerDollar;
+                    double paid = (double)c.SuppliedKw * c.Plan.DollarsPerMwh / World.RevenuePerDollar, bonus = c.TakeLevelBonus();
+                    money += paid + bonus; earned += paid + bonus; bonuses += bonus;
                 }
-                if (i == 0) for (int k = 0; k < open; k++) cities[k].ReserveKw = (int)Math.Max(0, left);
+                if (i == 0) for (int k = 0; k < open; k++) cities[k].ReserveKw = (int)(spareKw = Math.Max(0, left));
             }
+            double extraPay = Math.Max(0, spareKw) * PowerRules.SurplusPrice / World.RevenuePerDollar * BuildStep;
+            money += extraPay; earned += extraPay; surplus += extraPay;
             double now = tick / (double)World.TicksPerSecond;
             mined += f.Mines * 0.5 * (4 + speed) / 4;
             while (ready < cities.Count && cities[ready].Built)
             {
                 double all = Math.Max(1, busy + poor + idle);
-                lines.Add($"  {ready + 1,2} {cities[ready].Name,-17} {cities[ready].GoalKw / 1000,5} MW fertig nach {now / 3600,5:F1} h, Abschnitt {(now - since) / 60,4:F0} min: baut {busy / all,4:P0}, wartet auf Geld {poor / all,4:P0}, auf die Stadt {idle / all,4:P0}, am längsten {longest,4} s. {f.Mines} Minen, {f.Mills} Mühlen, {f.First}+{f.Second} Kraftwerke, {net / 1e6:F2} GW");
+                lines.Add($"  {ready + 1,2} {cities[ready].Name,-17} {cities[ready].GoalKw / 1000,5} MW fertig nach {now / 3600,5:F1} h, Abschnitt {(now - since) / 60,4:F0} min: baut {busy / all,4:P0}, wartet auf Geld {poor / all,4:P0}, auf die Stadt {idle / all,4:P0}, am längsten {longest,4} s. {f.Mines} Minen, {f.Mills} Mühlen, {f.First}+{f.Second} Kraftwerke, {net / 1e6:F2} GW, übriger Strom {surplus / earned:P0} und Level {bonuses / earned:P1} aller Einnahmen");
                 ready++; since = now; busy = poor = idle = longest = 0;
             }
             if (open < cities.Count && cities[open - 1].Steps >= NextCityAt * cities[open - 1].MaxSteps)
@@ -115,8 +119,17 @@ static class RegionBalance
             if (money < price) { poor++; longest = Math.Max(longest, ++wait); continue; }
             money -= price; wait = 0;
             if (best == Buy.Speed) speed++; else if (best == Buy.Power) power++; else f = With(f, best);
+            // Mit Bauplan ab der dritten Stadt: Hinlegen ist ein Handgriff für bis zu 16 Gebäude, solange Geld da ist. Die Hälfte passt
+            // nicht zur Kohle und wird von Hand gesetzt
+            if (plans && open >= BlueprintRules.FromCity && best is not (Buy.Speed or Buy.Power) && planned < 16)
+            {
+                planned++;
+                until = now + (planned % 2 == 0 ? seconds : 2);
+                continue;
+            }
+            planned = 0;
             until = now + (best is Buy.Speed or Buy.Power ? 5 : best == Buy.Second ? 2 * seconds : seconds);
         }
-        return $"Region {seed}, {cities.Count} Städte, {seconds} s je Handgriff{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}";
+        return $"Region {seed}, {cities.Count} Städte, {seconds} s je Handgriff{(plans ? ", mit Bauplänen" : "")}{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}";
     }
 }

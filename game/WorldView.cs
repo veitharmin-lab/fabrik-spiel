@@ -30,9 +30,9 @@ public partial class WorldView : Node2D
     public static Vector2 CellCenter(float x, float y) => new((x + 0.5f) * TileW, (y + 0.5f) * TileH);
     public void Popup(string text, Vector2 pos) => _popups.Add((text, pos, _time));
 
-    float LifeOf(string popup) => popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger
+    float LifeOf(string popup) => popup == _levelText ? 4 : popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger
 
-    long _refund; int _coalLost; float _refundAt = -1; string _refundText = "";
+    long _refund; int _coalLost; float _refundAt = -1; string _refundText = "", _levelText = "";
     /// <summary>„+50 $“ am Abriss. Beim Ziehen über viele Teile zählt ein einziger Text hoch.</summary>
     void ShowRefund(Refund r)
     {
@@ -110,11 +110,12 @@ public partial class WorldView : Node2D
         _time += (float)delta;
         // Strecke aufsummieren statt aus dem Tick berechnen, sonst springen die Rillen beim Tempo-Upgrade
         double now = Sim.Tick + Main.Alpha;
-        _beltWay = (float)((_beltWay + (now - _beltTime) * Sim.BeltSpeed / Belt.Length) % 1);
+        _beltWay = (float)((_beltWay + Math.Max(0, now - _beltTime) * Sim.BeltSpeed / Belt.Length) % 1);
         _beltTime = now;
         StepCables();
         ProcessCrew((float)delta);
         foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Main.MoneyBack(); }
+        foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = $"Level {c.Level}, +{bonus:N0} $", new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
 
@@ -157,6 +158,7 @@ public partial class WorldView : Node2D
         DrawHelpers();
         DrawSight();
 
+        DrawChosen();
         DrawCursor();
         foreach (var (text, pos, born) in _popups)
         {
@@ -286,6 +288,34 @@ public partial class WorldView : Node2D
         }
     }
 
+    /// <summary>Vier Ecken um das, dessen Werte offen sind.</summary>
+    void DrawChosen()
+    {
+        if (Main.Detail is not { } e) return;
+        var r = (e is City c ? new Rect2(c.Layout.X * TileW, c.Layout.Y * TileH, c.Layout.Width * TileW, c.Layout.Height * TileH) : BoxOf(e.Kind, e.X, e.Y)).Grow(8);
+        float arm = Mathf.Min(22, r.Size.X / 4);
+        foreach (var (corner, x, y) in new[] { (r.Position, 1, 1), (new Vector2(r.End.X, r.Position.Y), -1, 1), (r.End, -1, -1), (new Vector2(r.Position.X, r.End.Y), 1, -1) })
+            DrawPolyline([corner + new Vector2(arm * x, 0), corner, corner + new Vector2(0, arm * y)], UiTheme.Text, 4);
+    }
+
+    /// <summary>
+    /// Kleiner Pfeil vor dem Ausgang. Nur beim Platzieren und beim Draufzeigen, so wollte es Veith. Sonst zeigt den Ausgang
+    /// allein die Form des Gebäudes.
+    /// </summary>
+    void DrawExit(EntityKind kind, int x, int y, Dir dir)
+    {
+        int size = World.SizeOf(kind);
+        Vector2 at;
+        if (kind is EntityKind.Miner or EntityKind.Mill) { var (ox, oy) = World.OutputCell(x, y, size, dir); at = CellCenter(ox, oy); }
+        else if (kind is EntityKind.Plant or EntityKind.Plant2) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
+        else return;
+        Vector2 along = new(dir.Dx() * TileW, dir.Dy() * TileH), across = new(-dir.Dy() * TileW, dir.Dx() * TileH);
+        Vector2 P(float a, float b) => at + along * a + across * b;
+        var arrow = new[] { P(-0.32f, -0.09f), P(0.02f, -0.09f), P(0.02f, -0.27f), P(0.36f, 0), P(0.02f, 0.27f), P(0.02f, 0.09f), P(-0.32f, 0.09f) };
+        DrawColoredPolygon(arrow, new Color(UiTheme.Text, 0.92f));
+        DrawPolyline([.. arrow, arrow[0]], new Color(UiTheme.Surface, 0.9f), 3);
+    }
+
     void DrawCursor()
     {
         var c = Main.Hover;
@@ -298,6 +328,7 @@ public partial class WorldView : Node2D
             DrawReach(true);
             DrawPolePlan(kind, c.X, c.Y, Main.BuildDir);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
+            DrawExit(kind, c.X, c.Y, Main.BuildDir);
             var r = new Rect2(c.X * TileW, c.Y * TileH, size * TileW, size * TileH);
             var col = fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
             DrawRect(r, new Color(col, 0.18f));
@@ -305,6 +336,8 @@ public partial class WorldView : Node2D
             if (fits && missing > 0) // Platz passt, nur das Geld fehlt
                 _texts.Add($"es fehlen {missing:N0} $", new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
         }
+        else if (Main.Tool == Tool.Blueprint) DrawHeldBlueprint();
+        else if (Main.Tool == Tool.Mark) DrawMarking();
         else if (Main.Tool == Tool.Demolish)
         {
             if (Pick(Main.MouseWorld) is { } e && World.CanRemove(e))
@@ -312,6 +345,7 @@ public partial class WorldView : Node2D
         }
         else
         {
+            if (Main.Pointed is { } e && !Main.HudCovers(Main.MouseScreen)) DrawExit(e.Kind, e.X, e.Y, e.Dir);
             bool ore = Sim.CanMine(c.X, c.Y), near = Sim.Player.CanReach(c.X, c.Y);
             if (ore && !near) DrawReach(false);
             DrawRect(new Rect2(c.X * TileW, c.Y * TileH, TileW, TileH), new Color(1, 1, 1, ore && near ? 0.6f : 0.15f), false, 2);

@@ -12,6 +12,8 @@ public static class PowerRules
     public const int KeepTicks = 3 * World.TicksPerSecond; // so lange reicht der Rest, den ein Kraftwerk für die Fabrik aufhebt
     public const int EnergyPerDollar = 200_000; // Preis der ersten Stadt: 1 MW bringt 6 $ pro Minute
     public const int BasePrice = CityPlans.BaseDollarsPerMwh; // derselbe Preis in $/MWh
+    /// <summary>Was keiner braucht, kauft das Netz billig auf, in $/MWh. Städte müssen klar das bessere Geschäft bleiben.</summary>
+    public const int SurplusPrice = BasePrice / 5;
     /// <summary>Verlust je Feld Standardkabel in Millionsteln. 1000 sind bei 5 m je Feld 20 % je Kilometer.</summary>
     public const int CableLossPpm = 1_000;
     public const int CableFreeCells = 30; // so weit kommt Strom ohne Verlust, das erste Kabel zur Stadt ist nie länger
@@ -43,7 +45,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     public int Dust { get; internal set; }
     /// <summary>Womit der Ofen zuletzt gefüttert wurde.</summary>
     public ItemType Fuel { get; internal set; } = ItemType.Coal;
-    int Stock => Coal + Dust;
+    internal int Stock => Coal + Dust;
     /// <summary>Energie, die gerade im Ofen brennt.</summary>
     public int Fire { get; internal set; }
     /// <summary>Dampfdruck von 1 bis FullSteam, 0 = kalt.</summary>
@@ -69,6 +71,23 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     /// <summary>So viel darf im jetzigen Rechenschritt verteilt werden.</summary>
     internal int OfferKw;
     internal bool ReachesCity;
+    /// <summary>So viel käme nach Fabrik, Verträgen und Städten noch durch die Kabel.</summary>
+    internal int OutletKw;
+    /// <summary>
+    /// Verkauft übrigen Strom, sobald der Bunker voll ist, bis er etwas geleert ist. So verbrennt dafür nur Kohle, die sonst
+    /// keinen Platz mehr hätte, und die Reserve der Städte bleibt unberührt.
+    /// </summary>
+    internal bool Selling;
+    internal void Decide(int stock) => Selling = OutletKw > 0 && (Coal >= Spec.Capacity || Dust >= Spec.Capacity || Selling && stock >= Spec.Capacity * 7 / 8);
+    /// <summary>So viel ging in den letzten zehn Sekunden im Schnitt billig ins Netz. Reine Anzeige.</summary>
+    public int SurplusKw { get; private set; }
+    long _sold;
+    internal void CountSold(long tick)
+    {
+        if (Selling) _sold += OutletKw;
+        if (tick % (10 * World.TicksPerSecond) != 0) return;
+        SurplusKw = (int)(_sold / (10 * World.TicksPerSecond)); _sold = 0;
+    }
     /// <summary>
     /// Nur mit gut gefülltem Bunker zählt freie Leistung als Reserve. Sonst sähe eine einzige Mine nach viel
     /// Reserve aus, und die Stadt wüchse sofort über den Nachschub hinaus.
@@ -164,6 +183,17 @@ public sealed partial class World
     /// <summary>Dasselbe mal Preis in $/MWh, daraus wird das Geld.</summary>
     long _revenue;
     internal const long RevenuePerDollar = (long)PowerRules.EnergyPerDollar * PowerRules.BasePrice;
+
+    /// <summary>Davon aus übrigem Strom, den keiner brauchte.</summary>
+    public long SurplusIncome => _surplusRevenue / RevenuePerDollar;
+    internal long _surplusRevenue;
+    /// <summary>So viel geht gerade billig ins Netz, über zehn Sekunden gemittelt.</summary>
+    public int SurplusKw => _plants.Sum(p => p.SurplusKw);
+    /// <summary>Alles, was Städte für ein neues Level gezahlt haben.</summary>
+    public long LevelBonus { get; internal set; }
+    readonly List<(City City, long Bonus)> _levelUps = new();
+    /// <summary>Für die Anzeige: alles seit dem letzten Aufruf.</summary>
+    public (City City, long Bonus)[] TakeLevelUps() { var all = _levelUps.ToArray(); _levelUps.Clear(); return all; }
 
     /// <summary>Verbindung zwischen zwei Knoten. Flow ist in der Gegenrichtung immer das Negative.</summary>
     sealed class Edge(int to, int cap, Cable? cable, Dir side)
@@ -397,8 +427,17 @@ public sealed partial class World
         for (int i = 0; i < _cities.Count; i++) { _cities[i].SetTime(DayTick); changed |= !changed && _cities[i].DemandKw != _solvedDemand[i]; }
         if (_gridDirty || changed || stocked != _solvedStock) { _solvedStock = stocked; SolveGrid(); }
 
-        foreach (var p in _plants) p.Fire -= p.LoadKw;
         long before = _revenue / RevenuePerDollar, now = _revenue;
+        foreach (var p in _plants)
+        {
+            p.Fire -= p.LoadKw;
+            p.Decide(p.Stock);
+            p.CountSold(Tick);
+            if (!p.Selling) continue;
+            p.Fire -= p.OutletKw;
+            long paid = (long)p.OutletKw * PowerRules.SurplusPrice;
+            _revenue += paid; _surplusRevenue += paid;
+        }
         foreach (var c in _cities)
         {
             var deal = c.Contract;
@@ -408,6 +447,7 @@ public sealed partial class World
             _contractRevenue += fixedPay;
             _revenue += paid; c.Revenue += paid;
             c.Step();
+            if (c.TakeLevelBonus() is > 0 and var bonus) { Credit(bonus); LevelBonus += bonus; if (_levelUps.Count < 100) _levelUps.Add((c, bonus)); }
         }
         _income[IncomeSlot] += _revenue - now;
         Credit(_revenue / RevenuePerDollar - before);
@@ -478,6 +518,25 @@ public sealed partial class World
             foreach (var e in _net[i]) { c.Flow[(int)e.Side] = e.Flow; c.LoadKw = Math.Max(c.LoadKw, Math.Abs(e.Flow)); }
             c.State = bottleneck && c.LoadKw >= CableMaxKw - PowerRules.HouseKw ? CableState.Strained : c.LoadKw > 0 ? CableState.Flowing : seen[i] ? CableState.Idle : CableState.Dead;
         }
+        FindOutlets(seen);
+    }
+
+    /// <summary>
+    /// Was könnte jedes Kraftwerk nach allem anderen noch bis zu einer Stadt bringen? Dort hängt das große Netz, das Übriges aufkauft.
+    /// Wird nur gemessen: Last, Kabel und Verluste zeigen weiter, was wirklich gebraucht wird.
+    /// </summary>
+    void FindOutlets(bool[] seen)
+    {
+        int cities = _cables.Count + _plants.Count, left = 0;
+        foreach (var p in _plants)
+        {
+            p.OutletKw = p.LoadKw; // merkt sich die echte Last
+            p.OfferKw = p.ReachesCity && p.Stocked && !p.Saving ? p.AvailableKw : p.LoadKw;
+            left += p.OfferKw - p.LoadKw;
+        }
+        for (int i = 0; i < _cities.Count && left > 0; i++)
+            if (_cities[i].Connected) left -= Distribute(left, cities + i, cities + _cities.Count, seen, out _);
+        foreach (var p in _plants) (p.LoadKw, p.OutletKw) = (p.OutletKw, p.LoadKw - p.OutletKw);
     }
 
     /// <summary>Was in allen Städten zusammen ankommt und was sie brauchen, mit Verträgen. Nur angeschlossene zählen.</summary>

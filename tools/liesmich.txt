@@ -16,10 +16,10 @@ Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden un
 Von dort zieht man sie auf einen Platz der Leiste, oder klickt sie an und baut sofort.
 
 Karte und Städte
-Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit und kann ein Kartenwort eingeben. Dieselben
-Angaben ergeben immer dieselbe Karte. Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele.
-Ein Spielstand aus einer älteren Version läuft auf seiner alten Karte weiter. Zeigt man auf eine, steht dort, was sie braucht, was ankommt und
-was ihr zum Wachsen fehlt. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
+Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit. Gibt man der Karte einen Namen, bekommt man mit
+demselben Namen, derselben Landschaft und Schwierigkeit immer wieder genau diese Karte. Ohne Namen ist sie zufällig. Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele.
+Ein Spielstand aus einer älteren Version läuft auf seiner alten Karte weiter. Zeigt man auf eine, stehen dort ihr
+Level und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
 Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
 
 Verträge
@@ -27,6 +27,21 @@ Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. D
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
 dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
 Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
+
+Baupläne
+Sobald drei Städte an deinem Netz hängen, gibt es im Baukatalog die Kategorie "Baupläne". Mit C (oder dem Feld
+"Bereich aufnehmen") umrandest du mit gedrückter Maus ein Stück Fabrik. Es liegt dann in deiner Hand: R dreht es,
+ein Klick legt es hin, auch mehrmals. Die Gehilfen bauen es auf, auch wenn du weitergehst. Rot ist, was dort
+nicht passt, das bleibt weg. Bezahlt wird jedes Teil erst, wenn es gebaut wird. Reicht das Geld nicht, warten die
+Gehilfen. Ein Rechtsklick auf noch nicht gebaute Teile nimmt den ganzen Rest zurück.
+
+Übriger Strom
+Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.
+Verkauft wird erst, wenn der Bunker des Kraftwerks voll ist. Jedes neue Stadt-Level bringt dazu einmal etwas Geld.
+
+Werte ansehen
+Beim Draufzeigen steht nur das Wichtigste. Ein Klick auf ein Gebäude oder eine Stadt öffnet rechts alle Werte.
+Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk sie wie bisher hinein.
 
 Übersicht
 Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und

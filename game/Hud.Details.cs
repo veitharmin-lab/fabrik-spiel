@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+// Draufzeigen: höchstens zwei Zeilen und eine in Orange, wenn etwas fehlt. Anklicken: alle Werte in einem Fenster rechts.
+// Aufbau nach ui/draufzeigen/draufzeigen.md.
+public partial class Hud
+{
+    TipCard _tip = null!;
+    DetailPanel _detail = null!;
+    /// <summary>Was angeklickt ist, null = nichts.</summary>
+    internal Entity? Detail { get; private set; }
+
+    public void ShowDetail(Entity? e)
+    {
+        Detail = e is Belt ? null : e;
+        if (Detail != null) _upgradesOpen = false;
+    }
+
+    void UpdateDetail()
+    {
+        var sim = Main.Sim;
+        if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
+        if (_upgradesOpen) Detail = null;
+        _detail.Visible = Detail != null;
+        if (Detail is not { } e) return;
+        _detail.Show(RowsFor(e));
+        _detail.Size = _detail.GetCombinedMinimumSize();
+        _detail.Position = new Vector2(_root.Size.X - _detail.Size.X - 12, _corner.GetRect().End.Y + 6);
+    }
+
+    // ---- Kurz ----
+
+    static string? Problem(PlantLimit limit) => limit switch
+    {
+        PlantLimit.NoCable => "kein Kabel",
+        PlantLimit.NoCity => "keine Stadt am Kabel",
+        PlantLimit.NoCoal => "keine Kohle",
+        PlantLimit.LittleCoal => "zu wenig Kohle",
+        PlantLimit.CableFull => "Kabel voll",
+        _ => null,
+    };
+
+    static string? Problem(City c) => c.Limit switch
+    {
+        _ when c.Connected && !c.FullyLit => $"es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}",
+        CityLimit.NoCable => "noch kein Kabel",
+        CityLimit.NoReserve => "zu wenig Reserve",
+        CityLimit.NoCoal => "keine Kohle",
+        CityLimit.Soot => "Kohlekraftwerk zu nah",
+        _ => null,
+    };
+
+    string? PowerProblem(Entity e, int percent) => Main.Sim.NeedKw(e) == 0 ? null
+        : e.Feeder == null ? "kein Mast in der Nähe" : percent == 0 ? "kein Strom" : percent < 100 ? "zu wenig Strom" : null;
+    string OwnPower(Entity e, int percent) => Main.Sim.NeedKw(e) is > 0 and var need ? Units.Power(need * percent / 100, need) : "";
+
+    string? Problem(Entity e) => e switch
+    {
+        Miner m => PowerProblem(m, m.Power),
+        Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
+        Plant p => Problem(p.LimitNow),
+        Cable { State: CableState.Strained } => "Kabel voll",
+        Pole { Live: false } => "kein Strom",
+        City c => Problem(c),
+        _ => null,
+    };
+
+    TipCard.Content TipFor(Entity? e)
+    {
+        var sim = Main.Sim;
+        if (e == null || e == Detail) return default;
+        TipCard.Content Two(string first, string second = "") => new(first, second, Problem(e));
+        return e switch
+        {
+            Belt b => Two(Units.Rate(sim.RateOf(b), sim.BeltMaxRate)),
+            Miner m => Two($"{Units.Rate(sim.RateOf(m), sim.MinerRate(m.CoalCells))} Kohle", OwnPower(m, m.Power)),
+            Mill m => Two($"{Units.Rate(sim.RateOf(m), World.MillMaxRate)} Kohlenstaub", OwnPower(m, m.Power)),
+            Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
+            Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
+            Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? $"{c.Line.LossPercent:0.#} % Verlust" : ""),
+            City c => new(c.Name, "", Problem(c), LevelOf(c), c.Built ? null : c,
+                [("braucht", Units.Power(c.DemandKw)), c.Built ? ("", $"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute") : ("höchstens", Units.Power(c.PeakKw))]),
+            _ => default,
+        };
+    }
+
+    static string LevelOf(City c) => $"Level {c.Level} von {c.MaxLevel}";
+
+    // ---- Ausführlich ----
+
+    List<DetailPanel.Row> RowsFor(Entity e)
+    {
+        var sim = Main.Sim;
+        var rows = new List<DetailPanel.Row>();
+        void Head(string icon, string name, string sub, bool warn = false) => rows.Add(new(DetailPanel.Kind.Head, name, sub, warn, Icon: icon));
+        void Line() => rows.Add(new(DetailPanel.Kind.Line));
+        void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
+        void Title(string text, bool warn = false) => rows.Add(new(DetailPanel.Kind.Title, text, "", warn));
+        void Text(string text) => rows.Add(new(DetailPanel.Kind.Text, "", text));
+        void Bar(double value, double most, double mark = -1, bool power = false) => rows.Add(new(DetailPanel.Kind.Bar, "", "", power, value / Math.Max(1e-9, most), mark < 0 ? -1 : mark / Math.Max(1e-9, most)));
+        void Button(string text, Action press) => rows.Add(new(DetailPanel.Kind.Button, text, Press: press));
+        void OwnUse(Entity m, int percent)
+        {
+            if (sim.NeedKw(m) is not (> 0 and var need)) return;
+            Line();
+            Pair("bekommt Strom", Units.Filled(need * percent / 100, need, power: true));
+        }
+
+        string about = Problem(e) ?? "";
+        string icon = e is City ? "symbol_haus_hell" : Catalog.Of(e.Kind).Icon, name = e is City town ? town.Name : Catalog.Of(e.Kind).Name;
+        switch (e)
+        {
+            case City c:
+                Head(icon, name, c.Type.Wish); Line();
+                rows.Add(new(DetailPanel.Kind.Levels, LevelOf(c), c.Built ? "fertig gebaut" : $"{c.LevelProgress * 100:0} % bis Level {c.Level + 1}", false, c.Level - 1 + c.LevelProgress, c.MaxLevel, Icon: ""));
+                Line();
+                Bar(c.SuppliedKw, Math.Max(c.PeakKw, c.DemandKw), c.DemandKw, power: true);
+                Pair("bekommt", Units.Filled(c.SuppliedKw, c.DemandKw, power: true));
+                if (c.EveningKw > c.DemandKw) Pair("abends braucht sie", Units.Power(c.EveningKw));
+                Pair(c.Built ? "höchstens" : "höchstens, fertig gebaut", Units.Power(c.PeakKw));
+                if (c.NeededReserveKw > 0 && !c.Built) Pair("Reserve", Units.Filled(c.ReserveKw, c.NeededReserveKw, power: true));
+                if (c.WantsCoal)
+                {
+                    Pair("Kohle", $"{Units.Rate(c.CoalRate(sim.Tick))} von {Units.Rate(c.CoalNeed)}");
+                    Pair("Kohle höchstens", Units.Rate(c.CoalNeedAtPeak));
+                }
+                Growth(c);
+                Line();
+                Pair("zahlt", $"{c.Plan.DollarsPerMwh} $/MWh");
+                Pair("bringt dir gerade", $"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh):N0} $ pro Minute");
+                if (c.Contract is { } deal) { Pair("Vertrag", Units.Filled(deal.SuppliedKw, deal.Kw, power: true)); Button("Vertrag", () => OpenContract(c)); }
+                Button("Verlauf", () => OpenOverview(Overview.Page.Cities));
+                break;
+            case Plant p:
+                Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => "fährt hoch", PlantLimit.Remainder => "Rest reicht für kein Stockwerk", PlantLimit.CityFull => p.SurplusKw > 0 ? "Übriges geht billig ins Netz" : "Stadt braucht nicht mehr", _ => "läuft voll" }, about != "");
+                Line();
+                Bar(p.LoadKw, sim.MaxKwOf(p), power: true);
+                Pair("liefert", Units.Filled(p.LoadKw, sim.MaxKwOf(p), power: true));
+                if (p.FactoryKw > 0) { Pair("an die Städte", Units.Power(p.LoadKw - p.FactoryKw)); Pair("an die eigene Fabrik", Units.Power(p.FactoryKw)); }
+                if (p.SurplusKw > 0) { Pair("übrig, ins Netz", Units.Power(p.SurplusKw)); Pair("bringt", $"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute"); }
+                Line();
+                Pair(p.Fuel == ItemType.Dust ? "verbrennt Kohlenstaub" : "verbrennt Kohle", $"{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))}");
+                Line();
+                Title("Bunker");
+                Pair("Kohle", p.Coal == 0 ? "leer" : Units.Filled(p.Coal, p.Spec.Capacity)); Bar(p.Coal, p.Spec.Capacity);
+                if (p.Spec.DustPercent > 0) { Pair("Kohlenstaub", p.Dust == 0 ? "leer" : Units.Filled(p.Dust, p.Spec.Capacity)); Bar(p.Dust, p.Spec.Capacity); }
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+            case Miner m:
+                Head(icon, name, about != "" ? about : m.Working ? "fördert" : "wartet, das Band ist voll", about != ""); Line();
+                Bar(sim.RateOf(m), sim.MinerRate(m.CoalCells));
+                Pair("fördert Kohle", Units.Rate(sim.RateOf(m), sim.MinerRate(m.CoalCells)));
+                Pair("Kohle unter der Mine", $"{m.CoalCells * 25} %");
+                OwnUse(m, m.Power);
+                Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                break;
+            case Mill m:
+                Head(icon, name, about != "" ? about : m.Working ? "mahlt" : "wartet, das Band ist voll", about != ""); Line();
+                Bar(sim.RateOf(m), World.MillMaxRate);
+                Pair("mahlt Kohlenstaub", Units.Rate(sim.RateOf(m), World.MillMaxRate));
+                Pair("Kohle im Trog", m.Input == 0 ? "leer" : Units.Filled(m.Input, MillRules.Capacity));
+                OwnUse(m, m.Power);
+                Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                break;
+            case Cable c:
+                Head(icon, name, about != "" ? about : c.LoadKw > 0 ? "Strom fließt" : "kein Strom fließt", about != ""); Line();
+                Bar(c.LoadKw, sim.CableMaxKw, power: true);
+                Pair("trägt", Units.Filled(c.LoadKw, sim.CableMaxKw, power: true));
+                Pair("Länge der Leitung", Units.Length(c.Line.Cells));
+                if (c.Line.LossKw > 0) Pair("Verlust", $"{Units.Power(c.Line.LossKw)}, {c.Line.LossPercent:0.#} %");
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+            case Pole p:
+                Head(icon, name, about != "" ? about : "unter Strom", about != ""); Line();
+                if (p.NetNeedKw > 0) { Bar(p.NetSuppliedKw, p.NetNeedKw, power: true); Pair("alle verbundenen Masten", Units.Filled(p.NetSuppliedKw, p.NetNeedKw, power: true)); }
+                var around = sim.InPoleReach(p.X, p.Y).ToList();
+                Pair("Minen im Umkreis", $"{around.Count(o => o is Miner)}");
+                if (around.Exists(o => o is Mill)) Pair("Mühlen im Umkreis", $"{around.Count(o => o is Mill)}");
+                Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant)}");
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+        }
+        return rows;
+
+        // Genau ein Grund, warum sie ruht, oder was sie schneller macht
+        void Growth(City c)
+        {
+            if (c.Built && c.FullyLit) return;
+            Line();
+            string? stopped = c.Limit switch
+            {
+                _ when c.Connected && !c.FullyLit => $"Es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}.",
+                CityLimit.NoCable => "Es kommt noch kein Kabel an.",
+                CityLimit.NoReserve => $"Es fehlen {Units.Power(c.NeededReserveKw - c.ReserveKw)} Reserve.",
+                CityLimit.NoCoal => "Es fehlt Kohle, sie kommt per Band.",
+                CityLimit.Soot => $"Ein Kohlekraftwerk steht näher als {Units.Length(c.Type.CleanAirRadius)}.",
+                _ => null,
+            };
+            if (stopped != null) { Title(c.Built ? "Zu wenig Strom" : "Der Bau ruht", warn: true); Text(stopped); return; }
+            Title($"Baut an {c.ActiveSites} {(c.ActiveSites == 1 ? "Haus" : "Häusern")}");
+            int more = c.ActiveSites * c.ReservePerSite - c.ReserveKw;
+            if (c.ActiveSites < CityRules.MaxSites && c.HasFreeLot && more > 0) Text($"Mit {Units.Power(more)} mehr Reserve baut sie schneller.");
+        }
+    }
+
+    void OpenContract(City c)
+    {
+        if (!_contracts.Visible) ToggleContracts();
+        _contracts.Pick(c);
+    }
+}
+
+/// <summary>Kurze Karte an der Maus.</summary>
+public partial class TipCard : PanelContainer
+{
+    /// <param name="Right">steht rechts neben der ersten Zeile</param>
+    /// <param name="Growing">Balken der Stadt, solange sie wächst</param>
+    /// <param name="Pairs">Wort und Wert, zwei nebeneinander</param>
+    public readonly record struct Content(string First, string Rest = "", string? Problem = null, string Right = "", City? Growing = null, (string word, string value)[]? Pairs = null)
+    {
+        public bool Empty => string.IsNullOrEmpty(First);
+    }
+
+    readonly Label _first = Line(UiTheme.Name), _right = Line(UiTheme.Name), _rest = new(), _problem = Line(UiTheme.Name);
+    readonly Label[] _pairs = { new(), Line(UiTheme.Name), new(), Line(UiTheme.Name) };
+    readonly HBoxContainer _row = new();
+    readonly DetailPanel.Gauge _bar = new() { CustomMinimumSize = new Vector2(288, 24), Power = true };
+
+    static Label Line(string look) => new() { ThemeTypeVariation = look };
+
+    public TipCard()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = UiTheme.Surface, BorderColor = new("5d6a75"), BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2, ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 8 });
+        var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("separation", 0);
+        AddChild(box);
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _first.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _right.AddThemeFontSizeOverride("font_size", 18);
+        _right.AddThemeFontOverride("font", UiTheme.Medium);
+        head.AddThemeConstantOverride("separation", 24);
+        head.AddChild(_first); head.AddChild(_right);
+        _row.MouseFilter = MouseFilterEnum.Ignore;
+        _row.AddThemeConstantOverride("separation", 6);
+        for (int i = 0; i < 4; i++) { _pairs[i].AddThemeFontSizeOverride("font_size", 18); _row.AddChild(_pairs[i]); if (i == 1) _row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(18, 0), MouseFilter = MouseFilterEnum.Ignore }); }
+        _problem.AddThemeColorOverride("font_color", Chart.Warning);
+        foreach (var c in new Control[] { head, _bar, _row, _rest, _problem }) box.AddChild(c);
+    }
+
+    public void Show(in Content c)
+    {
+        Visible = !c.Empty;
+        if (c.Empty) return;
+        void Set(Label l, string? text) { l.Text = text ?? ""; l.Visible = l.Text != ""; }
+        Set(_first, c.First); Set(_right, c.Right); Set(_rest, c.Rest); Set(_problem, c.Problem);
+        _bar.Visible = c.Growing != null;
+        if (c.Growing is { } city) _bar.Set((double)city.SuppliedKw / Math.Max(city.PeakKw, city.DemandKw), (double)city.DemandKw / Math.Max(city.PeakKw, city.DemandKw));
+        _row.Visible = c.Pairs != null;
+        if (c.Pairs is { Length: 2 } p) (_pairs[0].Text, _pairs[1].Text, _pairs[2].Text, _pairs[3].Text) = (p[0].word, p[0].value, p[1].word, p[1].value);
+    }
+}
+
+/// <summary>Fenster rechts mit allen Werten. Es bekommt nur eine Liste von Zeilen und baut sich nur um, wenn andere Zeilen kommen, damit Knöpfe beim Drücken nicht verschwinden.</summary>
+public partial class DetailPanel : PanelContainer
+{
+    public enum Kind { Head, Line, Pair, Title, Text, Bar, Levels, Button }
+    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null);
+
+    public required Action Closed;
+    readonly VBoxContainer _box = new() { CustomMinimumSize = new Vector2(392, 0) };
+    readonly List<Action<Row>> _updates = new();
+    string _shape = "";
+
+    public override void _Ready()
+    {
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 6);
+        AddChild(margin);
+        margin.AddChild(_box);
+        _box.AddThemeConstantOverride("separation", 5);
+    }
+
+    public void Show(List<Row> rows)
+    {
+        string shape = string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
+        if (shape != _shape)
+        {
+            _shape = shape; _updates.Clear();
+            foreach (var old in _box.GetChildren()) { _box.RemoveChild(old); old.QueueFree(); }
+            HBoxContainer? buttons = null;
+            foreach (var r in rows) _updates.Add(Make(r, ref buttons));
+        }
+        for (int i = 0; i < rows.Count; i++) _updates[i](rows[i]);
+    }
+
+    Action<Row> Make(Row r, ref HBoxContainer? buttons)
+    {
+        switch (r.Kind)
+        {
+            case Kind.Line: _box.AddChild(new HSeparator()); return _ => { };
+            case Kind.Head:
+            {
+                var head = new HBoxContainer();
+                head.AddThemeConstantOverride("separation", 12);
+                head.AddChild(new TextureRect { Texture = UiTheme.Picture(r.Icon), CustomMinimumSize = new Vector2(72, 72), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize });
+                var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                words.AddThemeConstantOverride("separation", 0);
+                var name = new Label { ThemeTypeVariation = UiTheme.Title };
+                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                words.AddChild(name); words.AddChild(sub);
+                head.AddChild(words);
+                var close = Hud.MakeButton(new Vector2(44, 40));
+                close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                close.Icon = UiTheme.Picture("zeichen_schliessen");
+                close.IconAlignment = HorizontalAlignment.Center;
+                close.Pressed += () => Closed();
+                head.AddChild(close);
+                _box.AddChild(head);
+                return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); };
+            }
+            case Kind.Pair:
+            {
+                var (row, right) = Pair(new Label { Text = r.Name }, new Label { ThemeTypeVariation = UiTheme.Name });
+                _box.AddChild(row);
+                return n => right.Text = n.Value;
+            }
+            case Kind.Levels:
+            {
+                var left = new Label { ThemeTypeVariation = UiTheme.Name };
+                var (row, right) = Pair(left, new Label());
+                _box.AddChild(row);
+                var steps = new Steps { CustomMinimumSize = new Vector2(0, 16) };
+                _box.AddChild(steps);
+                return n => { left.Text = n.Name; right.Text = n.Value; steps.Set(n.At, (int)n.Most); };
+            }
+            case Kind.Title:
+            {
+                var l = new Label { ThemeTypeVariation = UiTheme.Name };
+                _box.AddChild(l);
+                return n => { l.Text = n.Name; l.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Text); };
+            }
+            case Kind.Text:
+            {
+                var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                _box.AddChild(l);
+                return n => l.Text = n.Value;
+            }
+            case Kind.Bar:
+            {
+                var bar = new Gauge { CustomMinimumSize = new Vector2(0, r.Warn ? 28 : 20), Power = r.Warn };
+                _box.AddChild(bar);
+                return n => bar.Set(n.At, n.Most);
+            }
+            default:
+            {
+                if (buttons == null)
+                {
+                    _box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+                    _box.AddChild(buttons = new HBoxContainer());
+                    buttons.AddThemeConstantOverride("separation", 10);
+                }
+                var b = Hud.MakeButton(new Vector2(0, 52));
+                b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                b.Text = r.Name;
+                Action? press = null;
+                b.Pressed += () => press?.Invoke();
+                buttons.AddChild(b);
+                return n => press = n.Press;
+            }
+        }
+    }
+
+    static (HBoxContainer, Label) Pair(Label left, Label right)
+    {
+        var row = new HBoxContainer();
+        left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(left); row.AddChild(right);
+        return (row, right);
+    }
+
+    /// <summary>Balken: Kupfer für Strom, sonst Stahl. Der helle Strich zeigt, was gebraucht wird.</summary>
+    public sealed partial class Gauge : Control
+    {
+        public bool Power;
+        double _value = -1, _mark;
+        public Gauge() => MouseFilter = MouseFilterEnum.Ignore;
+        public void Set(double value, double mark) { if ((value, mark) == (_value, _mark)) return; (_value, _mark) = (value, mark); QueueRedraw(); }
+        public override void _Draw()
+        {
+            var r = new Rect2(0, 3, Size.X, Size.Y - 6);
+            DrawRect(r, new Color("14181d"));
+            DrawRect(new Rect2(0, r.End.Y - 2, Size.X, 2), new Color("414c56"));
+            float w = Size.X - 8;
+            DrawRect(new Rect2(4, r.Position.Y + 4, w * (float)Math.Clamp(_value, 0, 1), r.Size.Y - 9), Power ? new Color("c47c50") : new Color("9aa9b2"));
+            if (_mark >= 0) DrawRect(new Rect2(4 + w * (float)Math.Clamp(_mark, 0, 1) - 2, 0, 4, Size.Y), UiTheme.Text);
+        }
+    }
+
+    /// <summary>Ein Feld je Level, das nächste füllt sich.</summary>
+    sealed partial class Steps : Control
+    {
+        double _at = -1; int _most = 1;
+        public void Set(double at, int most) { if ((at, most) == (_at, _most)) return; (_at, _most) = (at, most); QueueRedraw(); }
+        public override void _Draw()
+        {
+            const float gap = 5;
+            float w = (Size.X - gap * (_most - 1)) / _most;
+            for (int i = 0; i < _most; i++)
+            {
+                DrawRect(new Rect2(i * (w + gap), 0, w, Size.Y), new Color("14181d"));
+                DrawRect(new Rect2(i * (w + gap), 0, w * (float)Math.Clamp(_at - i, 0, 1), Size.Y), new Color("9aa9b2"));
+            }
+        }
+    }
+}

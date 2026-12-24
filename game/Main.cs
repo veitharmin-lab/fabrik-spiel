@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Demolish }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -125,6 +125,7 @@ public partial class Main : Node2D
     ConfirmationDialog? _closing;
     internal ConfirmationDialog? Closing => _closing;
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
+    internal Entity? Detail => _hud.Detail;
     internal Rect2 TipRect => _hud.TipRect;
     internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
     internal void ToggleContracts() => _hud.ToggleContracts();
@@ -235,7 +236,7 @@ public partial class Main : Node2D
         _look = _camera.Position - player;
     }
 
-    public void Select(Tool t) { Tool = Tool == t ? Tool.None : t; _building = false; }
+    public void Select(Tool t) { Tool = Tool == t ? Tool.None : t; _building = false; _markFrom = null; if (Tool != Tool.Blueprint) Held = null; }
 
     public static EntityKind? KindOf(Tool t) => t switch
     {
@@ -265,7 +266,7 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
@@ -300,9 +301,18 @@ public partial class Main : Node2D
                 break;
             case MouseButton.Left when mb.Pressed:
                 if (Tool == Tool.Demolish) SetRemoving(true);
+                else if (Tool == Tool.Mark) _markFrom = Hover;
+                else if (Tool == Tool.Blueprint) PlaceHeld();
                 else if (Tool == Tool.None)
                 {
-                    if (Pointed is Plant plant) { Use(plant); break; }
+                    if (Pointed is { } on and not Belt)
+                    {
+                        // Kohle im Rucksack kommt ins Kraftwerk, sonst zeigt der Klick die Werte
+                        if (on is Plant p && Sim.Player.Pocket > 0 && Sim.Player.CanReach(p.X, p.Y, p.Size) && p.Coal < p.Spec.Capacity) Use(p);
+                        else _hud.ShowDetail(on == _hud.Detail ? null : on);
+                        break;
+                    }
+                    _hud.ShowDetail(null);
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
                     if (!Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);
@@ -321,10 +331,7 @@ public partial class Main : Node2D
     /// <summary>Klick mit leerer Hand aufs Kraftwerk: Kohle aus dem Rucksack hineinschaufeln.</summary>
     void Use(Plant p)
     {
-        if (!Sim.Player.CanReach(p.X, p.Y, p.Size)) { _view.Popup("zu weit weg", MouseWorld); return; }
-        if (Sim.Player.Pocket == 0) { _view.Popup("Rucksack leer", MouseWorld); return; }
-        int n = Sim.Do(CommandType.Shovel, p.X, p.Y);
-        _view.Popup(n > 0 ? $"{Units.Mass(n)} Kohle" : "Bunker voll", MouseWorld);
+        _view.Popup($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle", MouseWorld);
     }
 
     /// <summary>Grenzen der Fabrikansicht. Hinter FarZoom soll später die Regionsansicht beginnen.</summary>
@@ -344,13 +351,14 @@ public partial class Main : Node2D
         else _hud.OpenMenu();
     }
 
-    void Do(Act a)
+    internal void Do(Act a)
     {
         switch (a)
         {
             case >= Act.Slot1 and <= Act.Slot8: SelectSlot(a - Act.Slot1); break;
             case Act.Catalog: _hud.ToggleCatalog(); break;
             case Act.Demolish: Select(Tool.Demolish); break;
+            case Act.Blueprint: StartMarking(); break;
             case Act.Save: Save(true); break;
             case Act.City: ToggleCityView(); break;
             case Act.Helpers: SendHelpers(); break;
@@ -382,10 +390,10 @@ public partial class Main : Node2D
                 continue;
             }
             BuildDir = dir;
-            if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderAt(_lastCell.X, _lastCell.Y) != null)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
+            if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) != null)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());
             // Bestehende Bänder nur anschließen, nicht umdrehen
-            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderAt(_lastCell.X, _lastCell.Y) == null) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
+            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) == null) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
         }
     }
 
@@ -417,7 +425,11 @@ public partial class Main : Node2D
     {
         if (_lastRemoved == Hover) return;
         _lastRemoved = Hover;
-        if (Sim.OrderAt(Hover.X, Hover.Y) is { Type: not OrderType.Remove }) Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
+        if (Sim.OrderAt(Hover.X, Hover.Y) is { Type: not OrderType.Remove } o)
+        {
+            Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
+            if (o.Site > 0) _removing = false; // der ganze Bauplan ist weg, was davon schon steht, reißt man nicht aus Versehen gleich mit ab
+        }
         else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y);
     }
 }

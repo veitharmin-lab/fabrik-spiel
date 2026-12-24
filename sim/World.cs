@@ -133,6 +133,9 @@ public sealed partial class World
             }
     }
 
+    /// <summary>Kohle für Prüfungen.</summary>
+    internal void PutCoal(int x, int y, int size) { for (int i = 0; i < size * size; i++) _coal[(y + i / size) * Width + x + i % size] = true; }
+
     // ---- Abfragen ----
 
     public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
@@ -225,7 +228,7 @@ public sealed partial class World
     {
         if (PlantReserve == 0) return;
         long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable) + _poles.Count * CostOf(EntityKind.Pole);
-        foreach (var o in _orders) if (o.Type == OrderType.Build && o.Kind is not (EntityKind.Miner or EntityKind.Mill)) worth += CostOf(o.Kind);
+        foreach (var o in _orders) if (o.Type == OrderType.Build && !o.Unpaid && o.Kind is not (EntityKind.Miner or EntityKind.Mill)) worth += CostOf(o.Kind);
         for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += PriceOf(EntityKind.Miner, i);
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         Money += Math.Max(0, PlantReserve - worth);
@@ -241,7 +244,7 @@ public sealed partial class World
     /// <summary>So viel fördert die Mine wirklich. Staut es sich davor, ist es weniger als möglich.</summary>
     public double RateOf(Miner m) => Math.Min(MinerRate(m.CoalCells), m.Meter.PerSecond(Tick) ?? (m.Working ? MinerRate(m.CoalCells) : 0));
     /// <summary>So viel verbrennt das Kraftwerk für den Strom, den es gerade liefert.</summary>
-    public double RateOf(Plant p) => (double)p.LoadKw * TicksPerSecond / p.Spec.EnergyOf(p.Fuel);
+    public double RateOf(Plant p) => (double)(p.LoadKw + p.SurplusKw) * TicksPerSecond / p.Spec.EnergyOf(p.Fuel);
     public double RateOf(Belt b) => Math.Min(BeltMaxRate, b.Meter.PerSecond(Tick) ?? 0);
 
     /// <summary>Kohlefelder unter einer Mine an dieser Stelle.</summary>
@@ -388,6 +391,7 @@ public sealed partial class World
         foreach (var m in _mills) m.Step(this);
         StepCrew();
         if (Tick % TicksPerSecond != 0) return;
+        if (!BlueprintsFree) NoteBlueprints();
         if (SuppliedKw < DemandKw) ShortSeconds++;
         History.Record(this);
     }

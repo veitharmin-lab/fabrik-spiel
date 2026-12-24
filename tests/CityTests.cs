@@ -20,6 +20,12 @@ static class CityTests
 
     public static void Run(Action<string, bool, string> check)
     {
+        foreach (int seed in new[] { 3, 77 })
+        {
+            var region = World.NewRegion(seed, Biomes.Meadow, Difficulty.Hard);
+            var ends = region.Cities.Select(c => { int first = c.Level; c.SetSteps(c.MaxSteps); return (first, last: c.Level, c.MaxLevel, c.LevelProgress); }).ToList();
+            check($"Level: von 1 bis zum Höchsten, größere Städte haben mehr (Karte {seed})", ends[0].MaxLevel == 5 && ends[^1].MaxLevel >= 9 && ends.All(e => e.first == 1 && e.last == e.MaxLevel && e.LevelProgress == 1), string.Join(" ", ends.Select(e => e.MaxLevel)));
+        }
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
 
         foreach (var biome in Biomes.All)
@@ -54,9 +60,9 @@ static class CityTests
             Check("Die zweite Stadt geht auch allein", w.Cities[1].FullyLit && w.City.SuppliedKw == 0 && w.Plants[0].LoadKw == w.Cities[1].DemandKw);
             w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100, 720));
             foreach (var c in w.Cities) { PlantAt(w, c); c.SetSteps(10); }
-            Run(w, 20); long money = w.Money, both = w.IncomePerMinute;
+            Run(w, 20); long money = w.Money, rest = w.SurplusIncome;
             for (int i = 0; i < 1200; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; foreach (var c in w.Cities) c.SetSteps(10); w.Step(); }
-            Check("Jede Stadt zahlt ihren eigenen Preis", w.Money - money is >= 179 and <= 181 && w.IncomePerMinute is >= 179 and <= 181, $"{w.Money - money} $ in einer Minute, Anzeige {w.IncomePerMinute}");
+            Check("Jede Stadt zahlt ihren eigenen Preis", w.Money - money - (w.SurplusIncome - rest) is >= 179 and <= 181 && Math.Abs(w.IncomePerMinute - (w.Money - money)) <= 1, $"{w.Money - money} $, davon übriger Strom {w.SurplusIncome - rest}, in einer Minute, Anzeige {w.IncomePerMinute}");
         }
         foreach (var biome in Biomes.All)
             foreach (var difficulty in Enum.GetValues<Difficulty>())

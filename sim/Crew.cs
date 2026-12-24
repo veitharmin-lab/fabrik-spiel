@@ -37,6 +37,10 @@ public sealed class Order(OrderType type, EntityKind kind, int x, int y, Dir dir
     public int Size => World.SizeOf(Kind);
     internal bool Closed; // fertig oder abgebrochen
     internal Helper? Claim;
+    /// <summary>Aus welchem hingelegten Bauplan er stammt, 0 = einzeln geplant.</summary>
+    public int Site { get; internal set; }
+    /// <summary>Kostet erst Geld, wenn es gebaut wird.</summary>
+    public bool Unpaid { get; internal set; }
 
     public double DistanceTo(double px, double py) => Worker.Distance(px, py, X, Y, Size);
 }
@@ -84,7 +88,7 @@ public sealed partial class World
     public Player Player { get; } = new();
     readonly List<Helper> _helpers = new();
     readonly List<Order> _orders = new();
-    readonly Dictionary<(int, int), Order> _orderAt = new();
+    readonly Dictionary<(int, int), Order> _orderAt = new(), _cableOrderAt = new(); // Kabel liegen unter Bändern, auch geplant
     readonly int[] _planned = new int[Enum.GetValues<EntityKind>().Length];
 
     public IReadOnlyList<Helper> Helpers => _helpers;
@@ -92,7 +96,11 @@ public sealed partial class World
     /// <summary>0 = noch kein Gehilfe.</summary>
     public int HelperLevel { get; private set; }
     public HelperStage? NextHelper => HelperLevel < CrewRules.Helpers.Length ? CrewRules.Helpers[HelperLevel] : null;
-    public Order? OrderAt(int x, int y) => _orderAt.GetValueOrDefault((x, y));
+    /// <summary>Was oben geplant ist, sonst das Kabel.</summary>
+    public Order? OrderAt(int x, int y) => _orderAt.GetValueOrDefault((x, y)) ?? _cableOrderAt.GetValueOrDefault((x, y));
+    /// <summary>Auftrag auf der Ebene dieser Art.</summary>
+    public Order? OrderOn(EntityKind k, int x, int y) => LayerOf(k).GetValueOrDefault((x, y));
+    Dictionary<(int, int), Order> LayerOf(EntityKind k) => k == EntityKind.Cable ? _cableOrderAt : _orderAt;
     /// <summary>Hierhin sind die Bots geschickt. Ohne Posten folgen sie der Figur.</summary>
     public (double x, double y)? Post { get; private set; }
     public double HelperReach => HelperLevel == 0 ? 0 : CrewRules.Helpers[HelperLevel - 1].Reach;
@@ -132,7 +140,7 @@ public sealed partial class World
     /// <summary>So viel Geld fehlt noch. Was schon da ist, zum Beispiel ein Band zum Umdrehen, kostet nichts.</summary>
     public long MissingFor(EntityKind k, int x, int y)
     {
-        bool there = k == EntityKind.Belt && (At(x, y) is Belt || OrderAt(x, y) is { Kind: EntityKind.Belt }) || k == EntityKind.Cable && CableAt(x, y) != null;
+        bool there = k == EntityKind.Belt && (At(x, y) is Belt || OrderOn(k, x, y) is { Kind: EntityKind.Belt }) || k == EntityKind.Cable && CableAt(x, y) != null;
         return there ? 0 : Math.Max(0, CostOf(k) - Money);
     }
 
@@ -142,15 +150,24 @@ public sealed partial class World
         if (!InSight(x + SizeOf(k) / 2.0, y + SizeOf(k) / 2.0)) return false;
         if (k == EntityKind.Belt)
         {
-            if (OrderAt(x, y) is { } o) return o.Kind == EntityKind.Belt && o.Type != OrderType.Remove;
+            if (OrderOn(k, x, y) is { } o) return o.Kind == EntityKind.Belt && o.Type != OrderType.Remove;
             if (At(x, y) is Belt) return true;
         }
         if (k == EntityKind.Cable && CableAt(x, y) != null) return true; // liegt schon
+        return NoOrders(k, x, y) && Fits(k, x, y);
+    }
+
+    /// <summary>Ist hier noch nichts anderes geplant? Nur Band und Kabel vertragen sich auf einem Feld.</summary>
+    bool NoOrders(EntityKind k, int x, int y)
+    {
         int size = SizeOf(k);
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
-                if (_orderAt.ContainsKey((cx, cy))) return false;
-        return Fits(k, x, y);
+            {
+                if (_orderAt.TryGetValue((cx, cy), out var top) && !(k == EntityKind.Cable && top.Kind == EntityKind.Belt)) return false;
+                if (k != EntityKind.Belt && _cableOrderAt.ContainsKey((cx, cy))) return false;
+            }
+        return true;
     }
 
     /// <summary>
@@ -161,7 +178,7 @@ public sealed partial class World
     {
         if (!CanPlan(k, x, y)) return false;
         if (k == EntityKind.Cable && CableAt(x, y) != null) return true;
-        if (OrderAt(x, y) == null && InReach(x, y, SizeOf(k)))
+        if (OrderOn(k, x, y) == null && InReach(x, y, SizeOf(k)))
         {
             TryPlace(k, x, y, dir);
             StepAside();
@@ -169,7 +186,7 @@ public sealed partial class World
         }
         if (k == EntityKind.Belt)
         {
-            if (OrderAt(x, y) is { } planned) { planned.Dir = dir; return true; }
+            if (OrderOn(k, x, y) is { } planned) { planned.Dir = dir; return true; }
             if (At(x, y) is Belt old)
             {
                 if (old.Dir != dir) AddOrder(new Order(OrderType.Rotate, k, x, y, dir));
@@ -187,10 +204,10 @@ public sealed partial class World
     {
         if (Top(x, y) is not { } e || !CanRemove(e)) return false;
         if (!InSight(x + 0.5, y + 0.5)) return false;
-        if (OrderAt(x, y) is { } o)
+        if (OrderOn(e.Kind, x, y) is { } o)
         {
             if (o.Type == OrderType.Remove) return true;
-            CancelOrder(x, y);
+            Drop(o);
         }
         if (InReach(e.X, e.Y, e.Size)) return Remove(e);
         AddOrder(new Order(OrderType.Remove, e.Kind, e.X, e.Y, e.Dir));
@@ -200,13 +217,16 @@ public sealed partial class World
     public bool CancelOrder(int x, int y)
     {
         if (OrderAt(x, y) is not { } o) return false;
-        Close(o);
-        if (o.Type == OrderType.Build)
-        {
-            Note(new Refund(o.X, o.Y, o.Size, RefundOf(o.Kind), 0));
-            Refund(o.Kind);
-        }
+        if (o.Site > 0) CancelSite(o.Site); else Drop(o);
         return true;
+    }
+
+    void Drop(Order o)
+    {
+        Close(o);
+        if (o.Type != OrderType.Build || o.Unpaid) return;
+        Note(new Refund(o.X, o.Y, o.Size, RefundOf(o.Kind), 0));
+        Refund(o.Kind);
     }
 
     /// <summary>Kohle aus dem Rucksack ins Kraftwerk schaufeln. Gibt die Stückzahl zurück.</summary>
@@ -220,22 +240,32 @@ public sealed partial class World
 
     // ---- Aufträge ----
 
+    /// <summary>Ändert sich mit jedem neuen oder erledigten Auftrag, daran erkennt die Grafik, wann sie neu nachsehen muss.</summary>
+    public int OrderVersion { get; private set; }
+
     void AddOrder(Order o)
     {
         _orders.Add(o);
+        OrderVersion++;
+        var layer = LayerOf(o.Kind);
         for (int cy = o.Y; cy < o.Y + o.Size; cy++)
-            for (int cx = o.X; cx < o.X + o.Size; cx++) _orderAt[(cx, cy)] = o;
+            for (int cx = o.X; cx < o.X + o.Size; cx++) layer[(cx, cy)] = o;
     }
 
     void Close(Order o)
     {
         o.Closed = true;
         _orders.Remove(o);
+        OrderVersion++;
+        var layer = LayerOf(o.Kind);
         for (int cy = o.Y; cy < o.Y + o.Size; cy++)
-            for (int cx = o.X; cx < o.X + o.Size; cx++) _orderAt.Remove((cx, cy));
+            for (int cx = o.X; cx < o.X + o.Size; cx++) layer.Remove((cx, cy));
     }
 
     void Refund(EntityKind k) { _planned[(int)k]--; Money += CostOf(k); }
+
+    /// <summary>Reicht das Geld dafür? Einzeln Geplantes ist schon bezahlt.</summary>
+    bool Payable(Order o) => !o.Unpaid || Money >= CostOf(o.Kind);
 
     void Carry(Order o)
     {
@@ -243,7 +273,7 @@ public sealed partial class World
         switch (o.Type)
         {
             case OrderType.Build:
-                Refund(o.Kind); // TryPlace zieht denselben Preis gleich wieder ab
+                if (!o.Unpaid) Refund(o.Kind); // TryPlace zieht denselben Preis gleich wieder ab
                 TryPlace(o.Kind, o.X, o.Y, o.Dir);
                 StepAside();
                 break;
@@ -293,7 +323,7 @@ public sealed partial class World
 
         // Beim Vorbeilaufen alles umsetzen, was in Reichweite liegt
         for (int i = _orders.Count - 1; i >= 0; i--)
-            if (_orders[i].DistanceTo(p.X, p.Y) <= CrewRules.PlayerReach) Carry(_orders[i]);
+            if (_orders[i].DistanceTo(p.X, p.Y) <= CrewRules.PlayerReach && Payable(_orders[i])) Carry(_orders[i]);
     }
 
     void WalkTo(double x, double y)
@@ -331,20 +361,22 @@ public sealed partial class World
     }
 
     bool InSight(Order o) => InSight(o.X + o.Size / 2.0, o.Y + o.Size / 2.0);
+    /// <summary>Einzelnes machen Bots nur in Sicht der Figur, einen hingelegten Bauplan bauen sie auch allein zu Ende.</summary>
+    bool Doable(Order o) => (o.Site > 0 || InSight(o)) && Payable(o);
 
     void StepHelper(Helper h, int index)
     {
         var stage = CrewRules.Helpers[HelperLevel - 1];
         h.PrevX = h.X; h.PrevY = h.Y;
-        if (h.Job is { } job && (job.Closed || !InSight(job))) { job.Claim = null; h.Job = null; }
+        if (h.Job is { } job && (job.Closed || !Doable(job))) { job.Claim = null; h.Job = null; }
         if (h.Job == null)
         {
             double bestDist = double.MaxValue;
             foreach (var o in _orders)
             {
-                if (o.Claim != null || !InSight(o)) continue;
-                double d = o.DistanceTo(h.X, h.Y);
-                if (d < bestDist) { h.Job = o; bestDist = d; }
+                if (o.Claim != null || !(o.Site > 0 || InSight(o))) continue;
+                double d = o.DistanceTo(h.X, h.Y) + (o.Site > 0 ? Width + Height : 0); // Einzelnes will man meistens gleich haben
+                if (d < bestDist && Payable(o)) { h.Job = o; bestDist = d; }
             }
             if (h.Job != null) h.Job.Claim = h;
         }

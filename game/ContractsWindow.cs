@@ -238,6 +238,8 @@ public partial class ContractsWindow : Control
         Refresh();
     }
 
+    public void Pick(City c) { _picked = IndexWhere(o => o == c); _sure = false; Refresh(); }
+
     int IndexWhere(Func<City, bool> f) { for (int i = 0; i < Sim.Cities.Count; i++) if (f(Sim.Cities[i])) return i; return -1; }
 
     /// <summary>Gibt es ein Angebot, das man noch nicht gesehen hat?</summary>

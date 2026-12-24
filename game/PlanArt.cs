@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>Zeichnet Geplantes: Bänder mit Kurven und Kabel mit ihren Armen, als stünde alles schon da. Für Vorschau, Bauaufträge und die Bilder im Katalog.</summary>
+public sealed class PlanArt
+{
+    const float W = WorldView.TileW, H = WorldView.TileH;
+    readonly BlueprintPart[] _parts;
+    readonly Dictionary<(int, int), BlueprintPart> _top = new();
+    readonly HashSet<(int, int)> _cables = new();
+    // Nur während des Zeichnens gesetzt
+    World? _world;
+    int _left, _topRow;
+
+    public PlanArt(IEnumerable<BlueprintPart> parts)
+    {
+        // Kabel zuerst, dann Bänder, dann Gebäude von hinten nach vorn
+        _parts = parts.OrderBy(p => p.Kind == EntityKind.Cable ? 0 : p.Kind == EntityKind.Belt ? 1 : 2).ThenBy(p => p.Y + p.Size).ThenBy(p => p.X).ToArray();
+        foreach (var p in _parts)
+            if (p.Kind == EntityKind.Cable) _cables.Add((p.X, p.Y));
+            else for (int i = 0; i < p.Size * p.Size; i++) _top[(p.X + i % p.Size, p.Y + i / p.Size)] = p;
+    }
+
+    /// <param name="world">Mit Welt schließen Bänder und Kabel auch an das an, was dort schon steht.</param>
+    /// <param name="tint">Farbe je Teil, null = nicht zeichnen</param>
+    public void Draw(CanvasItem on, World? world, int left, int top, Func<BlueprintPart, Color?> tint)
+    {
+        (_world, _left, _topRow) = (world, left, top);
+        foreach (var p in _parts)
+        {
+            if (tint(p) is not { } c) continue;
+            var o = new Vector2((left + p.X) * W, (top + p.Y) * H);
+            switch (p.Kind)
+            {
+                case EntityKind.Cable: Cable(on, p, o, c); break;
+                case EntityKind.Belt: Belt(on, p, o, c); break;
+                case EntityKind.Pole: Atlas.Draw(on, Atlas.Pole, o + new Vector2(W, H) / 2, c); break;
+                case EntityKind.Miner: Atlas.Draw(on, Atlas.Mine[(int)p.Dir][0], o, c); break;
+                case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
+                case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant[(int)p.Dir], o, c); break;
+                case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
+            }
+        }
+    }
+
+    BlueprintPart? Top(int x, int y) => _top.TryGetValue((x, y), out var p) ? p
+        : _world?.At(_left + x, _topRow + y) is { Kind: not EntityKind.City } e ? new BlueprintPart(e.Kind, e.X - _left, e.Y - _topRow, e.Dir) : null;
+
+    void Belt(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
+    {
+        int d = (int)p.Dir;
+        bool back = Feeds(p, p.Dir.Opposite()), right = Feeds(p, p.Dir.Next()), left = Feeds(p, p.Dir.Next().Opposite());
+        bool Turn(Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { Kind: EntityKind.Belt };
+        Dir? from = back || right == left ? null : right && Turn(p.Dir.Next()) ? p.Dir.Next() : left && Turn(p.Dir.Next().Opposite()) ? p.Dir.Next().Opposite() : null;
+        if (from is { } side) Atlas.Draw(on, Atlas.Curve[(int)side][d][0], o, c);
+        else
+        {
+            Atlas.Draw(on, Atlas.Belt[d][(left ? 1 : 0) + (right ? 2 : 0)][0], o, c);
+            if (!back) Atlas.Draw(on, Atlas.BeltStart[d], o, c);
+        }
+        var next = Top(p.X + p.Dir.Dx(), p.Y + p.Dir.Dy());
+        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { Kind: EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill } m && m.Dir == p.Dir;
+        if (!goesOn) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
+    }
+
+    bool Feeds(BlueprintPart p, Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { } n && n.Dir == side.Opposite()
+        && (n.Kind == EntityKind.Belt || n.Kind is EntityKind.Miner or EntityKind.Mill && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (p.X, p.Y));
+
+    void Cable(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
+    {
+        Atlas.Draw(on, Atlas.CableFoot, o, c);
+        int links = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            var d = (Dir)i;
+            int x = p.X + d.Dx(), y = p.Y + d.Dy();
+            bool linked = _cables.Contains((x, y)) || _top.TryGetValue((x, y), out var n) && (n.Kind == EntityKind.Pole || n.Kind is EntityKind.Plant or EntityKind.Plant2 && n.Dir == d.Opposite())
+                || _world != null && _world.Links(_left + p.X, _topRow + p.Y, d);
+            if (!linked) continue;
+            links++;
+            Atlas.Draw(on, Atlas.Cable[0][i][0], o, c);
+        }
+        if (links >= 3) Atlas.Draw(on, Atlas.CableJoint, o, c);
+        if (links <= 1) Atlas.Draw(on, Atlas.CablePlug, o, c);
+    }
+}
+
+/// <summary>Ein Bauplan als kleines Bild.</summary>
+public partial class BlueprintPicture : Control
+{
+    readonly Blueprint _plan;
+    readonly PlanArt _art;
+
+    public BlueprintPicture(Blueprint plan)
+    {
+        (_plan, _art) = (plan, new PlanArt(plan.Parts));
+        Material = Atlas.PixelMaterial();
+        TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
+        MouseFilter = MouseFilterEnum.Ignore;
+    }
+
+    public override void _Draw()
+    {
+        const float roof = 40; // so hoch ragt die oberste Reihe
+        var all = new Vector2(_plan.Width * WorldView.TileW, _plan.Height * WorldView.TileH + roof);
+        float scale = Math.Min(0.7f, Math.Min(Size.X / all.X, Size.Y / all.Y));
+        DrawSetTransform((Size - all * scale) / 2 + new Vector2(0, roof * scale), 0, new Vector2(scale, scale));
+        _art.Draw(this, null, 0, 0, _ => Colors.White);
+    }
+}

@@ -75,17 +75,6 @@ public partial class WorldView
 
     // ---- Aufträge ----
 
-    /// <summary>Baupläne als blasse Vorschau.</summary>
-    void DrawOrders()
-    {
-        foreach (var o in Sim.Orders)
-            if (o.Type == OrderType.Build)
-            {
-                DrawBuilding(o.Kind, o.X, o.Y, o.Dir, null, 0.35f);
-                DrawRect(new Rect2(o.X * TileW + 2, o.Y * TileH + 2, o.Size * TileW - 4, o.Size * TileH - 4), new Color(0.55f, 0.8f, 1, 0.45f), false, 2);
-            }
-    }
-
     void DrawOrderMarks()
     {
         foreach (var o in Sim.Orders)
