@@ -253,7 +253,7 @@ public sealed partial class World
     // ---- Strom ----
 
     /// <summary>Knoten, in den alle Labore zusammen ihren Strom ziehen. Er kommt nach den Masten.</summary>
-    int LabNode => _cables.Count + _plants.Count + _cities.Count + 1 + _poleNets.Count;
+    int LabNode => _joints.Length + _plants.Count + _cities.Count + 1 + _poleNets.Count;
     /// <summary>Durch diese Knoten darf bei den Laboren nichts hindurch: Fabrik und Städte behalten genau, was sie haben.</summary>
     int[] _sinks = [];
 

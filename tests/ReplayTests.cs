@@ -6,7 +6,7 @@ static class ReplayTests
     const int Ticks = 20 * 150;
 
     /// <summary>Ein wilder Spieler: läuft, baut, reißt ab und kauft ohne Plan, aber immer gleich beim selben Seed.</summary>
-    static void Act(World w, Random r)
+    internal static void Act(World w, Random r)
     {
         int x = (int)w.Player.X + r.Next(-14, 15), y = (int)w.Player.Y + r.Next(-10, 11);
         EntityKind[] kinds = [EntityKind.Belt, EntityKind.Belt, EntityKind.Miner, EntityKind.Miner, EntityKind.Plant, EntityKind.Cable, EntityKind.Pole, EntityKind.Mill, EntityKind.Plant2];
