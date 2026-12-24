@@ -45,13 +45,15 @@ public enum TechState : byte { Hidden, Dark, Next, Open, Done }
 
 /// <param name="Id">Steht im Spielstand, nie ändern</param>
 /// <param name="Effect">Was sie bringt, ein Satz für den Spieler</param>
+/// <param name="Cost">Eigener Preis, wenn die Stufe früher gebraucht wird als in den anderen Richtungen</param>
 /// <param name="Ready">Falsch, solange es im Spiel noch keine Wirkung gibt. Dann sieht man sie, kann sie aber nicht erforschen</param>
-public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, string Effect, bool Ready = true)
+public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, string Effect, bool Ready = true, (int Points, int Probes)? Cost = null)
 {
     /// <summary>Platz im Zweig, ab 0.</summary>
     public int Step { get; internal init; }
-    public int Points => ResearchRules.Costs[Math.Min(Step, ResearchRules.Costs.Length - 1)].Points;
-    public int Probes => ResearchRules.Costs[Math.Min(Step, ResearchRules.Costs.Length - 1)].Probes;
+    (int Points, int Probes) Price => Cost ?? ResearchRules.Costs[Math.Min(Step, ResearchRules.Costs.Length - 1)];
+    public int Points => Price.Points;
+    public int Probes => Price.Probes;
     public Probe Kind => ResearchTree.ProbeOf(Branch);
 }
 
@@ -79,10 +81,11 @@ public static class ResearchTree
         new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe.", false),
         new(Tech.Gas, Branch.Dirty, "erdgas", "Erdgas", "Kraftwerke, die schnell hochfahren.", false),
 
+        // Wer auf Wind setzt, soll Batterien und Elektro-Ofen schon mit der vierten und fünften Stadt haben
         new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Kohlekraftwerke schon ab 105 m Abstand."),
         new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle."),
-        new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute."),
-        new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle."),
+        new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", Cost: (4_000, 50)),
+        new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", Cost: (9_000, 90)),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)
