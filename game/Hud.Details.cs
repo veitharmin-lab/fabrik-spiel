@@ -137,14 +137,14 @@ public partial class Hud
                 Button("Verlauf", () => OpenOverview(Overview.Page.Cities));
                 break;
             case Plant p:
-                Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => "fährt hoch", PlantLimit.Remainder => "Rest reicht für kein Stockwerk", PlantLimit.CityFull => p.SurplusKw > 0 ? "Übriges geht billig ins Netz" : "Stadt braucht nicht mehr", _ => "läuft voll" }, about != "");
+                Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => "fährt hoch", PlantLimit.Remainder => "Rest reicht für kein Stockwerk", PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? "Übriges geht billig ins Netz" : "Stadt braucht nicht mehr", _ => "läuft voll" }, about != "");
                 Line();
                 Bar(p.LoadKw, sim.MaxKwOf(p), power: true);
                 Pair("liefert", Units.Filled(p.LoadKw, sim.MaxKwOf(p), power: true));
                 if (p.FactoryKw > 0) { Pair("an die Städte", Units.Power(p.LoadKw - p.FactoryKw)); Pair("an die eigene Fabrik", Units.Power(p.FactoryKw)); }
-                if (p.SurplusKw > 0) { Pair("übrig, ins Netz", Units.Power(p.SurplusKw)); Pair("bringt", $"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute"); }
+                if (p.SurplusKw >= PowerRules.HouseKw) { Pair("übrig, ins Netz", Units.Power(p.SurplusKw)); Pair("bringt", $"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute"); }
                 // Übriges lohnt sich in einer Stadt mehr: die nächste ohne Kabel nennen
-                if (p.SurplusKw > 0 && sim.Cities.Where(c => !c.Connected).MinBy(c => Away(p, c)) is { } next) Pair("nächste Stadt ohne Kabel", $"{next.Name}, {Units.Length(Away(p, next))}");
+                if (p.SurplusKw >= PowerRules.HouseKw && sim.Cities.Where(c => !c.Connected).MinBy(c => Away(p, c)) is { } next) Pair("nächste Stadt", $"{next.Name}, {Units.Length(Away(p, next))}");
                 Line();
                 Pair(p.Fuel == ItemType.Dust ? "verbrennt Kohlenstaub" : "verbrennt Kohle", $"{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))}");
                 Line();

@@ -4,6 +4,7 @@ name: Windows-Version
 on:
   push:
     paths: [VERSION]
+    branches: [main, claude/project-thread-dvi532] # Nebenzweige würden sonst Zwischenstände veröffentlichen
   workflow_dispatch:
 permissions:
   contents: read
