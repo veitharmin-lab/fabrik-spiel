@@ -26,7 +26,7 @@ public partial class Hud
         var sim = Main.Sim;
         if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
         if (_upgradesOpen) Detail = null;
-        _detail.Visible = Detail != null;
+        _detail.Visible = Detail != null && !_contracts.Visible && !_overview.Visible; // sonst läge es über den großen Fenstern und finge dort Klicks ab
         if (Detail is not { } e) return;
         _detail.Show(RowsFor(e));
         _detail.Size = _detail.GetCombinedMinimumSize();

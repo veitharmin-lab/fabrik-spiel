@@ -399,7 +399,7 @@ public partial class DevTools : Node
         await Click(at); await Frames(3);
         Check("Klick aufs Kraftwerk öffnet die Werte, die kurze Karte verschwindet", Main.Detail == p && FindLabel("Bunker") != null && Main.TipRect.Size.X == 0);
         await Click(FindExact("Verlauf").GetGlobalRect().GetCenter()); await Frames(3);
-        Check("Verlauf öffnet die Übersicht", FindLabel("Übersicht") != null);
+        Check("Verlauf öffnet die Übersicht, das Werte-Fenster liegt nicht darüber", FindLabel("Übersicht") != null && FindLabel("Bunker") == null);
         await Press(Key.Escape); await Press(Key.Escape); await Frames(2);
         Check("Esc schließt erst die Übersicht, dann die Werte", Main.Detail == null && FindLabel("Bunker") == null && FindLabel("Übersicht") == null);
         if (Sim.Player.CanReach(p.X, p.Y, p.Size))
