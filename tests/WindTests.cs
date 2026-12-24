@@ -38,7 +38,7 @@ static class WindTests
 
     public static void Run(Action<string, bool, string> check, int maps = 12)
     {
-        TestParts.Run(check, Wind, Recipes, c => Ores(c, maps), Line, Grid, Pieces, Storage, Saves);
+        TestParts.Run(check, Wind, Recipes, c => Ores(c, maps), Line, Grid, Shared, c => Deals(c, maps), Pieces, Storage, Saves);
     }
 
     // ---- Wind ----
@@ -166,19 +166,27 @@ static class WindTests
             Put<Belt>(w, EntityKind.Belt, 23, 22); for (int i = 24; i < 40; i++) Put<Belt>(w, EntityKind.Belt, i, 22);
             Check("Schmelzofen nimmt Erz und Kohle nur von hinten", f.TryInsert(w, ItemType.IronOre, Dir.West, 0, 0) && f.TryInsert(w, ItemType.Coal, Dir.West, 0, 0) && !f.TryInsert(w, ItemType.Coal, Dir.North, 0, 0) && !f.TryInsert(w, ItemType.IronOre, Dir.East, 0, 0));
             Check("Anderes nimmt er nicht", !f.TryInsert(w, ItemType.CopperOre, Dir.West, 0, 0) && !f.TryInsert(w, ItemType.Dust, Dir.West, 0, 0) && !f.TryInsert(w, ItemType.Steel, Dir.West, 0, 0));
-            long steel = 0; int ticks = 20 * 120;
+            long steel = 0; int ticks = 20 * 120; double low = 9, high = 0;
             for (int i = 0; i < ticks; i++)
             {
                 Fuel(w); while (f.TryInsert(w, ItemType.IronOre, Dir.West, 0, 0)) { }
                 while (f.TryInsert(w, ItemType.Coal, Dir.West, 0, 0)) { }
                 if (w.Belts[^1].Count > 0) { w.Belts[^1].Count = 0; steel++; }
                 w.Step();
+                if (i > 1200) { low = Math.Min(low, w.RateOf(f)); high = Math.Max(high, w.RateOf(f)); }
             }
+            Check("Die Anzeige springt nicht, wenn er gleichmäßig läuft", high - low < 0.01, $"{low:0.00} bis {high:0.00}");
             Check("Ein Schmelzofen macht 1 Stahl je Sekunde", Math.Abs(w.MadeOf(ItemType.Steel) - 120) <= 3 && steel > 95, $"{w.MadeOf(ItemType.Steel)} in 120 s");
             Check("Drei Erz und ein Stück Kohle geben zwei Stahl", w.UsedOf(ItemType.IronOre) * 2 == w.MadeOf(ItemType.Steel) * 3 && w.UsedOf(ItemType.Coal) * 2 == w.MadeOf(ItemType.Steel));
             Check("Anzeige stimmt", Math.Abs(w.RateOf(f) - 1) < 0.05 && Math.Abs(World.MaxRateOf(f.Recipe) - 1) < 1e-9, $"{w.RateOf(f):0.00}");
             f.Stock[(int)ItemType.Coal] = 0; Go(w, 200, () => Fuel(w));
             Check("Ohne Kohle steht er und sagt, was fehlt", !f.Working && f.Missing().SequenceEqual([ItemType.Coal]));
+        }
+        {   // Ein Generator dauert eine Minute, so lange zählt der Strom
+            var w = Small(); w.CountBuilt(EntityKind.Turbine); for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine);
+            var g = Put<Works>(w, EntityKind.GeneratorWorks, 20, 20); Power(w, 16, 24); double least = 9;
+            for (int i = 0; i < 20 * 180; i++) { Fuel(w); foreach (var t in new[] { ItemType.Steel, ItemType.CopperOre }) while (g.TryInsert(w, t, Dir.West, 0, 0)) { } g.Output = 0; w.Step(); if (i > 100) least = Math.Min(least, w.RateOf(g) * 60); }
+            Check("Ein neues Generatorwerk zeigt nicht minutenlang null", least > 0.95 && w.MadeOf(ItemType.Generator) >= 2, $"{least:0.00} je Minute");
         }
         {   // Ganze Linie aus der Tabelle: 3 Eisen, 1 Kohle, 1 Kupfer, 1 Ofen, 1 Halle geben alle zwei Minuten ein Windrad
             var w = Chain(out var hall);
@@ -323,6 +331,91 @@ static class WindTests
         }
     }
 
+    // ---- Zwei Städte: Wer bekommt was, und was zählt für wen ----
+
+    /// <summary>Breite Wiese mit einer Stadt in der Mitte und einer rechts, beide am Anfang ohne Kabel.</summary>
+    static World Two(int seed, int goalA, int goalB, CityType? typeB = null)
+    {
+        City Town(int x, int goal, CityType? type) => City.Square(x, 27, CityPlans.Of(0, 1) with { GoalKw = goal, Type = (type ?? CityTypes.Small) with { EveningPercent = 100, NightPercent = 100 } });
+        var map = new MapData(140, 60, seed, Biomes.Meadow) { Start = (4, 54) };
+        var w = new World(140, 60, seed, map, [Town(60, goalA, null), Town(120, goalB, typeB)]) { Money = 10_000_000, SecondStageSeen = true, CoalMined = 500 };
+        Learn(w, Tech.SmokeFilters, Tech.Wind, Tech.Batteries);
+        return w;
+    }
+    /// <summary>Kohlekraftwerk direkt über der rechten Stadt.</summary>
+    static Plant CoalAtB(World w, EntityKind kind = EntityKind.Plant2) { var p = Put<Plant>(w, kind, 121, kind == EntityKind.Plant2 ? 19 : 20, Dir.South); Wire(w, 122, 23, 122, 26); return p; }
+    /// <summary>Leitung mit Windrädern links von der mittleren Stadt, alle mit vollem Wind.</summary>
+    static void Park(World w, int turbines)
+    {
+        Wire(w, 1, 30, 59, 30);
+        for (int i = 0; i < turbines; i++) { int x = 2 + 13 * (i % 4), row = i / 4; Put<Turbine>(w, EntityKind.Turbine, x + 6 * (row % 2), row == 0 ? 31 : row == 1 ? 18 : 43); if (row > 0) Wire(w, x + 6 * (row % 2), row == 1 ? 20 : 42, x + 6 * (row % 2), 30); }
+    }
+
+    static void Shared(Checker Check)
+    {
+        {   // Park, Batterie und Kohle an einem Kabel, das nicht für alle reicht
+            var w = Two(1, 1_000, 36_000); var c = w.Cities[1]; c.SetSteps(c.MaxSteps); w.Remove(60, 27);
+            for (int x = 1; x < 60; x++) w.TryPlace(EntityKind.Cable, x, 34, Dir.East);
+            Wire(w, 59, 34, 80, 34); Wire(w, 80, 34, 119, 30);
+            for (int i = 0; i < 6; i++) Put<Turbine>(w, EntityKind.Turbine, 2 + 12 * i, 35);
+            var b = Put<Battery>(w, EntityKind.Battery, 100, 35); var near = Put<Plant>(w, EntityKind.Plant, 90, 30, Dir.South); w.TryPlace(EntityKind.Cable, 91, 33, Dir.East); var p = CoalAtB(w);
+            void Full() { Fuel(w); b.Stored = BatteryRules.Capacity; }
+            for (int i = 0; i < 40_000 && w.WindPercent < 80; i++) { Full(); w.Step(); }
+            Full(); Go(w, 1);
+            Check("An einem vollen Kabel geht erst der Wind, dann Batterie und Kohle", w.Turbines.Sum(t => t.AvailableKw) > w.CableMaxKw && w.WindKw > w.CableMaxKw - 100 && b.LoadKw + near.LoadKw < 100 && c.FullyLit, $"Wind {w.WindKw} von {w.Turbines.Sum(t => t.AvailableKw)}, Batterie {b.LoadKw}, Kohle davor {near.LoadKw}, an der Stadt {p.LoadKw}, Kabel {w.CableMaxKw}, {c.SuppliedKw} von {c.DemandKw}");
+        }
+        {   // Zwei Netze, die nichts miteinander zu tun haben
+            var type = CityTypes.Drawn.First(t => t.Id == "rechenstadt"); int Growth(bool wind)
+            {
+                var w = Two(1, 40_000, 25_000, type); w.Cities[0].SetSteps(w.Cities[0].MaxSteps); if (wind) Park(w, 8);
+                CoalAtB(w, EntityKind.Plant); int still = 0;
+                for (int i = 0; i < 20 * 60 * 30; i++) { Fuel(w); if (i % 20 == 0) w.Cities[1].SetSteps(20); w.Step(); if (w.Cities[1].Limit == CityLimit.NoReserve) still++; }
+                return still;
+            }
+            int alone = Growth(false), beside = Growth(true);
+            Check("Starker Wind in einem Netz nimmt den Städten in einem anderen keine Reserve", alone == 0 && beside == 0, $"{alone} und {beside} Ticks ohne Reserve");
+        }
+        {   // Vertrag im Windnetz, neues Angebot im Kohlenetz
+            var w = Two(1, 25_000, 25_000); var (a, c) = (w.Cities[0], w.Cities[1]); a.SetSteps(5); c.SetSteps(5); Park(w, 8); var b = Put<Battery>(w, EntityKind.Battery, 54, 31); CoalAtB(w);
+            a.Offered = c.Offered = true; for (int i = 0; i < 40_000 && w.WindPercent < 60; i++) { Fuel(w); w.Step(); }
+            b.Stored = BatteryRules.Capacity * 9 / 10; Go(w, 200, () => Fuel(w)); bool signed = w.TrySign(0);
+            b.Stored = BatteryRules.Capacity * 4 / 10; Go(w, 100, () => Fuel(w));
+            Check("Eine leere Batterie im Windnetz sperrt keinen Vertrag im Kohlenetz", signed && c.Offer is { Fits: true, Calm: true }, $"{signed} {c.Offer}");
+        }
+        {   // Fällt der Vorrat unter die Hälfte, gilt das Angebot sofort nicht mehr, geladen oder nicht
+            var w = Two(1, 25_000, 25_000); var a = w.Cities[0]; a.SetSteps(5); Park(w, 8); var b = Put<Battery>(w, EntityKind.Battery, 54, 31); a.Offered = true;
+            int stale = 0, seen = 0;
+            for (int i = 0; i < 20 * 60 * 60; i++) { w.Step(); if (a.Offer is not { } o) continue; seen++; if (o.Calm != b.Level >= 0.5) stale++; }
+            Check("Angebote folgen dem Vorrat ohne Verzug", seen > 1000 && stale < seen / 1000, $"{stale} von {seen} Ticks veraltet"); // ein Tick Unterschied, wenn sie ihn gerade überschreitet
+        }
+    }
+
+    // ---- Was „Reicht“ heißt ----
+
+    static void Deals(Checker Check, int rounds)
+    {
+        int signed = 0, broken = 0, lost = 0; string worst = "";
+        var all = new List<string>();
+        for (int seed = 1; seed <= rounds; seed++)
+        {
+            var r = new Random(seed); int turbines = r.Next(5, 13), batteries = r.Next(0, 5); bool coal = r.Next(4) == 0;
+            var w = Two(seed, r.Next(2, 13) * 1000, 25_000); var a = w.Cities[0]; a.SetSteps(r.Next(1, a.MaxSteps)); Park(w, turbines);
+            for (int i = 0; i < batteries; i++) Put<Battery>(w, EntityKind.Battery, 6 + 13 * i, 31);
+            if (coal) { Put<Plant>(w, EntityKind.Plant, 40, 24, Dir.South); Wire(w, 41, 27, 41, 29); }
+            a.Offered = true; a.Trust = r.Next(0, 2); int short1 = 0, since = -1, trust = 0, deals = 0; long fines = 0;
+            for (int i = 0; i < 20 * 60 * 90; i++)
+            {
+                Fuel(w); w.Step();
+                if (a.Offer is { Fits: true } && i % 97 == 0 && w.TrySign(0)) { deals++; trust = a.Trust; since = i; }
+                if (a.Contract is { } v && v.SuppliedKw < v.Kw) short1++;
+            }
+            fines = w.Fines; signed += deals; if (fines > 0) broken++;
+            all.Add($"{seed}: {turbines} Räder {batteries} Batterien {(coal ? "Kohle" : "")}, Stadt {a.DemandKw}, {deals} Verträge bis {a.Contract?.Kw}, {short1 / 20} s zu wenig, {fines} $ Strafe, Vertrauen {a.Trust}");
+        }
+        if (Environment.GetEnvironmentVariable("ZEITEN") != null) foreach (string l in all) Console.WriteLine("       " + l);
+        Check("Was als „Reicht“ unterschrieben wurde, übersteht auch die Flauten", signed > rounds / 2 && broken == 0, $"{signed} Verträge auf {rounds} Karten, {broken} mit Strafe");
+    }
+
     // ---- Fertige Stücke ----
 
     static void Pieces(Checker Check)
@@ -394,6 +487,28 @@ static class WindTests
             if ((i < 20 || i % 200 == 0) && w.Checksum() != copy.Checksum()) { same = false; string a = SaveGame.Write(w), b2 = SaveGame.Write(copy); int at = a.Zip(b2).TakeWhile(p => p.First == p.Second).Count(); differs = $", nach {i} Ticks: {Grid(w)} statt {Grid(copy)} "+$"{a[Math.Max(0, at - 200)..Math.Min(a.Length, at + 60)]} statt {b2[Math.Max(0, at - 20)..Math.Min(b2.Length, at + 60)]}"; }
         }
         Check("Geladen läuft es genau gleich weiter", same && w.BuiltOf(EntityKind.Turbine) > 11 && copy.PiecesOf(EntityKind.Battery) == 2, $"{w.BuiltOf(EntityKind.Turbine)} Windräder{differs}");
+        {   // Mine am Rand eines Kohlefelds, daneben liegt mehr Lithium, das sie beim Bauen noch nicht kennt
+            (World w, Miner m)? Mixed()
+            {
+                for (int seed = 1; seed < 40; seed++)
+                {
+                    var v = World.NewRegion(seed, Biomes.All[seed % Biomes.All.Count], Difficulty.Normal); v.Money = 1_000_000;
+                    for (int y = 1; y < v.Height - 2; y++) for (int x = 1; x < v.Width - 2; x++)
+                    {
+                        int coal = v.CoalUnder(x, y); if (coal is 0 or > 1 || !v.Fits(EntityKind.Miner, x, y)) continue;
+                        int ore = 0; for (int i = 0; i < 4; i++) if (v.OreAt(x + i % 2, y + i / 2) == ItemType.IronOre) ore++;
+                        if (ore > coal && v.TryPlace(EntityKind.Miner, x, y, Dir.East)) return (v, (Miner)v.At(x, y)!);
+                    }
+                }
+                return null;
+            }
+            if (Mixed() is not var (v, m)) Check("Es gibt Minen auf gemischtem Boden", false);
+            else
+            {
+                Learn(v, Tech.SmokeFilters, Tech.Wind); var back = SaveGame.Read(SaveGame.Write(v)); var again = (Miner)back.At(m.X, m.Y)!;
+                Check("Eine Kohlemine bleibt nach dem Laden eine Kohlemine, auch wenn unter ihr mehr Erz liegt", m.Ore == ItemType.Coal && v.OreUnder(m.X, m.Y).Item == ItemType.IronOre && (again.Ore, again.Cells) == (m.Ore, m.Cells), $"{m.Ore} {m.Cells}, geladen {again.Ore} {again.Cells}, heute wäre es {v.OreUnder(m.X, m.Y)}");
+            }
+        }
         foreach (string file in new[] { "0.8", "0.9" })
         {
             string path = Path.Combine(AppContext.BaseDirectory, "../../../spielstaende", file + ".json");

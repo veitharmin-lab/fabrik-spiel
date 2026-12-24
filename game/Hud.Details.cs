@@ -69,6 +69,7 @@ public partial class Hud
         Miner m => PowerProblem(m, m.Power),
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
         Turbine or Battery when !Main.View.Connected((Source)e) => "kein Kabel",
+        Turbine or Battery when !((Source)e).HasUse => "keine Stadt am Kabel",
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
@@ -197,7 +198,7 @@ public partial class Hud
                     Bar(m.Part, 1);
                     Pair($"{(m.Recipe.Builds == EntityKind.Battery ? "nächste" : "nächstes")} {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
                     for (int i = m.Spec.Recipes.Length - 1; i >= 0; i--) if (i == m.Spec.Recipes.Length - 1 || m.Yard[i] > 0) Pair(m.Spec.Recipes.Length > 1 ? $"{Catalog.Piece(m.Spec.Recipes[i].Builds!.Value, 2)} auf dem Hof" : "auf dem Hof", $"{m.Yard[i]}");
-                    Pair("Platz auf dem Hof", $"{m.YardCount} von {WorksSpec.YardRoom}");
+                    Pair("der Hof fasst", $"{WorksSpec.YardRoom}");
                 }
                 else
                 {

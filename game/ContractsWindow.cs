@@ -462,10 +462,10 @@ public partial class ContractsWindow : Control
                 $"{World.IncomeAt(o.Kw, o.Price):N0} $ pro Minute, {o.Price * 100 / c.Plan.DollarsPerMwh - 100} % über dem normalen Preis", o.Bonus, o.Fine);
             _trustRow.Visible = !first;
             _barName.Text = "Deine freie Leistung";
-            _barValue.Text = Units.Power(w.SpareKw);
+            _barValue.Text = Units.Power(w.FreeKw);
             _barValue.Visible = true;
-            double most = Math.Max(w.SpareKw, o.NeedKw) * 1.15;
-            _bar.Set(o.NeedKw / most, (w.SpareKw / most, Copper));
+            double most = Math.Max(w.FreeKw, o.NeedKw) * 1.15;
+            _bar.Set(o.NeedKw / most, (w.FreeKw / most, Copper));
             _note.Text = (o.NeedKw > o.Kw ? $"Nötig sind {Units.Power(o.NeedKw)}, davon gehen {Units.Power(o.NeedKw - o.Kw)} im Kabel verloren." : $"Nötig sind {Units.Power(o.NeedKw)}.") + " Der Vertrag geht immer vor."
                 + Evening(w, o.NeedKw);
             _note.Visible = true;
@@ -479,12 +479,14 @@ public partial class ContractsWindow : Control
         static string Evening(World w, int need)
         {
             int more = w.Cities.Sum(c => c.Connected ? Math.Max(0, c.EveningKw - c.DemandKw) : 0);
-            return more > 0 && w.SpareKw >= need && w.SpareKw - need < more ? $" Abends brauchen die Häuser {Units.Power(more)} mehr als jetzt, dann wird es knapp." : "";
+            return more > 0 && w.FreeKw >= need && w.FreeKw - need < more ? $" Abends brauchen die Häuser {Units.Power(more)} mehr als jetzt, dann wird es knapp." : "";
         }
 
-        static string Verdict(World w, City c, Offer o) => o.Fits ? $"Reicht, {Units.Power(Math.Max(0, w.SpareKw - o.NeedKw))} bleiben übrig"
+        static string Verdict(World w, City c, Offer o) => o.Fits ? $"Reicht, {Units.Power(Math.Max(0, w.FreeKw - o.NeedKw))} bleiben übrig"
             : !c.Connected ? "Zu dieser Stadt führt noch kein Kabel"
-            : w.SpareKw < o.NeedKw ? $"Es fehlen {Units.Power(o.NeedKw - w.SpareKw)}" : !o.Calm ? "Bei Flaute reicht es nicht, dafür braucht es Kohle oder volle Batterien" : "Hier kommt davon zu wenig an, es fehlen Kabel";
+            : w.CalmShortKw(c, o) is > 0 and var calm ? $"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien"
+            : w.SpareKw < o.NeedKw ? $"{(w.Turbines.Count > 0 ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(o.NeedKw - w.SpareKw)}"
+            : w.FreeKw < o.NeedKw ? "Gerade weht dafür zu wenig Wind" : "Hier kommt davon zu wenig an, es fehlen Kabel";
 
         void ShowRunning(World w, City c, Contract v, bool sure)
         {
@@ -502,7 +504,7 @@ public partial class ContractsWindow : Control
             _bar.Set(null, (part, new Color("9aa9b2")));
             var o = c.Offer;
             _note.Text = sure ? "Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot." + (v is { ShortTicks: > 0, Failing: false } ? " Weil gerade Strom fehlt, kostet es auch die Strafe." : "")
-                : o is { } more ? $"Angebot: {Units.Power(more.Kw)} statt {Units.Power(v.Kw)} für {more.Price:N0} $ je MWh. Dafür sind {Units.Power(more.NeedKw)} mehr nötig, frei sind {Units.Power(w.SpareKw)}."
+                : o is { } more ? $"Angebot: {Units.Power(more.Kw)} statt {Units.Power(v.Kw)} für {more.Price:N0} $ je MWh. Dafür sind {Units.Power(more.NeedKw)} mehr nötig, frei sind {Units.Power(w.FreeKw)}."
                 : most ? "Mehr Vertrauen geht nicht." : "Danach steigt das Vertrauen, und die Stadt bietet dir einen größeren Vertrag an.";
             _verdict.Visible = o is { Fits: false } && !sure;
             if (o is { } q) { _verdict.Text = Verdict(w, c, q); _verdict.AddThemeColorOverride("font_color", WarnInk); }

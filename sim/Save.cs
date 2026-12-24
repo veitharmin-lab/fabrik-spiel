@@ -22,7 +22,7 @@ public static class SaveGame
     internal sealed record LayoutData(int X, int Y, int Width, int Height, string Ground, string[] Kinds, int[][] Lots, int[][] Sockets, int[][] Decor);
     internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
     internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
-    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null, bool OwnPower = true); // ohne Angabe von vor den Masten
+    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null, bool OwnPower = true, ItemType Ore = ItemType.None, int Cells = 0); // ohne Angabe von vor den Masten, ohne Ore von vor dem Erz
     internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false, bool Saving = false, int FactoryKw = 0, EntityKind Kind = EntityKind.Plant, int Dust = 0, ItemType Fuel = ItemType.Coal, bool Selling = false, bool FeedsLabs = false);
     internal sealed record MillData(int X, int Y, Dir Dir, int Input, int Output, int Progress, long[]? Rate = null);
     /// <summary>Studied und Spent in kW mal Tick, Probes in Ticks je Sorte, Known mit den Id aus ResearchTree.</summary>
@@ -53,7 +53,7 @@ public sealed partial class World
         _land != null ? "" : string.Concat(_coal.Select(c => c ? '1' : '0')), // steckt sonst im Gelände
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
             b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray(), b.Meter.Save())).ToArray(),
-        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save(), m.OwnPower)).ToArray(),
+        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save(), m.OwnPower, m.Ore, m.Cells)).ToArray(),
         _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry, p.Saving, p.FactoryKw, p.Kind, p.Dust, p.Fuel, p.Selling, p.FeedsLabs)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
         0, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
@@ -86,7 +86,8 @@ public sealed partial class World
         }
         foreach (var m in d.Miners)
         {
-            var miner = (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir);
+            // Auf gemischtem Boden bleibt sie bei dem, was sie beim Bauen gefunden hat, auch wenn sie inzwischen etwas anderes könnte
+            var miner = m.Ore == ItemType.None ? (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir) : new Miner(m.X, m.Y, m.Dir, m.Cells, m.Ore);
             miner.Progress = m.Progress; miner.Output = m.Output; miner.OwnPower = m.OwnPower;
             miner.Meter.Load(m.Rate);
             w.Add(miner);

@@ -28,6 +28,7 @@ public sealed partial class World
         if (c.Tick != Tick) throw new InvalidOperationException($"Befehl für Tick {c.Tick} kommt in Tick {Tick}");
         if (c.Player != 0) throw new InvalidOperationException($"Spieler {c.Player} gibt es noch nicht");
         Log?.Add(c);
+        if (!Enum.IsDefined(c.Kind) || !Enum.IsDefined(c.Dir)) return 0;
         switch (c.Type)
         {
             case CommandType.Walk: (Player.MoveX, Player.MoveY) = (Math.Sign(c.A), Math.Sign(c.B)); return 1;

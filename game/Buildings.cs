@@ -111,14 +111,14 @@ public partial class WorldView
         }
         if (art.Crane[d].Length > 0)
         {
-            float way = 0.5f - 0.5f * Mathf.Cos(ticks / (9 * World.TicksPerSecond) * Mathf.Tau); // einmal hin und her in neun Sekunden
+            float way = 0.5f - 0.5f * Mathf.Cos(ticks / (10 * World.TicksPerSecond) * Mathf.Tau); // einmal hin und her in zehn Sekunden, das geht in einem Stück genau auf
             Pic(art.Crane[d][0], o + (dir is Dir.East or Dir.West ? new Vector2(0, 78) : new Vector2(99, 0)) * way);
         }
         if (m == null) return;
         if (m.Working && art.Glow[d].Length > 0) Pic(art.Glow[d][(int)(_time / 0.15f) % art.Glow[d].Length], o, _daylight.Bright);
         if (m.Working && kind == EntityKind.Furnace) DrawSmoke(o + dir switch { Dir.East => new Vector2(129, -24), Dir.South => new(128, 29), Dir.West => new(63, -24), _ => new(128, -22) }, 0.5f);
         if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(kind, dir));
-        if (m.Spec.HasChute) DrawChute(o, dir, m.Recipe.Out, m.Output, part, m.Size);
+        if (m.Spec.HasChute) DrawChute(o, dir, m.Recipe.Out, m.Output, 1 - (1 - part) * (float)m.Recipe.Seconds / 2, m.Size); // erst fast fertig rutscht es heraus
     }
 
     // ---- Windrad: Turm, darauf der Rotor. Er dreht so schnell, wie der Wind weht, aber nur, wenn Strom wegkann ----
@@ -127,7 +127,7 @@ public partial class WorldView
 
     void StepRotors(float delta)
     {
-        if (Main.Paused) return;
+        if (Main.Stopped) return;
         _wind = _wind < 0 ? Sim.WindPercent : Mathf.Lerp(_wind, Sim.WindPercent, 1 - Mathf.Exp(-delta * 0.6f));
         _rotorWay = (_rotorWay + delta * 1.1f * _wind) % 360;
     }
@@ -171,12 +171,12 @@ public partial class WorldView
     /// <summary>Beim Platzieren: so weit reicht der Windschatten der anderen. Nur die, die hier stören, sind deutlich.</summary>
     void DrawWindPlan(EntityKind kind, int x, int y)
     {
-        float full = kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing;
+        static float Needs(EntityKind k) => k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing;
         var at = new Vector2(x, y) + Vector2.One * World.SizeOf(kind) / 2f;
         void Shade(EntityKind other, int ox, int oy)
         {
             var c = new Vector2(ox, oy) + Vector2.One * World.SizeOf(other) / 2f;
-            float away = c.DistanceTo(at);
+            float away = c.DistanceTo(at), full = Mathf.Max(Needs(kind), Needs(other)); // auch ein kleines nimmt dem großen Wind weg
             if (away >= full * 2.5f) return;
             var ring = new Vector2[49];
             for (int i = 0; i < ring.Length; i++) ring[i] = OnRing(c * new Vector2(TileW, TileH), i, full);

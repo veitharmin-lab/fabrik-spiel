@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -46,7 +47,7 @@ public static class Catalog
 
     /// <summary>„1,5 kg/s Eisenerz“ oder „3 Rotorblätter/min“.</summary>
     public static string Flow(ItemType t, double perSecond) => Of(t) is { Pieces: true } g ? $"{perSecond * 60:0.#} {(t == ItemType.Generator && Math.Abs(perSecond * 60 - 1) < 0.05 ? "Generator" : g.Name)}/min" : $"{Units.Rate(perSecond)} {Of(t).Name}";
-    public static string Flow(ItemType t, double perSecond, double of) => Of(t) is { Pieces: true } g ? $"{Units.PerMinute(perSecond, of)} {g.Name}/min" : $"{Units.Rate(perSecond, of)} {Of(t).Name}";
+    public static string Flow(ItemType t, double perSecond, double of) => Of(t) is { Pieces: true } g ? $"{Units.PerMinute(perSecond, of)} {(t == ItemType.Generator && Math.Abs(of * 60 - 1) < 0.05 ? "Generator" : g.Name)}/min" : $"{Units.Rate(perSecond, of)} {Of(t).Name}";
 
     /// <summary>Was eine Fabrik nach und nach bekommen kann, ohne was es noch gar nicht gibt. Das letzte Rezept ist immer das erste, das man bauen kann.</summary>
     public static Recipe FirstOf(EntityKind k) => WorksSpec.Of(k)!.Recipes[^1];
@@ -72,10 +73,13 @@ public static class Catalog
         foreach (var k in new[] { EntityKind.Plant, EntityKind.Plant2 }) kw += plan.Count(k) * w.MaxKwOf(k);
         foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2 }) kw += plan.Count(k) * w.TurbineKwOf(k);
         int plants = Count(EntityKind.Plant, EntityKind.Plant2), turbines = Count(EntityKind.Turbine, EntityKind.Turbine2), mines = Count(EntityKind.Miner), mills = Count(EntityKind.Mill), works = 0;
-        EntityKind? main = null; // die letzte Fabrik in der Kette zeigt, was herauskommt
-        foreach (var s in WorksSpec.All) if (plan.Count(s.Kind) is > 0 and var n) { works += n; if (main == null || !s.HasChute) main = s.Kind; }
+        // Was herauskommt, zeigt die letzte Fabrik in der Kette: die, deren Teile hier keine andere mehr braucht
+        var chain = WorksSpec.All.Where(s => plan.Count(s.Kind) > 0).ToList();
+        foreach (var s in chain) works += plan.Count(s.Kind);
+        EntityKind? main = chain.OrderBy(s => s.HasChute && chain.Any(q => q != s && q.Inputs.Contains(FirstOf(s.Kind).Out)) ? 1 : 0).ThenBy(s => s.HasChute ? 1 : 0).FirstOrDefault()?.Kind;
+        bool large = main == EntityKind.Hall && plan.Count(EntityKind.GeneratorWorks) > 0 && plan.Count(EntityKind.RotorWorks) > 0;
         string gives = kw > 0 ? (plants == 0 ? "bis " : "") + Units.Power(kw)
-            : main is { } k0 ? (FirstOf(k0) is { Builds: { } big } ? Of(big).Name : Flow(FirstOf(k0).Out, plan.Count(k0) * World.MaxRateOf(FirstOf(k0))))
+            : main is { } k0 ? (large ? Of(EntityKind.Turbine2).Name : FirstOf(k0) is { Builds: { } big } ? Of(big).Name : Flow(FirstOf(k0).Out, plan.Count(k0) * World.MaxRateOf(FirstOf(k0))))
             : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {(w.Digs(ItemType.IronOre) ? "Rohstoffe" : "Kohle")}" : mills > 0 ? $"{Units.Rate(mills * w.MillRate)} Staub" : plan.Count(EntityKind.Lab) > 0 ? "Forschung" : plan.Count(EntityKind.Battery) > 0 ? "Speicher" : "Verbindungen";
         var holds = new List<string>();
         void Add(int n, string one, string many) { if (n > 0) holds.Add($"{n} {(n == 1 ? one : many)}"); }
@@ -83,6 +87,15 @@ public static class Catalog
         Add(mines, "Mine", "Minen"); Add(mills, "Mühle", "Mühlen"); Add(plan.Count(EntityKind.Lab), "Labor", "Labore");
         if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Cable), "Kabel", "Kabel"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
         return (gives, string.Join(", ", holds));
+    }
+
+    /// <summary>Preis eines Bauplans: „14 $“, „3 Windräder“ oder beides. Windräder und Batterien braucht man fertig aus der Halle.</summary>
+    public static string PriceOf(Blueprint plan, long cost)
+    {
+        var words = new List<string>();
+        foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) if (plan.Count(k) is > 0 and var n) words.Add($"{n} {Piece(k, n)}");
+        if (cost > 0 || words.Count == 0) words.Insert(0, $"{cost:N0} $");
+        return string.Join(" + ", words);
     }
 
     /// <summary>

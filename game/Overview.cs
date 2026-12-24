@@ -265,15 +265,15 @@ public partial class Overview : PanelContainer
         // Woher der Strom kommt, erst wenn es mehr als Kohle gibt
         if (!wind) return;
         double Average(double[] v) => _spans.Count == 0 ? 0 : v.Zip(_spans, (x, s) => x * s.Seconds).Sum() / _spans.Sum(s => s.Seconds);
-        void From(string name, Color c, Swatch kind, double now, double[] v) => AddRow(name, c, kind, Units.Power(now), Units.Power(Average(v)), Units.Power(v.DefaultIfEmpty().Max()));
-        From("Strom aus Wind", Green, Swatch.Line, Sim.WindKw, blown);
-        From("Strom aus Kohle", Off, Swatch.None, Sim.Plants.Sum(p => p.LoadKw), coal);
+        void From(string name, Color c, Swatch kind, double now, double[] v, string id) => AddRow(name, c, kind, Units.Power(now), Units.Power(Average(v)), Units.Power(Most($"strom.{id}.hoch")));
+        From("Strom aus Wind", Green, Swatch.Line, Sim.WindKw, blown, "wind");
+        From("Strom aus Kohle", Off, Swatch.None, Sim.Plants.Sum(p => p.LoadKw), coal, "kohle");
         if (Sim.Batteries.Count > 0 || stored.Any(v => v > 0))
         {
-            From("Strom aus Batterien", Off, Swatch.None, Sim.BatteryKw, stored);
-            From("In Batterien geladen", Off, Swatch.None, Sim.ChargeKw, Values("strom.laden"));
+            From("Strom aus Batterien", Off, Swatch.None, Sim.BatteryKw, stored, "batterie");
+            From("In Batterien geladen", Off, Swatch.None, Sim.ChargeKw, Values("strom.laden"), "laden");
         }
-        AddRow("Windstärke", Off, Swatch.None, $"{Sim.WindPercent} %", $"{Mean("wind.staerke"):0} %", $"{Most("wind.staerke"):0} %");
+        AddRow("Windstärke", Off, Swatch.None, $"{Sim.WindPercent} %", $"{Mean("wind.staerke"):0} %", $"{Most("wind.staerke.hoch"):0} %");
     }
 
     void ShowResources()

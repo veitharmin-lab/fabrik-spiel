@@ -55,7 +55,7 @@ und Kupfererz (grünlich) laufen hinten in die Montagehalle, vorn auf dem Hof st
 kannst du einmal aufstellen, wo du willst. Reißt du es ab, hast du es wieder.
 Ein Windrad hängt an einem Kabel oder an einem anderen Windrad, so entstehen ganze Reihen. Stehen sie zu dicht,
 nehmen sie sich den Wind weg, beim Aufstellen steht dabei, wie viel. Der Wind wechselt, und manchmal ist Flaute. Dann
-springt die Kohle ein. Verträge bieten die Städte deshalb nur an, wenn dein Strom auch in der Flaute reicht.
+springt die Kohle ein. Einen Vertrag kannst du deshalb nur unterschreiben, wenn dein Strom auch in der Flaute reicht.
 Nach zehn gebauten Windrädern kommen Generatorwerk und Rotorwerk dazu. Liefern beide in die Montagehalle, baut sie
 große Windräder.
 

@@ -25,7 +25,8 @@ public partial class WorldView
         }
         var (x0, y0, x1, y1) = InView();
         bool Seen(int x, int y) => x >= x0 - 3 && y >= y0 - 3 && x <= x1 && y <= y1;
-        _orderArt!.Draw(this, Sim, 0, 0, p => Seen(p.X, p.Y) ? Ghost : null);
+        bool Towers(BlueprintPart p) => p.Kind is EntityKind.Turbine or EntityKind.Turbine2 && p.X >= x0 - 3 && p.Y >= y0 - 3 && p.X <= x1 + 1 && p.Y <= y1 + 6; // ragt von unten ins Bild
+        _orderArt!.Draw(this, Sim, 0, 0, p => Seen(p.X, p.Y) || Towers(p) ? Ghost : null);
         foreach (var o in Sim.Orders)
             if (o.Type == OrderType.Build && Seen(o.X, o.Y) && (o.Site == 0 || o.Size > 1)) // an jedem Band eines Bauplans wäre es ein Gitter
                 DrawRect(new Rect2(o.X * TileW + 2, o.Y * TileH + 2, o.Size * TileW - 4, o.Size * TileH - 4), new Color(0.55f, 0.8f, 1, 0.45f), false, 2);
@@ -64,7 +65,7 @@ public partial class WorldView
 
         if (_fits.Values.All(f => f == PartFit.There)) return;
         int blocked = _fits.Values.Count(f => f == PartFit.Blocked), mines = _fits.Count(f => f.Key.Kind == EntityKind.Miner && f.Value == PartFit.Blocked);
-        string text = !near ? "zu weit weg" : $"{_heldCost:N0} $";
+        string text = !near ? "zu weit weg" : Catalog.PriceOf(plan, _heldCost);
         if (near && blocked > 0) text += blocked == mines ? $", {mines} {(mines == 1 ? "Mine passt" : "Minen passen")} hier nicht" : $", {blocked} {(blocked == 1 ? "Teil passt" : "Teile passen")} hier nicht";
         // Unter dem Rahmen, bei großen Bauplänen am unteren Rand des Bildes über der Leiste
         var view = GetCanvasTransform().AffineInverse() * GetViewportRect();

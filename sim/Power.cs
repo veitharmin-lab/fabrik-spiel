@@ -291,10 +291,12 @@ public sealed partial class World
         var reach = new bool[_net.Length]; // welche Quellen haben überhaupt einen Weg zu einer Stadt?
         var queue = new Queue<int>();
         for (int i = cities; i < factory; i++) { reach[i] = true; queue.Enqueue(i); }
-        while (queue.Count > 0)
-            foreach (var e in _net[queue.Dequeue()])
-                if (!reach[e.To] && e.Back.Cap > 0) { reach[e.To] = true; queue.Enqueue(e.To); }
+        void Back() { while (queue.Count > 0) foreach (var e in _net[queue.Dequeue()]) if (!reach[e.To] && e.Back.Cap > 0) { reach[e.To] = true; queue.Enqueue(e.To); } }
+        Back();
         for (int i = 0; i < _sources.Count; i++) _sources[i].ReachesCity = reach[n + i];
+        for (int i = factory + 1; i <= factory + _poleNets.Count; i++) { reach[i] = true; queue.Enqueue(i); }
+        Back();
+        for (int i = 0; i < _sources.Count; i++) _sources[i].HasUse = reach[n + i];
         FindIslands(n, factory);
         for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = _plants.Exists(_cities[i].IsNear); }
         FindLines();
@@ -373,6 +375,7 @@ public sealed partial class World
     }
 
     int[] _islandOf = []; // für alle Quellen, danach alle Städte: Was dieselbe Nummer hat, ist verbunden
+    int IslandOf(int city) => _islandOf[_sources.Count + city];
 
     void FindIslands(int cables, int factory)
     {
@@ -386,16 +389,6 @@ public sealed partial class World
                     if (e.To < factory && seen[e.To] == 0) { seen[e.To] = islands; queue.Enqueue(e.To); }
         }
         _islandOf = seen[cables..];
-    }
-
-    /// <summary>Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, sollen seine Städte nicht weiterwachsen.</summary>
-    void WatchWind()
-    {
-        foreach (var c in _cities) c.Windy = false;
-        if (_turbines.Count + _batteries.Count == 0) return;
-        var left = new long[_islandOf.Length + 1];
-        for (int i = 0; i < _sources.Count; i++) left[_islandOf[i]] += _sources[i].ReserveKw;
-        for (int i = 0; i < _cities.Count; i++) _cities[i].Windy = left[_islandOf[_sources.Count + i]] < 0;
     }
 
     /// <summary>Verlust je Feld in Millionsteln. Dickere Kabel verlieren etwas weniger.</summary>
@@ -561,16 +554,22 @@ public sealed partial class World
         var most = Deliver(_cities.Select((c, i) => c.Connected ? demand[i] + c.UsefulReserveKw : 0).ToArray(), first, seen, out _);
         var tried = TryOffers(demand, first, seen);
         var supplied = Deliver(demand, first, seen, out bool bottleneck);
-        SetOffers(tried, demand, supplied, PlantsKw);
-        int free = 0, now = 0;
-        foreach (var p in _sources) if (p.ReachesCity) { free += p.ReserveKw; now += p.AvailableKw - p.LoadKw; }
-        SpareKw = free = Math.Max(0, free);
-        FreeKw = Math.Clamp(now, 0, free); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
-        WatchWind();
+        // Was übrig ist, zählt nur für die Städte im selben Netz
+        var free = new int[_islandOf.Length + 1]; var now = new int[free.Length];
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p) { free[_islandOf[i]] += p.ReserveKw; now[_islandOf[i]] += p.AvailableKw - p.LoadKw; }
+        SetOffers(tried, demand, supplied, PlantsKw, free);
+        // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
+        for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _batteries.Count > 0 && free[IslandOf(i)] < 0;
+        SpareKw = FreeKw = 0;
+        for (int i = 0; i < free.Length; i++)
+        {
+            SpareKw += free[i] = Math.Max(0, free[i]);
+            FreeKw += Math.Clamp(now[i], 0, free[i]); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
+        }
         bool rest = false;
         for (int i = 0; i < k; i++)
         {
-            free -= _cities[i].ReserveKw = Math.Clamp(most[i] - demand[i], 0, free); // dieselbe Reserve zählt nicht zweimal
+            free[IslandOf(i)] -= _cities[i].ReserveKw = Math.Clamp(most[i] - demand[i], 0, free[IslandOf(i)]); // dieselbe Reserve zählt nicht zweimal
             int deal = Math.Min(first[i], supplied[i]), whole = deal + _cities[i].WholeFloors(supplied[i] - deal);
             rest |= whole < supplied[i]; supplied[i] = whole;
         }
@@ -597,7 +596,7 @@ public sealed partial class World
         PossibleKw = PlantsKw + FreeKw;
         ChargeBatteries(seen); // vor den Laboren, die warten eher
         PowerLabs(seen);
-        if (_turbines.Count > 0) PossibleKw = Math.Max(PossibleKw, PlantsKw); // kräftiger Wind, den Batterien und Labore nehmen
+        PossibleKw = Math.Max(PossibleKw, PlantsKw); // Labore und Batterien nehmen auch, was nicht als frei zählt
         LossKw = PlantsKw - FactoryKw - SuppliedKw - LabKw - ChargeKw;
 
         for (int i = 0; i < _plants.Count; i++) _plants[i].Limit = LimitOf(_plants[i], _net[n + i].Count > 0, bottleneck);
@@ -697,7 +696,7 @@ public sealed partial class World
         var near = new PriorityQueue<int, (int, int)>(); // nach Länge, bei Gleichstand nach Nummer
         var way = new int[_net.Length];
         var limit = new int[_sources.Count];
-        var sources = new List<(int way, int source)>();
+        var sources = new List<(int rank, int way, int source)>();
         int rounds = 0;
         Share();
 
@@ -741,20 +740,24 @@ public sealed partial class World
                 }
             }
             sources.Clear();
-            for (int i = 0; i < _sources.Count; i++) if (limit[i] > _sources[i].LoadKw && via[n + i] != null) sources.Add((way[n + i], i));
+            for (int i = 0; i < _sources.Count; i++) if (limit[i] > _sources[i].LoadKw && via[n + i] != null) sources.Add((_sources[i].Rank, way[n + i], i));
             if (sources.Count == 0 && rounds <= 4) { Share(); continue; }
             if (sources.Count == 0) { bottleneck = Blocked(); break; }
-            // Das nächste zuerst. Ist ein Weg inzwischen voll, sucht die nächste Runde einen anderen
+            // Erst aller Wind, dann Batterien, dann Kohle, sonst nähme die nähere Batterie dem Wind das Kabel weg. Innerhalb einer Art das nächste
+            // zuerst. Ist ein Weg inzwischen voll, sucht die nächste Runde einen anderen, und solange wartet die nächste Art
             sources.Sort();
-            foreach (var (_, i) in sources)
+            int turn = sources[0].rank; bool stuck = false;
+            foreach (var (rank, _, i) in sources)
             {
+                if (rank != turn) { if (stuck) break; turn = rank; }
                 var source = _sources[i];
                 int amount = Math.Min(open, limit[i] - source.LoadKw);
                 for (int node = n + i; via[node] is { } e; node = e.To) amount = Math.Min(amount, e.Cap - e.Flow);
-                if (amount <= 0) continue;
+                if (amount <= 0) { stuck = true; continue; }
                 for (int node = n + i; via[node] is { } e; node = e.To) { e.Flow += amount; e.Back.Flow -= amount; }
                 source.LoadKw += amount;
                 open -= amount;
+                stuck |= source.LoadKw < limit[i];
             }
         }
 
