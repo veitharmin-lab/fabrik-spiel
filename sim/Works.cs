@@ -37,7 +37,7 @@ public sealed record WorksSpec(EntityKind Kind, int Size, int Kw, double Price, 
         new(EntityKind.BatteryWorks, 4, 500, 5_000, 1.25, 5, [new([new(ItemType.Steel, 120, 16), new(ItemType.Cell, 120, 16)], ItemType.None, 1, EntityKind.Battery, 60, 20)]),
     ];
     static readonly WorksSpec?[] ByKind = Enum.GetValues<EntityKind>().Select(k => All.FirstOrDefault(s => s.Kind == k)).ToArray();
-    public static WorksSpec? Of(EntityKind k) => ByKind[(int)k];
+    public static WorksSpec? Of(EntityKind k) => (int)k < ByKind.Length ? ByKind[(int)k] : null;
 
     /// <summary>Kommt vorn etwas auf ein Band heraus?</summary>
     public bool HasChute => Recipes[0].Out != ItemType.None;

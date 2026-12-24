@@ -14,6 +14,7 @@ static class ThoroughTests
         if (part == "zufall") Wild(count, check);
         if (part == "robust") { Nonsense(check); Damaged(check); }
         if (part == "gross") { Sockets(check); Large(check); }
+        if (part == "park") foreach (int cities in new[] { 4, 10 }) Large(cities, check, 0, 20);
     }
 
     // ---- Buchhaltung ----
@@ -285,12 +286,14 @@ static class ThoroughTests
     {
         foreach (int cities in new[] { 2, 4, 6, 8, 10 }) Large(cities, check);
         foreach (int cities in new[] { 4, 10 }) Large(cities, check, 3);
+        foreach (int cities in new[] { 4, 10 }) Large(cities, check, 0, 20);
     }
 
     /// <param name="labs">so viele Labore je Kraftwerk</param>
-    static void Large(int cities, Action<string, bool, string> check, int labs = 0)
+    /// <param name="wind">so viele Windräder je Stadt, dazu ein Viertel davon Batterien</param>
+    static void Large(int cities, Action<string, bool, string> check, int labs = 0, int wind = 0)
     {
-        string name = $"Fabrik an {cities} Städten" + (labs > 0 ? " mit Laboren" : "");
+        string name = $"Fabrik an {cities} Städten" + (labs > 0 ? " mit Laboren" : wind > 0 ? " mit Windparks" : "");
         var site = new Site(77, Biomes.Meadow);
         var w = site.World; w.Money = long.MaxValue / 4; w.SecondStageSeen = true; w.CoalMined = 500;
         while (w.TryBuy(Upgrade.CableCapacity)) { }
@@ -302,6 +305,13 @@ static class ThoroughTests
                 if (site.Connect(p, c) > 0) wired++;
             }
         if (labs > 0) { w.LabsFree = true; foreach (var p in w.Plants.ToArray()) ResearchTests.AddLab(w, p, labs); }
+        if (wind > 0)
+        {
+            for (var tech = Tech.SmokeFilters; tech <= Tech.ElectricFurnace; tech++) w.Learn(tech);
+            for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine);
+            foreach (var c in w.Cities.Take(cities))
+                for (int i = 0; i < wind; i++) { site.Raise(i % 3 == 0 ? EntityKind.Turbine2 : EntityKind.Turbine, Site.Middle(c, true), Site.Middle(c, false), 110, 80); if (i % 4 == 0) site.Raise(EntityKind.Battery, Site.Middle(c, true), Site.Middle(c, false)); }
+        }
         foreach (var c in w.Cities) c.SetSteps(c.MaxSteps / 4);
         for (int i = 0; i < 1200; i++) w.Step();
         var times = new List<double>(); var builds = new List<double>();
@@ -315,7 +325,7 @@ static class ThoroughTests
         }
         double solves = times.Count(t => t > times.Max() / 3) / (times.Count / (double)World.TicksPerSecond), mean = times.Average();
         times.Sort(); builds.Sort();
-        string size = $"{w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke ({wired} verkabelt, {blocked} ohne Platz), {w.Cables.Count} Kabel, {w.Poles.Count} Masten, {w.Labs.Count} Labore mit {w.LabKw / 1000} von {w.LabNeedKw / 1000} MW";
+        string size = $"{w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke ({wired} verkabelt, {blocked} ohne Platz), {w.Cables.Count} Kabel, {w.Poles.Count} Masten, {w.Labs.Count} Labore mit {w.LabKw / 1000} von {w.LabNeedKw / 1000} MW, {w.Turbines.Count} Windräder, {w.Batteries.Count} Batterien";
         check($"{name} läuft wirklich", w.Miners.Count(m => m.Working) > 20 && w.SuppliedKw > w.DemandKw / 2, $"{w.Miners.Count(m => m.Working)} Minen arbeiten, {w.SuppliedKw / 1000} von {w.DemandKw / 1000} MW");
         check($"{name}: Ein Tick bleibt unter 10 ms", times[times.Count * 99 / 100] < 10, $"Mitte {times[times.Count / 2]:F2}, 99 % unter {times[times.Count * 99 / 100]:F2}, höchstens {times[^1]:F1}, im Schnitt {mean:F1} ms, {solves:F1} lange Ticks je Sekunde. {size}");
         check($"{name}: Bauen ruckelt nicht (unter 16 ms)", builds[builds.Count / 2] < 16, $"Mitte {builds[builds.Count / 2]:F1}, höchstens {builds[^1]:F1} ms");

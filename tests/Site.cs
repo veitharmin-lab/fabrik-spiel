@@ -127,5 +127,43 @@ sealed class Site
         return -1;
     }
 
+    /// <summary>Stellt ein Windrad oder eine Batterie möglichst nah an diesen Punkt und verbindet es mit dem nächsten Kabel, Windrad oder Speicher. Null ohne Platz oder Weg.</summary>
+    public Source? Raise(EntityKind kind, double nearX, double nearY, int reach = 90, int minYield = 0)
+    {
+        var w = World; int size = World.SizeOf(kind);
+        for (int far = 14; far < reach; far += 3)
+            for (int k = 0; k < 24; k++)
+            {
+                int x = (int)(nearX + far * Math.Cos(k * Math.PI / 12)), y = (int)(nearY + far * Math.Sin(k * Math.PI / 12));
+                if (!w.InBounds(x, y) || !w.InBounds(x + size, y + size) || !w.Fits(kind, x, y) || kind != EntityKind.Battery && w.YieldAt(kind, x, y) < minYield) continue;
+                w.GivePieces(kind, 1);
+                if (!w.TryPlace(kind, x, y, Dir.East)) return null;
+                var h = (Source)w.At(x, y)!;
+                if (Attach(h) >= 0) return h;
+                w.Remove(x, y); w.GivePieces(kind, -1);
+            }
+        return null;
+    }
+
+    int Attach(Source h)
+    {
+        var w = World; var before = new Dictionary<int, int>(); var queue = new Queue<int>();
+        void Visit(int x, int y, int from) { int k = y * w.Width + x; if (w.InBounds(x, y) && w.At(x, y) == null && w.Fits(EntityKind.Cable, x, y) && before.TryAdd(k, from)) queue.Enqueue(k); }
+        for (int i = 0; i < h.Size; i++) { Visit(h.X + h.Size, h.Y + i, -1); Visit(h.X - 1, h.Y + i, -1); Visit(h.X + i, h.Y + h.Size, -1); Visit(h.X + i, h.Y - 1, -1); }
+        while (queue.Count > 0 && before.Count < 6000)
+        {
+            int at = queue.Dequeue(), x = at % w.Width, y = at / w.Width;
+            for (var d = Dir.East; d <= Dir.North; d++)
+            {
+                int nx = x + d.Dx(), ny = y + d.Dy();
+                if (w.CableAt(nx, ny) == null && !(w.At(nx, ny) is Source { IsHub: true } q && q != h)) { Visit(nx, ny, at); continue; }
+                int n = 0;
+                for (int k = at; k >= 0; k = before[k]) { n++; w.TryPlace(EntityKind.Cable, k % w.Width, k / w.Width, Dir.East); }
+                return n;
+            }
+        }
+        return -1;
+    }
+
     public static double Middle(City c, bool x) => x ? c.X + c.Layout.Width / 2.0 : c.Y + c.Layout.Height / 2.0;
 }
