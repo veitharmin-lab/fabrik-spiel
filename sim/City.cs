@@ -117,7 +117,7 @@ public sealed partial class City : Entity
     /// <summary>Steht dieses Kraftwerk näher am Grundriss, als sie es duldet?</summary>
     internal bool IsNear(Plant p)
     {
-        int r = Type.CleanAirRadius;
+        int r = SmokeRadius;
         return r > 0 && p.X < Layout.X + Layout.Width + r && p.X + p.Size > Layout.X - r && p.Y < Layout.Y + Layout.Height + r && p.Y + p.Size > Layout.Y - r;
     }
 

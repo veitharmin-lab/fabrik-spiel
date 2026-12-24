@@ -35,9 +35,10 @@ public sealed class History
 
     static readonly SeriesType[] Fixed =
     [
-        .. Power("moeglich", w => w.PlantsKw + w.SpareKw), // so viel käme mit den vorhandenen Kabeln an, wenn es jemand brauchte
+        .. Power("moeglich", w => w.PossibleKw), // so viel käme mit den vorhandenen Kabeln an, wenn es jemand brauchte
         .. Power("staedte", w => w.SuppliedKw),
         .. Power("fabrik", w => w.FactoryKw),
+        .. Power("labore", w => w.LabKw),
         .. Power("verlust", w => w.LossKw),
         .. Power("frei", w => w.SpareKw),
         new("strom.erzeugt", Measure.Mean, w => w.PlantsKw),
@@ -61,6 +62,7 @@ public sealed class History
         new("geld.gebaeude", Measure.Count, w => w.SpentOnBuildings),
         new("geld.upgrades", Measure.Count, w => w.SpentOnUpgrades),
         new("geld.gehilfen", Measure.Count, w => w.SpentOnHelpers),
+        new("forschung.punkte", Measure.Count, w => w.PointsMade),
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>

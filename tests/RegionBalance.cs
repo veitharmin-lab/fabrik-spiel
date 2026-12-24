@@ -44,6 +44,8 @@ static class RegionBalance
         long tick = 0;
         cities[0].Connected = true;
         var lines = new List<string>();
+        // Forschung: Er hält Labore für ein Zehntel seiner Leistung und kauft immer das Billigste, was gerade geht. Die Wirkung zählt hier nicht mit
+        int labs = 0; double points = 0, labShare = 0; var probes = new double[4]; var known = new List<string>(); long labSeconds = 0;
         int busy = 0, poor = 0, idle = 0, longest = 0; double since = 0;
 
         double PriceFor(Buy b, Fleet g, bool free) => b switch
@@ -79,6 +81,18 @@ static class RegionBalance
                 if (i == 0) for (int k = 0; k < open; k++) cities[k].ReserveKw = (int)Math.Max(0, left);
             }
             double now = tick / (double)World.TicksPerSecond;
+            if (open >= ResearchRules.FromCity)
+            {
+                w.LabsFree = true; w.BlueprintsFree |= open >= BlueprintRules.FromCity;
+                double left = net; for (int k = 0; k < open; k++) left -= cities[k].SuppliedKw;
+                double used = Math.Clamp(left, 0, labs * ResearchRules.LabKw);
+                points += used * World.TicksPerSecond / ResearchRules.EnergyPerPoint * (w.Knows(Tech.Instruments) ? 1.5 : 1);
+                labShare += net > 0 ? used / net : 0; labSeconds++;
+                for (int k = 0; k < open; k++) { var p = ResearchTree.ProbeOf(cities[k].Type); if (cities[k].FullyLit) probes[(int)p] = Math.Min(w.ProbeRoom(p), probes[(int)p] + (k > 0 && k < open - 1 ? 2.0 : 1.0) * World.TicksPerSecond / ResearchRules.ProbeTicks); }
+                if (labs * ResearchRules.LabKw < net / 10 && World.PriceOf(EntityKind.Lab, labs) is var price1 && money > 3 * price1) { money -= price1; labs++; }
+                if (ResearchTree.All.Where(t => t.Ready && w.StateOf(t.Tech) == TechState.Open && points >= t.Points && probes[(int)t.Kind] >= t.Probes).MinBy(t => t.Points) is { } next)
+                { points -= next.Points; probes[(int)next.Kind] -= next.Probes; w.Learn(next.Tech); known.Add($"{next.Name} {now / 3600:F1} h"); }
+            }
             mined += f.Mines * 0.5 * (4 + speed) / 4;
             while (ready < cities.Count && cities[ready].Built)
             {
@@ -126,6 +140,6 @@ static class RegionBalance
             planned = 0;
             until = now + (best is Buy.Speed or Buy.Power ? 5 : best == Buy.Second ? 2 * seconds : seconds);
         }
-        return $"Region {seed}, {cities.Count} Städte, {seconds} s je Handgriff{(plans ? ", mit Bauplänen" : "")}{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}";
+        return $"Region {seed}, {cities.Count} Städte, {seconds} s je Handgriff{(plans ? ", mit Bauplänen" : "")}{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}\n  Forschung: {string.Join(", ", known)}. Am Ende {labs} Labore, im Schnitt {labShare / Math.Max(1, labSeconds):P0} des Stroms, {points:F0} Punkte übrig";
     }
 }

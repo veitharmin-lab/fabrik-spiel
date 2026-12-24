@@ -51,7 +51,7 @@ public sealed class Mill(int x, int y, Dir dir) : Entity(EntityKind.Mill, x, y, 
         Working = Input > 0 && Output < MillRules.Capacity && Power > 0;
         if (Working)
         {
-            Progress += World.MillStep(this);
+            Progress += w.MillStep(this);
             if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Input--; Output++; Turns ^= 1; w.CoalMilled++; Meter.Mark(w.Tick); }
         }
         if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Dust, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
@@ -68,16 +68,17 @@ public sealed partial class World
     public long CoalMilled { get; internal set; }
 
     /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
-    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_plants);
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_labs).Concat(_plants);
 
-    public static int MillStep(Mill m) => 3 * m.Power;
+    public int MillStep(Mill m) => 3 * m.Power * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
+    /// <summary>Ohne Forschung.</summary>
     public const double MillMaxRate = 3.0 * TicksPerSecond / MillRules.TicksPer3;
-    public double RateOf(Mill m) => Math.Min(MillMaxRate, m.Meter.PerSecond(Tick) ?? (m.Working ? MillMaxRate : 0));
+    public double RateOf(Mill m) => Math.Min(MillRate, m.Meter.PerSecond(Tick) ?? (m.Working ? MillRate : 0));
 
     /// <summary>Einmal gesehen bleibt gesehen, auch wenn man ein Kraftwerk wieder abreißt.</summary>
     public bool SecondStageSeen { get; internal set; }
 
-    public BuildState StateOf(EntityKind k) => k is not (EntityKind.Mill or EntityKind.Plant2) ? BuildState.Free
+    public BuildState StateOf(EntityKind k) => k == EntityKind.Lab ? LabsFree ? BuildState.Free : ContractsKnown ? BuildState.Locked : BuildState.Hidden : k is not (EntityKind.Mill or EntityKind.Plant2) ? BuildState.Free
         : !SecondStageSeen ? BuildState.Hidden
         : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free;
 
@@ -87,7 +88,7 @@ public sealed partial class World
     public int MaxKwOf(EntityKind k) => PlantSpec.Of(k).BaseKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
     public int MaxKwOf(Plant p) => MaxKwOf(p.Kind);
     /// <summary>So viele Stück je Sekunde verbrennt es bei voller Leistung.</summary>
-    public double MaxRateOf(EntityKind k, ItemType fuel) => (double)MaxKwOf(k) * TicksPerSecond / PlantSpec.Of(k).EnergyOf(fuel);
+    public double MaxRateOf(EntityKind k, ItemType fuel) => (double)MaxKwOf(k) * TicksPerSecond / EnergyOf(k, fuel);
 
     // ---- Bauleiste ----
 

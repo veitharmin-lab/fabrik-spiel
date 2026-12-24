@@ -103,7 +103,7 @@ public sealed partial class World
     Dictionary<(int, int), Order> LayerOf(EntityKind k) => k == EntityKind.Cable ? _cableOrderAt : _orderAt;
     /// <summary>Hierhin sind die Bots geschickt. Ohne Posten folgen sie der Figur.</summary>
     public (double x, double y)? Post { get; private set; }
-    public double HelperReach => HelperLevel == 0 ? 0 : CrewRules.Helpers[HelperLevel - 1].Reach;
+    public double HelperReach => HelperLevel == 0 ? 0 : CrewRules.Helpers[HelperLevel - 1].Reach + (Knows(Tech.LongArms) ? ResearchRules.HelperReach : 0);
 
     public bool InSight(double x, double y) => Worker.Distance(x, y, Player.X, Player.Y, 0) <= CrewRules.Sight;
 
@@ -122,9 +122,15 @@ public sealed partial class World
         if (NextHelper is not { } next || !CanAfford(next.Cost)) return false;
         Money -= next.Cost;
         HelperLevel++;
-        while (_helpers.Count < next.Count) // sie sind einfach da, bei der Figur
-            _helpers.Add(new Helper { X = Player.X, Y = Player.Y, PrevX = Player.X, PrevY = Player.Y });
+        HireHelpers();
         return true;
+    }
+
+    void HireHelpers()
+    {
+        int count = CrewRules.Helpers[HelperLevel - 1].Count + (Knows(Tech.BigSwarm) ? ResearchRules.MoreHelpers : 0);
+        while (_helpers.Count < count) // sie sind einfach da, bei der Figur
+            _helpers.Add(new Helper { X = Player.X, Y = Player.Y, PrevX = Player.X, PrevY = Player.Y });
     }
 
     /// <summary>Bots zu einer Stelle im Sichtbereich schicken. Neben der Figur heißt: wieder folgen.</summary>
@@ -381,10 +387,10 @@ public sealed partial class World
             if (h.Job != null) h.Job.Claim = h;
         }
 
-        double speed = stage.Speed / TicksPerSecond;
+        double speed = stage.Speed / TicksPerSecond * (Knows(Tech.FastRotors) ? ResearchRules.HelperSpeedPercent : 100) / 100;
         if (h.Job is { } todo)
         {
-            if (todo.DistanceTo(h.X, h.Y) > stage.Reach) FlyTo(h, todo.X + todo.Size / 2.0, todo.Y + todo.Size / 2.0, speed);
+            if (todo.DistanceTo(h.X, h.Y) > HelperReach) FlyTo(h, todo.X + todo.Size / 2.0, todo.Y + todo.Size / 2.0, speed);
             else Carry(todo);
             return;
         }
