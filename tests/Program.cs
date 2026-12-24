@@ -97,7 +97,7 @@ if (part is not ("logic" or "balance" or "region" or "research"))
     double ms = sw.Elapsed.TotalMilliseconds / 500;
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
-if (part is not ("perf" or "balance" or "region" or "research")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); MillTests.Run(Check); ReplayTests.Run(Check); CityTests.Run(Check); HistoryTests.Run(Check); ContractTests.Run(Check); BlueprintTests.Run(Check); }
+if (part is not ("perf" or "balance" or "region" or "research")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); MillTests.Run(Check); ReplayTests.Run(Check); CityTests.Run(Check); HistoryTests.Run(Check); ContractTests.Run(Check); BlueprintTests.Run(Check); SurplusTests.Run(Check); }
 if (part is "all" or "research") ResearchTests.Run(Check);
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
 return failed == 0 ? 0 : 1;

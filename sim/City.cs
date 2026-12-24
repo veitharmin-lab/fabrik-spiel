@@ -86,6 +86,16 @@ public sealed partial class City : Entity
     /// <summary>Fortschritt zum nächsten Level, 0 bis 1. Fertig gebaut 1.</summary>
     public double LevelProgress => Built ? 1 : (double)((long)(MaxLevel - 1) * Steps % MaxSteps) / MaxSteps;
 
+    /// <summary>Bis zu diesem Level ist der Bonus schon gezahlt.</summary>
+    int _paidLevel;
+    /// <summary>Für jedes neue Level einmal so viel, wie sie am Tag in einer halben Minute für ihren Strom zahlt.</summary>
+    internal long TakeLevelBonus()
+    {
+        if (Level <= _paidLevel) return 0;
+        _paidLevel = Level;
+        return World.IncomeAt(KwOf(Steps, 100), Plan.DollarsPerMwh) / 2;
+    }
+
     /// <summary>Aufgerundet, damit aus der Leistung wieder genau die Schritte werden.</summary>
     int KwOf(int steps, int percent) => (int)(((long)Plan.GoalKw * steps * percent + MaxSteps * 100L - 1) / (MaxSteps * 100L));
     static int AreaOf(CityLot l) => l.W * l.H;
@@ -180,6 +190,7 @@ public sealed partial class City : Entity
         int built = 0;
         foreach (int lot in _sequence) { if (built + AreaOf(lot) > steps) { if (built > 0) break; continue; } floors[lot]++; built += AreaOf(lot); }
         Load(floors, []);
+        _paidLevel = Level; // Geld gibt es nur fürs Wachsen
     }
 
     void Load(int[] floors, int[][] sites)
@@ -270,13 +281,14 @@ public sealed partial class City : Entity
 
     internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
         (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue, CoalGot,
-        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra, c.Steady, c.BonusShift] : null) : null);
+        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra, c.Steady, c.BonusShift] : null) : null, _paidLevel);
 
     internal void Load(SaveGame.CityData d)
     {
         Load(d.Floors, d.Sites);
         (Coal, _burnt, Revenue, CoalGot) = (d.Coal, d.Burnt, d.Revenue, d.CoalGot);
         Meter.Load(d.Rate);
+        _paidLevel = d.PaidLevel ?? Level;
         if (d.Deal is not { } deal) return;
         (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil);
         if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5], Steady = v.Length > 6 ? (int)v[6] : 0, BonusShift = v.Length > 7 ? v[7] : 0 };
@@ -292,6 +304,7 @@ public sealed partial class City : Entity
             var floors = new int[LotCount];
             for (int i = 0; i < LotCount; i++) floors[Lot(i)] = d.CityFloors[i];
             Load(floors, (d.CitySites ?? []).Select(s => new[] { Lot(s[0]), Growth(s[1]) }).ToArray());
+            _paidLevel = Level;
             return;
         }
         SetSteps(d.CitySteps); // noch früher wuchs immer nur ein Haus

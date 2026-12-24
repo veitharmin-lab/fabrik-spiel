@@ -250,7 +250,7 @@ public sealed partial class World
     /// <summary>So viel fördert die Mine wirklich. Staut es sich davor, ist es weniger als möglich.</summary>
     public double RateOf(Miner m) => Math.Min(MinerRate(m.CoalCells), m.Meter.PerSecond(Tick) ?? (m.Working ? MinerRate(m.CoalCells) : 0));
     /// <summary>So viel verbrennt das Kraftwerk für den Strom, den es gerade liefert.</summary>
-    public double RateOf(Plant p) => (double)p.LoadKw * TicksPerSecond / EnergyOf(p.Kind, p.Fuel);
+    public double RateOf(Plant p) => (double)(p.LoadKw + p.SurplusKw) * TicksPerSecond / EnergyOf(p.Kind, p.Fuel);
     public double RateOf(Belt b) => Math.Min(BeltMaxRate, b.Meter.PerSecond(Tick) ?? 0);
 
     /// <summary>Kohlefelder unter einer Mine an dieser Stelle.</summary>

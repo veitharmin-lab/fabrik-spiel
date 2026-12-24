@@ -158,7 +158,8 @@ static class ResearchTests
                             apart = $"Stadt {i + 1} in Tick {t}: {pair[0].Cities[i].SuppliedKw}/{pair[1].Cities[i].SuppliedKw} kW, Reserve {pair[0].Cities[i].ReserveKw}/{pair[1].Cities[i].ReserveKw}";
                 }
                 string name = $"{(deal ? "mit" : "ohne")} Vertrag, {(tight ? "knapper" : "reichlich")} Strom";
-                check($"Labore am Rest nehmen den Städten nichts ({name})", apart == null && pair[0].Money == pair[1].Money, apart ?? $"{pair[1].Labs.Count} Labore, {worked / (20 * 60 * 6) / 1000} MW im Schnitt");
+                check($"Labore am Rest nehmen den Städten nichts ({name})", apart == null && pair[0].Cities.Zip(pair[1].Cities).All(c => c.First.Revenue == c.Second.Revenue) && pair[0].LevelBonus == pair[1].LevelBonus, apart ?? $"{pair[1].Labs.Count} Labore, {worked / (20 * 60 * 6) / 1000} MW im Schnitt");
+                check($"Ins Netz geht nur, was die Labore übrig lassen ({name})", pair[1].SurplusIncome < pair[0].SurplusIncome, $"{pair[0].SurplusIncome} $ ohne, {pair[1].SurplusIncome} $ mit Laboren");
                 check($"Strombilanz mit Laboren geht auf ({name})", broken == null, broken ?? "");
                 check($"Labore arbeiten dabei auch ({name})", worked > 0 && pair[1].Points > 0, $"{pair[1].Points} Punkte");
             }

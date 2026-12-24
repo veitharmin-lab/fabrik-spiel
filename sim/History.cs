@@ -58,6 +58,8 @@ public sealed class History
         new("geld.stand", Measure.Last, w => w.Money),
         new("geld.verdient", Measure.Count, w => w.Earned),
         new("geld.vertraege", Measure.Count, w => w.ContractIncome), // steckt auch in geld.verdient
+        new("geld.netz", Measure.Count, w => w.SurplusIncome),       // beides auch
+        new("geld.level", Measure.Count, w => w.LevelBonus),
         new("geld.strafen", Measure.Count, w => w.Fines),
         new("geld.gebaeude", Measure.Count, w => w.SpentOnBuildings),
         new("geld.upgrades", Measure.Count, w => w.SpentOnUpgrades),

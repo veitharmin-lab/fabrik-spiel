@@ -60,9 +60,9 @@ static class CityTests
             Check("Die zweite Stadt geht auch allein", w.Cities[1].FullyLit && w.City.SuppliedKw == 0 && w.Plants[0].LoadKw == w.Cities[1].DemandKw);
             w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100, 720));
             foreach (var c in w.Cities) { PlantAt(w, c); c.SetSteps(10); }
-            Run(w, 20); long money = w.Money, both = w.IncomePerMinute;
+            Run(w, 20); long money = w.Money, rest = w.SurplusIncome;
             for (int i = 0; i < 1200; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; foreach (var c in w.Cities) c.SetSteps(10); w.Step(); }
-            Check("Jede Stadt zahlt ihren eigenen Preis", w.Money - money is >= 179 and <= 181 && w.IncomePerMinute is >= 179 and <= 181, $"{w.Money - money} $ in einer Minute, Anzeige {w.IncomePerMinute}");
+            Check("Jede Stadt zahlt ihren eigenen Preis", w.Money - money - (w.SurplusIncome - rest) is >= 179 and <= 181 && Math.Abs(w.IncomePerMinute - (w.Money - money)) <= 1, $"{w.Money - money} $, davon übriger Strom {w.SurplusIncome - rest}, in einer Minute, Anzeige {w.IncomePerMinute}");
         }
         foreach (var biome in Biomes.All)
             foreach (var difficulty in Enum.GetValues<Difficulty>())
