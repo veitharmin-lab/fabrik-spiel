@@ -48,7 +48,7 @@ public sealed partial class Board
     /// <summary>Leistung aller Satelliten zusammen.</summary>
     public int SkyMw => (int)Math.Min(int.MaxValue / 4, (long)Satellites * SatelliteMw * Spec.Scale * (100 + PowerBonus[(int)StationGroup.Tech]) / 100);
     public const int SatelliteMw = 2_500, LaunchSeconds = 45, SatellitesPerPort = 12;
-    public long LaunchCost => Scaled(450_000);
+    public long LaunchCost => Scaled(300_000);
     public bool CanLaunch => LaunchDone == 0 && Satellites < SatellitesPerPort * _stations.Count(s => s.Kind == StationKind.SpacePort);
 
     // ---- Netz aufbauen ----
@@ -141,7 +141,7 @@ public sealed partial class Board
 
     void SetLimits()
     {
-        int storm = Weather.SolarStorm(Now);
+        int storm = SolarStorm(Now);
         foreach (var l in _lines)
         {
             if (l.Edge < 0) continue;
@@ -208,8 +208,8 @@ public sealed partial class Board
             case StationKind.Kite:
                 int off = Math.Abs(y * 1000 - Weather.Jet(tick));
                 return Weather.Storm(x, y, tick) ? 0 : (int)((long)peak * Math.Clamp(7000 - off, 0, 4000) / 4000 * calm / 100);
-            case StationKind.Lightning: return Weather.Storm(x, y, tick) && Rng.Mix((ulong)tick * 7919 + (ulong)s.Cell) % 4 == 0 ? peak : 0;
-            case StationKind.Aurora: return (int)((long)peak * (180 + Weather.SolarStorm(tick) * 4) / 1000);
+            case StationKind.Lightning: return Weather.Storm(x, y, tick) ? (int)((long)peak * (400 + (long)(Rng.Mix((ulong)tick * 7919 + (ulong)s.Cell) % 601)) / 1000) : 0;
+            case StationKind.Aurora: return (int)((long)peak * (180 + SolarStorm(tick) * 4) / 1000);
             default: return 0;
         }
     }
@@ -307,7 +307,8 @@ public sealed partial class Board
         if (ExportWish > 0) { Array.Clear(_want); _want[0] = ExportWish; _net.Run(_spare, _want, Sent); _net.Run(_spareFuel, _want, Sent); }
         _phase = PhaseStore;
         Array.Clear(_want);
-        foreach (var s in _stations) if (s.Spec.IsStore && s.Load == 0) _want[s.Node] = StoreWish(s);
+        bool igniting = _stations.Any(s => s.Kind == StationKind.Fusion && !s.Lit && s.Heat >= 0); // dann wird nicht geladen
+        if (!igniting) foreach (var s in _stations) if (s.Spec.IsStore && s.Load == 0) _want[s.Node] = StoreWish(s);
         _net.Run(_spare, _want, Sent);
         foreach (var s in _stations) if (s.Spec.IsStore && s.Node >= 0 && s.Stock * 2 >= StoreRoom(s)) _want[s.Node] = 0; // mit Kohle nur bis zur Hälfte
         _net.Run(_spareFuel, _want, Sent);
@@ -316,6 +317,12 @@ public sealed partial class Board
         foreach (var s in _stations)
             if (s.Kind == StationKind.Fusion && !s.Lit && s.Heat >= 0) _want[s.Node] = IgnitionMw(s);
         _net.Run(_spare, _want, Sent); _net.Run(_spareFuel, _want, Sent);
+        if (igniting)
+        {
+            Array.Clear(_give);
+            foreach (var s in _stations) if (s.Spec.IsStore) _give[s.Node] = s.Can - s.Load;
+            _net.Run(_give, _want, Sent);
+        }
         Array.Clear(_want);
         foreach (var s in _stations) if (s.Kind == StationKind.Institute) _want[s.Node] = PeakMw(s);
         _net.Run(_spare, _want, Sent); _net.Run(_spareFuel, _want, Sent);
@@ -331,7 +338,7 @@ public sealed partial class Board
         foreach (var p in _places)
         {
             if (p.Own) continue;
-            p.CleanMean += Math.Clamp(p.CleanPercent * 100 - p.CleanMean, -40, 40);
+            if (p.SuppliedMw > 0) p.Clean += (int)(((long)p.CleanMw * 1_000_000 / p.SuppliedMw - p.Clean) / 400);
             p.Earned += _paid[p.Index] / 3600; _paid[p.Index] %= 3600;
         }
         return cents;
@@ -438,11 +445,16 @@ public sealed partial class Board
             need[_component[p.Index]] += (long)p.YourDayMw * MeanLoad(p.Type) / 100;
         }
         _net.Run(_give, _want);
+        // Was in jedem Netz am schlimmsten Abend übrig bliebe. Fehlt trotzdem etwas, liegt es an einer vollen Leitung
+        var left = new long[_give.Length];
+        for (int i = 0; i < _realNodes; i++) left[_component[i]] += _give[i];
+        foreach (var s in _stations) if (s.Edge >= 0) left[_component[s.Node]] += Math.Min(_net.Cap[s.Edge] - _net.Flow[s.Edge], s.Kind == StationKind.Receiver ? _give[_skyNode] : int.MaxValue);
         foreach (var p in _places)
         {
+            bool jam = _want[p.Index] > 0 && left[_component[p.Index]] >= _want[p.Index];
             p.Firm = _want[p.Index] * 100L <= wish[p.Index];
-            p.Limit = p.Own || p.Built ? PlaceLimit.Done : !p.Connected ? PlaceLimit.NoLine : !p.FullyLit ? PlaceLimit.NoPower
-                : !p.Firm ? PlaceLimit.Evening
+            p.Limit = p.Own || p.Built ? PlaceLimit.Done : !p.Connected ? PlaceLimit.NoLine : !p.FullyLit ? jam ? PlaceLimit.FullLine : PlaceLimit.NoPower
+                : !p.Firm ? jam ? PlaceLimit.FullLine : PlaceLimit.Evening
                 : average[_component[p.Index]] * 93 < need[_component[p.Index]] * 100 ? PlaceLimit.Average
                 : p.CleanMean < p.Type.CleanPercent * 100 ? PlaceLimit.Dirty
                 : LinesTo(p) < p.Type.Lines ? PlaceLimit.SecondLine : PlaceLimit.None;
@@ -464,7 +476,7 @@ public sealed partial class Board
         {
             StationKind.Coal => CoalNear(s.Cell) == null ? 0 : peak,
             StationKind.Gas => s.Edge >= 0 ? peak : 0,
-            StationKind.Oil => _stations.Any(o => o.Kind == StationKind.OilRig) ? peak : 0,
+            StationKind.Oil => (int)(peak * OilPermille(OilStock / 400) / 1000),
             StationKind.Wind => (int)((long)peak * s.Site / 1000 * NeighbourPercent(s.Kind, s.Cell) / 100 * 15 / 100),
             StationKind.Solar or StationKind.Tide or StationKind.Lightning => 0,
             StationKind.Updraft => (int)((long)peak * s.Site / 1000 * 60 / 100),
@@ -477,10 +489,28 @@ public sealed partial class Board
         };
     }
 
+    /// <summary>So weit reicht das Öl für alle Ölkraftwerke zusammen, mit einem Zuschuss aus den Tanks.</summary>
+    long OilPermille(long extraMw)
+    {
+        long need = 0, have = extraMw;
+        foreach (var s in _stations) if (s.Kind == StationKind.Oil) need += PeakMw(s); else if (s.Kind == StationKind.OilRig) have += RigMw(s);
+        return need == 0 ? 0 : Math.Min(1000, have * 1000 / need);
+    }
+    /// <summary>So weit reichen die Bohrungen am selben Rohr.</summary>
+    long GasPermille(Station gas)
+    {
+        if (!_pipeOf.TryGetValue(gas.Cell, out int g) || g >= _pipes.Count) return 0;
+        long need = 0;
+        foreach (var s in _stations) if (s.Kind == StationKind.Gas && SharesPipe(s, g)) need += PeakMw(s);
+        return need == 0 ? 0 : Math.Min(1000, _pipes[g].Sum(w => (long)WellMw(_stations[w])) * 1000 / need);
+    }
+
     /// <summary>So viel bringt es im Schnitt über viele Tage.</summary>
     public int MeanMw(Station s) => s.Kind switch
     {
-        StationKind.Coal or StationKind.Gas or StationKind.Oil or StationKind.Geo or StationKind.Waste or StationKind.Fusion => FirmMw(s),
+        StationKind.Oil => (int)(PeakMw(s) * OilPermille(0) / 1000),
+        StationKind.Gas => (int)(PeakMw(s) * GasPermille(s) / 1000),
+        StationKind.Coal or StationKind.Geo or StationKind.Waste or StationKind.Fusion => FirmMw(s),
         StationKind.Algae => s.Can,
         StationKind.Hydro => Inflow(s),
         _ => s.Spec.IsStore || !s.Spec.MakesPower ? 0 : (int)((long)PeakMw(s) * MeanPercent(s.Kind, s.Cell) / 100),
@@ -499,7 +529,7 @@ public sealed partial class Board
             if (p.Built) { Learned.Add(p.Site.Climate); Changes++; }
             if (p.Level <= p.PaidLevel) continue;
             p.PaidLevel = p.Level;
-            bonus += (long)p.DayMw * p.Site.Price / 60 / 2; // wie bei den Städten: eine halbe Minute Einnahmen
+            bonus += (long)p.DayMw * p.Site.Price / 60 * 2; // zwei Minuten Einnahmen
             News.Enqueue((p, p.Level));
         }
         return bonus;
