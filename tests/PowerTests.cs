@@ -158,7 +158,7 @@ static partial class PowerTests
             Check("Neue Mine zeigt gleich ihren möglichen Wert", w.MinerRate(4) == 0.5 && Math.Abs(w.PlantMaxRate - 3 * w.MinerRate(4)) < 0.001 && w.BeltMaxRate == 3.75);
             w.City.SetSteps(3);
             for (int i = 0; i < 20 * 40; i++) { w.City.SetSteps(3); w.Step(); }
-            Check("Anzeige stimmt mit der Förderung überein", Math.Abs(w.RateOf(m) - w.MinerRate(m.CoalCells)) < 0.02 && Math.Abs(w.RateOf(b) - w.RateOf(m)) < 0.02, $"{w.RateOf(m):0.00} {w.RateOf(b):0.00}");
+            Check("Anzeige stimmt mit der Förderung überein", Math.Abs(w.RateOf(m) - w.MinerRate(m.Cells)) < 0.02 && Math.Abs(w.RateOf(b) - w.RateOf(m)) < 0.02, $"{w.RateOf(m):0.00} {w.RateOf(b):0.00}");
             long burned = w.CoalBurned; int kw = p.LoadKw; double rate = w.RateOf(p);
             for (int i = 0; i < 20 * 100; i++) { w.City.SetSteps(3); w.Step(); }
             Check("Anzeige stimmt mit dem Verbrauch überein", Math.Abs((w.CoalBurned - burned) / 100.0 - rate) < 0.02, $"{(w.CoalBurned - burned) / 100.0:0.00} {rate:0.00}");
@@ -183,7 +183,7 @@ static partial class PowerTests
             Check("Nach dem Laden stimmt die Bandanzeige sofort", copy.RateOf(copy.Belts[0]) == w.RateOf(w.Belts[0]) && w.RateOf(w.Belts[0]) > 0.4, $"{copy.RateOf(copy.Belts[0]):0.00}");
             for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.MinerSpeed);
             int t = 0;
-            while (t < 600 && Math.Abs(w.RateOf(w.Belts[0]) - w.MinerRate(w.Miners[0].CoalCells)) > 0.06) { w.Step(); t++; }
+            while (t < 600 && Math.Abs(w.RateOf(w.Belts[0]) - w.MinerRate(w.Miners[0].Cells)) > 0.06) { w.Step(); t++; }
             Check("Nach vier Upgrades stimmt sie schnell", t <= 100, $"{t / 20.0} s");
         }
         {   // Zufällige Netze: Ungleich verteilt ist die Last nur, wenn ein Kabel voll ist

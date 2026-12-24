@@ -41,10 +41,10 @@ public sealed partial class World
         var l = c.Layout;
         for (int y = l.Y; y < l.Y + l.Height; y++)
             for (int x = l.X; x < l.X + l.Width; x++)
-                if (l.Occupies(x, y)) { _grid[y * Width + x] = c; _coal[y * Width + x] = false; }
+                if (l.Occupies(x, y)) { _grid[y * Width + x] = c; _coal[y * Width + x] = false; _ore[y * Width + x] = ItemType.None; }
     }
 
-    public Terrain TerrainAt(int x, int y) => !InBounds(x, y) ? Terrain.Rock : _land?[y * Width + x] ?? (HasCoal(x, y) ? Terrain.Coal : Terrain.Meadow);
+    public Terrain TerrainAt(int x, int y) => !InBounds(x, y) ? Terrain.Rock : _land?[y * Width + x] ?? OreAt(x, y) switch { ItemType.Coal => Terrain.Coal, ItemType.IronOre => Terrain.Iron, ItemType.CopperOre => Terrain.Copper, ItemType.Lithium => Terrain.Lithium, _ => Terrain.Meadow };
 
     /// <summary>Lässt der Boden das hier zu? Was sonst dort steht, zählt nicht.</summary>
     public bool GroundFits(EntityKind k, int x, int y)
@@ -75,7 +75,7 @@ public sealed partial class World
         foreach (char c in text)
         {
             if (c is >= '0' and <= '9') { n = n * 10 + c - '0'; continue; }
-            if (c < 'a' || c > 'a' + (int)Terrain.Coal) throw new InvalidDataException($"Gelände „{c}“ ist unbekannt");
+            if (c < 'a' || c > 'a' + (int)Terrain.Lithium) throw new InvalidDataException($"Gelände „{c}“ ist unbekannt");
             Array.Fill(land, (Terrain)(c - 'a'), at, Math.Max(n, 1));
             at += Math.Max(n, 1); n = 0;
         }
@@ -83,7 +83,7 @@ public sealed partial class World
     }
 
     internal SaveGame.LandData? SaveLand() => _land == null ? null
-        : new(BiomeId, Pack(_land), StartX, StartY, _sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version, Difficulty);
+        : new(BiomeId, Pack(_land), StartX, StartY, _sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version, Difficulty, OreRules.Version);
 
     internal static World FromLand(int width, int height, int seed, SaveGame.LandData d, List<City>? cities)
     {

@@ -33,20 +33,23 @@ public sealed partial class World
     /// <summary>So viel gibt es für den Abriss zurück: den vollen Preis des zuletzt gekauften.</summary>
     public long RefundOf(EntityKind k) => k switch
     {
-        EntityKind.Miner or EntityKind.Mill or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => PriceOf(k, Owned(k) - 1),
-        _ => CostOf(k),
+        EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.City => CostOf(k),
+        _ => PriceOf(k, Owned(k) - 1),
     };
     /// <summary>Gebaut oder geplant.</summary>
-    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, _ => _plants.Count(p => p.Kind == k) });
-    internal static long PriceOf(EntityKind k, int n) => k switch
+    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), _ => _works.Count(m => m.Kind == k) });
+    /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
+    internal static long PriceOf(EntityKind k, int n) => WorksSpec.Of(k) is { } s ? Scaled(s.Price, s.Growth, n, s.Calm) : k switch
     {
+        EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery => 0,
         EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, n, Prices.MineCalm),
         EntityKind.Mill => Scaled(Prices.Mill, Prices.MillGrowth, n, Prices.MillCalm),
         EntityKind.Plant2 => Scaled(Prices.Plant2, Prices.Plant2Growth, n, Prices.Plant2Calm),
         EntityKind.Lab => Scaled(Prices.Lab, Prices.LabGrowth, n, Prices.LabCalm),
         _ => Scaled(Prices.Plant, Prices.PlantGrowth, n, Prices.PlantCalm),
     };
-    public static int CoalIn(Entity e) => e switch { Belt b => b.Count, Miner m => m.Output, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, _ => 0 };
+    public static int CoalIn(Entity e) => e switch { Belt b => CoalOn(b), Miner m => m.Ore == ItemType.Coal ? m.Output : 0, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, Works m => m.StockOf(ItemType.Coal), _ => 0 };
+    static int CoalOn(Belt b) { int n = 0; foreach (var i in b.Items) if (i.Type is ItemType.Coal or ItemType.Dust) n++; return n; }
 
     public const int TicksPerSecond = 20;
     public const int MaxUpgradeLevel = 8;
@@ -61,6 +64,8 @@ public sealed partial class World
     /// <summary>Die erste und kleinste.</summary>
     public City City => _cities[0];
     public long Tick { get; private set; }
+    /// <summary>Für Prüfungen.</summary>
+    internal void JumpTo(long tick) { Tick = tick; WindPercent = -1; _gridDirty = true; }
     /// <summary>Ein Tag dauert 20 Minuten, davon rund 6 Minuten Nacht. Das Spiel beginnt kurz nach Sonnenaufgang.</summary>
     public const int DayTicks = 20 * 60 * TicksPerSecond;
     const int FirstMorning = DayTicks / 20;
@@ -96,15 +101,17 @@ public sealed partial class World
         Width = width; Height = height; Seed = seed;
         (StartX, StartY) = map?.Start ?? (width / 2 - 1, height / 2 - 1);
         _coal = new bool[width * height];
+        _ore = new ItemType[width * height];
         _grid = new Entity?[width * height];
         _cableGrid = new Cable?[width * height];
         if (map != null)
         {
             _land = map.Cells; BiomeId = map.Biome.Id; _sites = map.Cities.ToArray();
-            for (int i = 0; i < _coal.Length; i++) _coal[i] = _land[i] == Terrain.Coal;
+            for (int i = 0; i < _coal.Length; i++) { _coal[i] = _land[i] == Terrain.Coal; if (!_coal[i]) _ore[i] = OreRules.ItemIn(_land[i]); }
             _cities.AddRange(cities ?? NewCities(map));
             NameCities(_cities);
             foreach (var c in _cities) Settle(c);
+            if (cities == null) PlaceOres();
             Player.X = Player.PrevX = StartX + 1.5;
             Player.Y = Player.PrevY = StartY + 1.5;
             ApplyResearch();
@@ -139,7 +146,7 @@ public sealed partial class World
     }
 
     /// <summary>Kohle für Prüfungen.</summary>
-    internal void PutCoal(int x, int y, int size) { for (int i = 0; i < size * size; i++) _coal[(y + i / size) * Width + x + i % size] = true; }
+    internal void PutCoal(int x, int y, int size) { for (int i = 0; i < size * size; i++) { int at = (y + i / size) * Width + x + i % size; _coal[at] = true; if (_land != null) _land[at] = Terrain.Coal; } }
 
     // ---- Abfragen ----
 
@@ -154,11 +161,15 @@ public sealed partial class World
     public static int SizeOf(EntityKind k) => k switch
     {
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole => 1,
-        EntityKind.Miner or EntityKind.Mill => 2,
+        EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine => 2,
         EntityKind.Plant2 => 4,
         EntityKind.City => City.Cells, // nur die alte quadratische, sonst gilt der Grundriss
-        _ => 3,
+        _ => WorksSpec.Of(k)?.Size ?? 3,
     };
+    /// <summary>Hat es eine Vorderseite, oder sieht es von allen Seiten gleich aus?</summary>
+    public static bool Turns(EntityKind k) => k is not (EntityKind.Cable or EntityKind.Pole or EntityKind.Lab or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.City);
+    /// <summary>Gibt es vorn etwas über eine Rutsche aus?</summary>
+    public static bool HasChute(EntityKind k) => k is EntityKind.Miner or EntityKind.Mill || WorksSpec.Of(k) is { HasChute: true };
 
     public static (int x, int y) OutputCell(int x, int y, int size, Dir dir) => dir switch
     {
@@ -235,10 +246,11 @@ public sealed partial class World
     {
         if (PlantReserve == 0) return;
         long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable) + _poles.Count * CostOf(EntityKind.Pole);
-        foreach (var o in _orders) if (o.Type == OrderType.Build && !o.Unpaid && o.Kind is not (EntityKind.Miner or EntityKind.Mill or EntityKind.Lab)) worth += CostOf(o.Kind);
+        foreach (var o in _orders) if (o.Type == OrderType.Build && !o.Unpaid && o.Kind is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.Plant or EntityKind.Plant2) worth += CostOf(o.Kind);
         for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += PriceOf(EntityKind.Miner, i);
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         for (int i = 0; i < Owned(EntityKind.Lab); i++) worth += PriceOf(EntityKind.Lab, i);
+        foreach (var s in WorksSpec.All) for (int i = 0; i < Owned(s.Kind); i++) worth += PriceOf(s.Kind, i);
         Money += Math.Max(0, PlantReserve - worth);
     }
 
@@ -246,11 +258,11 @@ public sealed partial class World
 
     public double MinerRate(int coalCells) => (double)coalCells * MinerSpeedPercent * TicksPerSecond / Miner.ProgressNeeded;
     /// <summary>Fortschritt je Tick.</summary>
-    public int MinerStep(Miner m) => m.CoalCells * MinerSpeedPercent * m.Power / 100;
+    public int MinerStep(Miner m) => m.Cells * MinerSpeedPercent * m.Power / 100;
     public double PlantMaxRate => MaxRateOf(EntityKind.Plant, ItemType.Coal);
     public double BeltMaxRate => (double)BeltSpeed * TicksPerSecond / Belt.Spacing;
     /// <summary>So viel fördert die Mine wirklich. Staut es sich davor, ist es weniger als möglich.</summary>
-    public double RateOf(Miner m) => Math.Min(MinerRate(m.CoalCells), m.Meter.PerSecond(Tick) ?? (m.Working ? MinerRate(m.CoalCells) : 0));
+    public double RateOf(Miner m) => Math.Min(MinerRate(m.Cells), m.Meter.PerSecond(Tick) ?? (m.Working ? MinerRate(m.Cells) : 0));
     /// <summary>So viel verbrennt das Kraftwerk für den Strom, den es gerade liefert.</summary>
     public double RateOf(Plant p) => (double)(p.LoadKw + p.SurplusKw) * TicksPerSecond / EnergyOf(p.Kind, p.Fuel);
     public double RateOf(Belt b) => Math.Min(BeltMaxRate, b.Meter.PerSecond(Tick) ?? 0);
@@ -275,13 +287,13 @@ public sealed partial class World
         return true;
     }
 
-    public bool CanPlace(EntityKind k, int x, int y) => Fits(k, x, y) && Money >= CostOf(k);
+    public bool CanPlace(EntityKind k, int x, int y) => Fits(k, x, y) && Money >= CostOf(k) && (!NeedsPiece(k) || PiecesOf(k) > 0);
 
     /// <summary>Ist der Platz geeignet? Das Geld spielt hier keine Rolle.</summary>
     public bool Fits(EntityKind k, int x, int y)
     {
         if (k == EntityKind.City || StateOf(k) != BuildState.Free) return false;
-        int size = SizeOf(k), coal = 0;
+        int size = SizeOf(k);
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
             {
@@ -293,9 +305,8 @@ public sealed partial class World
                     _ => At(cx, cy) == null && CableAt(cx, cy) == null,
                 };
                 if (!free) return false;
-                if (HasCoal(cx, cy)) coal++;
             }
-        return k != EntityKind.Miner || coal > 0;
+        return k != EntityKind.Miner || OreUnder(x, y).Cells > 0;
     }
 
     public bool TryPlace(EntityKind k, int x, int y, Dir dir)
@@ -303,6 +314,7 @@ public sealed partial class World
         if (k == EntityKind.Belt && At(x, y) is Belt old) { SetBeltDir(old, dir); return true; }
         if (!CanPlace(k, x, y)) return false;
         Money -= CostOf(k);
+        if (NeedsPiece(k)) TakePiece(k);
         Add(Create(k, x, y, dir));
         return true;
     }
@@ -317,8 +329,10 @@ public sealed partial class World
             case EntityKind.Cable: return new Cable(x, y);
             case EntityKind.Pole: return new Pole(x, y);
             case EntityKind.Lab: return new Lab(x, y);
-            case EntityKind.Miner:
-                return new Miner(x, y, dir, CoalUnder(x, y));
+            case EntityKind.Miner: { var (ore, cells) = OreUnder(x, y); return new Miner(x, y, dir, cells, ore); }
+            case EntityKind.Turbine or EntityKind.Turbine2: return new Turbine(x, y, k);
+            case EntityKind.Battery: return new Battery(x, y);
+            case var _ when WorksSpec.Of(k) != null: return new Works(k, x, y, dir);
             default: throw new ArgumentException($"{k} kann man nicht bauen");
         }
     }
@@ -334,6 +348,9 @@ public sealed partial class World
             case Plant p: _plants.Add(p); NoteStage(); break;
             case Pole p: _poles.Add(p); break;
             case Lab l: _labs.Add(l); break;
+            case Works m: _works.Add(m); break;
+            case Turbine t: _turbines.Add(t); break;
+            case Battery b: _batteries.Add(b); break;
         }
         Occupy(e, e);
         _dirty = true;
@@ -367,6 +384,12 @@ public sealed partial class World
             case Plant p: _plants.Remove(p); break;
             case Pole p: _poles.Remove(p); break;
             case Lab l: _labs.Remove(l); break;
+            case Works m: // was schon auf dem Hof liegt, behält man
+                _works.Remove(m);
+                for (int i = 0; i < m.Yard.Length; i++) if (m.Spec.Recipes[i].Builds is { } big) GivePieces(big, m.Yard[i]);
+                break;
+            case Turbine t: _turbines.Remove(t); GivePieces(t.Kind, 1); break;
+            case Battery b: _batteries.Remove(b); GivePieces(b.Kind, 1); break;
         }
         if (e is not Cable) Occupy(e, null);
         Money += CostOf(e.Kind);
@@ -401,6 +424,7 @@ public sealed partial class World
         StepResearch();
         foreach (var m in _miners) m.Step(this);
         foreach (var m in _mills) m.Step(this);
+        foreach (var m in _works) m.Step(this);
         StepCrew();
         if (Tick % TicksPerSecond != 0) return;
         if (!BlueprintsFree) NoteBlueprints();
@@ -418,7 +442,7 @@ public sealed partial class World
             b.Target = At(b.X + b.Dir.Dx(), b.Y + b.Dir.Dy());
             b.Visited = false;
         }
-        foreach (var m in _miners.Concat<Entity>(_mills))
+        foreach (var m in _miners.Concat<Entity>(_mills).Concat(_works.Where(m => m.Spec.HasChute)))
         {
             var (ox, oy) = OutputCell(m.X, m.Y, m.Size, m.Dir);
             m.Target = At(ox, oy);

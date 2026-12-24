@@ -68,7 +68,7 @@ public sealed partial class World
     public long CoalMilled { get; internal set; }
 
     /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
-    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_labs).Concat(AllSources);
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_labs).Concat(AllSources);
 
     public int MillStep(Mill m) => 3 * m.Power * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
     /// <summary>Ohne Forschung.</summary>
@@ -78,9 +78,23 @@ public sealed partial class World
     /// <summary>Einmal gesehen bleibt gesehen, auch wenn man ein Kraftwerk wieder abreißt.</summary>
     public bool SecondStageSeen { get; internal set; }
 
-    public BuildState StateOf(EntityKind k) => k == EntityKind.Lab ? LabsFree ? BuildState.Free : ContractsKnown ? BuildState.Locked : BuildState.Hidden : k is not (EntityKind.Mill or EntityKind.Plant2) ? BuildState.Free
-        : !SecondStageSeen ? BuildState.Hidden
-        : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free;
+    public BuildState StateOf(EntityKind k) => k switch
+    {
+        EntityKind.Lab => LabsFree ? BuildState.Free : ContractsKnown ? BuildState.Locked : BuildState.Hidden,
+        EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
+        EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 =>
+            BuiltOf(EntityKind.Turbine) >= PartRules.TurbinesToUnlock ? BuildState.Free : BuiltOf(EntityKind.Turbine) > 0 ? BuildState.Locked : BuildState.Hidden,
+        _ => NeededFor(k) is not { } tech || Knows(tech) ? BuildState.Free : StateOf(tech) == TechState.Open && ResearchTree.Of(tech).Ready ? BuildState.Locked : BuildState.Hidden,
+    };
+
+    /// <summary>Diese Forschung schaltet das Gebäude frei.</summary>
+    public static Tech? NeededFor(EntityKind k) => k switch
+    {
+        EntityKind.Furnace or EntityKind.Hall or EntityKind.Turbine => Tech.Wind,
+        EntityKind.CellWorks or EntityKind.BatteryWorks or EntityKind.Battery => Tech.Batteries,
+        EntityKind.ElectricFurnace => Tech.ElectricFurnace,
+        _ => null,
+    };
 
     void NoteStage() => SecondStageSeen |= _plants.Count >= MillRules.PlantsToReveal;
 

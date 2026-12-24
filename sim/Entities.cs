@@ -154,12 +154,14 @@ public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, 
     }
 }
 
-/// <summary>Holt Kohle aus dem Boden und gibt sie auf das Band vor der Rutsche.</summary>
-public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityKind.Miner, x, y, dir)
+/// <summary>Holt Kohle oder Erz aus dem Boden und gibt es auf das Band vor der Rutsche.</summary>
+public sealed class Miner(int x, int y, Dir dir, int cells, ItemType ore = ItemType.Coal) : Entity(EntityKind.Miner, x, y, dir)
 {
     public const int OutputCapacity = 4;
     public const int ProgressNeeded = 16000; // 4 Kohlefelder bei 100 % = 40 Ticks
-    public readonly int CoalCells = coalCells;
+    /// <summary>Was sie fördert, und auf wie vielen ihrer vier Felder es liegt.</summary>
+    public readonly ItemType Ore = ore;
+    public readonly int Cells = cells;
     public int Progress { get; internal set; }
     public int Output { get; internal set; }
     public bool Working { get; private set; }
@@ -177,8 +179,8 @@ public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityK
         if (Working)
         {
             Progress += w.MinerStep(this);
-            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; w.CoalMined++; Meter.Mark(w.Tick); }
+            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; if (Ore == ItemType.Coal) w.CoalMined++; else w.Made[(int)Ore]++; Meter.Mark(w.Tick); }
         }
-        if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Coal, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
+        if (Output > 0 && Target != null && Target.TryInsert(w, Ore, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
     }
 }

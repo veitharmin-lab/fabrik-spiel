@@ -80,7 +80,7 @@ public static class ResearchTree
         new(Tech.Gas, Branch.Dirty, "erdgas", "Erdgas", "Kraftwerke, die schnell hochfahren.", false),
 
         new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Kohlekraftwerke schon ab 105 m Abstand."),
-        new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht.", false),
+        new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle."),
         new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", false),
         new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", false),
     ]);

@@ -295,6 +295,7 @@ public sealed partial class World
             foreach (var e in _net[queue.Dequeue()])
                 if (!reach[e.To] && e.Back.Cap > 0) { reach[e.To] = true; queue.Enqueue(e.To); }
         for (int i = 0; i < _sources.Count; i++) _sources[i].ReachesCity = reach[n + i];
+        FindIslands(n, factory);
         for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = _plants.Exists(_cities[i].IsNear); }
         FindLines();
         Contract(cap);
@@ -369,6 +370,32 @@ public sealed partial class World
                     else if (e.To < n + _sources.Count && _sources[e.To - n] is { IsHub: true, Line: null } hub) { hub.Line = line; queue.Enqueue(e.To); }
             }
         }
+    }
+
+    int[] _islandOf = []; // für alle Quellen, danach alle Städte: Was dieselbe Nummer hat, ist verbunden
+
+    void FindIslands(int cables, int factory)
+    {
+        var seen = new int[factory]; var queue = new Queue<int>(); int islands = 0;
+        for (int i = cables; i < factory; i++)
+        {
+            if (seen[i] > 0) continue;
+            seen[i] = ++islands; queue.Enqueue(i);
+            while (queue.Count > 0)
+                foreach (var e in _net[queue.Dequeue()])
+                    if (e.To < factory && seen[e.To] == 0) { seen[e.To] = islands; queue.Enqueue(e.To); }
+        }
+        _islandOf = seen[cables..];
+    }
+
+    /// <summary>Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, sollen seine Städte nicht weiterwachsen.</summary>
+    void WatchWind()
+    {
+        foreach (var c in _cities) c.Windy = false;
+        if (_turbines.Count + _batteries.Count == 0) return;
+        var left = new long[_islandOf.Length + 1];
+        for (int i = 0; i < _sources.Count; i++) left[_islandOf[i]] += _sources[i].ReserveKw;
+        for (int i = 0; i < _cities.Count; i++) _cities[i].Windy = left[_islandOf[_sources.Count + i]] < 0;
     }
 
     /// <summary>Verlust je Feld in Millionsteln. Dickere Kabel verlieren etwas weniger.</summary>
@@ -538,6 +565,7 @@ public sealed partial class World
         int free = 0;
         foreach (var p in _sources) if (p.ReachesCity) free += p.ReserveKw;
         SpareKw = free = Math.Max(0, free);
+        WatchWind();
         bool rest = false;
         for (int i = 0; i < k; i++)
         {

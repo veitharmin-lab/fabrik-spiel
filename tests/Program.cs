@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region" oder "research".
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research" oder "wind".
 // Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten", "netz" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
@@ -27,6 +27,12 @@ Plant Sink(World w, int x, int y) { w.TryPlace(EntityKind.Plant, x, y, Dir.East)
 if (part == "netz")
 {
     GridTests.Run(args.Length > 1 ? int.Parse(args[1]) : 2000, Check, args.Length > 2 ? args[2] : null);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "wind")
+{
+    WindTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 12);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
@@ -111,6 +117,7 @@ if (part is not ("logic" or "balance" or "region" or "research"))
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
 if (part is not ("perf" or "balance" or "region" or "research")) { CrewTests.Run(Check); PowerTests.Run(Check); PoleTests.Run(Check); MillTests.Run(Check); ReplayTests.Run(Check); CityTests.Run(Check); HistoryTests.Run(Check); ContractTests.Run(Check); BlueprintTests.Run(Check); SurplusTests.Run(Check); }
+if (part == "all") WindTests.Run(Check);
 if (part is "all" or "research") { ResearchTests.Run(Check); LabMixTests.Run(Check); }
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
 return failed == 0 ? 0 : 1;

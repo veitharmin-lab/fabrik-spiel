@@ -40,7 +40,7 @@ public sealed class Blueprint
     public Blueprint Turned(Dir dir) => dir == Dir.East ? this : _turned[(int)dir] ??= Turn((int)dir);
 
     /// <summary>
-    /// Die Rutsche von Mine und Mühle sitzt nicht in der Mitte und nicht in jeder Richtung an derselben Ecke. Endet sie nach dem
+    /// Die Rutsche von Mine, Mühle und Fabriken sitzt nicht in der Mitte und nicht in jeder Richtung an derselben Ecke. Endet sie nach dem
     /// Drehen ein Feld neben ihrem Band, kommt dort ein Stück Band dazu, damit nichts abreißt.
     /// </summary>
     Blueprint Turn(int times)
@@ -53,12 +53,12 @@ public sealed class Blueprint
         Dir Around(Dir d) => (Dir)(((int)d + times) & 3);
 
         var before = Cells(Parts);
-        var turned = Parts.Select(p => { var (x, y) = Move(p.X, p.Y, p.Size); return new BlueprintPart(p.Kind, x, y, p.Kind is EntityKind.Cable or EntityKind.Pole or EntityKind.Lab ? Dir.East : Around(p.Dir)); }).ToList();
+        var turned = Parts.Select(p => { var (x, y) = Move(p.X, p.Y, p.Size); return new BlueprintPart(p.Kind, x, y, World.Turns(p.Kind) ? Around(p.Dir) : Dir.East); }).ToList();
         var after = Cells(turned);
         for (int i = 0; i < Parts.Length; i++)
         {
             var (old, now) = (Parts[i], turned[i]);
-            if (old.Kind is not (EntityKind.Miner or EntityKind.Mill)) continue;
+            if (!World.HasChute(old.Kind)) continue;
             var goal = World.OutputCell(old.X, old.Y, old.Size, old.Dir);
             if (!before.ContainsKey(goal)) continue;
             var wanted = Move(goal.x, goal.y, 1);
@@ -104,7 +104,7 @@ public sealed partial class World
                 if (At(x, y) is { Kind: not EntityKind.City } e) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
                 if (CableAt(x, y) != null) parts.Add(new(EntityKind.Cable, x, y, Dir.East));
                 foreach (var o in new[] { OrderOn(EntityKind.Belt, x, y), OrderOn(EntityKind.Cable, x, y) })
-                    if (o is { Type: OrderType.Build }) parts.Add(new(o.Kind, o.X, o.Y, o.Kind is EntityKind.Cable or EntityKind.Pole or EntityKind.Lab ? Dir.East : o.Dir));
+                    if (o is { Type: OrderType.Build }) parts.Add(new(o.Kind, o.X, o.Y, Turns(o.Kind) ? o.Dir : Dir.East));
             }
         if (parts.Count == 0) return null;
         var plan = new Blueprint(parts);
@@ -133,7 +133,7 @@ public sealed partial class World
     public PartFit FitOf(in BlueprintPart p, int left, int top)
     {
         int x = left + p.X, y = top + p.Y;
-        bool turns = p.Kind is not (EntityKind.Cable or EntityKind.Pole or EntityKind.Lab);
+        bool turns = Turns(p.Kind);
         Entity? e = p.Kind == EntityKind.Cable ? CableAt(x, y) : At(x, y);
         if (e != null && e.Kind == p.Kind && e.X == x && e.Y == y && (!turns || e.Dir == p.Dir) && OrderOn(p.Kind, x, y) == null) return PartFit.There;
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
@@ -166,8 +166,8 @@ public sealed partial class World
         return sum;
     }
 
-    /// <summary>Alles, was noch zu bauen ist, ist zu teuer.</summary>
-    public bool OutOfMoney => _orders.Count > 0 && _orders.TrueForAll(o => !Payable(o));
+    /// <summary>Alles, was noch zu bauen ist, ist zu teuer oder wartet auf ein fertiges Stück.</summary>
+    public bool OutOfMoney => _orders.Count > 0 && _orders.TrueForAll(o => !Payable(o)) && _orders.Exists(TooDear);
 
     /// <summary>Legt den Bauplan hin. Was nicht passt, bleibt weg, der Rest wird gebaut. Ergebnis: Zahl der neuen Teile.</summary>
     int PlaceBlueprint(int number, int left, int top, Dir dir)

@@ -65,6 +65,17 @@ public sealed class History
         new("geld.upgrades", Measure.Count, w => w.SpentOnUpgrades),
         new("geld.gehilfen", Measure.Count, w => w.SpentOnHelpers),
         new("forschung.punkte", Measure.Count, w => w.PointsMade),
+        new("strom.wind", Measure.Mean, w => w.WindKw),
+        new("strom.batterie", Measure.Mean, w => w.BatteryKw),
+        .. Power("laden", w => w.ChargeKw),
+        new("batterie.vorrat", Measure.Mean, w => w.Stored / (3600L * World.TicksPerSecond)), // kWh
+        new("wind.staerke", Measure.Mean, w => w.WindPercent),
+        new("eisen.abgebaut", Measure.Count, w => w.MadeOf(ItemType.IronOre)),
+        new("kupfer.abgebaut", Measure.Count, w => w.MadeOf(ItemType.CopperOre)),
+        new("lithium.abgebaut", Measure.Count, w => w.MadeOf(ItemType.Lithium)),
+        new("stahl.gemacht", Measure.Count, w => w.MadeOf(ItemType.Steel)),
+        new("kohle.stahl", Measure.Count, w => w.UsedOf(ItemType.Coal)),
+        new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>

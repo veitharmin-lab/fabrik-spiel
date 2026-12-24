@@ -60,7 +60,8 @@ public sealed class Contract
 /// <summary>Was eine Stadt gerade anbietet, als neuen Vertrag oder statt des laufenden.</summary>
 /// <param name="NeedKw">So viel müssten die Kraftwerke dafür zusätzlich liefern, mit Verlust im Kabel</param>
 /// <param name="Fits">Es käme ganz an, ohne dass irgendwo etwas fehlt</param>
-public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits)
+/// <param name="Calm">Auch in einer Flaute wären alle Verträge versorgt. Ohne das passt es nicht</param>
+public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits, bool Calm = true)
 {
     public long Bonus => Contract.BonusFor(Kw, Price);
     public long Fine => Contract.FineFor(Kw, Price);
@@ -117,29 +118,37 @@ public sealed partial class World
     int ExtraOf(City c) => MayOffer(c) && c.Connected ? c.OfferKw - (c.Contract?.Kw ?? 0) : 0;
 
     /// <summary>Rechnet jedes Angebot einmal durch das Netz. Danach muss das echte Netz neu gerechnet werden.</summary>
-    (int needKw, int[] arrived, int lossPermille)?[] TryOffers(int[] demand, int[] first, bool[] seen)
+    (int needKw, int[] arrived, int lossPermille, bool calm)?[] TryOffers(int[] demand, int[] first, bool[] seen)
     {
-        var tried = new (int, int[], int)?[_cities.Count];
+        var tried = new (int, int[], int, bool)?[_cities.Count];
         for (int i = 0; i < tried.Length; i++)
         {
             int extra = ExtraOf(_cities[i]);
             if (extra == 0) continue;
             int[] wanted = [.. demand], ahead = [.. first];
             wanted[i] += extra; ahead[i] += extra;
+            bool calm = true;
+            if (_turbines.Count > 0) // Auf Wind darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute Strafe
+            {
+                _calm = true;
+                var alone = Deliver(ahead, ahead, seen, out _);
+                _calm = false;
+                for (int k = 0; k < alone.Length; k++) calm &= alone[k] >= ahead[k];
+            }
             var arrived = Deliver(wanted, ahead, seen, out _);
-            tried[i] = (PlantsKw, arrived, (int)Math.Min(500, 1000L * _lastLoss[i] / Math.Max(1, arrived[i])));
+            tried[i] = (PlantsKw, arrived, (int)Math.Min(500, 1000L * _lastLoss[i] / Math.Max(1, arrived[i])), calm);
         }
         return tried;
     }
 
-    void SetOffers((int needKw, int[] arrived, int lossPermille)?[] tried, int[] demand, int[] supplied, int plantsKw)
+    void SetOffers((int needKw, int[] arrived, int lossPermille, bool calm)?[] tried, int[] demand, int[] supplied, int plantsKw)
     {
         for (int i = 0; i < tried.Length; i++)
         {
             var c = _cities[i];
             if (!MayOffer(c)) { c.Offer = null; continue; }
             int extra = c.OfferKw - (c.Contract?.Kw ?? 0);
-            bool fits = false;
+            bool fits = false, calm = true;
             int need = extra;
             if (tried[i] is { } t)
             {
@@ -148,8 +157,9 @@ public sealed partial class World
                 if (fits) need = t.needKw - plantsKw;
                 else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
                     need = extra + (int)((long)extra * t.lossPermille / 1000);
+                calm = t.calm;
             }
-            c.Offer = new(c.OfferKw, c.OfferPrice, need, fits);
+            c.Offer = new(c.OfferKw, c.OfferPrice, need, fits && calm, calm);
         }
     }
 

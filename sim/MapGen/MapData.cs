@@ -1,6 +1,6 @@
 namespace Fabrik.Sim;
 
-public enum Terrain : byte { Meadow, Forest, Water, Rock, Road, Bridge, Coal }
+public enum Terrain : byte { Meadow, Forest, Water, Rock, Road, Bridge, Coal, Iron, Copper, Lithium } // Reihenfolge steht in Spielständen, Neues nur anhängen
 
 public enum CoalSize : byte { Start, Medium, Large }
 
@@ -66,7 +66,7 @@ public sealed class MapData(int width, int height, int seed, Biome biome)
     // Was das Gelände erlaubt. Nur hier ändern, Generator und Prüfung richten sich danach.
     public static bool Walkable(Terrain t) => t is not (Terrain.Water or Terrain.Rock);
     /// <summary>Gebäude. Wald zählt als gesperrt, Fällen kann später dazukommen.</summary>
-    public static bool Buildable(Terrain t) => t is Terrain.Meadow or Terrain.Coal or Terrain.Road;
+    public static bool Buildable(Terrain t) => t is Terrain.Meadow or Terrain.Coal or Terrain.Road or Terrain.Iron or Terrain.Copper or Terrain.Lithium;
     /// <summary>Kabel und Bänder dürfen zusätzlich über Brücken.</summary>
     public static bool Connectable(Terrain t) => Buildable(t) || t == Terrain.Bridge;
 

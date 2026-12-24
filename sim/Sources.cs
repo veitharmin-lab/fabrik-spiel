@@ -32,7 +32,7 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
 
     /// <summary>So viel ist auch in einer Flaute sicher. Danach richtet sich, ob ein Vertrag passt.</summary>
     internal virtual int CalmKw => AvailableKw;
-    /// <summary>So viel zählt auf Dauer noch als frei, damit Städte wachsen. Beim Wind negativ, solange er mehr bringt als im Schnitt.</summary>
+    /// <summary>So viel zählt auf Dauer noch als frei, damit Städte wachsen. Negativ, solange Wind mehr bringt als im Schnitt oder eine Batterie aushilft.</summary>
     internal virtual int ReserveKw => 0;
     /// <summary>Darf mit dem Rest Labore versorgen.</summary>
     internal bool FeedsLabs;
@@ -99,7 +99,7 @@ public static class WindRules
         }
         long g = tick / Gust; int part = (int)(tick % Gust);
         int Between(int what, int min, int max) => (Pick(seed, g, what, min, max) * (Gust - part) + Pick(seed, g + 1, what, min, max) * part) / Gust;
-        int breeze = (Between(2, 12, 92) + Between(3, 12, 100)) / 2, calm = Between(4, 0, CalmMost);
+        int breeze = (Between(2, 11, 90) + Between(3, 11, 99)) / 2, calm = Between(4, 0, CalmMost);
         return calm + (breeze - calm) * Math.Min(away, Change) / Change;
     }
 

@@ -28,7 +28,7 @@ public static class CityRules
 }
 
 /// <summary>Warum eine Stadt gerade nicht wächst.</summary>
-public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done }
+public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done, NoWind }
 
 /// <summary>
 /// Stadt auf ihrem Grundriss. Sie wächst Stockwerk für Stockwerk, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist.
@@ -60,6 +60,8 @@ public sealed partial class City : Entity
     public int SuppliedKw { get; internal set; }
     /// <summary>So viel mehr könnte ankommen, höchstens so viel, wie ihr etwas nützt.</summary>
     public int ReserveKw { get; internal set; }
+    /// <summary>Ihr Netz braucht schon mehr, als Wind auf Dauer und Kohle zusammen hergeben. Dann wächst sie nicht weiter, sonst säße sie nach der nächsten Flaute im Dunkeln.</summary>
+    internal bool Windy;
     /// <summary>Alles, was sie je gezahlt hat, in kW mal Tick mal Preis.</summary>
     internal long Revenue;
     public long Earned => Revenue / World.RevenuePerDollar;
@@ -96,6 +98,7 @@ public sealed partial class City : Entity
         return World.IncomeAt(KwOf(Steps, 100), Plan.DollarsPerMwh) / 2;
     }
 
+    internal int KwAt(int steps) => KwOf(steps, LoadPercent);
     /// <summary>Aufgerundet, damit aus der Leistung wieder genau die Schritte werden.</summary>
     int KwOf(int steps, int percent) => (int)(((long)Plan.GoalKw * steps * percent + MaxSteps * 100L - 1) / (MaxSteps * 100L));
     static int AreaOf(CityLot l) => l.W * l.H;
@@ -132,7 +135,7 @@ public sealed partial class City : Entity
     }
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !FullyLit ? CityLimit.NoPower
-        : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
+        : Windy ? CityLimit.NoWind : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
 
     /// <summary>So viele Häuser wachsen gerade.</summary>
     public int ActiveSites => Limit == CityLimit.None ? _sites.Count : 0;

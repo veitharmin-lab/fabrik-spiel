@@ -126,6 +126,9 @@ public sealed partial class World
         return true;
     }
 
+    /// <summary>Für Prüfungen.</summary>
+    internal void HireForTest(int level) { HelperLevel = level; HireHelpers(); }
+
     void HireHelpers()
     {
         int count = CrewRules.Helpers[HelperLevel - 1].Count + (Knows(Tech.BigSwarm) ? ResearchRules.MoreHelpers : 0);
@@ -184,6 +187,11 @@ public sealed partial class World
     {
         if (!CanPlan(k, x, y)) return false;
         if (k == EntityKind.Cable && CableAt(x, y) != null) return true;
+        if (NeedsPiece(k) && (PiecesOf(k) == 0 || !InReach(x, y, SizeOf(k))))
+        {   // Nichts wird vorher zurückgelegt: Wer zuerst dran ist, bekommt das nächste fertige Stück. Bots bauen es auch allein, deshalb eine eigene Baustelle
+            AddOrder(new Order(OrderType.Build, k, x, y, Dir.East) { Site = ++_placed, Unpaid = true });
+            return true;
+        }
         if (OrderOn(k, x, y) == null && InReach(x, y, SizeOf(k)))
         {
             TryPlace(k, x, y, dir);
@@ -270,8 +278,9 @@ public sealed partial class World
 
     void Refund(EntityKind k) { _planned[(int)k]--; Money += CostOf(k); }
 
-    /// <summary>Reicht das Geld dafür? Einzeln Geplantes ist schon bezahlt.</summary>
-    bool Payable(Order o) => !o.Unpaid || Money >= CostOf(o.Kind);
+    /// <summary>Reicht das Geld dafür, und gibt es ein fertiges Stück, wenn es eins braucht? Einzeln Geplantes ist schon bezahlt.</summary>
+    bool Payable(Order o) => !TooDear(o) && (!NeedsPiece(o.Kind) || PiecesOf(o.Kind) > 0);
+    bool TooDear(Order o) => o.Unpaid && Money < CostOf(o.Kind);
 
     void Carry(Order o)
     {

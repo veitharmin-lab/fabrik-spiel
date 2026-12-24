@@ -51,6 +51,7 @@ public partial class Hud
         _ when c.Connected && !c.FullyLit => $"es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}",
         CityLimit.NoCable => "noch kein Kabel",
         CityLimit.NoReserve => "zu wenig Reserve",
+        CityLimit.NoWind => "zu wenig Wind im Schnitt",
         CityLimit.NoCoal => "keine Kohle",
         CityLimit.Soot => "Kohlekraftwerk zu nah",
         _ => null,
@@ -80,7 +81,7 @@ public partial class Hud
         return e switch
         {
             Belt b => Two(Units.Rate(sim.RateOf(b), sim.BeltMaxRate)),
-            Miner m => Two($"{Units.Rate(sim.RateOf(m), sim.MinerRate(m.CoalCells))} Kohle", OwnPower(m, m.Power)),
+            Miner m => Two($"{Units.Rate(sim.RateOf(m), sim.MinerRate(m.Cells))} Kohle", OwnPower(m, m.Power)),
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
@@ -161,9 +162,9 @@ public partial class Hud
                 break;
             case Miner m:
                 Head(icon, name, about != "" ? about : m.Working ? "fördert" : "wartet, das Band ist voll", about != ""); Line();
-                Bar(sim.RateOf(m), sim.MinerRate(m.CoalCells));
-                Pair("fördert Kohle", Units.Rate(sim.RateOf(m), sim.MinerRate(m.CoalCells)));
-                Pair("Kohle unter der Mine", $"{m.CoalCells * 25} %");
+                Bar(sim.RateOf(m), sim.MinerRate(m.Cells));
+                Pair("fördert Kohle", Units.Rate(sim.RateOf(m), sim.MinerRate(m.Cells)));
+                Pair("Kohle unter der Mine", $"{m.Cells * 25} %");
                 OwnUse(m, m.Power);
                 Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
                 break;
@@ -223,6 +224,7 @@ public partial class Hud
                 _ when c.Connected && !c.FullyLit => $"Es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}.",
                 CityLimit.NoCable => "Es kommt noch kein Kabel an.",
                 CityLimit.NoReserve => $"Es fehlen {Units.Power(c.NeededReserveKw - c.ReserveKw)} Reserve.",
+                CityLimit.NoWind => "Über Flauten hinweg reicht der Wind nicht für mehr.",
                 CityLimit.NoCoal => "Es fehlt Kohle, sie kommt per Band.",
                 CityLimit.Soot => $"Ein Kohlekraftwerk steht näher als {Units.Length(c.SmokeRadius)}.",
                 _ => null,

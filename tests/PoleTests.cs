@@ -97,7 +97,7 @@ static class PoleTests
             w.Plants[0].Coal = 6; Steps(w, 20 * 240);
             int dark = 0, changes = 0, last = w.City.SuppliedKw;
             for (int t = 0; t < 20 * 120; t++) { w.Step(); if (w.City.SuppliedKw == 0) dark++; if (w.City.SuppliedKw != last) changes++; last = w.City.SuppliedKw; }
-            Check("Eine einzige Mine hält die Stadt ruhig hell", dark == 0 && changes <= 4, $"{dark} Ticks dunkel, {changes} Wechsel, Stadt {last} von {w.City.DemandKw}, Dampf {w.Plants[0].Steam}, {w.Miners[0].CoalCells} Felder");
+            Check("Eine einzige Mine hält die Stadt ruhig hell", dark == 0 && changes <= 4, $"{dark} Ticks dunkel, {changes} Wechsel, Stadt {last} von {w.City.DemandKw}, Dampf {w.Plants[0].Steam}, {w.Miners[0].Cells} Felder");
         }
         {   // Zufällige Fabriken: nichts geht verloren, nichts kommt dazu, niemand bekommt zu viel
             var rng = new Random(3); int wrong = 0, served = 0;

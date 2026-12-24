@@ -28,6 +28,9 @@ public sealed class Battery(int x, int y) : Source(EntityKind.Battery, x, y, Dir
     /// <summary>Nur mit gutem Vorrat hilft sie einem Vertrag über die Flaute.</summary>
     internal override int CalmKw => Stored >= BatteryRules.Capacity / 2 ? AvailableKw : 0;
 
+    /// <summary>Was sie gibt, muss erst wieder hinein.</summary>
+    internal override int ReserveKw => -LoadKw;
+
     internal override void Decide() => Selling = false;
     internal override void Spend(int kw) => Stored = Math.Max(0, Stored - kw);
     internal void Charge() => Stored = Math.Min(BatteryRules.Capacity, Stored + (long)ChargeKw * BatteryRules.EfficiencyPercent / 100);
@@ -79,9 +82,19 @@ public sealed partial class World
             want += _net[ChargeNode][i].Back.Cap = b.Room && b.LoadKw == 0 ? BatteryRules.Kw : 0;
         }
         if (want == 0) return;
-        foreach (var p in _sources) p.OfferKw = p is Turbine ? p.AvailableKw : p.LoadKw;
+        long left = 0;
+        foreach (var p in _sources) left += (p.OfferKw = p is Turbine ? p.AvailableKw : p.LoadKw) - p.LoadKw;
+        if (left == 0) return;
         long before = _lines.Sum(l => (long)l.LossKw);
-        int came = Distribute(want, ChargeNode, [.. _sinks, LabNode], seen, out _);
+        int came = 0; int[] closed = [.. _sinks, LabNode];
+        if (left < want) // reicht es nicht für alle, bekommt jede gleich viel
+        {
+            foreach (var e in _net[ChargeNode]) e.Back.Cap = (int)((e.Back.Cap * left + want - 1) / want);
+            came = Distribute((int)left, ChargeNode, closed, seen, out _);
+            for (int i = 0; i < _batteries.Count; i++) if (_net[ChargeNode][i].Back is { Cap: > 0 } e) e.Cap = BatteryRules.Kw;
+        }
+        int rest = (int)Math.Min(want, left) - came; // kommt eine nicht an ihren Anteil, nehmen ihn die anderen
+        if (rest > 0) came += Distribute(rest, ChargeNode, closed, seen, out _);
         if (came == 0) return;
         CountLoss(new int[_cities.Count]);
         int loss = Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
