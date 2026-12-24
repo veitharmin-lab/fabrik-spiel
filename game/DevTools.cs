@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team.
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung und --playtest=wind.
 /// </summary>
 public partial class DevTools : Node
 {
@@ -89,6 +89,7 @@ public partial class DevTools : Node
             if (a is "--playtest" or "--playtest=fabrik") play = factory = true;
             if (a is "--playtest" or "--playtest=team") play = team = true;
             if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
@@ -766,11 +767,14 @@ public partial class DevTools : Node
         Check("Mit der dritten Stadt kommen die drei anderen Richtungen", FindLabel("Messtechnik") != null && FindLabel("Sprengtrupp") != null && FindLabel("Rauchfilter") != null);
         w.Points = 99_999; w.GiveProbes(Probe.Green, 99); w.Learn(Tech.SmokeFilters); await Frames(2);
         await Click(FindExactLabel("Windrad") - new Vector2(0, 58)); await Frames(3);
-        Check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", FindLabel("Strom ganz ohne Kohle, solange der Wind weht.") != null && FindExact("Erforschen").Disabled);
+        Check("Das Windrad lässt sich erforschen", !FindExact("Erforschen").Disabled);
         var known = ResearchTree.All.Where(t => t.Step < 3 && !w.Knows(t.Tech)).ToArray();
         foreach (var t in known) w.Learn(t.Tech);
         w.Points = 99_999; await Frames(3);
         Check("Alle Stufen passen ins Feld, auch die letzten", ResearchWindow.AllFit && FindLabel("Eigenes Depot") != null && FindLabel("Dampf") != null);
+        w.GiveProbes(Probe.Blue, 999);
+        await Click(FindExactLabel("Atomkraft") - new Vector2(0, 58)); await Frames(3);
+        Check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", FindLabel("Sehr viel Strom aus sehr wenig Brennstoff.") != null && FindExact("Erforschen").Disabled);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Fenster, die Werte des Labors sind wieder da", FindLabel("Messtechnik") == null && FindLabel("Strom für alle Labore") != null);
         await Press(Key.T); await Frames(2); await Press(Key.V); await Press(Key.B); await Frames(3);

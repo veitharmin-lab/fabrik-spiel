@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Fabrik.Sim;
@@ -100,4 +101,105 @@ public partial class DevTools
         Sim.City.SetSteps(30);
         for (int i = 0; i < 4000; i++) { if (i < 3000) Sim.Plants[^1].Coal = Math.Max(Sim.Plants[^1].Coal, 10); Sim.Step(); }
     }
+
+    // ---- Durchspielen mit Maus und Tastatur ----
+
+    /// <summary>Von „noch nicht erforscht“ bis zur laufenden Windradfabrik, dann auf alles zeigen und klicken.</summary>
+    async Task PlaytestWind()
+    {
+        var old = Sim;
+        World Fresh() => new(old.Width, old.Height, 1, null, [City.Square(old.City.X, old.City.Y, CityPlans.Roll(1, 1)[0])]) { Money = 1_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
+        var w = Fresh();
+        Main.Sim = w; Main.Saving = false;
+        Clear(0, 0, w.City.X - 2, w.Height - 1);
+        async Task Group(string name) { if (FindLabel("Bauen") == null) { await Press(Key.B); await Frames(3); } await Click(FindExact(name).GetGlobalRect().GetCenter()); await Frames(3); }
+        await Frames(3); await Press(Key.B); await Frames(3);
+        Check("Vor der Forschung ist von Fabriken nichts zu sehen", FindLabel("Bauen") != null && TryButton("Fabriken") == null);
+        w.Learn(Tech.SmokeFilters); await Frames(3); await Group("Fabriken");
+        Check("Dann stehen sie gesperrt da, mit dem Grund", FindLabel("Schmelzofen") != null && FindLabel("Erst erforschen: Windrad") != null && FindLabel("Generatorwerk") == null);
+        await Group("Kraftwerke");
+        Check("Auch das Windrad, die Batterie noch nicht", FindLabel("Windrad") != null && FindLabel("Batterie") == null);
+        w.Learn(Tech.Wind);
+        foreach (var kind in new[] { EntityKind.Furnace, EntityKind.Hall })
+        {
+            await Group("Fabriken"); await Click(CardAt(Catalog.Of(kind).Name)); await Frames(3);
+            Check($"{Catalog.Of(kind).Name} liegt in der Hand", Main.KindOf(Main.Tool) == kind);
+            await Place(kind); await Press(Key.Q); await Frames(2);
+        }
+
+        await Group("Kraftwerke");
+        Check("Noch kein Windrad fertig, das steht dabei", FindLabel("keins fertig") != null);
+        await Click(CardAt("Windrad")); await Frames(2);
+        int tx = (int)w.Player.X + 2, ty = (int)w.Player.Y - 1;
+        Move(Screen(tx, ty)); await Frames(3);
+        Check("Vorschau mit kurzer Karte", Main.TipRect.Size is { X: > 0, Y: < 100 });
+        long money = w.Money;
+        await Click(Screen(tx, ty)); await Wait(1);
+        Check("Ohne fertiges Stück bleibt es geplant und wartet", w.Turbines.Count == 0 && w.Orders.Count == 1 && FindLabel("Noch zu bauen: 1, wartet auf Windräder") != null);
+        w.GivePieces(EntityKind.Turbine, 1); await Until(() => w.Turbines.Count == 1, 3); await Press(Key.Q); await Frames(3);
+        Check("Mit einem Stück steht es, Geld kostet es keins", w.Turbines.Count == 1 && w.PiecesOf(EntityKind.Turbine) == 0 && w.Money == money && w.Orders.Count == 0);
+        await Look(w.Turbines[0], "kein Kabel");
+        await Click(Screen(w.Turbines[0].X, w.Turbines[0].Y), MouseButton.Right); await Until(() => w.Turbines.Count == 0, 3); await Frames(2);
+        Check("Abreißen gibt das Stück zurück", w.Turbines.Count == 0 && w.PiecesOf(EntityKind.Turbine) == 1);
+        await Press(Key.Q);
+
+        Main.Sim = w = Fresh(); await Frames(3);
+        BuildWind("kette");
+        for (int i = 0; i < 12000 && w.WindPercent < 50; i++) w.Step(); // bei wenig Wind braucht die Fabrik alles selbst
+        for (int i = 0; i < 100; i++) w.Step();
+        await Frames(5);
+        Check($"Die Kette läuft: {w.MadeOf(ItemType.Steel)} kg Stahl, {w.WindKw} kW aus Wind, Stadt mit {w.City.SuppliedKw} kW", w.MadeOf(ItemType.Steel) > 100 && w.WindKw > 0 && w.City.SuppliedKw > 0);
+        int before = w.PiecesOf(EntityKind.Turbine);
+        for (int i = 0; i < 20 * 150; i++) w.Step();
+        Check("Aus der Montagehalle kommen Windräder", w.PiecesOf(EntityKind.Turbine) > before);
+        foreach (var e in w.Factories.Concat<Entity>(w.Turbines).Concat(w.Batteries).Concat(w.Miners).ToArray()) await Look(e);
+        Main.OpenOverview(Overview.Page.Power); await Frames(3);
+        Check("Übersicht zeigt, woher der Strom kommt", FindLabel("Alle Quellen könnten liefern") != null && FindLabel("Strom aus Wind") != null && FindLabel("Windstärke") != null);
+        Main.OpenOverview(Overview.Page.Resources); await Frames(3);
+        Check("Rohstoffe mit Erz und Stahl, ohne Lithium", FindLabel("Eisenerz abgebaut") != null && FindLabel("Stahl gemacht") != null && FindLabel("Lithium abgebaut") == null);
+        await Press(Key.Escape); await Frames(2);
+
+        Main.Sim = w = Fresh(); await Frames(3);
+        BuildWind("alle"); await Frames(5);
+        Check($"Jede Fabrik in vier Richtungen steht ({w.Factories.Count})", w.Factories.Count >= WorksSpec.All.Length * 4 - 1 && Atlas.Works.Count == WorksSpec.All.Length && Atlas.Hubs.Count == 3);
+        foreach (var e in w.Factories.Concat<Entity>(w.Turbines).Concat(w.Batteries).ToArray()) await Look(e);
+        foreach (string group in new[] { "Kraftwerke", "Fabriken" })
+        {
+            await Group(group);
+            var cards = Cards();
+            Check($"{group}: Alle Werte stehen auf ihren Karten ({cards.Count} Zeilen)", cards.Count > 4 && cards.All(c => c.card.Encloses(c.text)));
+        }
+        await Press(Key.Escape); await Frames(2);
+        Check($"Kurze Karte und Fenster stimmen bei {_looked} Gebäuden", _looked > 40);
+        Main.Sim = old; await Frames(2);
+    }
+
+    /// <summary>Alle Texte in den Karten des Katalogs mit ihrer Karte.</summary>
+    List<(Rect2 text, Rect2 card)> Cards()
+    {
+        var all = new List<(Rect2, Rect2)>();
+        foreach (var n in GetTree().Root.FindChildren("*", "GridContainer", true, false))
+            if (n is GridContainer { Columns: 2 } g && g.IsVisibleInTree() && g.GetParent() is Button card)
+                foreach (var c in g.GetChildren()) if (c is Label l) all.Add((l.GetGlobalRect(), card.GetGlobalRect()));
+        return all;
+    }
+
+    /// <summary>Zeigt auf ein Gebäude und klickt es an: kurze Karte, dann das Fenster mit allen Werten, das ganz im Bild liegt.</summary>
+    async Task Look(Entity e, string? problem = null)
+    {
+        string name = $"{Catalog.Of(e.Kind).Name} {e.X}, {e.Y}";
+        var way = WorldView.CellCenter(e.X + 1, e.Y + 1) - Main.View.PositionOf(Sim.Player);
+        Main.LookBy(way); await Frames(2);
+        var at = Screen(e.X + e.Size / 2, e.Y + e.Size / 2);
+        Sim.Player.Pocket = 0; Move(at); await Frames(2);
+        bool tip = Main.Pointed == e && Main.TipRect.Size is { X: > 0, Y: < 104 } && (problem == null || FindLabel(problem) != null);
+        await Click(at); await Frames(2);
+        var size = GetViewport().GetVisibleRect().Size;
+        var panel = GetTree().Root.FindChildren("*", "PanelContainer", true, false).OfType<DetailPanel>().First();
+        bool open = Main.Detail == e && panel.IsVisibleInTree() && new Rect2(Vector2.Zero, size).Encloses(panel.GetGlobalRect());
+        if (!tip || !open || problem != null) Check($"{name}: kurze Karte {Main.TipRect.Size}, Fenster {panel.GetGlobalRect()}", tip && open);
+        else _looked++;
+        await Press(Key.Escape); Main.LookBy(-way); await Frames(1);
+    }
+    int _looked;
 }

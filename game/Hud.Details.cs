@@ -191,11 +191,11 @@ public partial class Hud
                 break;
             case Works m:
                 bool big = !m.Spec.HasChute;
-                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut ein {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
+                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut {(m.Recipe.Builds == EntityKind.Battery ? "eine" : "ein")} {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
                 if (big)
                 {
                     Bar(m.Part, 1);
-                    Pair($"nächstes {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
+                    Pair($"{(m.Recipe.Builds == EntityKind.Battery ? "nächste" : "nächstes")} {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
                     for (int i = m.Spec.Recipes.Length - 1; i >= 0; i--) if (i == m.Spec.Recipes.Length - 1 || m.Yard[i] > 0) Pair(m.Spec.Recipes.Length > 1 ? $"{Catalog.Piece(m.Spec.Recipes[i].Builds!.Value, 2)} auf dem Hof" : "auf dem Hof", $"{m.Yard[i]}");
                     Pair("Platz auf dem Hof", $"{m.YardCount} von {WorksSpec.YardRoom}");
                 }

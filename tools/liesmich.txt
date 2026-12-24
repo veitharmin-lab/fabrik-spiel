@@ -49,7 +49,7 @@ braucht man dazu Proben. Die liefern die Städte von selbst, jede Art ihre eigen
 Drei weitere Richtungen zeigen sich mit der dritten Stadt.
 
 Windräder
-Erforschst du in der Richtung "Grün" die Windkraft, kommt im Baukatalog die Kategorie "Fabriken" dazu. Windräder kauft
+Nach dem Rauchfilter kannst du das Windrad erforschen, dann steht im Baukatalog die Kategorie "Fabriken". Windräder kauft
 man nicht, man baut sie: Eine Mine auf Eisen (rostrot) und eine auf Kohle füllen den Schmelzofen, der macht Stahl. Stahl
 und Kupfererz (grünlich) laufen hinten in die Montagehalle, vorn auf dem Hof stehen dann fertige Windräder. Jedes davon
 kannst du einmal aufstellen, wo du willst. Reißt du es ab, hast du es wieder.
@@ -60,7 +60,7 @@ Nach zehn gebauten Windrädern kommen Generatorwerk und Rotorwerk dazu. Liefern 
 große Windräder.
 
 Batterien und Elektro-Ofen
-Das sind die nächsten Stufen derselben Richtung. Aus Lithium (hell) und Kupfererz werden Zellen, aus Zellen und Stahl
+Das sind die nächsten beiden Stufen nach dem Windrad. Aus Lithium (hell) und Kupfererz werden Zellen, aus Zellen und Stahl
 Batterien. Sie laden sich, wenn mehr Wind weht, als gebraucht wird, und geben den Strom in der Flaute zurück. Wie voll
 eine ist, zeigt die Platte in ihrem Schlitz. Der Elektro-Ofen macht Stahl ohne Kohle, aber mit viel Strom.
 
