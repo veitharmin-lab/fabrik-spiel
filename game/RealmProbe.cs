@@ -35,5 +35,11 @@ public partial class RealmProbe : Node
             p.Ground.SavePng($"{a[2]}/{l}-{a[1]}-{seed}.png");
             if (a.Length > 3) p.Info.SavePng($"{a[2]}/{l}-{a[1]}-{seed}-info.png");
         }
+        var world = Board.New(seed, Layer.Planet, home, 800_000).Map;
+        var clock = Stopwatch.StartNew();
+        var globe = RealmGlobePaint.Paint(shape, world, seed);
+        GD.Print($"Kugel: {clock.ElapsedMilliseconds} ms");
+        var flat = globe.Ground; flat.Convert(Image.Format.Rgb8); flat.SavePng($"{a[2]}/Planet-{a[1]}-{seed}.png");
+        if (a.Length > 3) globe.Info.SavePng($"{a[2]}/Planet-{a[1]}-{seed}-info.png");
     }
 }
