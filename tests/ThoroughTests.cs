@@ -20,18 +20,22 @@ static class ThoroughTests
 
     /// <summary>Alles, was in jedem Augenblick stimmen muss. Gibt den ersten Fehler zurück.</summary>
     /// <param name="settled">false, wenn Figur oder Bots am Ende des Schritts noch gebaut haben. Der Strom wird dann erst im nächsten neu verteilt.</param>
-    public static string? Broken(World w, bool settled = true)
+    /// <param name="gift">Geld, das der Test verschenkt hat und das in keiner Einnahme steht.</param>
+    public static string? Broken(World w, bool settled = true, long gift = 0)
     {
         if (w.Money < 0) return $"Geld {w.Money}";
         long worth = 0;
         foreach (var k in new[] { EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2 })
         {
-            int n = w.Orders.Count(o => o.Type == OrderType.Build && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, _ => w.Plants.Count(p => p.Kind == k) };
+            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, _ => w.Plants.Count(p => p.Kind == k) };
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
         foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count) })
-            worth += w.CostOf(k) * (n + w.Orders.Count(o => o.Type == OrderType.Build && o.Kind == k));
-        if (worth != w.SpentOnBuildings) return $"Gebäude sind {worth} $ wert, ausgegeben wurden {w.SpentOnBuildings} $";
+            worth += w.CostOf(k) * (n + w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k));
+        if (worth != w.SpentOnBuildings + gift) return $"Gebäude sind {worth} $ wert, ausgegeben wurden {w.SpentOnBuildings + gift} $";
+        long sold = w.SurplusIncome + w.Cities.Sum(c => c.Earned) + w.ContractBonus + w.LevelBonus;
+        if (Math.Abs(w.Earned - sold) > w.Cities.Count + 2) return $"Eingenommen {w.Earned} $, einzeln gezählt {sold} $";
+        foreach (var c in w.Cities) if (c.Level < 1 || c.Level > c.MaxLevel || c.Built != (c.Level == c.MaxLevel)) return $"{c.Name}: Level {c.Level} von {c.MaxLevel}";
         if (settled && w.PlantsKw != w.FactoryKw + w.SuppliedKw + w.LossKw) return $"Kraftwerke liefern {w.PlantsKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Verlust {w.LossKw}";
         if (w.LossKw < 0) return $"Verlust {w.LossKw}";
         foreach (var p in w.Plants)
@@ -63,7 +67,7 @@ static class ThoroughTests
     static void Wild(int count, Action<string, bool, string> check)
     {
         var errors = new ConcurrentBag<string>();
-        long commands = 0, signed = 0, saves = 0, lit = 0;
+        long commands = 0, signed = 0, saves = 0, lit = 0, copied = 0;
         Parallel.For(1, count + 1, seed =>
         {
             string where = $"Karte {seed}";
@@ -71,7 +75,7 @@ static class ThoroughTests
             {
                 var site = new Site(seed, Biomes.All[seed % Biomes.All.Count], (Difficulty)(seed % 3));
                 var w = site.World;
-                w.Money = 5_000_000; w.SecondStageSeen = true;
+                w.Money = seed % 4 == 0 ? 20_000 : 5_000_000; w.SecondStageSeen = w.BlueprintsFree = true; // jede vierte Karte wird knapp mit Geld
                 w.CoalMined = MillRules.CoalToUnlock;
                 long gift = w.Money - 120, lost = MillRules.CoalToUnlock;
                 var r = new Random(seed);
@@ -89,16 +93,22 @@ static class ThoroughTests
                         w.Player.X = w.Player.PrevX = Math.Clamp(at.Item1 + 0.5, 1, w.Width - 1); w.Player.Y = w.Player.PrevY = Math.Clamp(at.Item2 + 0.5, 1, w.Height - 1);
                     }
                     if (r.Next(3) == 0) { ReplayTests.Act(w, r); Interlocked.Increment(ref commands); }
+                    if (r.Next(40) == 0) // Baupläne: merken, hinlegen, wegwerfen
+                    {
+                        int x = Math.Clamp((int)w.Player.X + r.Next(-14, 6), 0, w.Width - 1), y = Math.Clamp((int)w.Player.Y + r.Next(-14, 6), 0, w.Height - 1);
+                        int x1 = Math.Min(w.Width - 1, x + r.Next(12)), y1 = Math.Min(w.Height - 1, y + r.Next(12));
+                        if (r.Next(3) == 0) w.Do(CommandType.SaveBlueprint, y * w.Width + x, y1 * w.Width + x1);
+                        else if (r.Next(20) == 0) w.Do(CommandType.DeleteBlueprint, c: r.Next(w.Blueprints.Count + 1));
+                        else Interlocked.Add(ref copied, w.Do(CommandType.PlaceBlueprint, x, y, dir: (Dir)r.Next(4), c: r.Next(w.Blueprints.Count + 1)));
+                    }
                     if (r.Next(60) == 0 && w.Do(CommandType.SignContract, r.Next(w.Cities.Count)) == 1) Interlocked.Increment(ref signed);
                     if (r.Next(2500) == 0) w.Do(CommandType.CancelContract, r.Next(w.Cities.Count));
-                    var plants = w.Plants.ToArray();
+                    var plants = w.Plants.ToArray(); long steps = w.Cities.Sum(c => (long)c.Steps);
                     w.Step();
-                    bool settled = plants.SequenceEqual(w.Plants);
+                    bool settled = plants.SequenceEqual(w.Plants) && steps == w.Cities.Sum(c => (long)c.Steps); // ein neues Stockwerk rechnet erst der nächste Schritt ein
                     foreach (var back in w.TakeRefunds()) lost += back.CoalLost;
                     if (w.SuppliedKw > 0) Interlocked.Increment(ref lit);
-                    w.Money -= gift; // Startgeld des Tests gehört nicht in die Buchhaltung
-                    string? bad = w.Money < 0 && w.Money + gift >= 0 ? BrokenWith(w, gift, settled) : Broken(w, settled);
-                    w.Money += gift;
+                    string? bad = Broken(w, settled, gift);
                     if (bad == null && CoalFound(w) + lost != w.CoalMined) bad = $"Kohle: gefördert {w.CoalMined}, gefunden {CoalFound(w)}, verloren {lost}";
                     if (bad != null) { errors.Add($"{where}, Tick {w.Tick}: {bad}"); return; }
                     if (t % 1999 != 1998) continue;
@@ -114,26 +124,8 @@ static class ThoroughTests
             catch (Exception e) { errors.Add($"{where}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
         });
         foreach (var e in errors.Take(10)) Console.WriteLine("       " + e);
-        check($"Wilde Spieler auf {count} Karten: Geld, Kohle und Strom stimmen in jedem Schritt", errors.IsEmpty, $"{commands} Befehle, {signed} Verträge, {saves} Spielstände, {errors.Count} Karten mit Fehlern");
-        check("Dabei floss auch Strom, und es gab Verträge", lit > count * 1000 && signed > 0, $"{lit} Schritte mit Strom");
-    }
-
-    /// <summary>Die Prüfung verträgt kein Minus. Hier ist es nur das abgezogene Startgeld.</summary>
-    static string? BrokenWith(World w, long gift, bool settled)
-    {
-        long money = w.Money; string? bad = null;
-        // SpentOnBuildings rechnet mit Money, deshalb getrennt prüfen
-        if (money + gift < 0) bad = $"Geld {money + gift}";
-        string? rest = Broken(w, settled);
-        return bad ?? (rest != null && rest.StartsWith("Geld ") ? BrokenButMoney(w, settled) : rest);
-    }
-    static string? BrokenButMoney(World w, bool settled)
-    {
-        long money = w.Money, earned = w.Earned;
-        w.Credit(-money); // beide Seiten gleich verschoben, die Summe bleibt
-        string? bad = Broken(w, settled);
-        w.Credit(money);
-        return bad;
+        check($"Wilde Spieler auf {count} Karten: Geld, Kohle und Strom stimmen in jedem Schritt", errors.IsEmpty, $"{commands} Befehle, {signed} Verträge, {copied} Teile aus Bauplänen, {saves} Spielstände, {errors.Count} Karten mit Fehlern");
+        check("Dabei floss auch Strom, und es gab Verträge", lit > count * 1000 && signed > 0 && copied > 0, $"{lit} Schritte mit Strom");
     }
 
     // ---- Unsinn ----
@@ -151,24 +143,31 @@ static class ThoroughTests
                     foreach (var kind in kinds)
                         foreach (var dir in new[] { Dir.East, Dir.North, (Dir)9 })
                         {
-                            if (type is not (CommandType.Plan or CommandType.SetBar) && (kind != 0 || dir != 0)) continue;
+                            if (type is not (CommandType.Plan or CommandType.SetBar or CommandType.PlaceBlueprint) && (kind != 0 || dir != 0)) continue;
                             var w = Small.Value;
                             if (type != CommandType.Walk && tried % 4000 == 0) Small = new(NewSmall);
                             tried++;
-                            try { w.Do(type, a, b, kind, dir); w.Step(); if (Broken(w) is { } bad && !bad.Contains("wert")) failed.TryAdd($"{type}", $"a={a} b={b} {kind} {dir}: {bad}"); }
+                            try { w.Do(type, a, b, kind, dir, c: type >= CommandType.SaveBlueprint ? odd[tried % odd.Length] : 0); w.Step(); if (Broken(w) is { } bad && !bad.Contains("wert")) failed.TryAdd($"{type}", $"a={a} b={b} {kind} {dir}: {bad}"); }
                             catch (Exception e) { failed.TryAdd($"{type}", $"a={a} b={b} {kind} {(int)dir}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); Small = new(NewSmall); }
                         }
         foreach (var (type, text) in failed) Console.WriteLine($"       {type}: {text}");
         check("Unsinnige Befehle bringen nichts durcheinander", failed.Count == 0, $"{tried} Befehle, {failed.Count} Arten mit Fehlern");
     }
-    static World NewSmall() => new(64, 40, 7) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+    static World NewSmall()
+    {
+        var w = new World(64, 40, 7) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
+        for (int i = 0; i < 4; i++) w.TryPlace(EntityKind.Belt, w.StartX + i, w.StartY - 4, Dir.East);
+        w.Do(CommandType.SaveBlueprint, 0, w.Width * w.Height - 1); // zu groß, wird abgelehnt oder nicht, beides ist recht
+        w.Do(CommandType.SaveBlueprint, (w.StartY - 4) * w.Width + w.StartX, (w.StartY - 4) * w.Width + w.StartX + 3);
+        return w;
+    }
     static Lazy<World> Small = new(NewSmall);
 
     /// <summary>Beschädigte Spielstände müssen beim Lesen auffallen. Ein Absturz mitten im Spiel wäre schlimmer als „nicht lesbar“.</summary>
     static void Damaged(Action<string, bool, string> check)
     {
         var site = new Site(5, Biomes.Meadow);
-        var w = site.World; w.Money = 1_000_000; w.SecondStageSeen = true; w.CoalMined = 500;
+        var w = site.World; w.Money = 1_000_000; w.SecondStageSeen = true; w.CoalMined = 500; w.BlueprintsFree = true;
         var line = site.Find(EntityKind.Plant, 6, Site.Middle(w.City, true), Site.Middle(w.City, false), 120, 16)!;
         site.Connect(site.Build(line)!, w.City);
         for (int i = 0; i < 2000; i++) w.Step();
@@ -184,6 +183,8 @@ static class ThoroughTests
         var r = new Random(1);
         foreach (int cut in new[] { 0, 1, json.Length / 3, json.Length / 2, json.Length - 1 }) Try("abgeschnitten", json[..cut]);
         for (int i = 0; i < 60; i++) { var s = json.ToCharArray(); s[r.Next(s.Length)] = (char)('0' + r.Next(10)); Try("eine Ziffer verändert", new string(s)); }
+        foreach (string key in new[] { "StartKw", "GoalKw", "Minutes", "Price" }) // was der Zufall selten trifft
+            foreach (int value in new[] { 0, -5, int.MaxValue }) { var o = JsonNode.Parse(json)!.AsObject(); o["Cities"]![0]![key] = value; Try($"Stadt mit {key} = {value}", o.ToJsonString()); }
         foreach (string key in JsonNode.Parse(json)!.AsObject().Select(p => p.Key).ToArray())
         {
             var o = JsonNode.Parse(json)!.AsObject(); o.Remove(key); Try($"ohne {key}", o.ToJsonString());
