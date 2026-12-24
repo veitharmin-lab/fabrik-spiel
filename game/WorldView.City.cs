@@ -118,24 +118,33 @@ public static class CityGrounds
 
     public static void Draw(CanvasItem on, World w, City c, int x, int y, Vector2 o)
     {
-        void Pic(string name) { if (Atlas.Find(name) is { } s) Atlas.Draw(on, s, o, Colors.White); }
+        foreach (var s in Pictures(w, c, x, y)) Atlas.Draw(on, s, o, Colors.White);
+    }
+
+    /// <summary>Alle Bilder für den Boden dieses Felds, von unten nach oben.</summary>
+    public static List<Sprite> Pictures(World w, City c, int x, int y)
+    {
+        var all = new List<Sprite>();
+        void Pic(string name) { if (Atlas.Find(name) is { } s) all.Add(s); }
         var look = CityLook.Of(w.BiomeId);
         if (c.Layout.GroundAt(x, y) == CityGround.Garden)
         {
             string garden = $"{look.Ground("garten")}_{LandStyle.Hash(x, y) % 6}";
             Pic(garden + "_schatten"); Pic(garden);
-            return;
+            return all;
         }
-        if (Paving(look, c, x, y) is not { } paving) return;
-        if (paving == "strasse") { Pic($"{look.Ground("strasse")}_{StreetShape(w, c, x, y)}"); return; }
+        if (Paving(look, c, x, y) is not { } paving) return all;
+        if (paving == "strasse") { Pic($"{look.Ground("strasse")}_{StreetShape(w, c, x, y)}"); return all; }
         Pic($"{look.Ground(paving)}_{LandStyle.Hash(x, y) % 3}");
         foreach (var d in Sides) if (Paving(look, c, x + d.Dx(), y + d.Dy()) == null) Pic($"{look.Ground("bordstein")}_{LandStyle.Letter(d)}");
+        return all;
     }
 }
 
 public partial class WorldView
 {
     CityPart[][] _cityParts = [];
+    internal CityPart[][] CityParts => _cityParts;
 
     void StandCities(int x0, int y0, int x1, int y1)
     {

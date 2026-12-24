@@ -132,6 +132,9 @@ public partial class Hud : CanvasLayer
     internal Rect2 SlotRect(int slot) => _slots[slot].GetGlobalRect();
     internal bool BarFits => _toolBar.GetGlobalRect() is var r && r.Position.X >= 0 && r.End.X <= _root.Size.X;
 
+    /// <summary>Alles, was gerade über der Welt liegt, in Einheiten der Oberfläche.</summary>
+    internal IEnumerable<Rect2> Panels => _root.GetChildren().OfType<PanelContainer>().Where(p => p.Visible && p != _tip).Select(p => p.GetGlobalRect());
+
     /// <summary>Liegt an dieser Stelle eine Leiste über der Welt?</summary>
     public bool Covers(Vector2 at)
     {
@@ -207,15 +210,16 @@ public partial class Hud : CanvasLayer
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
-        int slot = _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
+        _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
+        int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(MenuOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None ? TipFor(Main.Pointed) : Plain(PreviewTip()));
+        _tip.Show(MenuOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? TipFor(Main.Pointed) : Plain(PreviewTip()));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);
         var room = _root.Size - _tip.Size;
         if (shown != null) at = new Vector2(_slots[slot].GlobalPosition.X, _toolBar.GlobalPosition.Y - _tip.Size.Y - 8);
-        else if (Main.KindOf(Main.Tool) != null) at.Y = Mouse.Y - _tip.Size.Y - 60; // über der Bauvorschau
+        else if (!Main.IsFar && Main.KindOf(Main.Tool) != null) at.Y = Mouse.Y - _tip.Size.Y - 60; // über der Bauvorschau
         else if (Main.Tool == Tool.None && Main.Pointed is Miner or Mill or Plant && Main.Pointed!.Dir != Dir.North) at.Y = Mouse.Y - _tip.Size.Y - 14; // der Pfeil am Ausgang bleibt frei
         if (at.X > room.X) at.X = Mouse.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
         _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));

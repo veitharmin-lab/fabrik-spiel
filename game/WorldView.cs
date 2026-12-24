@@ -68,13 +68,17 @@ public partial class WorldView : Node2D
         TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
         _style = new LandStyle(Sim);
         _cityParts = Sim.Cities.Select(c => CityPart.Of(Sim, c).ToArray()).ToArray();
-        AddChild(new Ground(Sim, _style));
+        AddChild(_land);
+        _land.AddChild(new Ground(Sim, _style));
         _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
         AddChild(_daylight);
     }
 
     readonly Daylight _daylight = new();
+    internal Daylight Daylight => _daylight;
+    internal LandStyle Style => _style;
+    readonly Node2D _land = new(); // alles am Boden
     /// <summary>Feste Uhrzeit für Bilder.</summary>
     internal float? TimeOfDay;
     LandStyle _style = null!;
@@ -97,14 +101,15 @@ public partial class WorldView : Node2D
             for (int x = x0 / GroundChunk.Size; x <= x1 / GroundChunk.Size; x++)
             {
                 if (_chunks[x, y] == null)
-                    AddChild(_chunks[x, y] = new GroundChunk { Sim = Sim, Style = _style, CellX = x * GroundChunk.Size, CellY = y * GroundChunk.Size, ZIndex = -1, Material = Material });
+                    _land.AddChild(_chunks[x, y] = new GroundChunk { Sim = Sim, Style = _style, CellX = x * GroundChunk.Size, CellY = y * GroundChunk.Size, ZIndex = -1, Material = Material });
                 _chunks[x, y]!.Refresh();
             }
     }
 
     public override void _Process(double delta)
     {
-        ShowGround();
+        _land.Visible = !Main.OnlyRegion;
+        if (_land.Visible) ShowGround();
         _daylight.Show(TimeOfDay ?? (Sim.DayTick + Main.Alpha) / World.DayTicks);
         _texts.Modulate = _daylight.Bright;
         _time += (float)delta;
@@ -124,6 +129,7 @@ public partial class WorldView : Node2D
 
         _texts.Clear();
         _standing.Clear();
+        if (Main.OnlyRegion) return;
         for (int y = y0; y <= y1; y++) // Kabel zuerst, sie laufen unter Bändern durch
             for (int x = x0; x <= x1; x++)
                 if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
