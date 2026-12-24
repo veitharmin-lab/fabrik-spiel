@@ -563,6 +563,7 @@ public sealed partial class World
                 if (e.To > factory) _poleNets[e.To - factory - 1].Live = true; // von dort geht es nicht zurück ins Kabel
                 else if (e.To < n && !seen[e.To]) { seen[e.To] = true; queue.Enqueue(e.To); }
 
+        foreach (var c in _cables) { Array.Clear(c.Flow); c.LoadKw = 0; c.State = CableState.Dead; } // ein Ring ohne Abzweig gehört zu keinem Knoten
         for (int i = 0; i < n; i++)
         {
             var c = _joints[i];
