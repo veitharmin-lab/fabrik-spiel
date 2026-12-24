@@ -22,6 +22,11 @@ Ein Spielstand aus einer älteren Version läuft auf seiner alten Karte weiter. 
 Level und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
 Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
 
+Ganze Region ansehen
+Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt steht
+ihr Level, der Balken zeigt, wie viel von ihrem Strom ankommt. Ein Klick zeigt alle Werte, ein Doppelklick oder das
+Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut wird nur in der Nähe.
+
 Verträge
 Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. Dann gibt es oben rechts den Knopf
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst

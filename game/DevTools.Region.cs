@@ -71,6 +71,21 @@ public partial class DevTools
         }
     }
 
+    /// <summary>Einmal hinaus, auf eine Stadt zeigen und dort hinein. Zum Mitschneiden: --write-movie film.avi --fixed-fps 30.</summary>
+    async Task FilmRegion()
+    {
+        BuildRegionGame(5);
+        await RegionReady(); await Frames(20);
+        GD.Print($"Film ab Bild {Engine.GetProcessFrames()}");
+        async Task Slowly(int notches, Vector2 at) { for (int i = Math.Abs(notches); i > 0; i--) { await Wheel(Math.Sign(notches), at); await Frames(4); } }
+        await Slowly(-24, new Vector2(800, 450)); await Frames(30);
+        var town = Sim.Cities[2];
+        var at = Main.ToScreen * RegionView.RectOf(town).GetCenter();
+        for (int i = 1; i <= 20; i++) { Move(new Vector2(800, 450).Lerp(at, i / 20f)); await Frames(1); }
+        await Frames(25);
+        await Slowly(18, at); await Frames(30);
+    }
+
     async Task PaceRegion()
     {
         ulong start = Time.GetTicksMsec();
