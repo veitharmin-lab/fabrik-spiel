@@ -21,6 +21,8 @@ public sealed record CityType(string Id, string Name, string Wish)
     public int CleanAirRadius { get; init; }
     /// <summary>So viel Strom muss über den Bedarf hinaus bereitstehen, damit sie wächst.</summary>
     public int ReservePercent { get; init; }
+    /// <summary>So viele Level mehr oder weniger als andere Städte ihrer Größe.</summary>
+    public int ExtraLevels { get; init; }
 }
 
 public static class CityTypes
@@ -33,8 +35,8 @@ public static class CityTypes
     [
         new("wohnstadt", "Wohnstadt", "Braucht abends viel mehr Strom") { EveningPercent = 150, NightPercent = 50, PricePercent = 110 },
         new("industriestadt", "Industriestadt", "Will auch Kohle für ihre Öfen") { CoalGramsPerMw = 35, PricePercent = 120 },
-        new("kurort", "Kurort", "Duldet kein Kohlekraftwerk in der Nähe") { CleanAirRadius = 35, PricePercent = 150 },
-        new("rechenstadt", "Rechenstadt", "Wächst nur mit Strom in Reserve") { ReservePercent = 25, PricePercent = 130 },
+        new("kurort", "Kurort", "Duldet kein Kohlekraftwerk in der Nähe") { ExtraLevels = -1, CleanAirRadius = 35, PricePercent = 150 },
+        new("rechenstadt", "Rechenstadt", "Wächst nur mit Strom in Reserve") { ExtraLevels = 1, ReservePercent = 25, PricePercent = 130 },
     ];
 
     public static CityType? Find(string id) => id == Small.Id ? Small : Drawn.FirstOrDefault(t => t.Id == id);

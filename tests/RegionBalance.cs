@@ -16,9 +16,9 @@ static class RegionBalance
 
     public static void Run()
     {
-        (int seed, double seconds)[] runs = [(77, 25), (3, 25), (77, 45)];
+        (int seed, double seconds, bool plans)[] runs = [(77, 25, false), (77, 25, true), (3, 25, false), (3, 25, true), (77, 45, false), (77, 45, true)];
         var texts = new string[runs.Length];
-        Parallel.For(0, runs.Length, i => texts[i] = Play(runs[i].seed, runs[i].seconds));
+        Parallel.For(0, runs.Length, i => texts[i] = Play(runs[i].seed, runs[i].seconds, runs[i].plans));
         foreach (var t in texts) Console.WriteLine(t + "\n");
     }
 
@@ -34,13 +34,13 @@ static class RegionBalance
         return made + Math.Min(room1, coal * energy) - f.Mines * PowerRules.MinerKw * (4 + speed) / 4.0 - f.Mills * MillRules.Kw;
     }
 
-    static string Play(int seed, double seconds)
+    static string Play(int seed, double seconds, bool plans)
     {
         var w = World.NewRegion(seed, Biomes.Meadow, Difficulty.Normal);
         var cities = w.Cities;
         var f = new Fleet { Mines = 1, First = 1 };
         double money = 30, mined = 0, until = 0;
-        int speed = 0, power = 0, open = 1, ready = 0, wait = 0;
+        int planned = 0, speed = 0, power = 0, open = 1, ready = 0, wait = 0;
         long tick = 0;
         cities[0].Connected = true;
         var lines = new List<string>();
@@ -115,8 +115,17 @@ static class RegionBalance
             if (money < price) { poor++; longest = Math.Max(longest, ++wait); continue; }
             money -= price; wait = 0;
             if (best == Buy.Speed) speed++; else if (best == Buy.Power) power++; else f = With(f, best);
+            // Mit Bauplan ab der dritten Stadt: Hinlegen ist ein Handgriff für bis zu 16 Gebäude, solange Geld da ist. Die Hälfte passt
+            // nicht zur Kohle und wird von Hand gesetzt
+            if (plans && open >= BlueprintRules.FromCity && best is not (Buy.Speed or Buy.Power) && planned < 16)
+            {
+                planned++;
+                until = now + (planned % 2 == 0 ? seconds : 2);
+                continue;
+            }
+            planned = 0;
             until = now + (best is Buy.Speed or Buy.Power ? 5 : best == Buy.Second ? 2 * seconds : seconds);
         }
-        return $"Region {seed}, {cities.Count} Städte, {seconds} s je Handgriff{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}";
+        return $"Region {seed}, {cities.Count} Städte, {seconds} s je Handgriff{(plans ? ", mit Bauplänen" : "")}{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}";
     }
 }

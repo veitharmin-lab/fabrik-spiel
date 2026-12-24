@@ -20,6 +20,12 @@ static class CityTests
 
     public static void Run(Action<string, bool, string> check)
     {
+        foreach (int seed in new[] { 3, 77 })
+        {
+            var region = World.NewRegion(seed, Biomes.Meadow, Difficulty.Hard);
+            var ends = region.Cities.Select(c => { int first = c.Level; c.SetSteps(c.MaxSteps); return (first, last: c.Level, c.MaxLevel, c.LevelProgress); }).ToList();
+            check($"Level: von 1 bis zum Höchsten, größere Städte haben mehr (Karte {seed})", ends[0].MaxLevel == 5 && ends[^1].MaxLevel >= 9 && ends.All(e => e.first == 1 && e.last == e.MaxLevel && e.LevelProgress == 1), string.Join(" ", ends.Select(e => e.MaxLevel)));
+        }
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
 
         foreach (var biome in Biomes.All)

@@ -10,7 +10,7 @@ static class ReplayTests
     {
         int x = (int)w.Player.X + r.Next(-14, 15), y = (int)w.Player.Y + r.Next(-10, 11);
         EntityKind[] kinds = [EntityKind.Belt, EntityKind.Belt, EntityKind.Miner, EntityKind.Miner, EntityKind.Plant, EntityKind.Cable, EntityKind.Pole, EntityKind.Mill, EntityKind.Plant2];
-        switch (r.Next(12))
+        switch (r.Next(14))
         {
             case 0: w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2)); break;
             case 1: w.Do(CommandType.Mine, x, y); break;
@@ -21,6 +21,8 @@ static class ReplayTests
             case 6: w.Do(CommandType.BuyUpgrade, r.Next(World.UpgradeCount)); break;
             case 7: w.Do(CommandType.BuyHelper); w.Do(CommandType.SetBar, r.Next(World.BarSlots), kind: kinds[r.Next(kinds.Length)]); break;
             case 8: if (w.Plants.Count > 0) { var p = w.Plants[r.Next(w.Plants.Count)]; w.Do(CommandType.Shovel, p.X, p.Y); } break;
+            case 9: w.Do(CommandType.SaveBlueprint, Math.Max(0, (y - 4) * w.Width + x - 5), Math.Min(w.Height * w.Width - 1, (y + 4) * w.Width + x + 5)); break;
+            case 10: w.Do(CommandType.PlaceBlueprint, x - 5, y - 4, dir: (Dir)r.Next(4), c: r.Next(w.Blueprints.Count + 1)); if (r.Next(5) == 0) w.Do(CommandType.DeleteBlueprint, c: 0); break;
             default: w.Do(CommandType.Plan, x, y, kinds[r.Next(kinds.Length)], (Dir)r.Next(4)); break;
         }
     }
@@ -28,7 +30,7 @@ static class ReplayTests
     /// <summary>Eine kleine laufende Fabrik mit Leitung zur Stadt, damit auch ohne Geschick etwas geschieht.</summary>
     static World Start(int seed)
     {
-        var w = new World(64, 40, seed) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+        var w = new World(64, 40, seed) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
         int x = w.StartX - 5, y = w.StartY - 1;
         w.TryPlace(EntityKind.Miner, x - 2, y - 1, Dir.East);
         w.TryPlace(EntityKind.Belt, x, y, Dir.East);

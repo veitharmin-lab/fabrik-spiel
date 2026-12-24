@@ -32,6 +32,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--city=")) BuildCities(int.Parse(a["--city=".Length..]));
             if (a.StartsWith("--steps=")) for (int i = int.Parse(a["--steps=".Length..]); i > 0; i--) Sim.Step();
             if (a == "--blackout") { while (Sim.Plants.Count > 1) Sim.Remove(Sim.Plants[^1].X, Sim.Plants[^1].Y); Sim.Step(); }
+            if (a.StartsWith("--detail=")) { await Frames(8); var c = a["--detail=".Length..].Split('x'); await Click(new Vector2(int.Parse(c[0]), int.Parse(c[1]))); }
+            if (a.StartsWith("--plans=")) await BuildPlans(a["--plans=".Length..]);
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
             if (a == "--wide") for (int i = 0; i < 15; i++) Mouse(new Vector2(800, 400), MouseButton.WheelDown, true);
@@ -223,10 +225,12 @@ public partial class DevTools : Node
         await PlaytestBehindBar();
         await PlaytestThroughBar();
         await PlaytestTip();
+        await PlaytestDetails();
         await PlaytestFacts();
         await PlaytestCatalog();
         await PlaytestOverview();
         await PlaytestContracts();
+        await PlaytestBlueprints();
         await PlaytestSettings();
 
         await Press(Key.Space);
@@ -381,6 +385,35 @@ public partial class DevTools : Node
             foreach (var o in new List<Order>(Sim.Orders)) Sim.CancelOrder(o.X, o.Y);
             await Press(Key.Q);
         }
+    }
+
+    /// <summary>Klick zeigt alle Werte, Kohle im Rucksack kommt weiter ins Kraftwerk.</summary>
+    async Task PlaytestDetails()
+    {
+        var p = Sim.Plants[0];
+        var at = Screen(p.X + 1, p.Y + 1);
+        int pocket = Sim.Player.Pocket;
+        Sim.Player.Pocket = 0;
+        Move(at); await Frames(3);
+        Check("Kraftwerk beim Draufzeigen: kurze Karte", Main.TipRect.Size is { X: > 0, Y: < 75 });
+        await Click(at); await Frames(3);
+        Check("Klick aufs Kraftwerk öffnet die Werte, die kurze Karte verschwindet", Main.Detail == p && FindLabel("Bunker") != null && Main.TipRect.Size.X == 0);
+        await Click(FindExact("Verlauf").GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Verlauf öffnet die Übersicht", FindLabel("Übersicht") != null);
+        await Press(Key.Escape); await Press(Key.Escape); await Frames(2);
+        Check("Esc schließt erst die Übersicht, dann die Werte", Main.Detail == null && FindLabel("Bunker") == null && FindLabel("Übersicht") == null);
+        if (Sim.Player.CanReach(p.X, p.Y, p.Size))
+        {
+            Sim.Player.Pocket = 3; p.Coal = 2;
+            await Click(at); await Frames(2);
+            Check("Mit Kohle im Rucksack schaufelt der Klick", Sim.Player.Pocket == 0 && Main.Detail == null);
+        }
+        else GD.Print("--     Kraftwerk nicht in Reichweite, Schaufeln nicht geprüft");
+        Sim.Player.Pocket = pocket;
+        Main.ToggleCityView(); await Frames(3);
+        await Click(Screen(Sim.City.X + 3, Sim.City.Y + 3)); await Frames(3);
+        Check("Klick auf die Stadt zeigt Level und Bedarf", Main.Detail == Sim.City && FindLabel($"Level {Sim.City.Level} von 5") != null && FindLabel("bekommt") != null);
+        await Press(Key.Escape); Main.ToggleCityView(); await Frames(2);
     }
 
     /// <summary>Zeigt auf jeden Knopf der Bauleiste: Die Werte stehen darüber und verdecken keinen Knopf.</summary>
@@ -641,6 +674,53 @@ public partial class DevTools : Node
         Check("Zweiter Klick kündigt", city.Contract == null && city.Offer == null);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Fenster", FindLabel("Verträge") == null);
+        Main.Sim = old;
+        await Frames(2);
+    }
+
+    /// <summary>Baupläne: erst gesperrt, dann mit der Maus aufnehmen, drehen, hinlegen, zurücknehmen, aus dem Katalog holen und löschen.</summary>
+    async Task PlaytestBlueprints()
+    {
+        var old = Sim;
+        var w = new World(old.Width, old.Height, 7) { Money = 100_000 };
+        Main.Sim = w; Main.Saving = false;
+        await Frames(3);
+        await Press(Key.C); await Press(Key.B); await Frames(3);
+        Check("Baupläne gibt es am Anfang noch nicht", Main.Tool == Tool.None && FindLabel("Bereich aufnehmen") == null && TryButton("Baupläne") == null);
+        await Press(Key.Escape);
+        w.BlueprintsFree = true;
+        int x = w.StartX - 2, y = w.StartY - 2;
+        for (int i = 0; i < 4; i++) w.TryPlace(EntityKind.Belt, x + i, y, Dir.East);
+        w.TryPlace(EntityKind.Plant, x + 4, y - 1, Dir.East);
+        await Frames(3);
+        await Press(Key.C);
+        await DragTo(Screen(x, y - 1), Screen(x + 4, y)); await Frames(2);
+        Check("Mit C und der Maus aufgenommen, liegt in der Hand", w.Blueprints.Count == 1 && w.Blueprints[0].Parts.Length == 5 && Main.Held == w.Blueprints[0]);
+        await Press(Key.R);
+        Check("R dreht ihn", Main.HeldTurned!.Width == 3 && Main.HeldTurned.Height == 7);
+        for (int i = 0; i < 3; i++) await Press(Key.R);
+        var at = Screen(x + 3, y + 5);
+        await Click(at); await Frames(2);
+        Check("Hingelegt, die Teile warten oder stehen schon", w.Orders.Count + w.Belts.Count + w.Plants.Count == 10);
+        await Until(() => w.Orders.Count == 0, 1);
+        await Press(Key.Q); Check("Q legt ihn weg", Main.Held == null && Main.Tool == Tool.None);
+        await Press(Key.B); await Frames(3);
+        await Click(FindExact("Baupläne").GetGlobalRect().GetCenter()); await Frames(3);
+        await Click(CardAt("10 MW")); await Frames(2);
+        Check("Aus dem Katalog in die Hand genommen", Main.Held == w.Blueprints[0] && FindLabel("Bereich aufnehmen") == null);
+        int rest = w.Orders.Count; // was vom ersten Mal noch wartet
+        await Click(Screen(x - 5, y + 5)); await Press(Key.Q); await Wait(0.3); // weiter weg, wartet auf die Figur
+        int waiting = w.Orders.Count; long money = w.Money;
+        var o = w.Orders.Count > 0 ? w.Orders[^1] : null;
+        if (o != null) await Click(Screen(o.X, o.Y), MouseButton.Right);
+        Check($"Rechtsklick nimmt den ganzen Bauplan zurück ({waiting - rest} Teile)", waiting > rest && w.Orders.Count == rest && w.Money == money);
+        await Press(Key.B); await Frames(3);
+        Move(CardAt("10 MW")); await Frames(3);
+        await Click(FindExact("×").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Löschen fragt nach", w.Blueprints.Count == 1);
+        await Click(FindExact("Löschen?").GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Zweiter Klick löscht", w.Blueprints.Count == 0 && FindLabel("10 MW") == null);
+        await Press(Key.Escape); await Frames(2);
         Main.Sim = old;
         await Frames(2);
     }
@@ -917,6 +997,46 @@ public partial class DevTools : Node
             foreach (var p in Sim.Plants) { p.Coal = 12 * (1 + (int)p.Dir); p.Dust = p.Dir is Dir.East or Dir.South ? 40 : 0; }
             Sim.Step();
         }
+    }
+
+    /// <summary>
+    /// Vier gleiche Reihen aus drei Minen und einem Kraftwerk, daneben Kohle für eine zweite Hälfte. Dann aufnehmen (mark), in der Hand
+    /// halten (hand, gedreht), hinlegen (baustelle) oder im Katalog ansehen (katalog).
+    /// </summary>
+    async Task BuildPlans(string what)
+    {
+        Sim.Money = 1_000_000; Sim.BlueprintsFree = true;
+        int x = Sim.StartX - 13, y = Sim.StartY - 7;
+        for (int cy = y; cy < y + 20; cy++) for (int cx = x; cx < x + 26; cx++) { while (Sim.Remove(cx, cy)) { } }
+        for (int side = 0; side < 2; side++) for (int row = 0; row < 4; row++) Sim.PutCoal(x + side * 13, y + row * 5, 4);
+        for (int row = 0; row < 4; row++)
+        {
+            int top = y + row * 5;
+            Sim.TryPlace(EntityKind.Miner, x, top, Dir.South); Sim.TryPlace(EntityKind.Miner, x + 2, top, Dir.South); Sim.TryPlace(EntityKind.Miner, x, top + 3, Dir.North);
+            for (int cx = x; cx < x + 5; cx++) Sim.TryPlace(EntityKind.Belt, cx, top + 2, Dir.East);
+            Sim.TryPlace(EntityKind.Pole, x + 3, top + 3, Dir.East);
+            Sim.TryPlace(EntityKind.Plant, x + 5, top + 1, Dir.East);
+            for (int cy = top; cy < top + 5; cy++) Sim.TryPlace(EntityKind.Cable, x + 8, cy, Dir.East);
+        }
+        foreach (var p in Sim.Plants) p.Coal = 12;
+        for (int i = 0; i < 400; i++) Sim.Step();
+        await Frames(3);
+        var (from, to) = (Screen(x, y), Screen(x + 8, y + 19));
+        if (what == "mark") { await Press(Key.C); Move(from); Mouse(from, MouseButton.Left, true); await Frames(2); Move(Screen(x + 7, y + 13)); return; }
+        Sim.Do(CommandType.SaveBlueprint, y * Sim.Width + x, (y + 9) * Sim.Width + x + 8);
+        Sim.Do(CommandType.SaveBlueprint, y * Sim.Width + x, (y + 4) * Sim.Width + x + 8);
+        Sim.Do(CommandType.SaveBlueprint, y * Sim.Width + x, (y + 19) * Sim.Width + x + 8);
+        if (what == "katalog") { Main.ToggleCatalog(); await Frames(3); await Click(FindExact("Baupläne").GetGlobalRect().GetCenter()); Move(new Vector2(700, 200)); return; }
+        Main.TakeBlueprint(Sim.Blueprints[2]);
+        if (what == "gedreht") await Press(Key.R);
+        Move(Screen(x + 13 + 4, y + 10)); await Frames(3);
+        if (what != "baustelle") return;
+        for (int i = 0; i < 3; i++) Sim.TryBuyHelper();
+        Sim.Money = 1200;
+        Mouse(Screen(x + 13 + 4, y + 10), MouseButton.Left, true); await Frames(2); Mouse(Screen(x + 13 + 4, y + 10), MouseButton.Left, false);
+        await Press(Key.Q);
+        for (int i = 0; i < 50; i++) Sim.Step();
+        Main.Do(Act.Pause);
     }
 
     /// <summary>Kleine laufende Fabrik mit Leitung zur Stadt.</summary>

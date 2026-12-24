@@ -78,6 +78,14 @@ public sealed partial class City : Entity
     public bool Built => Steps == MaxSteps;
     public bool Complete => Built && FullyLit;
 
+    // ---- Level: zeigt nur, wie weit sie gebaut ist. Das höchste hängt an Größe und Art ----
+
+    static readonly int[] LevelGoalsMw = [100, 200, 350, 550, 1100, 2200];
+    public int MaxLevel => 5 + LevelGoalsMw.Count(mw => Plan.GoalKw > mw * 1000) + Type.ExtraLevels;
+    public int Level => 1 + (int)((long)(MaxLevel - 1) * Steps / MaxSteps);
+    /// <summary>Fortschritt zum nächsten Level, 0 bis 1. Fertig gebaut 1.</summary>
+    public double LevelProgress => Built ? 1 : (double)((long)(MaxLevel - 1) * Steps % MaxSteps) / MaxSteps;
+
     /// <summary>Aufgerundet, damit aus der Leistung wieder genau die Schritte werden.</summary>
     int KwOf(int steps, int percent) => (int)(((long)Plan.GoalKw * steps * percent + MaxSteps * 100L - 1) / (MaxSteps * 100L));
     static int AreaOf(CityLot l) => l.W * l.H;

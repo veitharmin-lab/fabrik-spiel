@@ -95,7 +95,7 @@ public static class Atlas
 
     /// <summary>Direkt aus der Datei, damit das Spiel ohne Import durch den Godot-Editor startet.</summary>
     static ImageTexture LoadTexture() => ImageTexture.CreateFromImage(ReadImage("atlas.png"));
-    static Image ReadImage(string name)
+    internal static Image ReadImage(string name)
     {
         var img = new Image();
         var err = img.LoadPngFromBuffer(FileAccess.GetFileAsBytes(Folder + name));

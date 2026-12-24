@@ -11,7 +11,7 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null, bool BlueprintsFree = false, int[][][]? Blueprints = null, int Placed = 0); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record LandData(string Biome, string Cells, int StartX, int StartY, int[][] Cities, int MapVersion, int CityVersion, Difficulty Difficulty = Difficulty.Normal);
     internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout, long Revenue = 0, long CoalGot = 0, DealData? Deal = null);
     /// <summary>Vertrauen und Vertrag einer Stadt, fehlt vor dem ersten Angebot. Contract: Leistung, Preis, unterschrieben, Ausfall, ohne Ausfall, Bonus minus Strafen, dann seit 0.8 Strom seit der letzten Lücke und Korrektur am Bonus.</summary>
@@ -26,7 +26,7 @@ public static class SaveGame
     internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false, bool Saving = false, int FactoryKw = 0, EntityKind Kind = EntityKind.Plant, int Dust = 0, ItemType Fuel = ItemType.Coal);
     internal sealed record MillData(int X, int Y, Dir Dir, int Input, int Output, int Progress, long[]? Rate = null);
     internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
-    internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir);
+    internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir, int Site = 0, bool Unpaid = false);
 
     /// <param name="land">Der Prüfwert lässt das Gelände weg, es ändert sich nie, und die Verläufe, sie sind nur Anzeige.</param>
     public static string Write(World w, bool land = true) => JsonSerializer.Serialize(w.ToData(land));
@@ -53,10 +53,11 @@ public sealed partial class World
         0, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
         HelperLevel, _helpers.Select(h => new[] { h.X, h.Y, h.Job == null ? -1 : _orders.IndexOf(h.Job) }).ToArray(),
         Post is var (px, py) ? new[] { px, py } : null,
-        _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir)).ToArray(), (long[])_income.Clone(),
+        _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir, o.Site, o.Unpaid)).ToArray(), (long[])_income.Clone(),
         null, null, _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
         _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone(), land ? SaveLand() : null,
-        _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue, DustBurned, ShortSeconds, _contractRevenue, ContractBonus, Fines, land ? History.Save() : null);
+        _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue, DustBurned, ShortSeconds, _contractRevenue, ContractBonus, Fines, land ? History.Save() : null,
+        BlueprintsFree, _blueprints.Select(b => b.Save()).ToArray(), _placed);
 
     internal static World FromData(SaveGame.Data d)
     {
@@ -103,11 +104,13 @@ public sealed partial class World
         foreach (var h in d.Helpers) w._helpers.Add(new Helper { X = h[0], Y = h[1], PrevX = h[0], PrevY = h[1] });
         foreach (var o in d.Orders)
         {
-            if (o.Type == OrderType.Build) w._planned[(int)o.Kind]++;
-            w.AddOrder(new Order(o.Type, o.Kind, o.X, o.Y, o.Dir));
+            if (o.Type == OrderType.Build && !o.Unpaid) w._planned[(int)o.Kind]++;
+            w.AddOrder(new Order(o.Type, o.Kind, o.X, o.Y, o.Dir) { Site = o.Site, Unpaid = o.Unpaid });
         }
         for (int i = 0; i < d.Helpers.Length; i++) // woran jeder gerade arbeitet, fehlt bis Version 0.7
             if (d.Helpers[i] is [_, _, >= 0 and var job] && job < w._orders.Count) { w._helpers[i].Job = w._orders[(int)job]; w._orders[(int)job].Claim = w._helpers[i]; }
+        w.BlueprintsFree = d.BlueprintsFree; w._placed = d.Placed;
+        foreach (var b in d.Blueprints ?? []) w._blueprints.Add(Blueprint.Load(b));
         w.HelpIfStuck();
         w.DustBurned = d.DustBurned; w.ShortSeconds = d.ShortSeconds;
         w._contractRevenue = d.ContractRevenue; w.ContractBonus = d.ContractBonus; w.Fines = d.Fines;

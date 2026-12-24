@@ -20,7 +20,7 @@ public partial class Hud
     readonly ColorRect[] _groupNews = new ColorRect[Catalog.Groups.Length];
     readonly List<Card> _cards = new();
     int _group;
-    bool _catalogOpen;
+    bool _catalogOpen, _hadPlans;
     /// <summary>In welchem Zustand man ein Gebäude zuletzt im Katalog gesehen hat.</summary>
     readonly Dictionary<EntityKind, BuildState> _seen = new();
 
@@ -136,7 +136,8 @@ public partial class Hud
         grid.AddThemeConstantOverride("v_separation", 14);
         scroll.AddChild(grid);
         foreach (var item in Catalog.Items) { var card = MakeCard(item); _cards.Add(card); grid.AddChild(card.Button); }
-        box.AddChild(new Label { Text = "In die Leiste ziehen, oder anklicken und gleich bauen" });
+        BuildBlueprintGroup(grid);
+        box.AddChild(_catalogHint = new Label());
 
         _ghost = PictureOn(root);
         _ghost.Visible = false;
@@ -214,11 +215,14 @@ public partial class Hud
         _ghost.Position = (Mouse - _ghost.Size / 2).Round();
         _hints.Visible = sim.Earned == 0; // nur bis die Stadt zum ersten Mal Strom bekommt, danach stehen die Tasten in den Einstellungen
 
-        if (_seen.Count == 0) foreach (var i in Catalog.Items) _seen[i.Kind] = sim.StateOf(i.Kind);
+        if (_seen.Count == 0) { foreach (var i in Catalog.Items) _seen[i.Kind] = sim.StateOf(i.Kind); _hadPlans = sim.BlueprintsFree; }
+        if (sim.BlueprintsFree && !_hadPlans) _hadPlans = _plansNew = true;
+        if (!sim.BlueprintsFree && _group == Catalog.Blueprints) _group = 0;
         bool any = false;
         for (int g = 0; g < _groups.Length; g++)
         {
-            bool news = false;
+            bool news = g == Catalog.Blueprints && _plansNew;
+            _groups[g].Visible = g != Catalog.Blueprints || sim.BlueprintsFree;
             foreach (var i in Catalog.Items)
             {
                 if (i.Group != g) continue;
@@ -235,6 +239,8 @@ public partial class Hud
         if (!_catalogOpen) return;
         _catalog.Position = new Vector2(Math.Min(_infoPanel.GetRect().End.X + 12, _root.Size.X - _catalog.Size.X - 12), 12);
         foreach (var c in _cards) UpdateCard(c);
+        UpdateBlueprints(_group == Catalog.Blueprints);
+        _catalogHint.Text = _group == Catalog.Blueprints ? $"[{Settings.Label(Act.Blueprint)}] Bereich aufnehmen, [{Settings.Label(Act.Rotate)}] drehen. Was nicht passt, bleibt weg" : "In die Leiste ziehen, oder anklicken und gleich bauen";
     }
 
     void UpdateCard(Card c)
