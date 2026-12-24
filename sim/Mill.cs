@@ -68,7 +68,7 @@ public sealed partial class World
     public long CoalMilled { get; internal set; }
 
     /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
-    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_labs).Concat(_plants);
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_labs).Concat(AllSources);
 
     public int MillStep(Mill m) => 3 * m.Power * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
     /// <summary>Ohne Forschung.</summary>

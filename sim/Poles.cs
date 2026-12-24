@@ -42,9 +42,9 @@ public sealed partial class World
     /// <summary>So viel Strom braucht die eigene Fabrik, und so viel bekommt sie. Sie kommt vor der Stadt dran.</summary>
     public int FactoryNeedKw { get; private set; }
     public int FactoryKw { get; private set; }
-    /// <summary>Was alle Kraftwerke zusammen gerade liefern.</summary>
-    public int PlantsKw => _plants.Sum(p => p.LoadKw);
-    /// <summary>Was gut gefüllte Kraftwerke mit Anschluss zur Stadt noch dauerhaft mehr liefern könnten.</summary>
+    /// <summary>Was alle Quellen zusammen gerade liefern.</summary>
+    public int PlantsKw => AllSources.Sum(p => p.LoadKw);
+    /// <summary>Was gut gefüllte Kraftwerke mit Anschluss zur Stadt noch dauerhaft mehr liefern könnten, dazu was vom Wind auf Dauer frei ist.</summary>
     public int SpareKw { get; private set; }
     /// <summary>So viel käme insgesamt zusammen, wenn es Fabrik und Städte brauchten. Was Labore vom Rest nehmen, steckt schon darin.</summary>
     public int PossibleKw { get; private set; }

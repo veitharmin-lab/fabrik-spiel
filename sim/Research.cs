@@ -253,7 +253,7 @@ public sealed partial class World
     // ---- Strom ----
 
     /// <summary>Knoten, in den alle Labore zusammen ihren Strom ziehen. Er kommt nach den Masten.</summary>
-    int LabNode => _joints.Length + _plants.Count + _cities.Count + 1 + _poleNets.Count;
+    int LabNode => _joints.Length + _sources.Count + _cities.Count + 1 + _poleNets.Count;
     /// <summary>Durch diese Knoten darf bei den Laboren nichts hindurch: Fabrik und Städte behalten genau, was sie haben.</summary>
     int[] _sinks = [];
 
@@ -263,9 +263,9 @@ public sealed partial class World
         if (_labs.Count == 0) return;
         if (LabNeedKw > 0 && LabMode == LabMode.Rest)
         {
-            foreach (var p in _plants) p.OfferKw = p.FeedsLabs ? Math.Max(p.LoadKw, p.AvailableKw) : p.LoadKw;
+            foreach (var p in _sources) p.OfferKw = p.FeedsLabs ? Math.Max(p.LoadKw, p.AvailableKw) : p.LoadKw;
             long before = _lines.Sum(l => (long)l.LossKw);
-            int came = Distribute(LabNeedKw, LabNode, _sinks, seen, out _);
+            int came = Distribute(LabNeedKw, LabNode, [.. _sinks, ChargeNode], seen, out _);
             if (came > 0) { CountLoss(new int[_cities.Count]); ShareLabs(came, (int)(_lines.Sum(l => (long)l.LossKw) - before)); return; }
         }
         ShareLabs(1, 0);

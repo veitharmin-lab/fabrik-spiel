@@ -36,7 +36,7 @@ public enum PlantLimit : byte
 }
 
 /// <summary>Kohle kommt hinten in den Bunker (gegenüber von Dir), Strom geht vorn auf der Seite Dir ins Kabel.</summary>
-public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant) : Entity(kind, x, y, dir)
+public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant) : Source(kind, x, y, dir)
 {
     public readonly PlantSpec Spec = PlantSpec.Of(kind);
     public const int CoalCapacity = 24;
@@ -51,44 +51,20 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     public int Fire { get; internal set; }
     /// <summary>Dampfdruck von 1 bis FullSteam, 0 = kalt.</summary>
     public int Steam { get; internal set; }
-    /// <summary>So viel könnte es gerade liefern.</summary>
-    public int AvailableKw { get; internal set; }
-    /// <summary>So viel nimmt das Netz wirklich ab.</summary>
-    public int LoadKw { get; internal set; }
-    internal PlantLimit Limit;
     /// <summary>Der Vorrat ändert sich öfter als das Netz, deshalb wird das Hochfahren erst beim Ablesen erkannt.</summary>
     public PlantLimit LimitNow => Limit == PlantLimit.LittleCoal && Rising ? PlantLimit.Starting : Limit;
     /// <summary>So viele Ticks ist der Ofen schon aus.</summary>
     internal int Cold;
     /// <summary>Der Ofen hat auf das nächste Stück gewartet. Reicht der Nachschub für die Last, kommt das nicht vor.</summary>
     internal bool Hungry;
-    /// <summary>Anteil, der gerade in die eigene Fabrik geht.</summary>
-    public int FactoryKw { get; internal set; }
-    /// <summary>
-    /// Der letzte Rest im Ofen bleibt den eigenen Minen, die Stadt bekommt solange nichts. Sonst blieben sie bei jeder
-    /// kleinen Lücke stehen, brächten noch weniger Kohle, und am Ende stünde alles.
-    /// </summary>
-    internal bool Saving;
-    /// <summary>So viel darf im jetzigen Rechenschritt verteilt werden.</summary>
-    internal int OfferKw;
-    internal bool ReachesCity;
-    /// <summary>So viel käme nach Fabrik, Verträgen und Städten noch durch die Kabel.</summary>
-    internal int OutletKw;
     /// <summary>
     /// Verkauft übrigen Strom, sobald der Bunker voll ist, bis er etwas geleert ist. So verbrennt dafür nur Kohle, die sonst
     /// keinen Platz mehr hätte, und die Reserve der Städte bleibt unberührt.
     /// </summary>
-    internal bool Selling;
-    internal void Decide(int stock) => Selling = OutletKw > 0 && (Coal >= Spec.Capacity || Dust >= Spec.Capacity || Selling && stock >= Spec.Capacity * 7 / 8);
-    /// <summary>So viel ging in den letzten zehn Sekunden im Schnitt billig ins Netz. Reine Anzeige.</summary>
-    public int SurplusKw { get; private set; }
-    long _sold;
-    internal void CountSold(long tick)
-    {
-        if (Selling) _sold += OutletKw;
-        if (tick % (10 * World.TicksPerSecond) != 0) return;
-        SurplusKw = (int)(_sold / (10 * World.TicksPerSecond)); _sold = 0;
-    }
+    internal override void Decide() => Selling = OutletKw > 0 && (Coal >= Spec.Capacity || Dust >= Spec.Capacity || Selling && Stock >= Spec.Capacity * 7 / 8);
+    internal override void Spend(int kw) => Fire -= kw;
+    internal override bool MaySell => Stocked && !Saving;
+    internal override int ReserveKw => Stocked ? AvailableKw - LoadKw : 0;
     /// <summary>
     /// Nur mit gut gefülltem Bunker zählt freie Leistung als Reserve. Sonst sähe eine einzige Mine nach viel
     /// Reserve aus, und die Stadt wüchse sofort über den Nachschub hinaus.
@@ -96,8 +72,6 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     internal bool Stocked => Stock >= Spec.Capacity * 3 / 4;
     /// <summary>Genug Vorrat, dass der Druck mit dem nächsten Stück steigt.</summary>
     internal bool Rising => Steam < FullSteam && Stock >= Steam + 4;
-    /// <summary>Der Bunker ist voll genug, um mit dem Rest Labore zu versorgen. Die Schwellen liegen auseinander, damit es nicht flackert.</summary>
-    internal bool FeedsLabs;
     const int CoolTicks = 12 * World.TicksPerSecond;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
@@ -193,7 +167,7 @@ public sealed partial class World
     public long SurplusIncome => _surplusRevenue / RevenuePerDollar;
     internal long _surplusRevenue;
     /// <summary>So viel geht gerade billig ins Netz, über zehn Sekunden gemittelt.</summary>
-    public int SurplusKw => _plants.Sum(p => p.SurplusKw);
+    public int SurplusKw => AllSources.Sum(p => p.SurplusKw);
     /// <summary>Alles, was Städte für ein neues Level gezahlt haben.</summary>
     public long LevelBonus { get; internal set; }
     readonly List<(City City, long Bonus)> _levelUps = new();
@@ -203,7 +177,8 @@ public sealed partial class World
     /// <summary>Verbindung zwischen zwei Knoten. Flow ist in der Gegenrichtung immer das Negative.</summary>
     sealed class Edge(int to, int cap, Dir side, int cells = 0)
     {
-        public readonly int To = to, Cap = cap;
+        public readonly int To = to;
+        public int Cap = cap; // nur beim Laden der Batterien ändert sie sich noch
         public readonly Dir Side = side;     // auf dieser Seite verlässt sie das Kabel am Anfang
         public readonly int Cells = cells;   // so viele Kabelfelder liegen dazwischen
         public Edge Back = null!;
@@ -218,7 +193,7 @@ public sealed partial class World
         public required CableLine Line;
     }
 
-    // Knoten: erst die Kabel, an denen etwas endet oder abzweigt, dann alle Kraftwerke, die Städte, die Fabrik als Ganzes und zuletzt je ein
+    // Knoten: erst die Kabel, an denen etwas endet oder abzweigt, dann alle Quellen, die Städte, die Fabrik als Ganzes und zuletzt je ein
     // Knoten für verbundene Masten. Alle anderen Kabel stecken in den Stücken dazwischen, sonst dauerte das Rechnen in großen Fabriken zu lange
     List<Edge>[] _net = [];
     Cable[] _joints = [];
@@ -228,29 +203,30 @@ public sealed partial class World
     int[] _solvedDemand = [];
     bool _allLit; // jede angeschlossene Stadt hat genug
 
-    /// <summary>Ist das Kabel auf dieser Seite mit einem Kabel, Kraftwerk oder der Stadt verbunden?</summary>
+    /// <summary>Ist das Kabel auf dieser Seite mit einem Kabel, einer Quelle oder der Stadt verbunden?</summary>
     public bool Links(int x, int y, Dir d)
     {
         int nx = x + d.Dx(), ny = y + d.Dy();
         if (CableAt(nx, ny) != null) return true;
         return At(nx, ny) switch
         {
-            Plant p => p.Dir == d.Opposite(),
+            Source p => p.GivesOn(d.Opposite()),
             City c => c.IsSocket(nx, ny, d.Opposite()),
             Pole => true,
             _ => false,
         };
     }
 
-    /// <summary>Hängt am Isolator auf diesem Randfeld etwas, ein Kabel oder direkt Kraftwerk an Stadt?</summary>
+    /// <summary>Hängt am Isolator auf diesem Randfeld etwas, ein Kabel oder direkt eine Quelle an der Stadt oder an einer anderen?</summary>
     public bool Wired(int x, int y, Dir side)
     {
         int nx = x + side.Dx(), ny = y + side.Dy();
         if (CableAt(nx, ny) != null) return true;
         return (At(x, y), At(nx, ny)) switch
         {
-            (Plant p, City c) => p.Dir == side && c.IsSocket(nx, ny, side.Opposite()),
-            (City c, Plant p) => p.Dir == side.Opposite() && c.IsSocket(x, y, side),
+            (Source p, City c) => p.GivesOn(side) && c.IsSocket(nx, ny, side.Opposite()),
+            (City c, Source p) => p.GivesOn(side.Opposite()) && c.IsSocket(x, y, side),
+            (Source a, Source b) => a != b && (a.IsHub || b.IsHub) && a.GivesOn(side) && b.GivesOn(side.Opposite()),
             _ => false,
         };
     }
@@ -258,12 +234,14 @@ public sealed partial class World
     void RebuildGrid()
     {
         RebuildPoles();
-        int n = _cables.Count, cities = n + _plants.Count, factory = cities + _cities.Count;
-        _net = new List<Edge>[factory + 2 + _poleNets.Count]; // ganz hinten die Labore
+        RebuildWind();
+        _sources.Clear(); _sources.AddRange(AllSources);
+        int n = _cables.Count, cities = n + _sources.Count, factory = cities + _cities.Count;
+        _net = new List<Edge>[factory + 3 + _poleNets.Count]; // ganz hinten die Labore und die Batterien
         for (int i = 0; i < _net.Length; i++) _net[i] = new List<Edge>(4);
         var index = new Dictionary<Entity, int>();
         for (int i = 0; i < n; i++) index[_cables[i]] = i;
-        for (int i = 0; i < _plants.Count; i++) index[_plants[i]] = n + i;
+        for (int i = 0; i < _sources.Count; i++) index[_sources[i]] = n + i;
         for (int i = 0; i < _cities.Count; i++) index[_cities[i]] = cities + i;
 
         int cap = CableMaxKw;
@@ -285,35 +263,44 @@ public sealed partial class World
                 int nx = c.X + d.Dx(), ny = c.Y + d.Dy();
                 if (CableAt(nx, ny) is { } other) { if (d is Dir.East or Dir.South) Join(i, index[other], cap, cap, d); }
                 else if (At(nx, ny) is Pole pole) Join(i, factory + 1 + _poleNets.IndexOf(pole.Net!), cap, 0, d); // nie zurück ins Kabel
-                else if (At(nx, ny) is Plant p) Join(i, index[p], 0, cap, d); // Strom kommt nur heraus
+                else if (At(nx, ny) is Source p) Join(i, index[p], p.IsHub ? cap : 0, cap, d); // Strom kommt nur heraus, außer er darf hindurch
                 else Join(i, index[At(nx, ny)!], cap, 0, d);                   // und geht nur hinein
             }
         }
-        foreach (var p in _plants) // steht das Kraftwerk direkt an der Stadt, greifen die Isolatoren ineinander
-            for (int i = 0; i < p.Size; i++)
+        foreach (var p in _sources) // steht eine Quelle direkt an der Stadt oder an einer anderen, greifen die Isolatoren ineinander
+            for (var side = Dir.East; side <= Dir.North; side++)
             {
-                int x = p.X + (p.Dir is Dir.East or Dir.West ? (p.Dir == Dir.East ? p.Size - 1 : 0) : i);
-                int y = p.Y + (p.Dir is Dir.South or Dir.North ? (p.Dir == Dir.South ? p.Size - 1 : 0) : i);
-                if (At(x + p.Dir.Dx(), y + p.Dir.Dy()) is City c && Wired(x, y, p.Dir)) Join(index[p], index[c], cap, 0, p.Dir);
+                if (!p.GivesOn(side)) continue;
+                Source? joined = null;
+                for (int i = 0; i < p.Size; i++)
+                {
+                    int x = p.X + (side is Dir.East or Dir.West ? (side == Dir.East ? p.Size - 1 : 0) : i);
+                    int y = p.Y + (side is Dir.South or Dir.North ? (side == Dir.South ? p.Size - 1 : 0) : i);
+                    var next = At(x + side.Dx(), y + side.Dy());
+                    if (next is City c && Wired(x, y, side)) Join(index[p], index[c], cap, 0, side);
+                    // Zwei Durchlässige findet man von beiden Seiten, ein Kraftwerk nur von seiner
+                    else if (next is Source q && q != joined && q.IsHub && (!p.IsHub || side is Dir.East or Dir.South) && Wired(x, y, side)) { Join(index[p], index[q], cap, p.IsHub ? cap : 0, side); joined = q; }
+                }
             }
+        foreach (var b in _batteries) Join(index[b], factory + 2 + _poleNets.Count, 0, 0, default); // wie viel, sagt ChargeBatteries
         const int plenty = int.MaxValue / 4; // Masten haben keine Grenze
         for (int i = 0; i < _poleNets.Count; i++) Join(factory + 1 + i, factory, _poleNets[i].NeedKw, 0, default);
         for (int i = 0; i < _poleNets.Count; i++) if (_poleNets[i].LabNeedKw > 0) Join(factory + 1 + i, factory + 1 + _poleNets.Count, _poleNets[i].LabNeedKw, 0, default);
-        foreach (var p in _plants)
+        foreach (var p in _sources)
             if (p.Feeder?.Net is { } net) Join(index[p], factory + 1 + _poleNets.IndexOf(net), plenty, 0, default);
-        var reach = new bool[_net.Length]; // welche Kraftwerke haben überhaupt einen Weg zu einer Stadt?
+        var reach = new bool[_net.Length]; // welche Quellen haben überhaupt einen Weg zu einer Stadt?
         var queue = new Queue<int>();
         for (int i = cities; i < factory; i++) { reach[i] = true; queue.Enqueue(i); }
         while (queue.Count > 0)
             foreach (var e in _net[queue.Dequeue()])
                 if (!reach[e.To] && e.Back.Cap > 0) { reach[e.To] = true; queue.Enqueue(e.To); }
-        for (int i = 0; i < _plants.Count; i++) _plants[i].ReachesCity = reach[n + i];
+        for (int i = 0; i < _sources.Count; i++) _sources[i].ReachesCity = reach[n + i];
         for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = _plants.Exists(_cities[i].IsNear); }
         FindLines();
         Contract(cap);
         // Erst jetzt stimmen die Nummern der Knoten
-        _sinks = Enumerable.Range(_joints.Length + _plants.Count, _cities.Count + 1).ToArray();
-        _keep = [LabNode - _poleNets.Count - 1, LabNode];
+        _sinks = Enumerable.Range(_joints.Length + _sources.Count, _cities.Count + 1).ToArray();
+        _keep = [LabNode - _poleNets.Count - 1, LabNode, ChargeNode];
         _gridDirty = true;
     }
 
@@ -364,6 +351,7 @@ public sealed partial class World
         _lines.Clear();
         int n = _cables.Count;
         foreach (var c in _cables) c.Line = null!;
+        foreach (var p in _sources) p.Line = null;
         var queue = new Queue<int>();
         for (int i = 0; i < n; i++)
         {
@@ -373,9 +361,12 @@ public sealed partial class World
             _cables[i].Line = line; queue.Enqueue(i);
             while (queue.Count > 0)
             {
-                line.Cells++;
-                foreach (var e in _net[queue.Dequeue()])
-                    if (e.To < n && _cables[e.To].Line == null) { _cables[e.To].Line = line; queue.Enqueue(e.To); }
+                int at = queue.Dequeue();
+                if (at < n) line.Cells++;
+                foreach (var e in _net[at])
+                    if (e.To < n) { if (_cables[e.To].Line == null) { _cables[e.To].Line = line; queue.Enqueue(e.To); } }
+                    // Was durch ein Windrad läuft, bleibt dieselbe Leitung, sonst finge die freie Strecke dort neu an
+                    else if (e.To < n + _sources.Count && _sources[e.To - n] is { IsHub: true, Line: null } hub) { hub.Line = line; queue.Enqueue(e.To); }
             }
         }
     }
@@ -393,7 +384,7 @@ public sealed partial class World
     int[] CountLoss(int[] sent)
     {
         foreach (var l in _lines) { l.InKw = 0; l.LossKw = 0; l.Through = 0; Array.Clear(l.ToCity); }
-        int n = _joints.Length, cities = n + _plants.Count, ppm = CableLossPpm;
+        int n = _joints.Length, cities = n + _sources.Count, ppm = CableLossPpm;
         for (int i = 0; i < n; i++)
         {
             long through = 0;
@@ -401,12 +392,23 @@ public sealed partial class World
             foreach (var e in _net[i])
             {
                 if (e.Flow > 0) through += e.Flow;
-                else if (e.To >= n) line.InKw -= e.Flow; // kommt aus einem Kraftwerk
+                else if (e.To >= n && !IsHub(e.To)) line.InKw -= e.Flow; // kommt aus einem Kraftwerk
                 if (e.To >= cities && e.To < cities + _cities.Count) line.ToCity[e.To - cities] += e.Flow;
             }
             line.Through += through;
         }
         foreach (var r in _runs) r.Line.Through += (long)Math.Abs(r.Edge.Flow) * r.Cells.Count;
+        for (int i = n; i < cities; i++) // Windräder und Batterien: Was nur hindurchläuft, zählt nicht als Zufluss
+        {
+            if (_sources[i - n] is not { IsHub: true, Line: { } line }) continue;
+            int net = 0;
+            foreach (var e in _net[i])
+            {
+                if (e.To < n || IsHub(e.To) || e.To >= cities && e.To < cities + _cities.Count) net += e.Flow; // vom Kraftwerk daneben kommt es neu dazu
+                if (e.To >= cities && e.To < cities + _cities.Count) line.ToCity[e.To - cities] += e.Flow;
+            }
+            line.InKw += Math.Max(0, net);
+        }
         var loss = new int[_cities.Count];
         int open = 0; // auf Leitungen, die nur zu Masten führen
         foreach (var line in _lines)
@@ -477,7 +479,7 @@ public sealed partial class World
         if (bottleneck && p.AvailableKw - p.LoadKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
         // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
         int spare = max - p.AvailableKw;
-        foreach (var q in _plants) if (q.ReachesCity) spare += q.AvailableKw - q.LoadKw;
+        foreach (var q in _sources) if (q.ReachesCity) spare += q.AvailableKw - q.LoadKw;
         if (spare < _stepKw || p.AvailableKw >= max) return PlantLimit.Remainder;
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
     }
@@ -485,6 +487,7 @@ public sealed partial class World
     void StepPower()
     {
         foreach (var p in _plants) _gridDirty |= p.Stoke(this);
+        _gridDirty |= StepWind() | RefreshBatteries();
         int stocked = 0;
         foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
         bool changed = _solvedDemand.Length != _cities.Count;
@@ -492,13 +495,14 @@ public sealed partial class World
         if (_gridDirty || changed || stocked != _solvedStock) { _solvedStock = stocked; SolveGrid(); }
 
         long before = _revenue / RevenuePerDollar, now = _revenue;
-        foreach (var p in _plants)
+        foreach (var b in _batteries) b.Charge();
+        foreach (var p in _sources)
         {
-            p.Fire -= p.LoadKw;
-            p.Decide(p.Stock);
+            p.Spend(p.LoadKw);
+            p.Decide();
             p.CountSold(Tick);
             if (!p.Selling) continue;
-            p.Fire -= p.OutletKw;
+            p.Spend(p.OutletKw);
             long paid = (long)p.OutletKw * PowerRules.SurplusPrice;
             _revenue += paid; _surplusRevenue += paid;
         }
@@ -532,8 +536,8 @@ public sealed partial class World
         var supplied = Deliver(demand, first, seen, out bool bottleneck);
         SetOffers(tried, demand, supplied, PlantsKw);
         int free = 0;
-        foreach (var p in _plants) if (p.ReachesCity && p.Stocked) free += p.AvailableKw - p.LoadKw;
-        SpareKw = free;
+        foreach (var p in _sources) if (p.ReachesCity) free += p.ReserveKw;
+        SpareKw = free = Math.Max(0, free);
         bool rest = false;
         for (int i = 0; i < k; i++)
         {
@@ -554,7 +558,7 @@ public sealed partial class World
             c.Supply(supplied[i] - deal);
             if (c.Connected && !c.FullyLit) { _allLit = false; _stepKw = Math.Min(_stepKw, c.StepKw); }
         }
-        int factory = n + _plants.Count + k;
+        int factory = n + _sources.Count + k;
         for (int i = 0; i < _poleNets.Count; i++)
         {
             _poleNets[i].SuppliedKw = _net[factory + 1 + i].Find(e => e.To == factory)!.Flow;
@@ -562,20 +566,21 @@ public sealed partial class World
         }
         PowerFactory();
         PossibleKw = PlantsKw + SpareKw;
+        ChargeBatteries(seen); // vor den Laboren, die warten eher
         PowerLabs(seen);
-        LossKw = PlantsKw - FactoryKw - SuppliedKw - LabKw;
+        LossKw = PlantsKw - FactoryKw - SuppliedKw - LabKw - ChargeKw;
 
         for (int i = 0; i < _plants.Count; i++) _plants[i].Limit = LimitOf(_plants[i], _net[n + i].Count > 0, bottleneck);
 
         // Unter Spannung steht alles, was mit einem laufenden Kraftwerk verbunden ist
         var queue = new Queue<int>();
         Array.Clear(seen);
-        for (int i = 0; i < _plants.Count; i++) if (_plants[i].AvailableKw > 0) queue.Enqueue(n + i);
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i].AvailableKw > 0) { seen[n + i] = true; queue.Enqueue(n + i); }
         while (queue.Count > 0)
             foreach (var e in _net[queue.Dequeue()])
-                if (e.To == LabNode) continue;
+                if (e.To == LabNode || e.To == ChargeNode) continue;
                 else if (e.To > factory) _poleNets[e.To - factory - 1].Live = true; // von dort geht es nicht zurück ins Kabel
-                else if (e.To < n && !seen[e.To]) { seen[e.To] = true; queue.Enqueue(e.To); }
+                else if ((e.To < n || IsHub(e.To)) && !seen[e.To]) { seen[e.To] = true; queue.Enqueue(e.To); }
 
         foreach (var c in _cables) { Array.Clear(c.Flow); c.LoadKw = 0; c.State = CableState.Dead; } // ein Ring ohne Abzweig gehört zu keinem Knoten
         for (int i = 0; i < n; i++)
@@ -605,16 +610,16 @@ public sealed partial class World
     /// </summary>
     void FindOutlets(bool[] seen)
     {
-        int cities = _joints.Length + _plants.Count, left = 0;
-        foreach (var p in _plants)
+        int cities = _joints.Length + _sources.Count, left = 0;
+        foreach (var p in _sources)
         {
             p.OutletKw = p.LoadKw; // merkt sich die echte Last
-            p.OfferKw = p.ReachesCity && p.Stocked && !p.Saving ? p.AvailableKw : p.LoadKw;
+            p.OfferKw = p.ReachesCity && p.MaySell ? p.AvailableKw : p.LoadKw;
             left += p.OfferKw - p.LoadKw;
         }
         for (int i = 0; i < _cities.Count && left > 0; i++)
             if (_cities[i].Connected) left -= Distribute(left, cities + i, _keep, seen, out _);
-        foreach (var p in _plants) (p.LoadKw, p.OutletKw) = (p.OutletKw, p.LoadKw - p.OutletKw);
+        foreach (var p in _sources) (p.LoadKw, p.OutletKw) = (p.OutletKw, p.LoadKw - p.OutletKw);
     }
 
     /// <summary>Was in allen Städten zusammen ankommt und was sie brauchen, mit Verträgen. Nur angeschlossene zählen.</summary>
@@ -625,12 +630,12 @@ public sealed partial class World
     int[] Supply(int[] cityKw, int[] first, bool[] seen, out bool bottleneck)
     {
         foreach (var edges in _net) foreach (var e in edges) e.Flow = 0;
-        foreach (var p in _plants) p.LoadKw = 0;
-        int cities = _joints.Length + _plants.Count, factory = cities + _cities.Count, need = 0;
+        foreach (var p in _sources) p.LoadKw = 0;
+        int cities = _joints.Length + _sources.Count, factory = cities + _cities.Count, need = 0;
         foreach (var net in _poleNets) need += net.NeedKw;
-        foreach (var p in _plants) p.OfferKw = p.AvailableKw;
+        foreach (var p in _sources) p.OfferKw = _calm ? p.CalmKw : p.AvailableKw;
         if (need > 0) Distribute(need, factory, [], seen, out _);
-        foreach (var p in _plants) { p.FactoryKw = p.LoadKw; if (p.Saving) p.OfferKw = p.LoadKw; }
+        foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving) p.OfferKw = p.LoadKw; }
         bottleneck = false;
         var came = new int[cityKw.Length];
         foreach (bool deals in new[] { true, false })
@@ -649,9 +654,9 @@ public sealed partial class World
     /// <summary>
     /// Größtmöglicher Fluss zum Ziel, zusätzlich zu dem, was schon fließt. Durch die Knoten in closed geht nichts, sie behalten ihren Anteil.
     /// Immer wieder den kürzesten Weg mit freiem Platz füllen. Dadurch ist erst
-    /// die kurze Leitung voll, bevor der Rest einen Umweg nimmt. Alle Kraftwerke, die noch durchkommen,
-    /// teilen sich die Last nach ihrer Leistung, so sieht man jedes davon einspeisen. bottleneck heißt: Ein Kraftwerk
-    /// könnte noch liefern, aber eine volle Leitung lässt nichts mehr durch.
+    /// die kurze Leitung voll, bevor der Rest einen Umweg nimmt. Wind geht vor Batterien, die vor Kohle. Alle Quellen
+    /// derselben Art, die noch durchkommen, teilen sich die Last nach ihrer Leistung, so sieht man jede davon einspeisen.
+    /// bottleneck heißt: Eine Quelle könnte noch liefern, aber eine volle Leitung lässt nichts mehr durch.
     /// </summary>
     int Distribute(int demand, int goal, int[] closed, bool[] seen, out bool bottleneck)
     {
@@ -661,8 +666,8 @@ public sealed partial class World
         var queue = new Queue<int>();
         var near = new PriorityQueue<int, (int, int)>(); // nach Länge, bei Gleichstand nach Nummer
         var way = new int[_net.Length];
-        var limit = new int[_plants.Count];
-        var sources = new List<(int way, int plant)>();
+        var limit = new int[_sources.Count];
+        var sources = new List<(int way, int source)>();
         int rounds = 0;
         Share();
 
@@ -675,13 +680,17 @@ public sealed partial class World
             while (queue.Count > 0) // rückwärts vom Ziel: Wer kommt noch durch?
                 foreach (var e in _net[queue.Dequeue()])
                     if (!seen[e.To] && e.Back.Cap > e.Back.Flow) { seen[e.To] = true; queue.Enqueue(e.To); }
-            long spare = 0;
-            for (int i = 0; i < _plants.Count; i++) if (seen[n + i]) spare += _plants[i].OfferKw - _plants[i].LoadKw;
-            for (int i = 0; i < _plants.Count; i++)
+            Span<long> spares = stackalloc long[Source.Ranks];
+            spares.Clear();
+            for (int i = 0; i < _sources.Count; i++) if (seen[n + i]) spares[_sources[i].Rank] += _sources[i].OfferKw - _sources[i].LoadKw;
+            Span<long> wants = stackalloc long[Source.Ranks]; // so viel bleibt für jede Art, wenn die davor alles geben
+            wants[0] = open;
+            for (int r = 1; r < Source.Ranks; r++) wants[r] = Math.Max(0, wants[r - 1] - spares[r - 1]);
+            for (int i = 0; i < _sources.Count; i++)
             {
-                var p = _plants[i];
-                long free = p.OfferKw - p.LoadKw;
-                limit[i] = all || spare <= open ? p.OfferKw : p.LoadKw + (seen[n + i] ? (int)((free * open + spare - 1) / spare) : 0);
+                var p = _sources[i];
+                long free = p.OfferKw - p.LoadKw, spare = spares[p.Rank], want = wants[p.Rank];
+                limit[i] = all || spare <= want && want > 0 ? p.OfferKw : p.LoadKw + (seen[n + i] && spare > 0 ? (int)((free * want + spare - 1) / spare) : 0);
             }
         }
 
@@ -702,14 +711,14 @@ public sealed partial class World
                 }
             }
             sources.Clear();
-            for (int i = 0; i < _plants.Count; i++) if (limit[i] > _plants[i].LoadKw && via[n + i] != null) sources.Add((way[n + i], i));
+            for (int i = 0; i < _sources.Count; i++) if (limit[i] > _sources[i].LoadKw && via[n + i] != null) sources.Add((way[n + i], i));
             if (sources.Count == 0 && rounds <= 4) { Share(); continue; }
             if (sources.Count == 0) { bottleneck = Blocked(); break; }
             // Das nächste zuerst. Ist ein Weg inzwischen voll, sucht die nächste Runde einen anderen
             sources.Sort();
             foreach (var (_, i) in sources)
             {
-                var source = _plants[i];
+                var source = _sources[i];
                 int amount = Math.Min(open, limit[i] - source.LoadKw);
                 for (int node = n + i; via[node] is { } e; node = e.To) amount = Math.Min(amount, e.Cap - e.Flow);
                 if (amount <= 0) continue;
@@ -724,7 +733,7 @@ public sealed partial class World
         {
             Array.Clear(seen); queue.Clear();
             foreach (int c in closed) seen[c] = true;
-            for (int i = 0; i < _plants.Count; i++) if (limit[i] > _plants[i].LoadKw) { seen[n + i] = true; queue.Enqueue(n + i); }
+            for (int i = 0; i < _sources.Count; i++) if (limit[i] > _sources[i].LoadKw) { seen[n + i] = true; queue.Enqueue(n + i); }
             while (queue.Count > 0)
                 foreach (var e in _net[queue.Dequeue()])
                     if (!seen[e.To] && e.Cap > e.Flow) { seen[e.To] = true; queue.Enqueue(e.To); }
