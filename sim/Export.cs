@@ -164,7 +164,7 @@ public sealed partial class World
     int[] _flows = [], _loads = [];
 
     /// <summary>
-    /// Was könnte auf Dauer hinaus? Gemessen wird wie bei den Städten nur, was gut gefüllte Kraftwerke übrig haben und die Kabel durchlassen.
+    /// Was könnte auf Dauer hinaus? Gemessen wird, was die Kraftwerke übrig haben und die Kabel durchlassen.
     /// Abgezogen ist, was die Städte am Abend mehr brauchen, und was die Minen auf Dauer nicht nachliefern. Alle Flüsse stehen danach wieder wie vorher.
     /// </summary>
     void MeasureExport(bool[] seen)
@@ -172,7 +172,7 @@ public sealed partial class World
         ExportOfferKw = 0;
         if (!FinaleDone || !LineComplete) return;
         long rest = -MissingCoalKw();
-        foreach (var p in _sources) if (p.ReachesCity) rest += p.ReserveKw;
+        foreach (var p in _sources) if (p.ReachesCity) rest += SteadyKw(p);
         foreach (var c in _cities) if (c.Connected) rest -= Math.Max(0, c.EveningKw - c.DemandKw);
         if (rest > 0)
         {
@@ -185,7 +185,7 @@ public sealed partial class World
             for (int i = 0; i < _sources.Count; i++)
             {
                 var p = _sources[i];
-                _loads[i] = p.LoadKw; p.OfferKw = p.LoadKw + Math.Max(0, p.ReserveKw); ask += p.OfferKw - p.LoadKw;
+                _loads[i] = p.LoadKw; p.OfferKw = p.LoadKw + Math.Max(0, SteadyKw(p)); ask += p.OfferKw - p.LoadKw;
             }
             long before = _lines.Sum(l => (long)l.LossKw);
             int came = Distribute((int)Math.Min(ask, int.MaxValue / 8), ExportNode, [.. _sinks, LabNode, ChargeNode], seen, out _);
@@ -200,6 +200,9 @@ public sealed partial class World
         ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
     }
 
+    /// <summary>Freie Leistung auf Dauer. Anders als bei den Städten darf der Bunker abends etwas leerer werden, denn was die Minen schaffen, wird eigens nachgerechnet.</summary>
+    static int SteadyKw(Source p) => p is Plant q ? q.Stock * 4 >= q.Spec.Capacity ? q.AvailableKw - q.LoadKw : 0 : p.ReserveKw;
+
     /// <summary>So viel mehr verbrauchten alle Kohlekraftwerke bei voller Reserve, als die Minen auf Dauer fördern. Ein voller Bunker sähe sonst nach mehr aus, als dahintersteckt.</summary>
     long MissingCoalKw()
     {
@@ -207,7 +210,7 @@ public sealed partial class World
         long could = 0, energy = 0, size = 0, steps = 0;
         foreach (var p in _plants)
         {
-            could += p.LoadKw + p.ReserveKw;
+            could += p.LoadKw + SteadyKw(p);
             energy += (long)MaxKwOf(p) * EnergyOf(p.Kind, p.Fuel); size += MaxKwOf(p);
         }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += MinerStep(m);
@@ -259,7 +262,7 @@ public sealed partial class World
             want = !LineComplete ? 0 : Tick % CityRules.DemandStep == 0 ? Regions.TakenMw * 1000 : ExportWantKw; // im selben Takt wie die Städte, sonst rechnete das Netz dauernd neu
             if (Tick % TicksPerSecond == 0) Regions.SetOffer(ExportOfferKw / 1000);
         }
-        else if (LineComplete && CitiesBuilt) { want = FinaleKw; StepFinale(want); }
+        else if (LineComplete && CitiesBuilt) { want = FinaleKw; StepFinale(want); if (FinaleDone) want = 0; }
         else { FinaleClean = 0; _finaleShort = ContractRules.GraceTicks; _finaleSteady = 0; if (Station == null) (FinaleTries, FinaleOutage) = (0, null); }
         if (want != ExportWantKw) { ExportWantKw = want; _gridDirty = true; }
     }
