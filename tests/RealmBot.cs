@@ -182,7 +182,7 @@ sealed class RealmBot(World w, Layer layer)
         return k switch
         {
             StationKind.Wind => peak * site * 0.15, StationKind.Solar or StationKind.Tide or StationKind.Lightning => 0, StationKind.Updraft => peak * site * 0.6,
-            StationKind.Kite => peak * 0.1, StationKind.Aurora => peak * 0.18,
+            StationKind.Kite => peak * 0.1, StationKind.Aurora => peak * 0.09,
             StationKind.Algae => peak * 0.9 * _b.NeighbourPercent(k, cell) / 200,
             _ => k.Spec().IsStore ? Spare() > 0 && Filled > 0.35 ? Math.Min(peak, peak * k.Spec().StoreSeconds / 330) : 0 : peak,
         };

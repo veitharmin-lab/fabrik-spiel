@@ -47,6 +47,32 @@ static class RealmTests
         return w;
     }
 
+    /// <summary>Misst nach, ob die Schätzung beim Bauen stimmt: Leistung im Schnitt über viele Tage gegen MeanPercent.</summary>
+    public static void Measure(int seeds)
+    {
+        foreach (var l in Layers.All)
+            foreach (var spec in Stations.All.Where(s => s.Merit == Merit.Weather && s.On.Contains(l.Layer) && s.Kind != StationKind.Receiver))
+            {
+                double real = 0, said = 0; int cells = 0; var each = new List<double>();
+                for (int seed = 1; seed <= seeds; seed++)
+                {
+                    var b = Board.New(seed, l.Layer, Climate.Meadow, 8000 * l.Scale);
+                    var free = Enumerable.Range(0, b.Map.Count).Where(c => b.Why(spec.Kind, c) == BuildLimit.None).ToList();
+                    for (int i = 0; i < 12 && free.Count > 0; i++)
+                    {
+                        int cell = free[(int)((long)i * free.Count / 12)];
+                        var s = new Station(spec.Kind, cell); b.Add(s);
+                        double sum = 0; const int samples = 1500;
+                        for (int t = 0; t < samples; t++) { long tick = t * 1237L; sum += b.WeatherAt(s, tick, (int)(tick % World.DayTicks)); }
+                        double mean = sum / samples / b.PeakMw(s) * 100;
+                        real += mean; said += b.MeanPercent(spec.Kind, cell); cells++; each.Add(mean / Math.Max(1, b.MeanPercent(spec.Kind, cell)));
+                        b.Remove(cell);
+                    }
+                }
+                if (cells > 0) Console.WriteLine($"{l.Name,-10} {spec.Name,-16} wirklich {real / cells,5:0.0} %, geschätzt {said / cells,5:0.0} %, Verhältnis {each.Min():0.00} bis {each.Max():0.00}, {spec.Mw * real / cells / 100 / (spec.Cost / 1000.0):0.0} MW im Schnitt je 1.000 $");
+            }
+    }
+
     static void Second(World w) { for (int i = 0; i < World.TicksPerSecond; i++) w.Step(); }
 
     /// <summary>Spielt alle drei Ebenen durch und schreibt auf, wie lange es dauert und was gebaut wird.</summary>

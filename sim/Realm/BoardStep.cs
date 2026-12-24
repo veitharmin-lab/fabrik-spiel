@@ -193,25 +193,52 @@ public sealed partial class Board
         if (LaunchDone > 0 && Now >= LaunchDone) { LaunchDone = 0; Satellites++; }
     }
 
+    /// <summary>So viel gäbe dieses Werk zu einer anderen Zeit.</summary>
+    public int WeatherAt(Station s, long tick, int dayTick) => WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), tick, dayTick);
+
     /// <summary>Alles, was am Wetter hängt. Auch für die Vorschau, deshalb mit eigener Zeit.</summary>
     int WeatherMw(Station s, int peak, int x, int y, long tick, int dayTick)
     {
-        int calm = ExamCalm(tick); // Prozent, in der Dunkelflaute fast nichts
-        switch (s.Kind)
+        int calm = s.Kind is StationKind.Wind or StationKind.Solar or StationKind.Updraft or StationKind.Kite ? ExamCalm(tick) : 100; // Prozent, in der Dunkelflaute fast nichts
+        long mw = (long)peak * WeatherPermille(s.Kind, x, y, tick, dayTick) / 1000 * s.Site / 1000 * NeighbourPercent(s.Kind, s.Cell) / 100 * calm / 100;
+        if (s.Kind == StationKind.Lightning && mw > 0) mw = mw * (400 + (long)(Rng.Mix((ulong)tick * 7919 + (ulong)s.Cell) % 601)) / 700; // jeder Einschlag ist anders
+        return (int)mw;
+    }
+
+    /// <summary>Was das Wetter an dieser Stelle gerade hergibt, in Tausendsteln, noch ohne Güte des Platzes und Nachbarn.</summary>
+    int WeatherPermille(StationKind kind, int x, int y, long tick, int dayTick)
+    {
+        switch (kind)
         {
-            case StationKind.Wind: return (int)((long)peak * s.Site / 1000 * Weather.Wind(x, y, tick) / 1000 * NeighbourPercent(s.Kind, s.Cell) / 100 * calm / 100);
-            case StationKind.Solar: return (int)((long)peak * s.Site / 1000 * Weather.Sun(x, y, tick, dayTick) / 1000 * (1000 - Weather.Cloud(x, y, tick) * 3 / 4) / 1000 * NeighbourPercent(s.Kind, s.Cell) / 100 * calm / 100);
-            case StationKind.Tide: return (int)((long)peak * s.Site / 1000 * Weather.Tide(x, y, tick) / 1000);
+            case StationKind.Wind: return Weather.Wind(x, y, tick);
+            case StationKind.Solar: return Weather.Sun(x, y, tick, dayTick) * (1000 - Weather.Cloud(x, y, tick) * 3 / 4) / 1000;
+            case StationKind.Tide: return Weather.Tide(x, y, tick);
             case StationKind.Updraft: // das Glasdach hält die Wärme vom Tag fest
-                int sun = (Weather.Sun(x, y, tick, dayTick) + Weather.Sun(x, y, tick, dayTick - World.DayTicks / 8)) / 2;
-                return (int)((long)peak * s.Site / 1000 * (600 + sun * 2 / 5) / 1000 * NeighbourPercent(s.Kind, s.Cell) / 100 * calm / 100);
-            case StationKind.Kite:
-                int off = Math.Abs(y * 1000 - Weather.Jet(tick));
-                return Weather.Storm(x, y, tick) ? 0 : (int)((long)peak * Math.Clamp(7000 - off, 0, 4000) / 4000 * calm / 100);
-            case StationKind.Lightning: return Weather.Storm(x, y, tick) ? (int)((long)peak * (400 + (long)(Rng.Mix((ulong)tick * 7919 + (ulong)s.Cell) % 601)) / 1000) : 0;
-            case StationKind.Aurora: return (int)((long)peak * (180 + SolarStorm(tick) * 4) / 1000);
+                return 600 + (Weather.Sun(x, y, tick, dayTick) + Weather.Sun(x, y, tick, dayTick - World.DayTicks / 8)) / 5;
+            case StationKind.Kite: return Weather.Storm(x, y, tick) ? 0 : Math.Clamp(7000 - Math.Abs(y * 1000 - Weather.Jet(tick)), 0, 4000) / 4;
+            case StationKind.Lightning: return Weather.Storm(x, y, tick) ? 700 : 0;
+            case StationKind.Aurora: return 90 + SolarStorm(tick) * 91 / 100;
             default: return 0;
         }
+    }
+
+    readonly Dictionary<StationKind, int[]> _rowMean = new();
+    /// <summary>Womit das Wetter in dieser Zeile der Karte im Schnitt über viele Tage zu rechnen gibt, in Tausendsteln.</summary>
+    int RowMean(StationKind kind, int y)
+    {
+        if (!_rowMean.TryGetValue(kind, out var rows))
+        {
+            rows = new int[Map.Height];
+            const int samples = 240;
+            for (int row = 0; row < rows.Length; row++)
+            {
+                long sum = 0;
+                for (int i = 0; i < samples; i++) { long tick = i * 7_919L; sum += WeatherPermille(kind, (i * 7 + 3) % Map.Width, row, tick, (int)(tick % World.DayTicks)); }
+                rows[row] = (int)(sum / samples);
+            }
+            _rowMean[kind] = rows;
+        }
+        return rows[y];
     }
 
     /// <summary>Öl in den Tanks aller Häfen, in MW mal Sekunde.</summary>
@@ -481,7 +508,7 @@ public sealed partial class Board
             StationKind.Solar or StationKind.Tide or StationKind.Lightning => 0,
             StationKind.Updraft => (int)((long)peak * s.Site / 1000 * 60 / 100),
             StationKind.Kite => peak * 10 / 100,
-            StationKind.Aurora => peak * 18 / 100,
+            StationKind.Aurora => peak * 9 / 100,
             StationKind.Hydro => (int)Math.Min(peak, (long)Inflow(s) * 3),
             StationKind.Geo or StationKind.Waste or StationKind.Algae or StationKind.Fusion => s.Can,
             StationKind.Nuclear or StationKind.Receiver or StationKind.Ocean => peak,

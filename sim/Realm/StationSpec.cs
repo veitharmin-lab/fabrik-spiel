@@ -72,14 +72,14 @@ public static class Stations
 
         new(StationKind.Oil, "oel", "Ölkraftwerk", StationGroup.Fossil, 900, 62_000, 160, Merit.Dear, "An jeder Küste. Das Öl kommt per Schiff.") { On = [Layer.Continent], Clean = false },
         new(StationKind.OilRig, "bohrinsel", "Ölförderung", StationGroup.Fossil, 1_600, 50_000, 0, Merit.None, "Je leerer das Feld, desto weniger kommt heraus.") { On = [Layer.Continent] },
-        new(StationKind.Algae, "algen", "Algenfarm", StationGroup.Green, 400, 58_000, 15, Merit.Constant, "Wächst langsam heran. Neben Schornsteinen doppelt so gut.") { On = Upper },
-        new(StationKind.Tide, "gezeiten", "Gezeitenwerk", StationGroup.Green, 1_300, 85_000, 8, Merit.Weather, "Kommt pünktlich, aber in Schüben. An jeder Küste zu einer anderen Zeit.") { On = Upper },
+        new(StationKind.Algae, "algen", "Algenfarm", StationGroup.Green, 400, 72_000, 15, Merit.Constant, "Wächst langsam heran. Neben Schornsteinen doppelt so gut.") { On = Upper },
+        new(StationKind.Tide, "gezeiten", "Gezeitenwerk", StationGroup.Green, 1_300, 76_000, 8, Merit.Weather, "Kommt pünktlich, aber in Schüben. An jeder Küste zu einer anderen Zeit.") { On = Upper },
         new(StationKind.Updraft, "aufwind", "Aufwindturm", StationGroup.Green, 600, 95_000, 5, Merit.Weather, "Liefert auch nachts. Braucht rundum freie Fläche in der Sonne.") { On = Upper, Apart = 2 },
-        new(StationKind.Kite, "drachen", "Höhendrachen", StationGroup.Green, 1_300, 82_000, 12, Merit.Weather, "Fliegt im Starkwind weit oben. Der wandert nach Norden und Süden.") { On = Upper, Apart = 2 },
+        new(StationKind.Kite, "drachen", "Höhendrachen", StationGroup.Green, 1_000, 85_000, 12, Merit.Weather, "Fliegt im Starkwind weit oben. Der wandert nach Norden und Süden.") { On = Upper, Apart = 2 },
         new(StationKind.Lightning, "blitz", "Blitzfänger", StationGroup.Tech, 3_000, 60_000, 5, Merit.Weather, "Liefert nur bei Gewitter, dann gewaltig. Genau dann fehlt die Sonne.") { On = [Layer.Continent] },
 
         new(StationKind.Ocean, "meereswaerme", "Meereswärme", StationGroup.Green, 600, 100_000, 8, Merit.Constant, "Nur in warmen Meeren. Schwach, aber Tag und Nacht gleich.") { On = PlanetOnly },
-        new(StationKind.Aurora, "polarlicht", "Polarlichtnetz", StationGroup.Tech, 1_000, 78_000, 8, Merit.Weather, "Nur im Eis. Im Sonnensturm wird es richtig stark.") { On = PlanetOnly },
+        new(StationKind.Aurora, "polarlicht", "Polarlichtnetz", StationGroup.Tech, 2_500, 90_000, 8, Merit.Weather, "Nur im Eis. Im Sonnensturm wird es richtig stark.") { On = PlanetOnly },
         new(StationKind.Fusion, "fusion", "Fusionskraftwerk", StationGroup.Tech, 9_000, 1_200_000, 12, Merit.Cheap, "Braucht zum Zünden sehr viel Strom auf einmal. Danach fast endlos.") { On = PlanetOnly },
         new(StationKind.SpacePort, "raumhafen", "Weltraumbahnhof", StationGroup.Tech, 0, 450_000, 0, Merit.None, "Nahe am Äquator. Startet Solarsatelliten.") { On = PlanetOnly, Levels = 1 },
         new(StationKind.Receiver, "empfang", "Empfangsstation", StationGroup.Tech, 6_000, 80_000, 5, Merit.Weather, "Fängt den Strahl der Satelliten. Ganz ohne Leitung vom Bahnhof.") { On = PlanetOnly },

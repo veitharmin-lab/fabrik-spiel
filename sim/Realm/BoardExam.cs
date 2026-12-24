@@ -14,13 +14,18 @@ public sealed partial class Board
     public long ExamStart { get; internal set; }
     /// <summary>So viele Sekunden war es während der Prüfung schon dunkel.</summary>
     public int ExamDark { get; internal set; }
+    /// <summary>Wo es in der letzten Prüfung am längsten dunkel war, wie lange dort, und wie viel MW im schlimmsten Moment gefehlt haben.</summary>
+    public Place? ExamWorst => _examDark.Length > 0 && _examDark.Max() is > 0 and var most ? _places[Array.IndexOf(_examDark, most)] : null;
+    public int ExamWorstSeconds => _examDark.Length > 0 ? _examDark.Max() : 0;
+    public int ExamGapMw { get; private set; }
+    int[] _examDark = [];
     /// <summary>Welche Leitung gerade ausgefallen ist.</summary>
     public Line? Broken { get; private set; }
 
     internal bool StartExam()
     {
         if (Exam is not (ExamState.Ready or ExamState.Failed) || !AllBuilt) return false;
-        (Exam, ExamStart, ExamDark) = (ExamState.Coming, Now + ExamNotice, 0);
+        (Exam, ExamStart, ExamDark, ExamGapMw, _examDark) = (ExamState.Coming, Now + ExamNotice, 0, 0, new int[_places.Count]);
         return true;
     }
 
@@ -30,7 +35,18 @@ public sealed partial class Board
         if (Exam == ExamState.Coming && Now >= ExamStart) Exam = ExamState.Running;
         Broken = null;
         if (Exam != ExamState.Running) return;
-        if (_places.Any(p => !p.Own && p.SuppliedMw * 100L < p.DemandMw * 99L) && Now > ExamStart) ExamDark++;
+        if (Now > ExamStart)
+        {
+            if (_examDark.Length != _places.Count) _examDark = new int[_places.Count];
+            bool dark = false; int gap = 0;
+            foreach (var p in _places)
+            {
+                if (p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L) continue;
+                dark = true; gap += p.DemandMw - p.SuppliedMw; _examDark[p.Index]++;
+            }
+            if (dark) ExamDark++;
+            ExamGapMw = Math.Max(ExamGapMw, gap);
+        }
         if (ExamDark > ExamSlack) { Exam = ExamState.Failed; return; }
         if (Now >= ExamStart + ExamLength) { Exam = ExamState.Passed; return; }
         if (Spec.Layer != Layer.Continent) return;
