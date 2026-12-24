@@ -40,7 +40,7 @@ public sealed class History
         .. Power("fabrik", w => w.FactoryKw),
         .. Power("labore", w => w.LabKw),
         .. Power("verlust", w => w.LossKw),
-        .. Power("frei", w => w.SpareKw),
+        .. Power("frei", w => w.FreeKw),
         new("strom.erzeugt", Measure.Mean, w => w.PlantsKw),
         new("strom.bedarf", Measure.Mean, w => w.DemandKw),
         new("strom.fabrikbedarf", Measure.Mean, w => w.FactoryNeedKw),

@@ -261,7 +261,7 @@ public partial class Overview : PanelContainer
         Line("Eigene Fabrik", Blue, Swatch.Fill, "fabrik", Sim.FactoryKw);
         if (lab > 0) Line("Labore", Violet, Swatch.Fill, "labore", Sim.LabKw);
         Line("Verlust in Kabeln", Rose, Swatch.Fill, "verlust", Sim.LossKw);
-        Line("Noch frei", Off, Swatch.Frame, "frei", Sim.SpareKw);
+        Line("Noch frei", Off, Swatch.Frame, "frei", Sim.FreeKw);
         // Woher der Strom kommt, erst wenn es mehr als Kohle gibt
         if (!wind) return;
         double Average(double[] v) => _spans.Count == 0 ? 0 : v.Zip(_spans, (x, s) => x * s.Seconds).Sum() / _spans.Sum(s => s.Seconds);

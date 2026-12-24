@@ -262,6 +262,7 @@ static class WindTests
             Until(w, p => p > 60); Go(w, 2);
             Check("Ein Windrad gibt Strom nach der Windstärke", t.AvailableKw == 5_000 * w.WindPercent / 100 && t.LoadKw <= t.AvailableKw && t.LoadKw > t.AvailableKw - c.StepKw && c.SuppliedKw > 0, $"{t.LoadKw} kW bei {w.WindPercent} %");
             Until(w, WindRules.IsCalm); Go(w, 2);
+            Check("In der Flaute steht nicht da, dass noch Strom frei wäre", w.FreeKw <= w.Turbines.Sum(t => t.AvailableKw) && w.SpareKw > w.FreeKw, $"frei {w.FreeKw}, auf Dauer {w.SpareKw}");
             Check("In der Flaute kaum etwas", t.LoadKw <= 400 && t.AvailableKw <= 400, $"{t.AvailableKw} kW");
             var p = Put<Plant>(w, EntityKind.Plant2, 30, 40); Wire(w, 34, 41, 42, 31);
             Until(w, x => x > 60); Go(w, 200, () => Fuel(w));
@@ -373,7 +374,7 @@ static class WindTests
     }
 
     static string Grid(World w) => $"Wind {w.WindPercent} {string.Join("/", w.Turbines.Select(t => t.LoadKw))}, Batterie {string.Join("/", w.Batteries.Select(b => $"{b.LoadKw} {b.ChargeKw} {b.Stored} {b.Ready} {b.Room}"))}, Kohle {string.Join("/", w.Plants.Select(p => $"{p.LoadKw} {p.AvailableKw} {p.Saving} {p.Selling}"))}, Stadt {w.City.SuppliedKw} von {w.City.DemandKw} {w.City.Limit} {w.City.ReserveKw}, Verlust {w.LossKw}";
-    internal static string? Balance(World w) => w.PlantsKw == w.FactoryKw + w.SuppliedKw + w.LabKw + w.ChargeKw + w.LossKw && w.LossKw >= 0 ? null : $"liefern {w.PlantsKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, laden {w.ChargeKw}, Verlust {w.LossKw}";
+    internal static string? Balance(World w) => w.PlantsKw == w.FactoryKw + w.SuppliedKw + w.LabKw + w.ChargeKw + w.LossKw && w.LossKw >= 0 && w.FreeKw <= w.SpareKw && w.PossibleKw >= w.PlantsKw ? null : $"liefern {w.PlantsKw} von {w.PossibleKw}, frei {w.FreeKw} und {w.SpareKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, laden {w.ChargeKw}, Verlust {w.LossKw}";
 
     // ---- Spielstand ----
 

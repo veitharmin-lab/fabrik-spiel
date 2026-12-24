@@ -213,7 +213,7 @@ public partial class Hud : CanvasLayer
             sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
             sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
-            sim.EnergySold > 0 && sim.SpareKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.SpareKw)}" : null,
+            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.FreeKw)}" : null,
             World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? $"Übriger Strom: +{rest:N0} $ pro Minute" : null);
         int done = sim.Cities.Count(c => c.Complete);
         Lines(_cities,

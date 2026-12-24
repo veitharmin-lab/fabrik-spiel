@@ -46,6 +46,8 @@ public sealed partial class World
     public int PlantsKw => AllSources.Sum(p => p.LoadKw);
     /// <summary>Was gut gefüllte Kraftwerke mit Anschluss zur Stadt noch dauerhaft mehr liefern könnten, dazu was vom Wind auf Dauer frei ist.</summary>
     public int SpareKw { get; private set; }
+    /// <summary>Davon gerade jetzt zu haben. Ohne Wind dasselbe.</summary>
+    public int FreeKw { get; private set; }
     /// <summary>So viel käme insgesamt zusammen, wenn es Fabrik und Städte brauchten. Was Labore vom Rest nehmen, steckt schon darin.</summary>
     public int PossibleKw { get; private set; }
 

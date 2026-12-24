@@ -301,7 +301,7 @@ public partial class ContractsWindow : Control
     void ShowList()
     {
         int can = Sim.PossibleKw, deals = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0), sold = Sim.SuppliedKw - deals, own = Sim.FactoryKw + Sim.LossKw;
-        _free.Text = Units.Filled(Sim.SpareKw, can, power: true);
+        _free.Text = Units.Filled(Sim.FreeKw, can, power: true);
         double whole = Math.Max(1, can);
         _use.Set(null, (deals / whole, Copper), (sold / whole, Copper.Darkened(0.35f)), (own / whole, new Color("6d7b86")));
         _freeInfo.Text = $"{Units.Power(deals)} für Verträge, {Units.Power(sold)} normaler Verkauf, {Units.Power(own)} Fabrik und Kabelverlust";
@@ -315,7 +315,7 @@ public partial class ContractsWindow : Control
     }
 
     /// <summary>Warum kommt der Strom für einen Vertrag nicht an?</summary>
-    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : w.Turbines.Count > 0 && WindRules.IsCalm(w.WindPercent) ? "Zu wenig Strom in der Flaute" : w.SpareKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
+    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : w.Turbines.Count > 0 && WindRules.IsCalm(w.WindPercent) ? "Zu wenig Strom in der Flaute" : w.FreeKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
 
     sealed partial class CityRow : PanelContainer
     {

@@ -562,9 +562,10 @@ public sealed partial class World
         var tried = TryOffers(demand, first, seen);
         var supplied = Deliver(demand, first, seen, out bool bottleneck);
         SetOffers(tried, demand, supplied, PlantsKw);
-        int free = 0;
-        foreach (var p in _sources) if (p.ReachesCity) free += p.ReserveKw;
+        int free = 0, now = 0;
+        foreach (var p in _sources) if (p.ReachesCity) { free += p.ReserveKw; now += p.AvailableKw - p.LoadKw; }
         SpareKw = free = Math.Max(0, free);
+        FreeKw = Math.Clamp(now, 0, free); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
         WatchWind();
         bool rest = false;
         for (int i = 0; i < k; i++)
@@ -593,9 +594,10 @@ public sealed partial class World
             _poleNets[i].Live = false;
         }
         PowerFactory();
-        PossibleKw = PlantsKw + SpareKw;
+        PossibleKw = PlantsKw + FreeKw;
         ChargeBatteries(seen); // vor den Laboren, die warten eher
         PowerLabs(seen);
+        if (_turbines.Count > 0) PossibleKw = Math.Max(PossibleKw, PlantsKw); // kräftiger Wind, den Batterien und Labore nehmen
         LossKw = PlantsKw - FactoryKw - SuppliedKw - LabKw - ChargeKw;
 
         for (int i = 0; i < _plants.Count; i++) _plants[i].Limit = LimitOf(_plants[i], _net[n + i].Count > 0, bottleneck);
