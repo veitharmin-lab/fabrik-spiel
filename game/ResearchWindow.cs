@@ -17,7 +17,7 @@ public partial class ResearchWindow : Control
     World Sim => Main.Sim;
 
     static readonly Color Ground = new("20262c"), Line = new("39434c"), Reached = new("9aa6ad"), Hollow = new("14181d"), Off = new("949b9b");
-    static readonly Vector2 Window = new(1520, 856), Field = new(1096, 780), Middle = new(548, 386);
+    static readonly Vector2 Window = new(1520, 856), Field = new(1096, 780), Middle = new(548, 436); // nach oben vier Stufen, nach unten drei
     const float Node = 80, Core = 120;
 
     /// <summary>Farbe, Bild und Herkunft je Sorte. Die Gläser unterscheiden sich auch ohne Farbe.</summary>
@@ -41,8 +41,19 @@ public partial class ResearchWindow : Control
     static Vector2 PlaceOf(TechInfo t)
     {
         if (t.Branch == Branch.Coal) return Middle + t.Step switch { 0 => new Vector2(270, -196), 1 => new(270, 196), 2 => new(-270, 196), _ => new(-270, -196) };
-        float wide = 158 + 132 * t.Step, tall = 132 + 102 * t.Step;
+        float wide = 146 + 120 * t.Step, tall = 112 + 92 * t.Step; // vier Stufen passen gerade ins Feld
         return Middle + t.Branch switch { Branch.Bots => new Vector2(0, -tall), Branch.Dirty => new(0, tall), Branch.Tech => new(wide, 0), _ => new(-wide, 0) };
+    }
+
+    /// <summary>Liegt jedes Kästchen ganz im Feld, und keines auf einem anderen? Für die Prüfung.</summary>
+    internal static bool AllFit
+    {
+        get
+        {
+            var size = new Vector2(Node, Node);
+            var all = ResearchTree.All.Select(t => new Rect2(PlaceOf(t) - size / 2, size)).Append(new Rect2(Middle - new Vector2(Core, Core) / 2, new Vector2(Core, Core))).ToArray();
+            return all.All(r => new Rect2(Vector2.Zero, Field).Encloses(r)) && !all.Where((a, i) => all.Take(i).Any(b => a.Intersects(b))).Any();
+        }
     }
 
     Tech _picked;
@@ -104,7 +115,7 @@ public partial class ResearchWindow : Control
         PictureIn(core, UiTheme.Picture("symbol_kraftwerk"), Core - 16);
 
         body.AddChild(new ColorRect { Color = Line, CustomMinimumSize = new Vector2(2, 0), MouseFilter = MouseFilterEnum.Ignore });
-        var side = Pad(34, 34, 34, 34);
+        var side = Pad(24, 34, 24, 34);
         side.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         body.AddChild(side);
         var right = Box<VBoxContainer>(10);
@@ -196,12 +207,14 @@ public partial class ResearchWindow : Control
             _image = PictureIn(_button, _color, Node - 16);
             _strip = new ColorRect { Color = Kinds[(int)t.Kind].color, Position = new Vector2(8, Node - 9), Size = new Vector2(Node - 16, 4), MouseFilter = MouseFilterEnum.Ignore };
             _button.AddChild(_strip);
-            _name = Text(t.Name, 18, UiTheme.Text);
             bool below = t.Branch is Branch.Tech or Branch.Green, left = t.Branch == Branch.Coal && t.Step >= 2;
+            _name = Text(below ? t.Name.Replace(' ', '\n') : t.Name, 18, UiTheme.Text); // nebeneinander ist nur Platz für ein Wort
             (_name.Size, _name.Position, _name.HorizontalAlignment) = below ? (new Vector2(130, 26), At + new Vector2(-65, Node / 2 + 5), HorizontalAlignment.Center)
                 : left ? (new Vector2(150, 48), At + new Vector2(-Node / 2 - 162, -24), HorizontalAlignment.Right) : (new Vector2(130, 48), At + new Vector2(Node / 2 + 12, -24), HorizontalAlignment.Left);
-            _name.VerticalAlignment = VerticalAlignment.Center;
+            _name.VerticalAlignment = below ? VerticalAlignment.Top : VerticalAlignment.Center;
             _name.AddThemeConstantOverride("line_spacing", -2);
+            _name.AddThemeColorOverride("font_outline_color", Ground); // eine Linie, die dem Namen zu nah kommt, hört davor auf
+            _name.AddThemeConstantOverride("outline_size", 14);
             if (!below) Wrap(_name);
             _name.MouseFilter = MouseFilterEnum.Ignore;
             on.AddChild(_name);

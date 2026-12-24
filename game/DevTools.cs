@@ -65,7 +65,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--points=")) { var n = a["--points=".Length..].Split(',').Select(int.Parse).ToArray(); Sim.Points = n[0]; for (int i = 1; i < n.Length; i++) Sim.GiveProbes((Probe)(i - 1), n[i]); }
             if (a == "--research") { await Frames(3); Main.ToggleResearch(); await Frames(3); }
             if (a.StartsWith("--pick=")) { await Click(FindExactLabel(a["--pick=".Length..].Replace('_', ' ')) + new Vector2(0, -50)); Move(new Vector2(60, 880)); }
-            if (a == "--at-lab") { await Frames(2); foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; var l = Sim.Labs[0]; Main.LookBy(WorldView.CellCenter(l.X + 1, l.Y + 1) - Main.View.PositionOf(Sim.Player)); await Frames(3); }
+            if (a == "--fuel") GetTree().ProcessFrame += () => { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; }; // für Bilder: Die Bunker bleiben voll
+            if (a == "--at-lab") { await Frames(2); var l = Sim.Labs[0]; Main.LookBy(WorldView.CellCenter(l.X + 1, l.Y + 1) - Main.View.PositionOf(Sim.Player)); await Frames(3); }
             if (a == "--lab-open") { await Click(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); Move(new Vector2(60, 880)); }
             if (a == "--lab-hover") { GetWindow().MousePassthrough = true; await Frames(3); Move(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); }
             if (a == "--double") Settings.Bind(Act.Slot5, Key.Q);
@@ -762,6 +763,10 @@ public partial class DevTools : Node
         w.Points = 99_999; w.GiveProbes(Probe.Green, 99); w.Learn(Tech.SmokeFilters); await Frames(2);
         await Click(FindExactLabel("Windrad") - new Vector2(0, 58)); await Frames(3);
         Check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", FindLabel("Strom ganz ohne Kohle, solange der Wind weht.") != null && FindExact("Erforschen").Disabled);
+        var known = ResearchTree.All.Where(t => t.Step < 3 && !w.Knows(t.Tech)).ToArray();
+        foreach (var t in known) w.Learn(t.Tech);
+        w.Points = 99_999; await Frames(3);
+        Check("Alle Stufen passen ins Feld, auch die letzten", ResearchWindow.AllFit && FindLabel("Eigenes Depot") != null && FindLabel("Dampf") != null);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Fenster, die Werte des Labors sind wieder da", FindLabel("Messtechnik") == null && FindLabel("Strom für alle Labore") != null);
         await Press(Key.T); await Frames(2); await Press(Key.V); await Press(Key.B); await Frames(3);

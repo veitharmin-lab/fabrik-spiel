@@ -302,12 +302,12 @@ public partial class RegionNetwork : Node2D
 
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
-        foreach (var e in Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Plants)) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
+        foreach (var e in Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Labs).Concat(Sim.Plants)) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
         void Wire(Entity a, Entity b, bool on) { var l = on ? live : cut; l.Add(Middle(a)); l.Add(Middle(b)); }
         Lines(cut, Dead, Wide(4, 1)); Lines(live, Flowing, Wide(4, 1));
 
         // Schatten zuerst, dann von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Plants).OrderBy(e => e.Y + e.Size).ToList();
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Labs).Concat(Sim.Plants).OrderBy(e => e.Y + e.Size).ToList();
         foreach (var e in buildings)
             Pic(e.Kind switch { EntityKind.Miner => Atlas.MineShadow, EntityKind.Mill => Atlas.MillShadow, EntityKind.Plant2 => Atlas.Plant2Shadow, EntityKind.Lab => null, _ => Atlas.PlantShadow } is { } set ? set[(int)e.Dir] : Atlas.LabShadow, e.X, e.Y);
         foreach (var e in buildings)
