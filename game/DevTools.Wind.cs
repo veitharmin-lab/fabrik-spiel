@@ -102,6 +102,28 @@ public partial class DevTools
         for (int i = 0; i < 4000; i++) { if (i < 3000) Sim.Plants[^1].Coal = Math.Max(Sim.Plants[^1].Coal, 10); Sim.Step(); }
     }
 
+    /// <summary>Baupläne der Windkette im Katalog. Mit „hand“ hängt der letzte an der Maus.</summary>
+    async Task WindPlans(string what)
+    {
+        Sim.BlueprintsFree = true; int w = Sim.Width; Main.Sim.GivePieces(EntityKind.Turbine, -Sim.PiecesOf(EntityKind.Turbine) + 1);
+        void Save(int x0, int y0, int x1, int y1) => Sim.Do(CommandType.SaveBlueprint, y0 * w + x0, y1 * w + x1);
+        Save(5, 5, 23, 14); Save(12, 8, 15, 10); Save(20, 16, 34, 20); Save(36, 8, 46, 11); Save(26, 18, 28, 20);
+        await Frames(3);
+        if (what == "hand") { Main.TakeBlueprint(Sim.Blueprints[^2]); Move(new Vector2(800, 500)); await Frames(3); return; }
+        Main.ToggleCatalog(); await Frames(3); await Click(FindExact("Baupläne").GetGlobalRect().GetCenter()); Move(new Vector2(700, 60)); await Frames(5);
+    }
+
+    /// <summary>Vertragsfenster zur Windkette. flaute, schwach oder stark sagt, bei wie viel Wind, „kohle“ dahinter stellt ein volles Kraftwerk ans Kabel.</summary>
+    async Task WindDeal(string what)
+    {
+        var c = Sim.City; c.SetSteps(what.Contains("klein") ? 1 : 8); c.Offered = true; c.Trust = 1;
+        var p = Sim.Plants[^1]; void Fuel() { if (what.Contains("kohle")) p.Coal = p.Spec.Capacity; else p.Coal = 0; }
+        for (int i = 0; i < 40_000; i++) { int now = Sim.WindPercent; if (i > 400 && (what.StartsWith("flaute") ? now < 4 : what.StartsWith("schwach") ? now is > 10 and < 20 : now > 70)) break; Fuel(); Sim.Step(); }
+        for (int i = 0; i < 40; i++) { Fuel(); Sim.Step(); }
+        GD.Print($"Wind {Sim.WindPercent}, frei {Sim.FreeKw} und {Sim.SpareKw}, {c.Offer}, Flaute {(c.Offer is { } o ? Sim.CalmShortKw(c, o) : 0)}");
+        await Frames(3); Main.ToggleContracts(); await Frames(3);
+    }
+
     // ---- Durchspielen mit Maus und Tastatur ----
 
     /// <summary>Von „noch nicht erforscht“ bis zur laufenden Windradfabrik, dann auf alles zeigen und klicken.</summary>
@@ -139,6 +161,17 @@ public partial class DevTools
         w.GivePieces(EntityKind.Turbine, 1); await Until(() => w.Turbines.Count == 1, 3); await Press(Key.Q); await Frames(3);
         Check("Mit einem Stück steht es, Geld kostet es keins", w.Turbines.Count == 1 && w.PiecesOf(EntityKind.Turbine) == 0 && w.Money == money && w.Orders.Count == 0);
         await Look(w.Turbines[0], "kein Kabel");
+        w.GivePieces(EntityKind.Turbine, 1); w.TryPlace(EntityKind.Turbine, tx + 2, ty, Dir.East); await Frames(2);
+        await Look(w.Turbines[0], "keine Stadt am Kabel");
+        float turned = Main.View.RotorWay; await Press(Key.Escape); if (!Main.Stopped) await Press(Key.Escape); await Wait(0.3f); turned = Main.View.RotorWay; await Wait(0.5f);
+        Check("Im Menü stehen die Rotoren still", Main.Stopped && Main.View.RotorWay == turned);
+        await Press(Key.Escape); await Wait(0.5f); Check("Danach drehen sie wieder", !Main.Stopped && Main.View.RotorWay != turned);
+        w.Remove(tx + 2, ty); w.GivePieces(EntityKind.Turbine, -w.PiecesOf(EntityKind.Turbine)); await Frames(2);
+        w.TryPlan(EntityKind.Turbine, tx + 5, ty, Dir.East); await Group("Kraftwerke"); await Click(CardAt("Windrad")); Move(Screen(tx + 3, ty)); await Frames(3);
+        Check("Die Vorschau rechnet auch mit geplanten Nachbarn", FindLabel($"zu nah am nächsten, nur {w.WindPreview(EntityKind.Turbine, tx + 3, ty).yield} % vom Wind") != null);
+        await Press(Key.Q); await Press(Key.X); Move(Screen(tx + 5, ty)); await Frames(3);
+        Check("Ein einzelnes geplantes Windrad ist kein Bauplan", FindLabel("Planung zurücknehmen") != null);
+        await Press(Key.Q); w.Do(CommandType.Cancel, tx + 5, ty); await Frames(2);
         await Click(Screen(w.Turbines[0].X, w.Turbines[0].Y), MouseButton.Right); await Until(() => w.Turbines.Count == 0, 3); await Frames(2);
         Check("Abreißen gibt das Stück zurück", w.Turbines.Count == 0 && w.PiecesOf(EntityKind.Turbine) == 1);
         await Press(Key.Q);

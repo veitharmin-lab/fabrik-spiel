@@ -89,11 +89,11 @@ public static class Catalog
         return (gives, string.Join(", ", holds));
     }
 
-    /// <summary>Preis eines Bauplans: „14 $“, „3 Windräder“ oder beides. Windräder und Batterien braucht man fertig aus der Halle.</summary>
-    public static string PriceOf(Blueprint plan, long cost)
+    /// <summary>Preis für diese Teile eines Bauplans: „14 $“, „3 Windräder“ oder beides. Windräder und Batterien braucht man fertig aus der Halle.</summary>
+    public static string PriceOf(IReadOnlyCollection<EntityKind> parts, long cost)
     {
         var words = new List<string>();
-        foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) if (plan.Count(k) is > 0 and var n) words.Add($"{n} {Piece(k, n)}");
+        foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) if (parts.Count(p => p == k) is > 0 and var n) words.Add($"{n} {Piece(k, n)}");
         if (cost > 0 || words.Count == 0) words.Insert(0, $"{cost:N0} $");
         return string.Join(" + ", words);
     }

@@ -123,6 +123,7 @@ public partial class WorldView
 
     // ---- Windrad: Turm, darauf der Rotor. Er dreht so schnell, wie der Wind weht, aber nur, wenn Strom wegkann ----
 
+    internal float RotorWay => _rotorWay;
     float _rotorWay, _wind = -1; // Grad, Windstärke mit weichen Übergängen
 
     void StepRotors(float delta)
