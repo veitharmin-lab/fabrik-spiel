@@ -16,7 +16,9 @@ public partial class Hud : CanvasLayer
     SettingsPanel _menu = null!;
     Overview _overview = null!;
     ContractsWindow _contracts = null!;
-    Button _openContracts = null!;
+    Button _openContracts = null!, _openResearch = null!;
+    ResearchWindow _research = null!;
+    ColorRect _researchNews = null!;
     ColorRect _contractNews = null!;
     Label _alarm = null!;
     int _texts = -1; // Stand der Tastenbelegung in den Texten
@@ -50,6 +52,10 @@ public partial class Hud : CanvasLayer
         _openContracts.Pressed += ToggleContracts;
         cornerRow.AddChild(_openContracts);
         _contractNews = Dot(_openContracts);
+        _openResearch = MakeButton(new Vector2(150, 40));
+        _openResearch.Pressed += ToggleResearch;
+        cornerRow.AddChild(_openResearch);
+        _researchNews = Dot(_openResearch);
         cornerRow.AddChild(open);
         _openUpgrades = open;
         var menu = MakeButton(new Vector2(52, 40));
@@ -64,6 +70,7 @@ public partial class Hud : CanvasLayer
         BuildCatalog(root);
         BuildBar(root);
         root.AddChild(_contracts = new ContractsWindow { Main = Main, Closed = () => _contracts.Visible = false });
+        root.AddChild(_research = new ResearchWindow { Main = Main, Closed = () => _research.Visible = false });
         root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
         root.AddChild(_detail = new DetailPanel { Closed = () => ShowDetail(null), Visible = false });
         root.AddChild(_tip = new TipCard());
@@ -94,10 +101,13 @@ public partial class Hud : CanvasLayer
         label.GetParent().GetParent<Control>().Visible = label.Text != "";
     }
 
-    public void OpenOverview(Overview.Page page) { _upgradesOpen = _catalogOpen = _contracts.Visible = false; _overview.Toggle(page); }
+    public void OpenOverview(Overview.Page page) { _upgradesOpen = _catalogOpen = _contracts.Visible = _research.Visible = false; _overview.Toggle(page); }
 
     /// <summary>Solange es noch kein Angebot gab, passiert nichts.</summary>
-    public void ToggleContracts() { _contracts.Toggle(); if (_contracts.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = false; }
+    public void ToggleContracts() { _contracts.Toggle(); if (_contracts.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _research.Visible = false; }
+
+    /// <summary>Solange man kein Labor bauen kann, passiert nichts.</summary>
+    public void ToggleResearch() { _research.Toggle(); if (_research.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _contracts.Visible = false; }
 
     /// <summary>Alle Texte, in denen Tasten vorkommen.</summary>
     void WriteKeys()
@@ -109,6 +119,7 @@ public partial class Hud : CanvasLayer
         _hints.Text = $"{keys} laufen  |  {K(Act.PutAway)} weglegen  |  {K(Act.Rotate)} drehen  |  {K(Act.Helpers)} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.City)} Stadt  |  {K(Act.Pause)} Pause  |  Esc Menü";
         _openUpgrades.Text = $"[{K(Act.Upgrades)}] Upgrades";
         _openContracts.Text = $"[{K(Act.Contracts)}] Verträge";
+        _openResearch.Text = $"[{K(Act.Research)}] Forschung";
         foreach (var (label, act) in _keyLabels) label.Text = K(act);
     }
 
@@ -119,6 +130,7 @@ public partial class Hud : CanvasLayer
     {
         if (_menu.Visible) { _menu.Close(); return true; }
         if (_contracts.Visible) { _contracts.Visible = false; return true; }
+        if (_research.Visible) { _research.Visible = false; return true; }
         if (_overview.Visible) { _overview.Visible = false; return true; }
         if (Detail != null) { ShowDetail(null); return true; }
         bool was = _upgradePanel.Visible || _catalogOpen; _upgradesOpen = _catalogOpen = false; return was;
@@ -135,7 +147,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Liegt an dieser Stelle eine Leiste über der Welt?</summary>
     public bool Covers(Vector2 at)
     {
-        if (_menu.Visible || _contracts.Visible) return true;
+        if (_menu.Visible || _contracts.Visible || _research.Visible) return true;
         at /= Scale;
         foreach (var c in _root.GetChildren())
             if (c is PanelContainer { Visible: true } p and not TipCard && p.GetGlobalRect().HasPoint(at)) return true;
@@ -194,6 +206,7 @@ public partial class Hud : CanvasLayer
         Lines(_power,
             sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"Kraftwerke liefern {Units.Power(sim.PlantsKw)}" : null,
             sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
+            sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
             sim.EnergySold > 0 && sim.SpareKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.SpareKw)}" : null,
             World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? $"Übriger Strom: +{rest:N0} $ pro Minute" : null);
@@ -205,11 +218,13 @@ public partial class Hud : CanvasLayer
         Lines(_alarm, sim.Cities.Where(c => c.Contract is { Lacking: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
         _openContracts.Visible = sim.ContractsKnown;
         PlaceDot(_contractNews, _contracts.News);
+        _openResearch.Visible = sim.LabsFree;
+        PlaceDot(_researchNews, _research.News);
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
-        var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
+        var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
         _tip.Show(MenuOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None ? TipFor(Main.Pointed) : Plain(PreviewTip()));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
@@ -225,7 +240,7 @@ public partial class Hud : CanvasLayer
         UpdateDetail();
         UpdateBar();
         // Was halb hinter der Übersicht läge, verschwindet so lange ganz
-        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
+        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _research.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
     }
 
     static readonly Color MoneyBackColor = new("9fd08c");
@@ -258,13 +273,14 @@ public partial class Hud : CanvasLayer
             return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{Units.Mass(coal)} Kohle gehen verloren" : "");
         }
         if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
-        string pole = kind is (EntityKind.Miner or EntityKind.Mill) && sim.PoleFor(at.X, at.Y, 2) == null ? "\nkein Strommast in der Nähe" : "";
+        string pole = kind is (EntityKind.Miner or EntityKind.Mill or EntityKind.Lab) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
         return kind switch
         {
             EntityKind.Miner => $"{Units.Rate(sim.MinerRate(sim.CoalUnder(at.X, at.Y)))} Kohle{pole}",
-            EntityKind.Mill => $"bis {Units.Rate(World.MillMaxRate)} Kohlenstaub{pole}",
+            EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
             EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
             EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
+            EntityKind.Lab => $"bis {Catalog.Points(sim, 100)} Punkte pro Minute{pole}",
             EntityKind.Pole => PolePreview(at),
             _ => "",
         };
@@ -272,8 +288,8 @@ public partial class Hud : CanvasLayer
 
     string PolePreview(Vector2I at)
     {
-        int mines = 0, mills = 0, plants = 0;
-        foreach (var e in Main.Sim.InPoleReach(at.X, at.Y)) if (e is Miner) mines++; else if (e is Mill) mills++; else plants++;
-        return $"{mines} {(mines == 1 ? "Mine" : "Minen")}, {(mills > 0 ? $"{mills} {(mills == 1 ? "Mühle" : "Mühlen")}, " : "")}{plants} {(plants == 1 ? "Kraftwerk" : "Kraftwerke")} im Umkreis";
+        int mines = 0, mills = 0, labs = 0, plants = 0;
+        foreach (var e in Main.Sim.InPoleReach(at.X, at.Y)) if (e is Miner) mines++; else if (e is Mill) mills++; else if (e is Lab) labs++; else plants++;
+        return $"{mines} {(mines == 1 ? "Mine" : "Minen")}, {(mills > 0 ? $"{mills} {(mills == 1 ? "Mühle" : "Mühlen")}, " : "")}{(labs > 0 ? $"{labs} {(labs == 1 ? "Labor" : "Labore")}, " : "")}{plants} {(plants == 1 ? "Kraftwerk" : "Kraftwerke")} im Umkreis";
     }
 }

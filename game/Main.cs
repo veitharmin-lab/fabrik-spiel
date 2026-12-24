@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Demolish, Mark, Blueprint }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -129,6 +129,7 @@ public partial class Main : Node2D
     internal Rect2 TipRect => _hud.TipRect;
     internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
     internal void ToggleContracts() => _hud.ToggleContracts();
+    internal void ToggleResearch() => _hud.ToggleResearch();
     internal void ToggleCatalog() => _hud.ToggleCatalog();
     internal Rect2 SlotRect(int slot) => _hud.SlotRect(slot);
     internal bool BarFits => _hud.BarFits;
@@ -247,6 +248,7 @@ public partial class Main : Node2D
         Tool.Pole => EntityKind.Pole,
         Tool.Mill => EntityKind.Mill,
         Tool.Plant2 => EntityKind.Plant2,
+        Tool.Lab => EntityKind.Lab,
         _ => null,
     };
     static Tool ToolOf(EntityKind k)
@@ -365,6 +367,7 @@ public partial class Main : Node2D
             case Act.Rotate: BuildDir = BuildDir.Next(); break;
             case Act.Upgrades: _hud.ToggleUpgrades(); break;
             case Act.Contracts: _hud.ToggleContracts(); break;
+            case Act.Research: _hud.ToggleResearch(); break;
             case Act.PutAway: Select(Tool.None); break;
             case Act.Pause: Paused = !Paused; break;
         }

@@ -9,7 +9,8 @@
   "muehle_E": [30, 30],
   "muehle_S": [52, 37],
   "muehle_W": [34, 30],
-  "muehle_N": [48, -7]
+  "muehle_N": [48, -7],
+  "labor": [10, -8]
  },
  "kraftwerk_isolatoren": {
   "E": [[87, -3], [87, 23], [87, 47]],

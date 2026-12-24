@@ -59,6 +59,7 @@ public static class Atlas
     public static readonly Sprite[][] Plant2Coal = Plant2Layer("kohle", 4), Plant2Dust = Plant2Layer("staub", 4), Plant2Glow = Plant2Layer("glut", 3), Plant2Burner = Plant2Layer("brenner", 3);
     public static readonly Sprite[][] Mill = PerDir(d => Frames($"kohlemuehle_{d}", 6)), MillStock = PerDir(d => Many(3, i => All[$"kohlemuehle_{d}_vorrat_{i + 1}"]));
     public static readonly Sprite[] MillShadow = PerDir(d => All[$"kohlemuehle_{d}_schatten"]);
+    public static readonly Sprite Lab = All["labor"], LabShadow = All["labor_schatten"], LabLight = All["labor_licht"];
     public static readonly Sprite Dust = All["kohlenstaub_3"], DustShadow = All["kohlenstaub_3_schatten"];
     public static readonly Sprite LightPool = All["lichtschein_klein"], LightPoolWide = All["lichtschein_gross"];
     public static readonly Sprite[] Smoke = Frames("rauch", 6);
@@ -88,8 +89,8 @@ public static class Atlas
     }
     public static readonly Sprite[][] Helper = Many(3, l => Frames($"gehilfe_{l + 1}", 4));
     public static readonly Sprite HelperShadow = All["gehilfe_schatten"];
-    static readonly Sprite CargoBelt = All["last_band"], CargoCable = All["last_kabel"], CargoMine = All["last_mine"], CargoPlant = All["last_kraftwerk"], CargoMill = All["last_kohlemuehle"], CargoPlant2 = All["last_kraftwerk2"];
-    public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, EntityKind.Pole => CargoPole, EntityKind.Mill => CargoMill, EntityKind.Plant2 => CargoPlant2, _ => CargoPlant };
+    static readonly Sprite CargoBelt = All["last_band"], CargoCable = All["last_kabel"], CargoMine = All["last_mine"], CargoPlant = All["last_kraftwerk"], CargoMill = All["last_kohlemuehle"], CargoPlant2 = All["last_kraftwerk2"], CargoLab = All["last_labor"];
+    public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, EntityKind.Pole => CargoPole, EntityKind.Mill => CargoMill, EntityKind.Plant2 => CargoPlant2, EntityKind.Lab => CargoLab, _ => CargoPlant };
 
     public static readonly Sprite[] Ore = Frames("kohlefeld", 8), OreShadow = Many(8, i => All[$"kohlefeld_{i}_schatten"]);
 

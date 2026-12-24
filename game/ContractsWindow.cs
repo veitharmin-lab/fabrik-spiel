@@ -300,7 +300,7 @@ public partial class ContractsWindow : Control
 
     void ShowList()
     {
-        int can = Sim.PlantsKw + Sim.SpareKw, deals = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0), sold = Sim.SuppliedKw - deals, own = Sim.FactoryKw + Sim.LossKw;
+        int can = Sim.PossibleKw, deals = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0), sold = Sim.SuppliedKw - deals, own = Sim.FactoryKw + Sim.LossKw;
         _free.Text = Units.Filled(Sim.SpareKw, can, power: true);
         double whole = Math.Max(1, can);
         _use.Set(null, (deals / whole, Copper), (sold / whole, Copper.Darkened(0.35f)), (own / whole, new Color("6d7b86")));

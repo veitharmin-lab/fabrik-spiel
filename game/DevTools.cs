@@ -54,6 +54,14 @@ public partial class DevTools : Node
             if (a == "--sign") Sim.Do(CommandType.SignContract, 1);
             if (a == "--region") await Click(FindExact("Region").GetGlobalRect().GetCenter());
             if (a == "--menu") { await Frames(3); await Press(Key.Escape); }
+            if (a.StartsWith("--labs=")) PlaceLabs(Sim, int.Parse(a["--labs=".Length..]));
+            if (a.StartsWith("--known=")) foreach (var id in a["--known=".Length..].Split(',')) Sim.Learn(ResearchTree.All.First(t => t.Id == id).Tech);
+            if (a.StartsWith("--points=")) { var n = a["--points=".Length..].Split(',').Select(int.Parse).ToArray(); Sim.Points = n[0]; for (int i = 1; i < n.Length; i++) Sim.GiveProbes((Probe)(i - 1), n[i]); }
+            if (a == "--research") { await Frames(3); Main.ToggleResearch(); await Frames(3); }
+            if (a.StartsWith("--pick=")) { await Click(FindExactLabel(a["--pick=".Length..].Replace('_', ' ')) + new Vector2(0, -50)); Move(new Vector2(60, 880)); }
+            if (a == "--at-lab") { await Frames(2); var l = Sim.Labs[0]; Main.LookBy(WorldView.CellCenter(l.X + 1, l.Y + 1) - Main.View.PositionOf(Sim.Player)); await Frames(3); }
+            if (a == "--lab-open") { await Click(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); Move(new Vector2(60, 880)); }
+            if (a == "--lab-hover") { GetWindow().MousePassthrough = true; await Frames(3); Move(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); }
             if (a == "--double") Settings.Bind(Act.Slot5, Key.Q);
             if (a.StartsWith("--ui=")) Settings.SetUiScale(int.Parse(a["--ui=".Length..]));
             if (a == "--poles") BuildPoles();
@@ -69,6 +77,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--mouse=")) { var at = a["--mouse=".Length..].Split('x'); GetWindow().MousePassthrough = true; await Frames(8); Move(new Vector2(int.Parse(at[0]), int.Parse(at[1]))); }
             if (a is "--playtest" or "--playtest=fabrik") play = factory = true;
             if (a is "--playtest" or "--playtest=team") play = team = true;
+            if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
@@ -231,6 +240,7 @@ public partial class DevTools : Node
         await PlaytestOverview();
         await PlaytestContracts();
         await PlaytestBlueprints();
+        await PlaytestResearch();
         await PlaytestSettings();
 
         await Press(Key.Space);
@@ -674,6 +684,83 @@ public partial class DevTools : Node
         Check("Zweiter Klick kündigt", city.Contract == null && city.Offer == null);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Fenster", FindLabel("Verträge") == null);
+        Main.Sim = old;
+        await Frames(2);
+    }
+
+    Vector2 FindExactLabel(string text) => FindLabel(text)!.GetGlobalRect().GetCenter();
+
+    /// <summary>Stellt einen Mast und Labore an das erste Kraftwerk, bei dem Platz ist.</summary>
+    static void PlaceLabs(World w, int count)
+    {
+        w.Money = Math.Max(w.Money, 1_000_000_000);
+        foreach (var p in w.Plants.ToArray())
+            for (int i = 0; i < 400 && w.Labs.Count < count; i++)
+            {
+                int x = p.X - 9 + i % 20, y = p.Y - 9 + i / 20;
+                if (!w.InPoleReach(x, y).Contains(p) || !w.TryPlace(EntityKind.Pole, x, y, Dir.East)) continue;
+                for (int k = 0; k < 169 && w.Labs.Count < count; k++) if (w.PoleFor(x - 6 + k % 13, y - 6 + k / 13, 3) != null) w.TryPlace(EntityKind.Lab, x - 6 + k % 13, y - 6 + k / 13, Dir.East);
+                if (w.Labs.Count == 0) w.Remove(x, y);
+            }
+        for (int i = 0; i < 260; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+    }
+
+    /// <summary>Labor: gesperrt, frei, bauen, Werte und Vorrang. Forschungsfenster: Stufe wählen, erforschen, neue Richtungen.</summary>
+    async Task PlaytestResearch()
+    {
+        var old = Sim;
+        await Press(Key.T); await Frames(2);
+        Check("Ohne zweite Stadt gibt es kein Forschungsfenster", FindLabel("Forschung") == null && TryButton("[T] Forschung") == null);
+        var w = new World(old.Width, old.Height, 1, null, CityPlans.Roll(1, 2).Select((p, i) => City.Square(6 + i * 40, 16, p)).ToList()) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+        Main.Sim = w; Main.Saving = false;
+        w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 70 / 100); w.Cities[1].SetSteps(w.Cities[1].MaxSteps / 10);
+        void Fuel() { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+        w.TryPlace(EntityKind.Plant2, 13, 17, Dir.West);
+        for (int i = 0; i < 40; i++) { Fuel(); w.Step(); }
+        await Frames(3); await Press(Key.B); await Frames(3);
+        await Click(FindExact("Forschung").GetGlobalRect().GetCenter()); await Frames(3);
+        Check($"Labor steht gesperrt im Katalog, eine von zwei Städten", FindLabel("Labor") != null && FindLabel("Städte am Netz: 1 von 2") != null);
+        w.TryPlace(EntityKind.Plant2, 42, 17, Dir.East); for (int i = 0; i < 40; i++) { Fuel(); w.Step(); }
+        await Frames(3);
+        await Click(CardAt("Labor")); await Frames(3);
+        Check("Mit der zweiten Stadt frei, liegt in der Hand", Main.Tool == Tool.Lab && w.LabsFree);
+        await Place(EntityKind.Lab);
+        await Press(Key.Q);
+        foreach (var c in w.Cities) c.SetSteps(c.MaxSteps / 20); // es soll Strom übrig sein
+        PlaceLabs(w, 1); await Frames(3);
+        var lab = w.Labs[0];
+        Check("Am Mast bekommt das Labor übrigen Strom", lab.Power == 100 && w.LabMode == LabMode.Rest);
+        Main.LookBy(WorldView.CellCenter(lab.X + 1, lab.Y + 1) - Main.View.PositionOf(w.Player)); await Frames(3);
+        var at = Screen(lab.X + 1, lab.Y + 1);
+        w.Player.Pocket = 0; Fuel(); Move(at); await Frames(3);
+        Check("Kurze Karte: Punkte und Strom", Main.TipRect.Size is { X: > 0, Y: < 75 } && FindLabel("10 Punkte pro Minute") != null);
+        await Click(at); await Frames(3);
+        Check("Klick öffnet die Werte", Main.Detail == lab && FindLabel("Strom für alle Labore") != null);
+        await Click(FindExact("Vorrang").GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Vorrang gewählt", w.LabMode == LabMode.First && FindExact("Vorrang").ButtonPressed && !FindExact("Übriger").ButtonPressed);
+        await Click(FindExact("Aus").GetGlobalRect().GetCenter()); await Until(() => lab.Power == 0, 2); await Frames(2);
+        Check("Aus: Das Labor steht dunkel da", w.LabMode == LabMode.Off && lab.Power == 0 && FindLabel("ausgeschaltet") != null);
+        await Click(FindExact("Übriger").GetGlobalRect().GetCenter()); await Frames(3);
+        await Click(FindExact("Forschung").GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Knopf öffnet das Forschungsfenster, nur Kohle und Bots sind da", FindLabel("Schnelle Mühlen") != null && FindLabel("Schnelle Rotoren") != null && FindLabel("Messtechnik") == null);
+        Check("Das Werte-Fenster macht dem Forschungsfenster Platz", Main.Detail == lab && FindLabel("Strom für alle Labore") == null);
+        Check("Die übernächste Stufe hat keinen Namen", FindLabel("Sparsame Motoren") != null && FindLabel("Heißer Kessel") == null);
+        w.Points = 0; await Frames(2);
+        Check("Ohne Punkte geht nichts", FindExact("Erforschen").Disabled);
+        w.Points = 150; await Frames(2);
+        long tick = w.Tick;
+        await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Until(() => w.Knows(Tech.FastMills) && w.Tick > tick, 2); await Frames(2);
+        Check("Erforscht, die Punkte sind weg, das Spiel läuft weiter", w.Knows(Tech.FastMills) && w.Points < 5 && w.Tick > tick && FindLabel("Heißer Kessel") != null);
+        w.BlueprintsFree = true; await Frames(3);
+        Check("Mit der dritten Stadt kommen die drei anderen Richtungen", FindLabel("Messtechnik") != null && FindLabel("Sprengtrupp") != null && FindLabel("Rauchfilter") != null);
+        w.Points = 99_999; w.GiveProbes(Probe.Green, 99); w.Learn(Tech.SmokeFilters); await Frames(2);
+        await Click(FindExactLabel("Windrad") - new Vector2(0, 58)); await Frames(3);
+        Check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", FindLabel("Strom ganz ohne Kohle, solange der Wind weht.") != null && FindExact("Erforschen").Disabled);
+        await Press(Key.Escape); await Frames(2);
+        Check("Esc schließt das Fenster, die Werte des Labors sind wieder da", FindLabel("Messtechnik") == null && FindLabel("Strom für alle Labore") != null);
+        await Press(Key.T); await Frames(2); await Press(Key.V); await Press(Key.B); await Frames(3);
+        Check("Der Baukatalog löst es ab", FindLabel("Messtechnik") == null && FindLabel("Bauen") != null);
+        await Press(Key.Escape); await Press(Key.Escape); Main.LookBy(Main.View.PositionOf(w.Player) - WorldView.CellCenter(lab.X + 1, lab.Y + 1));
         Main.Sim = old;
         await Frames(2);
     }

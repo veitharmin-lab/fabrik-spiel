@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -169,7 +170,7 @@ public partial class Hud
     public void ToggleCatalog()
     {
         _catalogOpen = !_catalogOpen;
-        if (_catalogOpen) _upgradesOpen = _overview.Visible = _contracts.Visible = false; // beide zusammen verdecken zu viel
+        if (_catalogOpen) _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = false; // beide zusammen verdecken zu viel
     }
 
     /// <summary>Etwas in der Leiste, das man noch nicht oder nicht mehr bauen darf, gibt es nicht. Nur Freies lässt sich ziehen.</summary>
@@ -222,7 +223,7 @@ public partial class Hud
         for (int g = 0; g < _groups.Length; g++)
         {
             bool news = g == Catalog.Blueprints && _plansNew;
-            _groups[g].Visible = g != Catalog.Blueprints || sim.BlueprintsFree;
+            _groups[g].Visible = g == Catalog.Blueprints ? sim.BlueprintsFree : Array.Exists(Catalog.Items, i => i.Group == g && sim.StateOf(i.Kind) != BuildState.Hidden);
             foreach (var i in Catalog.Items)
             {
                 if (i.Group != g) continue;
@@ -257,9 +258,11 @@ public partial class Hud
         c.Price.Text = free ? $"{sim.CostOf(kind):N0} $" : "noch gesperrt";
         c.Price.AddThemeColorOverride("font_color", free && sim.CostOf(kind) <= sim.Money ? UiTheme.Text : TooExpensive);
         c.Lock.Visible = !free;
-        c.Progress.Text = $"Kohle abgebaut: {Units.Filled(Math.Min(sim.CoalMined, MillRules.CoalToUnlock), MillRules.CoalToUnlock)}";
-        c.Bar.MaxValue = MillRules.CoalToUnlock;
-        c.Bar.Value = sim.CoalMined;
+        bool lab = kind == EntityKind.Lab; // alles andere hängt an der Kohle
+        long done = lab ? sim.Cities.Count(o => o.Connected) : sim.CoalMined, need = lab ? ResearchRules.FromCity : MillRules.CoalToUnlock;
+        c.Progress.Text = lab ? $"Städte am Netz: {Math.Min(done, need)} von {need}" : $"Kohle abgebaut: {Units.Filled(Math.Min(done, need), need)}";
+        c.Bar.MaxValue = need;
+        c.Bar.Value = done;
 
         var facts = Catalog.Facts(sim, kind);
         string text = string.Join("|", facts);

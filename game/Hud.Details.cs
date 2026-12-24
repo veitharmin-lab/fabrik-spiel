@@ -26,8 +26,9 @@ public partial class Hud
         var sim = Main.Sim;
         if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
         if (_upgradesOpen) Detail = null;
-        _detail.Visible = Detail != null;
-        if (Detail is not { } e) return;
+        // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
+        _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible;
+        if (!_detail.Visible || Detail is not { } e) return;
         _detail.Show(RowsFor(e));
         _detail.Size = _detail.GetCombinedMinimumSize();
         _detail.Position = new Vector2(_root.Size.X - _detail.Size.X - 12, _corner.GetRect().End.Y + 6);
@@ -64,6 +65,7 @@ public partial class Hud
         Miner m => PowerProblem(m, m.Power),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
+        Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
         Cable { State: CableState.Strained } => "Kabel voll",
         Pole { Live: false } => "kein Strom",
         City c => Problem(c),
@@ -79,7 +81,8 @@ public partial class Hud
         {
             Belt b => Two(Units.Rate(sim.RateOf(b), sim.BeltMaxRate)),
             Miner m => Two($"{Units.Rate(sim.RateOf(m), sim.MinerRate(m.CoalCells))} Kohle", OwnPower(m, m.Power)),
-            Mill m => Two($"{Units.Rate(sim.RateOf(m), World.MillMaxRate)} Kohlenstaub", OwnPower(m, m.Power)),
+            Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
+            Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
             Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
             Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? $"{c.Line.LossPercent:0.#} % Verlust" : ""),
@@ -88,6 +91,9 @@ public partial class Hud
             _ => default,
         };
     }
+
+    /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
+    string LabRests(Lab l) => !Main.Sim.ResearchLeft ? "alles erforscht" : Main.Sim.LabMode == LabMode.Off ? "ausgeschaltet" : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? "Labor" : "wartet auf übrigen Strom";
 
     static string LevelOf(City c) => $"Level {c.Level} von {c.MaxLevel}";
 
@@ -103,7 +109,7 @@ public partial class Hud
         void Title(string text, bool warn = false) => rows.Add(new(DetailPanel.Kind.Title, text, "", warn));
         void Text(string text) => rows.Add(new(DetailPanel.Kind.Text, "", text));
         void Bar(double value, double most, double mark = -1, bool power = false) => rows.Add(new(DetailPanel.Kind.Bar, "", "", power, value / Math.Max(1e-9, most), mark < 0 ? -1 : mark / Math.Max(1e-9, most)));
-        void Button(string text, Action press) => rows.Add(new(DetailPanel.Kind.Button, text, Press: press));
+        void Button(string text, Action press, bool? on = null) => rows.Add(new(DetailPanel.Kind.Button, text, Press: press, At: on == null ? 0 : on.Value ? 2 : 1));
         void OwnUse(Entity m, int percent)
         {
             if (sim.NeedKw(m) is not (> 0 and var need)) return;
@@ -161,11 +167,26 @@ public partial class Hud
                 break;
             case Mill m:
                 Head(icon, name, about != "" ? about : m.Working ? "mahlt" : "wartet, das Band ist voll", about != ""); Line();
-                Bar(sim.RateOf(m), World.MillMaxRate);
-                Pair("mahlt Kohlenstaub", Units.Rate(sim.RateOf(m), World.MillMaxRate));
+                Bar(sim.RateOf(m), sim.MillRate);
+                Pair("mahlt Kohlenstaub", Units.Rate(sim.RateOf(m), sim.MillRate));
                 Pair("Kohle im Trog", m.Input == 0 ? "leer" : Units.Filled(m.Input, MillRules.Capacity));
                 OwnUse(m, m.Power);
                 Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                break;
+            case Lab l:
+                Head(icon, name, about != "" ? about : l.Power > 0 ? "forscht" : LabRests(l), about != ""); Line();
+                Bar(l.Power, 100, power: true);
+                Pair("bekommt Strom", Units.Filled(ResearchRules.LabKw * l.Power / 100, ResearchRules.LabKw, power: true));
+                Pair("forscht", $"{Catalog.Points(sim, l.Power)} Punkte pro Minute");
+                if (sim.Labs.Count > 1) Pair($"alle {sim.Labs.Count} Labore", Units.Filled(sim.LabKw, sim.Labs.Count * ResearchRules.LabKw, power: true));
+                Line();
+                Title("Strom für alle Labore");
+                foreach (var (mode, word) in new[] { (LabMode.Rest, "Übriger"), (LabMode.First, "Vorrang"), (LabMode.Off, "Aus") })
+                    Button(word, () => sim.Do(CommandType.SetLabs, (int)mode), sim.LabMode == mode);
+                Text(sim.LabMode switch { LabMode.Rest => "Sie nehmen nur, was die Städte nicht brauchen.", LabMode.First => "Nur Verträge gehen noch vor. Den Städten kann Strom fehlen.", _ => "Alle Labore stehen still." });
+                Line();
+                Button("Forschung", ToggleResearch);
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
             case Cable c:
                 Head(icon, name, about != "" ? about : c.LoadKw > 0 ? "Strom fließt" : "kein Strom fließt", about != ""); Line();
@@ -181,6 +202,7 @@ public partial class Hud
                 var around = sim.InPoleReach(p.X, p.Y).ToList();
                 Pair("Minen im Umkreis", $"{around.Count(o => o is Miner)}");
                 if (around.Exists(o => o is Mill)) Pair("Mühlen im Umkreis", $"{around.Count(o => o is Mill)}");
+                if (around.Exists(o => o is Lab)) Pair("Labore im Umkreis", $"{around.Count(o => o is Lab)}");
                 Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant)}");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
@@ -198,7 +220,7 @@ public partial class Hud
                 CityLimit.NoCable => "Es kommt noch kein Kabel an.",
                 CityLimit.NoReserve => $"Es fehlen {Units.Power(c.NeededReserveKw - c.ReserveKw)} Reserve.",
                 CityLimit.NoCoal => "Es fehlt Kohle, sie kommt per Band.",
-                CityLimit.Soot => $"Ein Kohlekraftwerk steht näher als {Units.Length(c.Type.CleanAirRadius)}.",
+                CityLimit.Soot => $"Ein Kohlekraftwerk steht näher als {Units.Length(c.SmokeRadius)}.",
                 _ => null,
             };
             if (stopped != null) { Title(c.Built ? "Zu wenig Strom" : "Der Bau ruht", warn: true); Text(stopped); return; }
@@ -303,7 +325,7 @@ public partial class DetailPanel : PanelContainer
     {
         switch (r.Kind)
         {
-            case Kind.Line: _box.AddChild(new HSeparator()); return _ => { };
+            case Kind.Line: buttons = null; _box.AddChild(new HSeparator()); return _ => { };
             case Kind.Head:
             {
                 var head = new HBoxContainer();
@@ -361,17 +383,18 @@ public partial class DetailPanel : PanelContainer
             {
                 if (buttons == null)
                 {
-                    _box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+                    if (r.At == 0) _box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
                     _box.AddChild(buttons = new HBoxContainer());
                     buttons.AddThemeConstantOverride("separation", 10);
                 }
                 var b = Hud.MakeButton(new Vector2(0, 52));
                 b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 b.Text = r.Name;
+                if (r.At > 0) (b.ToggleMode, b.ThemeTypeVariation) = (true, UiTheme.ToolButton); // einer von mehreren, der gewählte ist hell umrandet
                 Action? press = null;
                 b.Pressed += () => press?.Invoke();
                 buttons.AddChild(b);
-                return n => press = n.Press;
+                return n => { press = n.Press; if (n.At > 0) b.SetPressedNoSignal(n.At > 1); };
             }
         }
     }

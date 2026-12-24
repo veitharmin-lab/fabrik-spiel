@@ -211,6 +211,8 @@ public sealed partial class World
     public int MillKw => MillRules.Kw * Saving / 100;
     /// <summary>So viel mahlt eine Mühle bei vollem Strom, in Stück pro Sekunde.</summary>
     public double MillRate => MillMaxRate * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
+    /// <summary>Forschungspunkte pro Minute aus einem Labor bei vollem Strom.</summary>
+    public double LabPoints => ResearchRules.LabKw * 60.0 * TicksPerSecond / ResearchRules.EnergyPerPoint * (Knows(Tech.Instruments) ? ResearchRules.LabPercent : 100) / 100;
     /// <summary>Energie aus einem Stück Brennstoff.</summary>
     public int EnergyOf(EntityKind plant, ItemType fuel) => (int)((long)PlantSpec.Of(plant).EnergyOf(fuel) * (Knows(Tech.HotBoilers) ? ResearchRules.BoilerPercent : 100) / 100);
 
