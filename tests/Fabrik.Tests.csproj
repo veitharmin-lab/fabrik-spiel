@@ -8,4 +8,5 @@
   <ItemGroup>
     <ProjectReference Include="../sim/Fabrik.Sim.csproj" />
   </ItemGroup>
+  <ItemGroup><EmbeddedResource Include="spielstaende/*.json" LogicalName="%(Filename)%(Extension)" /></ItemGroup>
 </Project>

@@ -30,9 +30,9 @@ public partial class WorldView : Node2D
     public static Vector2 CellCenter(float x, float y) => new((x + 0.5f) * TileW, (y + 0.5f) * TileH);
     public void Popup(string text, Vector2 pos) => _popups.Add((text, pos, _time));
 
-    float LifeOf(string popup) => popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger
+    float LifeOf(string popup) => popup == _levelText ? 4 : popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger
 
-    long _refund; int _coalLost; float _refundAt = -1; string _refundText = "";
+    long _refund; int _coalLost; float _refundAt = -1; string _refundText = "", _levelText = "";
     /// <summary>„+50 $“ am Abriss. Beim Ziehen über viele Teile zählt ein einziger Text hoch.</summary>
     void ShowRefund(Refund r)
     {
@@ -120,6 +120,7 @@ public partial class WorldView : Node2D
         StepCables();
         ProcessCrew((float)delta);
         foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Main.MoneyBack(); }
+        foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = $"Level {c.Level}, +{bonus:N0} $", new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
 
