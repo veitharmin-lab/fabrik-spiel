@@ -94,6 +94,21 @@ public sealed class BoardMap
         return (int)Math.Sqrt((dx * dx + dy * dy) * 10_000.0);
     }
 
+    /// <summary>
+    /// Wo diese Karte in der nächstgrößeren liegt: linke obere Ecke und Größe in deren Feldern. Beim Rauszoomen schrumpft sie genau dorthin.
+    /// </summary>
+    public (double X, double Y, double Width, double Height) FrameIn(BoardMap upper)
+    {
+        double k = (double)Spec.KmPerCell / upper.Spec.KmPerCell, x, y;
+        if (upper.Spec.Layer == Layer.Planet) { x = (Lon - upper.Lon + 180) * upper.Width / 360; y = (90 - Lat) * upper.Height / 180; }
+        else
+        {
+            x = upper.Width / 2.0 + (Lon - upper.Lon) * PlanetShape.KmPerDegree * PlanetShape.SinCos(upper.Lat).Cos / upper.Spec.KmPerCell;
+            y = upper.Height / 2.0 - (Lat - upper.Lat) * PlanetShape.KmPerDegree / upper.Spec.KmPerCell;
+        }
+        return (x - Width * k / 2, y - Height * k / 2, Width * k, Height * k);
+    }
+
     // ---- Spielstand: jede Karte als ein paar kurze Texte ----
 
     internal string[] Pack() =>

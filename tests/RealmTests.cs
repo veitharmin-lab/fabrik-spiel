@@ -20,6 +20,25 @@ static class RealmTests
         }
     }
 
+    /// <summary>Schreibt Karten als JSON, damit man sie außerhalb des Spiels zeichnen kann.</summary>
+    public static void Export(string folder, int seed)
+    {
+        foreach (var l in Layers.All)
+        {
+            var m = BoardGenerator.Generate(seed, l.Layer, Climate.Meadow, 8000 * l.Scale);
+            var rows = m.Sketch().TrimEnd('\n').Split('\n');
+            File.WriteAllText(Path.Combine(folder, $"{l.Id}-{seed}.json"), System.Text.Json.JsonSerializer.Serialize(new
+            {
+                ebene = l.Id, breite = m.Width, hoehe = m.Height, km_je_feld = l.KmPerCell, skizze = rows,
+                boden = Enumerable.Range(0, m.Height).Select(y => string.Concat(Enumerable.Range(0, m.Width).Select(x => (char)('0' + (int)m.Ground[y * m.Width + x])))).ToArray(),
+                boden_bedeutung = Enum.GetNames<Ground>(),
+                relief = m.Relief.Select(v => (int)v).ToArray(), fluss = m.River.Select(v => (int)v).ToArray(), fluss_nach = m.RiverTo.Select(v => (int)v).ToArray(), gehoert_zu = m.Owner.Select(v => (int)v).ToArray(),
+                vorkommen = m.Fields.Select(f => new { art = f.Kind.ToString(), felder = f.Cells }).ToArray(),
+                orte = m.Places.Select(p => new { x = p.X, y = p.Y, name = p.Name, art = p.Type.Id, klima = p.Climate.ToString(), ziel_mw = p.GoalMw }).ToArray(),
+            }));
+        }
+    }
+
     /// <summary>Eine Welt, in der die Region schon fertig ist. Die Fabrik selbst steht still und kostet keine Rechenzeit.</summary>
     static World Ready(int seed, long money, int factoryMw = 2000)
     {

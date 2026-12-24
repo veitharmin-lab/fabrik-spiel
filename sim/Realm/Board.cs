@@ -77,7 +77,9 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }
     public int CleanMw { get; internal set; }
-    public int PeakMw => (int)((long)DayMw * Math.Max(100, Type.EveningPercent) / 100);
+    /// <summary>Davon will er von dir, der Rest kommt von Konkurrenten.</summary>
+    public int YourDayMw => (int)((long)DayMw * (1000 - RivalPermille) / 1000);
+    public int PeakMw => (int)((long)YourDayMw * Math.Max(100, Type.EveningPercent) / 100);
     public int CleanPercent => SuppliedMw == 0 ? 0 : (int)((long)CleanMw * 100 / SuppliedMw);
     /// <summary>Geglättet über etwa eine Minute, sonst sprängen Anzeige und Wachstum hin und her.</summary>
     public int CleanMean { get; internal set; }
@@ -89,6 +91,19 @@ public sealed class Place(int index, PlaceSite site, int cell)
     /// <summary>Die Heimat versorgt sich selbst und gibt ab, was übrig ist.</summary>
     public bool IsHome => Index == 0;
     internal bool Firm;
+
+    // ---- Von außen gesetzt, jede Sekunde vor dem Rechnen ----
+
+    /// <summary>Anteil, den Konkurrenten hier schon versorgen, in Tausendsteln. Der Ort will von dir nur den Rest.</summary>
+    public int RivalPermille { get; internal set; }
+    /// <summary>Zuschlag oder Abschlag auf den Preis, etwa durch Ansehen. 100 = wie im Vertrag.</summary>
+    public int PricePercent { get; internal set; } = 100;
+    /// <summary>Schneller oder langsamer wachsen, 100 = normal.</summary>
+    public int GrowthPercent { get; internal set; } = 100;
+    /// <summary>So viel gibt eine selbst gebaute Fabrik in dieser Region ab, in MW.</summary>
+    public int FactoryMw { get; internal set; }
+    /// <summary>So viel davon wurde genommen.</summary>
+    public int FactoryLoad { get; internal set; }
 }
 
 /// <summary>Warum hier nicht gebaut werden kann.</summary>

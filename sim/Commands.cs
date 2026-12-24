@@ -4,7 +4,10 @@ namespace Fabrik.Sim;
 // in denselben Ticks füttert, bekommt exakt dasselbe Spiel. Darauf baut später das Spielen zu mehreren auf.
 
 public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract, SaveBlueprint, PlaceBlueprint, DeleteBlueprint, Research, SetLabs,
-    RealmOpen, BoardBuild, BoardRemove, BoardUpgrade, BoardJoin, BoardCut, BoardUpgradeLine, BoardCopy, BoardAct, BoardExam } // ab RealmOpen: Land, Kontinent, Planet, siehe Realm.Do
+    // Land, Kontinent, Planet, siehe Realm.Do
+    RealmOpen = 18, BoardBuild, BoardRemove, BoardUpgrade, BoardJoin, BoardCut, BoardUpgradeLine, BoardCopy, BoardAct, BoardExam, BoardResearch,
+    // Reserviert: ab 40 Abschluss und Wechsel der Region, ab 60 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
+}
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
 /// <param name="A">je nach Art: x, Laufrichtung, Upgrade, Platz der Leiste, Nummer der Stadt, Forschung oder Strom für Labore</param>

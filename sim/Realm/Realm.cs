@@ -6,12 +6,20 @@ namespace Fabrik.Sim;
 /// </summary>
 public sealed partial class Realm(World world)
 {
-    readonly World _w = world;
+    World _w = world;
     readonly Board?[] _boards = new Board?[Layers.All.Count];
     public Board? this[Layer l] => _boards[(int)l];
     public IEnumerable<Board> Boards => _boards.Where(b => b != null)!;
     /// <summary>Die höchste Ebene, die es schon gibt.</summary>
     public Board? Top => _boards.LastOrDefault(b => b != null);
+
+    /// <summary>Beim Wechsel in eine andere Region zieht alles darüber in die neue Welt um.</summary>
+    internal void MoveTo(World w) => _w = w;
+
+    /// <summary>Karte einer Ebene, auch wenn sie noch im Nebel liegt. Für Umrisse und zum Zoomen.</summary>
+    public BoardMap MapOf(Layer l) => this[l]?.Map ?? (_preview[(int)l] ??= BoardGenerator.Generate(_w.Seed, l, Climates.Of(_w.BiomeId), HomeOf(l)));
+    readonly BoardMap?[] _preview = new BoardMap?[Layers.All.Count];
+    int HomeOf(Layer l) => l == Layer.Country ? HomeMw : MapOf(l - 1).Places.Sum(p => p.GoalMw);
 
     /// <summary>So viel gibt die eigene Fabrik an das Land ab, in MW. Kommt von der Fernleitung.</summary>
     public int FactoryMw;
@@ -32,8 +40,7 @@ public sealed partial class Realm(World world)
 
     internal Board Start(Layer l)
     {
-        int home = l == Layer.Country ? HomeMw : this[l - 1]!.Places.Sum(p => p.Site.GoalMw);
-        var b = Board.New(_w.Seed, l, Climates.Of(_w.BiomeId), home);
+        var b = new Board(_w.Seed, MapOf(l));
         b.Add(new Station(StationKind.Home, b.Places[0].Cell));
         _boards[(int)l] = b;
         Equip(b);
@@ -43,6 +50,9 @@ public sealed partial class Realm(World world)
     /// <summary>Was Forschung und Fabrik an diesem Brett verbessern.</summary>
     void Equip(Board b) { }
 
+    /// <summary>Konkurrenten und Ansehen setzen hier ihre Werte an den Orten.</summary>
+    partial void BeforeStep(Board b);
+
     /// <summary>Einmal je Sekunde.</summary>
     internal void Step()
     {
@@ -51,6 +61,7 @@ public sealed partial class Realm(World world)
             if (_boards[i] is not { } b) return;
             b.HomeOffer = i == 0 ? FactoryMw : _boards[i - 1]!.ExportOffer;
             b.ExportWish = i + 1 < _boards.Length ? _boards[i + 1]?.HomeTaken ?? 0 : 0;
+            BeforeStep(b);
             long money = b.Step(_w.Tick, _w.DayTick);
             Take(Math.Max(money, -_w.Money));
         }

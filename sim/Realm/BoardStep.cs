@@ -100,7 +100,7 @@ public sealed partial class Board
         foreach (var s in _stations) if (s.Edge >= 0) _component[Root(s.Node)] = Root(s.Kind == StationKind.Gas ? _realNodes + pipeOf[s.Cell] : _skyNode);
         for (int i = 0; i < nodes; i++) _component[i] = Root(i);
         foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower) foreach (var p in _places) if (_component[p.Index] == _component[s.Node]) p.Connected = true;
-        foreach (var p in _places) if (p.Copy > 0) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
+        foreach (var p in _places) if (p.Copy > 0 || p.FactoryMw > 0) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
     }
 
     // ---- Eine Sekunde ----
@@ -136,7 +136,7 @@ public sealed partial class Board
             DemandMw += p.DemandMw;
         }
     }
-    public int DemandAt(Place p, int dayTick) => (int)((long)p.DayMw * LoadPercent(p.Type, Weather.LocalDayTick(p.Site.X, dayTick)) / 100);
+    public int DemandAt(Place p, int dayTick) => (int)((long)p.YourDayMw * LoadPercent(p.Type, Weather.LocalDayTick(p.Site.X, dayTick)) / 100);
 
     /// <summary>Tagesverlauf in Prozent, derselbe Takt wie bei den Städten.</summary>
     static int LoadPercent(PlaceType type, int localTick) => CityRules.LoadPercent(type.EveningPercent, type.NightPercent, localTick);
@@ -239,7 +239,7 @@ public sealed partial class Board
         Array.Clear(_source);
         foreach (var s in _stations) if (s.Node >= 0 && s.Kind != StationKind.Home) _source[s.Node] = s;
         var home = _stations.Count > 0 && _stations[0].Kind == StationKind.Home ? _stations[0] : null;
-        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad) = (0, 0, 0); }
+        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad, p.FactoryLoad) = (0, 0, 0, 0); }
 
         void Sent(int from, int to, int sent, int got)
         {
@@ -248,12 +248,13 @@ public sealed partial class Board
             if (from >= _realNodes) { bool sky = from == _skyNode; clean = sky; run = (sky ? StationKind.Receiver : StationKind.Gas).Spec().Run; MwOf[(int)(sky ? StationKind.Receiver : StationKind.Gas)] += sent; }
             else if (_source[from] is { } s) { s.Load += sent; clean = s.Spec.Clean; run = s.Spec.Run; MwOf[(int)s.Kind] += sent; }
             else if (_phase == PhaseCopy) { _places[from].CopyLoad += sent; clean = false; run = StationKind.Copy.Spec().Run; MwOf[(int)StationKind.Copy] += sent; }
+            else if (_phase == PhaseFactory) { _places[from].FactoryLoad += sent; MwOf[(int)StationKind.Home] += sent; }
             else if (home != null) { home.Load += sent; MwOf[(int)StationKind.Home] += sent; }
             cents -= (long)sent * run;
             if (_phase >= PhaseExport) { Received(to, got); return; }
             var p = _places[to];
             p.SuppliedMw += got; if (clean) p.CleanMw += got;
-            long paid = (long)got * p.Site.Price;
+            long paid = (long)got * p.Site.Price * p.PricePercent / 100;
             cents += paid; _paid[p.Index] += paid;
         }
         void Offer(Merit rank)
@@ -290,7 +291,11 @@ public sealed partial class Board
             else if (rank == Merit.Fuel) Keep(_spareFuel);
             if (rank == Merit.Fuel)
             {
-                // Baupläne sitzen im Ort selbst und dürfen auch den Nachbarn helfen
+                // Eigene Fabriken und Baupläne sitzen im Ort selbst und dürfen auch den Nachbarn helfen
+                Array.Clear(_give);
+                foreach (var p in _places) _give[p.Index] = p.FactoryMw;
+                _phase = PhaseFactory;
+                _net.Run(_give, _want, Sent);
                 Array.Clear(_give);
                 foreach (var p in _places) if (p.Copy > 0) _give[p.Index] = CopyMw(p);
                 _phase = PhaseCopy;
@@ -337,7 +342,7 @@ public sealed partial class Board
         }
         return cents;
     }
-    const int PhasePlaces = 0, PhaseCopy = 1, PhaseExport = 2, PhaseStore = 3, PhaseUse = 4;
+    const int PhasePlaces = 0, PhaseFactory = 1, PhaseCopy = 2, PhaseExport = 3, PhaseStore = 4, PhaseUse = 5;
     static readonly Merit[] Ranks = [Merit.Constant, Merit.Weather, Merit.Cheap, Merit.Fuel, Merit.Dear, Merit.Reserve];
     readonly long[] _paid = new long[16];
 
@@ -430,13 +435,13 @@ public sealed partial class Board
         }
         for (int i = 0; i < _pipes.Count; i++) _give[_realNodes + i] = (int)Math.Min(int.MaxValue / 4, _pipes[i].Sum(w => (long)WellMw(_stations[w])));
         _give[_skyNode] = SkyMw;
-        foreach (var p in _places) if (p.Copy > 0) { _give[p.Index] += CopyMw(p); average[_component[p.Index]] += CopyMw(p); }
+        foreach (var p in _places) if (CopyMw(p) + p.FactoryMw is > 0 and var own) { _give[p.Index] += own; average[_component[p.Index]] += own; }
         var wish = new int[_places.Count];
         foreach (var p in _places)
         {
             if (p.IsHome) continue;
             wish[p.Index] = _want[p.Index] = (int)((long)PlanMw(p) * (100 + (p.Built ? 0 : p.Type.ReservePercent)) / 100);
-            need[_component[p.Index]] += (long)p.DayMw * MeanLoad(p.Type) / 100;
+            need[_component[p.Index]] += (long)p.YourDayMw * MeanLoad(p.Type) / 100;
         }
         _net.Run(_give, _want);
         foreach (var p in _places)
@@ -496,7 +501,7 @@ public sealed partial class Board
         foreach (var p in _places)
         {
             if (p.IsHome || p.Limit != PlaceLimit.None || !p.FullyLit) continue;
-            p.Size = Math.Min(Place.Full, p.Size + Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100);
+            p.Size = Math.Min(Place.Full, p.Size + Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100 * p.GrowthPercent / 100);
             if (p.Built) { Learned.Add(p.Site.Climate); Changes++; }
             if (p.Level <= p.PaidLevel) continue;
             p.PaidLevel = p.Level;
