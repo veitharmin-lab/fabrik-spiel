@@ -14,16 +14,17 @@ public static class CityRules
     const int Dusk = 580, Peak = 680, Late = 800, Night = 900, Morning = 50;
 
     /// <summary>Bedarf in Prozent des Tagesbedarfs. Abends steigt er, nachts gilt der Nachtwert, bis es hell ist.</summary>
-    public static int LoadPercent(CityType type, int dayTick)
+    public static int LoadPercent(CityType type, int dayTick) => LoadPercent(type.EveningPercent, type.NightPercent, dayTick);
+    public static int LoadPercent(int evening, int night, int dayTick)
     {
         int t = (int)((long)(dayTick / DemandStep * DemandStep) * 1000 / World.DayTicks);
         static int Between(int from, int to, int a, int b, int t) => from + (to - from) * (t - a) / (b - a);
-        return t < Morning ? Between(type.NightPercent, 100, 0, Morning, t)
+        return t < Morning ? Between(night, 100, 0, Morning, t)
             : t < Dusk ? 100
-            : t < Peak ? Between(100, type.EveningPercent, Dusk, Peak, t)
-            : t < Late ? type.EveningPercent
-            : t < Night ? Between(type.EveningPercent, type.NightPercent, Late, Night, t)
-            : type.NightPercent;
+            : t < Peak ? Between(100, evening, Dusk, Peak, t)
+            : t < Late ? evening
+            : t < Night ? Between(evening, night, Late, Night, t)
+            : night;
     }
 }
 

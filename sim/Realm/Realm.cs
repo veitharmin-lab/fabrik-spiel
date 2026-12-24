@@ -1,0 +1,179 @@
+namespace Fabrik.Sim;
+
+/// <summary>
+/// Alles über der Region: höchstens drei Bretter übereinander. Jedes gibt nach oben ab, was es übrig hat, und bezahlt wird aus derselben Kasse
+/// wie die Fabrik. Rechnet einmal je Sekunde im Takt der Welt.
+/// </summary>
+public sealed partial class Realm(World world)
+{
+    readonly World _w = world;
+    readonly Board?[] _boards = new Board?[Layers.All.Count];
+    public Board? this[Layer l] => _boards[(int)l];
+    public IEnumerable<Board> Boards => _boards.Where(b => b != null)!;
+    /// <summary>Die höchste Ebene, die es schon gibt.</summary>
+    public Board? Top => _boards.LastOrDefault(b => b != null);
+
+    /// <summary>So viel gibt die eigene Fabrik an das Land ab, in MW. Kommt von der Fernleitung.</summary>
+    public int FactoryMw;
+    /// <summary>Bedarf der Heimatregion, danach richtet sich ihre Größe auf der Landkarte.</summary>
+    int HomeMw => Math.Max(5_000, _w.Cities.Sum(c => c.GoalKw / 1000));
+
+    /// <summary>Kommt diese Ebene als Nächstes, und ist alles davor geschafft?</summary>
+    public bool CanOpen(Layer l) => this[l] == null && (l == Layer.Country ? RegionDone : this[l - 1] is { Exam: ExamState.Passed });
+    /// <summary>Die Region ist geschafft, das Land darf aufgehen.</summary>
+    public bool RegionDone { get; internal set; }
+
+    internal bool Open(Layer l)
+    {
+        if (!CanOpen(l)) return false;
+        Start(l);
+        return true;
+    }
+
+    internal Board Start(Layer l)
+    {
+        int home = l == Layer.Country ? HomeMw : this[l - 1]!.Places.Sum(p => p.Site.GoalMw);
+        var b = Board.New(_w.Seed, l, Climates.Of(_w.BiomeId), home);
+        b.Add(new Station(StationKind.Home, b.Places[0].Cell));
+        _boards[(int)l] = b;
+        Equip(b);
+        return b;
+    }
+
+    /// <summary>Was Forschung und Fabrik an diesem Brett verbessern.</summary>
+    void Equip(Board b) { }
+
+    /// <summary>Einmal je Sekunde.</summary>
+    internal void Step()
+    {
+        for (int i = 0; i < _boards.Length; i++)
+        {
+            if (_boards[i] is not { } b) return;
+            b.HomeOffer = i == 0 ? FactoryMw : _boards[i - 1]!.ExportOffer;
+            b.ExportWish = i + 1 < _boards.Length ? _boards[i + 1]?.HomeTaken ?? 0 : 0;
+            long money = b.Step(_w.Tick, _w.DayTick);
+            Take(Math.Max(money, -_w.Money));
+        }
+    }
+
+    // ---- Befehle ----
+
+    /// <summary>Was man mit einem Werk noch machen kann, außer es auszubauen.</summary>
+    public enum Act { Ignite, Convert, Launch }
+
+    bool Pay(long cost)
+    {
+        if (cost > _w.Money) return false;
+        Take(-cost);
+        return true;
+    }
+    /// <summary>Was über der Region verdient und ausgegeben wurde, zusammengerechnet.</summary>
+    public long Balance { get; private set; }
+    void Take(long money) { _w.Money += money; Balance += money; }
+
+    internal bool Do(Command c)
+    {
+        if (c.C < 0) return false;
+        var layer = (Layer)(c.C & 7); var kind = (LineKind)(c.C >> 3 & 1);
+        if (c.Type == CommandType.RealmOpen) return c.A is >= 0 and < 3 && Open((Layer)c.A);
+        if ((int)layer >= _boards.Length || this[layer] is not { } b) return false;
+        bool On(int cell) => cell >= 0 && cell < b.Map.Count;
+        Line? Between() => b.Lines.FirstOrDefault(l => l.Kind == kind && l.Joins(c.A, c.B));
+        switch (c.Type)
+        {
+            case CommandType.BoardBuild:
+                if (!On(c.A) || c.B < 0 || c.B >= Stations.All.Count || !b.IsUnlocked((StationKind)c.B) || b.Why((StationKind)c.B, c.A) != BuildLimit.None) return false;
+                return Pay(b.Quote((StationKind)c.B, c.A).Cost) && b.Build((StationKind)c.B, c.A);
+            case CommandType.BoardRemove:
+                if (!On(c.A) || b.StationAt(c.A) is not { } gone) return false;
+                long back = b.RefundOf(gone);
+                if (!b.Remove(c.A)) return false;
+                Take(back);
+                return true;
+            case CommandType.BoardUpgrade:
+                return On(c.A) && b.StationAt(c.A) is { } s && s.Level < s.Spec.Levels && s.Level < b.MaxLevel && Pay(b.CostOf(s.Kind, s.Level + 1)) && b.Upgrade(s);
+            case CommandType.BoardJoin:
+                return On(c.A) && On(c.B) && b.CanJoin(kind, c.A, c.B) && Pay(b.LineCost(kind, c.A, c.B)) && b.Join(kind, c.A, c.B);
+            case CommandType.BoardCut: return b.RemoveLine(kind, c.A, c.B);
+            case CommandType.BoardUpgradeLine:
+                return Between() is { } l && l.Kind == LineKind.Power && l.Level < LineRules.Levels && Pay(b.LineCost(kind, c.A, c.B, l.Level + 1)) && b.Upgrade(l);
+            case CommandType.BoardCopy:
+                return c.A >= 0 && c.A < b.Places.Count && b.CanCopy(b.Places[c.A]) && Pay(b.CopyCost(b.Places[c.A])) && b.PlaceCopy(b.Places[c.A]);
+            case CommandType.BoardAct:
+                if (!On(c.A) || b.StationAt(c.A) is not { } at) return false;
+                return (Act)c.B switch
+                {
+                    Act.Ignite => b.Ignite(at),
+                    Act.Convert => b.CanConvert(at) && Pay(b.ConvertCost(at)) && b.Convert(at),
+                    Act.Launch => at.Kind == StationKind.SpacePort && b.CanLaunch && Pay(b.LaunchCost) && b.Launch(),
+                    _ => false,
+                };
+            case CommandType.BoardExam: return b.StartExam();
+            default: return false;
+        }
+    }
+
+    // ---- Spielstand ----
+
+    internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0);
+    internal sealed record BoardData(string[] Map, double Lon, double Lat, FieldData[] Fields, PlaceData[] Places, long[][] Stations, int[][] Lines, Climate[] Learned, long Earned, long Study, long ShortSeconds, long OilStock, int Satellites, long LaunchDone, long[] Exam, int Version = BoardGenerator.Version);
+    internal sealed record FieldData(Deposit Kind, int[] Cells, long Max, long Left);
+    internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean);
+
+    internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance);
+
+    internal void Load(Data? d)
+    {
+        if (d == null) return;
+        (RegionDone, FactoryMw, Balance) = (d.RegionDone, d.FactoryMw, d.Balance);
+        for (int i = 0; i < Math.Min(d.Boards.Length, _boards.Length); i++)
+        {
+            if (d.Boards[i] is not { } q) continue;
+            _boards[i] = Board.Load(_w.Seed, (Layer)i, q);
+            Equip(_boards[i]!);
+        }
+    }
+}
+
+public sealed partial class Board
+{
+    /// <summary>Höchste Ausbaustufe, die schon erforscht ist.</summary>
+    public int MaxLevel = 3;
+
+    public bool CanCopy(Place p) => !p.IsHome && p.Copy < CopyLevels && Learned.Contains(p.Site.Climate) && IsUnlocked(StationKind.Copy);
+    internal bool PlaceCopy(Place p) { if (!CanCopy(p)) return false; p.Copy++; Touch(); return true; }
+    public long ConvertCost(Station s) => Scaled((long)StationKind.HeatStore.Spec().Cost * StationSpec.PaidPercent(s.Level) / 100);
+    internal bool Ignite(Station s)
+    {
+        if (s.Kind != StationKind.Fusion || s.Lit) return false;
+        s.Heat = s.Heat < 0 ? 0 : -1; // noch einmal drücken bricht ab
+        return true;
+    }
+    internal bool Launch()
+    {
+        if (!CanLaunch) return false;
+        LaunchDone = Now + LaunchSeconds * World.TicksPerSecond;
+        return true;
+    }
+
+    internal Realm.BoardData Save() => new(Map.Pack(), Map.Lon, Map.Lat, Map.Fields.Select(f => new Realm.FieldData(f.Kind, f.Cells, f.Max, f.Left)).ToArray(),
+        _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean)).ToArray(),
+        _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat }).ToArray(),
+        _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now) }).ToArray(),
+        Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, HomeTaken, _cents]);
+
+    internal static Board Load(int seed, Layer layer, Realm.BoardData d)
+    {
+        var map = new BoardMap(Layers.Of(layer)) { Lon = d.Lon, Lat = d.Lat };
+        map.Unpack(d.Map);
+        foreach (var p in d.Places) map.Places.Add(new PlaceSite(p.X, p.Y, p.Name, PlaceTypes.Find(p.Type), p.Climate, p.StartMw, p.GoalMw, p.Price, p.Law));
+        foreach (var f in d.Fields) map.AddField(new Field(f.Kind, f.Cells, f.Max) { Left = f.Left });
+        var b = new Board(seed, map) { Earned = d.Earned, Study = d.Study, ShortSeconds = d.ShortSeconds, OilStock = d.OilStock, Satellites = d.Satellites, LaunchDone = d.LaunchDone };
+        for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean); }
+        foreach (var s in d.Stations) b.Add(new Station((StationKind)s[0], (int)s[1]) { Level = (int)s[2], Stock = s[3], Last = (int)s[4], Rest = (int)s[5], Unsold = (int)s[6], Lit = s[7] != 0, Heat = (int)s[8] });
+        foreach (var c in d.Learned) b.Learned.Add(c);
+        (b.Exam, b.ExamStart, b.ExamDark, b.Now, b.ExportMw, b.ExportOffer, b.HomeTaken, b._cents) = ((ExamState)d.Exam[0], d.Exam[1], (int)d.Exam[2], d.Exam[3], (int)d.Exam[4], (int)d.Exam[5], (int)d.Exam[6], d.Exam[7]);
+        foreach (var l in d.Lines) b.AddLine(new Line((LineKind)l[0], l[1], l[2], map.Distance(l[1], l[2])) { Level = l[3], OutUntil = l[4] == 0 ? 0 : b.Now + l[4] });
+        return b;
+    }
+}

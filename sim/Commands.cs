@@ -3,11 +3,12 @@ namespace Fabrik.Sim;
 // Alles, was ein Spieler tun kann, läuft als Befehl durch World.Do. Wer dieselbe Welt mit denselben Befehlen
 // in denselben Ticks füttert, bekommt exakt dasselbe Spiel. Darauf baut später das Spielen zu mehreren auf.
 
-public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract, SaveBlueprint, PlaceBlueprint, DeleteBlueprint, Research, SetLabs }
+public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract, SaveBlueprint, PlaceBlueprint, DeleteBlueprint, Research, SetLabs,
+    RealmOpen, BoardBuild, BoardRemove, BoardUpgrade, BoardJoin, BoardCut, BoardUpgradeLine, BoardCopy, BoardAct, BoardExam } // ab RealmOpen: Land, Kontinent, Planet, siehe Realm.Do
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
 /// <param name="A">je nach Art: x, Laufrichtung, Upgrade, Platz der Leiste, Nummer der Stadt, Forschung oder Strom für Labore</param>
-/// <param name="C">Nummer des Bauplans</param>
+/// <param name="C">Nummer des Bauplans, auf der Landkarte die Ebene (und ab 8 Rohr statt Leitung)</param>
 /// <param name="Kind">was gebaut oder in die Leiste gelegt wird</param>
 public readonly record struct Command(long Tick, int Player, CommandType Type, int A = 0, int B = 0, EntityKind Kind = default, Dir Dir = default, int C = 0)
 {
@@ -51,6 +52,7 @@ public sealed partial class World
             CommandType.DeleteBlueprint => DeleteBlueprint(c.C),
             CommandType.Research => TryResearch(c.A),
             CommandType.SetLabs => SetLabMode(c.A),
+            >= CommandType.RealmOpen and <= CommandType.BoardExam => Realm.Do(c),
             _ => false,
         } ? 1 : 0;
     }

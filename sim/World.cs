@@ -69,6 +69,9 @@ public sealed partial class World
     /// <summary>Ein Tag dauert 20 Minuten, davon rund 6 Minuten Nacht. Das Spiel beginnt kurz nach Sonnenaufgang.</summary>
     public const int DayTicks = 20 * 60 * TicksPerSecond;
     const int FirstMorning = DayTicks / 20;
+    /// <summary>Land, Kontinent und Planet.</summary>
+    public Realm Realm => _realm ??= new Realm(this);
+    Realm? _realm;
     /// <summary>Ticks seit dem letzten Sonnenaufgang.</summary>
     public int DayTick => (int)((Tick + FirstMorning) % DayTicks);
     public long Money { get; internal set; } = StartMoney;
@@ -218,7 +221,7 @@ public sealed partial class World
     public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
     public long SpentOnHelpers => CrewRules.Helpers.Take(HelperLevel).Sum(h => h.Cost);
     /// <summary>Gebäude samt Planungen. Was der Abriss zurückgibt, ist schon abgezogen.</summary>
-    public long SpentOnBuildings => StartMoney + Earned - Money - SpentOnUpgrades - SpentOnHelpers - Fines;
+    public long SpentOnBuildings => StartMoney + Earned + Realm.Balance - Money - SpentOnUpgrades - SpentOnHelpers - Fines;
 
     /// <summary>Ein Upgrade taucht erst auf, wenn es in Reichweite kommt. So bleibt der Anfang übersichtlich.</summary>
     public bool IsVisible(Upgrade u) => LevelOf(u) > 0 || Earned * 2 >= CostOf(u);
@@ -430,6 +433,7 @@ public sealed partial class World
         if (!BlueprintsFree) NoteBlueprints();
         if (!LabsFree) NoteLabs();
         if (SuppliedKw < DemandKw) ShortSeconds++;
+        Realm.Step();
         History.Record(this);
     }
 

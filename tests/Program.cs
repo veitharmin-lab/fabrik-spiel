@@ -30,6 +30,8 @@ if (part is "netz" or "netzwind")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "ebenenspiel") { RealmTests.Play(args.Length > 1 ? int.Parse(args[1]) : 1, args.Length > 2); return 0; }
+if (part == "ebenenbild") { RealmTests.Sketch(args.Length > 1 ? int.Parse(args[1]) : 1); return 0; }
 if (part == "wind")
 {
     WindTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 12);
