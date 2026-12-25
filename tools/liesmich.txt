@@ -9,7 +9,7 @@ Starten
 Die Dateien im Ordner gehören zusammen, die exe läuft nicht allein.
 
 Einstellungen
-Esc oder der Knopf oben rechts öffnet das Menü mit Bild, Sprache und Tastenbelegung.
+Esc oder der Knopf oben rechts öffnet das Menü mit Bild, Ton, Sprache und Tastenbelegung.
 Das Spiel gibt es auf Deutsch und Englisch.
 
 Bauen
@@ -17,6 +17,7 @@ Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden un
 Von dort zieht man sie auf einen Platz der Leiste, oder klickt sie an und baut sofort.
 Gehilfen gibt es bei den Upgrades. Die Taste F schickt sie dorthin, wo die Maus steht. Drückst du F über deiner Figur,
 folgen sie dir wieder.
+Ziehst du ein Förderband quer über ein anderes, entsteht eine Bandbrücke. Ein Splitter verteilt ein Band auf bis zu drei.
 
 Karte und Städte
 Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit. Gibt man der Karte einen Namen, bekommt man mit
@@ -26,8 +27,9 @@ Level und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große S
 Lange Kabel verlieren Strom, die ersten 150 m sind frei. Wohnstädte brauchen abends mehr Strom als am Tag.
 
 Ganze Region ansehen
-Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt steht
-ihr Level, der Balken zeigt, wie viel von ihrem Strom ankommt. Ein Klick zeigt alle Werte, ein Doppelklick oder das
+Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt stehen
+ihr Level und ein Balken. Ganz voll heißt fertig gebaut, an jeder Kerbe beginnt ein Level. Kupfer ist Strom, der ankommt,
+blass ist Strom, der für sie noch frei ist: So weit wächst sie. Ein Klick zeigt alle Werte, ein Doppelklick oder das
 Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut wird nur in der Nähe.
 
 Verträge

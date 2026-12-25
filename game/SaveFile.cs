@@ -44,21 +44,30 @@ public static class SaveFile
 
     const int Kept = 5;
     /// <summary>
-    /// Der erste Stand, den man an einem Tag geladen hat, bleibt daneben liegen, von den letzten fünf Spieltagen. So ist er noch da,
-    /// wenn die Datei kaputtgeht oder eine neue Version sie überschrieben hat.
+    /// Der erste Stand, den man an einem Tag geladen hat, bleibt daneben liegen, von den letzten fünf Spieltagen. Nach einem Update zählt der Tag neu.
+    /// So ist er noch da, wenn die Datei kaputtgeht oder eine neue Version sie überschrieben hat.
     /// </summary>
     static void KeepCopy()
     {
         try
         {
-            string copy = Today;
-            if (!File.Exists(copy)) { File.Copy(FilePath, copy + ".neu", true); File.Move(copy + ".neu", copy); } // eine halbe Sicherung gilt sonst den ganzen Tag
-            foreach (string old in Named("sicherung").Skip(Kept)) File.Delete(old);
+            if (!Named($"sicherung-{DateTime.Now:yyyyMMdd}").Any(p => p.EndsWith($"-{Build}.json")))
+            {
+                string copy = Beside($"sicherung-{DateTime.Now:yyyyMMdd-HHmmss}-{Build}");
+                File.Copy(FilePath, copy + ".neu", true); File.Move(copy + ".neu", copy, true); // eine halbe Sicherung gilt sonst den ganzen Tag
+            }
+            Prune("sicherung");
         }
         catch (Exception e) { GD.PushWarning($"Sicherung ging nicht: {e.Message}"); }
     }
 
-    static string Today => Beside($"sicherung-{DateTime.Now:yyyyMMdd}");
+    /// <summary>Kennung des Rechenkerns, mit jeder Version eine andere.</summary>
+    static readonly string Build = typeof(SaveGame).Module.ModuleVersionId.ToString("N")[..8];
+    /// <summary>Lässt nur die letzten Tage liegen.</summary>
+    static void Prune(string kind)
+    {
+        foreach (string old in Named(kind).GroupBy(p => Path.GetFileName(p).Split('-')[1][..8]).Skip(Kept).SelectMany(day => day)) File.Delete(old);
+    }
     static string Beside(string name) => Path.ChangeExtension(FilePath, $".{name}.json");
     /// <summary>Dateien neben dem Spielstand, die neueste zuerst. Der Tag steht im Namen, das Datum der Datei gehört dem Stand darin.</summary>
     static string[] Named(string kind) => [.. Directory.GetFiles(Path.GetDirectoryName(FilePath)!, Path.GetFileNameWithoutExtension(FilePath) + $".{kind}-*.json").OrderDescending(StringComparer.Ordinal)];
@@ -87,13 +96,18 @@ public static class SaveFile
         catch (Exception e) { GD.PushWarning($"Älterer Stand ließ sich nicht zurückholen: {e.Message}"); return false; }
     }
 
-    /// <summary>Weiter mit einer Sicherung, der jetzige Spielstand bleibt daneben liegen. Erst wenn die Kopie fertig ist, wird getauscht, sonst wäre bei vollem Datenträger keiner mehr da.</summary>
+    /// <summary>Weiter mit einer Sicherung, der jetzige Spielstand bleibt daneben liegen. Erst wenn beide Kopien fertig sind, wird getauscht. So gibt es keinen Augenblick ohne Spielstand.</summary>
     public static bool UseBackup(string path)
     {
         string part = FilePath + ".neu";
-        try { File.Copy(path, part, true); }
+        try
+        {
+            File.Copy(path, part, true);
+            if (File.Exists(FilePath)) File.Copy(FilePath, Beside($"defekt-{DateTime.Now:yyyyMMdd-HHmmss}"), true);
+            File.Move(part, FilePath, true);
+            return true;
+        }
         catch (Exception e) { GD.PushWarning($"Sicherung ließ sich nicht zurückholen: {e.Message}"); return false; }
-        return SetAside("defekt") && BringBack(part);
     }
 
     static bool TryLock()
@@ -123,14 +137,20 @@ public static class SaveFile
         catch (Exception e) { GD.PushWarning($"Speichern fehlgeschlagen: {e.Message}"); return false; }
     }
 
+    /// <summary>
+    /// Macht Platz für ein neues Spiel, das alte bleibt daneben liegen. Auch seine Sicherungen heißen ab jetzt anders. Sonst böte das neue Spiel sie nach
+    /// einem Fehler als eigene an.
+    /// </summary>
     public static bool SetAside(string why)
     {
+        try { File.Move(FilePath, Beside($"{why}-{DateTime.Now:yyyyMMdd-HHmmss}")); }
+        catch (Exception e) { GD.PushWarning($"Spielstand ließ sich nicht verschieben: {e.Message}"); return false; }
         try
         {
-            File.Move(FilePath, Beside($"{why}-{DateTime.Now:yyyyMMdd-HHmmss}"));
-            if (why == "alt") File.Delete(Today); // sonst bekäme das neue Spiel heute keine eigene Sicherung
-            return true;
+            foreach (string path in Named("sicherung")) File.Move(path, Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileName(path).Replace(".sicherung-", ".altsicherung-")), true);
+            Prune("altsicherung");
         }
-        catch (Exception e) { GD.PushWarning($"Spielstand ließ sich nicht verschieben: {e.Message}"); return false; }
+        catch (Exception e) { GD.PushWarning($"Eine alte Sicherung ließ sich nicht umbenennen: {e.Message}"); }
+        return true;
     }
 }

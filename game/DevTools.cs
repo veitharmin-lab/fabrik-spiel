@@ -579,11 +579,19 @@ public partial class DevTools : Node
             var later = SaveGame.Read(saved); for (int i = 0; i < 10; i++) later.Step();
             System.IO.File.WriteAllText(Named("sicherung-20990101"), SaveGame.Write(later));
             Check("Auf Wunsch eine ältere Sicherung", SaveFile.Backup() is var (last, _) && last.EndsWith("20990101.json") && SaveFile.Backup(later.Tick) is var (older, _) && System.IO.File.ReadAllText(older) == saved && SaveFile.Backup(0) == null);
-            string today = Named($"sicherung-{DateTime.Now:yyyyMMdd}"); System.IO.File.WriteAllText(today, "vom alten Spiel");
-            Check("Ein neues Spiel bekommt am selben Tag seine eigene Sicherung", SaveFile.SetAside("alt") && SaveFile.Write(later) && SaveFile.Open().World != null && System.IO.File.ReadAllText(today) == SaveGame.Write(later));
-            Check("  zurück zum alten", SaveFile.SetAside("neu") && SaveFile.LastGame() is var (first, _) && SaveFile.BringBack(first) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
+            string[] All(string kind) => System.IO.Directory.GetFiles(dir, $"spielstand.{kind}-*.json");
+            int mine = All("sicherung").Length;
+            Check("Ein neues Spiel bekommt keine Sicherung vom alten angeboten", mine >= 2 && SaveFile.SetAside("alt") && SaveFile.Backup() == null && All("sicherung").Length == 0 && All("altsicherung").Length == mine);
+            Check("  und am selben Tag seine eigene", SaveFile.Write(later) && SaveFile.Open().World != null && SaveFile.Backup() is var (own, _) && System.IO.File.ReadAllText(own) == SaveGame.Write(later));
+            string update = Named($"sicherung-{DateTime.Now:yyyyMMdd}-000000-andere"); System.IO.File.Move(All("sicherung").Single(), update); SaveFile.Write(Sim);
+            Check("Nach einem Update gibt es am selben Tag eine neue Sicherung", SaveFile.Open().World != null && All("sicherung").Length == 2 && SaveFile.Backup() is var (fresh, _) && System.IO.File.ReadAllText(fresh) == saved);
+            Check("  aber nur eine", SaveFile.Open().World != null && All("sicherung").Length == 2);
+            string stuck = update.Replace(".sicherung-", ".altsicherung-"); System.IO.Directory.CreateDirectory(stuck); System.IO.File.WriteAllText(System.IO.Path.Combine(stuck, "x"), "");
+            Check("Lässt sich eine Sicherung nicht umbenennen, geht das neue Spiel trotzdem los", SaveFile.SetAside("neu") && !System.IO.File.Exists(SaveFile.FilePath));
+            System.IO.Directory.Delete(stuck, true); foreach (string rest in All("*sicherung")) System.IO.File.Delete(rest);
+            Check("  zurück zum alten", SaveFile.LastGame() is var (first, _) && SaveFile.BringBack(first) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
             for (int day = 1; day <= 7; day++) System.IO.File.WriteAllText(Named($"sicherung-2099010{day}"), day == 7 ? "{ kaputt" : saved);
-            Check("Eine kaputte Sicherung wird übersprungen, fünf bleiben", SaveFile.Open().World != null && System.IO.Directory.GetFiles(dir, "*sicherung*").Length == 5 && SaveFile.Backup() is var (second, _) && second.EndsWith("20990106.json"));
+            Check("Eine kaputte Sicherung wird übersprungen, fünf bleiben", SaveFile.Open().World != null && All("sicherung").Length == 5 && SaveFile.Backup() is var (second, _) && second.EndsWith("20990106.json"));
             Check("Nach „Neues Spiel“ kommt man zurück", SaveFile.LastGame() == null && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.LastGame() is var (old, _) && SaveFile.BringBack(old)
                 && SaveFile.LastGame() == null && SaveFile.Open().World is { } again && SaveGame.Write(again) == saved);
             System.IO.File.WriteAllText(Named("alt-1"), saved);

@@ -138,11 +138,10 @@ public partial class DevTools
         async Task Group(string name) { if (FindLabel("Bauen") == null) { await Press(Key.B); await Frames(3); } await Click(FindExact(name).GetGlobalRect().GetCenter()); await Frames(3); }
         await Frames(3); await Press(Key.B); await Frames(3);
         Check("Vor der Forschung ist von Fabriken noch nichts zu sehen", FindLabel("Bauen") != null && TryButton("Fabriken") == null);
-        w.Learn(Tech.SmokeFilters); await Frames(3); await Group("Fabriken");
-        Check("Dann stehen sie gesperrt da, mit dem Grund", FindLabel("Schmelzofen") != null && FindLabel("Erst erforschen: Windrad") != null && FindLabel("Generatorwerk") == null);
-        await Group("Kraftwerke");
-        Check("Auch das Windrad, die Batterie noch nicht", FindLabel("Windrad") != null && FindLabel("Batterie") == null);
-        w.Learn(Tech.Wind);
+        w.Learn(Tech.SmokeFilters); await Frames(3); await Group("Kraftwerke");
+        Check("Dann steht das Windrad gesperrt da, mit dem Grund", FindLabel("Windrad") != null && FindLabel("Erst erforschen: Windrad") != null);
+        Check("Was sonst noch dazugehört, kommt erst mit der Forschung", FindLabel("Batterie") == null && TryButton("Fabriken") == null);
+        w.Learn(Tech.Wind); await Frames(3);
         foreach (var kind in new[] { EntityKind.Furnace, EntityKind.Hall })
         {
             await Group("Fabriken"); await Click(CardAt(Catalog.Of(kind).Name)); await Frames(3);

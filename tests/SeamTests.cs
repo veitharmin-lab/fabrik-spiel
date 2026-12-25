@@ -4,7 +4,7 @@ using static ExportTests;
 // Teil "naehte": was zwischen zwei Bereichen passiert, die jeder für sich schon geprüft sind.
 static partial class RegionTests
 {
-    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad, OilAbroad, CopyClean, Lines, Hops);
+    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad, HalfFull, OilAbroad, CopyClean, Lines, Hops);
 
     /// <summary>Tags läuft sie mit Sonne, nachts mit Kohle. Wann man weggeht, darf für das Ansehen keinen Unterschied machen.</summary>
     static void MixAway(Checker Check)
@@ -49,6 +49,19 @@ static partial class RegionTests
         }
         sent /= 6 * World.DayTicks;
         Check("Flaute: Die Fernleitung lässt den Städten die Batterien", dark[1] <= dark[0] + 20 && sent > 1_000, $"dunkel {dark[1]}, ohne Leitung {dark[0]}, ans Land {sent} kW");
+    }
+
+    /// <summary>Halb voll ist die Grenze, ab der Batterien ans Land geben. Dort dürfen sie nicht in jedem Tick zwischen Laden und Abgeben springen.</summary>
+    static void HalfFull(Checker Check)
+    {
+        var w = WindExport(40, 16, 40_000, 3, true); JoinCountry(w, 2); Go(w, World.DayTicks); int turns = 0, row = 0, longest = 0; long sent = 0; bool[] gave = [];
+        for (int i = 0; i < 3 * World.DayTicks; i++)
+        {
+            w.Step(); sent += w.ExportKw; bool[] gives = [.. w.Batteries.Select(b => b.LoadKw > 0)]; bool turned = gave.Length > 0 && !gives.SequenceEqual(gave); gave = gives;
+            if (turned) turns++; longest = Math.Max(longest, row = turned ? row + 1 : 0);
+        }
+        var twin = Copied(w); var again = Copied(w); Go(twin, 700); again = Copied(again); Go(again, 700);
+        Check("Halb volle Batterien springen mit der Fernleitung nicht zwischen Laden und Abgeben", longest < 20 && turns < 2_000 && sent > 0 && again.Checksum() == twin.Checksum(), $"{turns} Wechsel, höchstens {longest} Ticks in Folge, ans Land {sent / (3 * World.DayTicks)} kW");
     }
 
     /// <summary>Beide Kraftwerke hängen an derselben Ölleitung. Das obere speist auch die Fernleitung, die untere Stadt braucht mehr als die Hälfte vom Öl.</summary>

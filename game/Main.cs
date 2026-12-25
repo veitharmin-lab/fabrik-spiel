@@ -74,7 +74,7 @@ public partial class Main : Node2D
     void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = testing ? null : SaveFile.LastGame() });
 
     /// <summary>Nach dem Wechsel der Sprache: Alles, was Texte zeigt, entsteht neu, die Welt bleibt dieselbe.</summary>
-    internal void Retell() => Callable.From(() => { Enter(Sim); _hud.OpenMenu(); }).CallDeferred();
+    internal void Retell() => Callable.From(() => { DropBoard(); Enter(Sim); _hud.OpenMenu(); }).CallDeferred();
 
     void Begin(World world, SaveFile.Result start, bool testing)
     {
@@ -366,7 +366,8 @@ public partial class Main : Node2D
                     _lastCell = Hover;
                     _building = Tool is Tool.Belt or Tool.Cable or Tool.Pipe;
                     _across = null; _loose = false; _laid.Clear();
-                    if (Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir) == 0) Sounds.Play(this, "geht_nicht");
+                    bool planned = Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir) != 0;
+                    if (!planned && !(_building && Sim.At(Spot.X, Spot.Y) != null)) Sounds.Play(this, "geht_nicht"); // Kabel und Bänder darf man an einem Gebäude losziehen
                 }
                 break;
         }

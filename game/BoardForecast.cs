@@ -29,7 +29,7 @@ public partial class BoardForecast : BoardPart
 
     public override void Refresh(double delta)
     {
-        if (_of != Board) (_open, _try, _cause) = (false, false, "");
+        if (_of != Board) (_open, _try, _cause, _cut, _anyway) = (false, false, "", false, false);
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
         bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
         foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && !Few && Board.Exam is ExamState.Ready or ExamState.Failed;

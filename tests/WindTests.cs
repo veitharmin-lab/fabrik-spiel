@@ -485,7 +485,7 @@ static class WindTests
         {   // Fällt der Vorrat unter die Hälfte, gilt das Angebot sofort nicht mehr, geladen oder nicht
             var w = Two(1, 25_000, 25_000); var a = w.Cities[0]; a.SetSteps(5); Park(w, 8); var b = Put<Battery>(w, EntityKind.Battery, 54, 31); a.Offered = true;
             int stale = 0, seen = 0;
-            for (int i = 0; i < 20 * 60 * 60; i++) { w.Step(); if (a.Offer is not { } o) continue; seen++; if (o.Calm != b.Level >= 0.5) stale++; }
+            for (int i = 0; i < 20 * 60 * 60; i++) { w.Step(); if (a.Offer is not { } o) continue; seen++; if (o.Calm ? b.Level < 0.5 : b.Level > 0.531) stale++; } // beim Füllen erst mit etwas Abstand, siehe Store.Half
             Check("Angebote folgen dem Vorrat ohne Verzug", seen > 1000 && stale < seen / 1000, $"{stale} von {seen} Ticks veraltet"); // ein Tick Unterschied, wenn sie ihn gerade überschreitet
         }
     }

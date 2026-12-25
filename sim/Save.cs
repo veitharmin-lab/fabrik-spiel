@@ -30,7 +30,7 @@ public static class SaveGame
     /// <summary>Fabriken, Windräder (Art, x, y), Batterien, abgebaute Stücke und Zähler je Gebäudeart und Teil. Seit Wind.</summary>
     internal sealed record PartsData(WorksData[] Works, int[][] Turbines, BatteryData[] Batteries, int[] Spare, long[] Built, long[] Made, long[] Used);
     internal sealed record WorksData(EntityKind Kind, int X, int Y, Dir Dir, int[] Stock, int Output, int[] Yard, int Making, int Done, int Progress, long[]? Rate = null);
-    internal sealed record BatteryData(int X, int Y, long Stored, bool Ready, bool Room, long Planned = 0);
+    internal sealed record BatteryData(int X, int Y, long Stored, bool Ready, bool Room, long Planned = 0, bool Half = false);
     internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
     internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir, int Site = 0, bool Unpaid = false);
 
@@ -141,7 +141,7 @@ public sealed partial class World
     SaveGame.PartsData SaveParts() => new(
         _works.Select(m => new SaveGame.WorksData(m.Kind, m.X, m.Y, m.Dir, (int[])m.Stock.Clone(), m.Output, (int[])m.Yard.Clone(), m.Making, m.Done, m.Progress, m.Meter.Save())).ToArray(),
         _turbines.Select(t => new[] { (int)t.Kind, t.X, t.Y }).ToArray(),
-        _batteries.Select(b => new SaveGame.BatteryData(b.X, b.Y, b.Stored, b.Ready, b.Room, b.Planned)).ToArray(),
+        _batteries.Select(b => new SaveGame.BatteryData(b.X, b.Y, b.Stored, b.Ready, b.Room, b.Planned, b.Half)).ToArray(),
         (int[])_spare.Clone(), (long[])_built.Clone(), (long[])Made.Clone(), (long[])Used.Clone());
 
     static void LoadParts(World w, SaveGame.PartsData? d)
@@ -156,7 +156,7 @@ public sealed partial class World
             w.Add(m);
         }
         foreach (var t in d.Turbines) w.Add(new Turbine(t[1], t[2], (EntityKind)t[0]));
-        foreach (var b in d.Batteries) w.Add(new Battery(b.X, b.Y) { Stored = b.Stored, Ready = b.Ready, Room = b.Room, Planned = b.Planned });
+        foreach (var b in d.Batteries) w.Add(new Battery(b.X, b.Y) { Stored = b.Stored, Ready = b.Ready, Room = b.Room, Planned = b.Planned, Half = b.Half });
         Fill(d.Spare, w._spare); Fill(d.Built, w._built); Fill(d.Made, w.Made); Fill(d.Used, w.Used);
         // Später kommen Arten dazu, dann sind die Listen im Spielstand kürzer
         static void Fill<T>(T[] from, T[] to) => Array.Copy(from, to, Math.Min(from.Length, to.Length));

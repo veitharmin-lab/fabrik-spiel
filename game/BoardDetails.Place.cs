@@ -18,7 +18,7 @@ public partial class BoardDetails
         if (p.Own) { OwnRows(p); TravelRow(p); return; }
         // Ohne Leitung zählt der ganze Ort, sonst nur, was er von dir will
         int evening = Math.Max(100, p.Type.EveningPercent), yours = p.Connected ? 1000 - p.RivalPermille : 1000, now = p.Connected ? p.DemandMw : p.DayMw;
-        LevelRow(p, p.Built ? "" : NextLevel(p, yours));
+        LevelRow(p, p.Built || Ui.Realm.Rivals.LeaderAt(Board, p) != null ? "" : NextLevel(p, yours)); // führt dort ein anderer, wächst der Ort ohne dich
         if (Reason(p) is { } why) Note(why.text, why.warn);
         Rule();
         int peak = Math.Max(now, (int)((long)p.DayMw * yours / 1000 * evening / 100)), goal = Math.Max(peak, (int)((long)p.Site.GoalMw * yours / 1000 * evening / 100));
@@ -26,7 +26,7 @@ public partial class BoardDetails
         if (p.BoughtMw > 0) Pair("davon zugekauft", BoardText.Mw(p.BoughtMw));
         if (p.CopyLoad > 0) Pair("davon aus dem Bauplan", BoardText.Mw(p.CopyLoad));
         if (p.Type.EveningPercent > 100) Pair("braucht abends", BoardText.Mw(peak));
-        if (!p.Built && Tight < 2) Pair("voll ausgebaut", BoardText.Mw(goal));
+        if (!p.Built && Tight < 2) Pair(evening > 100 ? "voll ausgebaut, abends" : "voll ausgebaut", BoardText.Mw(goal));
         Rule();
 
         if (p.Type.CleanPercent > 0) Pair("sauberer Strom", p.Connected ? $"{p.CleanMean / 100} von {p.Type.CleanPercent} %" : $"mindestens {p.Type.CleanPercent} %");

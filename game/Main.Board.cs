@@ -29,6 +29,14 @@ public partial class Main
         BoardInput = ev => !_hud.WindowOpen && _board.Handle(ev) || ev is InputEventKey { Pressed: true } key && OnlyFactory(key.PhysicalKeycode);
     }
 
+    /// <summary>Nach dem Wechsel der Sprache: BeginBoard baut sie gleich neu auf.</summary>
+    void DropBoard()
+    {
+        if (_boardLayer == null) return;
+        RemoveChild(_boardLayer); _boardLayer.QueueFree();
+        (_boardLayer, _board) = (null, null);
+    }
+
     /// <summary>Solange eine Ebene aufgeht, gehört ihr jede Eingabe, auch auf dem Weg aus der Fabrik hinaus. Sonst führte Esc gleich wieder zurück.</summary>
     bool OnOpening(InputEvent ev) => !InRealm && _board?.Part<BoardOpening>() is { Busy: true } or { Settling: true } && BoardInput!(ev);
 

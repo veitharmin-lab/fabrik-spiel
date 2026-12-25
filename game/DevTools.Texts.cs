@@ -96,6 +96,7 @@ public partial class DevTools
         await To("English", "Settings");
         Check("Dieselbe Welt läuft weiter", ReferenceEquals(world, Sim) && things == Sim.Plants.Count + Sim.Cities.Count && Sim.Money >= money);
         Check("Kein deutscher Satz bleibt stehen", !Labels().Intersect(before).Any(IsSentence));
+        if (Main.BoardUi is { } board) Check("Auch die Leiste der Landkarten, die gerade nicht zu sehen ist", board.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == "Storage"));
         foreach (var t in Labels().Intersect(before).Distinct()) GD.Print($"~ gleich in beiden Sprachen: {t}");
         await Press(Key.Escape); await Frames(3);
         if (Main.Region != null) { await RegionReady(); Main.JumpTo(0); await Frames(20); foreach (var c in Sim.Cities.Take(3)) GD.Print($"~ {c.Name}"); Main.JumpTo(1); await Frames(5); }

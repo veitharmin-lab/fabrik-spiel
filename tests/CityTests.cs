@@ -16,6 +16,16 @@ static class CityTests
     {
         for (int i = 0; i < ticks; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; each?.Invoke(); w.Step(); }
     }
+    /// <summary>Zwei Städte an einer Leitung, dazwischen zwei Kraftwerke mit zusammen 60 MW, so viel trägt auch das Kabel. Die vordere will am Ende 200 MW, die hintere 100.</summary>
+    static World Pair(string type, int steps, int behind)
+    {
+        var w = With(Plan(type, 200), Plan("kleinstadt", 100)); w.Money = 1_000_000_000; var (a, b) = (w.Cities[0], w.Cities[1]);
+        while (w.LevelOf(Upgrade.CableCapacity) < 4) w.TryBuy(Upgrade.CableCapacity);
+        a.SetSteps(steps); b.SetSteps(behind);
+        for (int x = a.X + City.Cells; x < b.X; x++) w.TryPlace(EntityKind.Cable, x, a.Y + 3, Dir.East);
+        for (int i = 0; i < 2; i++) w.TryPlace(EntityKind.Plant2, a.X + 9 + 5 * i, a.Y + 4, Dir.North);
+        return w;
+    }
     const int Noon = World.DayTicks * 3 / 10, Evening = World.DayTicks * 7 / 10;
 
     public static void Run(Action<string, bool, string> check)
@@ -23,8 +33,8 @@ static class CityTests
         foreach (int seed in new[] { 3, 77 })
         {
             var region = World.NewRegion(seed, Biomes.Meadow, Difficulty.Hard);
-            var ends = region.Cities.Select(c => { int first = c.Level; c.SetSteps(c.MaxSteps); return (first, last: c.Level, c.MaxLevel, c.LevelProgress); }).ToList();
-            check($"Level: von 1 bis zum Höchsten, größere Städte haben mehr (Karte {seed})", ends[0].MaxLevel == 5 && ends[^1].MaxLevel >= 9 && ends.All(e => e.first == 1 && e.last == e.MaxLevel && e.LevelProgress == 1), string.Join(" ", ends.Select(e => e.MaxLevel)));
+            var ends = region.Cities.Select(c => { int first = c.Level; c.SetSteps(c.MaxSteps); return (first, last: c.Level, c.MaxLevel, c.Built); }).ToList();
+            check($"Level: von 1 bis zum Höchsten, größere Städte haben mehr (Karte {seed})", ends[0].MaxLevel == 5 && ends[^1].MaxLevel >= 9 && ends.All(e => e.first == 1 && e.last == e.MaxLevel && e.Built), string.Join(" ", ends.Select(e => e.MaxLevel)));
         }
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
 
@@ -156,6 +166,26 @@ static class CityTests
             w.TryPlace(EntityKind.Plant2, a.X + 20, a.Y + 4, Dir.North);
             Run(w, 20 * 400);
             Check("Zwei Städte teilen sich, was übrig ist, keine verliert dabei", a.Steps > 16 && b.Steps > 9 && a.Steps + b.Steps is >= 28 and <= 30 && (a.FullyLit && b.FullyLit || a.LoadPercent > 100), $"{a.Steps} und {b.Steps} Stufen, {a.Limit}, {b.Limit}, Verlust {w.LossKw} kW");
+        }
+        foreach (var (type, why, stands) in new[] { ("industriestadt", "ohne Kohle", CityLimit.NoCoal), ("kurort", "mit Ruß", CityLimit.Soot) })
+        {
+            // Die vordere kann nicht bauen, weil ihr etwas anderes fehlt als Strom. Was sie sonst frei hielte, gehört so lange der hinteren
+            var w = Pair(type, 3, 40); var (a, b) = (w.Cities[0], w.Cities[1]);
+            Run(w, 5); bool enough = b.LacksForLevelKw == 0 && b.TicksToLevel() != null; int wrong = 0;
+            Run(w, 20 * 1200, () => { if (b.LacksForLevelKw > 0 && b.DayKw < 45_000) wrong++; });
+            Check($"Eine Stadt {why} hält keinen Strom für sich frei", a.Limit == stands && enough && wrong == 0 && b.DayKw >= 53_000, $"{a.Limit}, daneben {b.DayKw} kW von {w.PossibleKw - a.DayKw}, {b.Limit}, {wrong} Ticks falsch");
+        }
+        {
+            // Mittags reicht es für beide genau, abends will die erste halb so viel dazu
+            var w = Pair("wohnstadt", 22, 12); var (a, b) = (w.Cities[0], w.Cities[1]);
+            int least = int.MaxValue, evening = 0, noon = 0; bool both = true;
+            for (int t = 0; t < 2 * World.DayTicks; t++)
+            {
+                Run(w, 1); if (t < 20) continue;
+                least = Math.Min(least, b.SuppliedKw * 100 / Math.Min(b.DayKw, b.DemandKw)); if (a.LoadPercent == 100) { both &= a.Lit && (b.Lit || b.LoadPercent > 100); noon = Math.Max(noon, a.ReachKw); } else if (!a.FullyLit) { evening = Math.Max(evening, a.ReachKw); both &= a.LoadPercent < 110 || a.ShortAtEvening; }
+            }
+            Check("Reicht der Strom abends nicht für alle, bleibt keine Stadt dafür dunkel, dass eine andere abends mehr braucht", both && least >= 90 && evening > 0, $"die zweite hatte mindestens {least} % von ihrem Strom am Tag");
+            Check("Abends steht nicht da, dass die Stadt weiter wachsen könnte als am Tag", evening <= noon, $"{evening} statt {noon} kW");
         }
         {
             // Dasselbe über eine lange Leitung: Der Verlust darf der hinteren Stadt nicht das nächste Stockwerk kosten

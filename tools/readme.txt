@@ -9,12 +9,13 @@ Starting
 The files in the folder belong together, the exe doesn't run on its own.
 
 Settings
-Esc or the button in the top right corner opens the menu with display, language and keys.
+Esc or the button in the top right corner opens the menu with display, sound, language and keys.
 The game runs in English or German.
 
 Building
 The "Build" button or the B key opens the build catalog with all buildings and their values.
 Drag them onto a slot of the bar, or click one to build it right away.
+Drag a conveyor belt across another one and it crosses on a bridge. A splitter shares one belt between up to three.
 
 Map and towns
 In the menu, "New game" lets you choose a landscape and a difficulty. If you give the map a name, the same name with
@@ -25,8 +26,9 @@ the day.
 
 Seeing the whole region
 Keep zooming out with the mouse wheel: the factory turns smoothly into the map of the whole region. Every town shows its
-level, and the bar shows how much of its power arrives. A click shows all values, a double-click or the mouse wheel over
-a town takes you there, Esc takes you back to your character. You can only build nearby.
+level and a bar. A full bar means the town is finished, and a level starts at each notch. Copper is power that arrives,
+pale copper is power still free for the town: that is how far it will grow. A click shows all values, a double-click or
+the mouse wheel over a town takes you there, Esc takes you back to your character. You can only build nearby.
 
 Contracts
 Once the first town is 60% developed, the second one offers you a contract. A "Contracts" button (V key) then appears in

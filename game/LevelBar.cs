@@ -5,26 +5,31 @@ using Godot;
 namespace Fabrik;
 
 /// <summary>
-/// Eine Stadt oder ein Ort auf der Karte als Balken, ganz lang heißt fertig gebaut. Jede Kerbe ist ein Level, denn Level und Strombedarf am Tag sind dieselbe Größe.
+/// Eine Stadt oder ein Ort auf der Karte als Balken: der Strombedarf am Tag, ganz lang heißt fertig gebaut. An jeder Kerbe beginnt ein Level.
 /// Kupfer leuchtet, der helle Strich ist die Stadt, wie sie jetzt dasteht. Blasses Kupfer dahinter ist Strom, der für sie noch frei ist:
 /// So weit wächst sie. Bleibt vor dem Strich etwas leer, ist es dort dunkel.
 /// </summary>
 public sealed partial class LevelBar : Control
 {
     /// <summary>Alles als Anteil der fertigen Stadt. Damit wandert nichts mit der Tageszeit.</summary>
-    public readonly record struct Reading(float Lit, float Here, float Free, int Parts, bool Built)
+    /// <param name="First">so viel braucht sie schon, bevor sie wächst</param>
+    public readonly record struct Reading(float Lit, float Here, float Free, int Parts, bool Built, float First = 0)
     {
+        /// <summary>Dort beginnt ein Level.</summary>
+        public float Start(int level) => level <= 1 ? 0 : First + (1 - First) * (level - 1) / Parts;
+
         public static Reading Of(City c)
         {
             float all = c.GoalKw, here = c.DayKw / all;
             return new(c.Lit ? here : Math.Min(here, c.SuppliedKw * 100f / c.LoadPercent / all), here, c.GrowsToKw / all, c.MaxLevel - 1, c.Built);
         }
 
-        /// <summary>Region, Land oder Kontinent auf der Karte. Selbst gebaute versorgen sich selbst.</summary>
+        /// <summary>Region, Land oder Kontinent auf der Karte. Selbst gebaute versorgen sich selbst, bei den anderen leuchtet auch, was Konkurrenten liefern.</summary>
         public static Reading Of(Place p)
         {
-            float here = (float)p.Size / Place.Full;
-            return new(p.Own || p.FullyLit ? here : here * p.SuppliedMw / Math.Max(1, p.DemandMw), here, 0, Place.MaxLevel - 1, p.Built);
+            float first = p.Site.GoalMw > 0 ? (float)p.Site.StartMw / p.Site.GoalMw : 0, here = first + (1 - first) * p.Size / Place.Full;
+            float others = p.Own ? 1 : p.RivalPermille / 1000f, mine = p.DemandMw > 0 ? Math.Min(1, (float)p.SuppliedMw / p.DemandMw) : p.Connected ? 1 : 0;
+            return new(here * (others + (1 - others) * mine), here, 0, Place.MaxLevel - 1, p.Built, first);
         }
     }
 
@@ -47,11 +52,11 @@ public sealed partial class LevelBar : Control
         var r = new Rect2(0, 0, Size.X, Size.Y - (Numbers ? NumberLine : 0));
         Paint(this, r, _now, notch: 3, mark: 4, UiTheme.Surface);
         if (!Numbers) return;
-        int level = Math.Min(_now.Parts + 1, 1 + (int)(_now.Here * _now.Parts + 1e-4f));
+        int level = 1; while (level <= _now.Parts && _now.Here >= _now.Start(level + 1) - 1e-5f) level++;
         for (int l = 1; l <= _now.Parts + 1; l++)
         {
             string text = $"{l}";
-            float wide = UiTheme.SemiBold.GetStringSize(text, HorizontalAlignment.Left, -1, NumberSize).X, x = r.Size.X * (l - 1) / _now.Parts;
+            float wide = UiTheme.SemiBold.GetStringSize(text, HorizontalAlignment.Left, -1, NumberSize).X, x = r.Size.X * _now.Start(l);
             DrawString(UiTheme.SemiBold, new Vector2(Math.Clamp(x - wide / 2, 0, r.Size.X - wide), Size.Y - 3), text, HorizontalAlignment.Left, -1, NumberSize, l == level ? UiTheme.Text : UiTheme.Muted);
         }
     }
@@ -75,7 +80,7 @@ public sealed partial class LevelBar : Control
         }
         Fill(0, now.Lit, Copper);
         if (now.Lit >= now.Here) Fill(now.Here, now.Free, Pale);
-        for (int i = 1; i < now.Parts; i++) on.DrawRect(new Rect2(Mathf.Round(At((float)i / now.Parts) - notch / 2), groove.Position.Y, notch, groove.Size.Y), new Color(behind, ink));
+        for (int l = 2; l <= now.Parts; l++) on.DrawRect(new Rect2(Mathf.Round(At(now.Start(l)) - notch / 2), groove.Position.Y, notch, groove.Size.Y), new Color(behind, ink));
         if (mark > 0 && !(now.Built && now.Lit >= now.Here)) on.DrawRect(new Rect2(Math.Clamp(At(now.Here) - mark / 2, r.Position.X, r.End.X - mark), r.Position.Y, mark, r.Size.Y), UiTheme.Text);
     }
 }

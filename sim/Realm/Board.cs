@@ -76,7 +76,6 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int Size { get; internal set; }
     public bool Built => Size >= Full;
     public int Level => 1 + (int)((long)(MaxLevel - 1) * Size / Full);
-    public double LevelProgress => Built ? 1 : (double)((long)(MaxLevel - 1) * Size % Full) / Full;
     /// <summary>Stufe des Bauplans, 0 = keiner.</summary>
     public int Copy { get; internal set; }
     public int CopyLoad { get; internal set; }

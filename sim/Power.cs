@@ -206,7 +206,7 @@ public sealed partial class World
     readonly List<Run> _runs = new();
     bool _gridDirty = true;
     int _solvedStock = -1;
-    int[] _solvedDemand = [];
+    int[] _solvedDemand = []; bool[] _solvedHeld = [];
 
     /// <summary>Ist das Kabel auf dieser Seite mit einem Kabel, einer Quelle oder der Stadt verbunden?</summary>
     public bool Links(int x, int y, Dir d)
@@ -581,7 +581,7 @@ public sealed partial class World
         int stocked = 0;
         foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
         bool changed = _solvedDemand.Length != _cities.Count;
-        for (int i = 0; i < _cities.Count; i++) { _cities[i].SetTime(DayTick); changed |= !changed && _cities[i].DemandKw != _solvedDemand[i]; }
+        for (int i = 0; i < _cities.Count; i++) { _cities[i].SetTime(DayTick); changed |= !changed && (_cities[i].DemandKw != _solvedDemand[i] || _cities[i].Held != _solvedHeld[i]); }
         if (_gridDirty || changed || stocked != _solvedStock) { _solvedStock = stocked; SolveGrid(); }
 
         long before = _revenue / RevenuePerDollar, now = _revenue;
@@ -619,18 +619,21 @@ public sealed partial class World
     {
         _gridDirty = _fedCalm = _fed = false;
         int n = _joints.Length, k = _cities.Count;
-        _solvedDemand = _cities.Select(c => c.DemandKw).ToArray();
+        _solvedDemand = _cities.Select(c => c.DemandKw).ToArray(); _solvedHeld = _cities.Select(c => c.Held).ToArray();
         var demand = _cities.Select(c => c.Connected ? c.DemandKw + (c.Contract?.Kw ?? 0) : 0).ToArray();
         var first = _cities.Select(c => c.Connected ? c.Contract?.Kw ?? 0 : 0).ToArray();
         var seen = new bool[_net.Length];
         // Was käme mit mehr Bedarf noch durch die Kabel? Erst bekommt jede Stadt, was sie auch am Tag noch braucht, dann jede ihr nächstes Stockwerk, dann
-        // jede ihre Reserve. So wächst keine auf Kosten einer anderen, und nachts keine in Strom hinein, der morgens wieder gebraucht wird.
+        // jede ihre Reserve. So wächst keine auf Kosten einer anderen, und nachts keine in Strom hinein, der morgens wieder gebraucht wird. Ruht der Bau einer
+        // Stadt, weil ihr etwas anderes fehlt als Strom, hält sie nichts frei.
         var need = _cities.Select((c, i) => c.Connected ? c.NeedKw + first[i] : 0).ToArray();
-        var floors = _cities.Select((c, i) => c.Connected ? need[i] + c.NextFloorKw : 0).ToArray();
+        var floors = _cities.Select((c, i) => c.Connected ? need[i] + (c.Held ? 0 : c.NextFloorKw) : 0).ToArray();
         var capped = new bool[k];
-        var most = Deliver(_cities.Select((c, i) => c.Connected ? need[i] + Math.Max(c.UsefulReserveKw, c.NextFloorKw) : 0).ToArray(), need, seen, out var tight, floors, capped);
-        var tried = TryOffers(demand, first, seen);
-        var supplied = Deliver(demand, first, seen, out var narrow);
+        var most = Deliver(_cities.Select((c, i) => c.Connected ? need[i] + (c.Held ? 0 : Math.Max(c.UsefulReserveKw, c.NextFloorKw)) : 0).ToArray(), need, seen, out var tight, floors, capped);
+        // Reicht es abends nicht für alles, bekommt erst jede Stadt so viel wie am Tag. Sonst säße eine im Dunkeln, weil eine andere abends mehr braucht
+        var day = _cities.Exists(c => c.Connected && c.DemandKw > c.DayKw) ? _cities.Select((c, i) => c.Connected ? first[i] + Math.Min(c.DemandKw, c.DayKw) : 0).ToArray() : null;
+        var tried = TryOffers(demand, first, day, seen);
+        var supplied = Deliver(demand, first, seen, out var narrow, day);
         PlanDays(supplied);
         var (free, now) = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
         SetOffers(tried, demand, supplied, PlantsKw, free);
@@ -647,8 +650,8 @@ public sealed partial class World
         for (int i = 0; i < k; i++)
         {
             CountReach(i, most[i] - need[i], free[IslandOf(i)], room[IslandOf(i)], lull[IslandOf(i)], capped[i]);
-            room[IslandOf(i)] -= Math.Min(_cities[i].RoomKw, _cities[i].NextFloorKw);
-            free[IslandOf(i)] -= Math.Max(_cities[i].ReserveKw, Math.Min(_cities[i].SpareKw, _cities[i].UsefulReserveKw)); // dieselbe Reserve zählt nicht zweimal, auch wenn sie nur gerade nicht weht
+            if (!_cities[i].Held) room[IslandOf(i)] -= Math.Min(_cities[i].RoomKw, _cities[i].NextFloorKw);
+            if (!_cities[i].Held) free[IslandOf(i)] -= Math.Max(_cities[i].ReserveKw, Math.Min(_cities[i].SpareKw, _cities[i].UsefulReserveKw)); // dieselbe Reserve zählt nicht zweimal, auch wenn sie nur gerade nicht weht
             int deal = Math.Min(first[i], supplied[i]), whole = deal + _cities[i].WholeFloors(supplied[i] - deal);
             rest |= whole < supplied[i]; supplied[i] = whole;
         }
@@ -666,7 +669,7 @@ public sealed partial class World
             c.Supply(supplied[i] - deal);
             // Lebt das Netz gerade von mehr, als es auf Dauer hat, etwa von Sturm, zählt das nicht mit: Jede Stadt trägt davon ihren Teil
             long owed = needs[IslandOf(i)] > 0 ? Math.Min(0L, lasting[IslandOf(i)]) * c.NeedKw / needs[IslandOf(i)] : 0;
-            c.ReachKw = !c.Connected ? 0 : !c.FullyLit ? c.SuppliedKw : (int)Math.Max(0, (_sunny[IslandOf(i)] ? c.DayKw : c.NeedKw + owed) + c.SpareKw);
+            c.ReachKw = !c.Connected ? 0 : !c.FullyLit ? (int)Math.Min(c.DayKw, (long)c.SuppliedKw * 100 / c.LoadPercent) : (int)Math.Max(0, (_sunny[IslandOf(i)] ? c.DayKw : c.NeedKw + owed) + c.SpareKw);
             if (c.Connected && !c.FullyLit) Short(i, c.StepKw);
             else if (c.Limit == CityLimit.NoSpare) { Short(i, c.NextFloorKw); narrow[IslandOf(i)] |= tight[IslandOf(i)]; } // sie wüchse gern: Auch dann sagt das Kraftwerk, woran es liegt
         }

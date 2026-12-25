@@ -100,6 +100,8 @@ public sealed partial class City : Entity
     public bool Connected { get; internal set; }
     /// <summary>Ein Kohlekraftwerk steht näher, als sie duldet.</summary>
     internal bool Sooty;
+    /// <summary>Der Bau ruht, weil ihr etwas anderes fehlt als Strom. So lange hält sie für sich keinen frei, die Städte neben ihr dürfen ihn haben.</summary>
+    public bool Held => WantsCoal && Coal == 0 || Sooty;
 
     public int DemandKw => KwOf(Steps, LoadPercent);
     /// <summary>So viel braucht sie am Tag, wie sie jetzt dasteht. Daran hängt das Level.</summary>
@@ -114,6 +116,8 @@ public sealed partial class City : Entity
     public int EveningKw => KwOf(Steps, Math.Max(100, Type.EveningPercent));
     public int StepKw => KwOf(Layout.Lots.Min(AreaOf), LoadPercent);
     public bool FullyLit => SuppliedKw >= DemandKw;
+    /// <summary>Am Tag würde der Strom reichen, nur abends braucht sie mehr. Dunkel sind dann höchstens so viele Stockwerke, wie der Abend mehr kostet.</summary>
+    public bool ShortAtEvening => LoadPercent > 100 && !FullyLit && SuppliedKw >= WholeFloors(DayKw) - StepKw;
     public bool Built => Steps == MaxSteps;
     public bool Complete => Built && FullyLit;
     /// <summary>Wie FullyLit, nur zählt ein eben fertiges Stockwerk noch nicht als dunkel: Es bekommt im nächsten Schritt Strom.</summary>
@@ -125,8 +129,6 @@ public sealed partial class City : Entity
     static readonly int[] LevelGoalsMw = [100, 200, 350, 550, 1100, 2200];
     public int MaxLevel => 5 + LevelGoalsMw.Count(mw => Plan.GoalKw > mw * 1000) + Type.ExtraLevels;
     public int Level => 1 + (int)((long)(MaxLevel - 1) * Steps / MaxSteps);
-    /// <summary>Fortschritt zum nächsten Level, 0 bis 1. Fertig gebaut 1.</summary>
-    public double LevelProgress => Built ? 1 : (double)((long)(MaxLevel - 1) * Steps % MaxSteps) / MaxSteps;
 
     int StepsOf(int level) => (int)(((long)(level - 1) * MaxSteps + MaxLevel - 2) / (MaxLevel - 1));
     /// <summary>So viel braucht sie am Tag, wenn sie dieses Level erreicht.</summary>
