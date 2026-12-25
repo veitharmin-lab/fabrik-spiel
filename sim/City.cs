@@ -68,10 +68,11 @@ public sealed partial class City : Entity
     internal int RoomKw = int.MaxValue;
     /// <summary>Für so viel Bedarf am Tag reicht auf Dauer, was für sie da ist: was sie hat und was in ihrem Netz noch übrig ist.</summary>
     public int ReachKw { get; internal set; }
-    internal int SpareKw;
+    /// <summary>So viel davon ist auf Dauer noch frei, höchstens so viel, wie die Kabel zu ihr tragen.</summary>
+    public int SpareKw { get; internal set; }
     /// <summary>So weit wächst sie damit: Was sie als Reserve verlangt, bleibt übrig.</summary>
     public int GrowsToKw => Math.Clamp((int)((long)ReachKw * 100 / (100 + Type.ReservePercent)), Math.Min(DayKw, GoalKw), GoalKw);
-    /// <summary>In ihrem Netz wäre deutlich mehr übrig, als durch die Kabel zu ihr passt.</summary>
+    /// <summary>In ihrem Netz ist mehr übrig, als durch die Kabel zu ihr passt.</summary>
     public bool CableShort { get; internal set; }
     /// <summary>In ihrem Kabelnetz frei: gerade jetzt, und auf Dauer. Ohne Kabel zählt, was es überhaupt gibt.</summary>
     public int NetFreeKw { get; internal set; }
@@ -102,6 +103,9 @@ public sealed partial class City : Entity
     public bool FullyLit => SuppliedKw >= DemandKw;
     public bool Built => Steps == MaxSteps;
     public bool Complete => Built && FullyLit;
+    /// <summary>Wie FullyLit, nur zählt ein eben fertiges Stockwerk noch nicht als dunkel: Es bekommt im nächsten Schritt Strom.</summary>
+    public bool Lit => FullyLit || _fresh;
+    bool _fresh;
 
     // ---- Level: zeigt, wie weit sie gebaut ist, und damit, wie viel Strom sie nimmt. Das höchste hängt an Größe und Art ----
 
@@ -114,22 +118,47 @@ public sealed partial class City : Entity
     int StepsOf(int level) => (int)(((long)(level - 1) * MaxSteps + MaxLevel - 2) / (MaxLevel - 1));
     /// <summary>So viel braucht sie am Tag, wenn sie dieses Level erreicht.</summary>
     public int KwAtLevel(int level) => KwOf(StepsOf(level), 100);
-    /// <summary>So viel fehlt ihr noch, um das nächste Level zu erreichen, samt der Reserve, die sie dabei will. Null, wenn der Strom dafür reicht.</summary>
-    public int LacksForLevelKw => Built ? 0 : Math.Max(0, (int)((long)KwAtLevel(Level + 1) * (100 + Type.ReservePercent) / 100) - ReachKw);
+    /// <summary>Damit beginnt für sie das nächste Level: so viel braucht sie am Tag, wenn das Haus steht, das sie über die Schwelle bringt.</summary>
+    public int NextLevelKw
+    {
+        get
+        {
+            int steps = Steps, end = StepsOf(Level + 1);
+            foreach (int area in Coming()) { if (steps >= end) break; steps += area; }
+            return KwOf(steps, 100);
+        }
+    }
+    /// <summary>So viel Strom fehlt ihr dafür noch, samt der Reserve, die sie dabei will. Null, wenn er reicht.</summary>
+    public int LacksForLevelKw => Built ? 0 : Math.Max(0, (int)((long)NextLevelKw * (100 + Type.ReservePercent) / 100) - ReachKw);
 
-    /// <summary>So viele Ticks dauert es bis zum nächsten Level, wenn alles bleibt, wie es ist. Null, wenn sie so nicht dorthin kommt.</summary>
+    /// <summary>Felder der nächsten Häuser, zuerst die, an denen schon gebaut wird.</summary>
+    IEnumerable<int> Coming()
+    {
+        foreach (var s in _sites) yield return AreaOf(s.Lot);
+        var have = (int[])_floors.Clone(); var seen = new int[LotCount];
+        foreach (var s in _sites) have[s.Lot]++;
+        foreach (int lot in _sequence) if (++seen[lot] > have[lot]) yield return AreaOf(lot);
+    }
+
+    /// <summary>So viele Ticks dauert es bis zum nächsten Level, wenn der Strom bleibt, wie er ist. Ruht der Bau am Abend, zählt das mit. Null, wenn sie so nicht dorthin kommt.</summary>
     public int? TicksToLevel()
     {
-        if (Limit != CityLimit.None || LacksForLevelKw > 0) return null;
-        // Dieselben Baustellen wie in Grow(), nur von Stockwerk zu Stockwerk. Neue Häuser zählen so groß wie im Schnitt
-        int usual = Math.Max(1, MaxSteps / (LotCount * MaxFloors)), steps = Steps, end = StepsOf(Level + 1), ticks = 0;
+        bool evening = Limit == CityLimit.NoSpare && LoadPercent > 100;
+        if (Limit != CityLimit.None && !evening || LacksForLevelKw > 0) return null;
+        // Dieselben Baustellen wie in Grow(), nur in großen Schritten: bis das nächste Haus steht oder sich der Bedarf ändert
         var open = _sites.Select(s => (left: NeededFor(s.Lot) - s.Growth, area: AreaOf(s.Lot))).ToList();
+        var coming = new Queue<int>(Coming().Skip(open.Count));
+        int steps = Steps, end = StepsOf(Level + 1), ticks = 0;
         while (steps < end)
         {
-            for (int wanted = Math.Clamp(1 + (ReachKw - KwOf(steps, 100)) / ReservePerSite, 1, CityRules.MaxSites); open.Count < wanted;) open.Add((_growthPerCell * usual, usual));
-            int perTick = PerTick(steps), wait = (open.Min(o => o.left) + perTick - 1) / perTick;
+            if (ticks > 10 * World.DayTicks) return null;
+            int time = _dayTick + ticks, load = Math.Max(100, CityRules.LoadPercent(Type, time % World.DayTicks)), perTick = PerTick(steps);
+            int wanted = Math.Min(CityRules.MaxSites, 1 + Math.Max(0, ReachKw - KwOf(steps, load)) / ReservePerSite);
+            while (open.Count < wanted && coming.TryDequeue(out int area)) open.Add((_growthPerCell * area, area));
+            int wait = CityRules.DemandStep - time % CityRules.DemandStep, busy = 0, sum = steps;
+            while (busy < open.Count && KwOf(sum += open[busy].area, load) <= ReachKw) wait = Math.Min(wait, Math.Max(1, (open[busy++].left + perTick - 1) / perTick));
             ticks += wait;
-            for (int i = open.Count - 1; i >= 0; i--)
+            for (int i = busy - 1; i >= 0; i--)
                 if (open[i].left <= wait * perTick) { steps += open[i].area; open.RemoveAt(i); }
                 else open[i] = (open[i].left - wait * perTick, open[i].area);
         }
@@ -184,7 +213,7 @@ public sealed partial class City : Entity
         return r > 0 && p.X < Layout.X + Layout.Width + r && p.X + p.Size > Layout.X - r && p.Y < Layout.Y + Layout.Height + r && p.Y + p.Size > Layout.Y - r;
     }
 
-    public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !FullyLit ? CityLimit.NoPower
+    public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
         : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot
         : NextFloorKw > RoomKw ? CityLimit.NoSpare : CityLimit.None;
 
@@ -199,7 +228,7 @@ public sealed partial class City : Entity
     /// <summary>Wie weit das neue Stockwerk hier ist, von 0 bis 1. Negativ, wenn hier nichts wächst.</summary>
     public float BuildingProgress(int lot)
     {
-        if (Limit == CityLimit.None) foreach (var s in _sites) if (s.Lot == lot) return (float)s.Growth / NeededFor(lot);
+        if (_sites.Count > 0 && Limit == CityLimit.None) foreach (var s in _sites) if (s.Lot == lot) return (float)s.Growth / NeededFor(lot);
         return -1;
     }
 
@@ -273,13 +302,15 @@ public sealed partial class City : Entity
 
     // ---- Strom ----
 
-    internal void SetTime(int dayTick) => LoadPercent = CityRules.LoadPercent(Type, dayTick);
+    int _dayTick;
+    internal void SetTime(int dayTick) { _dayTick = dayTick; LoadPercent = CityRules.LoadPercent(Type, dayTick); }
 
     /// <summary>So viel davon reicht für ganze Stockwerke.</summary>
     internal int WholeFloors(int kw) => kw >= DemandKw ? DemandKw : KwOf(Light(kw, false), LoadPercent);
 
     internal void Supply(int kw)
     {
+        _fresh = false;
         int steps = Light(kw, true);
         SuppliedKw = steps == Steps ? DemandKw : KwOf(steps, LoadPercent);
     }
@@ -308,7 +339,7 @@ public sealed partial class City : Entity
             _burnt += (long)SuppliedKw * Type.CoalGramsPerMw;
             if (_burnt >= BurntPerCoal) { _burnt -= BurntPerCoal; Coal--; }
         }
-        if (Grow()) Supply(SuppliedKw);
+        if (Grow()) { Supply(SuppliedKw); _fresh = true; }
     }
 
     int PerTick(int steps) => 84 + 100 * steps / MaxSteps;

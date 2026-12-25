@@ -17,7 +17,7 @@ public sealed partial class LevelBar : Control
         public static Reading Of(City c)
         {
             float all = c.GoalKw, here = c.DayKw / all;
-            return new(c.FullyLit ? here : Math.Min(here, c.SuppliedKw * 100f / c.LoadPercent / all), here, c.GrowsToKw / all, c.MaxLevel - 1, c.Built);
+            return new(c.Lit ? here : Math.Min(here, c.SuppliedKw * 100f / c.LoadPercent / all), here, c.GrowsToKw / all, c.MaxLevel - 1, c.Built);
         }
     }
 

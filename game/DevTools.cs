@@ -464,7 +464,7 @@ public partial class DevTools : Node
         Main.ToggleCityView(); await Frames(3);
         await Click(Screen(Sim.City.X + 3, Sim.City.Y + 3)); await Frames(3);
         Check("Klick auf die Stadt zeigt Level und Bedarf", Main.Detail == Sim.City && FindLabel($"Level {Sim.City.Level} von 5") != null && FindLabel("bekommt") != null);
-        Check("Daneben steht, ab wie viel Strom das nächste Level kommt", Sim.City.Built || FindLabelWith($"Level {Sim.City.Level + 1} ab {Hud.Whole(Sim.City.KwAtLevel(Sim.City.Level + 1))}") != null);
+        Check("Daneben steht, ab wie viel Strom das nächste Level kommt", Sim.City.Built || FindLabelWith($"Level {Sim.City.Level + 1} ab {Units.AtLeast(Sim.City.NextLevelKw)}") != null);
         await Press(Key.Escape); Main.ToggleCityView(); await Frames(2);
     }
 

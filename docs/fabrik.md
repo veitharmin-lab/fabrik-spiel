@@ -26,7 +26,8 @@ Wer etwas baut oder abreißt, setzt `_dirty`, bei allem außer Band, Mast, Kabel
 ## Stadt
 - Gezählt wird in Schritten (ein Feld, ein Stockwerk). Level, Ausbau und Tagesbedarf sind dieselbe Zahl in drei Ansichten ([City.cs](../sim/City.cs) `Level` `KwOf`). Abends und nachts ändert sich nur der Bedarf (`SetTime`).
 - Sie wächst nur in Strom hinein, der übrig ist, solange alle Lichter an sind, ihr Sonderwunsch erfüllt ist und der Strom auch bei Flaute und über Nacht reicht ([Night.cs](../sim/Energies/Night.cs) `LimitGrowth`). Mehr Reserve im Netz macht mehr Baustellen gleichzeitig ([City.cs](../sim/City.cs) `Grow`). Ist der Strom verteilt, bleibt sie stehen und hell (`CityLimit.NoSpare`).
-- Was übrig ist, rechnet [Power.cs](../sim/Power.cs) `SolveGrid` in Runden: erst bekommt jede Stadt ihren Bedarf (nachts zählt schon der vom Tag), dann jede ihr nächstes Stockwerk, dann jede ihre Reserve. So wächst keine auf Kosten einer anderen (`RoomKw`). Nur mit Sonne entscheidet stattdessen der Tagesplan (`NightRoomKw`).
+- Was übrig ist, rechnet [Power.cs](../sim/Power.cs) `SolveGrid` in Runden: erst bekommt jede Stadt ihren Bedarf (nachts zählt schon der vom Tag), dann jede ihr nächstes Stockwerk, dann jede ihre Reserve. So wächst keine auf Kosten einer anderen (`RoomKw`). Wind und Öl zählen dabei nur mit dem, was sie auf Dauer geben (`CountRoom`), nur mit Sonne entscheidet stattdessen der Tagesplan (`NightRoomKw`).
+- Bekannte Grenze: Kohlekraftwerke zählen mit dem, was ihr Bunker gerade hergibt. Ist er voll, kommt aber zu wenig Kohle nach, wächst die Stadt noch ein Stück weiter, als die Minen auf Dauer tragen.
 - `ReachKw` sagt, für wie viel Tagesbedarf der Strom reicht. Daraus kommen das blasse Stück im Balken, „es fehlen 12 MW“ und „in 4 min“. Die Schwelle eines Levels ist immer ein Tageswert (`KwAtLevel`), damit sie nicht mit der Uhrzeit wandert.
 
 ## Spielstand

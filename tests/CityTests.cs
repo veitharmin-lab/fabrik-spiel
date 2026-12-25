@@ -142,6 +142,37 @@ static class CityTests
             Check("Zwei Städte teilen sich, was übrig ist, keine verliert dabei", a.Steps > 16 && b.Steps > 9 && a.Steps + b.Steps is >= 28 and <= 30 && (a.FullyLit && b.FullyLit || a.LoadPercent > 100), $"{a.Steps} und {b.Steps} Stufen, {a.Limit}, {b.Limit}, Verlust {w.LossKw} kW");
         }
         {
+            // Dasselbe über eine lange Leitung: Der Verlust darf der hinteren Stadt nicht das nächste Stockwerk kosten
+            var w = new World(200, 60, 1, null, [City.Square(30, 25, Plan("kleinstadt", 100)), City.Square(120, 25, Plan("kleinstadt", 100))]) { Money = 1_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+            var (a, b) = (w.Cities[0], w.Cities[1]);
+            a.SetSteps(8); b.SetSteps(8);
+            for (int x = a.X + City.Cells; x < b.X; x++) w.TryPlace(EntityKind.Cable, x, a.Y + 3, Dir.East);
+            w.TryPlace(EntityKind.Plant2, a.X + 9, a.Y + 4, Dir.North);
+            Run(w, World.DayTicks / 2);
+            Check("Auch die Stadt am Ende einer langen Leitung wächst mit", b.Steps > 9 && a.FullyLit && b.FullyLit && !b.CableShort, $"{a.Steps} und {b.Steps} Stufen, {b.Limit}, Verlust {w.LossKw} kW");
+        }
+        {
+            // Ein großes Haus steht an und braucht mehr, als frei ist: Dann muss dastehen, wie viel fehlt
+            var region = World.NewRegion(12, Biomes.Meadow, Difficulty.Normal);
+            int silent = 0;
+            foreach (var c in region.Cities)
+                for (int n = 1; n < c.MaxSteps; n += 7)
+                {
+                    c.SetSteps(n); if (c.Built) break;
+                    c.ReachKw = c.DayKw + c.NextFloorKw - 1; // gerade nicht genug fürs nächste Haus
+                    if (c.LacksForLevelKw == 0) silent++;
+                }
+            Check("Steht eine Stadt still, sagt sie immer, wie viel fehlt", silent == 0, $"{silent} Mal nicht");
+        }
+        {
+            // Wohnstadt am Abend: Die Ansage rechnet mit, dass der Bau so lange ruht
+            var w = With(Plan("wohnstadt", 100));
+            var c = w.City; PlantAt(w, c); w.Step(); Run(w, World.DayTicks * 62 / 100, () => c.SetSteps(19));
+            int said = c.TicksToLevel() ?? -1, took = 0, level = c.Level;
+            while (c.Level == level && took < World.DayTicks) { Run(w, 1); took++; }
+            Check("Die Zeit bis zum nächsten Level zählt die Pause am Abend mit", said > 0 && Math.Abs(said - took) <= took / 8, $"gesagt {said / 20} s, gebraucht {took / 20} s");
+        }
+        {
             var w = With(Plan("wohnstadt", 100));
             var c = w.City; PlantAt(w, c); c.SetSteps(10);
             Run(w, Noon, () => c.SetSteps(10));

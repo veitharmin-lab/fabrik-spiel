@@ -521,20 +521,23 @@ public sealed partial class World
     /// <param name="first">So viel davon geht an Verträge und damit vor allem anderen</param>
     /// <param name="narrow">je Kabelnetz: Eine volle Leitung bremst</param>
     /// <param name="second">Bis hierhin kommt danach jede Stadt dran, bevor eine noch mehr bekommt</param>
-    int[] Deliver(int[] wanted, int[] first, bool[] seen, out bool[] narrow, int[]? second = null)
+    /// <param name="capped">je Stadt: Auf dem Weg zu ihr ist eine Leitung voll</param>
+    int[] Deliver(int[] wanted, int[] first, bool[] seen, out bool[] narrow, int[]? second = null, bool[]? capped = null)
     {
         var send = (int[])wanted.Clone();
         var arrived = new int[wanted.Length];
         for (int round = 0; ; round++)
         {
-            var sent = Supply(send, WithLoss(first), seen, out narrow, second == null ? null : WithLoss(second));
+            var sent = Supply(send, WithLoss(first), seen, out narrow, second == null ? null : WithLoss(second), capped);
             var loss = _lastLoss = CountLoss(sent);
             bool done = true;
             for (int i = 0; i < wanted.Length; i++)
             {
                 int came = Math.Max(0, sent[i] - loss[i]);
                 arrived[i] = Math.Min(came, wanted[i]);
-                if (came >= wanted[i] || sent[i] < send[i] || round == 6) continue;
+                // Mehr war nicht da. Kam deshalb nicht einmal an, was ihr vor der Reserve der anderen zusteht, geht es mit Aufschlag für den Verlust noch einmal los
+                bool again = second != null && round < 2 && loss[i] > 0 && came < second[i];
+                if (came >= wanted[i] || sent[i] < send[i] && !again || round == 6) continue;
                 done = false;
                 send[i] = came == 0 ? wanted[i] + loss[i] + 1 : (int)Math.Min((long)wanted[i] * sent[i] / came + 2, int.MaxValue / 8); // der Verlust wächst mit dem Strom
             }
@@ -623,7 +626,8 @@ public sealed partial class World
         // jede ihre Reserve. So wächst keine auf Kosten einer anderen, und nachts keine in Strom hinein, der morgens wieder gebraucht wird.
         var need = _cities.Select((c, i) => c.Connected ? c.NeedKw + first[i] : 0).ToArray();
         var floors = _cities.Select((c, i) => c.Connected ? need[i] + c.NextFloorKw : 0).ToArray();
-        var most = Deliver(_cities.Select((c, i) => c.Connected ? need[i] + Math.Max(c.UsefulReserveKw, c.NextFloorKw) : 0).ToArray(), need, seen, out var tight, floors);
+        var capped = new bool[k];
+        var most = Deliver(_cities.Select((c, i) => c.Connected ? need[i] + Math.Max(c.UsefulReserveKw, c.NextFloorKw) : 0).ToArray(), need, seen, out var tight, floors, capped);
         var tried = TryOffers(demand, first, seen);
         var supplied = Deliver(demand, first, seen, out var narrow);
         PlanDays(supplied);
@@ -632,14 +636,18 @@ public sealed partial class World
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
         for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count + _burners.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
         LimitGrowth(free);
+        var lasting = (int[])free.Clone(); var needs = new long[free.Length];
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
         // Vor der Fernleitung gezählt: Verträge gehen ihr vor
         for (int i = 0; i < k; i++) { var c = _cities[i]; (c.NetFreeKw, c.NetSpareKw) = c.Connected ? (now[IslandOf(i)], free[IslandOf(i)]) : (FreeKw, SpareKw); }
-        for (int i = 0; i < k; i++) if (!_sunny[IslandOf(i)]) free[IslandOf(i)] = Math.Max(0, free[IslandOf(i)] - (need[i] - demand[i])); // was nachts nur bis zum Morgen frei ist. Mit Sonne steckt das schon im Tagesplan
+        var room = CountRoom(); var lull = new int[free.Length];
+        for (int i = 0; i < free.Length; i++) lull[i] = Math.Max(0, free[i] - now[i]);
+        for (int i = 0; i < k; i++) if (IslandOf(i) is var net && !_sunny[net]) { int later = need[i] - demand[i]; free[net] = Math.Max(0, free[net] - later); room[net] -= later; lasting[net] -= later; needs[net] += need[i]; } // was nachts nur bis zum Morgen frei ist. Mit Sonne steckt das schon im Tagesplan
         bool rest = false;
         for (int i = 0; i < k; i++)
         {
-            CountReach(i, most[i] - need[i], free[IslandOf(i)]);
+            CountReach(i, most[i] - need[i], free[IslandOf(i)], room[IslandOf(i)], lull[IslandOf(i)], capped[i]);
+            room[IslandOf(i)] -= Math.Min(_cities[i].RoomKw, _cities[i].NextFloorKw);
             free[IslandOf(i)] -= _cities[i].ReserveKw; // dieselbe Reserve zählt nicht zweimal
             int deal = Math.Min(first[i], supplied[i]), whole = deal + _cities[i].WholeFloors(supplied[i] - deal);
             rest |= whole < supplied[i]; supplied[i] = whole;
@@ -656,7 +664,9 @@ public sealed partial class World
             int deal = Math.Min(first[i], supplied[i]);
             if (c.Contract is { } v) { v.SuppliedKw = deal; if (deal < v.Kw) Short(i, v.Kw - deal); }
             c.Supply(supplied[i] - deal);
-            c.ReachKw = !c.Connected ? 0 : !c.FullyLit ? c.SuppliedKw : (_sunny[IslandOf(i)] ? c.DayKw : c.NeedKw) + c.SpareKw;
+            // Lebt das Netz gerade von mehr, als es auf Dauer hat, etwa von Sturm, zählt das nicht mit: Jede Stadt trägt davon ihren Teil
+            long owed = needs[IslandOf(i)] > 0 ? Math.Min(0L, lasting[IslandOf(i)]) * c.NeedKw / needs[IslandOf(i)] : 0;
+            c.ReachKw = !c.Connected ? 0 : !c.FullyLit ? c.SuppliedKw : (int)Math.Max(0, (_sunny[IslandOf(i)] ? c.DayKw : c.NeedKw + owed) + c.SpareKw);
             if (c.Connected && !c.FullyLit) Short(i, c.StepKw);
             else if (c.Limit == CityLimit.NoSpare) { Short(i, c.NextFloorKw); narrow[IslandOf(i)] |= tight[IslandOf(i)]; } // sie wüchse gern: Auch dann sagt das Kraftwerk, woran es liegt
         }
@@ -722,24 +732,40 @@ public sealed partial class World
         void Judge(Cable c, bool live) => c.State = narrow[c.Line.Island] && c.LoadKw >= CableMaxKw - PowerRules.HouseKw ? CableState.Strained : c.LoadKw > 0 ? CableState.Flowing : live ? CableState.Idle : CableState.Dead;
     }
 
+    /// <summary>
+    /// Dort hinein dürfen die Städte eines Netzes wachsen. Wind und Öl zählen nur mit dem, was sie auf Dauer geben, sonst wüchse eine Stadt in einer
+    /// stürmischen Nacht. Kohlekraftwerke zählen mit dem, was sie gerade können: Ob die Minen es schaffen, zeigt der Bunker, und am Anfang ist er nie voll.
+    /// </summary>
+    int[] CountRoom()
+    {
+        var room = new int[_islandOf.Length + 1];
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p) room[_islandOf[i]] += p is Plant ? p.AvailableKw - p.LoadKw : p.ReserveKw;
+        return room;
+    }
+
     /// <summary>Wie viel mehr kann diese Stadt bekommen? Setzt, wie schnell und wie weit sie wächst.</summary>
     /// <param name="more">käme gerade noch durch die Kabel, höchstens so viel, wie ihr etwas nützt</param>
     /// <param name="free">ist in ihrem Netz auf Dauer noch übrig</param>
-    void CountReach(int i, int more, int free)
+    /// <param name="room">so weit dürfen die Städte in ihrem Netz noch wachsen</param>
+    /// <param name="lull">so viel weniger als auf Dauer gibt es gerade, weil wenig Wind weht</param>
+    /// <param name="capped">Auf dem Weg zu ihr ist eine Leitung voll</param>
+    void CountReach(int i, int more, int free, int room, int lull, bool capped)
     {
         var c = _cities[i];
-        c.RoomKw = !c.Connected ? 0 : _sunny[IslandOf(i)] ? int.MaxValue : Math.Max(0, more); // mit Sonne entscheidet der Tagesplan, siehe NightRoomKw
+        bool sunny = _sunny[IslandOf(i)]; // dann entscheidet der Tagesplan, siehe NightRoomKw
+        c.RoomKw = !c.Connected ? 0 : sunny ? int.MaxValue : Math.Clamp(more, 0, Math.Max(0, room));
         c.ReserveKw = Math.Clamp(more, 0, free);
-        // Weiter als bis zur nützlichen Reserve ist nicht gerechnet. Bis dahin ging es durch, weiter begrenzen es die Kabel, die an der Stadt ankommen
-        int spare = c.ReserveKw;
+        int spare = capped ? c.ReserveKw : (int)Math.Clamp((long)more + lull, 0, free);
         if (spare >= c.UsefulReserveKw)
         {
-            long wires = 0;
+            // Weiter ist nicht gerechnet. Bis dahin ging es durch, darüber hinaus begrenzen es die Kabel, die an der Stadt ankommen
+            long wires = -(long)(c.NeedKw - c.DemandKw);
             foreach (var e in _net[_joints.Length + _sources.Count + i]) wires += e.Back.Cap - e.Back.Flow;
-            spare = (int)Math.Max(spare, Math.Min(free, wires - (c.NeedKw - c.DemandKw)));
+            capped |= wires < free;
+            spare = (int)Math.Max(spare, Math.Min(free, wires));
         }
-        c.CableShort = c.Connected && free - spare > Math.Max(PowerRules.HouseKw, free / 3); // ein kleiner Rest ist nur Verlust
-        c.SpareKw = spare;
+        c.CableShort = capped && free - spare > PowerRules.HouseKw;
+        c.SpareKw = sunny ? c.NightShort ? 0 : Math.Min(spare, c.NightRoomKw) : spare;
     }
 
     /// <summary>Was die Quellen mit Anschluss noch übrig haben, je Netz: auf Dauer (auch unter null) und davon gerade jetzt. Setzt auch die Summen.</summary>
@@ -780,14 +806,15 @@ public sealed partial class World
     public int DemandKw => _cities.Sum(c => (c.Connected ? c.DemandKw : 0) + (c.Contract?.Kw ?? 0));
 
     /// <summary>Erst die eigene Fabrik, sonst fehlte ihr gleich die Kohle, dann die Verträge, dann mit dem Rest die Städte der Reihe nach. Gibt zurück, was dort ankommt.</summary>
-    int[] Supply(int[] cityKw, int[] first, bool[] seen, out bool[] narrow, int[]? second = null)
+    int[] Supply(int[] cityKw, int[] first, bool[] seen, out bool[] narrow, int[]? second = null, bool[]? capped = null)
     {
         foreach (var p in _sources) p.OfferKw = _calm ? p.CalmKw : p.AvailableKw;
         FeedFactory(seen);
         foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving) p.OfferKw = p.LoadKw; }
         int cities = _joints.Length + _sources.Count;
         narrow = new bool[_islandOf.Length + 1];
-        var came = new int[cityKw.Length];
+        var came = new int[cityKw.Length]; var full = capped == null ? null : new bool[narrow.Length];
+        if (capped != null) Array.Clear(capped);
         Fill(first, null, narrow);
         if (LabMode == LabMode.First && LabNeedKw > 0) for (int g = 1; g <= _groups; g++) if (_groupLabs[g] > 0) Distribute(_groupLabs[g], LabNode, _sinks, seen, g);
         if (second != null) Fill(second, first, narrow);
@@ -800,7 +827,9 @@ public sealed partial class World
             {
                 int kw = Math.Min(upTo[i], cityKw[i]) - came[i];
                 if (kw <= 0 || before != null && came[i] < Math.Min(before[i], cityKw[i])) continue; // kam schon das davor nicht ganz an, geht auch nicht mehr
-                came[i] += Distribute(kw, cities + i, _keep, seen, narrow: narrow);
+                came[i] += Distribute(kw, cities + i, _keep, seen, narrow: full ?? narrow);
+                if (full == null || !full[IslandOf(i)]) continue;
+                capped![i] = true; full[IslandOf(i)] = false; if (narrow != null) narrow[IslandOf(i)] = true;
             }
         }
     }
