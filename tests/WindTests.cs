@@ -416,6 +416,13 @@ static class WindTests
             }
             Check("Jede Stadt rechnet mit ihrem eigenen Netz", none && wrong == 0 && apart > 1000 && calmHere > 1000 && calmThere == 0, $"{wrong} falsch, {calmHere} Ticks Mangel bei Flaute im Windnetz, {calmThere} im Kohlenetz {first}");
         }
+        {   // Zwei Kraftwerke, eins nur am Mast. Es soll die Fabrik übernehmen, damit das andere ganz für die Stadt da ist
+            var w = Small(90_000); var c = w.City; c.SetSteps(c.MaxSteps); Learn(w, Tech.Batteries, Tech.ElectricFurnace); int y = 30; for (int i = 0; i < 8; i++) w.TryBuy(Upgrade.CableCapacity);
+            var b = Put<Plant>(w, EntityKind.Plant2, 10, y - 1); Wire(w, 14, y, c.X - 1, y); Put<Pole>(w, EntityKind.Pole, 30, y + 1);
+            var a = Put<Plant>(w, EntityKind.Plant2, 32, y + 2); var f = Put<Works>(w, EntityKind.ElectricFurnace, 27, y + 3); Fuel(w); Go(w, 20 * 60, () => Fuel(w));
+            Check("Ein Kraftwerk am Mast nimmt dem an der Stadt die Fabrik ab", !a.ReachesCity && b.ReachesCity && f.Power == 100 && a.LoadKw == w.FactoryKw && b.LoadKw >= w.MaxKwOf(b.Kind) - c.StepKw && b.LoadKw == c.SuppliedKw + w.LossKw,
+                $"am Mast {a.LoadKw} von {a.AvailableKw}, an der Stadt {b.LoadKw} von {b.AvailableKw}, Fabrik {w.FactoryKw}, Stadt {c.SuppliedKw} von {c.DemandKw}");
+        }
         {   // In der Pause Gebautes meldet noch nichts
             var w = Two(1, 5_000, 5_000); var t = Put<Turbine>(w, EntityKind.Turbine, 20, 20); bool before = t.HasUse; Go(w, 1); bool lonely = t.HasUse; Wire(w, 22, 21, 59, 30); Go(w, 1);
             Check("Ob ein Windrad zu etwas führt, steht erst nach dem Rechnen fest", before && !lonely && t.HasUse, $"{before} {lonely} {t.HasUse}");

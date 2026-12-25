@@ -86,6 +86,7 @@ public sealed partial class World
         }
         foreach (var m in d.Miners)
         {
+            if (m.Ore is not (ItemType.None or ItemType.Coal) && !OreRules.All.Any(o => o.Item == m.Ore) || m.Cells is < 0 or > 4) throw new InvalidDataException($"Mine fördert {m.Ore} auf {m.Cells} Feldern");
             // Auf gemischtem Boden bleibt sie bei dem, was sie beim Bauen gefunden hat, auch wenn sie inzwischen etwas anderes könnte
             var miner = m.Ore == ItemType.None ? (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir) : new Miner(m.X, m.Y, m.Dir, m.Cells, m.Ore);
             miner.Progress = m.Progress; miner.Output = m.Output; miner.OwnPower = m.OwnPower;

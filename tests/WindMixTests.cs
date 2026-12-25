@@ -40,7 +40,7 @@ static class WindMixTests
         var r = new Random(seed * 2 + city); var c = w.Cities[city]; int left = c.X - 26, right = c.X + 32;
         for (int x = left; x < c.X; x++) w.TryPlace(EntityKind.Cable, x, c.Y + 3, Dir.East);
         for (int x = c.X + c.Layout.Width; x <= right; x++) w.TryPlace(EntityKind.Cable, x, c.Y + 3, Dir.East);
-        int n = r.Next(3, 14);
+        int n = r.Next(3, 14); var extra = new Random(seed * 2 + city + 1); // Labore mit eigenem Zufall, sonst entstünden andere Netze
         for (int i = 0; i < n; i++)
         {
             var k = r.Next(wind ? 6 : 2) switch { 0 => EntityKind.Plant, 1 => EntityKind.Plant2, 2 or 3 => EntityKind.Turbine, 4 => EntityKind.Turbine2, _ => EntityKind.Battery };
@@ -52,6 +52,7 @@ static class WindMixTests
             if (r.Next(3) == 0) w.TryPlace(EntityKind.Pole, x + size, above ? y - 1 : y + size, Dir.East);
             if (r.Next(3) == 0) w.TryPlace(EntityKind.Furnace, x + size + 1, above ? y - 3 : y + size + 1, Dir.East);
             if (r.Next(4) == 0) w.TryPlace(EntityKind.ElectricFurnace, x + size + 1, above ? y - 6 : y + size + 4, Dir.East);
+            if (extra.Next(3) == 0) w.TryPlace(EntityKind.Lab, x + size + 1, above ? y : y + size - 3, Dir.East);
         }
     }
 
@@ -60,13 +61,14 @@ static class WindMixTests
     {
         var c = w.Cities[city]; bool Here(Entity e) => e.X < 75 == (city == 0);
         string s = $"{c.Steps} Schritte, {c.SuppliedKw} von {c.DemandKw} kW, {c.Limit}, Wind {c.OnWind}, Vertrag {c.Contract?.SuppliedKw} von {c.Contract?.Kw}, {(c.Offer is { } o ? $"Angebot {o.Kw} passt {o.Fits} {o.Calm}" : "kein Angebot")}, Vertrauen {c.Trust}"
-            + $" | Wind {w.Turbines.Where(Here).Sum(t => t.LoadKw)} von {w.Turbines.Where(Here).Sum(t => t.AvailableKw)} | {string.Join(" ", w.Factories.Where(Here).Select(f => f.Power))}";
+            + $" | Wind {w.Turbines.Where(Here).Sum(t => t.LoadKw)} von {w.Turbines.Where(Here).Sum(t => t.AvailableKw)} | {string.Join(" ", w.Factories.Where(Here).Select(f => f.Power))}"
+            + $" | Labore {string.Join(" ", w.Labs.Where(Here).Select(l => l.Power))} | laden {string.Join(" ", w.Batteries.Where(Here).Select(b => b.ChargeKw))}";
         return words ? s + " | " + string.Join(" ", w.Plants.Where(Here).Select(p => p.LimitNow)) : s;
     }
 
     static void Apart(Action<string, bool, string> check, int count)
     {
-        var numbers = new ConcurrentBag<string>(); var words = new ConcurrentDictionary<string, int>(); long same = 0, deals = 0, calm = 0, charged = 0;
+        var numbers = new ConcurrentBag<string>(); var words = new ConcurrentDictionary<string, int>(); long same = 0, deals = 0, calm = 0, charged = 0, studied = 0;
         Parallel.For(1, count + 1, seed =>
         {
             bool windA = seed % 4 != 3, windB = seed % 4 == 1; // auch Wind neben reiner Kohle
@@ -86,6 +88,7 @@ static class WindMixTests
                 }
                 if (WindRules.IsCalm(both.WindPercent)) Interlocked.Increment(ref calm);
                 if (both.ChargeKw > 0) Interlocked.Increment(ref charged);
+                if (both.LabKw > 0) Interlocked.Increment(ref studied);
                 foreach (var (alone, city) in new[] { (onlyA, 0), (onlyB, 1) })
                 {
                     string a = Side(both, city, false), b = Side(alone, city, false);
@@ -98,7 +101,7 @@ static class WindMixTests
             }
         });
         foreach (string n in numbers.Take(4)) Console.WriteLine("       " + n);
-        check("Zwei getrennte Netze beeinflussen sich nicht: Strom, Wachstum, Reserve, Verträge", numbers.IsEmpty && deals > count / 2 && calm > 0 && charged > 0, $"{same} gleiche Schritte, {deals} Verträge, {numbers.Count} von {count} weichen ab");
+        check("Zwei getrennte Netze beeinflussen sich nicht: Strom, Wachstum, Reserve, Verträge, Labore, Batterien", numbers.IsEmpty && deals > count / 2 && calm > 0 && charged > 0 && studied > 0, $"{same} gleiche Schritte, {deals} Verträge, {studied} mit laufendem Labor, {numbers.Count} von {count} weichen ab");
         foreach (string n in words.Keys.Take(4)) Console.WriteLine("       " + n);
         check("Auch die Meldung am Kraftwerk hängt nur am eigenen Netz", words.IsEmpty, $"{words.Count} von {count} weichen ab");
     }
