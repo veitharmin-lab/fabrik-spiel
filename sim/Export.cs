@@ -141,26 +141,32 @@ public sealed partial class World
     /// <returns>Eine volle Leitung ließ nicht mehr durch</returns>
     bool PowerExport(bool[] seen)
     {
-        ExportKw = 0;
+        ExportKw = _sunExportKw = 0;
         if (ExportWantKw == 0 || Station == null) return false;
         foreach (var p in _sources) p.OfferKw = p.Saving ? p.LoadKw : p.AvailableKw;
+        int want = ExportHoldKw(); if (want == 0) return false;
+        for (int i = 0; i < _sources.Count; i++) if (PlanAt(_islandOf[i]) != null) _sunExportKw -= _sources[i].LoadKw;
         int[] closed = [.. _sinks, LabNode, ChargeNode];
         long before = _lines.Sum(l => (long)l.LossKw);
         int came = 0, there = 0; bool narrow = false;
-        for (int round = 0; round < 10 && there < ExportWantKw; round++)
+        for (int round = 0; round < 10 && there < want; round++)
         {
             // Der Verlust wächst mit dem Strom, deshalb im selben Verhältnis etwas mehr
-            int more = there <= 0 ? ExportWantKw : (int)Math.Min((long)(ExportWantKw - there) * came / there + 2, int.MaxValue / 8);
+            int more = there <= 0 ? want : (int)Math.Min((long)(want - there) * came / there + 2, int.MaxValue / 8);
             int got = Distribute(more, ExportNode, closed, seen, out narrow);
             if (got == 0) break;
             came += got;
             CountLoss(new int[_cities.Count]);
             there = came - Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
         }
-        ExportKw = Math.Min(there, ExportWantKw);
-        return narrow && !ExportFull;
+        ExportKw = Math.Min(there, want);
+        for (int i = 0; i < _sources.Count; i++) if (PlanAt(_islandOf[i]) != null) _sunExportKw += _sources[i].LoadKw;
+        _sunExportKw = Math.Clamp(_sunExportKw, 0, ExportKw);
+        return narrow && ExportKw < want;
     }
 
+    /// <summary>So viel davon kommt aus Netzen mit Sonne.</summary>
+    int _sunExportKw;
     int[] _flows = [], _loads = [];
 
     /// <summary>
@@ -174,13 +180,13 @@ public sealed partial class World
         // Netze mit Sonne rechnen den ganzen Tag voraus, dort stecken Abend, Nacht und Kohle schon mit drin
         long sun = 0; bool plain = false;
         for (int i = 0; i < _plans.Length; i++) if (_plans[i] is { } plan && _exportNets.Contains(i)) sun += plan.SpareFlat();
-        foreach (int net in _exportNets) plain |= net >= _plans.Length || _plans[net] == null;
-        bool Planned(int net) => net < _plans.Length && _plans[net] != null;
+        foreach (int net in _exportNets) plain |= !Planned(net);
+        bool Planned(int net) => PlanAt(net) != null;
         long rest = plain ? -MissingCoalKw() : 0;
         // Nur was am selben Netz hängt. Eine Stadt mit eigenem Netz lebt nicht von diesem Strom und gibt auch nichts dazu
         for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && !Planned(_islandOf[i]) && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
         for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && !Planned(IslandOf(i)) && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
-        rest += sun;
+        rest += sun - _sunExportKw; // der Tagesplan rechnet ohne die Fernleitung
         if (rest > 0)
         {
             int edges = 0, at = 0;

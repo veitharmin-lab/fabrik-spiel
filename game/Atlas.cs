@@ -13,7 +13,7 @@ public readonly record struct Sprite(Rect2 Source, Vector2 Offset);
 /// <summary>
 /// Alle Bilder des Pixel-Stils, einmal nach Namen aufgelöst. Namen, Reihenfolge und Regeln stehen in pixel/pixelstil.md.
 /// </summary>
-public static class Atlas
+public static partial class Atlas
 {
     public const float Scale = 2; // ein Bildpixel = 2 x 2 Einheiten
     const string Folder = "res://game/pixel/";
@@ -51,7 +51,8 @@ public static class Atlas
     // ---- Rohstoffe und Teile: der Name im Atlas und die Nummer, die auf dem Band liegt ----
 
     static readonly (ItemType Item, string Name, int Pick)[] ItemNames = [(ItemType.Coal, "kohle", 3), (ItemType.Dust, "kohlenstaub", 3), (ItemType.IronOre, "eisenerz", 3), (ItemType.CopperOre, "kupfererz", 3), (ItemType.Steel, "stahl", 1),
-        (ItemType.Generator, "generator", 0), (ItemType.Blade, "blatt", 0), (ItemType.Lithium, "lithium", 3), (ItemType.Cell, "zelle", 0)];
+        (ItemType.Generator, "generator", 0), (ItemType.Blade, "blatt", 0), (ItemType.Lithium, "lithium", 3), (ItemType.Cell, "zelle", 0),
+        (ItemType.Quartz, "quarz", 3), (ItemType.Glass, "glas", 0), (ItemType.Silicon, "silizium", 3), (ItemType.Crystal, "kristall", 0)];
     /// <summary>Index ist (int)ItemType. Was noch kein Bild hat, sieht aus wie Kohle.</summary>
     public static readonly Sprite[] Item = PerItem(""), ItemShadow = PerItem("_schatten");
     static Sprite[] PerItem(string end)
@@ -72,7 +73,7 @@ public static class Atlas
 
     // ---- Was im Boden liegt, und die Mine dazu ----
 
-    static readonly (ItemType Item, string Name)[] Ores = [(ItemType.Coal, "kohle"), (ItemType.IronOre, "eisen"), (ItemType.CopperOre, "kupfer"), (ItemType.Lithium, "lithium")];
+    static readonly (ItemType Item, string Name)[] Ores = [(ItemType.Coal, "kohle"), (ItemType.IronOre, "eisen"), (ItemType.CopperOre, "kupfer"), (ItemType.Lithium, "lithium"), (ItemType.Quartz, "quarz")];
     /// <summary>Brocken auf dem Boden, acht Bilder je Rohstoff.</summary>
     public static readonly Dictionary<ItemType, (Sprite[] Lumps, Sprite[] Shadows)> Fields = MakeFields();
     static Dictionary<ItemType, (Sprite[], Sprite[])> MakeFields()
@@ -112,6 +113,8 @@ public static class Atlas
     {
         [EntityKind.Miner] = "mine", [EntityKind.Mill] = "kohlemuehle", [EntityKind.Furnace] = "schmelzofen", [EntityKind.Hall] = "montagehalle", [EntityKind.GeneratorWorks] = "generatorwerk", [EntityKind.RotorWorks] = "rotorwerk",
         [EntityKind.ElectricFurnace] = "elektroofen", [EntityKind.CellWorks] = "zellenwerk", [EntityKind.BatteryWorks] = "batteriewerk", [EntityKind.Turbine] = "windrad", [EntityKind.Turbine2] = "windrad2", [EntityKind.Battery] = "batterie",
+        [EntityKind.GlassFurnace] = "glasofen", [EntityKind.ModuleWorks] = "modulwerk", [EntityKind.Module] = "modul", [EntityKind.Inverter] = "wechselrichter", [EntityKind.SandStore] = "sandspeicher", [EntityKind.MirrorWorks] = "spiegelwerk",
+        [EntityKind.Mirror] = "spiegel", [EntityKind.SunTower] = "sonnenturm", [EntityKind.SiliconFurnace] = "siliziumofen", [EntityKind.CrystalPuller] = "kristallzieher", [EntityKind.CrystalModule] = "kristallmodul",
     };
 
     /// <summary>Eine Fabrik mit allen Lagen, die es für sie gibt. Was fehlt, ist leer.</summary>
@@ -124,12 +127,17 @@ public static class Atlas
         /// <summary>Was sich beim Arbeiten bewegt.</summary>
         public readonly Sprite[][] Run = Layer(name, "lauf", 0);
         /// <summary>Teile in den Trögen, alle zusammen oder Erz und Kohle einzeln.</summary>
-        public readonly Sprite[][] Stock = Layer(name, "vorrat", 1), Ore = Layer(name, "erz", 1), Fuel = Layer(name, "kohle", 1);
+        public readonly Sprite[][] Stock = Layer(name, "vorrat", 1), Ore = Layer(name, Find($"{name}_E_quarz_1") != null ? "quarz" : "erz", 1), Fuel = Layer(name, "kohle", 1);
         /// <summary>Das Werkstück, vom leeren Gestell bis fast fertig.</summary>
         public readonly Sprite[][] Making = Layer(name, "bau", 0);
         /// <summary>Fertiges auf dem Hof, eins bis drei. Yard2 zeigt das Große der Montagehalle.</summary>
         public readonly Sprite[][] Yard = Layer(name, "hof", 1), Yard2 = Layer(name, "hofgross", 1);
         public readonly Sprite[][] Crane = Layer(name, "kran", 0);
+        /// <summary>Greifarm über dem Tisch, vier Stellungen. Steht das Werk, bleibt er, wo er ist.</summary>
+        public readonly Sprite[][] Arm = Layer(name, "arm", 0);
+        /// <summary>Der wachsende Kristall im Fenster und, was bleibt, wenn er reißt.</summary>
+        public readonly Sprite[][] Rod = Layer(name, "stab", 0);
+        public readonly Sprite?[] TornRod = PerDir(d => Find($"{name}_{d}_stab_ab"));
     }
 
     /// <summary>Turm oder Batterie: überall gleich, mit Anschlüssen auf allen vier Seiten.</summary>
@@ -139,12 +147,12 @@ public static class Atlas
         public readonly Sprite[] Rotor = Numbered(name + "_rotor"), RotorShadow = Many(12, i => Find($"{name}_rotor_{i}_schatten")).Where(s => s != null).Select(s => s!.Value).ToArray();
         /// <summary>[Seite][Feld von links oder oben], Ursprung ist das Gebäude.</summary>
         public readonly Sprite[][] Lead = PerDir(d => Numbered($"{name}_anschluss_{d}"));
-        /// <summary>Füllstand einer Batterie, eins bis sechs.</summary>
+        /// <summary>Füllstand eines Speichers, eins bis sechs.</summary>
         public readonly Sprite[] Level = Numbered(name + "_stand", 1);
     }
 
     public static readonly Dictionary<EntityKind, WorksArt> Works = WorksSpec.All.Where(w => Find(Names[w.Kind] + "_E") != null).ToDictionary(w => w.Kind, w => new WorksArt(Names[w.Kind]));
-    public static readonly Dictionary<EntityKind, HubArt> Hubs = new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }.Where(k => Find(Names[k]) != null).ToDictionary(k => k, k => new HubArt(Names[k]));
+    public static readonly Dictionary<EntityKind, HubArt> Hubs = new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery, EntityKind.Inverter, EntityKind.SandStore }.Where(k => Find(Names[k]) != null).ToDictionary(k => k, k => new HubArt(Names[k]));
 
     public static readonly Sprite LightPool = All["lichtschein_klein"], LightPoolWide = All["lichtschein_gross"];
     public static readonly Sprite[] Smoke = Frames("rauch", 6);

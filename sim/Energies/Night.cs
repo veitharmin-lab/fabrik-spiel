@@ -108,9 +108,27 @@ public sealed partial class World
             int kw = _poleNets[i].NeedKw + (LabMode == LabMode.First ? _poleNets[i].LabNeedKw : 0);
             foreach (int net in _poleIslands[i]) _plans[net]?.AddLoad(kw / _poleIslands[i].Length);
         }
-        if (Station != null) foreach (int net in _exportNets) _plans[net]?.AddLoad(ExportWantKw);
-        foreach (var plan in _plans) plan?.Close();
+        foreach (var plan in _plans) plan?.Close(); // die Fernleitung fehlt hier mit Absicht: Sie bekommt nur, was übrig ist
     }
+
+    /// <summary>
+    /// Wie viel darf hinaus, ohne dass den Städten nachts die Speicher leer laufen? Netze ohne Sonne haben hier keine Grenze.
+    /// In gemischten Fällen gibt ein Netz, das es nicht durch die Nacht schafft, gar nichts ab.
+    /// </summary>
+    int ExportHoldKw()
+    {
+        long hold = 0; bool plain = false;
+        foreach (int net in _exportNets) plain |= PlanAt(net) == null;
+        foreach (int net in _exportNets)
+        {
+            if (PlanAt(net) is not { } plan) continue;
+            if (plan.LastsFromNow(DayTick, 0, ExportWantKw)) hold += ExportWantKw;
+            else if (!plain) hold += plan.SpareFlat();
+            else for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == net) _sources[i].OfferKw = _sources[i].LoadKw;
+        }
+        return plain ? ExportWantKw : (int)Math.Min(ExportWantKw, hold);
+    }
+    DayPlan? PlanAt(int net) => net < _plans.Length ? _plans[net] : null;
 
     /// <summary>In Netzen mit Sonne zählt nur, was auch nachts reicht. Überschreibt, was CountFree dort gezählt hat.</summary>
     void CountNights(int[] free)

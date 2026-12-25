@@ -12,6 +12,47 @@ public sealed partial class World
     public (int x, int y) SnapArea(EntityKind k, int x, int y) => k == EntityKind.CrystalModule && At(x + 1, y + 1) is SunModule m ? (m.X, m.Y) : (x, y);
 
     /// <summary>
+    /// Wohin etwas rutscht, das man fast richtig hält: Module und Wechselrichter in das Raster der Nachbarn, damit die Schienen zusammenpassen,
+    /// Sandspeicher und Turm voreinander, damit die Rutsche trifft. Höchstens ein Feld weit, sonst bleibt es, wo es ist.
+    /// </summary>
+    public (int x, int y) SnapSpot(EntityKind k, int x, int y)
+    {
+        var best = SnapArea(k, x, y); int least = 3;
+        if (best != (x, y)) return best;
+        if (k is EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter)
+        {
+            void Beside(EntityKind of, int nx, int ny)
+            {
+                if (!(IsModule(of) || of == EntityKind.Inverter && IsModule(k)) || Math.Abs(nx - x) > 4 || Math.Abs(ny - y) > 4) return;
+                Try(nx + 3, ny); Try(nx - 3, ny); Try(nx, ny + 3); Try(nx, ny - 3);
+            }
+            for (int oy = y - 2; oy <= y + 4; oy++) for (int ox = x - 2; ox <= x + 4; ox++) if (At(ox, oy) is SunModule or Inverter) { var e = At(ox, oy)!; Beside(e.Kind, e.X, e.Y); }
+            foreach (var o in _orders) if (o.Type == OrderType.Build) Beside(o.Kind, o.X, o.Y);
+        }
+        else if (k is EntityKind.SandStore or EntityKind.SunTower)
+        {
+            // Der Speicher ist drei Felder breit, der Turm vier: Beide mittigen Plätze passen
+            void Dock(EntityKind of, int nx, int ny)
+            {
+                if (of != (k == EntityKind.SandStore ? EntityKind.SunTower : EntityKind.SandStore)) return;
+                int sign = k == EntityKind.SandStore ? 1 : -1, near = k == EntityKind.SandStore ? -3 : -4, far = k == EntityKind.SandStore ? 4 : 3;
+                for (int i = 0; i <= 1; i++) { Try(nx + far, ny + sign * i); Try(nx + near, ny + sign * i); Try(nx + sign * i, ny + far); Try(nx + sign * i, ny + near); }
+            }
+            foreach (var t in _sunTowers) Dock(t.Kind, t.X, t.Y);
+            foreach (var s in _sandStores) Dock(s.Kind, s.X, s.Y);
+            foreach (var o in _orders) if (o.Type == OrderType.Build) Dock(o.Kind, o.X, o.Y);
+        }
+        return best;
+
+        void Try(int tx, int ty)
+        {
+            int far = Math.Abs(tx - x) + Math.Abs(ty - y);
+            if (far >= least || Math.Abs(tx - x) > 1 || Math.Abs(ty - y) > 1 || !NoOrders(k, tx, ty) || !Fits(k, tx, ty)) return;
+            (best, least) = ((tx, ty), far);
+        }
+    }
+
+    /// <summary>
     /// Alle Stellen, an denen beim Ziehen von einer Ecke zur anderen etwas entstünde. Module liegen im Raster ab der ersten Ecke. Spiegel suchen sich
     /// ihren Platz selbst, vom Turm nach außen, und nur dort, wo sie gut sehen und keinem anderen das Licht nehmen.
     /// </summary>

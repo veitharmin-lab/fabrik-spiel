@@ -348,6 +348,14 @@ static class SunTests
         Go(w, World.DayTicks); int least = int.MaxValue, most = 0;
         for (int i = 0; i < World.DayTicks; i++) { w.Step(); if (i % 100 == 50) { least = Math.Min(least, w.ExportOfferKw); most = Math.Max(most, w.ExportOfferKw); } }
         Check("Export: das Angebot aus Sonne ist Tag und Nacht gleich", w.LineComplete && least > 5_000 && most - least < 4_000, $"{least} bis {most} kW, Netz {w.PlanOf(c)?.SpareFlat()}");
+        foreach (int tiles in new[] { 5, 12 })
+        {   // Abschlussaufgabe: Reicht es nicht, wird die Leitung nicht voll, aber die Stadt bleibt hell
+            w = Park(tiles, tiles - 1, 25_000, start: 20); c = w.City; c.SetSteps(c.MaxSteps);
+            Put<GridStation>(w, EntityKind.GridStation, 62, 20, Dir.North); Wire(w, 60, 22, 61, 22); Put<GridTower>(w, EntityKind.GridTower, 63, 8);
+            foreach (var s in w.SandStores) s.Stored = s.Capacity / (tiles == 5 ? 6 : 2);
+            int dark = 0; long sent = 0; for (int i = 0; i < 3 * World.DayTicks; i++) { w.Step(); if (!c.FullyLit) dark++; sent += w.ExportKw; }
+            Check(tiles == 5 ? "Export: die Fernleitung lässt der Stadt den Strom für die Nacht" : "Export: ein großer Solarpark schafft die Abschlussaufgabe", dark == 0 && sent > 0 && w.FinaleDone == (tiles > 5), $"{dark} Ticks dunkel, im Schnitt {sent / 3 / World.DayTicks} kW von {w.FinaleKw}, dauerhaft {w.PlanOf(c)?.SpareFlat()}, Stand {w.Finale}, {w.FinaleTries} Abbrüche");
+        }
     }
 
     // ---- Tempo ----
