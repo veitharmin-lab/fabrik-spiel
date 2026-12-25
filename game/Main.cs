@@ -27,7 +27,7 @@ public partial class Main : Node2D
     /// Was gerade unter dem Mauszeiger liegt. Kohle, die man abbauen könnte, geht vor, auch wenn ein
     /// hohes Gebäude davor sie halb verdeckt.
     /// </summary>
-    public Entity? Pointed => IsFar ? _region!.CityAt(_mouse, MouseWorld) : Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
+    public Entity? Pointed => IsFar ? _region!.PlatesShown > 0.5f ? _region.CityAt(_mouse, MouseWorld) : null : Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
         ? null : _view.Pick(MouseWorld) ?? CityAround(Hover);
 
     /// <summary>Auch zwischen den Häusern zeigt man auf die Stadt.</summary>
@@ -73,7 +73,7 @@ public partial class Main : Node2D
         _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
         _view = new WorldView { Main = this };
         AddChild(_view);
-        if (RegionView.Fits(world)) AddChild(_region = new RegionView(this, _view));
+        if (RegionView.Fits(world)) { AddChild(_region = new RegionView(this, _view)); BeginRealm(); }
         _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(HomeZoom, HomeZoom) };
         AddChild(_camera);
         _hud = new Hud { Main = this };
@@ -198,6 +198,7 @@ public partial class Main : Node2D
             if (Settings.Held(Act.Right)) walk.X++;
             if (Settings.Held(Act.Up)) walk.Y--;
             if (Settings.Held(Act.Down)) walk.Y++;
+            if (OnMap) { _realm!.Push(walk, delta); walk = Vector2.Zero; } // über der Landkarte schieben dieselben Tasten die Karte
         }
         // Nur Änderungen sind Befehle, sonst käme in jedem Bild einer
         if (((double)walk.X, (double)walk.Y) != (Sim.Player.MoveX, Sim.Player.MoveY)) Sim.Do(CommandType.Walk, (int)walk.X, (int)walk.Y);
@@ -265,7 +266,7 @@ public partial class Main : Node2D
 
     public override void _UnhandledInput(InputEvent ev)
     {
-        if (_blocked) return;
+        if (_blocked || InRealm && OnRealmInput(ev)) return;
         switch (ev)
         {
             case InputEventMouseMotion mm when (mm.ButtonMask & MouseButtonMask.Middle) != 0:
