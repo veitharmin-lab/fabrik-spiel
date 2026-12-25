@@ -41,6 +41,7 @@ if (part == "konkurrenz")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "konkurrenzstand") { RivalTests.RegionStands(args[1]); return 0; }
 if (part == "konkurrenzspiel") { RivalTests.Play(int.Parse(args[1]), args.Length > 2 ? args[2] : "preis", args.Length > 3 ? Enum.Parse<Difficulty>(args[3]) : Difficulty.Normal, args.Contains("log"), args.Length > 5 ? int.Parse(args[5]) : args.Contains("log") ? 1 : 3); return 0; }
 if (part == "ebenenforschung")
 {
