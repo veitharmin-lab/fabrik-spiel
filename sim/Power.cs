@@ -392,6 +392,9 @@ public sealed partial class World
                     if (e.To < factory && seen[e.To] == 0) { seen[e.To] = islands; queue.Enqueue(e.To); }
         }
         _islandOf = seen[cables..];
+        var windy = new bool[_net.Length + 1];
+        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Battery;
+        for (int i = 0; i < _cities.Count; i++) _cities[i].OnWind = windy[IslandOf(i)];
     }
 
     /// <summary>Verlust je Feld in Millionsteln. Dickere Kabel verlieren etwas weniger.</summary>
