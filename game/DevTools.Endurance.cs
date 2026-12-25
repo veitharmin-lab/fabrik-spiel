@@ -26,12 +26,12 @@ public partial class DevTools
             Now(Performance.Monitor.RenderTextureMemUsed) / 1048576, Now(Performance.Monitor.MemoryStatic) / 1048576, GC.GetTotalMemory(false) / 1048576.0);
     }
 
-    /// <summary>Was ein Bild kostet: Rechenzeit und neuer Speicher in C#, dazu was die Grafikkarte zeichnen muss.</summary>
+    /// <summary>Was ein Bild kostet: Rechenzeit ohne Grafikkarte, neuer Speicher in C# und was zu zeichnen ist.</summary>
     async Task<double> Cost(string where)
     {
-        await Frames(20);
-        var time = new List<double>(); long bytes = GC.GetAllocatedBytesForCurrentThread(); int n = 120;
-        for (int i = 0; i < n; i++) { await Frames(1); time.Add(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000); }
+        RenderingServer.RenderLoopEnabled = true; await Frames(3); RenderingServer.RenderLoopEnabled = false; await Frames(20);
+        var time = new List<double>(); long bytes = GC.GetAllocatedBytesForCurrentThread(); const int n = 200; ulong last = Time.GetTicksUsec();
+        for (int i = 0; i < n; i++) { await Frames(1); ulong now = Time.GetTicksUsec(); time.Add((now - last) / 1000.0); last = now; }
         bytes = (GC.GetAllocatedBytesForCurrentThread() - bytes) / n; time.Sort();
         GD.Print($"--     {where}: rechnet {time[n / 2]:0.0} ms je Bild, 95 % unter {time[n * 95 / 100]:0.0}, neuer Speicher {bytes / 1024.0:0} KB je Bild, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} Aufrufe, {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame):0} Dinge");
         return bytes / 1024.0;
@@ -40,6 +40,7 @@ public partial class DevTools
     async Task PlaytestEndurance(int rounds)
     {
         GetWindow().MousePassthrough = true;
+        (Engine.MaxFps, RenderingServer.RenderLoopEnabled) = (0, false); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         await MapsReady(); Maps.SkipLift(); await Frames(5);
         // Kosten je Bild. Der Boden je Ansicht ist reichlich bemessen, er fängt nur, was aus dem Ruder läuft
         Main.JumpTo(0.4f); Check("Fabrik weit: wenig neuer Speicher je Bild", await Cost("Fabrik, weit") < 400);
@@ -51,7 +52,7 @@ public partial class DevTools
         {
             open(); await Frames(5); await Cost($"Fenster {name}"); await Press(Key.Escape); await Frames(3);
         }
-        RenderingServer.RenderLoopEnabled = false;
+        Settings.ApplyAll();
 
         async Task Repeat(string what, int times, Func<int, Task> once, double nodes = 40, double megabytes = 25)
         {
