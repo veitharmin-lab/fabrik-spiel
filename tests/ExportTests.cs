@@ -87,8 +87,9 @@ static class ExportTests
         Check("Masten hängen sich aneinander", a.From == w.Station && b.From == a && c.From == b && lost.From == null && !w.LineComplete);
         var d = Tower(195, 40);
         Check("Eine Lücke schließen verbindet alles dahinter", d.From == c && lost.From == d);
-        w.TryPlan(EntityKind.GridTower, 230, 70);
-        w.TryPlan(EntityKind.GridTower, 262, 70);
+        (w.Player.X, w.Player.Y) = (247, 66);
+        w.TryPlan(EntityKind.GridTower, 230, 70, Dir.East);
+        w.TryPlan(EntityKind.GridTower, 262, 70, Dir.East);
         var plan = w.PlanLine();
         Check("Der Plan rechnet mit, was noch nicht steht", plan.From(290, 70) is GridTower { X: 262, Y: 70, From: GridTower { X: 230, Y: 70, From: GridTower { X: 230, Y: 40 } } } && w.LineFrom(290, 70) == null && plan.Station is { X: 80, Dir: Dir.South } && w.Towers.All(t => t.From != null));
         w.Do(CommandType.Cancel, 230, 70); w.Do(CommandType.Cancel, 262, 70);
@@ -201,6 +202,7 @@ static class ExportTests
         // Das Land nimmt alles. Dabei darf keine Stadt der Region dunkel werden, auch abends nicht
         w.Money = 100_000_000;
         Check("Das Land geht auf", w.Do(CommandType.RealmOpen, 0) == 1);
+        w.Do(CommandType.Trade, 0); // ohne Zukauf von anderen Firmen, sonst zählte deren Rechnung mit
         var b = w.Realm[Layer.Country]!; var home = b.Places[0];
         foreach (var p in b.Places.Skip(1).OrderBy(p => b.Map.Distance(home.Cell, p.Cell)))
             if (Road(w, b, home.Cell, p.Cell)) break;
