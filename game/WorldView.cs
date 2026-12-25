@@ -125,6 +125,7 @@ public partial class WorldView : Node2D
         _beltTime = now;
         StepCables();
         StepRotors((float)delta);
+        StepFreight((float)delta);
         ProcessCrew((float)delta);
         foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); if (r.Money > 0) Main.MoneyBack(); }
         foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = $"Level {c.Level}, +{bonus:N0} $", new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
@@ -207,6 +208,7 @@ public partial class WorldView : Node2D
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
             case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
+            case EntityKind.Freight: Pic(FreightArt.Of[(int)e.Dir].Shadow, o); break;
             case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
         }
     }
@@ -233,7 +235,7 @@ public partial class WorldView : Node2D
     }
 
     /// <summary>Nimmt dieses Gebäude Ware an, die in diese Richtung läuft?</summary>
-    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill or Works) && e.Dir == dir || e is City { WantsCoal: true };
+    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill or Works or FreightYard) && e.Dir == dir || e is City { WantsCoal: true };
 
     /// <summary>
     /// Weg über ein Feld in Feldbreiten ab der Mitte: gerade durch, in Kurven als Viertelkreis.
@@ -309,6 +311,7 @@ public partial class WorldView : Node2D
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
             case EntityKind.Plant2: DrawPlant2(o, dir, m as Plant); break;
             case EntityKind.Lab: DrawLab(o, m as Lab); break;
+            case EntityKind.Freight: DrawFreight(o, dir, m as FreightYard); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
             case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery: DrawHub(kind, o, m as Source); break;

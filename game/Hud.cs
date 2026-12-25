@@ -299,7 +299,7 @@ public partial class Hud : CanvasLayer
             return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{Units.Mass(coal)} Kohle gehen verloren" : "");
         }
         if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
-        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
+        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Freight || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
         if (WorksSpec.Of(kind) != null) return $"bis {Catalog.Facts(sim, kind)[0].value}{pole}";
         return kind switch
         {
@@ -307,6 +307,7 @@ public partial class Hud : CanvasLayer
             EntityKind.Turbine or EntityKind.Turbine2 => TurbinePreview(kind, at),
             EntityKind.Battery => sim.PiecesOf(kind) == 0 ? "noch keine fertig, nur geplant" : $"noch {sim.PiecesOf(kind)} fertig",
             EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
+            EntityKind.Freight => $"nimmt Teile von hinten{pole}",
             EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
             EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
             EntityKind.Lab => $"bis {Catalog.Points(sim, 100)} Punkte pro Minute{pole}",
@@ -328,7 +329,7 @@ public partial class Hud : CanvasLayer
         var all = Main.Sim.InPoleReach(at.X, at.Y).ToList();
         var words = new List<string>();
         void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {(n == 1 ? one : many)}"); }
-        Add(e => e is Miner, "Mine", "Minen", true); Add(e => e is Mill, "Mühle", "Mühlen"); Add(e => e is Works, "Fabrik", "Fabriken"); Add(e => e is Lab, "Labor", "Labore");
+        Add(e => e is Miner, "Mine", "Minen", true); Add(e => e is Mill, "Mühle", "Mühlen"); Add(e => e is Works, "Fabrik", "Fabriken"); Add(e => e is Lab, "Labor", "Labore"); Add(e => e is FreightYard, "Bahnhof", "Bahnhöfe");
         Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Plant, "Kraftwerk", "Kraftwerke", true);
         return $"{string.Join(", ", words)} im Umkreis";
     }

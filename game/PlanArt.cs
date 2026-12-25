@@ -45,6 +45,10 @@ public sealed class PlanArt
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
                 case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant[(int)p.Dir], o, c); break;
                 case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
+                case EntityKind.Freight:
+                    var yard = FreightArt.Of[(int)p.Dir];
+                    Atlas.Draw(on, yard.Body, o, c); Atlas.Draw(on, yard.Train, o + yard.Stop, c); Atlas.Draw(on, yard.Portal, o, c); Atlas.Draw(on, yard.Crane, o, c);
+                    break;
                 case var k when Atlas.Works.TryGetValue(k, out var works):
                     Atlas.Draw(on, works.Body[(int)p.Dir], o, c);
                     foreach (var layer in new[] { works.Run, works.Making, works.Crane }) if (layer[(int)p.Dir] is [var first, ..]) Atlas.Draw(on, first, o, c);
@@ -90,7 +94,7 @@ public sealed class PlanArt
             if (!back) Atlas.Draw(on, Atlas.BeltStart[d], o, c);
         }
         var next = Top(p.X + p.Dir.Dx(), p.Y + p.Dir.Dy());
-        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { } m && (m.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill || WorksSpec.Of(m.Kind) != null) && m.Dir == p.Dir;
+        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { } m && (m.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight || WorksSpec.Of(m.Kind) != null) && m.Dir == p.Dir;
         if (!goesOn) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
     }
 
