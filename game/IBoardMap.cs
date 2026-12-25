@@ -18,6 +18,8 @@ public interface IBoardMap
     Vector2 PointOf(int cell);
     /// <summary>Liegt das Feld gerade vorn und im Bild?</summary>
     bool InView(int cell);
+    /// <summary>Wie weit das Feld zum Betrachter zeigt: 1 = genau nach vorn, unter 0 = Rückseite der Kugel. Auf flachen Karten immer 1.</summary>
+    float FrontOf(int cell);
     /// <summary>Breite eines Felds in Bildschirmpunkten, an der Stelle in der Mitte.</summary>
     float CellSize { get; }
 
