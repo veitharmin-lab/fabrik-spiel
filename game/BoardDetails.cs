@@ -14,6 +14,8 @@ public partial class BoardDetails : BoardPart
 {
     /// <summary>Wer vor der Reise in eine andere Region noch etwas zeigen will, hängt sich hier ein. Ohne: gleich hinfahren.</summary>
     public Action<int>? Travel;
+    /// <summary>Öffnet das Forschungsfenster.</summary>
+    public Action? Research;
 
     const float Right = 12, Top = 108, Low = 120; // Low: so viel bleibt unten für die Bauleiste frei
     readonly TipCard _tip = new() { Visible = false };

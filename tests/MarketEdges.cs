@@ -116,6 +116,9 @@ static partial class MarketTests
         Check("Versorgt sie halb so viel, wie der Ort braucht, gehört sie zur Hälfte dir", r.ShareAt(Layer.Country, p.Index) is >= 498 and <= 502 && m.YourShareAt(b, p) is >= 498 and <= 502 && m.YourPercent(b) > before.yours, $"{r.ShareAt(Layer.Country, p.Index)}");
         Check("Du musst sie dafür nicht mit Kabeln beliefern", p.RivalPermille == 0 && !m.HeldPlaces(b).Contains(p) && w.Do(CommandType.PlacePrice, p.Index, -1, c: 0) == 0);
         p.Size = Place.Full; Seconds(w, 11);
+        var z = SaveGame.Read(SaveGame.Write(w)); var gone = z.Realm[Layer.Country]!.Places[p.Index];
+        z.Realm[Layer.Country]!.Release(gone, z.Realm.Rivals.SizeBefore(gone)); Seconds(z, 2);
+        Check("Reißt man dort wieder alles ab, ist der Ort so groß wie vorher", !gone.Own && gone.Size == RivalRules.GrowthTop, $"{gone.Size}");
         Check("Fertig ausgebaut ist die andere Firma weg und sagt das", r.ShareAt(Layer.Country, p.Index) == 0 && m.LeaderAt(b, p) == null && m.News.Any(n => n.Kind == NewsKind.Left && n.Firm == r.Index && n.Place == p.Index));
     }
 
@@ -311,6 +314,9 @@ static partial class MarketTests
         x.Do(CommandType.BoardCut, c.Places[0].Cell, c.Places[last].Cell);
         bool before = x.Regions.CanFound(last); int started = x.Do(CommandType.BoardExam, 0);
         Check("In der Prüfung baut man nirgends neu", before && started == 1 && !x.Regions.CanFound(last) && x.Do(CommandType.Travel, last) == 0 && x.Successor == null);
+
+        c.TakeOver(c.Places[last]); // war man schon dort und baut erst jetzt
+        Check("Und wer es doch tut, muss die Prüfung neu anfangen", c.Exam == ExamState.Locked);
 
         // „Du musst doppelt so groß sein“ steht nur da, wenn es stimmt
         var (y, d) = Land(connect: 0); m = y.Realm.Rivals; r = Firm(y, "luftikus");

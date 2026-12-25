@@ -99,11 +99,13 @@ public partial class DevTools : Node
             if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=land")) { await Frames(3); await PlaytestBoard(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); play = true; }
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
+            if (a.StartsWith("--sichern=")) { System.IO.File.WriteAllText(a["--sichern=".Length..], SaveGame.Write(Sim)); GetTree().Quit(); return; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }
         await Frames(5);
@@ -121,9 +123,15 @@ public partial class DevTools : Node
     Vector2 Screen(int x, int y) => Main.GetCanvasTransform() * WorldView.CellCenter(x, y);
     void Push(InputEvent e) => GetViewport().PushInput(e, true);
 
-    void Move(Vector2 p) => Push(new InputEventMouseMotion { Position = p, GlobalPosition = p });
-    void Mouse(Vector2 p, MouseButton b, bool down) =>
-        Push(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = b, Pressed = down });
+    MouseButtonMask _held; // gedrückte Tasten der Maus, wie sie ein echtes Ereignis auch mitbringt
+    Vector2 _movedTo;
+    void Move(Vector2 p) { Push(new InputEventMouseMotion { Position = p, GlobalPosition = p, Relative = p - _movedTo, ButtonMask = _held }); _movedTo = p; }
+    void Mouse(Vector2 p, MouseButton b, bool down)
+    {
+        var bit = b switch { MouseButton.Left => MouseButtonMask.Left, MouseButton.Right => MouseButtonMask.Right, MouseButton.Middle => MouseButtonMask.Middle, _ => (MouseButtonMask)0 };
+        _held = down ? _held | bit : _held & ~bit;
+        Push(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = b, Pressed = down, ButtonMask = _held });
+    }
     async Task Click(Vector2 p, MouseButton b = MouseButton.Left)
     {
         Move(p); Mouse(p, b, true); await Frames(2); Mouse(p, b, false); await Frames(1);

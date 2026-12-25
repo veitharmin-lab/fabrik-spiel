@@ -102,24 +102,29 @@ public sealed class RealmGlobePaint
         double fine = _map.Spec.KmPerCell / 8.0;
         const float least = 0.02f;
         var bend = new float[_map.Count];
-        Parallel.For(0, bend.Length, Cores, c =>
-        {
-            float h = (float)HighAt(Spot(_map.X(c) + 0.5f, _map.Y(c) + 0.5f), fine), side = _map.IsWater(c) ? -1 : 1;
-            bend[c] = h * side >= least ? 0 : side * least * 1.6f - h;
-        });
         Parallel.For(0, _gh, Cores, gy =>
         {
             int step = Stride(Math.Min(gy * Coarse, _h - 1));
             for (int gx = 0; gx < _gw; gx++)
             {
                 int i = gy * _gw + gx;
-                if (gx % step != 0) { int o = i - gx % step; (_gHigh[i], _gWarpU[i], _gWarpV[i], _gSea[i], _gPatch[i]) = (_gHigh[o], _gWarpU[o], _gWarpV[o], _gSea[o], _gPatch[o]); continue; }
+                if (gx % step != 0) continue;
                 var q = Spot((float)gx * Coarse / Cell, (float)gy * Coarse / Cell);
                 _gHigh[i] = (float)HighAt(q, fine);
                 (_gWarpU[i], _gWarpV[i]) = (Fbm(q * 1.6f, 11, 3), Fbm(q * 1.6f, 12, 3));
                 (_gSea[i], _gPatch[i]) = (Fbm(q * 2.2f, 81, 3), Fbm(q * 0.9f, 52, 3));
             }
+            // Ausgelassene Punkte liegen auf der Geraden dazwischen
+            if (step > 1) foreach (var grid in new[] { _gHigh, _gWarpU, _gWarpV, _gSea, _gPatch })
+                for (int gx = 0, row = gy * _gw; gx < _gw; gx++)
+                    if (gx % step is > 0 and var part) grid[row + gx] = Mathf.Lerp(grid[row + gx - part], grid[row + (gx - part + step) % _gw], (float)part / step);
         });
+        // In der Mitte jedes Felds soll das Bild zeigen, was das Spiel sagt: Land oder Wasser
+        for (int c = 0; c < bend.Length; c++)
+        {
+            float h = Between(_gHigh, _map.X(c) * Cell + Cell / 2, _map.Y(c) * Cell + Cell / 2), side = _map.IsWater(c) ? -1 : 1;
+            bend[c] = h * side >= least ? 0 : side * least * 1.6f - h;
+        }
         Parallel.For(0, _h, Cores, py =>
         {
             float v = (py + 0.5f) / Cell;

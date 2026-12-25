@@ -31,6 +31,7 @@ public sealed class Battery(int x, int y) : Source(EntityKind.Battery, x, y, Dir
 
     /// <summary>Was sie gibt, muss erst wieder hinein.</summary>
     internal override int ReserveKw => -LoadKw;
+    internal override int DayKw(World w) => 0; // sie gibt nur zurück, was andere hineingaben
 
     internal override void Decide() => Selling = false;
     internal override void Spend(int kw) => Stored = Math.Max(0, Stored - kw);

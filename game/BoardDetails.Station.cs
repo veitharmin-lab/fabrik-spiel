@@ -81,6 +81,7 @@ public partial class BoardDetails
         return s.Kind switch
         {
             StationKind.Nuclear when s.Rest > 0 => $"Steht noch still für {BoardText.Time(s.Rest)}",
+            StationKind.Coal when Board.CoalNear(s.Cell) == null && !Board.CanConvert(s) => "Das Kohlefeld ist leer",
             StationKind.Gas when PipeOf(s.Cell).Wells.Count == 0 => "Noch ohne Rohr vom Gasfeld",
             StationKind.Gas when PipeOf(s.Cell).Room == 0 => "Das Gasfeld ist leer",
             StationKind.Oil when Board.OilStock == 0 => "Kein Öl in den Tanks",
@@ -143,7 +144,7 @@ public partial class BoardDetails
                 Bar(s.Taken, peak);
                 Pair("verbraucht", BoardText.Mw(s.Taken, peak));
                 Pair("Punkte pro Minute", $"{PointsPerMinute(s.Taken):0.#}");
-                Text("Nimmt nur, was sonst keiner braucht.");
+                Labs();
                 break;
             case StationKind.SpacePort: PortRows(); break;
         }
@@ -152,7 +153,7 @@ public partial class BoardDetails
     void FieldRows(Field f, int perSecond)
     {
         Pair("noch im Feld", Percent((double)f.Left / f.Max));
-        if (perSecond > 0) Pair("reicht noch", Lasts((double)f.Left / perSecond));
+        if (perSecond > 0) Pair("reicht noch", Lasts(f.Left * 100.0 / perSecond / Math.Max(1, Board.FieldUse)));
     }
 
     // ---- Speicher ----
@@ -170,7 +171,7 @@ public partial class BoardDetails
 
     // ---- Fusion ----
 
-    static int IgnitedPercent(Station s) => Math.Clamp(s.Heat * 100 / 60, 0, 100); // eine Minute lang
+    static int IgnitedPercent(Station s) => Math.Clamp(s.Heat * 100 / 60, 0, 100); // bei 60 brennt sie
 
     void FusionRows(Station s)
     {
@@ -179,7 +180,7 @@ public partial class BoardDetails
         Bar(on ? s.Taken : Math.Min(need, SpareFor(s)), need);
         Pair("zum Zünden nötig", BoardText.Mw(need));
         Pair(on ? "bekommt gerade" : "dafür gerade frei", BoardText.Mw(on ? s.Taken : SpareFor(s)));
-        Price("zuenden", on ? "Zünden abbrechen" : "Zünden", on ? $"{IgnitedPercent(s)} %" : "eine Minute lang", () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Ignite));
+        Price("zuenden", on ? "Zünden abbrechen" : "Zünden", on ? $"{IgnitedPercent(s)} %" : Board.IgniteSpeed > 1 ? $"{60 / Board.IgniteSpeed} s lang" : "eine Minute lang", () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Ignite));
     }
 
     /// <summary>Strom, der in diesem Netz gerade übrig ist. Beim Zünden wird nicht geladen, und die Speicher helfen mit.</summary>
@@ -193,7 +194,7 @@ public partial class BoardDetails
             if (s.Kind == StationKind.Receiver) { dishes += s.Can; sky += s.Load; }
             else if (s.Kind == StationKind.Gas) spare += Math.Max(0, Math.Min(s.Can, PipeOf(s.Cell).Room) - s.Load);
             else if (s.Spec.MakesPower) spare += Math.Max(0, s.Can - s.Load);
-            if (s.Spec.IsStore || s.Kind == StationKind.Institute) spare += s.Taken;
+            if (s.Spec.IsStore || s.Kind == StationKind.Institute && Board.Labs == LabMode.Rest) spare += s.Taken;
         }
         spare += Math.Max(0, Math.Min(dishes, Board.SkyAt(Board.Now)) - sky);
         foreach (var p in Board.Places) if (net.Contains(p.Cell)) spare += Math.Max(0, (p.Own ? p.OfferMw : 0) - p.TakenMw) + Math.Max(0, Board.CopyMw(p) - p.CopyLoad);
@@ -215,6 +216,21 @@ public partial class BoardDetails
         Offer("start", "Nächster Satellit", $"bringt {BoardText.Mw((double)Board.SatelliteMw * Board.Spec.Scale * (100 + Board.PowerBonus[(int)StationGroup.Tech]) / 100)}", "Satellit starten", Ui.Realm.LaunchAfterParts(Board), why, () => Ui.Send(CommandType.BoardAct, cell, (int)Realm.Act.Launch));
     }
 
+    // ---- Institute ----
+
+    /// <summary>Gilt für alle Institute dieser Ebene, wie in der Fabrik für alle Labore.</summary>
+    void Labs()
+    {
+        var research = Ui.Realm.Research; var layer = Board.Spec.Layer;
+        Rule();
+        if (!research.Left(layer)) { Text("Hier ist alles erforscht."); return; }
+        Note("Strom für alle Institute");
+        foreach (var (mode, word) in new[] { (LabMode.Rest, "Übriger"), (LabMode.First, "Vorrang"), (LabMode.Off, "Aus") })
+            _rows.Add(new(DetailPanel.Kind.Button, word, At: research.ModeOf(layer) == mode ? 2 : 1, Press: () => { Ui.Sim.Do(CommandType.BoardResearch, (int)mode, 1, c: (int)layer); _again = true; }));
+        if (Tight < 2) Text(research.ModeOf(layer) switch { LabMode.Rest => "Sie nehmen nur, was sonst keiner braucht.", LabMode.First => "Sie gehen vor. Den Orten kann Strom fehlen.", _ => "Alle Institute stehen still." });
+        if (Research != null) { Rule(); _rows.Add(new(DetailPanel.Kind.Button, "Forschung", Press: Research)); }
+    }
+
     // ---- Leitungen und Rohre ----
 
     void Fill(Line l)
@@ -232,8 +248,8 @@ public partial class BoardDetails
         else
         {
             int flow = Math.Abs(l.Flow); bool dark = Board.Places.Any(p => p.Connected && !p.FullyLit);
-            if (l.OutUntil > Board.Now) Note($"Ausgefallen, noch {BoardText.Time((l.OutUntil - Board.Now) / (double)World.TicksPerSecond)}", true);
-            else if (flow >= l.Limit * 0.97) Note("Die Leitung ist voll", dark); // Orange nur, wenn wirklich jemandem Strom fehlt
+            if (l.OutUntil > Board.Now) Note($"Ausgefallen, noch {BoardText.Time((l.OutUntil - Board.Now) / (double)World.TicksPerSecond)}", dark); // Orange nur, wenn wirklich jemandem Strom fehlt
+            else if (flow >= l.Limit * 0.97) Note("Die Leitung ist voll", dark);
             Bar(flow, l.Limit);
             Pair("Länge", BoardText.Km(Board, l.Length));
             Pair("trägt gerade", BoardText.Mw(flow, l.Limit));
@@ -243,7 +259,7 @@ public partial class BoardDetails
             {
                 Rule();
                 int next = l.Level + 1;
-                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw((double)LineRules.MwOf(next, Board.Spec) * Board.LinePercent / 100)}, verliert nur {Loss(l, next)}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
+                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw((double)LineRules.MwOf(next, Board.Spec) * Board.LinePercent / 100)}, verliert nur {Loss(l, next)}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), next > Board.LineCap ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
             }
         }
         Rule();

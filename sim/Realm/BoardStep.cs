@@ -56,8 +56,6 @@ public sealed partial class Board
     // ---- Netz aufbauen ----
 
     /// <summary>Sofort nach jedem Umbau und vor jeder Sekunde, damit niemand mit einem alten Netz rechnet, egal wer wann hinschaut.</summary>
-    internal void Refresh() { if (_dirty) Wire(); }
-
     void Wire()
     {
         _dirty = false;
@@ -111,7 +109,7 @@ public sealed partial class Board
     public long Step(long tick, int dayTick)
     {
         (Now, DayTick) = (tick, dayTick);
-        Refresh();
+        Settle();
         StepExam();
         StepStations();
         SetDemand();
@@ -199,7 +197,7 @@ public sealed partial class Board
     }
 
     /// <summary>So viel gäbe dieses Werk zu einer anderen Zeit.</summary>
-    public int WeatherAt(Station s, long tick, int dayTick) { Refresh(); return WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), tick, dayTick); }
+    public int WeatherAt(Station s, long tick, int dayTick) { Settle(); return WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), tick, dayTick); }
 
     /// <summary>Alles, was am Wetter hängt. Auch für die Vorschau, deshalb mit eigener Zeit.</summary>
     int WeatherMw(Station s, int peak, int x, int y, long tick, int dayTick)

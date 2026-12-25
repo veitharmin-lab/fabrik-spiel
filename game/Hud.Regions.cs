@@ -10,7 +10,7 @@ namespace Fabrik;
 public partial class Hud
 {
     RegionsWindow _regions = null!;
-    Label _finale = null!;
+    Label _finale = null!, _others = null!;
     DetailPanel.Gauge _finaleBar = null!;
     int _tries;
     float _failed; // so lange steht der letzte Abbruch noch da, in Sekunden
@@ -22,6 +22,7 @@ public partial class Hud
     {
         Readout(info, OpenFinale, _finale = new Label());
         _finale.GetParent().AddChild(_finaleBar = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(280, 20) });
+        Readout(info, () => OpenRegions(), _others = new Label()); // der Weg in die anderen Regionen, egal wie weit diese hier ist
         (_tries, _done) = (Main.Sim.FinaleTries, Main.Sim.FinaleDone);
     }
 
@@ -60,12 +61,12 @@ public partial class Hud
             case FinaleStage.Done when Country == null:
                 (first, second) = ("Die Region ist versorgt", "Weiter ins Land");
                 break;
-            case FinaleStage.Done or FinaleStage.Cities when sim.Regions.Idle.Count > 0:
-                string others = sim.Regions.Idle.Count == 1 ? "Die andere Region" : "Andere Regionen";
-                first = sim.Regions.IncomePerMinute > 0 ? $"{others}: +{sim.Regions.IncomePerMinute:N0} $ pro Minute" : $"{others} {(sim.Regions.Idle.Count == 1 ? "ruht" : "ruhen")}";
-                break;
         }
         Lines(_finale, first, second);
+        bool one = sim.Regions.Idle.Count == 1;
+        Lines(_others, Country == null ? null : sim.Regions.Idle.Count == 0 ? "Andere Regionen ansehen"
+            : sim.Regions.IncomePerMinute > 0 ? $"{(one ? "Die andere Region" : "Andere Regionen")}: +{sim.Regions.IncomePerMinute:N0} $ pro Minute" : one ? "Die andere Region ruht" : "Andere Regionen ruhen");
+        _others.AddThemeColorOverride("font_color", UiTheme.Muted);
         _finale.AddThemeColorOverride("font_color", warn ? Chart.Warning : UiTheme.Muted);
         _finaleBar.Visible = stage == FinaleStage.Running;
         _finaleBar.Set(sim.FinaleProgress, -1);
@@ -76,7 +77,6 @@ public partial class Hud
     {
         var sim = Main.Sim;
         if (sim.FinaleDone && Country == null) Onward();
-        else if (sim.Finale is FinaleStage.Done or FinaleStage.Cities) OpenRegions();
         else if (sim.Station is { } s) ShowDetail(s);
         else { _upgradesOpen = false; _group = Array.Find(Catalog.Items, i => i.Kind == EntityKind.GridStation).Group; _catalogOpen = true; }
     }
@@ -85,8 +85,9 @@ public partial class Hud
     internal void Onward()
     {
         var sim = Main.Sim;
-        if (Country == null) sim.Do(CommandType.RealmOpen, (int)Sim.Layer.Country);
-        OpenRegions();
+        if (Country == null) sim.Do(CommandType.RealmOpen, (int)Sim.Layer.Country); // dann fliegt BoardOpening hinaus
+        else if (Main.Realm != null) Main.FlyTo(Sim.Layer.Country);
+        if (Main.Realm == null) OpenRegions();
     }
 
     /// <summary>Die Regionen des Lands zum Ansehen und Hinreisen. Ohne Nummer die, in der man gerade ist.</summary>
@@ -96,6 +97,8 @@ public partial class Hud
         _upgradesOpen = _catalogOpen = _overview.Visible = _contracts.Visible = _research.Visible = false;
         _regions.Open(place < 0 ? Main.Sim.Regions.Active : place);
     }
+
+    internal void TravelFailed(int place) => _regions.Stuck(place);
 
     // ---- Umspannwerk und Fernmast ----
 

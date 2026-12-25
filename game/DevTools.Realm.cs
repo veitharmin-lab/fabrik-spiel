@@ -84,6 +84,32 @@ public partial class DevTools
         GD.Print($"--     {where}: rechnet {each.Average():0.0} ms je Bild, 95 % unter {each[284]:0.0}, größtes {each[^1]:0.0}");
     }
 
+    /// <summary>Wer mitten in einer Fahrt etwas anderes will, bekommt es, und losgelassene Tasten der Maus halten nichts fest.</summary>
+    async Task Interrupt(Vector2 middle, int layers)
+    {
+        Vector2 Figure() => Main.ToScreen * Main.View.PositionOf(Sim.Player);
+        bool AtFigure() => !Main.InRealm && !Main.IsFar && Figure().DistanceTo(middle) < 40;
+        Main.FlyTo(Layer.Country); await Speed();
+        await Press(Key.Escape); await Wait(0.3); await Wheel(-6, middle); await Speed(); await Frames(3);
+        Check($"Auf dem Heimweg umgedreht geht es wieder hinaus ({Maps.Camera.Near(Layer.Country):0.0})", Main.InRealm && Maps.Camera.Near(Layer.Country) < 6);
+        Main.FlyHome(); await Speed();
+        Maps.FlyTo(Layer.Country); await Wait(0.3); await Wheel(6, middle); await Speed();
+        Check("Auf dem Weg hinaus umgedreht geht es wieder hinein", !Main.InRealm);
+        Main.FlyHome(); await Speed(); Maps.FlyTo(Layer.Country); await Speed(); await Frames(3);
+        await Click(middle); var before = (Maps.Camera.Lon, Maps.Camera.Lat);
+        Move(middle + new Vector2(150, 50)); await Frames(2); Move(middle + new Vector2(220, 90)); await Frames(3);
+        Check("Nach einem Klick hängt die Karte nicht an der Maus", before == (Maps.Camera.Lon, Maps.Camera.Lat));
+        Main.BoardUi?.Select(null); // Esc schließt sonst zuerst die Tafel
+        Move(middle); Mouse(middle, MouseButton.Left, true); await Frames(2); Move(middle + new Vector2(30, 0)); await Frames(1);
+        await Press(Key.Escape); await Frames(3); Move(middle + new Vector2(40, 0)); await Speed(); Mouse(middle + new Vector2(40, 0), MouseButton.Left, false); await Frames(3);
+        Check("Esc bringt auch heim, wenn man die Karte noch festhält", AtFigure());
+        await Wheel(-60, middle); await Speed(); Main.JumpTo(0); await Frames(3); await Wheel(-2, middle); await Speed();
+        bool between = Main.InRealm && !Main.OnMap;
+        Mouse(middle, MouseButton.Middle, true); await Frames(2); Move(middle + new Vector2(100, 40)); await Frames(2); Mouse(middle, MouseButton.Middle, false); await Frames(2);
+        await Wheel(30, middle); await Speed(); await Frames(3);
+        Check($"Zwischen Region und Land mit dem Rad gezogen: Beim Hineinzoomen steht die Figur noch in der Mitte ({Figure().DistanceTo(middle):0})", between && Figure().DistanceTo(middle) < 40);
+    }
+
     async Task PlaytestRealm(int layers)
     {
         try { await PlaytestRealmSteps(layers); }
@@ -140,6 +166,15 @@ public partial class DevTools
         Check("Danach liegt das Land offen da", !Maps.Lifting && Maps.Active == Layer.Country && Main.OnMap);
         await Wheel(-60, middle); await Speed();
         Check("Weiter als bis zum Kontinent im Nebel geht es nicht", Maps.Active == null && Math.Abs(Maps.Camera.Near(Layer.Continent) - 1) < 0.02);
+        Vector2 Land() => Maps.Camera.RectOf(Layer.Country).GetCenter();
+        var lies = Land();
+        await DragTo(middle, middle + new Vector2(400, 0)); Hold(Key.D, true); await Wait(0.4); Hold(Key.D, false); await Frames(3);
+        Check("Hinausgeschaut in den Nebel lässt sich nichts verschieben", Land().DistanceTo(lies) < 1);
+        Main.FlyTo(Layer.Country); await Speed();
+        await DragTo(middle, middle + new Vector2(400, 100)); await Frames(3); float pulled = Land().DistanceTo(middle);
+        await Wheel(-60, middle); await Speed();
+        Check($"Ein verschobenes Land ({pulled:0}) rückt beim Hinausschauen in die Mitte", pulled > 100 && Land().DistanceTo(Maps.Camera.Middle) < 1);
+        await Interrupt(middle, layers);
         if (layers > 1) { OpenLayers(layers); await RealmReady(); Maps.SkipLift(); }
 
         foreach (var spec in Layers.All.Take(layers))
@@ -161,7 +196,7 @@ public partial class DevTools
         }
         Main.FlyHome(); await Speed(); await Frames(5);
         Check("Von ganz oben zurück zur Figur", !Main.InRealm && !Main.IsFar && (Main.ToScreen * Main.View.PositionOf(Sim.Player)).DistanceTo(middle) < 40);
-        await Press(Key.Key1); Maps.FlyTo(Layer.Country); await Speed(); await Press(Key.Key1); await Press(Key.Key1); await Speed(); await Frames(3);
+        Maps.FlyTo(Layer.Country); await Speed(); Main.Select(Tool.Belt); await Speed(); await Frames(3);
         Check("Ein Bauteil in die Hand nehmen bringt auch von der Karte zurück", !Main.InRealm && !Main.IsFar);
         Main.Select(Tool.None);
 

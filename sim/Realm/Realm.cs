@@ -62,7 +62,7 @@ public sealed partial class Realm(World world)
     /// <summary>Einmal je Sekunde.</summary>
     internal void Step()
     {
-        foreach (var b in Boards) b.Refresh();
+        Settle();
         Standing.Step();
         for (int i = 0; i < _boards.Length; i++)
         {
@@ -87,11 +87,12 @@ public sealed partial class Realm(World world)
 
     internal bool Do(Command c)
     {
-        if (!Try(c)) return false;
-        foreach (var b in Boards) b.Refresh();
+        if (!Run(c)) return false; // ein abgelehnter Befehl ändert gar nichts
+        Settle();
         return true;
     }
-    bool Try(Command c)
+
+    bool Run(Command c)
     {
         if (c.C is < 0 or > 15) return false;
         var layer = (Layer)(c.C & 7); var kind = (LineKind)(c.C >> 3 & 1);
@@ -114,7 +115,7 @@ public sealed partial class Realm(World world)
             case CommandType.BoardUpgradeLine:
                 return Between() is { } l && l.Kind == LineKind.Power && l.Level < b.LineCap && Pay(PriceAfterParts(kind, b.LineCost(kind, c.A, c.B, l.Level + 1))) && b.Upgrade(l);
             case CommandType.BoardCopy:
-                return c.A >= 0 && c.A < b.Places.Count && b.CanCopy(b.Places[c.A]) && Pay(PriceAfterParts(StationKind.Copy, b.CopyCost(b.Places[c.A]))) && b.PlaceCopy(b.Places[c.A]);
+                return c.A >= 0 && c.A < b.Places.Count && !(layer == Layer.Country && c.A == _w.Regions.Active) && b.CanCopy(b.Places[c.A]) && Pay(PriceAfterParts(StationKind.Copy, b.CopyCost(b.Places[c.A]))) && b.PlaceCopy(b.Places[c.A]);
             case CommandType.BoardAct:
                 if (!On(c.A) || b.StationAt(c.A) is not { } at) return false;
                 return (Act)c.B switch
@@ -204,7 +205,7 @@ public sealed partial class Board
         if (d.Last is { Length: >= 5 } last) (b.IncomePerMinute, b._minute, b._minuteSeconds, b.MarketReady, b.DayTick) = (last[0], last[1], (int)last[2], last[3] != 0, (int)last[4]);
         d.MwOf?.Take(b.MwOf.Length).ToArray().CopyTo(b.MwOf, 0); // später kommen Werke dazu
         foreach (var l in d.Lines) b.AddLine(new Line((LineKind)l[0], l[1], l[2], map.Distance(l[1], l[2])) { Level = l[3], OutUntil = l[4] == 0 ? 0 : b.Now + l[4] });
-        b.Refresh();
+        b.Settle();
         return b;
     }
 }

@@ -136,6 +136,8 @@ public sealed class Rivals
         int size = p.Own && _was[(int)b.Spec.Layer] is { } was ? Math.Max(p.Size, was[p.Index]) : p.Size;
         return p.Site.StartMw + (long)(p.Site.GoalMw - p.Site.StartMw) * size / Place.Full;
     }
+    /// <summary>So groß war ein Ort im Land, bevor du dort selbst gebaut hast.</summary>
+    internal int SizeBefore(Place p) => _was[(int)Layer.Country]?[p.Index] ?? 0;
     /// <summary>So viel davon versorgt deine eigene Region dort schon, in Millionsteln.</summary>
     int OwnShare(Board b, Place p) => (int)Math.Min(RivalRules.All, (long)p.Site.GoalMw * p.Size / Place.Full * RivalRules.All / Math.Max(1, MarketMw(b, p)));
 
@@ -644,7 +646,7 @@ public sealed class Rivals
         for (int l = 0; l < _price.Length; l++)
         {
             // Nur übernehmen, was zum Brett passt, sonst fängt der Markt dort neu an
-            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || d.Price[l]?.Length != b.Places.Count || d.Habit[l]?.Length != b.Places.Count || d.Bridge[l]?.Length != b.Places.Count) continue;
+            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || d.Price[l]?.Length != b.Places.Count || d.Habit[l]?.Length != b.Places.Count || d.Bridge?[l]?.Length != b.Places.Count) continue;
             (_price[l], _habit[l], _bridge[l]) = (Within(d.Price[l]!, -1, 1), Within(d.Habit[l]!, RivalRules.HabitLow * 1000, RivalRules.HabitTop * 1000), Within(d.Bridge[l]!, 0, RivalRules.BridgeSeconds * 2));
             // Ältere Spielstände: Wer dich lange kennt, wird wohl schon versorgt
             _since[l] = d.Since?.ElementAtOrDefault(l) is { } since && since.Length == b.Places.Count ? Within(since, -RivalRules.RememberSeconds, RivalRules.ServedSeconds) : _habit[l]!.Select(h => h >= 5_000 ? RivalRules.ServedSeconds : 0).ToArray();
@@ -666,7 +668,7 @@ public sealed class Rivals
         foreach (var n in d.News) if (n.Length == 6 && n[1] >= 0 && Enum.IsDefined((NewsKind)n[1]) && n[2] >= -1 && n[2] < All.Count && n[5] >= -1 && n[5] < Factions.All.Count && n[3] >= -1 && n[3] < Layers.All.Count
             && (n[4] == -1 || n[3] >= 0 && IsPlace(_realm[(Layer)n[3]], n[4]))) _news.Add(new(n[0], (NewsKind)n[1], (int)n[2], (int)n[3], (int)n[4], (int)n[5]));
         NewsCount = _news.Count;
-        foreach (var b in _realm.Boards) if ((int)b.Spec.Layer < d.Live.Length) b.LoadLive(d.Live[(int)b.Spec.Layer]);
+        foreach (var b in _realm.Boards) if ((int)b.Spec.Layer < d.Live?.Length) b.LoadLive(d.Live[(int)b.Spec.Layer]);
 
         // Ein beschädigter Spielstand soll beim Laden auffallen oder harmlos sein, nicht erst mitten im Spiel stören
         static int[] Within(int[] values, int low, int high) => values.Select(v => Math.Clamp(v, low, high)).ToArray();
@@ -687,7 +689,9 @@ public sealed partial class Realm
     /// <summary>Bucht Geld aus Kampagnen, Firmenkäufen und eigenen Firmen.</summary>
     internal void Book(long money) => Take(money);
     /// <summary>Vorteile sind dazugekommen oder weg.</summary>
-    internal void Refit() { foreach (var b in Boards) { Equip(b); b.Refresh(); } }
+    internal void Refit() { foreach (var b in Boards) Equip(b); Settle(); }
+    /// <summary>Nach jedem Umbau sofort neu verdrahten. Sonst rechneten Markt und Ansehen bis zur nächsten Sekunde mit alten Leitungen, ein geladenes Spiel aber mit neuen.</summary>
+    void Settle() { foreach (var b in Boards) b.Settle(); }
 
     partial void AfterEquip(Board b)
     {
@@ -729,6 +733,7 @@ public sealed partial class Board
     public bool MarketReady { get; internal set; } = true;
     /// <summary>Leitungen verlieren jetzt anders viel, das Netz muss neu gerechnet werden.</summary>
     internal void Rewire() => _dirty = true;
+    internal void Settle() { if (_dirty) Wire(); }
 
     /// <summary>Ein Ort wächst durch jemand anderen, eine Sekunde lang.</summary>
     internal void GrowBy(Place p, int percent, int top, bool learn)

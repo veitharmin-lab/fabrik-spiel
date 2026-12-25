@@ -15,7 +15,7 @@ public partial class BoardBar : BoardPart
     /// <summary>
     /// Woran es liegt, dass etwas noch gesperrt ist, in einem kurzen Satz. Hier hängt sich die Forschung der Ebenen ein.
     /// </summary>
-    public static Func<Board, StationKind, string> LockedText = (_, _) => "Noch nicht erforscht";
+    public static Func<Board, StationKind, string> LockedText = (b, k) => RealmTree.NeededFor(b.Spec.Layer, k) is { } tech ? $"Erst erforschen: {RealmTree.Of(tech).Name}" : "Noch nicht erforscht";
 
     static readonly Color TooExpensive = new("949b9b");
     static readonly (StationGroup group, string name, string picture)[] Groups =
