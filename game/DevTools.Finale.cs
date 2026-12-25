@@ -63,7 +63,8 @@ public partial class DevTools
         Check("Der Klick fliegt hinaus aufs Land, der Nebel weicht", Sim.Realm[Layer.Country] != null && Main.OnMap && Desk.Visible);
         Check("Dazu steht da, was wartet", Shows("warten auf Strom"));
         await Wait(1.5f); await Picture("6b-land-geht-auf");
-        await Press(Key.Escape); await OnMap();
+        if (Desk.Part<BoardOpening>().Busy) await Press(Key.Escape); // überspringt nur das Aufgehen, danach führte Esc nach Hause
+        await OnMap();
         Check("Danach ist seine Bedienung da", Desk.Part<BoardBar>().Modulate.A > 0.9f && !Desk.Part<BoardOpening>().Busy);
         await Picture("7-land");
         var window = GetTree().Root.FindChildren("*", "", true, false).OfType<RegionsWindow>().First();
