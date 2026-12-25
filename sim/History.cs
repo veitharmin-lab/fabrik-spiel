@@ -77,6 +77,8 @@ public sealed class History
         new("lithium.abgebaut", Measure.Count, w => w.MadeOf(ItemType.Lithium)),
         new("stahl.gemacht", Measure.Count, w => w.MadeOf(ItemType.Steel)),
         new("kohle.stahl", Measure.Count, w => w.UsedOf(ItemType.Coal)),
+        .. Power("fernleitung", w => w.ExportKw),
+        new("geld.regionen", Measure.Count, w => w.Regions.Earned), // steckt nicht in geld.verdient
         new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
     ];
 
@@ -191,14 +193,38 @@ public sealed class History
     public long TotalOf(string id) => _byId[id].Total;
     public long Value(string id, Span s) => _byId[id].Values[s.Level][s.Index % Levels[s.Level].Capacity];
 
+    /// <summary>
+    /// Beim Wechsel der Region läuft alles, was die ganze Firma betrifft, aus der alten Welt weiter. Die Kurven der Städte gehören zu dieser hier,
+    /// solange niemand da war, steht dort null.
+    /// </summary>
+    internal void Follow(History before)
+    {
+        var known = Levels.Select((_, l) => (From: FirstOf(l), To: EndOf(l))).ToArray();
+        (Since, Seconds) = (before.Since, before.Seconds);
+        foreach (var s in _series)
+        {
+            bool shared = Array.IndexOf(Fixed, s.Type) >= 0;
+            if (shared) s.Total = before._byId[s.Type.Id].Total;
+            for (int l = 0; l < Levels.Length; l++)
+            {
+                if (shared) { before._byId[s.Type.Id].Values[l].CopyTo(s.Values[l], 0); continue; }
+                int n = Levels[l].Capacity; var (from, to) = known[l];
+                long rest = s.Type.Measure == Measure.Last && to > from ? s.Values[l][(to - 1) % n] : 0; // gebaut bleibt gebaut
+                for (long i = FirstOf(l); i < EndOf(l); i++) if (i < from) s.Values[l][i % n] = 0; else if (i >= to) s.Values[l][i % n] = rest;
+            }
+        }
+    }
+
     // ---- Spielstand: je Kurve alle Punkte als Abstände zum vorigen, zusammen gepackt ----
 
-    internal SaveGame.HistoryData Save()
+    /// <param name="cities">nur die Kurven der Städte</param>
+    internal SaveGame.HistoryData Save(bool cities = false)
     {
+        var series = cities ? _series.Where(s => Array.IndexOf(Fixed, s.Type) < 0).ToArray() : _series;
         using var packed = new MemoryStream();
         using (var zip = new DeflateStream(packed, CompressionLevel.Fastest, true))
         using (var to = new BinaryWriter(zip))
-            foreach (var s in _series)
+            foreach (var s in series)
             {
                 to.Write7BitEncodedInt64(s.Total);
                 for (int l = 0; l < Levels.Length; l++)
@@ -207,7 +233,7 @@ public sealed class History
                     foreach (long v in Read(s.Type.Id, l)) { to.Write7BitEncodedInt64(Fold(v - last)); last = v; }
                 }
             }
-        return new(Since, Seconds, Levels.Select(l => l.Seconds).ToArray(), Levels.Select(l => l.Capacity).ToArray(), _series.Select(s => s.Type.Id).ToArray(), Convert.ToBase64String(packed.ToArray()));
+        return new(Since, Seconds, Levels.Select(l => l.Seconds).ToArray(), Levels.Select(l => l.Capacity).ToArray(), series.Select(s => s.Type.Id).ToArray(), Convert.ToBase64String(packed.ToArray()));
     }
 
     /// <summary>Kleine Zahlen beider Vorzeichen brauchen so nur ein Byte.</summary>

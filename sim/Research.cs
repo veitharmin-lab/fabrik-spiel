@@ -249,7 +249,7 @@ public sealed partial class World
         foreach (var c in _cities)
         {
             int p = (int)ResearchTree.ProbeOf(c.Type);
-            if (_probeTicks[p] < room[p]) _probeTicks[p] = Math.Min(room[p], _probeTicks[p] + (long)ProbeSpeed(c) * TicksPerSecond);
+            AddProbes(p, (long)ProbeSpeed(c) * TicksPerSecond, room[p]);
         }
     }
 
@@ -268,7 +268,7 @@ public sealed partial class World
         {
             foreach (var p in _sources) p.OfferKw = p.FeedsLabs ? Math.Max(p.LoadKw, p.AvailableKw) : p.LoadKw;
             long before = _lines.Sum(l => (long)l.LossKw);
-            int came = Distribute(LabNeedKw, LabNode, [.. _sinks, ChargeNode], seen, out _);
+            int came = Distribute(LabNeedKw, LabNode, [.. _sinks, ChargeNode, ExportNode], seen, out _);
             if (came > 0) { CountLoss(new int[_cities.Count]); ShareLabs(came, (int)(_lines.Sum(l => (long)l.LossKw) - before)); return; }
         }
         ShareLabs(1, 0);

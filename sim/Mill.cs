@@ -81,6 +81,7 @@ public sealed partial class World
     public BuildState StateOf(EntityKind k) => k switch
     {
         EntityKind.Lab => LabsFree ? BuildState.Free : ContractsKnown ? BuildState.Locked : BuildState.Hidden,
+        EntityKind.GridStation or EntityKind.GridTower => StateOfExport(),
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
         EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 =>
             BuiltOf(EntityKind.Turbine) >= PartRules.TurbinesToUnlock ? BuildState.Free : BuiltOf(EntityKind.Turbine) > 0 ? BuildState.Locked : BuildState.Hidden,

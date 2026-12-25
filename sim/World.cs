@@ -37,7 +37,7 @@ public sealed partial class World
         _ => PriceOf(k, Owned(k) - 1),
     };
     /// <summary>Gebaut oder geplant.</summary>
-    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), _ => _works.Count(m => m.Kind == k) });
+    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, _ => _works.Count(m => m.Kind == k) });
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
     internal static long PriceOf(EntityKind k, int n) => WorksSpec.Of(k) is { } s ? Scaled(s.Price, s.Growth, n, s.Calm) : k switch
     {
@@ -46,6 +46,8 @@ public sealed partial class World
         EntityKind.Mill => Scaled(Prices.Mill, Prices.MillGrowth, n, Prices.MillCalm),
         EntityKind.Plant2 => Scaled(Prices.Plant2, Prices.Plant2Growth, n, Prices.Plant2Calm),
         EntityKind.Lab => Scaled(Prices.Lab, Prices.LabGrowth, n, Prices.LabCalm),
+        EntityKind.GridStation => ExportRules.StationPrice,
+        EntityKind.GridTower => ExportRules.TowerPrice,
         _ => Scaled(Prices.Plant, Prices.PlantGrowth, n, Prices.PlantCalm),
     };
     public static int CoalIn(Entity e) => e switch { Belt b => CoalOn(b), Miner m => m.Ore == ItemType.Coal ? m.Output : 0, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, Works m => m.StockOf(ItemType.Coal), _ => 0 };
@@ -72,6 +74,9 @@ public sealed partial class World
     /// <summary>Land, Kontinent und Planet.</summary>
     public Realm Realm => _realm ??= new Realm(this);
     Realm? _realm;
+    /// <summary>Alle Regionen mit eigener Fabrik.</summary>
+    public Regions Regions => _regions ??= new Regions(this);
+    Regions? _regions;
     /// <summary>Ticks seit dem letzten Sonnenaufgang.</summary>
     public int DayTick => (int)((Tick + FirstMorning) % DayTicks);
     public long Money { get; internal set; } = StartMoney;
@@ -164,13 +169,14 @@ public sealed partial class World
     public static int SizeOf(EntityKind k) => k switch
     {
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole => 1,
-        EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine => 2,
+        EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine or EntityKind.GridTower => 2,
         EntityKind.Plant2 => 4,
+        EntityKind.GridStation => 5,
         EntityKind.City => City.Cells, // nur die alte quadratische, sonst gilt der Grundriss
         _ => WorksSpec.Of(k)?.Size ?? 3,
     };
     /// <summary>Hat es eine Vorderseite, oder sieht es von allen Seiten gleich aus?</summary>
-    public static bool Turns(EntityKind k) => k is not (EntityKind.Cable or EntityKind.Pole or EntityKind.Lab or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.City);
+    public static bool Turns(EntityKind k) => k is not (EntityKind.Cable or EntityKind.Pole or EntityKind.Lab or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.GridTower or EntityKind.City);
     /// <summary>Gibt es vorn etwas über eine Rutsche aus?</summary>
     public static bool HasChute(EntityKind k) => k is EntityKind.Miner or EntityKind.Mill || WorksSpec.Of(k) is { HasChute: true };
 
@@ -221,7 +227,7 @@ public sealed partial class World
     public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
     public long SpentOnHelpers => CrewRules.Helpers.Take(HelperLevel).Sum(h => h.Cost);
     /// <summary>Gebäude samt Planungen. Was der Abriss zurückgibt, ist schon abgezogen.</summary>
-    public long SpentOnBuildings => StartMoney + Earned + Realm.Balance - Money - SpentOnUpgrades - SpentOnHelpers - Fines;
+    public long SpentOnBuildings => StartMoney + Earned + Realm.Balance + Regions.Earned - Money - SpentOnUpgrades - SpentOnHelpers - Fines;
 
     /// <summary>Ein Upgrade taucht erst auf, wenn es in Reichweite kommt. So bleibt der Anfang übersichtlich.</summary>
     public bool IsVisible(Upgrade u) => LevelOf(u) > 0 || Earned * 2 >= CostOf(u);
@@ -254,6 +260,7 @@ public sealed partial class World
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         for (int i = 0; i < Owned(EntityKind.Lab); i++) worth += PriceOf(EntityKind.Lab, i);
         foreach (var s in WorksSpec.All) for (int i = 0; i < Owned(s.Kind); i++) worth += PriceOf(s.Kind, i);
+        worth += Owned(EntityKind.GridStation) * ExportRules.StationPrice + Owned(EntityKind.GridTower) * ExportRules.TowerPrice;
         Money += Math.Max(0, PlantReserve - worth);
     }
 
@@ -295,7 +302,7 @@ public sealed partial class World
     /// <summary>Ist der Platz geeignet? Das Geld spielt hier keine Rolle.</summary>
     public bool Fits(EntityKind k, int x, int y)
     {
-        if (k == EntityKind.City || StateOf(k) != BuildState.Free) return false;
+        if (k == EntityKind.City || StateOf(k) != BuildState.Free || k == EntityKind.GridStation && Owned(k) > 0) return false;
         int size = SizeOf(k);
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
@@ -335,6 +342,8 @@ public sealed partial class World
             case EntityKind.Miner: { var (ore, cells) = OreUnder(x, y); return new Miner(x, y, dir, cells, ore); }
             case EntityKind.Turbine or EntityKind.Turbine2: return new Turbine(x, y, k);
             case EntityKind.Battery: return new Battery(x, y);
+            case EntityKind.GridStation: return new GridStation(x, y, dir);
+            case EntityKind.GridTower: return new GridTower(x, y);
             case var _ when WorksSpec.Of(k) != null: return new Works(k, x, y, dir);
             default: throw new ArgumentException($"{k} kann man nicht bauen");
         }
@@ -354,6 +363,8 @@ public sealed partial class World
             case Works m: _works.Add(m); break;
             case Turbine t: _turbines.Add(t); break;
             case Battery b: _batteries.Add(b); break;
+            case GridStation g: Station = g; break;
+            case GridTower t: _towers.Add(t); break;
         }
         Occupy(e, e);
         _dirty = true;
@@ -393,6 +404,8 @@ public sealed partial class World
                 break;
             case Turbine t: _turbines.Remove(t); GivePieces(t.Kind, 1); break;
             case Battery b: _batteries.Remove(b); GivePieces(b.Kind, 1); break;
+            case GridStation: Station = null; break;
+            case GridTower t: _towers.Remove(t); break;
         }
         if (e is not Cable) Occupy(e, null);
         Money += CostOf(e.Kind);
@@ -417,6 +430,7 @@ public sealed partial class World
 
     public void Step()
     {
+        if (Successor != null) throw new InvalidOperationException("Diese Region ruht, es gilt World.Successor");
         if (_dirty) Rebuild();
         Tick++;
         if (Tick % TicksPerSecond == 0) _income[IncomeSlot] = 0;
@@ -424,6 +438,7 @@ public sealed partial class World
         foreach (var b in _order) b.Step(this, speed);
         StepPower();
         StepContracts();
+        StepExport();
         StepResearch();
         foreach (var m in _miners) m.Step(this);
         foreach (var m in _mills) m.Step(this);
@@ -433,6 +448,7 @@ public sealed partial class World
         if (!BlueprintsFree) NoteBlueprints();
         if (!LabsFree) NoteLabs();
         if (SuppliedKw < DemandKw) ShortSeconds++;
+        Regions.Step();
         Realm.Step();
         History.Record(this);
     }
