@@ -592,7 +592,9 @@ static class WholeGameTests
         string result = "hängt"; World? w = null;
         var thread = new Thread(() =>
         {
-            try { w = SaveGame.Read(text); } catch (Exception e) when (e is not OutOfMemoryException) { result = "nein"; return; }
+            long Used() => (GC.GetAllocatedBytesForCurrentThread() - text.Length * 20L) >> 20; // MB
+            try { w = SaveGame.Read(text); } catch (Exception e) when (e is not OutOfMemoryException) { result = Used() > 500 ? $"braucht {Used()} MB, bevor es ablehnt" : "nein"; return; }
+            if (Used() > 500) { result = $"braucht {Used()} MB beim Laden"; return; }
             try
             {
                 for (int i = 0; i < 260; i++) w.Step();
@@ -657,6 +659,7 @@ static class WholeGameTests
             {
                 if (Hanging > 6 || rounds == 0 && until.ElapsedMilliseconds > seconds * 1000) return;
                 if (harm(j.Path, j.b) is not { } text) return;
+                if (Environment.GetEnvironmentVariable("LAUT") != null) Console.WriteLine($"  > {name}{j.Key} = {j.b}"); // sonst weiß man nach einem Absturz nicht, was es war
                 string how = Survives(text, travel); Interlocked.Increment(ref tries); Interlocked.Increment(ref done);
                 if (how == "nein") Interlocked.Increment(ref refused); else if (how == "gut") Interlocked.Increment(ref fine);
                 else if (seen.TryAdd($"{name}{j.Key} = {j.b}", how) && rounds > 0) Console.WriteLine($"       {name}{j.Key} = {j.b}: {how}");

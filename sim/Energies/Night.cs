@@ -111,22 +111,10 @@ public sealed partial class World
         foreach (var plan in _plans) plan?.Close(); // die Fernleitung fehlt hier mit Absicht: Sie bekommt nur, was übrig ist
     }
 
-    /// <summary>
-    /// Wie viel darf hinaus, ohne dass den Städten nachts die Speicher leer laufen? Netze ohne Sonne haben hier keine Grenze.
-    /// Neben solchen gibt ein Netz, das nicht alles durch die Nacht trägt, nur das ab, was es Tag und Nacht übrig hat.
-    /// </summary>
-    int ExportHoldKw()
+    /// <summary>Vor der Fernleitung: Trägt ein Netz mit Sonne nicht alles durch die Nacht, gibt es nur ab, was es Tag und Nacht übrig hat. Sonst liefen den Städten nachts die Speicher leer.</summary>
+    void HoldForNight()
     {
-        long hold = 0; bool plain = false;
-        foreach (int net in _exportNets) plain |= PlanAt(net) == null;
-        foreach (int net in _exportNets)
-        {
-            if (PlanAt(net) is not { } plan) continue;
-            if (plan.LastsFromNow(DayTick, 0, ExportWantKw)) hold += ExportWantKw;
-            else if (!plain) hold += plan.SpareFlat();
-            else Hold(net, plan.SpareFlat());
-        }
-        return plain ? ExportWantKw : (int)Math.Min(ExportWantKw, hold);
+        foreach (int net in _exportNets) if (PlanAt(net) is { } plan && !plan.LastsFromNow(DayTick, 0, ExportWantKw)) Hold(net, plan.SpareFlat());
     }
     DayPlan? PlanAt(int net) => net < _plans.Length ? _plans[net] : null;
 

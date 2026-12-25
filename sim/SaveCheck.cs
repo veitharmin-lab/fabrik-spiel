@@ -61,6 +61,7 @@ static class SaveCheck
         {
             const int Most = 100_000_000; // kW, zusammen passen die Städte damit noch in eine Zahl
             In(c.GoalKw, 1, Most, "Bedarf einer Stadt");
+            if (c.Layout is { } l) { In(l.Width, 1, d.Width, "Breite einer Stadt"); In(l.Height, 1, d.Height, "Höhe einer Stadt"); In(l.X, 0, d.Width - l.Width, "Stadt bei"); In(l.Y, 0, d.Height - l.Height, "Stadt bei"); }
             if (c.Deal?.Contract is { } v) { In(v[0], 0, Most, "Vertrag über"); In(v[1], 0, 1_000_000, "Vertrag zu"); }
         }
         if (d.Regions is not { } firm) return;
