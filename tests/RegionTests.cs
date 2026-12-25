@@ -6,7 +6,7 @@ using static ExportTests;
 /// <summary>Teil "regionen": in eine andere Region ziehen und zurück, was mitreist, was dort bleibt und was ruhende Regionen weiter bringen.</summary>
 static class RegionTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Trip, Quiet, Fields, Finish, Replays, Curves, Old);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old);
 
     /// <summary>Fertige Heimat mit laufender Fabrik, das Land ist offen.</summary>
     static World Open()
@@ -44,6 +44,23 @@ static class RegionTests
         }
         Check("Die Städte passen zum Bedarf auf der Landkarte", near >= all * 9 / 10, $"{near} von {all}, am weitesten weg {worst}");
         Check("Jede Region hat eine eigene Karte und das Biom ihres Klimas", seeds.Count == all && climate == all && counts.Count > 2, $"{string.Join("/", counts.Order())} Städte");
+    }
+
+    static void Surveys(Checker Check)
+    {
+        var w = new World(64, 40, 5);
+        var plan = w.Regions.PlanOf(2)!; var there = plan.Build();
+        var s = RegionSurvey.Of(there);
+        Check("Die Vorschau zählt, was dort wirklich liegt", s.Ore.SequenceEqual(RegionSurvey.Kinds.Select(k => Enumerable.Range(0, there.Width * there.Height).Count(i => there.OreAt(i % there.Width, i / there.Width) == k))) && s.Ore.All(n => n > 0), $"{s}, {string.Join("/", s.Ore)}");
+        Check("Die Anteile ergeben zusammen das ganze Land", s.FreePercent + s.WoodPercent + s.WaterPercent + s.RockPercent is > 95 and <= 100);
+        Check("Vergleich mit sich selbst ist hundert", Enumerable.Range(0, s.Ore.Length).All(i => s.PercentOf(s, i) == 100) && s.PercentOf(s with { Ore = [1, 0, 0, 0] }, 1) == 999);
+        World a = Open(), b = Open(); int to = FreePlace(a); var ahead = b.Regions.PlanOf(to)!;
+        b.Regions.Supply(ahead, new RegionPlan(to, ahead.Seed + 1, ahead.Biome, ahead.Difficulty, ahead.CityCount).Build()); // falsche Karte zählt nicht
+        b.Regions.Supply(ahead, ahead.Build());
+        var clock = Stopwatch.StartNew(); var fast = Travel(b, to); long took = clock.ElapsedMilliseconds;
+        Check("Eine nebenher gebaute Region ergibt dasselbe Spiel", SaveGame.Write(Travel(a, to)) == SaveGame.Write(fast), $"Reise dann {took} ms");
+        var dry = new RegionPlan(1, 5, Biomes.Desert, Difficulty.Normal, 8).Build(); var green = new RegionPlan(1, 5, Biomes.Meadow, Difficulty.Normal, 8).Build(); var high = new RegionPlan(1, 5, Biomes.Mountains, Difficulty.Normal, 8).Build();
+        Check("Man sieht den Unterschied der Landschaften", RegionSurvey.Of(high).RockPercent > RegionSurvey.Of(green).RockPercent + 5 && RegionSurvey.Of(dry).WoodPercent < RegionSurvey.Of(green).WoodPercent, $"Wiese {RegionSurvey.Of(green)}, Wüste {RegionSurvey.Of(dry)}, Berge {RegionSurvey.Of(high)}");
     }
 
     static void Trip(Checker Check)
