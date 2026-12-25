@@ -197,7 +197,7 @@ public partial class ContractsWindow
                 bool open = s.IsOpen(f.Faction), loyal = s.IsLoyal(f.Faction);
                 Set(0, StandingRules.Access, f.Always ? "" : f.Cities != null ? "Verträge" : "Halber Vorteil", f.Always ? "" : f.Cities != null ? $"mit {f.Cities}" : f.HalfText, open);
                 // Die Vorteile gelten für die Karten ab dem Land. Vorher zählen nur die Verträge
-                if (!boards) Set(1, StandingRules.Loyal, "Treue Kunden", $"zahlen bis {StandingRules.LoyalPricePercent} % mehr", loyal);
+                if (!boards) Set(1, StandingRules.Loyal, "Treue Kunden", f.Always ? "zahlen etwas mehr" : $"zahlen bis {StandingRules.LoyalPricePercent} % mehr", loyal);
                 else Set(1, StandingRules.Loyal, f.Cities != null ? "Treue Kunden zahlen mehr" : "Ganzer Vorteil", f.PerkText, loyal);
             }
             void Set(int i, int opinion, string title, string text, bool reached)

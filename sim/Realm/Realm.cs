@@ -63,6 +63,7 @@ public sealed partial class Realm(World world)
     /// <summary>Einmal je Sekunde.</summary>
     internal void Step()
     {
+        Settle();
         Standing.Step();
         for (int i = 0; i < _boards.Length; i++)
         {
@@ -85,6 +86,13 @@ public sealed partial class Realm(World world)
     void Take(long money) { _w.Money += money; Balance += money; }
 
     internal bool Do(Command c)
+    {
+        bool done = Run(c);
+        Settle();
+        return done;
+    }
+
+    bool Run(Command c)
     {
         if (c.C < 0) return false;
         var layer = (Layer)(c.C & 7); var kind = (LineKind)(c.C >> 3 & 1);
@@ -117,7 +125,7 @@ public sealed partial class Realm(World world)
                     Act.Launch => at.Kind == StationKind.SpacePort && b.CanLaunch && Pay(LaunchAfterParts(b)) && b.Launch(),
                     _ => false,
                 };
-            case CommandType.BoardExam: return b.StartExam();
+            case CommandType.BoardExam: return Rivals.StartExam(b);
             default: return false;
         }
     }
