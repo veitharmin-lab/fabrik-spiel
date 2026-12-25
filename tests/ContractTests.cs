@@ -40,7 +40,7 @@ static class ContractTests
         Go(w, World.DayTicks - 1202);
         Check("Nach einem Tag Bonus und Vertrauen", w.ContractBonus == city.Contract.Bonus && city.Trust == 1 && city.Contract.Bonus > 0, $"Bonus {city.Contract.Bonus} $, Strafe {city.Contract.Fine} $");
         Go(w, 3);
-        Check("Dann will sie mehr, und die nächste Stadt meldet sich", city.Offer?.Kw > offer.Kw && w.Cities[2].Offer != null && w.Cities[3].Offer == null);
+        Check("Dann will sie mehr, und die nächste Stadt meldet sich. Der Kurort will keinen Kohlestrom und schweigt", city.Offer?.Kw > offer.Kw && w.Cities[2].Offer == null && !w.Welcome(w.Cities[2]) && w.Cities[3].Offer != null);
         Check("Kontostand geht auf", 120 + w.Earned - w.SpentOnBuildings - w.SpentOnUpgrades - w.SpentOnHelpers - w.Fines == w.Money);
 
         // Knapper Strom: erst der Vertrag, dann die Häuser

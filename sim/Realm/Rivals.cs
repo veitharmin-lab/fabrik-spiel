@@ -503,12 +503,10 @@ public sealed class Rivals
     public int GiftOf(Perk perk)
     {
         int sum = 0;
-        foreach (var r in All) if (r.Info.Perk == perk && Gives(r)) sum += r.Info.PerkSize;
-        foreach (var f in Factions.All) if (f.Perk == perk && _realm.Standing.IsLoyal(f.Faction)) sum += f.PerkSize;
+        foreach (var r in All) if (r.Info.Perk == perk) sum += r.State switch { RivalState.Owned => r.Info.PerkSize, RivalState.Partner => r.Info.PartnerPerk, _ => 0 };
+        foreach (var f in Factions.All) if (f.Perk == perk) sum += _realm.Standing.PerkOf(f.Faction);
         return sum;
     }
-    /// <summary>Gekauft bringt eine Firma ihren Vorteil für immer. Wer nie verkauft, teilt ihn mit Partnern.</summary>
-    public static bool Gives(Rival r) => r.State == RivalState.Owned || r.State == RivalState.Partner && !r.Info.Sells;
 
     // ---- Meldungen ----
 
@@ -530,7 +528,7 @@ public sealed class Rivals
 
     public string TextOf(MarketNews n)
     {
-        string firm = n.Firm >= 0 ? All[n.Firm].Info.Said : "", place = n.Place >= 0 && _realm[(Layer)n.Layer] is { } b ? b.Places[n.Place].Name : "", group = n.Faction >= 0 ? Factions.All[n.Faction].Name : "";
+        string firm = n.Firm >= 0 ? All[n.Firm].Info.Said : "", place = n.Place >= 0 && _realm[(Layer)n.Layer] is { } b ? b.Places[n.Place].Name : "", group = n.Faction >= 0 ? Factions.All[n.Faction].Said : ""; bool one = n.Faction >= 0 && Factions.All[n.Faction].One;
         return n.Kind switch
         {
             NewsKind.Arrived => $"{firm} versorgt {place}.",
@@ -542,14 +540,14 @@ public sealed class Rivals
             NewsKind.YouLead => $"In {place} hast du jetzt die meisten Kunden.",
             NewsKind.TheyLead => $"{firm} hat dich in {place} überholt.",
             NewsKind.Fight => $"{firm} macht Kampfpreise in {place}.",
-            NewsKind.FightEnds => $"{firm} kann sich die Kampfpreise in {place} nicht mehr leisten.",
+            NewsKind.FightEnds => $"{firm} hat kein Geld mehr für Kampfpreise in {place}.",
             NewsKind.Bought => $"{firm} gehört jetzt dir.",
             NewsKind.Partner => $"{firm} und du seid Partner.",
             NewsKind.PartnerEnds => $"Das Bündnis mit {(n.Firm >= 0 ? All[n.Firm].Info.Name : "")} ist vorbei.",
-            NewsKind.Loyal => $"Die Gruppe {group} steht hinter dir. {Factions.All[Math.Max(0, n.Faction)].PerkText}.",
-            NewsKind.Unloyal => $"Die Gruppe {group} verlässt sich nicht mehr auf dich.",
-            NewsKind.Hot => $"Eine Zeitung stellt Fragen zu deiner Werbung. Die Gruppe {group} wird misstrauisch.",
-            NewsKind.Scandal => $"Skandal: Deine Werbung war zu schön. Die Gruppe {group} glaubt dir erst einmal nichts mehr.",
+            NewsKind.Loyal => $"{group} {(one ? "verlässt" : "verlassen")} sich auf dich. {Factions.All[Math.Max(0, n.Faction)].PerkText}.",
+            NewsKind.Unloyal => $"{group} {(one ? "verlässt" : "verlassen")} sich nicht mehr auf dich.",
+            NewsKind.Hot => $"Eine Zeitung stellt Fragen zu deiner Werbung. {group} {(one ? "wird" : "werden")} misstrauisch.",
+            NewsKind.Scandal => $"Skandal: Deine Werbung war zu schön. {group} {(one ? "glaubt" : "glauben")} dir erst einmal nichts mehr.",
             _ => "",
         };
     }
