@@ -41,7 +41,13 @@ public partial class WorldView
     /// <summary>Wartende Ware staut sich sichtbar auf der Rutsche, frische rutscht nach.</summary>
     void DrawChute(Vector2 o, Dir dir, ItemType type, int waiting, float progress, int size = 2)
     {
-        var (from, to) = size == 3 ? dir switch
+        var (from, to) = size == 4 ? dir switch
+        {
+            Dir.East => (new Vector2(215, 157), new Vector2(258, 163)),
+            Dir.West => (new Vector2(41, 157), new Vector2(-2, 163)),
+            Dir.South => (new Vector2(32, 140), new Vector2(32, 190)),
+            _ => (new Vector2(32, 24), new Vector2(32, -13)),
+        } : size == 3 ? dir switch
         {
             Dir.East => (new Vector2(151, 107), new Vector2(194, 113)),
             Dir.West => (new Vector2(41, 107), new Vector2(-2, 113)),
@@ -54,7 +60,7 @@ public partial class WorldView
             Dir.South => (new Vector2(32, 35), new Vector2(32, 90)),
             _ => (new Vector2(32, 24), new Vector2(32, -14)),
         };
-        int most = type is ItemType.Generator or ItemType.Blade or ItemType.Crystal ? 3 : 4; // mehr passt nicht darauf
+        int most = type is ItemType.Generator or ItemType.Blade or ItemType.Crystal or ItemType.Coke ? 3 : 4; // mehr passt nicht darauf
         float gap = 0.96f / most;
         waiting = Math.Min(waiting, most);
         float end = 1 - gap * waiting;

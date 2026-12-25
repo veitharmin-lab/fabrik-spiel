@@ -28,6 +28,8 @@ public sealed class Refiner(int x, int y, Dir dir, EntityKind kind) : Entity(kin
     /// <summary>Koks in der Rutsche und was noch kein ganzes Stück ist.</summary>
     public int Coke { get; internal set; }
     internal int CokeGrams;
+    /// <summary>So weit ist das nächste Stück Koks, 0 bis 1.</summary>
+    public double CokePart => CokeGrams / (double)OilRules.CokeGrams;
     public RefinerHalt Halt { get; private set; }
     /// <summary>Durchsatz und abgefackeltes Gas, gemittelt.</summary>
     internal FlowMeter Meter, Flare;

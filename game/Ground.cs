@@ -57,16 +57,15 @@ public partial class GroundChunk : Node2D
 
     public override void _Draw()
     {
+        // Erst alle Schatten: Öllachen ragen etwas über ihr Feld, sonst schnitten sich Nachbarn an
+        for (int y = CellY; y < Mathf.Min(CellY + Size, Sim.Height); y++)
+            for (int x = CellX; x < Mathf.Min(CellX + Size, Sim.Width); x++)
+                if (Atlas.Fields.TryGetValue(Sim.OreAt(x, y), out var field)) Atlas.Draw(this, field.Shadows[Shapes.Hash(x, y) % 8], new Vector2(x * WorldView.TileW, y * WorldView.TileH), Colors.White);
         for (int y = CellY; y < Mathf.Min(CellY + Size, Sim.Height); y++)
             for (int x = CellX; x < Mathf.Min(CellX + Size, Sim.Width); x++)
             {
                 var o = new Vector2(x * WorldView.TileW, y * WorldView.TileH);
-                if (Atlas.Fields.TryGetValue(Sim.OreAt(x, y), out var field))
-                {
-                    int i = (int)(Shapes.Hash(x, y) % 8);
-                    Atlas.Draw(this, field.Shadows[i], o, Colors.White);
-                    Atlas.Draw(this, field.Lumps[i], o, Colors.White);
-                }
+                if (Atlas.Fields.TryGetValue(Sim.OreAt(x, y), out var field)) Atlas.Draw(this, field.Lumps[Shapes.Hash(x, y) % 8], o, Colors.White);
                 else if (Sim.TerrainAt(x, y) == Terrain.Bridge) Style.DrawBridge(this, x, y, o);
                 else if (Sim.At(x, y) is City city) CityGrounds.Draw(this, Sim, city, x, y, o);
                 else if (WorldView.IsFree(Sim, x, y)) Style.DrawGrowth(this, x, y, o);

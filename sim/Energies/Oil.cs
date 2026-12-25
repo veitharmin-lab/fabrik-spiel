@@ -40,6 +40,8 @@ public static class OilRules
         [EntityKind.Injector] = [new(0, 1, Dir.West, false, 8)],
     };
     public static PortSpec[] PortsOf(EntityKind k) => Ports.GetValueOrDefault(k) ?? None;
+    /// <summary>Seine Anschlüsse, wenn es hier stünde. Für Vorschau und Bilder.</summary>
+    public static Port[] PortsAt(EntityKind k, int x, int y, Dir dir) => PortSpec.Build(PortsOf(k), x, y, World.SizeOf(k), dir);
 
     /// <summary>Alles, was es mit Öl neu gibt, ohne Rohre.</summary>
     public static readonly EntityKind[] Machines = [EntityKind.Pump, EntityKind.Tank, EntityKind.OilPlant, EntityKind.Column, EntityKind.MotorHall, EntityKind.Coker, EntityKind.Injector];
@@ -111,6 +113,9 @@ public sealed class Pump(int x, int y, Dir dir, OilField? field, int cells) : En
     /// <summary>Die Leitung ist voll.</summary>
     public bool Full { get; private set; }
     internal FlowMeter Meter;
+    public double GramsPerSecond => Meter.PerSecond;
+    /// <summary>Das meiste, was hier bei vollem Druck herauskäme.</summary>
+    public double MostPerSecond => OilRules.PumpGrams * World.TicksPerSecond * Cells / 4.0;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
 
@@ -199,7 +204,8 @@ public sealed partial class World
     /// <summary>Alles Verbrannte und alles Eingepresste in Gramm. Nur für Prüfungen.</summary>
     internal long Burnt, Pressed;
     internal long PumpedGrams => Made[(int)ItemType.Oil] * 1000 + _oilPumped;
-    void Scale(Burner b) => b.MaxKw = b.Spec.BaseKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    public int BurnerKwOf(EntityKind k) => BurnerSpec.Of(k).BaseKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    void Scale(Burner b) => b.MaxKw = BurnerKwOf(b.Kind);
     internal void CountOil(long grams) { _oilPumped += grams; Made[(int)ItemType.Oil] += _oilPumped / 1000; _oilPumped %= 1000; }
     void CountBurned(long grams) { _oilBurned += grams; Used[(int)ItemType.Oil] += _oilBurned / 1000; _oilBurned %= 1000; }
     /// <summary>Verbranntes Rohöl in kg.</summary>

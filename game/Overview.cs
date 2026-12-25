@@ -24,7 +24,7 @@ public partial class Overview : PanelContainer
     static readonly (int seconds, string name)[] Ranges = [(60, "1 min"), (600, "10 min"), (3600, "1 Std"), (0, "Alles")];
 
     // Auch bei Farbenblindheit unterscheidbar. Farben gehören zur Sache und wechseln nie
-    static readonly Color Ochre = new("b98528"), Blue = new("58a6e0"), Violet = new("7f58b8"), Rose = new("c85f7f"), Light = new("d5d3c8"), Off = new("949b9b"), Rust = new("a5503c"), Green = new("6f9a72"), Pale = new("b9b0d6"), Amber = new("d98c4a"), Sand = new("c9b78f"), Glass = new("86b5ac"), Slate = new("7d8aa0");
+    static readonly Color Ochre = new("b98528"), Blue = new("58a6e0"), Violet = new("7f58b8"), Rose = new("c85f7f"), Light = new("d5d3c8"), Off = new("949b9b"), Rust = new("a5503c"), Green = new("6f9a72"), Pale = new("b9b0d6"), Amber = new("d98c4a"), Sand = new("c9b78f"), Glass = new("86b5ac"), Slate = new("7d8aa0"), Crude = new("9c7440"), Ash = new("6f8c8f");
     static readonly Color[] CityColors = [Ochre, Blue, Violet, Rose];
     const float Faded = 0.28f, Solid = 0.82f;
 
@@ -241,9 +241,13 @@ public partial class Overview : PanelContainer
         _chart.Areas = [new("Städte", Ochre, cities, Strength(1, Solid)), new("Eigene Fabrik", Blue, own, Strength(2, Solid)), .. lab > 0 ? new Chart.Curve[] { new("Labore", Violet, labs, Strength(3, Solid)) } : [], new("Verlust", Rose, loss, Strength(3 + lab, Solid))];
         _chart.Lines = [new("Möglich", Light, can, _picked == 4 + lab ? 1 : Strength(0))];
         double[] blown = Values("strom.wind"), coal = Values("strom.kraftwerk1").Zip(Values("strom.kraftwerk2"), (a, b) => a + b).ToArray(), stored = Values("strom.batterie"), sunny = Values("strom.sonne"), sand = Values("strom.sand");
-        bool wind = Sim.Turbines.Count > 0 || blown.Any(v => v > 0), sun = Sim.Inverters.Count > 0 || sunny.Any(v => v > 0), more = wind || sun || Sim.Stores.Count > 0;
+        bool wind = Sim.Turbines.Count > 0 || blown.Any(v => v > 0), sun = Sim.Inverters.Count > 0 || sunny.Any(v => v > 0);
+        double[] crude = Values("strom.oel"), diesel = Values("strom.diesel");
+        bool oil = Sim.Burners.Any(b => b.Kind == EntityKind.OilPlant) || crude.Any(v => v > 0), motors = Sim.Burners.Any(b => b.Kind == EntityKind.MotorHall) || diesel.Any(v => v > 0), more = wind || sun || oil || motors || Sim.Stores.Count > 0;
         if (wind) _chart.Lines.Add(new("Wind", Green, blown, Strength(5 + lab)));
         if (sun) _chart.Lines.Add(new("Sonne", Amber, sunny, Strength(5 + lab + (wind ? 1 : 0))));
+        if (oil) _chart.Lines.Add(new("Öl", Rust, crude, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0))));
+        if (motors) _chart.Lines.Add(new("Diesel", Slate, diesel, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
         _chart.Marks = missing.Select(m => m > 0).ToArray();
         PowerScale(_chart, can.DefaultIfEmpty().Max());
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
@@ -255,6 +259,8 @@ public partial class Overview : PanelContainer
             new("Verlust", Units.Power(loss[i]), Rose, Swatch.Fill),
             .. wind ? new Chart.TipLine[] { new("Wind", Units.Power(blown[i]), Green, Swatch.Line) } : [],
             .. sun ? new Chart.TipLine[] { new("Sonne", Units.Power(sunny[i]), Amber, Swatch.Line) } : [],
+            .. oil ? new Chart.TipLine[] { new("Öl", Units.Power(crude[i]), Rust, Swatch.Line) } : [],
+            .. motors ? new Chart.TipLine[] { new("Diesel", Units.Power(diesel[i]), Slate, Swatch.Line) } : [],
         ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? $"{Long((long)missing[i])} lang zu wenig Strom" : "Zu wenig Strom");
 
         Heads("jetzt", "Durchschnitt", "Höchstwert");
@@ -271,6 +277,8 @@ public partial class Overview : PanelContainer
         void From(string name, Color c, Swatch kind, double now, double[] v, string id) => AddRow(name, c, kind, Units.Power(now), Units.Power(Average(v)), Units.Power(Most($"strom.{id}.hoch")));
         if (wind) From("Strom aus Wind", Green, Swatch.Line, Sim.WindKw, blown, "wind");
         if (sun) From("Strom aus Sonne", Amber, Swatch.Line, Sim.SunKw, sunny, "sonne");
+        if (oil) From("Strom aus Öl", Rust, Swatch.Line, Sim.OilKw, crude, "oel");
+        if (motors) From("Strom aus Diesel", Slate, Swatch.Line, Sim.DieselKw, diesel, "diesel");
         From("Strom aus Kohle", Off, Swatch.None, Sim.Plants.Sum(p => p.LoadKw), coal, "kohle");
         bool cells = Sim.Batteries.Count > 0 || stored.Any(v => v > 0), silos = Sim.SandStores.Count > 0 || sand.Any(v => v > 0);
         if (cells) From("Strom aus Batterien", Off, Swatch.None, Sim.BatteryKw, stored, "batterie");
@@ -290,6 +298,7 @@ public partial class Overview : PanelContainer
             ("eisen.abgebaut", "Eisenerz abgebaut", "Eisenerz", Rust, Sim.MadeOf(ItemType.IronOre)), ("kupfer.abgebaut", "Kupfererz abgebaut", "Kupfererz", Green, Sim.MadeOf(ItemType.CopperOre)),
             ("lithium.abgebaut", "Lithium abgebaut", "Lithium", Pale, Sim.MadeOf(ItemType.Lithium)), ("stahl.gemacht", "Stahl gemacht", "Stahl", Light, Sim.MadeOf(ItemType.Steel)), ("quarz.abgebaut", "Quarzsand abgebaut", "Quarzsand", Sand, Sim.MadeOf(ItemType.Quartz)),
             ("glas.gemacht", "Glas gemacht", "Glas", Glass, Sim.MadeOf(ItemType.Glass)), ("silizium.gemacht", "Silizium gemacht", "Silizium", Slate, Sim.MadeOf(ItemType.Silicon)),
+            ("oel.gefoerdert", "Rohöl gefördert", "Rohöl", Crude, Sim.MadeOf(ItemType.Oil)), ("koks.gemacht", "Koks gemacht", "Koks", Ash, Sim.MadeOf(ItemType.Coke)),
             ("kohle.stahl", Sim.MadeOf(ItemType.Silicon) > 0 ? "Kohle für Stahl und Silizium" : "Kohle für Stahl", "Kohle für Fabriken", Off, Sim.UsedOf(ItemType.Coal)),
         }.Where((e, i) => i < 2 || e.total > 0).ToArray();
         var rates = all.Select(e => Rate(e.id)).ToArray();

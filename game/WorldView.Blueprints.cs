@@ -25,7 +25,7 @@ public partial class WorldView
         }
         var (x0, y0, x1, y1) = InView();
         bool Seen(int x, int y) => x >= x0 - 3 && y >= y0 - 3 && x <= x1 && y <= y1;
-        bool Towers(BlueprintPart p) => p.Kind is EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.SunTower && p.X >= x0 - 3 && p.Y >= y0 - 3 && p.X <= x1 + 1 && p.Y <= y1 + 6; // ragt von unten ins Bild
+        bool Towers(BlueprintPart p) => p.Kind is EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.SunTower or EntityKind.Column or EntityKind.Coker && p.X >= x0 - 3 && p.Y >= y0 - 3 && p.X <= x1 + 1 && p.Y <= y1 + 6; // ragt von unten ins Bild
         _orderArt!.Draw(this, Sim, 0, 0, p => Seen(p.X, p.Y) || Towers(p) ? Ghost : null);
         foreach (var o in Sim.Orders)
             if (o.Type == OrderType.Build && Seen(o.X, o.Y) && (o.Site == 0 || o.Size > 1 && !World.IsArea(o.Kind))) // an jedem Band eines Bauplans und jedem Modul einer Fläche wäre es ein Gitter
@@ -83,7 +83,7 @@ public partial class WorldView
         var seen = new HashSet<Entity>();
         for (int y = m.Position.Y; y < m.End.Y; y++)
             for (int x = m.Position.X; x < m.End.X; x++)
-                foreach (var e in new[] { Sim.At(x, y), Sim.CableAt(x, y) })
+                foreach (var e in new[] { Sim.At(x, y), Sim.CableAt(x, y), Sim.PipeAt(x, y) })
                     if (e is { Kind: not EntityKind.City } && seen.Add(e)) DrawRect(e.Size == 1 ? new Rect2(e.X * TileW, e.Y * TileH, TileW, TileH) : BoxOf(e.Kind, e.X, e.Y), new Color(0.75f, 0.85f, 0.95f, 0.22f));
         var r = new Rect2(m.Position.X * TileW, m.Position.Y * TileH, m.Size.X * TileW, m.Size.Y * TileH);
         DrawRect(r, new Color(0.75f, 0.85f, 0.95f, 0.07f));

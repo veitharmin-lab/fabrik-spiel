@@ -5,7 +5,8 @@ using Godot;
 namespace Fabrik;
 
 public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
-    GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule, Demolish, Mark, Blueprint }
+    GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule,
+    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -271,7 +272,7 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); if (_building && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
@@ -329,7 +330,8 @@ public partial class Main : Node2D
                 else
                 {
                     _lastCell = Hover;
-                    _building = Tool is Tool.Belt or Tool.Cable;
+                    _building = Tool is Tool.Belt or Tool.Cable or Tool.Pipe;
+                    _across = null;
                     Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir);
                 }
                 break;
@@ -380,6 +382,7 @@ public partial class Main : Node2D
     /// </summary>
     void DragBuild()
     {
+        if (Tool == Tool.Pipe) { DragPipe(); return; }
         while (_lastCell != Hover)
         {
             var d = Hover - _lastCell;
@@ -396,6 +399,41 @@ public partial class Main : Node2D
             // Bestehende Bänder nur anschließen, nicht umdrehen
             if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) == null) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
         }
+    }
+
+    /// <summary>In dieser Richtung auf ein querliegendes Rohr gezogen. Erst der nächste Schritt entscheidet: geradeaus wird es eine Brücke, sonst verbindet es sich.</summary>
+    Dir? _across;
+
+    /// <summary>Rohr ziehen: Es verbindet sich nur, wo man hineinzieht. Kämen zwei Stoffe zusammen, hört es davor auf.</summary>
+    void DragPipe()
+    {
+        while (_building && _lastCell != Hover)
+        {
+            var d = Hover - _lastCell;
+            Dir dir = Math.Abs(d.X) >= Math.Abs(d.Y) ? (d.X > 0 ? Dir.East : Dir.West) : (d.Y > 0 ? Dir.South : Dir.North);
+            if (_across is { } way)
+            {
+                _across = null;
+                if (dir != way.Opposite() && !LayPipe(_lastCell, way, dir == way ? PipeRules.Crossed : PipeRules.Drawn)) return; // zurückgezogen heißt: doch nicht
+            }
+            _lastCell += new Vector2I(dir.Dx(), dir.Dy());
+            if (Sim.LiesAcross(_lastCell.X, _lastCell.Y, dir)) { _across = dir; continue; }
+            if (!LayPipe(_lastCell, dir, PipeRules.Drawn)) return;
+        }
+    }
+
+    /// <returns>Falsch, wenn sich dort zwei Stoffe mischen würden</returns>
+    bool LayPipe(Vector2I at, Dir dir, int how)
+    {
+        if (BehindBar(at)) return true;
+        if (Sim.FitsPlan(EntityKind.Pipe, at.X, at.Y) && Sim.PipeClash(at.X, at.Y, dir, how) is { } clash)
+        {
+            _view.Popup(_view.ClashText(at.X, at.Y, clash), WorldView.CellCenter(at.X, at.Y));
+            _building = false;
+            return false;
+        }
+        Sim.Do(CommandType.Plan, at.X, at.Y, EntityKind.Pipe, dir, how);
+        return true;
     }
 
     void SendHelpers()

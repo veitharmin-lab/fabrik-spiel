@@ -312,6 +312,20 @@ public sealed partial class World
     /// <summary>Seiten, die ein Rohr hier bekäme, für die Vorschau.</summary>
     public int PipeShape(int x, int y, Dir dir, int how) => DrawPipe(x, y, dir, how).Here;
 
+    /// <summary>Ginge es von hier auf dieser Seite weiter, in ein Rohr, das es auch will, in einen Anschluss oder einen Tank?</summary>
+    public bool PipeMeets(int x, int y, Dir side, int links) => Across(x, y, side, links, true) != null;
+
+    /// <summary>
+    /// Läuft hier ein Rohr quer durch? Dann ist beim Ziehen noch offen, ob man hinüber oder hinein will. An einem Ende will man hinein, außer dort
+    /// ist ein anderer Stoff darin.
+    /// </summary>
+    public bool LiesAcross(int x, int y, Dir dir)
+    {
+        if (!CanCross(x, y, dir)) return false;
+        int through = dir is Dir.East or Dir.West ? 10 : 5;
+        return PipeLinks(x, y) == PipeRules.Bridge || (PipeJoins(x, y) & through) == through || PipeJoins(x, y) != 0 && PipeClash(x, y, dir, PipeRules.Drawn) != null;
+    }
+
     bool TryPlanPipe(int x, int y, Dir dir, int how)
     {
         if (how is < PipeRules.Single or > PipeRules.Crossed || !CanPlan(EntityKind.Pipe, x, y)) return false;
