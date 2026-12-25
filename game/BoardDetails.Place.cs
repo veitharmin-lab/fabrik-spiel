@@ -16,19 +16,17 @@ public partial class BoardDetails
         else Head("", p.Name, $"{p.Type.Name}, {char.ToLower(p.Type.Wish[0])}{p.Type.Wish[1..]}", TownOf(p));
         Rule();
         if (p.Own) { OwnRows(p); TravelRow(p); return; }
-        _rows.Add(new(DetailPanel.Kind.Levels, $"Level {p.Level} von {Place.MaxLevel}", p.Built ? "fertig ausgebaut" : $"{Math.Floor(p.LevelProgress * 100):0} % bis Level {p.Level + 1}", At: FieldsOf(p), Most: Place.MaxLevel));
-        if (Reason(p) is { } why) Note(why.text, why.warn);
-        Rule();
-
         // Ohne Leitung zählt der ganze Ort, sonst nur, was er von dir will
         int evening = Math.Max(100, p.Type.EveningPercent), yours = p.Connected ? 1000 - p.RivalPermille : 1000, now = p.Connected ? p.DemandMw : p.DayMw;
+        LevelRow(p, p.Built ? "" : NextLevel(p, yours));
+        if (Reason(p) is { } why) Note(why.text, why.warn);
+        Rule();
         int peak = Math.Max(now, (int)((long)p.DayMw * yours / 1000 * evening / 100)), goal = Math.Max(peak, (int)((long)p.Site.GoalMw * yours / 1000 * evening / 100));
-        Bar(p.SuppliedMw, goal, p.Built ? -1 : peak);
         Pair(p.Connected ? "bekommt" : "braucht", p.Connected ? BoardText.Mw(p.SuppliedMw, now) : BoardText.Mw(now));
         if (p.BoughtMw > 0) Pair("davon zugekauft", BoardText.Mw(p.BoughtMw));
         if (p.CopyLoad > 0) Pair("davon aus dem Bauplan", BoardText.Mw(p.CopyLoad));
         if (p.Type.EveningPercent > 100) Pair("braucht abends", BoardText.Mw(peak));
-        if (!p.Built && Tight < 2) Pair("höchstens, auf Level 10", BoardText.Mw(goal));
+        if (!p.Built && Tight < 2) Pair("voll ausgebaut", BoardText.Mw(goal));
         Rule();
 
         if (p.Type.CleanPercent > 0) Pair("sauberer Strom", p.Connected ? $"{p.CleanMean / 100} von {p.Type.CleanPercent} %" : $"mindestens {p.Type.CleanPercent} %");
@@ -47,8 +45,15 @@ public partial class BoardDetails
         TravelRow(p);
     }
 
-    /// <summary>Je Level ein volles Feld, das nächste so weit, wie er schon ist.</summary>
-    static double FieldsOf(Place p) => p.Built ? Place.MaxLevel : p.Level + p.LevelProgress;
+    /// <summary>Level und Strom in einem Balken, wie bei den Städten. Wo Kupfer fehlt, ist es dunkel.</summary>
+    void LevelRow(Place p, string next) => _rows.Add(new(DetailPanel.Kind.Town, $"Level {p.Level} von {Place.MaxLevel}", p.Built ? "fertig ausgebaut" : next, Town: LevelBar.Reading.Of(p)));
+
+    /// <summary>„Level 4 ab 320 MW“: So viel will er dann am Tag von dir.</summary>
+    static string NextLevel(Place p, int yours)
+    {
+        string mw = BoardText.Mw(Math.Ceiling(p.MwAtLevel(p.Level + 1) * yours / 1000.0));
+        return p.Type.EveningPercent > 100 ? $"Level {p.Level + 1} ab {mw} tagsüber" : $"Level {p.Level + 1} ab {mw}";
+    }
 
     /// <summary>Ein Satz, warum er nicht wächst. Orange nur, wenn gerade wirklich Strom fehlt.</summary>
     (string text, bool warn)? Reason(Place p) => p switch
@@ -72,7 +77,7 @@ public partial class BoardDetails
     /// <summary>Heimat und selbst gebaute Orte: was sie abgeben.</summary>
     void OwnRows(Place p)
     {
-        if (!p.IsHome) { _rows.Add(new(DetailPanel.Kind.Levels, $"Level {p.Level} von {Place.MaxLevel}", p.Built ? "fertig ausgebaut" : "", At: FieldsOf(p), Most: Place.MaxLevel)); Rule(); }
+        if (!p.IsHome) { LevelRow(p, ""); Rule(); }
         if (p.OfferMw == 0) { Note("Hat gerade nichts übrig"); return; }
         Bar(p.TakenMw, p.OfferMw);
         Pair("gibt gerade ab", BoardText.Mw(p.TakenMw));

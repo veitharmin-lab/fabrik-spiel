@@ -84,6 +84,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
 
     /// <summary>Bedarf am Tag bei der jetzigen Größe.</summary>
     public int DayMw => MwAt(Size);
+    /// <summary>Bedarf am Tag, wenn er dieses Level erreicht.</summary>
+    public int MwAtLevel(int level) => MwAt((int)(((long)Full * (level - 1) + MaxLevel - 2) / (MaxLevel - 1)));
     internal int MwAt(int size) => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * size / Full);
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }

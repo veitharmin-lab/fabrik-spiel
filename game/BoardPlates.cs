@@ -12,7 +12,7 @@ namespace Fabrik;
 /// </summary>
 public partial class BoardPlates : BoardPart
 {
-    static readonly Color Border = new("5d6a75"), Copper = new("c47c50"), Groove = new("14181d");
+    static readonly Color Border = new("5d6a75");
     const int NameSize = 18, TextSize = 16;
     const float Pad = 9, NameLine = 23, TextLine = 20, BarLine = 9, Gap = 8;
     /// <summary>So weit muss ein Ort auf der Kugel nach vorn zeigen, sonst klebt sein Schild am Rand.</summary>
@@ -310,9 +310,7 @@ public partial class BoardPlates : BoardPart
             if (p.Connected && !p.Own)
             {
                 var bar = new Rect2(x, y + 1, rect.Size.X - 2 * Pad, 6);
-                DrawRect(bar, new Color(Groove, ink));
-                float share = p.DemandMw == 0 ? 1 : Math.Clamp((float)p.SuppliedMw / p.DemandMw, 0, 1);
-                DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * share, bar.Size.Y)), new Color(Copper, ink));
+                LevelBar.Paint(this, bar, LevelBar.Reading.Of(p), notch: 2, mark: 0, UiTheme.Surface, ink);
                 y += BarLine;
             }
         }

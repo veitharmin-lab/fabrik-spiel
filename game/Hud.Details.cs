@@ -168,7 +168,7 @@ public partial class Hud
         {
             case City c:
                 Head(icon, name, c.Type.Wish); Line();
-                rows.Add(new(DetailPanel.Kind.Town, LevelOf(c), c.Built ? "fertig gebaut" : NextLevel(c, brief: true), Town: c));
+                rows.Add(new(DetailPanel.Kind.Town, LevelOf(c), c.Built ? "fertig gebaut" : NextLevel(c, brief: true), Town: LevelBar.Reading.Of(c)));
                 Pair("bekommt", Units.Filled(c.SuppliedKw, c.DemandKw, power: true));
                 if (!c.Built) Pair("noch frei für sie", c.SpareKw > 0 && c.Lit ? Units.Power(Math.Min(c.SpareKw, c.PeakKw - c.DayKw)) : "nichts");
                 if (c.NeededReserveKw > 0 && !c.Built) Pair("will als Reserve", Units.Power(c.NeededReserveKw));
@@ -436,9 +436,9 @@ public partial class TipCard : PanelContainer
 /// <summary>Fenster rechts mit allen Werten. Es bekommt nur eine Liste von Zeilen und baut sich nur um, wenn andere Zeilen kommen, damit Knöpfe beim Drücken nicht verschwinden.</summary>
 public partial class DetailPanel : PanelContainer
 {
-    /// <summary>Town: Level und Strom einer Stadt in einem Balken. Note: heller Satz über mehrere Zeilen. Offer: Überschrift, rechts steht, was noch fehlt. Price: Knopf mit Preis rechts, ohne Press ist er aus, Icon ist hier sein fester Name.</summary>
-    public enum Kind { Head, Line, Pair, Title, Text, Bar, Levels, Town, Button, Note, Offer, Price }
-    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null, City? Town = null);
+    /// <summary>Town: Level und Strom einer Stadt oder eines Orts in einem Balken. Note: heller Satz über mehrere Zeilen. Offer: Überschrift, rechts steht, was noch fehlt. Price: Knopf mit Preis rechts, ohne Press ist er aus, Icon ist hier sein fester Name.</summary>
+    public enum Kind { Head, Line, Pair, Title, Text, Bar, Town, Button, Note, Offer, Price }
+    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null, LevelBar.Reading Town = default);
 
     public required Action Closed;
     readonly VBoxContainer _box = new() { CustomMinimumSize = new Vector2(392, 0) };
@@ -461,7 +461,7 @@ public partial class DetailPanel : PanelContainer
 
     public void Show(List<Row> rows)
     {
-        if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Offer or Kind.Price or Kind.Levels ? r.Value : Up(r.Value) });
+        if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Offer or Kind.Price ? r.Value : Up(r.Value) });
         string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
         {
@@ -506,15 +506,6 @@ public partial class DetailPanel : PanelContainer
                 _box.AddChild(row);
                 return n => right.Text = n.Value;
             }
-            case Kind.Levels:
-            {
-                var left = new Label { ThemeTypeVariation = UiTheme.Name };
-                var (row, right) = Pair(left, new Label());
-                _box.AddChild(row);
-                var steps = new Steps { CustomMinimumSize = new Vector2(0, 16) };
-                _box.AddChild(steps);
-                return n => { left.Text = n.Name; right.Text = n.Value; steps.Set(n.At, (int)n.Most); };
-            }
             case Kind.Town:
             {
                 var left = new Label { ThemeTypeVariation = UiTheme.Name };
@@ -522,7 +513,7 @@ public partial class DetailPanel : PanelContainer
                 _box.AddChild(row);
                 var bar = new LevelBar { CustomMinimumSize = new Vector2(0, 47), Numbers = true };
                 _box.AddChild(bar);
-                return n => { left.Text = n.Name; right.Text = n.Value; if (n.Town != null) bar.Set(n.Town); };
+                return n => { left.Text = n.Name; right.Text = n.Value; bar.Set(n.Town); };
             }
             case Kind.Title:
             {
@@ -617,23 +608,6 @@ public partial class DetailPanel : PanelContainer
             float w = Size.X - 8;
             DrawRect(new Rect2(4, r.Position.Y + 4, w * (float)Math.Clamp(_value, 0, 1), r.Size.Y - 9), Power ? new Color("c47c50") : new Color("9aa9b2"));
             if (_mark >= 0) DrawRect(new Rect2(4 + w * (float)Math.Clamp(_mark, 0, 1) - 2, 0, 4, Size.Y), UiTheme.Text);
-        }
-    }
-
-    /// <summary>Ein Feld je Level, das nächste füllt sich.</summary>
-    sealed partial class Steps : Control
-    {
-        double _at = -1; int _most = 1;
-        public void Set(double at, int most) { if ((at, most) == (_at, _most)) return; (_at, _most) = (at, most); QueueRedraw(); }
-        public override void _Draw()
-        {
-            const float gap = 5;
-            float w = (Size.X - gap * (_most - 1)) / _most;
-            for (int i = 0; i < _most; i++)
-            {
-                DrawRect(new Rect2(i * (w + gap), 0, w, Size.Y), new Color("14181d"));
-                DrawRect(new Rect2(i * (w + gap), 0, w * (float)Math.Clamp(_at - i, 0, 1), Size.Y), new Color("9aa9b2"));
-            }
         }
     }
 }
