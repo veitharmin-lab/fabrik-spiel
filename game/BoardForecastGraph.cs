@@ -155,6 +155,7 @@ public partial class ForecastGraph : Control
             int spot = Array.FindIndex(spots, Free);
             Put(day.Missing, spot < 0 ? (Size.X - wide) / 2 : spots[spot], -1, 0, true);
         }
+        else if (day.Stuck > 0) Put("Leitungen zu voll", 8, -1, 0, true); // sonst sähe es hier so aus, als reichte der Strom
         for (int i = _used; i < _words.Count; i++) _words[i].Visible = false;
     }
 

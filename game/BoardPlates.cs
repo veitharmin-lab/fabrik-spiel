@@ -86,7 +86,7 @@ public partial class BoardPlates : BoardPart
     }
 
     /// <summary>Wo die Schilder gerade neben ihren Orten stehen, für Prüfungen.</summary>
-    internal IReadOnlyDictionary<Place, Vector2> Standing => _plates.Where(p => p.Shown).ToDictionary(p => p.Place, p => p.Offset);
+    internal IReadOnlyDictionary<Place, (Vector2 Offset, Rect2 Rect)> Standing => _plates.Where(p => p.Shown && !p.Behind).ToDictionary(p => p.Place, p => (p.Offset, p.Rect));
 
     // ---- Platz suchen ----
 

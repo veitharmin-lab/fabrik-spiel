@@ -72,7 +72,7 @@ public partial class BoardDetails
     void OwnRows(Place p)
     {
         if (!p.IsHome) { _rows.Add(new(DetailPanel.Kind.Levels, $"Level {p.Level} von {Place.MaxLevel}", p.Built ? "fertig ausgebaut" : "", At: FieldsOf(p), Most: Place.MaxLevel)); Rule(); }
-        if (p.OfferMw == 0) { Note("Gibt noch nichts ab"); return; }
+        if (p.OfferMw == 0) { Note("Hat gerade nichts übrig"); return; }
         Bar(p.TakenMw, p.OfferMw);
         Pair("gibt gerade ab", BoardText.Mw(p.TakenMw));
         Pair("könnte abgeben", BoardText.Mw(p.OfferMw));

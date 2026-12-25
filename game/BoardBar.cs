@@ -39,7 +39,7 @@ public partial class BoardBar : BoardPart
     Label _demolishKey = null!;
     StationGroup? _open;
     (Layer layer, StationGroup? group)? _built; // wofür die Reihe gerade gebaut ist
-    int _keys = -1;
+    int _keys = -1, _gap = 6;
     (Tool? tool, bool demolish) _noted; // wovon der Kurztext gerade spricht
 
     public override void _Ready()
@@ -168,8 +168,13 @@ public partial class BoardBar : BoardPart
         foreach (var (group, button, _) in _groupButtons) button.SetPressedNoSignal(group == _open);
         _demolish.SetPressedNoSignal(Ui.Tool == BoardTool.Demolish);
         foreach (var s in _slots) s.Button.SetPressedNoSignal(Ui.Tool == BoardTool.Station && s.Tool == new Tool(Ui.Kind) || Ui.Tool == BoardTool.Line && s.Tool.Line == Ui.LineKind);
+        int gap = Size.X < 1100 ? 3 : 6;
+        if (gap != _gap) _row.AddThemeConstantOverride("separation", _gap = gap); // acht Plätze passen sonst bei großer Schrift nicht neben die Ebenen
         _panel.Size = _panel.GetCombinedMinimumSize();
-        _panel.Position = new Vector2((Size.X - _panel.Size.X) / 2, Size.Y - 12 - _panel.Size.Y).Round();
+        // In der Mitte, bei großer Schrift aber nicht über den Knöpfen der Ebenen
+        float x = (Size.X - _panel.Size.X) / 2, y = Size.Y - 12 - _panel.Size.Y;
+        foreach (var r in Ui.Part<BoardLayers>().Panels) if (r.End.Y + 8 > y) x = Math.Max(x, Math.Min(r.End.X + 8, Size.X - 12 - _panel.Size.X));
+        _panel.Position = new Vector2(x, y).Round();
         Note();
     }
 

@@ -168,8 +168,8 @@ public partial class DevTools
         await Click(Maps.PointOf(left.Cell)); await Calm();
         Check("Ein Klick auf einen Ort zeigt seine Tafel", Desk.Selected == left && Desk.Part<BoardDetails>().Panels.Any());
         Check("Liegt er schon frei, bleibt die Karte stehen", Maps.PointOf(home.Cell).DistanceTo(stood) < 2);
-        var now = plates.Standing;
-        Check("Die Schilder bleiben auf ihrer Seite", before.All(p => !now.TryGetValue(p.Key, out var at) || at.Dot(p.Value) > 0));
+        var now = plates.Standing; var panel = Desk.Part<BoardDetails>().Panels.First();
+        Check("Die Schilder bleiben auf ihrer Seite, außer die Tafel läge darauf", before.All(p => !now.TryGetValue(p.Key, out var at) || at.Offset.Dot(p.Value.Offset) > 0 || panel.Intersection(p.Value.Rect).Area > p.Value.Rect.Area / 2));
         await Press(Key.Escape); await Calm();
         // Etwas ganz rechts, dort liegt gleich die Tafel
         var right = land.Places.Where(p => IsFree(p.Cell)).OrderByDescending(p => Maps.PointOf(p.Cell).X).First();
