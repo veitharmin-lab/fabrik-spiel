@@ -107,7 +107,7 @@ public partial class BoardDetails
         {
             case StationKind.Wind: Pair("Nachbarn im Wind", near == 100 ? "keine" : $"nehmen {100 - near} %"); break;
             case StationKind.Solar: Pair("Bonus durch Nachbarn", near == 100 ? "keiner" : $"+{near - 100} %"); break;
-            case StationKind.Algae: Pair("gewachsen", Percent(s.Stock / 1e6)); Pair("Bonus durch Abgase", near == 100 ? "keiner" : $"+{near - 100} %"); break;
+            case StationKind.Algae: Pair("gewachsen", Percent(s.Stock / 1e6)); if (Board.Spec.Layer != Layer.Planet) Pair("Bonus durch Abgase", near == 100 ? "keiner" : $"+{near - 100} %"); break;
             case StationKind.Updraft: Pair("freie Fläche rundum", near == 100 ? "alles frei" : $"{near} %"); break;
             case StationKind.Coal: if (Board.CoalNear(s.Cell) is { } coal) FieldRows(coal, Board.Stations.Where(o => o.Kind == StationKind.Coal && Board.CoalNear(o.Cell) == coal).Sum(o => o.Load)); break;
             case StationKind.Gas:

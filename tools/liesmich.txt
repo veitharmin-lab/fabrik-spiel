@@ -69,8 +69,8 @@ Solar
 Nach dem Rauchfilter kannst du auch die Solarmodule erforschen. Der Glasofen macht aus Quarzsand Glas, das Modulwerk macht
 aus Glas und Kupfererz Solarmodule. Lege sie dicht aneinander zu einer Fläche und stelle einen Wechselrichter daran, von
 dort geht der Strom ins Kabel. Schornsteine in der Nähe machen die Module schmutzig, dann bringen sie weniger. Für die
-Nacht gibt es den Sandspeicher: Er nimmt übrigen Strom aus Wind und Sonne auf, etwas weniger als die Hälfte bekommst du zurück. Später kommen
-der Sonnenturm, der auch nachts Strom macht, und Kristallmodule.
+Nacht gibt es den Sandspeicher: Er nimmt übrigen Strom aus Sonne und Wind auf, etwas weniger als die Hälfte bekommst du
+zurück. Später kommen der Sonnenturm, der auch nachts Strom macht, und Kristallmodule.
 
 Öl
 Nach dem Sprengtrupp kannst du Öl erforschen. Auf einem Ölfeld holt die Tiefpumpe Rohöl herauf, Rohre bringen es ins

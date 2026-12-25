@@ -99,20 +99,22 @@ public partial class ContractsWindow
 
             long cost = s.CostOf(f.Faction, level), income = Income(w);
             Say(_cost, level == 0 ? "kostet nichts" : $"{BoardText.Money(cost)} pro Minute");
-            _levels.Picked = level;
+            _levels.Picked = level; int top = 0;
             for (int i = 0; i < StandingRules.Lift.Length; i++)
             {
                 long price = s.CostOf(f.Faction, i);
                 bool more = i == 0 || i == level || s.LiftOf(f.Faction, i) > s.LiftOf(f.Faction, i - 1); // eine größere, die nicht mehr hebt, braucht keiner
                 _levels[i].Disabled = !more || i > 0 && shut > 0;
+                if (more) top = i;
                 _levels[i].Text = i == 0 || price == 0 || !more ? StandingRules.LevelNames[i] : $"{StandingRules.LevelNames[i]}, {BoardText.Money(price)}";
             }
             bool coal = f.PointsFor(Reason.Coal) < StandingRules.Access && s.Deeds[Reason.Coal] >= 15;
+            string enough = top < StandingRules.Lift.Length - 1 ? " Eine größere hebt es gerade nicht weiter." : ""; // warum die übrigen Knöpfe grau sind
             Say(_note, shut > 0 ? $"Nach dem Skandal glaubt dir hier niemand mehr. In {BoardText.Time(Math.Ceiling(shut / (60.0 * World.TicksPerSecond)) * 60)} kannst du es wieder versuchen."
                 : s.IsPaused(f.Faction) ? "Dafür reicht dein Geld gerade nicht, die Kampagne ruht."
                 : s.LiftOf(f.Faction, StandingRules.Lift.Length - 1) == 0 ? "Hier brauchst du gerade keine."
-                : level == 0 ? "Hebt das Ansehen, solange sie läuft. Danach sinkt es wieder."
-                : $"{(income > 0 && cost * 100 / income is >= 1 and var part ? $"Das sind {part} % deiner Einnahmen." : "Das fällt kaum auf.")}{(coal ? " Mit mehr Kohle wird es teurer." : "")}");
+                : level == 0 ? "Hebt das Ansehen, solange sie läuft. Danach sinkt es wieder." + enough
+                : $"{(income > 0 && cost * 100 / income is >= 1 and var part ? $"Das sind {part} % deiner Einnahmen." : "Das fällt kaum auf.")}{(coal ? " Mit mehr Kohle wird es teurer." : "")}{enough}");
             Tint(_note, s.IsPaused(f.Faction) ? Warning : UiTheme.Muted);
         }
 

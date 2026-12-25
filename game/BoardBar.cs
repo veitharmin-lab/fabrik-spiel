@@ -234,13 +234,16 @@ public partial class BoardBar : BoardPart
             _noted = (on, pick);
             if (on is not { } tool) _note.Write("Abreißen");
             else if (!IsOpen(tool)) _note.Write(NameOf(tool), "", LockedText(Board, tool.Kind));
-            else _note.Write(NameOf(tool), DoesOf(tool), tool.Line switch { LineKind.Power => "Verbindet Werke und Orte. Je länger, desto mehr geht verloren.", LineKind.Pipe => "Bringt das Gas von der Bohrung zum Kraftwerk.", _ => tool.Kind.Spec().Tip });
+            else _note.Write(NameOf(tool), DoesOf(tool), tool.Line switch { LineKind.Power => "Verbindet Werke und Orte. Je länger, desto mehr geht verloren.", LineKind.Pipe => "Bringt das Gas von der Bohrung zum Kraftwerk.", _ => TipOf(Board, tool.Kind) });
         }
         float x = _panel.Position.X + at.GlobalPosition.X / BoardUi.Unit - _panel.GlobalPosition.X / BoardUi.Unit + at.Size.X / 2 - _note.Size.X / 2;
         _note.Position = new Vector2(Mathf.Clamp(x, 12, Math.Max(12, Size.X - _note.Size.X - 12)), _panel.Position.Y - _note.Size.Y - 4).Round();
     }
 
     static string NameOf(Tool t) => t.Line switch { LineKind.Power => "Leitung", LineKind.Pipe => "Gasrohr", _ => t.Kind.Spec().Name };
+
+    /// <summary>Auf dem Planeten gibt es keine Schornsteine mehr, neben denen Algen besser wachsen.</summary>
+    static string TipOf(Board b, StationKind k) => k == StationKind.Algae && b.Spec.Layer == Layer.Planet ? "Im Wasser an der Küste. Wächst langsam heran." : k.Spec().Tip;
 
     string DoesOf(Tool t)
     {
