@@ -141,7 +141,7 @@ public partial class ForecastGraph : Control
         float under = High + (Fine ? 4 : 1);
         Put("jetzt", 0, under, 0);
         foreach (var (at, name) in day.Words) Put(name, at * Size.X, under, 0.5f);
-        if (Fine) for (double v = Step; v < _top * 0.97; v += Step) { if (Y(v) >= 24) Put(BoardText.Mw(v), 6, Y(v) - 23, 0); }
+        if (Fine) for (double v = Step; v < _top * 0.97; v += Step) { if (Y(v) >= 24) Put(BoardText.Mw(v), 6, Y(v) - 23, 0, rim: true); }
         else if (day.Worst >= 0)
         {
             var gap = day.Gaps.Find(g => g.From <= day.Worst && day.Worst < g.To);
@@ -158,13 +158,16 @@ public partial class ForecastGraph : Control
     static float Wide(string s, Font f, int size = 18) => f.GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
 
     /// <param name="side">0 = ab x nach rechts, 0,5 = mittig, 1 = bis x</param>
-    void Put(string text, float x, float y, float side, bool warn = false)
+    /// <param name="rim">Dunkler Rand, weil die Schrift über den Flächen liegt</param>
+    void Put(string text, float x, float y, float side, bool warn = false, bool rim = false)
     {
         if (_used == _words.Count) { var made = BoardMoney.Word(16); _words.Add(made); AddChild(made); MoveChild(_over, -1); }
         var l = _words[_used++];
         l.AddThemeFontOverride("font", warn ? UiTheme.SemiBold : UiTheme.Medium);
         l.AddThemeFontSizeOverride("font_size", warn ? 18 : 16);
         l.AddThemeColorOverride("font_color", warn ? Chart.Warning : UiTheme.Muted);
+        l.AddThemeColorOverride("font_outline_color", Edge);
+        l.AddThemeConstantOverride("outline_size", rim ? 6 : 0);
         l.Text = text; l.Visible = true;
         float wide = Wide(text, warn ? UiTheme.SemiBold : UiTheme.Medium, warn ? 18 : 16);
         l.Position = new Vector2(MathF.Round(Math.Clamp(x - wide * side, 0, Math.Max(0, Size.X - wide))), y);

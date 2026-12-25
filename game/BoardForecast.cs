@@ -27,7 +27,7 @@ public partial class BoardForecast : BoardPart
 
     public override void Refresh(double delta)
     {
-        if (_of != Board) (_open, _try) = (false, false);
+        if (_of != Board) (_open, _try, _cause) = (false, false, "");
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
         bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
         foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && Board.Exam is ExamState.Ready or ExamState.Failed;
@@ -71,7 +71,7 @@ public partial class BoardForecast : BoardPart
         var e = b.Exam switch
         {
             ExamState.Ready => b.MarketReady ? new(name, spec.ExamText, "Prüfung starten") : new(name, Market(), "Prüfung starten", false),
-            ExamState.Coming => new($"{name} in {Span(Until(b.ExamStart, b.Now))}", spec.Layer switch
+            ExamState.Coming => new($"{name}{(spec.Layer == Layer.Planet ? "," : "")} in {Span(Until(b.ExamStart, b.Now))}", spec.Layer switch
             {
                 Layer.Country => "Keine Region darf dunkel werden", Layer.Continent => "Dann fallen Leitungen aus", _ => "Mitten im Sonnensturm",
             }),
@@ -89,7 +89,7 @@ public partial class BoardForecast : BoardPart
     /// <summary>Schaut während der Prüfung hin, warum es dunkel ist. Der Rechenkern merkt sich nur, wo und wie viel gefehlt hat.</summary>
     void Watch()
     {
-        if (Board.Exam == ExamState.Coming || _of != Board) _cause = "";
+        if (Board.Exam == ExamState.Coming) _cause = "";
         if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Reicht der Strom nach der Vorschau und fehlt trotzdem etwas, kommt er nicht durch: Volle Leitungen kennt sie nicht
@@ -310,7 +310,7 @@ public partial class BoardForecast : BoardPart
         float rest = 36 + 58 + 30 + (table ? 32 + 4 * row : 4), high = MathF.Floor(Math.Clamp(room - rest, 120, 300) / 2) * 2;
 
         var e = _exam; var b = Board;
-        bool button = e.Button != "" && b.Exam != ExamState.Passed;
+        bool button = e.Button != "" && e.Ready && b.Exam != ExamState.Passed; // warum er aus ist, sagt nur der Streifen
         float right = inner + 32 - 4;
         _close.Position = new Vector2(right - 44, 0); right -= 60;
         _bigGo.Visible = button;
