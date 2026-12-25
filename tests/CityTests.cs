@@ -90,7 +90,48 @@ static class CityTests
             Run(w, 5);
             Check("Reicht der Strom nicht für beide, kommt die frühere zuerst", a.FullyLit && b.SuppliedKw == 10_000, $"{a.SuppliedKw} und {b.SuppliedKw} kW");
             Check("Nichts geht verloren oder entsteht aus dem Nichts", w.Plants.Sum(p => p.LoadKw) == w.SuppliedKw + w.FactoryKw + w.LossKw, $"Verlust {w.LossKw} kW");
-            Check("Es fehlt Strom, die zweite baut nicht", b.Limit == CityLimit.NoPower && b.ActiveSites == 0 && a.Limit == CityLimit.None);
+            Check("Es fehlt Strom, die zweite baut nicht", b.Limit == CityLimit.NoPower && b.ActiveSites == 0);
+            Check("Und die erste wächst nicht auf Kosten der zweiten", a.Limit == CityLimit.NoSpare && a.ActiveSites == 0);
+        }
+        {
+            // Level und Strom sind dieselbe Größe: Ein Level beginnt bei seinem Strombedarf am Tag, und sie wächst nur in Strom hinein, der übrig ist
+            var w = With(Plan("kleinstadt", 100));
+            var c = w.City; PlantAt(w, c); w.TryPlace(EntityKind.Plant2, c.X + City.Cells, c.Y + 1, Dir.West);
+            Check("Jedes Level beginnt bei seinem Strombedarf", Enumerable.Range(1, 5).Select(c.KwAtLevel).SequenceEqual([0, 25_000, 50_000, 75_000, 100_000]));
+            foreach (int steps in new[] { 1, 24, 25, 49, 50, 99, 100 }) { c.SetSteps(steps); if (c.KwAtLevel(c.Level) > c.DayKw || c.Level < c.MaxLevel && c.KwAtLevel(c.Level + 1) <= c.DayKw) Check($"Level passt zum Bedarf bei {steps} Stufen", false, $"Level {c.Level}"); }
+            c.SetSteps(45); Run(w, 5);
+            Check("Bis zum nächsten Level reicht der Strom", c.Level == 2 && c.ReachKw == 60_000 && c.LacksForLevelKw == 0 && c.ReserveKw == 15_000, $"reicht für {c.ReachKw} kW");
+            int said = c.TicksToLevel() ?? -1, took = 0;
+            while (c.Level == 2 && took < 20 * 3600) { Run(w, 1); took++; }
+            Check("Die angesagte Zeit bis zum nächsten Level stimmt etwa", said > 0 && Math.Abs(said - took) <= took / 8, $"gesagt {said / 20} s, gebraucht {took / 20} s");
+            c.SetSteps(55); Run(w, 5);
+            Check("Fürs übernächste fehlt Strom, und zwar so viel", c.Level == 3 && c.LacksForLevelKw == 15_000 && c.TicksToLevel() == null && c.Limit == CityLimit.None);
+            c.SetSteps(59); Run(w, 20 * 120);
+            Check("Sie wächst, bis der Strom verteilt ist, und bleibt am Tag hell", c.DayKw == 60_000 && (c.FullyLit || c.LoadPercent > 100) && !c.CableShort, $"{c.DayKw} kW, {c.Limit}");
+        }
+        {
+            var w = With(Plan("kleinstadt", 60));
+            var c = w.City; PlantAt(w, c); w.TryPlace(EntityKind.Plant2, c.X + City.Cells, c.Y + 1, Dir.West);
+            c.SetSteps(c.MaxSteps - 3); Run(w, 20 * 400);
+            Check("Genau so viel Strom wie das Ziel reicht bis zum letzten Stockwerk", c.Complete, $"{c.Steps} von {c.MaxSteps}, {c.Limit}");
+        }
+        {
+            var w = With(Plan("wohnstadt", 200));
+            var c = w.City; PlantAt(w, c); w.TryPlace(EntityKind.Plant2, c.X + City.Cells, c.Y + 1, Dir.West);
+            Run(w, Noon, () => c.SetSteps(20));
+            while (c.DayKw < 57_000) c.SetSteps(c.Steps + 1);
+            int most = 0;
+            Run(w, 2 * World.DayTicks, () => most = Math.Max(most, c.DayKw));
+            Check("Eine Wohnstadt wächst nachts nicht über den Strom vom Tag hinaus", most is > 57_000 and <= 60_000, $"{most} kW");
+        }
+        {
+            var w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100));
+            var (a, b) = (w.Cities[0], w.Cities[1]);
+            a.SetSteps(16); b.SetSteps(9);
+            for (int x = a.X + City.Cells; x < b.X; x++) w.TryPlace(EntityKind.Cable, x, a.Y + 3, Dir.East);
+            w.TryPlace(EntityKind.Plant2, a.X + 20, a.Y + 4, Dir.North);
+            Run(w, 20 * 400);
+            Check("Zwei Städte teilen sich, was übrig ist, keine verliert dabei", a.Steps > 16 && b.Steps > 9 && a.Steps + b.Steps is >= 28 and <= 30 && (a.FullyLit && b.FullyLit || a.LoadPercent > 100), $"{a.Steps} und {b.Steps} Stufen, {a.Limit}, {b.Limit}, Verlust {w.LossKw} kW");
         }
         {
             var w = With(Plan("wohnstadt", 100));
