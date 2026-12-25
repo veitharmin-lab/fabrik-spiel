@@ -46,7 +46,10 @@ public partial class RealmView : Node2D, IBoardMap
         public sbyte[]? Steps;          // Einfärbung beim Bauen
         public int Hand = -1;           // Feld unter dem Werk in der Hand
         public float Lift = 1;          // 0 = noch ganz im Nebel, 1 = offen
-        public Task<(Image, Image)>? Painting;
+        public Task<(Image ground, Image info, Image? caps)>? Painting;
+        public Image? Pits;             // geflutete Kohlegruben, ein Bildpunkt je Feld
+        public ImageTexture? PitTexture;
+        public int PitState = -1;
     }
     readonly Sheet[] _sheets;
     readonly ColorRect _back;
@@ -95,6 +98,8 @@ public partial class RealmView : Node2D, IBoardMap
         var cells = new Vector2(spec.Width, spec.Height);
         s.Ground.SetShaderParameter("felder", cells);
         s.Ground.SetShaderParameter("heimat", spec.Layer == Layer.Country ? new Vector2(at.X + 0.5f, at.Y + 0.5f) : cells / 2);
+        s.Pits = Cells();
+        s.Ground.SetShaderParameter("gruben", s.PitTexture = ImageTexture.CreateFromImage(s.Pits));
         s.Clouds = new ShaderMaterial { Shader = Load("realm_wolken") };
         s.Clouds.SetShaderParameter("wolken", s.SkyTexture);
         s.Clouds.SetShaderParameter("verlauf", strip);
@@ -220,7 +225,7 @@ public partial class RealmView : Node2D, IBoardMap
             if (!task.IsCompleted) return;
             s.Painting = null; s.Painted = true;
             if (task.IsFaulted) { GD.PrintErr($"Karte {s.Layer}: {task.Exception}"); continue; }
-            Finish(s, task.Result.Item1, task.Result.Item2);
+            Finish(s, task.Result);
         }
         foreach (var s in _sheets)
         {
@@ -228,20 +233,22 @@ public partial class RealmView : Node2D, IBoardMap
             var (map, l) = (Camera.Map(s.Layer), s.Layer);
             s.Painting = Task.Run(() =>
             {
-                if (l == Layer.Planet) { var g = RealmGlobePaint.Paint(_shape, map, _seed); return (g.Ground, g.Info); }
+                if (l == Layer.Planet) { var g = RealmGlobePaint.Paint(_shape, map, _seed); return (g.Ground, g.Info, g.Caps); }
                 var p = RealmPaint.Paint(_shape, map, _seed, _shrink!);
-                return (p.Ground, p.Info);
+                return (p.Ground, p.Info, (Image?)null);
             });
             return;
         }
     }
 
-    static void Finish(Sheet s, Image ground, Image info)
+    static void Finish(Sheet s, (Image ground, Image info, Image? caps) p)
     {
-        s.Ground.SetShaderParameter("boden", ImageTexture.CreateFromImage(ground));
-        var i = ImageTexture.CreateFromImage(info);
+        s.Ground.SetShaderParameter("boden", ImageTexture.CreateFromImage(p.ground));
+        var i = ImageTexture.CreateFromImage(p.info);
         s.Ground.SetShaderParameter("angaben", i); s.Ground.SetShaderParameter("besitz", i);
-        if (s.Layer == Layer.Planet) s.Ground.SetShaderParameter("bild", true);
+        if (p.caps == null) return;
+        s.Ground.SetShaderParameter("kappen", ImageTexture.CreateFromImage(p.caps));
+        s.Ground.SetShaderParameter("bild", true);
     }
 
     // ---- Jedes Bild ----
@@ -336,7 +343,7 @@ public partial class RealmView : Node2D, IBoardMap
         g.SetShaderParameter("kosinus", (float)Camera.GlobeCos);
         g.SetShaderParameter("umrisse", outline); g.SetShaderParameter("dunst", mist);
         g.SetShaderParameter("frei", lifting ? Reach(s.Lift, 3.3f) : 0f);
-        g.SetShaderParameter("tag", (float)Clock.day / World.DayTicks); g.SetShaderParameter("jahreszeit", Season * 10);
+        g.SetShaderParameter("tag", (float)Clock.day / World.DayTicks); g.SetShaderParameter("jahreszeit", Season);
         g.SetShaderParameter("zug", Drift(Layer.Planet) * Mathf.Tau % Mathf.Tau);
         g.SetShaderParameter("sturm", w.SolarStorm(Clock.tick) / 1000f);
         var lit = new float[8];
@@ -354,5 +361,13 @@ public partial class RealmView : Node2D, IBoardMap
         var data = new byte[map.Count];
         for (int y = 0, i = 0; y < map.Height; y++) for (int x = 0; x < map.Width; x++, i++) data[i] = (byte)(w.Cloud(x, y, Clock.tick) * 255 / 1000);
         s.SkyTexture.Update(Image.CreateFromData(map.Width, map.Height, false, Image.Format.R8, data));
+        if (s.PitTexture == null || _boardOf(s.Layer) is not { } board) return;
+        var coal = board.Map.Fields.Where(f => f.Kind == Deposit.Coal);
+        int state = coal.Sum(f => f.Dug);
+        if (state == s.PitState) return;
+        s.PitState = state;
+        var pits = new byte[map.Count];
+        foreach (var f in coal) for (int i = 0; i < f.Dug; i++) pits[f.Cells[i]] = 255;
+        s.PitTexture.Update(Image.CreateFromData(map.Width, map.Height, false, Image.Format.R8, pits));
     }
 }

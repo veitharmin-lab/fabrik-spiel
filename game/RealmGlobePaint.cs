@@ -16,13 +16,22 @@ public sealed class RealmGlobePaint
     public const int Cell = 56;
     /// <param name="Ground">Farbe, Alpha 0 = Wasser</param>
     /// <param name="Info">Halb so groß. Rot: Abstand zur Küste (über 0,5 ist Land), Blau: Nummer des Kontinents, Alpha: Lichter der Städte bei Nacht</param>
-    public sealed record Picture(Image Ground, Image Info);
+    /// <param name="Caps">Die beiden Pole von oben, Norden links. Im aufgeklappten Bild wären sie zu Strahlen verzerrt</param>
+    public sealed record Picture(Image Ground, Image Info, Image Caps);
+
+    /// <summary>So viele Grad reicht eine Polkappe vom Pol herunter. Steht auch in realm_kugel.gdshader.</summary>
+    const float CapDegrees = 36;
+    const int CapSize = 640;
+    /// <summary>Langsames Rauschen wird nur auf jedem vierten Bildpunkt gerechnet und dazwischen verbunden.</summary>
+    const int Coarse = 4;
 
     readonly PlanetShape _shape;
     readonly BoardMap _map;
     readonly int _w, _h;
     readonly ulong _seed;
     readonly float[] _high, _up, _deep;
+    readonly int _gw, _gh;
+    readonly float[] _gHigh, _gWarpU, _gWarpV, _gSea, _gPatch;
     readonly Lie[] _lie;
     static readonly ParallelOptions Cores = new() { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 1) };
 
@@ -32,7 +41,21 @@ public sealed class RealmGlobePaint
         (_w, _h) = (map.Width * Cell, map.Height * Cell);
         (_high, _up, _deep) = (new float[_w * _h], new float[_w * _h], new float[_w * _h]);
         _lie = RealmPaint.Dry(map);
+        (_gw, _gh) = (_w / Coarse, _h / Coarse + 1);
+        float[] Grid() => new float[_gw * _gh];
+        (_gHigh, _gWarpU, _gWarpV, _gSea, _gPatch) = (Grid(), Grid(), Grid(), Grid(), Grid());
     }
+
+    /// <summary>Wert zwischen den groben Punkten.</summary>
+    float Between(float[] grid, int px, int py)
+    {
+        int x0 = px / Coarse, y0 = py / Coarse, x1 = (x0 + 1) % _gw, y1 = Math.Min(y0 + 1, _gh - 1);
+        float fx = (px % Coarse + 0.5f) / Coarse, fy = (py % Coarse + 0.5f) / Coarse;
+        return Mathf.Lerp(Mathf.Lerp(grid[y0 * _gw + x0], grid[y0 * _gw + x1], fx), Mathf.Lerp(grid[y1 * _gw + x0], grid[y1 * _gw + x1], fx), fy);
+    }
+
+    /// <summary>Zu den Polen hin liegen die Bildpunkte einer Zeile immer dichter, dort reicht jeder zweite, vierte oder achte.</summary>
+    int Stride(int y) { float s = Side(y); return s > 0.55f ? 1 : s > 0.28f ? 2 : s > 0.14f ? 4 : 8; }
 
     public static Picture Paint(PlanetShape shape, BoardMap map, int seed)
     {
@@ -67,11 +90,11 @@ public sealed class RealmGlobePaint
         return Mathf.Lerp(Mathf.Lerp(A(0, 0), A(1, 0), fx), Mathf.Lerp(A(0, 1), A(1, 1), fx), fy);
     }
 
-    (float u, float v) Warp(float u, float v, Vector3 q)
+    (float u, float v) Warp(float u, float v, int px, int py)
     {
         float dx = u - MathF.Floor(u) - 0.5f, dy = v - MathF.Floor(v) - 0.5f, k = 0.35f + 2.0f * Smooth(0.05f, 0.45f, MathF.Sqrt(dx * dx + dy * dy));
         float flat = Math.Max(0.25f, MathF.Cos((v / _map.Height - 0.5f) * MathF.PI));
-        return (u + (Fbm(q * 1.6f, 11, 3) - 0.5f) * k / flat, v + (Fbm(q * 1.6f, 12, 3) - 0.5f) * k);
+        return (u + (Between(_gWarpU, px, py) - 0.5f) * k / flat, v + (Between(_gWarpV, px, py) - 0.5f) * k);
     }
 
     void Shape()
@@ -84,16 +107,29 @@ public sealed class RealmGlobePaint
             float h = (float)HighAt(Spot(_map.X(c) + 0.5f, _map.Y(c) + 0.5f), fine), side = _map.IsWater(c) ? -1 : 1;
             bend[c] = h * side >= least ? 0 : side * least * 1.6f - h;
         });
+        Parallel.For(0, _gh, Cores, gy =>
+        {
+            int step = Stride(Math.Min(gy * Coarse, _h - 1));
+            for (int gx = 0; gx < _gw; gx++)
+            {
+                int i = gy * _gw + gx;
+                if (gx % step != 0) { int o = i - gx % step; (_gHigh[i], _gWarpU[i], _gWarpV[i], _gSea[i], _gPatch[i]) = (_gHigh[o], _gWarpU[o], _gWarpV[o], _gSea[o], _gPatch[o]); continue; }
+                var q = Spot((float)gx * Coarse / Cell, (float)gy * Coarse / Cell);
+                _gHigh[i] = (float)HighAt(q, fine);
+                (_gWarpU[i], _gWarpV[i]) = (Fbm(q * 1.6f, 11, 3), Fbm(q * 1.6f, 12, 3));
+                (_gSea[i], _gPatch[i]) = (Fbm(q * 2.2f, 81, 3), Fbm(q * 0.9f, 52, 3));
+            }
+        });
         Parallel.For(0, _h, Cores, py =>
         {
             float v = (py + 0.5f) / Cell;
-            int cy = (int)v;
+            int cy = (int)v, stride = Stride(py);
             for (int px = 0; px < _w; px++)
             {
+                if (px % stride != 0) { int j = py * _w + px; _high[j] = _high[j - px % stride]; _up[j] = _up[j - px % stride]; continue; }
                 float u = (px + 0.5f) / Cell;
                 int cx = (int)u, i = py * _w + px;
-                var q = Spot(u, v);
-                float h = (float)HighAt(q, fine), pull = 0, all = 0, dx = u - cx - 0.5f, dy = v - cy - 0.5f;
+                float h = Between(_gHigh, px, py), pull = 0, all = 0, dx = u - cx - 0.5f, dy = v - cy - 0.5f;
                 for (int j = -1; j <= 1; j++)
                     for (int k = -1; k <= 1; k++)
                     {
@@ -102,9 +138,11 @@ public sealed class RealmGlobePaint
                     }
                 _high[i] = h += pull / Math.Max(1, all);
                 if (h <= 0) continue;
-                var (wu, wv) = Warp(u, v, q);
+                var (wu, wv) = Warp(u, v, px, py);
                 float peak = Share(g => g == Lie.Mountain, wu, wv), hill = Share(g => g is Lie.Hills or Lie.Mountain, wu, wv), up = 0;
-                if (hill > 0.05f) up += Smooth(0.15f, 0.8f, hill) * 9 * Fbm(q * 5.5f, 21, 3);
+                if (hill <= 0.05f) continue;
+                var q = Spot(u, v);
+                up += Smooth(0.15f, 0.8f, hill) * 9 * Fbm(q * 5.5f, 21, 3);
                 if (peak > 0.05f) { float r = Ridge(q * 2.6f, 31); up += Smooth(0.10f, 0.85f, peak) * (4 + 26 * r * r); }
                 _up[i] = up * Smooth(0, 0.03f, h);
             }
@@ -148,14 +186,20 @@ public sealed class RealmGlobePaint
         var info = new byte[iw * ih * 4];
         Parallel.For(0, _h, Cores, y =>
         {
+            int stride = Stride(y);
             for (int x = 0; x < _w; x++)
             {
                 int i = y * _w + x, o = i * 4;
+                if (x % stride != 0) rgba.AsSpan((i - x % stride) * 4, 4).CopyTo(rgba.AsSpan(o, 4));
+                if (x % stride != 0 && ((x & 1) != 0 || (y & 1) != 0)) continue;
                 float u = (x + 0.5f) / Cell, v = (y + 0.5f) / Cell;
                 var q = Spot(u, v);
                 bool land = _high[i] > 0;
-                var c = (land ? Land(x, y, i, u, v, q) : Sea(i, u, v, q)) * Grade;
-                rgba[o] = Byte(c.X); rgba[o + 1] = Byte(c.Y); rgba[o + 2] = Byte(c.Z); rgba[o + 3] = land ? (byte)255 : (byte)0;
+                if (x % stride == 0)
+                {
+                    var c = (land ? Land(x, y, i, u, v, q) : Sea(x, y, i, v, q)) * Grade;
+                    rgba[o] = Byte(c.X); rgba[o + 1] = Byte(c.Y); rgba[o + 2] = Byte(c.Z); rgba[o + 3] = land ? (byte)255 : (byte)0;
+                }
                 if ((x & 1) != 0 || (y & 1) != 0) continue;
                 int n = (y / 2 * iw + x / 2) * 4;
                 info[n] = (byte)Math.Clamp(128 + _deep[i] * 3.1f, 0, 255);
@@ -163,15 +207,39 @@ public sealed class RealmGlobePaint
                 float near = 0;
                 if (land) (owner, near) = Town(u, v);
                 info[n + 2] = owner;
-                // Lichter: dicht um den Hauptort, an Küsten entlang, sonst verstreut
-                float crowd = Fbm(q * 7, 95, 3) * 0.9f + near * 0.42f + Smooth(14, 2, _deep[i]) * 0.10f - (_up[i] > 9 ? 0.2f : 0);
-                float light = !land ? 0 : Math.Max(0, crowd - 0.62f) * 3.2f * (Hash(x / 2, y / 2, 0, 96) > 0.45f ? 1 : 0.25f);
+                // Lichter: dicht um den Hauptort, ein paar an den Küsten, sonst einzelne Orte
+                float light = 0;
+                if (land)
+                {
+                    float crowd = Fbm(q * 7, 95, 3) * 0.9f + near * 0.40f + Smooth(14, 2, _deep[i]) * 0.06f - (_up[i] > 9 ? 0.2f : 0), spot = Hash(x / 2, y / 2, 0, 96);
+                    light = Math.Max(0, crowd - 0.68f) * 2.6f * (spot > 0.80f ? 1 : spot > 0.52f ? 0.30f : 0);
+                }
                 info[n + 3] = (byte)Math.Clamp(light * 255, 0, 255);
             }
         });
         var ground = Image.CreateFromData(_w, _h, false, Image.Format.Rgba8, rgba);
         ground.GenerateMipmaps();
-        return new(ground, Image.CreateFromData(iw, ih, false, Image.Format.Rgba8, info));
+        return new(ground, Image.CreateFromData(iw, ih, false, Image.Format.Rgba8, info), Caps(rgba));
+    }
+
+    /// <summary>Beide Pole senkrecht von oben, Mitte ist der Pol, die Länge des Kartenrands zeigt nach oben.</summary>
+    Image Caps(byte[] from)
+    {
+        var to = new byte[CapSize * 2 * CapSize * 4];
+        Parallel.For(0, CapSize, Cores, y =>
+        {
+            for (int x = 0; x < CapSize * 2; x++)
+            {
+                bool south = x >= CapSize;
+                float dx = (x % CapSize + 0.5f) / CapSize * 2 - 1, dy = (y + 0.5f) / CapSize * 2 - 1;
+                float down = MathF.Min(MathF.Sqrt(dx * dx + dy * dy) * CapDegrees, 89), around = MathF.Atan2(dx, dy) / MathF.Tau + 0.5f;
+                int px = Math.Clamp((int)(around * _w), 0, _w - 1), py = Math.Clamp((int)(down / 180 * _h), 0, _h - 1);
+                from.AsSpan(((south ? _h - 1 - py : py) * _w + px) * 4, 4).CopyTo(to.AsSpan((y * CapSize * 2 + x) * 4, 4));
+            }
+        });
+        var img = Image.CreateFromData(CapSize * 2, CapSize, false, Image.Format.Rgba8, to);
+        img.GenerateMipmaps();
+        return img;
     }
 
     /// <summary>Kontinent an dieser Stelle und wie nah sein Hauptort ist, 1 = mittendrin.</summary>
@@ -192,8 +260,8 @@ public sealed class RealmGlobePaint
 
     Vector3 Land(int x, int y, int i, float u, float v, Vector3 q)
     {
-        var (wu, wv) = Warp(u, v, q);
-        float grain = Noise(q * 26, 51), m = Fbm(q * 4.2f, 53, 3), patch = Fbm(q * 0.9f, 52, 3), jag = (grain - 0.5f) * 0.18f + (m - 0.5f) * 0.20f;
+        var (wu, wv) = Warp(u, v, x, y);
+        float grain = Noise(q * 26, 51), m = Fbm(q * 4.2f, 53, 3), patch = Between(_gPatch, x, y), jag = (grain - 0.5f) * 0.18f + (m - 0.5f) * 0.20f;
         float hill = Share(l => l is Lie.Hills or Lie.Mountain, wu, wv), sand = Share(l => l == Lie.Desert, wu, wv), wood = Share(l => l == Lie.Forest, wu, wv), ice = Share(l => l == Lie.Ice, wu, wv), peak = Share(l => l == Lie.Mountain, wu, wv);
         var g = Meadow.Lerp(Dryish, Smooth(0.42f, 0.66f, patch) * 0.75f) * (m > 0.55f ? 1.04f : 0.965f);
         if (hill + jag > 0.42f) g = g.Lerp(Upland, 0.75f) * (0.96f + 0.08f * m);
@@ -218,20 +286,21 @@ public sealed class RealmGlobePaint
             g = !red && up > line + (m - 0.5f) * 10 && level > 0.35f ? Snow * (0.60f + 0.48f * level) : (red ? RedWall : Wall).Lerp((red ? RedStone : Stone) * 1.12f, Math.Clamp(level * 1.15f, 0, 1));
         }
         else if (up > 1.5f) g *= Math.Clamp(0.42f + level * 0.82f, 0.64f, 1.15f);
-        if (_deep[i] < 1.4f) g = Shore * 0.80f;
-        else if (_deep[i] < 3 + grain * 1.5f && up < 5 && ice < 0.4f) g = g.Lerp(Shore, 0.7f);
+        if (ice + jag > 0.36f) { if (_deep[i] < 1.4f) g = Snow * 0.80f; }
+        else if (_deep[i] < 1.4f) g = Shore * 0.80f;
+        else if (_deep[i] < 3 + grain * 1.5f && up < 5) g = g.Lerp(Shore, 0.7f);
         return g * (0.975f + 0.05f * grain);
     }
 
-    Vector3 Sea(int i, float u, float v, Vector3 q)
+    Vector3 Sea(int x, int y, int i, float v, Vector3 q)
     {
-        float off = -_deep[i], m = Fbm(q * 2.2f, 81, 3), grain = Noise(q * 26, 82), deep = off / 26 + (m - 0.5f) * 1.1f + (grain - 0.5f) * 0.12f;
+        float off = -_deep[i], m = Between(_gSea, x, y), grain = Noise(q * 26, 82), deep = off / 26 + (m - 0.5f) * 1.1f + (grain - 0.5f) * 0.12f;
         var c = Water * (deep < 0.20f ? 1.30f : deep < 0.50f ? 1.15f : deep < 0.95f ? 1.02f : 0.93f);
         float lat = Math.Abs((float)_map.LatOf(v - 0.5));
         if (lat + (m - 0.5f) * 16 > 68) // Packeis
         {
             float floe = Fbm(q * 9, 83, 3), thick = Smooth(66, 80, lat);
-            if (floe > 0.66f - 0.34f * thick) c = Snow * (floe > 0.72f - 0.34f * thick ? 0.98f : 0.86f);
+            if (floe > 0.66f - 0.34f * thick) return Snow * (floe > 0.72f - 0.34f * thick ? 0.98f : 0.86f);
         }
         return off < 1.1f ? Water * 1.60f : c;
     }

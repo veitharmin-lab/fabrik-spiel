@@ -97,7 +97,7 @@ public partial class RealmThings : Node2D
         _items.Clear();
         double time = Time.GetTicksMsec() / 1000.0;
         foreach (var l in b.Lines) if (l.Kind == LineKind.Pipe) Pipe(l);
-        foreach (var f in Map.Fields) if (f.Kind == Deposit.Coal && f.Left < f.Max) Pits(b, f);
+        foreach (var f in Map.Fields) if (f.Kind == Deposit.Coal && f.Left < f.Max) Pit(b, f);
         foreach (var p in b.Places) Town(p, time);
         foreach (var s in b.Stations) Works(b, s, time);
         foreach (var l in b.Lines) if (l.Kind == LineKind.Power) Wire(b, l);
@@ -109,20 +109,16 @@ public partial class RealmThings : Node2D
 
     float FootOf(Vector2 at, float below) => at.Y + below;
 
-    void Pits(Board b, Field f)
+    /// <summary>Die Grube, in der gerade gebaggert wird. Was schon leer ist, läuft voll und wird im Boden als See gemalt (realm_karte.gdshader).</summary>
+    void Pit(Board b, Field f)
     {
-        for (int i = 0; i < Math.Min(f.Cells.Length, f.Dug + 1); i++)
-        {
-            int c = f.Cells[i];
-            if (b.StationAt(c) != null) continue;
-            double part = 1 - (f.Left * (double)f.Cells.Length / f.Max - (f.Cells.Length - 1 - i)); // so weit ist dieses Feld ausgebaggert
-            if (part < 0.12) continue; // hier wird noch kaum gegraben
-            var look = RealmArt.Pit[i < f.Dug ? 2 : part < 0.55 ? 0 : 1];
-            if (!Place(Map.X(c) + 0.5, Map.Y(c) + 0.5, out var at, out var size)) continue;
-            var (color, _) = Light(Map.X(c), Map.Y(c));
-            if (look.Shadow is { } s) Pic(s, at, size, OneCell, Colors.White);
-            Pic(look.Body[0], at, size, OneCell, color);
-        }
+        if (f.Dug >= f.Cells.Length) return;
+        int c = f.Cells[f.Dug];
+        double part = f.Cells.Length - f.Dug - f.Left * (double)f.Cells.Length / f.Max; // so weit ist dieses Feld ausgebaggert
+        if (part < 0.12 || b.StationAt(c) != null || !Place(Map.X(c) + 0.5, Map.Y(c) + 0.5, out var at, out var size)) return;
+        var look = RealmArt.Pit[part < 0.6 ? 0 : 1];
+        if (look.Shadow is { } s) Pic(s, at, size, OneCell, Colors.White);
+        Pic(look.Body[0], at, size, OneCell, Light(Map.X(c) + 0.5, Map.Y(c) + 0.5).color);
     }
 
     void Town(Place p, double time)

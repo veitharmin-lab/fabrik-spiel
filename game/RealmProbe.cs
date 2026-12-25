@@ -33,6 +33,7 @@ public partial class RealmProbe : Node
         if (!_args.TryGetValue("stand", out var save)) return;
         var s = save.Split(',');
         _world = SaveGame.Read(System.IO.File.ReadAllText(s[0]));
+        for (int i = 0; i < 2 * World.TicksPerSecond; i++) _world.Step(); // damit wieder Strom fließt
         var clock = Stopwatch.StartNew();
         var home = HomeOf(s[1]);
         BoardMap MapOf(Layer l) => _world.Realm[l]?.Map ?? Board.New(_world.Seed, l, home, 8000 * Layers.Of(l).Scale).Map;
@@ -133,6 +134,7 @@ public partial class RealmProbe : Node
         var globe = RealmGlobePaint.Paint(shape, world, seed);
         GD.Print($"Kugel: {clock.ElapsedMilliseconds} ms");
         var flat = globe.Ground; flat.Convert(Image.Format.Rgb8); flat.SavePng($"{a[2]}/Planet-{a[1]}-{seed}.png");
+        globe.Caps.SavePng($"{a[2]}/Pole-{a[1]}-{seed}.png");
         if (a.Length > 3) globe.Info.SavePng($"{a[2]}/Planet-{a[1]}-{seed}-info.png");
     }
 }

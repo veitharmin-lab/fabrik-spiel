@@ -72,7 +72,8 @@ public static class RealmSky
     public static (Color color, float glow) OnGlobe(float localTime, float latitude, float season)
     {
         float off = Mathf.PosMod(localTime - 0.36f + 0.5f, 1) - 0.5f, half = Math.Clamp(0.3f + latitude * season / 12000, 0, 0.62f);
-        float x = half < 0.004f ? 9 : Math.Abs(off) / half, w = Math.Clamp((x - 0.8f) / 0.35f, 0, 1);
+        float late = 0.5f - Math.Abs(off), smooth = 0.5f - (MathF.Sqrt(late * late + 0.0036f) - 0.06f * (1 - late * 2)); // um Mitternacht rund statt spitz
+        float x = half < 0.004f ? 9 : smooth / half, w = Math.Clamp((x - 0.8f) / 0.35f, 0, 1);
         if (x < 0.8f) return (Colors.White, 0);
         var (c, _) = At(off < 0 ? 1.10f - w * 0.15f : 0.58f + w * 0.19f);
         float night = Mathf.SmoothStep(0, 1, Math.Clamp((x - 0.92f) / 0.3f, 0, 1));
