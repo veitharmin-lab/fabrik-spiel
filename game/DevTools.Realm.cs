@@ -175,7 +175,7 @@ public partial class DevTools
         await Wheel(-60, middle); await Speed();
         Check($"Ein verschobenes Land ({pulled:0}) rückt beim Hinausschauen in die Mitte", pulled > 100 && Land().DistanceTo(Maps.Camera.Middle) < 1);
         await Interrupt(middle, layers);
-        if (layers > 1) { OpenLayers(layers); await RealmReady(); Maps.SkipLift(); }
+        if (layers > 1) { OpenLayers(layers); await RealmReady(); await Frames(3); Desk.Part<BoardOpening>().Skip(); Maps.SkipLift(); } // sonst führe die Vorstellung der neuen Ebene dazwischen
 
         foreach (var spec in Layers.All.Take(layers))
         {
