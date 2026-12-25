@@ -358,11 +358,12 @@ public partial class BoardForecast : BoardPart
         if (e.Dark >= 0) { right -= _bigDark.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
         _head.Text = _try ? "So sähe es aus" : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : "Nächster Tag";
         bool outage = b.Broken != null, short_ = _day.Worst >= 0 || _day.Stuck > 0;
-        _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : _day.Sentence;
         _says.AddThemeColorOverride("font_color", short_ && !outage ? Chart.Warning : UiTheme.Text);
         _says.Position = new Vector2(_head.Position.X + WideOf(_head.Text, 24, true) + 24, 11);
+        float left = Math.Max(0, right - _says.Position.X);
+        _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : WideOf(_day.Sentence, 20, true) <= left ? _day.Sentence : _day.Brief;
         _says.ClipText = true; _says.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        _says.Size = new Vector2(Math.Max(0, right - _says.Position.X), 0);
+        _says.Size = new Vector2(left, 0);
 
         _wideGraph.Show(_day, inner, high);
         _table.Visible = table;

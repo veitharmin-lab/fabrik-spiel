@@ -20,9 +20,7 @@ public partial class DevTools
         var asked = what.Split(','); string? to = asked[0] == "" ? null : asked[0];
         var chosen = asked.Length < 2 ? Formats : Formats.Where((_, i) => asked[1].Contains($"{i}")).ToArray();
         RenderingServer.RenderLoopEnabled = false; // gemalt wird nur für Bilder, sonst dauert es auf einem Rechner ohne Grafikkarte ewig
-        await UnlockAll(); await Frames(5);
         async Task Picture(string name) { if (to == null) return; RenderingServer.RenderLoopEnabled = true; await Snap($"{to}/{name}.png"); RenderingServer.RenderLoopEnabled = false; }
-        if (asked.Length < 2 || asked[1].Contains('-')) { await WindowManners(125, Picture); await WindowManners(100, Picture); }
         var hud = Main.Hud;
         int flaws = 0;
         async Task Look(string name, bool picture = false)
@@ -33,6 +31,20 @@ public partial class DevTools
             flaws += found.Count;
             if (picture || found.Count > 0) await Picture(name.Replace(' ', '-').Replace(',', '-').ToLowerInvariant());
         }
+        // Solange noch etwas zu erforschen ist, zeigen die Karten im Katalog, was fehlt
+        await UnlockAll(async round =>
+        {
+            await Press(Key.B);
+            for (int g = 0; g < Catalog.Blueprints; g++)
+            {
+                await Frames(2); await Click(Mid(FindExact(Catalog.Groups[g]))); Move(Vector2.One * 4); await Look($"gesperrt {round} katalog {g}", true);
+                foreach (var s in Scrolls()) { s.ScrollVertical = 99_999; await Look($"gesperrt {round} katalog {g} unten", true); }
+            }
+            await Press(Key.Escape);
+        });
+        Check("Auch halb gesperrt ist im Katalog nichts abgeschnitten", flaws == 0);
+        await Frames(5);
+        if (asked.Length < 2 || asked[1].Contains('-')) { await WindowManners(125, Picture); await WindowManners(100, Picture); }
         var kinds = await OneOfEach();
         foreach (var (w, h, ui) in chosen)
         {
@@ -208,14 +220,20 @@ public partial class DevTools
     IEnumerable<ScrollContainer> Scrolls() => GetTree().Root.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Where(s => s.IsVisibleInTree() && s.GetVScrollBar() is { Visible: true } bar && bar.MaxValue > bar.Page + 1).ToList();
 
     /// <summary>Alles, was es im Spiel gibt, zugleich frei: jedes Gebäude, jede Stufe außer der letzten je Richtung, alle drei Ebenen.</summary>
-    async Task UnlockAll()
+    /// <param name="look">wird vor jeder Runde Forschung gerufen</param>
+    async Task UnlockAll(Func<int, Task> look)
     {
         Sim.Money = 1_840_000_000; Sim.SecondStageSeen = Sim.BlueprintsFree = true; Sim.CoalMined = Math.Max(Sim.CoalMined, MillRules.CoalToUnlock);
         if (Sim.Plants.Count == 0) { BuildRegionGame(6); Sim.Money = 1_840_000_000; }
         // Öl in die Nähe, für Pumpe und Einpresssonde
         var (oilX, oilY) = (from y in Enumerable.Range(Sim.StartY - 50, 100) from x in Enumerable.Range(Sim.StartX - 50, 100) where Enumerable.Range(0, 4).All(i => Sim.Fits(EntityKind.Plant2, x + i % 2 * 4, y + i / 2 * 4)) select (x, y)).First();
         Sim.PutOre(ItemType.Oil, oilX, oilY, 8);
-        foreach (var t in ResearchTree.All) if (t.Ready && !Sim.Knows(t.Tech)) Sim.Learn(t.Tech);
+        for (int round = 0; ResearchTree.All.Where(t => t.Ready && !Sim.Knows(t.Tech)).ToList() is { Count: > 0 } left; round++)
+        {
+            await Frames(3); await look(round);
+            var next = left.Where(t => Sim.StateOf(t.Tech) == TechState.Open).ToList();
+            foreach (var t in next.Count > 0 ? next : left) Sim.Learn(t.Tech);
+        }
         foreach (var k in Enum.GetValues<EntityKind>()) if (World.NeedsPiece(k)) Sim.GivePieces(k, 40);
         for (int i = 0; i < PartRules.TurbinesToUnlock; i++) Sim.CountBuilt(EntityKind.Turbine);
         Sim.Used[(int)ItemType.Oil] = Math.Max(Sim.OilBurned, OilRules.BurnedToUnlock);
