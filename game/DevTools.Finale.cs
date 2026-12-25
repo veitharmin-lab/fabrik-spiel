@@ -58,9 +58,17 @@ public partial class DevTools
         await Wait(1.2f); await Picture("6-geschafft");
 
         // Ins Land
-        await ClickOn("Weiter ins Land"); await Frames(3);
+        await RealmReady(); await ClickOn("Weiter ins Land"); await Frames(3);
+        Check("Der Klick öffnet das Land", Sim.Realm[Layer.Country] != null);
+        await OnMap(); await Wait(0.5f);
+        Check("Die Kamera fliegt hinaus, bis man es vor sich hat", Main.OnMap && Desk.Visible && Desk.Layer == Layer.Country);
+        await Picture("7-land");
         var window = GetTree().Root.FindChildren("*", "", true, false).OfType<RegionsWindow>().First();
-        Check("Der Klick öffnet Land und Regionen", Sim.Realm[Layer.Country] != null && window.Visible && Shows("hier bist du gerade"));
+        await PanelOf(2, "Selbst bauen");
+        Check("Am Ort steht „Selbst bauen“, das öffnet sein Fenster", window.Visible && window.Picked == 2);
+        await Press(Key.Escape);
+        Main.Hud.OpenRegions(); await Frames(3);
+        Check("Ohne Ort zeigt es die eigene Region", window.Visible && Shows("hier bist du gerade"));
         async Task Settled() { for (double t = 0; t < 40 && !window.Settled; t += 0.1) await Wait(0.1f); await Frames(20); }
         await Settled();
         Check("Die eigene Region ist zu sehen", window.Settled && !window.Go.Visible);
@@ -74,7 +82,8 @@ public partial class DevTools
             if (i > 2) continue;
             await Settled(); Check("  und ihr Bild", window.Settled); await Picture($"8-region-{i}");
         }
-        await Press(Key.Escape); Check("Esc schließt das Fenster", !window.Visible);
+        await Press(Key.Escape); Check("Esc schließt das Fenster, man bleibt auf der Karte", !window.Visible && Main.OnMap);
+        await Home();
         await Frames(2); await ClickOn("Andere Regionen ansehen"); await Frames(3);
         Check("Eine Zeile oben links öffnet es wieder", window.Visible);
         Main.Hud.TravelFailed(1); await Frames(3);
@@ -115,17 +124,31 @@ public partial class DevTools
         window = GetTree().Root.FindChildren("*", "", true, false).OfType<RegionsWindow>().First();
         await Frames(3); await ClickOn("Die andere Region"); await Frames(3);
         Check("Klick auf die Zeile öffnet die Regionen", window.Visible && window.Picked == goal);
-        await Click(window.PointOf(0)); await Settled();
+        await Press(Key.Escape);
+        // Die große Karte zeigt nach der Reise dieselbe Welt, jetzt mit zwei eigenen Fabriken
+        await RealmReady(); Main.FlyTo(Layer.Country); await OnMap();
+        var board = Sim.Realm[Layer.Country]!;
+        Check("Die große Karte ist auch nach der Reise da", Main.OnMap && Desk.Sim == Sim && Desk.Board == board && board.Places[goal].Own && board.Places[0].Own);
+        await Wait(1); await Picture("12-land-zwei");
+        await PanelOf(0, "Hinfahren"); await Settled();
         Check("Die Heimat ruht und ist zu sehen", window.Picked == 0 && Shows("Sie ruht und bringt nichts") && window.Go is { Visible: true, Disabled: false });
-        await Picture("12-heimat-ruht");
+        await Picture("13-heimat-ruht");
         old = Sim;
         await Click(window.Go.GetGlobalTransformWithCanvas() * (window.Go.Size / 2)); await Frames(2); await Arrived();
-        Check("Zurück zu Hause steht alles noch", Sim != old && Sim.Regions.Active == 0 && Sim.Plants.Count == plants && Sim.Station != null && Sim.LineComplete && Sim.FinaleDone);
-        await Wait(1.2f); await Picture("13-daheim");
+        Check("Zurück zu Hause steht alles noch", Sim != old && Sim.Regions.Active == 0 && Sim.Plants.Count == plants && Sim.Station != null && Sim.LineComplete && Sim.FinaleDone && !Main.OnMap);
+        await Wait(1.2f); await Picture("14-daheim");
         Check("Kein zweites „ist versorgt“", !Shows($"{home} ist versorgt"));
         var read = SaveGame.Read(SaveGame.Write(Sim));
         Check("Der Spielstand hält beide Regionen", read.Checksum() == Sim.Checksum() && read.Regions.IsIdle(goal));
 
+        async Task OnMap() { for (double t = 0; t < 40 && !(Main.OnMap && Desk.Layer == Layer.Country); t += 0.1) await Wait(0.1f); Desk.Part<BoardOpening>().Skip(); await Speed(); await Wait(1); }
+        async Task Home() { Main.FlyHome(); await Speed(); for (double t = 0; t < 20 && Main.InRealm; t += 0.1) await Wait(0.1f); await Wait(1); }
+        async Task PanelOf(int place, string button)
+        {
+            await Click(Maps.PointOf(Sim.Realm[Layer.Country]!.Places[place].Cell)); await Frames(5);
+            await Picture($"tafel-{place}");
+            await Click(TryPrice(button).GetGlobalRect().GetCenter()); await Frames(4);
+        }
         async Task Arrived() { for (double t = 0; t < 40 && Main.Traveling; t += 0.1) await Wait(0.1f); await Frames(5); }
         static bool IsNear(Plant p, City c) => new Rect2I(c.X, c.Y, c.Layout.Width, c.Layout.Height).Grow(6).HasPoint(new Vector2I(p.X, p.Y));
     }
