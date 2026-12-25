@@ -15,6 +15,8 @@ static class WholeGameTests
     {
         Checker Check = (name, ok, info) => check(name, ok, info);
         if (only is null or "spiel") Soak(Check, rounds, stands);
+        if (only is null or "kaputt") Damaged(Check, rounds);
+        if (only is null or "dateien") { Files(Check); Languages(Check); }
     }
 
     // ---- Eine echte Region bauen ----
@@ -482,5 +484,193 @@ static class WholeGameTests
                 g.Travel(old.Count > 0 && r.Next(5) > 1 ? old[r.Next(old.Count)] : goals[r.Next(goals.Count)]);
             }
         }
+    }
+
+    // ---- Beschädigte und alte Spielstände ----
+
+    /// <summary>Kleine Karte, auf der alles einmal steht: Kohle, Werke, Wind, Sonne, Labor, Mühle, Bahnhof, Umspannwerk, Aufträge, ein Vertrag, das Land und eine ruhende Region.</summary>
+    static World Small()
+    {
+        var w = Ready(width: 200); w.FinaleDone = true; w.Regions.Finish(); LearnAll(w); w.HireForTest(3);
+        w.Do(CommandType.RealmOpen, 0); w.Money = 1_000_000_000;
+        int place = w.Realm.MapOf(Layer.Country).Places.Select((_, i) => i).First(w.Regions.CanFound);
+        Supply(w, place); w = RegionTests.Travel(w, place);
+        w.GivePieces(EntityKind.Turbine, 2);
+        foreach (var k in new[] { EntityKind.Pole, EntityKind.Belt, EntityKind.Miner, EntityKind.Plant, EntityKind.Freight, EntityKind.Turbine })
+            for (int i = 0, n = 0; i < 99 && n < 2; i++) if (w.TryPlace(k, w.StartX + 6 * (i % 9) - 25, w.StartY + 6 * (i / 9) - 25, Dir.East)) n++;
+        Go(w, 600); w = Under(RegionTests.Travel(w, 0), "land-mitte");
+        foreach (var at in Works(w, 112, 8)) if (!Hook(w, at)) throw new Exception("Der Werkhof kommt nicht ans Netz");
+        var p = w.Plants[0]; Put<Pole>(w, EntityKind.Pole, p.X - 1, p.Y + 3); Put<Lab>(w, EntityKind.Lab, p.X - 5, p.Y + 1); Put<Mill>(w, EntityKind.Mill, p.X - 5, p.Y + 6);
+        Set<Turbine>(w, EntityKind.Turbine2, 100, 40); Set<Battery>(w, EntityKind.Battery, 96, 40).Stored = 5_000; Hook(w, (98, 41), (99, 41), (99, 40));
+        w.Do(CommandType.SaveBlueprint, 30 * w.Width + 9, 40 * w.Width + 13);
+        Go(w, 1_000, () => { foreach (var q in w.Plants.Take(3)) q.Coal = q.Spec.Capacity; for (int i = 0; i < 2; i++) w.Do(CommandType.SignContract, i); });
+        w.Player.X = 20; w.Player.Y = 50; w.Do(CommandType.Plan, 26, 54, EntityKind.Plant2); w.Do(CommandType.Plan, 16, 46, EntityKind.Furnace); w.Do(CommandType.Remove, 11, 27);
+        Go(w, 30);
+        return w;
+    }
+
+    static readonly string[] Bad = ["null", "-1", "7", "2000000000", "-9000000000000000", "9000000000000000000", "\"x\"", "[]", "kurz", "lang", "weg"];
+
+    /// <summary>Alle Stellen eines Spielstands, gleichartige zusammengefasst. Von Karten nur der Text als Ganzes.</summary>
+    static SortedDictionary<string, List<string[]>> Fields(JsonNode all)
+    {
+        var found = new SortedDictionary<string, List<string[]>>(StringComparer.Ordinal);
+        void Walk(JsonNode? node, string[] at, string kind)
+        {
+            if (at.Length > 0) { if (!found.TryGetValue(kind, out var list)) found[kind] = list = new(); list.Add(at); }
+            if (node is JsonObject o) foreach (var (key, value) in o) Walk(value, [.. at, key], $"{kind}.{key}");
+            else if (node is JsonArray a) for (int i = 0; i < a.Count; i++) Walk(a[i], [.. at, i.ToString()], a.Count < 12 && a.All(x => x is JsonValue) ? $"{kind}[{i}]" : kind + "[]"); // kurze Zahlenlisten haben je Platz eine eigene Bedeutung
+        }
+        Walk(all, [], "");
+        return found;
+    }
+
+    /// <summary>Ein Spielstand, in dem genau diese Stelle kaputt ist. Null, wenn das hier keinen Sinn ergibt.</summary>
+    static string? Harm(string json, string[] path, string what, Func<JsonNode, JsonNode>? inner = null, Action<JsonNode, JsonNode>? put = null)
+    {
+        var all = JsonNode.Parse(json)!; var root = inner == null ? all : inner(all); var at = root;
+        foreach (string p in path[..^1]) at = at is JsonArray l ? l[int.Parse(p)]! : at[p]!;
+        string last = path[^1]; var old = at is JsonArray x ? x[int.Parse(last)] : at[last];
+        void Put(JsonNode? value) { if (at is JsonArray l) l[int.Parse(last)] = value; else at[last] = value; }
+        switch (what)
+        {
+            case "kurz": if (old is JsonArray { Count: > 0 } list) list.RemoveAt(list.Count - 1); else if (old is JsonValue t && t.TryGetValue(out string? text) && text.Length > 1) Put(text[..(text.Length / 2)]); else return null; break;
+            case "lang": if (old is JsonArray { Count: > 0 } more) more.Add(more[^1]?.DeepClone()); else if (old is JsonValue v && v.TryGetValue(out string? word)) Put(word + word); else return null; break;
+            case "weg": if (at is JsonObject o) o.Remove(last); else return null; break;
+            default: if (old is JsonArray or JsonObject && what is not ("null" or "[]")) return null; Put(JsonNode.Parse(what)); break;
+        }
+        put?.Invoke(all, root);
+        return all.ToJsonString();
+    }
+
+    /// <summary>Lädt und spielt ein Stück. "nein" = beim Laden abgelehnt, "gut" = läuft, sonst was schiefging. Bleibt es hängen, sagt es auch das.</summary>
+    static string Survives(string text, bool travel)
+    {
+        string result = "hängt"; World? w = null;
+        var thread = new Thread(() =>
+        {
+            try { w = SaveGame.Read(text); } catch (Exception e) when (e is not OutOfMemoryException) { result = "nein"; return; }
+            try
+            {
+                for (int i = 0; i < 260; i++) w.Step();
+                foreach (var b in w.Realm.Boards) b.Outlook();
+                w.History.Read("geld.stand", 1); _ = w.Station is null ? 0 : w.LineWay().Count;
+                foreach (var c in w.Cities) _ = w.PlanOf(c);
+                w.Do(CommandType.PlaceBlueprint, 30, 50, c: 0); w.Do(CommandType.SetLabs, 1); w.Do(CommandType.Research, 1); w.Do(CommandType.BuyHelper); w.Do(CommandType.BuyUpgrade, 1); w.Do(CommandType.Plan, 18, 52, EntityKind.Miner);
+                SaveGame.Read(SaveGame.Write(w));
+                if (travel)
+                    foreach (var place in w.Regions.Idle.Select(r => r.Place).Append(w.Regions.Active).ToArray())
+                    {
+                        try { w.Regions.Look(place); } catch { } // das Fenster zeigt dann kein Bild
+                        if (w.Do(CommandType.Travel, place) == 1) w = w.Successor!;
+                        for (int i = 0; i < 130; i++) w.Step();
+                    }
+                for (int i = 0; i < 100; i++) w.Step();
+                SaveGame.Read(SaveGame.Write(w));
+                result = "gut";
+            }
+            catch (Exception e) { result = $"{e.GetType().Name} {string.Join(" < ", (e.StackTrace ?? "").Split('\n').Take(3).Select(l => l.Trim().Split(" in /").First().Replace("at Fabrik.Sim.", "")))}"; }
+        }, 8 << 20) { IsBackground = true };
+        thread.Start();
+        if (!thread.Join(20_000)) { Hanging++; return $"hängt bei {w?.Tick}"; }
+        return result;
+    }
+    static int Hanging;
+
+    static void Damaged(Checker Check, int rounds)
+    {
+        var clock = Stopwatch.StartNew(); string json = SaveGame.Write(Small()); var r = new Random(rounds);
+        Console.WriteLine($"  Kleine Firma in {clock.Elapsed.TotalSeconds:0.0} s, {json.Length / 1024} KB, unbeschädigt: {Survives(json, true)}");
+        var seen = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(); int tries = 0, refused = 0, fine = 0;
+        void All(string name, SortedDictionary<string, List<string[]>> fields, Func<string[], string, string?> harm, bool travel, int seconds)
+        {
+            var jobs = fields.SelectMany(f => Bad.Select(b => (f.Key, Path: f.Value[r.Next(f.Value.Count)], b))).ToArray(); r.Shuffle(jobs);
+            var until = Stopwatch.StartNew(); int done = 0;
+            Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = 2 }, j =>
+            {
+                if (Hanging > 6 || rounds == 0 && until.ElapsedMilliseconds > seconds * 1000) return;
+                if (harm(j.Path, j.b) is not { } text) return;
+                string how = Survives(text, travel); Interlocked.Increment(ref tries); Interlocked.Increment(ref done);
+                if (how == "nein") Interlocked.Increment(ref refused); else if (how == "gut") Interlocked.Increment(ref fine);
+                else seen.TryAdd($"{name}{j.Key} = {j.b}", how);
+            });
+            Console.WriteLine($"  {name}: {fields.Count} verschiedene Stellen, {done} Versuche in {until.Elapsed.TotalSeconds:0} s");
+        }
+        var home = JsonNode.Parse(json)!; var top = Fields(home);
+        foreach (string k in top.Keys.Where(k => k.StartsWith(".Realm.Boards") || k.StartsWith(".Rivals")).ToArray()) top.Remove(k); // die prüft "robust"
+        All("Firma", top, (path, what) => Harm(json, path, what), true, 8);
+        // In der eingepackten Region
+        string packed = (string)home["Regions"]!["Idle"]![0]!["Packed"]!;
+        var inside = JsonNode.Parse(Unzip(packed))!; string there = inside.ToJsonString();
+        All("Ruhend", Fields(inside), (path, what) =>
+        {
+            if (Harm(there, path, what) is not { } text) return null;
+            var all = JsonNode.Parse(json)!; all["Regions"]!["Idle"]![0]!["Packed"] = Zip(text); return all.ToJsonString();
+        }, true, 5);
+        foreach (string old in new[] { "0.8", "0.9", "0.10" })
+        {
+            string text = OldSave(old); var fields = Fields(JsonNode.Parse(text)!);
+            All(old, fields, (path, what) => Harm(text, path, what), false, 2);
+        }
+        foreach (var (what, how) in seen.OrderBy(x => x.Value).ThenBy(x => x.Key)) Console.WriteLine($"       {what}: {how}");
+        Check("Beschädigte Spielstände fallen beim Laden auf, nie später im Spiel, und nichts bleibt hängen", seen.IsEmpty && tries > 100, $"{tries} Versuche, {refused} abgelehnt, {fine} spielbar, {seen.Count} schlimm");
+    }
+
+    static string Unzip(string packed) { using var zip = new System.IO.Compression.GZipStream(new MemoryStream(Convert.FromBase64String(packed)), System.IO.Compression.CompressionMode.Decompress); return new StreamReader(zip).ReadToEnd(); }
+    static string Zip(string text)
+    {
+        using var to = new MemoryStream(); using (var zip = new System.IO.Compression.GZipStream(to, System.IO.Compression.CompressionLevel.Fastest, true)) zip.Write(System.Text.Encoding.UTF8.GetBytes(text));
+        return Convert.ToBase64String(to.ToArray());
+    }
+
+    // ---- Was auf Windows anders ist ----
+
+    static string? Root() { for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent) if (File.Exists(Path.Combine(d.FullName, "project.godot"))) return d.FullName; return null; }
+
+    /// <summary>Pfade im Code gegen die echten Dateien: Windows sieht über Groß und Klein hinweg, das gepackte Spiel nicht. Bilder liest das Spiel selbst, ohne "keep" fehlen sie im fertigen Spiel.</summary>
+    static void Files(Checker Check)
+    {
+        if (Root() is not { } root) { Check("Dateien des Spiels liegen neben den Tests", false, AppContext.BaseDirectory); return; }
+        var files = Directory.EnumerateFiles(Path.Combine(root, "game"), "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).Append("main.tscn").ToList();
+        var exact = files.ToHashSet(StringComparer.Ordinal); var bad = new List<string>(); int links = 0, names = 0;
+        foreach (var f in files)
+        {
+            string name = f.Split('/')[^1];
+            if (f.Any(c => c > 126 || c < 33 || "<>:\"|?*\\".Contains(c)) || name.EndsWith('.') || name.Split('.')[0].ToLowerInvariant() is "con" or "aux" or "nul" or "prn") bad.Add($"{f}: Name geht nicht überall");
+            if (Path.GetExtension(f) is ".png" or ".ttf" && (!exact.Contains(f + ".import") || !File.ReadAllText(Path.Combine(root, f + ".import")).Contains("importer=\"keep\""))) bad.Add($"{f} hat keinen Import mit keep");
+        }
+        foreach (var twice in files.GroupBy(f => f, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1)) bad.Add($"{twice.Key} gibt es zweimal, nur anders geschrieben");
+        var byName = files.Where(f => !f.EndsWith(".cs") && !f.EndsWith(".import") && !f.EndsWith(".uid")).Select(f => Path.GetFileName(f)).SelectMany(n => new[] { n, Path.GetFileNameWithoutExtension(n) }).Distinct().ToLookup(n => n, StringComparer.OrdinalIgnoreCase);
+        foreach (var f in files.Where(f => Path.GetExtension(f) is ".cs" or ".tscn" or ".gdshader" or ".gdshaderinc"))
+        {
+            string text = File.ReadAllText(Path.Combine(root, f));
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, "\"(res://)?([A-Za-z0-9_./]+)\""))
+            {
+                string at = m.Groups[2].Value;
+                if (m.Groups[1].Success) { links++; if (at.EndsWith('/') ? !files.Exists(x => x.StartsWith(at, StringComparison.Ordinal)) : !exact.Contains(at)) bad.Add($"{f}: res://{at} gibt es nicht"); continue; }
+                string last = at.Split('/')[^1];
+                if (last.Length > 3 && last == last.ToLowerInvariant() && byName[last].Any()) { names++; if (!byName[last].Contains(last)) bad.Add($"{f}: {at} heißt {byName[last].First()}"); }
+            }
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"(UiTheme\.Picture|UiTheme\.Gray|UiTheme\.Black)\(""([^""{}]+)""")) if (!exact.Contains($"game/ui/{m.Groups[2].Value}.png")) bad.Add($"{f}: Bild {m.Groups[2].Value} fehlt");
+        }
+        // Zahlen mit Komma liest nur, wer die Sprache dazusagt
+        foreach (var f in files.Where(f => f.EndsWith(".cs")).Concat(Directory.EnumerateFiles(Path.Combine(root, "sim"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")).Select(f => Path.GetRelativePath(root, f))))
+            foreach (var line in File.ReadLines(Path.Combine(root, f)))
+                if (System.Text.RegularExpressions.Regex.IsMatch(line, @"\b(double|float|decimal|DateTime)\.(Try)?Parse\(") && !line.Contains("InvariantCulture") || line.Contains(".ToLower()") || line.Contains(".ToUpper()")) bad.Add($"{f}: {line.Trim()[..Math.Min(80, line.Trim().Length)]}");
+        Check("Dateien: jeder Pfad im Code stimmt genau, jedes Bild kommt mit", bad.Count == 0 && links > 8 && names > 100, $"{files.Count} Dateien, {links} Pfade, {names} Namen{string.Concat(bad.Take(12).Select(b => "\n       " + b))}");
+    }
+
+    /// <summary>Der Spielstand sieht in jeder Sprache gleich aus.</summary>
+    static void Languages(Checker Check)
+    {
+        var w = Ready(); w.Player.X = 12.75; w.Do(CommandType.Walk, -1, -1); w.Do(CommandType.Mine, -3, 5); Go(w, 50);
+        string json = SaveGame.Write(w); ulong sum = w.Checksum(); var bad = new List<string>(); var mine = System.Globalization.CultureInfo.CurrentCulture;
+        foreach (string name in new[] { "de-DE", "sv-SE", "tr-TR", "ar-SA", "fa-IR", "hi-IN" })
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new(name);
+            var copy = Copy(json, w); if (SaveGame.Write(copy) != json) bad.Add($"{name}: Spielstand"); if (copy.Checksum() != sum) bad.Add($"{name}: Prüfwert");
+        }
+        System.Globalization.CultureInfo.CurrentCulture = mine;
+        Check("Spielstand und Prüfwert sind in jeder Sprache gleich", bad.Count == 0, string.Join(", ", bad));
     }
 }

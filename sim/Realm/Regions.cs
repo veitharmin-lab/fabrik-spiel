@@ -208,11 +208,13 @@ public sealed class Regions(World world)
     {
         if (!CanTravel(place)) return null;
         var idle = _idle.Find(r => r.Place == place);
-        SaveGame.Data land;
-        try { land = idle != null ? Unpack(idle.Packed) : Found(PlanOf(place)!).ToData(true); }
-        catch (Exception e) when (e is InvalidDataException or JsonException or FormatException) { return null; }
-        var now = _w.ToData(true);
-        var next = World.FromData(Merge(land, now));
+        SaveGame.Data land, now = _w.ToData(true); World next;
+        try
+        {
+            land = idle != null ? Unpack(idle.Packed) : Found(PlanOf(place)!).ToData(true);
+            next = World.FromData(Merge(land, now));
+        }
+        catch (Exception e) when (idle != null && e is not OutOfMemoryException) { return null; } // was hier alles kaputt sein kann, weiß man vorher nicht
 
         // Erst jetzt kann nichts mehr schiefgehen
         var old = _w;
