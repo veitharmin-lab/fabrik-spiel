@@ -23,7 +23,7 @@ public static class RivalRules
     /// <summary>Anteile in Millionsteln. So schnell wandern Kunden höchstens, in zehn Sekunden.</summary>
     public const int All = 1_000_000, Fastest = 6_700, Slowness = 30, HandOver = 10_000;
     /// <summary>Mit weniger lohnt sich ein Ort nicht, dann zieht sich eine Firma zurück.</summary>
-    public const int Least = 80_000, WorthIt = 150_000, FirstShare = 30_000, PerPlace = 2;
+    public const int Least = 80_000, WorthIt = 200_000, StillWorthIt = 130_000, FirstShare = 30_000, PerPlace = 2;
 
     /// <summary>So schnell wächst ein Ort durch andere Firmen, in Prozent, und so weit. Nur wo du führst, wird er ganz fertig.</summary>
     public const int GrowthPercent = 60, GrowthTop = 700_000;
@@ -35,7 +35,7 @@ public static class RivalRules
     public const int MoveMinutes = 25, NoticeMinutes = 5;
 
     /// <summary>Wer verkauft, will so viele Minuten seiner Einnahmen. Und nur an jemanden, der doppelt so groß ist und genug versorgt.</summary>
-    public const int PriceMinutes = 30, BuyFrom = 40, BuyTimes = 2;
+    public const int PriceMinutes = 45, BuyFrom = 40, BuyTimes = 2;
     /// <summary>Ab diesem Verhältnis schlägt eine Firma ein Bündnis nicht aus, darunter kündigt sie es.</summary>
     public const int PartnerFrom = 40, PartnerUntil = 10, PartnerBreak = 40;
 
@@ -389,7 +389,7 @@ public sealed class Rivals
             if (tick < r.EnterAt) return;
             var p = b.Places[r.Target];
             r.Target = -1;
-            if (!MayEnter(r, b, p)) { Note(NewsKind.StaysAway, r.Index, (int)b.Spec.Layer, p.Index); return; }
+            if (!MayEnter(r, b, p, RivalRules.StillWorthIt)) { Note(NewsKind.StaysAway, r.Index, (int)b.Spec.Layer, p.Index); return; }
             s[p.Index] = Math.Min(RivalRules.FirstShare, YoursAt(b.Spec.Layer, p.Index));
             if (r.HomeAt[(int)b.Spec.Layer] < 0) r.HomeAt[(int)b.Spec.Layer] = p.Index;
             r.Purse = Math.Max(0, r.Purse - MoveCost(p));
@@ -398,15 +398,15 @@ public sealed class Rivals
         }
         if (tick < r.NextMove) return;
         r.NextMove = tick + RivalRules.MoveMinutes * minute * RivalRules.PacePercent(Difficulty) / 100 * r.Info.PacePercent / 100;
-        var best = b.Places.Where(p => MayEnter(r, b, p) && (r.Purse >= MoveCost(p) || s.All(x => x == 0)))
+        var best = b.Places.Where(p => MayEnter(r, b, p, RivalRules.WorthIt) && (r.Purse >= MoveCost(p) || s.All(x => x == 0)))
             .MaxBy(p => Expected(r, b, p) / 1000 + (PriceStepOf(b.Spec.Layer, p.Index) > 0 ? 300 : 0) + Chance(b, r, tick / minute * 64 + p.Index, 300));
         if (best == null) return;
         (r.Target, r.EnterAt) = (best.Index, tick + RivalRules.NoticeMinutes * minute);
         Note(NewsKind.Plans, r.Index, (int)b.Spec.Layer, best.Index);
     }
     static long MoveCost(Place p) => (long)p.DayMw * p.Site.Price / 60 * RivalRules.NoticeMinutes * RivalRules.Margin / 100;
-    bool MayEnter(Rival r, Board b, Place p) => !p.Own && r.Shares[(int)b.Spec.Layer]![p.Index] == 0 && (p.Connected || p.Index > RivalRules.YoursFirst)
-        && All.Count(o => o.Competes && o.ShareAt(b.Spec.Layer, p.Index) > 0) < RivalRules.PerPlace && Expected(r, b, p) >= RivalRules.WorthIt;
+    bool MayEnter(Rival r, Board b, Place p, int worth) => !p.Own && r.Shares[(int)b.Spec.Layer]![p.Index] == 0 && (p.Connected || p.Index > RivalRules.YoursFirst)
+        && All.Count(o => o.Competes && o.ShareAt(b.Spec.Layer, p.Index) > 0) < RivalRules.PerPlace && Expected(r, b, p) >= worth;
 
     // ---- Strom von anderen ----
 
@@ -668,14 +668,16 @@ public sealed partial class Board
     /// <summary>Üblicher Preis auf dieser Ebene in $/MWh.</summary>
     public int MeanPrice => (int)_places.Where(p => !p.IsHome).Average(p => p.Site.Price);
     /// <summary>Wie vollgebaut die Karte ist: Leitungen und Werke, 100 = überall Masten.</summary>
-    public int CrowdPercent
+    public int CrowdPercent => (int)Math.Min(100, Crowd * 100 / CrowdFull);
+    /// <summary>Felder, auf denen etwas im Weg steht. Ein Werk stört so sehr wie drei Felder Leitung.</summary>
+    public long Crowd
     {
         get
         {
             long cells = 0;
             foreach (var l in _lines) if (l.Kind == LineKind.Power) cells += l.Length / 100;
             foreach (var s in _stations) cells += s.Spec.MakesPower && !s.Spec.IsStore ? 3 : 1;
-            return (int)Math.Min(100, cells * 100 / CrowdFull);
+            return cells;
         }
     }
     const int CrowdFull = 400;
