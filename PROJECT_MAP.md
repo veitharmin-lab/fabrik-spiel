@@ -47,7 +47,7 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 
 | Aufgabe oder Symptom | Einstieg | Hängt zusammen mit | Test |
 | --- | --- | --- | --- |
-| Ort bekommt keinen Strom, wächst nicht, Leitungen | [BoardStep.cs](sim/Realm/BoardStep.cs) `Distribute` `SetLimits` `Grow`, Gründe `Plan`, Verteilung [FlowNet.cs](sim/Realm/FlowNet.cs) | Konkurrent hält Wachstum an [Rivals.cs](sim/Realm/Rivals.cs) `GrowthPercent`, [BoardPlates.cs](game/BoardPlates.cs), [BoardDetails.Place.cs](game/BoardDetails.Place.cs) `Reason` | `tests ebenen 60` |
+| Ort bekommt keinen Strom, wächst nicht, Leitungen | [BoardStep.cs](sim/Realm/BoardStep.cs) `Distribute` `SetLimits` `Grow`, Gründe `Plan`, welche Leitungen zählen `LinesTo` `Fed`, Verteilung [FlowNet.cs](sim/Realm/FlowNet.cs) | Konkurrent hält Wachstum an [Rivals.cs](sim/Realm/Rivals.cs) `GrowthPercent`, [BoardPlates.cs](game/BoardPlates.cs), [BoardDetails.Place.cs](game/BoardDetails.Place.cs) `Reason` | `tests ebenen 60` |
 | Werke: Bauplatz, Preis, Ertrag, Umbau | [Board.cs](sim/Realm/Board.cs) `Why` `Quote` `MeanPercent` `Upgrade` `Convert`, Werte [StationSpec.cs](sim/Realm/StationSpec.cs), Bezahlen mit Teilen [FreightDepot.cs](sim/FreightDepot.cs) `PriceAfterParts` `Pay` | [BoardHand.cs](game/BoardHand.cs), [BoardBar.cs](game/BoardBar.cs), [BoardDetails.Station.cs](game/BoardDetails.Station.cs) | `tests ebenen 60` |
 | Prüfung einer Ebene, Leitungsausfall | [BoardExam.cs](sim/Realm/BoardExam.cs) `StartExam` `StepExam` `NextOutage`, darf man antreten [Rivals.cs](sim/Realm/Rivals.cs) `StartExam` `Judge` | [BoardForecast.cs](game/BoardForecast.cs) `ExamButton` | `tests ebenen 60`, `tests konkurrenz 3` |
 | Vorschau auf den nächsten Tag | [BoardOutlook.cs](sim/Realm/BoardOutlook.cs) `Outlook` `DaySketch`, [PushNet.cs](sim/Realm/PushNet.cs) | [BoardForecast.cs](game/BoardForecast.cs), [BoardForecastDay.cs](game/BoardForecastDay.cs) | `tests ebenen 60` |
@@ -96,6 +96,8 @@ Neues Gebäude, neue Stromquelle, neues Feld im Spielstand, neue Handlung des Sp
 | `tests ganzes 1`, `tests ganzes 1 kaputt`, `tests ganzes 1 dateien` | Ganze Spiele über alle Ebenen, jedes Feld im Spielstand beschädigt, alle Bilddateien da | `WholeGameTests` |
 | `tests wildebenen 24`, dahinter erster Seed und Ordner mit Spielständen | Wilde Spieler auf Land, Kontinent und Planet, alle Schwierigkeiten, Stände 0.8 bis 0.11 (24 Spiele dauern etwa 45 s) | `WildRealmTests` |
 | `tests balance`, `tests region`, `tests einstieg` | Prüft nichts, druckt nur das ausgerechnete Spieltempo für Zahlen und Preise | `Balance` `RegionBalance` `StartTests` |
+
+**Dauer** auf einem freien Rechner mit 4 Kernen, je Teil allein: die meisten unter 40 s, `ganzes 1 spiel` 1 min, `oel` 80 s, `regionen` 4 min, `ganzes 1 kaputt` 5 bis 9 min, `netzoel 200` 6 bis 7 min (`netzoel 80` 2,5 min). `ganzes 1` ohne Zusatz enthält alle seine Abschnitte. Auf einem vollen Rechner dauert alles ein Mehrfaches. Was länger als eine Minute braucht, nur starten, wenn die Zeile es nennt, im Hintergrund laufen lassen und währenddessen weiterarbeiten.
 
 Mehrere Teile gleichzeitig: erst bauen, dann `dotnet run --project tests -c Release --no-build -- TEIL`. Die gebauten Dateien nicht woanders hinkopieren, einige Teile lesen `tests/spielstaende/` relativ dazu. `gross` und `perf` messen Zeiten und laufen nur allein. Auch `logic`, `sonne`, `ebenen` und `ganzes` haben einzelne Zeitgrenzen: Scheitert auf einem vollen Rechner nur so eine, den Teil allein wiederholen.
 
