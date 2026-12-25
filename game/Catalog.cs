@@ -114,10 +114,10 @@ public static class Catalog
             EntityKind.Turbine or EntityKind.Turbine2 => new() { ("liefert", $"bis {Units.Power(w.TurbineKwOf(k))}"), ("im Schnitt", Units.Power(w.TurbineKwOf(k) * WindRules.MeanPercent / 100)), ("voller Wind ab", $"{Units.Length(k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand") },
             EntityKind.Battery => new() { ("speichert", Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(BatteryRules.Kw)}"), ("lädt", "übrigen Wind") },
             EntityKind.Lab => new() { ("liefert", $"{Points(w, 100)} Punkte pro Minute"), ("braucht", Units.Power(ResearchRules.LabKw)) },
-            EntityKind.Freight => new() { ("bringt", "Teile ins Lager der Firma"), ("ein Zug fasst", Units.Mass(FreightRules.WagonRoom) + " Stahl"), ("braucht", Units.Power(FreightRules.Kw)) },
+            EntityKind.Freight => new() { ("bringt", "Teile aufs Land"), ("ein Zug fasst", Units.Mass(FreightRules.WagonRoom)), ("braucht", Units.Power(FreightRules.Kw)) },
             EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },
             EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
-            EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} im Umkreis"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
+            EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} rundum"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
             _ => new(),
         };
     }

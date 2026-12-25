@@ -76,14 +76,14 @@ static class FreightTests
             var (name, rate) = ways[i % ways.Length]; int seed = i / ways.Length + 1;
             var w = new World(16, 16, seed) { Money = 1_000_000 };
             w.Realm.RegionDone = true; w.Realm.FactoryMw = 2000; w.Realm.Open(Layer.Country);
-            var b = w.Realm[Layer.Country]!; var bot = new RealmBot(w, Layer.Country); var marks = new List<string>(); long spent = 0;
+            var b = w.Realm[Layer.Country]!; var bot = new RealmBot(w, Layer.Country); var marks = new List<string>(); long spent = 0, before = 0;
             for (int s = 1; s <= minutes * 60 && b.Exam != ExamState.Passed; s++)
             {
                 for (int t = 0; t < World.TicksPerSecond; t++) w.Step();
                 w.Money += 40_000 / 60;
                 if (s % 60 == 0) for (int k = 0; k < 4; k++) Stock(w, All[k], Math.Min(rate[k], w.DepotRoomFor(All[k])));
                 if (s % 5 == 0) for (int k = 0; k < 4 && bot.Act(); k++) { }
-                if (s % 900 == 0) marks.Add($"{b.SuppliedMw / 1000,3} GW {b.IncomePerMinute / 1000,4} k$/min");
+                if (s % 900 == 0) { marks.Add($"{b.SuppliedMw / 1000,3} GW {(b.Earned - before) / 15_000,4} k$/min"); before = b.Earned; } // Schnitt der Viertelstunde, samt Prämien
             }
             spent = bot.Built.Sum(x => (long)x.Key.Spec().Cost * x.Value);
             lines[i] = $"Seed {seed}, {name,-13}: {string.Join(" | ", marks)}, Teile verbaut {w.Realm.Depot.UsedValue / 1000} k$, Lager {w.Realm.Depot.Value / 1000} k$, Werke für {spent / 1000} k$, auf Geld gewartet {bot.WaitedForMoney * 5 / 60} min, Orte fertig {b.Places.Skip(1).Count(p => p.Built)} von {b.Places.Count - 1}{(b.Exam == ExamState.Passed ? $", geschafft nach {w.Tick / 1200} min" : "")}";
