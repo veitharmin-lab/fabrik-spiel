@@ -83,18 +83,21 @@ public sealed class ForecastDay
     public bool Jammed => Worst >= 0 && At[Worst].Jam * 2L > At[Worst].Missing;
     public string Missing => Jammed ? $"{BoardText.Mw(At[Worst].Jam)} stecken fest" : $"es fehlen {BoardText.Mw(At[Worst].Missing)}";
 
+    /// <summary>Wenn neben einer laufenden Prüfung für den ganzen Satz kein Platz ist. Wann es fehlt, zeigt der Graph.</summary>
+    public string Brief => Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing) ? $"{BoardText.Mw(Stuck)} stecken fest" : Worst < 0 ? "Der Strom reicht" : Jammed ? Missing : $"Es fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
+
     /// <summary>Der ganze Tag in einem Satz.</summary>
-    public string Sentence => Say(false);
-    /// <summary>Kürzer, wenn daneben wenig Platz ist, etwa bei laufender Prüfung.</summary>
-    public string Brief => Say(true);
-    string Say(bool brief)
+    public string Sentence
     {
-        if (Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing)) return $"Volle Leitungen halten gerade {BoardText.Mw(Stuck)} auf";
-        if (Worst < 0) return "Der Strom reicht den ganzen Tag";
-        string much = Jammed ? $"stecken {(brief ? "" : "bis zu ")}{BoardText.Mw(At[Worst].Jam)} {(brief ? "" : "in vollen Leitungen ")}fest" : $"fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
-        if (Gaps.Sum(g => g.To - g.From) > Steps * 6 / 10) return $"Fast den ganzen Tag {much}";
-        if (_globe) return Gaps[0].From < 6 ? $"Gerade {much}" : $"In {BoardForecast.Span(Gaps[0].From * World.DayTicks / Steps / World.TicksPerSecond)} {much}"; // Abend ist dort immer irgendwo
-        int t = Clock((double)Worst / Steps);
-        return $"{(t < 200 ? "Morgens" : t < 580 ? "Mittags" : t < 860 ? "Abends" : "Nachts")} {much}";
+        get
+        {
+            if (Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing)) return $"Volle Leitungen halten gerade {BoardText.Mw(Stuck)} auf";
+            if (Worst < 0) return "Der Strom reicht den ganzen Tag";
+            string much = Jammed ? $"stecken bis zu {BoardText.Mw(At[Worst].Jam)} in vollen Leitungen fest" : $"fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
+            if (Gaps.Sum(g => g.To - g.From) > Steps * 6 / 10) return $"Fast den ganzen Tag {much}";
+            if (_globe) return Gaps[0].From < 6 ? $"Gerade {much}" : $"In {BoardForecast.Span(Gaps[0].From * World.DayTicks / Steps / World.TicksPerSecond)} {much}"; // Abend ist dort immer irgendwo
+            int t = Clock((double)Worst / Steps);
+            return $"{(t < 200 ? "Morgens" : t < 580 ? "Mittags" : t < 860 ? "Abends" : "Nachts")} {much}";
+        }
     }
 }

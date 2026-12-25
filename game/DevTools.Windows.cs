@@ -37,7 +37,8 @@ public partial class DevTools
             await Press(Key.B);
             for (int g = 0; g < Catalog.Blueprints; g++)
             {
-                await Frames(2); await Click(Mid(FindExact(Catalog.Groups[g]))); Move(Vector2.One * 4); await Look($"gesperrt {round} katalog {g}", true);
+                await Frames(2); if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == Catalog.Groups[g]) is not { } group) continue; // noch nichts darin
+                await Click(Mid(group)); Move(Vector2.One * 4); await Look($"gesperrt {round} katalog {g}", true);
                 foreach (var s in Scrolls()) { s.ScrollVertical = 99_999; await Look($"gesperrt {round} katalog {g} unten", true); }
             }
             await Press(Key.Escape);
@@ -198,7 +199,18 @@ public partial class DevTools
         }
         Check($"{ui} %: Karte, alle {boxes.Count} Kästen halten das Mausrad auf", boxes.Count > 3 && moved == 0);
         Desk.Select(null);
-        Main.FlyTo((Layer?)null); await Speed(); await Frames(60);
+        // Während einer Prüfung steht neben dem Satz über den Tag am meisten
+        foreach (var b in Sim.Realm.Boards.ToList())
+        {
+            Main.FlyTo(b.Spec.Layer); await Speed(); await Frames(5);
+            var was = (b.Exam, b.ExamStart, b.ExamDark);
+            (b.Exam, b.ExamStart, b.ExamDark) = (ExamState.Running, b.Now, 12);
+            await Press(Settings.KeyOf(Act.Forecast)); await Frames(4); await picture($"karte-{ui}-vorschau-{b.Spec.Layer}");
+            var bad = BoardProbe.Misfits(Desk).ToList(); foreach (var m in bad) GD.Print($"       {m}");
+            Check($"{ui} %: {b.Spec.Exam}, in der Vorschau ist nichts abgeschnitten ({Desk.Panels.Max(r => r.Size.X):0} breit)", bad.Count == 0 && Desk.Panels.Any(r => r.Size.X > 700));
+            await Press(Key.Escape); (b.Exam, b.ExamStart, b.ExamDark) = was; await Frames(2);
+        }
+        await FlyHome();
         Check("Keine Taste ist doppelt belegt, und jede steht in den Einstellungen", Settings.Defaults.Select(d => d.key).Distinct().Count() == Settings.Defaults.Length && Enum.GetValues<Act>().All(a => Settings.Defaults.Any(d => d.act == a)));
     }
 
@@ -218,6 +230,13 @@ public partial class DevTools
 
     string FindLabelsAt(Button node) => node.GetParent().GetChildren().OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text != "").OrderBy(l => l.GetGlobalRect().GetCenter().DistanceTo(node.GetGlobalRect().GetCenter())).FirstOrDefault()?.Text.Replace('\n', ' ') ?? "";
     IEnumerable<ScrollContainer> Scrolls() => GetTree().Root.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Where(s => s.IsVisibleInTree() && s.GetVScrollBar() is { Visible: true } bar && bar.MaxValue > bar.Page + 1).ToList();
+
+    /// <summary>Zurück in die Region, bis die Kamera wirklich steht. Vom Planeten her dauert das am längsten.</summary>
+    async Task FlyHome()
+    {
+        Main.FlyTo((Layer?)null); await Speed();
+        float was = -1; for (int same = 0, i = 0; same < 10 && i < 2_000; i++) { float now = Main.GetViewport().GetCamera2D()?.Zoom.X ?? 0; same = now == was && !Main.InRealm ? same + 1 : 0; was = now; await Frames(1); }
+    }
 
     /// <summary>Alles, was es im Spiel gibt, zugleich frei: jedes Gebäude, jede Stufe außer der letzten je Richtung, alle drei Ebenen.</summary>
     /// <param name="look">wird vor jeder Runde Forschung gerufen</param>
@@ -241,7 +260,7 @@ public partial class DevTools
         for (int n = 1; n <= 3; n++) { OpenLayers(n); await Frames(3); Desk.Part<BoardOpening>().Skip(); Desk.Part<BoardOpening>().LetGo(); }
         for (int i = 0; i < 100; i++) Sim.Step();
         await MapsReady(); Maps.SkipLift();
-        Main.FlyTo((Layer?)null); await Speed(); await Frames(60);
+        await FlyHome();
     }
 
     /// <summary>Von jeder Art eines, irgendwo auf der Karte, für die Fenster mit den Werten.</summary>

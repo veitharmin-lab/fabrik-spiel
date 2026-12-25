@@ -76,6 +76,8 @@ static partial class RegionTests
         var before = Now(); var like = b.Places.First(p => !p.Own && p.Site.Climate == b.Places[to].Site.Climate); w.Do(CommandType.BoardCopy, like.Index); var after = Now();
         Check("Der Bauplan einer Windregion macht Windstrom, auch wenn zu Hause Kohle brennt", b.MwOf[(int)StationKind.Copy] > 0 && after[(int)PowerClass.Green] > before[(int)PowerClass.Green] + 20 && after[(int)PowerClass.Coal] <= before[(int)PowerClass.Coal] + 5,
             $"{string.Join("/", before)}, danach {string.Join("/", after)}, Bauplan {b.MwOf[(int)StationKind.Copy]} MW");
+        Check("Orte, die sauberen Strom wollen, zählen ihn auch so, Kohlestrom von zu Hause nicht", like.CopyLoad > 0 && like.CleanMw * 10 >= like.CopyLoad * 9 && b.Places[0].OfferClean < 10 && b.Places[to].OfferClean > 90,
+            $"Bauplan {like.CopyLoad} MW, davon sauber {like.CleanMw}, zu Hause {b.Places[0].OfferClean} %, Windregion {b.Places[to].OfferClean} %");
     }
 
     /// <summary>Zufällig gemischte, fertige Region mit Umspannwerk und Fernleitung. Null, wenn sie nichts für das Land übrig hat.</summary>

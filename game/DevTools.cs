@@ -757,6 +757,8 @@ public partial class DevTools : Node
         Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
         Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
         Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
+        for (int i = 0; i < World.TicksPerSecond; i++) w.Step(); // das Ansehen rechnet einmal je Sekunde
+        Fuel(); await Frames(6);
         Check("Mit dem ersten Vertrag kommt das Ansehen dazu, die Konkurrenten erst im Land", TryButton("Ansehen") != null && TryButton("Konkurrenten") == null);
         await Click(FindExact("Regionen").GetGlobalRect().GetCenter()); await Frames(2);
         Check("Reiter Regionen zeigt nur den Ausblick", FindLabel("Läuft seit heute") == null && FindLabelWith("Ganze Regionen als Kunden") != null);

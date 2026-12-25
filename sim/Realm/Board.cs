@@ -113,6 +113,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
     /// <summary>So viel davon wurde in der letzten Sekunde genommen.</summary>
     public int TakenMw { get; internal set; }
     internal int Exported; // davon ging so viel nach oben
+    /// <summary>So viel Prozent sind sauber: vom Strom, den er abgibt, und vom Strom seines Bauplans. Setzt das Ansehen jede Sekunde vor dem Rechnen.</summary>
+    internal int OfferClean = 100, CopyClean;
     internal bool Firm;
 
     // ---- Von außen gesetzt, jede Sekunde vor dem Rechnen ----

@@ -298,8 +298,8 @@ public sealed partial class Board
             bool clean = true; int run = 0, partly = 0;
             if (from >= _realNodes) { bool sky = from == _skyNode; clean = sky; run = (sky ? StationKind.Receiver : StationKind.Gas).Spec().Run; partly = FossilClean; MwOf[(int)(sky ? StationKind.Receiver : StationKind.Gas)] += sent; }
             else if (_source[from] is { } s) { s.Load += sent; clean = s.Spec.Clean; run = s.Spec.Run; partly = FossilClean; MwOf[(int)s.Kind] += sent; }
-            else if (_phase == PhaseCopy) { _places[from].CopyLoad += sent; clean = false; run = StationKind.Copy.Spec().Run; MwOf[(int)StationKind.Copy] += sent; }
-            else { _places[from].TakenMw += sent; MwOf[(int)StationKind.Home] += sent; }
+            else if (_phase == PhaseCopy) { _places[from].CopyLoad += sent; clean = false; partly = _places[from].CopyClean; run = StationKind.Copy.Spec().Run; MwOf[(int)StationKind.Copy] += sent; }
+            else { _places[from].TakenMw += sent; clean = false; partly = _places[from].OfferClean; MwOf[(int)StationKind.Home] += sent; }
             cents -= (long)sent * run;
             if (_phase >= PhaseExport) { Received(to, got); return; }
             var p = _places[to];

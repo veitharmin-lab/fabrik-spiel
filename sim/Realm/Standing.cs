@@ -216,6 +216,7 @@ public sealed class Standing(Realm realm)
             for (int c = 0; c < mw.Length; c++) mw[c] += copied * plans[c] / 1000;
             // Was andere eigene Regionen abgeben. Die, in der man gerade ist, zählt nicht noch einmal, ihr Strom steht schon oben
             int active = b.Spec.Layer == Layer.Country ? w.Regions.Active : 0;
+            foreach (var p in b.Places) if (p.Own) p.OfferClean = CleanOf(p.IsHome ? below : MixOf(p.Index)); else if (p.Copy > 0) p.CopyClean = CleanOf(PlanMix(b, p, below));
             foreach (var p in b.Places) if (p.Own && p.Index != active && p.TakenMw > 0) { var mix = MixOf(p.Index); for (int c = 0; c < mw.Length; c++) mw[c] += (long)p.TakenMw * mix[c] / 1000; }
             long all = mw.Sum();
             for (int c = 0; c < mw.Length; c++) Deeds.Worth[c] += mw[c] * b.MeanPrice / 60;
@@ -269,6 +270,9 @@ public sealed class Standing(Realm realm)
     readonly Dictionary<int, int[]> _mix = new(); // je Region, womit sie Strom macht, in Tausendsteln
     static readonly int[] OnlyCoal = [1000, 0, 0, 0, 0];
     int[] MixOf(int region) => _mix.GetValueOrDefault(region, OnlyCoal);
+    /// <summary>So viel Prozent davon ohne Kohle, Öl und Gas.</summary>
+    static int CleanOf(int[] mix) => 100 - (mix[(int)PowerClass.Coal] + mix[(int)PowerClass.OilGas]) / 10;
+    int[] PlanMix(Board b, Place p, int[] below) => b.Spec.Layer == Layer.Country && b.Places.FirstOrDefault(o => o.Own && o.Built && o.Site.Climate == p.Site.Climate) is { } like ? MixOf(like.Index) : below;
     /// <summary>Womit alle Baupläne dieser Ebene Strom machen, in Tausendsteln: jeder wie die eigene Region im selben Klima, ohne eine solche wie die Ebene darunter.</summary>
     int[] CopyMix(Board b, int[] below)
     {
@@ -278,7 +282,7 @@ public sealed class Standing(Realm realm)
         foreach (var p in b.Places)
         {
             if (p.Copy == 0) continue;
-            var mix = b.Places.FirstOrDefault(o => o.Own && o.Built && o.Site.Climate == p.Site.Climate) is { } like ? MixOf(like.Index) : below;
+            var mix = PlanMix(b, p, below);
             for (int c = 0; c < sum.Length; c++) sum[c] += (long)b.CopyMw(p) * mix[c];
         }
         return sum.Select(n => (int)(n / all)).ToArray();

@@ -36,7 +36,7 @@ public partial class DevTools
             GD.Print($"# {what}: {string.Join(" | ", texts)}");
             if (folder == null) return;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            GetViewport().GetTexture().GetImage().SavePng($"{folder}/{what.Replace(' ', '-').ToLower()}.png");
+            GetViewport().GetTexture().GetImage().SavePng($"{folder}/{what.Replace(' ', '-').ToLowerInvariant()}.png");
         }
         static float Wide(Control c, string text) => text.Split('\n').Max(s => c.GetThemeFont("font").GetStringSize(s, HorizontalAlignment.Left, -1, c.GetThemeFontSize("font_size")).X);
 
