@@ -14,7 +14,7 @@ public enum CellMark : byte { None, Bad, Poor, Fair, Good, Best, Here }
 /// Alles über der Region auf einem Bild: Land, Kontinent und die Weltkugel im All. Die Karten liegen genau ineinander, beim Rauszoomen löst eine
 /// die andere ab. Über der höchsten offenen Ebene liegt die nächste im Nebel, nur als Umriss. Rechnet in Bildschirmpunkten und hängt nicht an der Fabrik.
 /// </summary>
-public partial class RealmView : Node2D
+public partial class RealmView : Node2D, IBoardMap
 {
     /// <summary>So lange lichtet sich der Nebel, wenn eine Ebene aufgeht, in Sekunden.</summary>
     public const float LiftSeconds = 4.5f;
@@ -43,6 +43,8 @@ public partial class RealmView : Node2D
         public required ImageTexture SkyTexture, MarkTexture;
         public ulong SkyAt;
         public bool Painted;
+        public sbyte[]? Steps;          // Einfärbung beim Bauen
+        public int Hand = -1;           // Feld unter dem Werk in der Hand
         public float Lift = 1;          // 0 = noch ganz im Nebel, 1 = offen
         public Task<(Image, Image)>? Painting;
     }
@@ -122,19 +124,86 @@ public partial class RealmView : Node2D
     public int CellAt(Vector2 screen) => Active is { } l ? Camera.CellAt(l, screen) : -1;
     /// <summary>Mitte eines Felds auf dem Schirm. front unter etwa 0,1 heißt: auf der Rückseite der Kugel.</summary>
     public (Vector2 at, float front) ScreenOf(Layer l, int cell) => Camera.ScreenOf(l, cell);
-    /// <summary>So groß ist ein Feld gerade auf dem Schirm.</summary>
-    public Vector2 CellSize(Layer l) => new Vector2(RealmArt.CellW, RealmArt.CellH) * ZoomOf(l);
+    public Vector2 PointOf(int cell) => Active is { } l && cell >= 0 ? Camera.ScreenOf(l, cell).at : new Vector2(-1e4f, -1e4f);
+    public bool InView(int cell)
+    {
+        if (Active is not { } l || cell < 0) return false;
+        var (at, front) = Camera.ScreenOf(l, cell);
+        return front > 0.12f && new Rect2(Vector2.Zero, Camera.Screen).HasPoint(at);
+    }
+    public float CellSize => Active is { } l ? RealmArt.CellW * ZoomOf(l) : 0;
     /// <summary>Bildschirmpunkte je Bildpunkt der Karte.</summary>
     public float ZoomOf(Layer l) => (float)(Camera.Map(l).Spec.KmPerCell / Camera.Km / RealmArt.CellW);
 
-    /// <summary>Färbt die Felder beim Bauen ein. null nimmt alles wieder weg.</summary>
-    public void Mark(Layer l, Func<int, CellMark>? of)
+    // Alles, was die Bedienung zeigt, gilt für eine Ebene. Wechselt man sie, ist es wieder weg
+    Layer? _shown;
+    void Forget()
+    {
+        if (_shown is not { } l) return;
+        _shown = null;
+        Tint(l, null); Point(l, -1);
+        var t = Things(l);
+        (t.MarkedCell, t.MarkedLine, t.Ghost, t.GhostLine) = (-1, null, null, null);
+    }
+    bool Showing(out Layer l)
+    {
+        l = Active ?? Layer.Country;
+        if (Active == null) return false;
+        if (_shown != l) Forget();
+        _shown = l;
+        return true;
+    }
+
+    public void Tint(sbyte[]? steps) { if (Showing(out var l)) Tint(l, steps); }
+    void Tint(Layer l, sbyte[]? steps)
     {
         var s = Of(l); var map = Camera.Map(l);
+        s.Steps = steps;
         var data = new byte[map.Count];
-        if (of != null) for (int i = 0; i < data.Length; i++) data[i] = (byte)of(i);
+        if (steps != null) for (int i = 0; i < Math.Min(data.Length, steps.Length); i++) data[i] = (byte)(i == s.Hand ? CellMark.Here : steps[i] < 0 ? CellMark.Bad : (CellMark)((int)CellMark.Poor + Math.Min((int)steps[i], 3)));
         s.MarkTexture.Update(Image.CreateFromData(map.Width, map.Height, false, Image.Format.R8, data));
-        s.Ground.SetShaderParameter("raster", of == null ? 0f : 0.6f);
+        s.Ground.SetShaderParameter("raster", steps == null ? 0f : 0.6f);
+    }
+
+    public void PreviewStation(StationKind kind, int cell, int lineTo, bool ok)
+    {
+        if (!Showing(out var l)) return;
+        var t = Things(l); var s = Of(l);
+        t.Ghost = cell < 0 ? null : (kind, cell, ok);
+        t.GhostLine = cell < 0 || lineTo < 0 || !ok ? null : (LineKind.Power, cell, lineTo, true);
+        if (s.Hand == cell) return;
+        s.Hand = cell;
+        if (s.Steps != null) Tint(l, s.Steps);
+    }
+
+    public void PreviewLine(LineKind kind, int from, int to, bool ok)
+    {
+        if (Showing(out var l)) Things(l).GhostLine = from < 0 || to < 0 ? null : (kind, from, to, ok);
+    }
+
+    public void Select(int cell)
+    {
+        if (!Showing(out var l)) return;
+        Things(l).MarkedCell = cell; Things(l).MarkedLine = null;
+        var place = cell < 0 ? null : _boardOf(l)?.PlaceAt(cell);
+        Point(l, place?.Index ?? -1);
+    }
+    public Line? LineAt(Vector2 point) => Active is { } l ? Things(l).LineAt(point) : null;
+    public void Select(Line? line) { if (Showing(out var l)) (Things(l).MarkedLine, Things(l).MarkedCell) = (line, -1); }
+
+    /// <summary>Man will zurück in die Fabrik. Main übernimmt dann die Kamera.</summary>
+    public event Action? Home;
+    public void FlyTo(Layer? layer)
+    {
+        if (layer is { } l) { if (Camera.Opened >= l) Camera.Show(l); return; }
+        Camera.FlyHome();
+        Home?.Invoke();
+    }
+    public void LookAt(int cell)
+    {
+        if (Active is not { } l || cell < 0) return;
+        var m = Camera.Map(l);
+        Camera.FlyTo(l, m.X(cell) + 0.5, m.Y(cell) + 0.5, Math.Max(1, Camera.Near(l)));
     }
 
     /// <summary>Hebt die Grenze eines Orts hervor, -1 = keine.</summary>
@@ -195,6 +264,7 @@ public partial class RealmView : Node2D
         Camera.Step(delta);
         Clock = (tick, day);
         foreach (var s in _sheets) if (Camera.Opened >= s.Layer && s.Painted) s.Lift = Math.Min(1, s.Lift + (float)delta / LiftSeconds);
+        if (_shown != null && Active != _shown) Forget();
         Arrange(before != (Camera.Lon, Camera.Lat, Camera.Km));
     }
 

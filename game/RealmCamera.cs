@@ -243,6 +243,14 @@ public sealed class RealmCamera
         if (l == Layer.Planet) FlyTo(l, m.Places[0].X + 0.5, m.Places[0].Y + 0.5, 1); else FlyTo(l, m.Width / 2.0, m.Height / 2.0, 1);
     }
 
+    /// <summary>Fährt in die Heimatregion hinein, bis die Regionsansicht übernimmt.</summary>
+    public void FlyHome()
+    {
+        var p = Map(Layer.Country).Places[0];
+        FlyTo(Layer.Country, p.X + 0.5, p.Y + 0.5, 1);
+        GoalKm = NearestKm;
+    }
+
     /// <summary>Ohne Fahrt, für Bilder und den Wechsel aus der Region.</summary>
     public void JumpTo(double km, double? lon = null, double? lat = null)
     {

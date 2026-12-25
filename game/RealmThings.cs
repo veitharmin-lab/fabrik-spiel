@@ -31,7 +31,7 @@ public partial class RealmThings : Node2D
     /// <summary>Das Werk, das man gerade in der Hand hat. fits = false zeigt es grau.</summary>
     public (StationKind kind, int cell, bool fits)? Ghost;
     /// <summary>Leitung, die gleich entstehen würde, als Strich mit Lücken.</summary>
-    public (LineKind kind, int a, int b)? GhostLine;
+    public (LineKind kind, int a, int b, bool fits)? GhostLine;
 
     public RealmThings(RealmView view, Layer layer)
     {
@@ -102,7 +102,7 @@ public partial class RealmThings : Node2D
         foreach (var s in b.Stations) Works(b, s, time);
         foreach (var l in b.Lines) if (l.Kind == LineKind.Power) Wire(b, l);
         if (Ghost is { } g) Held(g.kind, g.cell, g.fits);
-        if (GhostLine is { } gl) Dashed(gl.kind, gl.a, gl.b);
+        if (GhostLine is { } gl) Dashed(gl.kind, gl.a, gl.b, gl.fits);
         if (_globe) Sky(b, time);
         foreach (var i in _items.OrderBy(i => i.Foot)) i.Draw();
     }
@@ -116,7 +116,7 @@ public partial class RealmThings : Node2D
             int c = f.Cells[i];
             if (b.StationAt(c) != null) continue;
             double part = 1 - (f.Left * (double)f.Cells.Length / f.Max - (f.Cells.Length - 1 - i)); // so weit ist dieses Feld ausgebaggert
-            if (part < 0.12) continue;
+            if (part < 0.12) continue; // hier wird noch kaum gegraben
             var look = RealmArt.Pit[i < f.Dug ? 2 : part < 0.55 ? 0 : 1];
             if (!Place(Map.X(c) + 0.5, Map.Y(c) + 0.5, out var at, out var size)) continue;
             var (color, _) = Light(Map.X(c), Map.Y(c));
@@ -353,10 +353,10 @@ public partial class RealmThings : Node2D
         }));
     }
 
-    void Dashed(LineKind kind, int a, int b)
+    void Dashed(LineKind kind, int a, int b, bool fits)
     {
         var (from, to) = Ends(a, b);
-        var color = kind == LineKind.Pipe ? new Color("c2b7a5") : Flowing;
+        var color = !fits ? new Color(0.62f, 0.64f, 0.66f) : kind == LineKind.Pipe ? new Color("c2b7a5") : Flowing;
         if (_globe) { _items.Add(new Item(float.MaxValue, () => Arc(from, to, color, 2, 1))); return; }
         Vector2 p = from * new Vector2(W, H), q = to * new Vector2(W, H);
         _items.Add(new Item(1e30f, () => DrawDashedLine(p, q, color, Math.Max(2, 2.5f / _zoom), 7)));
