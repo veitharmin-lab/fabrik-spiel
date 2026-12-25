@@ -64,13 +64,17 @@ public sealed class Blueprint
             if (!before.ContainsKey(goal)) continue;
             var wanted = Move(goal.x, goal.y, 1);
             var end = World.OutputCell(now.X, now.Y, now.Size, now.Dir);
-            if (end != wanted && (after.ContainsKey(end) || after[wanted].Kind == EntityKind.Crossing) && Shift(i, wanted.x - end.x, wanted.y - end.y)) continue;
+            if (end != wanted && Tight(wanted, end) && Shift(i, wanted.x - end.x, wanted.y - end.y)) continue;
             var way = wanted.x > end.x ? Dir.East : wanted.x < end.x ? Dir.West : wanted.y > end.y ? Dir.South : Dir.North;
             for (; end != wanted && !after.ContainsKey(end); end = (end.x + way.Dx(), end.y + way.Dy())) turned.Add(after[end] = new BlueprintPart(EntityKind.Belt, end.x, end.y, way));
             // Ein Splitter nimmt nur hinten an. Auf dieser Seite war nichts, sonst käme das Band hier nicht heran, also verliert er keinen Ausgang
             if (end == wanted && after[end] is { Kind: EntityKind.Splitter } s && wanted != World.OutputCell(now.X, now.Y, now.Size, now.Dir)) turned[turned.IndexOf(s)] = after[end] = s with { Dir = way };
         }
         return new Blueprint(turned);
+
+        // Auf einem gewöhnlichen Band kommt die Ware überall an, da bleibt das Gebäude stehen
+        bool Tight((int, int) wanted, (int, int) end) =>
+            after[wanted].Kind == EntityKind.Crossing || after.TryGetValue(end, out var there) && (World.IsJunction(there.Kind) || after[wanted].Kind == EntityKind.Splitter);
 
         // Geht nur, wenn das Gebäude dort nichts berührt und jedes Band, das hineinführt, immer noch hineinführt
         bool Shift(int i, int dx, int dy)
