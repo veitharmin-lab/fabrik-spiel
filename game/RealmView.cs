@@ -200,6 +200,7 @@ public partial class RealmView : Node2D, IBoardMap
     public Action<Layer?>? Pilot;
     public void FlyTo(Layer? layer)
     {
+        UpdateOpened(); // vielleicht ist sie gerade erst aufgegangen
         if (layer is { } to && !(Camera.Opened >= to)) return;
         if (Pilot != null) Pilot(layer); else if (layer is { } l) Camera.Show(l); else Camera.FlyHome();
     }
@@ -282,7 +283,7 @@ public partial class RealmView : Node2D, IBoardMap
 
     // ---- Jedes Bild ----
 
-    void UpdateOpened()
+    internal void UpdateOpened()
     {
         Layer? top = null;
         foreach (var l in Layers.All) if (_boardOf(l.Layer) != null) top = l.Layer;
@@ -308,7 +309,8 @@ public partial class RealmView : Node2D, IBoardMap
         var before = (Camera.Lon, Camera.Lat, Camera.Km);
         Camera.Step(delta);
         Clock = (tick, day);
-        foreach (var s in _sheets) if (Camera.Opened >= s.Layer && s.Painted) s.Lift = Math.Min(1, s.Lift + (float)delta / LiftSeconds);
+        // Der Nebel lichtet sich erst, wenn man weit genug draußen ist, um es zu sehen
+        foreach (var s in _sheets) if (Camera.Opened >= s.Layer && s.Painted && Camera.Haze(s.Layer) < 0.3f) s.Lift = Math.Min(1, s.Lift + (float)delta / LiftSeconds);
         if (_shown != null && Active != _shown) Forget();
         Arrange(before != (Camera.Lon, Camera.Lat, Camera.Km));
     }
@@ -355,7 +357,7 @@ public partial class RealmView : Node2D, IBoardMap
         void Set(string name, Variant value) { s.Ground.SetShaderParameter(name, value); s.Clouds!.SetShaderParameter(name, value); }
         var g = s.Ground;
         g.SetShaderParameter("zoom", zoom); g.SetShaderParameter("dunst", mist);
-        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, far) : 0f);
+        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, far) * (1 - Camera.Haze(s.Layer)) : 0f);
         // Ganz außen blendet sich der Umriss einer Karte im Nebel erst ein
         float fresh = s.Layer == Layer.Continent ? 1 - Mathf.SmoothStep(3f, 5f, (float)Camera.Near(Layer.Country)) : 1;
         g.SetShaderParameter("alpha", alpha * fresh);
@@ -381,7 +383,7 @@ public partial class RealmView : Node2D, IBoardMap
         g.SetShaderParameter("rund", outline > 0 ? Camera.Round : 0f);
         g.SetShaderParameter("kosinus", (float)Camera.GlobeCos);
         g.SetShaderParameter("umrisse", outline); g.SetShaderParameter("dunst", mist);
-        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, 3.3f) : 0f);
+        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, 3.3f) * (1 - Camera.Haze(s.Layer)) : 0f);
         g.SetShaderParameter("tag", (float)Clock.day / World.DayTicks); g.SetShaderParameter("jahreszeit", Season);
         g.SetShaderParameter("zug", Drift(Layer.Planet) * Mathf.Tau % Mathf.Tau);
         g.SetShaderParameter("sturm", w.SolarStorm(Clock.tick) / 1000f);
