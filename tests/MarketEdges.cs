@@ -305,7 +305,7 @@ static partial class MarketTests
         Seconds(w, 3);
         Check("Vorher reicht es nicht", b.Exam == ExamState.Ready && !b.MarketReady && w.Do(CommandType.BoardExam, 0) == 0, $"{m.AlliedPercent(b)} %");
         r.Mood = 90_000;
-        Check("Ein Bündnis macht aus halb fertigen Orten keine fertigen", w.Do(CommandType.Partner, r.Index, 1) == 1 && w.Do(CommandType.BoardExam, 0) == 0 && b.Exam == ExamState.Ready);
+        Check("Ein Bündnis macht aus halb fertigen Orten keine fertigen", w.Do(CommandType.Partner, r.Index, 1) == 1 && w.Do(CommandType.BoardExam, 0) == 0 && b.Exam == ExamState.Locked);
 
         // In der Prüfung darf man keinen Ort loswerden, indem man dort selbst baut
         var (x, c) = Land(connect: 7); x.Realm.FactoryMw = 400_000;

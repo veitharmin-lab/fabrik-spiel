@@ -163,7 +163,7 @@ static class RealmResearchTests
             var w = At(Layer.Continent); var b = w.Realm[Layer.Continent]!; var r = w.Realm.Research;
             var mine = b.Map.Fields.First(f => f.Kind == Deposit.Coal);
             int spot = Enumerable.Range(0, b.Map.Count).First(c => b.Why(StationKind.Coal, c) == BuildLimit.None && b.CoalNear(c) == mine);
-            var plant = Put(b, StationKind.Coal, spot, 3);
+            var plant = Put(b, StationKind.Coal, spot, 3); plant.Smoke = 1_000_000;
             r.Learn(RealmTech.Coasts);
             int pond = b.Map.Around(spot, 2).FirstOrDefault(c => b.StationAt(c) == null && b.PlaceAt(c) == null && b.Map.FieldOn(c) == null, -1);
             int two = b.NeighbourPercent(StationKind.Algae, pond); r.Learn(RealmTech.Exhaust);
@@ -188,7 +188,7 @@ static class RealmResearchTests
             var w = At(Layer.Planet); var b = w.Realm[Layer.Planet]!; var r = w.Realm.Research;
             r.Learn(RealmTech.Space); r.Learn(RealmTech.Fusion);
             long storm = Enumerable.Range(0, 5000).Select(i => i * 100L).First(t => b.SolarStorm(t) == 1000);
-            b.Satellites = 5;
+            b.Satellites = 5; Put(b, StationKind.SpacePort);
             int dark = b.SkyAt(storm); r.Learn(RealmTech.Shielding);
             check("Abschirmung: Satelliten liefern auch im Sonnensturm", dark * 9 < b.SkyMw && b.SkyAt(storm) == b.SkyMw, $"{dark:N0} und {b.SkyAt(storm):N0} MW");
             var p = b.Places.First(o => !o.Own && b.CanCopy(o)); int Copies() { while (w.Do(CommandType.BoardCopy, p.Index, c: 2) > 0) { } return p.Copy; }

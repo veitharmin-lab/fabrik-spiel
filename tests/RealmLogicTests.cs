@@ -11,7 +11,7 @@ static class RealmLogicTests
     public static void Run(Action<string, bool, string> check, int maps, string? only = null)
     {
         _maps = maps;
-        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Maps, Edges, Nonsense, Money];
+        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money];
         TestParts.Run(check, parts.Where(p => only == null || p.Method.Name == only).ToArray());
         if (only is null or nameof(Speed)) TestParts.Run(check, Speed); // misst Zeiten, deshalb allein
     }
@@ -50,8 +50,10 @@ static class RealmLogicTests
         {
             (p.Size, p.PaidLevel) = (Place.Full, Place.MaxLevel);
             for (int i = 0; i < 8; i++) Link(b, b.Places[0].Cell, p.Cell);
+            if (b.Spec.Layer == Layer.Continent) for (int i = 0; i < 8; i++) Link(b, b.Places[p.Index % (b.Places.Count - 1) + 1].Cell, p.Cell); // zweiter Weg, die Prüfung nimmt den ersten weg
         }
     }
+    static void Cut(Board b, Place p) { foreach (var l in b.Lines.Where(l => l.A == p.Cell || l.B == p.Cell).ToList()) b.RemoveLine(l.Kind, l.A, l.B); }
 
     /// <summary>Karte ohne Zufall: links Wiese, in der Mitte Hügel und ein Berg, rechts Meer. Der Fluss läuft oben entlang. Orte stehen alle neun Felder auf Zeile 14.</summary>
     static Board Flat(Layer layer, PlaceType[] types, int startMw = 1_000, int goalMw = 10_000, Action<BoardMap>? more = null)
@@ -128,7 +130,7 @@ static class RealmLogicTests
         {
             foreach (var p in b.Places) if (!p.IsHome && r.Next(3) > 0) { p.Size = r.Next(Place.Full + 1); p.PaidLevel = p.Level; }
             foreach (var f in b.Map.Fields) if (r.Next(3) == 0) f.Left = r.Next(4) == 0 ? 0 : f.Left / r.Next(20, 400);
-            if (b.Spec.Layer == Layer.Planet) b.Satellites = r.Next(12);
+            if (b.Spec.Layer == Layer.Planet && (b.Satellites = r.Next(12)) > 0) b.Build(StationKind.SpacePort, Enumerable.Range(0, b.Map.Count).First(c => b.Why(StationKind.SpacePort, c) == BuildLimit.None));
             for (int i = 0; i < acts; i++)
             {
                 Act(w, r, b.Spec.Layer);
@@ -406,9 +408,15 @@ static class RealmLogicTests
         }
         {   // Algen wachsen heran und lieben Schornsteine
             var b = Flat(Layer.Continent, [PlaceTypes.Industry], goalMw: 90_000, startMw: 90_000, more: m => m.AddField(new Field(Deposit.Coal, [m.Cell(36, 8)], 900_000_000)));
-            var alone = Put(b, StationKind.Algae, 40, 20); var near = Put(b, StationKind.Algae, 38, 10); Put(b, StationKind.Coal, 36, 10);
+            var alone = Put(b, StationKind.Algae, 40, 20); var near = Put(b, StationKind.Algae, 38, 10); Link(b, Put(b, StationKind.Coal, 36, 10).Cell, b.Places[1].Cell);
             Run(b, 5); int young = alone.Can; Run(b, 1_800);
             Check("Algen brauchen Zeit und nehmen dann die Abgase", young < 400 && alone.Can is > 1_500 and <= 1_600 && near.Can is > 3_000 and <= 3_200, $"{young}, {alone.Can} und {near.Can} MW");
+            // Es zählt, was gerade raucht: Ein Kraftwerk, das keiner braucht, hilft den Algen nicht
+            int full = near.Can, last = near.Can, jump = 0;
+            foreach (var l in b.Lines.Where(l => b.StationAt(l.A)?.Kind == StationKind.Coal || b.StationAt(l.B)?.Kind == StationKind.Coal).ToList()) b.RemoveLine(l.Kind, l.A, l.B);
+            Run(b, 1_800, () => { jump = Math.Max(jump, Math.Abs(near.Can - last)); last = near.Can; });
+            Check("Steht das Kohlekraftwerk still, bekommen die Algen nichts mehr", near.Can == alone.Can && b.NeighbourPercent(StationKind.Algae, near.Cell) == 100, $"{near.Can} und {alone.Can} MW");
+            Check("Dabei flackert nichts", jump < full / 100, $"höchstens {jump} MW in einer Sekunde");
         }
     }
 
@@ -503,7 +511,7 @@ static class RealmLogicTests
         Case("Zu wenig Gas", b, PlaceLimit.NoPower, () => { Put(b, StationKind.GasWell, 21, 8); b.Join(LineKind.Pipe, b.Map.Cell(21, 8), b.Map.Cell(18, 10)); });
         // Zwei Netze, die nur ein Rohr oder derselbe Satellit verbindet, helfen einander nicht
         b = Flat(Layer.Planet, [PlaceTypes.Computing, PlaceTypes.Computing], startMw: 400_000, goalMw: 900_000);
-        b.Satellites = 1; int near = b.Map.Cell(12, 10), far = b.Map.Cell(23, 10);
+        b.Satellites = 1; b.Add(new Station(StationKind.SpacePort, b.Map.Cell(4, 10))); int near = b.Map.Cell(12, 10), far = b.Map.Cell(23, 10);
         foreach (int c in new[] { near, far }) b.Add(new Station(StationKind.Receiver, c));
         Link(b, near, b.Places[1].Cell); Link(b, far, b.Places[2].Cell); Link(b, b.Places[0].Cell, b.Places[1].Cell); b.Places[0].OfferMw = 5_000_000;
         var poor = b.Places[2]; for (int i = 0; i < 12; i++) { var s = new Station(StationKind.Battery, b.Map.Cell(18 + i, 17)) { Level = 3 }; b.Add(s); s.Stock = b.StoreRoom(s); Link(b, s.Cell, poor.Cell); }
@@ -600,7 +608,7 @@ static class RealmLogicTests
             // Einem Ort die Leitungen kappen
             Go(w, 100); var victim = b.Places[2]; var lines = b.Lines.Where(x => x.A == victim.Cell || x.B == victim.Cell).ToList();
             Check($"{l.Name}: gut versorgt bleibt es hell", b.ExamDark == 0 && b.ExamWorst == null);
-            b.RemoveLine(LineKind.Power, b.Places[0].Cell, victim.Cell); Go(w, Board.ExamSlack + 1); bool stillOn = b.Exam == ExamState.Running; Go(w, 1);
+            Cut(b, victim); Go(w, Board.ExamSlack + 1); bool stillOn = b.Exam == ExamState.Running; Go(w, 1);
             Check($"{l.Name}: zu lange dunkel, und sie ist vorbei", stillOn && b.Exam == ExamState.Failed && b.ExamWorst == victim && b.ExamWorstSeconds == Board.ExamSlack + 1 && b.ExamGapMw >= victim.Site.GoalMw / 2, $"{b.Exam}, {b.ExamDark} s, {b.ExamWorst?.Name} {b.ExamWorstSeconds} s, {b.ExamGapMw} MW");
             var again = SaveGame.Read(SaveGame.Write(w)).Realm[l.Layer]!;
             Check($"{l.Name}: nach dem Laden weiß man noch, woran es lag", again.Exam == ExamState.Failed && again.ExamWorst?.Index == victim.Index && again.ExamWorstSeconds == b.ExamWorstSeconds && again.ExamGapMw == b.ExamGapMw);
@@ -614,15 +622,147 @@ static class RealmLogicTests
                 if (b.Exam != ExamState.Running) return;
                 if (wind != null) { calm = Math.Max(calm, wind.Can); windy = Math.Max(windy, b.PeakMw(wind)); }
                 storm = Math.Max(storm, b.SolarStorm(b.Now));
-                var off = b.Lines.Where(x => x.OutUntil > b.Now).ToList(); together = Math.Max(together, off.Count);
+                var off = b.Lines.Where(x => x.OutUntil > b.Now).ToList();
+                off = off.DistinctBy(x => x.Ends).ToList(); together = Math.Max(together, off.Count);
                 foreach (var x in off) { broken.Add(x); out_++; since[x] = since.GetValueOrDefault(x) + 1; longest = Math.Max(longest, since[x]); }
             });
             bool nearly = b.Exam == ExamState.Running; Go(w, 1);
             Check($"{l.Name}: einen Tag durchgehalten, geschafft", nearly && b.Exam == ExamState.Passed && b.ExamDark == 0 && !Do(w, l.Layer, CommandType.BoardExam), $"{b.Exam}, {b.ExamDark} s dunkel");
             if (l.Layer == Layer.Country) Check("Dunkelflaute: der Wind ist fast weg", calm <= windy * 8 / 100 && b.Weather.Wind(b.Map.X(wind!.Cell), b.Map.Y(wind.Cell), b.Now) >= 0, $"höchstens {calm} von {windy} MW");
-            if (l.Layer == Layer.Continent) Check("Belastungsprobe: eine lange Leitung nach der anderen fällt aus", together == 1 && broken.Count is >= 28 and <= 30 && longest <= 25 && broken.All(x => x.Length > 300), $"{broken.Count} Leitungen, höchstens {longest} s, {together} zugleich");
+            if (l.Layer == Layer.Continent) Check("Belastungsprobe: eine Fernleitung nach der anderen fällt aus, reihum jede", together == 1 && broken.Count == 7 && longest == 5 * 25 && broken.All(x => x.Far), $"{broken.Count} Leitungen, höchstens {longest} s, {together} zugleich");
             if (last) Check("Ein Tag für alle: mittendrin tobt der Sonnensturm", storm == 1000);
             else Check($"{l.Name}: jetzt geht die nächste Ebene auf", w.Do(CommandType.RealmOpen, (int)l.Layer + 1) == 1 && w.Do(CommandType.RealmOpen, (int)l.Layer + 1) == 0);
+        }
+    }
+
+    /// <summary>Kontinent mitten in der Prüfung, alle Orte fertig, die Heimat hat Strom im Überfluss.</summary>
+    static Board Tested(int places, Action<Board> build, int goalMw = 40_000)
+    {
+        var b = Flat(Layer.Continent, Enumerable.Repeat(PlaceTypes.Homes, places).ToArray(), goalMw, goalMw, m => { for (int c = 0; c < m.Count; c++) m.Owner[c] = (byte)Math.Clamp((m.X(c) + 0) / 9, 0, places); });
+        b.Places[0].OfferMw = 4_000_000; foreach (var p in b.Places) p.Size = Place.Full;
+        build(b); Run(b, 5); if (!b.StartExam()) throw new Exception("Prüfung startet nicht");
+        Run(b, Board.ExamNotice / World.TicksPerSecond);
+        return b;
+    }
+
+    /// <summary>Kontinent und Planet: was bei Ausfall und Sturm mit den Leitungen geschieht, und dass man sich nicht darum herummogeln kann.</summary>
+    static void Outages(Checker Check)
+    {
+        int Hub(Board b, int x, int y) { int c = b.Map.Cell(x, y); b.Add(new Station(StationKind.Hub, c)); return c; }
+        {   // Immer die vollste, die noch nicht dran war. 45 Fernleitungen, die wichtigen zuletzt gebaut
+            var b = Tested(3, b =>
+            {
+                for (int i = 0; i < 40; i++) { int x = i % 20, y = 20 + 2 * (i / 20) + 1; b.Add(new Station(StationKind.Institute, b.Map.Cell(x, y)) { Level = 1 + i % 3 }); Link(b, b.Places[0].Cell, b.Map.Cell(x, y)); }
+                foreach (var p in b.Places.Skip(1)) Link(b, b.Places[0].Cell, p.Cell); Link(b, b.Places[1].Cell, b.Places[2].Cell); Link(b, b.Places[2].Cell, b.Places[3].Cell);
+            });
+            var order = new List<Line>(); bool fullest = true; Dictionary<Line, int> flows = b.Lines.ToDictionary(l => l, l => Math.Abs(l.Flow));
+            Run(b, 1_199, () => { if (b.Broken is { } l && (order.Count == 0 || order[^1] != l)) { fullest &= flows.Where(f => f.Key.Far && !order.Contains(f.Key)).All(f => f.Value <= flows[l]); order.Add(l); } flows = b.Lines.ToDictionary(l => l, l => Math.Abs(l.Flow)); });
+            Check("Es fällt immer die Leitung aus, durch die am meisten fließt, jede nur einmal", fullest && order.Count == 30 && order.Distinct().Count() == 30 && order.Take(3).All(l => b.PlaceAt(l.A) != null && b.PlaceAt(l.B) != null), $"{order.Count} Ausfälle, zuerst {string.Join(", ", order.Take(3).Select(l => $"{b.PlaceAt(l.A)?.Name} nach {b.PlaceAt(l.B)?.Name}"))}");
+        }
+        {   // Abreißen und neu bauen ändert am Ausfall nichts, auch nicht mit Laden dazwischen
+            var w = Finished(3, Layer.Continent); var b = w.Realm.Top!; var l = Layer.Continent; Go(w, 5); Do(w, l, CommandType.BoardExam);
+            while (b.Broken == null) Go(w, 1); Go(w, 3);
+            var (x, y) = (b.Broken.A, b.Broken.B); long until = b.Broken.OutUntil;
+            Do(w, l, CommandType.BoardCut, x, y); Go(w, 1); w = SaveGame.Read(SaveGame.Write(w)); w.Realm.Research.Off = true; w.Realm.Refit(); b = w.Realm.Top!;
+            Link(b, x, y); var again = b.Lines[^1]; Go(w, 1); bool still = again.OutUntil >= until && again.Flow == 0 && again.Limit == 0 && b.Broken == again;
+            Go(w, 25); Check("Eine ausgefallene Leitung bleibt es, auch frisch gebaut", still && again.Limit > 0, $"{(again.OutUntil - until) / World.TicksPerSecond} s länger als ohne Abriss");
+            var whole = b.Lines.Where(o => o.Far && o.Flow != 0 && o.OutUntil <= b.Now).MaxBy(o => Math.Abs(o.Flow))!; (x, y) = (whole.A, whole.B); int dark = b.ExamDark;
+            Do(w, l, CommandType.BoardCut, x, y); Link(b, x, y); again = b.Lines[^1]; Go(w, 1); bool off = again.Limit == 0; Go(w, 25);
+            Check("Wer eine Leitung mitten in der Prüfung austauscht, hat sie so lange nicht", off && again.Limit > 0);
+            // Vor der Prüfung ist das natürlich egal
+            var n = Finished(3, Layer.Continent); var c = n.Realm.Top!; Go(n, 5); Do(n, l, CommandType.BoardCut, x, y); Link(c, x, y); Go(n, 1);
+            Check("Außerhalb der Prüfung trägt eine neue Leitung sofort", c.Lines[^1].Limit > 0);
+        }
+        {   // Eine Kette aus kurzen Stücken fällt aus wie eine lange Leitung
+            int Dark(Action<Board> build, out int breaks, int goalMw = 40_000) { var b = Tested(1, build, goalMw); int n = 0; Line? was = null; Run(b, 200, () => { if (b.Broken != null && b.Broken != was) n++; was = b.Broken; }); breaks = n; return b.ExamDark; }
+            int direct = Dark(b => Link(b, b.Places[0].Cell, b.Places[1].Cell), out _);
+            int chain = Dark(b => { int one = Hub(b, 7, 14), two = Hub(b, 10, 14); Link(b, b.Places[0].Cell, one); Link(b, one, two); Link(b, two, b.Places[1].Cell); }, out _);
+            int batteries = Dark(b => { int[] at = [b.Places[0].Cell, b.Map.Cell(6, 14), b.Map.Cell(7, 14), b.Map.Cell(9, 14), b.Map.Cell(11, 14), b.Places[1].Cell]; foreach (int c in at[1..^1]) b.Add(new Station(StationKind.Institute, c)); for (int i = 1; i < at.Length; i++) Link(b, at[i - 1], at[i]); }, out _);
+            int two = Dark(b => { int one = Hub(b, 9, 18); Link(b, b.Places[0].Cell, b.Places[1].Cell); Link(b, b.Places[0].Cell, one); Link(b, one, b.Places[1].Cell); }, out int tested);
+            Check("Eine Kette aus kurzen Leitungen fällt aus wie eine lange", direct == Board.ExamSlack + 1 && chain == direct && batteries == direct, $"{direct} s, {chain} s und {batteries} s dunkel");
+            Check("Mit einem zweiten Weg bleibt es hell", two == 0 && tested >= 4, $"{two} s dunkel bei {tested} Ausfällen");
+            int near = Dark(b => { b.Places[0].OfferMw = 0; foreach (int x in new[] { 11, 15 }) { var s = new Station(StationKind.Nuclear, b.Map.Cell(x, 16)); b.Add(s); Link(b, s.Cell, b.Places[1].Cell); } }, out int none, 45_000);
+            Check("Ein Kraftwerk direkt am Ort hängt an keiner Fernleitung", near == 0 && none == 0, $"{near} s dunkel, {none} Ausfälle");
+        }
+        {   // Der Sonnensturm drückt auf die ganze Strecke, egal wie viele Umspannwerke darin stehen
+            long Storm(bool chain)
+            {
+                var b = Flat(Layer.Planet, [PlaceTypes.Computing], 4_000_000, 4_000_000, m => { for (int c = 0; c < m.Count; c++) m.Owner[c] = (byte)(m.X(c) < 10 ? 0 : 1); m.Places[1] = m.Places[1] with { X = 16 }; });
+                b.Places[0].OfferMw = 90_000_000; int[] at = chain ? [b.Places[0].Cell, Hub(b, 8, 14), Hub(b, 12, 14), b.Places[1].Cell] : [b.Places[0].Cell, b.Places[1].Cell];
+                for (int i = 1; i < at.Length; i++) Link(b, at[i - 1], at[i]);
+                long calm = 0, least = long.MaxValue; for (int s = 0; s < 3_000; s++) { Run(b, 1); calm = Math.Max(calm, b.SuppliedMw); least = Math.Min(least, b.SuppliedMw); }
+                return calm == 0 ? -1 : least * 100 / calm;
+            }
+            Check("Der Sonnensturm trifft auch eine Kette aus kurzen Leitungen", Storm(false) is 55 or 54 && Storm(true) == Storm(false), $"{Storm(false)} % und {Storm(true)} % kommen durch");
+        }
+    }
+
+    // ---- Tricks, die nichts bringen sollen ----
+
+    static void Tricks(Checker Check)
+    {
+        {   // Fertigen Ort als Region übernehmen: Anzeige und Start sagen dasselbe
+            var w = Finished(4, Layer.Country); var b = w.Realm[Layer.Country]!; Go(w, 5);
+            bool ready = b.Exam == ExamState.Ready && b.CanStartExam; var alone = b.Places[3];
+            b.RemoveLine(LineKind.Power, b.Places[0].Cell, alone.Cell); b.TakeOver(alone); bool now = b.CanStartExam; Go(w, 3);
+            Check("Wer einen fertigen Ort neu anfängt, ist nicht mehr bereit", ready && !now && b.Exam == ExamState.Locked && !Do(w, Layer.Country, CommandType.BoardExam), $"{b.Exam}");
+            alone.Size = Place.Full; Go(w, 2);
+            Check("Ist er wieder fertig, geht es weiter", b.Exam == ExamState.Ready && b.CanStartExam && Do(w, Layer.Country, CommandType.BoardExam) && b.Exam == ExamState.Coming, $"{b.Exam}");
+            // Auch in der Pause stimmt die Anzeige: Wer allen die Leitung kappt, hat keine Kunden mehr
+            w = Finished(5, Layer.Country); b = w.Realm[Layer.Country]!; Go(w, 5); int agreed = 0, asked = 0, yes = 0;
+            for (int i = 1; i < b.Places.Count; i++)
+            {
+                Do(w, Layer.Country, CommandType.BoardCut, b.Places[0].Cell, b.Places[i].Cell);
+                bool shown = b.CanStartExam, went = SaveGame.Read(SaveGame.Write(w)) is var twin && Do(twin, Layer.Country, CommandType.BoardExam);
+                asked++; if (shown == went) agreed++; if (went) yes++;
+            }
+            Check("Angezeigt wird genau das, was beim Start gilt, auch ohne dass die Zeit läuft", agreed == asked && yes > 0 && yes < asked, $"{agreed} von {asked}, {yes} mal ja");
+        }
+        {   // Ohne Geld laufen die Kosten weiter
+            World Costly(long money)
+            {
+                var w = Open(8, Layer.Country, money, 0); Alone(w); var b = w.Realm[Layer.Country]!; w.Realm.Research.Off = false;
+                // Ein Institut mit Vorrang, das ein Gaskraftwerk für sich allein hat, kostet nur
+                int well = b.Map.Fields.First(f => f.Kind == Deposit.Gas).Cells[0]; var dry = Enumerable.Range(0, b.Map.Count).Where(c => c != well && b.PlaceAt(c) == null && b.StationAt(c) == null).Take(2).ToList();
+                foreach (var (k, c) in new[] { (StationKind.GasWell, well), (StationKind.Gas, dry[0]), (StationKind.Institute, dry[1]) }) b.Add(new Station(k, c) { Level = 3 });
+                b.AddLine(new Line(LineKind.Pipe, well, dry[0], 500)); b.AddLine(new Line(LineKind.Power, dry[0], dry[1], 500)); b.AddLine(new Line(LineKind.Power, b.Places[0].Cell, b.Places[1].Cell, 500));
+                Do(w, Layer.Country, CommandType.BoardResearch, (int)LabMode.First, 1);
+                return w;
+            }
+            var (rich, poor) = (Costly(1_000_000), Costly(0)); long most = 0;
+            Go(rich, 300); Go(poor, 300, () => most = Math.Max(most, poor.Money));
+            long cost = 1_000_000 - rich.Money;
+            Check("Ohne Geld bleiben die laufenden Kosten offen", cost > 1_000 && poor.Money == 0 && most == 0 && poor.Realm.Owed == cost, $"{cost} $ Kosten, {poor.Realm.Owed} $ offen");
+            Check("Offene Kosten stehen im Spielstand", SaveGame.Read(SaveGame.Write(poor)).Realm.Owed == cost);
+            foreach (var w in new[] { rich, poor }) w.Realm.FactoryMw = 50_000; // ab jetzt gibt es billigen Strom
+            bool slower = true; int paying = 0; long before = 0;
+            Go(poor, 1_200, () => { if (poor.Realm.Owed > 0) { paying++; slower &= poor.Money >= before; before = poor.Money; } }); Go(rich, 1_200);
+            Check("Sie gehen von den nächsten Einnahmen ab, dann ist alles bezahlt", poor.Realm.Owed == 0 && paying > 5 && slower && rich.Money - 1_000_000 == poor.Money, $"nach {paying} s, mit Geld {rich.Money - 1_000_000:N0} $, ohne {poor.Money:N0} $");
+            // Wer lange nichts tut, steht nicht ewig in der Kreide
+            var idle = Costly(0); Go(idle, 3_000); long owed = idle.Realm.Owed; Go(idle, 300);
+            Check("Mehr als einen Tag Kosten sammelt sich nicht an", owed <= cost * 5 && idle.Realm.Owed <= cost * 5, $"{owed} dann {idle.Realm.Owed} $ bei {cost / 5} $ je Minute");
+        }
+        {   // Bonus und Einkommen beim Wachsen
+            var b = Flat(Layer.Country, [PlaceTypes.Homes]); var p = b.Places[1]; b.Places[0].OfferMw = 30_000; Link(b, b.Places[0].Cell, p.Cell); Link(b, b.Places[0].Cell, p.Cell); p.RivalPermille = 600;
+            Run(b, 30); long money = 0, sold = p.Earned, worst = 0; int level = 1, news = 0; long bonus = 0;
+            for (int i = 0; i < 4_300; i++)
+            {
+                money += Run(b, 1);
+                if (p.Level != level) { level = p.Level; news++; bonus += (long)p.DayMw * 4 / 10 * p.Site.Price / 30; }
+                worst = Math.Max(worst, b.IncomePerMinute - (long)p.YourDayMw * p.Site.Price / 60);
+            }
+            Check("Der Bonus zählt nur deine Kunden", p.Built && news == 9 && Math.Abs(money - bonus - (p.Earned - sold)) <= 12, $"{money} $ zusammen, {p.Earned - sold} $ für Strom, {bonus} $ Bonus");
+            Check("Er steht nicht im laufenden Einkommen", worst <= (long)p.YourDayMw * p.Site.Price / 60 / 50, $"höchstens {worst} $ zu viel");
+        }
+        {   // Satelliten brauchen einen Bahnhof
+            var w = Open(4); Alone(w); var b = w.Realm[Layer.Planet]!; var l = Layer.Planet;
+            int Cell(StationKind k) => Enumerable.Range(0, b.Map.Count).First(c => b.Why(k, c) == BuildLimit.None);
+            int port = Cell(StationKind.SpacePort); Do(w, l, CommandType.BoardBuild, port, (int)StationKind.SpacePort); int other = Cell(StationKind.SpacePort); Do(w, l, CommandType.BoardBuild, other, (int)StationKind.SpacePort);
+            for (int i = 0; i < 30; i++) { Do(w, l, CommandType.BoardAct, port, (int)Realm.Act.Launch); Go(w, Board.LaunchSeconds + 1); }
+            int up = b.Satellites, both = b.SkyMw; Do(w, l, CommandType.BoardRemove, other); int one = b.SkyMw; Do(w, l, CommandType.BoardRemove, port);
+            Check("Abgerissene Bahnhöfe steuern nichts, die Satelliten bleiben oben", up == 24 && b.Satellites == 24 && one == both / 2 && b.SkyMw == 0 && !b.CanLaunch, $"{up}, {both} dann {one} dann {b.SkyMw} MW");
+            Do(w, l, CommandType.BoardBuild, port, (int)StationKind.SpacePort); bool more = b.CanLaunch; int again = b.SkyMw; Do(w, l, CommandType.BoardBuild, other, (int)StationKind.SpacePort);
+            Check("Neu gebaut liefern sie wieder, mehr werden es so nicht", !more && again == one && b.SkyMw == both && !b.CanLaunch, $"{again} dann {b.SkyMw} MW");
         }
     }
 
@@ -884,7 +1024,7 @@ static class RealmLogicTests
             Go(w, 150); Compare($"{l.Name}, Prüfung kommt", w, 200);
             while (b.Exam != ExamState.Running) Go(w, 1);
             Go(w, 3); var cut = b.Places[2];
-            var lines = b.Lines.Where(x => x.B == cut.Cell).ToList(); b.RemoveLine(LineKind.Power, b.Places[0].Cell, cut.Cell); // ein paar Sekunden dunkel
+            var lines = b.Lines.Where(x => x.A == cut.Cell || x.B == cut.Cell).ToList(); Cut(b, cut); // ein paar Sekunden dunkel
             Go(w, 12); if (l.Layer == Layer.Continent) { while (b.Broken == null) Go(w, 1); Go(w, 5); }
             Compare($"{l.Name}, mitten in der Prüfung, dunkel, {(b.Broken != null ? "eine Leitung fehlt" : "")}", w, 10);
             foreach (var x in lines) Link(b, x.A, x.B);

@@ -21,17 +21,32 @@ public sealed partial class Board
     int[] _examDark = [];
     /// <summary>Welche Leitung gerade ausgefallen ist.</summary>
     public Line? Broken { get; private set; }
+    // Beides gilt für die Verbindung von Feld zu Feld, sonst wäre ein Ausfall mit Abreißen und Neubauen vorbei
+    readonly Dictionary<(int A, int B), long> _outages = new(); // bis zu diesem Tick ist sie weg
+    readonly HashSet<(int A, int B)> _tested = new();           // war in dieser Prüfung schon dran
+    const int OutageSeconds = 25, OutageEvery = 40;
+    bool Tests => Exam == ExamState.Running && Spec.Layer == Layer.Continent;
+
+    /// <summary>Lässt sich die Prüfung jetzt starten?</summary>
+    public bool CanStartExam => Exam is ExamState.Ready or ExamState.Failed && AllBuilt && MarketReady;
+    /// <summary>Bereit ist sie nur, solange alles fertig ist. Wer einen fertigen Ort als Region übernimmt, muss den erst wieder aufbauen.</summary>
+    internal void Judge()
+    {
+        if (Exam == ExamState.Locked && AllBuilt) Exam = ExamState.Ready;
+        else if (Exam is ExamState.Ready or ExamState.Failed && !AllBuilt) Exam = ExamState.Locked;
+    }
 
     internal bool StartExam()
     {
-        if (Exam is not (ExamState.Ready or ExamState.Failed) || !AllBuilt || !MarketReady) return false;
+        if (!CanStartExam) return false;
         (Exam, ExamStart, ExamDark, ExamGapMw, _examDark) = (ExamState.Coming, Now + ExamNotice, 0, 0, new int[_places.Count]);
+        _outages.Clear(); _tested.Clear();
         return true;
     }
 
     void StepExam()
     {
-        if (Exam == ExamState.Locked && AllBuilt) Exam = ExamState.Ready;
+        Judge();
         if (Exam == ExamState.Coming && Now >= ExamStart) Exam = ExamState.Running;
         Broken = null;
         if (Exam != ExamState.Running) return;
@@ -49,14 +64,37 @@ public sealed partial class Board
         }
         if (ExamDark > ExamSlack) { Exam = ExamState.Failed; return; }
         if (Now >= ExamStart + ExamLength) { Exam = ExamState.Passed; return; }
-        if (Spec.Layer != Layer.Continent) return;
-        // Reihum fällt für eine halbe Minute je eine lange Leitung aus, die vollste zuerst
-        int second = (int)((Now - ExamStart) / World.TicksPerSecond), turn = second / 40;
-        var lines = _lines.Where(l => l.Kind == LineKind.Power && l.Length > LineRules.FreeCells * 150).ToList();
-        if (lines.Count == 0) return;
-        var broken = lines.FirstOrDefault(l => l.OutUntil > Now);
-        if (broken == null && second % 40 == 10) { broken = lines[turn % lines.Count]; broken.OutUntil = Now + 25 * World.TicksPerSecond; }
-        Broken = broken;
+        if (!Tests) return;
+        if ((Now - ExamStart) / World.TicksPerSecond % OutageEvery == 10 && NextOutage() is { } next)
+        {
+            _tested.Add(next.Ends); _outages[next.Ends] = Now + OutageSeconds * World.TicksPerSecond;
+            foreach (var l in _lines) if (l.Kind == LineKind.Power && l.Ends == next.Ends) l.OutUntil = _outages[next.Ends];
+        }
+        Broken = _lines.FirstOrDefault(l => l.OutUntil > Now);
+    }
+
+    /// <summary>Als Nächstes fällt die Fernleitung aus, durch die gerade am meisten fließt. War jede einmal dran, geht es von vorn los.</summary>
+    Line? NextOutage()
+    {
+        for (int round = 0; round < 2; round++)
+        {
+            Line? most = null;
+            foreach (var l in _lines) if (l.Far && l.Flow != 0 && !_tested.Contains(l.Ends) && (most == null || Math.Abs(l.Flow) > Math.Abs(most.Flow))) most = l;
+            if (most != null) return most;
+            _tested.Clear();
+        }
+        return null;
+    }
+
+    long[][] SaveOutages() => _outages.Where(o => o.Value > Now).Select(o => o.Key).Union(_tested).Order().Select(k => new[] { k.A, k.B, Math.Max(0, _outages.GetValueOrDefault(k) - Now), _tested.Contains(k) ? 1 : 0 }).ToArray();
+    void LoadOutages(long[][]? d)
+    {
+        foreach (var o in d ?? [])
+        {
+            var ends = ((int)o[0], (int)o[1]);
+            if (o[2] > 0) _outages[ends] = Now + o[2];
+            if (o[3] != 0) _tested.Add(ends);
+        }
     }
 
     /// <summary>So viel Prozent von Wind und Sonne bleiben zu dieser Zeit.</summary>
