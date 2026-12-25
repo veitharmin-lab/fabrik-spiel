@@ -362,7 +362,7 @@ public sealed partial class World
         foreach (var net in _pipeNets) net.Column = 0;
         for (int round = 0; round < 12; round++)
         {
-            foreach (var net in _pipeNets) { net.Want = net.Makes = net.Comes = 0; foreach (var b in net.Burners) net.Want += b.Spec.Grams * hold; }
+            foreach (var net in _pipeNets) { net.Want = net.Makes = net.Comes = 0; foreach (var b in net.Burners) if (b.HasUse) net.Want += b.Spec.Grams * hold; } // ohne Kabel verbrennt keins etwas, und dann steht bald auch die Kolonne
             foreach (bool coker in new[] { true, false }) // erst die Koker, ihr Schweröl kommt von den Kolonnen
             {
                 foreach (var net in _pipeNets) net.Makes = 0;
@@ -407,8 +407,9 @@ public sealed partial class World
         foreach (var f in OilFields) f.SteadyGrams = f.SteadyGrams * TicksPerSecond / hold;
         foreach (var b in _burners)
         {
-            long need = b.Net.Burners.Sum(o => (long)o.Spec.Grams) * hold;
-            b.SteadyKw = (int)(b.Net.Comes >= need ? b.MaxKw : b.MaxKw * b.Net.Comes / need);
+            bool used = b.Net.Burners.Exists(o => o.HasUse); // noch keins angeschlossen: Dann zeigen alle, was möglich wäre
+            long need = b.Net.Burners.Sum(o => o.HasUse || !used ? (long)o.Spec.Grams : 0) * hold;
+            b.SteadyKw = used && !b.HasUse ? 0 : (int)(b.Net.Comes >= need ? b.MaxKw : b.MaxKw * b.Net.Comes / need);
         }
         static long PumpMost(Pump p) => (long)OilRules.PumpGrams * hold * p.Cells / 4 * (p.Feeder != null ? 100 : OilRules.IdlePercent) / 100;
     }

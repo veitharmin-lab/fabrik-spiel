@@ -206,7 +206,7 @@ public partial class Hud
                 bool motor = b.Kind == EntityKind.MotorHall;
                 Head(NoneLeft(b) is { } none ? $"wartet, {none}" : b.LoadKw >= b.MaxKw ? "läuft voll" : b.LoadKw > 0 ? "liefert, was das Netz braucht" : "niemand braucht gerade Strom");
                 Bar(b.LoadKw, b.MaxKw, b.AvailableKw, power: true);
-                Pair("liefert", Units.Filled(b.LoadKw, b.MaxKw, power: true)); if (b.SteadyKw < b.MaxKw) Pair("auf Dauer möglich", Units.Power(b.SteadyKw));
+                Pair("liefert", Units.Filled(b.LoadKw, b.MaxKw, power: true)); if (b.SteadyKw < b.MaxKw && (b.HasUse || b.SteadyKw > 0)) Pair("auf Dauer möglich", Units.Power(b.SteadyKw));
                 if (b.FactoryKw > 0) Pair("an die eigene Fabrik", Units.Power(b.FactoryKw));
                 if (b.SurplusKw >= PowerRules.HouseKw) Pair("übrig, ins Netz", Units.Power(b.SurplusKw));
                 Pair($"verbrennt {Catalog.Of(b.Net.Fluid == Fluid.None ? motor ? Fluid.Diesel : Fluid.Crude : b.Net.Fluid).Name}", Kilos(b.GramsPerSecond, b.Spec.Grams * World.TicksPerSecond));
