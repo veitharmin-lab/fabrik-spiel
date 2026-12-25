@@ -6,7 +6,7 @@ static partial class RegionTests
 {
     static World Copied(World w) => SaveGame.Read(SaveGame.Write(w));
     static long Sold(World w) => w.Earned - w.LevelBonus - w.Fines - w.Regions.Earned;
-    static CityPlan Even(int i, int kw) => CityPlans.Of(i, 2) with { GoalKw = kw, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } };
+    static CityPlan Even(int i, int kw) => CityPlans.Of(i, 2) with { GoalKw = kw, StartKw = Math.Min(kw, CityPlans.Of(i, 2).StartKw), Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } };
 
     // ---- Welten ----
 
@@ -48,9 +48,9 @@ static partial class RegionTests
     }
 
     /// <summary>Ein Sonnenturm mit je drei Speichern links und rechts. Rechts hängt eine Stadt an ihrem eigenen Netz, bei zwei Städten auch links.</summary>
-    static World TowerFor(int cities, bool pole)
+    static World TowerFor(int cities, bool pole, int otherKw = 25_000, int mirrors = 80)
     {
-        List<City> all = [City.Square(105, 60, Even(0, 25_000))]; if (cities == 2) all.Add(City.Square(3, 60, Even(1, 25_000)));
+        List<City> all = [City.Square(105, 60, Even(0, 25_000))]; if (cities == 2) all.Add(City.Square(3, 60, Even(1, otherKw)));
         var w = new World(120, 90, 1, new MapData(120, 90, 1, Biomes.Meadow) { Start = (4, 84) }, all) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
         WindTests.Learn(w, Tech.SmokeFilters, Tech.Solar, Tech.SunTower, Tech.Crystals); while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity);
         Put<SunTower>(w, EntityKind.SunTower, 50, 50);
@@ -58,9 +58,67 @@ static partial class RegionTests
         if (pole) Put<Pole>(w, EntityKind.Pole, 54, 54);
         Wire(w, 63, 51, 63, 63); Wire(w, 63, 63, 104, 63);
         if (cities == 2) { Wire(w, 40, 51, 40, 63); Wire(w, 40, 63, 3 + w.Cities[1].Layout.Width, 63); }
-        w.GivePieces(EntityKind.Mirror, 400); foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 28, 24, 78, 48).Take(80)) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
+        w.GivePieces(EntityKind.Mirror, 400); foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 28, 24, 78, 48).Take(mirrors)) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
         foreach (var c in w.Cities) c.SetSteps(3);
         return w;
+    }
+
+    /// <summary>Stadt A lebt vom Sonnenturm und hat ein Kraftwerk in Reserve. Stadt B hängt an einem eigenen Netz und lebt nur von Kohle.</summary>
+    static World TowerCoal(int minesA, int minesB, int priceA = 360, int priceB = 360, bool tower = true)
+    {
+        var w = new World(170, 130, 1, new MapData(170, 130, 1, Biomes.Meadow) { Start = (4, 124) }, [City.Square(105, 40, Even(0, 25_000) with { DollarsPerMwh = priceA }), City.Square(150, 40, Even(1, 25_000) with { DollarsPerMwh = priceB })]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+        WindTests.Learn(w, Tech.SmokeFilters, Tech.Solar, Tech.SunTower, Tech.Crystals); while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity);
+        if (tower)
+        {
+            Put<SunTower>(w, EntityKind.SunTower, 50, 50);
+            for (int i = 0; i < 4; i++) Put<SandStore>(w, EntityKind.SandStore, 54 + 3 * i, 50);
+            Put<Pole>(w, EntityKind.Pole, 54, 54);
+            w.GivePieces(EntityKind.Mirror, 400); foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 28, 24, 78, 48).Take(110)) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
+        }
+        else w.TryPlace(EntityKind.Cable, 65, 51, Dir.East);
+        Wire(w, 66, 51, 100, 51); Wire(w, 100, 51, 100, 43); Wire(w, 100, 43, 104, 43);
+        void Burn(int x, int n)
+        {
+            Put<Plant>(w, EntityKind.Plant2, x, 80, Dir.North).Coal = 1; Wire(w, x + 1, 79, x + 1, 77);
+            for (int y = 84; y < 120; y++) w.TryPlace(EntityKind.Belt, x + 1, y, Dir.North);
+            for (int m = 0; m < n; m++) { int y = 86 + m / 2 * 3, mx = m % 2 == 0 ? x - 1 : x + 2; w.PutCoal(mx, y, 2); Put<Miner>(w, EntityKind.Miner, mx, y, m % 2 == 0 ? Dir.East : Dir.West).OwnPower = true; }
+        }
+        Burn(80, minesA); Wire(w, 81, 77, 81, 51);
+        Burn(130, minesB); Wire(w, 131, 77, 131, 43); Wire(w, 131, 43, 149, 43);
+        foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+        return w;
+    }
+    /// <summary>Vier Kraftwerke. Getrennt speist das letzte nur die Fernleitung, die Städte hängen an einem anderen Netz.</summary>
+    static World OwnLine(bool apart)
+    {
+        var w = Ready(true, true, 120, 4); w.FinaleDone = true; w.Realm.RegionDone = true;
+        Wire(w, 85, 25, 86, 25);
+        for (int i = 0; i < 4; i++)
+        {
+            int x = 11 + 25 * i;
+            for (int y = 34; y < 70; y++) w.TryPlace(EntityKind.Belt, x, y, Dir.North);
+            for (int m = 0; m < 10; m++) { int y = 36 + m / 2 * 3, mx = m % 2 == 0 ? x - 2 : x + 1; w.PutCoal(mx, y, 2); if (w.TryPlace(EntityKind.Miner, mx, y, m % 2 == 0 ? Dir.East : Dir.West)) w.Miners[^1].OwnPower = true; }
+        }
+        if (apart) w.Remove(75, 25);
+        w.Money = 100_000_000; w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0);
+        return w;
+    }
+
+    /// <summary>Zwei Türme teilen sich den Speicher in der Mitte, jeder hat außen noch eigene.</summary>
+    static World TwoTowers(bool leftFirst, int leftOwn, int rightOwn, int mirrors, int goal)
+    {
+        var w = new World(150, 90, 1, new MapData(150, 90, 1, Biomes.Meadow) { Start = (4, 84) }, [City.Square(130, 60, Even(0, goal))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+        WindTests.Learn(w, Tech.SmokeFilters, Tech.Solar, Tech.SunTower, Tech.Crystals); while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity);
+        foreach (bool left in leftFirst ? new[] { true, false } : new[] { false, true }) Put<SunTower>(w, EntityKind.SunTower, left ? 50 : 57, 50);
+        Put<SandStore>(w, EntityKind.SandStore, 54, 50);
+        for (int i = 0; i < leftOwn; i++) Put<SandStore>(w, EntityKind.SandStore, 47 - 3 * i, 50);
+        for (int i = 0; i < rightOwn; i++) Put<SandStore>(w, EntityKind.SandStore, 61 + 3 * i, 50);
+        Put<Pole>(w, EntityKind.Pole, 54, 55); 
+        for (int x = 40; x < 80; x++) w.TryPlace(EntityKind.Cable, x, 54, Dir.East);
+        foreach (var s in w.SandStores) w.TryPlace(EntityKind.Cable, s.X + 1, 53, Dir.East);
+        Wire(w, 79, 54, 79, 63); Wire(w, 79, 63, 129, 63);
+        w.GivePieces(EntityKind.Mirror, 400); foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 28, 22, 86, 46).Take(mirrors)) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
+        w.City.SetSteps(w.City.MaxSteps); return w;
     }
 
     /// <summary>Fertige Stadt, die nur von Sonne und Sandspeichern lebt, mit Umspannwerk und Fernleitung.</summary>
@@ -187,5 +245,96 @@ static partial class RegionTests
         int before = Can(w); string why = $"{town.Name} {town.Connected} {w.Regions.CanFound(town.Index)}";
         w = Travel(w, town.Index); Put<Pole>(w, EntityKind.Pole, w.StartX, w.StartY); Go(w, 200);
         Check("Müllkraftwerk läuft weiter, wenn du den Ort selbst übernimmst", before > 0 && w.Realm[Layer.Country]!.Places[town.Index].Own && Can(w) >= before, $"{before} dann {Can(w)} MW, {why}");
+    }
+
+    /// <summary>Geht zu einer Uhrzeit weg und kommt zu einer anderen wieder. Daneben läuft dieselbe Region, in der man geblieben ist.</summary>
+    static (World Stay, World Back) Trip(World w, int go, int back, Action<World>? change = null)
+    {
+        w = Copied(w); int to = FreePlace(w); Until(w, go); change?.Invoke(w); var stay = Copied(w); Until(stay, back);
+        w = Travel(w, to); Until(w, back); return (stay, Travel(w, 0));
+    }
+    static World Opened(World w) { w.Step(); w = Copied(w); Go(w, 3 * World.DayTicks); w.FinaleDone = true; w.Realm.RegionDone = true; w.Money = 1_000_000_000; w.Do(CommandType.RealmOpen, 0); return w; }
+    static string Levels(World w) => string.Join(" ", w.SandStores.Select(s => $"{s.Level * 100:0}"));
+
+    /// <summary>Türme mit geteilten Speichern, mit zwei Netzen und mit Speichern ohne Kabel: Nach der Rückkehr wird es nicht dunkler, als wenn man geblieben wäre.</summary>
+    static void Towers(Checker Check)
+    {
+        void Same(string name, World w, (int, int)[] trips, Action<World>? change = null)
+        {
+            foreach (var (go, back) in trips)
+            {
+                var (stay, home) = Trip(w, go, back, change); string a = Levels(stay), b = Levels(home); 
+                double less = stay.SandStores.Zip(home.SandStores).Max(p => p.First.Level - p.Second.Level);
+                int dark = DarkIn(stay, World.DayTicks), late = DarkIn(home, World.DayTicks);
+                Check($"{name}: weg um {go}, zurück um {back}", late <= dark + 60 || dark > 0 && less < 0.06, // wo es ohnehin jede Nacht dunkel wird, zählt nur der Vorrat
+                     $"{late} Ticks dunkel, geblieben {dark}, Speicher {b}, geblieben {a}");
+            }
+        }
+        foreach (var (left, right) in new[] { (2, 2), (0, 3), (3, 0) })
+        {
+            long? free = null;
+            foreach (bool first in new[] { true, false })
+            {
+                var w = Opened(TwoTowers(first, left, right, 60, 25_000)); long now = w.PlanOf(w.City)!.Free; string name = $"Zwei Türme, eigene Speicher {left} und {right}, {(first ? "linker" : "rechter")} zuerst gebaut";
+                Same(name, w, [(14_000, 13_000), (1_000, 16_800)]);
+                if (free is { } f) Check($"Welcher Turm zuerst stand, ändert fast nichts ({left} und {right})", Math.Abs(now - f) <= 1_200, $"{f} und {now} kW frei"); else free = now;
+            }
+        }
+        var two = TowerFor(2, true, 2_000, 56); foreach (var c in two.Cities) c.SetSteps(c.MaxSteps);
+        Same("Ein Turm, zwei Netze, eins braucht kaum etwas", Opened(two), [(14_000, 13_000), (1_000, 16_800), (6_000, 5_000)]);
+        var one = TowerFor(1, true, mirrors: 60); one.City.SetSteps(one.City.MaxSteps);
+        Same("Drei Speicher eben erst gebaut, noch ohne Kabel", Opened(one), [(14_000, 13_000), (20_000, 12_000), (2_000, 8_000)], w => { foreach (var s in w.SandStores) if (s.X < 50) s.Stored = s.Planned = 0; });
+    }
+
+    /// <summary>Mehrere Netze mit verschiedenen Vorräten und Preisen: Die Grenze kürzt nicht, was dort wirklich verdient wird.</summary>
+    static void Nets(Checker Check)
+    {
+        foreach (var (a, b, priceA, priceB, tower) in new[] { (2, 6, 360, 360, true), (2, 8, 300, 450, true), (2, 5, 300, 450, false), (2, 6, 300, 450, false), (2, 8, 450, 300, false) })
+        {
+            var w = Opened(TowerCoal(a, b, priceA, priceB, tower)); int to = FreePlace(w); long start = Sold(w); Go(w, World.DayTicks); long stay = Sold(w) - start, idle = Travel(w, to).Regions.Idle[0].DayMoney;
+            Check($"Zwei Netze: {(tower ? "Turm und " : "")}{a} Minen zu {priceA} $, {b} Minen zu {priceB} $", stay > 0 && Math.Abs(idle - stay) * 100 <= stay * 6, $"geblieben {stay}, gegangen {idle} $ am Tag");
+        }
+    }
+
+    /// <summary>Das Land kauft nicht mehr: Übriger Strom geht wieder ans große Netz, aber nur, wo auch eine Stadt hängt.</summary>
+    static void Cut(Checker Check)
+    {
+        foreach (bool apart in new[] { false, true })
+        {
+            var w = OwnLine(apart); Go(w, 1_000); w = Copied(w); JoinCountry(w, 3); Go(w, 6 * World.DayTicks); int to = FreePlace(w);
+            void Off(World x) { foreach (var l in x.Realm[Layer.Country]!.Lines.ToList()) x.Do(CommandType.BoardCut, l.A, l.B); Go(x, 2_400); }
+            var gone = Travel(Copied(w), to); Off(gone); long idle = gone.Regions.Idle[0].DayMoney; Off(w); long start = Sold(w); Go(w, World.DayTicks); long stay = Sold(w) - start;
+            Check($"Leitung im Land gekappt, während man weg ist{(apart ? ", Fernleitung am eigenen Netz" : "")}", w.ExportKw == 0 && Math.Abs(idle - stay) * 100 <= stay * 3, $"geblieben {stay}, gegangen {idle} $ am Tag");
+        }
+    }
+
+    /// <summary>Was das Land in der Zwischenzeit genommen hat, fehlt bei der Rückkehr in den Speichern.</summary>
+    static void Drawn(Checker Check)
+    {
+        var w = SunExport(16, 6, true); Go(w, World.DayTicks); w = Copied(w); JoinCountry(w, 2); Go(w, 6 * World.DayTicks);
+        foreach (var (go, back) in new[] { (6_000, 5_000), (15_000, 22_500), (17_000, 500), (1_000, 16_800) })
+        {
+            var (stay, home) = Trip(w, go, back); double a = stay.SandStores.Average(s => s.Level), b = home.SandStores.Average(s => s.Level); int dark = DarkIn(home, World.DayTicks);
+            Check($"Das Land nahm mit, die Speicher wissen es: weg um {go}, zurück um {back}", Math.Abs(a - b) < 0.12 && dark == 0, $"{b:P0}, geblieben {a:P0}, {dark} Ticks dunkel");
+        }
+    }
+
+    /// <summary>Rückkehr nach kurzer und langer Zeit: Wer dann speichert und lädt, spielt genau dasselbe Spiel weiter.</summary>
+    static void Reload(Checker Check)
+    {
+        foreach (var (name, make) in new (string, Func<World>)[] { ("zwei Netze", () => TwoNets(4)), ("Turm für zwei Netze", () => TowerFor(2, true)), ("Turm und Kohle", () => TowerCoal(2, 8)), ("zwei Türme", () => TwoTowers(true, 2, 2, 60, 25_000)), ("Solar mit Fernleitung", () => SunExport(16, 6, true)) })
+        {
+            var w = make(); WindTests.Learn(w, Tech.Wind, Tech.Batteries); w.GivePieces(EntityKind.Battery, 8); w.GivePieces(EntityKind.Turbine, 20); int put = 0;
+            foreach (var c in w.Cables.Where((_, i) => i % 9 == 4).ToList()) if (put < 14 && w.TryPlace(put % 3 == 0 ? EntityKind.Battery : EntityKind.Turbine, c.X + 1, c.Y, Dir.East)) put++;
+            w = Opened(w); int to = FreePlace(w); var away = Travel(w, to); long left = away.Tick; var bad = new List<string>();
+            foreach (int t in new[] { 1, 399, 401, 7_003, 24_000, 61_234 })
+            {
+                while (away.Tick < left + t) away.Step();
+                var back = Travel(Copied(away), 0); var again = Copied(back);
+                foreach (int more in new[] { 0, 1, 19, 300, 2_000 }) { Go(back, more); Go(again, more); if (back.Checksum() != again.Checksum()) { bad.Add($"{t}+{more}"); break; } }
+                if (back.Stores.Any(s => s.Stored > s.Capacity || s.Stored < 0)) bad.Add($"{t}: Vorrat");
+            }
+            Check($"Nach der Rückkehr gespeichert und geladen: {name}", bad.Count == 0 && put > 0, bad.Count == 0 ? $"{put} Windräder und Batterien dabei" : string.Join(", ", bad));
+        }
     }
 }
