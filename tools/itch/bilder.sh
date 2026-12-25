@@ -17,3 +17,11 @@ $D/shot.sh 8 --laden=/tmp/s/6.json --zoom=0.75 $M "$@" &
 $D/shot.sh 9 --laden=/tmp/s/3.json --zoom=0.62 $M "$@" &
 wait
 for p in 1:fabrik-und-stadt-am-abend 2:windraeder-bauen-in-der-wueste 3:die-ganze-region 4:das-land 5:der-planet 6:reserve-kontinent 7:reserve-vertraege 8:reserve-stadt-bei-nacht 9:reserve-windraeder-am-fluss; do cp /tmp/s/${p%%:*}.png $Z/${p%%:*}-${p##*:}.png; done
+# ohne Verlust kleiner machen, itch.io nimmt höchstens 3 MB je Bild
+python3 -I - $Z/[1-9]-*.png <<'P'
+import os, sys
+from PIL import Image
+for f in sys.argv[1:]:
+    Image.open(f).convert('RGB').save(f, optimize=True)
+    if os.path.getsize(f) > 2_950_000: print('zu groß:', f)
+P
