@@ -52,7 +52,7 @@ public static class SaveFile
         try
         {
             string copy = Beside($"sicherung-{DateTime.Now:yyyyMMdd}");
-            if (!File.Exists(copy)) File.Copy(FilePath, copy);
+            if (!File.Exists(copy)) { File.Copy(FilePath, copy + ".neu", true); File.Move(copy + ".neu", copy); } // eine halbe Sicherung gilt sonst den ganzen Tag
             foreach (string old in Named("sicherung").Skip(Kept)) File.Delete(old);
         }
         catch (Exception e) { GD.PushWarning($"Sicherung ging nicht: {e.Message}"); }
