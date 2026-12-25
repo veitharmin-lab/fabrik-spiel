@@ -16,7 +16,7 @@ public static class Settings
     public static readonly (Act act, string name, Key key)[] Defaults =
     {
         (Act.Up, "Nach oben", Key.W), (Act.Left, "Nach links", Key.A), (Act.Down, "Nach unten", Key.S), (Act.Right, "Nach rechts", Key.D),
-        (Act.Rotate, "Drehen", Key.R), (Act.PutAway, "Weglegen", Key.Q), (Act.Helpers, "Bots schicken", Key.F), (Act.City, "Zur Stadt schauen", Key.M),
+        (Act.Rotate, "Drehen", Key.R), (Act.PutAway, "Weglegen", Key.Q), (Act.Helpers, "Gehilfen schicken", Key.F), (Act.City, "Zur Stadt schauen", Key.M),
         (Act.Pause, "Pause", Key.Space), (Act.Upgrades, "Upgrades", Key.U), (Act.Save, "Speichern", Key.F5),
         (Act.Slot1, "Leiste Platz 1", Key.Key1), (Act.Slot2, "Leiste Platz 2", Key.Key2), (Act.Slot3, "Leiste Platz 3", Key.Key3), (Act.Slot4, "Leiste Platz 4", Key.Key4),
         (Act.Slot5, "Leiste Platz 5", Key.Key5), (Act.Slot6, "Leiste Platz 6", Key.Key6), (Act.Slot7, "Leiste Platz 7", Key.Key7), (Act.Slot8, "Leiste Platz 8", Key.Key8),

@@ -116,7 +116,7 @@ public partial class Hud
     static string Stored(Store b) => Units.Energy(b.Stored / KwhTicks, b.Capacity / KwhTicks);
     static string AllStored(IReadOnlyList<Store> all) => Units.Energy(all.Sum(b => b.Stored) / KwhTicks, all.Sum(b => b.Capacity) / KwhTicks);
     const double KwhTicks = 3600.0 * World.TicksPerSecond;
-    string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? $"leer, wartet auf {(Main.Sim.Turbines.Count > 0 ? "Wind" : "Sonne")}" : Main.Sim.Inverters.Count > 0 ? "wartet auf übrigen Strom" : "wartet auf übrigen Wind";
+    string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? $"leer, wartet auf {(Main.Sim.Turbines.Count > 0 ? "Wind" : "Sonne")}" : Main.Sim.Inverters.Count == 0 ? "wartet auf übrigen Wind" : Main.Sim.Turbines.Count == 0 ? "wartet auf übrige Sonne" : "wartet auf übrigen Wind oder Sonne";
 
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? "alles erforscht" : Main.Sim.LabMode == LabMode.Off ? "ausgeschaltet" : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? "Labor" : "wartet auf übrigen Strom";
@@ -249,7 +249,7 @@ public partial class Hud
                 if (b.ChargeKw > 0) Pair("lädt mit", Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair("liefert", Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
                 Pair("kommt wieder heraus", $"{BatteryRules.EfficiencyPercent} %");
                 if (sim.Batteries.Count > 1) Pair($"alle {sim.Batteries.Count} Batterien", AllStored(sim.Batteries));
-                Text(b.Late ? "Sie lädt nur mit Strom, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht." : "Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
+                Text(b.Late ? "Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht." : "Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
             case SunModule or Inverter or SandStore or Mirror or SunTower:

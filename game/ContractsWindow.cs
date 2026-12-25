@@ -7,7 +7,7 @@ namespace Fabrik;
 
 /// <summary>
 /// Vertragsfenster nach ui/vertraege/vertraege.md: links die Städte, rechts der Vertrag als Blatt Papier. Das Spiel läuft dahinter weiter.
-/// Je Stufe ein Reiter. Rechts neben der Überschrift ist Platz für „Ansehen“.
+/// Neben der Überschrift stehen mit dem Land „Ansehen“ und „Konkurrenten“, siehe RivalsParts.cs.
 /// </summary>
 public partial class ContractsWindow : Control
 {
@@ -15,21 +15,16 @@ public partial class ContractsWindow : Control
     public required Action Closed;
     World Sim => Game();
 
-    enum Tier { Cities, Region, Later }
-
     static readonly Color Ground = new("20262c"), Line = new("3a434c"), Hollow = new("14181d"), Copper = new("c87f4f"), Warning = Chart.Warning;
     // Papier gibt es nur für Verträge
     static readonly Color Paper = new("d9d5c8"), Ink = new("23282d"), SoftInk = new("565c5e"), WarnInk = new("9a4316"), PaperLine = new("b9b5a8");
 
-    Tier _tier;
     int _picked = -1; // Nummer der Stadt
     bool _sure;       // einmal auf Kündigen geklickt
     long _seen;       // Angebote beim letzten Blick ins Fenster
 
     PanelContainer _panel = null!;
     Label _money = null!, _free = null!, _freeInfo = null!, _cityName = null!, _cityWish = null!, _nothing = null!;
-    readonly Button[] _tabs = new Button[3];
-    readonly Control[] _pages = new Control[3];
     Control _single = null!, _list = null!;
     PowerBar _use = null!;
     CityPicture _picture = null!;
@@ -65,27 +60,9 @@ public partial class ContractsWindow : Control
         head.inner.AddChild(x);
         all.AddChild(Rule(Line));
 
-        var deals = MainPages(all);
-        var tabs = Row(8, 40, 76);
-        deals.AddChild(tabs.outer);
-        foreach (var tier in Enum.GetValues<Tier>())
-        {
-            var b = _tabs[(int)tier] = Hud.MakeButton(new Vector2(168, 52));
-            b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            b.ToggleMode = true;
-            b.ThemeTypeVariation = UiTheme.ToolButton;
-            b.Text = tier switch { Tier.Cities => "Städte", Tier.Region => "Region", _ => "" };
-            if (tier == Tier.Region) foreach (var state in new[] { "", "pressed_", "hover_", "hover_pressed_" }) b.AddThemeColorOverride($"font_{state}color", UiTheme.Muted);
-            if (tier == Tier.Later) b.AddChild(new ColorRect { Color = Black, Position = new Vector2(38, 16), Size = new Vector2(92, 16), MouseFilter = MouseFilterEnum.Ignore });
-            b.Pressed += () => { _tier = tier; Refresh(); };
-            tabs.inner.AddChild(b);
-        }
-        deals.AddChild(_pages[0] = BuildCities());
-        deals.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version."));
-        deals.AddChild(_pages[2] = BuildAhead("w_land_schwarz", null, null));
+        MainPages(all).AddChild(BuildCities());
         Visible = false;
     }
-    static readonly Color Black = new("0b0e11");
 
     // ---- Bausteine ----
 
@@ -153,26 +130,9 @@ public partial class ContractsWindow : Control
 
     // ---- Seiten ----
 
-    /// <summary>Eine Stufe, die noch nicht dran ist: Bild und höchstens ein Satz.</summary>
-    static Control BuildAhead(string picture, string? text, string? when)
-    {
-        var page = Pad(40, 8, 40, 24);
-        page.SizeFlagsVertical = SizeFlags.ExpandFill;
-        var box = Column(24);
-        page.AddChild(box);
-        if (text != null) box.AddChild(Text(text, 24, UiTheme.Muted));
-        if (when != null) box.AddChild(Text(when, 20, UiTheme.Muted, false));
-        box.AddChild(new TextureRect
-        {
-            Texture = UiTheme.Picture(picture), TextureFilter = TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore,
-        });
-        return page;
-    }
-
     Control BuildCities()
     {
-        var page = Pad(24, 0, 40, 20);
+        var page = Pad(24, 24, 40, 20);
         page.SizeFlagsVertical = SizeFlags.ExpandFill;
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 32);
@@ -229,7 +189,6 @@ public partial class ContractsWindow : Control
         if (Visible) { Visible = false; return; }
         if (!Available) return;
         Visible = true;
-        _tier = Tier.Cities;
         _sure = false;
         // Ein neues Angebot zuerst, sonst was zuletzt offen war
         int fresh = IndexWhere(c => c.Offer != null && c.Contract == null);
@@ -275,8 +234,6 @@ public partial class ContractsWindow : Control
         _money.Text = $"{Sim.Money:N0} $";
         if (!RefreshMain()) return;
         _seen = Offers(Sim);
-        for (int i = 0; i < _tabs.Length; i++) { _tabs[i].SetPressedNoSignal(i == (int)_tier); _pages[i].Visible = i == (int)_tier; }
-        if (_tier != Tier.Cities) return;
         if (_picked < 0 || _picked >= Sim.Cities.Count) _picked = Math.Max(0, IndexWhere(c => c.Offer != null || c.Contract != null));
         bool first = Sim.ContractIncome == 0 && Sim.Cities.All(c => c.Contract == null) && Sim.Cities.Count(c => c.Offered) == 1;
         if (first) _picked = IndexWhere(c => c.Offered);

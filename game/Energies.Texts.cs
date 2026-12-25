@@ -29,7 +29,7 @@ public static partial class Catalog
     {
         EntityKind.Module or EntityKind.CrystalModule => new() { ("liefert", $"am Mittag {Units.Power(w.ModuleKwOf(k))}"), ("im Schnitt", Units.Power(w.ModuleKwOf(k) * SunRules.MeanPercent / 100)), ("braucht", "Wechselrichter") },
         EntityKind.Inverter => new() { ("liefert", $"bis {Units.Power(w.InverterMaxKw)}"), ("braucht", $"etwa {Math.Ceiling(w.InverterMaxKw / (0.95 * w.ModuleKwOf(EntityKind.Module))):0} Solarmodule") },
-        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), ("lädt", "übrigen Strom"), ("zurück kommen", $"{SandRules.EfficiencyPercent} %") },
+        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), ("lädt mit", w.Turbines.Count > 0 ? "Sonne oder Wind" : "übriger Sonne"), ("zurück kommen", $"{SandRules.EfficiencyPercent} %") },
         EntityKind.Mirror => new() { ("liefert", "Licht"), ("braucht", "Sonnenturm"), ("reicht", $"{Units.Length(SunRules.TowerReach)} weit"), ("am besten", "nördlich davon") },
         _ => new() { ("heizt", "Sandspeicher daneben"), ("braucht", $"Spiegel bis {Units.Length(SunRules.TowerReach)} weit"), ("und", Units.Power(TowerRules.Kw)) },
     };
@@ -162,7 +162,7 @@ public partial class Hud
                 if (s.ChargeKw > 0) Pair("lädt mit", Units.Filled(s.ChargeKw, s.TakeKw, power: true)); else Pair("liefert", Units.Filled(s.LoadKw, s.MaxKw, power: true));
                 Pair("vom Strom kommt zurück", $"{s.EfficiencyPercent} %");
                 if (sim.SandStores.Count > 1) Pair($"alle {sim.SandStores.Count} Sandspeicher", AllStored(sim.SandStores));
-                Text(s.Heated ? "Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom, den gerade niemand braucht." : "Er lädt nur mit Strom, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.");
+                Text(s.Heated ? "Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht." : "Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.");
                 break;
             case Mirror m:
                 Head(night ? "Nacht" : "wirft Licht auf den Turm");
