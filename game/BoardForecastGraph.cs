@@ -58,7 +58,8 @@ public partial class ForecastGraph : Control
     {
         double most = 1, all = 0;
         foreach (var a in day.At) { most = Math.Max(most, a.Demand); all = Math.Max(all, a.Demand + a.Spare); }
-        double want = Fine ? Math.Max(most * 1.15, Math.Min(all * 1.04, most * 2)) : most * 1.3; // sehr viel Überschuss würde sonst alles andere flach drücken
+        // Groß: Sehr viel Überschuss würde sonst alles andere flach drücken. Klein: Über der Lücke steht noch Schrift
+        double want = Fine ? Math.Max(most * 1.15, Math.Min(all * 1.04, most * 2)) : most * (day.Worst < 0 ? 1.3 : 1.45);
         if (want <= _top && want > _top * 0.75) return _top;
         double unit = Math.Pow(10, Math.Floor(Math.Log10(want)));
         return unit * Array.Find(Round, r => r * unit >= want * 0.9999);
@@ -91,12 +92,14 @@ public partial class ForecastGraph : Control
             double p = at * ForecastDay.Steps; int i = (int)p, j = Math.Min(i + 1, ForecastDay.Steps - 1); p -= i;
             var (a, b) = (day.At[i], day.At[j]);
             double Between(int u, int v) => u + (v - u) * p;
-            double sum = 0;
+            double sum = 0; int drawn = rows;
             void Band(double mw, Color c)
             {
-                if (mw <= _top * 0.004) { sum += mw; return; }
-                int low = Row(sum), high = Row(sum += mw);
-                img.FillRect(new Rect2I(x, Math.Min(high, low - 1), 1, Math.Max(1, low - high)), c);
+                sum += mw;
+                if (mw <= _top * 0.004) return; // zu dünn, den Platz bekommt die nächste Fläche
+                int high = Math.Min(Row(sum), drawn - 1);
+                img.FillRect(new Rect2I(x, high, 1, drawn - high), c);
+                drawn = high;
             }
             Band(Between(a.Steady, b.Steady), Steady);
             Band(Between(a.Weather, b.Weather), Weather);
