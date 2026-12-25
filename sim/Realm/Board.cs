@@ -75,7 +75,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
     internal int PaidLevel = 1;
 
     /// <summary>Bedarf am Tag bei der jetzigen Größe.</summary>
-    public int DayMw => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * Size / Full);
+    public int DayMw => MwAt(Size);
+    internal int MwAt(int size) => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * size / Full);
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }
     public int CleanMw { get; internal set; }
@@ -343,6 +344,11 @@ public sealed partial class Board
     /// her, sonst wüchse der Ort auf zwei Arten zugleich.
     /// </summary>
     public bool IsVisited(Place p) => !p.Own && Visiting?.Invoke() == p.Index;
+
+    /// <summary>So groß war ein Ort, bevor man dort selbst gebaut hat. Setzt Realm.</summary>
+    internal Func<Place, int>? SizeBefore;
+    /// <summary>So viel brauchen alle zusammen, die dort wohnen. Auch die, die deine eigene Fabrik dort noch nicht versorgt, werfen Müll weg.</summary>
+    int PeopleMw(Place p) => p.Own ? p.MwAt(Math.Max(p.Size, SizeBefore?.Invoke(p) ?? 0)) : p.DayMw;
 
     static bool HasPower(StationKind k) => k is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort);
 

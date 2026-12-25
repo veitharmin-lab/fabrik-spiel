@@ -172,7 +172,7 @@ public sealed partial class Board
                 case StationKind.Gas: s.Can = s.Edge >= 0 ? peak : 0; break;
                 case StationKind.Oil: s.Can = (int)(OilStock >= burners ? peak : OilStock * peak / burners); break;
                 case StationKind.Geo: s.Can = (int)(peak * (Map.FieldOn(s.Cell) is { } f ? Math.Min(1000, f.Left * 1000 / f.Max) : 0) / 1000); break;
-                case StationKind.Waste: s.Can = TownNear(s.Cell) is { } t ? (int)Math.Min(peak, (long)t.DayMw * (2 + 2 * s.Level) / 100) : 0; break;
+                case StationKind.Waste: s.Can = TownNear(s.Cell) is { } t ? (int)Math.Min(peak, (long)PeopleMw(t) * (2 + 2 * s.Level) / 100) : 0; break;
                 case StationKind.Nuclear: s.Can = s.Rest > 0 ? 0 : peak; if (s.Rest > 0) s.Rest--; break;
                 case StationKind.Ocean: s.Can = (int)((long)peak * s.Beside / 100); break;
                 case StationKind.Hydro:

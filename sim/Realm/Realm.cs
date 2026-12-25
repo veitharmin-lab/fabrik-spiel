@@ -51,7 +51,7 @@ public sealed partial class Realm(World world)
     {
         // Immer ganz neu setzen, das hier läuft auch mitten im Spiel
         Research.Equip(b);
-        if (b.Spec.Layer == Layer.Country) b.Visiting = () => _w.Regions.Active;
+        if (b.Spec.Layer == Layer.Country) (b.Visiting, b.SizeBefore) = (() => _w.Regions.Active, p => Rivals.SizeBefore(p));
         AfterEquip(b);
     }
     /// <summary>Vorteile aus Ansehen, Partnern und gekauften Firmen, auf alles andere obendrauf.</summary>
