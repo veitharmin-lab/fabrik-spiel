@@ -190,7 +190,7 @@ public partial class BoardUi : Control
 
     /// <summary>
     /// Eingaben, die kein Knopf genommen hat. Wahr = verbraucht, dann darf die Karte nichts mehr damit tun. Ziehen und Mausrad gehen immer an die Karte,
-    /// außer man zieht gerade eine Leitung.
+    /// außer man zieht gerade eine Leitung oder die Maus steht mit dem Rad über einem Kasten.
     /// </summary>
     public bool Handle(InputEvent ev)
     {

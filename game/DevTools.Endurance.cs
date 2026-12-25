@@ -9,7 +9,7 @@ namespace Fabrik;
 
 // Lange gespielt: Fenster auf und zu, durch alle Ebenen, laden und reisen, immer wieder. Danach dürfen weder Knoten noch Bilder mehr geworden sein.
 // Dazu, wie viel jedes Bild rechnet, in der Fabrik und auf jeder Karte.
-// Aufruf: --laden=STAND.json --playtest=dauer oder --playtest=dauer,RUNDEN. Der Stand braucht ein offenes Land.
+// Aufruf: --laden=STAND.json --playtest=dauer oder --playtest=dauer,RUNDEN,TEIL mit TEIL kosten, fenster, ebenen, laden, reisen. Der Stand braucht ein offenes Land.
 public partial class DevTools
 {
     readonly record struct Weight(double Nodes, double Orphans, double Objects, double Resources, double TextureMb, double StaticMb, double HeapMb)
@@ -37,12 +37,10 @@ public partial class DevTools
         return bytes / 1024.0;
     }
 
-    async Task PlaytestEndurance(int rounds)
+    /// <summary>Kosten je Bild in jeder Ansicht und mit jedem Fenster.</summary>
+    async Task PlaytestCosts()
     {
-        GetWindow().MousePassthrough = true;
-        (Engine.MaxFps, RenderingServer.RenderLoopEnabled) = (0, false); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
-        await MapsReady(); Maps.SkipLift(); await Frames(5);
-        // Kosten je Bild. Der Boden je Ansicht ist reichlich bemessen, er fängt nur, was aus dem Ruder läuft
+        // 400 KB sind reichlich bemessen, das fängt nur, was aus dem Ruder läuft
         Main.JumpTo(0.4f); Check("Fabrik weit: wenig neuer Speicher je Bild", await Cost("Fabrik, weit") < 400);
         Main.JumpTo(0.7f); Check("Fabrik: wenig neuer Speicher je Bild", await Cost("Fabrik") < 400);
         Main.JumpTo(0); Check("Region: wenig neuer Speicher je Bild", await Cost("Region") < 400);
@@ -52,11 +50,19 @@ public partial class DevTools
         {
             open(); await Frames(5); await Cost($"Fenster {name}"); await Press(Key.Escape); await Frames(3);
         }
-        Settings.ApplyAll();
+    }
 
-        async Task Repeat(string what, int times, Func<int, Task> once, double nodes = 40, double megabytes = 25)
+    async Task PlaytestEndurance(string[] asked)
+    {
+        int rounds = asked.Length > 0 ? int.Parse(asked[0]) : 3; bool Part(string name) => asked.Length < 2 || asked[1] == name;
+        GetWindow().MousePassthrough = true;
+        (Engine.MaxFps, RenderingServer.RenderLoopEnabled) = (0, false); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+        await MapsReady(); Maps.SkipLift(); await Frames(5);
+        if (Part("kosten")) await PlaytestCosts();
+
+        async Task Repeat(string what, int times, Func<int, Task> once, int warm = 2, double nodes = 40, double megabytes = 25)
         {
-            await once(0); await once(1); // was beim ersten Mal entsteht und bleiben darf
+            for (int i = 0; i < warm; i++) await once(i); // was beim ersten Mal entsteht und bleiben darf
             var before = await Weigh(true); var most = before;
             for (int i = 0; i < times; i++) { await once(i); var now = await Weigh(false); if (now.TextureMb > most.TextureMb) most = now; }
             var after = await Weigh(true);
@@ -64,21 +70,22 @@ public partial class DevTools
             Check($"{times} mal {what}: Es sammelt sich nichts an", after.Nodes <= before.Nodes + nodes && after.Orphans <= before.Orphans + 2 && after.TextureMb <= before.TextureMb + megabytes && after.Resources <= before.Resources + 60);
             Check($"{times} mal {what}: Auch zwischendurch stapeln sich keine Bilder", most.TextureMb <= before.TextureMb + 400);
         }
-        await Repeat("alle Fenster auf und zu", rounds * 5, async i =>
+        if (Part("fenster")) await Repeat("alle Fenster auf und zu", rounds * 5, async i =>
         {
             foreach (var k in new[] { Key.B, Key.U, Key.V, Key.T }) { await Press(k); await Frames(2); await Press(Key.Escape); }
             Main.Hud.OpenOverview((Overview.Page)(i % 5)); await Frames(2); await Press(Key.Escape);
             Main.Hud.ShowDetail(Sim.Plants.FirstOrDefault()); await Frames(2); await Press(Key.Escape);
             Main.Hud.OpenRegions(i % Sim.Realm.MapOf(Layer.Country).Places.Count); for (int f = 0; f < 200 && !Main.Hud.RegionsSettled; f++) { OS.DelayMsec(5); await Frames(1); } await Press(Key.Escape);
             Main.Hud.OpenMenu(); await Frames(2); await Press(Key.Escape); await Frames(1);
-        });
-        await Repeat("durch alle Ebenen", rounds * 2, async i =>
+        }, 5);
+        if (Part("ebenen")) await Repeat("durch alle Ebenen", rounds * 2, async i =>
         {
             foreach (var b in Sim.Realm.Boards.ToList()) { Main.FlyTo(b.Spec.Layer); await Speed(); Desk.Select(b.Places[i % b.Places.Count]); await Frames(3); Desk.Select(null); await Frames(2); }
             Main.FlyTo((Layer?)null); await Speed();
         });
         async Task Settled() { await MapsReady(); await Frames(10); }
-        await Repeat("laden", rounds * 2, async i => { Main.Enter(SaveGame.Read(SaveGame.Write(Sim))); await Settled(); });
+        if (Part("laden")) await Repeat("laden", rounds * 2, async i => { Main.Enter(SaveGame.Read(SaveGame.Write(Sim))); await Settled(); });
+        if (!Part("reisen")) { RenderingServer.RenderLoopEnabled = true; return; }
         int home = Sim.Regions.Active, away = Sim.Realm[Layer.Country]!.Places.Where(p => Sim.Regions.CanTravel(p.Index)).Select(p => (int?)p.Index).FirstOrDefault() ?? -1;
         if (away < 0) GD.Print("--     kein Ort zum Hinreisen in diesem Stand");
         else await Repeat("hin und zurück reisen", rounds, async i =>

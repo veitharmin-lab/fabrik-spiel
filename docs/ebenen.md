@@ -53,7 +53,7 @@ Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien]` (`tests/Who
 
 ## Bedienung (S3)
 - `game/BoardUi.cs` ist ein Control über der Karte: gemeinsamer Zustand (Ebene, Werk in der Hand, Angeklicktes) und Eingaben. Die Teile sind `BoardPart`: Leiste, Hand, Ebenen-Knöpfe, Geld, Vorschau, Schilder, Tafel, Übergang. Sie kennen sich nur über `BoardUi`.
-- Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen.
+- Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen, außer mit dem Mausrad über einem Kasten.
 - Fenster anderer Bereiche (Verträge, Ansehen, Forschung) liegen darüber und melden ihre Kästen über `BoardUi.Others`.
 - Im Spiel hängt alles an `game/Main.Board.cs`: `BoardUi` liegt in einer eigenen Schicht über den Karten und unter dem `Hud`. Sie bleibt beim Reisen dieselbe und fragt die Welt jedes Mal neu ab. Liegt ein großes Fenster darüber (`Hud.WindowOpen`), bekommt sie keine Eingaben.
 - `Hud.Realm.cs` blendet auf den Karten alles aus, was zur Fabrik gehört. `Hud.Say(text)` zeigt dort kurze Meldungen und PAUSE oben in der Mitte.

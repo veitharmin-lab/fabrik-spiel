@@ -39,6 +39,7 @@ public partial class DevTools
             GetWindow().Size = new Vector2I(w, h); Settings.SetUiScale(ui); await Frames(5);
             bool first = (w, h, ui) == chosen[0]; string size = $"{w}x{h} {ui}"; flaws = 0;
             Move(new Vector2(GetViewport().GetVisibleRect().Size.X / 2, 4)); await Look($"{size} fabrik", true);
+            await Crisis(true); await Look($"{size} fabrik ausfall", true); await Crisis(false);
             await Press(Key.B);
             for (int g = 0; g < Catalog.Groups.Length; g++)
             {
@@ -165,8 +166,28 @@ public partial class DevTools
             await Press(Key.Escape); await Frames(2);
             Check($"{ui} %: Karte, Esc schließt {a.Item1} und sonst nichts", !hud.OpenWindows.Any() && Main.OnMap);
         }
+        // Die Leisten der Karte selbst
+        Desk.Select(Desk.Board.Places[1]); await Speed(); await Frames(5);
+        double wide = Maps.Camera.Km; int moved = 0; var boxes = Desk.Panels.ToList();
+        foreach (var r in boxes)
+        {
+            Move(r.GetCenter() * BoardUi.Unit); await Frames(1);
+            foreach (var button in new[] { MouseButton.WheelUp, MouseButton.WheelUp, MouseButton.WheelDown }) { Mouse(r.GetCenter() * BoardUi.Unit, button, true); Mouse(r.GetCenter() * BoardUi.Unit, button, false); }
+            await Frames(8);
+            if (Maps.Camera.Km != wide) { moved++; GD.Print($"       über {r} zoomt die Karte"); await Speed(); wide = Maps.Camera.Km; }
+        }
+        Check($"{ui} %: Karte, alle {boxes.Count} Kästen halten das Mausrad auf", boxes.Count > 3 && moved == 0);
+        Desk.Select(null);
         Main.FlyTo((Layer?)null); await Speed(); await Frames(60);
         Check("Keine Taste ist doppelt belegt, und jede steht in den Einstellungen", Settings.Defaults.Select(d => d.key).Distinct().Count() == Settings.Defaults.Length && Enum.GetValues<Act>().All(a => Settings.Defaults.Any(d => d.act == a)));
+    }
+
+    /// <summary>So viel wie möglich zugleich oben links: Überall fällt der Vertrag aus, es ist noch viel zu bauen und abzureißen, und das Spiel steht.</summary>
+    async Task Crisis(bool on)
+    {
+        if (on != Main.Paused) await Press(Key.Space); // bei Pause rechnet nichts, dann bleibt es so stehen
+        foreach (var c in Sim.Cities) c.Contract = on ? new Contract { Kw = 40_000, Price = 400, ShortTicks = ContractRules.GraceTicks + 1 } : null;
+        await Frames(2);
     }
 
     string FindLabelsAt(Button node) => node.GetParent().GetChildren().OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text != "").OrderBy(l => l.GetGlobalRect().GetCenter().DistanceTo(node.GetGlobalRect().GetCenter())).FirstOrDefault()?.Text.Replace('\n', ' ') ?? "";

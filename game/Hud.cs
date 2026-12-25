@@ -227,7 +227,9 @@ public partial class Hud : CanvasLayer
             sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
             done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
         // Nur wenn wirklich etwas ausfällt
-        Lines(_alarm, sim.Cities.Where(c => c.Contract is { Lacking: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
+        var lacking = sim.Cities.Where(c => c.Contract is { Lacking: true }).ToList();
+        int more = lacking.Count > 4 ? lacking.Count - 3 : 0; // fällt alles auf einmal aus, wäre die Liste länger als das Bild
+        Lines(_alarm, [.. lacking.Take(lacking.Count - more).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}"), more > 0 ? $"und bei {more} weiteren Verträgen" : null]);
         _openContracts.Visible = _contracts.Available;
         PlaceDot(_contractNews, _contracts.AnyNews);
         _contractNews.Color = _contracts.Urgent ? Chart.Warning : UiTheme.Text;
