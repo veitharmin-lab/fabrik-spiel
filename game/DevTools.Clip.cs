@@ -28,7 +28,8 @@ public partial class DevTools
             case "fahrt": { var p = arg.Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Glide(new(p[0], p[1]), new(p[2], p[3]), p[4], p[5], p[6]); break; }
             case "bogen": { var p = arg.Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Curve(new(p[0], p[1]), new(p[2], p[3]), new(p[4], p[5]), p[6], p[7], p[8]); break; }
             case "aufstellen": await ClipRaise(arg); break;
-            case "region": await ClipRegion(); break;
+            case "karte": { var p = arg.Split(','); await ClipMap(int.Parse(p[0]), p[1]); break; }
+            case "hinaus": { var p = arg.Split(','); await ClipOut(int.Parse(p[0]), int.Parse(p[1])); break; }
         }
         GD.Print($"Szene bis Bild {Engine.GetFramesDrawn()}");
         GetTree().Quit();
@@ -148,12 +149,19 @@ public partial class DevTools
         await Press(Key.Q); await Reach(new Vector2(1000, 620), 0.5f); await Wait(1.6);
     }
 
-    /// <summary>Mit dem Mausrad von der Fabrik bis zur ganzen Region.</summary>
-    async Task ClipRegion()
+    /// <summary>Mit dem Mausrad hinaus, so viele Rasten. 11 reichen von der Fabrik bis zur ganzen Region, 80 bis zur Weltkugel.</summary>
+    async Task ClipOut(int notches, int frames)
     {
-        var calm = new Vector2(1490, 560); // hier liegt draußen nur Nebel, kein Schild
-        Move(calm); await Wait(1.2);
-        for (int i = 0; i < 24; i++) { await Wheel(-1, calm); await Frames(5); }
+        var calm = new Vector2(1490, 560); // hier liegt draußen kein Schild
+        Move(calm); await Wait(1);
+        for (int i = 0; i < notches; i++) { await Wheel(-1, calm); await Frames(frames); }
         await Wait(3);
+    }
+
+    /// <summary>Ein Bild der Landkarte (0), des Kontinents (1) oder der Weltkugel (2), ohne Tafeln unter der Maus.</summary>
+    async Task ClipMap(int layer, string file)
+    {
+        await RealmReady(); Main.FlyTo((Layer)layer); await Wait(6);
+        Move(new Vector2(1490, 560)); await Wait(1); await Snap(file);
     }
 }
