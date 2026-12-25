@@ -80,10 +80,10 @@ public partial class Main : Node2D
         Sim = world;
         _view = new WorldView { Main = this };
         AddChild(_view);
-        if (RegionView.Fits(world)) { AddChild(_region = new RegionView(this, _view)); BeginRealm(); }
+        if (RegionView.Fits(world)) { AddChild(_region = new RegionView(this, _view)); BeginRealm(); BeginBoard(); }
         _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(HomeZoom, HomeZoom) };
         AddChild(_camera);
-        _hud = new Hud { Main = this };
+        _hud = new Hud { Main = this, Layer = 2 }; // über der Bedienung der Landkarten
         AddChild(_hud);
     }
 
