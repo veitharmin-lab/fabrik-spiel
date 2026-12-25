@@ -63,7 +63,7 @@ public partial class BoardDetails
             PlaceLimit.FullLine => ("Wächst erst weiter, wenn die Leitung hierher mehr trägt", false),
             PlaceLimit.Average => ("Wächst erst weiter mit mehr Strom im Schnitt", false),
             PlaceLimit.Dirty => ("Wächst erst weiter mit saubererem Strom", false),
-            PlaceLimit.SecondLine => ("Wächst erst weiter mit einer zweiten Leitung", false),
+            PlaceLimit.SecondLine => (Ui.Part<BoardPlates>().HasDeadLine(p) ? "Die zweite Leitung führt noch zu keinem Kraftwerk" : "Wächst erst weiter mit einer zweiten Leitung", false),
             _ => Ui.Realm.Rivals.LeaderAt(Board, p) is { Competes: true } ? ("Wächst erst weiter, wenn die meisten Kunden bei dir sind", false) : null,
         },
     };
@@ -82,6 +82,7 @@ public partial class BoardDetails
     {
         int now = Ui.Realm.Rivals.PriceStepOf(layer, p.Index);
         if (Tight < 2) Rule();
+        if (Ui.Realm.Rivals.PricesFixed(Board)) { Pair("dein Preis", RivalRules.PriceNames[now + 1]); if (Tight < 2) Text("Bleibt bis zum Ende der Prüfung"); return; }
         for (int step = -1; step <= 1; step++)
         {
             int to = step;

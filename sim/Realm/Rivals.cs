@@ -174,11 +174,13 @@ public sealed class Rivals
 
     // ---- Preise ----
 
+    /// <summary>Während einer Prüfung wechselt kein Kunde die Firma. Dafür bleiben auch die Preise, sonst nähme man dann einfach mehr.</summary>
+    public bool PricesFixed(Board b) => IsFrozen(b);
     /// <summary>-1 günstig, 0 normal, 1 teuer.</summary>
     public int PriceStepOf(Layer l, int place) => _price[(int)l]?[place] ?? 0;
     internal bool SetPrice(int layer, int place, int step)
     {
-        if (step is < -1 or > 1 || layer < 0 || layer >= _price.Length || _realm[(Layer)layer] is not { } b || place < 0 || place >= b.Places.Count || b.Places[place].Own) return false;
+        if (step is < -1 or > 1 || layer < 0 || layer >= _price.Length || _realm[(Layer)layer] is not { } b || place < 0 || place >= b.Places.Count || b.Places[place].Own || IsFrozen(b)) return false;
         Ready(b);
         if (_price[layer]![place] == step) return false;
         _price[layer]![place] = step;

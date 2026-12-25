@@ -86,7 +86,9 @@ public partial class BoardMoney : BoardPart
     {
         _money.Text = Dollars(Ui.Sim.Money, 1_000_000_000);
         if (!Ui.Fresh) return;
-        _income.Text = Steady(Ui.Sim) is { } income ? $"{Dollars(income, 10_000_000)} pro Minute" : "";
+        long owed = Ui.Realm.Owed; // Brennstoff, für den die Kasse zu leer war, geht von den nächsten Einnahmen ab
+        _income.Text = owed > 0 ? $"noch {Dollars(owed, 10_000_000)} offen" : Steady(Ui.Sim) is { } income ? $"{Dollars(income, 10_000_000)} pro Minute" : "";
+        _income.AddThemeColorOverride("font_color", owed > 0 ? Chart.Warning : UiTheme.Muted);
         // Orte ohne Leitung zählen nicht mit, wie bei den Städten
         var towns = Board.Places.Where(p => p.Connected && !p.Own).ToList();
         bool any = towns.Count > 0;

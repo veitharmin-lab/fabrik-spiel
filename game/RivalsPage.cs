@@ -174,6 +174,8 @@ public partial class ContractsWindow
                 _bar.Stack([], parts.Prepend((m.YourShareAt(b, p) / 1000.0, RivalsArt.You)));
                 _price.Visible = p.Connected && !p.Own;
                 _price.Picked = m.PriceStepOf(_layer, p.Index) + 1;
+                bool still = m.PricesFixed(b); _price.Off = still;
+                if (still && _price.Visible && why == "") why = "In der Prüfung bleibt dein Preis";
                 _none.Visible = !_price.Visible;
                 Say(_none, p.Own ? "deine eigene Region" : "noch ohne deine Leitung");
                 _second.Visible = why != "";
