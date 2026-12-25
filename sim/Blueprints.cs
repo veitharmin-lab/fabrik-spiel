@@ -41,7 +41,8 @@ public sealed class Blueprint
 
     /// <summary>
     /// Die Rutsche von Mine, Mühle und Fabriken sitzt nicht in der Mitte und nicht in jeder Richtung an derselben Ecke. Endet sie nach dem
-    /// Drehen neben ihrem Band, bei kleinen Gebäuden ein Feld, bei großen zwei, kommen dort Bänder dazu, damit nichts abreißt.
+    /// Drehen neben ihrem Band, bei kleinen Gebäuden ein Feld, bei großen zwei, kommen dort Bänder dazu, damit nichts abreißt. Ist dafür kein
+    /// Platz, weil sie direkt an einem Splitter oder einer Brücke sitzt, rückt das Gebäude zur Seite, wenn es dort hinpasst.
     /// </summary>
     Blueprint Turn(int times)
     {
@@ -63,12 +64,26 @@ public sealed class Blueprint
             if (!before.ContainsKey(goal)) continue;
             var wanted = Move(goal.x, goal.y, 1);
             var end = World.OutputCell(now.X, now.Y, now.Size, now.Dir);
+            if (end != wanted && (after.ContainsKey(end) || after[wanted].Kind == EntityKind.Crossing) && Shift(i, wanted.x - end.x, wanted.y - end.y)) continue;
             var way = wanted.x > end.x ? Dir.East : wanted.x < end.x ? Dir.West : wanted.y > end.y ? Dir.South : Dir.North;
             for (; end != wanted && !after.ContainsKey(end); end = (end.x + way.Dx(), end.y + way.Dy())) turned.Add(after[end] = new BlueprintPart(EntityKind.Belt, end.x, end.y, way));
             // Ein Splitter nimmt nur hinten an. Auf dieser Seite war nichts, sonst käme das Band hier nicht heran, also verliert er keinen Ausgang
             if (end == wanted && after[end] is { Kind: EntityKind.Splitter } s && wanted != World.OutputCell(now.X, now.Y, now.Size, now.Dir)) turned[turned.IndexOf(s)] = after[end] = s with { Dir = way };
         }
         return new Blueprint(turned);
+
+        // Geht nur, wenn das Gebäude dort nichts berührt und jedes Band, das hineinführt, immer noch hineinführt
+        bool Shift(int i, int dx, int dy)
+        {
+            var now = turned[i]; var moved = now with { X = now.X + dx, Y = now.Y + dy };
+            if (turned.Any(p => p != now && p.X < moved.X + moved.Size && moved.X < p.X + p.Size && p.Y < moved.Y + moved.Size && moved.Y < p.Y + p.Size)) return false;
+            if (turned.Any(p => World.IsBelting(p.Kind) && Leads(p, now) && !Leads(p, moved))) return false;
+            foreach (var cell in after.Where(c => c.Value == now).Select(c => c.Key).ToArray()) after.Remove(cell);
+            for (int k = 0; k < now.Size * now.Size; k++) after[(moved.X + k % now.Size, moved.Y + k / now.Size)] = moved;
+            turned[i] = moved;
+            return true;
+        }
+        static bool Leads(BlueprintPart p, BlueprintPart to) => p.X + to.Dir.Dx() is var x && p.Y + to.Dir.Dy() is var y && x >= to.X && x < to.X + to.Size && y >= to.Y && y < to.Y + to.Size;
 
         // Kabel und Rohre liegen darunter und halten niemanden auf
         static Dictionary<(int, int), BlueprintPart> Cells(IEnumerable<BlueprintPart> parts)
@@ -142,6 +157,8 @@ public sealed partial class World
         if (p.Kind == EntityKind.Module && e is SunModule { Kind: EntityKind.CrystalModule } && e.X == x && e.Y == y) return PartFit.There; // liegt schon in besser da
         if (e is Crossing over && OrderOn(p.Kind, x, y) == null && (p.Kind == EntityKind.Crossing || p.Kind == EntityKind.Belt && over.Lane(p.Dir) != null)) return PartFit.There; // darüber oder darunter läuft es schon
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
+        if (p.Kind == EntityKind.Belt && OrderOn(p.Kind, x, y) is { Kind: EntityKind.Crossing, Type: OrderType.Build } planned && Crossing.WaysOf(planned.Dir) is var (above, below) && (above == p.Dir || below == p.Dir)) return PartFit.There;
+        if (IsJunction(p.Kind) && OrderOn(p.Kind, x, y) is { Kind: EntityKind.Belt, Type: not OrderType.Remove }) return PartFit.Free; // wie auf einem liegenden Band
         return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) && !(IsPiped(p.Kind) && Clash(p.Kind, x, y, p.Dir) != null) ? PartFit.Free : PartFit.Blocked;
         // Eine Brücke verbindet nur, was gerade hindurchläuft
         static bool Holds(int there, int wanted) => (there & wanted) == wanted && (there != PipeRules.Bridge || wanted == PipeRules.Bridge || (wanted & 5) == 0 || (wanted & 10) == 0);
@@ -187,6 +204,7 @@ public sealed partial class World
         {
             if (FitOf(p, left, top) != PartFit.Free) continue;
             if (added++ == 0) _placed++;
+            if (IsJunction(p.Kind) && OrderOn(p.Kind, left + p.X, top + p.Y) is { } belt) Drop(belt);
             AddOrder(new Order(OrderType.Build, p.Kind, left + p.X, top + p.Y, p.Dir) { Site = _placed, Unpaid = true });
         }
         return added;

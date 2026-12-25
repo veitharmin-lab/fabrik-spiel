@@ -60,6 +60,7 @@ public partial class WorldView
             Dir.South => (new Vector2(32, 35), new Vector2(32, 90)),
             _ => (new Vector2(32, 24), new Vector2(32, -14)),
         };
+        if (dir == Dir.North && Sim.At(Mathf.RoundToInt(o.X / TileW), Mathf.RoundToInt(o.Y / TileH) - 1) is Crossing) to.Y += 5; // sonst läge das vorderste Stück auf dem Rand des Decks
         int most = type is ItemType.Generator or ItemType.Blade or ItemType.Crystal or ItemType.Coke ? 3 : 4; // mehr passt nicht darauf
         float gap = 0.96f / most;
         waiting = Math.Min(waiting, most);

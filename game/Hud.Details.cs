@@ -68,7 +68,7 @@ public partial class Hud
     string? Problem(Entity e) => e switch
     {
         Miner m => PowerProblem(m, m.Power),
-        Splitter s => Enumerable.Range(0, Splitter.Ways).Any(s.IsOpen) ? null : "kein Band am Ausgang",
+        Splitter s => Enumerable.Range(0, Splitter.Ways).Any(i => Main.Sim.LeadsOut(s, i)) ? null : "kein Band am Ausgang",
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
         Inverter { Fields.Count: 0 } => "kein Solarmodul daneben",
         Source { IsHub: true } s when !Main.View.Connected(s) => "kein Kabel",
@@ -195,7 +195,7 @@ public partial class Hud
                 Pair("kommt an", Units.Rate(sim.RateOf(s.In), sim.BeltMaxRate));
                 Line();
                 foreach (int i in Enumerable.Range(0, Splitter.Ways).OrderBy(i => ((int)s.WayOf(i) + 1) % 4)) // im Uhrzeigersinn ab oben, damit die Zeilen beim Drehen stehen bleiben
-                    Pair(s.WayOf(i) switch { Dir.East => "nach rechts", Dir.South => "nach unten", Dir.West => "nach links", _ => "nach oben" }, s.IsOpen(i) ? Units.Rate(sim.RateOf(s.Out(i))) : "nichts angeschlossen");
+                    Pair(s.WayOf(i) switch { Dir.East => "nach rechts", Dir.South => "nach unten", Dir.West => "nach links", _ => "nach oben" }, sim.LeadsOut(s, i) ? Units.Rate(sim.RateOf(s.Out(i))) : "nichts angeschlossen");
                 break;
             case Miner m:
                 Head(icon, name, about != "" ? about : m.Working ? "fördert" : "wartet, das Band ist voll", about != ""); Line();

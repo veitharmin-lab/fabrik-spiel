@@ -323,6 +323,7 @@ public partial class Hud : CanvasLayer
             EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
             EntityKind.Freight => $"nimmt Teile von hinten{pole}",
             EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
+            EntityKind.Belt when Main.Across != null && !Main.Bridging => "mündet ein",
             EntityKind.Belt when Main.Across != null => $"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $",
             EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
             EntityKind.Splitter => SplitterPreview(at),

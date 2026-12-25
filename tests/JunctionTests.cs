@@ -5,7 +5,7 @@ using Fabrik.Sim;
 static class JunctionTests
 {
     public static void Run(Action<string, bool, string> check, int maps)
-        => TestParts.Run(check, Shares, Blocked, Closing, Neighbours, Independent, Rows, Directions, Loops, Replacing, Planning, Dragging, Turning, Buildings, Saves, Damaged, Speed, C => Random(C, maps));
+        => TestParts.Run(check, Shares, Mixed, Blocked, Closing, Neighbours, Independent, Rows, Directions, Loops, Replacing, Planning, Dragging, Turning, Buildings, Saves, Damaged, Speed, C => Random(C, maps));
 
     // ---- Werkzeug ----
 
@@ -128,6 +128,26 @@ static class JunctionTests
             ends[3] = Line(w, 25, 20, Dir.East, 2); string odd = "";
             for (int t = 0; t < 8000; t++) { Feed(w, BeltAt(w, 20, 20)); w.Step(); if (Odd(w) is { } o) odd = o; for (int i = 0; i < 4; i++) if (Take(ends[i]) != ItemType.None) got[i]++; }
             double all = got.Sum(); Check("Auch direkt aneinander", odd == "" && all / 400 > 0.97 * w.BeltMaxRate && Math.Abs(got[0] / all - 0.5) < 0.01 && Math.Abs(got[2] - got[3]) <= 2, $"{string.Join("/", got)} {odd}");
+        }
+    }
+
+    /// <summary>Ein Band mit mehreren Waren: Jede wird für sich geteilt, sonst bekäme ein Werk immer nur die eine.</summary>
+    static void Mixed(Checker Check)
+    {
+        string bad = "";
+        foreach (int open in new[] { 3, 5, 6, 7 }) foreach (var mix in new ItemType[][] { [ItemType.Lithium, ItemType.CopperOre], [ItemType.IronOre, ItemType.IronOre, ItemType.IronOre, ItemType.Coal], [ItemType.Coal, ItemType.IronOre, ItemType.Lithium] })
+        {
+            var (w, start, _, ends) = Star(Dir.East, open); var got = new Dictionary<(int, ItemType), int>(); int fed = 0;
+            for (int t = 0; t < 20_000; t++) { if (Feed(w, start, mix[fed % mix.Length])) fed++; w.Step(); for (int i = 0; i < 3; i++) if (ends[i] is { } e && Take(e) is var g and not ItemType.None) got[(i, g)] = got.GetValueOrDefault((i, g)) + 1; }
+            foreach (var kinds in got.GroupBy(g => g.Key.Item2)) if (kinds.Count() != ends.Count(e => e != null) || kinds.Max(k => k.Value) - kinds.Min(k => k.Value) > 1) bad += $"Ausgänge {open}, {kinds.Key}: {string.Join("/", kinds.Select(k => k.Value))}. ";
+        }
+        Check("Kommen Waren abwechselnd, bekommt trotzdem jeder Ausgang von allen gleich viel", bad == "", bad);
+        {
+            var w = Empty(); foreach (var tech in ResearchTree.All) w.Learn(tech.Tech); Line(w, 30, 40, Dir.East, 6); Put<Splitter>(w, EntityKind.Splitter, 36, 40); Line(w, 37, 40, Dir.East, 5); Line(w, 36, 41, Dir.South, 6); Line(w, 36, 47, Dir.East, 6);
+            Entity? one = null, two = null;
+            foreach (int off in new[] { 0, 1, 2 }) { one ??= w.TryPlace(EntityKind.CellWorks, 42, 40 - off, Dir.East) ? w.At(42, 40) : null; two ??= w.TryPlace(EntityKind.CellWorks, 42, 47 - off, Dir.East) ? w.At(42, 47) : null; }
+            int fed = 0; for (int t = 0; t < 6_000; t++) { if (Feed(w, BeltAt(w, 30, 40), fed % 2 == 0 ? ItemType.Lithium : ItemType.CopperOre)) fed++; w.Step(); }
+            Check("Zwei Zellenwerke hinter einem Splitter bekommen beide Zutaten", new[] { one, two }.All(e => e is Works z && z.Stock[(int)ItemType.Lithium] > 0 && z.Stock[(int)ItemType.CopperOre] > 0), $"{fed} Teile, {string.Join(" und ", new[] { one, two }.Select(e => e is Works z ? $"{z.Stock[(int)ItemType.Lithium]}/{z.Stock[(int)ItemType.CopperOre]}" : "kein Werk"))}");
         }
     }
 
@@ -414,7 +434,23 @@ static class JunctionTests
             var w = Empty(); Line(w, 36, 40, Dir.East, 9); Put<Crossing>(w, EntityKind.Crossing, 40, 40); Put<Splitter>(w, EntityKind.Splitter, 42, 40);
             Check("Neben Brücke und Splitter auch, auf ihnen selbst nicht", w.BridgeFor(39, 40, Dir.South) != null && w.BridgeFor(41, 40, Dir.North) != null && w.BridgeFor(43, 40, Dir.South) != null && w.BridgeFor(40, 40, Dir.South) == null && w.BridgeFor(42, 40, Dir.South) == null);
             Check("Ein Splitter liegt so, wie das Band läuft", w.FittingDir(EntityKind.Splitter, 38, 40) == Dir.East && w.FittingDir(EntityKind.Splitter, 45, 40) == Dir.East && w.FittingDir(EntityKind.Splitter, 42, 40) == Dir.East && w.FittingDir(EntityKind.Splitter, 42, 41) == Dir.South && w.FittingDir(EntityKind.Splitter, 42, 39) == Dir.North && w.FittingDir(EntityKind.Splitter, 60, 60) == null);
+            foreach (var (from, to) in new[] { (Dir.East, Dir.South), (Dir.East, Dir.North), (Dir.North, Dir.West) })
+            {
+                var v = Empty(); var (sx, sy) = From(30, 30, from.Opposite(), 3); Line(v, sx, sy, from, 3); Line(v, 30, 30, to, 4);
+                Check($"Auf einer Kurve von {from} nach {to} mit dem Eingang dorthin, wo es herkommt", v.FittingDir(EntityKind.Splitter, 30, 30) == from, $"{v.FittingDir(EntityKind.Splitter, 30, 30)}");
+            }
             Line(w, 45, 43, Dir.North, 3); Check("Kommen zwei Bänder an, entscheidet der Spieler", w.FittingDir(EntityKind.Splitter, 45, 40) == null && w.FittingDir(EntityKind.Crossing, 45, 40) == Crossing.DirOf(Dir.East, Dir.North));
+        }
+        foreach (bool far in new[] { false, true })
+        {
+            // Zwei Linien direkt untereinander, auf der oberen steht schon eine Brücke, durch die noch nichts läuft
+            var w = Empty(); if (far) w.Player.X = 30; else w.Player.X = 40; w.Player.Y = 40;
+            for (int x = 36; x < 45; x++) for (int y = 40; y < 42; y++) if (far) w.TryPlan(EntityKind.Belt, x, y, Dir.East); else Put<Belt>(w, EntityKind.Belt, x, y);
+            foreach (Dir d in Enum.GetValues<Dir>())
+            {
+                w.TryPlan(EntityKind.Crossing, 40, 40, d);
+                Check($"Neben einer leeren Brücke nach {d}{(far ? ", nur geplant" : "")} entsteht auch eine", w.BridgeFor(40, 41, Dir.North) == Crossing.DirOf(Dir.East, Dir.North) && w.BridgeFor(39, 40, Dir.South) != null && w.BridgeFor(41, 40, Dir.South) != null, $"{w.BridgeFor(40, 41, Dir.North)}");
+            }
         }
         // Geplant oder gebaut darf keinen Unterschied machen
         int same = 0, bridges = 0; bad = "";
@@ -469,24 +505,38 @@ static class JunctionTests
             Check("Über einer Brücke gilt ein passendes Band als gebaut", w.FitOf(new(EntityKind.Belt, 0, 0, Dir.East), 32, 30) == PartFit.There && w.FitOf(new(EntityKind.Belt, 0, 0, Dir.South), 32, 30) == PartFit.There && w.FitOf(new(EntityKind.Belt, 0, 0, Dir.West), 32, 30) == PartFit.Blocked && w.FitOf(new(EntityKind.Crossing, 0, 0, Dir.West), 32, 30) == PartFit.There);
             Check("Ein Bauplan darf Bänder durch Splitter ersetzen", w.FitOf(new(EntityKind.Splitter, 0, 0, Dir.East), 33, 30) == PartFit.Free);
         }
-        // Mine mit Splitter an der Rutsche: gedreht liegt der Ausgang daneben, der Bauplan flickt es. Geht nur, wenn dort Platz ist
-        string bad = ""; int mended = 0, tight = 0;
-        for (var made = Dir.East; made <= Dir.North; made++) for (var d = Dir.East; d <= Dir.North; d++) for (int only = 1; only <= 2; only++)
+        // Mine mit Splitter oder Brücke direkt an der Rutsche: Gedreht liegt der Ausgang daneben, dann rückt die Mine nach
+        string bad = ""; int good = 0;
+        for (var made = Dir.East; made <= Dir.North; made++) for (var d = Dir.East; d <= Dir.North; d++) for (int only = 0; only <= 4; only++)
         {
-            var w = Empty(); w.PutCoal(30, 30, 2); Put<Miner>(w, EntityKind.Miner, 30, 30, made).OwnPower = true; var (ox, oy) = World.OutputCell(30, 30, 2, made);
-            var s = Put<Splitter>(w, EntityKind.Splitter, ox, oy, made); var (fx, fy) = From(ox, oy, made, 1); Line(w, fx, fy, made, 3); int outs = 1;
-            foreach (int side in new[] { only }) { var (px, py) = From(ox, oy, s.WayOf(side), 1); if (w.At(px, py) == null && Enumerable.Range(0, 2).All(i => From(px, py, s.WayOf(side), i) is var (qx, qy) && w.At(qx, qy) == null)) { Line(w, px, py, s.WayOf(side), 2); outs++; } }
-            int n = w.Do(CommandType.SaveBlueprint, 22 * w.Width + 22, 40 * w.Width + 40); var plan = w.Blueprints[n - 1].Turned(d);
+            var w = Empty(); w.PutCoal(30, 30, 2); Put<Miner>(w, EntityKind.Miner, 30, 30, made).OwnPower = true; var (ox, oy) = World.OutputCell(30, 30, 2, made); int outs = 1;
+            if (only == 4) { var side = made.Next(); var (bx, by) = From(ox, oy, side.Opposite(), 1); var (ax, ay) = From(ox, oy, side, 1); if (w.At(bx, by) == null) Put<Belt>(w, EntityKind.Belt, bx, by, side); if (w.At(ax, ay) == null) Line(w, ax, ay, side, 2); Put<Crossing>(w, EntityKind.Crossing, ox, oy); }
+            else Put<Splitter>(w, EntityKind.Splitter, ox, oy, made);
+            var (fx, fy) = From(ox, oy, made, 1); Line(w, fx, fy, made, 3); w.Step();
+            if (w.At(ox, oy) is Splitter s) for (int side = 1; side <= 2; side++) if ((only >> side - 1 & 1) != 0) { var (px, py) = From(ox, oy, s.WayOf(side), 1); if (Enumerable.Range(0, 2).All(i => From(px, py, s.WayOf(side), i) is var (qx, qy) && w.At(qx, qy) == null)) { Line(w, px, py, s.WayOf(side), 2); outs++; } }
+            int n = w.Do(CommandType.SaveBlueprint, 22 * w.Width + 22, 40 * w.Width + 40); var plan = w.Blueprints[n - 1].Turned(d); string at = $"{(only == 4 ? "Brücke" : "Splitter")}, Mine nach {made}, Plan nach {d}";
             foreach (var p in plan.Parts) if (p.Kind == EntityKind.Miner) w.PutCoal(64 + p.X, 34 + p.Y, 2);
-            foreach (var p in plan.Parts.OrderBy(p => p.Kind == EntityKind.Miner ? 1 : 0)) if (!w.TryPlace(p.Kind, 64 + p.X, 34 + p.Y, p.Dir)) bad = $"{p.Kind} passt nicht";
+            foreach (var p in plan.Parts.OrderBy(p => p.Kind == EntityKind.Miner ? 1 : 0)) if (!w.TryPlace(p.Kind, 64 + p.X, 34 + p.Y, p.Dir)) bad += $"{at}: {p.Kind} passt nicht. ";
             foreach (var m in w.Miners) m.OwnPower = true;
             for (int t = 0; t < 4000; t++) w.Step();
-            var there = w.Splitters.First(q => q.X >= 60); int open = Enumerable.Range(0, 3).Count(there.IsOpen);
-            var mine = w.Miners.First(q => q.X >= 60); var (cx, cy) = World.OutputCell(mine.X, mine.Y, 2, mine.Dir);
-            if (w.At(cx, cy) is Belt side1 && side1.Dir != mine.Dir && !w.Hands(there.X, there.Y, there.Dir)) { tight++; if (side1.Count == 0) bad = "Mine steht"; continue; }
-            mended++; if (there.Count == 0 || open < outs) bad = $"Mine nach {made}, Plan nach {d}: {there.Count} Teile, {open} von {outs} Ausgängen";
+            var mine = w.Miners.First(q => q.X >= 60);
+            if (only == 4) { var c = w.Crossings.First(q => q.X >= 60); if (c.Lane(mine.Dir) is { Count: > 0 } && (c.Over.Dir == mine.Dir ? c.Under : c.Over).Count == 0) good++; else bad += $"{at}: oben {c.Over.Count}, unten {c.Under.Count}. "; }
+            else { var there = w.Splitters.First(q => q.X >= 60); int open = Enumerable.Range(0, 3).Count(there.IsOpen); if (there.Count > 0 && open >= outs) good++; else bad += $"{at}, Seiten {only}: {there.Count} Teile, {open} von {outs} Ausgängen. "; }
         }
-        Check("Auch direkt hinter einer Mine, egal wie gedreht", bad == "" && mended > 20, $"{mended} laufen, bei {tight} ist es zu eng {bad}");
+        Check("Auch direkt hinter einer Mine, egal wie gedreht", bad == "", $"{good} laufen. {bad}");
+        {
+            // Über einer Linie, die erst geplant ist, gilt dasselbe wie über einer gebauten
+            var done = Empty(); var planned = Empty(); planned.Player.X = 26; planned.Player.Y = 60;
+            foreach (var w in new[] { done, planned })
+            {
+                Line(w, 60, 30, Dir.East, 8); Put<Splitter>(w, EntityKind.Splitter, 63, 30); Put<Crossing>(w, EntityKind.Crossing, 65, 30); w.Do(CommandType.SaveBlueprint, 30 * w.Width + 60, 30 * w.Width + 67); for (int x = 60; x < 68; x++) w.Remove(x, 30);
+                w.Player.X = 34; w.Player.Y = 40;
+                for (int x = 40; x < 48; x++) if (w == done) Put<Belt>(w, EntityKind.Belt, x, 40); else if (!w.TryPlan(EntityKind.Belt, x, 40, Dir.East)) throw new Exception("nicht geplant");
+                long money = w.Money; w.Do(CommandType.PlaceBlueprint, 40, 40, c: 0); int open = w.Orders.Count; w.Player.X = 42; w.Step(); w.Player.X = 46; for (int t = 0; t < 40; t++) w.Step();
+                string row = string.Concat(Enumerable.Range(40, 8).Select(x => w.At(x, 40) switch { Belt => ">", Splitter => "E", Crossing => "+", _ => "." }));
+                Check($"Bauplan mit Splitter und Brücke über einer {(w == done ? "gebauten" : "geplanten")} Linie", row == ">>>E>+>>" && open == (w == done ? 2 : 8) && w.Orders.Count == 0, $"{row}, {open} Aufträge, {money - w.Money} $");
+            }
+        }
     }
 
     static void Buildings(Checker Check)
@@ -558,7 +608,7 @@ static class JunctionTests
             try { SaveGame.Read(node.ToJsonString()); bad += $"{what} geht durch. "; } catch (InvalidDataException) { refused++; } catch (Exception e) { bad += $"{what}: {e.GetType().Name}. "; }
         }
         Try("Stelle", j => j["Splitters"]![0]!["X"] = -3); Try("Stelle", j => j["Crossings"]![0]!["Y"] = 80); Try("Richtung", j => j["Splitters"]![0]!["Dir"] = 7); Try("Richtung", j => j["Crossings"]![0]!["Dir"] = 9);
-        Try("Ausgang", j => j["Splitters"]![0]!["Turn"] = 3); Try("Ausgang", j => j["Splitters"]![0]!["Turn"] = -1); Try("Ausgänge", j => j["Splitters"]![0]!["Out"]!.AsArray().RemoveAt(0)); Try("Messwerte", j => j["Crossings"]![0]!["Rates"]!.AsArray().RemoveAt(0));
+        Try("Ausgang", j => j["Splitters"]![0]!["Turns"] = new JsonArray(3)); Try("Ausgang", j => j["Splitters"]![0]!["Turns"] = new JsonArray(0, -1)); Try("Waren", j => j["Splitters"]![0]!["Turns"] = new JsonArray([.. Enumerable.Range(0, PartRules.ItemTypes + 1).Select(_ => (JsonNode)1)])); Try("Ausgänge", j => j["Splitters"]![0]!["Out"]!.AsArray().RemoveAt(0)); Try("Messwerte", j => j["Crossings"]![0]!["Rates"]!.AsArray().RemoveAt(0));
         Try("Teil", j => j["Splitters"]![0]!["In"]![0]!["Pos"] = 200); Try("Teil", j => j["Crossings"]![0]!["Over"]![0]!["Pos"] = -1); Try("Sorte", j => j["Crossings"]![0]!["Over"]![0]!["Type"] = 200);
         Try("Reihenfolge", j => { var items = j["Crossings"]![0]!["Over"]!.AsArray(); var first = items[0]!; items.RemoveAt(0); items.Add(first); });
         Try("Zu viele", j => { var items = j["Splitters"]![0]!["In"]!.AsArray(); for (int i = 0; i < 4; i++) items.Add(items[0]!.DeepClone()); });

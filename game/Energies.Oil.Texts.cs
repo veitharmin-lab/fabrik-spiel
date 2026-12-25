@@ -84,7 +84,7 @@ public partial class Hud
     {
         var sim = Main.Sim; int size = World.SizeOf(kind);
         if (!sim.InSight(at.X + size / 2.0, at.Y + size / 2.0)) return "";
-        for (int i = 0; i < size * size; i++) if (kind != EntityKind.Cable && sim.PipeAt(at.X + i % size, at.Y + i / size) != null) return "hier liegt ein Rohr";
+        for (int i = 0; i < size * size; i++) if (kind != EntityKind.Cable && !World.OverCables(kind) && sim.PipeAt(at.X + i % size, at.Y + i / size) != null) return "hier liegt ein Rohr";
         return OilRules.NeedsField(kind) && sim.OilUnder(at.X, at.Y).Cells == 0 ? "nur auf einem Ölfeld" : "";
     }
 

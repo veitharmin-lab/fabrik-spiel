@@ -37,7 +37,7 @@ static class SaveCheck
         }
         foreach (var s in d.Junctions?.Splitters ?? [])
         {
-            Known(s.Dir, "Richtung"); At(s.X, s.Y, EntityKind.Splitter); In(s.Turn, 0, Splitter.Ways - 1, "Ausgang"); In(s.Out.Length, Splitter.Ways, Splitter.Ways, "Ausgänge:"); In(s.Rates.Length, Splitter.Ways + 1, Splitter.Ways + 1, "Messwerte:");
+            Known(s.Dir, "Richtung"); At(s.X, s.Y, EntityKind.Splitter); In(s.Turns.Length, 0, PartRules.ItemTypes, "Waren:"); foreach (int t in s.Turns) In(t, 0, Splitter.Ways - 1, "Ausgang"); In(s.Out.Length, Splitter.Ways, Splitter.Ways, "Ausgänge:"); In(s.Rates.Length, Splitter.Ways + 1, Splitter.Ways + 1, "Messwerte:");
             Items(s.In, SplitterLane.Capacity, 0, Splitter.Middle - 1); foreach (var lane in s.Out) Items(lane, SplitterLane.Capacity, Splitter.Middle, Belt.Length - 1);
         }
         foreach (var c in d.Junctions?.Crossings ?? [])

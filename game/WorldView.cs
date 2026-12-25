@@ -72,7 +72,7 @@ public partial class WorldView : Node2D
             else if (Sim.At(c.X, c.Y + dy) is GridTower g && TowerCovers(g, p)) return g;
         for (int dy = 2; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or Splitter or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
-                if (BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e;
+                if (e is Crossing ? dy == 0 || p.Y > e.Y * TileH - 12 : BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e; // das Deck ragt hoch, aber die Mitte des Feldes dahinter gehört dem Band dort
         return Sim.Top(c.X, c.Y);
     }
 
@@ -160,7 +160,7 @@ public partial class WorldView : Node2D
                 {
                     case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir); break;
                     case Splitter s: DrawSplitter(Corner(x, y), x, y, s.Dir, s); break;
-                    case Crossing c: DrawUnder(x, y, c.Dir); _standing.Add(new(y + 0.01f, c, -1, default)); break; // das Deck nach dem Gebäude dahinter, aber vor der Figur, die darauf steht
+                    case Crossing c: DrawUnder(x, y, c.Dir); _standing.Add(new(y + 0.03f, c, -1, default)); break; // das Deck nach dem Gebäude dahinter, auch nach dem Sonnenturm, aber vor der Figur, die darauf steht
                     case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
                     case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
@@ -189,12 +189,12 @@ public partial class WorldView : Node2D
 
         if (Main.Tool is Tool.Cable or Tool.Demolish) // beim Verlegen scheinen Kabel durch Bänder
             foreach (var cable in Sim.Cables)
-                if (Sim.At(cable.X, cable.Y) is { } on && (World.IsBelting(on.Kind) || on is SunModule or Mirror)) DrawCable(cable.X, cable.Y, cable, 0.55f);
+                if (Sim.At(cable.X, cable.Y) is { } on && (on is Belt or Splitter or SunModule or Mirror)) DrawCable(cable.X, cable.Y, cable, 0.55f);
 
         if (Main.Tool is Tool.Pipe or Tool.Demolish)
         {
             _alpha = 0.55f;
-            foreach (var p in _pipesInView) if (Sim.At(p.X, p.Y) != null || Sim.CableAt(p.X, p.Y) != null) DrawPipe(p);
+            foreach (var p in _pipesInView) if (Sim.At(p.X, p.Y) is not (null or Crossing) || Sim.CableAt(p.X, p.Y) != null) DrawPipe(p);
             _alpha = 1;
         }
 
@@ -376,7 +376,7 @@ public partial class WorldView : Node2D
             void Out(Dir way) => DrawArrow(CellCenter(x + way.Dx(), y + way.Dy()), way);
             if (kind == EntityKind.Crossing) { var (over, under) = Crossing.WaysOf(dir); Out(over); Out(under); return; }
             var s = Sim.At(x, y) as Splitter is { } there && !plan ? there : new Splitter(x, y, dir);
-            for (int i = 0; i < Splitter.Ways; i++) if (plan || s.IsOpen(i)) Out(s.WayOf(i));
+            for (int i = 0; i < Splitter.Ways; i++) if (plan || Sim.LeadsOut(s, i)) Out(s.WayOf(i));
             return;
         }
         Vector2 at;

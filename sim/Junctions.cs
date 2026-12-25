@@ -61,8 +61,8 @@ public sealed class Splitter(int x, int y, Dir dir) : Conveyor(EntityKind.Splitt
     public const int Ways = 3, Middle = Belt.Length / 2;
     public readonly SplitterLane In = new();
     readonly SplitterLane[] _out = [new(), new(), new()];
-    /// <summary>Dieser Ausgang ist als Nächster dran.</summary>
-    public int Turn { get; internal set; }
+    /// <summary>Dieser Ausgang ist als Nächster dran, für jede Ware einzeln. Sonst bekäme aus einem Band mit abwechselnd zwei Waren jeder Ausgang immer nur eine davon.</summary>
+    internal readonly int[] Turns = new int[PartRules.ItemTypes];
 
     /// <summary>0 geradeaus, 1 rechts, 2 links.</summary>
     public SplitterLane Out(int i) => _out[i];
@@ -124,11 +124,11 @@ public sealed class Splitter(int x, int y, Dir dir) : Conveyor(EntityKind.Splitt
     {
         for (int k = 0; k < Ways; k++)
         {
-            int i = (Turn + k) % Ways, pos = Math.Min(next, _out[i].Tail);
+            int i = (Turns[(int)it.Type] + k) % Ways, pos = Math.Min(next, _out[i].Tail);
             if (!IsOpen(i) || pos < Middle || _out[i].Count == SplitterLane.Capacity) continue;
             it.Moved = pos - it.Pos; it.Pos = pos; it.Tick = w.Tick;
             _out[i].Put(it); _out[i].Meter.Mark(w.Tick);
-            Turn = (i + 1) % Ways;
+            Turns[(int)it.Type] = (i + 1) % Ways;
             return true;
         }
         return false;
@@ -183,8 +183,6 @@ public sealed class Crossing : Entity
 {
     /// <summary>Quer obenüber und längs unten hindurch.</summary>
     public readonly Belt Over, Under;
-    /// <summary>Kommt auf dieser Bahn etwas an?</summary>
-    internal bool OverFed, UnderFed;
 
     public Crossing(int x, int y, Dir dir) : base(EntityKind.Crossing, x, y, dir)
     {
@@ -200,7 +198,6 @@ public sealed class Crossing : Entity
 
     /// <summary>Die Bahn, auf der etwas in dieser Richtung weiterkommt.</summary>
     public Belt? Lane(Dir way) => Over.Dir == way ? Over : Under.Dir == way ? Under : null;
-    internal bool Fed(Dir way) => Over.Dir == way && OverFed || Under.Dir == way && UnderFed;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => Lane(from.Opposite()) is { } lane && lane.TryInsert(w, type, from, pos, moved);
 
@@ -268,10 +265,17 @@ public sealed partial class World
     {
         Belt b => b.Dir == way,
         Splitter s => s.Dir == way || sides && s.Dir != way.Opposite() && LeadsAside(s, way),
-        Crossing c => c.Fed(way),
+        Crossing c => c.Lane(way) != null && Fed(c, way),
         { } e => HasChute(e.Kind) && e.Dir == way && OutputCell(e.X, e.Y, e.Size, e.Dir) == (x, y),
         _ => false,
     };
+
+    /// <summary>Kommt auf der Bahn, die in Richtung way läuft, etwas an? Mehrere Brücken hintereinander zählen als eine.</summary>
+    bool Fed(Crossing c, Dir way)
+    {
+        while (At(c.X - way.Dx(), c.Y - way.Dy()) is Crossing before) c = before;
+        return Hands(c.X, c.Y, way, sides: false) || At(c.X - way.Dx(), c.Y - way.Dy()) is Splitter s && s.Dir != way.Opposite();
+    }
 
     /// <summary>
     /// Zur Seite gibt ein Splitter nur etwas ab, wenn es dort wirklich wegführt. Ein Band, das nur vorbeiläuft, bekommt nichts,
@@ -297,7 +301,7 @@ public sealed partial class World
     {
         (EntityKind.Belt, var d, _, _) => d == way,
         (EntityKind.Splitter, var d, _, _) => d != way.Opposite(),
-        (EntityKind.Crossing, var d, _, _) => Crossing.WaysOf(d) is var (over, under) && (over == way || under == way),
+        (EntityKind.Crossing, _, _, _) => WillHand(x - way.Dx(), y - way.Dy(), way), // eine Bahn, auf der nichts läuft, richtet sich noch
         var (k, d, ex, ey) => HasChute(k) && d == way && OutputCell(ex, ey, SizeOf(k), d) == (x, y),
         _ => false,
     };
@@ -306,7 +310,7 @@ public sealed partial class World
     bool WillTake(int x, int y, Dir way) => Lying(x, y) switch
     {
         (EntityKind.Belt, var d, _, _) => d != way.Opposite(),
-        (EntityKind.Crossing, var d, _, _) => Crossing.WaysOf(d) is var (over, under) && (over == way || under == way),
+        (EntityKind.Crossing, _, _, _) => !WillHand(x, y, way.Opposite()),
         (EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight, var d, _, _) => d == way,
         (EntityKind.City, _, _, _) => Takes(At(x, y), way),
         var (k, d, _, _) => WorksSpec.Of(k) != null && d == way,
@@ -324,6 +328,9 @@ public sealed partial class World
         return way.Dy() == 0 ? Crossing.DirOf(way, lies) : Crossing.DirOf(lies, way);
     }
 
+    /// <summary>Kann ein Band, das in Richtung way auf dieses Feld kommt, hier weiterlaufen? Ist es leer, wenn dort eins hinpasst.</summary>
+    public bool GoesOn(int x, int y, Dir way) => Lying(x, y) == null ? FitsPlan(EntityKind.Belt, x, y) : WillTake(x, y, way);
+
     /// <summary>So herum passt ein Splitter oder eine Brücke hier zu dem, was schon da ist. Null, wenn nichts etwas vorgibt.</summary>
     public Dir? FittingDir(EntityKind k, int x, int y)
     {
@@ -334,8 +341,13 @@ public sealed partial class World
             bool one = WillHand(x, y, a), two = WillHand(x, y, b);
             return one != two ? one ? a : b : null;
         }
+        if (k == EntityKind.Splitter && Lying(x, y) is (EntityKind.Belt, var on, _, _))
+        {
+            Dir right = on.Next(), left = right.Opposite(); // auf einer Kurve kommt es von der Seite, und ein Splitter nimmt nur hinten an
+            return WillHand(x, y, on) || WillHand(x, y, right) == WillHand(x, y, left) ? on : WillHand(x, y, right) ? right : left;
+        }
         Dir? across = In(Dir.East, Dir.West), along = In(Dir.South, Dir.North);
-        if (k == EntityKind.Splitter) return Lying(x, y) is (EntityKind.Belt, var on, _, _) ? on : across == null ? along : along == null ? across : null;
+        if (k == EntityKind.Splitter) return across == null ? along : along == null ? across : null;
         if (across == null && along == null) return null;
         return Crossing.DirOf(across ?? Dir.East, along ?? Dir.South);
     }
@@ -372,8 +384,6 @@ public sealed partial class World
                 for (var c = first; ; c = (Crossing)At(c.X + on.Dx(), c.Y + on.Dy())!)
                 {
                     if (way is { } forward && c.Lane(forward ? on : back) == null) c.SetDir(Crossing.With(c.Dir, forward ? on : back));
-                    bool fed = c.Lane(on) != null ? feedsOn || aside : feedsBack || asideBack;
-                    if (on == Dir.East) c.OverFed = fed; else c.UnderFed = fed;
                     if (c == last) break;
                 }
             }
@@ -401,14 +411,15 @@ public sealed partial class World
     /// <summary>Splitter und Bandbrücken mit allem, was darauf liegt. Fehlt, solange es keine gibt.</summary>
     internal sealed record JunctionData(SplitterData[] Splitters, CrossingData[] Crossings);
     /// <param name="Rates">Eingang, dann die drei Ausgänge</param>
-    internal sealed record SplitterData(int X, int Y, Dir Dir, int Turn, SaveGame.ItemData[] In, SaveGame.ItemData[][] Out, long[]?[] Rates);
+    /// <param name="Turns">je Ware der nächste Ausgang, ohne die Nullen am Ende</param>
+    internal sealed record SplitterData(int X, int Y, Dir Dir, int[] Turns, SaveGame.ItemData[] In, SaveGame.ItemData[][] Out, long[]?[] Rates);
     /// <param name="Rates">oben, unten</param>
     internal sealed record CrossingData(int X, int Y, Dir Dir, SaveGame.ItemData[] Over, SaveGame.ItemData[] Under, long[]?[] Rates);
 
     JunctionData? SaveJunctions()
     {
         if (_splitters.Count + _crossings.Count == 0) return null;
-        return new(_splitters.Select(s => new SplitterData(s.X, s.Y, s.Dir, s.Turn, Pack(s.In.Items), [Pack(s.Out(0).Items), Pack(s.Out(1).Items), Pack(s.Out(2).Items)],
+        return new(_splitters.Select(s => new SplitterData(s.X, s.Y, s.Dir, s.Turns[..(Array.FindLastIndex(s.Turns, t => t != 0) + 1)], Pack(s.In.Items), [Pack(s.Out(0).Items), Pack(s.Out(1).Items), Pack(s.Out(2).Items)],
                 [s.In.Meter.Save(), s.Out(0).Meter.Save(), s.Out(1).Meter.Save(), s.Out(2).Meter.Save()])).ToArray(),
             _crossings.Select(c => new CrossingData(c.X, c.Y, c.Dir, Pack(c.Over.Items), Pack(c.Under.Items), [c.Over.Meter.Save(), c.Under.Meter.Save()])).ToArray());
         static SaveGame.ItemData[] Pack(ReadOnlySpan<BeltItem> items) => items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray();
@@ -419,7 +430,8 @@ public sealed partial class World
         BeltItem Item(SaveGame.ItemData i) => new() { Type = i.Type, From = i.From, Pos = i.Pos, Moved = i.Moved, Tick = Tick };
         foreach (var q in d?.Splitters ?? [])
         {
-            var s = new Splitter(q.X, q.Y, q.Dir) { Turn = q.Turn };
+            var s = new Splitter(q.X, q.Y, q.Dir);
+            q.Turns.CopyTo(s.Turns, 0);
             for (int i = -1; i < Splitter.Ways; i++)
             {
                 var lane = i < 0 ? s.In : s.Out(i);

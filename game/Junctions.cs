@@ -56,7 +56,7 @@ public partial class WorldView
                 for (int i = -1; i < Splitter.Ways; i++)
                     foreach (var it in (i < 0 ? s.In : s.Out(i)).Items)
                     {
-                        float t = WayAt(it), past = i >= 0 && t > 0.5f && ReachesInto(s.X, s.Y, s.WayOf(i)) ? Reach * t * t : 0;
+                        float t = WayAt(it), past = i >= 0 && t > 0.5f && ReachesInto(s.X, s.Y, s.WayOf(i)) ? Reach * (2 * t - 1) * (2 * t - 1) : 0;
                         var way = i < 0 || t < 0.5f ? s.Dir : s.WayOf(i); // vor der Mitte kommt es immer von hinten
                         _cargo.Add(new(it.Type, ToWorld(s.X, s.Y, new Vector2(way.Dx(), way.Dy()) * (t - 0.5f + past))));
                     }
@@ -111,7 +111,7 @@ public partial class WorldView
     void DrawLane(Vector2 o, int x, int y, Dir way, in Sprite lane)
     {
         Pic(lane, o);
-        if (!Sim.Hands(x, y, way)) Pic(Atlas.BeltStart[(int)way], o);
+        if (!Sim.Hands(x, y, way) && !(Sim.At(x - way.Dx(), y - way.Dy()) is Crossing before && World.Takes(before, way))) Pic(Atlas.BeltStart[(int)way], o);
         if (!World.Takes(Sim.At(x + way.Dx(), y + way.Dy()), way)) Pic(Atlas.BeltEnd[(int)way], o);
     }
 
@@ -138,5 +138,8 @@ public partial class WorldView
         _cargo.Clear();
         AddLane(c.Over, ends);
         DrawCargo(_cargo);
+        // Beim Verlegen und Abreißen scheint durch, was darunter liegt
+        if (Main.Tool is Tool.Cable or Tool.Demolish && Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 0.55f);
+        if (Main.Tool is Tool.Pipe or Tool.Demolish && Sim.PipeAt(x, y) is { } pipe) { _alpha = 0.55f; DrawPipe(pipe); _alpha = 1; }
     }
 }

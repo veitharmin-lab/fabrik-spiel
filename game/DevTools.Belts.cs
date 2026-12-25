@@ -132,6 +132,15 @@ public partial class DevTools
         await DragPipes((21, 9), (21, 12), (21, 10)); await Release((21, 10));
         Check($"Zurückgezogen bleibt die Linie: {Row(14, 12, 9)}", Row(14, 12, 9) == ">>>+>>>>>");
 
+        // Ein Feld zu weit und wieder zurück: Die Brücke verschwindet, es mündet ein. Auch über zwei Linien hinweg
+        await DragPipes((21, 9), (21, 12), (21, 13), (21, 12)); Check($"Wieder auf dem Band steht der Hinweis: {Main.TipText}", Main.TipText.Contains("Loslassen: mündet ein")); await Release((21, 12));
+        Check($"Zu weit gezogen und zurück mündet es ein: {Column(21, 9, 6)}, {Row(14, 12, 9)}", Column(21, 9, 6) == "vvv>.." && Row(14, 12, 9) == ">>>+>>>>>" && Runs(21, 9, 22, 12, ItemType.IronOre));
+        await DragPipes((18, 14), (18, 12), (18, 10), (18, 13)); await Release((18, 13));
+        Check($"Bis vor das Band zurück bleibt nur das Stück davor: {Column(18, 9, 6)}, {Row(14, 12, 9)}", Column(18, 12, 3) == ">^^" && Row(14, 12, 9) == ">>>+>>>>>");
+        // Steht dahinter etwas im Weg, führt keine Brücke dagegen
+        Put(EntityKind.Pole, 15, 13); await DragPipes((15, 10), (15, 12)); string wall = Main.TipText; Move(Screen(15, 14)); await Frames(3); await Release((15, 14));
+        Check($"Vor einem Mast mündet es ein: {Column(15, 10, 3)}, {Row(14, 12, 9)}, {wall}", wall == "mündet ein" && Column(15, 10, 3) == "vv>" && Row(14, 12, 9) == ">>>+>>>>>");
+
         // Mit einem Sprung der Maus über drei Linien, die in verschiedene Richtungen laufen
         foreach (int y in new[] { 18, 19, 21 }) for (int x = 14; x < 23; x++) Put(EntityKind.Belt, x, y, y == 19 ? Dir.West : Dir.East);
         await DragPipes((16, 23), (16, 16)); await Release((16, 16));
@@ -193,6 +202,16 @@ public partial class DevTools
         double[] outs = [.. Enumerable.Range(0, 3).Select(i => w.RateOf(split.Out(i)))];
         Check($"Alle drei bekommen gleich viel: {string.Join(", ", outs.Select(o => Units.Rate(o)))}", outs.Min() > 0 && outs.Max() < outs.Min() * 1.35);
 
+        // Auf eine Kurve gesetzt, zeigt der Eingang dorthin, wo es herkommt. Auch wenn man im selben Bild hinfährt und klickt
+        for (int x = 33; x < 36; x++) Put(EntityKind.Belt, x, 25, Dir.West); for (int y = 25; y < 28; y++) Put(EntityKind.Belt, 32, y, Dir.South); for (int x = 33; x < 37; x++) Put(EntityKind.Belt, x, 31, Dir.East);
+        await Stand(32.5, 28.5); await Take("Splitter"); Move(Screen(34, 31)); await Frames(3); var first = Main.BuildDir; await Click(Screen(32, 25)); await Until(() => w.At(32, 25) is Splitter, 3);
+        Check($"Auf der Kurve liegt er richtig: {first}, dann {w.At(32, 25)?.Dir}", first == Dir.East && w.At(32, 25) is Splitter { Dir: Dir.West }); await Press(Key.Q); await Frames(2);
+        Clear(31, 25, 36, 27); Clear(33, 31, 36, 31); await Stand(30.5, 30.5);
+        // In der Pause gesetzt, weiß er schon, was anliegt
+        await Press(Key.Space); await Take("Splitter"); await Click(Screen(30, 30)); await Until(() => w.At(30, 30) is Splitter, 2); await Press(Key.Q); Move(Screen(30, 30)); await Frames(3);
+        Check($"In der Pause: {Main.TipText}", w.At(30, 30) is Splitter && !Main.TipText.Contains("kein Band")); await Press(Key.Space); await Frames(3);
+        w.Remove(30, 30); Put(EntityKind.Belt, 30, 30, Dir.South);
+
         // Aus dem Katalog setzt man eine Brücke auch einzeln
         await Take("Bandbrücke"); Move(Screen(27, 28)); await Frames(3); Check($"Brücke in der Hand: {Main.TipText}", Main.Tool == Tool.Crossing && Main.TipRect.Size is { X: > 0, Y: < 104 });
         await Picture("5-bruecke-in-der-hand");
@@ -211,6 +230,10 @@ public partial class DevTools
         await Click(Screen(39, 29)); await Press(Key.Q); await Settle(); await Frames(3);
         Check($"Gedreht gesetzt: {w.Splitters.Count} Splitter, {w.Crossings.Count} Brücken", w.Splitters.Count == splitters + 1 && w.Crossings.Count == crossings + 1);
         await Picture("8-bauplan-gesetzt");
+
+        // Das Band direkt über einer Brücke trifft man in seiner Mitte, das Deck auch
+        Put(EntityKind.Belt, 27, 27, Dir.South); await Frames(3); Move(Screen(27, 27)); await Frames(3); bool above = Main.Pointed is Belt { Y: 27 }; Move(Screen(27, 28) - new Vector2(0, 22)); await Frames(3);
+        Check($"Band über der Brücke und Brücke lassen sich beide treffen: {Main.Pointed?.Kind}", above && Main.Pointed is Crossing); w.Remove(27, 27);
 
         // Abreißen
         await Stand(30.5, 30.5); await Press(Key.X); await Click(Screen(30, 28)); await Click(Screen(27, 28)); await Until(() => w.At(27, 28) == null && w.At(30, 28) == null, 3); await Press(Key.Q);
