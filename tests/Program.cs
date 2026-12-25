@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf" oder "balance"
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
+// Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
 void Check(string name, bool ok, string info = "")
@@ -23,11 +24,95 @@ long OnBelts(World w, ItemType t) { long n = 0; foreach (var b in w.Belts) forea
 // Kraftwerk, das endlos schluckt, als Ziel für Bänder
 Plant Sink(World w, int x, int y) { w.TryPlace(EntityKind.Plant, x, y, Dir.East); return w.Plants[^1]; }
 
-if (part is not ("perf" or "balance"))
+if (part is "netz" or "netzwind" or "netzexport" or "netzsonne")
+{
+    GridTests.Run(args.Length > 1 ? int.Parse(args[1]) : 2000, Check, args.Length > 2 ? args[2] : null, part == "netzwind", part == "netzexport", part == "netzsonne");
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "einstiegwerke") { StartTests.Compare(args); return 0; }
+if (part == "einstieg") { StartTests.Run(args); return 0; }
+if (part == "ebenenspiel") { RealmTests.Play(args.Length > 1 ? int.Parse(args[1]) : 1, args.Length > 2, args.Length > 3 ? int.Parse(args[3]) : 3); return 0; }
+if (part == "bahnhofspiel") { FreightTests.Compare(args.Length > 1 ? int.Parse(args[1]) : 3, args.Length > 2 ? int.Parse(args[2]) : 60); return 0; }
+if (part == "ebenenmessen") { RealmTests.Measure(args.Length > 1 ? int.Parse(args[1]) : 4); return 0; }
+if (part == "ebenenexport") { RealmTests.Export(args[1], args.Length > 2 ? int.Parse(args[2]) : 1); return 0; }
+if (part == "ebenenbild") { RealmTests.Sketch(args.Length > 1 ? int.Parse(args[1]) : 1); return 0; }
+if (part == "konkurrenz")
+{
+    MarketTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 6);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "konkurrenzstand") { RivalTests.RegionStands(args[1]); return 0; }
+if (part == "konkurrenzspiel") { RivalTests.Play(int.Parse(args[1]), args.Length > 2 ? args[2] : "preis", args.Length > 3 ? Enum.Parse<Difficulty>(args[3]) : Difficulty.Normal, args.Contains("log"), args.Length > 5 ? int.Parse(args[5]) : args.Contains("log") ? 1 : 3); return 0; }
+if (part == "ebenenforschung")
+{
+    RealmResearchTests.Run(Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "wind")
+{
+    WindTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 12);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "oelland") { OilTests.Abroad(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
+if (part is "oel" or "netzoel")
+{
+    int many = args.Length > 1 ? int.Parse(args[1]) : part == "oel" ? 40 : 400;
+    if (part == "oel") OilTests.Run(Check, many); else OilTests.Nets(Check, many);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "sonne")
+{
+    SunTests.Run(Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part is "abschluss" or "regionen" or "bahnhof")
+{
+    if (part == "abschluss") ExportTests.Run(Check); else if (part == "bahnhof") FreightTests.Run(Check); else RegionTests.Run(Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "ebenen")
+{
+    RealmLogicTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 300, args.Length > 2 ? args[2] : null);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "wildebenen")
+{
+    WildRealmTests.Run(args.Length > 1 ? int.Parse(args[1]) : 48, args.Length > 2 ? int.Parse(args[2]) : 1, args.Length > 3 ? args[3] : null, Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "windmix")
+{
+    WindMixTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 40);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "ganzes")
+{
+    WholeGameTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 0, args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part is "zufall" or "robust" or "gross" or "park" or "warten")
+{
+    if (part == "warten") Waiting.Run(); else ThoroughTests.Run(part, args.Length > 1 ? int.Parse(args[1]) : 24, Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part is not ("perf" or "balance" or "region" or "research"))
 {   // Mine -> Band -> Kraftwerk
     var w = new World(64, 40, 1) { Money = 1000 };
     var (mx, my) = FullCoal(w);
     Check("Mine platzieren", w.TryPlace(EntityKind.Miner, mx, my, Dir.East));
+    w.Miners[0].OwnPower = true; // hier geht es nur um den Weg der Kohle
     w.TryPlace(EntityKind.Belt, mx + 2, my + 1, Dir.South); w.TryPlace(EntityKind.Belt, mx + 2, my + 2, Dir.South);
     w.TryPlace(EntityKind.Belt, mx + 2, my + 3, Dir.East);
     var p = Sink(w, mx + 3, my + 2);
@@ -39,11 +124,11 @@ if (part is not ("perf" or "balance"))
     for (int i = 0; i < 20 * 300; i++) w.Step();
     Check("Volles Kraftwerk staut das Band und hält die Mine an", p.Coal == Plant.CoalCapacity && !w.Miners[0].Working);
 }
-if (part is not ("perf" or "balance"))
+if (part is not ("perf" or "balance" or "region" or "research"))
 {   // Stau und Ring
     var w = new World(64, 40, 1) { Money = 1000 };
     var (mx, my) = FullCoal(w);
-    w.TryPlace(EntityKind.Miner, mx, my, Dir.East);
+    w.TryPlace(EntityKind.Miner, mx, my, Dir.East); w.Miners[0].OwnPower = true;
     int a = mx + 2, b = my + 1;
     w.TryPlace(EntityKind.Belt, a, b, Dir.East); w.TryPlace(EntityKind.Belt, a + 1, b, Dir.South);
     w.TryPlace(EntityKind.Belt, a + 1, b + 1, Dir.West); w.TryPlace(EntityKind.Belt, a, b + 1, Dir.North);
@@ -65,7 +150,7 @@ if (part is not ("perf" or "balance"))
     Check("Abstand bleibt gewahrt", spacing);
     Check("Kein Item bewegt sich doppelt", moved);
 }
-if (part is not ("perf" or "balance"))
+if (part is not ("perf" or "balance" or "region" or "research"))
 {   // Bauen, Abreißen, Upgrades
     var w = new World(64, 40, 1);
     var (mx, my) = FullCoal(w);
@@ -76,11 +161,13 @@ if (part is not ("perf" or "balance"))
     Check("Doppelt belegen verboten", !w.TryPlace(EntityKind.Plant, mx + 1, my + 1, Dir.East) && !w.TryPlace(EntityKind.Cable, mx, my, Dir.East));
     Check("Abriss erstattet voll", w.Remove(mx + 1, my + 1) && w.Money == before);
     Check("Upgrade zu teuer", !w.TryBuy(Upgrade.PlantPower));
-    w.Money = 200;
-    Check("Upgrade wirkt", w.TryBuy(Upgrade.PlantPower) && w.PlantMaxKw == 12_500 && w.Money == 50);
+    w.Money = w.CostOf(Upgrade.PlantPower) + w.CostOf(EntityKind.Plant);
+    Check("Upgrade wirkt", w.TryBuy(Upgrade.PlantPower) && w.PlantMaxKw == 12_500 && w.Money == w.CostOf(EntityKind.Plant));
 }
-if (part == "balance") PowerTests.Balance();
-if (part is not ("logic" or "balance"))
+if (part == "balance") Balance.Run(args.Length > 1);
+if (part == "region") RegionBalance.Run();
+if (part == "regionoel") RegionBalance.RunOil(args.Length > 1 ? [.. args[1].Split(',').Select(s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture))] : [1, 1.5]);
+if (part is not ("logic" or "balance" or "region" or "regionoel" or "research"))
 {   // Leistung: große Fabrik
     var w = new World(400, 200, 1) { Money = 200_000 };
     for (int y = 0; y < w.Height; y++) for (int x = 0; x < w.Width; x++)
@@ -95,6 +182,8 @@ if (part is not ("logic" or "balance"))
     double ms = sw.Elapsed.TotalMilliseconds / 500;
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
-if (part is not ("perf" or "balance")) { CrewTests.Run(Check); PowerTests.Run(Check); }
+if (part is not ("perf" or "balance" or "region" or "research")) TestParts.Run(Check, c => CrewTests.Run((a, b, i) => c(a, b, i)), c => PowerTests.Run((a, b, i) => c(a, b, i)), c => PoleTests.Run((a, b, i) => c(a, b, i)), c => MillTests.Run((a, b, i) => c(a, b, i)), c => ReplayTests.Run((a, b, i) => c(a, b, i)), c => CityTests.Run((a, b, i) => c(a, b, i)), c => HistoryTests.Run((a, b, i) => c(a, b, i)), c => ContractTests.Run((a, b, i) => c(a, b, i)), c => SurplusTests.Run((a, b, i) => c(a, b, i))); if (part is "all" or "logic") BlueprintTests.Run(Check); // misst auch Zeiten, deshalb allein
+if (part == "all") { RealmResearchTests.Run(Check); WindTests.Run(Check); ExportTests.Run(Check); RegionTests.Run(Check); FreightTests.Run(Check); MarketTests.Run(Check); RealmLogicTests.Run(Check, 60); }
+if (part is "all" or "research") TestParts.Run(Check, c => ResearchTests.Run((a, b, i) => c(a, b, i)), c => LabMixTests.Run((a, b, i) => c(a, b, i)));
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
 return failed == 0 ? 0 : 1;

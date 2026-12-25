@@ -16,30 +16,24 @@ public static class Shapes
     }
 }
 
-/// <summary>Wiese und Kohlegrund der ganzen Karte als ein Rechteck, der Shader malt es ohne Kachelraster.</summary>
+/// <summary>Der Boden der ganzen Karte als ein Rechteck, der Shader malt ihn ohne Kachelraster.</summary>
 public partial class Ground : ColorRect
 {
-    public Ground(World sim)
+    public Ground(World sim, LandStyle style)
     {
         Size = new Vector2(sim.Width * WorldView.TileW, sim.Height * WorldView.TileH);
         ZIndex = -2;
         MouseFilter = MouseFilterEnum.Ignore;
-        var coal = Image.CreateEmpty(sim.Width, sim.Height, false, Image.Format.R8);
-        for (int y = 0; y < sim.Height; y++)
-            for (int x = 0; x < sim.Width; x++)
-                if (sim.HasCoal(x, y)) coal.SetPixel(x, y, Colors.White);
-        var mat = new ShaderMaterial { Shader = Atlas.GroundShader() };
-        mat.SetShaderParameter("kohle", ImageTexture.CreateFromImage(coal));
-        mat.SetShaderParameter("karte", new Vector2(sim.Width, sim.Height));
-        Material = mat;
+        Material = style.Material();
     }
 }
 
-/// <summary>Kohlebrocken, Gras und Steine auf einem Stück Boden. Wird nur neu gezeichnet, wenn dort gebaut oder abgerissen wurde.</summary>
+/// <summary>Kohle- und Erzbrocken, Brücken, Stadtboden, Gras und Steine auf einem Stück Boden. Wird nur neu gezeichnet, wenn dort gebaut oder abgerissen wurde.</summary>
 public partial class GroundChunk : Node2D
 {
     public const int Size = 8;
     public required World Sim;
+    public required LandStyle Style;
     public required int CellX, CellY;
     ulong _built;
 
@@ -52,7 +46,8 @@ public partial class GroundChunk : Node2D
         return bits;
     }
 
-    public override void _Process(double delta)
+    /// <summary>Ruft die Welt für alles auf, was im Bild ist.</summary>
+    public void Refresh()
     {
         ulong now = Built();
         if (now == _built) return;
@@ -62,27 +57,18 @@ public partial class GroundChunk : Node2D
 
     public override void _Draw()
     {
+        // Erst alle Schatten: Öllachen ragen etwas über ihr Feld, sonst schnitten sich Nachbarn an
+        for (int y = CellY; y < Mathf.Min(CellY + Size, Sim.Height); y++)
+            for (int x = CellX; x < Mathf.Min(CellX + Size, Sim.Width); x++)
+                if (Atlas.Fields.TryGetValue(Sim.OreAt(x, y), out var field)) Atlas.Draw(this, field.Shadows[Shapes.Hash(x, y) % 8], new Vector2(x * WorldView.TileW, y * WorldView.TileH), Colors.White);
         for (int y = CellY; y < Mathf.Min(CellY + Size, Sim.Height); y++)
             for (int x = CellX; x < Mathf.Min(CellX + Size, Sim.Width); x++)
             {
-                uint r = Shapes.Hash(x, y);
                 var o = new Vector2(x * WorldView.TileW, y * WorldView.TileH);
-                if (Sim.HasCoal(x, y))
-                {
-                    int i = (int)(r % 8);
-                    Atlas.Draw(this, Atlas.OreShadow[i], o, Colors.White);
-                    Atlas.Draw(this, Atlas.Ore[i], o, Colors.White);
-                }
-                else if (WorldView.IsFree(Sim, x, y))
-                {
-                    if (r % 100 < 30) Atlas.Draw(this, Atlas.Grass[r / 100 % 6], o, Colors.White);
-                    else if (r % 100 < 33)
-                    {
-                        uint i = r / 100 % 3;
-                        Atlas.Draw(this, Atlas.StoneShadow[i], o, Colors.White);
-                        Atlas.Draw(this, Atlas.Stone[i], o, Colors.White);
-                    }
-                }
+                if (Atlas.Fields.TryGetValue(Sim.OreAt(x, y), out var field)) Atlas.Draw(this, field.Lumps[Shapes.Hash(x, y) % 8], o, Colors.White);
+                else if (Sim.TerrainAt(x, y) == Terrain.Bridge) Style.DrawBridge(this, x, y, o);
+                else if (Sim.At(x, y) is City city) CityGrounds.Draw(this, Sim, city, x, y, o);
+                else if (WorldView.IsFree(Sim, x, y)) Style.DrawGrowth(this, x, y, o);
             }
     }
 }

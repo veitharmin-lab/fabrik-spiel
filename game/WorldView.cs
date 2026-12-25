@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -22,38 +23,56 @@ public partial class WorldView : Node2D
     readonly Label2D _texts = new();
 
     /// <summary>Alles, was hoch steht und die Figur verdecken kann. Front ist die vordere Kante in Feldern.</summary>
-    readonly record struct Standing(float Front, Entity? Building, int Tree, Vector2 At);
+    readonly record struct Standing(float Front, Entity? Building, int Tree, Vector2 At, CityPart? Part = null);
     readonly List<(string text, Vector2 pos, float born)> _popups = new();
 
     public static Vector2I ToCell(Vector2 p) => new(Mathf.FloorToInt(p.X / TileW), Mathf.FloorToInt(p.Y / TileH));
     public static Vector2 CellCenter(float x, float y) => new((x + 0.5f) * TileW, (y + 0.5f) * TileH);
-    public void Popup(string text, Vector2 pos) => _popups.Add((text, pos, _time));
+    public void Popup(string text, Vector2 pos) { _popups.Add((text, pos, _time)); LastPopup = text; }
+    internal string LastPopup { get; private set; } = ""; // nur für Prüfläufe
 
-    float LifeOf(string popup) => popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger
+    float LifeOf(string popup) => popup == _levelText ? 4 : popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger
 
-    long _refund; int _coalLost; float _refundAt = -1; string _refundText = "";
+    long _refund; int _coalLost; float _refundAt = -1; string _refundText = "", _levelText = "";
     /// <summary>„+50 $“ am Abriss. Beim Ziehen über viele Teile zählt ein einziger Text hoch.</summary>
     void ShowRefund(Refund r)
     {
+        if (r.Money == 0 && r.CoalLost == 0) return; // Windräder und Batterien gehen zurück ins Lager
         if (_time - _refundAt > 0.5f) (_refund, _coalLost) = (0, 0);
         else _popups.RemoveAll(p => p.text == _refundText && p.born == _refundAt);
         _refund += r.Money; _coalLost += r.CoalLost; _refundAt = _time;
-        _refundText = $"+{_refund:N0} $" + (_coalLost > 0 ? $", {_coalLost} Kohle weg" : "");
+        _refundText = $"+{_refund:N0} $" + (_coalLost > 0 ? $", {Units.Mass(_coalLost)} Kohle weg" : "");
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner => 14, EntityKind.Plant => 40, EntityKind.City => 6, EntityKind.Cable => 0, _ => BeltHeight };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt => BeltHeight,
+        EntityKind.Module or EntityKind.CrystalModule => 0, EntityKind.Inverter => 12, EntityKind.Mirror => 24, EntityKind.SandStore => 72, EntityKind.SunTower => 60,
+        EntityKind.Pipe => 0, EntityKind.Pump => 24, EntityKind.Tank or EntityKind.Injector => 14, EntityKind.MotorHall => 62, EntityKind.Coker => 90, _ => 40 };
+    /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
+    static Rect2 BoxOf(EntityKind k, int x, int y)
+    {
+        if (k == EntityKind.GridTower) return TowerBox(x, y);
+        float h = HeightOf(k), side = k == EntityKind.Pole ? 14 : 0;
+        int size = World.SizeOf(k);
+        return new Rect2(x * TileW + side, y * TileH - h, size * TileW - 2 * side, size * TileH + h);
+    }
+
+    static Rect2 TowerOf(SunTower t) => new(t.X * TileW + 88, t.Y * TileH - 190, 76, 260);
+    /// <summary>Schlanker Turm eines Windrads, ab der linken oberen Ecke der Grundfläche.</summary>
+    static Rect2 TowerOf(Turbine t) => t.Size == 3 ? new(t.X * TileW + 84, t.Y * TileH - 230, 24, 300) : new(t.X * TileW + 45, t.Y * TileH - 125, 20, 180);
 
     /// <summary>Gebäude unter dem Mauszeiger, auch wenn man auf Dach oder Vorderseite zeigt.</summary>
     public Entity? Pick(Vector2 p)
     {
         var c = ToCell(p);
+        for (int dy = 6; dy >= 0; dy--)
+            if (Sim.At(c.X, c.Y + dy) is Turbine t && TowerOf(t).HasPoint(p)) return t;
+            else if (Sim.At(c.X, c.Y + dy) is SunTower s && TowerOf(s).HasPoint(p)) return s;
+            else if (Sim.At(c.X, c.Y + dy) is Refiner { Kind: EntityKind.Column } r && TowerOf(r).HasPoint(p)) return r;
+            else if (Sim.At(c.X, c.Y + dy) is GridTower g && TowerCovers(g, p)) return g;
         for (int dy = 2; dy >= 0; dy--)
-            if (Sim.At(c.X, c.Y + dy) is { } e && e.Kind != EntityKind.Belt)
-            {
-                float h = HeightOf(e.Kind);
-                if (new Rect2(e.X * TileW, e.Y * TileH - h, e.Size * TileW, e.Size * TileH + h).HasPoint(p)) return e;
-            }
+            if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
+                if (BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e;
         return Sim.Top(c.X, c.Y);
     }
 
@@ -61,62 +80,134 @@ public partial class WorldView : Node2D
     {
         Material = Atlas.PixelMaterial();
         TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
-        AddChild(new Ground(Sim));
-        for (int y = 0; y < Sim.Height; y += GroundChunk.Size)
-            for (int x = 0; x < Sim.Width; x += GroundChunk.Size)
-                AddChild(new GroundChunk { Sim = Sim, CellX = x, CellY = y, ZIndex = -1, Material = Material });
+        _style = new LandStyle(Sim);
+        _cityParts = Sim.Cities.Select(c => CityPart.Of(Sim, c).ToArray()).ToArray();
+        AddChild(_land);
+        _land.AddChild(new Ground(Sim, _style));
+        _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
+        AddChild(_daylight);
+    }
+
+    readonly Daylight _daylight = new();
+    internal Daylight Daylight => _daylight;
+    internal LandStyle Style => _style;
+    readonly Node2D _land = new(); // alles am Boden
+    /// <summary>Feste Uhrzeit für Bilder.</summary>
+    internal float? TimeOfDay;
+    LandStyle _style = null!;
+    GroundChunk?[,] _chunks = null!;
+
+    /// <summary>Ausschnitt der Welt auf dem Schirm in Feldern, mit Rand für alles, was hineinragt.</summary>
+    (int x0, int y0, int x1, int y1) InView()
+    {
+        var view = GetCanvasTransform().AffineInverse() * GetViewportRect();
+        var a = ToCell(view.Position) - new Vector2I(3, 3);
+        var b = ToCell(view.End) + new Vector2I(3, 3);
+        return (Math.Max(a.X, 0), Math.Max(a.Y, 0), Math.Min(b.X, Sim.Width - 1), Math.Min(b.Y, Sim.Height - 1));
+    }
+
+    /// <summary>Bodenstücke entstehen erst, wenn man sie sieht. Auf einer großen Karte wären es sonst Tausende.</summary>
+    void ShowGround()
+    {
+        var (x0, y0, x1, y1) = InView();
+        for (int y = y0 / GroundChunk.Size; y <= y1 / GroundChunk.Size; y++)
+            for (int x = x0 / GroundChunk.Size; x <= x1 / GroundChunk.Size; x++)
+            {
+                if (_chunks[x, y] == null)
+                    _land.AddChild(_chunks[x, y] = new GroundChunk { Sim = Sim, Style = _style, CellX = x * GroundChunk.Size, CellY = y * GroundChunk.Size, ZIndex = -1, Material = Material });
+                _chunks[x, y]!.Refresh();
+            }
     }
 
     public override void _Process(double delta)
     {
+        _land.Visible = !Main.OnlyRegion;
+        if (_land.Visible) ShowGround();
+        _daylight.Show(TimeOfDay ?? (Sim.DayTick + Main.Alpha) / World.DayTicks);
+        _texts.Modulate = _daylight.Bright;
         _time += (float)delta;
+        _moved = Main.Stopped ? 0 : (float)delta;
         // Strecke aufsummieren statt aus dem Tick berechnen, sonst springen die Rillen beim Tempo-Upgrade
         double now = Sim.Tick + Main.Alpha;
-        _beltWay = (float)((_beltWay + (now - _beltTime) * Sim.BeltSpeed / Belt.Length) % 1);
+        _beltWay = (float)((_beltWay + Math.Max(0, now - _beltTime) * Sim.BeltSpeed / Belt.Length) % 1);
         _beltTime = now;
         StepCables();
+        StepRotors((float)delta);
+        StepFreight((float)delta);
         ProcessCrew((float)delta);
-        foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Main.MoneyBack(); }
+        foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); if (r.Money > 0) Main.MoneyBack(); }
+        foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = $"Level {c.Level}, +{bonus:N0} $", new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
 
     public override void _Draw()
     {
-        var view = GetCanvasTransform().AffineInverse() * GetViewportRect();
-        var a = ToCell(view.Position) - new Vector2I(3, 3);
-        var b = ToCell(view.End) + new Vector2I(3, 3);
-        int x0 = Math.Max(a.X, 0), y0 = Math.Max(a.Y, 0), x1 = Math.Min(b.X, Sim.Width - 1), y1 = Math.Min(b.Y, Sim.Height - 1);
+        var (x0, y0, x1, y1) = InView();
 
         _texts.Clear();
         _standing.Clear();
-        for (int y = y0; y <= y1; y++) // Kabel zuerst, sie laufen unter Bändern durch
+        if (Main.OnlyRegion) return;
+        DrawPipes(x0, y0, x1, y1); // ganz unten
+        for (int y = y0; y <= y1; y++) // dann Kabel, sie laufen unter Bändern durch
             for (int x = x0; x <= x1; x++)
                 if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
+                else if (Sim.At(x, y) is Pole) DrawPoleArms(x, y);
+        DrawModules(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 switch (Sim.At(x, y))
                 {
                     case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir); break;
-                    case null when TreeAt(x, y) is >= 0 and var tree: _standing.Add(new(y + 0.7f, null, tree, TreeFoot(x, y))); break;
+                    case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
+                    case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
+                    case City or SunModule: break; // steht als viele einzelne Teile da, oder ist Boden
+                    case Mirror m: if (x == m.X && y == m.Y + 1) _standing.Add(new(y + 0.6f, m, -1, default)); break; // die Figur geht davor vorbei
+                    case SunTower t: if (x == t.X && y == t.Y + t.Size - 1) _standing.Add(new(y + 1.02f, t, -1, default)); break; // nach dem Speicher daneben, die Rutsche liegt darüber
                     case { } e when x == e.X && y == e.Y + e.Size - 1: _standing.Add(new(y + 1, e, -1, default)); break;
                 }
+        foreach (var t in Sim.Turbines) // Turm und Schatten ragen weit ins Bild, auch wenn der Fuß noch draußen steht
+        {
+            int foot = t.Y + t.Size - 1;
+            bool near = t.X >= x0 - 9 && t.X <= x1 && foot >= y0 && foot <= y1 + 7, seen = t.X >= x0 && foot <= y1;
+            if (near && !seen) _standing.Add(new(foot + 1, t, -1, default));
+        }
+        foreach (var t in Sim.SunTowers)
+        {
+            int foot = t.Y + t.Size - 1;
+            if (t.X >= x0 - 9 && t.X <= x1 && foot >= y0 && foot <= y1 + 7 && !(t.X >= x0 && foot <= y1)) _standing.Add(new(foot + 1.02f, t, -1, default));
+        }
+        StandTall(x0, y0, x1, y1);
+        StandTowers(x0, y0, x1, y1);
+        StandCities(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 if (Sim.At(x, y) is Belt belt) DrawItems(belt);
 
         if (Main.Tool is Tool.Cable or Tool.Demolish) // beim Verlegen scheinen Kabel durch Bänder
             foreach (var cable in Sim.Cables)
-                if (Sim.At(cable.X, cable.Y) is Belt) DrawCable(cable.X, cable.Y, cable, 0.55f);
+                if (Sim.At(cable.X, cable.Y) is Belt or SunModule or Mirror) DrawCable(cable.X, cable.Y, cable, 0.55f);
+
+        if (Main.Tool is Tool.Pipe or Tool.Demolish)
+        {
+            _alpha = 0.55f;
+            foreach (var p in _pipesInView) if (Sim.At(p.X, p.Y) != null || Sim.CableAt(p.X, p.Y) != null) DrawPipe(p);
+            _alpha = 1;
+        }
 
         DrawOrders();
+        DrawPlannedLine();
         foreach (var s in _standing) DrawShadow(s);
+        if (_daylight.Pool.A > 0) foreach (var s in _standing) if (s.Part is { } part) DrawPartPool(part);
         DrawBuildingsAndPlayer();
+        DrawPoleWires();
+        DrawLongLine();
         DrawOrderMarks();
         DrawHelpers();
         DrawSight();
 
+        DrawChosen();
         DrawCursor();
         foreach (var (text, pos, born) in _popups)
         {
@@ -131,39 +222,32 @@ public partial class WorldView : Node2D
 
     void DrawShadow(in Standing s)
     {
-        if (s.Building is not { } e) { Pic(Atlas.TreeShadow[s.Tree], s.At); return; }
+        if (s.Part is { } part) { DrawPartShadow(part); return; }
+        if (s.Building is not { } e) { if (_style.TreeShadows[s.Tree] is { } shadow) Pic(shadow, s.At); return; }
         var o = new Vector2(e.X * TileW, e.Y * TileH);
         switch (e.Kind)
         {
             case EntityKind.Miner: Pic(Atlas.MineShadow[(int)e.Dir], o); break;
+            case var k when Atlas.Works.TryGetValue(k, out var works): Pic(works.Shadow[(int)e.Dir], o); break;
+            case var k when Atlas.Hubs.TryGetValue(k, out var hub):
+                Pic(hub.Shadow, o);
+                if (hub.RotorShadow.Length > 0) Pic(hub.RotorShadow[RotorFrame(e as Turbine) % hub.RotorShadow.Length], o);
+                break;
+            case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
-            case EntityKind.City: DrawCityShadows(Sim.City); break;
+            case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
+            case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
+            case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil): Pic(oil.Shadow[(int)e.Dir], o); break;
+            case EntityKind.Tank: Pic(Atlas.Oil.TankShadow, o); break;
+            case EntityKind.Mirror: DrawMirrorShadow(o, (Mirror)e); break;
+            case EntityKind.SunTower: Pic(Atlas.Sun.TowerShadow, o); break;
+            case EntityKind.Freight: Pic(FreightArt.Of[(int)e.Dir].Shadow, o); break;
+            case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
+            case EntityKind.GridStation or EntityKind.GridTower: DrawLineShadow(e); break;
         }
     }
 
-    // ---- Bäume: reiner Schmuck, sie blockieren nichts ----
-
-    public static bool IsFree(World w, int x, int y) => w.At(x, y) == null && w.CableAt(x, y) == null;
-
-    static Vector2 TreeFoot(int x, int y)
-    {
-        uint r = Shapes.Hash(x, y) >> 12;
-        return new Vector2(x * TileW + 16 + r % 16 * 2, y * TileH + 34);
-    }
-
-    /// <summary>
-    /// Baumart auf diesem Feld oder -1. Bäume stehen in lockeren Gruppen. Sie weichen, sobald auf ihrem Feld
-    /// oder dahinter etwas gebaut ist oder Kohle liegt, damit sie nie einen Anschluss verdecken.
-    /// </summary>
-    int TreeAt(int x, int y)
-    {
-        uint r = Shapes.Hash(x, y);
-        if (r % 100 >= (Shapes.Hash(x / 5 + 91, y / 5 + 17) % 4 == 0 ? 16 : 2)) return -1;
-        for (int cy = y - 2; cy <= y; cy++)
-            for (int cx = x - 1; cx <= x + 1; cx++)
-                if (Sim.InBounds(cx, cy) && (!IsFree(Sim, cx, cy) || Sim.HasCoal(cx, cy))) return -1;
-        return (int)(r / 100 % 4);
-    }
+    public static bool IsFree(World w, int x, int y) => w.At(x, y) == null && w.CableAt(x, y) == null && w.PipeAt(x, y) == null;
 
     // ---- Band ----
 
@@ -181,8 +265,11 @@ public partial class WorldView : Node2D
             if (!FeedsFrom(x, y, dir.Opposite())) Pic(Atlas.BeltStart[(int)dir], o);
         }
         var next = Sim.At(x + dir.Dx(), y + dir.Dy());
-        if (!(next is Belt b && b.Dir != dir.Opposite() || next is Plant p && p.Dir == dir)) Pic(Atlas.BeltEnd[(int)dir], o); // freies Ende: Umlenkrolle
+        if (!(next is Belt b && b.Dir != dir.Opposite() || TakesFrom(next, dir))) Pic(Atlas.BeltEnd[(int)dir], o); // freies Ende: Umlenkrolle
     }
+
+    /// <summary>Nimmt dieses Gebäude Ware an, die in diese Richtung läuft?</summary>
+    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill or Works or FreightYard) && e.Dir == dir || e is City { WantsCoal: true };
 
     /// <summary>
     /// Weg über ein Feld in Feldbreiten ab der Mitte: gerade durch, in Kurven als Viertelkreis.
@@ -225,13 +312,13 @@ public partial class WorldView : Node2D
     {
         var n = Sim.At(x + side.Dx(), y + side.Dy());
         if (n is Belt b) return b.Dir == side.Opposite();
-        return n is Miner && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
+        return n != null && World.HasChute(n.Kind) && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
     }
 
     void DrawItems(Belt belt)
     {
-        float reach = Sim.At(belt.X + belt.Dir.Dx(), belt.Y + belt.Dir.Dy()) is Plant p && p.Dir == belt.Dir ? 0.3f : 0; // bis in den Trichter
-        foreach (var it in belt.Items) DrawItem(ItemPosition(belt, it, Main.Alpha, reach));
+        float reach = TakesFrom(Sim.At(belt.X + belt.Dir.Dx(), belt.Y + belt.Dir.Dy()), belt.Dir) ? 0.3f : 0; // bis in den Trichter
+        foreach (var it in belt.Items) DrawItem(it.Type, ItemPosition(belt, it, Main.Alpha, reach));
     }
 
     /// <summary>alpha unter 1 zeichnet durchscheinend, etwa für die Bauvorschau.</summary>
@@ -254,37 +341,100 @@ public partial class WorldView : Node2D
         {
             case EntityKind.Belt: DrawBelt(x, y, dir); break;
             case EntityKind.Miner: DrawMiner(o, dir, m as Miner); break;
+            case EntityKind.Mill: DrawMill(o, dir, m as Mill); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
+            case EntityKind.Plant2: DrawPlant2(o, dir, m as Plant); break;
+            case EntityKind.Lab: DrawLab(o, m as Lab); break;
+            case EntityKind.Freight: DrawFreight(o, dir, m as FreightYard); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
-            case EntityKind.City: DrawCity(Sim.City); break;
+            case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
+            case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.Inverter or EntityKind.SandStore: DrawHub(kind, o, m as Source); break;
+            case EntityKind.GridStation: DrawStation(o, dir, m as GridStation); break;
+            case EntityKind.GridTower: DrawTower(x, y, m as GridTower); break;
+            case EntityKind.Module or EntityKind.CrystalModule: DrawModulePlan(kind, o, x, y); break;
+            case EntityKind.Mirror: DrawMirror(o, x, y, m is Mirror r ? r.Tower : Sim.TowerFor(x, y)); break;
+            case EntityKind.SunTower: DrawSunTower(o, m as SunTower); break;
+            case EntityKind.Pipe: DrawPipePlan(o, x, y, dir); break;
+            case EntityKind.Tank: DrawTank(o, m as OilTank); break;
+            case EntityKind.Pump: DrawPump(o, dir, m as Pump); break;
+            case EntityKind.Injector: DrawInjector(o, dir, m as Injector); break;
+            case EntityKind.OilPlant or EntityKind.MotorHall: DrawBurner(kind, o, dir, m as Burner); break;
+            case EntityKind.Column or EntityKind.Coker: DrawRefiner(kind, o, dir, m as Refiner); break;
+            default: DrawWorks(kind, o, dir, m as Works); break;
         }
+    }
+
+    /// <summary>Vier Ecken um das, dessen Werte offen sind.</summary>
+    void DrawChosen()
+    {
+        if (Main.Detail is not { } e) return;
+        var r = (e is City c ? new Rect2(c.Layout.X * TileW, c.Layout.Y * TileH, c.Layout.Width * TileW, c.Layout.Height * TileH) : BoxOf(e.Kind, e.X, e.Y)).Grow(8);
+        float arm = Mathf.Min(22, r.Size.X / 4);
+        foreach (var (corner, x, y) in new[] { (r.Position, 1, 1), (new Vector2(r.End.X, r.Position.Y), -1, 1), (r.End, -1, -1), (new Vector2(r.Position.X, r.End.Y), 1, -1) })
+            DrawPolyline([corner + new Vector2(arm * x, 0), corner, corner + new Vector2(0, arm * y)], UiTheme.Text, 4);
+    }
+
+    /// <summary>
+    /// Kleiner Pfeil vor dem Ausgang. Nur beim Platzieren und beim Draufzeigen, so wollte es Veith. Sonst zeigt den Ausgang
+    /// allein die Form des Gebäudes.
+    /// </summary>
+    void DrawExit(EntityKind kind, int x, int y, Dir dir, bool plan = false)
+    {
+        int size = World.SizeOf(kind);
+        DrawPorts(kind, x, y, dir, plan);
+        Vector2 at;
+        if (World.HasChute(kind)) { var (ox, oy) = World.OutputCell(x, y, size, dir); at = CellCenter(ox, oy); }
+        else if (kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.GridStation or EntityKind.OilPlant or EntityKind.MotorHall) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
+        else return;
+        DrawArrow(at, dir);
+    }
+
+    void DrawArrow(Vector2 at, Dir dir)
+    {
+        Vector2 along = new(dir.Dx() * TileW, dir.Dy() * TileH), across = new(-dir.Dy() * TileW, dir.Dx() * TileH);
+        Vector2 P(float a, float b) => at + along * a + across * b;
+        var arrow = new[] { P(-0.32f, -0.09f), P(0.02f, -0.09f), P(0.02f, -0.27f), P(0.36f, 0), P(0.02f, 0.27f), P(0.02f, 0.09f), P(-0.32f, 0.09f) };
+        DrawColoredPolygon(arrow, new Color(UiTheme.Text, 0.92f));
+        DrawPolyline([.. arrow, arrow[0]], new Color(UiTheme.Surface, 0.9f), 3);
     }
 
     void DrawCursor()
     {
-        var c = Main.Hover;
+        var c = Main.Spot;
         if (!Sim.InBounds(c.X, c.Y)) return;
-        if (Main.KindOf(Main.Tool) is { } kind)
+        if (Main.Dragging && Main.KindOf(Main.Tool) is { } many) { DrawReach(true); DrawArea(many); }
+        else if (Main.KindOf(Main.Tool) is { } kind)
         {
             int size = World.SizeOf(kind);
-            bool fits = Sim.FitsPlan(kind, c.X, c.Y);
+            if (kind == EntityKind.Pipe) DrawOpenPorts();
+            bool fits = Sim.FitsPlan(kind, c.X, c.Y), start = kind == EntityKind.Pipe && fits && HasPipe(c.X, c.Y); // von einem liegenden Rohr aus zieht man weiter
+            var clash = !fits || start ? null : kind == EntityKind.Pipe ? Sim.PipeClash(c.X, c.Y, Main.BuildDir, PipeRules.Single) : Sim.Clash(kind, c.X, c.Y, Main.BuildDir);
             long missing = Sim.MissingFor(kind, c.X, c.Y);
             DrawReach(true);
+            DrawPolePlan(kind, c.X, c.Y, Main.BuildDir);
+            if (kind is EntityKind.Turbine or EntityKind.Turbine2) DrawWindPlan(kind, c.X, c.Y);
+            if (kind is EntityKind.Mirror or EntityKind.SunTower) DrawSunPlan(kind, c.X, c.Y);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
+            DrawLinePlan(kind, c.X, c.Y);
+            DrawExit(kind, c.X, c.Y, Main.BuildDir, true);
             var r = new Rect2(c.X * TileW, c.Y * TileH, size * TileW, size * TileH);
-            var col = fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
+            var col = clash != null ? new Color(1, 0.25f, 0.2f) : start || fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
             DrawRect(r, new Color(col, 0.18f));
             DrawRect(r, col, false, 3);
-            if (fits && missing > 0) // Platz passt, nur das Geld fehlt
+            if (clash is { } mixed) _texts.Add(ClashText(c.X, c.Y, mixed), new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
+            else if (fits && missing > 0) // Platz passt, nur das Geld fehlt
                 _texts.Add($"es fehlen {missing:N0} $", new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
         }
+        else if (Main.Tool == Tool.Blueprint) DrawHeldBlueprint();
+        else if (Main.Tool == Tool.Mark) DrawMarking();
         else if (Main.Tool == Tool.Demolish)
         {
             if (Pick(Main.MouseWorld) is { } e && World.CanRemove(e))
-                DrawRect(new Rect2(e.X * TileW, e.Y * TileH - HeightOf(e.Kind), e.Size * TileW, e.Size * TileH + HeightOf(e.Kind)), new Color(1, 0.2f, 0.15f, 0.35f));
+                DrawRect(BoxOf(e.Kind, e.X, e.Y), new Color(1, 0.2f, 0.15f, 0.35f));
         }
         else
         {
+            if (Main.Pointed is { } e && !Main.HudCovers(Main.MouseScreen)) DrawExit(e.Kind, e.X, e.Y, e.Dir);
             bool ore = Sim.CanMine(c.X, c.Y), near = Sim.Player.CanReach(c.X, c.Y);
             if (ore && !near) DrawReach(false);
             DrawRect(new Rect2(c.X * TileW, c.Y * TileH, TileW, TileH), new Color(1, 1, 1, ore && near ? 0.6f : 0.15f), false, 2);

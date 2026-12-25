@@ -1,0 +1,120 @@
+{
+ "_hinweis": "standard gilt überall. Unter biome kann jedes Biom einzelne Einträge überschreiben, Fehlendes kommt aus standard. Namen sind Anfänge von Bildnamen im Atlas.",
+ "standard": {
+  "bauarten": {
+   "haus": [
+    "haus_0",
+    "haus_1",
+    "haus_2",
+    "haus_3"
+   ],
+   "rathaus": [
+    "rathaus_0"
+   ],
+   "wohnblock_quer": [
+    "wohnblock_quer_0",
+    "wohnblock_quer_1",
+    "wohnblock_quer_2"
+   ],
+   "wohnblock_hoch": [
+    "wohnblock_hoch_0",
+    "wohnblock_hoch_1",
+    "wohnblock_hoch_2"
+   ],
+   "wohnturm": [
+    "wohnturm_0",
+    "wohnturm_1",
+    "wohnturm_2"
+   ],
+   "werkhalle_quer": [
+    "werkhalle_quer_0",
+    "werkhalle_quer_1"
+   ],
+   "werkhalle_hoch": [
+    "werkhalle_hoch_0",
+    "werkhalle_hoch_1"
+   ],
+   "ofen": [
+    "ofen_0",
+    "ofen_1"
+   ],
+   "tank": [
+    "tank_0",
+    "tank_1"
+   ],
+   "villa": [
+    "villa_0",
+    "villa_1",
+    "villa_2"
+   ],
+   "hotel": [
+    "hotel_0",
+    "hotel_1"
+   ],
+   "kurhaus": [
+    "kurhaus_0"
+   ],
+   "rechenhalle_quer": [
+    "rechenhalle_quer_0",
+    "rechenhalle_quer_1"
+   ],
+   "rechenhalle_hoch": [
+    "rechenhalle_hoch_0",
+    "rechenhalle_hoch_1"
+   ],
+   "kuehlung": [
+    "kuehlung_0"
+   ],
+   "buero": [
+    "buero_0",
+    "buero_1"
+   ]
+  },
+  "unter_baufeldern": {
+   "kleinstadt": "platz",
+   "industriestadt": "hof",
+   "rechenstadt": "hof",
+   "wohnstadt": "",
+   "kurort": ""
+  },
+  "boden": {
+   "strasse": "strasse",
+   "platz": "platz",
+   "hof": "hof",
+   "garten": "garten",
+   "bordstein": "bordstein"
+  },
+  "schmuck": {
+   "baum": [
+    "stadtbaum_0",
+    "stadtbaum_1",
+    "stadtbaum_2"
+   ],
+   "brunnen": [
+    "brunnen"
+   ],
+   "laterne": [
+    "laterne"
+   ],
+   "hecke": [
+    "hecke_quer"
+   ]
+  },
+  "autos": [
+   "auto_0",
+   "auto_1",
+   "auto_2",
+   "auto_3"
+  ],
+  "ohne_strom": [
+   0.72,
+   0.76,
+   0.86
+  ]
+ },
+ "biome": {
+  "wiese": {},
+  "wueste": {},
+  "bergland": {}
+ }
+}

@@ -1,0 +1,298 @@
+{
+ "wiese": {
+  "farben": {
+   "boden": [
+    0.4,
+    0.451,
+    0.361
+   ],
+   "flecken": [
+    0.4,
+    0.451,
+    0.361
+   ],
+   "flecken_anteil": 0.0,
+   "duenen": 0.0,
+   "waldboden": [
+    0.29,
+    0.335,
+    0.265
+   ],
+   "erde": [
+    0.46,
+    0.42,
+    0.35
+   ],
+   "weg": [
+    0.505,
+    0.455,
+    0.375
+   ],
+   "weg_bewuchs": 0.5,
+   "ufer": [
+    0.5,
+    0.465,
+    0.365
+   ],
+   "ufer_breite": 0.13,
+   "wasser": [
+    0.245,
+    0.345,
+    0.395
+   ],
+   "fels": [
+    0.48,
+    0.49,
+    0.485
+   ],
+   "fels_wand": [
+    0.31,
+    0.325,
+    0.35
+   ],
+   "schichten": 0.0,
+   "fels_bewuchs": 0.32
+  },
+  "bilder": {
+   "wald": [
+    "wald_wiese_0",
+    "wald_wiese_1",
+    "wald_wiese_2",
+    "wald_wiese_3",
+    "wald_wiese_4",
+    "wald_wiese_5"
+   ],
+   "waldrand": [
+    "waldrand_wiese_0",
+    "waldrand_wiese_1",
+    "waldrand_wiese_2"
+   ],
+   "einzeln": [
+    "baum_0",
+    "baum_1",
+    "baum_2",
+    "baum_3"
+   ],
+   "einzeln_anteil": 0.018,
+   "bewuchs": [
+    "gras_0",
+    "gras_1",
+    "gras_2",
+    "gras_3",
+    "gras_4",
+    "gras_5"
+   ],
+   "bewuchs_anteil": 0.3,
+   "steine": [
+    "stein_0",
+    "stein_1",
+    "stein_2"
+   ],
+   "steine_anteil": 0.02,
+   "wasserrand": [
+    "schilf_0",
+    "schilf_1",
+    "schilf_2"
+   ],
+   "wasserrand_anteil": 0.35
+  }
+ },
+ "wueste": {
+  "farben": {
+   "boden": [
+    0.59,
+    0.52,
+    0.39
+   ],
+   "flecken": [
+    0.545,
+    0.47,
+    0.35
+   ],
+   "flecken_anteil": 0.42,
+   "duenen": 1.0,
+   "waldboden": [
+    0.44,
+    0.43,
+    0.3
+   ],
+   "erde": [
+    0.5,
+    0.42,
+    0.32
+   ],
+   "weg": [
+    0.475,
+    0.415,
+    0.335
+   ],
+   "weg_bewuchs": 0.0,
+   "ufer": [
+    0.435,
+    0.44,
+    0.3
+   ],
+   "ufer_breite": 0.24,
+   "wasser": [
+    0.235,
+    0.365,
+    0.385
+   ],
+   "fels": [
+    0.56,
+    0.435,
+    0.33
+   ],
+   "fels_wand": [
+    0.39,
+    0.275,
+    0.215
+   ],
+   "schichten": 1.0,
+   "fels_bewuchs": -0.2
+  },
+  "bilder": {
+   "wald": [
+    "wald_wueste_0",
+    "wald_wueste_1",
+    "wald_wueste_2",
+    "wald_wueste_3",
+    "wald_wueste_4",
+    "wald_wueste_5"
+   ],
+   "waldrand": [
+    "waldrand_wueste_0",
+    "waldrand_wueste_1",
+    "waldrand_wueste_2"
+   ],
+   "einzeln": [
+    "kaktus_0",
+    "kaktus_1",
+    "kaktus_2"
+   ],
+   "einzeln_anteil": 0.006,
+   "bewuchs": [
+    "gras_wueste_0",
+    "gras_wueste_1",
+    "gras_wueste_2",
+    "gras_wueste_3",
+    "gras_wueste_4",
+    "gras_wueste_5",
+    "dornbusch_0",
+    "dornbusch_1",
+    "dornbusch_2"
+   ],
+   "bewuchs_anteil": 0.1,
+   "steine": [
+    "stein_wueste_0",
+    "stein_wueste_1",
+    "stein_wueste_2"
+   ],
+   "steine_anteil": 0.02,
+   "wasserrand": [
+    "schilf_0",
+    "schilf_1",
+    "schilf_2"
+   ],
+   "wasserrand_anteil": 0.6
+  }
+ },
+ "bergland": {
+  "farben": {
+   "boden": [
+    0.365,
+    0.41,
+    0.345
+   ],
+   "flecken": [
+    0.425,
+    0.43,
+    0.405
+   ],
+   "flecken_anteil": 0.46,
+   "duenen": 0.0,
+   "waldboden": [
+    0.25,
+    0.295,
+    0.255
+   ],
+   "erde": [
+    0.43,
+    0.405,
+    0.36
+   ],
+   "weg": [
+    0.48,
+    0.45,
+    0.395
+   ],
+   "weg_bewuchs": 0.35,
+   "ufer": [
+    0.455,
+    0.455,
+    0.425
+   ],
+   "ufer_breite": 0.16,
+   "wasser": [
+    0.215,
+    0.32,
+    0.385
+   ],
+   "fels": [
+    0.425,
+    0.448,
+    0.478
+   ],
+   "fels_wand": [
+    0.265,
+    0.285,
+    0.325
+   ],
+   "schichten": 0.0,
+   "fels_bewuchs": 0.16
+  },
+  "bilder": {
+   "wald": [
+    "wald_bergland_0",
+    "wald_bergland_1",
+    "wald_bergland_2",
+    "wald_bergland_3",
+    "wald_bergland_4",
+    "wald_bergland_5"
+   ],
+   "waldrand": [
+    "waldrand_bergland_0",
+    "waldrand_bergland_1",
+    "waldrand_bergland_2"
+   ],
+   "einzeln": [
+    "waldrand_bergland_0",
+    "waldrand_bergland_1",
+    "waldrand_bergland_2",
+    "wald_bergland_5"
+   ],
+   "einzeln_anteil": 0.014,
+   "bewuchs": [
+    "gras_bergland_0",
+    "gras_bergland_1",
+    "gras_bergland_2",
+    "gras_bergland_3",
+    "gras_bergland_4",
+    "gras_bergland_5"
+   ],
+   "bewuchs_anteil": 0.26,
+   "steine": [
+    "stein_bergland_0",
+    "stein_bergland_1",
+    "stein_bergland_2"
+   ],
+   "steine_anteil": 0.06,
+   "wasserrand": [
+    "schilf_0",
+    "schilf_1",
+    "schilf_2"
+   ],
+   "wasserrand_anteil": 0.12
+  }
+ }
+}

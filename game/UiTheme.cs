@@ -10,7 +10,7 @@ public static class UiTheme
     const string Folder = "res://game/ui/";
     const int Scale = 2; // ein Bildpixel = 2 x 2 Einheiten, wie in der Welt
     /// <summary>Namen für Sonderformen, zu setzen als ThemeTypeVariation.</summary>
-    public const string ToolButton = "Werkzeug", Title = "Titel", Money = "Geld", Tip = "Hinweis";
+    public const string ToolButton = "Werkzeug", Title = "Titel", Money = "Geld", Tip = "Hinweis", Name = "Name", KeyCap = "Taste";
 
     public static readonly Color Surface = new("262d35"), Text = new("e2dfd2"), Muted = new("b0b5b1");
     static readonly Color Bright = new("f4f1e6"), Off = new("949b9b");
@@ -40,8 +40,19 @@ public static class UiTheme
         t.SetStylebox("pressed", ToolButton, Key("knopf_gewaehlt"));
         t.SetStylebox("hover_pressed", ToolButton, Key("knopf_gewaehlt"));
 
+        foreach (var state in new[] { "normal", "focus", "read_only" }) t.SetStylebox(state, "LineEdit", new StyleBoxFlat { BgColor = new("14181d"), ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 6 });
+        t.SetColor("font_color", "LineEdit", Text);
+        t.SetColor("caret_color", "LineEdit", Text);
+        t.SetColor("font_placeholder_color", "LineEdit", Off);
+
         Label(Title, 24);
         Label(Money, 34);
+        Label(Name, 20);
+        Label(KeyCap, 18);
+        t.SetStylebox("normal", KeyCap, new StyleBoxFlat { BgColor = Surface, ContentMarginLeft = 6, ContentMarginRight = 6 });
+        t.SetStylebox("background", "ProgressBar", new StyleBoxFlat { BgColor = new("14181d"), BorderColor = Surface });
+        t.SetStylebox("fill", "ProgressBar", new StyleBoxFlat { BgColor = new("9aa9b2") });
+        t.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = new Color(Muted, 0.35f), Thickness = 2 });
         Label(Tip, 18);
         t.SetStylebox("normal", Tip, new StyleBoxFlat { BgColor = Surface, ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 5, ContentMarginBottom = 6 });
         void Label(string name, int size)
@@ -72,7 +83,7 @@ public static class UiTheme
     /// <summary>Die untersten 2 Zeilen des Rahmenbilds sind Schatten, innen bleibt der Abstand gleich.</summary>
     static StyleBoxTexture Frame() => Box("rahmen_stahl", 8, 10);
 
-    static StyleBoxTexture Key(string name)
+    internal static StyleBoxTexture Key(string name)
     {
         var box = Box(name, 5, 5);
         (box.ContentMarginLeft, box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (14, 14, 6, 10); // unten sitzt die Kante des Knopfs
@@ -102,6 +113,19 @@ public static class UiTheme
             img = area;
         }
         img.Resize(img.GetWidth() * Scale, img.GetHeight() * Scale, Image.Interpolation.Nearest);
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    /// <summary>Dasselbe Bild in Grau, für Gesperrtes.</summary>
+    public static ImageTexture Gray(string name) => Recolored(name, c => { float l = c.Luminance * 0.72f; return new Color(l, l, l, c.A); });
+    /// <summary>Nur der Umriss, für alles, was noch weiter weg ist.</summary>
+    public static ImageTexture Black(string name) => Recolored(name, c => new Color(0.04f, 0.05f, 0.06f, c.A));
+
+    static ImageTexture Recolored(string name, System.Func<Color, Color> paint)
+    {
+        var img = Picture(name).GetImage();
+        for (int y = 0; y < img.GetHeight(); y++)
+            for (int x = 0; x < img.GetWidth(); x++) img.SetPixel(x, y, paint(img.GetPixel(x, y)));
         return ImageTexture.CreateFromImage(img);
     }
 

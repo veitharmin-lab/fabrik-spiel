@@ -4,7 +4,9 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Demolish }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
+    GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule,
+    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -15,6 +17,8 @@ public partial class Main : Node2D
     public Vector2I Hover { get; private set; }
     public float Alpha { get; private set; }
     public bool Paused { get; private set; }
+    /// <summary>Die Welt steht: Pause, Menü oder eine wichtige Frage.</summary>
+    public bool Stopped => Paused || _blocked || Traveling || _hud.MenuOpen;
 
     /// <summary>Mausposition in der Welt, bewegt sich mit der Kamera mit.</summary>
     public Vector2 MouseWorld => GetCanvasTransform().AffineInverse() * _mouse;
@@ -25,8 +29,16 @@ public partial class Main : Node2D
     /// Was gerade unter dem Mauszeiger liegt. Kohle, die man abbauen könnte, geht vor, auch wenn ein
     /// hohes Gebäude davor sie halb verdeckt.
     /// </summary>
-    public Entity? Pointed => Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
-        ? null : _view.Pick(MouseWorld);
+    public Entity? Pointed => IsFar ? _region!.PlatesShown > 0.5f ? _region.CityAt(_mouse, MouseWorld) : null : Sim.CanMine(Hover.X, Hover.Y) && Sim.Player.CanReach(Hover.X, Hover.Y) && Sim.Player.Pocket < CrewRules.PocketSize
+        ? null : _view.Pick(MouseWorld) ?? CityAround(Hover);
+
+    /// <summary>Auch zwischen den Häusern zeigt man auf die Stadt.</summary>
+    Entity? CityAround(Vector2I c)
+    {
+        foreach (var city in Sim.Cities)
+            if (c.X >= city.X && c.Y >= city.Y && c.X < city.X + city.Layout.Width && c.Y < city.Y + city.Layout.Height) return city;
+        return null;
+    }
     public Vector2 MouseScreen => _mouse;
     Camera2D _camera = null!;
     double _accumulator;
@@ -41,24 +53,52 @@ public partial class Main : Node2D
         GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
         KeepReadable();
         System.Globalization.CultureInfo.CurrentCulture = new("de-DE"); // 1.840 $ und 7,5 MW
-        // VSync greift nicht auf jedem System, ohne Grenze liefe die Grafikkarte dauerhaft auf Volllast
-        float hz = DisplayServer.ScreenGetRefreshRate();
-        Engine.MaxFps = hz > 0 ? Mathf.CeilToInt(hz) : 144;
-        bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen den Spielstand nie an
+        bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
+        if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
+        Settings.ApplyAll();
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
-        Sim = start.World ?? NewWorld();
-        _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
-        _view = new WorldView { Main = this };
-        AddChild(_view);
-        _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(0.7f, 0.7f) };
-        AddChild(_camera);
-        _hud = new Hud { Main = this };
-        AddChild(_hud);
-        if (!testing && !_saving) ShowSaveProblem(start.State);
+        if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
+        {
+            SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); // noch gibt es keine Welt
+            AddChild(new StartScreen { Chosen = w => Begin(w, start, testing) });
+            if (testing) AddChild(new DevTools { Main = this });
+            return;
+        }
+        Begin(start.World ?? NewWorld(), start, testing);
         if (testing) AddChild(new DevTools { Main = this });
     }
 
-    static World NewWorld() => new(64, 40, 7);
+    void Begin(World world, SaveFile.Result start, bool testing)
+    {
+        SetProcess(true); SetProcessInput(true); SetProcessUnhandledInput(true);
+        _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
+        SetUp(world);
+        if (!testing && !_saving) ShowSaveProblem(start.State);
+    }
+
+    /// <summary>Alles, was eine Welt zeigt. Beim Start und nach jeder Reise.</summary>
+    void SetUp(World world)
+    {
+        Sim = world;
+        _view = new WorldView { Main = this };
+        AddChild(_view);
+        if (RegionView.Fits(world)) { AddChild(_region = new RegionView(this, _view)); BeginRealm(); BeginBoard(); }
+        _camera = new Camera2D { Position = _view.PositionOf(Sim.Player), Zoom = new Vector2(HomeZoom, HomeZoom) };
+        AddChild(_camera);
+        _hud = new Hud { Main = this, Layer = 2 }; // über der Bedienung der Landkarten
+        AddChild(_hud);
+    }
+
+    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte, mit --laden=datei.json in einem Spielstand.</summary>
+    static World NewWorld()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs())
+            if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
+            else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
+            else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
+            else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
+        return new(64, 40, 7);
+    }
 
     const double SaveEvery = 30; // Sekunden
     bool _saving;
@@ -99,11 +139,20 @@ public partial class Main : Node2D
     ConfirmationDialog? _closing;
     internal ConfirmationDialog? Closing => _closing;
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
+    internal System.Collections.Generic.IEnumerable<Rect2> HudPanels => _hud.Panels;
+    internal Entity? Detail => _hud.Detail;
     internal Rect2 TipRect => _hud.TipRect;
+    internal string TipText => _hud.TipText;
+    internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
+    internal void ToggleContracts() => _hud.ToggleContracts();
+    internal void ToggleResearch() => _hud.ToggleResearch();
+    internal void ToggleCatalog() => _hud.ToggleCatalog();
+    internal Rect2 SlotRect(int slot) => _hud.SlotRect(slot);
+    internal bool BarFits => _hud.BarFits;
     internal void LookBy(Vector2 by) => MoveCamera(by);
 
     /// <summary>Fenster schließen: Lässt sich nicht speichern, wird gefragt, statt den Fortschritt still zu verlieren.</summary>
-    void Close()
+    internal void Close()
     {
         if (!_saving || SaveFile.Write(Sim)) { Leave(); return; }
         if (_closing == null) ShowCloseProblem();
@@ -132,15 +181,18 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (show || !ok) _view.Popup(ok ? "gespeichert" : "Speichern ging nicht", MouseWorld);
+        if (show || !ok) Tell(ok ? "gespeichert" : "Speichern ging nicht");
         return ok;
     }
+
+    /// <summary>In der Fabrik steht es an der Maus, auf den Karten oben in der Mitte.</summary>
+    void Tell(string text) { if (IsFar) _hud.Say(text); else _view.Popup(text, MouseWorld); }
 
     /// <summary>Von vorn anfangen. Der alte Spielstand bleibt als Datei daneben liegen.</summary>
     public void NewGame()
     {
         if (!_saving) return;
-        if (!Save() || !SaveFile.SetAside("alt")) { _view.Popup("alter Spielstand ist gesperrt", MouseWorld); return; }
+        if (!Save() || !SaveFile.SetAside("alt")) { Tell("alter Spielstand ist gesperrt"); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }
@@ -154,26 +206,33 @@ public partial class Main : Node2D
     {
         if ((_sinceSave += delta) >= SaveEvery) Save();
         var walk = Vector2.Zero;
-        if (Input.IsPhysicalKeyPressed(Key.A)) walk.X--;
-        if (Input.IsPhysicalKeyPressed(Key.D)) walk.X++;
-        if (Input.IsPhysicalKeyPressed(Key.W)) walk.Y--;
-        if (Input.IsPhysicalKeyPressed(Key.S)) walk.Y++;
-        (Sim.Player.MoveX, Sim.Player.MoveY) = (walk.X, walk.Y);
-        Sim.Player.MineTarget = _mining && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
+        if (!_hud.MenuOpen)
+        {
+            if (Settings.Held(Act.Left)) walk.X--;
+            if (Settings.Held(Act.Right)) walk.X++;
+            if (Settings.Held(Act.Up)) walk.Y--;
+            if (Settings.Held(Act.Down)) walk.Y++;
+            if (OnMap) { _realm!.Push(walk, delta); walk = Vector2.Zero; } // über der Landkarte schieben dieselben Tasten die Karte
+        }
+        // Nur Änderungen sind Befehle, sonst käme in jedem Bild einer
+        if (((double)walk.X, (double)walk.Y) != (Sim.Player.MoveX, Sim.Player.MoveY)) Sim.Do(CommandType.Walk, (int)walk.X, (int)walk.Y);
+        (int, int)? dig = _mining && !IsFar && Tool == Tool.None ? (Hover.X, Hover.Y) : null;
+        if (dig != Sim.Player.MineTarget) Sim.Do(dig == null ? CommandType.StopMining : CommandType.Mine, Hover.X, Hover.Y);
 
         const double step = 1.0 / World.TicksPerSecond;
-        if (!Paused && !_blocked)
+        if (!Stopped)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
             while (_accumulator >= step) { Sim.Step(); _accumulator -= step; }
         }
         Alpha = (float)(_accumulator / step);
 
-        if (walk != Vector2.Zero) _look *= Mathf.Exp(-6 * (float)delta);
-        MoveCamera(Vector2.Zero);
+        StepCamera((float)delta, walk != Vector2.Zero);
+        _hud.OnMap = OnMap;
+        FadeDesks();
 
         Hover = WorldView.ToCell(MouseWorld);
-        if (!_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut
+        if (!IsFar && !_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut
         {
             if (_building) DragBuild();
             if (_removing) RemoveAtMouse();
@@ -181,32 +240,34 @@ public partial class Main : Node2D
         _view.QueueRedraw();
     }
 
-    /// <summary>Blickt zur Stadt und beim nächsten Mal zurück zur Figur.</summary>
+    /// <summary>Blickt zur ersten Stadt, beim nächsten Mal zur nächsten und zuletzt zurück zur Figur.</summary>
     public void ToggleCityView()
     {
-        var city = WorldView.CellCenter(Sim.City.X + 3, Sim.City.Y + 3);
-        bool atCity = _camera.Position.DistanceTo(city) < WorldView.TileW;
+        int next = 0;
+        for (int i = 0; i < Sim.Cities.Count; i++) if (_camera.Position.DistanceTo(CenterOf(Sim.Cities[i])) < WorldView.TileW) next = i + 1;
+        if (IsFar) { var goal = CenterOf(Sim.Cities[next % Sim.Cities.Count]); FlyTo(() => goal); return; }
         _look = Vector2.Zero;
-        MoveCamera(atCity ? Vector2.Zero : city - _view.PositionOf(Sim.Player));
+        _flyTo = null;
+        MoveCamera(next == Sim.Cities.Count ? Vector2.Zero : CenterOf(Sim.Cities[next]) - _view.PositionOf(Sim.Player));
     }
 
-    void MoveCamera(Vector2 by)
+    static Vector2 CenterOf(City c) => new((c.X + c.Layout.Width / 2f) * WorldView.TileW, (c.Y + c.Layout.Height / 2f) * WorldView.TileH);
+
+    public void Select(Tool t)
     {
-        var player = _view.PositionOf(Sim.Player);
-        _camera.Position = (player + _look + by).Clamp(Vector2.Zero, new Vector2(Sim.Width * WorldView.TileW, Sim.Height * WorldView.TileH));
-        _look = _camera.Position - player;
+        Tool = Tool == t ? Tool.None : t; _building = false; _markFrom = _areaFrom = null; if (Tool != Tool.Blueprint) Held = null;
+        if (IsFar && Tool != Tool.None) FlyHome(); // gebaut wird bei der Figur
     }
 
-    public void Select(Tool t) { Tool = Tool == t ? Tool.None : t; _building = false; }
+    /// <summary>Jedes Gebäude hat ein Werkzeug mit demselben Namen.</summary>
+    static readonly EntityKind?[] Kinds = Array.ConvertAll(Enum.GetValues<Tool>(), t => Enum.TryParse<EntityKind>(t.ToString(), out var k) ? k : (EntityKind?)null);
+    public static EntityKind? KindOf(Tool t) => Kinds[(int)t];
+    static Tool ToolOf(EntityKind k) => (Tool)Math.Max(0, Array.IndexOf(Kinds, k));
 
-    public static EntityKind? KindOf(Tool t) => t switch
-    {
-        Tool.Belt => EntityKind.Belt,
-        Tool.Miner => EntityKind.Miner,
-        Tool.Plant => EntityKind.Plant,
-        Tool.Cable => EntityKind.Cable,
-        _ => null,
-    };
+    /// <summary>Gebäude in die Hand nehmen, das schon gewählte wieder weglegen.</summary>
+    public void SelectSlot(int slot) { if (Sim.Bar[slot] != World.Empty) Select(ToolOf(Sim.Bar[slot])); }
+    /// <summary>In die Hand nehmen, auch wenn es dort schon ist.</summary>
+    public void Take(EntityKind k) { Tool = Tool.None; Select(ToolOf(k)); }
 
     public override void _Input(InputEvent ev)
     {
@@ -214,14 +275,14 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
 
     public override void _UnhandledInput(InputEvent ev)
     {
-        if (_blocked) return;
+        if (_blocked || Traveling || InRealm && OnRealmInput(ev) || OnOpening(ev)) return;
         switch (ev)
         {
             case InputEventMouseMotion mm when (mm.ButtonMask & MouseButtonMask.Middle) != 0:
@@ -231,13 +292,16 @@ public partial class Main : Node2D
                 OnMouseButton(mb);
                 break;
             case InputEventKey { Pressed: true, Echo: false } key:
-                OnKey(key.PhysicalKeycode);
+                if (key.PhysicalKeycode == Key.Escape) Back();
+                else if (!_hud.MenuOpen && Settings.ActOf(key.PhysicalKeycode) is { } act) Do(act);
                 break;
         }
     }
 
     void OnMouseButton(InputEventMouseButton mb)
     {
+        if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _hud.Covers(_mouse)) return; // Fenster und Leisten halten das Mausrad auf
+        if (IsFar) { OnFarButton(mb); return; }
         Hover = WorldView.ToCell(MouseWorld);
         switch (mb.ButtonIndex)
         {
@@ -248,9 +312,19 @@ public partial class Main : Node2D
                 break;
             case MouseButton.Left when mb.Pressed:
                 if (Tool == Tool.Demolish) SetRemoving(true);
+                else if (Tool == Tool.Mark) _markFrom = Hover;
+                else if (Tool == Tool.Blueprint) PlaceHeld();
+                else if (KindOf(Tool) is { } many && World.IsArea(many)) _areaFrom = Spot;
                 else if (Tool == Tool.None)
                 {
-                    if (Pointed is Plant plant) { Use(plant); break; }
+                    if (Pointed is { } on and not Belt)
+                    {
+                        // Kohle im Rucksack kommt ins Kraftwerk, sonst zeigt der Klick die Werte
+                        if (on is Plant p && Sim.Player.Pocket > 0 && Sim.Player.CanReach(p.X, p.Y, p.Size) && p.Coal < p.Spec.Capacity) Use(p);
+                        else _hud.ShowDetail(on == _hud.Detail ? null : on);
+                        break;
+                    }
+                    _hud.ShowDetail(null);
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
                     if (!Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);
@@ -259,8 +333,9 @@ public partial class Main : Node2D
                 else
                 {
                     _lastCell = Hover;
-                    _building = Tool is Tool.Belt or Tool.Cable;
-                    Sim.TryPlan(KindOf(Tool)!.Value, Hover.X, Hover.Y, BuildDir);
+                    _building = Tool is Tool.Belt or Tool.Cable or Tool.Pipe;
+                    _across = null; _loose = false;
+                    Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir);
                 }
                 break;
         }
@@ -269,35 +344,35 @@ public partial class Main : Node2D
     /// <summary>Klick mit leerer Hand aufs Kraftwerk: Kohle aus dem Rucksack hineinschaufeln.</summary>
     void Use(Plant p)
     {
-        if (!Sim.Player.CanReach(p.X, p.Y, p.Size)) { _view.Popup("zu weit weg", MouseWorld); return; }
-        if (Sim.Player.Pocket == 0) { _view.Popup("Rucksack leer", MouseWorld); return; }
-        int n = Sim.Shovel(p);
-        _view.Popup(n > 0 ? $"{n} Kohle" : "Bunker voll", MouseWorld);
+        _view.Popup($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle", MouseWorld);
     }
 
-    void ZoomBy(float f)
+    /// <summary>Esc: erst das offene Fenster, dann aus der Region zurück zur Figur, dann das Werkzeug, dann das Menü.</summary>
+    void Back()
     {
-        float z = Mathf.Clamp(_camera.Zoom.X * f, 0.4f, 2.5f);
-        _camera.Zoom = new Vector2(z, z); // zur Mitte, damit die Figur im Bild bleibt
+        if (_hud.CloseWindow()) return;
+        if (IsFar) { FlyHome(); return; }
+        if (Tool != Tool.None) Select(Tool.None);
+        else _hud.OpenMenu();
     }
 
-    void OnKey(Key k)
+    internal void Do(Act a)
     {
-        switch (k)
+        switch (a)
         {
-            case Key.Key1: Select(Tool.Belt); break;
-            case Key.Key2: Select(Tool.Miner); break;
-            case Key.Key3: Select(Tool.Plant); break;
-            case Key.Key4: Select(Tool.Cable); break;
-            case Key.F5: Save(true); break;
-            case Key.X: Select(Tool.Demolish); break;
-            case Key.M: ToggleCityView(); break;
-            case Key.F: SendHelpers(); break;
-            case Key.R: BuildDir = BuildDir.Next(); break;
-            case Key.U: _hud.ToggleUpgrades(); break;
-            case Key.Escape when _hud.CloseUpgrades(): break; // erst das Fenster, dann das Werkzeug
-            case Key.Escape or Key.Q: Select(Tool.None); break;
-            case Key.Space: Paused = !Paused; break;
+            case >= Act.Slot1 and <= Act.Slot8: SelectSlot(a - Act.Slot1); break;
+            case Act.Catalog: _hud.ToggleCatalog(); break;
+            case Act.Demolish: Select(Tool.Demolish); break;
+            case Act.Blueprint: StartMarking(); break;
+            case Act.Save: Save(true); break;
+            case Act.City: ToggleCityView(); break;
+            case Act.Helpers: SendHelpers(); break;
+            case Act.Rotate: BuildDir = BuildDir.Next(); break;
+            case Act.Upgrades: _hud.ToggleUpgrades(); break;
+            case Act.Contracts: _hud.ToggleContracts(); break;
+            case Act.Research: _hud.ToggleResearch(); break;
+            case Act.PutAway: Select(Tool.None); break;
+            case Act.Pause: Paused = !Paused; break;
         }
     }
 
@@ -310,6 +385,7 @@ public partial class Main : Node2D
     /// </summary>
     void DragBuild()
     {
+        if (Tool == Tool.Pipe) { DragPipe(); return; }
         while (_lastCell != Hover)
         {
             var d = Hover - _lastCell;
@@ -317,20 +393,74 @@ public partial class Main : Node2D
             if (Tool == Tool.Cable)
             {
                 _lastCell += new Vector2I(dir.Dx(), dir.Dy());
-                if (!BehindBar(_lastCell)) Sim.TryPlan(EntityKind.Cable, _lastCell.X, _lastCell.Y, dir);
+                if (!BehindBar(_lastCell)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Cable, dir);
                 continue;
             }
             BuildDir = dir;
-            if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderAt(_lastCell.X, _lastCell.Y) != null)) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
+            if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) != null)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());
             // Bestehende Bänder nur anschließen, nicht umdrehen
-            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderAt(_lastCell.X, _lastCell.Y) == null) Sim.TryPlan(EntityKind.Belt, _lastCell.X, _lastCell.Y, dir);
+            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) == null) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
         }
+    }
+
+    /// <summary>In dieser Richtung auf ein querliegendes Rohr gezogen. Erst der nächste Schritt entscheidet: geradeaus wird es eine Brücke, sonst verbindet es sich.</summary>
+    Dir? _across;
+    /// <summary>Man zieht gerade quer auf ein liegendes Rohr und hat noch nicht gesagt, ob es hinein oder darüber geht.</summary>
+    internal Dir? Across => _building ? _across : null;
+    internal bool Laying => _building; // nur für Prüfläufe
+    /// <summary>Die Maus war gerade hinter einer Leiste oder außer Sicht, dort ist nichts entstanden. Danach fängt die Leitung neu an, statt sich an etwas zu hängen, das man nicht sah.</summary>
+    bool _loose;
+
+    /// <summary>Rohr ziehen: Es verbindet sich nur, wo man hineinzieht. Kämen zwei Stoffe zusammen, hört es davor auf.</summary>
+    void DragPipe()
+    {
+        while (_building && _lastCell != Hover)
+        {
+            var d = Hover - _lastCell;
+            Dir dir = Math.Abs(d.X) >= Math.Abs(d.Y) ? (d.X > 0 ? Dir.East : Dir.West) : (d.Y > 0 ? Dir.South : Dir.North);
+            if (_across is { } way)
+            {
+                _across = null;
+                if (d.X * way.Dx() + d.Y * way.Dy() > 0) dir = way; // das Ziel liegt dahinter, auch schräg: erst einmal hinüber
+                if (dir == way.Opposite()) { _lastCell += new Vector2I(dir.Dx(), dir.Dy()); continue; } // zurückgezogen heißt: doch nicht
+                if (!LayPipe(_lastCell, way, dir == way ? PipeRules.Crossed : PipeRules.Drawn)) return;
+            }
+            _lastCell += new Vector2I(dir.Dx(), dir.Dy());
+            if (Sim.LiesAcross(_lastCell.X, _lastCell.Y, dir)) { _across = dir; continue; }
+            if (!LayPipe(_lastCell, dir, PipeRules.Drawn)) return;
+        }
+    }
+
+    /// <returns>Falsch, wenn es hier nicht weitergeht: etwas steht im Weg, oder zwei Stoffe würden sich mischen</returns>
+    bool LayPipe(Vector2I at, Dir dir, int how)
+    {
+        if (BehindBar(at) || !Sim.InSight(at.X + 0.5, at.Y + 0.5)) { _loose = true; return true; }
+        if (_loose)
+        {
+            if (Sim.PipeAt(at.X, at.Y) != null || Sim.OrderOn(EntityKind.Pipe, at.X, at.Y) != null) return true;
+            (_loose, how) = (false, PipeRules.Single);
+        }
+        if (!Sim.FitsPlan(EntityKind.Pipe, at.X, at.Y)) // hier endet die Leitung, sonst bliebe hinter dem Hindernis eine Lücke, die man nicht sieht
+        {
+            if (_view.Blocks(at.X, at.Y) is { } what) _view.Popup($"{what} im Weg", WorldView.CellCenter(at.X, at.Y));
+            _building = false;
+            return false;
+        }
+        if (Sim.PipeClash(at.X, at.Y, dir, how) is { } clash)
+        {
+            _view.Popup(_view.ClashText(at.X, at.Y, clash), WorldView.CellCenter(at.X, at.Y));
+            _building = false;
+            return false;
+        }
+        Sim.Do(CommandType.Plan, at.X, at.Y, EntityKind.Pipe, dir, how);
+        return true;
     }
 
     void SendHelpers()
     {
-        bool sent = Sim.SendHelpers(MouseWorld.X / WorldView.TileW, MouseWorld.Y / WorldView.TileH);
+        if (IsFar) return;
+        bool sent = Sim.Do(CommandType.SendHelpers, (int)(MouseWorld.X / WorldView.TileW * Command.Fine), (int)(MouseWorld.Y / WorldView.TileH * Command.Fine)) != 0;
         _view.Popup(sent ? (Sim.Post == null ? "folgt mir" : "hierher") : Sim.HelperLevel == 0 ? "noch kein Gehilfe" : "außer Sicht", MouseWorld);
     }
 
@@ -346,7 +476,7 @@ public partial class Main : Node2D
         // Ein Klick auf schon Vorgemerktes nimmt den Abriss zurück
         if (on && _view.Pick(MouseWorld) is { } e && Sim.OrderAt(e.X, e.Y) is { Type: OrderType.Remove })
         {
-            Sim.CancelOrder(e.X, e.Y);
+            Sim.Do(CommandType.Cancel, e.X, e.Y);
             _removing = false;
         }
     }
@@ -356,7 +486,11 @@ public partial class Main : Node2D
     {
         if (_lastRemoved == Hover) return;
         _lastRemoved = Hover;
-        if (Sim.OrderAt(Hover.X, Hover.Y) is { Type: not OrderType.Remove }) Sim.CancelOrder(Hover.X, Hover.Y);
-        else if (_view.Pick(MouseWorld) is { } e) Sim.TryPlanRemove(e.X, e.Y);
+        if (Sim.OrderAt(Hover.X, Hover.Y) is { Type: not OrderType.Remove } o)
+        {
+            Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
+            if (o.Site > 0) _removing = false; // der ganze Bauplan ist weg, was davon schon steht, reißt man nicht aus Versehen gleich mit ab
+        }
+        else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y);
     }
 }

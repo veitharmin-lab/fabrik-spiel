@@ -1,0 +1,97 @@
+using System;
+using System.Threading.Tasks;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>Neues Spiel: Landschaft wählen, dann entsteht die Karte. Kommt nur, wenn es keinen Spielstand gibt.</summary>
+public partial class StartScreen : CanvasLayer
+{
+    public required Action<World> Chosen;
+    const float Wide = 558;
+    StartPicture _picture = null!;
+    VBoxContainer _choice = null!;
+    Label _wait = null!;
+    LineEdit _word = null!;
+    Difficulty _difficulty = Difficulty.Normal;
+
+    public override void _Ready()
+    {
+        AddChild(_picture = new StartPicture());
+        var room = new Control { Theme = UiTheme.Shared, MouseFilter = Control.MouseFilterEnum.Ignore };
+        AddChild(room);
+        room.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        // links und senkrecht mittig, rechts bleibt das Bild frei
+        var panel = new PanelContainer { AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = 56, GrowVertical = Control.GrowDirection.Both };
+        room.AddChild(panel);
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 6);
+        panel.AddChild(margin);
+        var box = new VBoxContainer { CustomMinimumSize = new Vector2(Wide, 0) };
+        box.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(box);
+        box.AddChild(new Label { Text = "Neues Spiel", ThemeTypeVariation = UiTheme.Title });
+        box.AddChild(_wait = new Label { Text = "Die Karte entsteht, das dauert ein paar Sekunden.", CustomMinimumSize = new Vector2(0, 120), VerticalAlignment = VerticalAlignment.Center, Visible = false });
+        box.AddChild(_choice = new VBoxContainer());
+        _choice.AddThemeConstantOverride("separation", 8);
+        foreach (var b in Biomes.All) Choice(b.Name, b.Description, b);
+        Choice("Zufällig", "Die Karte entscheidet.", null);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(new Label { Text = "Name der Karte", CustomMinimumSize = new Vector2(142, 0) });
+        _word = new LineEdit { PlaceholderText = "leer lassen = neue, zufällige Karte", MaxLength = 40, CustomMinimumSize = new Vector2(0, 42), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        row.AddChild(_word);
+        _choice.AddChild(row);
+        _choice.AddChild(Lines("Mit einem Namen, zum Beispiel „Kohletal“, kannst du dieselbe Karte später noch einmal spielen oder Freunden weitergeben. Dazu müssen auch Landschaft und Schwierigkeit gleich sein.", Wide));
+        var level = new HBoxContainer();
+        level.AddThemeConstantOverride("separation", 8);
+        level.AddChild(new Label { Text = "Schwierigkeit", CustomMinimumSize = new Vector2(142, 0) });
+        var group = new ButtonGroup();
+        foreach (var (difficulty, name) in new[] { (Difficulty.Easy, "Leicht"), (Difficulty.Normal, "Mittel"), (Difficulty.Hard, "Schwer") })
+        {
+            var b = Hud.MakeButton(new Vector2(130, 44));
+            b.ThemeTypeVariation = UiTheme.ToolButton;
+            (b.Text, b.ToggleMode, b.ButtonGroup, b.ButtonPressed) = (name, true, group, difficulty == _difficulty);
+            b.Pressed += () => _difficulty = difficulty;
+            level.AddChild(b);
+        }
+        _choice.AddChild(level);
+        _choice.AddChild(new Label { Text = "Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr." });
+    }
+
+    static Label Lines(string text, float width) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    void Choice(string name, string text, Biome? biome)
+    {
+        var b = Hud.MakeButton(new Vector2(0, 90));
+        b.Pressed += () => Make(biome);
+        if (biome != null) b.MouseEntered += () => _picture.Show(biome);
+        b.AddChild(new TextureRect { Texture = StartPicture.Card(biome), TextureFilter = CanvasItem.TextureFilterEnum.Nearest, Position = new Vector2(6, 6), MouseFilter = Control.MouseFilterEnum.Ignore });
+        var lines = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Position = new Vector2(152, 6) };
+        lines.AddThemeConstantOverride("separation", 0);
+        lines.AddChild(new Label { Text = name, ThemeTypeVariation = UiTheme.Name, MouseFilter = Control.MouseFilterEnum.Ignore });
+        var about = Lines(text, 396);
+        about.AddThemeConstantOverride("line_spacing", 0);
+        lines.AddChild(about);
+        b.AddChild(lines);
+        _choice.AddChild(b);
+    }
+
+    async void Make(Biome? biome)
+    {
+        if (biome != null) _picture.Show(biome);
+        int seed = _word.Text.Trim() == "" ? Random.Shared.Next(1, int.MaxValue) : MapGenerator.SeedFromText(_word.Text);
+        _choice.Visible = false; _wait.Visible = true;
+        World world;
+        try { world = await Task.Run(() => World.NewRegion(seed, biome, _difficulty)); } // nebenher, damit das Fenster nicht einfriert
+        catch (Exception e)
+        {
+            GD.PrintErr(e.ToString());
+            _choice.Visible = true; _wait.Text = "Diese Karte ist nicht gelungen. Versuch einen anderen Namen oder eine andere Landschaft.";
+            return;
+        }
+        QueueFree();
+        Chosen(world);
+    }
+}

@@ -1,8 +1,12 @@
 namespace Fabrik.Sim;
 
 public enum Dir : byte { East, South, West, North }
-public enum ItemType : byte { None, Coal }
-public enum EntityKind : byte { Belt, Miner, Plant, Cable, City }
+public enum ItemType : byte { None, Coal, Dust, IronOre, CopperOre, Steel, Generator, Blade, Lithium, Cell, Quartz = 10, Glass = 11, Silicon = 12, Crystal = 13, Oil = 14, Coke = 15 } // ebenso
+public enum EntityKind : byte { Belt, Miner, Plant, Cable, City, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery,
+    GridStation = 19, GridTower = 20,
+    Freight = 21,
+    GlassFurnace = 22, ModuleWorks = 23, Module = 24, Inverter = 25, SandStore = 26, MirrorWorks = 27, Mirror = 28, SunTower = 29, SiliconFurnace = 30, CrystalPuller = 31, CrystalModule = 32,
+    Pipe = 33, Pump = 34, Tank = 35, OilPlant = 36, Column = 37, MotorHall = 38, Coker = 39, Injector = 40 } // Zahlen stehen in Spielständen, Neues nur anhängen, ohne Lücken
 
 public static class DirExt
 {
@@ -23,6 +27,8 @@ public abstract class Entity(EntityKind kind, int x, int y, Dir dir)
 
     /// <summary>Nachbar, an den dieses Gebäude ausgibt. Wird nach jedem Umbau neu bestimmt.</summary>
     internal Entity? Target;
+    /// <summary>Der nächste Mast in Reichweite.</summary>
+    public Pole? Feeder { get; internal set; }
 
     /// <summary>Nimmt ein Item an. <paramref name="from"/> ist die Seite, von der es kommt.</summary>
     internal abstract bool TryInsert(World w, ItemType type, Dir from, int pos, int moved);
@@ -152,27 +158,33 @@ public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, 
     }
 }
 
-/// <summary>Holt Kohle aus dem Boden und gibt sie auf das Band vor der Rutsche.</summary>
-public sealed class Miner(int x, int y, Dir dir, int coalCells) : Entity(EntityKind.Miner, x, y, dir)
+/// <summary>Holt Kohle oder Erz aus dem Boden und gibt es auf das Band vor der Rutsche.</summary>
+public sealed class Miner(int x, int y, Dir dir, int cells, ItemType ore = ItemType.Coal) : Entity(EntityKind.Miner, x, y, dir)
 {
     public const int OutputCapacity = 4;
     public const int ProgressNeeded = 16000; // 4 Kohlefelder bei 100 % = 40 Ticks
-    public readonly int CoalCells = coalCells;
+    /// <summary>Was sie fördert, und auf wie vielen ihrer vier Felder es liegt.</summary>
+    public readonly ItemType Ore = ore;
+    public readonly int Cells = cells;
     public int Progress { get; internal set; }
     public int Output { get; internal set; }
     public bool Working { get; private set; }
+    /// <summary>So viel Prozent des nötigen Stroms kommen an. Ohne Strom steht sie still.</summary>
+    public int Power { get; internal set; }
+    /// <summary>Stammt aus einem Spielstand von vor den Strommasten und läuft weiter ohne Strom.</summary>
+    public bool OwnPower { get; internal set; }
     internal RateMeter Meter;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
 
     internal void Step(World w)
     {
-        Working = Output < OutputCapacity;
+        Working = Output < OutputCapacity && Power > 0;
         if (Working)
         {
-            Progress += CoalCells * w.MinerSpeedPercent;
-            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; w.CoalMined++; Meter.Mark(w.Tick); }
+            Progress += w.MinerStep(this);
+            if (Progress >= ProgressNeeded) { Progress -= ProgressNeeded; Output++; if (Ore == ItemType.Coal) w.CoalMined++; else w.Made[(int)Ore]++; Meter.Mark(w.Tick); }
         }
-        if (Output > 0 && Target != null && Target.TryInsert(w, ItemType.Coal, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
+        if (Output > 0 && Target != null && Target.TryInsert(w, Ore, Dir.Opposite(), 0, w.BeltSpeed)) Output--;
     }
 }

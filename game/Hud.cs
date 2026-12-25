@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -9,17 +10,18 @@ namespace Fabrik;
 public partial class Hud : CanvasLayer
 {
     public required Main Main;
-    Label _money = null!, _stats = null!;
-    readonly List<(Button button, Tool tool, string text)> _tools = new();
-    Button _helper = null!;
-    Control _upgradePanel = null!, _upgradeOpener = null!, _root = null!;
-    ColorRect _news = null!;
-    bool _upgradesOpen;
-    int _known = -1; // so viele Angebote waren beim letzten Blick ins Fenster zu sehen
-    Label _tip = null!;
-    Button _newGame = null!;
-    ulong _newGameArmed;
-    readonly Button[] _upgrades = new Button[World.UpgradeCount];
+    Label _money = null!, _income = null!, _pocket = null!, _power = null!, _cities = null!, _stats = null!, _hints = null!;
+    Control _root = null!, _infoPanel = null!, _corner = null!, _toolBar = null!;
+    Button _openUpgrades = null!;
+    SettingsPanel _menu = null!;
+    Overview _overview = null!;
+    ContractsWindow _contracts = null!;
+    Button _openContracts = null!, _openResearch = null!;
+    ResearchWindow _research = null!;
+    ColorRect _researchNews = null!;
+    ColorRect _contractNews = null!;
+    Label _alarm = null!;
+    int _texts = -1; // Stand der Tastenbelegung in den Texten
 
     public override void _Ready()
     {
@@ -29,87 +31,133 @@ public partial class Hud : CanvasLayer
         _root = root;
 
         var info = Panel(root, Control.LayoutPreset.TopLeft);
+        info.AddThemeConstantOverride("separation", 0);
         _money = new Label { ThemeTypeVariation = UiTheme.Money };
-        info.AddChild(_money);
-        _stats = new Label();
-        info.AddChild(_stats);
+        Readout(info, () => OpenOverview(Overview.Page.Money), _money, _income = new Label());
+        Readout(info, () => OpenOverview(Overview.Page.Resources), _pocket = new Label());
+        Readout(info, () => OpenOverview(Overview.Page.Power), _power = new Label());
+        Readout(info, () => OpenOverview(Overview.Page.Cities), _cities = new Label());
+        Readout(info, ToggleContracts, _alarm = new Label());
+        _alarm.AddThemeColorOverride("font_color", Chart.Warning);
+        BuildFinale(info);
+        Readout(info, null, _stats = new Label());
+        _infoPanel = (Control)info.GetParent().GetParent();
 
         var open = MakeButton(new Vector2(190, 40));
-        open.Text = "[U] Upgrades";
         open.Icon = UiTheme.Picture("zeichen_upgrades");
         open.Pressed += ToggleUpgrades;
         var corner = Panel(root, Control.LayoutPreset.TopRight);
-        corner.AddChild(open);
-        _upgradeOpener = (Control)corner.GetParent().GetParent();
-        _news = new ColorRect { Color = UiTheme.Text, Size = new Vector2(8, 8), MouseFilter = Control.MouseFilterEnum.Ignore }; // kleiner Punkt: neues Angebot
-        open.AddChild(_news);
+        var cornerRow = new HBoxContainer();
+        corner.AddChild(cornerRow);
+        _openContracts = MakeButton(new Vector2(150, 40));
+        _openContracts.Pressed += ToggleContracts;
+        cornerRow.AddChild(_openContracts);
+        _contractNews = Dot(_openContracts);
+        _openResearch = MakeButton(new Vector2(150, 40));
+        _openResearch.Pressed += ToggleResearch;
+        cornerRow.AddChild(_openResearch);
+        _researchNews = Dot(_openResearch);
+        cornerRow.AddChild(open);
+        _openUpgrades = open;
+        var menu = MakeButton(new Vector2(52, 40));
+        menu.Icon = UiTheme.Picture("zeichen_einstellungen");
+        menu.IconAlignment = HorizontalAlignment.Center;
+        menu.Pressed += OpenMenu;
+        cornerRow.AddChild(menu);
+        _corner = (Control)corner.GetParent().GetParent();
+        _news = Dot(open); // kleiner Punkt: neues Angebot
 
-        var ups = Panel(root, Control.LayoutPreset.TopRight);
-        _upgradePanel = (Control)ups.GetParent().GetParent();
-        var head = new HBoxContainer();
-        head.AddChild(new Label { Text = "Upgrades", ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        var close = MakeButton(new Vector2(44, 40));
-        close.Icon = UiTheme.Picture("zeichen_schliessen");
-        close.IconAlignment = HorizontalAlignment.Center;
-        close.Pressed += ToggleUpgrades;
-        head.AddChild(close);
-        ups.AddChild(head);
-        for (int i = 0; i < _upgrades.Length; i++)
-        {
-            var u = (Upgrade)i;
-            var b = UpgradeButton(u switch
-            {
-                Upgrade.MinerSpeed => "upgrade_minen",
-                Upgrade.BeltSpeed => "upgrade_baender",
-                Upgrade.PlantPower => "upgrade_kraftwerke",
-                _ => "upgrade_kabel",
-            });
-            b.Pressed += () => Main.Sim.TryBuy(u);
-            _upgrades[i] = b;
-            ups.AddChild(b);
-        }
-        _helper = UpgradeButton("upgrade_gehilfe");
-        _helper.Pressed += () => Main.Sim.TryBuyHelper();
-        ups.AddChild(_helper);
-
-        _newGame = MakeButton(new Vector2(170, 34));
-        _newGame.Pressed += OnNewGame;
-        Panel(root, Control.LayoutPreset.BottomLeft).AddChild(_newGame);
-        _tip = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Tip };
-        root.AddChild(_tip);
-
-        var bottom = Panel(root, Control.LayoutPreset.CenterBottom);
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        bottom.AddChild(row);
-        foreach (var (tool, text, icon) in new[]
-        {
-            (Tool.Belt, "[1] Förderband", "symbol_band"), (Tool.Miner, "[2] Mine", "symbol_mine"), (Tool.Plant, "[3] Kraftwerk", "symbol_kraftwerk"),
-            (Tool.Cable, "[4] Kabel", "symbol_kabel"), (Tool.Demolish, "[X] Abriss", "zeichen_abreissen"),
-        })
-        {
-            var b = MakeButton(new Vector2(200, 100));
-            b.ToggleMode = true;
-            b.ThemeTypeVariation = UiTheme.ToolButton;
-            b.Icon = UiTheme.Picture(icon, 34, 42); // gleiche Fläche, damit die Schrift überall gleich beginnt
-            b.Alignment = HorizontalAlignment.Left;
-            b.Pressed += () => Main.Select(tool);
-            _tools.Add((b, tool, text));
-            row.AddChild(b);
-        }
-        bottom.AddChild(new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Text = "WASD laufen  |  Q weglegen  |  R drehen  |  F Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  M Stadt  |  Leertaste Pause",
-        });
+        BuildUpgrades(root);
+        BuildCatalog(root);
+        BuildBar(root);
+        root.AddChild(_contracts = new ContractsWindow { Game = () => Main.Sim, Closed = () => _contracts.Visible = false });
+        root.AddChild(_research = new ResearchWindow { Main = Main, Closed = () => _research.Visible = false });
+        root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
+        root.AddChild(_regions = new RegionsWindow { Main = Main, Closed = () => _regions.Visible = false });
+        root.AddChild(_detail = new DetailPanel { Closed = () => ShowDetail(null), Visible = false });
+        root.AddChild(_tip = new TipCard());
+        _menu = new SettingsPanel { Main = Main };
+        root.AddChild(_menu); // zuletzt, liegt über allem
     }
 
+    /// <summary>Ein Stück der Anzeige oben links. Führt ein Klick irgendwohin, wird es unter der Maus heller.</summary>
+    void Readout(Control parent, Action? click, params Label[] labels)
+    {
+        var field = new PanelContainer();
+        void Light(bool on) => field.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = on ? new("3b4853") : new(0, 0, 0, 0), ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 1, ContentMarginBottom = 2 });
+        Light(false);
+        var box = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        field.AddChild(box);
+        foreach (var l in labels) box.AddChild(l);
+        parent.AddChild(field);
+        if (click == null) return;
+        field.MouseEntered += () => Light(true);
+        field.MouseExited += () => Light(false);
+        field.GuiInput += ev => { if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) click(); };
+    }
+
+    /// <summary>Schreibt, was es gerade gibt, untereinander. Ohne Zeilen verschwindet das Stück.</summary>
+    static void Lines(Label label, params string?[] lines)
+    {
+        label.Text = string.Join('\n', lines.Where(l => l != null));
+        label.GetParent().GetParent<Control>().Visible = label.Text != "";
+    }
+
+    public void OpenOverview(Overview.Page page) { _upgradesOpen = _catalogOpen = _contracts.Visible = _research.Visible = _regions.Visible = false; _overview.Toggle(page); }
+
+    /// <summary>Solange es noch kein Angebot gab, passiert nichts.</summary>
+    public void ToggleContracts() { _contracts.Toggle(); if (_contracts.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _research.Visible = _regions.Visible = false; }
+
+    /// <summary>Solange man kein Labor bauen kann, passiert nichts.</summary>
+    public void ToggleResearch() { _research.Toggle(); if (_research.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _contracts.Visible = _regions.Visible = false; }
+
+    /// <summary>Alle Texte, in denen Tasten vorkommen.</summary>
+    void WriteKeys()
+    {
+        static string K(Act a) => Settings.Label(a);
+        var walk = new[] { K(Act.Up), K(Act.Left), K(Act.Down), K(Act.Right) };
+        string keys = string.Join(Array.TrueForAll(walk, k => k.Length == 1) ? "" : ", ", walk);
+        if (Array.TrueForAll(walk, k => k.StartsWith("Pfeil"))) keys = "Pfeiltasten";
+        _hints.Text = $"{keys} laufen  |  {K(Act.PutAway)} weglegen  |  {K(Act.Rotate)} drehen  |  {K(Act.Helpers)} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.City)} Stadt  |  {K(Act.Pause)} Pause  |  Esc Menü";
+        _openUpgrades.Text = $"[{K(Act.Upgrades)}] Upgrades";
+        _openContracts.Text = $"[{K(Act.Contracts)}] Verträge";
+        _openResearch.Text = $"[{K(Act.Research)}] Forschung";
+        foreach (var (label, act) in _keyLabels) label.Text = K(act);
+    }
+
+    public bool MenuOpen => _menu.Visible;
+    public void OpenMenu() => _menu.Open();
+    /// <summary>Schließt, was offen ist, das Menü zuerst. Wahr, wenn etwas offen war.</summary>
+    public bool CloseWindow()
+    {
+        if (_menu.Visible) { _menu.Close(); return true; }
+        if (_contracts.Visible) { _contracts.Visible = false; return true; }
+        if (_research.Visible) { _research.Visible = false; return true; }
+        if (_overview.Visible) { _overview.Visible = false; return true; }
+        if (_regions.Visible) { _regions.Visible = false; return true; }
+        if (Detail != null) { ShowDetail(null); return true; }
+        bool was = _upgradePanel.Visible || _catalogOpen; _upgradesOpen = _catalogOpen = false; return was;
+    }
+
+    /// <summary>Die Oberfläche hat eigene Einheiten, je nach eingestellter Größe.</summary>
+    Vector2 Mouse => Main.MouseScreen / Scale;
+
     internal Rect2 TipRect => _tip.Visible ? _tip.GetGlobalRect() : default;
+    internal string TipText => string.Join(", ", _tip.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text)); // nur für Prüfläufe
+
+    internal Rect2 SlotRect(int slot) => _slots[slot].GetGlobalRect();
+    internal bool BarFits => _toolBar.GetGlobalRect() is var r && r.Position.X >= 0 && r.End.X <= _root.Size.X;
+
+    /// <summary>Alles, was gerade über der Welt liegt, in Einheiten der Oberfläche.</summary>
+    internal IEnumerable<Rect2> Panels => _root.GetChildren().OfType<PanelContainer>().Where(p => p.Visible && p != _tip).Select(p => p.GetGlobalRect());
 
     /// <summary>Liegt an dieser Stelle eine Leiste über der Welt?</summary>
     public bool Covers(Vector2 at)
     {
+        if (_menu.Visible || _contracts.Visible || _research.Visible || _regions.Visible) return true;
+        at /= Scale;
         foreach (var c in _root.GetChildren())
-            if (c is PanelContainer { Visible: true } p && p.GetGlobalRect().HasPoint(at)) return true;
+            if (c is PanelContainer { Visible: true } p and not TipCard && p.GetGlobalRect().HasPoint(at)) return true;
         return false;
     }
 
@@ -133,12 +181,17 @@ public partial class Hud : CanvasLayer
         return box;
     }
 
-    static Button UpgradeButton(string icon)
+    /// <summary>Titelzeile eines Fensters mit Knopf zum Schließen.</summary>
+    internal static HBoxContainer Head(string title, Action close)
     {
-        var b = MakeButton(new Vector2(270, 68));
-        b.Icon = UiTheme.Picture(icon);
-        b.Alignment = HorizontalAlignment.Left;
-        return b;
+        var head = new HBoxContainer();
+        head.AddChild(new Label { Text = title, ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        var b = MakeButton(new Vector2(44, 40));
+        b.Icon = UiTheme.Picture("zeichen_schliessen");
+        b.IconAlignment = HorizontalAlignment.Center;
+        b.Pressed += close;
+        head.AddChild(b);
+        return head;
     }
 
     internal static Button MakeButton(Vector2 size) => new() { CustomMinimumSize = size, FocusMode = Control.FocusModeEnum.None };
@@ -146,61 +199,80 @@ public partial class Hud : CanvasLayer
     public override void _Process(double delta)
     {
         var sim = Main.Sim;
+        Scale = Vector2.One * (Settings.UiScale / 100f);
+        _root.Size = GetViewport().GetVisibleRect().Size / Scale;
+        if (_texts != Settings.Version) { _texts = Settings.Version; WriteKeys(); }
         _money.Text = $"{sim.Money:N0} $";
         _moneyGlow = Mathf.Max(0, _moneyGlow - (float)delta * 1.6f);
         _money.AddThemeColorOverride("font_color", UiTheme.Text.Lerp(MoneyBackColor, _moneyGlow));
         int removals = 0;
         foreach (var o in sim.Orders) if (o.Type == OrderType.Remove) removals++;
-        _stats.Text = $"{sim.IncomePerMinute:N0} $ pro Minute\nRucksack: {sim.Player.Pocket} / {CrewRules.PocketSize} Kohle"
-            + (sim.EnergySold > 0 ? $"\nStadt: {Mw(sim.City.SuppliedKw)} von {Mw(sim.City.DemandKw)} MW" : "")
-            + (sim.City.Complete ? "\nDie ganze Stadt ist gebaut und hell" : "")
-            + (sim.Orders.Count - removals is > 0 and var plans ? $"\nOffene Baupläne: {plans:N0}" : "")
-            + (removals > 0 ? $"\nVorgemerkter Abriss: {removals:N0}" : "") + (Main.Paused ? "\nPAUSE" : "");
-        _tip.Text = Main.Tool == Tool.None ? TipFor(Main.Pointed) : PreviewTip();
-        _tip.Visible = _tip.Text != "";
+        // Wohin der Strom geht: Kraftwerke = eigene Fabrik + Stadt
+        _income.Text = $"{sim.IncomePerMinute:N0} $ pro Minute";
+        _pocket.Text = $"Rucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle";
+        bool others = sim.Plants.Count + sim.Turbines.Count + sim.Inverters.Count + sim.Stores.Count > 0; // ist Öl die einzige Quelle, steht die Summe schon bei ihm
+        Lines(_power,
+            sim.PlantsKw > 0 && sim.FactoryKw > 0 && (others || sim.Burners.Count == 0) ? $"{(sim.Turbines.Count + sim.Inverters.Count + sim.SandStores.Count + sim.Burners.Count > 0 ? "Alle Quellen" : "Kraftwerke")} liefern {Units.Power(sim.PlantsKw)}" : null,
+            sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? $"Flaute, Windräder: {Units.Power(sim.WindKw)}" : $"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind" : null,
+            sim.Inverters.Count > 0 ? sim.SunArc == 0 ? "Solarmodule: Nacht" : $"Solarmodule: {Units.Power(sim.SunKw)} bei {SunNow(sim)} % Sonne" : null,
+            sim.Burners.Count > 0 ? $"{(sim.Burners.All(b => b.Kind == EntityKind.OilPlant) ? "Ölkraftwerke" : "Öl und Diesel")}: {Units.Power(sim.OilKw + sim.DieselKw)}" : null,
+            sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? "Batterien" : sim.Batteries.Count == 0 ? "Sandspeicher" : "Speicher")}: {AllStored(sim.Stores)}" : null,
+            sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
+            sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
+            sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
+            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.FreeKw)}" : null,
+            World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? $"Übriger Strom: +{rest:N0} $ pro Minute" : null);
+        int done = sim.Cities.Count(c => c.Complete);
+        Lines(_cities,
+            sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
+            done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
+        // Nur wenn wirklich etwas ausfällt
+        Lines(_alarm, sim.Cities.Where(c => c.Contract is { Lacking: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
+        _openContracts.Visible = _contracts.Available;
+        PlaceDot(_contractNews, _contracts.AnyNews);
+        _contractNews.Color = _contracts.Urgent ? Chart.Warning : UiTheme.Text;
+        _openResearch.Visible = sim.LabsFree;
+        PlaceDot(_researchNews, _research.News);
+        UpdateFinale((float)delta);
+        int plans = sim.Orders.Count - removals;
+        Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : Waits(sim) is { } big ? $", wartet auf {Catalog.Piece(big, 2)}" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
+        if (HideForMap()) return;
+        _infoPanel.Visible = true;
+        if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
+        _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
+        int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
+        var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
+        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
+        static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
-        var at = Main.MouseScreen + new Vector2(20, 16);
+        var at = Mouse + new Vector2(20, 16);
         var room = _root.Size - _tip.Size;
-        if (Main.KindOf(Main.Tool) != null) at.Y = Main.MouseScreen.Y - _tip.Size.Y - 60; // über der Bauvorschau
-        if (at.X > room.X) at.X = Main.MouseScreen.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
+        if (shown != null) at = new Vector2(_slots[slot].GlobalPosition.X, _toolBar.GlobalPosition.Y - _tip.Size.Y - 8);
+        else if (!Main.IsFar && Main.KindOf(Main.Tool) != null) at.Y = Mouse.Y - _tip.Size.Y - 60; // über der Bauvorschau
+        else if (Main.Tool == Tool.None && Main.Pointed is Miner or Mill or Plant or Works { Spec.HasChute: true } or IPiped && Main.Pointed!.Dir != Dir.North) at.Y = Mouse.Y - _tip.Size.Y - 14; // der Pfeil am Ausgang bleibt frei
+        if (at.X > room.X) at.X = Mouse.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
         _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));
-        if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
-        _newGame.Text = _newGameArmed != 0 ? "Wirklich? Nochmal" : "Neues Spiel";
 
-        var next = sim.NextHelper;
-        _helper.Text = next == null ? $"{CrewRules.Helpers[^1].Name}\nMaximum"
-            : $"{next.Name}\n{next.Count} Stück, Baubereich {next.Reach:N0} Felder\n{next.Cost:N0} ${Why(next.Cost)}";
-        // Geld wäre da, aber es muss noch für das erste Kraftwerk reichen
-        string Why(long cost) => cost <= sim.Money && !sim.CanAfford(cost) ? "\nerst ein Kraftwerk bauen" : "";
-        _helper.Visible = sim.HelperVisible;
-        _helper.Disabled = next == null || !sim.CanAfford(next.Cost);
+        UpdateUpgrades();
+        UpdateDetail();
+        UpdateBar();
+        // Was halb hinter der Übersicht läge, verschwindet so lange ganz
+        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _research.Visible || _regions.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
+        _infoPanel.Modulate *= new Color(1, 1, 1, FactoryShare);
+    }
 
-        foreach (var (b, tool, text) in _tools)
-        {
-            b.SetPressedNoSignal(Main.Tool == tool);
-            b.Text = Main.KindOf(tool) is { } k ? $"{text}\n{sim.CostOf(k):N0} $" : text;
-        }
-        for (int i = 0; i < _upgrades.Length; i++)
-        {
-            var u = (Upgrade)i;
-            _upgrades[i].Visible = sim.IsVisible(u);
-            long cost = sim.CostOf(u);
-            string name = u switch
-            {
-                Upgrade.MinerSpeed => $"Schnellere Minen ({sim.MinerSpeedPercent} %)",
-                Upgrade.BeltSpeed => $"Schnellere Bänder ({sim.BeltSpeed * 100 / 12} %)",
-                Upgrade.PlantPower => $"Stärkere Kraftwerke ({Mw(sim.PlantMaxKw)} MW)",
-                _ => $"Dickere Kabel ({Mw(sim.CableMaxKw)} MW)",
-            };
-            _upgrades[i].Text = $"{name}\n{(cost < 0 ? "Maximum" : $"Stufe {sim.LevelOf(u) + 1}: {cost:N0} ${Why(cost)}")}";
-            _upgrades[i].Disabled = !sim.CanAfford(cost);
-        }
-        int offers = Array.FindAll(_upgrades, x => x.Visible).Length + (sim.HelperVisible ? 1 + sim.HelperLevel : 0);
-        if (_known < 0 || _upgradesOpen) _known = offers;
-        _upgradePanel.Visible = offers > 0 && _upgradesOpen;
-        _upgradeOpener.Visible = offers > 0 && !_upgradesOpen; // der Knopf kommt erst, wenn es etwas zu kaufen gibt
-        _news.Visible = offers > _known;
-        _news.Position = new Vector2(_news.GetParent<Control>().Size.X - 14, 6);
+    /// <summary>Erz im Boden, solange nichts darauf steht. Kohle kennt jeder.</summary>
+    TipCard.Content GroundTip()
+    {
+        var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
+        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, ore == ItemType.Oil && Main.Sim.Knows(Tech.Oil) ? OilHere(Main.Hover) : Main.Sim.Digs(ore) ? "" : "noch nicht zu gebrauchen");
+    }
+
+    /// <summary>Sind Windräder oder Batterien geplant, aber keine mehr fertig?</summary>
+    static EntityKind? Waits(World w)
+    {
+        foreach (var o in w.Orders) if (o.Type == OrderType.Build && World.NeedsPiece(o.Kind) && w.PiecesOf(o.Kind) == 0) return o.Kind;
+        return null;
     }
 
     static readonly Color MoneyBackColor = new("9fd08c");
@@ -208,70 +280,72 @@ public partial class Hud : CanvasLayer
     /// <summary>Die Geldanzeige leuchtet kurz auf, wenn ein Abriss Geld zurückbringt.</summary>
     public void MoneyBack() => _moneyGlow = 1;
 
-    /// <summary>Solange es noch nichts zu kaufen gibt, passiert nichts.</summary>
-    public void ToggleUpgrades() { if (_upgradePanel.Visible || _upgradeOpener.Visible) _upgradesOpen = !_upgradesOpen; }
-    /// <summary>Wahr, wenn das Fenster offen war.</summary>
-    public bool CloseUpgrades() { bool was = _upgradePanel.Visible; _upgradesOpen = false; return was; }
+    /// <summary>Verdeckt der Katalog die Leiste? Bei großer Oberfläche reicht er bis zu ihr hinunter.</summary>
+    bool Covered(Vector2 at) => _catalogOpen && _catalog.GetGlobalRect().HasPoint(at);
 
-    void OnNewGame()
+    /// <summary>Name, Preis und Werte zu einem Platz der Leiste.</summary>
+    string SlotTip(EntityKind k)
     {
-        if (_newGameArmed == 0) _newGameArmed = Time.GetTicksMsec();
-        else { _newGameArmed = 0; Main.NewGame(); }
+        string text = $"{Catalog.Of(k).Name}, {PriceOf(k)}";
+        foreach (var (word, value) in Catalog.Facts(Main.Sim, k)) text += $"\n{word} {value}";
+        return text;
     }
 
-    static string Mw(int kw) => (kw / 1000.0).ToString("0.#");
-
-    static string Reason(PlantLimit limit) => limit switch
-    {
-        PlantLimit.NoCable => ", kein Kabel",
-        PlantLimit.NoCity => ", Kabel führt nicht zur Stadt",
-        PlantLimit.NoCoal => ", keine Kohle",
-        PlantLimit.LittleCoal => ", zu wenig Kohle",
-        PlantLimit.Starting => ", fährt hoch",
-        PlantLimit.Remainder => ", Rest reicht für kein Stockwerk",
-        PlantLimit.CableFull => ", Kabel ist voll",
-        PlantLimit.CityFull => ", Stadt braucht nicht mehr",
-        _ => "",
-    };
-
-    /// <summary>„0,5 Kohle/s“, oder „0,3 von 0,5 Kohle/s“, wenn mehr möglich wäre.</summary>
-    static string Rate(double now, double max)
-    {
-        string a = now.ToString("0.##"), b = max.ToString("0.##");
-        return a == b ? $"{a} Kohle/s" : $"{a} von {b} Kohle/s";
-    }
+    /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
+    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? $"{n:N0} fertig" : $"{Catalog.Words(k).none} fertig" : $"{Main.Sim.CostOf(k):N0} $";
 
     /// <summary>Beim Platzieren: was das Gebäude hier schaffen würde.</summary>
     string PreviewTip()
     {
-        var (sim, at) = (Main.Sim, Main.Hover);
+        var (sim, at) = (Main.Sim, Main.Tool == Tool.Demolish ? Main.Hover : Main.Spot);
         if (Covers(Main.MouseScreen)) return "";
+        if (Main.Dragging && Main.KindOf(Main.Tool) is { } many) return AreaPreview(many);
         if (Main.Tool == Tool.Demolish)
         {
+            if (sim.OrderAt(at.X, at.Y) is { Site: > 0 } part) return sim.Orders.Any(q => q != part && q.Site == part.Site) ? "ganzen Bauplan zurücknehmen" : "Planung zurücknehmen";
             if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? $"+{sim.RefundOf(o.Kind):N0} $" : "";
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
+            if (World.NeedsPiece(e.Kind)) return $"{Catalog.Piece(e.Kind)} zurück ins Lager";
             int coal = World.CoalIn(e);
-            return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{coal} Kohle {(coal == 1 ? "geht" : "gehen")} verloren" : "");
+            return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{Units.Mass(coal)} Kohle gehen verloren" : "");
         }
-        if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
+        if (Main.KindOf(Main.Tool) is not { } kind) return "";
+        if (!sim.FitsPlan(kind, at.X, at.Y)) return WhyNot(kind, at);
+        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Freight or EntityKind.SunTower or EntityKind.Pump or EntityKind.Column or EntityKind.Coker or EntityKind.Injector || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
+        if (WorksSpec.Of(kind) != null) return $"bis {Catalog.Facts(sim, kind)[0].value}{pole}";
         return kind switch
         {
-            EntityKind.Miner => $"{sim.MinerRate(sim.CoalUnder(at.X, at.Y)):0.##} Kohle/s",
-            EntityKind.Plant => $"bis {sim.PlantMaxRate:0.##} Kohle/s",
-            EntityKind.Belt => $"bis {sim.BeltMaxRate:0.##} Kohle/s",
+            EntityKind.Miner => $"{Catalog.Flow(sim.OreUnder(at.X, at.Y).Item, sim.MinerRate(sim.OreUnder(at.X, at.Y).Cells))}{pole}",
+            EntityKind.Turbine or EntityKind.Turbine2 => TurbinePreview(kind, at),
+            EntityKind.Battery => sim.PiecesOf(kind) == 0 ? "noch keine fertig, nur geplant" : $"noch {sim.PiecesOf(kind)} fertig",
+            EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunPreview(kind, at) + pole,
+            EntityKind.Pipe or EntityKind.Tank or EntityKind.Pump or EntityKind.OilPlant or EntityKind.MotorHall or EntityKind.Column or EntityKind.Coker or EntityKind.Injector => OilPreview(kind, at) + pole,
+            EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
+            EntityKind.Freight => $"nimmt Teile von hinten{pole}",
+            EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
+            EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
+            EntityKind.Lab => $"bis {Catalog.Points(sim, 100)} Punkte pro Minute{pole}",
+            EntityKind.Pole => PolePreview(at),
+            EntityKind.GridStation or EntityKind.GridTower => Main.View.LineTip(kind, at.X, at.Y),
             _ => "",
         };
     }
 
-    /// <summary>Kurze Zahlen zu dem, worauf man zeigt.</summary>
-    string TipFor(Entity? e) => e switch
+    /// <summary>Wie viel es hier im Schnitt bringt, und ob ein Nachbar Wind wegnimmt.</summary>
+    string TurbinePreview(EntityKind kind, Vector2I at)
     {
-        Belt b => Rate(Main.Sim.RateOf(b), Main.Sim.BeltMaxRate),
-        Miner m => Rate(Main.Sim.RateOf(m), Main.Sim.MinerRate(m.CoalCells)),
-        Plant p => $"{Mw(p.LoadKw)} von {Mw(Main.Sim.PlantMaxKw)} MW{Reason(p.LimitNow)}\n{Rate(Main.Sim.RateOf(p), Main.Sim.PlantMaxRate)}\nKohle {p.Coal} / {Plant.CoalCapacity}",
-        Cable c => $"{Mw(c.LoadKw)} von {Mw(Main.Sim.CableMaxKw)} MW",
-        City t => $"{Mw(t.SuppliedKw)} von {Mw(t.DemandKw)} MW\n" + (t.Complete ? "fertig gebaut"
-            : t.FullyLit ? $"satt, wächst bis {Mw(City.GoalKw)} MW" : "braucht mehr Strom"),
-        _ => "",
-    };
+        var sim = Main.Sim;
+        var (yield, steals) = sim.WindPreview(kind, at.X, at.Y); int left = sim.PiecesOf(kind);
+        return $"im Schnitt {Units.Power((double)sim.TurbineKwOf(kind) * yield / 100 * WindRules.MeanPercent / 100)}, {(left == 0 ? "aber keins fertig" : $"noch {left} fertig")}" + (yield < 100 ? $"\nzu nah am nächsten, nur {yield} % vom Wind" : steals ? "\nnimmt dem großen daneben Wind weg" : "");
+    }
+
+    string PolePreview(Vector2I at)
+    {
+        var all = Main.Sim.InPoleReach(at.X, at.Y).ToList();
+        var words = new List<string>();
+        void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {(n == 1 ? one : many)}"); }
+        Add(e => e is Miner, "Mine", "Minen", true); Add(e => e is Mill, "Mühle", "Mühlen"); Add(e => e is Works, "Fabrik", "Fabriken"); Add(e => e is Lab, "Labor", "Labore"); Add(e => e is FreightYard, "Bahnhof", "Bahnhöfe");
+        Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Inverter, "Wechselrichter", "Wechselrichter"); Add(e => e is SandStore, "Sandspeicher", "Sandspeicher"); Add(e => e is SunTower, "Sonnenturm", "Sonnentürme"); Add(e => e is Pump, "Tiefpumpe", "Tiefpumpen"); Add(e => e is Refiner or Injector, "Ölanlage", "Ölanlagen"); Add(e => e is Plant or Burner, "Kraftwerk", "Kraftwerke", true);
+        return $"{string.Join(", ", words)} im Umkreis";
+    }
 }

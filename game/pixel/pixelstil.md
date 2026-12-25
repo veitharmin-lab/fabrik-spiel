@@ -12,6 +12,10 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 | `atlas.json` | Name → `[x, y, breite, höhe, versatzX, versatzY]` in Bildpixeln |
 | `pixel.gdshader` | Scharfe, gleich große Pixel bei jeder Zoomstufe |
 | `boden.gdshader` | Boden mit Wiese, Erde und Kohlegrund ohne Kachelraster |
+| `gelaende.md`, `gelaende/` | Biome, Wasser, Felsen, Wald, Brücken, Wege und Strommast, mit eigener Anleitung |
+| `kraftwerk2-kohlemuehle.md` | Kohlemühle, Kraftwerk 2 und Kohlenstaub, eigene Anleitung |
+| `staedte.md`, `stadt/` | Fünf Stadttypen mit Boden, Straßen und Anschlüssen |
+| `tag-und-nacht.md` | Farbstimmung für Abend und Nacht |
 | `beispiel_probe.gd` | Zeichnet die Vorschau, zeigt Reihenfolge und Aufrufe |
 | `quelle/` | Code, der alle Bilder erzeugt. Änderungen dort machen, nicht im Bild malen |
 
@@ -90,7 +94,20 @@ Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemm
 ### Umgebung
 - `kohlefeld_{0-7}` mit `_schatten` auf jedes Kohlefeld, Auswahl per Hash.
 - `gras_{0-5}`, `stein_{0-2}`, `baum_{0-3}` sind nur Schmuck. Sie blockieren nichts und verschwinden, wo gebaut wird. Bäume sparsam und nicht auf Kohle.
-- `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
+- (Alte Fassung, heute `gelaende.gdshader` mit `erze`: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium.) `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
+
+### Wind, Erze, Fabriken
+Die Bilder und ihre Beschreibung liegen in `ui/wind/` (`anleitung.md`), eingesetzt mit `quelle/einbau_wind.py`. Namen und Reihenfolge der Lagen:
+- Fabriken: `{name}_{Richtung}_schatten`, `{name}_{Richtung}`, dann je nach Gebäude `_erz_`, `_kohle_`, `_vorrat_` (Füllstand), `_lauf_` (dreht sich), `_bau_` (Werkstück), `_hof_`, `_hofgross_` (Fertiges), `_kran_`, `_glut_`. `Atlas.WorksArt` lädt, was es gibt.
+- Windrad, großes Windrad, Batterie: `{name}_schatten`, `{name}`, `{name}_anschluss_{Seite}_{Feld}`, dazu `_rotor_{0-11}` mit Schatten oder `_stand_{1-6}`. Rotoren erst nach allen Gebäuden derselben Reihe.
+- Erze: `{eisen|kupfer|lithium}feld_{0-7}`, `mine_{eisen|kupfer|lithium}_{Richtung}_{0-5}`, Stücke auf dem Band `eisenerz_`, `kupfererz_`, `lithium_`, `stahl_`, `zelle_`, `generator_`, `blatt_`.
+- Punkte für Leitungen stehen in `leitungen.json`, in Bildpixeln.
+
+### Umspannwerk und Fernleitung
+Quelle und Bilder liegen in `/mnt/project-files/pixelstil/fernleitung/`, eingesetzt mit `quelle/einbau_wind.py`. Gezeichnet werden sie in `WorldView.Line.cs`.
+- `umspannwerk_{Richtung}` mit `_schatten`: Das Portal steht auf der Seite, zu der die Leitung hinausgeht. `umspannwerk_anschluss_{Seite}_{Feld 0-4}`: kurzes Stück vom Isolator zu einem Kabel daneben.
+- `fernmast_{0-7}` mit `_schatten`: Mast in acht Drehungen, Bild i trägt die Arme im Winkel i · 22,5° zur Ost-Achse.
+- `fernleitung.json`: wo die sechs Seile hängen, in Einheiten ab der linken oberen Ecke der Grundfläche. Beim Mast ist der siebte Punkt die Spitze mit dem Erdseil.
 
 ## Stilregeln für alles Neue
 
@@ -124,4 +141,4 @@ Im Stilbild hingen die Kabel an Masten. Im Spiel liegen sie Feld für Feld am Bo
 
 ## Bilder neu erzeugen
 
-In `quelle/`: `npm i three esbuild`, Ordner `out` anlegen, dann `bash kit.sh`. Braucht Node, Playwright mit Chrome und Python mit Pillow und NumPy. Dauert etwa 30 Sekunden. Formen stehen in `kit.js`, Farben in `styles.js` (Block C), Licht und Umriss in `comp.glsl.js`.
+In `quelle/`: `npm i three esbuild`, Ordner `out` anlegen, dann `bash kit.sh`. Braucht Node, Playwright mit Chrome und Python mit Pillow und NumPy. Dauert etwa 30 Sekunden. Formen stehen in `kit.js`, `kit2.js` und `kit3.js`, Farben in `styles.js` (Block C), Licht und Umriss in `comp.glsl.js`.

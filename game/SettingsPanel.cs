@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>Menü über dem Spiel: Bild, Spielstand und Tasten. Solange es offen ist, steht das Spiel.</summary>
+public partial class SettingsPanel : ColorRect
+{
+    public required Main Main;
+    static readonly Color Double = new("ec9152"); // Glut, nur wenn eine Taste doppelt liegt
+    readonly Dictionary<Act, Button> _keys = new();
+    readonly List<Action> _refresh = new();
+    Label _note = null!;
+    Button _newGame = null!;
+    ulong _newGameArmed;
+    Act? _waiting; // für diese Aktion wird gerade eine Taste gesucht
+    int _version = -1;
+
+    public override void _Ready()
+    {
+        Color = new Color(0.05f, 0.06f, 0.08f, 0.6f);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Stop; // nichts dahinter anklicken
+        Visible = false;
+
+        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(center);
+        var panel = new PanelContainer();
+        center.AddChild(panel);
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 12);
+        panel.AddChild(margin);
+        var all = new VBoxContainer();
+        all.AddThemeConstantOverride("separation", 14);
+        margin.AddChild(all);
+
+        var head = new HBoxContainer();
+        head.AddChild(new Label { Text = "Einstellungen", ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var close = Hud.MakeButton(new Vector2(44, 40));
+        close.Icon = UiTheme.Picture("zeichen_schliessen");
+        close.IconAlignment = HorizontalAlignment.Center;
+        close.Pressed += Close;
+        head.AddChild(close);
+        all.AddChild(head);
+
+        var columns = new HBoxContainer();
+        columns.AddThemeConstantOverride("separation", 44);
+        all.AddChild(columns);
+
+        var left = Column(columns, "Bild");
+        Choice(left, "Anzeige", new[] { "Fenster", "Vollbild" }, () => Settings.Fullscreen ? 1 : 0, i => Settings.SetFullscreen(i == 1));
+        Stepper(left, "Auflösung", () => Settings.FittingSizes().ConvertAll(s => $"{s.X} x {s.Y}"), CurrentSize,
+            i => Settings.SetWindowSize(Settings.FittingSizes()[i]), () => Settings.Fullscreen ? "wie Bildschirm" : null);
+        Choice(left, "VSync", new[] { "an", "aus" }, () => Settings.VSync ? 0 : 1, i => Settings.SetVSync(i == 0));
+        Stepper(left, "Bilder pro Sekunde", () => new List<int>(Settings.Rates).ConvertAll(r => r switch { 0 => "wie Bildschirm", < 0 => "ohne Grenze", _ => $"höchstens {r}" }),
+            () => Array.IndexOf(Settings.Rates, Settings.Rate), i => Settings.SetRate(Settings.Rates[i]), () => null);
+        Choice(left, "Größe der Oberfläche", Array.ConvertAll(Settings.Scales, s => $"{s} %"), () => Array.IndexOf(Settings.Scales, Settings.UiScale), i => Settings.SetUiScale(Settings.Scales[i]));
+
+        left.AddChild(new Label { Text = "Spiel" });
+        var game = new HBoxContainer();
+        left.AddChild(game);
+        _newGame = Wide("Neues Spiel", OnNewGame);
+        game.AddChild(_newGame);
+        game.AddChild(Wide("Spiel beenden", () => Main.Close()));
+
+        var right = Column(columns, "Tasten (anklicken, dann neue Taste drücken)");
+        var grid = new HBoxContainer();
+        grid.AddThemeConstantOverride("separation", 28);
+        right.AddChild(grid);
+        VBoxContainer? list = null;
+        for (int i = 0; i < Settings.Defaults.Length; i++)
+        {
+            if (i % 13 == 0) { grid.AddChild(list = new VBoxContainer()); list.AddThemeConstantOverride("separation", 1); }
+            var (act, name, _) = Settings.Defaults[i];
+            var b = Hud.MakeButton(new Vector2(130, 36));
+            b.Pressed += () => { _waiting = act; _version = -1; };
+            _keys[act] = b;
+            Row(list!, name, 150).AddChild(b);
+        }
+        var foot = new HBoxContainer();
+        right.AddChild(foot);
+        _note = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0, 48) };
+        foot.AddChild(_note);
+        foot.AddChild(Wide("Grundbelegung", () => { _waiting = null; Settings.ResetKeys(); }));
+    }
+
+    static VBoxContainer Column(Control parent, string title)
+    {
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 10);
+        box.AddChild(new Label { Text = title });
+        parent.AddChild(box);
+        return box;
+    }
+
+    static HBoxContainer Row(Control parent, string name, float width)
+    {
+        var row = new HBoxContainer();
+        var label = new Label { Text = name, CustomMinimumSize = new Vector2(width, 0) };
+        label.AddThemeColorOverride("font_color", UiTheme.Text);
+        row.AddChild(label);
+        parent.AddChild(row);
+        return row;
+    }
+
+    static Button Wide(string text, Action pressed)
+    {
+        var b = Hud.MakeButton(new Vector2(170, 44));
+        b.Text = text;
+        b.Pressed += pressed;
+        return b;
+    }
+
+    const float NameWidth = 180, Field = 290;
+
+    /// <summary>Wenige Möglichkeiten nebeneinander, die gewählte ist hell umrandet.</summary>
+    void Choice(Control parent, string name, string[] options, Func<int> now, Action<int> choose)
+    {
+        var row = Row(parent, name, NameWidth);
+        for (int i = 0; i < options.Length; i++)
+        {
+            int mine = i;
+            var b = Hud.MakeButton(new Vector2((Field - 4 * (options.Length - 1)) / options.Length, 44));
+            b.ToggleMode = true;
+            b.ThemeTypeVariation = UiTheme.ToolButton;
+            b.Text = options[i];
+            b.Pressed += () => { choose(mine); _version = -1; };
+            _refresh.Add(() => b.SetPressedNoSignal(now() == mine));
+            row.AddChild(b);
+        }
+    }
+
+    /// <summary>Viele Möglichkeiten: mit Minus und Plus durchgehen. fixedText sperrt die Zeile und sagt, was gilt.</summary>
+    void Stepper(Control parent, string name, Func<List<string>> options, Func<int> now, Action<int> choose, Func<string?> fixedText)
+    {
+        var row = Row(parent, name, NameWidth);
+        Button Step(string text, int by)
+        {
+            var b = Hud.MakeButton(new Vector2(44, 44));
+            b.Text = text;
+            b.Pressed += () => { choose(Math.Clamp(now() + by, 0, options().Count - 1)); _version = -1; };
+            _refresh.Add(() => b.Disabled = fixedText() != null || now() + by < 0 || now() + by >= options().Count);
+            return b;
+        }
+        var value = new Label { CustomMinimumSize = new Vector2(Field - 96, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        value.AddThemeColorOverride("font_color", UiTheme.Text);
+        _refresh.Add(() => value.Text = fixedText() ?? options()[Math.Clamp(now(), 0, options().Count - 1)]);
+        row.AddChild(Step("-", -1)); row.AddChild(value); row.AddChild(Step("+", 1));
+    }
+
+    /// <summary>Die größte Stufe, die nicht größer als das jetzige Fenster ist.</summary>
+    static int CurrentSize()
+    {
+        var size = Settings.WindowSize ?? DisplayServer.WindowGetSize();
+        return Math.Max(0, Settings.FittingSizes().FindLastIndex(s => s.X <= size.X && s.Y <= size.Y));
+    }
+
+    public void Open() { Visible = true; _newGameArmed = 0; _version = -1; }
+    public void Close() { Visible = false; _waiting = null; }
+
+    public override void _Input(InputEvent ev)
+    {
+        if (!Visible || _waiting is not { } act) return;
+        if (ev is InputEventMouseButton { Pressed: true }) { _waiting = null; _version = -1; return; }
+        if (ev is not InputEventKey { Pressed: true, Echo: false } key) return;
+        GetViewport().SetInputAsHandled();
+        _waiting = null; _version = -1;
+        if (key.PhysicalKeycode is not (Key.Escape or Key.None)) Settings.Bind(act, key.PhysicalKeycode);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
+        _newGame.Text = _newGameArmed != 0 ? "Wirklich? Nochmal" : "Neues Spiel";
+        if (_version == Settings.Version) return;
+        _version = Settings.Version;
+        foreach (var r in _refresh) r();
+        var twice = new SortedDictionary<string, List<string>>();
+        foreach (var (act, name, _) in Settings.Defaults)
+        {
+            var b = _keys[act];
+            b.Text = _waiting == act ? "..." : Settings.Label(act);
+            bool two = Settings.IsDouble(act);
+            foreach (var state in new[] { "font_color", "font_hover_color" })
+                if (two) b.AddThemeColorOverride(state, Double); else b.RemoveThemeColorOverride(state);
+            if (two) { if (!twice.TryGetValue(Settings.Label(act), out var names)) twice[Settings.Label(act)] = names = new(); names.Add(name); }
+        }
+        var lines = new List<string>();
+        foreach (var (key, names) in twice) lines.Add($"{key} liegt doppelt: {string.Join(", ", names)}");
+        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen";
+        if (_waiting == null && lines.Count > 0) _note.AddThemeColorOverride("font_color", Double); else _note.RemoveThemeColorOverride("font_color");
+    }
+
+    void OnNewGame()
+    {
+        if (_newGameArmed == 0) _newGameArmed = Time.GetTicksMsec();
+        else { _newGameArmed = 0; Main.NewGame(); }
+    }
+}

@@ -29,7 +29,7 @@ public partial class WorldView
         if (p.Mining && p.MineTarget is var (mx, my)) Face(mx + 0.5 - p.X, my + 0.5 - p.Y);
         else if (walking) Face(p.X - p.PrevX, p.Y - p.PrevY);
         else if (Main.KindOf(Main.Tool) != null) Face(Main.MouseWorld.X / TileW - p.X, Main.MouseWorld.Y / TileH - p.Y);
-        if (p.CoalByHand > _coalByHand && p.MineTarget is var (x, y)) Popup("+1", CellCenter(x, y));
+        if (p.CoalByHand > _coalByHand && p.MineTarget is var (x, y)) Popup($"+{Units.Mass(1)}", CellCenter(x, y));
         _coalByHand = p.CoalByHand;
     }
 
@@ -47,46 +47,52 @@ public partial class WorldView
         _standing.Sort((a, b) => a.Front != b.Front ? a.Front.CompareTo(b.Front) : (a.Building?.X ?? a.At.X / TileW).CompareTo(b.Building?.X ?? b.At.X / TileW));
         foreach (var s in _standing)
         {
-            if (!drawn && s.Front > at.Y / TileH) { DrawPlayer(at, 1); drawn = true; }
+            // Rotoren ragen über die Nachbarn, deshalb kommen sie erst nach allem, was in derselben Reihe steht
+            if (_rotors.Count > 0 && s.Front > _rotorRow) DrawRotors();
+            if (!drawn && s.Front > at.Y / TileH) { DrawRotors(); DrawPlayer(at, 1); drawn = true; }
+            if (s.Building is Turbine t) { _rotors.Add(t); _rotorRow = s.Front; }
             Rect2 cover;
             if (s.Building is { } e)
             {
                 DrawBuilding(e.Kind, e.X, e.Y, e.Dir, e, 1);
-                cover = new Rect2(e.X * TileW, e.Y * TileH - HeightOf(e.Kind), e.Size * TileW, e.Size * TileH + HeightOf(e.Kind));
+                cover = BoxOf(e.Kind, e.X, e.Y);
+            }
+            else if (s.Part is { } part)
+            {
+                DrawPart(part);
+                var body = part.Body[StageOf(part)];
+                cover = new Rect2(s.At + body.Offset, body.Source.Size * Atlas.Scale);
             }
             else
             {
-                var tree = Atlas.Tree[s.Tree];
+                var tree = _style.Trees[s.Tree];
                 Pic(tree, s.At);
                 cover = new Rect2(s.At + tree.Offset, tree.Source.Size * Atlas.Scale);
             }
             hidden |= drawn && cover.HasPoint(at - new Vector2(0, 20));
         }
+        DrawRotors();
         if (ShowFigures) DrawAllFigures();
         if (!drawn) DrawPlayer(at, 1);
         else if (hidden) DrawPlayer(at, 0.35f); // hinter Gebäuden durchscheinen lassen
     }
 
-    // ---- Aufträge ----
-
-    /// <summary>Baupläne als blasse Vorschau.</summary>
-    void DrawOrders()
+    readonly List<Turbine> _rotors = new();
+    float _rotorRow;
+    void DrawRotors()
     {
-        foreach (var o in Sim.Orders)
-            if (o.Type == OrderType.Build)
-            {
-                DrawBuilding(o.Kind, o.X, o.Y, o.Dir, null, 0.35f);
-                DrawRect(new Rect2(o.X * TileW + 2, o.Y * TileH + 2, o.Size * TileW - 4, o.Size * TileH - 4), new Color(0.55f, 0.8f, 1, 0.45f), false, 2);
-            }
+        foreach (var t in _rotors) DrawRotor(t.Kind, Corner(t.X, t.Y), t);
+        _rotors.Clear();
     }
+
+    // ---- Aufträge ----
 
     void DrawOrderMarks()
     {
         foreach (var o in Sim.Orders)
             if (o.Type == OrderType.Remove)
             {
-                float h = HeightOf(o.Kind);
-                var r = new Rect2(o.X * TileW, o.Y * TileH - h, o.Size * TileW, o.Size * TileH + h);
+                var r = BoxOf(o.Kind, o.X, o.Y);
                 DrawRect(r, new Color(1, 0.25f, 0.15f, 0.22f));
                 DrawRect(r.Grow(-2), new Color(1, 0.35f, 0.25f, 0.7f), false, 2);
             }
@@ -116,13 +122,14 @@ public partial class WorldView
     void DrawSight()
     {
         var at = PositionOf(Sim.Player);
-        Color clear = new(0.03f, 0.04f, 0.06f, 0), dark = new(clear, 0.6f);
+        Color clear = new(0.03f, 0.04f, 0.06f, 0), dark = new(clear, 0.6f * _daylight.Color.G); // nachts ist es ohnehin dunkel
+        int far = 2 * Math.Max(Sim.Width, Sim.Height); // bis über jeden Rand der Karte hinaus
         for (int i = 0; i < 48; i++)
         {
             Vector2 a = OnRing(at, i, CrewRules.Sight - 0.5), b = OnRing(at, i + 1, CrewRules.Sight - 0.5);
             Vector2 c = OnRing(at, i, CrewRules.Sight + 2), d = OnRing(at, i + 1, CrewRules.Sight + 2);
             DrawPolygon(new[] { a, b, d, c }, new[] { clear, clear, dark, dark });
-            DrawPolygon(new[] { c, d, OnRing(at, i + 1, 150), OnRing(at, i, 150) }, new[] { dark, dark, dark, dark });
+            DrawPolygon(new[] { c, d, OnRing(at, i + 1, far), OnRing(at, i, far) }, new[] { dark, dark, dark, dark });
         }
     }
 
