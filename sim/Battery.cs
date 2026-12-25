@@ -75,30 +75,32 @@ public sealed partial class World
     {
         ChargeKw = 0;
         if (_batteries.Count == 0) return;
-        int want = 0;
+        int n = _joints.Length; var ends = _net[ChargeNode]; int Group(int battery) => _groupOf[ends[battery].To];
+        var want = new int[_groups + 1]; var left = new long[_groups + 1]; var came = new int[_groups + 1];
         for (int i = 0; i < _batteries.Count; i++)
         {
             var b = _batteries[i];
             b.ChargeKw = 0;
-            want += _net[ChargeNode][i].Back.Cap = b.Room && b.LoadKw == 0 ? BatteryRules.Kw : 0;
+            want[Group(i)] += ends[i].Back.Cap = b.Room && b.LoadKw == 0 ? BatteryRules.Kw : 0;
         }
-        if (want == 0) return;
-        long left = 0;
-        foreach (var p in _sources) left += (p.OfferKw = p is Turbine ? p.AvailableKw : p.LoadKw) - p.LoadKw;
-        if (left == 0) return;
-        long before = _lines.Sum(l => (long)l.LossKw);
-        int came = 0; int[] closed = [.. _sinks, LabNode, ExportNode];
-        if (left < want) // reicht es nicht für alle, bekommt jede gleich viel
+        for (int i = 0; i < _sources.Count; i++) { var p = _sources[i]; left[_groupOf[n + i]] += (p.OfferKw = p is Turbine ? p.AvailableKw : p.LoadKw) - p.LoadKw; }
+        var before = LossByGroup(); int[] closed = [.. _sinks, LabNode, ExportNode];
+        for (int g = 1; g <= _groups; g++)
         {
-            foreach (var e in _net[ChargeNode]) e.Back.Cap = (int)((e.Back.Cap * left + want - 1) / want);
-            came = Distribute((int)left, ChargeNode, closed, seen, out _);
-            for (int i = 0; i < _batteries.Count; i++) if (_net[ChargeNode][i].Back is { Cap: > 0 } e) e.Cap = BatteryRules.Kw;
+            if (want[g] == 0 || left[g] == 0) continue;
+            if (left[g] < want[g]) // reicht es nicht für alle, bekommt jede gleich viel
+            {
+                for (int i = 0; i < ends.Count; i++) if (Group(i) == g) ends[i].Back.Cap = (int)((ends[i].Back.Cap * left[g] + want[g] - 1) / want[g]);
+                came[g] = Distribute((int)left[g], ChargeNode, closed, seen, g);
+                for (int i = 0; i < ends.Count; i++) if (Group(i) == g && ends[i].Back is { Cap: > 0 } e) e.Cap = BatteryRules.Kw;
+            }
+            int rest = (int)Math.Min(want[g], left[g]) - came[g]; // kommt eine nicht an ihren Anteil, nehmen ihn die anderen
+            if (rest > 0) came[g] += Distribute(rest, ChargeNode, closed, seen, g);
         }
-        int rest = (int)Math.Min(want, left) - came; // kommt eine nicht an ihren Anteil, nehmen ihn die anderen
-        if (rest > 0) came += Distribute(rest, ChargeNode, closed, seen, out _);
-        if (came == 0) return;
+        if (!came.Any(kw => kw > 0)) return;
         CountLoss(new int[_cities.Count]);
-        int loss = Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
-        for (int i = 0; i < _batteries.Count; i++) ChargeKw += _batteries[i].ChargeKw = (int)((long)_net[ChargeNode][i].Back.Flow * (came - loss) / came);
+        var after = LossByGroup();
+        for (int i = 0; i < _batteries.Count; i++)
+            if (came[Group(i)] is > 0 and var kw) ChargeKw += _batteries[i].ChargeKw = (int)(ends[i].Back.Flow * (kw - Math.Clamp(after[Group(i)] - before[Group(i)], 0, kw)) / kw);
     }
 }

@@ -37,7 +37,9 @@ public sealed class Weather(int seed, BoardMap map)
     public bool Storm(int x, int y, long tick) => Cloud(x, y, tick) >= 640;
 
     /// <summary>Uhrzeit an diesem Ort. Weiter rechts geht die Sonne früher auf. Die Heimat hat dieselbe Zeit wie die Fabrik.</summary>
-    public int LocalDayTick(int x, int dayTick) => (int)((((long)(x - map.Places[0].X) * _spec.ZoneTicks / _spec.Width + dayTick) % World.DayTicks + World.DayTicks) % World.DayTicks);
+    public int LocalDayTick(int x, int dayTick) => (int)((((long)(x - HomeX) * _spec.ZoneTicks / _spec.Width + dayTick) % World.DayTicks + World.DayTicks) % World.DayTicks);
+
+    int HomeX => map.Places.Count > 0 ? map.Places[0].X : _spec.Width / 2;
 
     const int Noon = 360; // Tausendstel des Tages, passend zum Licht im Spiel: Sonnenaufgang bei 0, Untergang bei 720
     public const int YearDays = 12;
