@@ -281,6 +281,9 @@ public partial class DevTools
         await shot("vorschau");
         await Press(Key.Escape); await Frames(3);
         Check("Esc macht sie wieder klein", part.Panels.Single().Size.X == small && Main.OnMap);
+        Settings.Bind(Act.Forecast, Key.M); await Press(Key.N); await Frames(3); bool old = part.Panels.Single().Size.X > small; await Press(Key.M); await Frames(3);
+        Check("Die Taste der Vorschau lässt sich umlegen", !old && part.Panels.Single().Size.X > small);
+        await Press(Key.M); Settings.Bind(Act.Forecast, Key.N); await Frames(3);
         await Click(part.Panels.Single().Position * BoardUi.Unit + new Vector2(120, 60) * BoardUi.Unit); await Frames(3);
         await Press(Key.Key1); await Frames(4);
         Check("Eine Gruppe der Bauleiste schließt sie auch", part.Panels.Single().Size.X == small);

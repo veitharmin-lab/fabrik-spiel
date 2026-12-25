@@ -37,6 +37,7 @@ public partial class BoardDetails : BoardPart
     {
         ShowTip();
         var what = Ui.Selected;
+        if (what != _shown) Crowded = false;
         var room = Room();
         _panel.Visible = what != null && room.Y > 0;
         if (!_panel.Visible) { _shown = null; return; }
@@ -50,16 +51,25 @@ public partial class BoardDetails : BoardPart
             Fill(what!);
             _panel.Show(_rows);
             _panel.Size = _panel.GetCombinedMinimumSize();
-            if (_panel.Size.Y <= room.Y || Tight == 2) break;
+            if (_panel.Size.Y <= room.Y) break;
+            if (Tight < 2) continue;
+            if (Crowded) break;
+            // Bei großer Schrift reicht der Platz sonst nicht: Dann macht die kleine Vorschau solange Platz
+            Crowded = true;
+            _room = room = Room();
+            Tight = -1;
         }
         _panel.Position = new Vector2(Size.X - _panel.Size.X - Right, room.X);
     }
+
+    /// <summary>Die Tafel braucht den Platz der kleinen Vorschau.</summary>
+    internal bool Crowded { get; private set; }
 
     /// <summary>Oberkante und Höhe des freien Streifens am rechten Rand. Ein großes Fenster darüber lässt keinen Platz.</summary>
     Vector2 Room()
     {
         float top = Top, end = Size.Y - Low, left = Size.X - Right - 440;
-        foreach (var r in Ui.Panels)
+        foreach (var r in Crowded ? Ui.Panels.Except(Ui.Part<BoardForecast>().Panels) : Ui.Panels)
         {
             if (r.End.X <= left || _panel.Visible && r == _panel.GetRect()) continue;
             if (r.Position.Y < 60) top = Math.Max(top, r.End.Y + 8);

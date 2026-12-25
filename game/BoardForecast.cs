@@ -34,7 +34,7 @@ public partial class BoardForecast : BoardPart
         if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0 && !Ui.Fresh)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
         (_of, _try) = (Board, exam);
         if (Ui.Fresh || _exam.State != Board.Exam) { Watch(); _exam = Look(); _stale = true; }
-        _small.Visible = any && !_open;
+        _small.Visible = any && !_open && !Ui.Part<BoardDetails>().Crowded;
         _big.Visible = any && _open;
         if (any) { if (_open) PlaceBig(); else PlaceSmall(); }
     }
@@ -50,13 +50,14 @@ public partial class BoardForecast : BoardPart
         if (_big.Visible) over.Add(_big.GetRect()); else if (_small.Visible) boxes.Add(_small.GetRect());
     }
 
+    bool Usable => _small.Visible || _big.Visible || Ui.Part<BoardDetails>().Crowded;
     void Toggle()
     {
-        if (!_small.Visible && !_big.Visible) return;
+        if (!Usable) return;
         if (!_open) { Ui.PutAway(); Ui.Select(null); for (int i = 0; i < 4 && Ui.Back(); i++) { } } // was sonst offen ist, geht zu
         _open = !_open; _stale = true;
     }
-    public override bool Key(Key key) { if (Settings.ActOf(key) != Act.Forecast || !_small.Visible && !_big.Visible) return false; Toggle(); return true; }
+    public override bool Key(Key key) { if (Settings.ActOf(key) != Act.Forecast || !Usable) return false; Toggle(); return true; }
     public override bool Back() { if (!_open) return false; _open = false; _stale = true; return true; }
 
     // ---- Prüfung in Worten ----
