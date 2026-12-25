@@ -155,7 +155,7 @@ public partial class DevTools
         var calm = new Vector2(1490, 560); // hier liegt draußen kein Schild
         Move(calm); await Wait(1);
         for (int i = 0; i < notches; i++) { await Wheel(-1, calm); await Frames(frames); }
-        await Wait(3);
+        await Wait(1.2);
     }
 
     /// <summary>Ein Bild der Landkarte (0), des Kontinents (1) oder der Weltkugel (2), ohne Tafeln unter der Maus.</summary>
