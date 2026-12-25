@@ -12,9 +12,10 @@ namespace Fabrik;
 /// Kleine Szene, um die Bedienung der Ebenen ohne Fabrik auszuprobieren und zu prüfen. Aufruf:
 /// godot res://game/board_probe.tscn -- --stand=datei.json [--folge=ordner,schritt;schritt;…]
 /// Ohne Folge spielt man selbst. Schritte einer Folge, Werte mit Leerzeichen getrennt:
-/// ebene 0..2 (hinspringen) | nah 2 x y (zweifach, Mitte auf Feld x y) | maus x y | feld x y (Maus auf Feld) | ort 3 (Maus auf Ort) | klick | rechts | druck | los | rad 1 (oder -1)
+/// ebene 0..2 (hinspringen) | nah 2 x y (zweifach, Mitte auf Feld x y) | maus x y | feld x y (Maus auf Feld) | ort 3 (Maus auf Ort) | werk Coal 0 (Maus auf Werk) | zeig Coal (Tafel dazu, auch wenn es verdeckt liegt), zeig Line 3 | klick | rechts | druck | los | rad 1 (oder -1)
 /// taste X (Name aus Godots Key) | bild name | warte 0.5 (Sekunden, Spiel läuft) | rechne 60 (Sekunden, nur rechnen) | uhr 0.8 (Tageszeit, nur Anzeige)
 /// geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
+/// ui 125 (Größe der Oberfläche) | laufe 3 (Sekunden in groben Schritten) | mess 200 (Rechenzeit der Bedienung je Bild, ohne Grafik) | passt (prüft, ob etwas aus dem Fenster ragt oder Text abgeschnitten ist)
 /// pruefung Running 300 12 (stellt die Prüfung der offenen Ebene ein: Zustand, Beginn in Sekunden ab jetzt, so lange war es schon dunkel)
 /// Jeder Fehler beendet mit 1.
 /// </summary>
@@ -93,6 +94,8 @@ public partial class BoardProbe : Node
                 case "maus": Move(new Vector2((float)N(1), (float)N(2))); break;
                 case "feld": Move(_view.PointOf(_ui.Board.Map.Cell((int)N(1), (int)N(2)))); break;
                 case "ort": Move(_view.PointOf(_ui.Board.Places[(int)N(1)].Cell)); break;
+                case "werk": Move(_view.PointOf(_ui.Board.Stations.Where(o => o.Kind == Enum.Parse<StationKind>(p[1])).ElementAt(p.Length > 2 ? (int)N(2) : 0).Cell)); break;
+                case "zeig": _ui.Select(p[1] == "Line" ? _ui.Board.Lines[(int)N(2)] : _ui.Board.Stations.FirstOrDefault(o => o.Kind == Enum.Parse<StationKind>(p[1]))); await Frames(2); break;
                 case "klick": Button(MouseButton.Left, true); await Frames(2); Button(MouseButton.Left, false); break;
                 case "rechts": Button(MouseButton.Right, true); await Frames(2); Button(MouseButton.Right, false); break;
                 case "druck": Button(MouseButton.Left, true); break;
@@ -106,6 +109,18 @@ public partial class BoardProbe : Node
                 case "geld": _world.Money = (long)N(1); break;
                 case "tu": { long got = _world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? (int)N(2) : 0, p.Length > 3 ? (int)N(3) : 0, c: p.Length > 4 ? (int)N(4) : 0); GD.Print($"{step}: {got}"); break; }
                 case "pruefung": { var b = _ui.Board; (b.Exam, b.ExamStart, b.ExamDark) = (Enum.Parse<ExamState>(p[1]), b.Now + (p.Length > 2 ? (long)N(2) * World.TicksPerSecond : 0), p.Length > 3 ? (int)N(3) : 0); break; }
+                case "laufe": for (double t = 0; t < N(1); t += 0.1) { for (int i = 0; i < World.TicksPerSecond / 10; i++) _world.Step(); await Frame(0.1); } break;
+                case "ui": Settings.SetUiScale((int)N(1)); await Frames(5); break;
+                case "mess": Measure((int)N(1), step); break;
+                case "netz":
+                {
+                    var b = _ui.Board; var day = new ForecastDay(b, false);
+                    foreach (var pl in b.Places) GD.Print($"  {pl.Name}: Level {pl.Level}, will {pl.DemandMw}, bekommt {pl.SuppliedMw}, {pl.Limit}, eigen {pl.Own}");
+                    foreach (var g in b.Stations.GroupBy(o => o.Kind)) GD.Print($"  {g.Count()} {g.Key}: liefert {g.Sum(o => o.Load)}, könnte {g.Sum(o => o.Can)}, höchstens {g.Sum(b.PeakMw)}, im Schnitt {g.Sum(b.MeanMw)}, nimmt {g.Sum(o => o.Taken)}, Vorrat {g.Sum(o => o.Stock)}, ohne Leitung {g.Count(o => b.Lines.All(l => l.A != o.Cell && l.B != o.Cell))}");
+                    GD.Print($"  Leitungen {b.Lines.Count}, voll {b.Lines.Count(l => l.Kind == LineKind.Power && Math.Abs(l.Flow) >= l.Limit * 0.97)}, Vorschau jetzt {day.At[0]}, {day.Sentence}");
+                    break;
+                }
+                case "passt": foreach (var bad in Misfits(_ui)) GD.Print($"PASST NICHT: {bad}"); break;
                 case "groesse": GetWindow().Size = new Vector2I((int)N(1), (int)N(2)); await Frames(5); break;
                 case "klickknopf":
                 {
@@ -119,6 +134,45 @@ public partial class BoardProbe : Node
                 default: throw new Exception($"Schritt „{step}“ kenne ich nicht");
             }
             await Frames(3);
+        }
+    }
+
+    /// <summary>Wie lange _Process der Bedienung dauert, im Mittel und schlimmstenfalls, und welcher Teil davon am meisten braucht.</summary>
+    void Measure(int frames, string step)
+    {
+        var all = new List<double>(); var parts = new Dictionary<string, double>();
+        BoardUi.Spent = (name, ms) => parts[name] = parts.GetValueOrDefault(name) + ms;
+        for (int i = 0; i < frames; i++)
+        {
+            if (i % 3 == 0) _world.Step(); // 60 Bilder und 20 Schritte in der Sekunde
+            long from = System.Diagnostics.Stopwatch.GetTimestamp();
+            _ui._Process(1 / 60.0);
+            all.Add(System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+        }
+        BoardUi.Spent = null;
+        double Least(Action what) => Enumerable.Range(0, 12).Min(_ => { long from = System.Diagnostics.Stopwatch.GetTimestamp(); what(); return System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds; }); // andere Programme stören, das Kürzeste ist am ehrlichsten
+        ForecastDay day = null!; var small = new ForecastGraph(false); var big = new ForecastGraph(true);
+        GD.Print($"Vorschau rechnen {Least(() => day = new ForecastDay(_ui.Board, false)):0.00} ms, klein malen {Least(() => small.Show(day, 560, 84)):0.00}, groß malen {Least(() => big.Show(day, 1060, 300)):0.00}, Tafel und Rest mit neuer Sekunde {Least(() => { _world.Step(); for (int i = 0; i < 19; i++) _world.Step(); }):0.00} (20 Schritte der Welt)");
+        small.Free(); big.Free();
+        var sorted = all.Order().ToList();
+        GD.Print($"{step}: im Schnitt {all.Average():0.00} ms, Mitte {sorted[frames / 2]:0.00}, 95 % unter {sorted[frames * 95 / 100]:0.00}, höchstens {sorted[^1]:0.00}; je Bild: " + string.Join(", ", parts.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value / frames:0.00}")));
+    }
+
+    /// <summary>Sichtbares, das nicht ganz ins Fenster passt, Text, der breiter ist als sein Platz, und Kästen, die aufeinander liegen.</summary>
+    internal static IEnumerable<string> Misfits(BoardUi ui)
+    {
+        var all = new Rect2(Vector2.Zero, ui.Size).Grow(1);
+        foreach (var part in ui.GetChildren().OfType<BoardPart>())
+            foreach (var r in part.Panels) if (!all.Encloses(r)) yield return $"{part.GetType().Name} ragt hinaus: {r} in {ui.Size}";
+        var boxes = ui.Panels.ToList();
+        for (int i = 0; i < boxes.Count; i++) for (int j = 0; j < i; j++) if (boxes[i].Grow(-3).Intersects(boxes[j].Grow(-3))) yield return $"Kästen aufeinander: {boxes[i]} und {boxes[j]}";
+        foreach (var l in ui.FindChildren("*", nameof(Label), true, false).OfType<Label>())
+        {
+            if (!l.IsVisibleInTree() || l.Text == "" || l.AutowrapMode != TextServer.AutowrapMode.Off) continue;
+            float wide = l.Text.Split('\n').Max(t => l.GetThemeFont("font").GetStringSize(t, HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X);
+            if (l.ClipText && wide > l.Size.X + 1) yield return $"Text gekürzt: {l.Text}";
+            for (var p = l.GetParent(); p is Control c && p != ui; p = p.GetParent())
+                if (c is Godot.Button or PanelContainer) { var at = (l.GlobalPosition - c.GlobalPosition) / BoardUi.Unit; float x = l.HorizontalAlignment switch { HorizontalAlignment.Right => at.X + l.Size.X - wide, HorizontalAlignment.Center => at.X + (l.Size.X - wide) / 2, _ => at.X }; if (x < 1 || x + wide > c.Size.X - 1) yield return $"Text ragt aus seinem Kasten: {l.Text} ({x:0} bis {x + wide:0} von {c.Size.X:0})"; break; }
         }
     }
 

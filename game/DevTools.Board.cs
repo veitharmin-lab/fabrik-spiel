@@ -89,9 +89,17 @@ public partial class DevTools
         await Click(TryPrice("Abreißen").GetGlobalRect().GetCenter()); await Frames(4);
         Check("Knopf in der Tafel reißt es ab", land.StationAt(cell) == null && Desk.Selected == null);
 
+        await PlaytestSight(land, Shot);
+        await PlaytestLines(land, Shot);
+        await PlaytestForecast(land, Shot);
+
         // Große Fenster über der Karte
         await Press(Key.V); await Frames(3);
-        bool deals = Main.Hud.WindowOpen; await Press(Key.Escape); await Frames(3);
+        bool deals = Main.Hud.WindowOpen;
+        foreach (var k in new[] { Key.Key1, Key.X, Key.C, Key.B, Key.U, Key.R }) await Press(k);
+        await Frames(3);
+        Check("Tasten der Fabrik tun auf der Karte nichts, auch nicht mit offenem Fenster", Main.OnMap && Desk.Tool == BoardTool.None && Main.Tool == Tool.None);
+        await Press(Key.Escape); await Frames(3);
         Check("Das Vertragsfenster geht auch über der Karte auf und wieder zu", deals && !Main.Hud.WindowOpen && Main.OnMap);
         await Click(new Vector2(60, 50)); await Frames(3);
         Check("Klick auf das Geld öffnet die Übersicht", FindLabel("Übersicht") != null);
@@ -126,9 +134,171 @@ public partial class DevTools
             Main.FlyTo(layer); await Speed(); await Frames(10);
         }
 
+        if (layer < Layer.Planet && realm.CanOpen(layer + 1)) { await PlaytestOpening(land, Shot); }
+
         // Zurück zur Figur
         await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? back.GetGlobalRect().GetCenter() : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
         Check("Knopf „Fabrik“ führt zurück zur Figur", !Main.InRealm && !Main.IsFar && !Desk.Visible && Main.BarFits);
+    }
+
+    /// <summary>Warten, bis die Karte stillsteht.</summary>
+    async Task Calm() { for (int i = 0; i < 600 && (i < 3 || Maps.Camera.Moving); i++) await Frames(1); await Frames(3); }
+    bool IsFree(int cell, float room = 0) => !Desk.Panels.Any(r => r.Grow(room).HasPoint(Maps.PointOf(cell) / BoardUi.Unit)) && GetViewport().GetVisibleRect().HasPoint(Maps.PointOf(cell));
+
+    /// <summary>Was man anklickt, liegt danach frei, die Schilder bleiben stehen, und jedes Feld lässt sich unter den Leisten hervorziehen.</summary>
+    async Task PlaytestSight(Board land, Func<string, Task> shot)
+    {
+        var plates = Desk.Part<BoardPlates>(); var home = land.Places[0];
+        // Ein Ort weit links: Die Tafel geht auf, sonst rührt sich nichts
+        var left = land.Places.Where(p => IsFree(p.Cell) && plates.Standing.ContainsKey(p)).OrderBy(p => Maps.PointOf(p.Cell).X).First();
+        var before = plates.Standing; var stood = Maps.PointOf(home.Cell);
+        await Click(Maps.PointOf(left.Cell)); await Calm();
+        Check("Ein Klick auf einen Ort zeigt seine Tafel", Desk.Selected == left && Desk.Part<BoardDetails>().Panels.Any());
+        Check("Liegt er schon frei, bleibt die Karte stehen", Maps.PointOf(home.Cell).DistanceTo(stood) < 2);
+        var now = plates.Standing;
+        Check("Die Schilder bleiben auf ihrer Seite", before.All(p => !now.TryGetValue(p.Key, out var at) || at.Dot(p.Value) > 0));
+        await Press(Key.Escape); await Calm();
+        // Etwas ganz rechts, dort liegt gleich die Tafel
+        var right = land.Places.Where(p => IsFree(p.Cell)).OrderByDescending(p => Maps.PointOf(p.Cell).X).First();
+        await shot("frei-vorher");
+        await Click(Maps.PointOf(right.Cell)); await Calm();
+        await shot("frei-nachher");
+        Check($"Der Ort ganz rechts ({right.Name}) rückt unter der Tafel hervor", Desk.Selected == right && IsFree(right.Cell, 8));
+        var here = Maps.PointOf(right.Cell);
+        await Press(Key.Escape); await Calm();
+        Check("Geht die Tafel zu, bleibt die Karte liegen", Desk.Selected == null && Maps.PointOf(right.Cell).DistanceTo(here) < 2);
+        await Click(Maps.PointOf(right.Cell)); await Frames(1);
+        Move(Maps.PointOf(home.Cell));
+
+        // Ziehen, rechte Taste, zurück und loslassen
+        await Press(Key.Escape); await Calm();
+        var at = Maps.PointOf(right.Cell);
+        Move(at); Mouse(at, MouseButton.Left, true); await Frames(2); Move(at + new Vector2(40, 10)); await Frames(2); Mouse(at + new Vector2(40, 10), MouseButton.Right, true); await Frames(2); Mouse(at + new Vector2(40, 10), MouseButton.Right, false);
+        Move(at); await Frames(2); Mouse(at, MouseButton.Left, false); await Frames(3);
+        Check("Ziehen, rechte Taste dazu und loslassen wählt nichts aus", Desk.Selected == null);
+
+        // Mit einem Werk in der Hand jede Ecke erreichen
+        if (land.Spec.Layer != Layer.Planet)
+        {
+            await Press(Key.Key2); await Frames(3); await Press(Key.Key1); await Frames(3);
+            var map = land.Map; bool all = true;
+            foreach (var (x, y) in new[] { (0, 0), (map.Width - 1, 0), (0, map.Height - 1), (map.Width - 1, map.Height - 1), (map.Width / 2, map.Height - 1), (map.Width / 3, 0) })
+            {
+                for (int i = 0; i < 30; i++) Maps.Camera.DragBy(new Vector2((map.Width / 2 - x) * 5, (map.Height / 2 - y) * 5)); // bis zum Anschlag
+                await Frames(4);
+                bool free = IsFree(map.Cell(x, y));
+                // In die andere Richtung darf es dabei zu weit sein, dann zieht man eben zurück
+                for (int i = 0; i < 40 && !free; i++) { var p = Maps.PointOf(map.Cell(x, y)); var to = Desk.Free.GetCenter() * BoardUi.Unit; Maps.Camera.DragBy((to - p).LimitLength(60)); await Frames(1); free = IsFree(map.Cell(x, y)); }
+                if (!free) GD.Print($"       Feld {x}, {y} bleibt unter {Desk.Panels.FirstOrDefault(r => r.HasPoint(Maps.PointOf(map.Cell(x, y)) / BoardUi.Unit))}, liegt bei {Maps.PointOf(map.Cell(x, y))}");
+                all &= free;
+                if (x > 0 && y == map.Height - 1) await shot($"ecke-{x}");
+            }
+            Check("Beim Bauen lässt sich jedes Feld unter den Leisten hervorschieben", all);
+            await Press(Key.Q); await Press(Key.Escape);
+        }
+        Main.FlyTo(land.Spec.Layer); await Calm();
+    }
+
+    /// <summary>Leitung ziehen, anklicken, verstärken, abreißen.</summary>
+    async Task PlaytestLines(Board land, Func<string, Task> shot)
+    {
+        var bar = Desk.Part<BoardBar>();
+        await Click(((Button)bar.FindChild("Netz", true, false)).GetGlobalRect().GetCenter()); await Frames(3);
+        await Press(Key.Key1); await Frames(3);
+        Check("Gruppe Netz, Platz 1 ist die Leitung", Desk.Tool == BoardTool.Line && Desk.LineKind == LineKind.Power);
+        bool Open(int c) => IsFree(c, 20) && Maps.InView(c) && land.Ends(LineKind.Power, c);
+        var nodes = land.Places.Select(p => p.Cell).Concat(land.Stations.Select(s => s.Cell)).Where(Open).ToList();
+        var pair = nodes.SelectMany(a => nodes.Where(b => a < b && land.CanJoin(LineKind.Power, a, b) && land.Map.Distance(a, b) > 250).Select(b => (a, b))).OrderBy(p => land.Map.Distance(p.a, p.b)).Cast<(int a, int b)?>().FirstOrDefault();
+        if (pair is not { } line) { GD.Print("--     hier passt keine Leitung mehr hin"); await Press(Key.Q); await Press(Key.Escape); return; }
+        var (from, to) = (Maps.PointOf(line.a), Maps.PointOf(line.b));
+        int had = land.Lines.Count; long money = Sim.Money, price = Sim.Realm.PriceAfterParts(LineKind.Power, land.LineCost(LineKind.Power, line.a, line.b)).Cash;
+        // Erst abbrechen: rechte Taste mitten im Ziehen
+        Move(from); Mouse(from, MouseButton.Left, true); await Frames(2); Move(from.Lerp(to, 0.5f)); await Frames(3);
+        await shot("leitung-ziehen");
+        Mouse(from.Lerp(to, 0.5f), MouseButton.Right, true); await Frames(1); Mouse(from.Lerp(to, 0.5f), MouseButton.Right, false); Move(to); await Frames(1); Mouse(to, MouseButton.Left, false); await Frames(3);
+        Check("Rechte Taste bricht die angefangene Leitung ab, das Werkzeug bleibt in der Hand", land.Lines.Count == had && Desk.Tool == BoardTool.Line && Desk.Selected == null);
+        await DragTo(from, to);
+        var made = land.Lines.FirstOrDefault(l => l.Kind == LineKind.Power && (l.A == line.a && l.B == line.b || l.A == line.b && l.B == line.a));
+        Check("Von Knoten zu Knoten ziehen baut die Leitung", made != null && land.Lines.Count == had + 1);
+        Check("Bezahlt ist genau, was an der Maus stand", money - price == Sim.Money);
+        await Press(Key.Q); await Press(Key.Escape); await Frames(2);
+        Check("Danach ist die Hand leer", Desk.Tool == BoardTool.None && !Maps.Camera.Moving);
+        if (made == null) return;
+        // Irgendwo auf der Leitung, wo nichts anderes liegt
+        var on = Enumerable.Range(3, 15).Select(i => Maps.PointOf(line.a).Lerp(Maps.PointOf(line.b), i / 20f)).Where(p => !Desk.Covers(p) && Desk.Part<BoardPlates>().At(p / BoardUi.Unit) == null && land.StationAt(Maps.CellAt(p)) == null && land.PlaceAt(Maps.CellAt(p)) == null).Where(p => Maps.LineAt(p) == made).ToList();
+        if (on.Count == 0) { GD.Print("--     die neue Leitung liegt ganz hinter anderem"); Sim.Do(CommandType.BoardCut, line.a, line.b, c: (int)land.Spec.Layer); return; }
+        await Click(on[on.Count / 2]); await Calm();
+        Check("Klick auf die Leitung zeigt ihre Werte", Desk.Selected == made && FindLabel("trägt gerade") != null);
+        await shot("leitung");
+        if (land.LineCap > 1)
+        {
+            await Click(TryPrice("Ausbauen").GetGlobalRect().GetCenter()); await Frames(4);
+            Check("Ausbauen macht sie stärker", land.Lines.Any(l => l.Level == 2 && (l.A == line.a && l.B == line.b || l.A == line.b && l.B == line.a)));
+        }
+        await Click(TryPrice("Abreißen").GetGlobalRect().GetCenter()); await Frames(4);
+        Check("Abreißen nimmt sie wieder weg", land.Lines.Count == had && Desk.Selected == null);
+        Main.FlyTo(land.Spec.Layer); await Calm();
+    }
+
+    /// <summary>Große Vorschau, Prüfung starten, Verlauf und Ausgang.</summary>
+    async Task PlaytestForecast(Board land, Func<string, Task> shot)
+    {
+        var part = Desk.Part<BoardForecast>();
+        if (!part.Panels.Any()) { GD.Print("--     noch kein Ort am Netz, also keine Vorschau"); return; }
+        float small = part.Panels.First().Size.X;
+        await Press(Settings.KeyOf(Act.Forecast)); await Frames(4);
+        Check("Taste N öffnet die große Vorschau", part.Panels.Single().Size.X > small && FindLabel("Bedarf") != null);
+        Check("Die große Vorschau verdeckt weder Geld noch Leisten", !BoardProbe.Misfits(Desk).Any());
+        await shot("vorschau");
+        await Press(Key.Escape); await Frames(3);
+        Check("Esc macht sie wieder klein", part.Panels.Single().Size.X == small && Main.OnMap);
+        await Click(part.Panels.Single().Position * BoardUi.Unit + new Vector2(120, 60) * BoardUi.Unit); await Frames(3);
+        await Press(Key.Key1); await Frames(4);
+        Check("Eine Gruppe der Bauleiste schließt sie auch", part.Panels.Single().Size.X == small);
+        await Press(Key.Escape); await Frames(3);
+
+        var kept = (land.Exam, land.ExamStart, land.ExamDark);
+        foreach (var p in land.Places) if (!p.Own && p.Size < Fabrik.Sim.Place.Full) { GD.Print("--     noch nicht alle Orte fertig, keine Prüfung"); return; }
+        land.Exam = ExamState.Ready; Sim.Step(); await Frames(5);
+        if (!land.MarketReady)
+        {
+            Check("Ohne genug Kunden ist der Knopf der Prüfung aus, und es steht da, wie viele fehlen", FindExact("Prüfung starten").Disabled && FindLabelWith("Nötig sind") != null);
+            (land.Exam, land.ExamStart, land.ExamDark) = kept; await Frames(3);
+            return;
+        }
+        await shot("pruefung-bereit");
+        await Click(FindExact("Prüfung starten").GetGlobalRect().GetCenter()); await Frames(4);
+        Check("Knopf startet die Prüfung", land.Exam == ExamState.Coming && FindLabelWith(land.Spec.Exam) != null && FindLabelWith("in 1 Minute") != null);
+        await shot("pruefung-kommt");
+        if (!Main.Paused) await Press(Key.Space);
+        while (land.Exam == ExamState.Coming) Sim.Step();
+        for (int i = 0; i < 10 * World.TicksPerSecond; i++) Sim.Step();
+        await Frames(5);
+        Check("Während der Prüfung steht da, wie lange es schon dunkel war", land.Exam == ExamState.Running && FindLabelWith($"dunkel {land.ExamDark} von") != null);
+        await shot("pruefung-laeuft");
+        land.Exam = ExamState.Failed; await Frames(5);
+        Check("Nach dem Scheitern kann man es noch einmal versuchen", !FindExact("Noch einmal").Disabled);
+        await shot("pruefung-gescheitert");
+        await Press(Key.Space);
+        (land.Exam, land.ExamStart, land.ExamDark) = kept; await Frames(5);
+    }
+
+    /// <summary>Die nächste Ebene geht auf: Überspringen, zweimal Esc, und die Bedienung ist gleich da.</summary>
+    async Task PlaytestOpening(Board land, Func<string, Task> shot)
+    {
+        var up = land.Spec.Layer + 1; var opening = Desk.Part<BoardOpening>();
+        await Click(FindExact(up == Layer.Continent ? "Zum Kontinent" : "Zum Planeten").GetGlobalRect().GetCenter()); await Frames(4);
+        Check("Der Knopf nach der Prüfung öffnet die nächste Ebene", Sim.Realm[up] != null && opening.Busy);
+        for (int i = 0; i < 400 && Maps.Camera.Moving; i++) await Frames(1);
+        await shot("aufgehen");
+        await Press(Key.Escape); await Frames(1);
+        Check("Esc überspringt die Schrift", !opening.Busy);
+        await Press(Key.Escape); await Press(Key.Escape); await Frames(2);
+        ulong since = Time.GetTicksMsec();
+        while (Desk.Layer != up && Time.GetTicksMsec() - since < 30_000) await Frames(1);
+        Check($"Noch einmal Esc führt nicht in die Fabrik zurück, und die Bedienung ist nach {(Time.GetTicksMsec() - since) / 1000.0:0.0} s da", Desk.Layer == up && Main.OnMap);
+        await Until(() => !opening.Settling && !Maps.Lifting, 10); await Frames(10);
+        await shot("aufgegangen");
     }
 
     /// <summary>Knopf mit Preis in der Tafel, gefunden an seinem Text.</summary>

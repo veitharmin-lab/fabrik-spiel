@@ -85,9 +85,18 @@ public partial class BoardUi : Control
         if (Selected is Station s && Board.StationAt(s.Cell) != s) Select(Board.StationAt(s.Cell)); // umgebaut oder abgerissen
         if (Selected is Line line && !Board.Lines.Contains(line)) Select(null);
         Hover = Covers(Mouse) ? -1 : Map.CellAt(Mouse);
-        foreach (var p in _parts) if (p.Visible || p.RefreshesHidden) p.Refresh(delta);
+        foreach (var p in _parts)
+        {
+            if (!p.Visible && !p.RefreshesHidden) continue;
+            long from = Spent == null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+            p.Refresh(delta);
+            Spent?.Invoke(p.GetType().Name, System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+        }
         KeepInSight();
     }
+
+    /// <summary>Wie lange ein Teil gebraucht hat, nur zum Messen.</summary>
+    internal static Action<string, double>? Spent;
 
     // ---- Was die Leisten verdecken ----
 

@@ -26,6 +26,8 @@ public sealed class ForecastDay
     public readonly int Worst = -1;
     /// <summary>Teil des Tages, in dem Prüfung ist, von 0 bis 1.</summary>
     public readonly (float From, float To)? Exam;
+    /// <summary>So viel fehlt gerade, obwohl es genug Strom gäbe: Er kommt durch die vollen Leitungen nicht hindurch. Die kennt die Vorschau sonst nicht.</summary>
+    public readonly int Stuck;
     readonly int _now; // Uhrzeit der Heimat in Tausendsteln, Sonnenaufgang bei 0
     readonly bool _globe;
 
@@ -60,6 +62,8 @@ public sealed class ForecastDay
             if (Gaps.Count > 0 && Gaps[^1].To == i) Gaps[^1] = (Gaps[^1].From, i + 1); else Gaps.Add((i, i + 1));
             if (Worst < 0 || missing > At[Worst].Missing) Worst = i;
         }
+        int gone = b.Places.Where(p => p.Connected && !p.Own).Sum(p => Math.Max(0, p.DemandMw - p.SuppliedMw)) - At[0].Missing;
+        if (!exam && gone * 20L > At[0].Demand && b.Lines.Any(l => l.Kind == LineKind.Power && Math.Abs(l.Flow) >= l.Limit * 0.97)) Stuck = gone;
     }
 
     /// <summary>Uhrzeit der Heimat in Tausendsteln an dieser Stelle des Tages, 0 = jetzt, 1 = in einem Tag.</summary>
@@ -81,6 +85,7 @@ public sealed class ForecastDay
     {
         get
         {
+            if (Stuck > 0) return $"Volle Leitungen halten gerade {BoardText.Mw(Stuck)} auf";
             if (Worst < 0) return "Der Strom reicht den ganzen Tag";
             string much = $"fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
             if (Gaps.Sum(g => g.To - g.From) > Steps * 6 / 10) return $"Fast den ganzen Tag {much}";

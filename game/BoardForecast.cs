@@ -30,8 +30,8 @@ public partial class BoardForecast : BoardPart
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
         bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
         foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && Board.Exam is ExamState.Ready or ExamState.Failed;
-        _wait -= delta; _due |= Ui.Fresh;
-        if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
+        _wait -= delta; if (Ui.Fresh) _due = true;
+        if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0 && !Ui.Fresh)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
         (_of, _try) = (Board, exam);
         if (Ui.Fresh || _exam.State != Board.Exam) { Watch(); _exam = Look(); _stale = true; }
         _small.Visible = any && !_open;
@@ -325,7 +325,7 @@ public partial class BoardForecast : BoardPart
         _bigDark.Set(e.Dark);
         if (e.Dark >= 0) { right -= Darkness.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
         _head.Text = _try ? "So sähe es aus" : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : "Nächster Tag";
-        bool outage = b.Broken != null, short_ = _day.Worst >= 0;
+        bool outage = b.Broken != null, short_ = _day.Worst >= 0 || _day.Stuck > 0;
         _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : _day.Sentence;
         _says.AddThemeColorOverride("font_color", short_ && !outage ? Chart.Warning : UiTheme.Text);
         _says.Position = new Vector2(_head.Position.X + WideOf(_head.Text, 24, true) + 24, 11);
