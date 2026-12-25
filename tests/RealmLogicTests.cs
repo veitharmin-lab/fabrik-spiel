@@ -498,10 +498,10 @@ static class RealmLogicTests
         b = Fed(PlaceTypes.Computing, 30_000, 2_900, 1);
         Case("Leitung zu voll", b, PlaceLimit.FullLine, () => b.Upgrade(b.Lines[0]));
         // Fehlt das Gas, ist nicht die Leitung schuld
-        b = Flat(Layer.Country, [PlaceTypes.Computing], startMw: 2_500, more: m => m.AddField(new Field(Deposit.Gas, [m.Cell(20, 8), m.Cell(21, 8)], 900_000_000)));
+        b = Flat(Layer.Country, [PlaceTypes.Computing], startMw: 1_900, more: m => m.AddField(new Field(Deposit.Gas, [m.Cell(20, 8), m.Cell(21, 8)], 900_000_000)));
         for (int i = 0; i < 3; i++) { var s = Put(b, StationKind.Gas, 14 + 2 * i, 10); Link(b, s.Cell, b.Places[1].Cell); b.AddLine(new Line(LineKind.Pipe, s.Cell, b.Map.Cell(20, 8), 500)); }
         Put(b, StationKind.GasWell, 20, 8);
-        Case("Zu wenig Gas", b, PlaceLimit.NoPower, () => { Put(b, StationKind.GasWell, 21, 8); b.Join(LineKind.Pipe, b.Map.Cell(20, 8), b.Map.Cell(21, 8)); b.Join(LineKind.Pipe, b.Map.Cell(21, 8), b.Map.Cell(14, 10)); Link(b, Put(b, StationKind.Gas, 14, 9).Cell, b.Places[1].Cell); b.Join(LineKind.Pipe, b.Map.Cell(14, 9), b.Map.Cell(21, 8)); });
+        Case("Zu wenig Gas", b, PlaceLimit.NoPower, () => { Put(b, StationKind.GasWell, 21, 8); b.Join(LineKind.Pipe, b.Map.Cell(21, 8), b.Map.Cell(18, 10)); });
         // Zwei Netze, die nur ein Rohr oder derselbe Satellit verbindet, helfen einander nicht
         b = Flat(Layer.Planet, [PlaceTypes.Computing, PlaceTypes.Computing], startMw: 400_000, goalMw: 900_000);
         b.Satellites = 1; int near = b.Map.Cell(12, 10), far = b.Map.Cell(23, 10);
