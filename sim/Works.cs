@@ -128,7 +128,7 @@ public sealed class Works(EntityKind kind, int x, int y, Dir dir) : Entity(kind,
                 {
                     Done = 0;
                     if (r.Builds is { } big) { Yard[Making]++; w.CountBuilt(big); Meter.Mark(w.Tick); }
-                    else { Output += r.Count; w.Made[(int)r.Out] += r.Count; for (int i = 0; i < r.Count; i++) Meter.Mark(w.Tick); }
+                    else { Output += r.Count; w.Made[(int)r.Out] += r.Count; Meter.Mark(w.Tick); }
                 }
             }
         }
@@ -184,5 +184,6 @@ public sealed partial class World
 
     /// <summary>Fertige Stücke pro Sekunde bei vollem Strom und vollem Nachschub.</summary>
     public static double MaxRateOf(Recipe r) => r.Count / r.Seconds;
-    public double RateOf(Works m) => Math.Min(MaxRateOf(m.Recipe), m.Meter.PerSecond(Tick) ?? 0);
+    /// <summary>So viele kommen gerade heraus. Bis die ersten fertig sind, zählt der Strom.</summary>
+    public double RateOf(Works m) => Math.Min(MaxRateOf(m.Recipe), m.Meter.PerSecond(Tick) * m.Recipe.Count ?? (m.Working ? MaxRateOf(m.Recipe) * m.Power / 100 : 0));
 }

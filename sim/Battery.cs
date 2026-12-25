@@ -26,7 +26,8 @@ public sealed class Battery(int x, int y) : Source(EntityKind.Battery, x, y, Dir
     /// <summary>Hat noch Platz. Voll bleibt sie voll, bis etwas fehlt.</summary>
     internal bool Room = true;
     /// <summary>Nur mit gutem Vorrat hilft sie einem Vertrag über die Flaute.</summary>
-    internal override int CalmKw => Stored >= BatteryRules.Capacity / 2 ? AvailableKw : 0;
+    internal override int CalmKw => _half ? AvailableKw : 0;
+    bool _half;
 
     /// <summary>Was sie gibt, muss erst wieder hinein.</summary>
     internal override int ReserveKw => -LoadKw;
@@ -39,8 +40,8 @@ public sealed class Battery(int x, int y) : Source(EntityKind.Battery, x, y, Dir
     internal bool Refresh()
     {
         bool ready = Stored >= (Ready ? BatteryRules.Empty : BatteryRules.Again), room = Stored < (Room ? BatteryRules.Capacity : BatteryRules.NotFull);
-        bool changed = ready != Ready || room != Room;
-        (Ready, Room) = (ready, room);
+        bool half = Stored >= BatteryRules.Capacity / 2, changed = ready != Ready || room != Room || half != _half;
+        (Ready, Room, _half) = (ready, room, half);
         AvailableKw = Ready ? BatteryRules.Kw : 0;
         return changed;
     }

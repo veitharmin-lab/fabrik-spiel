@@ -57,6 +57,23 @@ public sealed class PlanArt
         }
     }
 
+    /// <summary>So viel Platz braucht das ganze Bild. Dächer ragen etwas über die oberste Reihe, Windräder weit.</summary>
+    public Rect2 Bounds()
+    {
+        const float roof = 40;
+        Rect2? all = null;
+        void Add(Rect2 r) => all = all?.Merge(r) ?? r;
+        foreach (var p in _parts)
+        {
+            var o = new Vector2(p.X * W, p.Y * H);
+            Add(new Rect2(o - new Vector2(0, roof), new Vector2(p.Size * W, p.Size * H + roof)));
+            if (!Atlas.Hubs.TryGetValue(p.Kind, out var hub)) continue;
+            Add(new Rect2(o + hub.Body.Offset, hub.Body.Source.Size * Atlas.Scale));
+            if (hub.Rotor.Length > 0) Add(new Rect2(o + hub.Rotor[0].Offset, hub.Rotor[0].Source.Size * Atlas.Scale));
+        }
+        return all ?? default;
+    }
+
     BlueprintPart? Top(int x, int y) => _top.TryGetValue((x, y), out var p) ? p
         : _world?.At(_left + x, _topRow + y) is { Kind: not EntityKind.City } e ? new BlueprintPart(e.Kind, e.X - _left, e.Y - _topRow, e.Dir) : null;
 
@@ -102,12 +119,11 @@ public sealed class PlanArt
 /// <summary>Ein Bauplan als kleines Bild.</summary>
 public partial class BlueprintPicture : Control
 {
-    readonly Blueprint _plan;
     readonly PlanArt _art;
 
     public BlueprintPicture(Blueprint plan)
     {
-        (_plan, _art) = (plan, new PlanArt(plan.Parts));
+        _art = new PlanArt(plan.Parts);
         Material = Atlas.PixelMaterial();
         TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
         MouseFilter = MouseFilterEnum.Ignore;
@@ -115,10 +131,9 @@ public partial class BlueprintPicture : Control
 
     public override void _Draw()
     {
-        const float roof = 40; // so hoch ragt die oberste Reihe
-        var all = new Vector2(_plan.Width * WorldView.TileW, _plan.Height * WorldView.TileH + roof);
-        float scale = Math.Min(0.7f, Math.Min(Size.X / all.X, Size.Y / all.Y));
-        DrawSetTransform((Size - all * scale) / 2 + new Vector2(0, roof * scale), 0, new Vector2(scale, scale));
+        var all = _art.Bounds();
+        float scale = Math.Min(0.7f, Math.Min(Size.X / all.Size.X, Size.Y / all.Size.Y));
+        DrawSetTransform((Size - all.Size * scale) / 2 - all.Position * scale, 0, new Vector2(scale, scale));
         _art.Draw(this, null, 0, 0, _ => Colors.White);
     }
 }

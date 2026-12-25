@@ -27,6 +27,8 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     /// <summary>So viel darf im jetzigen Rechenschritt verteilt werden.</summary>
     internal int OfferKw;
     internal bool ReachesCity;
+    /// <summary>Führt es zu einer Stadt oder wenigstens zu einem Mast?</summary>
+    public bool HasUse { get; internal set; }
     /// <summary>Leitung, zu der es gehört. Nur bei Quellen, durch die Strom hindurchdarf.</summary>
     internal CableLine? Line;
 
@@ -74,8 +76,6 @@ public static class WindRules
     public const int MeanPercent = 35;
     /// <summary>So viel Prozent zählen für das Wachsen der Städte: zwei Drittel vom Schnitt, der Rest füllt die Batterien.</summary>
     public const int CountPercent = 23;
-    /// <summary>Damit rechnet ein Vertrag.</summary>
-    public const int CalmPercent = 4;
 
     public const int TurbineKw = 5_000, BigTurbineKw = 10_000;
     /// <summary>Ab diesem Abstand (Mitte zu Mitte, in Feldern) nehmen sich Windräder keinen Wind mehr weg.</summary>
@@ -125,7 +125,7 @@ public sealed class Turbine : Source
     public int YieldPercent { get; internal set; } = 100;
     /// <summary>Bei vollem Wind, mit Upgrades und Abstand.</summary>
     public int MaxKw { get; internal set; }
-    internal override int CalmKw => Math.Min(AvailableKw, MaxKw * WindRules.CalmPercent / 100);
+    internal override int CalmKw => 0; // in einer Flaute kann es auch ganz still werden
     internal override int ReserveKw => MaxKw * WindRules.CountPercent / 100 - LoadKw;
     internal static int FullSpacing(EntityKind k) => k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing;
 }
@@ -159,6 +159,20 @@ public sealed partial class World
             best = Math.Min(best, dx * dx + dy * dy);
         }
         return WindRules.YieldAt(Math.Sqrt(best), full);
+    }
+
+    /// <summary>Vorschau beim Hinstellen, auch Geplantes zählt: Ertrag hier in Prozent, und ob ein anderes dadurch weniger Wind bekäme.</summary>
+    public (int yield, bool steals) WindPreview(EntityKind k, int x, int y)
+    {
+        double best = double.MaxValue, half = SizeOf(k) / 2.0; bool steals = false;
+        void Look(EntityKind other, int ox, int oy)
+        {
+            double h = SizeOf(other) / 2.0, far = Math.Sqrt((ox + h - x - half) * (ox + h - x - half) + (oy + h - y - half) * (oy + h - y - half));
+            best = Math.Min(best, far); steals |= far < Turbine.FullSpacing(other);
+        }
+        foreach (var t in _turbines) Look(t.Kind, t.X, t.Y);
+        foreach (var o in _orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Turbine or EntityKind.Turbine2 }) Look(o.Kind, o.X, o.Y);
+        return (WindRules.YieldAt(best, Turbine.FullSpacing(k)), steals);
     }
 
     /// <summary>Nach jedem Umbau: Abstände und Leistung aller Windräder.</summary>

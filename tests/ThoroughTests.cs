@@ -188,8 +188,8 @@ static class ThoroughTests
         var failed = new Dictionary<string, string>();
         int tried = 0;
         foreach (var type in types)
-            foreach (int a in odd)
-                foreach (int b in odd)
+            foreach (int a in type is CommandType.Plan ? [.. odd, (int)Small.Value.Player.X + 2] : odd) // auch gleich neben der Figur
+                foreach (int b in type is CommandType.Plan ? [.. odd, (int)Small.Value.Player.Y + 2] : odd)
                     foreach (var kind in kinds)
                         foreach (var dir in new[] { Dir.East, Dir.North, (Dir)9 })
                         {

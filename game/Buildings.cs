@@ -54,11 +54,13 @@ public partial class WorldView
             Dir.South => (new Vector2(32, 35), new Vector2(32, 90)),
             _ => (new Vector2(32, 24), new Vector2(32, -14)),
         };
-        waiting = Math.Min(waiting, 4); // mehr passt nicht darauf
-        float end = 1 - 0.24f * waiting;
+        int most = type is ItemType.Generator or ItemType.Blade ? 3 : 4; // mehr passt nicht darauf
+        float gap = 0.96f / most;
+        waiting = Math.Min(waiting, most);
+        float end = 1 - gap * waiting;
         float t = (progress - 0.6f) / 0.4f;
         if (t > 0 && end > 0) DrawItem(type, o + from.Lerp(to, Mathf.Min(t, end)));
-        for (int i = waiting - 1; i >= 0; i--) DrawItem(type, o + from.Lerp(to, 1 - 0.24f * i));
+        for (int i = waiting - 1; i >= 0; i--) DrawItem(type, o + from.Lerp(to, 1 - gap * i));
     }
 
     // ---- Kohlemühle: hinten der Trog, in der Mitte die Trommel, vorn dieselbe Rutsche wie bei der Mine ----
@@ -95,33 +97,38 @@ public partial class WorldView
         }
         // Bewegung heißt: Es arbeitet. Steht es, bleibt alles, wo es war
         float ticks = m == null ? 0 : (m.Done + step) * m.Recipe.StepTicks;
-        if (art.Run[d].Length > 0) Pic(art.Run[d][(int)(ticks / 4) % art.Run[d].Length], o);
+        if (art.Run[d].Length > 0) Pic(art.Run[d][(int)(ticks / (kind == EntityKind.RotorWorks ? 5 : 2)) % art.Run[d].Length], o); // Pressen langsam, Spulen schneller
+        bool behind = kind == EntityKind.BatteryWorks && dir == Dir.North; // dort liegt der Hof hinter dem Bauplatz
+        if (behind) Yard();
         if (art.Making[d].Length > 0) Pic(art.Making[d][part <= 0 ? 0 : Math.Min(art.Making[d].Length - 1, 1 + (int)(part * (art.Making[d].Length - 1)))], o);
-        if (m is { YardCount: > 0 })
+        if (!behind) Yard();
+        void Yard()
         {
+            if (m is not { YardCount: > 0 }) return;
             // Liegt Großes und Kleines da, zeigt der Hof, wovon mehr da ist
             var pics = kind == EntityKind.Hall && m.Yard[0] * 2 > m.YardCount && art.Yard2[d].Length > 0 ? art.Yard2[d] : art.Yard[d];
             if (pics.Length > 0) Pic(pics[Math.Min(m.YardCount, pics.Length) - 1], o);
         }
         if (art.Crane[d].Length > 0)
         {
-            float way = 0.5f - 0.5f * Mathf.Cos(ticks / (9 * World.TicksPerSecond) * Mathf.Tau); // einmal hin und her in neun Sekunden
+            float way = 0.5f - 0.5f * Mathf.Cos(ticks / (10 * World.TicksPerSecond) * Mathf.Tau); // einmal hin und her in zehn Sekunden, das geht in einem Stück genau auf
             Pic(art.Crane[d][0], o + (dir is Dir.East or Dir.West ? new Vector2(0, 78) : new Vector2(99, 0)) * way);
         }
         if (m == null) return;
         if (m.Working && art.Glow[d].Length > 0) Pic(art.Glow[d][(int)(_time / 0.15f) % art.Glow[d].Length], o, _daylight.Bright);
         if (m.Working && kind == EntityKind.Furnace) DrawSmoke(o + dir switch { Dir.East => new Vector2(129, -24), Dir.South => new(128, 29), Dir.West => new(63, -24), _ => new(128, -22) }, 0.5f);
         if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(kind, dir));
-        if (m.Spec.HasChute) DrawChute(o, dir, m.Recipe.Out, m.Output, part, m.Size);
+        if (m.Spec.HasChute) DrawChute(o, dir, m.Recipe.Out, m.Output, 1 - (1 - part) * (float)m.Recipe.Seconds / 2, m.Size); // erst fast fertig rutscht es heraus
     }
 
     // ---- Windrad: Turm, darauf der Rotor. Er dreht so schnell, wie der Wind weht, aber nur, wenn Strom wegkann ----
 
+    internal float RotorWay => _rotorWay;
     float _rotorWay, _wind = -1; // Grad, Windstärke mit weichen Übergängen
 
     void StepRotors(float delta)
     {
-        if (Main.Paused) return;
+        if (Main.Stopped) return;
         _wind = _wind < 0 ? Sim.WindPercent : Mathf.Lerp(_wind, Sim.WindPercent, 1 - Mathf.Exp(-delta * 0.6f));
         _rotorWay = (_rotorWay + delta * 1.1f * _wind) % 360;
     }
@@ -165,12 +172,12 @@ public partial class WorldView
     /// <summary>Beim Platzieren: so weit reicht der Windschatten der anderen. Nur die, die hier stören, sind deutlich.</summary>
     void DrawWindPlan(EntityKind kind, int x, int y)
     {
-        float full = kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing;
+        static float Needs(EntityKind k) => k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing;
         var at = new Vector2(x, y) + Vector2.One * World.SizeOf(kind) / 2f;
         void Shade(EntityKind other, int ox, int oy)
         {
             var c = new Vector2(ox, oy) + Vector2.One * World.SizeOf(other) / 2f;
-            float away = c.DistanceTo(at);
+            float away = c.DistanceTo(at), full = Mathf.Max(Needs(kind), Needs(other)); // auch ein kleines nimmt dem großen Wind weg
             if (away >= full * 2.5f) return;
             var ring = new Vector2[49];
             for (int i = 0; i < ring.Length; i++) ring[i] = OnRing(c * new Vector2(TileW, TileH), i, full);

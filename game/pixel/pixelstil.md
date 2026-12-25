@@ -94,7 +94,14 @@ Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemm
 ### Umgebung
 - `kohlefeld_{0-7}` mit `_schatten` auf jedes Kohlefeld, Auswahl per Hash.
 - `gras_{0-5}`, `stein_{0-2}`, `baum_{0-3}` sind nur Schmuck. Sie blockieren nichts und verschwinden, wo gebaut wird. Bäume sparsam und nicht auf Kohle.
-- `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
+- (Alte Fassung, heute `gelaende.gdshader` mit `erze`: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium.) `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
+
+### Wind, Erze, Fabriken
+Die Bilder und ihre Beschreibung liegen in `ui/wind/` (`anleitung.md`), eingesetzt mit `quelle/einbau_wind.py`. Namen und Reihenfolge der Lagen:
+- Fabriken: `{name}_{Richtung}_schatten`, `{name}_{Richtung}`, dann je nach Gebäude `_erz_`, `_kohle_`, `_vorrat_` (Füllstand), `_lauf_` (dreht sich), `_bau_` (Werkstück), `_hof_`, `_hofgross_` (Fertiges), `_kran_`, `_glut_`. `Atlas.WorksArt` lädt, was es gibt.
+- Windrad, großes Windrad, Batterie: `{name}_schatten`, `{name}`, `{name}_anschluss_{Seite}_{Feld}`, dazu `_rotor_{0-11}` mit Schatten oder `_stand_{1-6}`. Rotoren erst nach allen Gebäuden derselben Reihe.
+- Erze: `{eisen|kupfer|lithium}feld_{0-7}`, `mine_{eisen|kupfer|lithium}_{Richtung}_{0-5}`, Stücke auf dem Band `eisenerz_`, `kupfererz_`, `lithium_`, `stahl_`, `zelle_`, `generator_`, `blatt_`.
+- Punkte für Leitungen stehen in `leitungen.json`, in Bildpixeln.
 
 ## Stilregeln für alles Neue
 
