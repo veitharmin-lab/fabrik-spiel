@@ -77,7 +77,7 @@ public sealed partial class World
     static bool CanWalkOver(EntityKind k) => OverCables(k) || k == EntityKind.Pole;
 
     /// <summary>Alles, was an den vier Seiten eines Gebäudes liegt, von Osten im Uhrzeigersinn. Größeres kommt mehrfach.</summary>
-    IEnumerable<Entity> Around(int x, int y, int size)
+    internal IEnumerable<Entity> Around(int x, int y, int size)
     {
         for (int i = 0; i < size; i++) if (At(x + size, y + i) is { } e) yield return e;
         for (int i = size - 1; i >= 0; i--) if (At(x + i, y + size) is { } e) yield return e;

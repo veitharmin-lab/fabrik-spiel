@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung und --playtest=wind.
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind und --playtest=solar.
 /// </summary>
 public partial class DevTools : Node
 {
@@ -74,6 +74,8 @@ public partial class DevTools : Node
             if (a == "--poles") BuildPoles();
             if (a == "--mills") BuildMills();
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
+            if (a.StartsWith("--solar=")) { BuildSolar(a["--solar=".Length..]); await Frames(3); }
+            if (a.StartsWith("--drag=")) await DragSolar(a["--drag=".Length..]);
             if (a.StartsWith("--wind-plans=")) await WindPlans(a["--wind-plans=".Length..]);
             if (a.StartsWith("--wind-deal=")) await WindDeal(a["--wind-deal=".Length..]);
             if (a.StartsWith("--cell=")) { GetWindow().MousePassthrough = true; await Frames(8); var c = a["--cell=".Length..].Split('x'); Move(Screen(int.Parse(c[0]), int.Parse(c[1]))); await Frames(3); } // auf dieses Feld zeigen
@@ -92,6 +94,7 @@ public partial class DevTools : Node
             if (a is "--playtest" or "--playtest=team") play = team = true;
             if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=solar") { try { await Frames(3); await PlaytestSolar(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }

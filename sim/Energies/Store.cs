@@ -103,11 +103,9 @@ public sealed partial class World
     {
         foreach (var s in _sandStores) Scale(s);
     }
-    void Scale(SandStore s)
-    {
-        int quarters = 4 + LevelOf(Upgrade.PlantPower);
-        (s.MaxKw, s.TakeKw, s.Capacity) = (SandRules.Kw / 4 * quarters, SandRules.HeatKw / 4 * quarters, SandRules.Capacity / 4 * quarters);
-    }
+    public int SandMaxKw => SandRules.Kw / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    public long SandCapacity => SandRules.Capacity / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    void Scale(SandStore s) => (s.MaxKw, s.TakeKw, s.Capacity) = (SandMaxKw, SandRules.HeatKw / 4 * (4 + LevelOf(Upgrade.PlantPower)), SandCapacity);
 
     /// <summary>Hat sich geändert, welcher Speicher abgeben oder laden kann?</summary>
     bool RefreshStores()

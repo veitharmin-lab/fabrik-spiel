@@ -34,6 +34,7 @@ public partial class ResearchWindow : Control
         Tech.Instruments => "symbol_labor", Tech.HighVoltage => "upgrade_kabel", Tech.WidePoles => "symbol_mast",
         Tech.Blasting => "symbol_mine", Tech.Oil => "forschung_oel",
         Tech.SmokeFilters => "symbol_kraftwerk", Tech.Wind => "forschung_windrad", Tech.Batteries => "symbol_batterie", Tech.ElectricFurnace => "symbol_elektroofen",
+        Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul",
         _ => "forschung_kraftwerk",
     };
 
@@ -41,6 +42,7 @@ public partial class ResearchWindow : Control
     static Vector2 PlaceOf(TechInfo t)
     {
         if (t.Branch == Branch.Coal) return Middle + t.Step switch { 0 => new Vector2(270, -196), 1 => new(270, 196), 2 => new(-270, 196), _ => new(-270, -196) };
+        if (t.Branch == Branch.Sun) return Middle + new Vector2(-140 - 146 * t.Step, -340); // oben links am Himmel, über der Kohle
         float wide = 146 + 120 * t.Step, tall = 112 + 92 * t.Step; // vier Stufen passen gerade ins Feld
         return Middle + t.Branch switch { Branch.Bots => new Vector2(0, -tall), Branch.Dirty => new(0, tall), Branch.Tech => new(wide, 0), _ => new(-wide, 0) };
     }
@@ -207,7 +209,7 @@ public partial class ResearchWindow : Control
             _image = PictureIn(_button, _color, Node - 16);
             _strip = new ColorRect { Color = Kinds[(int)t.Kind].color, Position = new Vector2(8, Node - 9), Size = new Vector2(Node - 16, 4), MouseFilter = MouseFilterEnum.Ignore };
             _button.AddChild(_strip);
-            bool below = t.Branch is Branch.Tech or Branch.Green, left = t.Branch == Branch.Coal && t.Step >= 2;
+            bool below = t.Branch is Branch.Tech or Branch.Green or Branch.Sun, left = t.Branch == Branch.Coal && t.Step >= 2;
             _name = Text(below ? t.Name.Replace(' ', '\n') : t.Name, 18, UiTheme.Text); // nebeneinander ist nur Platz für ein Wort
             (_name.Size, _name.Position, _name.HorizontalAlignment) = below ? (new Vector2(130, 26), At + new Vector2(-65, Node / 2 + 5), HorizontalAlignment.Center)
                 : left ? (new Vector2(150, 48), At + new Vector2(-Node / 2 - 162, -24), HorizontalAlignment.Right) : (new Vector2(130, 48), At + new Vector2(Node / 2 + 12, -24), HorizontalAlignment.Left);

@@ -5,6 +5,7 @@ shader_type canvas_item;
 uniform sampler2D gelaende : filter_linear, repeat_disable; // ein Texel je Feld: Rot Wasser, Grün Fels, Blau Weg, Alpha Wald (je 0 oder 1)
 uniform sampler2D tiefe : filter_linear, repeat_disable;    // ein Texel je Feld, Felder / 8: Rot Weg bis zum Felsrand, Grün bis zum Ufer, Blau bis zum nächsten Fels
 uniform sampler2D erze : filter_linear, repeat_disable;     // ein Texel je Feld: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium (je 0 oder 1)
+uniform sampler2D erze2 : filter_linear, repeat_disable, hint_default_transparent; // ein Texel je Feld: Rot Quarzsand, die anderen drei sind noch frei
 uniform sampler2D rauschen : filter_nearest, repeat_enable; // rauschen.png
 uniform vec2 karte = vec2(256.0, 256.0);                    // Kartengröße in Feldern
 // Alles ab hier kommt aus biome.json
@@ -109,11 +110,14 @@ void fragment() {
 		g = a.b < 0.56 ? w * 0.90 : w;
 	}
 	// Kohle und Erz, zwei Sorten liegen nie direkt nebeneinander
-	vec4 je = vec4(0.0);
-	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
-		je += texture(erze, (p + vec2(float(x), float(y)) * 0.55) / karte) * (x == 0 && y == 0 ? 0.28 : 0.09);
-	float nah = je.r + je.g + je.b + je.a;
-	vec3 grund = je.g > je.r ? vec3(0.36, 0.335, 0.32) : je.b > je.r ? vec3(0.33, 0.345, 0.34) : je.a > je.r ? vec3(0.46, 0.455, 0.44) : vec3(0.27, 0.275, 0.285);
+	vec4 je = vec4(0.0), auch = vec4(0.0);
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		vec2 q = (p + vec2(float(x), float(y)) * 0.55) / karte;
+		float teil = x == 0 && y == 0 ? 0.28 : 0.09;
+		je += texture(erze, q) * teil; auch += texture(erze2, q) * teil;
+	}
+	float nah = je.r + je.g + je.b + je.a + auch.r;
+	vec3 grund = je.g > je.r ? vec3(0.36, 0.335, 0.32) : je.b > je.r ? vec3(0.33, 0.345, 0.34) : je.a > je.r ? vec3(0.46, 0.455, 0.44) : auch.r > je.r ? vec3(0.61, 0.585, 0.52) : vec3(0.27, 0.275, 0.285);
 	vec3 saum = erde * (0.9 + 0.2 * m), russ = grund * (0.86 + 0.28 * m);
 	float rand = nah + (m - 0.5) * 0.5 + (s - 0.5) * 0.2;
 	g = mix(g, saum, step(0.20, rand) * step(0.02, nah));
