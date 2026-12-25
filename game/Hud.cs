@@ -257,6 +257,7 @@ public partial class Hud : CanvasLayer
         UpdateBar();
         // Was halb hinter der Übersicht läge, verschwindet so lange ganz
         foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _research.Visible || _regions.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
+        _infoPanel.Modulate *= new Color(1, 1, 1, FactoryShare);
     }
 
     /// <summary>Erz im Boden, solange nichts darauf steht. Kohle kennt jeder.</summary>

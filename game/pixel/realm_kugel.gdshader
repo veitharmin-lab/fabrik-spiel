@@ -57,7 +57,8 @@ void fragment() {
 	float r = length(p), z = sqrt(max(0.0, 1.0 - r * r));
 	vec4 n = nebel(UV * schirm, TIME);
 	n.rgb *= nebellicht;
-	vec3 hinten = mix(weltall(UV * schirm), n.rgb * mix(1.0, 0.72, rund * umrisse), dunst);
+	float draussen = dunst * (1.0 - smoothstep(0.9, 3.1, frei)); // geht die Ebene auf, lichtet sich auch das All
+	vec3 hinten = mix(weltall(UV * schirm), n.rgb * mix(1.0, 0.72, rund * umrisse), draussen);
 	// Welcher Ort der Welt liegt hier? g ist die Länge ab der Mitte und die Breite
 	vec2 g = vec2(p.x / kosinus, mitte.y - p.y / stauchung);
 	if (rund > 0.0) {
@@ -103,7 +104,7 @@ void fragment() {
 		// Am Äquator dieselben Uhrzeiten wie auf den flachen Karten: hell ab 0,10, dunkel ab 0,77
 		vec4 sonne = x < 0.80 ? vec4(1.0, 1.0, 1.0, 0.0) : mix(texture(verlauf, vec2(0.58 + w * 0.19, 0.5)), texture(verlauf, vec2(1.10 - w * 0.15, 0.5)), frueh);
 		float nacht = sonne.a;
-		c *= sonne.rgb * mix(1.0, nachttief, nacht);
+		c *= sonne.rgb * mix(1.0, nachttief, nacht) * mix(vec3(1.0), vec3(0.86, 1.0, 0.90), nacht * rund); // aus der Ferne schiefergrau, neben dem Meer sähe das Eis sonst lila aus
 		if (nacht > 0.0 && o < 7.5 && art < 1.5) c += hart.a * licht[int(o)] * nacht * vec3(1.00, 0.76, 0.42) * 0.72 * step(0.08, hart.a);
 		// Polarlicht, im Sonnensturm kräftig
 		float pol = smoothstep(9.0, 0.0, abs(abs(grad) - 71.0 + (vn3(ort * 5.0 + TIME * 0.05) - 0.5) * 9.0));
@@ -122,5 +123,5 @@ void fragment() {
 	// Außerhalb der Kugel: ein dünner Saum aus Luft, dann das All
 	float drin = mix(1.0, 1.0 - smoothstep(1.0 - 0.6 / radius, 1.0 + 0.9 / radius, r), smoothstep(0.0, 0.02, rund));
 	float saum = smoothstep(1.0 + 13.0 / radius, 1.0, r) * step(1.0, r) * rund;
-	COLOR = vec4(mix(mix(hinten, vec3(0.42, 0.52, 0.60), saum * saum * 0.42 * klar), c, drin), 1.0);
+	COLOR = vec4(mix(mix(hinten, vec3(0.42, 0.52, 0.60), saum * saum * 0.42 * (1.0 - draussen)), c, drin), 1.0);
 }

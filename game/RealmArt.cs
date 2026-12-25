@@ -81,7 +81,7 @@ public static class RealmSky
         var (dusk, glowA) = At(0.58f + w * 0.19f); var (dawn, glowB) = At(1.10f - w * 0.15f);
         var c = dusk.Lerp(dawn, early);
         float night = Mathf.Lerp(glowA, glowB, early), dim = Mathf.Lerp(1, 0.70f, night * round);
-        return (new Color(c.R * dim, c.G * dim, c.B * dim), night); // nicht c * dim, das machte die Werke auch durchsichtig
+        return (new Color(c.R * dim * Mathf.Lerp(1, 0.90f, night * round), c.G * dim, c.B * dim * Mathf.Lerp(1, 0.93f, night * round)), night); // nicht c * dim, das machte die Werke auch durchsichtig
     }
 
     /// <summary>Der ganze Tag als Streifen für die Shader, Alpha ist die Stärke der Lichter.</summary>

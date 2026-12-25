@@ -78,7 +78,7 @@ public partial class ContractsWindow
             int allied = m.AlliedPercent(board), need = m.ExamPercent;
             Say(_sum, $"{allied} %");
             _whole.Stack([need / 100.0], firms.Select(r => (m.PercentOf(r, board) / 100.0, RivalsArt.ColorOf(r.Info))).Prepend((m.YourPercent(board) / 100.0, RivalsArt.You)));
-            Say(_exam, board.Exam == ExamState.Passed ? "Diese Ebene hast du geschafft" : allied >= need ? $"Genug für die Prüfung, dafür braucht es {need} %" : $"Ab {need} % darf die Prüfung starten");
+            Say(_exam, board.Exam == ExamState.Passed ? "Diese Ebene hast du geschafft" : allied >= need ? $"Genug Kunden für die Prüfung, dafür braucht es {need} %" : $"Ab {need} % darf die Prüfung starten");
             while (_rows.Count < firms.Count + 1) { var row = new FirmRow(); _rows.Add(row); _list.AddChild(row); }
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -285,7 +285,7 @@ public partial class ContractsWindow
 
             var places = new List<(Place, string)>();
             foreach (var p in b.Places.Where(p => r.ShareAt(l, p.Index) > 0).OrderByDescending(p => r.ShareAt(l, p.Index))) places.Add((p, owned ? "" : Why(m, b, p, r)));
-            if (r.Target >= 0 && r.Target < b.Places.Count && l == b.Spec.Layer && w.Realm.Top == b && places.All(p => p.Item1.Index != r.Target)) places.Add((b.Places[r.Target], Coming((r.EnterAt - w.Tick) / World.TicksPerSecond)));
+            if (r.Target >= 0 && r.Target < b.Places.Count && l == b.Spec.Layer && w.Realm.Top == b && places.All(p => p.Item1.Index != r.Target)) places.Add((b.Places[r.Target], b.Exam is ExamState.Coming or ExamState.Running ? "Wartet deine Prüfung ab" : Coming((r.EnterAt - w.Tick) / World.TicksPerSecond)));
             Say(_placesHead, places.Count > 0 ? "Orte" : "Zurzeit keine Orte"); _pricesHead.Visible = places.Count > 0;
             Fill(_firmPlaces, _placeBox, _world, b, places);
 
