@@ -54,8 +54,8 @@ public partial class BoardHand
         if (far) { _note.Write("Zu weit", "", $"{km}, höchstens {LineRules.MaxCells * b.Spec.KmPerCell:#,0} km"); return; }
         if (node < 0) { _note.Write(km, "", kind == LineKind.Pipe ? "hier kann keins enden" : "hier kann keine enden"); return; }
         if (!ok) { _note.Write("Gibt es schon"); return; }
-        long cost = b.LineCost(kind, from, node), missing = cost - Ui.Sim.Money;
-        _note.Write(km, cost == 0 ? "kostet nichts" : BoardText.Money(cost), missing > 0 ? $"es fehlen {BoardText.Money(missing)}" : "", true);
+        var bill = Ui.Realm.PriceAfterParts(kind, b.LineCost(kind, from, node)); long cost = bill.Cash, missing = cost - Ui.Sim.Money;
+        _note.Write(km, cost == 0 ? "kostet nichts" : BoardText.Money(cost), missing > 0 ? $"es fehlen {BoardText.Money(missing)}" : FromDepot(bill), missing > 0);
     }
 
     /// <summary>Taste herunter. Wahr, wenn dort eine Leitung anfangen oder enden kann, sonst verschiebt man die Karte.</summary>
@@ -86,7 +86,7 @@ public partial class BoardHand
     {
         var kind = Ui.LineKind;
         if (!Board.CanJoin(kind, a, b)) return false;
-        long cost = Board.LineCost(kind, a, b);
+        long cost = Ui.Realm.PriceAfterParts(kind, Board.LineCost(kind, a, b)).Cash;
         if (!Ui.Send(CommandType.BoardJoin, a, b, kind)) return false;
         Float(b, -cost);
         return true;

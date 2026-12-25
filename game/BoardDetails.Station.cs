@@ -143,7 +143,7 @@ public partial class BoardDetails
                 Bar(s.Taken, peak);
                 Pair("verbraucht", BoardText.Mw(s.Taken, peak));
                 Pair("Punkte pro Minute", $"{PointsPerMinute(s.Taken):0.#}");
-                Text("Nimmt nur, was sonst keiner braucht.");
+                Labs();
                 break;
             case StationKind.SpacePort: PortRows(); break;
         }
@@ -213,6 +213,21 @@ public partial class BoardDetails
         string? why = Board.LaunchDone > 0 ? $"noch {BoardText.Time(Math.Max(0, left))}" : Board.Satellites >= room ? "kein Platz mehr" : null;
         int cell = ((Station)Ui.Selected!).Cell;
         Offer("start", "Nächster Satellit", $"bringt {BoardText.Mw((double)Board.SatelliteMw * Board.Spec.Scale * (100 + Board.PowerBonus[(int)StationGroup.Tech]) / 100)}", "Satellit starten", Ui.Realm.LaunchAfterParts(Board), why, () => Ui.Send(CommandType.BoardAct, cell, (int)Realm.Act.Launch));
+    }
+
+    // ---- Institute ----
+
+    /// <summary>Gilt für alle Institute dieser Ebene, wie in der Fabrik für alle Labore.</summary>
+    void Labs()
+    {
+        var research = Ui.Realm.Research; var layer = Board.Spec.Layer;
+        Rule();
+        if (!research.Left(layer)) { Text("Hier ist alles erforscht."); return; }
+        Note("Strom für alle Institute");
+        foreach (var (mode, word) in new[] { (LabMode.Rest, "Übriger"), (LabMode.First, "Vorrang"), (LabMode.Off, "Aus") })
+            _rows.Add(new(DetailPanel.Kind.Button, word, At: research.ModeOf(layer) == mode ? 2 : 1, Press: () => { Ui.Sim.Do(CommandType.BoardResearch, (int)mode, 1, c: (int)layer); _again = true; }));
+        if (Tight < 2) Text(research.ModeOf(layer) switch { LabMode.Rest => "Sie nehmen nur, was sonst keiner braucht.", LabMode.First => "Sie gehen vor. Den Orten kann Strom fehlen.", _ => "Alle Institute stehen still." });
+        if (Research != null) { Rule(); _rows.Add(new(DetailPanel.Kind.Button, "Forschung", Press: Research)); }
     }
 
     // ---- Leitungen und Rohre ----

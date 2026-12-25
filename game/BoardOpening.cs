@@ -51,14 +51,14 @@ public partial class BoardOpening : BoardPart
         var exam = realm[Layer.Planet]?.Exam ?? ExamState.Locked;
         if (realm == _realm && !Busy)
         {
-            if (top > _top) Start((Layer)(top - 1), $"{realm.Top!.Places[0].Name} ist versorgt", Waiting(realm.Top));
+            if (top > _top) Start((Layer)(top - 1), top == 1 ? realm.MapOf(Layer.Continent).Places[0].Name : $"{realm.Top!.Places[0].Name} ist versorgt", Waiting(realm.Top!)); // dass die Region versorgt ist, stand schon in der Fabrik
             else if (_exam == ExamState.Running && exam == ExamState.Passed && Ui.Layer == Layer.Planet) Start(Layer.Planet, "Die ganze Welt hat Strom", Beginning(realm));
         }
         (_realm, _top, _exam) = (realm, top, exam);
         if (_to is { } to)
         {
             _time += delta;
-            if (_calls-- > 0) Ui.Map.FlyTo(to);
+            if (_calls-- > 0 || Ui.Map.Active != to && (int)_time != (int)(_time - delta)) Ui.Map.FlyTo(to); // ist die Karte noch nicht gemalt, geht es erst etwas später
             if (_gone == 0 && _time > Shown && (Ui.Map.Active == to || _time > Longest)) _gone = _time;
             float ink = Mathf.SmoothStep(0, 1, (float)Math.Clamp((_time - TextAt) / Fade, 0, 1)) * (_gone == 0 ? 1 : 1 - Mathf.SmoothStep(0, 1, (float)Math.Clamp((_time - _gone) / Fade, 0, 1)));
             _title.Modulate = _text.Modulate = new Color(1, 1, 1, ink);

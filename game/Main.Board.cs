@@ -18,6 +18,10 @@ public partial class Main
         var layer = new CanvasLayer { Layer = 1 };
         AddChild(layer);
         layer.AddChild(_board = new BoardUi { World = () => Sim, Map = _realm, Others = () => _hud.OverMap });
+        _board.Part<BoardLayers>().ToFactory = FlyHome;
+        _board.Part<BoardMoney>().Open = page => _hud.OpenOverview(page);
+        _board.Part<BoardDetails>().Travel = place => _hud.OpenRegions(place);
+        _board.Part<BoardDetails>().Research = () => _hud.ToggleResearch(); // das Hud ist nach jeder Reise ein anderes
         // Liegt ein großes Fenster darüber, gehören ihm die Tasten
         BoardInput = ev => !_hud.WindowOpen && _board.Handle(ev);
     }
