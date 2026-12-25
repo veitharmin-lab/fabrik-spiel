@@ -123,17 +123,25 @@ public sealed class RealmCamera
         if (k >= 1 || depth <= 0.02f) return (Middle + at, depth);
         // Dazwischen mischt der Shader die beiden Umkehrungen, also hier Schritt für Schritt dieselbe Stelle suchen
         at = FlatOf(lon, lat).Lerp(at, k);
-        for (int i = 0; i < 5; i++)
+        double perPoint = PerDegree / Km, cos = Math.Cos(double.DegreesToRadians(lat));
+        float most = (float)(Earth / Km) * 0.3f;
+        for (int i = 0; ; i++)
         {
-            var (l0, b0) = Locate(at, k); var (l1, b1) = Locate(at + new Vector2(1, 0), k); var (l2, b2) = Locate(at + new Vector2(0, 1), k);
-            double a = Wrap(l1 - l0), b = Wrap(l2 - l0), c = b1 - b0, d = b2 - b0, det = a * d - b * c, x = Wrap(lon - l0), y = lat - b0;
-            if (Math.Abs(det) < 1e-12) break;
-            var step = new Vector2((float)((d * x - b * y) / det), (float)((a * y - c * x) / det));
-            at += step.LimitLength(400);
-            if (step.LengthSquared() < 0.01f) break;
+            var (l0, b0) = Locate(at, k);
+            double x = Wrap(lon - l0), y = lat - b0, miss = Math.Sqrt(x * x * cos * cos + y * y) * perPoint; // in Bildschirmpunkten
+            if (miss < 0.05) break;
+            // Ganz am Rand der Kugel gibt es keine eindeutige Stelle, was dort liegt, sieht man ohnehin nicht
+            if (i == 12) { if (miss > 2) depth = -1; break; }
+            var (l1, b1) = Locate(at + new Vector2(1, 0), k); var (l2, b2) = Locate(at + new Vector2(0, 1), k);
+            double a = Wrap(l1 - l0), b = Wrap(l2 - l0), c = b1 - b0, d = b2 - b0, det = a * d - b * c;
+            if (Math.Abs(det) < 1e-14) { depth = -1; break; }
+            at += new Vector2((float)((d * x - b * y) / det), (float)((a * y - c * x) / det)).LimitLength(most);
         }
-        return (Middle + at, depth);
+        return (Middle + at, Outside(at, k) ? -1 : depth);
     }
+
+    /// <summary>Neben der Kugel. Solange sie noch fast flach ist, gibt es kein Daneben.</summary>
+    bool Outside(Vector2 p, float round) => round > 0.35f && p.Length() > Earth / Km;
 
     (double lon, double lat) Locate(Vector2 p, float round)
     {
@@ -151,8 +159,7 @@ public sealed class RealmCamera
     {
         var p = screen - Middle;
         float k = globe ? Round : 0;
-        if (k > 0.5f && p.Length() > Earth / Km) return null;
-        return Locate(p, k);
+        return Outside(p, k) ? null : Locate(p, k);
     }
 
     // ---- Felder ----
@@ -212,11 +219,21 @@ public sealed class RealmCamera
     double StopKm(Layer l) => Fit(l) / (l == Layer.Planet ? GlobeNear : FlatNear);
     double NearestKm => RegionKm * 0.98;
 
-    /// <summary>Zeigt die Maus auf die Karte, die auf dieser Ebene liegt? Etwas Rand zählt mit, sie ist von weit weg klein.</summary>
+    /// <summary>Zeigt die Maus auf die Heimat? Es zählt die Stelle, an der die kleinere Karte liegt, und der Ort, der für sie steht. Etwas Rand gehört dazu, beides ist von weit weg klein.</summary>
     bool OverInner(Layer l, Vector2 mouse)
     {
-        var r = l == Layer.Country ? RegionRect : RectOf(l - 1);
-        return r.Grow(Math.Max(12, r.Size.X * 0.15f)).HasPoint(mouse);
+        var r = l == Layer.Country ? RegionRect : l == Layer.Planet ? GlobeRect() : RectOf(l - 1);
+        if (r.Grow(Math.Max(12, r.Size.X * 0.15f)).HasPoint(mouse)) return true;
+        var home = Map(l).Places[0];
+        return PointAt(l, mouse) is { } p && Math.Abs(p.x - home.X - 0.5) < 1.7 && Math.Abs(p.y - home.Y - 0.5) < 1.7;
+        // Auf der Kugel ist die Karte des Kontinents nur ungefähr ein Rechteck
+        Rect2 GlobeRect()
+        {
+            var m = Map(Layer.Continent);
+            var (at, depth) = Project(m.Lon, m.Lat, true);
+            var size = new Vector2((float)(m.Width * m.Spec.KmPerCell / Km), (float)(m.Height * m.Spec.KmPerCell / Km));
+            return depth > 0.3f ? new Rect2(at - size / 2, size) : new Rect2(-1e6f, -1e6f, 0, 0);
+        }
     }
 
     /// <summary>Zieht die Karte um so viele Bildschirmpunkte. Auf der Kugel dreht sie sich.</summary>
@@ -266,7 +283,7 @@ public sealed class RealmCamera
     public void Step(double delta)
     {
         GoalKm = Math.Clamp(GoalKm, NearestKm, FarthestKm);
-        double old = Km;
+        double old = Km, oldLon = Lon, oldLat = Lat;
         // Große Sprünge gehen gleichmäßig, das letzte Stück läuft weich aus
         double left = Math.Log(GoalKm / Km), step = left * (1 - Math.Exp(-9 * delta)), most = 3.2 * delta;
         Km = Math.Abs(left) < 0.0015 ? GoalKm : Km * Math.Exp(Math.Clamp(step, -most, most));
@@ -274,14 +291,15 @@ public sealed class RealmCamera
         {
             double part = Km == GoalKm ? 1 - Math.Exp(-8 * delta) : 1 - Math.Exp(-8 * delta * Math.Max(1, 1.2 / (Math.Abs(left) + 0.4)));
             Lon = Wrap(Lon + Wrap(to.lon - Lon) * part); Lat += (to.lat - Lat) * part;
-            if (Km == GoalKm && (Project(to.lon, to.lat, true).at - Middle).Length() < 0.5f) _fly = null;
         }
         else if (_hold is { } h && Km != old)
         {
             for (int i = 0; i < 2; i++) if (At(h.mouse, true) is { } now) { Lon = Wrap(Lon + Wrap(h.lon - now.lon)); Lat += h.lat - now.lat; }
         }
-        if (Km == GoalKm && _hold != null) _hold = null;
+        if (Km == GoalKm) _hold = null;
         Bound();
+        // Angekommen, oder der Rand der Karte lässt nicht mehr zu
+        if (_fly != null && Km == GoalKm && Math.Abs(Wrap(Lon - oldLon)) * PerDegree / Km < 0.02 && Math.Abs(Lat - oldLat) * PerDegree / Km < 0.02) _fly = null;
     }
 
     /// <summary>
@@ -290,7 +308,9 @@ public sealed class RealmCamera
     /// </summary>
     void Bound()
     {
-        Lat = Math.Clamp(Lat, -62, 62);
+        // Die Kugel kippt nicht weiter, auf den flachen Karten darf die Heimat auch weit im Norden liegen
+        double pole = 62 + 23 * Ease((Near(Layer.Planet) - 1.5) / 1.3);
+        Lat = Math.Clamp(Lat, -pole, pole);
         double halfX = Screen.X / 2 * Km, halfY = Screen.Y / 2 * Km / Tilt; // was auf den Schirm passt, in km
         // Von außen nach innen, die innerste Karte hat das letzte Wort
         for (int i = (int)Layer.Continent; i >= -1; i--)
