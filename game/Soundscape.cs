@@ -109,9 +109,13 @@ public partial class Soundscape : Node2D
     /// <summary>Für Prüfläufe: ein Durchgang über alle Maschinen.</summary>
     internal void Measure() => Scan();
 
+    /// <summary>Startbildschirm: Es gibt noch keine Welt, nur Wind und Vögel.</summary>
+    bool Waiting => Main.Sim is null;
+
     void Scan()
     {
         foreach (var l in _loops.Values) l.Sum = l.X = l.Y = 0;
+        if (Waiting) { Set("wind", 0.8f); Set("voegel", 1); return; }
         if (!Main.Stopped && !Main.OnMap) HearMachines();
         foreach (var l in _loops.Values)
         {
@@ -142,11 +146,12 @@ public partial class Soundscape : Node2D
     public override void _Process(double delta)
     {
         Sounds.Now += delta;
+        Sounds.SetAside(GetWindow().HasFocus() || Main.Testing || OS.HasFeature("movie") ? 1 : 0.25f);
+        if (Waiting) { Scan(); foreach (var l in _loops.Values) Step(l, (float)delta); return; }
         var at = Main.ToScreen.AffineInverse() * (GetViewportRect().Size / 2);
         _ear = new(at.X / WorldView.TileW, at.Y / WorldView.TileH);
         _high = 6 / Mathf.Max(Main.CameraZoom, 0.001f);
         if ((_sinceScan += delta) >= 0.1) { _sinceScan = 0; Scan(); }
-        Sounds.SetAside(GetWindow().HasFocus() || Main.Testing || OS.HasFeature("movie") ? 1 : 0.25f);
         Sounds.SetDistance(Mathf.Clamp(20_000 * Mathf.Pow(Home / Mathf.Max(_high, Home), 1.6f), 900, 20_000));
         foreach (var l in _loops.Values) Step(l, (float)delta);
         Watch(delta);

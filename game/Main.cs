@@ -56,6 +56,7 @@ public partial class Main : Node2D
         bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
         if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
         Settings.ApplyAll();
+        AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {
@@ -87,10 +88,8 @@ public partial class Main : Node2D
         AddChild(_camera);
         _hud = new Hud { Main = this, Layer = 2 }; // über der Bedienung der Landkarten
         AddChild(_hud);
-        if (_sound == null) AddChild(_sound = new Soundscape { Main = this });
     }
-    Soundscape? _sound;
-    internal Soundscape Sound => _sound!;
+    internal Soundscape Sound { get; private set; } = null!;
     /// <summary>Läuft gerade ein Prüflauf? Dann bleiben Einstellungen und Spielstand unberührt.</summary>
     internal bool Testing { get; private set; }
 
