@@ -196,7 +196,7 @@ public sealed class Regions(World world)
         foreach (var c in old.Cities) probes[(int)ResearchTree.ProbeOf(c.Type)] += old.ProbeSpeed(c);
         if (idle != null) _idle.Remove(idle);
         _idle.Add(new(new(Active, old.BiomeId, old.Cities.Count, old.Cities.Count(c => c.Built), old.FinaleDone, money, study, probes, 0, 0,
-            Pack(now with { History = old.History.Save(cities: true), Blueprints = null, Realm = null, Rivals = null, Regions = SaveOwn() }))));
+            Pack(now with { History = old.History.Save(cities: true), Blueprints = null, Realm = null, Rivals = null, Freight = now.Freight?.OfRegion(), Regions = SaveOwn() }))));
         _idle.Sort((a, b) => a.Place.CompareTo(b.Place));
 
         next.History.Follow(old.History);
@@ -225,6 +225,7 @@ public sealed class Regions(World world)
         BlueprintsFree = firm.BlueprintsFree, Blueprints = firm.Blueprints, Placed = Math.Max(land.Placed, firm.Placed),
         Research = firm.Research! with { Labs = land.Research?.Labs ?? [], Rate = [] },
         Parts = firm.Parts! with { Works = land.Parts?.Works ?? [], Turbines = land.Parts?.Turbines ?? [], Batteries = land.Parts?.Batteries ?? [] },
+        Freight = land.Freight?.OfRegion(), // das Lager hängt an Realm
         Realm = null, Rivals = null, // ziehen als Ganzes mit um, siehe World.MoveTo
     };
 

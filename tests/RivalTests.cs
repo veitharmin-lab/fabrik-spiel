@@ -59,7 +59,7 @@ static class RivalTests
             var bot = new RealmBot(w, l.Layer); var trader = new Trader(w, style);
             long start = w.Tick; int seconds = 0, seen = m.NewsCount; long spent = fame.Spent, bought = 0, crowd = 0;
             if (log) trader.Log = t => Console.WriteLine($"  {(w.Tick - start) / 1200,4} min  {t}");
-            var watch = Stopwatch.StartNew();
+            var watch = Stopwatch.StartNew(); string? stands = Environment.GetEnvironmentVariable("STAENDE");
             for (; seconds < 8 * 3600 && b.Exam != ExamState.Passed; seconds++)
             {
                 Second(w);
@@ -67,6 +67,7 @@ static class RivalTests
                 bought += b.Places.Sum(p => (long)p.BoughtMw);
                 if (seconds % 5 == 0 && (!b.AllBuilt || b.MarketReady || b.Exam is ExamState.Coming or ExamState.Running)) for (int i = 0; i < 4 && bot.Act(); i++) { }
                 if (seconds % 30 == 7) trader.Act();
+                if (stands != null && seconds % 1800 == 1799) File.WriteAllText($"{stands}/{style}-{seed}-{l.Id}-{seconds / 60 + 1}.json", SaveGame.Write(w)); // Spielstände für game/rivals_probe.tscn
                 if (log) for (; seen < m.NewsCount; seen++) Console.WriteLine($"  {seconds / 60,4} min  * {m.TextOf(m.News[Math.Max(0, m.News.Count - (m.NewsCount - seen))])}");
                 if (log && seconds % 900 == 0)
                 {

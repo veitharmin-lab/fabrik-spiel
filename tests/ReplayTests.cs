@@ -11,6 +11,7 @@ static class ReplayTests
         int x = (int)w.Player.X + r.Next(-14, 15), y = (int)w.Player.Y + r.Next(-10, 11);
         EntityKind[] kinds = [EntityKind.Belt, EntityKind.Belt, EntityKind.Miner, EntityKind.Miner, EntityKind.Plant, EntityKind.Cable, EntityKind.Pole, EntityKind.Mill, EntityKind.Plant2];
         if (w.Knows(Tech.Wind)) kinds = [.. kinds, .. WorksSpec.All.Select(s => s.Kind), EntityKind.Turbine, EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery, EntityKind.Battery];
+        if (w.Realm.Top != null) kinds = [.. kinds, EntityKind.Freight, EntityKind.Freight];
         switch (r.Next(14))
         {
             case 0: w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2)); break;
