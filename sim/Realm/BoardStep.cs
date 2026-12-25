@@ -543,8 +543,23 @@ public sealed partial class Board
     /// <summary>Größter Bedarf am Abend. Mit Zeitzonen haben nicht alle zugleich Abend, das zählt hier nicht als Reserve.</summary>
     static int PlanMw(Place p) => p.PeakMw;
     public static int MeanLoad(PlaceType t) => (100 * 63 + (100 + t.EveningPercent) / 2 * 20 + t.EveningPercent * 12 + t.NightPercent * 5) / 100;
-    /// <summary>Fernleitungen, die hier ankommen. Kurze Kabel im Ortsnetz zählen nicht.</summary>
-    public int LinesTo(Place p) => _lines.Count(l => l.Kind == LineKind.Power && l.Length > LineRules.FreeCells * 150 && (l.A == p.Cell || l.B == p.Cell));
+    /// <summary>Fernleitungen, die hier ankommen und jede für sich Strom bringen könnten. Kurze Kabel im Ortsnetz zählen nicht, tote Enden auch nicht.</summary>
+    public int LinesTo(Place p)
+    {
+        var fed = Fed(p);
+        return _lines.Count(l => l.Kind == LineKind.Power && l.Length > TownReach && (l.A == p.Cell || l.B == p.Cell) && fed(l.A == p.Cell ? l.B : l.A));
+    }
+    /// <summary>Führt eine Leitung zu diesem Feld zu einem Kraftwerk, ohne über den Ort selbst zu gehen?</summary>
+    public Predicate<int> Fed(Place p)
+    {
+        Settle();
+        var root = Enumerable.Range(0, _realNodes).ToArray(); var power = new bool[_realNodes];
+        int Root(int x) { while (root[x] != x) x = root[x] = root[root[x]]; return x; }
+        foreach (var l in _lines) if (l.Edge >= 0 && l.A != p.Cell && l.B != p.Cell) root[Root(NodeAt(l.A))] = Root(NodeAt(l.B));
+        foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower && !s.Spec.IsStore) power[Root(s.Node)] = true;
+        foreach (var q in _places) if (q != p && (q.Own || q.Copy > 0)) power[Root(q.Index)] = true;
+        return cell => NodeAt(cell) is >= 0 and var n && n != p.Index && power[Root(n)];
+    }
 
     /// <summary>Darauf ist auch an einem schlechten Abend Verlass.</summary>
     public int FirmMw(Station s)

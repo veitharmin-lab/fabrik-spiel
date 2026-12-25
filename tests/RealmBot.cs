@@ -168,8 +168,9 @@ sealed class RealmBot(World w, Layer layer)
     bool? SecondLine(Place p)
     {
         var have = _b.Lines.Where(l => l.A == p.Cell || l.B == p.Cell).Select(l => l.A == p.Cell ? l.B : l.A).ToHashSet();
+        var fed = _b.Fed(p);
         var net = _b.Places.Where(o => o != p).Select(o => o.Cell).Concat(Plants)
-            .Where(c => !have.Contains(c) && _b.Map.Distance(c, p.Cell) > LineRules.FreeCells * 150).ToList();
+            .Where(c => !have.Contains(c) && fed(c) && _b.Map.Distance(c, p.Cell) > LineRules.FreeCells * 150).ToList();
         return Reach(p.Cell, net, "Zweite Leitung zu " + p.Name);
     }
 

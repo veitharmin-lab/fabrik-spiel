@@ -502,6 +502,9 @@ static partial class RealmLogicTests
         Case("Zu schmutzig", b, PlaceLimit.Dirty, () => { var s = Put(b, StationKind.Nuclear, 13, 3); Link(b, s.Cell, b.Places[1].Cell); Run(b, 900, () => s.Unsold = 0); s.Unsold = -9_999; });
         b = Fed(PlaceTypes.Industry, 9_000);
         Case("Nur eine Leitung", b, PlaceLimit.SecondLine, () => { Put(b, StationKind.Hub, 9, 20, join: false); Link(b, b.Places[0].Cell, b.Map.Cell(9, 20)); Link(b, b.Map.Cell(9, 20), b.Places[1].Cell); });
+        b = Fed(PlaceTypes.Industry, 9_000);
+        int blind = b.Map.Cell(9, 20); Put(b, StationKind.Hub, 9, 20, join: false); Link(b, blind, b.Places[1].Cell); { var s = Put(b, StationKind.Battery, 9, 22, join: false); s.Stock = b.StoreRoom(s); Link(b, s.Cell, blind); }
+        Case("Zweite Leitung ins Leere", b, PlaceLimit.SecondLine, () => Link(b, b.Places[0].Cell, blind));
         b = Fed(PlaceTypes.Computing, 30_000, 2_900, 1);
         Case("Leitung zu voll", b, PlaceLimit.FullLine, () => b.Upgrade(b.Lines[0]));
         // Fehlt das Gas, ist nicht die Leitung schuld
