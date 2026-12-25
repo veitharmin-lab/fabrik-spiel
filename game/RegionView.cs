@@ -34,7 +34,7 @@ public partial class RegionView : Node2D
     ColorRect _fog = null!;
 
     /// <summary>Das Bild der Region ist fertig, man darf hinauszoomen.</summary>
-    public bool Ready { get; private set; }
+    public new bool Ready { get; private set; }
     /// <summary>0 = nur die Fabrik, 1 = nur die Region.</summary>
     public float Share { get; private set; }
 

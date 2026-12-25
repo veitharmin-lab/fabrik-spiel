@@ -9,6 +9,8 @@ namespace Fabrik;
 public partial class StartScreen : CanvasLayer
 {
     public required Action<World> Chosen;
+    /// <summary>Das Spiel, das man mit „Neues Spiel“ gerade weggelegt hat. Wer sich nur verklickt hat, kommt so zurück.</summary>
+    public (string Path, DateTime When)? Before;
     const float Wide = 558;
     StartPicture _picture = null!;
     VBoxContainer _choice = null!;
@@ -58,6 +60,11 @@ public partial class StartScreen : CanvasLayer
         }
         _choice.AddChild(level);
         _choice.AddChild(new Label { Text = "Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr." });
+        if (Before is not var (path, when)) return;
+        var back = Hud.MakeButton(new Vector2(0, 44));
+        back.Text = $"Zurück zum alten Spiel vom {Units.Day(when)}";
+        back.Pressed += () => { if (SaveFile.BringBack(path, false)) GetTree().ReloadCurrentScene(); };
+        _choice.AddChild(back);
     }
 
     static Label Lines(string text, float width) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };

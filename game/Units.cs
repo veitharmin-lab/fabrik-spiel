@@ -33,6 +33,9 @@ public static class Units
     public static string LossPerKm(int ppm) => $"{ppm / 10_000.0 * 1000 / MetersPerCell:0.#} % je km";
     public static string Length(double cells) => Write(cells * MetersPerCell, null, Meters, "", 1);
 
+    /// <summary>„24. Dezember, 18:03 Uhr“</summary>
+    public static string Day(DateTime when) => when.ToString("d. MMMM, HH:mm") + " Uhr";
+
     /// <summary>Die Einheit steht einmal am Ende und richtet sich nach dem größeren Wert.</summary>
     static string Write(double value, double? of, string[] units, string per, int digits, bool both = false)
     {
