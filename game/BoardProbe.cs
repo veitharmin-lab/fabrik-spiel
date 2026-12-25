@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>
+/// Kleine Szene, um die Bedienung der Ebenen ohne Fabrik auszuprobieren und zu prüfen. Aufruf:
+/// godot res://game/board_probe.tscn -- --stand=datei.json [--folge=ordner,schritt;schritt;…]
+/// Ohne Folge spielt man selbst. Schritte einer Folge, Werte mit Leerzeichen getrennt:
+/// ebene 0..2 (hinspringen) | nah 2 x y (zweifach, Mitte auf Feld x y) | maus x y | feld x y (Maus auf Feld) | ort 3 (Maus auf Ort) | klick | rechts | druck | los | rad 1 (oder -1)
+/// taste X (Name aus Godots Key) | bild name | warte 0.5 (Sekunden, Spiel läuft) | rechne 60 (Sekunden, nur rechnen) | uhr 0.8 (Tageszeit, nur Anzeige)
+/// geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
+/// Jeder Fehler beendet mit 1.
+/// </summary>
+public partial class BoardProbe : Node
+{
+    readonly Dictionary<string, string> _args = new();
+    World _world = null!;
+    RealmView _view = null!;
+    BoardUi _ui = null!;
+    double _rest;
+    bool _manual;
+    int? _clock;
+    Vector2 _mouse = new(800, 450);
+
+    public override void _Ready()
+    {
+        CultureInfo.CurrentCulture = new("de-DE");
+        foreach (var a in OS.GetCmdlineUserArgs()) { var p = a.TrimStart('-').Split('=', 2); _args[p[0]] = p.Length > 1 ? p[1] : ""; }
+        _world = SaveGame.Read(System.IO.File.ReadAllText(_args["stand"]));
+        for (int i = 0; i < 2 * World.TicksPerSecond; i++) _world.Step(); // damit wieder Strom fließt
+        var home = Climates.Of(_world.Regions.HomeBiomeId);
+        var back = new CanvasLayer { Layer = 0 }; AddChild(back);
+        back.AddChild(_view = new RealmView(_world.Regions.HomeSeed, home, l => _world.Realm.MapOf(l), l => _world.Realm[l]));
+        var front = new CanvasLayer { Layer = 5 }; AddChild(front);
+        front.AddChild(_ui = new BoardUi { World = () => _world, Map = _view });
+        _view.Camera.Show(_view.Camera.Opened ?? Layer.Country);
+        if (_args.TryGetValue("folge", out var steps)) { _manual = true; _ = Guard(Run(steps)); }
+    }
+
+    int Day => _clock ?? _world.DayTick;
+
+    public override void _Process(double delta)
+    {
+        if (_manual) return;
+        for (_rest = Math.Min(_rest + delta * World.TicksPerSecond, 10); _rest >= 1; _rest--) _world.Step();
+        _view.Step(delta, _world.Tick, Day);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (_ui.Handle(e)) return;
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } b) _view.Camera.ZoomBy(b.ButtonIndex == MouseButton.WheelUp ? 1.15 : 1 / 1.15, b.Position);
+        if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } m) _view.Camera.DragBy(m.Relative);
+    }
+
+    // ---- Folge ----
+
+    async Task Guard(Task t)
+    {
+        try { await t; } catch (Exception e) { GD.PrintErr(e.ToString()); GetTree().Quit(1); return; }
+        GetTree().Quit();
+    }
+
+    async Task Frame(double delta = 1 / 60.0)
+    {
+        _view.Step(delta, _world.Tick, Day);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+    async Task Frames(int n) { for (int i = 0; i < n; i++) await Frame(); }
+
+    async Task Run(string all)
+    {
+        int cut = all.IndexOf(','); string folder = all[..cut];
+        while (!_view.Settled) await Frame(0.02);
+        _view.SkipLift();
+        await Frames(3);
+        foreach (var step in all[(cut + 1)..].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = step.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            double N(int i) => double.Parse(p[i], CultureInfo.InvariantCulture);
+            var at = _mouse;
+            switch (p[0])
+            {
+                case "ebene": { var l = (Layer)(int)N(1); Jump(l, 1, null); await Frames(30); break; }
+                case "nah": Jump(_ui.Layer ?? throw new Exception("Keine Ebene offen"), N(1), p.Length > 3 ? ((int)N(2), (int)N(3)) : null); await Frames(12); break;
+                case "maus": Move(new Vector2((float)N(1), (float)N(2))); break;
+                case "feld": Move(_view.PointOf(_ui.Board.Map.Cell((int)N(1), (int)N(2)))); break;
+                case "ort": Move(_view.PointOf(_ui.Board.Places[(int)N(1)].Cell)); break;
+                case "klick": Button(MouseButton.Left, true); await Frames(2); Button(MouseButton.Left, false); break;
+                case "rechts": Button(MouseButton.Right, true); await Frames(2); Button(MouseButton.Right, false); break;
+                case "druck": Button(MouseButton.Left, true); break;
+                case "los": Button(MouseButton.Left, false); break;
+                case "rad": Button(N(1) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); break;
+                case "taste": { var k = Enum.Parse<Key>(p[1]); foreach (bool down in new[] { true, false }) Push(new InputEventKey { PhysicalKeycode = k, Keycode = k, Pressed = down }); break; }
+                case "bild": await Frames(3); GetViewport().GetTexture().GetImage().SavePng($"{folder}/{p[1]}.png"); GD.Print($"Bild {p[1]}"); break;
+                case "warte": for (double t = 0; t < N(1); t += 1 / 60.0) { for (_rest += World.TicksPerSecond / 60.0; _rest >= 1; _rest--) _world.Step(); await Frame(); } break;
+                case "rechne": for (int i = 0; i < N(1) * World.TicksPerSecond; i++) _world.Step(); break;
+                case "uhr": _clock = (int)(N(1) * World.DayTicks); break;
+                case "geld": _world.Money = (long)N(1); break;
+                case "tu": { long got = _world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? (int)N(2) : 0, p.Length > 3 ? (int)N(3) : 0, c: p.Length > 4 ? (int)N(4) : 0); GD.Print($"{step}: {got}"); break; }
+                case "groesse": GetWindow().Size = new Vector2I((int)N(1), (int)N(2)); await Frames(5); break;
+                case "klickknopf":
+                {
+                    string text = step[(p[0].Length + 1)..];
+                    var b = _ui.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && (b.Text.Contains(text) || b.Name == text)) ?? throw new Exception($"Kein Knopf „{text}“");
+                    if (b.Disabled) throw new Exception($"Knopf „{text}“ ist aus");
+                    Move(b.GetGlobalRect().GetCenter()); await Frames(2); Button(MouseButton.Left, true); await Frames(2); Button(MouseButton.Left, false);
+                    break;
+                }
+                case "sag": GD.Print($"Ebene {_ui.Layer}, Hand {_ui.Tool} {_ui.Kind}, gewählt {_ui.Selected}, Feld {_ui.Hover}, Geld {_world.Money}; " + string.Join(" | ", _ui.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text != "").Select(l => l.Text.Replace('\n', '/')))); break;
+                default: throw new Exception($"Schritt „{step}“ kenne ich nicht");
+            }
+            await Frames(3);
+        }
+    }
+
+    void Jump(Layer l, double near, (int x, int y)? on)
+    {
+        var cam = _view.Camera; var map = cam.Map(l);
+        double x = on?.x + 0.5 ?? (l == Layer.Planet ? map.Places[0].X + 0.5 : map.Width / 2.0), y = on?.y + 0.5 ?? (l == Layer.Planet ? map.Places[0].Y + 0.5 : map.Height / 2.0);
+        cam.JumpTo(cam.Fit(l) / near, map.LonOf(x - 0.5), map.LatOf(y - 0.5));
+    }
+
+    void Push(InputEvent e) => GetViewport().PushInput(e, true);
+    MouseButtonMask _held;
+    void Move(Vector2 to) { Push(new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - _mouse, ButtonMask = _held }); _mouse = to; }
+    void Button(MouseButton b, bool down)
+    {
+        if (b == MouseButton.Left) _held = down ? MouseButtonMask.Left : 0;
+        Push(new InputEventMouseButton { ButtonIndex = b, Pressed = down, Position = _mouse, GlobalPosition = _mouse, ButtonMask = _held });
+    }
+}
