@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel, --playtest=speichern und --playtest=baender[,ORDNER für Bilder].
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel, --playtest=speichern, --playtest=klang und --playtest=baender[,ORDNER für Bilder].
 /// </summary>
 public partial class DevTools : Node
 {
@@ -118,6 +118,9 @@ public partial class DevTools : Node
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=fenster")) { try { await Frames(3); await PlaytestWindows(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : ""); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=ansammeln")) { try { await Frames(3); await PlaytestEndurance(a.Split(',')[1..]); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=klang") { try { await Frames(3); await PlaytestSound(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--klangfilm") { await FilmSound(); GetTree().Quit(); return; }
+            if (a.StartsWith("--klangreise=")) { await TourSound(a["--klangreise=".Length..]); GetTree().Quit(); return; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }

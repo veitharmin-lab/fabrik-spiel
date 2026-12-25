@@ -15,6 +15,8 @@ public partial class Main
     internal bool InRealm { get; private set; }
     /// <summary>Man hat eine offene Landkarte vor sich. Bauen und Laufen in der Fabrik geht dann nicht.</summary>
     internal bool OnMap => InRealm && _realm!.Camera.OverMaps;
+    /// <summary>0 = Karte oder Fabrik, 1 = die ganze Weltkugel. Dort oben ist es fast still.</summary>
+    internal float Roundness => InRealm ? _realm!.Camera.Round : 0;
     /// <summary>Die Bedienung der Karten bekommt jede Eingabe zuerst. Wahr = verbraucht.</summary>
     internal Func<InputEvent, bool>? BoardInput;
 

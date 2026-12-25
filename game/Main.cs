@@ -54,10 +54,11 @@ public partial class Main : Node2D
         GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
         KeepReadable();
         Languages.Use(Fabrik.Sim.Language.German); // auch die Zahlen: 1.840 $ und 7,5 MW
-        bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
+        bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
         foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--sprache=") && Languages.Parse(a["--sprache=".Length..]) is { } wanted) Settings.SetLanguage(wanted); // sonst auf Deutsch
         if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
         Settings.ApplyAll();
+        AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {
@@ -95,6 +96,9 @@ public partial class Main : Node2D
         _hud = new Hud { Main = this, Layer = 2 }; // über der Bedienung der Landkarten
         AddChild(_hud);
     }
+    internal Soundscape Sound { get; private set; } = null!;
+    /// <summary>Läuft gerade ein Prüflauf? Dann bleiben Einstellungen und Spielstand unberührt.</summary>
+    internal bool Testing { get; private set; }
 
     /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte, mit --laden=datei.json in einem Spielstand.</summary>
     static World NewWorld()
@@ -352,15 +356,17 @@ public partial class Main : Node2D
                     _hud.ShowDetail(null);
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
-                    if (!Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);
-                    else if (Sim.Player.Pocket == CrewRules.PocketSize) _view.Popup("Rucksack voll", MouseWorld);
+                    bool near = Sim.Player.CanReach(Hover.X, Hover.Y);
+                    if (near && Sim.Player.Pocket < CrewRules.PocketSize) break;
+                    _view.Popup(near ? "Rucksack voll" : "zu weit weg", MouseWorld);
+                    Sounds.Play(this, "geht_nicht");
                 }
                 else
                 {
                     _lastCell = Hover;
                     _building = Tool is Tool.Belt or Tool.Cable or Tool.Pipe;
                     _across = null; _loose = false; _laid.Clear();
-                    Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir);
+                    if (Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir) == 0) Sounds.Play(this, "geht_nicht");
                 }
                 break;
         }
@@ -370,6 +376,7 @@ public partial class Main : Node2D
     void Use(Plant p)
     {
         _view.Popup($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle", MouseWorld);
+        Sounds.PlayAt(this, "schaufeln", _view.PositionOf(Sim.Player));
     }
 
     /// <summary>Esc: erst das offene Fenster, dann aus der Region zurück zur Figur, dann das Werkzeug, dann das Menü.</summary>

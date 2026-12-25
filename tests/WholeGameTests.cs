@@ -721,7 +721,7 @@ static class WholeGameTests
         {
             string name = f.Split('/')[^1];
             if (f.Any(c => c > 126 || c < 33 || "<>:\"|?*\\".Contains(c)) || name.EndsWith('.') || name.Split('.')[0].ToLowerInvariant() is "con" or "aux" or "nul" or "prn") bad.Add($"{f}: Name geht nicht überall");
-            if (Path.GetExtension(f) is ".png" or ".ttf" && (!exact.Contains(f + ".import") || !File.ReadAllText(Path.Combine(root, f + ".import")).Contains("importer=\"keep\""))) bad.Add($"{f} hat keinen Import mit keep");
+            if (Path.GetExtension(f) is ".png" or ".ttf" or ".ogg" && (!exact.Contains(f + ".import") || !File.ReadAllText(Path.Combine(root, f + ".import")).Contains("importer=\"keep\""))) bad.Add($"{f} hat keinen Import mit keep");
         }
         foreach (var twice in files.GroupBy(f => f, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1)) bad.Add($"{twice.Key} gibt es zweimal, nur anders geschrieben");
         var byName = files.Where(f => !f.EndsWith(".cs") && !f.EndsWith(".import") && !f.EndsWith(".uid")).Select(f => Path.GetFileName(f)).SelectMany(n => new[] { n, Path.GetFileNameWithoutExtension(n) }).Distinct().ToLookup(n => n, StringComparer.OrdinalIgnoreCase);
