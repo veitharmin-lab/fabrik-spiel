@@ -44,7 +44,8 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt => BeltHeight, _ => 40 };
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt => BeltHeight,
+        EntityKind.Module or EntityKind.CrystalModule => 0, EntityKind.Inverter => 12, EntityKind.Mirror => 24, EntityKind.SandStore => 72, EntityKind.SunTower => 60, _ => 40 };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
@@ -54,6 +55,7 @@ public partial class WorldView : Node2D
         return new Rect2(x * TileW + side, y * TileH - h, size * TileW - 2 * side, size * TileH + h);
     }
 
+    static Rect2 TowerOf(SunTower t) => new(t.X * TileW + 88, t.Y * TileH - 190, 76, 260);
     /// <summary>Schlanker Turm eines Windrads, ab der linken oberen Ecke der Grundfläche.</summary>
     static Rect2 TowerOf(Turbine t) => t.Size == 3 ? new(t.X * TileW + 84, t.Y * TileH - 230, 24, 300) : new(t.X * TileW + 45, t.Y * TileH - 125, 20, 180);
 
@@ -63,6 +65,7 @@ public partial class WorldView : Node2D
         var c = ToCell(p);
         for (int dy = 6; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is Turbine t && TowerOf(t).HasPoint(p)) return t;
+            else if (Sim.At(c.X, c.Y + dy) is SunTower s && TowerOf(s).HasPoint(p)) return s;
             else if (Sim.At(c.X, c.Y + dy) is GridTower g && TowerCovers(g, p)) return g;
         for (int dy = 2; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
@@ -145,6 +148,7 @@ public partial class WorldView : Node2D
             for (int x = x0; x <= x1; x++)
                 if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
                 else if (Sim.At(x, y) is Pole) DrawPoleArms(x, y);
+        DrawModules(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 switch (Sim.At(x, y))
@@ -153,7 +157,9 @@ public partial class WorldView : Node2D
                     case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
                     case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
-                    case City: break; // steht als viele einzelne Teile da
+                    case City or SunModule: break; // steht als viele einzelne Teile da, oder ist Boden
+                    case Mirror m: if (x == m.X && y == m.Y + 1) _standing.Add(new(y + 0.6f, m, -1, default)); break; // die Figur geht davor vorbei
+                    case SunTower t: if (x == t.X && y == t.Y + t.Size - 1) _standing.Add(new(y + 1.02f, t, -1, default)); break; // nach dem Speicher daneben, die Rutsche liegt darüber
                     case { } e when x == e.X && y == e.Y + e.Size - 1: _standing.Add(new(y + 1, e, -1, default)); break;
                 }
         foreach (var t in Sim.Turbines) // Turm und Schatten ragen weit ins Bild, auch wenn der Fuß noch draußen steht
@@ -161,6 +167,11 @@ public partial class WorldView : Node2D
             int foot = t.Y + t.Size - 1;
             bool near = t.X >= x0 - 9 && t.X <= x1 && foot >= y0 && foot <= y1 + 7, seen = t.X >= x0 && foot <= y1;
             if (near && !seen) _standing.Add(new(foot + 1, t, -1, default));
+        }
+        foreach (var t in Sim.SunTowers)
+        {
+            int foot = t.Y + t.Size - 1;
+            if (t.X >= x0 - 9 && t.X <= x1 && foot >= y0 && foot <= y1 + 7 && !(t.X >= x0 && foot <= y1)) _standing.Add(new(foot + 1.02f, t, -1, default));
         }
         StandTowers(x0, y0, x1, y1);
         StandCities(x0, y0, x1, y1);
@@ -170,7 +181,7 @@ public partial class WorldView : Node2D
 
         if (Main.Tool is Tool.Cable or Tool.Demolish) // beim Verlegen scheinen Kabel durch Bänder
             foreach (var cable in Sim.Cables)
-                if (Sim.At(cable.X, cable.Y) is Belt) DrawCable(cable.X, cable.Y, cable, 0.55f);
+                if (Sim.At(cable.X, cable.Y) is Belt or SunModule or Mirror) DrawCable(cable.X, cable.Y, cable, 0.55f);
 
         DrawOrders();
         DrawPlannedLine();
@@ -213,6 +224,8 @@ public partial class WorldView : Node2D
             case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
             case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
+            case EntityKind.Mirror: DrawMirrorShadow(o, (Mirror)e); break;
+            case EntityKind.SunTower: Pic(Atlas.Sun.TowerShadow, o); break;
             case EntityKind.Freight: Pic(FreightArt.Of[(int)e.Dir].Shadow, o); break;
             case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
             case EntityKind.GridStation or EntityKind.GridTower: DrawLineShadow(e); break;
@@ -320,9 +333,12 @@ public partial class WorldView : Node2D
             case EntityKind.Freight: DrawFreight(o, dir, m as FreightYard); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
-            case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery: DrawHub(kind, o, m as Source); break;
+            case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.Inverter or EntityKind.SandStore: DrawHub(kind, o, m as Source); break;
             case EntityKind.GridStation: DrawStation(o, dir, m as GridStation); break;
             case EntityKind.GridTower: DrawTower(x, y, m as GridTower); break;
+            case EntityKind.Module or EntityKind.CrystalModule: DrawModulePlan(kind, o, x, y); break;
+            case EntityKind.Mirror: DrawMirror(o, x, y, m is Mirror r ? r.Tower : Sim.TowerFor(x, y)); break;
+            case EntityKind.SunTower: DrawSunTower(o, m as SunTower); break;
             default: DrawWorks(kind, o, dir, m as Works); break;
         }
     }
@@ -357,9 +373,10 @@ public partial class WorldView : Node2D
 
     void DrawCursor()
     {
-        var c = Main.Hover;
+        var c = Main.Spot;
         if (!Sim.InBounds(c.X, c.Y)) return;
-        if (Main.KindOf(Main.Tool) is { } kind)
+        if (Main.Dragging && Main.KindOf(Main.Tool) is { } many) { DrawReach(true); DrawArea(many); }
+        else if (Main.KindOf(Main.Tool) is { } kind)
         {
             int size = World.SizeOf(kind);
             bool fits = Sim.FitsPlan(kind, c.X, c.Y);
@@ -367,6 +384,7 @@ public partial class WorldView : Node2D
             DrawReach(true);
             DrawPolePlan(kind, c.X, c.Y, Main.BuildDir);
             if (kind is EntityKind.Turbine or EntityKind.Turbine2) DrawWindPlan(kind, c.X, c.Y);
+            if (kind is EntityKind.Mirror or EntityKind.SunTower) DrawSunPlan(kind, c.X, c.Y);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
             DrawLinePlan(kind, c.X, c.Y);
             DrawExit(kind, c.X, c.Y, Main.BuildDir);

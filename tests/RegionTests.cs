@@ -147,7 +147,7 @@ static class RegionTests
     /// <summary>Jedes Feld im Spielstand muss bewusst der Region oder der Firma gehören. Kommt eins dazu, erinnert dieser Test daran.</summary>
     static void Fields(Checker Check)
     {
-        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions"],
+        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
             both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();

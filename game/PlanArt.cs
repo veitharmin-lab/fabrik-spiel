@@ -20,7 +20,7 @@ public sealed class PlanArt
     public PlanArt(IEnumerable<BlueprintPart> parts)
     {
         // Kabel zuerst, dann Bänder, dann Gebäude von hinten nach vorn
-        _parts = parts.OrderBy(p => p.Kind == EntityKind.Cable ? 0 : p.Kind == EntityKind.Belt ? 1 : 2).ThenBy(p => p.Y + p.Size).ThenBy(p => p.X).ToArray();
+        _parts = parts.OrderBy(p => p.Kind == EntityKind.Cable ? 0 : p.Kind is EntityKind.Belt or EntityKind.Module or EntityKind.CrystalModule ? 1 : 2).ThenBy(p => p.Y + p.Size).ThenBy(p => p.X).ToArray();
         foreach (var p in _parts)
             if (p.Kind == EntityKind.Cable) _cables.Add((p.X, p.Y));
             else for (int i = 0; i < p.Size * p.Size; i++) _top[(p.X + i % p.Size, p.Y + i / p.Size)] = p;
@@ -45,13 +45,16 @@ public sealed class PlanArt
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
                 case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant[(int)p.Dir], o, c); break;
                 case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
+                case EntityKind.Module or EntityKind.CrystalModule: Module(on, p, o, c); break;
+                case EntityKind.Mirror: Atlas.Draw(on, Atlas.Sun.Mirror[4][1], o, c); break;
+                case EntityKind.SunTower: foreach (var s in new[] { Atlas.Sun.Tower, Atlas.Sun.Head[0], Atlas.Sun.Lift[0] }) Atlas.Draw(on, s, o, c); break;
                 case EntityKind.Freight:
                     var yard = FreightArt.Of[(int)p.Dir];
                     Atlas.Draw(on, yard.Body, o, c); Atlas.Draw(on, yard.Train, o + yard.Stop, c); Atlas.Draw(on, yard.Portal, o, c); Atlas.Draw(on, yard.Crane, o, c);
                     break;
                 case var k when Atlas.Works.TryGetValue(k, out var works):
                     Atlas.Draw(on, works.Body[(int)p.Dir], o, c);
-                    foreach (var layer in new[] { works.Run, works.Making, works.Crane }) if (layer[(int)p.Dir] is [var first, ..]) Atlas.Draw(on, first, o, c);
+                    foreach (var layer in new[] { works.Run, k == EntityKind.ModuleWorks ? works.Arm : works.Making, works.Crane }) if (layer[(int)p.Dir] is [var first, ..]) Atlas.Draw(on, first, o, c);
                     break;
                 case var k when Atlas.Hubs.TryGetValue(k, out var hub):
                     Atlas.Draw(on, hub.Body, o, c);
@@ -71,11 +74,24 @@ public sealed class PlanArt
         {
             var o = new Vector2(p.X * W, p.Y * H);
             Add(new Rect2(o - new Vector2(0, roof), new Vector2(p.Size * W, p.Size * H + roof)));
+            if (p.Kind == EntityKind.SunTower) Add(new Rect2(o + Atlas.Sun.Tower.Offset, Atlas.Sun.Tower.Source.Size * Atlas.Scale));
             if (!Atlas.Hubs.TryGetValue(p.Kind, out var hub)) continue;
             Add(new Rect2(o + hub.Body.Offset, hub.Body.Source.Size * Atlas.Scale));
             if (hub.Rotor.Length > 0) Add(new Rect2(o + hub.Rotor[0].Offset, hub.Rotor[0].Source.Size * Atlas.Scale));
         }
         return all ?? default;
+    }
+
+    void Module(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
+    {
+        var art = Atlas.Sun.ModuleOf(p.Kind);
+        Atlas.Draw(on, art.Body[Math.Abs(p.X / 3 * 2 + p.Y / 3) % 3], o, c);
+        for (int i = 0; i < 4; i++)
+        {
+            var d = (Dir)i;
+            bool rail = Top(p.X + 1 + 3 * d.Dx(), p.Y + 1 + 3 * d.Dy()) is { Kind: EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter } n && n.X == p.X + 3 * d.Dx() && n.Y == p.Y + 3 * d.Dy();
+            Atlas.Draw(on, rail ? art.Rail[i] : art.Edge[i], o, c);
+        }
     }
 
     BlueprintPart? Top(int x, int y) => _top.TryGetValue((x, y), out var p) ? p
@@ -109,7 +125,7 @@ public sealed class PlanArt
         {
             var d = (Dir)i;
             int x = p.X + d.Dx(), y = p.Y + d.Dy();
-            bool linked = _cables.Contains((x, y)) || _top.TryGetValue((x, y), out var n) && (n.Kind is EntityKind.Pole or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery || n.Kind is EntityKind.Plant or EntityKind.Plant2 && n.Dir == d.Opposite())
+            bool linked = _cables.Contains((x, y)) || _top.TryGetValue((x, y), out var n) && (n.Kind is EntityKind.Pole or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.Inverter or EntityKind.SandStore || n.Kind is EntityKind.Plant or EntityKind.Plant2 && n.Dir == d.Opposite())
                 || _world != null && _world.Links(_left + p.X, _topRow + p.Y, d);
             if (!linked) continue;
             links++;

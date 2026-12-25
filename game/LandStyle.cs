@@ -60,7 +60,7 @@ public sealed class LandStyle
 
     string[] Names(string list) => _pictures.GetProperty(list).EnumerateArray().Select(n => n.GetString()!).ToArray();
     float Share(string list) => _pictures.GetProperty(list + "_anteil").GetSingle();
-    bool Open(int x, int y) => _w.TerrainAt(x, y) is Terrain.Meadow or Terrain.Road or Terrain.Bridge or Terrain.Coal or Terrain.Iron or Terrain.Copper or Terrain.Lithium;
+    bool Open(int x, int y) => _w.TerrainAt(x, y) is Terrain.Meadow or Terrain.Road or Terrain.Bridge or Terrain.Coal or Terrain.Iron or Terrain.Copper or Terrain.Lithium or Terrain.Quartz;
     public bool Near(int x, int y, Terrain t) => _w.InBounds(x - 1, y) && _w.TerrainAt(x - 1, y) == t || _w.InBounds(x + 1, y) && _w.TerrainAt(x + 1, y) == t
         || _w.InBounds(x, y - 1) && _w.TerrainAt(x, y - 1) == t || _w.InBounds(x, y + 1) && _w.TerrainAt(x, y + 1) == t;
 
@@ -98,7 +98,7 @@ public sealed class LandStyle
     public ShaderMaterial Material()
     {
         int w = _w.Width, h = _w.Height;
-        byte[] land = new byte[w * h * 4], depth = new byte[w * h * 3], ores = new byte[w * h * 4];
+        byte[] land = new byte[w * h * 4], depth = new byte[w * h * 3], ores = new byte[w * h * 4], more = new byte[w * h * 4];
         var cells = new Terrain[w * h];
         for (int i = 0; i < cells.Length; i++) cells[i] = _w.TerrainAt(i % w, i / w);
         float[] inRock = Distance(cells, t => t != Terrain.Rock), inWater = Distance(cells, t => t is not (Terrain.Water or Terrain.Bridge)), toRock = Distance(cells, t => t == Terrain.Rock);
@@ -110,6 +110,7 @@ public sealed class LandStyle
             if (t is Terrain.Road or Terrain.Bridge) land[i * 4 + 2] = 255;
             if (t == Terrain.Forest) land[i * 4 + 3] = 255;
             if (_w.OreAt(i % w, i / w) switch { ItemType.Coal => 0, ItemType.IronOre => 1, ItemType.CopperOre => 2, ItemType.Lithium => 3, _ => -1 } is >= 0 and var ore) ores[i * 4 + ore] = 255;
+            if (_w.OreAt(i % w, i / w) == ItemType.Quartz) more[i * 4] = 255;
             (depth[i * 3], depth[i * 3 + 1], depth[i * 3 + 2]) = (Eighth(inRock[i]), Eighth(inWater[i]), Eighth(toRock[i]));
         }
         foreach (var c in _w.Cities) // der Weg läuft unter dem ersten Stück Stadtstraße weiter
@@ -118,7 +119,7 @@ public sealed class LandStyle
 
         var mat = new ShaderMaterial { Shader = Atlas.GroundShader() };
         void Map(string name, Image.Format format, byte[] data) => mat.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(w, h, false, format, data)));
-        Map("gelaende", Image.Format.Rgba8, land); Map("tiefe", Image.Format.Rgb8, depth); Map("erze", Image.Format.Rgba8, ores);
+        Map("gelaende", Image.Format.Rgba8, land); Map("tiefe", Image.Format.Rgb8, depth); Map("erze", Image.Format.Rgba8, ores); Map("erze2", Image.Format.Rgba8, more);
         mat.SetShaderParameter("rauschen", Atlas.Noise());
         mat.SetShaderParameter("karte", new Vector2(w, h));
         foreach (var c in _colors.EnumerateObject())

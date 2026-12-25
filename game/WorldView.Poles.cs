@@ -108,7 +108,9 @@ public partial class WorldView
         foreach (var l in Sim.Labs) DrawFeed(l);
         foreach (var p in Sim.Plants) DrawFeed(p);
         foreach (var t in Sim.Turbines) DrawFeed(t);
-        foreach (var b in Sim.Batteries) DrawFeed(b);
+        foreach (var b in Sim.Stores) DrawFeed(b);
+        foreach (var i in Sim.Inverters) DrawFeed(i);
+        foreach (var t in Sim.SunTowers) DrawFeed(t);
 
         void DrawFeed(Entity e)
         {
@@ -127,7 +129,7 @@ public partial class WorldView
     /// </summary>
     void DrawPolePlan(EntityKind kind, int x, int y, Dir dir)
     {
-        if (kind is EntityKind.Belt or EntityKind.Cable or EntityKind.GridStation or EntityKind.GridTower) return;
+        if (kind is EntityKind.Belt or EntityKind.Cable or EntityKind.GridStation or EntityKind.GridTower || World.IsArea(kind)) return;
         foreach (var p in Sim.Poles) PoleRing(p.X, p.Y, 0.05f, 0.22f);
         foreach (var o in Sim.Orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Pole }) PoleRing(o.X, o.Y, 0.05f, 0.22f);
         if (!Sim.FitsPlan(kind, x, y)) return;

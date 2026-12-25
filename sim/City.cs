@@ -29,7 +29,7 @@ public static class CityRules
 }
 
 /// <summary>Warum eine Stadt gerade nicht wächst.</summary>
-public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done, NoWind }
+public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done, NoWind, NoNight }
 
 /// <summary>
 /// Stadt auf ihrem Grundriss. Sie wächst Stockwerk für Stockwerk, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist.
@@ -143,7 +143,7 @@ public sealed partial class City : Entity
     }
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !FullyLit ? CityLimit.NoPower
-        : Windy ? CityLimit.NoWind : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
+        : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
 
     /// <summary>So viele Häuser wachsen gerade.</summary>
     public int ActiveSites => Limit == CityLimit.None ? _sites.Count : 0;
@@ -273,7 +273,8 @@ public sealed partial class City : Entity
         while (_sites.Count < wanted && NextLot() is >= 0 and var lot) _sites.Add(new Site(lot));
         // Je größer die Stadt, desto schneller: Am Ende dauert ein Stockwerk weniger als halb so lange. Reserve zählt deshalb viel
         int perTick = 84 + 100 * Steps / MaxSteps;
-        foreach (var s in _sites) s.Growth += perTick;
+        int room = NightRoomKw;
+        foreach (var s in _sites) { if ((room -= KwFor(s.Lot)) < 0) break; s.Growth += perTick; }
         foreach (var s in _sites) if (s.Growth >= NeededFor(s.Lot)) { _floors[s.Lot]++; Steps += AreaOf(s.Lot); }
         return _sites.RemoveAll(s => s.Growth >= NeededFor(s.Lot)) > 0;
     }

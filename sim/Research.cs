@@ -29,7 +29,7 @@ public static class ResearchRules
 public enum Probe : byte { Red, Green, Blue, White }
 
 /// <summary>Richtungen im Baum. Kohle steht in der Mitte.</summary>
-public enum Branch : byte { Coal, Bots, Tech, Dirty, Green }
+public enum Branch : byte { Coal, Bots, Tech, Dirty, Green, Sun }
 
 public enum Tech : byte
 {
@@ -38,6 +38,7 @@ public enum Tech : byte
     Instruments, HighVoltage, WidePoles, Nuclear,
     Blasting, Oil, Gas,
     SmokeFilters, Wind, Batteries, ElectricFurnace,
+    Solar, SunTower, Crystals,
 }
 
 /// <summary>Was man von einer Stufe sieht: die nächste ganz, die danach grau, die übernächste schwarz, weiter nichts.</summary>
@@ -86,6 +87,11 @@ public static class ResearchTree
         new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle."),
         new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", Cost: (4_000, 50)),
         new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", Cost: (9_000, 90)),
+
+        // Der andere grüne Weg: kostet gleich viel wie Wind, ist aber unabhängig davon
+        new(Tech.Solar, Branch.Sun, "solar", "Solarmodule", "Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.", Cost: (1_500, 30)),
+        new(Tech.SunTower, Branch.Sun, "sonnenturm", "Sonnenturm", "Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.", Cost: (4_000, 50)),
+        new(Tech.Crystals, Branch.Sun, "kristalle", "Kristallmodule", "Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.", Cost: (9_000, 90)),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)
@@ -100,7 +106,7 @@ public static class ResearchTree
     public static IEnumerable<TechInfo> In(Branch b) => All.Where(t => t.Branch == b);
 
     /// <summary>Kohle und Schmutziges teilen sich die roten.</summary>
-    public static Probe ProbeOf(Branch b) => b switch { Branch.Bots => Probe.White, Branch.Tech => Probe.Blue, Branch.Green => Probe.Green, _ => Probe.Red };
+    public static Probe ProbeOf(Branch b) => b switch { Branch.Bots => Probe.White, Branch.Tech => Probe.Blue, Branch.Green or Branch.Sun => Probe.Green, _ => Probe.Red };
     /// <summary>Welche Proben eine Stadt liefert. Jede Art kommt in jeder Region vor.</summary>
     public static Probe ProbeOf(CityType type) => type.Id switch { "industriestadt" => Probe.Red, "kurort" => Probe.Green, "rechenstadt" => Probe.Blue, _ => Probe.White };
 }
