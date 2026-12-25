@@ -7,6 +7,12 @@ public sealed partial class City
 {
     /// <summary>Ihr Netz hat Sonne, aber nachts reicht der Strom schon für das nicht, was heute da ist. Dann wächst sie nicht weiter.</summary>
     internal bool NightShort;
+    /// <summary>So viel mehr Tagesbedarf trägt ihr Netz auch durch die Nacht. Nur so viele Häuser wachsen gleichzeitig, damit das letzte Stockwerk nicht zu viel ist.</summary>
+    internal int NightRoomKw = int.MaxValue;
+    int KwFor(int lot) => KwOf(AreaOf(lot), 100);
+    /// <summary>So viel braucht das nächste Stockwerk, und so viel brauchen alle, an denen gebaut wird.</summary>
+    internal int NextKw => _sites.Count > 0 ? KwFor(_sites[0].Lot) : NextLot() is >= 0 and var lot ? KwFor(lot) : 0;
+    internal int GrowingKw { get { int kw = 0; foreach (var s in _sites) kw += KwFor(s.Lot); return kw; } }
     /// <summary>Bedarf des jetzigen Ausbaus zu einer anderen Uhrzeit.</summary>
     internal int KwLater(int dayTick) => KwOf(Steps, CityRules.LoadPercent(Type, dayTick));
 }
@@ -103,8 +109,30 @@ public sealed partial class World
         for (int i = 0; i < _plans.Length; i++) if (_plans[i] is { } plan) free[i] = (int)Math.Clamp(plan.Free, int.MinValue / 4, int.MaxValue / 4);
     }
 
-    /// <summary>Trägt das Netz dieser Stadt einen Vertrag, auf Dauer und auch schon in dieser Nacht? Ohne Sonne immer wahr.</summary>
-    bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Lasts(0, needKw) && plan.LastsFromNow(DayTick, needKw);
+    /// <summary>
+    /// In Netzen mit Sonne wächst eine Stadt nur, wenn das nächste Stockwerk auf Dauer hell bleibt und auch schon heute Nacht. Sonst stünde sie
+    /// am ersten Abend mit leeren Speichern im Dunkeln.
+    /// </summary>
+    void LimitGrowth(int[] free)
+    {
+        for (int i = 0; i < _cities.Count; i++) (_cities[i].NightShort, _cities[i].NightRoomKw) = (false, int.MaxValue);
+        for (int net = 0; net < _plans.Length; net++)
+        {
+            if (_plans[net] is not { } plan) continue;
+            int used = 0;
+            for (int i = 0; i < _cities.Count; i++)
+            {
+                var c = _cities[i];
+                if (!c.Connected || c.Built || IslandOf(i) != net) continue;
+                c.NightRoomKw = Math.Max(0, free[net] - used - plan.MeanLoadKw / 50); // etwas Luft, der Verlust in den Kabeln ist nachts ein anderer
+                c.NightShort = free[net] < 0 || c.NextKw > c.NightRoomKw || !plan.LastsFromNow(DayTick, used + c.NextKw, 0);
+                if (!c.NightShort) used += Math.Min(c.NightRoomKw, Math.Max(c.NextKw, c.GrowingKw));
+            }
+        }
+    }
+
+    /// <summary>Trägt das Netz dieser Stadt einen Vertrag, auf Dauer und auch schon in dieser Nacht, selbst wenn kein Wind weht? Ohne Sonne immer wahr.</summary>
+    bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Lasts(0, needKw) && plan.LastsFromNow(DayTick, 0, needKw, calm: true);
 
     /// <summary>Tagesplan des Netzes dieser Stadt, null ohne Sonne. Gilt bis zur nächsten Verteilung.</summary>
     internal DayPlan? PlanOf(City c) => HasSun(c) && IslandOf(_cities.IndexOf(c)) is var i && i < _plans.Length ? _plans[i] : null;

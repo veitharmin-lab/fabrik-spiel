@@ -48,6 +48,8 @@ internal sealed class DayPlan
         if (modulesKw > 0) for (int i = 0; i < Steps; i++) SunKw[i] += Math.Min(maxKw, (long)modulesKw * Arc[i] / SunRules.Full);
     }
 
+    public int MeanLoadKw { get { long sum = 0; foreach (long l in LoadKw) sum += l; return (int)(sum / Steps); } }
+
     public void AddLoad(int kw) { for (int i = 0; i < Steps; i++) LoadKw[i] += kw; }
 
     /// <summary>Gleiche kommen in denselben Topf: alle Batterien, alle Sandspeicher ohne Turm, sonst je Turm ein Block. Nur der bekommt seine Hitze.</summary>
@@ -139,11 +141,16 @@ internal sealed class DayPlan
     }
 
     /// <summary>Reicht auch das, was jetzt in den Speichern ist, bis sie sich wieder gefüllt haben?</summary>
-    public bool LastsFromNow(int dayTick, long flat)
+    /// <param name="calm">rechnet, als wehte bis dahin gar kein Wind</param>
+    public bool LastsFromNow(int dayTick, long grow, long flat, bool calm = false)
     {
         _level.Clear();
-        foreach (var t in Tanks) _level.Add(t.Now);
-        return Run(0, flat, dayTick / StepTicks, Steps);
+        foreach (var t in Tanks) _level.Add(t.Now * 97 / 100);
+        long wind = WindKw;
+        if (calm) WindKw = 0;
+        bool ok = Run(grow, flat, dayTick / StepTicks, Steps);
+        WindKw = wind;
+        return ok;
     }
 
     /// <summary>So viel Tagesbedarf kann noch dazukommen, geformt wie Shape. Negativ, so viel müsste weg.</summary>

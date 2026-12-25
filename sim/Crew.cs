@@ -279,7 +279,7 @@ public sealed partial class World
     void Refund(EntityKind k) { _planned[(int)k]--; Money += CostOf(k); }
 
     /// <summary>Reicht das Geld dafür, und gibt es ein fertiges Stück, wenn es eins braucht? Einzeln Geplantes ist schon bezahlt.</summary>
-    bool Payable(Order o) => !TooDear(o) && (!NeedsPiece(o.Kind) || PiecesOf(o.Kind) > 0);
+    bool Payable(Order o) => o.Type != OrderType.Build || !TooDear(o) && (!NeedsPiece(o.Kind) || PiecesOf(o.Kind) > 0);
     bool TooDear(Order o) => o.Unpaid && Money < CostOf(o.Kind);
 
     void Carry(Order o)
@@ -387,13 +387,13 @@ public sealed partial class World
         if (h.Job == null)
         {
             double bestDist = double.MaxValue;
-            Span<sbyte> pays = stackalloc sbyte[2 * _planned.Length]; // gleiche Teile kosten gleich viel: je Art einmal nachsehen, bei großen Flächen sind es Hunderte
+            Span<sbyte> pays = stackalloc sbyte[2 * _planned.Length + 1]; // gleiche Teile kosten gleich viel: je Art einmal nachsehen, bei großen Flächen sind es Hunderte
             foreach (var o in _orders)
             {
                 if (o.Claim != null || !(o.Site > 0 || InSight(o))) continue;
                 double d = o.DistanceTo(h.X, h.Y) + (o.Site > 0 ? Width + Height : 0); // Einzelnes will man meistens gleich haben
                 if (d >= bestDist) continue;
-                ref sbyte pay = ref pays[2 * (int)o.Kind + (o.Unpaid ? 1 : 0)];
+                ref sbyte pay = ref pays[o.Type == OrderType.Build ? 2 * (int)o.Kind + (o.Unpaid ? 1 : 0) : ^1];
                 if (pay == 0) pay = Payable(o) ? (sbyte)1 : (sbyte)-1;
                 if (pay > 0) { h.Job = o; bestDist = d; }
             }

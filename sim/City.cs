@@ -61,6 +61,11 @@ public sealed partial class City : Entity
     public int SuppliedKw { get; internal set; }
     /// <summary>So viel mehr könnte ankommen, höchstens so viel, wie ihr etwas nützt.</summary>
     public int ReserveKw { get; internal set; }
+    /// <summary>In ihrem Kabelnetz frei: gerade jetzt, und auf Dauer. Ohne Kabel zählt, was es überhaupt gibt.</summary>
+    public int NetFreeKw { get; internal set; }
+    public int NetSpareKw { get; internal set; }
+    /// <summary>Hängen Windräder oder Batterien an ihrem Netz?</summary>
+    public bool OnWind { get; internal set; }
     /// <summary>Ihr Netz braucht schon mehr, als Wind auf Dauer und Kohle zusammen hergeben. Dann wächst sie nicht weiter, sonst säße sie nach der nächsten Flaute im Dunkeln.</summary>
     internal bool Windy;
     /// <summary>Alles, was sie je gezahlt hat, in kW mal Tick mal Preis.</summary>
@@ -266,7 +271,8 @@ public sealed partial class City : Entity
         while (_sites.Count < wanted && NextLot() is >= 0 and var lot) _sites.Add(new Site(lot));
         // Je größer die Stadt, desto schneller: Am Ende dauert ein Stockwerk weniger als halb so lange. Reserve zählt deshalb viel
         int perTick = 84 + 100 * Steps / MaxSteps;
-        foreach (var s in _sites) s.Growth += perTick;
+        int room = NightRoomKw;
+        foreach (var s in _sites) { if ((room -= KwFor(s.Lot)) < 0) break; s.Growth += perTick; }
         foreach (var s in _sites) if (s.Growth >= NeededFor(s.Lot)) { _floors[s.Lot]++; Steps += AreaOf(s.Lot); }
         return _sites.RemoveAll(s => s.Growth >= NeededFor(s.Lot)) > 0;
     }

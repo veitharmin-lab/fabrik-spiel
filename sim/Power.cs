@@ -387,6 +387,9 @@ public sealed partial class World
     int[] _exportNets = []; // Nummern der Netze, die bis zum Umspannwerk reichen
     int IslandOf(int city) => _islandOf[_sources.Count + city];
 
+    /// <summary>Hängen beide Städte am selben Kabelnetz? Direkt nach einem Umbau noch nicht, bis neu gerechnet ist.</summary>
+    public bool SameNet(City a, City b) => a == b || a.Connected && b.Connected && _islandOf.Length == _sources.Count + _cities.Count && IslandOf(_cities.IndexOf(a)) == IslandOf(_cities.IndexOf(b));
+
     void FindIslands(int cables, int factory)
     {
         var seen = new int[factory]; var queue = new Queue<int>(); int islands = 0;
@@ -401,6 +404,9 @@ public sealed partial class World
         _islandOf = seen[cables..];
         _exportNets = [.. _net[^1].Select(e => seen[e.To]).Distinct()];
         _poleIslands = [.. _poleNets.Select((_, i) => _net[factory + 1 + i].Where(e => e.To < factory).Select(e => seen[e.To]).Distinct().ToArray())];
+        var windy = new bool[_net.Length + 1];
+        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Inverter or Store;
+        for (int i = 0; i < _cities.Count; i++) _cities[i].OnWind = windy[IslandOf(i)];
     }
 
     /// <summary>Verlust je Feld in Millionsteln. Dickere Kabel verlieren etwas weniger.</summary>
@@ -575,9 +581,9 @@ public sealed partial class World
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
         for (int i = 0; i < k; i++)
         {
-            bool sun = _sunny[IslandOf(i)], less = free[IslandOf(i)] < 0;
-            (_cities[i].Windy, _cities[i].NightShort) = (!sun && less && _turbines.Count + _stores.Count > 0, sun && less);
+            _cities[i].Windy = !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0 && _turbines.Count + _stores.Count > 0;
         }
+        LimitGrowth(free);
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
         bool rest = false;
         for (int i = 0; i < k; i++)
@@ -660,8 +666,9 @@ public sealed partial class World
         for (int i = 0; i < free.Length; i++)
         {
             SpareKw += Math.Max(0, free[i]);
-            FreeKw += Math.Clamp(now[i], 0, Math.Max(0, free[i])); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
+            FreeKw += now[i] = Math.Clamp(now[i], 0, Math.Max(0, free[i])); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
         }
+        for (int i = 0; i < _cities.Count; i++) { var c = _cities[i]; (c.NetFreeKw, c.NetSpareKw) = c.Connected ? (now[IslandOf(i)], Math.Max(0, free[IslandOf(i)])) : (FreeKw, SpareKw); }
         return free;
     }
 

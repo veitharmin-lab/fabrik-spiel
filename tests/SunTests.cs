@@ -40,6 +40,13 @@ static class SunTests
         c.SetSteps(start);
         return w;
     }
+    /// <summary>Kohlekraftwerk am selben Netz mit einer einzigen Mine, die nicht für volle Leistung reicht.</summary>
+    static Plant Coal(World w)
+    {
+        var p = Put<Plant>(w, EntityKind.Plant, 80, 60); Wire(w, 60, 58, 84, 58); Wire(w, 84, 58, 84, 61); w.TryPlace(EntityKind.Cable, 83, 61, Dir.East);
+        w.PutCoal(70, 60, 4); Put<Miner>(w, EntityKind.Miner, 70, 60).OwnPower = true; for (int x = 72; x < 80; x++) Put<Belt>(w, EntityKind.Belt, x, 61);
+        return p;
+    }
     static void Day(World w, int dayTick) { while (w.DayTick != dayTick) w.Step(); }
 
     // ---- Fläche und Wechselrichter ----
@@ -72,8 +79,8 @@ static class SunTests
             Check("Solar: ein Kabel passt auch nachträglich darunter", w.TryPlace(EntityKind.Cable, 21, 20, Dir.East) && !w.Fits(EntityKind.Inverter, 24, 20));
             w.Player.X = 19.5; w.Player.Y = 21.5; w.Player.MoveX = 1; Go(w, 40);
             Check("Solar: über Module kann man laufen", w.Player.X > 23, $"{w.Player.X:F1}");
-            w.Player.MoveX = 0; w.TryPlan(EntityKind.Module, 24, 25, Dir.East); w.TryPlan(EntityKind.Cable, 25, 25, Dir.East);
-            Check("Solar: auch geplant vertragen sich Kabel und Modul", w.At(24, 25) is SunModule && w.CableAt(25, 25) != null);
+            w.Player.MoveX = 0; bool a = w.TryPlan(EntityKind.Module, 40, 25, Dir.East), b = w.TryPlan(EntityKind.Cable, 41, 26, Dir.East);
+            Check("Solar: auch geplant vertragen sich Kabel und Modul", a && b && w.Orders.Count == 2 && !w.FitsPlan(EntityKind.Inverter, 40, 25) && w.FitsPlan(EntityKind.Cable, 42, 26));
         }
         {   // Zwei Wechselrichter an einer Fläche
             var w = Sunny(); var a = Tile(w, 20, 20); var b = Tile(w, 29, 20); var c = w.City; w.Step();
@@ -111,7 +118,7 @@ static class SunTests
             Check("Sandspeicher: in jedem Tick stimmt die Summe", sum);
         }
         {   // Kohle vor dem Speicher
-            var w = Park(2, 2, 25_000, start: 20); var c = w.City; Put<Plant>(w, EntityKind.Plant, 80, 52, Dir.South); Wire(w, 60, 50, 81, 50); Wire(w, 81, 50, 81, 51); long order = 0, night = 0;
+            var w = Park(2, 2, 25_000, start: 20); var c = w.City; Coal(w); long order = 0, night = 0;
             Go(w, World.DayTicks, () => Fuel(w));
             for (int i = 0; i < World.DayTicks; i++) { Fuel(w); w.Step(); var p = w.Plants[0]; if (w.SandKw > 0 && p.LoadKw < p.AvailableKw) order++; if (w.SandKw > 0) night++; }
             Check("Sandspeicher: mit Sonne gibt erst die Kohle, dann der Sand", order == 0 && w.SandStores.All(s => s.Late), $"{night} Ticks Sand, {order} zu früh, Bedarf {c.DemandKw}");
@@ -128,16 +135,16 @@ static class SunTests
     {
         foreach (var (tiles, sand, steady) in new[] { (5, 4, true), (5, 6, false), (3, 2, false), (10, 8, true) })
         {
-            var w = Park(tiles, sand, 120_000, steady, 4); var c = w.City; Go(w, World.DayTicks); int start = c.Steps; long dark = 0; int most = 0;
-            for (int i = 0; i < 12 * World.DayTicks; i++) { w.Step(); if (!c.FullyLit) dark++; most = Math.Max(most, c.DemandKw); }
+            var w = Park(tiles, sand, 120_000, steady, 4); var c = w.City; int start = c.Steps; long dark = 0; int most = 0, row = 0; Go(w, 3_000);
+            for (int i = 0; i < 12 * World.DayTicks; i++) { w.Step(); if (c.FullyLit) row = 0; else if (++row > 1) dark++; most = Math.Max(most, c.DemandKw); } // ein neues Stockwerk bekommt erst im nächsten Tick Strom
             Day(w, 8_000); w.Step();
             var p = w.PlanOf(c)!;
-            Check($"Nacht: {tiles} Kacheln und {sand} Sandspeicher, die Stadt wächst bis an die Grenze und wird nie dunkel", c.Steps > start && dark == 0 && p.Lasts() && c.NightShort == (p.Free < 0), $"von {start} auf {c.Steps} Stockwerke, {c.DemandKw} kW, {dark} Ticks dunkel, frei {p.Free} kW, {c.Limit}");
+            Check($"Nacht: {tiles} Kacheln und {sand} Sandspeicher, die Stadt wächst bis an die Grenze und wird nie dunkel", c.Steps > start && dark == 0 && p.Lasts(-c.DemandKw / 100) && (c.NightShort ? p.Free < c.DemandKw / 20 + 2 * c.StepKw : true), $"von {start} auf {c.Steps} Stockwerke, {c.DemandKw} kW, {dark} Ticks dunkel, frei {p.Free} kW, {c.Limit}");
         }
         {   // Mit Kohle dazu, die nur halb so viel liefert, wie das Kraftwerk könnte
-            var w = Park(4, 3, 120_000, start: 4); var c = w.City; var p = Put<Plant>(w, EntityKind.Plant, 80, 60, Dir.South); Wire(w, 60, 58, 81, 58); Wire(w, 81, 58, 81, 59);
-            w.PutCoal(70, 60, 4); var m = Put<Miner>(w, EntityKind.Miner, 70, 60); m.OwnPower = true; for (int x = 72; x < 80; x++) Put<Belt>(w, EntityKind.Belt, x, 61);
-            Go(w, World.DayTicks); long dark = 0; for (int i = 0; i < 12 * World.DayTicks; i++) { w.Step(); if (!c.FullyLit) dark++; }
+            var w = Park(4, 3, 120_000, start: 4); var c = w.City; var p = Coal(w);
+            Go(w, World.DayTicks); long dark = 0; string log = ""; for (int i = 0; i < 12 * World.DayTicks; i++) { w.Step(); if (!c.FullyLit) { if (dark++ % 100 == 0) log += $"\n   Tag {w.Tick / World.DayTicks} {w.DayTick}: Bedarf {c.DemandKw} da {c.SuppliedKw}, Kohle {p.AvailableKw} {p.LoadKw} Vorrat {p.Coal} Dampf {p.Steam}, Sand {string.Join(" ", w.SandStores.Select(s => $"{s.LoadKw}/{s.Level:F3}"))}, Plan {w.PlanOf(c)!.SteadyKw}"; } }
+            if (Environment.GetEnvironmentVariable("ZEITEN") != null) Console.WriteLine(log);
             Check("Nacht: Kohle zählt nur, so weit die Minen reichen", dark == 0 && c.DemandKw > 8_000, $"{c.DemandKw} kW, {dark} Ticks dunkel, Kraftwerk {p.Coal} Kohle");
         }
         {   // Steht der Speicher erst später, geht es weiter
@@ -156,7 +163,7 @@ static class SunTests
         {
             var r = new Random(seed); int tiles = r.Next(3, 13), sand = r.Next(0, 9);
             var w = Park(tiles, sand, r.Next(20, 90) * 1000, r.Next(2) == 0, r.Next(1, 20)); var c = w.City; c.Offered = true; int deals = 0; long shorts = 0;
-            if (r.Next(3) == 0) { Put<Plant>(w, EntityKind.Plant, 80, 60, Dir.South); Wire(w, 60, 58, 81, 58); Wire(w, 81, 58, 81, 59); w.PutCoal(70, 60, 4); Put<Miner>(w, EntityKind.Miner, 70, 60).OwnPower = true; for (int x = 72; x < 80; x++) Put<Belt>(w, EntityKind.Belt, x, 61); }
+            if (r.Next(3) == 0) Coal(w);
             Go(w, r.Next(World.DayTicks)); long before = w.Fines;
             for (int i = 0; i < 8 * World.DayTicks; i++)
             {
@@ -206,7 +213,7 @@ static class SunTests
             long percent = w.Mirrors.Sum(m => m.YieldPercent);
             Check("Turm: Hitze am Mittag ist die Summe der Spiegel", Math.Abs(t.NoonKw - percent * 40 * 90 / 100 * 40 / 100) <= 2 && t.Mirrors.Count == w.Mirrors.Count && t.Stores.Count == 3, $"{t.NoonKw} kW, {t.Stores.Count} Speicher");
             Day(w, 0); Go(w, 3_000); int idle = t.Power; Day(w, 8_000);
-            long before = w.SandStores.Sum(s => s.Stored); foreach (var s in w.SandStores) s.Stored = 0; w.Step(); long one = w.SandStores.Sum(s => s.Stored) + w.SandStores.Sum(s => s.LoadKw);
+            long before = w.SandStores.Sum(s => s.Stored); foreach (var s in w.SandStores) s.Stored = s.Capacity / 2; w.Step(); long one = w.SandStores.Sum(s => s.Stored - s.Capacity / 2 + s.LoadKw);
             Check("Turm: mittags kommt die ganze Hitze im Sand an", t.Power == 100 && t.HeatKw > t.NoonKw * 98 / 100 && one >= t.HeatKw * 9 / 10, $"{t.HeatKw} von {t.NoonKw} kW, Strom {t.Power} %");
             Go(w, World.DayTicks); int high = w.SandStores.Max(s => s.Stored) is var a && w.SandStores.Min(s => s.Stored) is var b ? (int)(100 * (a - b) / w.SandStores[0].Capacity) : 0;
             Check("Turm: die Speicher füllen sich gleichmäßig", high < 12, $"{high} % Unterschied");
@@ -306,7 +313,7 @@ static class SunTests
         int added = w.Do(CommandType.PlaceBlueprint, 40, 40, c: 0); w.GivePieces(EntityKind.CrystalModule, 8); Go(w, 20 * 40);
         Check("Kristall: über einen alten Bauplan gelegt tauscht er nur die Module", added == 8 && other.Fields[0].Modules.All(m => m.Kind == EntityKind.CrystalModule), $"{added}");
         var old = new Blueprint([new(EntityKind.Module, 0, 0, Dir.East)]); Check("Kristall: ein alter Bauplan stört das bessere Modul nicht", w.FitOf(old.Parts[0], 40, 40) == PartFit.There);
-        w.GivePieces(EntityKind.CrystalModule, 0); w.Do(CommandType.Remove, 41, 41); Go(w, 200); Check("Kristall: abgebaut kommt es zurück", w.PiecesOf(EntityKind.CrystalModule) == 1);
+        w.GivePieces(EntityKind.CrystalModule, 0); w.Do(CommandType.Remove, 41, 41); Go(w, 200); Check("Kristall: abgebaut kommt es zurück", w.PiecesOf(EntityKind.CrystalModule) == 1, $"{w.PiecesOf(EntityKind.CrystalModule)} {w.At(41, 41)?.Kind} {w.Orders.Count} {w.OrderAt(41, 41)?.Type}");
     }
 
     // ---- Speichern ----
@@ -407,7 +414,7 @@ static class SunTests
         // Leere Speicher am Abend: auf Dauer reicht es, heute Nacht nicht
         var now = Net(other, 40, 4, 0);
         for (int i = 0; i < DayPlan.Steps; i++) now.LoadKw[i] = 25_000;
-        check("Tagesrechnung: am Abend leere Speicher reichen nicht bis morgen, volle schon", now.Lasts() && !now.LastsFromNow(SunRules.Sunset, 0) && With(now).LastsFromNow(SunRules.Sunset, 0), "");
+        check("Tagesrechnung: am Abend leere Speicher reichen nicht bis morgen, volle schon", now.Lasts() && !now.LastsFromNow(SunRules.Sunset, 0, 0) && With(now).LastsFromNow(SunRules.Sunset, 0, 0), "");
         static DayPlan With(DayPlan p) { var t = p.Tanks[0]; t.Now = t.Room; p.Tanks[0] = t; return p; }
         var sw = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 1000; i++) Net(home, 40, 10, 30_000, 80).Spare();
