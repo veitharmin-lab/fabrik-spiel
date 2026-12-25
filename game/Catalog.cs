@@ -130,7 +130,7 @@ public static partial class Catalog
         if (WorksSpec.Of(k) is { } spec) return Factory(spec, spec.Recipes[0] is { Builds: { } best } && w.StateOf(best) == BuildState.Free ? spec.Recipes[0] : FirstOf(k));
         return k switch
         {
-            EntityKind.Miner => new() { ("liefert", $"{Units.Rate(w.MinerRate(4))} {(w.Digs(ItemType.IronOre) ? "Kohle oder Erz" : "Kohle")}"), ("braucht", Units.Power(w.MinerKw)), ("steht auf", $"{(w.Digs(ItemType.IronOre) ? "Kohle, Erz" : "Kohle")}, {2 * Units.MetersPerCell:0} × {2 * Units.MetersPerCell:0} m") },
+            EntityKind.Miner => new() { ("liefert", $"{Units.Rate(w.MinerRate(4))} {(w.Digs(ItemType.IronOre) ? "Kohle, Erz" : "Kohle")}"), ("braucht", Units.Power(w.MinerKw)), ("steht auf", $"{(w.Digs(ItemType.IronOre) ? "Kohle, Erz" : "Kohle")}, {2 * Units.MetersPerCell:0} × {2 * Units.MetersPerCell:0} m") },
             EntityKind.Mill => new() { ("liefert", $"{Units.Rate(w.MillRate)} Kohlenstaub"), ("braucht", $"{Units.Rate(w.MillRate)} Kohle"), ("und", Units.Power(w.MillKw)) },
             EntityKind.Plant => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle") },
             EntityKind.Plant2 => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle"), ("oder", $"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub") },

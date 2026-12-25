@@ -228,7 +228,7 @@ public partial class Hud : CanvasLayer
             done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
         // Nur wenn wirklich etwas ausfällt
         var lacking = sim.Cities.Where(c => c.Contract is { Lacking: true }).ToList();
-        int more = lacking.Count > 4 ? lacking.Count - 3 : 0; // fällt alles auf einmal aus, wäre die Liste länger als das Bild
+        int more = lacking.Count > 3 ? lacking.Count - 2 : 0; // fällt alles auf einmal aus, wäre die Liste länger als das Bild
         Lines(_alarm, [.. lacking.Take(lacking.Count - more).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}"), more > 0 ? $"und bei {more} weiteren Verträgen" : null]);
         _openContracts.Visible = _contracts.Available;
         PlaceDot(_contractNews, _contracts.AnyNews);
@@ -239,6 +239,10 @@ public partial class Hud : CanvasLayer
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : Waits(sim) is { } big ? $", wartet auf {Catalog.Piece(big, 2)}" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (HideForMap()) return;
+        // Spät im Spiel reichte die Liste bei großer Schrift bis unter die Bauleiste. Dann rücken die Zeilen zusammen
+        int gaps = new[] { _power, _cities, _alarm, _stats }.Sum(l => l.Text.Count(c => c == '\n'));
+        float whole = _infoPanel.GetCombinedMinimumSize().Y + (_infoPanel.Theme != null ? gaps * Saved : 0);
+        _infoPanel.Theme = _infoPanel.Position.Y + whole > _toolBar.Position.Y - 8 ? Dense : null;
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
@@ -264,6 +268,10 @@ public partial class Hud : CanvasLayer
         _toolBar.Visible = Free(_toolBar) && !Main.IsFar && !Behind(_detail, _toolBar); // gebaut wird nur nah dran
         _infoPanel.Modulate = new Color(1, 1, 1, FactoryShare);
     }
+
+    const int Saved = 5; // so viel wird jede Zeile niedriger
+    static readonly Theme Dense = DenseLines();
+    static Theme DenseLines() { var t = new Theme(); t.SetConstant("line_spacing", "Label", ThemeDB.GetDefaultTheme().GetConstant("line_spacing", "Label") - Saved); return t; }
 
     static bool Behind(Control window, Control c) => window.Visible && window.GetRect().Intersects(c.GetRect());
 

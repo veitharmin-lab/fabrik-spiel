@@ -10,6 +10,7 @@ public partial class StartScreen : CanvasLayer
 {
     public required Action<World> Chosen;
     const float Wide = 558;
+    const string Waiting = "Die Karte entsteht, das dauert ein paar Sekunden.";
     StartPicture _picture = null!;
     VBoxContainer _choice = null!;
     Label _wait = null!;
@@ -32,7 +33,7 @@ public partial class StartScreen : CanvasLayer
         box.AddThemeConstantOverride("separation", 10);
         margin.AddChild(box);
         box.AddChild(new Label { Text = "Neues Spiel", ThemeTypeVariation = UiTheme.Title });
-        box.AddChild(_wait = new Label { Text = "Die Karte entsteht, das dauert ein paar Sekunden.", CustomMinimumSize = new Vector2(0, 120), VerticalAlignment = VerticalAlignment.Center, Visible = false });
+        box.AddChild(_wait = new Label { Text = Waiting, CustomMinimumSize = new Vector2(0, 120), VerticalAlignment = VerticalAlignment.Center, Visible = false });
         box.AddChild(_choice = new VBoxContainer());
         _choice.AddThemeConstantOverride("separation", 8);
         foreach (var b in Biomes.All) Choice(b.Name, b.Description, b);
@@ -82,7 +83,7 @@ public partial class StartScreen : CanvasLayer
     {
         if (biome != null) _picture.Show(biome);
         int seed = _word.Text.Trim() == "" ? Random.Shared.Next(1, int.MaxValue) : MapGenerator.SeedFromText(_word.Text);
-        _choice.Visible = false; _wait.Visible = true;
+        (_choice.Visible, _wait.Visible, _wait.Text) = (false, true, Waiting);
         World world;
         try { world = await Task.Run(() => World.NewRegion(seed, biome, _difficulty)); } // nebenher, damit das Fenster nicht einfriert
         catch (Exception e)

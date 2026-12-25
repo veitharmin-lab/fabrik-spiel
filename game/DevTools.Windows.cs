@@ -21,8 +21,8 @@ public partial class DevTools
         var chosen = asked.Length < 2 ? Formats : Formats.Where((_, i) => asked[1].Contains($"{i}")).ToArray();
         RenderingServer.RenderLoopEnabled = false; // gemalt wird nur für Bilder, sonst dauert es auf einem Rechner ohne Grafikkarte ewig
         await UnlockAll(); await Frames(5);
-        if (asked.Length < 2 || asked[1].Contains('-')) { await WindowManners(100); await WindowManners(125); }
         async Task Picture(string name) { if (to == null) return; RenderingServer.RenderLoopEnabled = true; await Snap($"{to}/{name}.png"); RenderingServer.RenderLoopEnabled = false; }
+        if (asked.Length < 2 || asked[1].Contains('-')) { await WindowManners(125, Picture); await WindowManners(100, Picture); }
         var hud = Main.Hud;
         int flaws = 0;
         async Task Look(string name, bool picture = false)
@@ -39,7 +39,10 @@ public partial class DevTools
             GetWindow().Size = new Vector2I(w, h); Settings.SetUiScale(ui); await Frames(5);
             bool first = (w, h, ui) == chosen[0]; string size = $"{w}x{h} {ui}"; flaws = 0;
             Move(new Vector2(GetViewport().GetVisibleRect().Size.X / 2, 4)); await Look($"{size} fabrik", true);
-            await Crisis(true); await Look($"{size} fabrik ausfall", true); await Crisis(false);
+            await Crisis(true); await Look($"{size} fabrik ausfall", true);
+            float end = hud.InfoRect.End.Y; await Frames(1);
+            Check($"{size} %: Oben links ist auch bei vielen Ausfällen noch Platz für Labore und Kabelverlust ({hud.InfoRect.End.Y:0} von {hud.BarRect.Position.Y:0})", end == hud.InfoRect.End.Y && end + 2 * 20 <= hud.BarRect.Position.Y);
+            await Crisis(false);
             await Press(Key.B);
             for (int g = 0; g < Catalog.Groups.Length; g++)
             {
@@ -76,7 +79,7 @@ public partial class DevTools
     }
 
     /// <summary>Nie zwei Fenster zugleich, Esc schließt eins nach dem anderen, und durch ein Fenster geht kein Klick und kein Mausrad.</summary>
-    async Task WindowManners(int ui)
+    async Task WindowManners(int ui, Func<string, Task> picture)
     {
         GetWindow().Size = new Vector2I(1600, 900); Settings.SetUiScale(ui); await Frames(5);
         var hud = Main.Hud; var plant = Sim.Plants[0];
@@ -142,9 +145,11 @@ public partial class DevTools
         // Der Hinweis oben links führt zum Umspannwerk, auch wenn es im vollen Katalog weit unten steht
         if (Sim.Station == null)
         {
-            await Click(Mid(FindLabel("Jetzt fehlt noch die Fernleitung hinaus")!)); await Frames(6);
+            await Click(Mid(FindLabel("Jetzt fehlt noch die Fernleitung hinaus")!)); await Frames(12);
             bool Seen(string card) => CardOf(card) is { } c && c.GetParent().GetParent<Control>().GetGlobalRect().Encloses(c.GetGlobalRect().Grow(-2));
             Check($"{ui} %: Klick auf „Jetzt fehlt noch die Fernleitung hinaus“ zeigt das Umspannwerk", Seen("Umspannwerk") && (Seen("Fernmast") || ui > 100));
+            if (!Seen("Umspannwerk")) GD.Print($"       offen {string.Join(",", hud.OpenWindows)}, Karte {CardOf("Umspannwerk")?.GetGlobalRect()}, Ausschnitt {CardOf("Umspannwerk")?.GetParent().GetParent<Control>().GetGlobalRect()}");
+            await picture($"katalog-{ui}-fernleitung");
             await CloseAll();
         }
 
@@ -161,13 +166,15 @@ public partial class DevTools
         foreach (var a in ways.Take(6).Skip(2).Append(("Einstellungen", false, () => Now(hud.OpenMenu))))
         {
             await a.open(); await Frames(2);
-            Check($"{ui} %: Karte, {a.Item1} geht auf, die Knöpfe dahinter sind weg oder frei", hud.OpenWindows.SequenceEqual([a.Item1]) && (hud.MenuOpen || !hud.CornerShown || !hud.OpenRects.Any(r => r.Intersects(hud.CornerRect))));
+            Check($"{ui} %: Karte, {a.Item1} geht auf, und dahinter ragt nichts hervor", hud.OpenWindows.SequenceEqual([a.Item1]) && (hud.MenuOpen || !Desk.IsVisibleInTree() && (!hud.CornerShown || !hud.OpenRects.Any(r => r.Intersects(hud.CornerRect)))));
+            await picture($"karte-{ui}-{a.Item1.ToLowerInvariant()}");
             await Holds($"Karte, {a.Item1}", () => $"Bildbreite {Maps.Camera.Km:0} km, gewählt {Desk.Selected}, in der Hand {Desk.Tool}, offen {string.Join(",", hud.OpenWindows)}");
             await Press(Key.Escape); await Frames(2);
             Check($"{ui} %: Karte, Esc schließt {a.Item1} und sonst nichts", !hud.OpenWindows.Any() && Main.OnMap);
         }
         // Die Leisten der Karte selbst
-        Desk.Select(Desk.Board.Places[1]); await Speed(); await Frames(5);
+        Check($"{ui} %: Karte, danach sind die Leisten wieder da", Desk.IsVisibleInTree());
+        Desk.Select(Desk.Board.Places[1]); await Speed(); await Frames(5); await picture($"karte-{ui}-tafel");
         double wide = Maps.Camera.Km; int moved = 0; var boxes = Desk.Panels.ToList();
         foreach (var r in boxes)
         {
@@ -187,7 +194,13 @@ public partial class DevTools
     {
         if (on != Main.Paused) await Press(Key.Space); // bei Pause rechnet nichts, dann bleibt es so stehen
         foreach (var c in Sim.Cities) c.Contract = on ? new Contract { Kw = 40_000, Price = 400, ShortTicks = ContractRules.GraceTicks + 1 } : null;
-        await Frames(2);
+        if (on)
+        {
+            Enumerable.Range(20, 30).Any(d => Sim.TryPlan(EntityKind.Belt, Sim.StartX + d, Sim.StartY, Dir.East) && Sim.Orders.Count > 0);
+            foreach (var p in Sim.Plants) if (Sim.TryPlanRemove(p.X, p.Y) && Sim.Orders.Any(o => o.Type == OrderType.Remove)) break;
+        }
+        else foreach (var o in Sim.Orders.ToList()) Sim.CancelOrder(o.X, o.Y);
+        await Frames(4);
     }
 
     string FindLabelsAt(Button node) => node.GetParent().GetChildren().OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text != "").OrderBy(l => l.GetGlobalRect().GetCenter().DistanceTo(node.GetGlobalRect().GetCenter())).FirstOrDefault()?.Text.Replace('\n', ' ') ?? "";
@@ -250,7 +263,7 @@ public partial class DevTools
             {
                 var at = c.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, c.Size);
                 string text = n is Label l ? l.Text : n is Button b ? b.Text : "";
-                if (c is PanelContainer) box = at;
+                if (c is PanelContainer or Button { Text: "" }) box = at; // auch eine Karte im Katalog ist ein Knopf
                 if (c is Label label && text != "")
                 {
                     var ink = Ink(label);

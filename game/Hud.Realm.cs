@@ -17,12 +17,14 @@ public partial class Hud
     bool HideForMap()
     {
         _openUpgrades.Visible = !OnMap;
+        bool full = _contracts.Visible || _research.Visible || _regions.Visible;
+        Main.BoardShown = !full && !_overview.Visible;
         ShowWord();
         if (!OnMap) return false;
         foreach (var c in new Control[] { _infoPanel, _toolBar, _tip, _detail, _upgradePanel, _catalog }) c.Visible = false;
         (_upgradesOpen, _catalogOpen) = (false, false);
         Detail = null;
-        _corner.Visible = !_contracts.Visible && !_research.Visible && !_regions.Visible && !Behind(_overview, _corner);
+        _corner.Visible = !full && !Behind(_overview, _corner);
         return true;
     }
 
@@ -66,5 +68,7 @@ public partial class Hud
     internal bool RegionsSettled => _regions.Settled;
     internal bool CornerShown => _corner.IsVisibleInTree();
     internal Rect2 CornerRect => _corner.GetRect();
+    internal Rect2 InfoRect => _infoPanel.GetRect();
+    internal Rect2 BarRect => _toolBar.GetRect();
     internal bool BarShown => _toolBar.IsVisibleInTree();
 }

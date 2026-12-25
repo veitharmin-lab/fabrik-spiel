@@ -180,8 +180,12 @@ public partial class Hud
     async void ShowInCatalog(params EntityKind[] kinds)
     {
         (_upgradesOpen, _catalogOpen, _group) = (false, true, Array.Find(Catalog.Items, i => i.Kind == kinds[0]).Group);
-        for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // erst dann stehen die Karten an ihrem Platz
-        if (IsInstanceValid(this)) foreach (var k in kinds.Reverse()) _catalogScroll.EnsureControlVisible(_cards.First(c => c.Item.Kind == k).Button);
+        foreach (var k in kinds.Reverse()) // das erste zuletzt, ganz zu sehen sein muss nur das
+        {
+            for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // erst dann stehen die Karten an ihrem Platz
+            if (!IsInstanceValid(this)) return;
+            _catalogScroll.EnsureControlVisible(_cards.First(c => c.Item.Kind == k).Button);
+        }
     }
 
     /// <summary>Etwas in der Leiste, das man noch nicht oder nicht mehr bauen darf, gibt es nicht. Nur Freies lässt sich ziehen.</summary>
