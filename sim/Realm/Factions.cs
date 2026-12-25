@@ -59,8 +59,8 @@ public static class Factions
             { Cares = [(Reason.Steady, 35), (Reason.Nuclear, 25), (Reason.OilGas, 20), (Reason.Coal, 10), (Reason.Dependent, -60)], Perk = Perk.Store, PerkSize = 15, PerkText = "Speicher fassen 15 % mehr" },
         new(Faction.Scholars, "forscher", "Forscher", Layer.Country, "Lieben neue Technik und viele verschiedene Energien.")
             { Base = -10, Cares = [(Reason.Tech, 60), (Reason.Nuclear, 25), (Reason.Green, 15), (Reason.Coal, -15), (Reason.Variety, 50)], Perk = Perk.TechPower, PerkSize = 8, PerkText = "Technik-Kraftwerke leisten 8 % mehr" },
-        new(Faction.Farmers, "landleute", "Landleute", Layer.Country, "Wollen ihre Ruhe: wenig Leitungen, wenig Gruben.")
-            { Base = 50, Cares = [(Reason.Crowd, -100), (Reason.Coal, -20)], Perk = Perk.LineLoad, PerkSize = 12, PerkText = "Leitungen tragen 12 % mehr" },
+        new(Faction.Farmers, "landleute", "Landleute", Layer.Country, "Wollen Strom in jedem Dorf, aber keine Masten vor dem Fenster.")
+            { Base = 20, Cares = [(Reason.Everyone, 55), (Reason.Crowd, -100), (Reason.Coal, -20)], Perk = Perk.LineLoad, PerkSize = 12, PerkText = "Leitungen tragen 12 % mehr" },
 
         new(Faction.Governments, "regierungen", "Regierungen", Layer.Continent, "Mögen es nicht, wenn eine Firma alles allein versorgt.")
             { Base = 40, Cares = [(Reason.Alone, -90), (Reason.Steady, 20)], Perk = Perk.Cost, PerkSize = 6, PerkText = "Genehmigungen gehen schneller, Bauen kostet 6 % weniger" },
@@ -70,11 +70,11 @@ public static class Factions
             { Base = 35, Cares = [(Reason.Sea, -100), (Reason.OilGas, -20), (Reason.Green, 20)], Perk = Perk.GreenPower, PerkSize = 5, PerkText = "Grüne Kraftwerke leisten 5 % mehr" },
 
         new(Faction.Space, "raumfahrer", "Raumfahrer", Layer.Planet, "Wollen hoch hinaus. Satelliten begeistern sie.")
-            { Base = -10, Cares = [(Reason.Orbit, 70), (Reason.Tech, 40)], Perk = Perk.TechPower, PerkSize = 10, PerkText = "Technik-Kraftwerke leisten 10 % mehr" },
+            { Base = -15, Cares = [(Reason.Orbit, 65), (Reason.Tech, 35)], Perk = Perk.TechPower, PerkSize = 10, PerkText = "Technik-Kraftwerke leisten 10 % mehr" },
         new(Faction.Islands, "inselvoelker", "Inselvölker", Layer.Planet, "Das Meer steigt bei ihnen zuerst. Sie zählen jeden Schornstein.")
             { Base = 50, Cares = [(Reason.Coal, -130), (Reason.OilGas, -110)], Perk = Perk.Growth, PerkSize = 10, PerkText = "Orte wachsen 10 % schneller" },
         new(Faction.Council, "weltrat", "Weltrat", Layer.Planet, "Will Strom für alle, und dass niemand allein die Welt beliefert.")
-            { Base = -30, Cares = [(Reason.Everyone, 100), (Reason.Alone, -30)], Perk = Perk.LineLoss, PerkSize = 15, PerkText = "Leitungen verlieren 15 % weniger" },
+            { Base = -40, Cares = [(Reason.Everyone, 100), (Reason.Alone, -30)], Perk = Perk.LineLoss, PerkSize = 15, PerkText = "Leitungen verlieren 15 % weniger" },
     ];
 
     public static FactionInfo Of(Faction f) => All[(int)f];
@@ -83,7 +83,7 @@ public static class Factions
     public static Faction Of(CityType t) => t.Id switch { "industriestadt" => Faction.Industry, "kurort" => Faction.Greens, _ => Faction.Towns };
     public static Faction Of(PlaceType t) => t.Id switch { "industrie" => Faction.Industry, "ferien" => Faction.Greens, "rechnen" => Faction.Scholars, _ => Faction.Towns };
 
-    /// <summary>Quellen in der Fabrik. Neue Energien hier eintragen, sonst zählen sie als grün.</summary>
+    /// <summary>Quellen in der Fabrik. Neue Energien, die nicht grün sind, hier eintragen.</summary>
     public static PowerClass ClassOf(EntityKind k) => k is EntityKind.Plant or EntityKind.Plant2 ? PowerClass.Coal : PowerClass.Green;
     /// <summary>Null bei Speichern, Knoten und allem, was von einer Ebene darunter kommt.</summary>
     public static PowerClass? ClassOf(StationKind k) => k switch
