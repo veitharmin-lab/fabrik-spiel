@@ -97,7 +97,7 @@ sealed class RealmBot(World w, Layer layer)
             + "; gebaut " + string.Join(", ", Stations.All.Where(s => _b.Stations.Any(o => o.Kind == s.Kind)).Select(s => $"{s.Name} {string.Join("/", Enumerable.Range(1, 3).Select(i => _b.Stations.Count(o => o.Kind == s.Kind && o.Level == i)))}")) + $"; Leitungen {string.Join("/", Enumerable.Range(1, 3).Select(i => _b.Lines.Count(o => o.Kind == LineKind.Power && o.Level == i)))}";
     }
     /// <summary>Wie es gerade um die Forschung steht.</summary>
-    public string Standing => $"Punkte {Lab.Points(layer):N0} von bisher {Lab.PointsMade(layer):N0}, {Lab.PointsPerMinute(layer):0} je Minute, Institute {_b.Stations.Where(s => s.Kind == StationKind.Institute).Sum(s => (long)s.Taken):N0} von {_b.Stations.Where(s => s.Kind == StationKind.Institute).Sum(s => (long)_b.PeakMw(s)):N0} MW bei {_b.DemandMw:N0} MW Bedarf, Proben " + string.Join(" ", Enum.GetValues<Probe>().Select(p => $"{Lab.ProbesOf(layer, p)} (+{Lab.ProbesPerMinute(layer, p):0.0})"));
+    public string Standing => $"Netze {_b.Places.Where(p => p.Connected).Select(p => Around(p.Cell).Min()).Distinct().Count()}, Punkte {Lab.Points(layer):N0} von bisher {Lab.PointsMade(layer):N0}, {Lab.PointsPerMinute(layer):0} je Minute, Institute {_b.Stations.Where(s => s.Kind == StationKind.Institute).Sum(s => (long)s.Taken):N0} von {_b.Stations.Where(s => s.Kind == StationKind.Institute).Sum(s => (long)_b.PeakMw(s)):N0} MW bei {_b.DemandMw:N0} MW Bedarf, Proben " + string.Join(" ", Enum.GetValues<Probe>().Select(p => $"{Lab.ProbesOf(layer, p)} (+{Lab.ProbesPerMinute(layer, p):0.0})"));
     readonly double[] _mix = new double[Enum.GetValues<StationKind>().Length];
     long _mixed;
     /// <summary>Zählt mit, womit der Strom im letzten Drittel gemacht wurde.</summary>
@@ -151,10 +151,12 @@ sealed class RealmBot(World w, Layer layer)
         // Mit Bauplan braucht es am Anfang keine Leitung
         if (_b.CanCopy(p)) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
         var mine = Around(p.Cell);
-        var net = _b.Places.Where(o => o != p && (o.Connected || o.IsHome)).Select(o => o.Cell).Concat(_b.Stations.Where(s => s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)).Select(s => s.Cell)).Where(c => !mine.Contains(c)).ToList();
+        var net = _b.Places.Where(o => o != p && (o.Connected || o.IsHome)).Select(o => o.Cell).Concat(Plants).Where(c => !mine.Contains(c)).ToList();
         return Reach(p.Cell, net, "Leitung zu " + p.Name);
     }
 
+    /// <summary>Werke, an die eine Stromleitung passt.</summary>
+    IEnumerable<int> Plants => _b.Stations.Where(s => s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)).Select(s => s.Cell);
     /// <summary>Alles, was schon mit diesem Feld verbunden ist.</summary>
     HashSet<int> Around(int cell)
     {
@@ -166,7 +168,7 @@ sealed class RealmBot(World w, Layer layer)
     bool? SecondLine(Place p)
     {
         var have = _b.Lines.Where(l => l.A == p.Cell || l.B == p.Cell).Select(l => l.A == p.Cell ? l.B : l.A).ToHashSet();
-        var net = _b.Places.Where(o => o != p).Select(o => o.Cell).Concat(_b.Stations.Where(s => s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)).Select(s => s.Cell))
+        var net = _b.Places.Where(o => o != p).Select(o => o.Cell).Concat(Plants)
             .Where(c => !have.Contains(c) && _b.Map.Distance(c, p.Cell) > LineRules.FreeCells * 150).ToList();
         return Reach(p.Cell, net, "Zweite Leitung zu " + p.Name);
     }
@@ -213,11 +215,13 @@ sealed class RealmBot(World w, Layer layer)
         bool firm = need is Need.Firm or Need.Steady, clean = need == Need.Clean;
         (_spare, _filled, _wells) = (null, null, null);
         var best = new List<(double Score, long Cost, Func<bool> Go, string Name)>();
-        void Add(double mw, long cost, Func<bool> go, string name) { if (mw > 0) best.Add((mw / Math.Max(cost, 1), cost, go, name)); }
+        void Add(double mw, long cost, Func<bool> go, string name) { if (mw > 0) best.Add((mw / Math.Max(cost, 1) * Math.Pow(0.85, Tired(p, name)), cost, go, name)); }
+        // Nur was am selben Netz hängt, hilft diesem Ort
+        var mine = Around(p.Cell);
         if (_b.CanCopy(p) && !clean) Add((long)p.Site.GoalMw * Board.CopyPercent / 100, _b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name);
         foreach (var s in _b.Stations)
         {
-            if (s.Level >= _b.LevelCap(s.Kind) || clean && !s.Spec.Clean || need == Need.Steady && s.Spec.IsStore || s.Kind == StationKind.Fusion && !s.Lit || Avoid.Contains(s.Kind)) continue;
+            if (s.Level >= _b.LevelCap(s.Kind) || clean && !s.Spec.Clean || need == Need.Steady && s.Spec.IsStore || s.Kind == StationKind.Fusion && !s.Lit || Avoid.Contains(s.Kind) || !mine.Contains(s.Cell)) continue;
             double now = Worth(s.Kind, s.Level, s.Cell, firm, s), then = Worth(s.Kind, s.Level + 1, s.Cell, firm, s);
             Add((then - now) * Near(p, s.Cell, clean || near) * Liking(s.Kind), _b.CostOf(s.Kind, s.Level + 1), () => Do(CommandType.BoardUpgrade, s.Cell), "Ausbau " + s.Spec.Name);
         }
@@ -231,7 +235,7 @@ sealed class RealmBot(World w, Layer layer)
             {
                 if (_b.Why(k, c) != BuildLimit.None) continue;
                 var (join, to) = Join(c);
-                if (to < 0) continue;
+                if (to < 0 || !mine.Contains(to)) continue;
                 long cost = _b.CostOf(k) + join;
                 if (k == StationKind.Gas) { if (Well(c) < 0) continue; cost += GasExtra(c); }
                 if (k == StationKind.Oil && OilLeft() < _b.PeakMw(k)) { if (!OilCells.Any()) continue; cost += _b.CostOf(StationKind.OilRig); }
@@ -242,12 +246,25 @@ sealed class RealmBot(World w, Layer layer)
             if (top.cell >= 0) Add(top.mw, top.cost, () => Place(k, top.cell), spec.Name);
         }
         if (best.Count == 0 && firm) return Power(p, Need.Mean);
-        if (best.Count == 0) { Trouble = $"nichts hilft {p.Name} ({p.Limit}, {need})"; Log?.Invoke(Trouble); return false; }
+        if (best.Count == 0)
+        {
+            // Auf dieser Insel ist kein Platz mehr, dann muss eine Leitung zum nächsten Netz her
+            var away = _b.Places.Where(o => o.Connected || o.IsHome).Select(o => o.Cell).Concat(Plants).Where(c => !mine.Contains(c)).ToList();
+            if (away.Count > 0) return Reach(p.Cell, away, "Netze verbinden bei " + p.Name);
+            Trouble = $"nichts hilft {p.Name} ({p.Limit}, {need})"; Log?.Invoke(Trouble);
+            return false;
+        }
         var pick = best.MaxBy(x => x.Score);
         if (w.Money < pick.Cost) { (_saveFor, _saveUntil) = (pick.Cost, w.Tick + 40 * World.TicksPerSecond); return null; }
         if (!pick.Go()) { Trouble = $"{pick.Name} ging nicht"; Log?.Invoke(Trouble); return false; }
+        _tired[(p.Index, Bare(pick.Name))] = (p.Size, Tired(p, pick.Name) + 1);
         return Note($"{pick.Name} für {p.Name} ({p.Limit})");
     }
+
+    readonly Dictionary<(int Place, string Name), (int Size, int Times)> _tired = new();
+    static string Bare(string name) => name.Replace("Ausbau ", "");
+    /// <summary>So oft hat er dasselbe für diesen Ort schon gebaut, ohne dass der gewachsen ist. Dann versucht er lieber etwas anderes.</summary>
+    int Tired(Place p, string name) => _tired.TryGetValue((p.Index, Bare(name)), out var t) && t.Size == p.Size ? t.Times : 0;
 
     readonly (long Cost, int To)[] _join = new (long, int)[w.Realm[layer]!.Map.Count];
     int _joinAt = -1;
@@ -331,7 +348,8 @@ sealed class RealmBot(World w, Layer layer)
             {
                 if (_filling == 0) _filling = w.Tick;
                 if (w.Tick < _filling + World.DayTicks / 12) return false;
-                _filling = 0;
+                // Reicht es nach mehreren Tagen noch immer nicht, baut er mehr auf einmal
+                if (_steady % Math.Min(8, 1 + _steady / 7) == 0) _filling = 0;
                 return Power(_b.Places[1 + _steady++ % (_b.Places.Count - 1)], Filled < 0.7 && Spare() < 0 ? Need.Mean : Lacking(true)) == true || Wait();
             }
             _tries++; _repair = 0; _filling = 0;

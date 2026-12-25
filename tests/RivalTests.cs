@@ -42,7 +42,8 @@ static class RivalTests
             {
                 // Kampagne nur, wo Orte dieser Gruppe umkämpft sind
                 bool useful = b.Places.Any(p => !p.Own && Factions.Of(p.Type) == f.Faction && p.RivalPermille > 300);
-                int level = useful && w.Realm.Standing.Natural(f.Faction) < 20 ? 2 : 0;
+                // Hält ein anderer einen Ort fest, wirbt er dort mit allem, was er hat
+                int level = m.HeldPlaces(b).Any(p => Factions.Of(p.Type) == f.Faction) && w.Money > 50_000L * b.Spec.Scale ? 3 : useful && w.Realm.Standing.Natural(f.Faction) < 20 ? 2 : 0;
                 if (w.Realm.Standing.LevelOf(f.Faction) != level && w.Do(CommandType.Campaign, (int)f.Faction, level) > 0) Campaigns++;
             }
         }
@@ -66,11 +67,11 @@ static class RivalTests
         {
             if (!w.Realm.Open(l.Layer)) { Console.WriteLine($"{l.Name} geht nicht auf"); return; }
             var b = w.Realm[l.Layer]!;
-            long purse = w.Money;
+            long purse = w.Money; bool alles = Environment.GetEnvironmentVariable("ALLES") == "1";
             var bot = new RealmBot(w, l.Layer); var trader = new Trader(w, style);
             long start = w.Tick; int seconds = 0, seen = m.NewsCount; long spent = fame.Spent, bought = 0, crowd = 0;
             if (log) trader.Log = t => Console.WriteLine($"  {(w.Tick - start) / 1200,4} min  {t}");
-            if (log) bot.Log = t => { if (t.StartsWith("Prüfung") || t.StartsWith("erforscht")) trader.Log!(t); };
+            if (log) bot.Log = t => { if (alles || t.StartsWith("Prüfung") || t.StartsWith("erforscht")) trader.Log!(t); };
             var watch = Stopwatch.StartNew(); var exam = b.Exam; string? stands = Environment.GetEnvironmentVariable("STAENDE");
             for (; seconds < 8 * 3600 && b.Exam != ExamState.Passed; seconds++)
             {
