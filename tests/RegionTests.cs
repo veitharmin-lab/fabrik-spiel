@@ -395,14 +395,27 @@ static class RegionTests
             Go(w, 40); w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0);
             return w;
         }
+        World Sun(World w)
+        {
+            w.FinaleDone = true; w.Realm.RegionDone = true; Go(w, 40); w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0);
+            return w;
+        }
+        World Tower()
+        {
+            var w = SunTests.TowerWorld(out _, 6, 60_000); w.GivePieces(EntityKind.Mirror, 400);
+            foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 28, 24, 78, 48).Take(80)) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
+            w.City.SetSteps(3); return Sun(w);
+        }
         var ways = new (string name, Func<World> make, int near)[]
         {
             ("zwei Minen je Kraftwerk", () => Coal(2), 10), ("vier Minen", () => Coal(4), 6), ("fünf Minen", () => Coal(5), 6), ("zehn Minen", () => Coal(10), 4),
             ("vier Minen am Mast", () => Coal(4, true), 10), ("Staub, vier Minen", () => Dust(4), 8), ("Staub, acht Minen", () => Dust(8), 5),
             ("zwei Netze, sechs Minen", () => Split(6), 6), ("Vertrag, zehn Minen", () => Deal(10), 6), ("Vertrag, fünf Minen", () => Deal(5), 10),
             ("Wind", () => Wind(6, 0), 15), ("Wind mit Batterien", () => Wind(5, 4), 15),
+            ("Solar ohne Speicher", () => Sun(SunTests.Park(5, 0, 60_000, start: 4)), 10), ("Solar mit Sandspeichern", () => Sun(SunTests.Park(10, 8, 60_000, start: 6)), 10),
+            ("Solar mit zu wenig Speicher", () => Sun(SunTests.Park(8, 1, 60_000, start: 20)), 10), ("Sonnenturm", Tower, 10),
         };
-        TestParts.Run((name, ok, info) => Check(name, ok, info), ways.Select(way => (Action<Checker>)(check => One(check, way.name, way.make, way.near))).ToArray());
+        TestParts.Run((name, ok, info) => Check(name, ok, info), ways.Where(way => Environment.GetEnvironmentVariable("WEG") is not { } only || way.name.Contains(only)).Select(way => (Action<Checker>)(check => One(check, way.name, way.make, way.near))).ToArray());
 
         static void One(Checker Check, string name, Func<World> make, int near)
         {
