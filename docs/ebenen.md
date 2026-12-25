@@ -41,7 +41,10 @@ Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen
 - S4 setzt: `Realm.RegionDone`, `Realm.FactoryMw` (wird zum Angebot von Ort 0) und an jedem Ort mit eigener Fabrik `Place.Own`, `Place.OfferMw`, `Place.Size`. Der Rechenkern setzt `Place.TakenMw`. Eigene Orte haben auf der Karte Bedarf 0, bei voller Größe gibt es ihr Klima als Bauplan.
 - S6 setzt je Sekunde vor `Board.Step`: `Place.RivalPermille`, `Place.PricePercent`, `Place.GrowthPercent`. Aufruf aus `Realm.Step`, bitte als `partial void BeforeStep(Board b)`.
 - Karte und Bedienung treffen sich nur in `game/IBoardMap.cs`. `RealmView` (S2) setzt es um, `Board*.cs` (S3) benutzt es.
-- `Board.Outlook(schritte, exam)` ist die Vorschau auf den nächsten Tag, `PlaceLimit.FullLine` heißt „Leitung ist zu voll“, `ExamWorst` und `ExamGapMw` sagen, woran die letzte Prüfung lag.
+- `Board.Outlook(schritte, exam)` ist die Vorschau auf den nächsten Tag (`sim/Realm/BoardOutlook.cs`). Sie rechnet Wetter, Speicher, Leitungen, Wachstum und Kundenwechsel in 40 groben Punkten durch, `Jam` ist der Teil von `Missing`, der nur an Leitungen scheitert. Auf dem Kontinent fehlt in der Prüfung an jedem Punkt die Fernleitung, deren Ausfall am meisten schadet. Wie oft sie recht hat, misst `ebenen 3 Preview` (`VORSCHAU=ordner` nimmt eigene Stände).
+- `PlaceLimit.FullLine` heißt „Leitung ist zu voll“, `ExamWorst` und `ExamGapMw` sagen, woran die letzte Prüfung lag. `Board.CanStartExam` sagt, ob sie sich starten lässt.
+- `Line.Far` ist eine Fernleitung: alles außer kurzen Kabeln im Gebiet eines Orts nah am Ort. Nur die fallen in der Belastungsprobe aus, immer die vollste, die noch nicht dran war. Der Ausfall hängt an den beiden Feldern, nicht am Objekt.
+- `Realm.Owed` sind Kosten, für die kein Geld da war. Sie gehen von den nächsten Einnahmen ab, höchstens die Hälfte davon.
 
 ## Bedienung (S3)
 - `game/BoardUi.cs` ist ein Control über der Karte: gemeinsamer Zustand (Ebene, Werk in der Hand, Angeklicktes) und Eingaben. Die Teile sind `BoardPart`: Leiste, Hand, Ebenen-Knöpfe, Geld, Vorschau, Schilder, Tafel, Übergang. Sie kennen sich nur über `BoardUi`.

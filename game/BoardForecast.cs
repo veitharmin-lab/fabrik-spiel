@@ -92,8 +92,8 @@ public partial class BoardForecast : BoardPart
         if (Board.Exam == ExamState.Coming) _cause = "";
         if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
-        // Reicht der Strom nach der Vorschau und fehlt trotzdem etwas, kommt er nicht durch: Volle Leitungen kennt sie nicht
-        _cause = _day.At[0].Missing * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
+        // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
+        _cause = (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
     }
 
     string Reason()
