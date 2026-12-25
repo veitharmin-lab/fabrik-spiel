@@ -50,6 +50,7 @@ public partial class DevTools : Node
             if (a == "--regionplates") { await Frames(3); await RegionReady(); Main.JumpTo(0); await Frames(10); CheckPlates("Karte"); play = true; }
             if (a == "--regionfilm") { await FilmRegion(); GetTree().Quit(); return; }
             if (a == "--regionpace") { await PaceRegion(); play = true; }
+            if (a.StartsWith("--clip=")) { await Clip(a["--clip=".Length..]); return; }
             if (a == "--wide") { await Frames(2); Main.JumpTo(0.4f); }
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
