@@ -172,9 +172,9 @@ public sealed partial class World
     /// <param name="narrow">je Kabelnetz: Eine volle Leitung ließ nicht mehr durch</param>
     void PowerExport(bool[] seen, bool[] narrow)
     {
-        ExportKw = 0; _sunExport = new int[_plans.Length];
+        ExportKw = 0; _sunExport = new int[_plans.Length]; KeepForCalm();
         if (ExportWantKw == 0 || Station == null) return;
-        foreach (var p in _sources) p.OfferKw = p.Saving ? p.LoadKw : p.AvailableKw;
+        for (int i = 0; i < _sources.Count; i++) { var p = _sources[i]; p.OfferKw = p.Saving ? p.LoadKw : p.AvailableKw - _forCalm[i]; }
         int want = ExportWantKw; HoldForNight();
         for (int i = 0; i < _sources.Count; i++) if (PlanAt(_islandOf[i]) != null) _sunExport[_islandOf[i]] -= _sources[i].LoadKw;
         int[] closed = [.. _sinks, LabNode, ChargeNode];
@@ -194,6 +194,35 @@ public sealed partial class World
         ExportKw = Math.Min(there, want);
         for (int i = 0; i < _sources.Count; i++) if (PlanAt(_islandOf[i]) != null) _sunExport[_islandOf[i]] += _sources[i].LoadKw;
         if (ExportKw < want) for (int i = 0; i < full.Length; i++) narrow[i] |= full[i];
+    }
+
+    /// <summary>So viel jeder Quelle bleibt in der Region, obwohl es gerade übrig ist.</summary>
+    int[] _forCalm = [];
+    /// <summary>
+    /// Ohne Sonne sind die Speicher für die Flaute da: Dem Land geben sie nur ihre obere Hälfte, und was der Wind übrig hat, füllt sie erst bis dorthin.
+    /// Sonst stünden die eigenen Städte in der nächsten Flaute im Dunkeln, weil das Land die Speicher geleert hat. Mit Sonne teilt HoldForNight ein, und
+    /// in der Abschlussaufgabe darf alles helfen.
+    /// </summary>
+    void KeepForCalm()
+    {
+        _forCalm = new int[_sources.Count];
+        if (!FinaleDone || _stores.Count == 0) return;
+        foreach (int net in _exportNets)
+        {
+            if (PlanAt(net) != null) continue;
+            long want = 0, wind = 0;
+            for (int i = 0; i < _sources.Count; i++)
+                if (_islandOf[i] != net) continue;
+                else if (_sources[i] is Store { Half: false } s) { _forCalm[i] = s.AvailableKw - s.LoadKw; if (s.LoadKw == 0) want += s.TakeKw; }
+                else if (_sources[i].Charges) wind += _sources[i].AvailableKw - _sources[i].LoadKw;
+            long keep = Math.Min(want, wind);
+            for (int i = 0; i < _sources.Count && keep > 0; i++)
+            {
+                if (_islandOf[i] != net || !_sources[i].Charges) continue;
+                long free = _sources[i].AvailableKw - _sources[i].LoadKw, part = free == 0 ? 0 : free * keep / wind;
+                _forCalm[i] = (int)part; wind -= free; keep -= part;
+            }
+        }
     }
 
     /// <summary>So viel geben die Quellen jedes Netzes mit Sonne davon, mit dem Verlust. Die eines anderen helfen manchmal über die Masten.</summary>
@@ -229,14 +258,14 @@ public sealed partial class World
         ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
         long now = 0; var nets = new long[left.Length];
         for (int i = 0; i < _sources.Count; i++)
-            if (_sources[i] is { ReachesCity: true } p && _exportNets.Contains(_islandOf[i])) if (Planned(_islandOf[i])) nets[_islandOf[i]] += NowKw(p); else now += NowKw(p);
+            if (_sources[i].ReachesCity && _exportNets.Contains(_islandOf[i])) if (Planned(_islandOf[i])) nets[_islandOf[i]] += NowKw(i); else now += NowKw(i);
         foreach (int net in _exportNets) if (Planned(net)) now += Math.Min(nets[net], today[net]);
         now = Math.Min(Math.Min(rest, most), Math.Max(0, now));
         // Ein leerer Speicher neben dem Umspannwerk hilft gerade nichts, und was nur an einer Stadt hängt, kommt nicht bis hierher
-        if (now > 0) now = Math.Min(now, PassKw(seen, i => NowKw(_sources[i]), today));
+        if (now > 0) now = Math.Min(now, PassKw(seen, NowKw, today));
         ExportNowKw = (int)Math.Clamp(ExportKw + now, 0, int.MaxValue);
     }
-    static int NowKw(Source p) => p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw;
+    int NowKw(int source) => _sources[source] is var p && p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw - _forCalm[source];
 
     /// <summary>So viel käme zusätzlich am Umspannwerk an, wenn jede Quelle so viel mehr anbietet, jedes Netz mit Sonne aber höchstens left. Danach steht alles wieder wie vorher.</summary>
     long PassKw(bool[] seen, Func<int, int> more, long[] left)

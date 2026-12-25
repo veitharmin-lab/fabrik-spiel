@@ -199,11 +199,11 @@ public sealed class Standing(Realm realm)
         var w = realm.World;
         Array.Clear(Deeds.Worth);
         long missing = Math.Max(0, w.DemandKw - w.SuppliedKw) / 1000, wanted = w.DemandKw / 1000;
-        // Die Region, in der man gerade ist. Für die anderen zählt, womit sie zuletzt liefen
+        // Die Region, in der man gerade ist. Für die anderen zählt, womit sie an ihrem letzten Tag liefen
         var made = new long[Deeds.Worth.Length];
         w.AddMix(made);
-        long here = made.Sum();
-        if (here > 0) _mix[w.Regions.Active] = made.Select(kw => (int)(kw * 1000 / here)).ToArray();
+        var day = w.Regions.DayMix(); long whole = day.Sum();
+        if (whole > 0) _mix[w.Regions.Active] = day.Select(kw => (int)(kw * 1000 / whole)).ToArray();
         for (int c = 0; c < made.Length; c++) Deeds.Worth[c] += World.IncomeAt(1000) * made[c] / 1000;
         foreach (var r in w.Regions.Idle) { var mix = MixOf(r.Place); for (int c = 0; c < mix.Length; c++) Deeds.Worth[c] += r.IncomePerMinute * mix[c] / 1000; }
         // Mischung der Ebene darunter in Tausendsteln. Baupläne machen Strom wie das Vorbild
