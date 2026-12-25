@@ -59,7 +59,7 @@ static class WindMixTests
     static string Side(World w, int city, bool words)
     {
         var c = w.Cities[city]; bool Here(Entity e) => e.X < 75 == (city == 0);
-        string s = $"{c.Steps} Schritte, {c.SuppliedKw} von {c.DemandKw} kW, {c.Limit}, Reserve {c.ReserveKw}, Wind {c.OnWind}, Vertrag {c.Contract?.SuppliedKw} von {c.Contract?.Kw}, {(c.Offer is { } o ? $"Angebot {o.Kw} passt {o.Fits} {o.Calm}" : "kein Angebot")}, Vertrauen {c.Trust}"
+        string s = $"{c.Steps} Schritte, {c.SuppliedKw} von {c.DemandKw} kW, {c.Limit}, Wind {c.OnWind}, Vertrag {c.Contract?.SuppliedKw} von {c.Contract?.Kw}, {(c.Offer is { } o ? $"Angebot {o.Kw} passt {o.Fits} {o.Calm}" : "kein Angebot")}, Vertrauen {c.Trust}"
             + $" | Wind {w.Turbines.Where(Here).Sum(t => t.LoadKw)} von {w.Turbines.Where(Here).Sum(t => t.AvailableKw)} | {string.Join(" ", w.Factories.Where(Here).Select(f => f.Power))}";
         return words ? s + " | " + string.Join(" ", w.Plants.Where(Here).Select(p => p.LimitNow)) : s;
     }
@@ -136,7 +136,7 @@ static class WindMixTests
                 for (int k = 0; k < 500; k++) w.Step();
                 if (copy.Checksum() != twin.Checksum() || copy.Checksum() != w.Checksum()) bad = $"Schritt {i}: geladen läuft es anders weiter";
             }
-            check($"Spielstand aus {file} läuft mit Wind weiter", bad == null && mines == 9 && raised >= 6 && wind > 0 && (charge > 0 || w.City.Limit == CityLimit.NoPower), $"{mines} Erzminen, {raised} Windräder und Batterien, {w.MadeOf(ItemType.IronOre)} Eisenerz, {w.Cities.Count} Städte. {bad}");
+            check($"Spielstand aus {file} läuft mit Wind weiter", bad == null && mines == 9 && raised >= 6 && wind > 0 && (charge > 0 || w.Turbines.All(t => t.SurplusKw == 0)), $"{mines} Erzminen, {raised} Windräder und Batterien, {w.MadeOf(ItemType.IronOre)} Eisenerz, {w.Cities.Count} Städte. {bad}");
         }
     }
 
