@@ -41,6 +41,7 @@ public sealed partial class Board
         if (!CanStartExam) return false;
         (Exam, ExamStart, ExamDark, ExamGapMw, _examDark) = (ExamState.Coming, Now + ExamNotice, 0, 0, new int[_places.Count]);
         _outages.Clear(); _tested.Clear();
+        foreach (var l in _lines) l.Busy = 0;
         return true;
     }
 
@@ -65,21 +66,26 @@ public sealed partial class Board
         if (ExamDark > ExamSlack) { Exam = ExamState.Failed; return; }
         if (Now >= ExamStart + ExamLength) { Exam = ExamState.Passed; return; }
         if (!Tests) return;
+        if (!_lines.Exists(l => l.OutUntil > Now - World.TicksPerSecond)) foreach (var l in _lines) l.Busy = Math.Max(l.Busy, Math.Abs(l.Flow));
         if ((Now - ExamStart) / World.TicksPerSecond % OutageEvery == 10 && NextOutage() is { } next)
         {
+            foreach (var l in _lines) l.Busy = 0;
             _tested.Add(next.Ends); _outages[next.Ends] = Now + OutageSeconds * World.TicksPerSecond;
             foreach (var l in _lines) if (l.Kind == LineKind.Power && l.Ends == next.Ends) l.OutUntil = _outages[next.Ends];
         }
         Broken = _lines.FirstOrDefault(l => l.OutUntil > Now);
     }
 
-    /// <summary>Als Nächstes fällt die Fernleitung aus, durch die gerade am meisten fließt. War jede einmal dran, geht es von vorn los.</summary>
+    /// <summary>
+    /// Als Nächstes fällt die Fernleitung aus, durch die zuletzt am meisten floss. Was gerade fließt, reicht nicht, sonst könnte man im richtigen
+    /// Augenblick das Kabel dahinter abklemmen. War jede einmal dran, geht es von vorn los.
+    /// </summary>
     Line? NextOutage()
     {
         for (int round = 0; round < 2; round++)
         {
             Line? most = null;
-            foreach (var l in _lines) if (l.Far && l.Flow != 0 && !_tested.Contains(l.Ends) && (most == null || Math.Abs(l.Flow) > Math.Abs(most.Flow))) most = l;
+            foreach (var l in _lines) if (l.Far && l.Busy != 0 && !_tested.Contains(l.Ends) && (most == null || l.Busy > most.Busy)) most = l;
             if (most != null) return most;
             _tested.Clear();
         }

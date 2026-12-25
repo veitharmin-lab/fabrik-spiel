@@ -672,6 +672,19 @@ static partial class RealmLogicTests
             var whole = b.Lines.Where(o => o.Far && o.Flow != 0 && o.OutUntil <= b.Now).MaxBy(o => Math.Abs(o.Flow))!; (x, y) = (whole.A, whole.B); int dark = b.ExamDark;
             Do(w, l, CommandType.BoardCut, x, y); Link(b, x, y); again = b.Lines[^1]; Go(w, 1); bool off = again.Limit == 0; Go(w, 25);
             Check("Wer eine Leitung mitten in der Prüfung austauscht, hat sie so lange nicht", off && again.Limit > 0);
+            // Auch das kurze Kabel dahinter abzuklemmen, wenn gleich etwas ausfällt, hilft nicht
+            int Dodge(bool dodge)
+            {
+                var c = Tested(1, b => { int one = Hub(b, 11, 14); Link(b, b.Places[0].Cell, one); Link(b, one, b.Places[1].Cell); }, 40_000); int hub = c.Map.Cell(11, 14), home = c.Places[1].Cell;
+                Run(c, 400, () =>
+                {
+                    int s = (int)((c.Now - c.ExamStart) / World.TicksPerSecond % 40);
+                    if (dodge && s == 8) c.RemoveLine(LineKind.Power, hub, home);
+                    if (dodge && s == 10) Link(c, hub, home);
+                });
+                return c.ExamDark;
+            }
+            Check("Wer das Kabel dahinter kurz abklemmt, entgeht dem Ausfall nicht", Dodge(true) == Dodge(false) && Dodge(false) == Board.ExamSlack + 1, $"{Dodge(true)} s und {Dodge(false)} s dunkel");
             // Vor der Prüfung ist das natürlich egal
             var n = Finished(3, Layer.Continent); var c = n.Realm.Top!; Go(n, 5); Do(n, l, CommandType.BoardCut, x, y); Link(c, x, y); Go(n, 1);
             Check("Außerhalb der Prüfung trägt eine neue Leitung sofort", c.Lines[^1].Limit > 0);
@@ -756,6 +769,26 @@ static partial class RealmLogicTests
             }
             Check("Der Bonus zählt nur deine Kunden", p.Built && news == 9 && Math.Abs(money - bonus - (p.Earned - sold)) <= 12, $"{money} $ zusammen, {p.Earned - sold} $ für Strom, {bonus} $ Bonus");
             Check("Er steht nicht im laufenden Einkommen", worst <= (long)p.YourDayMw * p.Site.Price / 60 / 50, $"höchstens {worst} $ zu viel");
+        }
+        {   // In der Pause ganz wild bauen, umbauen, abreißen und neu starten: Davon wird niemand reicher, kein Vorkommen voller und nichts wächst
+            int went = 0; string wrong = "";
+            for (int seed = 1; seed <= 16 && wrong == ""; seed++)
+            {
+                var r = new Random(seed); var w = Wild(seed + 100, r, 40, (Layer)(seed % 3));
+                for (int i = 0; i < 6; i++) w.Realm.Depot.Put(FreightRules.Parts.ElementAt(r.Next(FreightRules.Parts.Count())).Item, r.Next(20_000), 0);
+                Go(w, 2 + r.Next(200)); w.Money = 1_000_000_000_000;
+                long[] Now() => [w.Money + w.Realm.Depot.Value + w.Realm.Boards.Sum(b => b.Stations.Sum(b.RefundOf)), w.Realm.Boards.Sum(b => b.Map.Fields.Sum(f => f.Left)), w.Realm.Boards.Sum(b => b.OilStock + b.Stations.Where(s => s.Spec.IsStore || s.Kind == StationKind.Hydro).Sum(s => s.Stock)),
+                    w.Realm.Boards.Sum(b => b.Places.Sum(p => (long)p.Size)), w.Realm.Boards.Sum(b => (long)b.Satellites), w.Realm.Boards.Sum(b => b.Study)];
+                var was = Now();
+                for (int i = 0; i < 600 && wrong == ""; i++)
+                {
+                    if (!Act(w, r, (Layer)r.Next(3))) continue;
+                    went++; var now = Now(); for (int k = 0; k < now.Length; k++) if (now[k] > was[k]) wrong = $"Seed {seed}, Schritt {i}, Wert {k}: {was[k]} zu {now[k]}";
+                    was = now;
+                    if (r.Next(60) == 0) w = SaveGame.Read(SaveGame.Write(w));
+                }
+            }
+            Check("In der Pause gibt es nichts umsonst", wrong == "", $"{went} Befehle; {wrong}");
         }
         {   // Satelliten brauchen einen Bahnhof
             var w = Open(4); Alone(w); var b = w.Realm[Layer.Planet]!; var l = Layer.Planet;

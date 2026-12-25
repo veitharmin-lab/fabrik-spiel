@@ -50,6 +50,8 @@ public sealed class Line(LineKind kind, int a, int b, int length)
     /// <summary>Bis zu diesem Tick ist sie ausgefallen.</summary>
     public long OutUntil { get; internal set; }
     internal int Edge = -1;
+    /// <summary>Belastungsprobe: So viel hat sie seit dem letzten Ausfall höchstens getragen, in MW.</summary>
+    internal int Busy;
     /// <summary>Fernleitung: Sie kann in der Belastungsprobe ausfallen. Kurze Kabel dicht am eigenen Ort nie.</summary>
     public bool Far { get; internal set; }
     /// <summary>So lang oder so weit draußen, dass der Sonnensturm sie trifft.</summary>
