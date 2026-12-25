@@ -793,3 +793,5 @@ Wärmespeicher
 = Heat storage
 Aus einem alten Kohlekraftwerk.
 = Made from an old coal power plant.
+Hier siehst du dich gerade selbst um
+= You are looking around here yourself right now

@@ -22,7 +22,7 @@ Mittel
 Schwer
 = Hard
 Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr.
-= A map has 8 to 12 towns, the harder, the more.
+= A map has 8 to 12 towns. Harder maps have more.
 Diese Karte ist nicht gelungen. Versuch einen anderen Namen oder eine andere Landschaft.
 = This map didn't work out. Try a different name or landscape.
 

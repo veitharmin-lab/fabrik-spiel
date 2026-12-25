@@ -116,6 +116,7 @@ public partial class DevTools : Node
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
             if (a.StartsWith("--sichern=")) { System.IO.File.WriteAllText(a["--sichern=".Length..], SaveGame.Write(Sim)); GetTree().Quit(); return; }
+            if (a == "--sprachwechsel") { await SwitchLanguage(); play = true; }
             if (a.StartsWith("--texte")) { try { await ReadTexts(a.Contains('=') ? a["--texte=".Length..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }

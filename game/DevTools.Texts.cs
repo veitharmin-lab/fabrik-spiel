@@ -66,4 +66,45 @@ public partial class DevTools
         Main.Hud.OpenMenu(); await Say("Menü"); await Press(Key.Escape);
         if (Main.Region != null) { Main.JumpTo(0); await Frames(20); await Say("Region"); }
     }
+
+    // --sprachwechsel: wechselt auf dem Startbildschirm (mit --startbild) oder in den Einstellungen auf Englisch und zurück. Die Welt darf davon nichts merken.
+    async Task SwitchLanguage()
+    {
+        GetWindow().MousePassthrough = true;
+        await Frames(5);
+        async Task To(string name, string title)
+        {
+            var button = GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && b.Text == name); // heißt in beiden Sprachen so
+            await Click(button.GetGlobalRect().GetCenter()); await Frames(8);
+            Check($"{name}: alles steht in der neuen Sprache", Labels().Contains(title));
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+        List<string> Labels() => [.. GetTree().Root.FindChildren("*", "Control", true, false).OfType<Control>().Where(c => c.IsVisibleInTree()).Select(c => c switch { Button b => b.Text, Label l => l.Text, _ => "" }).Where(t => t.Length > 2)];
+        if (GetTree().Root.FindChildren("*", "LineEdit", true, false).Count > 0 && Main.Hud == null)
+        {
+            var first = Labels();
+            await To("English", "New game");
+            Check("Startbildschirm: kein deutscher Text bleibt stehen", !Labels().Intersect(first).Any(IsSentence));
+            await To("Deutsch", "Neues Spiel");
+            Check("Startbildschirm: zurück auf Deutsch ist alles wie vorher", Labels().Except(["English"]).SequenceEqual(first.Except(["English"])));
+            return;
+        }
+        if (Main.Region != null) await RegionReady();
+        var world = Sim; int things = Sim.Plants.Count + Sim.Cities.Count; long money = Sim.Money;
+        Main.Hud.OpenMenu(); await Frames(3);
+        var before = Labels();
+        await To("English", "Settings");
+        Check("Dieselbe Welt läuft weiter", ReferenceEquals(world, Sim) && things == Sim.Plants.Count + Sim.Cities.Count && Sim.Money >= money);
+        Check("Kein deutscher Satz bleibt stehen", !Labels().Intersect(before).Any(IsSentence));
+        foreach (var t in Labels().Intersect(before).Distinct()) GD.Print($"~ gleich in beiden Sprachen: {t}");
+        await Press(Key.Escape); await Frames(3);
+        if (Main.Region != null) { await RegionReady(); Main.JumpTo(0); await Frames(20); foreach (var c in Sim.Cities.Take(3)) GD.Print($"~ {c.Name}"); Main.JumpTo(1); await Frames(5); }
+        Main.Hud.OpenMenu(); await Frames(3);
+        await To("Deutsch", "Einstellungen");
+        Check("Zurück auf Deutsch ist alles wie vorher", !Labels().Except(before).Any(t => !t.Any(char.IsDigit)));
+        await Press(Key.Escape); await Frames(3);
+        Check("Das Menü ist zu und das Spiel läuft", await Runs(world));
+    }
+    static bool IsSentence(string t) => t.Contains(' ') && t[0] != '[' && t.Count(char.IsLetter) > 4; // „1600 x 900“ und „[U] Upgrades“ heißen überall so
+    async Task<bool> Runs(World w) { long tick = w.Tick; await Frames(30); return w.Tick > tick; }
 }
