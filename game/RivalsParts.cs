@@ -242,6 +242,7 @@ public partial class ContractsWindow
             }).ToArray();
         }
         public Button this[int i] => _buttons[i];
+        public bool Off { set { foreach (var b in _buttons) b.Disabled = value; } }
         public int Picked { set { for (int i = 0; i < _buttons.Length; i++) _buttons[i].SetPressedNoSignal(i == value); } }
     }
 }

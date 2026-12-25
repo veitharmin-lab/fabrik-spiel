@@ -234,7 +234,8 @@ public partial class DevTools
         Check("Gruppe Netz, Platz 1 ist die Leitung", Desk.Tool == BoardTool.Line && Desk.LineKind == LineKind.Power);
         if (!Main.Paused) await Press(Key.Space); // sonst kommt beim Nachrechnen der Kosten Geld herein
         // Punkte auf dem Weg, an denen nichts anderes liegt
-        System.Collections.Generic.List<Vector2> Bare(int a, int b) => Enumerable.Range(3, 15).Select(i => Maps.PointOf(a).Lerp(Maps.PointOf(b), i / 20f)).Where(p => !Desk.Covers(p) && Desk.Part<BoardPlates>().At(p / BoardUi.Unit) == null && Maps.CellAt(p) is >= 0 and var c && land.StationAt(c) == null && land.PlaceAt(c) == null).ToList();
+        // Auf der Kugel laufen Leitungen im Bogen, deshalb Feld für Feld
+        System.Collections.Generic.List<Vector2> Bare(int a, int b) => Enumerable.Range(3, 15).Select(i => land.CellBetween(a, b, i, 20)).Where(c => c >= 0 && Maps.InView(c)).Select(Maps.PointOf).Where(p => !Desk.Covers(p) && Desk.Part<BoardPlates>().At(p / BoardUi.Unit) == null && Maps.CellAt(p) is >= 0 and var c && land.StationAt(c) == null && land.PlaceAt(c) == null).ToList();
         bool Open(int c) => IsFree(c, 20) && Maps.InView(c) && land.Ends(LineKind.Power, c);
         var nodes = land.Places.Select(p => p.Cell).Concat(land.Stations.Select(s => s.Cell)).Where(Open).ToList();
         var pair = nodes.SelectMany(a => nodes.Where(b => a < b && land.CanJoin(LineKind.Power, a, b) && land.Map.Distance(a, b) > 250 && Bare(a, b).Count(p => Maps.LineAt(p) == null) > 2).Select(b => (a, b))).OrderByDescending(p => Bare(p.a, p.b).Count(q => Maps.LineAt(q) == null)).ThenBy(p => land.Map.Distance(p.a, p.b)).Cast<(int a, int b)?>().FirstOrDefault();
