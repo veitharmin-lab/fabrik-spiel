@@ -28,6 +28,13 @@ public partial class RealmView : Node2D, IBoardMap
 
     /// <summary>Uhr des Spiels: Tick und Tageszeit.</summary>
     public (long tick, int day) Clock { get; private set; }
+    /// <summary>Uhrzeit in der Mitte einer Karte, 0 bis 1. Welche Zeit wo gilt, sagt das Wetter des Rechenkerns.</summary>
+    public float MiddayOf(Layer l)
+    {
+        var spec = Layers.Of(l);
+        return Mathf.PosMod((WeatherOf(l).LocalDayTick(spec.Width / 2, Clock.day) - spec.ZoneTicks / (2f * spec.Width)) / World.DayTicks, 1);
+    }
+
     /// <summary>Stand der Sonne in Grad nach Norden.</summary>
     public float Season { get; private set; }
 
@@ -97,7 +104,7 @@ public partial class RealmView : Node2D, IBoardMap
         var size = new Vector2(spec.Width * RealmArt.CellW, spec.Height * RealmArt.CellH);
         var cells = new Vector2(spec.Width, spec.Height);
         s.Ground.SetShaderParameter("felder", cells);
-        s.Ground.SetShaderParameter("heimat", spec.Layer == Layer.Country ? new Vector2(at.X + 0.5f, at.Y + 0.5f) : cells / 2);
+        s.Ground.SetShaderParameter("heimat", new Vector2(at.X + 0.5f, at.Y + 0.5f));
         s.Pits = Cells();
         s.Ground.SetShaderParameter("gruben", s.PitTexture = ImageTexture.CreateFromImage(s.Pits));
         s.Clouds = new ShaderMaterial { Shader = Load("realm_wolken") };
@@ -130,6 +137,7 @@ public partial class RealmView : Node2D, IBoardMap
     /// <summary>Mitte eines Felds auf dem Schirm. front unter etwa 0,1 heißt: auf der Rückseite der Kugel.</summary>
     public (Vector2 at, float front) ScreenOf(Layer l, int cell) => Camera.ScreenOf(l, cell);
     public Vector2 PointOf(int cell) => Active is { } l && cell >= 0 ? Camera.ScreenOf(l, cell).at : new Vector2(-1e4f, -1e4f);
+    public float FrontOf(int cell) => Active is { } l && cell >= 0 ? Camera.ScreenOf(l, cell).depth : 1;
     public bool InView(int cell)
     {
         if (Active is not { } l || cell < 0) return false;
@@ -196,13 +204,13 @@ public partial class RealmView : Node2D, IBoardMap
     public Line? LineAt(Vector2 point) => Active is { } l ? Things(l).LineAt(point) : null;
     public void Select(Line? line) { if (Showing(out var l)) (Things(l).MarkedLine, Things(l).MarkedCell) = (line, -1); }
 
-    /// <summary>Man will zurück in die Fabrik. Main übernimmt dann die Kamera.</summary>
-    public event Action? Home;
+    /// <summary>Wer die Fahrten zwischen Fabrik und Karten steuert, im Spiel Main. null = es gibt nur die Karten.</summary>
+    public Action<Layer?>? Pilot;
     public void FlyTo(Layer? layer)
     {
-        if (layer is { } l) { if (Camera.Opened >= l) Camera.Show(l); return; }
-        Camera.FlyHome();
-        Home?.Invoke();
+        UpdateOpened(); // vielleicht ist sie gerade erst aufgegangen
+        if (layer is { } to && !(Camera.Opened >= to)) return;
+        if (Pilot != null) Pilot(layer); else if (layer is { } l) Camera.Show(l); else Camera.FlyHome();
     }
     public void LookAt(int cell)
     {
@@ -232,7 +240,7 @@ public partial class RealmView : Node2D, IBoardMap
                 if (b.Pressed) Dragged = false;
                 _pressed = b.Pressed && !(hold && b.ButtonIndex == MouseButton.Left) ? b.Position : null;
                 return b.ButtonIndex == MouseButton.Middle;
-            case InputEventMouseMotion m when _pressed is { } from:
+            case InputEventMouseMotion m when _pressed is { } from && Camera.Opened != null: // im Nebel gibt es nichts zu verschieben
                 if (!Dragged && m.Position.DistanceTo(from) < 6) return false; // eine zittrige Hand ist noch kein Ziehen
                 Camera.DragBy(Dragged ? m.Relative : m.Position - from);
                 Dragged = true;
@@ -242,7 +250,7 @@ public partial class RealmView : Node2D, IBoardMap
     }
 
     /// <summary>Schieben mit den Tasten, direction ist die Laufrichtung der Figur.</summary>
-    public void Push(Vector2 direction, double delta) { if (direction != Vector2.Zero) Camera.DragBy(-direction.Normalized() * (float)(700 * delta) * Camera.Screen.Y / 900); }
+    public void Push(Vector2 direction, double delta) { if (direction != Vector2.Zero && Camera.Opened != null) Camera.DragBy(-direction.Normalized() * (float)(700 * delta) * Camera.Screen.Y / 900); }
 
     // ---- Malen ----
 
@@ -283,24 +291,34 @@ public partial class RealmView : Node2D, IBoardMap
 
     // ---- Jedes Bild ----
 
-    void UpdateOpened()
+    internal void UpdateOpened()
     {
         Layer? top = null;
         foreach (var l in Layers.All) if (_boardOf(l.Layer) != null) top = l.Layer;
         Camera.Opened = top;
     }
 
-    /// <summary>Bewegt die Kamera und stellt alles danach ein.</summary>
-    public void Step(double delta, long tick, int day)
+    /// <summary>So deutlich ist das Bild der Region noch zu sehen: Es weicht in dem Maß, in dem sich das Land lichtet.</summary>
+    public float RegionShare { get; private set; } = 1;
+
+    /// <summary>Solange man nichts davon sieht: nur malen, was man als Nächstes braucht.</summary>
+    public void Prepare()
     {
         var screen = GetViewportRect().Size;
         if (Camera.Screen != screen) Camera.Resize(screen);
         UpdateOpened();
         PaintNext();
+    }
+
+    /// <summary>Bewegt die Kamera und stellt alles danach ein.</summary>
+    public void Step(double delta, long tick, int day)
+    {
+        Prepare();
         var before = (Camera.Lon, Camera.Lat, Camera.Km);
         Camera.Step(delta);
         Clock = (tick, day);
-        foreach (var s in _sheets) if (Camera.Opened >= s.Layer && s.Painted) s.Lift = Math.Min(1, s.Lift + (float)delta / LiftSeconds);
+        // Der Nebel lichtet sich erst, wenn man weit genug draußen ist, um es zu sehen
+        foreach (var s in _sheets) if (Camera.Opened >= s.Layer && s.Painted && Camera.Haze(s.Layer) < 0.3f) s.Lift = Math.Min(1, s.Lift + (float)delta / LiftSeconds);
         if (_shown != null && Active != _shown) Forget();
         Arrange(before != (Camera.Lon, Camera.Lat, Camera.Km));
     }
@@ -327,6 +345,7 @@ public partial class RealmView : Node2D, IBoardMap
             // Was darunter liegt, bleibt als Fleck im Nebel stehen, bis diese Ebene offen ist
             if (open) inner = Math.Min(inner, Mathf.Lerp(1, haze, Mathf.SmoothStep(0, 1, s.Lift)));
         }
+        RegionShare = inner;
     }
 
     /// <summary>Der Rand des Nebels läuft von der Heimat nach außen, bis die ganze Karte frei ist.</summary>
@@ -342,15 +361,15 @@ public partial class RealmView : Node2D, IBoardMap
         if (!seen) return;
         float zoom = rect.Size.X / (spec.Width * RealmArt.CellW);
         s.Root.Position = rect.Position; s.Root.Scale = new Vector2(zoom, rect.Size.Y / (spec.Height * RealmArt.CellH));
-        float far = Camera.Map(s.Layer).Width * 0.8f;
+        float far = Camera.Map(s.Layer).Width;
         void Set(string name, Variant value) { s.Ground.SetShaderParameter(name, value); s.Clouds!.SetShaderParameter(name, value); }
         var g = s.Ground;
         g.SetShaderParameter("zoom", zoom); g.SetShaderParameter("dunst", mist);
-        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, far) : 0f);
+        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, far) * (1 - Camera.Haze(s.Layer)) : 0f);
         // Ganz außen blendet sich der Umriss einer Karte im Nebel erst ein
         float fresh = s.Layer == Layer.Continent ? 1 - Mathf.SmoothStep(3f, 5f, (float)Camera.Near(Layer.Country)) : 1;
         g.SetShaderParameter("alpha", alpha * fresh);
-        Set("tag", (float)Clock.day / World.DayTicks); Set("zone", (float)spec.ZoneTicks / World.DayTicks); Set("zug", Drift(s.Layer) * spec.Width);
+        Set("tag", MiddayOf(s.Layer)); Set("zone", (float)spec.ZoneTicks / World.DayTicks); Set("zug", Drift(s.Layer) * spec.Width);
         s.CloudRect!.Visible = things > 0;
         // Wer nah herangeht, will die Werke sehen und nicht die Wolken
         s.Clouds!.SetShaderParameter("alpha", things * Mathf.Lerp(1, 0.45f, Mathf.SmoothStep(1.2f, 2.6f, (float)Camera.Near(s.Layer))));
@@ -364,7 +383,8 @@ public partial class RealmView : Node2D, IBoardMap
         _back.Size = Camera.Screen;
         var g = s.Ground;
         var w = WeatherOf(Layer.Planet);
-        Season = w.Season(Clock.tick) / 10f;
+        // Solange die Kugel flach unter dem eigenen Kontinent liegt, hat sie genau dessen Licht. Erst aus der Ferne kommen Jahreszeit und tiefe Nacht dazu
+        Season = w.Season(Clock.tick) / 10f * Camera.Round;
         float outline = Camera.Farthest == Layer.Planet ? 1 - Mathf.SmoothStep(3f, 5f, (float)Camera.Near(Layer.Continent)) : 0;
         g.SetShaderParameter("schirm", Camera.Screen); g.SetShaderParameter("zentrum", Camera.Middle);
         g.SetShaderParameter("mitte", new Vector2(Mathf.DegToRad((float)Camera.Lon), Mathf.DegToRad((float)Camera.Lat)));
@@ -372,8 +392,8 @@ public partial class RealmView : Node2D, IBoardMap
         g.SetShaderParameter("rund", outline > 0 ? Camera.Round : 0f);
         g.SetShaderParameter("kosinus", (float)Camera.GlobeCos);
         g.SetShaderParameter("umrisse", outline); g.SetShaderParameter("dunst", mist);
-        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, 3.3f) : 0f);
-        g.SetShaderParameter("tag", (float)Clock.day / World.DayTicks); g.SetShaderParameter("jahreszeit", Season);
+        g.SetShaderParameter("frei", lifting ? Reach(s.Lift, 3.3f) * (1 - Camera.Haze(s.Layer)) : 0f);
+        g.SetShaderParameter("tag", MiddayOf(Layer.Planet)); g.SetShaderParameter("jahreszeit", Season); g.SetShaderParameter("nachttief", Mathf.Lerp(1, 0.58f, Camera.Round));
         g.SetShaderParameter("zug", Drift(Layer.Planet) * Mathf.Tau % Mathf.Tau);
         g.SetShaderParameter("sturm", w.SolarStorm(Clock.tick) / 1000f);
         var lit = new float[8];

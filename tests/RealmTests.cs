@@ -119,6 +119,7 @@ static class RealmTests
             Console.WriteLine($"{l.Name}, Seed {seed}: {(b.Exam == ExamState.Passed ? "geschafft" : "NICHT geschafft, " + b.Exam + ", " + bot.Trouble)} nach {seconds / 60} min, dunkel {b.ShortSeconds / 60} min, auf Geld gewartet {bot.WaitedForMoney * 5 / 60} min, Prüfungen {bot.Tries}, {b.IncomePerMinute:N0} $/min, rechnet {sim.ElapsedMilliseconds * 1000.0 / Math.Max(seconds, 1):0} µs je Sekunde, mit Spieler {clock.ElapsedMilliseconds / 1000} s");
             Console.WriteLine("  Orte fertig nach min: " + string.Join(" ", built.Skip(1).Select(x => x / 60)) + "; gebaut: " + string.Join(", ", bot.Built.OrderByDescending(x => x.Value).Select(x => $"{x.Value} {x.Key.Spec().Name}")));
             Console.WriteLine("  Leistung jetzt: " + string.Join(", ", Stations.All.Where(s => b.MwOf[(int)s.Kind] > 0).Select(s => $"{s.Name} {b.MwOf[(int)s.Kind]:N0}")));
+            Console.WriteLine("  " + bot.Summary());
             if (b.Exam != ExamState.Passed) return;
         }
     }

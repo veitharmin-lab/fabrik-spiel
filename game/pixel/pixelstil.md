@@ -103,6 +103,12 @@ Die Bilder und ihre Beschreibung liegen in `ui/wind/` (`anleitung.md`), eingeset
 - Erze: `{eisen|kupfer|lithium}feld_{0-7}`, `mine_{eisen|kupfer|lithium}_{Richtung}_{0-5}`, Stücke auf dem Band `eisenerz_`, `kupfererz_`, `lithium_`, `stahl_`, `zelle_`, `generator_`, `blatt_`.
 - Punkte für Leitungen stehen in `leitungen.json`, in Bildpixeln.
 
+### Umspannwerk und Fernleitung
+Quelle und Bilder liegen in `/mnt/project-files/pixelstil/fernleitung/`, eingesetzt mit `quelle/einbau_wind.py`. Gezeichnet werden sie in `WorldView.Line.cs`.
+- `umspannwerk_{Richtung}` mit `_schatten`: Das Portal steht auf der Seite, zu der die Leitung hinausgeht. `umspannwerk_anschluss_{Seite}_{Feld 0-4}`: kurzes Stück vom Isolator zu einem Kabel daneben.
+- `fernmast_{0-7}` mit `_schatten`: Mast in acht Drehungen, Bild i trägt die Arme im Winkel i · 22,5° zur Ost-Achse.
+- `fernleitung.json`: wo die sechs Seile hängen, in Einheiten ab der linken oberen Ecke der Grundfläche. Beim Mast ist der siebte Punkt die Spitze mit dem Erdseil.
+
 ## Stilregeln für alles Neue
 
 - **Größte Schwäche des Stils:** Kleine Hinweise gehen in Pixeln unter. Ein- und Ausgänge sind deshalb mindestens 8 Bildpixel breit und haben den stärksten Hell-Dunkel-Kontrast am Gebäude. Eingänge: helle Backen vor dunkler Öffnung. Ausgang für Kohle: offene Rutsche mit hellen Kanten. Strom: heller Isolator mit Kupferspitze.

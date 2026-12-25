@@ -138,7 +138,13 @@ public sealed class Regions(World world)
         return _w.FinaleDone ? Place.Full : (int)Math.Min(Place.Full - 1, built * Place.Full / all);
     }
 
+    /// <summary>So viel bringt diese Region ungefähr weiter, wenn man weggeht, in $ pro Minute.</summary>
+    public long IncomeIfLeft => DayMean().Money / Minutes;
+
     // ---- Reisen ----
+
+    /// <summary>Eine ruhende Region zum Ansehen, etwa für ihre Karte. Sie hängt an nichts und darf nebenher entstehen. Null, wenn dort keine ruht.</summary>
+    public World? Look(int place) => _idle.Find(r => r.Place == place) is { } idle ? World.FromData(Unpack(idle.Packed)) : null;
 
     /// <summary>Was an diesem Ort wartet. Für Orte, an denen schon eine Fabrik steht, gilt die Welt selbst.</summary>
     public RegionPlan? PlanOf(int place)
@@ -159,10 +165,16 @@ public sealed class Regions(World world)
         if (empty.Tick == 0 && empty.Seed == plan.Seed && empty.BiomeId == plan.Biome.Id && empty.Cities.Count == plan.CityCount) _ready = (plan.Place, empty);
     }
 
+    /// <summary>Steht diese Region schon fertig bereit?</summary>
+    public bool HasReady(int place) => _ready is { } r && r.Place == place;
+
     public bool IsIdle(int place) => _idle.Exists(r => r.Place == place);
 
-    /// <summary>Darf man hier eine neue Region selbst aufbauen? Nur wo weder eine Leitung noch ein Bauplan liegt, sonst gehört sie schon zur Landkarte.</summary>
-    public bool CanFound(int place) => Country is { } b && place > 0 && place < b.Places.Count && b.Places[place] is { Own: false, Copy: 0 } p && !p.Connected
+    /// <summary>
+    /// Darf man hier eine neue Region selbst aufbauen? Nur wo weder eine Leitung noch ein Bauplan liegt, sonst gehört sie schon zur Landkarte. In der Prüfung
+    /// auch nicht, sonst wäre man dort jeden Ort los, den man nicht versorgen kann.
+    /// </summary>
+    public bool CanFound(int place) => Country is { Exam: not (ExamState.Coming or ExamState.Running) } b && place > 0 && place < b.Places.Count && b.Places[place] is { Own: false, Copy: 0 } p && !p.Connected
         && !b.Lines.Any(l => l.A == p.Cell || l.B == p.Cell);
     public bool CanTravel(int place) => place != Active && (IsIdle(place) || CanFound(place));
 

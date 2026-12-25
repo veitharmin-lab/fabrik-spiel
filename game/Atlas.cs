@@ -112,6 +112,7 @@ public static class Atlas
     {
         [EntityKind.Miner] = "mine", [EntityKind.Mill] = "kohlemuehle", [EntityKind.Furnace] = "schmelzofen", [EntityKind.Hall] = "montagehalle", [EntityKind.GeneratorWorks] = "generatorwerk", [EntityKind.RotorWorks] = "rotorwerk",
         [EntityKind.ElectricFurnace] = "elektroofen", [EntityKind.CellWorks] = "zellenwerk", [EntityKind.BatteryWorks] = "batteriewerk", [EntityKind.Turbine] = "windrad", [EntityKind.Turbine2] = "windrad2", [EntityKind.Battery] = "batterie",
+        [EntityKind.GridStation] = "umspannwerk", [EntityKind.GridTower] = "fernmast", [EntityKind.Freight] = "gueterbahnhof",
     };
 
     /// <summary>Eine Fabrik mit allen Lagen, die es für sie gibt. Was fehlt, ist leer.</summary>

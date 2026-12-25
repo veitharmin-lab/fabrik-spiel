@@ -19,12 +19,12 @@ public partial class Hud
         foreach (var c in new Control[] { _infoPanel, _toolBar, _tip, _detail, _upgradePanel, _catalog }) c.Visible = false;
         (_upgradesOpen, _catalogOpen) = (false, false);
         Detail = null;
-        _corner.Modulate = _contracts.Visible || _research.Visible ? Colors.Transparent : Colors.White;
+        _corner.Modulate = _contracts.Visible || _research.Visible || _regions.Visible ? Colors.Transparent : Colors.White;
         return true;
     }
 
     /// <summary>Kästen, die über der Karte liegen, für BoardUi.Others.</summary>
     internal IEnumerable<Rect2> OverMap => _root.GetChildren().OfType<PanelContainer>().Where(p => p.Visible && p.Modulate.A > 0).Select(p => p.GetRect());
     /// <summary>Verdeckt ein großes Fenster die ganze Karte?</summary>
-    internal bool WindowOpen => _menu.Visible || _contracts.Visible || _research.Visible || _overview.Visible;
+    internal bool WindowOpen => _menu.Visible || _contracts.Visible || _research.Visible || _overview.Visible || _regions.Visible;
 }
