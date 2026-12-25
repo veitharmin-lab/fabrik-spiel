@@ -73,6 +73,7 @@ static class WildRealmTests
                 if (w.Tick % World.TicksPerSecond == 0 && Broken(w) is { } bad) return bad;
             }
             Interlocked.Increment(ref tally.Seconds);
+            if (second % 150 == 149) { if (Reload(w) is { } apart) return apart; Interlocked.Increment(ref tally.Loads); if (r.Next(3) == 0) { var again = SaveGame.Read(SaveGame.Write(w)); w = again; } } // manchmal mit dem geladenen weiter
             if (w.Realm.Top is { } now)
             {
                 if (seen != w || top != now) (seen, top, bot, trader) = (w, now, new(w, now.Spec.Layer), new(w, style));
@@ -83,7 +84,6 @@ static class WildRealmTests
             if (r.Next(200) == 0) w.Money += (long)r.Next(1, 1000) * 1_000_000 * w.Realm.Boards.Count();
             if (r.Next(400) == 0) w.Money = r.Next(5) * 100; // plötzlich fast pleite
             if (r.Next(40) == 0) { if (Looking(w, r) is { } touched) return touched; Interlocked.Increment(ref tally.Looks); }
-            if (second % 150 == 149) { if (Reload(w) is { } apart) return apart; Interlocked.Increment(ref tally.Loads); if (r.Next(3) == 0) { var again = SaveGame.Read(SaveGame.Write(w)); w = again; } } // manchmal mit dem geladenen weiter
             if (r.Next(250) == 0)
             {
                 var goals = w.Realm.MapOf(Layer.Country).Places.Select((_, i) => i).Where(w.Regions.CanTravel).ToList();
@@ -91,6 +91,7 @@ static class WildRealmTests
                 long money = w.Money, balance = w.Realm.Balance; int to = goals[r.Next(goals.Count)]; var from = w;
                 if (w.Do(CommandType.Travel, to) == 0) return $"Reise nach {to} geht nicht, obwohl CanTravel ja sagt";
                 w = w.Successor!; Interlocked.Increment(ref tally.Trips);
+                if (w.Plants.Count == 0 && money < 1_000 && w.Money > money && w.Money <= 1_000) money = w.Money; // wer pleite ankommt, bekommt den Rest für ein Kraftwerk, siehe HelpIfStuck
                 if (w.Money != money || w.Realm.Balance != balance || w.Regions.Active != to) return $"Nach der Reise {w.Money} statt {money} $, {w.Realm.Balance} statt {balance}, Region {w.Regions.Active} statt {to}";
                 if (from.Difficulty != w.Difficulty) return $"Nach der Reise {w.Difficulty} statt {from.Difficulty}";
             }
@@ -112,6 +113,17 @@ static class WildRealmTests
         if (r.Next(300) == 0 && top.Exam is ExamState.Locked or ExamState.Ready) { foreach (var p in top.Places) if (!p.Own) p.Size = Place.Full; (top.Exam, top.MarketReady) = (ExamState.Ready, true); if (top.StartExam()) Interlocked.Increment(ref tally.Exams); }
         if (r.Next(40) == 0 && top.Exam is ExamState.Coming or ExamState.Running) top.ExamStart -= 20 * r.Next(300, 900);
         if (r.Next(300) == 0 && top.Spec.Layer < Layer.Planet && top.Exam is not (ExamState.Coming or ExamState.Running)) { top.Exam = ExamState.Passed; w.Do(CommandType.RealmOpen, (int)top.Spec.Layer + 1); }
+        // Späte Technik: sonst kommen Fusion und Satelliten in so kurzer Zeit nie vor
+        if (r.Next(400) == 0) foreach (var t in RealmTree.In(top.Spec.Layer)) if (!w.Realm.Research.Knows(t.Tech) && r.Next(4) > 0 && RealmTree.In(t.Layer, t.Branch).Take(t.Step).All(q => w.Realm.Research.Knows(q.Tech))) w.Realm.Research.Learn(t.Tech);
+        if (r.Next(20) == 0)
+        {
+            var kind = r.Next(4) switch { 0 => StationKind.Fusion, 1 => StationKind.SpacePort, 2 => StationKind.Receiver, _ => StationKind.HeatStore };
+            var spots = Enumerable.Range(0, top.Map.Count).Where(c => top.Why(kind, c) == BuildLimit.None).ToList();
+            if (spots.Count > 0) w.Do(CommandType.BoardBuild, spots[r.Next(spots.Count)], (int)kind, c: (int)top.Spec.Layer);
+            foreach (var s in top.Stations) if (s.Kind == StationKind.Fusion && !s.Lit && r.Next(3) == 0) s.Heat = 58; // fast gezündet
+            if (top.LaunchDone > 0) top.LaunchDone = Math.Min(top.LaunchDone, w.Tick + 40);
+            if (top.CanLaunch) w.Do(CommandType.BoardAct, top.Stations.First(s => s.Kind == StationKind.SpacePort).Cell, (int)Realm.Act.Launch, c: (int)top.Spec.Layer);
+        }
         if (r.Next(200) == 0) foreach (var f in top.Map.Fields) if (r.Next(4) == 0) f.Left = r.Next(3) == 0 ? 0 : f.Left / 50;
     }
 
