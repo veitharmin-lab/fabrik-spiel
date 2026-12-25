@@ -97,7 +97,7 @@ public partial class RealmView : Node2D, IBoardMap
         var size = new Vector2(spec.Width * RealmArt.CellW, spec.Height * RealmArt.CellH);
         var cells = new Vector2(spec.Width, spec.Height);
         s.Ground.SetShaderParameter("felder", cells);
-        s.Ground.SetShaderParameter("heimat", spec.Layer == Layer.Country ? new Vector2(at.X + 0.5f, at.Y + 0.5f) : cells / 2);
+        s.Ground.SetShaderParameter("heimat", new Vector2(at.X + 0.5f, at.Y + 0.5f));
         s.Pits = Cells();
         s.Ground.SetShaderParameter("gruben", s.PitTexture = ImageTexture.CreateFromImage(s.Pits));
         s.Clouds = new ShaderMaterial { Shader = Load("realm_wolken") };
@@ -353,7 +353,7 @@ public partial class RealmView : Node2D, IBoardMap
         if (!seen) return;
         float zoom = rect.Size.X / (spec.Width * RealmArt.CellW);
         s.Root.Position = rect.Position; s.Root.Scale = new Vector2(zoom, rect.Size.Y / (spec.Height * RealmArt.CellH));
-        float far = Camera.Map(s.Layer).Width * 0.8f;
+        float far = Camera.Map(s.Layer).Width;
         void Set(string name, Variant value) { s.Ground.SetShaderParameter(name, value); s.Clouds!.SetShaderParameter(name, value); }
         var g = s.Ground;
         g.SetShaderParameter("zoom", zoom); g.SetShaderParameter("dunst", mist);
