@@ -19,7 +19,7 @@ public static partial class Catalog
 
     static void AddOil(Blueprint plan, Action<int, string, string> add)
     {
-        add(plan.Count(EntityKind.Pump), "Tiefpumpe", "Tiefpumpen"); add(plan.Count(EntityKind.Column), "Kolonne", "Kolonnen"); add(plan.Count(EntityKind.Coker), "Koker", "Koker");
+        add(plan.Count(EntityKind.Pump), "Tiefpumpe", "Tiefpumpen"); add(plan.Count(EntityKind.Column), "Raffinerie", "Raffinerien"); add(plan.Count(EntityKind.Coker), "Koker", "Koker");
         add(plan.Count(EntityKind.Injector), "Einpresssonde", "Einpresssonden"); add(plan.Count(EntityKind.Tank), "Tank", "Tanks");
     }
 
@@ -85,7 +85,11 @@ public partial class Hud
         var sim = Main.Sim; int size = World.SizeOf(kind);
         if (!sim.InSight(at.X + size / 2.0, at.Y + size / 2.0)) return "";
         for (int i = 0; i < size * size; i++) if (kind != EntityKind.Cable && sim.PipeAt(at.X + i % size, at.Y + i / size) != null) return "hier liegt ein Rohr";
-        if (kind == EntityKind.Miner && sim.OreUnder(at.X, at.Y).Cells == 0) return "hier gibt es nichts zu fördern";
+        if (kind == EntityKind.Miner && sim.OreUnder(at.X, at.Y).Cells == 0)
+        {
+            var ore = Enumerable.Range(0, size * size).Select(i => sim.OreAt(at.X + i % size, at.Y + i / size)).FirstOrDefault(o => o != ItemType.None);
+            return ore == ItemType.None ? "hier gibt es nichts zu fördern" : ore == ItemType.Oil && sim.Knows(Tech.Oil) ? "Rohöl holt nur die Tiefpumpe" : $"{Catalog.Of(ore).Name}, noch nicht zu gebrauchen";
+        }
         if (kind == EntityKind.GridStation && sim.Station != null) return "es gibt schon eins";
         return OilRules.NeedsField(kind) && sim.OilUnder(at.X, at.Y).Cells == 0 ? "nur auf einem Ölfeld" : "";
     }

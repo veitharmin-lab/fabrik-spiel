@@ -102,16 +102,18 @@ public partial class RegionsWindow : Control
         right.AddChild(Pair(_cities = Text("", 20, UiTheme.Text), _power = Text("", 20, UiTheme.Text)));
         right.AddChild(new HSeparator());
         right.AddChild(Pair(Text("Im Boden", 20, UiTheme.Text), _mark = Text("heller Strich: so viel wie hier", 18, UiTheme.Muted, false)));
+        var ground = Box<VBoxContainer>(0);
+        right.AddChild(ground);
         for (int i = 0; i < _ore.Length; i++)
         {
             var row = Box<HBoxContainer>(12);
-            var what = Text(Catalog.Of(RegionSurvey.Kinds[i]).Name, 20, UiTheme.Muted, false);
+            var what = Text(Catalog.Of(RegionSurvey.Kinds[i]).Name, 18, UiTheme.Muted, false);
             what.CustomMinimumSize = new Vector2(104, 0);
             row.AddChild(what);
-            row.AddChild(_oreBar[i] = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(0, 20), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
-            row.AddChild(_ore[i] = Text("", 20, UiTheme.Text));
+            row.AddChild(_oreBar[i] = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(0, 18), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+            row.AddChild(_ore[i] = Text("", 18, UiTheme.Text));
             (_ore[i].CustomMinimumSize, _ore[i].HorizontalAlignment) = (new Vector2(84, 0), HorizontalAlignment.Right);
-            right.AddChild(row);
+            ground.AddChild(row);
         }
         right.AddChild(new HSeparator());
         right.AddChild(_copy = Wrap(Text("", 18, UiTheme.Muted, false)));

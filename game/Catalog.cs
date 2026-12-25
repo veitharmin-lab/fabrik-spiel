@@ -26,7 +26,7 @@ public static partial class Catalog
         new(EntityKind.CellWorks, "Zellenwerk", "symbol_zellenwerk", 2), new(EntityKind.BatteryWorks, "Batteriewerk", "symbol_batteriewerk", 2),
         new(EntityKind.GlassFurnace, "Glasofen", "symbol_glasofen", 2), new(EntityKind.ModuleWorks, "Modulwerk", "symbol_modulwerk", 2), new(EntityKind.MirrorWorks, "Spiegelwerk", "symbol_spiegelwerk", 2),
         new(EntityKind.SiliconFurnace, "Siliziumofen", "symbol_siliziumofen", 2), new(EntityKind.CrystalPuller, "Kristallzieher", "symbol_kristallzieher", 2),
-        new(EntityKind.Column, "Kolonne", "symbol_kolonne", 2), new(EntityKind.Coker, "Koker", "symbol_koker", 2),
+        new(EntityKind.Column, "Raffinerie", "symbol_kolonne", 2), new(EntityKind.Coker, "Koker", "symbol_koker", 2),
         new(EntityKind.Belt, "Förderband", "symbol_band", 3), new(EntityKind.Cable, "Kabel", "symbol_kabel", 3), new(EntityKind.Pole, "Strommast", "symbol_mast", 3),
         new(EntityKind.Pipe, "Rohr", "symbol_rohr", 3), new(EntityKind.Tank, "Tank", "symbol_tank", 3),
         new(EntityKind.GridStation, "Umspannwerk", "symbol_umspannwerk", 3), new(EntityKind.GridTower, "Fernmast", "symbol_fernmast", 3), new(EntityKind.Freight, "Güterbahnhof", "symbol_gueterbahnhof", 3),
