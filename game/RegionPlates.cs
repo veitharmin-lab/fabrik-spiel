@@ -6,7 +6,7 @@ using Godot;
 namespace Fabrik;
 
 /// <summary>
-/// Kleine Schilder an den Städten der Regionsansicht: Name, Level und ein Balken aus Kupfer, sobald Strom ankommt.
+/// Kleine Schilder an den Städten der Regionsansicht: Name, Level und, sobald ein Kabel ankommt, derselbe Balken wie in der Karte an der Maus: Kupfer leuchtet, blass ist noch frei, je Level eine Kerbe.
 /// Orange steht nur dort, wo eine angeschlossene Stadt etwas vermisst. Städte ohne Kabel bleiben blass.
 /// </summary>
 public partial class RegionPlates : Control
@@ -14,7 +14,7 @@ public partial class RegionPlates : Control
     public required RegionView Region;
     public required Main Main;
 
-    static readonly Color Border = new("5d6a75"), Copper = new("c47c50"), Groove = new("14181d");
+    static readonly Color Border = new("5d6a75");
     const int NameSize = 18, TextSize = 16, Gap = 10;
     const float Pad = 9, NameLine = 23, TextLine = 20, BarLine = 9;
 
@@ -125,9 +125,7 @@ public partial class RegionPlates : Control
             if (!off)
             {
                 var bar = new Rect2(x, y + 1, rect.Size.X - 2 * Pad, 6);
-                DrawRect(bar, Groove);
-                float most = Math.Max(1, c.DemandKw);
-                DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * Math.Clamp(c.SuppliedKw / most, 0, 1), bar.Size.Y)), Copper);
+                LevelBar.Paint(this, bar, LevelBar.Reading.Of(c), notch: 2, mark: 0, UiTheme.Surface);
                 y += BarLine;
             }
             if (Trouble(c) is { } t) Write(t, UiTheme.SemiBold, TextSize, Chart.Warning, TextLine);

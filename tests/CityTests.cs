@@ -110,6 +110,14 @@ static class CityTests
             Check("Sie wächst, bis der Strom verteilt ist, und bleibt am Tag hell", c.DayKw == 60_000 && (c.FullyLit || c.LoadPercent > 100) && !c.CableShort, $"{c.DayKw} kW, {c.Limit}");
         }
         {
+            var w = With(Plan("rechenstadt", 100));
+            var c = w.City; PlantAt(w, c); w.TryPlace(EntityKind.Plant2, c.X + City.Cells, c.Y + 1, Dir.West);
+            c.SetSteps(45); Run(w, 5);
+            Check("Rechenstadt: Die Reserve bleibt übrig, so weit wächst sie", c.ReachKw == 60_000 && c.GrowsToKw == 48_000 && c.LacksForLevelKw == c.KwAtLevel(c.Level + 1) * 5 / 4 - 60_000, $"bis {c.GrowsToKw} kW, fehlt {c.LacksForLevelKw} kW");
+            Run(w, 20 * 400);
+            Check("Und genau dort hört sie auf", c.DayKw is >= 47_000 and <= 49_000 && c.FullyLit && c.Limit == CityLimit.NoReserve, $"{c.DayKw} kW, {c.Limit}");
+        }
+        {
             var w = With(Plan("kleinstadt", 60));
             var c = w.City; PlantAt(w, c); w.TryPlace(EntityKind.Plant2, c.X + City.Cells, c.Y + 1, Dir.West);
             c.SetSteps(c.MaxSteps - 3); Run(w, 20 * 400);

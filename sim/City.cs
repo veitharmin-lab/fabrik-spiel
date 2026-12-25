@@ -67,6 +67,8 @@ public sealed partial class City : Entity
     /// <summary>Für so viel Bedarf am Tag reicht auf Dauer, was für sie da ist: was sie hat und was in ihrem Netz noch übrig ist.</summary>
     public int ReachKw { get; internal set; }
     internal int SpareKw;
+    /// <summary>So weit wächst sie damit: Was sie als Reserve verlangt, bleibt übrig.</summary>
+    public int GrowsToKw => Math.Clamp((int)((long)ReachKw * 100 / (100 + Type.ReservePercent)), Math.Min(DayKw, GoalKw), GoalKw);
     /// <summary>In ihrem Netz wäre deutlich mehr übrig, als durch die Kabel zu ihr passt.</summary>
     public bool CableShort { get; internal set; }
     /// <summary>In ihrem Kabelnetz frei: gerade jetzt, und auf Dauer. Ohne Kabel zählt, was es überhaupt gibt.</summary>

@@ -25,7 +25,9 @@ Wer etwas baut oder abreißt, setzt `_dirty`, bei allem, was Schatten wirft, auc
 
 ## Stadt
 - Gezählt wird in Schritten (ein Feld, ein Stockwerk). Level, Ausbau und Tagesbedarf sind dieselbe Zahl in drei Ansichten ([City.cs](../sim/City.cs) `Level` `KwOf`). Abends und nachts ändert sich nur der Bedarf (`KwAtTime`).
-- Sie wächst, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist. Reserve im Netz macht mehr Baustellen gleichzeitig (`Grow`).
+- Sie wächst nur in Strom hinein, der übrig ist, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist. Mehr Reserve im Netz macht mehr Baustellen gleichzeitig (`Grow`). Ist der Strom verteilt, bleibt sie stehen und hell (`CityLimit.NoSpare`).
+- Was übrig ist, rechnet [Power.cs](../sim/Power.cs) `SolveGrid` in Runden: erst bekommt jede Stadt ihren Bedarf (nachts zählt schon der vom Tag), dann jede ihr nächstes Stockwerk, dann jede ihre Reserve. So wächst keine auf Kosten einer anderen (`RoomKw`). Nur mit Sonne entscheidet stattdessen der Tagesplan (`NightRoomKw`).
+- `ReachKw` sagt, für wie viel Tagesbedarf der Strom reicht. Daraus kommen das blasse Stück im Balken, „es fehlen 12 MW“ und „in 4 min“. Die Schwelle eines Levels ist immer ein Tageswert (`KwAtLevel`), damit sie nicht mit der Uhrzeit wandert.
 
 ## Spielstand
 - [Save.cs](../sim/Save.cs) `Data` ist der ganze Stand als JSON. Neue Felder sind freiwillig und stehen am Ende, fehlen sie, gilt der alte Zustand. Alte Stände aus `tests/spielstaende/` laden in den Tests mit.
