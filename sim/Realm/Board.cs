@@ -177,7 +177,7 @@ public sealed partial class Board
 
     public long CostOf(StationKind k, int level = 1) => Scaled((long)k.Spec().Cost * StationSpec.LevelCostPercent[level] / 100);
     long Scaled(long dollars) => dollars * Spec.Scale * CostPercent / 100;
-    public const int CopyPercent = 30, CopyLevels = 2, CopyDollarsPerMw = 140;
+    public const int CopyPercent = 30, CopyDollarsPerMw = 140;
     public long CopyCost(Place p) => (long)p.Site.GoalMw * CopyPercent / 100 * CopyDollarsPerMw * CostPercent / 100;
     public int CopyMw(Place p) => (int)((long)p.Site.GoalMw * CopyPercent * p.Copy / 100);
 
@@ -187,7 +187,7 @@ public sealed partial class Board
         if (kind == LineKind.Power && length <= LineRules.FreeCells * 150 && (PlaceAt(a) != null || PlaceAt(b) != null)) return 0; // Ortsnetz
         int sea = 0, steps = Math.Max(1, length / 100);
         for (int i = 1; i < steps; i++) if (CellBetween(a, b, i, steps) is >= 0 and var c && Map.Ground[c] == Ground.Sea) sea++;
-        long percent = 100 + (long)(LineRules.SeaPercent - 100) * sea / steps;
+        long percent = (100 + (long)(SeaPercent - 100) * sea / steps) * LineCostPercent / 100;
         return Scaled((long)(kind == LineKind.Pipe ? LineRules.PipeCostPerCell : LineRules.CostPerCell) * length / 100 * percent / 100 * LineRules.StepPercent(level) / 100);
     }
 
@@ -206,7 +206,7 @@ public sealed partial class Board
     public BuildLimit Why(StationKind k, int cell)
     {
         var s = k.Spec();
-        if (!s.Buildable || !s.On.Contains(Spec.Layer)) return BuildLimit.Locked;
+        if (!s.Buildable || !s.On.Contains(Spec.Layer) || !IsUnlocked(k)) return BuildLimit.Locked;
         if (_at[cell] != null || _placeAt[cell] != 0) return BuildLimit.Occupied;
         var g = Map.Ground[cell];
         var field = Map.FieldOn(cell);
@@ -282,14 +282,14 @@ public sealed partial class Board
         int chimneys = 0, farms = 1;
         foreach (int c in Map.Around(cell, 2))
             if (_at[c] is { } o) { if (o.Kind.IsFossil()) chimneys++; else if (o.Kind == StationKind.Algae && c != cell) farms++; }
-        return 100 + Math.Min(100, 300 * chimneys / farms);
+        return 100 + Math.Min(AlgaeExtra, 3 * AlgaeExtra * chimneys / farms);
     }
 
     /// <summary>Höchste Leistung in MW. Kohle, Gas und Speicher schaffen sie immer, Wind und Sonne nur an besten Tagen.</summary>
     public int PeakMw(StationKind k, int level = 1)
     {
         var s = k.Spec();
-        return (int)((long)s.Mw * Spec.Scale * StationSpec.LevelPercent[level] / 100 * (100 + PowerBonus[(int)s.Group]) / 100);
+        return (int)((long)s.Mw * Spec.Scale * StationSpec.LevelPercent[level] / 100 * (100 + PowerBonus[(int)s.Group] + KindBonus[(int)k]) / 100);
     }
     public int PeakMw(Station s) => PeakMw(s.Kind, s.Level);
 
@@ -387,13 +387,13 @@ public sealed partial class Board
     }
     internal bool Upgrade(Station s)
     {
-        if (s.Level >= s.Spec.Levels) return false;
+        if (s.Level >= LevelCap(s.Kind)) return false;
         s.Level++; Touch();
         return true;
     }
     internal bool Upgrade(Line l)
     {
-        if (l.Level >= LineRules.Levels || l.Kind == LineKind.Pipe) return false;
+        if (l.Level >= LineCap || l.Kind == LineKind.Pipe) return false;
         l.Level++; Touch();
         return true;
     }
@@ -405,5 +405,5 @@ public sealed partial class Board
         Add(new Station(StationKind.HeatStore, s.Cell) { Level = s.Level });
         return true;
     }
-    public bool CanConvert(Station s) => s.Kind == StationKind.Coal && CoalNear(s.Cell) == null;
+    public bool CanConvert(Station s) => s.Kind == StationKind.Coal && IsUnlocked(StationKind.HeatStore) && CoalNear(s.Cell) == null;
 }

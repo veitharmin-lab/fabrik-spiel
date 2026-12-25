@@ -77,6 +77,7 @@ static class RivalTests
             crowd = b.CrowdPercent;
             Console.WriteLine($"{l.Name}, Seed {seed}, {style}, {difficulty}: {(b.Exam == ExamState.Passed ? "geschafft" : $"NICHT geschafft, {b.Exam}, gehalten: {string.Join(", ", m.HeldPlaces(b).Select(p => p.Name))}, {bot.Trouble}")} nach {seconds / 60} min, dunkel {b.ShortSeconds / 60} min, {b.IncomePerMinute:N0} $/min, du {m.YourPercent(b)} %, zusammen {m.AlliedPercent(b)} %, Käufe {trader.Buys}, Bündnisse {trader.Pacts}, Kampagnen {fame.Spent - spent:N0} $, zugekauft {bought / 3600:N0} MWh, Masten {crowd} %, Prüfungen {bot.Tries}, {watch.ElapsedMilliseconds / 1000} s");
             Console.WriteLine("  " + string.Join(", ", m.On(l.Layer).Select(r => $"{r.Info.Name} {r.State} {m.PercentOf(r, b)} %")) + "; " + string.Join(", ", fame.Present.Select(f => $"{f.Name} {fame.OpinionOf(f.Faction)}{(fame.IsLoyal(f.Faction) ? "!" : "")}")));
+            Console.WriteLine("  " + bot.Summary());
             if (b.Exam != ExamState.Passed) return;
         }
     }

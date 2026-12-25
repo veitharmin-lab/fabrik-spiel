@@ -50,8 +50,7 @@ public sealed partial class Realm(World world)
     void Equip(Board b)
     {
         // Immer ganz neu setzen, das hier läuft auch mitten im Spiel
-        Array.Clear(b.PowerBonus);
-        b.CostPercent = b.LossPercent = b.LinePercent = b.StorePercent = b.GrowthPercent = 100;
+        Research.Equip(b);
         AfterEquip(b);
     }
     /// <summary>Vorteile aus Ansehen, Partnern und gekauften Firmen, auf alles andere obendrauf.</summary>
@@ -72,6 +71,7 @@ public sealed partial class Realm(World world)
             BeforeStep(b);
             long money = b.Step(_w.Tick, _w.DayTick);
             Take(Math.Max(money, -_w.Money));
+            Research.Step(b);
         }
     }
 
@@ -110,12 +110,12 @@ public sealed partial class Realm(World world)
                 Take(back);
                 return true;
             case CommandType.BoardUpgrade:
-                return On(c.A) && b.StationAt(c.A) is { } s && s.Level < s.Spec.Levels && s.Level < b.MaxLevel && Pay(b.CostOf(s.Kind, s.Level + 1)) && b.Upgrade(s);
+                return On(c.A) && b.StationAt(c.A) is { } s && s.Level < b.LevelCap(s.Kind) && Pay(b.CostOf(s.Kind, s.Level + 1)) && b.Upgrade(s);
             case CommandType.BoardJoin:
                 return On(c.A) && On(c.B) && b.CanJoin(kind, c.A, c.B) && Pay(b.LineCost(kind, c.A, c.B)) && b.Join(kind, c.A, c.B);
             case CommandType.BoardCut: return b.RemoveLine(kind, c.A, c.B);
             case CommandType.BoardUpgradeLine:
-                return Between() is { } l && l.Kind == LineKind.Power && l.Level < LineRules.Levels && Pay(b.LineCost(kind, c.A, c.B, l.Level + 1)) && b.Upgrade(l);
+                return Between() is { } l && l.Kind == LineKind.Power && l.Level < b.LineCap && Pay(b.LineCost(kind, c.A, c.B, l.Level + 1)) && b.Upgrade(l);
             case CommandType.BoardCopy:
                 return c.A >= 0 && c.A < b.Places.Count && b.CanCopy(b.Places[c.A]) && Pay(b.CopyCost(b.Places[c.A])) && b.PlaceCopy(b.Places[c.A]);
             case CommandType.BoardAct:
@@ -128,18 +128,19 @@ public sealed partial class Realm(World world)
                     _ => false,
                 };
             case CommandType.BoardExam: return b.StartExam();
+            case CommandType.BoardResearch: return c.B switch { 0 => Research.Research(layer, c.A), 1 => Research.SetMode(layer, c.A), _ => false };
             default: return false;
         }
     }
 
     // ---- Spielstand ----
 
-    internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0);
+    internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0, RealmResearch.Data? Research = null);
     internal sealed record BoardData(string[] Map, double Lon, double Lat, FieldData[] Fields, PlaceData[] Places, long[][] Stations, int[][] Lines, Climate[] Learned, long Earned, long Study, long ShortSeconds, long OilStock, int Satellites, long LaunchDone, long[] Exam, int Version = BoardGenerator.Version);
     internal sealed record FieldData(Deposit Kind, int[] Cells, long Max, long Left);
     internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean, bool Own, int OfferMw, int TakenMw);
 
-    internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance);
+    internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance, Research.Save());
 
     internal void Load(Data? d)
     {
@@ -149,16 +150,14 @@ public sealed partial class Realm(World world)
         {
             if (d.Boards[i] is not { } q) continue;
             _boards[i] = Board.Load(_w.Regions.HomeSeed, (Layer)i, q);
-            Equip(_boards[i]!);
         }
+        Research.Load(d.Research);
+        foreach (var b in Boards) Equip(b);
     }
 }
 
 public sealed partial class Board
 {
-    /// <summary>Höchste Ausbaustufe, die schon erforscht ist.</summary>
-    public int MaxLevel = 3;
-
     public bool CanCopy(Place p) => !p.Own && p.Copy < CopyLevels && Learned.Contains(p.Site.Climate) && IsUnlocked(StationKind.Copy);
     internal bool PlaceCopy(Place p) { if (!CanCopy(p)) return false; p.Copy++; Touch(); return true; }
     public long ConvertCost(Station s) => Scaled((long)StationKind.HeatStore.Spec().Cost * StationSpec.PaidPercent(s.Level) / 100);

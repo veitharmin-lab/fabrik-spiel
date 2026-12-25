@@ -25,20 +25,86 @@ sealed class RealmBot(World w, Layer layer)
 
     IEnumerable<StationKind> Kinds => Stations.All.Where(s => s.Buildable && s.On.Contains(layer) && _b.IsUnlocked(s.Kind) && !Avoid.Contains(s.Kind)).Select(s => s.Kind);
 
+    // ---- Forschen ----
+
+    RealmResearch Lab => w.Realm.Research;
+    readonly long _start = w.Tick;
+    /// <summary>Was wann erforscht wurde.</summary>
+    public readonly List<(int Minute, RealmTechInfo Tech)> Learned = new();
+    /// <summary>So viel Prozent vom Bedarf dürfen die Institute höchstens verbrauchen.</summary>
+    public int StudyShare = 8;
+
+    /// <summary>Jede Karte hat andere Vorlieben: ein Zweig ganz, ein zweiter danach, die anderen nur, wenn Zeit bleibt. Den Anfang jedes Zweigs nimmt jeder mit.</summary>
+    IEnumerable<RealmTechInfo> Wishes(Layer l)
+    {
+        int taste = (w.Regions.HomeSeed + (int)l * 5) % 12;
+        var main = (RealmBranch)(taste % 4); var second = (RealmBranch)((taste % 4 + 1 + taste / 4) % 4);
+        int Rank(RealmTechInfo t) => t.Step == 0 ? (t.Branch == main ? 0 : t.Branch == RealmBranch.Net ? 1 : 2)
+            : t.Branch == main ? 3 + t.Step * 2 : t.Branch == second ? 6 + t.Step * 2 : 20 + t.Step;
+        return RealmTree.In(l).Where(t => !Lab.Knows(t.Tech)).OrderBy(Rank).ThenBy(t => t.Branch);
+    }
+
+    bool Study()
+    {
+        for (var l = Layer.Country; l <= layer; l++)
+        {
+            long saved = 0;
+            // Fehlen nur Proben, geht solange etwas anderes, aber nicht vom Ersparten
+            foreach (var t in Wishes(l).Where(t => Lab.StateOf(t.Tech) >= RealmTechState.Open))
+            {
+                var (points, _) = Lab.Cost(t.Tech);
+                if (Lab.Points(l) >= saved + points && w.Do(CommandType.BoardResearch, (int)t.Tech, c: (int)l) > 0)
+                {
+                    Learned.Add(((int)((w.Tick - _start) / World.TicksPerSecond / 60), t));
+                    return Note($"erforscht: {t.Name}");
+                }
+                saved += points;
+            }
+        }
+        // Institute wachsen mit dem Bedarf, aber erst, wenn der erste Ort Strom hat
+        if (!Lab.Left(layer) || !_b.Places.Any(p => !p.Own && p.Connected)) return false;
+        var labs = _b.Stations.Where(s => s.Kind == StationKind.Institute).ToList();
+        double have = labs.Sum(s => (double)_b.PeakMw(s)), aim = Math.Max(_b.PeakMw(StationKind.Institute), _b.DemandMw * StudyShare / 100.0);
+        if (have >= aim || have > 0 && labs.Sum(s => (double)s.Taken) < have * 0.4) return false;
+        if (labs.FirstOrDefault(s => s.Level < _b.LevelCap(s.Kind)) is { } small)
+            return w.Money >= _b.CostOf(small.Kind, small.Level + 1) * (have > 0 ? 2 : 1) && Do(CommandType.BoardUpgrade, small.Cell) && Note("Institut ausgebaut");
+        if (w.Money < _b.CostOf(StationKind.Institute) * (labs.Count > 0 ? 3 : 1)) return false;
+        int site = Enumerable.Range(0, _b.Map.Count).Where(c => _b.Map.FieldOn(c) == null && _b.Map.Dam[c] == 0 && _b.Why(StationKind.Institute, c) == BuildLimit.None && _b.Quote(StationKind.Institute, c).To >= 0)
+            .OrderBy(c => _b.Map.Distance(c, _b.Places[0].Cell)).FirstOrDefault(-1);
+        return site >= 0 && Do(CommandType.BoardBuild, site, (int)StationKind.Institute) && Note("Institut");
+    }
+
+    /// <summary>Für die Auswertung: was erforscht wurde und womit der Strom gemacht wird.</summary>
+    public string Summary()
+    {
+        double all = Math.Max(1, _mix.Sum());
+        return $"Forschung {Lab.PointsMade(layer):N0} Punkte: " + string.Join(", ", Learned.Select(x => $"{x.Minute} {(x.Tech.Layer == layer ? "" : x.Tech.Layer + ":")}{x.Tech.Name}"))
+            + "\n  Mix: " + string.Join(", ", Stations.All.Where(s => _mix[(int)s.Kind] / all >= 0.005).OrderByDescending(s => _mix[(int)s.Kind]).Select(s => $"{s.Name} {_mix[(int)s.Kind] * 100 / all:0} %"))
+            + "; gebaut " + string.Join(", ", Stations.All.Where(s => _b.Stations.Any(o => o.Kind == s.Kind)).Select(s => $"{s.Name} {string.Join("/", Enumerable.Range(1, 3).Select(i => _b.Stations.Count(o => o.Kind == s.Kind && o.Level == i)))}")) + $"; Leitungen {string.Join("/", Enumerable.Range(1, 3).Select(i => _b.Lines.Count(o => o.Kind == LineKind.Power && o.Level == i)))}";
+    }
+    readonly double[] _mix = new double[Enum.GetValues<StationKind>().Length];
+    long _mixed;
+    /// <summary>Zählt mit, womit der Strom im letzten Drittel gemacht wurde.</summary>
+    void Mix() { if (w.Tick == _mixed) return; _mixed = w.Tick; for (int i = 0; i < _mix.Length; i++) _mix[i] = _mix[i] * 0.998 + _b.MwOf[i]; }
+
     /// <summary>Ein Zug. Gibt zurück, ob etwas passiert ist.</summary>
     public bool Act()
     {
+        Mix();
+        if (Study()) return true;
         if (w.Money < _saveFor && w.Tick < _saveUntil) return Wait();
         _saveFor = 0;
         foreach (var s in _b.Stations.Where(s => s.Kind == StationKind.Coal && _b.CanConvert(s)).ToList())
             if (Do(CommandType.BoardAct, s.Cell, (int)Realm.Act.Convert)) return Note("Kohle zu Wärmespeicher");
+        if (!_b.IsUnlocked(StationKind.HeatStore) && _b.Stations.FirstOrDefault(s => s.Kind == StationKind.Coal && _b.CoalNear(s.Cell) == null) is { } dead && Lab.StateOf(RealmTech.SecondLife) < RealmTechState.Open)
+            return Do(CommandType.BoardRemove, dead.Cell) && Note("leeres Kohlekraftwerk abgerissen");
         if (!_b.Stations.Any(s => s.Heat >= 0) && _b.Stations.FirstOrDefault(s => s.Kind == StationKind.Fusion && !s.Lit) is { } cold && SpareNow() > _b.IgnitionMw(cold)) Do(CommandType.BoardAct, cold.Cell, (int)Realm.Act.Ignite);
         if (_b.Stations.Any(s => s.Kind == StationKind.SpacePort) && _b.CanLaunch && _b.Stations.Where(s => s.Kind == StationKind.Receiver).Sum(_b.PeakMw) > _b.SkyMw && w.Money >= _b.LaunchCost)
             if (Do(CommandType.BoardAct, _b.Stations.First(s => s.Kind == StationKind.SpacePort).Cell, (int)Realm.Act.Launch)) return Note("Satellit");
         if (_b.Places.Any(p => p.Limit == PlaceLimit.FullLine) || _b.AllBuilt)
         {
             bool dark = _b.Places.Any(p => p.Connected && !p.FullyLit);
-            var full = _b.Lines.Where(l => l.Kind == LineKind.Power && l.Level < LineRules.Levels && l.Limit > 0 && Math.Max(l.EveningFlow, dark ? Math.Abs(l.Flow) : 0) >= l.Limit * 97L / 100).OrderBy(l => _b.LineCost(l.Kind, l.A, l.B, l.Level + 1)).FirstOrDefault();
+            var full = _b.Lines.Where(l => l.Kind == LineKind.Power && l.Level < _b.LineCap && l.Limit > 0 && Math.Max(l.EveningFlow, dark ? Math.Abs(l.Flow) : 0) >= l.Limit * 97L / 100).OrderBy(l => _b.LineCost(l.Kind, l.A, l.B, l.Level + 1)).FirstOrDefault();
             if (full != null) return Do(CommandType.BoardUpgradeLine, full.A, full.B) ? Note("Leitung ausgebaut") : Wait();
         }
         if (_b.AllBuilt) return Prepare();
@@ -133,7 +199,7 @@ sealed class RealmBot(World w, Layer layer)
         if (_b.CanCopy(p) && !clean) Add((long)p.Site.GoalMw * Board.CopyPercent / 100, _b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name);
         foreach (var s in _b.Stations)
         {
-            if (s.Level >= Math.Min(s.Spec.Levels, _b.MaxLevel) || clean && !s.Spec.Clean || need == Need.Steady && s.Spec.IsStore || Avoid.Contains(s.Kind)) continue;
+            if (s.Level >= _b.LevelCap(s.Kind) || clean && !s.Spec.Clean || need == Need.Steady && s.Spec.IsStore || Avoid.Contains(s.Kind)) continue;
             double now = Worth(s.Kind, s.Level, s.Cell, firm, s), then = Worth(s.Kind, s.Level + 1, s.Cell, firm, s);
             Add((then - now) * Near(p, s.Cell, clean || near), _b.CostOf(s.Kind, s.Level + 1), () => Do(CommandType.BoardUpgrade, s.Cell), "Ausbau " + s.Spec.Name);
         }
