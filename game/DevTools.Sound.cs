@@ -10,7 +10,7 @@ namespace Fabrik;
 
 /// <summary>
 /// Klang prüfen und aufnehmen. --playtest=klang prüft, wann was klingt. --klangfilm spielt eine kurze Szene von der Hacke bis zum Stromausfall,
-/// --klangreise=x,y,Zoom,Sekunden;... fährt durch einen Spielstand (mit --laden). Aufnehmen mit Bild und Ton:
+/// --klangreise=x,y,Zoom,Sekunden[,Uhrzeit];... (x = -1: bei der Figur, welt: hinaus bis zur Weltkugel) fährt durch einen Spielstand (mit --laden). Aufnehmen mit Bild und Ton:
 /// xvfb-run -a godot --path . --write-movie film.avi --fixed-fps 30 -- --klangfilm
 /// </summary>
 public partial class DevTools
@@ -28,13 +28,14 @@ public partial class DevTools
         Sim.GivePieces(EntityKind.Turbine, 4);
         int x = Sim.StartX + 2, belt = Sim.StartY - 1;
         Clear(x - 12, belt - 8, Sim.City.X - 1, belt + 8);
-        Sim.PutCoal(x - 9, belt - 3, 2); Sim.PutCoal(x - 6, belt - 3, 2); Sim.PutCoal(x - 8, belt + 2, 4);
+        Sim.PutCoal(x - 9, belt - 3, 2); Sim.PutCoal(x - 6, belt - 3, 2); Sim.PutCoal(x - 8, belt + 2, 4); Sim.PutCoal(x - 11, belt + 1, 3);
         Sim.TryPlace(EntityKind.Miner, x - 9, belt - 3, Dir.South); Sim.TryPlace(EntityKind.Miner, x - 6, belt - 3, Dir.South); Sim.TryPlace(EntityKind.Miner, x - 5, belt + 1, Dir.North);
         Belts(x - 9, belt - 1, Dir.South, 1); Belts(x - 6, belt - 1, Dir.South, 1);
         for (int c = x - 9; c <= x; c++) Sim.TryPlace(EntityKind.Belt, c, belt, Dir.East);
         Sim.TryPlace(EntityKind.Plant, x + 1, belt - 1, Dir.East);
         Cables(x + 4, Sim.City.X - 1, belt);
         for (int y = Math.Min(belt, Sim.City.Y + 2); y <= Math.Max(belt, Sim.City.Y + 2); y++) Sim.TryPlace(EntityKind.Cable, Sim.City.X - 1, y, Dir.South);
+        for (int i = 0; i < 3; i++) Sim.TryPlace(EntityKind.Plant, x + 9 + i * 4, belt - 3, Dir.South); // damit der Strom für die Stadt reicht
         Sim.TryPlace(EntityKind.Turbine, x + 6, belt - 2, Dir.East); Sim.TryPlace(EntityKind.Turbine, x + 6, belt + 1, Dir.East);
         Sim.TryPlace(EntityKind.Pole, x - 3, belt - 2, Dir.East); Sim.TryPlace(EntityKind.Pole, x + 1, belt - 2, Dir.East);
         Sim.City.SetSteps(Sim.City.MaxSteps / 6);
@@ -42,6 +43,9 @@ public partial class DevTools
         (Sim.Player.X, Sim.Player.Y) = (Sim.Player.PrevX, Sim.Player.PrevY) = (x - 8.5, belt + 1.4);
         return new(x, belt);
     }
+
+    /// <summary>Die Stadt wächst um ein Level.</summary>
+    void GrowCity() { int level = Sim.City.Level; for (int s = Sim.City.Steps + 2; Sim.City.Level == level && s < Sim.City.MaxSteps; s += 2) Sim.City.SetSteps(s); }
 
     void LookAt(double x, double y) => Main.LookBy(new Vector2((float)x * WorldView.TileW, (float)y * WorldView.TileH) - (Main.ToScreen.AffineInverse() * (GetViewport().GetVisibleRect().Size / 2)));
 
@@ -65,25 +69,26 @@ public partial class DevTools
         Main.View.TimeOfDay = 0.3f; Main.JumpTo(1.1f); await Frames(3);
         LookAt(at.X - 5, at.Y + 0.5);
         Mark("Minen, Kohle von Hand");
-        var coal = Screen(at.X - 8, at.Y + 3); Move(coal); await Roll(1.5);
+        var coal = Screen(at.X - 10, at.Y + 2); Move(coal); await Roll(1.5);
         Mouse(coal, MouseButton.Left, true); await Roll(5); Mouse(coal, MouseButton.Left, false); await Roll(1);
         Mark("Bauen: Band, Mast, Mine, Abriss");
-        Sim.Player.X += 4;
-        await Press(Key.Key1); var a = new Vector2I(at.X - 3, at.Y + 3);
+        (Sim.Player.X, Sim.Player.Y) = (Sim.Player.PrevX, Sim.Player.PrevY) = (at.X - 0.5, at.Y + 1.6);
+        await Glide(new(at.X - 5, at.Y + 0.5f), new(at.X - 1, at.Y + 3), 1);
+        await Press(Key.Key1); var a = new Vector2I(at.X - 2, at.Y + 3);
         Move(Screen(a.X, a.Y)); await Roll(.4); Mouse(Screen(a.X, a.Y), MouseButton.Left, true);
         for (int i = 1; i <= 5; i++) { await Roll(0.12); Move(Screen(a.X + i, a.Y)); }
         await Roll(.2); Mouse(Screen(a.X + 5, a.Y), MouseButton.Left, false); await Roll(.7);
         await Press(Key.Key5); await Click(Screen(a.X + 1, a.Y + 1)); await Roll(.8);
-        await Press(Key.Key3); await Click(Screen(a.X + 3, a.Y + 2)); await Roll(1.2);
+        await Press(Key.Key3); await Click(Screen(a.X + 3, a.Y + 2)); await Roll(1.8);
         await Click(Screen(a.X + 3, a.Y + 2)); await Roll(1); // steht schon etwas
-        await Press(Key.Q); await Click(Screen(a.X + 4, a.Y + 3), MouseButton.Right); await Roll(1.5);
+        await Press(Key.Q); await Click(Screen(a.X + 3, a.Y + 2), MouseButton.Right); await Roll(1.5);
         Mark("zum Kraftwerk und zu den Windrädern");
         Move(new Vector2(800, 60));
-        await Glide(new(at.X - 5, at.Y + 0.5f), new(at.X + 5, at.Y), 3); await Roll(5);
+        await Glide(new(at.X - 1, at.Y + 3), new(at.X + 5, at.Y), 3); await Roll(5);
         Mark("zur Stadt");
         var city = new Vector2(Sim.City.Layout.X + Sim.City.Layout.Width / 2f, Sim.City.Layout.Y + Sim.City.Layout.Height / 2f);
         await Glide(new(at.X + 5, at.Y), city, 3); await Roll(4);
-        Mark("Stufe"); Sim.City.SetSteps(Sim.City.MaxSteps * 2 / 3); await Roll(4);
+        Mark("Stufe"); GrowCity(); await Roll(4);
         Mark("Strom weg");
         fuel = false; foreach (var p in Sim.Plants) p.Coal = 0;
         var gone = Enumerable.Range(Sim.City.X - 3, 2).ToArray(); foreach (int c in gone) Sim.Remove(c, at.Y);
@@ -100,8 +105,9 @@ public partial class DevTools
         if (Main.Region != null) await RegionReady();
         foreach (var stop in stops.Split(';'))
         {
+            if (stop.StartsWith("welt")) { await RealmReady(); Main.FlyTo(Layer.Planet); await Roll(6); GD.Print($"[{film:0.0}] Weltkugel: Wind {Main.Sound.LevelOf("wind"):0.00}"); continue; }
             var p = stop.Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            Main.JumpTo(p[2]); LookAt(p[0], p[1]); if (p.Length > 4) Main.View.TimeOfDay = p[4];
+            Main.JumpTo(p[2]); if (p[0] >= 0) LookAt(p[0], p[1]); if (p.Length > 4) Main.View.TimeOfDay = p[4];
             await Roll(p[3] - 0.05);
             GD.Print($"[{film:0.0}] {stop}: " + string.Join(", ", Sounds.All.Keys.Select(k => (k, v: Main.Sound.LevelOf(k))).Where(o => o.v > 0.05f).Select(o => $"{o.k} {o.v:0.00}")));
         }
@@ -117,8 +123,8 @@ public partial class DevTools
         Sounds.Played = _heard.Add;
         GetTree().ProcessFrame += HoldFuel;
         var at = BuildSoundScene();
-        await Frames(2); _heard.Clear(); await Frames(20);
-        Check("Was beim Laden schon da ist, macht kein Geräusch", !Heard("bauen") && !Heard("legen") && !Heard("stufe") && !Heard("strom_da") && !Heard("vertrag"));
+        await Wait(2); Main.Enter(SaveGame.Read(SaveGame.Write(Sim))); _heard.Clear(); await Wait(2); // wie nach dem Laden: Die Oberfläche entsteht neu, die Fabrik ist schon da
+        Check("Was beim Laden schon da ist, macht kein Geräusch", !Heard("bauen") && !Heard("legen") && !Heard("stufe") && !Heard("strom_da") && !Heard("vertrag") && !Heard("klick"));
         Main.JumpTo(0.9f); LookAt(at.X - 2, at.Y); await Wait(2.5);
         float Level(string s) => Main.Sound.LevelOf(s);
         Check($"Minen, Band, Kraftwerk, Windrad und Masten laufen ({Level("mine_motor"):0.00} {Level("band"):0.00} {Level("kraftwerk"):0.00} {Level("windrad"):0.00} {Level("umspannwerk"):0.00})",
@@ -157,11 +163,11 @@ public partial class DevTools
         await Press(Key.Escape); await Wait(0.3);
 
         // Stadt und Erfolge
-        Check("Stadt-Level", await Makes("stufe", async () => { Sim.City.SetSteps(Sim.City.MaxSteps / 2); await Wait(0.6); }));
+        Check("Stadt-Level", await Makes("stufe", async () => { GrowCity(); await Wait(0.6); }));
         Check("Vertrag", await Makes("vertrag", async () => { Sim.City.Contract = new Contract { Kw = 100, Price = 1 }; await Wait(0.6); }));
         Sim.City.Contract = null;
         Check("Forschung", await Makes("forschung", async () => { Sim.Learn(Tech.Batteries); await Wait(0.6); }));
-        Sim.City.SetSteps(Sim.City.MaxSteps / 6); await Until(() => Sim.City.FullyLit, 5); await Wait(1.5);
+        await Until(() => Sim.City.FullyLit, 5); await Wait(1.5);
         string Power() => $"{Sim.City.SuppliedKw} von {Sim.City.DemandKw} kW, Kabel {(Sim.City.Connected ? "dran" : "ab")}";
         Check($"Strom fällt aus ({Power()})", await Makes("strom_weg", async () => { Sim.Remove(Sim.City.X - 3, at.Y); await Wait(2); }) && _heard.Count(s => s == "strom_weg") == 1);
         Check($"Strom ist wieder da ({Power()})", await Makes("strom_da", async () => { Sim.TryPlace(EntityKind.Cable, Sim.City.X - 3, at.Y, Dir.East); await Wait(2.5); }));

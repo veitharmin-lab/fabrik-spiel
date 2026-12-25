@@ -99,7 +99,7 @@ public partial class WorldView
     /// <summary>Der Flügel ist am lautesten, wenn er unten am Turm vorbeizieht. Der Klang fängt so viel früher an, wie er zum Anschwellen braucht.</summary>
     void StepRotor(Ear<Turbine> n)
     {
-        const float peak = 0.55f, below = 60; // Sekunden bis zum lautesten Punkt; Winkel, bei dem ein Flügel nach unten zeigt
+        const float peak = 0.55f, below = 42; // Sekunden bis zum lautesten Punkt; Winkel, bei dem ein Flügel nach unten zeigt (Bild 3 und 4 des Rotors)
         float speed = 1.1f * _wind; // Grad je Sekunde
         if (speed < 8) return; // Flaute: Er dreht sich kaum
         float pitch = Mathf.Clamp(0.86f + 0.24f * _wind / 100, 0.8f, 1.1f);

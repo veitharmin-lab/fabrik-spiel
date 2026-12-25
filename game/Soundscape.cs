@@ -124,7 +124,7 @@ public partial class Soundscape : Node2D
         float t = Main.View.TimeOfDay ?? Sim.DayTick / (float)World.DayTicks;
         float day = Mathf.SmoothStep(-0.03f, 0.02f, t) * Mathf.SmoothStep(0.71f, 0.63f, t) + Mathf.SmoothStep(0.97f, 1.02f, t), night = Mathf.SmoothStep(0.69f, 0.77f, t) * Mathf.SmoothStep(1f, 0.94f, t);
         float close = Mathf.Clamp(Home / _high, 0.3f, 1);
-        Set("wind", still * (far > 0 ? 0.6f : 0.75f + 0.5f * Math.Min(Sim.WindPercent, 100) / 100f));
+        Set("wind", still * (far > 0 ? 0.6f * (1 - 0.8f * Main.Roundness) : 0.75f + 0.5f * Math.Min(Sim.WindPercent, 100) / 100f));
         Set("voegel", still * (1 - far) * close * day * Sounds.BirdsIn(Sim.BiomeId));
         Set("nachttiere", still * (1 - far) * close * night);
         float city = 0;
@@ -146,7 +146,7 @@ public partial class Soundscape : Node2D
         _ear = new(at.X / WorldView.TileW, at.Y / WorldView.TileH);
         _high = 6 / Mathf.Max(Main.CameraZoom, 0.001f);
         if ((_sinceScan += delta) >= 0.1) { _sinceScan = 0; Scan(); }
-        Sounds.SetAside(GetWindow().HasFocus() || Main.Testing ? 1 : 0.25f);
+        Sounds.SetAside(GetWindow().HasFocus() || Main.Testing || OS.HasFeature("movie") ? 1 : 0.25f);
         Sounds.SetDistance(Mathf.Clamp(20_000 * Mathf.Pow(Home / Mathf.Max(_high, Home), 1.6f), 900, 20_000));
         foreach (var l in _loops.Values) Step(l, (float)delta);
         Watch(delta);
@@ -192,7 +192,7 @@ public partial class Soundscape : Node2D
     void Watch(double delta)
     {
         bool fresh = _seen != Sim; // geladen oder angekommen: Was schon da ist, macht kein Geräusch
-        if (fresh) { _seen = Sim; _levels = Sim.Cities.Select(c => c.Level).ToArray(); _lit = Sim.Cities.Select(IsLit).ToArray(); _turning = new double[Sim.Cities.Count]; _sinceSlow = 1; }
+        if (fresh) { _seen = Sim; _levels = Sim.Cities.Select(c => c.Level).ToArray(); _lit = Sim.Cities.Select(c => Lit(c) > 0.5f).ToArray(); _turning = new double[Sim.Cities.Count]; _sinceSlow = 1; }
 
         var (small, big) = Main.View.PartCount;
         if (!fresh)
@@ -223,7 +223,7 @@ public partial class Soundscape : Node2D
             if (c.Level > _levels[i] && !fresh) Sounds.Play(this, "stufe");
             _levels[i] = c.Level;
             // Erst wenn es eine Sekunde so bleibt, sonst flackert auch der Ton
-            if (IsLit(c) == _lit[i] || !IsLit(c) && c.SuppliedKw * 2 > c.DemandKw) { _turning[i] = 0; continue; }
+            if (_lit[i] ? Lit(c) > 0.4f : Lit(c) < 0.6f) { _turning[i] = 0; continue; }
             if ((_turning[i] += passed) < 1) continue;
             (_lit[i], _turning[i]) = (!_lit[i], 0);
             float gain = Mathf.Max(-12, Db(Reach(c.Layout.X + c.Layout.Width / 2.0, c.Layout.Y + c.Layout.Height / 2.0, (c.Layout.Width + c.Layout.Height) / 4.0)) * 0.7f); // eine ferne Stadt stört weniger
@@ -231,5 +231,6 @@ public partial class Soundscape : Node2D
         }
     }
 
-    static bool IsLit(City c) => c.Connected && c.SuppliedKw >= c.DemandKw * 0.9;
+    /// <summary>So viel von ihrem Strom bekommt die Stadt, 0 bis 1.</summary>
+    static float Lit(City c) => c.Connected ? (float)Share(c.SuppliedKw, c.DemandKw) : 0;
 }
