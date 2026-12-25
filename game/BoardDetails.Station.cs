@@ -29,7 +29,7 @@ public partial class BoardDetails
     // ---- Werke ----
 
     /// <summary>Höchste Stufe, die für dieses Werk schon erforscht ist. Die einzige Stelle, die danach fragt.</summary>
-    int LevelCap(Station s) => Board.MaxLevel;
+    int LevelCap(Station s) => Board.LevelCap(s.Kind);
 
     void Fill(Station s)
     {

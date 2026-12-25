@@ -564,7 +564,7 @@ public sealed class Rivals
 
     internal void Load(Data? d)
     {
-        if (d == null) return;
+        if (d?.Bridge == null || d.Live == null) return; // vor dem Zukauf gespeichert, dann fängt der Markt neu an
         _realm.Standing.Load(d.Standing);
         (Trades, FirmIncome) = (d.Trades, d.FirmIncome);
         for (int l = 0; l < _price.Length; l++)

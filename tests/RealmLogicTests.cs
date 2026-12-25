@@ -22,7 +22,7 @@ static class RealmLogicTests
     static World Open(int seed, Layer top = Layer.Planet, long money = 1_000_000_000_000, int factoryMw = 3_000)
     {
         var w = new World(16, 16, seed) { Money = money };
-        w.Realm.RegionDone = true; w.Realm.FactoryMw = factoryMw;
+        w.Realm.RegionDone = true; w.Realm.FactoryMw = factoryMw; w.Realm.Research.Off = true;
         foreach (var l in Layers.All.Take((int)top + 1)) w.Realm.Start(l.Layer);
         return w;
     }
@@ -551,7 +551,7 @@ static class RealmLogicTests
         Check("Ein Bauplan passt nur zum gleichen Klima", !Do(w, Layer.Country, CommandType.BoardCopy, other.Index) && !Do(w, Layer.Country, CommandType.BoardCopy, 0) && w.Money == money);
         b.Learned.Add(other.Site.Climate); long price = b.CopyCost(other);
         bool one = Do(w, Layer.Country, CommandType.BoardCopy, other.Index), two = Do(w, Layer.Country, CommandType.BoardCopy, other.Index), three = Do(w, Layer.Country, CommandType.BoardCopy, other.Index);
-        Check("Er hat zwei Stufen, jede kostet gleich", one && two && !three && other.Copy == Board.CopyLevels && w.Money == money - 2 * price && price == (long)other.Site.GoalMw * 30 / 100 * 140);
+        Check("Er hat zwei Stufen, jede kostet gleich", one && two && !three && other.Copy == b.CopyLevels && w.Money == money - 2 * price && price == (long)other.Site.GoalMw * 30 / 100 * 140 * b.CostPercent / 100, $"{price:N0} $");
         Go(w, 10);
         Check("Damit hat der Ort ohne Leitung Strom", other.Connected && other.FullyLit && other.CopyLoad >= other.DemandMw && other.CleanMw == 0 && b.CopyMw(other) == other.Site.GoalMw * 6 / 10);
         // Gesetze
@@ -945,7 +945,7 @@ static class RealmLogicTests
                 if (t < 60 || r.Next(12) == 0) Act(w, r, (Layer)r.Next(3));
                 w.Step();
                 if (t % 100 == 0) sums.Add(w.Checksum());
-                if (r.Next(1_500) == 0) { w = SaveGame.Read(SaveGame.Write(w)); w.Log = log; loads++; }
+                if (r.Next(1_500) == 0) { w = SaveGame.Read(SaveGame.Write(w)); w.Log = log; loads++; w.Realm.Research.Off = true; w.Realm.Refit(); }
             }
             var again = Start(seed); int next = 0, apart = -1;
             for (int t = 0; t < ticks && apart < 0; t++)
