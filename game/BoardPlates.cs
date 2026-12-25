@@ -106,7 +106,7 @@ public partial class BoardPlates : BoardPart
         }
         else if (Ui.Fresh) foreach (var p in _plates) Measure(p);
         _fade = Math.Min(1, _fade + (float)delta * 5);
-        Modulate = new Color(1, 1, 1, _fade);
+        Modulate = new Color(1, 1, 1, _fade * Ui.Part<BoardOpening>().Bars); // sonst stünde ein Schild mitten in der Schrift
         _screen = new Rect2(Vector2.Zero, Size).Grow(-4);
         _boxes.Clear(); _over.Clear();
         Ui.Part<BoardDetails>().AddTo(_over); Ui.Part<BoardBar>().AddTo(_boxes, _over); Ui.Part<BoardForecast>().AddTo(_boxes, _over);

@@ -93,6 +93,17 @@ public partial class DevTools
         await Picture("8-halb"); await Windows("8-halb"); await Shops("8-halb");
         for (int i = 0; i < Sim.Cities.Count; i++) Feed(i, 100);
         await Picture("9-fertig"); await Windows("9-fertig"); await Shops("9-fertig");
+        await Press(Key.V); await Frames(4); await Click(TryButton("Ansehen")!.GetGlobalRect().GetCenter()); await Frames(4);
+        bool gray = TryButton("Groß") is { Disabled: true }; // sonst steht der Preis dabei
+        Check($"Graue Knöpfe der Kampagne sagen, warum (gerade {(gray ? "grau" : "frei")})", gray == (FindLabelWith("Eine größere hebt es") != null || FindLabel("Hier brauchst du gerade keine.") != null));
+        await Press(Key.Escape); await Frames(2);
+        // Das Umspannwerk ist erst geplant, ein zweites geht trotzdem nicht
+        Sim.Money = 1_000_000; int size = World.SizeOf(EntityKind.GridStation);
+        var (sx, sy) = Enumerable.Range(0, 30 * 16).Select(i => ((int)Sim.Player.X - 15 + i % 30, (int)Sim.Player.Y - 8 + i / 30)).First(c => Sim.FitsPlan(EntityKind.GridStation, c.Item1, c.Item2) && !Sim.Player.CanReach(c.Item1, c.Item2, size));
+        Sim.Do(CommandType.Plan, sx, sy, EntityKind.GridStation, Dir.East);
+        Main.Take(EntityKind.GridStation); Move(Screen((int)Sim.Player.X + 2, (int)Sim.Player.Y - 3)); await Frames(4);
+        Check("Ein zweites Umspannwerk geht nicht, und es steht da, warum", Sim.Station == null && Sim.Orders.Count > 0 && FindLabel("es gibt schon eins") != null);
+        Main.Select(Tool.None);
     }
 
     /// <summary>Alles, was gerade zu lesen ist, in der Reihenfolge der Oberfläche. Gesperrte Knöpfe sind markiert.</summary>

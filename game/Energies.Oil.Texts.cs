@@ -90,7 +90,7 @@ public partial class Hud
             var ore = Enumerable.Range(0, size * size).Select(i => sim.OreAt(at.X + i % size, at.Y + i / size)).FirstOrDefault(o => o != ItemType.None);
             return ore == ItemType.None ? "hier gibt es nichts zu fördern" : ore == ItemType.Oil && sim.Knows(Tech.Oil) ? "Rohöl holt nur die Tiefpumpe" : $"{Catalog.Of(ore).Name}, noch nicht zu gebrauchen";
         }
-        if (kind == EntityKind.GridStation && sim.Station != null) return "es gibt schon eins";
+        if (kind == EntityKind.GridStation && (sim.Station != null || sim.Orders.Any(o => o.Kind == kind))) return "es gibt schon eins"; // auch, wenn es erst geplant ist
         return OilRules.NeedsField(kind) && sim.OilUnder(at.X, at.Y).Cells == 0 ? "nur auf einem Ölfeld" : "";
     }
 
