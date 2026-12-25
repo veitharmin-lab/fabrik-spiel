@@ -6,7 +6,7 @@ static class SunTests
 {
     public static void Run(Action<string, bool, string> check)
     {
-        TestParts.Run(check, c => Arc((n, ok, i) => c(n, ok, i)), c => Plan((n, ok, i) => c(n, ok, i)), Fields, Sand, Nights, Deals, Towers, Factories, Areas, Swap, Saves, Export, Fast);
+        TestParts.Run(check, c => Arc((n, ok, i) => c(n, ok, i)), c => Plan((n, ok, i) => c(n, ok, i)), Fields, Sand, Nights, Deals, Towers, Growing, Factories, Areas, Swap, Saves, Export, Fast);
     }
 
     // ---- Kleine Welten zum Ausprobieren ----
@@ -184,7 +184,7 @@ static class SunTests
 
     // ---- Sonnenturm ----
 
-    static World TowerWorld(out SunTower t, int stores = 3, int goal = 25_000)
+    internal static World TowerWorld(out SunTower t, int stores = 3, int goal = 25_000)
     {
         var w = Sunny(goal, 120, 80); t = Put<SunTower>(w, EntityKind.SunTower, 50, 50);
         for (int i = 0; i < stores; i++) Put<SandStore>(w, EntityKind.SandStore, 54 + 3 * i, 50);
@@ -239,6 +239,27 @@ static class SunTests
     }
 
     // ---- Fabriken ----
+
+    /// <summary>Die Stadt wächst in zufällig großen Solarparks, zu zufälliger Uhrzeit und mit zufällig vollen Speichern. Vom Wachsen allein darf der nächste Tag nicht dunkler werden.</summary>
+    static void Growing(Checker Check)
+    {
+        const int cases = 300; var r = new Random(7); var all = Enumerable.Range(0, cases).Select(_ => r.Next(4, 18)).Select(tiles => (tiles, sand: r.Next(2, 14), start: r.Next(2, tiles * 3), at: r.Next(9_000, World.DayTicks) / 20 * 20, level: r.Next(0, 101))).ToList();
+        int worse = 0, most = 0, grown = 0; string where = "";
+        Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = 4 }, c =>
+        {
+            int Dark(bool grows, out int steps)
+            {
+                var w = Park(c.tiles, c.sand, 120_000, false, c.start); w.Step(); w = SaveGame.Read(SaveGame.Write(w)); typeof(World).GetProperty("Tick")!.SetValue(w, (long)c.at);
+                foreach (var s in w.SandStores) s.Planned = s.Stored = s.Capacity * c.level / 100;
+                int first = w.City.Steps, dark = 0;
+                for (int i = 0; i < World.DayTicks; i++) { w.Step(); if (!w.City.FullyLit) dark++; if (!grows && w.City.Steps > first) w.City.SetSteps(first); }
+                steps = w.City.Steps - first; return dark;
+            }
+            int still = Dark(false, out _), dark = Dark(true, out int more);
+            lock (all) { grown += more > 0 ? 1 : 0; if (dark > still + 40) { worse++; if (dark - still > most) (most, where) = (dark - still, $", {c}"); } }
+        });
+        Check("Wachsen macht die Nacht nicht dunkel", worse <= cases / 50 && grown > cases / 5, $"{cases} zufällige Parks, in {grown} ist die Stadt gewachsen, in {worse} wurde es dadurch dunkler, höchstens {most} Ticks{where}");
+    }
 
     static void Factories(Checker Check)
     {
@@ -391,7 +412,8 @@ static class SunTests
     {
         var p = new DayPlan { SteadyKw = coalKw };
         for (int i = 0; i < modules / 8; i++) p.AddInverter(8 * 2_850, SunRules.InverterKw);
-        if (sand > 0) p.Tanks.Add(new Tank { Room = sand * 1_500L * 3600 * World.TicksPerSecond, GiveKw = sand * 10_000, TakeKw = sand * 25_000, Percent = 40, HeatKw = mirrors * 4_000 * 9 / 10 * 40 / 100 });
+        if (sand > 0) p.Tanks.Add(new Tank { Room = sand * 1_500L * 3600 * World.TicksPerSecond, GiveKw = sand * 10_000, TakeKw = sand * 25_000, Percent = 40, Pot = mirrors > 0 ? 1 : 0 });
+        if (sand > 0) p.AddHeat(mirrors * 4_000 * 9 / 10 * 40 / 100, 0);
         for (int i = 0; i < DayPlan.Steps; i++) p.Shape[i] = CityRules.LoadPercent(type, DayPlan.TickOf(i));
         return p;
     }

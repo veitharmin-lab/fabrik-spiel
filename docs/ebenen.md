@@ -19,7 +19,7 @@ Gemeinsame Dateien (Main, Hud, Save, World, Commands, Entities, Research, Atlas,
 ## Nummern (stehen im Spielstand oder in Befehlen, nie umnummerieren)
 | Liste | Wind | S4 | S7 |
 | --- | --- | --- | --- |
-| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | ab 22 (21 ist `Freight` von S8) |
+| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | 22 bis 40 (21 ist `Freight` von S8), vergeben sind schon 41 Splitter und 42 Bandbrücke |
 | `ItemType` | bis 9 | – | ab 10 |
 | `Terrain` | bis `Lithium` | – | dahinter |
 | `Tech` | bis Wind | – | dahinter |
@@ -31,7 +31,7 @@ Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdr�
 ## Spielstand
 `SaveGame.Data` bekommt je Bereich genau ein neues, freiwilliges Feld am Ende, Inhalt in einem eigenen `record` in der eigenen Datei: `Realm` (da), `Regions` (S4), `Rivals` (S6), `Energies` (S7), `Freight` (S8). Jedes neue Feld gehört in `Regions.Merge` zur Region oder zur Firma, der Test „regionen“ erinnert daran.
 
-Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen ruhen gepackt in `World.Regions.Idle` (Ort, Biom, Stand, Einnahmen am Tag, gepackter Spielstand). Eine ruhende Region wächst nicht, verdient und forscht aber wie im Schnitt ihres letzten Tages, höchstens so viel, wie dort noch steht (`World.DayLimit` in `sim/Realm/RegionWorth.cs`). Eine neue Stromquelle sagt dafür in `Source.DayKw`, was sie im Schnitt eines Tages allein schafft. `CommandType.Travel` mit dem Ort packt die jetzige ein und legt die neue Welt in `World.Successor`. Was reist und was bleibt, steht nur in `Regions.Merge`: Geld, Upgrades, Forschung, Gehilfen und Baupläne gehören der Firma, alles Gebaute der Region.
+Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen ruhen gepackt in `World.Regions.Idle` (Ort, Biom, Stand, Einnahmen am Tag, gepackter Spielstand). Eine ruhende Region wächst nicht, verdient und forscht aber wie im Schnitt ihres letzten Tages, höchstens so viel, wie dort noch steht (`World.DayLimit` in `sim/Realm/RegionWorth.cs`). Dasselbe gilt für Teile aus dem Güterbahnhof (`World.MakesPerMinute`, `Depot.Limit`). Eine neue Stromquelle sagt dafür in `Source.DayKw`, was sie im Schnitt eines Tages allein schafft (Speicher geben nur zurück, also 0). Vorräte, aus denen mehrere Netze schöpfen, wie Kohle, das Öl einer Leitung oder die Hitze eines Turms, kommen in `DayLimit` als gemeinsamer Topf dazu, gerechnet über den ganzen Tag. Speicher mit denselben Türmen haben dieselbe Nummer in `Store.Pot`, so rechnet der Tagesplan (`DayPlan`) sie zusammen. `CommandType.Travel` mit dem Ort packt die jetzige ein und legt die neue Welt in `World.Successor`. Was reist und was bleibt, steht nur in `Regions.Merge`: Geld, Upgrades, Forschung, Gehilfen und Baupläne gehören der Firma, alles Gebaute der Region.
 
 Beschädigte Spielstände: `sim/SaveCheck.cs` lehnt beim Laden ab, was das Spiel später abstürzen oder hängen ließe (Plätze, Stufen, Arten, Zahl der Städte). Es darf nie etwas ablehnen, was das Spiel selbst schreibt, Gehilfen dürfen zum Beispiel neben der Karte schweben. Neue Felder mit Plätzen, Nummern oder Stufen bekommen dort eine Zeile. `tests ganzes 1 kaputt [STAND]` macht jede Stelle eines Spielstands auf zwölf Arten kaputt.
 
@@ -79,8 +79,12 @@ Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien]` (`tests/Who
 - `Hud.OpenRegions(ort)` öffnet das Fenster Regionen mit diesem Ort, ohne Nummer mit dem jetzigen. Die Tafel eines Orts im Land führt dorthin („Selbst bauen“, „Hinfahren“).
 - `Main.Travel(ort)` reist mit Vorhang. Vorher fragen: `World.Regions.CanTravel(ort)`. Ein Ort, an dem schon eine Leitung oder ein Bauplan hängt, lässt sich nicht mehr selbst gründen.
 - Nach einer Reise sind `Main.Sim`, `Main.View`, `Main.Region` und das `Hud` neu. Was sich die Welt merkt, muss jedes Mal neu fragen oder in `Main.SetUp` entstehen und in `Main.Enter` verschwinden.
-- Umsehen ändert nichts: `Place.Own` gilt erst ab dem ersten Gebäude oder Auftrag (`Regions.Claim`) und fällt weg, wenn beim Gehen nichts mehr steht (`Board.Release`). Wo man gerade ist, lässt sich kein Bauplan anlegen (`Realm.Do`).
+- Umsehen ändert nichts: `Place.Own` gilt erst ab dem ersten Gebäude oder Auftrag (`Regions.Claim`) und fällt weg, wenn beim Gehen nichts mehr steht und keine Stadt gewachsen ist (`World.Untouched`, `Board.Release`). Solange man sich nur umsieht (`Board.IsVisited`), endet dort keine Leitung, und es kommt kein Bauplan hin.
+- Kunden an einem selbst gebauten Ort: Dein Anteil wächst mit den Städten, die schon gezahlt haben (`Place.Size`, `Rivals.GiveWay`). Bis dahin behalten die Konkurrenten ihre, und `Rivals.SizeBefore` merkt sich, wie groß der Ort vorher war.
 - `Place.OfferMw` einer Region, in der man ist, folgt dem, was gerade hinausgehen kann (`World.ExportNowKw`), beim Weggehen zählt der Dauerwert (`ExportOfferKw`).
+- Übriger Strom ist immer genau einmal bezahlt: Was das Land von einer ruhenden Region mehr nimmt als am gemessenen Tag, zieht `Regions.WithLand` vom Verkauf an das große Netz ab.
+- Mit Sonne nimmt die Fernleitung nur, was die Speicher bis zum Morgen übrig haben (`DayPlan.SpareFlatNow`). Nach der Rückkehr füllt `World.CatchUp` die Speicher so, als wäre der Tag dort weitergelaufen.
+- Wer im Land eine neue eigene Region anfängt, muss sie fertig bauen, bevor die Prüfung des Landes (wieder) beginnen kann (`Board.TakeOver`).
 - `RegionPicture` zeigt eine beliebige `World` als Bild von oben, auch eine ruhende (`Regions.Look`) oder eine, die es noch nicht gibt (`Regions.PlanOf(ort).Build()`, nebenher rufen).
 - Prüfen: `--karte=3,wiese --playtest=abschluss`, mit Bildern `--playtest=abschluss,ORDNER`. Einzelne Stände: `--finale=staedte|leitung|aus|fertig`.
 

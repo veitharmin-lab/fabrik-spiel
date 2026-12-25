@@ -596,6 +596,7 @@ static class TestParts
     /// <summary>Teile, die nicht voneinander abhängen, gleichzeitig. Ihre Zeilen stehen am Ende trotzdem der Reihe nach da.</summary>
     public static void Run(Action<string, bool, string> check, params Action<Checker>[] parts)
     {
+        if (Environment.GetEnvironmentVariable("NUR") is { Length: > 0 } only && parts.Any(p => only.Split(',').Contains(p.Method.Name))) parts = parts.Where(p => only.Split(',').Contains(p.Method.Name)).ToArray(); // etwa NUR=Stay
         var lines = parts.Select(_ => new List<(string, bool, string)>()).ToArray();
         Parallel.For(0, parts.Length, i =>
         {

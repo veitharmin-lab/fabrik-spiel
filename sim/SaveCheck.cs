@@ -97,12 +97,14 @@ static class SaveCheck
         if (d.Regions is not { } firm) return;
         int places = d.Realm?.Boards is [{ } land, ..] ? land.Places.Length : int.MaxValue; // eine Region ohne Karte darüber bekommt ihren Platz erst nach der Reise
         In(firm.Active, 0, places - 1, "Region"); var seen = new HashSet<int> { firm.Active };
-        In(firm.Now.Length, 4, 5, "Region merkt sich");
+        const long Plenty = long.MaxValue / 1_000_000;
+        In(firm.Now.Length, 4, 6, "Region merkt sich"); In(firm.Now[3], 0, Plenty, "Fernleitung der Region mit"); if (firm.Now.Length > 5) In(firm.Now[5], 0, Plenty, "Fernleitung der Region mit");
         foreach (var m in firm.DayMinutes ?? []) In(m[0], 0, World.DayTicks / World.TicksPerSecond / 60 - 1, "Minute des Tages");
         foreach (var r in firm.Idle)
         {
             In(r.Place, 0, places - 1, "Region"); Need(seen.Add(r.Place), "eine Region gibt es zweimal"); In(r.Probes.Length, 0, Enum.GetValues<Probe>().Length, "Proben"); Need(r.Packed != null && r.Biome != null, "eine Region ist leer");
             foreach (int n in r.Probes) In(n, 0, 1_000_000, "Proben");
+            foreach (long n in new[] { r.DaySurplus, r.DaySent, r.DayRoom }) In(n, 0, Plenty, "Strom einer Region");
         }
         if (firm.Export is not { } line) return;
         if (line.Station is { } g) { Known((Dir)g[2], "Richtung"); At(g[0], g[1], EntityKind.GridStation); }

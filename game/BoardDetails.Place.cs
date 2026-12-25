@@ -53,6 +53,7 @@ public partial class BoardDetails
     /// <summary>Ein Satz, warum er nicht wächst. Orange nur, wenn gerade wirklich Strom fehlt.</summary>
     (string text, bool warn)? Reason(Place p) => p switch
     {
+        _ when Board.IsVisited(p) => ("Hier siehst du dich gerade selbst um", false),
         { Connected: false } => (Ui.Realm.Rivals.LeaderAt(Board, p) is { } other ? $"{other.Info.Said} liefert hier" : "Noch ohne Leitung", false),
         { FullyLit: false } => (Ui.Part<BoardPlates>().IsCut(p) ? "Eine Leitung hierher ist ausgefallen" : Ui.Part<BoardPlates>().IsJammed(p) ? "Eine Leitung hierher ist zu voll" : "Es fehlt Strom", true),
         { Built: true } => null,

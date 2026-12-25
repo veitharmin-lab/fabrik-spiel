@@ -23,8 +23,9 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     public long Capacity { get; internal set; }
     /// <summary>So viel vom Geladenen kommt wieder heraus.</summary>
     public abstract int EfficiencyPercent { get; }
-    /// <summary>Ihn heizt ein Turm.</summary>
-    internal bool Heated;
+    /// <summary>Alle mit derselben Nummer heizen dieselben Türme. 0 = ihn heizt keiner.</summary>
+    internal int Pot;
+    internal bool Heated => Pot > 0;
     /// <summary>Sein Netz lebt auch von der Sonne, dann hält er sich zurück, bis die Kohle nicht mehr reicht.</summary>
     internal bool Late;
 
@@ -51,9 +52,7 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
 
     /// <summary>Was er gibt, muss erst wieder hinein.</summary>
     internal override int ReserveKw => -LoadKw;
-    /// <summary>So viel Hitze bringt ihm ein Turm im Tagesmittel, gezählt als Strom.</summary>
-    internal int DayHeatKw;
-    internal override int DayKw(World w) => DayHeatKw; // alles andere gibt er nur zurück
+    internal override int DayKw(World w) => 0; // er gibt nur zurück, die Hitze der Türme zählt World.DayLimit
 
     internal override void Decide() => Selling = false;
     internal override void Spend(int kw) => Stored = Math.Max(0, Stored - kw);

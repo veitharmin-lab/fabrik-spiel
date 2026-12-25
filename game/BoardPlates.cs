@@ -70,7 +70,7 @@ public partial class BoardPlates : BoardPart
     /// <summary>Genug Leitungen kommen an, aber eine hängt an keinem Kraftwerk.</summary>
     internal bool HasDeadLine(Place p) => Board.Lines.Count(l => l.Kind == LineKind.Power && l.Length > Board.TownReach && (l.A == p.Cell || l.B == p.Cell)) >= p.Type.Lines;
 
-    string SecondLine(Place p) => p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
+    string SecondLine(Place p) => Board.Spec.Layer == Layer.Country && Ui.Sim.Regions.Active is > 0 and var at && at == p.Index ? "hier bist du gerade" : p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
 
     void Measure(Plate plate)
     {
