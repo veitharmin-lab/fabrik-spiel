@@ -65,8 +65,8 @@ public partial class WorldView
 
         if (_fits.Values.All(f => f == PartFit.There)) return;
         int blocked = _fits.Values.Count(f => f == PartFit.Blocked), mines = _fits.Count(f => f.Key.Kind == EntityKind.Miner && f.Value == PartFit.Blocked);
-        string text = !near ? "zu weit weg" : Catalog.PriceOf(_fits.Where(f => f.Value == PartFit.Free).Select(f => f.Key.Kind).ToList(), _heldCost);
-        if (near && blocked > 0) text += blocked == mines ? $", {mines} {(mines == 1 ? "Mine passt" : "Minen passen")} hier nicht" : $", {blocked} {(blocked == 1 ? "Teil passt" : "Teile passen")} hier nicht";
+        string text = !near ? T("zu weit weg") : Catalog.PriceOf(_fits.Where(f => f.Value == PartFit.Free).Select(f => f.Key.Kind).ToList(), _heldCost);
+        if (near && blocked > 0) text += blocked == mines ? T($", {mines} {(mines == 1 ? T("Mine passt") : T("Minen passen"))} hier nicht") : T($", {blocked} {(blocked == 1 ? T("Teil passt") : T("Teile passen"))} hier nicht");
         // Unter dem Rahmen, bei großen Bauplänen am unteren Rand des Bildes über der Leiste
         var view = GetCanvasTransform().AffineInverse() * GetViewportRect();
         int size = Mathf.RoundToInt(20 / GetCanvasTransform().Scale.X);

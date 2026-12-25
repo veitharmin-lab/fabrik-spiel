@@ -86,24 +86,24 @@ public sealed class ForecastDay
     public bool Jammed => Worst >= 0 && !Split && At[Worst].Jam * 2L > At[Worst].Missing;
     /// <summary>Am schlimmsten Punkt hätte ein anderes Netz genug. Dann hilft eine Leitung dorthin mehr als alles andere.</summary>
     public bool Split => Worst >= 0 && At[Worst].Apart * 10L >= At[Worst].Missing * 9L;
-    public string Missing => Jammed ? $"{BoardText.Mw(At[Worst].Jam)} stecken fest" : $"es fehlen {BoardText.Mw(At[Worst].Missing)}";
+    public string Missing => Jammed ? T($"{BoardText.Mw(At[Worst].Jam)} stecken fest") : T($"es fehlen {BoardText.Mw(At[Worst].Missing)}");
 
     /// <summary>Wenn neben einer laufenden Prüfung für den ganzen Satz kein Platz ist. Wann es fehlt, zeigt der Graph.</summary>
-    public string Brief => _alone ? Sentence : Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing) ? $"{BoardText.Mw(Stuck)} stecken fest" : Worst < 0 ? "Der Strom reicht" : Split ? "Ein anderes Netz hätte genug" : Jammed ? Missing : $"Es fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
+    public string Brief => _alone ? Sentence : Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing) ? T($"{BoardText.Mw(Stuck)} stecken fest") : Worst < 0 ? T("Der Strom reicht") : Split ? T("Ein anderes Netz hätte genug") : Jammed ? Missing : T($"Es fehlen bis zu {BoardText.Mw(At[Worst].Missing)}");
 
     /// <summary>Der ganze Tag in einem Satz.</summary>
-    public string Sentence => _alone ? "Kein Ort bekommt Strom von dir" : Split && !(Stuck > At[Worst].Missing) ? $"{Plain}, ein anderes Netz hätte genug" : Plain;
+    public string Sentence => _alone ? T("Kein Ort bekommt Strom von dir") : Split && !(Stuck > At[Worst].Missing) ? T($"{Plain}, ein anderes Netz hätte genug") : Plain;
     string Plain
     {
         get
         {
-            if (Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing)) return $"Volle Leitungen halten gerade {BoardText.Mw(Stuck)} auf";
-            if (Worst < 0) return "Der Strom reicht den ganzen Tag";
-            string much = Jammed ? $"stecken bis zu {BoardText.Mw(At[Worst].Jam)} in vollen Leitungen fest" : $"fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
-            if (Gaps.Sum(g => g.To - g.From) > Steps * 6 / 10) return $"Fast den ganzen Tag {much}";
-            if (_globe) return Gaps[0].From < 6 ? $"Gerade {much}" : $"In {BoardForecast.Span(Gaps[0].From * World.DayTicks / Steps / World.TicksPerSecond)} {much}"; // Abend ist dort immer irgendwo
+            if (Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing)) return T($"Volle Leitungen halten gerade {BoardText.Mw(Stuck)} auf");
+            if (Worst < 0) return T("Der Strom reicht den ganzen Tag");
+            string much = Jammed ? T($"stecken bis zu {BoardText.Mw(At[Worst].Jam)} in vollen Leitungen fest") : T($"fehlen bis zu {BoardText.Mw(At[Worst].Missing)}");
+            if (Gaps.Sum(g => g.To - g.From) > Steps * 6 / 10) return T($"Fast den ganzen Tag {much}");
+            if (_globe) return Gaps[0].From < 6 ? T($"Gerade {much}") : T($"In {BoardForecast.Span(Gaps[0].From * World.DayTicks / Steps / World.TicksPerSecond)} {much}"); // Abend ist dort immer irgendwo
             int t = Clock((double)Worst / Steps);
-            return $"{(t < 200 ? "Morgens" : t < 580 ? "Mittags" : t < 860 ? "Abends" : "Nachts")} {much}";
+            return $"{(t < 200 ? T("Morgens") : t < 580 ? T("Mittags") : t < 860 ? T("Abends") : T("Nachts"))} {much}";
         }
     }
 }

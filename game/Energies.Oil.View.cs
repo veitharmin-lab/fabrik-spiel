@@ -248,7 +248,7 @@ public partial class WorldView
             if (p.Gives) DrawArrow(at, p.Side);
             if (ports.Length > 1 || !p.Gives) DrawNote(Catalog.Of(p), at, p.Side, p.Gives ? 0.42f : -0.42f);
         }
-        if (open == null && kind == EntityKind.Coker) { var (ox, oy) = World.OutputCell(x, y, World.SizeOf(kind), dir); DrawNote("Koks", CellCenter(ox, oy), dir, 0.42f); }
+        if (open == null && kind == EntityKind.Coker) { var (ox, oy) = World.OutputCell(x, y, World.SizeOf(kind), dir); DrawNote(T("Koks"), CellCenter(ox, oy), dir, 0.42f); }
     }
 
     /// <summary>Kleines Schild neben einem Anschluss, vom Gebäude weg geschrieben.</summary>
@@ -273,8 +273,8 @@ public partial class WorldView
     }
 
     /// <summary>Was einem Rohr hier im Weg steht. Null, wenn es einfach daran endet, wie an einem Tank.</summary>
-    internal string? Blocks(int x, int y) => Sim.At(x, y) is { } e ? e is City ? "Stadt" : e is IPiped or OilTank ? null : Catalog.Of(e.Kind).Name : Sim.OrderAt(x, y) is { Type: OrderType.Build } o ? Catalog.Of(o.Kind).Name
-        : Sim.GroundFits(EntityKind.Pipe, x, y) ? null : Sim.TerrainAt(x, y) switch { Terrain.Water => "Wasser", Terrain.Forest => "Wald", _ => "Fels" };
+    internal string? Blocks(int x, int y) => Sim.At(x, y) is { } e ? e is City ? T("Stadt") : e is IPiped or OilTank ? null : Catalog.Of(e.Kind).Name : Sim.OrderAt(x, y) is { Type: OrderType.Build } o ? Catalog.Of(o.Kind).Name
+        : Sim.GroundFits(EntityKind.Pipe, x, y) ? null : Sim.TerrainAt(x, y) switch { Terrain.Water => T("Wasser"), Terrain.Forest => T("Wald"), _ => T("Fels") };
 
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>
     internal string ClashText(int x, int y, (Fluid A, Fluid B) c)
@@ -283,7 +283,7 @@ public partial class WorldView
             if (Sim.At(x + d.Dx(), y + d.Dy()) is IPiped m and Entity e)
                 foreach (var p in m.Ports)
                     if (!p.Gives && p.X == x + d.Dx() && p.Y == y + d.Dy() && p.Side == d.Opposite())
-                        foreach (var f in new[] { c.A, c.B }) if ((p.Accepts & PipeRules.Bit(f)) == 0) return $"{Catalog.Of(e.Kind).Name} nimmt {Catalog.Of(f).None}";
-        return $"{Catalog.Of(c.A).Name} und {Catalog.Of(c.B).Name} mischen sich nicht";
+                        foreach (var f in new[] { c.A, c.B }) if ((p.Accepts & PipeRules.Bit(f)) == 0) return T($"{Catalog.Of(e.Kind).Name} nimmt {Catalog.Of(f).None}");
+        return T($"{Catalog.Of(c.A).Name} und {Catalog.Of(c.B).Name} mischen sich nicht");
     }
 }

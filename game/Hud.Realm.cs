@@ -42,7 +42,7 @@ public partial class Hud
     void ShowWord()
     {
         bool said = Time.GetTicksMsec() < _saidUntil;
-        string text = said ? _said : OnMap && Main.Paused ? "PAUSE" : "";
+        string text = said ? _said : OnMap && Main.Paused ? T("PAUSE") : "";
         bool shown = text != "" && (!WindowOpen || said && _vital);
         if (_wordBox == null)
         {
@@ -64,7 +64,7 @@ public partial class Hud
 
     // ---- Nur für Prüfläufe ----
 
-    IEnumerable<(string name, Control window)> Windows => [("Baukatalog", _catalog), ("Upgrades", _upgradePanel), ("Verträge", _contracts), ("Forschung", _research), ("Übersicht", _overview), ("Regionen", _regions), ("Werte", _detail), ("Einstellungen", _menu)];
+    IEnumerable<(string name, Control window)> Windows => [(T("Baukatalog"), _catalog), (T("Upgrades"), _upgradePanel), (T("Verträge"), _contracts), (T("Forschung"), _research), (T("Übersicht"), _overview), (T("Regionen"), _regions), (T("Werte"), _detail), (T("Einstellungen"), _menu)];
     internal IEnumerable<string> OpenWindows => Windows.Where(w => w.window.Visible).Select(w => w.name);
     internal IEnumerable<Rect2> OpenRects => Windows.Where(w => w.window.Visible).Select(w => w.window.GetGlobalRect());
     internal bool RegionsSettled => _regions.Settled;

@@ -67,7 +67,7 @@ public partial class RegionsWindow : Control
         all.AddChild(edge);
         var head = Box<HBoxContainer>(26);
         edge.AddChild(head);
-        var title = Text("Regionen", 34, UiTheme.Text);
+        var title = Text(T("Regionen"), 34, UiTheme.Text);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
         var x = Hud.MakeButton(new Vector2(44, 44));
@@ -102,7 +102,7 @@ public partial class RegionsWindow : Control
         right.AddChild(new HSeparator());
         right.AddChild(Pair(_cities = Text("", 20, UiTheme.Text), _power = Text("", 20, UiTheme.Text)));
         right.AddChild(new HSeparator());
-        right.AddChild(Pair(Text("Im Boden", 20, UiTheme.Text), _mark = Text("heller Strich: so viel wie hier", 18, UiTheme.Muted, false)));
+        right.AddChild(Pair(Text(T("Im Boden"), 20, UiTheme.Text), _mark = Text(T("heller Strich: so viel wie hier"), 18, UiTheme.Muted, false)));
         var ores = Box<VBoxContainer>(0);
         right.AddChild(ores);
         for (int i = 0; i < _ore.Length; i++)
@@ -121,7 +121,7 @@ public partial class RegionsWindow : Control
         right.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         right.AddChild(_note = Wrap(Text("", 18, UiTheme.Muted, false)));
         right.AddChild(_do = Hud.MakeButton(new Vector2(0, 52)));
-        _do.Text = "Hinreisen";
+        _do.Text = T("Hinreisen");
         _do.Pressed += () => { Closed(); Main.Travel(_picked); };
         VisibilityChanged += () => { if (!Visible) Forget(); };
         Visible = false;
@@ -264,7 +264,7 @@ public partial class RegionsWindow : Control
 
     BoardMap Land => Sim.Realm.MapOf(Layer.Country);
     Place? PlaceOf(int i) => Sim.Realm[Layer.Country] is { } b && i < b.Places.Count ? b.Places[i] : null;
-    static string Hectares(int cells) => $"{cells * Units.MetersPerCell * Units.MetersPerCell / 10_000:0.0} ha";
+    static string Hectares(int cells) => T($"{cells * Units.MetersPerCell * Units.MetersPerCell / 10_000:0.0} ha");
     static readonly TextList Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
 
     long _left, _leftAt = -1;
@@ -286,17 +286,17 @@ public partial class RegionsWindow : Control
         var plan = here || idle != null ? null : regions.PlanOf(_picked);
         var seen = _known.GetValueOrDefault(_picked);
         Show(seen);
-        _wait.Text = seen != null ? "" : _failed == _picked ? "Davon gibt es kein Bild" : "Die Karte entsteht";
+        _wait.Text = seen != null ? "" : _failed == _picked ? T("Davon gibt es kein Bild") : T("Die Karte entsteht");
         _map.QueueRedraw();
 
         _name.Text = site.Title;
         var from = land.Places[regions.Active];
         var way = new Vector2(site.X - from.X, site.Y - from.Y);
-        _where.Text = $"{site.Climate.Name()}, " + (here ? "hier bist du gerade" : $"{Math.Round(way.Length() * land.Spec.KmPerCell / 10) * 10:N0} km im {Winds[Mathf.PosMod(Mathf.RoundToInt(way.Angle() / (Mathf.Pi / 4)), 8)]}");
-        _about.Text = here ? Sim.Finale == FinaleStage.Running ? "Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn." : IncomeIfLeft() is > 0 and var left ? $"Gehst du weg, bringt sie etwa {left:N0} $ pro Minute." : "Gehst du weg, bringt sie nichts."  : idle != null ? idle.IncomePerMinute > 0 ? $"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute." : "Sie ruht und bringt nichts." : plan!.Biome.Description;
+        _where.Text = $"{site.Climate.Name()}, " + (here ? T("hier bist du gerade") : T($"{Math.Round(way.Length() * land.Spec.KmPerCell / 10) * 10:N0} km im {Winds[Mathf.PosMod(Mathf.RoundToInt(way.Angle() / (Mathf.Pi / 4)), 8)]}"));
+        _about.Text = here ? Sim.Finale == FinaleStage.Running ? T("Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn.") : IncomeIfLeft() is > 0 and var left ? T($"Gehst du weg, bringt sie etwa {left:N0} $ pro Minute.") : T("Gehst du weg, bringt sie nichts.")  : idle != null ? idle.IncomePerMinute > 0 ? T($"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute.") : T("Sie ruht und bringt nichts.") : plan!.Biome.Description;
 
         int count = here ? Sim.Cities.Count : idle?.Cities ?? plan!.CityCount, built = here ? Sim.Cities.Count(c => c.Built) : idle?.Built ?? 0;
-        _cities.Text = plan != null ? $"{count} Städte" : $"{built} von {count} Städten fertig";
+        _cities.Text = plan != null ? T($"{count} Städte") : T($"{built} von {count} Städten fertig");
         IEnumerable<CityPlan>? cities = here ? Sim.Cities.Select(c => c.Plan) : plan?.Cities ?? seen?.World.Cities.Select(c => c.Plan);
         _power.Text = cities == null ? "" : Units.Power(cities.Sum(c => (double)c.GoalKw));
 
@@ -304,20 +304,20 @@ public partial class RegionsWindow : Control
         for (int i = 0; i < _ore.Length; i++)
         {
             int there = seen?.Survey.Ore[i] ?? 0; double most = Math.Max(1, Math.Max(there, _here.Ore[i]) * 1.1);
-            _ore[i].Text = seen == null ? "" : there == 0 ? "keins" : Hectares(there);
+            _ore[i].Text = seen == null ? "" : there == 0 ? T("keins") : Hectares(there);
             _oreBar[i].Set(there / most, seen == null || here ? -1 : _here.Ore[i] / most);
         }
         _mark.Visible = !here;
 
         var place = PlaceOf(_picked);
         bool learned = Sim.Realm[Layer.Country]?.Learned.Contains(site.Climate) == true;
-        _copy.Text = plan == null || place is { Copy: > 0 } ? "" : learned ? "So eine hast du schon fertig gebaut. Auf der Landkarte kannst du sie hierher kopieren." : "Hier ist vieles anders. Eine fertige Region zum Kopieren hast du dafür noch nicht.";
+        _copy.Text = plan == null || place is { Copy: > 0 } ? "" : learned ? T("So eine hast du schon fertig gebaut. Auf der Landkarte kannst du sie hierher kopieren.") : T("Hier ist vieles anders. Eine fertige Region zum Kopieren hast du dafür noch nicht.");
         _copy.Visible = _copy.Text != "";
 
         bool can = regions.CanTravel(_picked);
         _do.Disabled = !can;
         _do.Visible = !here;
-        _note.Text = _stuck == _picked ? "Die Reise dorthin ging gerade nicht. Hier ist alles, wie es war." : here ? "" : !can ? Sim.Realm[Layer.Country]?.Exam is ExamState.Coming or ExamState.Running ? "Während der Prüfung geht das nicht." : "Sie hängt schon an deinem Netz im Land." : idle != null ? "Alles steht noch so da, wie du es verlassen hast." : "Dort fängst du neu an, mit deinem Geld, deinen Upgrades und Bauplänen. Nur umsehen geht auch.";
+        _note.Text = _stuck == _picked ? T("Die Reise dorthin ging gerade nicht. Hier ist alles, wie es war.") : here ? "" : !can ? Sim.Realm[Layer.Country]?.Exam is ExamState.Coming or ExamState.Running ? T("Während der Prüfung geht das nicht.") : T("Sie hängt schon an deinem Netz im Land.") : idle != null ? T("Alles steht noch so da, wie du es verlassen hast.") : T("Dort fängst du neu an, mit deinem Geld, deinen Upgrades und Bauplänen. Nur umsehen geht auch.");
     }
 
     /// <summary>Namen der Städte auf dem Bild, darunter, was sie fertig gebaut brauchen.</summary>
