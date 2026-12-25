@@ -4,7 +4,7 @@ using static ExportTests;
 // Teil "naehte": was zwischen zwei Bereichen passiert, die jeder für sich schon geprüft sind.
 static partial class RegionTests
 {
-    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad, OilAbroad, CopyClean);
+    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad, OilAbroad, CopyClean, Lines, Hops);
 
     /// <summary>Tags läuft sie mit Sonne, nachts mit Kohle. Wann man weggeht, darf für das Ansehen keinen Unterschied machen.</summary>
     static void MixAway(Checker Check)
@@ -76,5 +76,59 @@ static partial class RegionTests
         var before = Now(); var like = b.Places.First(p => !p.Own && p.Site.Climate == b.Places[to].Site.Climate); w.Do(CommandType.BoardCopy, like.Index); var after = Now();
         Check("Der Bauplan einer Windregion macht Windstrom, auch wenn zu Hause Kohle brennt", b.MwOf[(int)StationKind.Copy] > 0 && after[(int)PowerClass.Green] > before[(int)PowerClass.Green] + 20 && after[(int)PowerClass.Coal] <= before[(int)PowerClass.Coal] + 5,
             $"{string.Join("/", before)}, danach {string.Join("/", after)}, Bauplan {b.MwOf[(int)StationKind.Copy]} MW");
+    }
+
+    /// <summary>Zufällig gemischte, fertige Region mit Umspannwerk und Fernleitung. Null, wenn sie nichts für das Land übrig hat.</summary>
+    static World? MixedLine(Random r, out string what)
+    {
+        var w = Mixed(r, out what, 60); foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+        if (r.Next(2) == 0) { foreach (var m in w.Modules.ToList()) w.Remove(m.X, m.Y); what = "ohne Sonne, " + what; }
+        w = Opened(w); w.Do(CommandType.Trade, 0); Put<GridStation>(w, EntityKind.GridStation, 104, 18, Dir.North); Put<GridTower>(w, EntityKind.GridTower, 105, 7); Go(w, World.DayTicks);
+        if (w.ExportOfferKw < 1_000) return null;
+        JoinCountry(w, 3); return Copied(w);
+    }
+
+    /// <summary>Was das Land bekommt, fehlt keiner Stadt und keinem Vertrag. Daneben läuft dieselbe Region ohne Fernleitung. Mehr mit FAELLE=60, andere mit SAAT=2.</summary>
+    static void Lines(Checker Check)
+    {
+        int n = int.Parse(Environment.GetEnvironmentVariable("FAELLE") ?? "16"), seed = int.Parse(Environment.GetEnvironmentVariable("SAAT") ?? "1"), ran = 0; var odd = new List<string>(); var gate = new object();
+        Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, k =>
+        {
+            if (MixedLine(new Random(seed * 1_000 + k), out string what) is not { } line) return;
+            var alone = Copied(line); alone.Remove(105, 7); World[] both = [line, alone]; int[] dark = [0, 0], late = [0, 0]; long[] lit = [0, 0]; long sent = 0;
+            for (int i = 0; i < 4 * World.DayTicks; i++)
+                for (int x = 0; x < 2; x++)
+                {
+                    var w = both[x]; if (i % 1_200 == 0) for (int c = 0; c < w.Cities.Count; c++) w.Do(CommandType.SignContract, c);
+                    w.Step(); lit[x] += w.SuppliedKw; if (x == 0) sent += w.ExportKw;
+                    if (w.Cities.Any(c => c.Connected && !c.FullyLit)) dark[x]++; if (w.Cities.Any(c => c.Contract is { Failing: true })) late[x]++;
+                }
+            var again = Copied(line); again = Copied(again); Go(again, 700); Go(line, 700); var twin = Copied(line); again = Copied(again); Go(again, 1); Go(twin, 1);
+            lock (gate)
+            {
+                ran++; if (dark[0] > dark[1] + 200 || late[0] > late[1] + 200 || lit[0] < lit[1] / 1000 * 995 || again.Checksum() != twin.Checksum())
+                    odd.Add($"\n   Fall {k}: {what}, ans Land {sent / (4 * World.DayTicks)} kW, dunkel {dark[0]} statt {dark[1]}, Verträge {late[0]} statt {late[1]}, Städte {lit[0] / (4 * World.DayTicks)} statt {lit[1] / (4 * World.DayTicks)} kW{(again.Checksum() == twin.Checksum() ? "" : ", geladen anders")}");
+            }
+        });
+        Check($"{n} zufällig gemischte Regionen: Die Fernleitung nimmt den Städten und Verträgen nichts weg", odd.Count == 0 && ran >= n / 4, $"{ran} geben dem Land etwas{string.Concat(odd)}");
+    }
+
+    /// <summary>Wer dauernd hin und her reist, verdient mit Fernleitung so viel wie einer, der bleibt, und findet keine dunkle Stadt vor.</summary>
+    static void Hops(Checker Check)
+    {
+        int n = int.Parse(Environment.GetEnvironmentVariable("FAELLE") ?? "3"), seed = int.Parse(Environment.GetEnvironmentVariable("SAAT") ?? "3"), ran = 0; var odd = new List<string>(); var gate = new object();
+        Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, k =>
+        {
+            var r = new Random(seed * 1_000 + k); if (MixedLine(r, out string what) is not { } start) return;
+            Go(start, 2 * World.DayTicks); start = Copied(start); int to = FreePlace(start), next = r.Next(500, 5_000), dark = 0, stayed = 0; bool away = false; var stay = Copied(start); var hop = Copied(start);
+            for (int i = 0; i < 2 * World.DayTicks; i++)
+            {
+                if (--next == 0) { hop = Travel(hop, away ? 0 : to); away = !away; next = r.Next(500, 5_000); }
+                hop.Step(); stay.Step(); if (stay.Cities.Any(c => c.Connected && !c.FullyLit)) stayed++; if (!away && hop.Cities.Any(c => c.Connected && !c.FullyLit)) dark++;
+            }
+            long a = stay.Money - start.Money, b = hop.Money - start.Money;
+            lock (gate) { ran++; if (Math.Abs(a - b) * 100 > a * 5 + 10_000 || dark > stayed + 200) odd.Add($"\n   Fall {k}: {what}, {b} statt {a} $, dunkel {dark} statt {stayed}"); }
+        });
+        Check($"{n} zufällig gemischte Regionen: Hin und her reisen bringt so viel wie bleiben", odd.Count == 0 && ran > 0, $"{ran} geben dem Land etwas{string.Concat(odd)}");
     }
 }
