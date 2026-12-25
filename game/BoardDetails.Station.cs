@@ -30,6 +30,8 @@ public partial class BoardDetails
 
     /// <summary>Höchste Stufe, die für dieses Werk schon erforscht ist. Die einzige Stelle, die danach fragt.</summary>
     int LevelCap(Station s) => Board.MaxLevel;
+    /// <summary>Forschungspunkte pro Minute aus so viel Strom. Auch das steht nur hier.</summary>
+    double PointsPerMinute(int mw) => mw / 15.0 / Board.Spec.Scale;
 
     void Fill(Station s)
     {
@@ -44,25 +46,23 @@ public partial class BoardDetails
             if (Trouble(s) is { } trouble) Note(trouble);
             Bar(s.Load, peak);
             Pair("liefert gerade", BoardText.Mw(s.Load, peak));
-            if (spec.Merit == Merit.Weather || s.Kind == StationKind.Hydro) Pair("im Schnitt", BoardText.Mw(Board.MeanMw(s)));
+            if (spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver || s.Kind == StationKind.Hydro) Pair("im Schnitt", BoardText.Mw(Board.MeanMw(s)));
         }
         SpecialRows(s, peak);
         if (s.Kind == StationKind.Coal && Board.CanConvert(s))
         {
             Rule();
-            long cost = Board.ConvertCost(s); string? why = Lacks(cost);
-            _rows.Add(new(DetailPanel.Kind.Offer, "Das Feld ist leer", why ?? ""));
-            if (Tight < 2) Text("Das alte Werk kann Wärme speichern.");
-            Price("umbau", "Zum Wärmespeicher umbauen", BoardText.Money(cost), why == null ? () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Convert) : null);
+            Offer("umbau", "Das Feld ist leer", "Das alte Werk kann Wärme speichern.", "Zum Wärmespeicher umbauen", Ui.Realm.PriceAfterParts(StationKind.HeatStore, Board.ConvertCost(s)), null, () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Convert));
         }
         else if (s.Level < spec.Levels)
         {
             Rule();
             int next = s.Level + 1;
-            Offer("ausbau", $"Ausbauen auf Stufe {next}", Effect(s, next), "Ausbauen", Board.CostOf(s.Kind, next), next > LevelCap(s) ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgrade, s.Cell));
+            Offer("ausbau", $"Ausbauen auf Stufe {next}", Effect(s, next), "Ausbauen", Ui.Realm.PriceAfterParts(s.Kind, Board.CostOf(s.Kind, next)), next > LevelCap(s) ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgrade, s.Cell));
         }
         Rule();
-        Price("abriss", "Abreißen", $"bringt {BoardText.Money(Board.RefundOf(s))}", () => Ui.Send(CommandType.BoardRemove, s.Cell));
+        var (cash, parts) = Ui.Realm.RefundAfterParts(Board, s);
+        Price("abriss", "Abreißen", $"bringt {BoardText.Money(cash)}{(parts.Any(n => n > 0) ? " und Teile" : "")}", () => Ui.Send(CommandType.BoardRemove, s.Cell));
     }
 
     string Effect(Station s, int level)
@@ -70,7 +70,7 @@ public partial class BoardDetails
         string most = BoardText.Mw(Board.PeakMw(s.Kind, level));
         if (s.Spec.IsStore) return $"{most}, hält gleich lang";
         if (s.Kind == StationKind.Hydro) return $"bis {most}, aber nicht mehr Wasser";
-        if (s.Kind == StationKind.Institute) return $"nutzt bis {most}";
+        if (s.Kind == StationKind.Institute) return $"nutzt bis {most}, bis {PointsPerMinute(Board.PeakMw(s.Kind, level)):0.#} Punkte pro Minute";
         return s.Spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver ? $"bis {most}, im Schnitt {BoardText.Mw((double)Board.MeanMw(s) * StationSpec.LevelPercent[level] / StationSpec.LevelPercent[s.Level])}" : $"bis {most}";
     }
 
@@ -142,6 +142,7 @@ public partial class BoardDetails
             case StationKind.Institute:
                 Bar(s.Taken, peak);
                 Pair("verbraucht", BoardText.Mw(s.Taken, peak));
+                Pair("Punkte pro Minute", $"{PointsPerMinute(s.Taken):0.#}");
                 Text("Nimmt nur, was sonst keiner braucht.");
                 break;
             case StationKind.SpacePort: PortRows(); break;
@@ -211,7 +212,7 @@ public partial class BoardDetails
         double left = (Board.LaunchDone - Board.Now) / (double)World.TicksPerSecond;
         string? why = Board.LaunchDone > 0 ? $"noch {BoardText.Time(Math.Max(0, left))}" : Board.Satellites >= room ? "kein Platz mehr" : null;
         int cell = ((Station)Ui.Selected!).Cell;
-        Offer("start", "Nächster Satellit", $"bringt {BoardText.Mw((double)Board.SatelliteMw * Board.Spec.Scale * (100 + Board.PowerBonus[(int)StationGroup.Tech]) / 100)}", "Satellit starten", Board.LaunchCost, why, () => Ui.Send(CommandType.BoardAct, cell, (int)Realm.Act.Launch));
+        Offer("start", "Nächster Satellit", $"bringt {BoardText.Mw((double)Board.SatelliteMw * Board.Spec.Scale * (100 + Board.PowerBonus[(int)StationGroup.Tech]) / 100)}", "Satellit starten", Ui.Realm.LaunchAfterParts(Board), why, () => Ui.Send(CommandType.BoardAct, cell, (int)Realm.Act.Launch));
     }
 
     // ---- Leitungen und Rohre ----
@@ -219,7 +220,7 @@ public partial class BoardDetails
     void Fill(Line l)
     {
         bool pipe = l.Kind == LineKind.Pipe;
-        Head(pipe ? "ebene_gasbohrung" : "zeichen_kabel", pipe ? "Gasrohr" : "Leitung", $"{NameAt(l.A)} und {NameAt(l.B)}");
+        Head(pipe ? "zeichen_rohr" : "zeichen_kabel", pipe ? "Gasrohr" : "Leitung", $"{NameAt(l.A)} und {NameAt(l.B)}");
         Rule();
         if (pipe)
         {
@@ -242,7 +243,7 @@ public partial class BoardDetails
             {
                 Rule();
                 int next = l.Level + 1;
-                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw((double)LineRules.MwOf(next, Board.Spec) * Board.LinePercent / 100)}, verliert nur {Loss(l, next)}", "Ausbauen", Board.LineCost(l.Kind, l.A, l.B, next), null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
+                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw((double)LineRules.MwOf(next, Board.Spec) * Board.LinePercent / 100)}, verliert nur {Loss(l, next)}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
             }
         }
         Rule();

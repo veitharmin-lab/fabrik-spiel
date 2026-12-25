@@ -103,15 +103,15 @@ public partial class BoardDetails : BoardPart
 
     /// <summary>
     /// Etwas, das man kaufen kann: Überschrift, was es bringt, Knopf mit Preis. Geht es nicht, ist der Knopf aus und rechts neben der Überschrift steht warum.
+    /// Sonst steht dort, wie viel vom Preis schon als Teile im Lager der Firma liegt.
     /// </summary>
-    void Offer(string id, string title, string effect, string action, long cost, string? why, Action press)
+    void Offer(string id, string title, string effect, string action, PartBill bill, string? why, Action press)
     {
-        why ??= Lacks(cost);
-        _rows.Add(new(DetailPanel.Kind.Offer, title, why ?? ""));
+        why ??= bill.Cash > Ui.Sim.Money ? $"es fehlen {BoardText.Money(bill.Cash - Ui.Sim.Money)}" : null;
+        _rows.Add(new(DetailPanel.Kind.Offer, title, why ?? (bill.Percent > 0 ? $"{bill.Percent} % aus dem Lager" : "")));
         if (effect != "" && Tight < 2) Text(effect);
-        Price(id, action, BoardText.Money(cost), why == null ? press : null);
+        Price(id, action, BoardText.Money(bill.Cash), why == null ? press : null);
     }
-    string? Lacks(long cost) => cost > Ui.Sim.Money ? $"es fehlen {BoardText.Money(cost - Ui.Sim.Money)}" : null;
     void Price(string id, string action, string price, Action? press) => _rows.Add(new(DetailPanel.Kind.Price, action, price, Icon: id, Press: press == null ? null : () => { press(); _again = true; }));
 
     static readonly Dictionary<string, ImageTexture> Pictures = new();
