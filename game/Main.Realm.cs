@@ -37,7 +37,10 @@ public partial class Main
             _below.AddChild(_realm = new RealmView(regions.HomeSeed, Climates.Of(regions.HomeBiomeId), l => Sim.Realm.MapOf(l), l => Sim.Realm[l]) { Pilot = FlyTo });
         }
         _below.Visible = false;
-        _realm.Camera.Region = regions.Active;
+        var cam = _realm.Camera;
+        cam.Region = regions.Active;
+        _realm.LetGo();
+        if (cam.Screen.X > 0) cam.Follow(cam.RegionKm, cam.Screen / 2); // wer von der Karte aus losgereist ist, steht jetzt wieder unten
     }
     CanvasLayer _below = null!;
 
