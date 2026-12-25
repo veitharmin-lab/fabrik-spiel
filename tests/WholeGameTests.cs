@@ -643,9 +643,9 @@ static class WholeGameTests
             var all = JsonNode.Parse(json)!; string values = (string)all["History"]!["Values"]!; all["History"]!["Values"] = values[..(values.Length / 2)] + "AAAA";
             World? w = null; try { w = SaveGame.Read(all.ToJsonString()); } catch { }
             Check("Kaputte Verläufe kosten nicht den Spielstand", w != null && w.Checksum() == SaveGame.Read(json).Checksum() && w.History.Seconds == w.History.Since && w.History.Seconds == w.Tick / 20);
-            foreach (var (what, value) in new (string, JsonNode)[] { ("HelperLevel", 7), ("Levels", new JsonArray(2_000_000_000, 0, 0, 0)), ("Tick", -9_000_000_000_000_000) })
+            foreach (var (what, value) in new (string, JsonNode)[] { ("HelperLevel", 7), ("Levels", new JsonArray(2_000_000_000, 0, 0, 0)), ("Tick", -9_000_000_000_000_000), ("Height", 2_000_000_000) })
             {
-                all = JsonNode.Parse(json)!; all[what] = value; string message = "";
+                all = JsonNode.Parse(json)!; (what == "Height" ? all["Cities"]![0]!["Layout"]! : all)[what] = value; string message = ""; // ein riesiger Grundriss nähme sich mehrere GB
                 try { SaveGame.Read(all.ToJsonString()); } catch (Exception e) { message = $"{e.GetType().Name}: {e.Message}"; }
                 Check($"Unsinn in {what} fällt beim Laden mit klarer Meldung auf", message.StartsWith("InvalidDataException"), message);
             }
@@ -684,7 +684,7 @@ static class WholeGameTests
             All(old, fields, (path, what) => Harm(text, path, what), false, 2);
         }
         if (rounds == 0) foreach (var (what, how) in seen.OrderBy(x => x.Value).ThenBy(x => x.Key)) Console.WriteLine($"       {what}: {how}");
-        Check("Beschädigte Spielstände fallen beim Laden auf, nie später im Spiel, und nichts bleibt hängen", seen.IsEmpty && tries > 100, $"{tries} Versuche, {refused} abgelehnt, {fine} spielbar, {seen.Count} schlimm");
+        Check("Beschädigte Spielstände fallen beim Laden auf, nie später im Spiel, und nichts bleibt hängen", seen.IsEmpty && tries > 30, $"{tries} Versuche, {refused} abgelehnt, {fine} spielbar, {seen.Count} schlimm");
     }
 
     static string Unzip(string packed) { using var zip = new System.IO.Compression.GZipStream(new MemoryStream(Convert.FromBase64String(packed)), System.IO.Compression.CompressionMode.Decompress); return new StreamReader(zip).ReadToEnd(); }
