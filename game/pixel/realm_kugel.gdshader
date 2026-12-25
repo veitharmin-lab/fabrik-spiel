@@ -22,6 +22,7 @@ uniform float dunst = 0.0;
 uniform float frei = 0.0;         // so weit um die Heimat ist der Nebel schon weg, im Bogenmaß
 uniform vec2 heimat = vec2(0.0);
 uniform float tag = 0.3;
+uniform float nachttief = 0.58;   // so viel dunkler ist die Nacht aus der Ferne
 uniform float jahreszeit = 0.0;   // so weit ist die Sonne nach Norden gewandert, in Grad
 uniform float zug = 0.0;          // so weit sind die Wolken gezogen, im Bogenmaß
 uniform float sturm = 0.0;        // Sonnensturm
@@ -91,9 +92,11 @@ void fragment() {
 		if (art > 0.5) c = mix(c, wolkenton(art), wolkendecke(art));
 		// Tag und Nacht wandern über die Kugel, dieselbe Rechnung wie im Wetter des Spiels
 		float t = tag + uv.x - 0.5, ab = fract(t - 0.36 + 0.5) - 0.5, spaet = 0.5 - abs(ab), weich = 0.5 - (sqrt(spaet * spaet + 0.0036) - 0.06 * (1.0 - spaet * 2.0)), halb = clamp(0.300 + grad * jahreszeit / 12000.0, 0.0, 0.620);
-		float x = halb < 0.004 ? 9.0 : weich / halb, nacht = smoothstep(0.92, 1.22, x), w = clamp((x - 0.80) / 0.35, 0.0, 1.0);
-		vec3 sonne = x < 0.80 ? vec3(1.0) : texture(verlauf, vec2(ab < 0.0 ? 1.10 - w * 0.15 : 0.58 + w * 0.19, 0.5)).rgb;
-		c *= sonne * mix(1.0, 0.58, nacht);
+		float x = halb < 0.004 ? 9.0 : weich / halb, w = clamp((x - 0.80) / 0.567, 0.0, 1.0);
+		// Am Äquator dieselben Uhrzeiten wie auf den flachen Karten: hell ab 0,10, dunkel ab 0,77
+		vec4 sonne = x < 0.80 ? vec4(1.0, 1.0, 1.0, 0.0) : texture(verlauf, vec2(ab < 0.0 ? 1.10 - w * 0.15 : 0.58 + w * 0.19, 0.5));
+		float nacht = sonne.a;
+		c *= sonne.rgb * mix(1.0, nachttief, nacht);
 		if (nacht > 0.0 && o < 7.5 && art < 1.5) c += a.a * licht[int(o)] * nacht * vec3(1.00, 0.76, 0.42) * 0.72 * step(0.08, a.a);
 		// Polarlicht, im Sonnensturm kräftig
 		float pol = smoothstep(9.0, 0.0, abs(abs(grad) - 71.0 + (vn3(ort * 5.0 + TIME * 0.05) - 0.5) * 9.0));
