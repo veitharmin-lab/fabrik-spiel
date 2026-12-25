@@ -137,19 +137,19 @@ def baender(x, F, breite, H):
 def wiese(sek, seed, hell, still=1.):
     """Wind im Gras: die Böe wandert von links nach rechts, was lauter wird, wird auch heller, die Höhen flirren unabhängig wie Halme und Blätter.
     Ein weicher Buckel wandert mit, das ist der Wind an den Bäumen"""
-    b = cwobble(sek, .10, .22, seed) * cwobble(sek, .5, .20, seed + 1); g = b / b.mean(); aus_ = []; F = np.geomspace(90, 6500, 18); o = np.log2(F / 300)
-    A = 10 ** ((np.where(o > 0, -6.3 * o, 4.5 * o) + np.where(F > 1500, hell, 0)) / 20); E = 1 + .55 * np.clip(o + .6, 0, 4)
+    b = cwobble(sek, .16, .15, seed) * cwobble(sek, .7, .15, seed + 1); g = b / b.mean(); aus_ = []; F = np.geomspace(90, 6500, 18); o = np.log2(F / 300)
+    A = 10 ** ((np.where(o > 0, -6.3 * o, 4.5 * o) + np.where(F > 1500, hell, 0)) / 20); E = 1 + .32 * np.clip(o + .6, 0, 4)
     gem = cnoise(sek, lambda f: f > 25, seed + 5); m = 1 / np.sqrt(1 + (np.fft.rfftfreq(len(gem), 1 / SR) / 260) ** 2); wand = cwobble(sek, .4, .3, seed + 7)
     for s, verz in ((0, 0.), (1, .35)):
         q = np.roll(g, n(verz)); st = q[256::512]; wz = np.roll(wand, n(verz))[256::512] * st ** .35
-        H = np.stack([A[i] * st ** E[i] * np.maximum(.1, cwobble(sek, 1.2 if f0 < 400 else 3.5 * (f0 / 1000) ** .4, .25 if f0 < 400 else .30, seed + 50 + i + 40 * s)[256::512]) for i, f0 in enumerate(F)])
+        H = np.stack([A[i] * st ** E[i] * np.maximum(.1, cwobble(sek, 1.2 if f0 < 400 else 5.5 * (f0 / 1000) ** .5, .25 if f0 < 400 else .42, seed + 50 + i + 40 * s)[256::512]) for i, f0 in enumerate(F)])
         eig = cnoise(sek, lambda f: f > 25, seed + 15 + s); x = np.fft.irfft(np.fft.rfft(gem) * m + np.fft.rfft(eig) * np.sqrt(1 - m ** 2), len(gem)); y = baender(x, F, .24, H)
-        h = strom(np.roll(x, 7919), lambda f, z: glocke_f(f, 430 * wz[np.minimum((z[:, 0] * SR / 512).astype(int), len(wz) - 1)][:, None], .22) * rosa(f)) * q ** 1.5; aus_.append(y / np.std(y) + .65 * h / np.std(h))
+        h = strom(np.roll(x, 7919), lambda f, z: glocke_f(f, 430 * wz[np.minimum((z[:, 0] * SR / 512).astype(int), len(wz) - 1)][:, None], .22) * rosa(f)) * q ** 1.5; aus_.append(y / np.std(y) + .40 * h / np.std(h))
     y = np.stack(aus_, 1); return y / np.sqrt((y ** 2).mean()) * still
 def pfiff(punkte, lang, ob=.08, seed=0, zit=0., zitf=30):
     """ein Vogelton: Tonhöhe folgt Punkten (Anteil, Hz), weich ein und aus"""
     from scipy.interpolate import PchipInterpolator
-    x = t(lang); u = x / lang; T, V = zip(*punkte); f = PchipInterpolator(T, V)(u) * (1 + zit * np.sin(2 * PI * zitf * x)); ph = 2 * PI * np.cumsum(f) / SR; e = np.sin(PI * np.clip(u, 0, 1)) ** .8 * (1 - .35 * u); return (np.sin(ph) + ob * np.sin(2 * ph)) * e
+    x = t(lang); u = x / lang; T, V = zip(*punkte); r = rng(900 + seed + int(V[0])); q = lp(r.standard_normal(len(x) + 4800), 70, 1)[4800:]; q = q / (np.std(q) + 1e-9); f = PchipInterpolator(T, V)(u) * (1 + zit * np.sin(2 * PI * zitf * x) + .006 * q); ph = 2 * PI * np.cumsum(f) / SR; e = np.sin(PI * np.clip(u, 0, 1)) ** .8 * (1 - .35 * u) * (1 + .16 * np.roll(q, 331)); return (np.sin(ph) + ob * np.sin(2 * ph)) * e
 def amsel(seed):
     """ruhige Strophe aus Flötentönen, am Ende leises Zwitschern"""
     r = rng(300 + seed); T = []; z = 0; h = r.uniform(1750, 2100)
@@ -159,22 +159,29 @@ def amsel(seed):
         f = h * r.uniform(1.4, 1.75); l = r.uniform(.03, .06); T.append((pfiff([(0, f * 1.12), (1, f * .9)], l, .02), z, r.uniform(.12, .3))); z += l + r.uniform(.01, .04)
     return mix(*T)
 def meise(seed):
-    r = rng(320 + seed); T = []; z = 0; h = r.uniform(3150, 3400)
-    for i in range(r.integers(2, 5)): T += [(pfiff([(0, h * 1.17), (1, h * 1.13)], .085, .02), z, .7), (pfiff([(0, h * .93), (1, h * .9)], .11, .02), z + .11, 1.)]; z += r.uniform(.27, .30)
+    """Kohlmeise: zweisilbig, hoch und tief im Wechsel"""
+    r=rng(360+seed); T=[]; z=0; h=r.uniform(3300,3900)
+    for i in range(r.integers(3,6)): T+=[(pfiff([(0,h*1.42),(.5,h*1.32),(1,h*1.15)],.07,.03,i),z,.6),(pfiff([(0,h*.92),(.4,h*1.),(1,h*.9)],.10,.03,i+50),z+.10,1.)]; z+=r.uniform(.24,.27)
     return mix(*T)
+def fink(seed):
+    """Fink: schnelle, fallende Reihe mit Schnörkel am Ende"""
+    r=rng(320+seed); T=[]; z=0; h=r.uniform(3300,4300); d=r.uniform(.045,.08); g=r.uniform(.03,.07); N=r.integers(4,9)
+    for i in range(N):
+        f=h*(1-.035*i); T.append((pfiff([(0,f*1.25),(.35,f*1.05),(1,f*.68)],d,.03,i),z,.5+.5*np.sin(PI*(i+1)/(N+1)))); z+=d+g
+    f=h*.62; T.append((pfiff([(0,f*.85),(.3,f*1.2),(1,f*.8)],.16,.03,9),z,.8)); return mix(*T)
 def rufer(seed):
-    """einzelner kurzer Ruf"""
-    r = rng(340 + seed); h = r.uniform(2200, 2700); T = []; z = 0
-    for i in range(r.integers(1, 4)): T.append((pfiff([(0, h * .82), (.35, h), (1, h * .78)], r.uniform(.07, .12), .04), z, r.uniform(.6, 1))); z += r.uniform(.17, .32)
+    """ein, zwei kurze Tschilper"""
+    r=rng(340+seed); T=[]; z=0; h=r.uniform(2900,3900)
+    for i in range(r.integers(1,4)): l=r.uniform(.06,.10); T.append((pfiff([(0,h*.72),(.25,h*1.1),(.55,h),(1,h*.7)],l,.10,i),z,r.uniform(.7,1))); z+=l+r.uniform(.12,.3)
     return mix(*T)
 def weit(x, hz=2600, nass=1.1, lang=.9):
     """von weit weg: Luft schluckt Höhen, Waldrand wirft zurück"""
     return reverb(lp(x, hz, 1), lang, 1900, nass, 21, .03)
 def tag():
     sek = 24.; y = wiese(sek, 11, 0.); V = np.zeros((n(sek), 2))
-    for z, v, g, p, hz in ((2.9, amsel(1), .32, -.55, 2700), (7.7, rufer(2), .17, .75, 2300), (11.2, meise(3), .14, .35, 2800), (15.9, amsel(4), .22, .6, 2200), (17.6, rufer(5), .12, -.8, 2200), (21.3, rufer(8), .17, -.2, 2400)):
-        s = links_rechts(weit(norm(v), hz), p); place(V[:, 0], z, s[:, 0], g); place(V[:, 1], z + .0004 * p, s[:, 1], g)
-    y = y + V * 1.6; return np.stack([ringaus(y[:, 0]), ringaus(y[:, 1])], 1)
+    for z, v, g, p, hz in ((1.4, amsel(1), .62, -.55, 4200), (4.6, fink(7), .30, .6, 3800), (7.7, rufer(10), .26, .75, 3600), (9.9, meise(12), .30, .35, 4600), (13.2, amsel(4), .55, -.5, 4200), (16.3, fink(4), .22, .7, 3600), (18.2, rufer(7), .20, -.8, 3400), (19.9, meise(8), .19, .1, 4200), (22.2, rufer(6), .22, -.2, 3800)):
+        s = links_rechts(weit(norm(v), hz, .7), p); place(V[:, 0], z, s[:, 0], g); place(V[:, 1], z + .0004 * p, s[:, 1], g)
+    y = y + V * 5; return np.stack([ringaus(y[:, 0]), ringaus(y[:, 1])], 1)
 def nacht():
     sek = 24.; y = wiese(sek, 31, -7.); V = np.zeros((n(sek), 2))
     def grille(z0, anz, f, g, p, seed):
@@ -278,22 +285,22 @@ def stadt():
         s = links_rechts(x, p)
         for i in (0, 1): place(L[i], z, s[:, i], g)
     r = rng(1200); f = np.fft.rfftfreq(n(sek), 1 / SR); gem = cnoise(sek, lambda f: rosa(f) * (glocke_f(f, 95, .8) + .30 * glocke_f(f, 330, .8) + .05 * glocke_f(f, 1000, .8)), 1201)
-    for i in (0, 1): L[i] += .100 * (.8 * gem + .6 * cnoise(sek, lambda f: rosa(f) * (glocke_f(f, 110, .7) + .42 * glocke_f(f, 380, .8) + .07 * glocke_f(f, 1000, .8)), 1202 + i)) * cwobble(sek, .15, .3, 1204 + i)
+    for i in (0, 1): L[i] += .022 * (.8 * gem + .6 * cnoise(sek, lambda f: rosa(f) * (glocke_f(f, 110, .7) + .42 * glocke_f(f, 380, .8) + .07 * glocke_f(f, 1000, .8)), 1202 + i)) * cwobble(sek, .15, .3, 1204 + i)
     for i in (0, 1): L[i] += .012 * sum(a * csine(sek, q, ph + i * .7) * cwobble(sek, .3, .4, 1210 + k) for k, (q, a, ph) in enumerate(((100, 1, 0), (200, .6, 1), (300, .3, 2))))
     # Leben hinter Fenstern
     for z, sd, l, f0, p, g in ((.6, 1, 1.9, 118, -.5, 1.), (2.9, 2, 1.3, 196, -.42, .8), (5.1, 3, 2.2, 112, .55, .7), (9.4, 4, 1.7, 205, .1, .8), (11.5, 5, 2.4, 124, .18, .9), (14.6, 6, 1.1, 188, -.6, .8), (18.4, 7, 2.0, 131, .62, .8), (20.9, 8, 1.6, 210, .5, .7)):
-        v = sum(np.concatenate([np.zeros(n(.5 * j)), zu(stimme(sd + 20 * j, l, f0 * (1, 1.55)[j]), l)])[:n(l + .5)] if j else zu(stimme(sd, l, f0), l + .5) for j in (0, 1)); v = lp(v, 900, 1); legen(z, ort(P(v, 0)[0], .8, 1100), p, .055 * g)
+        v = sum(np.concatenate([np.zeros(n(.5 * j)), zu(stimme(sd + 20 * j, l, f0 * (1, 1.55)[j]), l)])[:n(l + .5)] if j else zu(stimme(sd, l, f0), l + .5) for j in (0, 1)); v = lp(v, 1500, 1); legen(z, ort(P(v, 0)[0], .6, 1500), p, .085 * g)
     # Geschirr
     for z, sd, p in ((7.15, 1, -.3), (16.8, 2, .4)):
-        rr = rng(1230 + sd); gs = mix(*[(stoss(stab(rr.uniform(900, 1500), .09, -.4, i, (1, 2.32, 4.25)), [(0, 1, .6)]), i * rr.uniform(.07, .16), rr.uniform(.4, 1)) for i in range(3)]); legen(z, ort(lp(norm(gs), 1500), .8, 1100), p, .028)
+        rr = rng(1230 + sd); gs = mix(*[(stoss(stab(rr.uniform(900, 1500), .09, -.4, i, (1, 2.32, 4.25)), [(0, 1, .6)]), i * rr.uniform(.07, .16), rr.uniform(.4, 1)) for i in range(3)]); legen(z, ort(lp(norm(gs), 2600), .7, 1700), p, .055)
     legen(4.55, ort(lp(tuer(1), 1500), .7, 900), .3, .15); legen(17.3, ort(lp(tuer(2), 1100), .8, 900), -.55, .10)
     # Schritte auf Pflaster
-    for i in range(7): q = rng(1240 + i); legen(12.6 + i * .56 + q.uniform(-.02, .02), ort(lp(mix((brocken(q.uniform(330, 420), i, 1, zyklen=5), 0, 1), (erde(105, .05, i, .2, .8), 0, .6)), 1300), .7), -.1 - i * .09, .040 * (1 - abs(i - 2.5) / 5) * q.uniform(.8, 1.1))
+    for i in range(7): q = rng(1240 + i); legen(12.6 + i * .56 + q.uniform(-.02, .02), ort(lp(mix((brocken(q.uniform(330, 420), i, 1, zyklen=5), 0, 1), (erde(105, .05, i, .2, .8), 0, .6)), 1300), .7), -.1 - i * .09, .085 * (1 - abs(i - 2.5) / 5) * q.uniform(.8, 1.1))
     # ein Wagen rollt vorbei
     l = 6.8; x = t(l); u = (x - 3.2) / 1.35; e = 1 / (1 + u ** 2) * np.minimum(1, x / 1.2) * np.minimum(1, (l - x) / 1.6); dop = 1 - .035 * np.tanh(u); dz = 1 + .05 * np.sin(2 * PI * .21 * x); ph = 2 * PI * np.cumsum(41 * dop * dz) / SR
     mo = sum(np.sin(h * ph + h * h) * a for h, a in ((1, .5), (2, 1), (3, .4), (4, .55), (6, .35), (8, .16))); ro = strom(noise(l, 1250), lambda f, z: rosa(f) * 26 * glocke_f(f, 560, .85), ring=False); w = (mo * .30 + ro * .55) * e; s = links_rechts(ort(w, .5, 1200), linie(t((len(w) + n(.34) - 1) / SR), ((0, -.8), (3.2, 0), (6.8, .8))))
-    for i in (0, 1): place(L[i], 19.6, s[:, i], .085)
-    g = weit(turmglocke(1., 3.4), 1500, 1.0, 1.3); g = P(g, 0)[0]; legen(9.0, g, .45, .055); legen(11.4, g, .45, .046)
+    for i in (0, 1): place(L[i], 19.6, s[:, i], .042)
+    g = weit(turmglocke(1., 3.4), 1500, 1.0, 1.3); g = P(g, 0)[0]; legen(9.0, g, .45, .075); legen(11.4, g, .45, .062)
     return np.stack([ringaus(L[0]), ringaus(L[1])], 1)
 def hieb(k, stark):
     """Spitzhacke in Kohle: Stahl beißt, die Kohle bricht, der Boden gibt nach"""
@@ -319,11 +326,10 @@ def bauen(v):
     staub = strom(noise(.45, 1430 + v), lambda f, z: rosa(f) * glocke_f(f, 1100 - 900 * z, .7), ring=False) * np.minimum(1, t(.45) / .03) * np.exp(-t(.45) / .10)
     y = mix(P(erde(f, .21, v, .75, .8), 2 + gew), P(stoss(sockel, K0), 0), P(stoss(haus, [(0.002, 1, .9), (.036, .4, 1.2)]), -9), P(knirsch, -4, .001), P(schuetz(.42 + .1 * v, 7 + v, .72), -4, zr), P(riesel, -20, .08), P(staub, -20, .02)); return aus(ort(drive(norm(y), 1.1), .4), (.62, .56, .70)[v - 1], .14)
 def abreissen():
-    # umgekehrt gebaut: Riegel auf, der Sockel hebt sich aus dem Kies, das Blech entspannt sich, Steinchen fallen ins Loch
-    l = .30; x = t(l); kies = kruemel(l, lambda x: np.sin(PI * np.clip(x / l, 0, 1)) ** 1.2 + .03, 420, 800, 6500, 1500, .45, 3, .15, .45)[0]; boden = strom(noise(l, 1501), lambda f, z: rosa(f) * glocke_f(f, 170 + 380 * z / l, .9), ring=False) * np.sin(PI * x / l) ** 1.5
-    haus = platte(.82, .6, .003, (.25, .3), .16, 700, fmin=130, tilt=-.2, seed=44); sockel = platte(1.2, .95, .13, (.27, .42), .085, 600, c=3300, fmin=80, fmax=4000, seed=41)
-    loch = mix(*[(norm(brocken(f, i, 2, .05)), z, g) for i, (f, z, g) in enumerate(((420, 0, .8), (650, .06, .5), (380, .10, .6), (900, .17, .35), (700, .25, .25)))]); rie = kruemel(.40, lambda x: np.exp(-x / .14), 130, 1000, 6500, 1510, .4, 3.5, .3, .45)[0]
-    y = mix(P(schuetz(.45, 9, .72), 0), P(kies, -10, .06), P(boden, -7, .05), P(stoss(sockel, [(0, 1, 2.6)]), -5, .29), P(stoss(haus, [(.004, 1, 1.4), (.05, .4, 1.8)]), -9, .29), P(erde(92, .14, 5, -.3, .8), -1, .29), P(loch, -9, .37), P(rie, -19, .34)); return aus(ort(drive(norm(y), .8), .4), .95, .2)
+    # umgekehrt gebaut: zwei Riegel springen auf, das Haus wird abgehoben und klappert kurz, Steinchen rieseln ins Loch. Bewusst ohne langes tiefes Rauschen
+    haus = platte(.82, .6, .004, (.25, .3), .13, 900, fmin=190, tilt=-.1, seed=44); sockel = platte(1.0, .8, .10, (.27, .42), .07, 600, c=3300, fmin=130, fmax=4000, seed=41)
+    loch = mix(*[(norm(brocken(f, i, 3, .05)), z, g) for i, (f, z, g) in enumerate(((620, 0, .8), (900, .07, .55), (540, .13, .6), (1250, .20, .4), (830, .29, .3)))]); rie = kruemel(.45, lambda x: np.exp(-x / .13), 110, 1100, 5200, 1510, .5, 3.5, .3, .45)[0]
+    y = mix(P(klinke(.9, 9), -2), P(klinke(.7, 12), -5, .13), P(stoss(haus, [(0, 1, 1.0), (.06, .5, 1.3), (.105, .25, 1.6)]), -4, .24), P(stoss(sockel, [(0, 1, 1.6)]), -2, .24), P(loch, -6, .36), P(rie, -16, .33)); return aus(ort(drive(norm(y), 1.8), .3), .95, .2)
 def geht_nicht():
     # Hebel, der nicht nachgibt: zweimal dumpf gegen Holz und Filz
     b = platte(.62, .40, .032, (.4, .45), .06, 450, c=2300, fmin=120, fmax=2600, seed=51); y = mix(P(stoss(b, [(0, 1, 2.0)]), 0), P(erde(118, .075, 1, .15, .5), -4), P(stoss(b, [(0, 1, 2.8)]), -3, .105), P(erde(98, .09, 2, .1, .5), -5, .105)); return aus(ort(y, .22, 1200), .30, .07)
@@ -334,11 +340,11 @@ def papier(l, seed, hoch=2300):
     r = rng(1600 + seed); x = t(l); e = np.sin(PI * x / l) ** .8 * (.25 + .75 * np.abs(norm(lp(noise(l, 1610 + seed), 26)))); s = strom(noise(l, 1620 + seed), lambda f, z: rosa(f) * glocke_f(f, hoch * (1 - .3 * z / l), .8), ring=False) * e; k = kruemel(l, lambda x: np.sin(PI * x / l) + .1, int(110 * l / .3), 1100, 6500, 1630 + seed, .3, 3)[0]; return mix(P(s, 0), P(k, -2))
 def vertrag():
     # Hebelstempel auf Papier, Papier wird eingelegt, die Mappe klappt zu, der Bügel schnappt
-    tisch = platte(1.5, .75, .034, (.42, .55), .13, 550, c=2500, fmin=75, fmax=4200, seed=60); gest = platte(.24, .10, .006, (.3, .4), .05, 1200, fmin=300, fmax=6000, seed=61); K = [(0, .25, .7), (.052, 1, 1.3), (.074, .25, 1.6)]
-    stempel = mix(P(stoss(tisch, K), 0), P(stoss(gest, [(0, 1, .35), (.05, .7, .4), (.2, .28, .45), (.224, .2, .5)]), -8), P(erde(84, .15, 7, .35, .8), 0, .05), P(biss(6, 400, 2500, 50), -9, .05))
+    tisch = platte(1.5, .75, .034, (.42, .55), .13, 550, c=2500, fmin=75, fmax=4200, seed=60); gest = platte(.24, .10, .006, (.3, .4), .05, 1200, fmin=300, fmax=6000, seed=61); K = [(0, .25, .7), (.052, 1, 2.4), (.076, .2, 2.6)]
+    stempel = mix(P(stoss(tisch, K), 0), P(stoss(gest, [(0, 1, .35), (.05, .7, .4), (.2, .28, .45), (.224, .2, .5)]), -8), P(erde(104, .10, 7, .2, .6), -7, .05), P(biss(5, 400, 1700, 50), -19, .05))
     klapp = strom(noise(.3, 1651), lambda f, z: rosa(f) * glocke_f(f, 600, 1.), ring=False) * np.where(t(.3) < .13, (t(.3) / .13) ** 3, np.exp(-(t(.3) - .13) / .022))
     mappe = mix(P(klapp, -4), P(stoss(tisch, [(0, 1, 2.6), (.02, .4, 3)]), -2, .13), P(erde(120, .09, 9, .2, .9), -2, .13)); buegel = mix(P(stoss(gest, [(0, .5, .35), (.013, 1, .4)]), 0), P(stoss(tisch, [(.013, 1, 1.4)]), -3))
-    y = mix(P(stempel, 0), P(papier(.36, 1), -15, .42), P(papier(.22, 2, 1700), -18, .76), P(mappe, -1.5, .93), P(buegel, -10, 1.29)); return aus(ort(drive(norm(y), .9), .4), 1.75, .25)
+    y = mix(P(stempel, 0), P(papier(.36, 1), -15, .42), P(papier(.22, 2, 1700), -18, .76), P(mappe, -1.5, .93), P(buegel, -10, 1.29)); return aus(ort(drive(norm(y), 1.9), .4), 1.75, .25)
 def lampe(seed, l, f=100.):
     """Straßenlampe geht an: das Vorschaltgerät brummt an, dann steht das Licht"""
     x = t(l); r = rng(1700 + seed); e = np.minimum(1, x / .22) ** 1.6; return sum(a * np.sin(2 * PI * f * h * (1 + .002 * seed) * x + r.uniform(0, 6)) for h, a in ((1, .6), (2, 1.), (3, .5), (4, .5), (6, .32), (8, .16), (12, .06))) * e

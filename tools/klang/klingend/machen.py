@@ -219,7 +219,7 @@ def zweiohr(T, form, seed, gemeinsam=.55):      # Rauschen mit natürlicher Brei
 def ruf(punkte, sec, seed, rau=.02):
     """Vogelsilbe: punkte = (Zeitanteil, Hz), geglättet"""
     u = t(sec) / sec; f = np.interp(u, [p for p, _ in punkte], [q for _, q in punkte]); k = n(.012); f = np.convolve(np.pad(f, k, 'edge'), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), 'valid')[:len(u)]
-    phi = 2 * np.pi * np.cumsum(f) / SR; e = np.sin(np.pi * np.clip(u, 0, 1) ** .7) ** 1.3 * (1 + rau * 8 * zittern(len(u), 15, 60, seed, False)); return e * (np.sin(phi) + .08 * np.sin(2 * phi))
+    z = zittern(len(u), 15, 60, seed + 7, False); phi = 2 * np.pi * np.cumsum(f * (1 + .006 * z)) / SR; e = np.sin(np.pi * np.clip(u, 0, 1) ** .7) ** 1.3 * (1 + rau * 8 * zittern(len(u), 15, 60, seed, False)); return e * (np.sin(phi) + .08 * np.sin(2 * phi))
 def wind(T, seed, boeen, hell, dunkel):
     """Wind im Gras: dunkler Zug, Mitte, Halme. Jede Schicht und jedes Ohr flattert für sich, das trennt Wind von Brandung. Ganz leise singt er auf D und A"""
     boe = cenv(T, boeen); y = 0
@@ -229,18 +229,20 @@ def wind(T, seed, boeen, hell, dunkel):
     singen = np.stack([boe * np.maximum(.1, cwobble(T, .8, .8, seed + 60 + c)) for c in (0, 1)], 1); return y + .11 * zweiohr(T, lambda f: sum(a / (1 + ((f - hz(q)) / 9) ** 2) ** 1.5 for q, a in (('D4', 1), ('A4', .8), ('D5', .35))), seed + 30, .4) * singen
 
 def tag():
-    T = 24.; b = wind(T, 1100, ((0, .72), (3.4, .95), (6.2, .7), (9.8, .86), (12.5, .66), (16.1, 1), (19.3, .74), (21.4, .88)), .10, .8)
+    T = 24.; b = wind(T, 1100, ((0, .78), (3.4, .92), (6.2, .76), (9.8, .86), (12.5, .74), (16.1, .95), (19.3, .78), (21.4, .86)), .10, .8) * .72
     A, C, D, E, F, G = (hz(q) for q in ('A6', 'C7', 'D7', 'E7', 'F6', 'G6'))
     amsel = lambda s, *sil: mix(*[(ruf(p, d, s + i), at, g) for i, (at, d, g, p) in enumerate(sil)])
     def zwitscher(s, at):                       # leises, hohes Ende einer Amselstrophe
         q = rng(s); L = []
         for j in range(4): d = q.uniform(.03, .06); L.append((at, d, q.uniform(.10, .22), ((0, q.uniform(2500, 3700)), (.5, q.uniform(2500, 3900)), (1, q.uniform(2300, 3400))))); at += d + q.uniform(.01, .04)
         return L
-    ort(b, 2.6, amsel(1200, (0, .22, .8, ((0, A), (.5, C), (1, C * .97))), (.27, .30, 1, ((0, D), (.4, D * 1.01), (1, A))), (.64, .16, .6, ((0, G), (1, A * 1.02))), *zwitscher(1204, .86)), 1.15, -.55, .75)
-    ort(b, 7.9, amsel(1210, (0, .07, 1, ((0, E), (1, D))), (.13, .07, .8, ((0, E * 1.01), (1, D)))), .75, .7, .85)
-    ort(b, 13.3, amsel(1220, (0, .28, .9, ((0, C), (.3, C * 1.02), (1, G))), (.36, .20, .7, ((0, A), (1, D * .99))), (.60, .24, .8, ((0, C), (.6, A), (1, A * .98))), *zwitscher(1226, .9)), 1.0, .35, .8)
-    ort(b, 15.9, amsel(1230, (0, .2, .8, ((0, F * 1.0), (.5, G), (1, F)))), .85, -.8, .9)
-    ort(b, 21.0, amsel(1240, (0, .08, 1, ((0, D), (1, C))), (.16, .75, .7, ((0, D * .99), (1, C))), (.35, .09, .5, ((0, D), (1, A)))), .65, -.2, .85)
+    ort(b, 2.6, amsel(1200, (0, .22, .8, ((0, A), (.5, C), (1, C * .97))), (.27, .30, 1, ((0, D), (.4, D * 1.01), (1, A))), (.64, .16, .6, ((0, G), (1, A * 1.02))), *zwitscher(1204, .86)), 1.9, -.55, .75)
+    ort(b, 7.9, amsel(1210, (0, .07, 1, ((0, E), (1, D))), (.13, .07, .8, ((0, E * 1.01), (1, D)))), 1.3, .7, .75)
+    ort(b, 13.3, amsel(1220, (0, .28, .9, ((0, C), (.3, C * 1.02), (1, G))), (.36, .20, .7, ((0, A), (1, D * .99))), (.60, .24, .8, ((0, C), (.6, A), (1, A * .98))), *zwitscher(1226, .9)), 1.7, .35, .7)
+    def fink(s, sil, top, end, d=.055, g=.045): return amsel(s, *[(i * (d + g), d, .5 + .5 * np.sin(np.pi * (i + 1) / (sil + 1)), ((0, top * 1.25), (.35, top * 1.05), (1, top * .68))) for i in range(sil)], (sil * (d + g), .16, .8, ((0, end * .85), (.3, end * 1.2), (1, end * .8))))
+    ort(b, 5.3, fink(1250, 6, hz('A7'), hz('D7')), .55, .6, .6); ort(b, 18.4, fink(1260, 5, hz('G7'), hz('D7')), .40, -.7, .7); ort(b, 10.6, amsel(1270, *[(i * .26 + k * .1, .085, (.6, 1)[k], ((0, f * 1.05), (.5, f), (1, f * .9))) for i in range(4) for k, f in ((0, hz('D8')), (1, hz('A7')))]), .42, .4, .6)
+    ort(b, 15.9, amsel(1230, (0, .2, .8, ((0, F * 1.0), (.5, G), (1, F)))), 1.4, -.8, .8)
+    ort(b, 21.0, amsel(1240, (0, .08, 1, ((0, D), (1, C))), (.16, .75, .7, ((0, D * .99), (1, C))), (.35, .09, .5, ((0, D), (1, A)))), 1.2, -.2, .75)
     return b
 
 def nacht():

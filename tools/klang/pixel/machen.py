@@ -154,7 +154,7 @@ def kraftwerk():
     # Dampf: drei ungleiche, weiche Züge aus dem Rauschkanal
     dampf = np.zeros(n(S))
     for k, (at, la, v) in enumerate([(1.35, 26, 13), (3.95, 40, 10), (6.5, 20, 14)]): u = np.arange(la) / la; place(dampf, at, rausch(gleit(7200, 3600, la, 1.5), v * np.minimum(1, (u + .03) / .12) * (1 - u) ** 1.4, 80 + k, 32, tief=2300, hoch=750), 1.)
-    b = pegel(brumm, 0) + pegel(quinte, -9) + pegel(turb, -10) + pegel(feuer, -4) + pegel(boller, -4) + pegel(glut, -3) + pegel(dampf, -5.5) + .9 * np.std(brumm) * db(0) * eins(sub) * pegel(brumm, 0).std() / np.std(brumm)
+    b = pegel(brumm, 0) + pegel(quinte, -14) + pegel(turb, -15) + pegel(feuer, 0) + pegel(boller, -1) + pegel(glut, -1) + pegel(dampf, -1) + .9 * np.std(brumm) * db(0) * eins(sub) * pegel(brumm, 0).std() / np.std(brumm)
     save(HIER, 'kraftwerk', geraet(b, 3300, .1, 1.1, 23), -22, True)
 
 def windrad():
@@ -175,9 +175,9 @@ def windrad():
     save(HIER, 'windrad', np.roll(geraet(b, 3200, .14, .9, 24), -n(.055)), -25, True)
 
 def leitung():
-    S = 8.; W = welle(.5, 1, .35, .75, .1, .4, 0, .2); r = rng(12); k = np.zeros(n(S))
+    S = 8.; W = welle(.6, 1, .25, .3, .05, .1); r = rng(12); k = np.zeros(n(S))
     a = ringstufen(S, irr(S, .45, 101, .7, .2), 16, .04); c = ringstufen(S, irr(S, .45, 102, .7, .25), 16, .04)
-    summ = .5 * rtief(rington(W, S, G2), 1300) * a + .26 * rtief(rington(W, S, G2 + .375), 1000) * c + .20 * rington(DREIECK, S, 2 * G2 + .125) + .08 * rington(DREIECK, S, G4 + .375) * c
+    summ = .5 * rtief(rington(W, S, G2), 650) * a + .20 * rtief(rington(W, S, G2 + .125), 520) * c + .20 * rington(DREIECK, S, 2 * G2 + .125) + .08 * rington(DREIECK, S, G4 + .375) * c
     for at, m in [(1.92, 4), (4.71, 2), (6.63, 6)]:
         s = at
         for j in range(m): place(k, s, rausch(r.uniform(3000, 5200), [r.integers(5, 12), 2], r.integers(1 << 30), 256, tief=2600, hoch=700), r.uniform(.3, 1)); s += r.exponential(.035) + .008
@@ -222,7 +222,7 @@ def halme(S, boe, lo, hi, takt, seed):
 def tag():
     S = 24.; w, boe = wiese(S, 201, 1700, 220, 700, .15, .22); b = np.zeros_like(w); r = rng(202); halm = halme(S, boe, 900, 2200, 6500, 230)
     for at, art, pan, lv in [(2.2, 1, -.6, 1.), (6.9, 0, .5, .75), (8.1, 0, .55, .5), (13.4, 3, -.2, .7), (17.0, 2, .75, .55), (21.6, 1, -.75, .65)]: legen(b, at, vogel(art, r), lv, pan)
-    save(HIER, 'tag', geraet(pegel(w, 0) + pegel(halm, -8) + pegel(fern(b, 2400, .5, 240), -1.5, 99.5), 3000, .08, .6, 27), -27, True)
+    save(HIER, 'tag', geraet(pegel(w, 0) + pegel(halm, -8) + pegel(fern(b, 3000, .4, 240), 3.5, 99.5), 3600, .08, .6, 27), -27, True)
 def nacht():
     S = 24.; w, boe = wiese(S, 301, 1100, 170, 450, .13, .24); b = np.zeros_like(w); g = np.zeros_like(w); r = rng(302); halm = halme(S, boe, 600, 1400, 4200, 330)
     for at, zahl, pan, lv in [(3.4, 3, .6, 1.), (11.4, 2, -.7, .75), (13.3, 3, -.7, .9), (20.6, 2, .35, .7)]:                            # Grillen: kurze Gruppen, sehr weit weg
