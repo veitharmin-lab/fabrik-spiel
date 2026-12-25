@@ -154,8 +154,9 @@ public partial class DevTools
         foreach (var (key, name) in new[] { (Key.T, "Forschung"), (Key.B, "Katalog") })
         {
             await Press(key); await Frames(3);
-            bool covered = Main.HudCovers(middle);
-            await Wheel(-12, middle); await Frames(10);
+            var on = new Vector2(800, 250); // liegt in beiden Fenstern
+            bool covered = Main.HudCovers(on);
+            await Wheel(-12, on); await Frames(10);
             Check($"Das Mausrad wirkt nicht durch das Fenster {name} hindurch", covered && Mathf.IsEqualApprox(Main.CameraZoom, zoom) && !Main.IsFar);
             await Press(Key.Escape); await Frames(3);
         }

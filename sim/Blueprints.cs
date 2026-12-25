@@ -41,7 +41,7 @@ public sealed class Blueprint
 
     /// <summary>
     /// Die Rutsche von Mine, Mühle und Fabriken sitzt nicht in der Mitte und nicht in jeder Richtung an derselben Ecke. Endet sie nach dem
-    /// Drehen ein Feld neben ihrem Band, kommt dort ein Stück Band dazu, damit nichts abreißt.
+    /// Drehen neben ihrem Band, bei kleinen Gebäuden ein Feld, bei großen zwei, kommen dort Bänder dazu, damit nichts abreißt.
     /// </summary>
     Blueprint Turn(int times)
     {
@@ -63,9 +63,8 @@ public sealed class Blueprint
             if (!before.ContainsKey(goal)) continue;
             var wanted = Move(goal.x, goal.y, 1);
             var end = World.OutputCell(now.X, now.Y, now.Size, now.Dir);
-            if (end == wanted || after.ContainsKey(end)) continue;
-            var link = new BlueprintPart(EntityKind.Belt, end.x, end.y, wanted.x > end.x ? Dir.East : wanted.x < end.x ? Dir.West : wanted.y > end.y ? Dir.South : Dir.North);
-            turned.Add(link); after[end] = link;
+            var way = wanted.x > end.x ? Dir.East : wanted.x < end.x ? Dir.West : wanted.y > end.y ? Dir.South : Dir.North;
+            for (; end != wanted && !after.ContainsKey(end); end = (end.x + way.Dx(), end.y + way.Dy())) turned.Add(after[end] = new BlueprintPart(EntityKind.Belt, end.x, end.y, way));
         }
         return new Blueprint(turned);
 

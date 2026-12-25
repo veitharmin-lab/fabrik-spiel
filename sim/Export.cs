@@ -172,8 +172,9 @@ public sealed partial class World
         ExportOfferKw = 0;
         if (!FinaleDone || !LineComplete) return;
         long rest = -MissingCoalKw();
-        foreach (var p in _sources) if (p.ReachesCity) rest += SteadyKw(p);
-        foreach (var c in _cities) if (c.Connected) rest -= Math.Max(0, c.EveningKw - c.DemandKw);
+        // Nur was am selben Netz hängt. Eine Stadt mit eigenem Netz lebt nicht von diesem Strom und gibt auch nichts dazu
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
+        for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
         if (rest > 0)
         {
             int edges = 0, at = 0;

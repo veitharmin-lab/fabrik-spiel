@@ -55,24 +55,24 @@ static class BlueprintTests
             Check("Gedreht liefert ein Bauplan gleich viel", got.All(g => g > 1_000_000 - 500 && Math.Abs(g - got[0]) <= 4), string.Join(" ", got) + ", Bänder " + string.Join(" ", spent));
             Check("Maße drehen sich mit", plan.Turned(Dir.South).Width == plan.Height && plan.Turned(Dir.South).Height == plan.Width);
         }
-        {   // Mühle und Mine zufällig an ein Band gesetzt: Die Rutsche trifft nach jedem Drehen noch
-            bool ok = true;
+        {   // Jedes Gebäude mit Rutsche an ein Band gesetzt: Sie trifft es nach jedem Drehen noch
+            bool ok = true; var kinds = Enum.GetValues<EntityKind>().Where(World.HasChute).ToArray(); string bad = "";
             foreach (var d in Enum.GetValues<Dir>())
-                foreach (var kind in new[] { EntityKind.Miner, EntityKind.Mill })
+                foreach (var kind in kinds)
                 {
-                    var (ox, oy) = World.OutputCell(5, 5, 2, d);
+                    int size = World.SizeOf(kind); var (ox, oy) = World.OutputCell(5, 5, size, d);
                     var plan = new Blueprint([new(kind, 5, 5, d), new(EntityKind.Belt, ox, oy, d), new(EntityKind.Belt, ox + d.Dx(), oy + d.Dy(), d)]);
                     foreach (var turn in Enum.GetValues<Dir>())
                     {
                         var parts = plan.Turned(turn).Parts;
                         var m = parts.First(p => p.Kind == kind);
-                        var at = World.OutputCell(m.X, m.Y, 2, m.Dir);
+                        var at = World.OutputCell(m.X, m.Y, size, m.Dir);
                         int length = 0;
                         for (var b = parts.FirstOrDefault(p => p.Kind == EntityKind.Belt && (p.X, p.Y) == at); b != default; b = parts.FirstOrDefault(p => p.Kind == EntityKind.Belt && (p.X, p.Y) == (b.X + b.Dir.Dx(), b.Y + b.Dir.Dy()))) length++;
-                        if (length != parts.Count(p => p.Kind == EntityKind.Belt)) ok = false;
+                        if (length != parts.Count(p => p.Kind == EntityKind.Belt)) { ok = false; bad += $" {kind} {d} gedreht um {turn}"; }
                     }
                 }
-            Check("Rutschen treffen nach jedem Drehen ihr Band", ok);
+            Check("Rutschen treffen nach jedem Drehen ihr Band", ok && kinds.Length == 7, $"{kinds.Length} Arten{bad}");
         }
         {   // Merken, hinlegen, Gehilfen bauen ihn auf, auch wenn die Figur weggeht
             var w = Empty();

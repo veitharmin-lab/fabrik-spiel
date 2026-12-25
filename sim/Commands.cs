@@ -34,6 +34,7 @@ public sealed partial class World
         if (Successor != null) throw new InvalidOperationException("Diese Region ruht, es gilt World.Successor");
         if (c.Player != 0) throw new InvalidOperationException($"Spieler {c.Player} gibt es noch nicht");
         Log?.Add(c);
+        if (!Enum.IsDefined(c.Kind) || !Enum.IsDefined(c.Dir)) return 0;
         switch (c.Type)
         {
             case CommandType.Walk: (Player.MoveX, Player.MoveY) = (Math.Sign(c.A), Math.Sign(c.B)); return 1;

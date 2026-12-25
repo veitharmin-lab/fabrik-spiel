@@ -10,6 +10,8 @@ public partial class Hud
 {
     Control _planGrid = null!;
     Label _catalogHint = null!;
+    HBoxContainer _catalogBody = null!;
+    GridContainer _catalogGrid = null!;
     readonly List<(Blueprint plan, Button card, Label gives, Label price, Button delete)> _plans = new();
     Blueprint? _asking;
     bool _plansNew;
@@ -44,7 +46,9 @@ public partial class Hud
             if (!open) continue;
             long cost = sim.CostOf(plan);
             gives.Text = Catalog.About(sim, plan).gives;
-            price.Text = $"{cost:N0} $";
+            int pieces = 0, have = 0; // Windräder und Batterien kosten nichts, müssen aber fertig dastehen
+            foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) { int n = plan.Count(k); pieces += n; if (n > 0) have += System.Math.Min(n, sim.PiecesOf(k)); }
+            price.Text = cost == 0 && pieces > 0 ? $"{have} von {pieces} fertig" : $"{cost:N0} $";
             price.AddThemeColorOverride("font_color", cost <= sim.Money ? UiTheme.Text : TooExpensive);
             if (_asking == plan && !card.GetGlobalRect().HasPoint(Mouse)) _asking = null;
             delete.Text = _asking == plan ? "Löschen?" : "×";
