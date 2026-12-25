@@ -209,8 +209,14 @@ public sealed partial class World
         ExportOfferKw = ExportNowKw = 0;
         if (!FinaleDone || !LineComplete) return;
         // Netze mit Sonne rechnen den ganzen Tag voraus, dort stecken Abend, Nacht und Kohle schon mit drin
-        long sun = 0; bool plain = false; var left = new long[_plans.Length]; // je Netz mit Sonne, mehr lässt HoldForNight nicht hinaus
-        for (int i = 0; i < _plans.Length; i++) if (_plans[i] is { } plan && _exportNets.Contains(i)) sun += left[i] = plan.SpareFlat() - _sunExport[i]; // der Tagesplan rechnet ohne die Fernleitung
+        // je Netz mit Sonne: left auf Dauer, today heute, wenn die Speicher noch nicht voll sind. Mehr lässt HoldForNight nicht hinaus
+        long sun = 0, low = 0; bool plain = false; long[] left = new long[_plans.Length], today = new long[_plans.Length];
+        for (int i = 0; i < _plans.Length; i++)
+        {
+            if (_plans[i] is not { } plan || !_exportNets.Contains(i)) continue;
+            sun += left[i] = plan.SpareFlat() - _sunExport[i]; // der Tagesplan rechnet ohne die Fernleitung
+            low += left[i] - (today[i] = plan.SpareFlatNow(DayTick) - _sunExport[i]);
+        }
         foreach (int net in _exportNets) plain |= !Planned(net);
         bool Planned(int net) => PlanAt(net) != null;
         long rest = plain ? -MissingCoalKw() : 0;
@@ -218,15 +224,16 @@ public sealed partial class World
         for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && !Planned(_islandOf[i]) && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
         for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && !Planned(IslandOf(i)) && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
         rest += sun;
+        long most = rest - low;
         if (rest > 0) rest = Math.Min(rest, PassKw(seen, p => Planned(_islandOf[p]) ? MostKw(_sources[p]) - _sources[p].LoadKw : SteadyKw(_sources[p]), left));
         ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
         long now = 0; var nets = new long[left.Length];
         for (int i = 0; i < _sources.Count; i++)
             if (_sources[i] is { ReachesCity: true } p && _exportNets.Contains(_islandOf[i])) if (Planned(_islandOf[i])) nets[_islandOf[i]] += NowKw(p); else now += NowKw(p);
-        foreach (int net in _exportNets) if (Planned(net)) now += Math.Min(nets[net], left[net]);
-        now = Math.Min(rest, Math.Max(0, now));
+        foreach (int net in _exportNets) if (Planned(net)) now += Math.Min(nets[net], today[net]);
+        now = Math.Min(Math.Min(rest, most), Math.Max(0, now));
         // Ein leerer Speicher neben dem Umspannwerk hilft gerade nichts, und was nur an einer Stadt hängt, kommt nicht bis hierher
-        if (now > 0) now = Math.Min(now, PassKw(seen, i => NowKw(_sources[i]), left));
+        if (now > 0) now = Math.Min(now, PassKw(seen, i => NowKw(_sources[i]), today));
         ExportNowKw = (int)Math.Clamp(ExportKw + now, 0, int.MaxValue);
     }
     static int NowKw(Source p) => p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw;
@@ -289,13 +296,19 @@ public sealed partial class World
     }
 
     /// <summary>So viel Strom ergibt die Kohle, die die Minen auf Dauer fördern.</summary>
-    long MinedKw()
+    /// <param name="best">wie viel es höchstens sein kann: jede Mine am Netz mit vollem Strom, und wo es Mühlen gibt, alles als Staub</param>
+    long MinedKw(bool best = false)
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
-        foreach (var p in _plants) { energy += (long)MaxKwOf(p) * EnergyOf(p.Kind, p.Fuel); size += MaxKwOf(p); }
-        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += MinerStep(m);
+        foreach (var p in _plants)
+        {
+            int one = !best ? EnergyOf(p.Kind, p.Fuel) : Math.Max(EnergyOf(p.Kind, ItemType.Coal), _mills.Count > 0 ? EnergyOf(p.Kind, ItemType.Dust) : 0);
+            energy += (long)MaxKwOf(p) * one; size += MaxKwOf(p);
+        }
+        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += best ? Powered(m) ? m.Cells * MinerSpeedPercent : 0 : MinerStep(m);
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
+        if (best) return mined + CokePower(energy / size); // ob die Öfen wirklich etwas davon verbrauchen, weiß niemand, sie können auch stehen
         foreach (var m in _works)
             foreach (var part in m.Recipe.In)
                 if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);

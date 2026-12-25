@@ -29,6 +29,10 @@ public sealed class SunTower(int x, int y) : Entity(EntityKind.SunTower, x, y, D
     public int Power { get; internal set; }
     /// <summary>Hitze zur Mittagszeit mit Upgrades und Klima, schon als Strom gerechnet, der daraus wird.</summary>
     public int NoonKw { get; internal set; }
+    /// <summary>Davon sicher. Ohne Mast läuft nur der kleine Teil, der keinen Strom braucht.</summary>
+    internal int SteadyNoonKw => Feeder != null ? NoonKw : NoonKw * TowerRules.IdlePercent / 100;
+    /// <summary>Im Tagesmittel.</summary>
+    internal int DayHeatKw => (int)((long)SteadyNoonKw * SunRules.MeanPercent / 100);
     /// <summary>So viel kommt gerade in den Speichern an.</summary>
     public int HeatKw { get; internal set; }
     /// <summary>Alle Speicher sind voll, oder es steht keiner da: Die Hitze geht verloren.</summary>
@@ -123,14 +127,33 @@ public sealed partial class World
     void RebuildTowers()
     {
         int quarters = 4 + LevelOf(Upgrade.PlantPower);
-        foreach (var s in _sandStores) (s.Heated, s.DayHeatKw) = (false, 0);
+        int pots = 0;
+        foreach (var s in _sandStores) s.Pot = 0;
         foreach (var t in _sunTowers)
         {
             long percent = 0;
             foreach (var m in t.Mirrors) percent += m.YieldPercent;
             t.NoonKw = (int)(percent * SunRules.MirrorKw / 100 * quarters / 4 * SunPercent / 100 * SandRules.EfficiencyPercent / 100);
-            if (t.NoonKw > 0) foreach (var s in t.Stores) s.Heated = true;
-            if (t.Stores.Count > 0 && t.Feeder != null) t.Stores[0].DayHeatKw += (int)((long)t.NoonKw * SunRules.MeanPercent / 100);
+            if (t.NoonKw == 0) continue;
+            var next = new Dictionary<int, int>(); // jeder weitere Turm teilt einen Topf in den Teil, den er mitheizt, und den Rest
+            foreach (var s in t.Stores) s.Pot = next.TryGetValue(s.Pot, out int pot) ? pot : next[s.Pot] = ++pots;
+        }
+    }
+
+    /// <summary>
+    /// Verteilt die Hitze eines Turms auf die Tagespläne seiner Speicher. Hängen sie an mehreren Kabelnetzen, bekommt erst jedes, was es braucht, denn wo mehr
+    /// verbraucht wird, ist es am leersten. Den Rest teilen sie sich nach der Größe. Was an keiner Stadt hängt, ist bald voll und nimmt nichts mehr.
+    /// </summary>
+    void ShareHeat(SunTower t)
+    {
+        var used = t.Stores.FindAll(s => s.ReachesCity);
+        if (used.Count == 0) used = t.Stores;
+        var nets = used.GroupBy(s => _islandOf[_sources.IndexOf(s)]).Where(n => PlanAt(n.Key) != null).ToList();
+        long kw = t.SteadyNoonKw, need = nets.Sum(n => PlanAt(n.Key)!.HeatNeedKw), first = Math.Min(kw, need), size = nets.Sum(n => n.Sum(s => s.Capacity));
+        foreach (var net in nets)
+        {
+            var plan = PlanAt(net.Key)!;
+            plan.AddHeat((int)((need == 0 ? 0 : first * plan.HeatNeedKw / need) + (Int128)(kw - first) * net.Sum(s => s.Capacity) / size), net);
         }
     }
 

@@ -51,6 +51,7 @@ public sealed partial class Realm(World world)
     {
         // Immer ganz neu setzen, das hier läuft auch mitten im Spiel
         Research.Equip(b);
+        if (b.Spec.Layer == Layer.Country) (b.Visiting, b.SizeBefore) = (() => _w.Regions.Active, p => Rivals.SizeBefore(p));
         AfterEquip(b);
     }
     /// <summary>Vorteile aus Ansehen, Partnern und gekauften Firmen, auf alles andere obendrauf.</summary>
@@ -136,7 +137,7 @@ public sealed partial class Realm(World world)
             case CommandType.BoardUpgradeLine:
                 return Between() is { } l && l.Kind == LineKind.Power && l.Level < b.LineCap && Pay(PriceAfterParts(kind, b.LineCost(kind, c.A, c.B, l.Level + 1))) && b.Upgrade(l);
             case CommandType.BoardCopy:
-                return c.A >= 0 && c.A < b.Places.Count && !(layer == Layer.Country && c.A == _w.Regions.Active) && b.CanCopy(b.Places[c.A]) && Pay(PriceAfterParts(StationKind.Copy, b.CopyCost(b.Places[c.A]))) && b.PlaceCopy(b.Places[c.A]);
+                return c.A >= 0 && c.A < b.Places.Count && b.CanCopy(b.Places[c.A]) && Pay(PriceAfterParts(StationKind.Copy, b.CopyCost(b.Places[c.A]))) && b.PlaceCopy(b.Places[c.A]);
             case CommandType.BoardAct:
                 if (!On(c.A) || b.StationAt(c.A) is not { } at) return false;
                 return (Act)c.B switch
@@ -180,7 +181,7 @@ public sealed partial class Realm(World world)
 
 public sealed partial class Board
 {
-    public bool CanCopy(Place p) => !p.Own && p.Copy < CopyLevels && Learned.Contains(p.Site.Climate) && IsUnlocked(StationKind.Copy);
+    public bool CanCopy(Place p) => !p.Own && !IsVisited(p) && p.Copy < CopyLevels && Learned.Contains(p.Site.Climate) && IsUnlocked(StationKind.Copy);
     internal bool PlaceCopy(Place p) { if (!CanCopy(p)) return false; p.Copy++; Touch(); return true; }
     public long ConvertCost(Station s) => Scaled((long)StationKind.HeatStore.Spec().Cost * StationSpec.PaidPercent(s.Level) / 100);
     internal bool Ignite(Station s)
