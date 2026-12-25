@@ -159,8 +159,9 @@ public partial class DevTools
         }
 
         OpenLayers(1); Main.JumpTo(0); await RealmReady(); await Frames(3);
+        bool fog = Maps.Lifting; // das Rad überspringt die Schrift, dann zieht der Nebel gleich schneller weg
         await Wheel(-6, middle); await Speed();
-        Check("Der Nebel über dem Land lichtet sich erst, wenn man hinsieht", Maps.Lifting && Main.InRealm);
+        Check("Der Nebel über dem Land lichtet sich erst, wenn man hinsieht", fog && Main.InRealm);
         for (double t = 0; t < 12 && Maps.Lifting; t += 0.1) await Wait(0.1);
         Main.FlyTo(Layer.Country); await Speed(); await Frames(5);
         Check("Danach liegt das Land offen da", !Maps.Lifting && Maps.Active == Layer.Country && Main.OnMap);
@@ -175,12 +176,14 @@ public partial class DevTools
         await Wheel(-60, middle); await Speed();
         Check($"Ein verschobenes Land ({pulled:0}) rückt beim Hinausschauen in die Mitte", pulled > 100 && Land().DistanceTo(Maps.Camera.Middle) < 1);
         await Interrupt(middle, layers);
-        if (layers > 1) { OpenLayers(layers); await RealmReady(); await Frames(3); Desk.Part<BoardOpening>().Skip(); Maps.SkipLift(); } // sonst führe die Vorstellung der neuen Ebene dazwischen
+        if (layers > 1) { OpenLayers(layers); await Frames(3); await RealmReady(); Maps.SkipLift(); } // erst nach einem Bild weiß die Karte davon
+        while (Desk.Part<BoardOpening>() is { Busy: true } or { Settling: true }) await Frames(1); // sie zieht sonst jede Fahrt zu sich
 
         foreach (var spec in Layers.All.Take(layers))
         {
             Main.JumpTo(0.7f); await Frames(3);
             Maps.FlyTo(spec.Layer); float top = await Speed(); await Frames(3);
+            if (Maps.Active != spec.Layer) GD.Print($"       vor der Kamera: {Maps.Active}, Nebel zieht: {Maps.Lifting}, Schrift: {Desk.Part<BoardOpening>().Busy}");
             Check($"Fahrt aus der Fabrik zu {spec.Name} in gleichmäßigem Tempo ({top:0.0})", Maps.Active == spec.Layer && top < 5);
             // Gebaut, gelaufen und abgerissen wird hier nicht
             var (x, y, plants) = (Sim.Player.X, Sim.Player.Y, Sim.Plants.Count);

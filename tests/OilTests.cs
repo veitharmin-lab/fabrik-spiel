@@ -5,7 +5,10 @@ using static WindTests;
 static class OilTests
 {
     public static void Run(Action<string, bool, string> check, int count) =>
-        TestParts.Run(check, Fields, Drawing, Ports, Mixing, Firing, Refining, Coking, Plans, Bots, Saves, Unlocks, Ground, c => Wild((n, ok, i) => c(n, ok, i), count));
+        TestParts.Run(check, Fields, Drawing, Ports, Mixing, Firing, Refining, Coking, Plans, Selling, Bots, Saves, Unlocks, Ground, c => Wild((n, ok, i) => c(n, ok, i), count));
+
+    /// <summary>Nur der Verkauf ans Land.</summary>
+    public static void Abroad(Action<string, bool, string> check) => TestParts.Run(check, Selling);
 
     /// <summary>Nur die Zufallsnetze.</summary>
     public static void Nets(Action<string, bool, string> check, int count) => TestParts.Run(check, c => Wild((n, ok, i) => c(n, ok, i), count));
@@ -387,6 +390,70 @@ static class OilTests
             Check("Baupläne: was den falschen Stoff bekäme, passt nicht", v.FitOf(hall, 31, 19) == PartFit.Free && v.FitOf(hall, 42, 19) == PartFit.Blocked && v.FitOf(hall, 50, 50) == PartFit.Free);
             Draw(v, (26, 17), (26, 23)); PartFit Pipe(int links) => v.FitOf(new BlueprintPart(EntityKind.Pipe, 0, 0, (Dir)links), 26, 20);
             Check("Baupläne: eine Brücke ist keine Kreuzung", v.PipeAt(26, 20)!.IsBridge && Pipe(15) == PartFit.Blocked && Pipe(3) == PartFit.Blocked && Pipe(5) == PartFit.There && Pipe(10) == PartFit.There && Pipe(31) == PartFit.There);
+        }
+    }
+
+    /// <summary>Hängt ein Umspannwerk an die Leitung dieser Firma und macht das Land auf, das den Strom braucht. Die Stadt fängt klein an und wächst.</summary>
+    static World Abroad(World w, int trunk, int steps)
+    {
+        w.City.SetSteps(w.City.MaxSteps); w.FinaleDone = w.Realm.RegionDone = true;
+        Wire(w, trunk, 72, 32, 72); Put<GridStation>(w, EntityKind.GridStation, 30, 73, Dir.South); Put<GridTower>(w, EntityKind.GridTower, 31, 83); w.City.SetSteps(steps);
+        w.Do(CommandType.RealmOpen, 0);
+        return WholeGameTests.Under(w, "planet-mitte");
+    }
+
+    /// <summary>Was Öl dem Land zusagt, geht auch hinaus, einen ganzen Tag lang und während die Stadt daneben wächst. Tanks zählen nicht als Dauer.</summary>
+    static void Selling(Checker Check)
+    {
+        void Watch(string name, World w, int least, Action<World>? each = null)
+        {
+            int late = 0, windows = 0, dark = 0; long sent = 0, got = 0, over = 0; string worst = "", twin = ""; World? copy = null;
+            for (int t = 0; t < World.DayTicks; t++)
+            {
+                if (t == 9_010) copy = SaveGame.Read(SaveGame.Write(w)); // mitten im Einteilen
+                int steps = w.City.Steps;
+                each?.Invoke(w); w.Step();
+                if (copy != null) { each?.Invoke(copy); copy.Step(); if (t == 13_000) { twin = copy.Checksum() == w.Checksum() ? "gleich" : "anders"; copy = null; } }
+                if (t < 1_200) continue;
+                if (!w.City.FullyLit && w.City.Steps == steps) dark++; // ein neues Stockwerk leuchtet erst einen Schritt später
+                sent += w.ExportKw; got += w.Regions.TakenMw * 1000;
+                if (w.Tick % 200 != 180) continue; // alle zehn Sekunden fragt das Land neu
+                windows++; over = Math.Max(over, w.ExportNowKw - w.ExportOfferKw);
+                if (w.ExportWantKw > w.ExportKw * 1.02 + 2_000) { late++; worst = $"in Schritt {w.Tick} {w.ExportKw} von {w.ExportWantKw} kW, zugesagt {w.ExportNowKw}"; }
+            }
+            long n = World.DayTicks - 1_200;
+            Check($"Öl ans Land, {name}: Was zugesagt ist, geht hinaus", got <= sent * 101 / 100 && late <= windows / 12 && over == 0 && dark == 0 && sent / n >= least && (least > 0 || sent == 0) && twin == "gleich", $"hinaus {sent / n} kW, angekommen {got / n}, {late} von {windows} mal zu wenig, {dark} Schritte dunkel, geladen {twin} {worst}");
+        }
+        Watch("genug Öl", Abroad(Stage1(4, 3, 1, 60_000), 18, 6), 50_000);
+        Watch("zu wenig Öl", Abroad(Stage1(2, 3, 0, 60_000), 18, 6), 20_000);
+        { var w = Stage1(2, 3, 3, 60_000); w.PipeNets[0].Put(Fluid.Crude, 20_000_000); Watch("voller Tank und wenig Pumpen", Abroad(w, 18, 3), 20_000); }
+        { var w = Stage1(0, 3, 3, 60_000); w.PipeNets[0].Put(Fluid.Crude, 20_000_000); Watch("nur ein Tank", Abroad(w, 18, 3), 0); }
+        {
+            var w = Stage1(4, 3, 1, 60_000); Put<Plant>(w, EntityKind.Plant2, 40, 50); Wire(w, 44, 51, 44, 54); Wire(w, 18, 54, 43, 54);
+            for (int i = 0; i < 12; i++) { w.PutCoal(60 + 3 * i, 80, 2); Put<Miner>(w, EntityKind.Miner, 60 + 3 * i, 80).OwnPower = true; } // damit die Kohle auf Dauer zählt
+            Watch("neben Kohle", Abroad(w, 18, 6), 80_000, x => { foreach (var p in x.Plants) p.Coal = p.Spec.Capacity; });
+        }
+        foreach (int pumps in new[] { 4, 1 })
+        {
+            var w = SunTests.Park(12, 11, 25_000, start: 20); Learn(w, Tech.Blasting, Tech.Oil, Tech.Gas); w.Used[(int)ItemType.Oil] = OilRules.BurnedToUnlock; w.PutOre(ItemType.Oil, 4, 40, 8);
+            for (int i = 0; i < pumps; i++) { bool left = i % 2 == 0; Put<Pump>(w, EntityKind.Pump, left ? 5 : 8, 40 + 2 * (i / 2), left ? Dir.East : Dir.West); }
+            Draw(w, (7, 40), (7, 52), (45, 52)); Draw(w, (45, 52), (45, 38)); foreach (var (x, y) in new[] { (10, 43), (18, 43), (26, 43), (34, 43), (42, 43), (48, 41) }) w.TryPlace(EntityKind.Pole, x, y, Dir.East);
+            for (int i = 0; i < 3; i++) { Put<Burner>(w, EntityKind.OilPlant, 50, 38 + 4 * i); Draw(w, (45, 39 + 4 * i), (49, 39 + 4 * i)); Wire(w, 53, 39 + 4 * i, 59, 39 + 4 * i); }
+            Watch(pumps == 1 ? "neben Sonne und wenig Öl" : "neben Sonne", Abroad(w, 60, 8), 70_000);
+        }
+        Watch("Raffinerie", Abroad(Works(false, false), 48, 3), 15_000);
+        Watch("Raffinerie ohne Tanks", Abroad(Works(false, false, tanks: false), 48, 3), 15_000);
+        Watch("Koker", Abroad(Works(true, true), 48, 3), 25_000);
+        {   // Hallen ohne Kabel verbrennen nichts. Dann läuft der Diesel voll, die Kolonne steht, und auch das Schweröl bleibt aus
+            var w = Works(false, false); foreach (var h in w.Burners.Where(b => b.Kind == EntityKind.MotorHall)) w.Remove(47, h.Y + 1);
+            w.City.SetSteps(3); w.Step(); var heavy = w.Burners.Where(b => b.Kind == EntityKind.OilPlant).ToList();
+            Check("Raffinerie: Hallen ohne Kabel zählen nicht als Abnehmer", heavy.All(b => b.HasUse && b.SteadyKw == 0) && w.Burners.Count(b => !b.HasUse) == 2, string.Join(" ", w.Burners.Select(b => $"{b.Kind} {b.SteadyKw} {b.HasUse}")));
+            w.Refiners[0].Ports[2].Net.Put(Fluid.Diesel, 60_000_000); Go(w, 30_000);
+            Check("Raffinerie: sie bleibt dann wirklich stehen", w.Refiners[0].Halt == RefinerHalt.DieselFull && heavy.All(b => b.AvailableKw == 0), $"{w.Refiners[0].Halt}, {string.Join(" ", heavy.Select(b => b.AvailableKw))} kW");
+            foreach (var h in w.Burners.Where(b => b.Kind == EntityKind.MotorHall)) w.TryPlace(EntityKind.Cable, 47, h.Y + 1, Dir.East);
+            Go(w, 4_000); Check("Raffinerie: mit Kabel läuft alles wieder", heavy.All(b => b.SteadyKw > 10_000) && w.Refiners[0].Halt == RefinerHalt.None && w.City.FullyLit, $"{w.Refiners[0].Halt}, {string.Join(" ", w.Burners.Select(b => $"{b.LoadKw}/{b.SteadyKw}"))}");
+            Watch("Hallen ohne Kabel", Abroad(Cut(Works(false, false)), 48, 3), 0);
+            static World Cut(World x) { foreach (var h in x.Burners.Where(b => b.Kind == EntityKind.MotorHall)) x.Remove(47, h.Y + 1); return x; }
         }
     }
 

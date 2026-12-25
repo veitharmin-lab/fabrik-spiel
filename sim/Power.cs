@@ -242,7 +242,6 @@ public sealed partial class World
     void RebuildGrid()
     {
         RebuildPoles();
-        PlanOil();
         RebuildWind();
         RebuildSun();
         RebuildLine();
@@ -310,6 +309,7 @@ public sealed partial class World
         for (int i = factory + 1; i <= factory + _poleNets.Count; i++) { reach[i] = true; queue.Enqueue(i); }
         Back();
         for (int i = 0; i < _sources.Count; i++) _sources[i].HasUse = reach[n + i];
+        PlanOil();
         ShareSun();
         FindIslands(n, factory);
         FindSun();

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -53,6 +54,9 @@ public partial class BoardLayers : BoardPart
         _steps.Add(new Step(layer, name, picture, b, icon, label));
     }
 
+    /// <summary>Wo der Name der offenen Ebene steht, da soll kein Schild hin.</summary>
+    internal Rect2? NameRect => _steps.Find(s => s.Label.Visible && s.Button.ButtonPressed) is { } on ? on.Label.GetRect() : null;
+
     public override void Refresh(double delta)
     {
         var top = Ui.Realm.Top!.Spec.Layer;
@@ -62,7 +66,9 @@ public partial class BoardLayers : BoardPart
             bool here = s.Layer != null && s.Layer == Ui.Layer;
             if (s.Button.ButtonPressed != here) s.Button.SetPressedNoSignal(here); // ein Klick schaltet den Knopf erst einmal selbst um
             s.Label.Visible = s.Button.Visible && (here || s.Button.IsHovered() && !(s.Layer is { } l && (int)l > (int)top + 1));
-            if (s.Label.Visible) s.Label.Position = Corner + new Vector2(_panel.Size.X + 14, s.Button.Position.Y + 16 + (Side - s.Label.Size.Y) / 2 - 2).Round();
+            if (!s.Label.Visible) continue;
+            s.Label.Position = Corner + new Vector2(_panel.Size.X + 14, s.Button.Position.Y + 16 + (Side - s.Label.Size.Y) / 2 - 2).Round();
+            if (Ui.Part<BoardForecast>().Panels.Any(r => r.Intersects(s.Label.GetRect()))) s.Label.Visible = false; // die große Vorschau reicht bis hierher
         }
     }
 

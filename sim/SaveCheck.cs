@@ -14,14 +14,16 @@ static class SaveCheck
     {
         In(d.Width, 1, 4096, "Breite"); In(d.Height, 1, 4096, "Höhe"); In(d.Tick, 0, long.MaxValue / 1000, "Zeit");
         void At(int x, int y, EntityKind kind) { int size = World.SizeOf(kind); if (x < 0 || y < 0 || x > d.Width - size || y > d.Height - size) throw new InvalidDataException($"Der Spielstand ist beschädigt: {kind} auf {x}, {y}"); }
-        void Way(EntityKind kind, int dir) { if (kind == EntityKind.Pipe) In(dir, 0, PipeRules.Bridge, "Rohr mit Seiten"); else Known((Dir)dir, "Richtung"); } // bei Rohren steht dort, wohin sie offen sind
         void Stand(double x, double y, string who, int off) => Need(x >= -off && y >= -off && x <= d.Width + off && y <= d.Height + off, $"{who} steht bei {x}, {y}");
+
+        // Bei einem Rohr steht statt der Richtung, zu welchen Seiten es offen ist
+        void Turn(int dir, EntityKind kind) { if (kind == EntityKind.Pipe) Need(dir is >= 0 and <= PipeRules.Any or PipeRules.Bridge, $"Rohr {dir}"); else Known((Dir)dir, "Richtung"); }
 
         Need(d.Levels.Length <= World.UpgradeCount, "Upgrades"); foreach (int level in d.Levels) In(level, 0, World.MaxUpgradeLevel, "Upgrade der Stufe");
         In(d.HelperLevel, 0, CrewRules.Helpers.Length, "Gehilfen der Stufe"); Need(d.Helpers.Length <= (d.HelperLevel == 0 ? 0 : 1000), "zu viele Gehilfen");
         foreach (var h in d.Helpers) Stand(h[0], h[1], "Gehilfe", 1000);
         Stand(d.Player.X, d.Player.Y, "Figur", 1); if (d.Post is { } post) Stand(post[0], post[1], "Post", 1000); // Gehilfen fliegen, auch ein Stück neben der Karte
-        foreach (var o in d.Orders) { Known(o.Type, "Auftrag"); Known(o.Kind, "Gebäude"); Way(o.Kind, (int)o.Dir); At(o.X, o.Y, o.Kind); }
+        foreach (var o in d.Orders) { Known(o.Type, "Auftrag"); Known(o.Kind, "Gebäude"); Turn((int)o.Dir, o.Kind); At(o.X, o.Y, o.Kind); }
 
         foreach (var b in d.Belts)
         {
@@ -36,7 +38,7 @@ static class SaveCheck
         foreach (var l in d.Research?.Labs ?? []) At(l[0], l[1], EntityKind.Lab);
         if (d.Research is { } study) Known(study.Mode, "Labore");
         foreach (var k in d.Bar ?? []) Known(k, "Leiste");
-        foreach (var plan in d.Blueprints ?? []) foreach (var p in plan) { Known((EntityKind)p[0], "Bauplan"); Way((EntityKind)p[0], p[3]); In(p[1], -4096, 4096, "Bauplan bei"); In(p[2], -4096, 4096, "Bauplan bei"); }
+        foreach (var plan in d.Blueprints ?? []) foreach (var p in plan) { Known((EntityKind)p[0], "Bauplan"); Turn(p[3], (EntityKind)p[0]); In(p[1], -4096, 4096, "Bauplan bei"); In(p[2], -4096, 4096, "Bauplan bei"); }
 
         if (d.Parts is { } parts)
         {
@@ -55,18 +57,18 @@ static class SaveCheck
             foreach (var s in sun.Sand) At(s.X, s.Y, EntityKind.SandStore);
             foreach (var m in sun.Mirrors) At(m[0], m[1], EntityKind.Mirror);
             foreach (var t in sun.Towers) At(t[0], t[1], EntityKind.SunTower);
-            if (sun.Oil is { } oil)
-            {
-                const int Kg = 1_000_000; // Gramm und kW, mehr als eines davon je fasst oder gibt
-                void Is(int[] m, params EntityKind[] of) { Need(Array.IndexOf(of, (EntityKind)m[0]) >= 0, $"Ölwerk {m[0]}"); Known((Dir)m[3], "Richtung"); At(m[1], m[2], (EntityKind)m[0]); }
-                foreach (var p in oil.Pipes) At(p[0], p[1], EntityKind.Pipe);
-                foreach (var t in oil.Tanks) At(t[0], t[1], EntityKind.Tank);
-                foreach (var p in oil.Pumps) { Known((Dir)p[2], "Richtung"); At(p[0], p[1], EntityKind.Pump); In(p[3], 0, Kg, "Pumpe mit"); }
-                foreach (var b in oil.Burners) { Is(b, EntityKind.OilPlant, EntityKind.MotorHall); In(b[4], 0, Kg, "Feuer"); In(b[5], 0, Kg, "Kraftwerk mit"); }
-                foreach (var r in oil.Refiners) Is(r, EntityKind.Column, EntityKind.Coker);
-                foreach (var i in oil.Injectors) { Known((Dir)i[2], "Richtung"); At(i[0], i[1], EntityKind.Injector); }
-                foreach (var n in oil.Nets) In(n[1], 0, long.MaxValue / 1000, "Leitung mit");
-            }
+        }
+        if (d.Energies?.Oil is { } oil)
+        {
+            void Piped(int kind, int x, int y, int dir, params EntityKind[] of) { Need(Array.IndexOf(of, (EntityKind)kind) >= 0, $"Öl {kind}"); Known((Dir)dir, "Richtung"); At(x, y, (EntityKind)kind); }
+            foreach (var p in oil.Pipes) { At(p[0], p[1], EntityKind.Pipe); Turn(p[2], EntityKind.Pipe); }
+            foreach (var t in oil.Tanks) At(t[0], t[1], EntityKind.Tank);
+            foreach (var p in oil.Pumps) { Piped((int)EntityKind.Pump, p[0], p[1], p[2], EntityKind.Pump); In(p[3], 0, 1_000_000_000, "Pumpe mit"); }
+            foreach (var b in oil.Burners) { Piped(b[0], b[1], b[2], b[3], EntityKind.OilPlant, EntityKind.MotorHall); In(b[4], 0, 1_000_000_000, "Feuer"); In(b[5], 0, 1_000_000_000, "Leistung"); }
+            foreach (var o in oil.Refiners) Piped(o[0], o[1], o[2], o[3], EntityKind.Column, EntityKind.Coker);
+            foreach (var i in oil.Injectors) Piped((int)EntityKind.Injector, i[0], i[1], i[2], EntityKind.Injector);
+            foreach (var n in oil.Nets) In(n[1], 0, long.MaxValue / 1000, "Leitung mit");
+            foreach (long gone in oil.Rest) In(gone, 0, long.MaxValue / 1000, "Öl gezählt");
         }
 
         Need(d.Cities is not { Length: 0 or > 100 }, "Zahl der Städte");

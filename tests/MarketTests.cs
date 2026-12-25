@@ -295,6 +295,7 @@ static partial class MarketTests
         var before = b.Places.Select(p => p.RivalPermille).ToArray(); int news = m.NewsCount;
         Seconds(w, 10 * Minute);
         Check("Während der Prüfung steht der Markt still", before.SequenceEqual(b.Places.Select(p => p.RivalPermille)) && b.Places.All(p => p.TradePercent == 0) && b.Exam is ExamState.Coming or ExamState.Running && w.Do(CommandType.BuyRival, 0) == 0);
+        Check("Und die Preise bleiben auch, sonst verlangte man dann einfach mehr", m.PricesFixed(b) && b.Places.Where(p => !p.Own).All(p => w.Do(CommandType.PlacePrice, p.Index, 1, c: 0) == 0 && w.Do(CommandType.PlacePrice, p.Index, 0, c: 0) == 0));
     }
 
     static void Perks(Checker Check)

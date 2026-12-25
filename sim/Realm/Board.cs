@@ -432,7 +432,8 @@ public sealed partial class Board
     /// Stück liegt immer weit draußen oder führt über die Grenze.
     /// </summary>
     bool IsLocal(Line l, int reach) => l.Length <= reach && Map.Owner[l.A] == Map.Owner[l.B] && OwnerOf(l.A) is { } p && Map.Distance(l.A, p.Cell) <= reach && Map.Distance(l.B, p.Cell) <= reach;
-    const int TownReach = LineRules.FreeCells * 150, StormReach = 500;
+    public const int TownReach = LineRules.FreeCells * 150;
+    const int StormReach = 500;
     internal bool Upgrade(Station s)
     {
         if (s.Level >= LevelCap(s.Kind)) return false;

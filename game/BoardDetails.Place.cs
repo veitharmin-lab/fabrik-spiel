@@ -41,8 +41,8 @@ public partial class BoardDetails
         {
             Rule();
             // Woher der Plan stammt: ein fertiger Ort mit demselben Klima
-            string from = Board.Places.FirstOrDefault(q => q.Built && q.Site.Climate == p.Site.Climate)?.Name ?? p.Site.Climate.Name();
-            Offer("bauplan", $"Bauplan aus {from}", $"Gleiches Klima, versorgt {(p.Copy > 0 ? "weitere " : "")}{Board.CopyPercent} % des Orts", $"liefert {BoardText.Mw((long)p.Site.GoalMw * Board.CopyPercent / 100)}", Ui.Realm.PriceAfterParts(StationKind.Copy, Board.CopyCost(p)), null, () => Ui.Send(CommandType.BoardCopy, p.Index));
+            string from = Board.Places.FirstOrDefault(q => q != p && q.Built && q.Site.Climate == p.Site.Climate)?.Name is { } name ? $"Bauplan aus {name}" : p.Built ? "Bauplan von hier" : $"Bauplan aus {p.Site.Climate.Name()}";
+            Offer("bauplan", from, $"Gleiches Klima, versorgt {(p.Copy > 0 ? "weitere " : "")}{Board.CopyPercent} % des Orts", $"liefert {BoardText.Mw((long)p.Site.GoalMw * Board.CopyPercent / 100)}", Ui.Realm.PriceAfterParts(StationKind.Copy, Board.CopyCost(p)), null, () => Ui.Send(CommandType.BoardCopy, p.Index));
         }
         TravelRow(p);
     }
@@ -55,7 +55,7 @@ public partial class BoardDetails
     {
         _ when Board.IsVisited(p) => ("Hier siehst du dich gerade selbst um", false),
         { Connected: false } => (Ui.Realm.Rivals.LeaderAt(Board, p) is { } other ? $"{other.Info.Said} liefert hier" : "Noch ohne Leitung", false),
-        { FullyLit: false } => (Ui.Part<BoardPlates>().IsCut(p) ? "Eine Leitung hierher ist ausgefallen" : p.Limit == PlaceLimit.FullLine ? "Eine Leitung hierher ist zu voll" : "Es fehlt Strom", true),
+        { FullyLit: false } => (Ui.Part<BoardPlates>().IsCut(p) ? "Eine Leitung hierher ist ausgefallen" : Ui.Part<BoardPlates>().IsJammed(p) ? "Eine Leitung hierher ist zu voll" : "Es fehlt Strom", true),
         { Built: true } => null,
         { BoughtMw: > 0 } => ("Wächst erst weiter mit eigenem Strom", false),
         _ => p.Limit switch
@@ -64,7 +64,7 @@ public partial class BoardDetails
             PlaceLimit.FullLine => ("Wächst erst weiter, wenn die Leitung hierher mehr trägt", false),
             PlaceLimit.Average => ("Wächst erst weiter mit mehr Strom im Schnitt", false),
             PlaceLimit.Dirty => ("Wächst erst weiter mit saubererem Strom", false),
-            PlaceLimit.SecondLine => ("Wächst erst weiter mit einer zweiten Leitung", false),
+            PlaceLimit.SecondLine => (Ui.Part<BoardPlates>().HasDeadLine(p) ? "Die zweite Leitung führt noch zu keinem Kraftwerk" : "Wächst erst weiter mit einer zweiten Leitung", false),
             _ => Ui.Realm.Rivals.LeaderAt(Board, p) is { Competes: true } ? ("Wächst erst weiter, wenn die meisten Kunden bei dir sind", false) : null,
         },
     };
@@ -73,7 +73,7 @@ public partial class BoardDetails
     void OwnRows(Place p)
     {
         if (!p.IsHome) { _rows.Add(new(DetailPanel.Kind.Levels, $"Level {p.Level} von {Place.MaxLevel}", p.Built ? "fertig ausgebaut" : "", At: FieldsOf(p), Most: Place.MaxLevel)); Rule(); }
-        if (p.OfferMw == 0) { Note("Gibt noch nichts ab"); return; }
+        if (p.OfferMw == 0) { Note("Hat gerade nichts übrig"); return; }
         Bar(p.TakenMw, p.OfferMw);
         Pair("gibt gerade ab", BoardText.Mw(p.TakenMw));
         Pair("könnte abgeben", BoardText.Mw(p.OfferMw));
@@ -83,6 +83,7 @@ public partial class BoardDetails
     {
         int now = Ui.Realm.Rivals.PriceStepOf(layer, p.Index);
         if (Tight < 2) Rule();
+        if (Ui.Realm.Rivals.PricesFixed(Board)) { Pair("dein Preis", RivalRules.PriceNames[now + 1]); if (Tight < 2) Text("Bleibt bis zum Ende der Prüfung"); return; }
         for (int step = -1; step <= 1; step++)
         {
             int to = step;

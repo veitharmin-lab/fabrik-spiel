@@ -23,6 +23,12 @@ public partial class Main
         _board.Part<BoardDetails>().Travel = place => _hud.OpenRegions(place);
         _board.Part<BoardDetails>().Research = () => _hud.ToggleResearch(); // das Hud ist nach jeder Reise ein anderes
         // Liegt ein großes Fenster darüber, gehören ihm die Tasten
-        BoardInput = ev => !_hud.WindowOpen && _board.Handle(ev);
+        BoardInput = ev => !_hud.WindowOpen && _board.Handle(ev) || ev is InputEventKey { Pressed: true } key && OnlyFactory(key.PhysicalKeycode);
     }
+
+    /// <summary>Solange eine Ebene aufgeht, gehört ihr jede Eingabe, auch auf dem Weg aus der Fabrik hinaus. Sonst führte Esc gleich wieder zurück.</summary>
+    bool OnOpening(InputEvent ev) => !InRealm && _board?.Part<BoardOpening>() is { Busy: true } or { Settling: true } && BoardInput!(ev);
+
+    /// <summary>Tasten, die nur in der Fabrik etwas tun. Über den Karten bringen sie niemanden dorthin zurück, auch nicht, wenn gerade ein Fenster offen ist.</summary>
+    static bool OnlyFactory(Key k) => Settings.ActOf(k) is >= Act.Slot1 and <= Act.Slot8 or Act.Demolish or Act.Catalog or Act.Rotate or Act.PutAway or Act.Helpers or Act.Upgrades or Act.Blueprint;
 }
