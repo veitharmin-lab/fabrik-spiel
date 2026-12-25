@@ -291,11 +291,17 @@ public partial class RegionNetwork : Node2D
                 if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); pipes.Add(at); pipes.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
         Lines(pipes, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(pipes, PipeColor, Wide(11, 1.3f)); // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
         var belts = new List<Vector2>();
-        foreach (var b in Sim.Belts)
+        void Way(int x, int y, Dir dir, float from, float to)
         {
-            var at = WorldView.CellCenter(b.X, b.Y);
-            var half = new Vector2(b.Dir.Dx() * WorldView.TileW, b.Dir.Dy() * WorldView.TileH) / 2;
-            belts.Add(at - half); belts.Add(at + half);
+            var (at, along) = (WorldView.CellCenter(x, y), new Vector2(dir.Dx() * WorldView.TileW, dir.Dy() * WorldView.TileH));
+            belts.Add(at + along * from); belts.Add(at + along * to);
+        }
+        foreach (var b in Sim.Belts) Way(b.X, b.Y, b.Dir, -0.5f, 0.5f);
+        foreach (var c in Sim.Crossings) { Way(c.X, c.Y, c.Over.Dir, -0.5f, 0.5f); Way(c.X, c.Y, c.Under.Dir, -0.5f, 0.5f); }
+        foreach (var s in Sim.Splitters)
+        {
+            Way(s.X, s.Y, s.Dir, -0.5f, 0);
+            for (int i = 0; i < Splitter.Ways; i++) if (s.IsOpen(i)) Way(s.X, s.Y, s.WayOf(i), 0, 0.5f);
         }
         Lines(belts, BeltColor, Wide(30, 1.2f));
 

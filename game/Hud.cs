@@ -323,12 +323,23 @@ public partial class Hud : CanvasLayer
             EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
             EntityKind.Freight => $"nimmt Teile von hinten{pole}",
             EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
+            EntityKind.Belt when Main.Across != null => $"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $",
             EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
+            EntityKind.Splitter => SplitterPreview(at),
+            EntityKind.Crossing => "zwei Bänder kreuzen sich",
             EntityKind.Lab => $"bis {Catalog.Points(sim, 100)} Punkte pro Minute{pole}",
             EntityKind.Pole => PolePreview(at),
             EntityKind.GridStation or EntityKind.GridTower => Main.View.LineTip(kind, at.X, at.Y),
             _ => "",
         };
+    }
+
+    string SplitterPreview(Vector2I at)
+    {
+        var s = new Splitter(at.X, at.Y, Main.BuildDir);
+        int n = 0;
+        for (int i = 0; i < Splitter.Ways; i++) if (Main.Sim.LeadsOut(s, i)) n++;
+        return n > 1 ? $"verteilt auf {n} Bänder" : "verteilt auf bis zu 3 Bänder";
     }
 
     /// <summary>Wie viel es hier im Schnitt bringt, und ob ein Nachbar Wind wegnimmt.</summary>

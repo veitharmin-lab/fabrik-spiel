@@ -27,7 +27,7 @@ public static partial class Catalog
         new(EntityKind.GlassFurnace, "Glasofen", "symbol_glasofen", 2), new(EntityKind.ModuleWorks, "Modulwerk", "symbol_modulwerk", 2), new(EntityKind.MirrorWorks, "Spiegelwerk", "symbol_spiegelwerk", 2),
         new(EntityKind.SiliconFurnace, "Siliziumofen", "symbol_siliziumofen", 2), new(EntityKind.CrystalPuller, "Kristallzieher", "symbol_kristallzieher", 2),
         new(EntityKind.Column, "Kolonne", "symbol_kolonne", 2), new(EntityKind.Coker, "Koker", "symbol_koker", 2),
-        new(EntityKind.Belt, "Förderband", "symbol_band", 3), new(EntityKind.Cable, "Kabel", "symbol_kabel", 3), new(EntityKind.Pole, "Strommast", "symbol_mast", 3),
+        new(EntityKind.Belt, "Förderband", "symbol_band", 3), new(EntityKind.Splitter, "Splitter", "symbol_splitter", 3), new(EntityKind.Crossing, "Bandbrücke", "symbol_bandbruecke", 3), new(EntityKind.Cable, "Kabel", "symbol_kabel", 3), new(EntityKind.Pole, "Strommast", "symbol_mast", 3),
         new(EntityKind.Pipe, "Rohr", "symbol_rohr", 3), new(EntityKind.Tank, "Tank", "symbol_tank", 3),
         new(EntityKind.GridStation, "Umspannwerk", "symbol_umspannwerk", 3), new(EntityKind.GridTower, "Fernmast", "symbol_fernmast", 3), new(EntityKind.Freight, "Güterbahnhof", "symbol_gueterbahnhof", 3),
         new(EntityKind.Lab, "Labor", "symbol_labor", 4),
@@ -108,7 +108,7 @@ public static partial class Catalog
         void Add(int n, string one, string many) { if (n > 0) holds.Add($"{n} {(n == 1 ? one : many)}"); }
         Add(plants, "Kraftwerk", "Kraftwerke"); Add(turbines, "Windrad", "Windräder"); Add(plan.Count(EntityKind.Battery), "Batterie", "Batterien"); AddSun(plan, Add); AddOil(plan, Add); Add(works, "Fabrik", "Fabriken");
         Add(mines, "Mine", "Minen"); Add(mills, "Mühle", "Mühlen"); Add(plan.Count(EntityKind.Lab), "Labor", "Labore"); Add(plan.Count(EntityKind.Freight), "Bahnhof", "Bahnhöfe");
-        if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Cable), "Kabel", "Kabel"); Add(plan.Count(EntityKind.Pipe), "Rohr", "Rohre"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
+        if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Splitter), "Splitter", "Splitter"); Add(plan.Count(EntityKind.Crossing), "Brücke", "Brücken"); Add(plan.Count(EntityKind.Cable), "Kabel", "Kabel"); Add(plan.Count(EntityKind.Pipe), "Rohr", "Rohre"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
         return (gives, string.Join(", ", holds));
     }
 
@@ -141,6 +141,8 @@ public static partial class Catalog
             EntityKind.Lab => new() { ("liefert", $"{Points(w, 100)} Punkte pro Minute"), ("braucht", Units.Power(ResearchRules.LabKw)) },
             EntityKind.Freight => new() { ("bringt", "Teile aufs Land"), ("ein Zug fasst", Units.Mass(FreightRules.WagonRoom)), ("braucht", Units.Power(FreightRules.Kw)) },
             EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },
+            EntityKind.Splitter => new() { ("verteilt", "ein Band auf bis zu drei"), ("trägt", Units.Rate(w.BeltMaxRate)) },
+            EntityKind.Crossing => new() { ("kreuzt", "zwei Bänder"), ("trägt", $"je {Units.Rate(w.BeltMaxRate)}") },
             EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
             EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} rundum"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
             EntityKind.GridStation => new() { ("Strom", "in andere Regionen"), ("dazu", "Kabel, Fernmasten") },

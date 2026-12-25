@@ -21,7 +21,7 @@ public sealed class PlanArt
     public PlanArt(IEnumerable<BlueprintPart> parts)
     {
         // Rohre zuerst, dann Kabel, dann Bänder, dann Gebäude von hinten nach vorn
-        _parts = parts.OrderBy(p => p.Kind == EntityKind.Pipe ? -1 : p.Kind == EntityKind.Cable ? 0 : p.Kind is EntityKind.Belt or EntityKind.Module or EntityKind.CrystalModule ? 1 : 2).ThenBy(p => p.Y + p.Size).ThenBy(p => p.X).ToArray();
+        _parts = parts.OrderBy(p => p.Kind == EntityKind.Pipe ? -1 : p.Kind == EntityKind.Cable ? 0 : p.Kind is EntityKind.Belt or EntityKind.Splitter or EntityKind.Module or EntityKind.CrystalModule ? 1 : 2).ThenBy(p => p.Y + p.Size).ThenBy(p => p.X).ToArray();
         foreach (var p in _parts)
             if (p.Kind == EntityKind.Cable) _cables.Add((p.X, p.Y));
             else if (p.Kind == EntityKind.Pipe) _pipes[(p.X, p.Y)] = p;
@@ -47,6 +47,8 @@ public sealed class PlanArt
                     break;
                 case EntityKind.Cable: Cable(on, p, o, c); break;
                 case EntityKind.Belt: Belt(on, p, o, c); break;
+                case EntityKind.Splitter: Splitter(on, p, o, c); break;
+                case EntityKind.Crossing: Bridge(on, p, o, c); break;
                 case EntityKind.Pole: Atlas.Draw(on, Atlas.Pole, o + new Vector2(W, H) / 2, c); break;
                 case EntityKind.Miner: Atlas.Draw(on, Atlas.MineOf(world?.OreUnder(left + p.X, top + p.Y).Item ?? ItemType.Coal)[(int)p.Dir][0], o, c); break;
                 case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
@@ -125,7 +127,7 @@ public sealed class PlanArt
     {
         int d = (int)p.Dir;
         bool back = Feeds(p, p.Dir.Opposite()), right = Feeds(p, p.Dir.Next()), left = Feeds(p, p.Dir.Next().Opposite());
-        bool Turn(Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { Kind: EntityKind.Belt };
+        bool Turn(Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { } n && World.IsBelting(n.Kind);
         Dir? from = back || right == left ? null : right && Turn(p.Dir.Next()) ? p.Dir.Next() : left && Turn(p.Dir.Next().Opposite()) ? p.Dir.Next().Opposite() : null;
         if (from is { } side) Atlas.Draw(on, Atlas.Curve[(int)side][d][0], o, c);
         else
@@ -133,13 +135,59 @@ public sealed class PlanArt
             Atlas.Draw(on, Atlas.Belt[d][(left ? 1 : 0) + (right ? 2 : 0)][0], o, c);
             if (!back) Atlas.Draw(on, Atlas.BeltStart[d], o, c);
         }
-        var next = Top(p.X + p.Dir.Dx(), p.Y + p.Dir.Dy());
-        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { } m && (m.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight || WorksSpec.Of(m.Kind) != null) && m.Dir == p.Dir;
-        if (!goesOn) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
+        if (!Takes(p.X, p.Y, p.Dir)) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
     }
 
-    bool Feeds(BlueprintPart p, Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { } n && n.Dir == side.Opposite()
-        && (n.Kind == EntityKind.Belt || World.HasChute(n.Kind) && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (p.X, p.Y));
+    bool Feeds(BlueprintPart p, Dir side) => Hands(p.X, p.Y, side.Opposite());
+
+    // Wie World.Hands und World.Takes, nur für das Geplante
+
+    /// <summary>Gibt der Nachbar auf dieses Feld etwas aus, das in dieser Richtung läuft?</summary>
+    bool Hands(int x, int y, Dir way, bool sides = true) => Top(x - way.Dx(), y - way.Dy()) is { } n && n.Kind switch
+    {
+        EntityKind.Belt => n.Dir == way,
+        EntityKind.Splitter => n.Dir == way || sides && n.Dir != way.Opposite() && LeadsAside(n, way),
+        EntityKind.Crossing => Fabrik.Sim.Crossing.WaysOf(n.Dir) is var (over, under) && (over == way || under == way),
+        _ => World.HasChute(n.Kind) && n.Dir == way && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y),
+    };
+
+    /// <summary>Kommt etwas, das dieses Feld in dieser Richtung verlässt, beim Nachbarn hinein?</summary>
+    bool Takes(int x, int y, Dir way) => Top(x + way.Dx(), y + way.Dy()) is { } n && n.Kind switch
+    {
+        EntityKind.Belt => n.Dir != way.Opposite(),
+        EntityKind.Crossing => Fabrik.Sim.Crossing.WaysOf(n.Dir) is var (over, under) && (over == way || under == way),
+        EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight => n.Dir == way,
+        _ => WorksSpec.Of(n.Kind) != null && n.Dir == way,
+    };
+
+    bool LeadsAside(BlueprintPart s, Dir way)
+    {
+        if (Top(s.X + way.Dx(), s.Y + way.Dy()) is not { Kind: EntityKind.Belt } b || b.Dir == way) return Takes(s.X, s.Y, way);
+        return b.Dir != way.Opposite() && !Hands(b.X, b.Y, b.Dir, false) && !Hands(b.X, b.Y, way.Opposite(), false);
+    }
+
+    void Splitter(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
+    {
+        Dir right = p.Dir.Next(), left = right.Opposite();
+        int open = (Takes(p.X, p.Y, p.Dir) ? 1 : 0) + (LeadsAside(p, right) ? 2 : 0) + (LeadsAside(p, left) ? 4 : 0);
+        Atlas.Draw(on, Atlas.Junction.Splitter[(int)p.Dir][open], o, c);
+        Atlas.Draw(on, Atlas.Junction.Plate[0], o, c);
+    }
+
+    void Bridge(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
+    {
+        var (over, under) = Fabrik.Sim.Crossing.WaysOf(p.Dir);
+        int ends = (Top(p.X - 1, p.Y) is { Kind: EntityKind.Crossing } ? 1 : 0) + (Top(p.X + 1, p.Y) is { Kind: EntityKind.Crossing } ? 2 : 0);
+        Lane(under, Atlas.Belt[(int)under][0][0]);
+        Atlas.Draw(on, Atlas.Junction.Shade[ends], o, c);
+        Lane(over, Atlas.Junction.Deck(over, ends)[0]);
+        void Lane(Dir way, in Sprite lane)
+        {
+            Atlas.Draw(on, lane, o, c);
+            if (!Hands(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltStart[(int)way], o, c);
+            if (!Takes(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltEnd[(int)way], o, c);
+        }
+    }
 
     void Cable(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
     {

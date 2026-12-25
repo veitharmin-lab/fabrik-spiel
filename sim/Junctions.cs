@@ -284,6 +284,62 @@ public sealed partial class World
         return b.Dir != way.Opposite() && !Hands(b.X, b.Y, b.Dir, sides: false) && !Hands(b.X, b.Y, way.Opposite(), sides: false);
     }
 
+    /// <summary>Hat der i-te Ausgang eines Splitters etwas, das er füllen kann?</summary>
+    public bool LeadsOut(Splitter s, int i) { var way = s.WayOf(i); return i == 0 ? Takes(At(s.X + way.Dx(), s.Y + way.Dy()), way) : LeadsAside(s, way); }
+
+    // ---- Beim Bauen: was liegt oder ist geplant ----
+
+    (EntityKind Kind, Dir Dir, int X, int Y)? Lying(int x, int y) =>
+        OrderOn(EntityKind.Belt, x, y) is { Type: not OrderType.Remove } o ? (o.Kind, o.Dir, o.X, o.Y) : At(x, y) is { } e ? (e.Kind, e.Dir, e.X, e.Y) : null;
+
+    /// <summary>Wie Hands, zählt aber auch Geplantes.</summary>
+    bool WillHand(int x, int y, Dir way) => Lying(x - way.Dx(), y - way.Dy()) switch
+    {
+        (EntityKind.Belt, var d, _, _) => d == way,
+        (EntityKind.Splitter, var d, _, _) => d != way.Opposite(),
+        (EntityKind.Crossing, var d, _, _) => Crossing.WaysOf(d) is var (over, under) && (over == way || under == way),
+        var (k, d, ex, ey) => HasChute(k) && d == way && OutputCell(ex, ey, SizeOf(k), d) == (x, y),
+        _ => false,
+    };
+
+    /// <summary>Wie Takes, zählt aber auch Geplantes.</summary>
+    bool WillTake(int x, int y, Dir way) => Lying(x, y) switch
+    {
+        (EntityKind.Belt, var d, _, _) => d != way.Opposite(),
+        (EntityKind.Crossing, var d, _, _) => Crossing.WaysOf(d) is var (over, under) && (over == way || under == way),
+        (EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight, var d, _, _) => d == way,
+        (EntityKind.City, _, _, _) => Takes(At(x, y), way),
+        var (k, d, _, _) => WorksSpec.Of(k) != null && d == way,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Jemand zieht ein Band in Richtung way auf dieses Feld. Liegt dort quer ein Band, das durchläuft, wird beim Weiterziehen eine Brücke
+    /// daraus, und so herum liegt sie. Null, wenn das Band hier anfängt, endet, abbiegt oder von vorn schon etwas hineinläuft.
+    /// </summary>
+    public Dir? BridgeFor(int x, int y, Dir way)
+    {
+        if (Lying(x, y) is not (EntityKind.Belt, var lies, _, _) || lies.Dy() == 0 == (way.Dy() == 0) || !FitsPlan(EntityKind.Crossing, x, y)) return null;
+        if (!WillHand(x, y, lies) || !WillTake(x + lies.Dx(), y + lies.Dy(), lies) || WillHand(x, y, way.Opposite())) return null;
+        return way.Dy() == 0 ? Crossing.DirOf(way, lies) : Crossing.DirOf(lies, way);
+    }
+
+    /// <summary>So herum passt ein Splitter oder eine Brücke hier zu dem, was schon da ist. Null, wenn nichts etwas vorgibt.</summary>
+    public Dir? FittingDir(EntityKind k, int x, int y)
+    {
+        if (Lying(x, y) is { } lies && lies.Kind == k) return lies.Dir;
+        Dir? In(Dir a, Dir b) // welche der beiden Richtungen läuft hier
+        {
+            if (Lying(x, y) is (EntityKind.Belt, var d, _, _) && (d == a || d == b)) return d;
+            bool one = WillHand(x, y, a), two = WillHand(x, y, b);
+            return one != two ? one ? a : b : null;
+        }
+        Dir? across = In(Dir.East, Dir.West), along = In(Dir.South, Dir.North);
+        if (k == EntityKind.Splitter) return Lying(x, y) is (EntityKind.Belt, var on, _, _) ? on : across == null ? along : along == null ? across : null;
+        if (across == null && along == null) return null;
+        return Crossing.DirOf(across ?? Dir.East, along ?? Dir.South);
+    }
+
     // ---- Verbindungen neu bestimmen, siehe Rebuild ----
 
     void AimSplitters()
@@ -291,8 +347,8 @@ public sealed partial class World
         foreach (var s in _splitters)
             for (int i = 0; i < Splitter.Ways; i++)
             {
-                var way = s.WayOf(i); int x = s.X + way.Dx(), y = s.Y + way.Dy();
-                s.Out(i).Target = (i == 0 ? Takes(At(x, y), way) : LeadsAside(s, way)) ? Ahead(x, y, way) : null;
+                var way = s.WayOf(i);
+                s.Out(i).Target = LeadsOut(s, i) ? Ahead(s.X + way.Dx(), s.Y + way.Dy(), way) : null;
             }
     }
 
