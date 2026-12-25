@@ -95,7 +95,7 @@ public sealed partial class Board
     /// <param name="exam">So, als liefe ab sofort die Prüfung</param>
     public Ahead[] Outlook(int steps = 120, bool exam = false)
     {
-        if (_dirty) Wire();
+        Refresh();
         _whatIf = exam && Spec.Layer == Layer.Planet;
         var all = new Ahead[steps];
         int seconds = World.DayTicks / World.TicksPerSecond / steps;

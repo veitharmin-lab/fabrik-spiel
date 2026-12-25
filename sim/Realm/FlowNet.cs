@@ -12,7 +12,8 @@ internal sealed class FlowNet
     int[] _first = [], _next = [], _to = []; // je Leitung zwei Einträge: 2 * e läuft von A nach B, 2 * e + 1 zurück
     public int[] Cap = [], Flow = [], Loss = [];
     bool[] _oneWay = [];
-    int[] _dist = [], _via = [], _heap = [], _pos = [];
+    int[] _dist = [], _via = [], _heap = [], _pos = [], _order = [];
+    long[] _gross = [], _net = [];
     int _size;
 
     public void Reset(int nodes, int edges)
@@ -22,6 +23,7 @@ internal sealed class FlowNet
         _next = new int[edges * 2]; _to = new int[edges * 2];
         Cap = new int[edges]; Flow = new int[edges]; Loss = new int[edges]; _oneWay = new bool[edges];
         _dist = new int[nodes]; _via = new int[nodes]; _heap = new int[nodes]; _pos = new int[nodes];
+        _order = new int[nodes]; _gross = new long[nodes]; _net = new long[nodes];
     }
 
     public int Add(int a, int b, int loss, bool oneWay = false)
@@ -80,6 +82,39 @@ internal sealed class FlowNet
             want[goal] -= got;
             sent?.Invoke(at, goal, amount, got);
         }
+    }
+
+    /// <summary>
+    /// So viel käme noch bei goal an, wenn dort beliebig viel gebraucht würde. Jeder schickt alles auf seinem kürzesten Weg, gebucht wird nichts.
+    /// Gibt es mehrere Wege, ist es weniger als möglich, aber nie mehr.
+    /// </summary>
+    public long Reach(int[] give, int goal)
+    {
+        _size = 0; int seen = 0;
+        Array.Fill(_dist, int.MaxValue); Array.Fill(_pos, -1);
+        _dist[goal] = 0; _via[goal] = -1; Push(goal);
+        while (_size > 0)
+        {
+            int n = Pop();
+            _order[seen++] = n;
+            for (int h = _first[n]; h >= 0; h = _next[h])
+            {
+                int m = _to[h], here = h ^ 1, d = Math.Min(_dist[n] + Loss[h >> 1], Million); // here führt von m hierher
+                if (d >= _dist[m] || Room(here) <= 0) continue;
+                _dist[m] = d; _via[m] = here;
+                Push(m);
+            }
+        }
+        // Von außen nach innen: Was ein Knoten bekommt und hat, gibt er weiter, soweit die Leitung reicht
+        Array.Clear(_gross); Array.Clear(_net);
+        for (int i = seen - 1; i > 0; i--)
+        {
+            int n = _order[i], to = _to[_via[n]];
+            long gross = _gross[n] + give[n], net = _net[n] + (long)give[n] * (Million - Math.Min(_dist[n], Million * 9 / 10)) / Million, pass = Math.Min(gross, Room(_via[n]));
+            if (pass <= 0) continue;
+            _gross[to] += pass; _net[to] += net * pass / gross;
+        }
+        return _net[goal] + give[goal];
     }
 
     // ---- Kleiner Haufen nach Entfernung ----

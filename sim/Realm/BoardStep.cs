@@ -55,12 +55,15 @@ public sealed partial class Board
 
     // ---- Netz aufbauen ----
 
+    /// <summary>Sofort nach jedem Umbau und vor jeder Sekunde, damit niemand mit einem alten Netz rechnet, egal wer wann hinschaut.</summary>
+    internal void Refresh() { if (_dirty) Wire(); }
+
     void Wire()
     {
         _dirty = false;
         int n = _places.Count;
         foreach (var p in _places) p.Connected = false;
-        foreach (var s in _stations) { s.Node = HasPower(s.Kind) ? n++ : -1; s.Edge = -1; }
+        foreach (var s in _stations) { s.Node = HasPower(s.Kind) ? n++ : -1; s.Edge = -1; s.Beside = NeighbourPercent(s.Kind, s.Cell); }
         _realNodes = n;
         // Rohrnetze: alles, was über Rohre zusammenhängt, teilt sich das Gas
         _pipes.Clear();
@@ -109,7 +112,7 @@ public sealed partial class Board
     public long Step(long tick, int dayTick)
     {
         (Now, DayTick) = (tick, dayTick);
-        if (_dirty) Wire();
+        Refresh();
         StepExam();
         StepStations();
         SetDemand();
@@ -161,15 +164,16 @@ public sealed partial class Board
         // Erdwärme: Alle Bohrungen auf einem Feld teilen sich die Wärme
         foreach (var f in Map.Fields)
             if (f.Kind == Deposit.Heat) f.Left = Math.Min(f.Max, f.Left + f.Max / 1200);
+        long burners = OilNeed(); // Alle Ölkraftwerke teilen sich, was in den Tanks ist
         foreach (var s in _stations)
         {
             int peak = PeakMw(s);
             int x = Map.X(s.Cell), y = Map.Y(s.Cell);
             switch (s.Kind)
             {
-                case StationKind.Coal: s.Can = CoalNear(s.Cell) == null ? 0 : Math.Min(peak, s.Last + peak / 150 + 1); break;
+                case StationKind.Coal: s.Can = Fullest(s.Coal) == null ? 0 : Math.Min(peak, s.Last + peak / 150 + 1); break;
                 case StationKind.Gas: s.Can = s.Edge >= 0 ? peak : 0; break;
-                case StationKind.Oil: s.Can = (int)Math.Min(peak, OilStock); break;
+                case StationKind.Oil: s.Can = (int)(OilStock >= burners ? peak : OilStock * peak / burners); break;
                 case StationKind.Geo: s.Can = (int)(peak * (Map.FieldOn(s.Cell) is { } f ? Math.Min(1000, f.Left * 1000 / f.Max) : 0) / 1000); break;
                 case StationKind.Waste: s.Can = TownNear(s.Cell) is { } t ? (int)Math.Min(peak, (long)t.DayMw * (2 + 2 * s.Level) / 100) : 0; break;
                 case StationKind.Nuclear: s.Can = s.Rest > 0 ? 0 : peak; if (s.Rest > 0) s.Rest--; break;
@@ -181,7 +185,7 @@ public sealed partial class Board
                 case StationKind.Algae:
                     // Wächst wie alles Lebendige: erst langsam, dann schnell, dann ist der Platz voll
                     s.Stock = Math.Min(1_000_000, s.Stock + s.Stock * (1_050_000 - s.Stock) / 1_000_000 / 170 + 1);
-                    s.Can = (int)((long)peak * s.Stock / 1_000_000 * NeighbourPercent(s.Kind, s.Cell) / 200);
+                    s.Can = (int)((long)peak * s.Stock / 1_000_000 * s.Beside / 200);
                     break;
                 case StationKind.Fusion: s.Can = s.Lit ? peak : 0; break;
                 case StationKind.Receiver: s.Can = peak; break;
@@ -196,19 +200,20 @@ public sealed partial class Board
     }
 
     /// <summary>So viel gäbe dieses Werk zu einer anderen Zeit.</summary>
-    public int WeatherAt(Station s, long tick, int dayTick) => WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), tick, dayTick);
+    public int WeatherAt(Station s, long tick, int dayTick) { Refresh(); return WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), tick, dayTick); }
 
     /// <summary>Alles, was am Wetter hängt. Auch für die Vorschau, deshalb mit eigener Zeit.</summary>
     int WeatherMw(Station s, int peak, int x, int y, long tick, int dayTick)
     {
         int calm = s.Kind is StationKind.Wind or StationKind.Solar or StationKind.Updraft or StationKind.Kite ? ExamCalm(tick) : 100; // Prozent, in der Dunkelflaute fast nichts
-        long mw = (long)peak * WeatherPermille(s.Kind, x, y, tick, dayTick) / 1000 * s.Site / 1000 * NeighbourPercent(s.Kind, s.Cell) / 100 * calm / 100;
+        long mw = (long)peak * WeatherPermille(s.Kind, x, y, tick, dayTick) / 1000 * s.Site / 1000 * s.Beside / 100 * calm / 100;
         if (s.Kind == StationKind.Lightning && mw > 0) mw = mw * (400 + (long)(Rng.Mix((ulong)tick * 7919 + (ulong)s.Cell) % 601)) / 700; // jeder Einschlag ist anders
         return (int)mw;
     }
 
     /// <summary>Was das Wetter an dieser Stelle gerade hergibt, in Tausendsteln, noch ohne Güte des Platzes und Nachbarn.</summary>
-    int WeatherPermille(StationKind kind, int x, int y, long tick, int dayTick)
+    int WeatherPermille(StationKind kind, int x, int y, long tick, int dayTick) => WeatherPermille(kind, x, y, tick, dayTick, kind == StationKind.Aurora ? SolarStorm(tick) : 0);
+    int WeatherPermille(StationKind kind, int x, int y, long tick, int dayTick, int solarStorm)
     {
         switch (kind)
         {
@@ -219,7 +224,7 @@ public sealed partial class Board
                 return 600 + (Weather.Sun(x, y, tick, dayTick) + Weather.Sun(x, y, tick, dayTick - World.DayTicks / 8)) / 5;
             case StationKind.Kite: return Weather.Storm(x, y, tick) ? 0 : Math.Clamp(7000 - Math.Abs(y * 1000 - Weather.Jet(tick)), 0, 4000) / 4;
             case StationKind.Lightning: return Weather.Storm(x, y, tick) ? 700 : 0;
-            case StationKind.Aurora: return 90 + SolarStorm(tick) * 91 / 100;
+            case StationKind.Aurora: return 90 + solarStorm * 91 / 100;
             default: return 0;
         }
     }
@@ -235,7 +240,7 @@ public sealed partial class Board
             for (int row = 0; row < rows.Length; row++)
             {
                 long sum = 0;
-                for (int i = 0; i < samples; i++) { long tick = i * 7_919L; sum += WeatherPermille(kind, (i * 7 + 3) % Map.Width, row, tick, (int)(tick % World.DayTicks)); }
+                for (int i = 0; i < samples; i++) { long tick = i * 7_919L; sum += WeatherPermille(kind, (i * 7 + 3) % Map.Width, row, tick, (int)(tick % World.DayTicks), Weather.SolarStorm(tick)); } // ohne den Sturm einer Prüfung, das hier wird nur einmal gerechnet
                 rows[row] = (int)(sum / samples);
             }
             _rowMean[kind] = rows;
@@ -246,7 +251,8 @@ public sealed partial class Board
     /// <summary>Öl in den Tanks aller Häfen, in MW mal Sekunde.</summary>
     public long OilStock { get; internal set; }
     public long OilRoom => 600L * _stations.Where(s => s.Kind is StationKind.Oil or StationKind.OilRig).Sum(s => (long)PeakMw(s));
-    public int RigMw(Station s) => Map.FieldOn(s.Cell) is { } f ? (int)(PeakMw(s) * (200 + 800 * f.Left / f.Max) / 1000) : 0;
+    long OilNeed() { long need = 0; foreach (var s in _stations) if (s.Kind == StationKind.Oil) need += PeakMw(s); return need; }
+    public int RigMw(Station s) => Map.FieldOn(s.Cell) is { Empty: false } f ? (int)(PeakMw(s) * (200 + 800 * f.Left / f.Max) / 1000) : 0;
     public int WellMw(Station s) => Map.FieldOn(s.Cell) is { Empty: false } ? PeakMw(s) : 0;
 
     // ---- Verteilen ----
@@ -288,6 +294,7 @@ public sealed partial class Board
             {
                 if (s.Node < 0 || s.Kind is StationKind.Gas or StationKind.Receiver) continue;
                 int left = s.Can - s.Load, kept = 0;
+                if (s.Kind == StationKind.Coal && rank == Merit.Fuel) left -= _spare[s.Node]; // das hat vorhin schon keiner genommen und zählt als Überschuss
                 var merit = s.Spec.Merit;
                 if (s.Kind == StationKind.Coal && rank == Merit.Constant) { kept = Math.Max(0, Math.Min(s.Can, s.Last - PeakMw(s) / 150)); if (kept > 0) _give[s.Node] = kept; continue; } // so schnell geht es nicht herunter
                 if (merit == Merit.Reserve || s.Kind == StationKind.Hydro)
@@ -356,10 +363,9 @@ public sealed partial class Board
         Array.Clear(_want);
         foreach (var s in _stations) if (s.Kind == StationKind.Institute) _want[s.Node] = PeakMw(s);
         _net.Run(_spare, _want, Sent); _net.Run(_spareFuel, _want, Sent);
-        // Was jetzt noch übrig ist, könnte nach oben gehen
-        long offer = ExportMw;
-        for (int i = 0; i < _realNodes; i++) if (_component[i] == _component[0]) offer += _spare[i] + _spareFuel[i];
-        ExportOffer = (int)Math.Min(offer * 95 / 100, int.MaxValue / 4);
+        // Was jetzt noch übrig ist, könnte nach oben gehen, soweit es durch die Leitungen bis zur Heimat passt
+        for (int i = 0; i < _spare.Length; i++) _spareFuel[i] += _spare[i];
+        ExportOffer = (int)Math.Min((ExportMw + _net.Reach(_spareFuel, 0)) * 95 / 100, int.MaxValue / 4);
 
         foreach (var s in _stations) if (s.Edge >= 0) { s.Load = _net.Flow[s.Edge]; if (s.Kind == StationKind.Gas) TakeGas(s); }
         foreach (var l in _lines) l.Flow = l.Edge >= 0 ? _net.Flow[l.Edge] : 0;
@@ -410,7 +416,7 @@ public sealed partial class Board
             {
                 case StationKind.Coal:
                     s.Last = s.Load;
-                    if (CoalNear(s.Cell) is { } f && s.Load > 0) { int before = f.Dug; f.Left = Math.Max(0, f.Left - s.Load); if (f.Dug != before) Changes++; }
+                    if (Fullest(s.Coal) is { } f && s.Load > 0) { int before = f.Dug; f.Left = Math.Max(0, f.Left - s.Load); if (f.Dug != before) Changes++; }
                     break;
                 case StationKind.Geo: if (Map.FieldOn(s.Cell) is { } h) h.Left = Math.Max(h.Max / 10, h.Left - s.Can); break; // die Wärme kommt heraus, ob sie einer nimmt oder nicht
                 case StationKind.Hydro: s.Stock -= s.Load; break;
@@ -504,10 +510,10 @@ public sealed partial class Board
         int peak = PeakMw(s);
         return s.Kind switch
         {
-            StationKind.Coal => CoalNear(s.Cell) == null ? 0 : peak,
+            StationKind.Coal => Fullest(s.Coal) == null ? 0 : peak,
             StationKind.Gas => s.Edge >= 0 ? peak : 0,
             StationKind.Oil => (int)(peak * OilPermille(OilStock / 400) / 1000),
-            StationKind.Wind => (int)((long)peak * s.Site / 1000 * NeighbourPercent(s.Kind, s.Cell) / 100 * 15 / 100),
+            StationKind.Wind => (int)((long)peak * s.Site / 1000 * s.Beside / 100 * 15 / 100),
             StationKind.Solar or StationKind.Tide or StationKind.Lightning => 0,
             StationKind.Updraft => (int)((long)peak * s.Site / 1000 * 60 / 100),
             StationKind.Kite => peak * 10 / 100,
@@ -523,8 +529,8 @@ public sealed partial class Board
     /// <summary>So weit reicht das Öl für alle Ölkraftwerke zusammen, mit einem Zuschuss aus den Tanks.</summary>
     long OilPermille(long extraMw)
     {
-        long need = 0, have = extraMw;
-        foreach (var s in _stations) if (s.Kind == StationKind.Oil) need += PeakMw(s); else if (s.Kind == StationKind.OilRig) have += RigMw(s);
+        long need = OilNeed(), have = extraMw;
+        foreach (var s in _stations) if (s.Kind == StationKind.OilRig) have += RigMw(s);
         return need == 0 ? 0 : Math.Min(1000, have * 1000 / need);
     }
     /// <summary>So weit reichen die Satelliten für alle Empfänger.</summary>
@@ -552,7 +558,7 @@ public sealed partial class Board
         StationKind.Algae => s.Can,
         StationKind.Receiver => (int)(PeakMw(s) * SkyPermille() / 1000),
         StationKind.Hydro => Inflow(s),
-        _ => s.Spec.IsStore || !s.Spec.MakesPower ? 0 : (int)((long)PeakMw(s) * MeanPercent(s.Kind, s.Cell) / 100),
+        _ => s.Spec.IsStore || !s.Spec.MakesPower ? 0 : (int)((long)PeakMw(s) * MeanPercent(s.Kind, s.Cell, s.Site, s.Beside) / 100),
     };
 
     // ---- Wachsen ----
