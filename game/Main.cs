@@ -119,7 +119,7 @@ public partial class Main : Node2D
             SaveFile.State.OtherWindow => ("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.", "Nochmal versuchen"),
             SaveFile.State.Busy => ("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert.", "Nochmal versuchen"),
             SaveFile.State.Broken => ("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde.", "Spielstand neu laden"),
-            _ when copy is var (_, when) => ($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die alte Datei bleibt daneben liegen.", "Sicherung laden"),
+            _ when copy is var (_, when) => ($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen.", "Sicherung laden"),
             _ => ("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.", "Neues Spiel anfangen"),
         };
         void Again(string? path)
@@ -170,7 +170,7 @@ public partial class Main : Node2D
         var ask = _closing = new ConfirmationDialog
         {
             Theme = UiTheme.Shared, Title = "Speichern ging nicht", OkButtonText = "Nochmal versuchen", CancelButtonText = "Weiterspielen", Exclusive = true,
-            DialogText = "Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht benutzt gerade ein anderes Programm den Spielstand.",
+            DialogText = "Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht ist kein Platz mehr frei, oder ein anderes Programm benutzt gerade den Spielstand.",
         };
         ask.AddButton("Ohne Speichern beenden", true, "beenden");
         void Done() { _closing = null; _blocked = false; ask.QueueFree(); }
@@ -187,7 +187,8 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (show || !ok) Tell(ok ? "gespeichert" : "Speichern ging nicht");
+        if (!ok) _hud.Say("Speichern ging nicht", 8_000); // muss man merken, auch wenn man gerade woanders hinschaut
+        else if (show) Tell("gespeichert");
         return ok;
     }
 

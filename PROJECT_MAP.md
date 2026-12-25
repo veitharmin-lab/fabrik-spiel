@@ -37,7 +37,7 @@ Stimmt eine Zeile nicht, wird sie in derselben Änderung berichtigt. Prüfen: `p
 | Region abschließen, Fernleitung, letzte Prüfung | [Export.cs](sim/Export.cs) `StepFinale` `PlanLine` `DarkSpot` | [Hud.Regions.cs](game/Hud.Regions.cs), [WorldView.Line.cs](game/WorldView.Line.cs) | `tests abschluss` |
 | Reise, ruhende Region, was mitkommt | [Regions.cs](sim/Realm/Regions.cs) `Travel` `Merge` `Later` | [Main.Travel.cs](game/Main.Travel.cs), [RegionsWindow.cs](game/RegionsWindow.cs) | `tests regionen` |
 | Karte aus Seed, Biome, Schwierigkeit | [MapGenerator.cs](sim/MapGen/MapGenerator.cs) `Generate`, [Biome.cs](sim/MapGen/Biome.cs), [MapSettings.cs](sim/MapGen/MapSettings.cs) | [Land.cs](sim/Land.cs) `NewRegion` | maptool `pruefen` |
-| Spielstand lädt nicht, alte oder beschädigte Stände | [Save.cs](sim/Save.cs) `ToData` `FromData`, [SaveCheck.cs](sim/SaveCheck.cs) `Check` | Datei [SaveFile.cs](game/SaveFile.cs), Reise [Regions.cs](sim/Realm/Regions.cs) `Merge` | `tests logic`, `tests robust`, `tests ganzes 1 kaputt` |
+| Spielstand lädt nicht, alte oder beschädigte Stände | [Save.cs](sim/Save.cs) `ToData` `FromData`, [SaveCheck.cs](sim/SaveCheck.cs) `Check` | Datei, Sicherungen [SaveFile.cs](game/SaveFile.cs) `Open` `Write` `Backup`, Fragen dazu [Main.cs](game/Main.cs) `ShowSaveProblem`, Reise [Regions.cs](sim/Realm/Regions.cs) `Merge` | `tests logic`, `tests robust`, `tests ganzes 1 kaputt`, `--playtest=team` |
 
 ## Land, Kontinent, Planet
 

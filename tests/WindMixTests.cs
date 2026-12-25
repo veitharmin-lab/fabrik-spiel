@@ -111,7 +111,7 @@ static class WindMixTests
 
     static void OldSaves(Action<string, bool, string> check)
     {
-        foreach (string file in new[] { "0.8", "0.9", "0.10" })
+        foreach (string file in new[] { "0.8", "0.9", "0.10", "0.11" })
         {
             string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../spielstaende", file + ".json"));
             var w = SaveGame.Read(text); long money = w.Money;

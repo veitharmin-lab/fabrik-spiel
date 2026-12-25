@@ -77,7 +77,7 @@ public partial class SettingsPanel : ColorRect
             var b = Hud.MakeButton(new Vector2(130, 36));
             b.Pressed += () => { _waiting = act; _version = -1; };
             _keys[act] = b;
-            Row(list!, name, 150).AddChild(b);
+            Row(list!, name, 160).AddChild(b);
         }
         var foot = new HBoxContainer();
         right.AddChild(foot);
