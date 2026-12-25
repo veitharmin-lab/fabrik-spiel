@@ -95,10 +95,11 @@ public sealed partial class Board
     /// <param name="exam">So, als liefe ab sofort die Prüfung</param>
     public Ahead[] Outlook(int steps = 120, bool exam = false)
     {
-        if (_dirty) Wire();
+        Refresh();
         _whatIf = exam && Spec.Layer == Layer.Planet;
         var all = new Ahead[steps];
         int seconds = World.DayTicks / World.TicksPerSecond / steps;
+        long allDishes = Math.Max(1, _stations.Where(s => s.Kind == StationKind.Receiver).Sum(s => (long)PeakMw(s)));
         double loss = SuppliedMw > 0 ? 1 + Math.Min(0.3, (double)LostMw / SuppliedMw) : 1.03;
         foreach (int net in _places.Where(p => p.Connected || !p.Own).Select(p => _component[p.Index]).Distinct().ToList())
         {
@@ -117,7 +118,7 @@ public sealed partial class Board
                 int ahead = i * seconds * World.TicksPerSecond, dayTick = (DayTick + ahead) % World.DayTicks;
                 long demand = places.Sum(p => p.Own ? 0L : DemandAt(p, dayTick)), need = (long)(demand * loss);
                 long weather = windy.Sum(s => (long)WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), Now + ahead, dayTick));
-                weather += Math.Min(dishes, SkyAt(Now + ahead));
+                weather += Math.Min(dishes, SkyAt(Now + ahead) * dishes / allDishes);
                 if (exam && Spec.Layer == Layer.Country && ExamCalm(Now + ahead) == 100) weather = weather * CalmPercent / 100;
                 lake = Math.Min(lakeRoom, lake + lakeIn * seconds);
                 long water = Math.Clamp(need - fixedMw - weather, Math.Min(lakeMw, Math.Max(0, lake + lakeIn * seconds - lakeRoom) / seconds), Math.Min(lakeMw, lake / seconds));

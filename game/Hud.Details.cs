@@ -70,6 +70,7 @@ public partial class Hud
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
         Turbine or Battery when !Main.View.Connected((Source)e) => "kein Kabel",
         Turbine or Battery when !((Source)e).HasUse => "keine Stadt am Kabel",
+        FreightYard f => FreightProblem(f),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
@@ -91,6 +92,7 @@ public partial class Hud
             Miner m => Two(Catalog.Flow(m.Ore, sim.RateOf(m), sim.MinerRate(m.Cells)), OwnPower(m, m.Power)),
             Works { Spec.HasChute: true } m => Two(Catalog.Flow(m.Recipe.Out, sim.RateOf(m), World.MaxRateOf(m.Recipe)), OwnPower(m, m.Power)),
             Works m => Two(m.Full ? "Hof ist voll" : m.Part > 0 ? $"{Catalog.Of(m.Recipe.Builds!.Value).Name} zu {m.Part * 100:0} % fertig" : Catalog.Of(m.Kind).Name, m.YardCount > 0 ? $"{m.YardCount} fertig auf dem Hof" : OwnPower(m, m.Power)),
+            FreightYard f => FreightTip(f),
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), $"Wind {sim.WindPercent} %" + (t.YieldPercent < 100 ? ", steht zu eng" : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
@@ -118,6 +120,7 @@ public partial class Hud
 
     List<DetailPanel.Row> RowsFor(Entity e)
     {
+        if (e is FreightYard yard) return FreightRows(yard);
         var sim = Main.Sim;
         var rows = new List<DetailPanel.Row>();
         void Head(string icon, string name, string sub, bool warn = false) => rows.Add(new(DetailPanel.Kind.Head, name, sub, warn, Icon: icon));
@@ -366,13 +369,19 @@ public partial class TipCard : PanelContainer
 /// <summary>Fenster rechts mit allen Werten. Es bekommt nur eine Liste von Zeilen und baut sich nur um, wenn andere Zeilen kommen, damit Knöpfe beim Drücken nicht verschwinden.</summary>
 public partial class DetailPanel : PanelContainer
 {
-    public enum Kind { Head, Line, Pair, Title, Text, Bar, Levels, Button }
-    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null);
+    /// <summary>Note: heller Satz über mehrere Zeilen. Offer: Überschrift, rechts steht, was noch fehlt. Price: Knopf mit Preis rechts, ohne Press ist er aus, Icon ist hier sein fester Name.</summary>
+    public enum Kind { Head, Line, Pair, Title, Text, Bar, Levels, Button, Note, Offer, Price }
+    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null);
 
     public required Action Closed;
     readonly VBoxContainer _box = new() { CustomMinimumSize = new Vector2(392, 0) };
     readonly List<Action<Row>> _updates = new();
     string _shape = "";
+    /// <summary>Enger setzen, wenn der Platz nicht reicht: 0 = normal, 1 = eng, 2 = so eng es geht.</summary>
+    public int Tight;
+    /// <summary>Ein Knopf ist gerade gedrückt. Dann besser nichts umbauen, sonst geht der Klick verloren.</summary>
+    public bool Held { get; private set; }
+    void Watch(Button b) { b.ButtonDown += () => Held = true; b.ButtonUp += () => Held = false; }
 
     public override void _Ready()
     {
@@ -385,10 +394,11 @@ public partial class DetailPanel : PanelContainer
 
     public void Show(List<Row> rows)
     {
-        string shape = string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
+        string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
         {
-            _shape = shape; _updates.Clear();
+            _shape = shape; _updates.Clear(); Held = false;
+            _box.AddThemeConstantOverride("separation", 5 - 2 * Tight);
             foreach (var old in _box.GetChildren()) { _box.RemoveChild(old); old.QueueFree(); }
             HBoxContainer? buttons = null;
             foreach (var r in rows) _updates.Add(Make(r, ref buttons));
@@ -405,11 +415,12 @@ public partial class DetailPanel : PanelContainer
             {
                 var head = new HBoxContainer();
                 head.AddThemeConstantOverride("separation", 12);
-                head.AddChild(new TextureRect { Texture = UiTheme.Picture(r.Icon), CustomMinimumSize = new Vector2(72, 72), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize });
+                var picture = new TextureRect { Texture = r.Picture ?? UiTheme.Picture(r.Icon), CustomMinimumSize = r.Picture != null && Tight == 0 ? new Vector2(80, 84) : new Vector2(72, 72 - 8 * Tight), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize };
+                head.AddChild(picture);
                 var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
                 words.AddThemeConstantOverride("separation", 0);
                 var name = new Label { ThemeTypeVariation = UiTheme.Title };
-                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(230, 0) }; // die ungefähre Breite gleich mitgeben, dann stimmt die Höhe sofort
                 words.AddChild(name); words.AddChild(sub);
                 head.AddChild(words);
                 var close = Hud.MakeButton(new Vector2(44, 40));
@@ -419,7 +430,7 @@ public partial class DetailPanel : PanelContainer
                 close.Pressed += () => Closed();
                 head.AddChild(close);
                 _box.AddChild(head);
-                return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); };
+                return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
             }
             case Kind.Pair:
             {
@@ -444,9 +455,40 @@ public partial class DetailPanel : PanelContainer
             }
             case Kind.Text:
             {
-                var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(_box.CustomMinimumSize.X, 0) };
                 _box.AddChild(l);
                 return n => l.Text = n.Value;
+            }
+            case Kind.Note:
+            {
+                var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(_box.CustomMinimumSize.X, 0) };
+                l.AddThemeFontOverride("font", UiTheme.SemiBold);
+                _box.AddChild(l);
+                return n => { l.Text = n.Value; l.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Text); };
+            }
+            case Kind.Offer:
+            {
+                var left = new Label { ThemeTypeVariation = UiTheme.Name };
+                var (row, right) = Pair(left, new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, ClipText = true }); // lange Gründe machen das Fenster nicht breiter
+                left.SizeFlagsHorizontal = SizeFlags.Fill;
+                row.AddThemeConstantOverride("separation", 12);
+                _box.AddChild(row);
+                return n => { left.Text = n.Name; right.Text = n.Value; };
+            }
+            case Kind.Price:
+            {
+                buttons = null;
+                var b = Hud.MakeButton(new Vector2(0, 52 - 6 * Tight));
+                (b.Name, b.Alignment) = (r.Icon, HorizontalAlignment.Left);
+                var price = new Label { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore, OffsetRight = -14, OffsetBottom = -4 };
+                price.AddThemeFontOverride("font", UiTheme.SemiBold);
+                price.SetAnchorsPreset(LayoutPreset.FullRect, true);
+                b.AddChild(price);
+                Action? press = null;
+                b.Pressed += () => press?.Invoke();
+                Watch(b);
+                _box.AddChild(b);
+                return n => { press = n.Press; b.Text = n.Name; price.Text = n.Value; b.Disabled = press == null; price.AddThemeColorOverride("font_color", press == null ? new Color("949b9b") : UiTheme.Text); };
             }
             case Kind.Bar:
             {
@@ -468,6 +510,7 @@ public partial class DetailPanel : PanelContainer
                 if (r.At > 0) (b.ToggleMode, b.ThemeTypeVariation) = (true, UiTheme.ToolButton); // einer von mehreren, der gewählte ist hell umrandet
                 Action? press = null;
                 b.Pressed += () => press?.Invoke();
+                Watch(b);
                 buttons.AddChild(b);
                 return n => { press = n.Press; if (n.At > 0) b.SetPressedNoSignal(n.At > 1); };
             }

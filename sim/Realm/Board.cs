@@ -29,6 +29,8 @@ public sealed class Station(StationKind kind, int cell)
     public int Heat { get; internal set; } = -1;
 
     internal int Node = -1, Edge = -1; // Platz im Netz, Edge führt vom Rohr oder vom Satelliten hierher
+    internal int Beside = 100;         // was die Nachbarn ausmachen, in Prozent, ändert sich nur beim Bauen
+    internal Field[] Coal = [];        // Kohle in Reichweite, für Kohlekraftwerke
 }
 
 /// <summary>Stromleitung oder Rohr von Feld zu Feld.</summary>
@@ -179,17 +181,18 @@ public sealed partial class Board
 
     public long CostOf(StationKind k, int level = 1) => Scaled((long)k.Spec().Cost * StationSpec.LevelCostPercent[level] / 100);
     long Scaled(long dollars) => dollars * Spec.Scale * CostPercent / 100;
-    public const int CopyPercent = 30, CopyLevels = 2, CopyDollarsPerMw = 140;
+    public const int CopyPercent = 30, CopyDollarsPerMw = 140;
     public long CopyCost(Place p) => (long)p.Site.GoalMw * CopyPercent / 100 * CopyDollarsPerMw * CostPercent / 100;
     public int CopyMw(Place p) => (int)((long)p.Site.GoalMw * CopyPercent * p.Copy / 100);
 
     public long LineCost(LineKind kind, int a, int b, int level = 1)
     {
+        if (a > b) (a, b) = (b, a); // hin so teuer wie zurück
         int length = Map.Distance(a, b);
         if (kind == LineKind.Power && length <= LineRules.FreeCells * 150 && (PlaceAt(a) != null || PlaceAt(b) != null)) return 0; // Ortsnetz
         int sea = 0, steps = Math.Max(1, length / 100);
         for (int i = 1; i < steps; i++) if (CellBetween(a, b, i, steps) is >= 0 and var c && Map.Ground[c] == Ground.Sea) sea++;
-        long percent = 100 + (long)(LineRules.SeaPercent - 100) * sea / steps;
+        long percent = (100 + (long)(SeaPercent - 100) * sea / steps) * LineCostPercent / 100;
         return Scaled((long)(kind == LineKind.Pipe ? LineRules.PipeCostPerCell : LineRules.CostPerCell) * length / 100 * percent / 100 * LineRules.StepPercent(level) / 100);
     }
 
@@ -208,7 +211,7 @@ public sealed partial class Board
     public BuildLimit Why(StationKind k, int cell)
     {
         var s = k.Spec();
-        if (!s.Buildable || !s.On.Contains(Spec.Layer)) return BuildLimit.Locked;
+        if (!s.Buildable || !s.On.Contains(Spec.Layer) || !IsUnlocked(k)) return BuildLimit.Locked;
         if (_at[cell] != null || _placeAt[cell] != 0) return BuildLimit.Occupied;
         var g = Map.Ground[cell];
         var field = Map.FieldOn(cell);
@@ -242,7 +245,9 @@ public sealed partial class Board
     }
 
     /// <summary>Vorkommen, aus dem ein Kohlekraftwerk hier schöpfen kann, das vollste zuerst.</summary>
-    public Field? CoalNear(int cell) => Map.Around(cell, 2).Select(Map.FieldOn).Where(f => f is { Kind: Deposit.Coal, Empty: false }).OrderByDescending(f => f!.Left).FirstOrDefault();
+    public Field? CoalNear(int cell) => Fullest(CoalAround(cell));
+    Field[] CoalAround(int cell) => Map.Around(cell, 2).Select(Map.FieldOn).Where(f => f?.Kind == Deposit.Coal).Distinct().ToArray()!;
+    static Field? Fullest(Field[] all) { Field? best = null; foreach (var f in all) if (!f.Empty && (best == null || f.Left > best.Left)) best = f; return best; }
     public Place? TownNear(int cell) => Map.Around(cell).Select(PlaceAt).FirstOrDefault(p => p != null);
     /// <summary>Ausgebaggerte Kohle läuft voll und wird ein See.</summary>
     public bool IsPitLake(int cell) => Map.FieldOn(cell) is { Kind: Deposit.Coal } f && Array.IndexOf(f.Cells, cell) < f.Dug;
@@ -268,10 +273,11 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>Was die Nachbarn ausmachen, in Prozent: Windparks nehmen sich den Wind, Solarfelder teilen sich die Technik, Algen lieben Abgase.</summary>
+    /// <summary>Was die Nachbarn ausmachen, in Prozent: Windparks nehmen sich den Wind, Solarfelder teilen sich die Technik, Algen lieben Abgase, Meereswärme kühlt das Wasser.</summary>
     public int NeighbourPercent(StationKind k, int cell) => k switch
     {
         StationKind.Wind => Math.Max(40, 100 - 14 * _stations.Count(o => o.Kind == k && o.Cell != cell && Map.Distance(o.Cell, cell) < 230)),
+        StationKind.Ocean => Math.Max(40, 100 - 15 * _stations.Count(o => o.Kind == k && o.Cell != cell && Map.Distance(o.Cell, cell) < 520)),
         StationKind.Solar => 100 + 5 * Math.Min(6, Map.Around(cell).Count(c => _at[c]?.Kind == k)),
         StationKind.Algae => AlgaePercent(cell),
         StationKind.Updraft => 100 - 6 * Map.Around(cell).Count(c => _at[c] != null || _placeAt[c] != 0 || !Dry(Map.Ground[c])),
@@ -284,28 +290,30 @@ public sealed partial class Board
         int chimneys = 0, farms = 1;
         foreach (int c in Map.Around(cell, 2))
             if (_at[c] is { } o) { if (o.Kind.IsFossil()) chimneys++; else if (o.Kind == StationKind.Algae && c != cell) farms++; }
-        return 100 + Math.Min(100, 300 * chimneys / farms);
+        return 100 + Math.Min(AlgaeExtra, 3 * AlgaeExtra * chimneys / farms);
     }
 
     /// <summary>Höchste Leistung in MW. Kohle, Gas und Speicher schaffen sie immer, Wind und Sonne nur an besten Tagen.</summary>
     public int PeakMw(StationKind k, int level = 1)
     {
         var s = k.Spec();
-        return (int)((long)s.Mw * Spec.Scale * StationSpec.LevelPercent[level] / 100 * (100 + PowerBonus[(int)s.Group]) / 100);
+        return (int)((long)s.Mw * Spec.Scale * StationSpec.LevelPercent[level] / 100 * (100 + PowerBonus[(int)s.Group] + KindBonus[(int)k]) / 100);
     }
     public int PeakMw(Station s) => PeakMw(s.Kind, s.Level);
 
     /// <summary>Womit man hier im Schnitt rechnen kann, in Prozent der höchsten Leistung. Das zeigt die Karte beim Bauen.</summary>
-    public int MeanPercent(StationKind k, int cell)
+    public int MeanPercent(StationKind k, int cell) => MeanPercent(k, cell, SiteOf(k, cell), NeighbourPercent(k, cell));
+    int MeanPercent(StationKind k, int cell, int site, int beside)
     {
-        int site = SiteOf(k, cell) * NeighbourPercent(k, cell) / 100;
+        site = site * beside / 100;
         return k switch
         {
             StationKind.Wind => site * 50 / 1000,
             StationKind.Hydro => 50 * site / 1000,
             StationKind.Tide => 32 * site / 1000,
             StationKind.Solar or StationKind.Updraft or StationKind.Kite or StationKind.Lightning or StationKind.Aurora => (RowMean(k, Map.Y(cell)) * site / 1000 + 5) / 10,
-            StationKind.Algae => 95 * NeighbourPercent(k, cell) / 200,
+            StationKind.Algae => 95 * beside / 200,
+            StationKind.Ocean => beside,
             _ => 100,
         };
     }
@@ -349,6 +357,7 @@ public sealed partial class Board
     internal void Add(Station s)
     {
         s.Site = SiteOf(s.Kind, s.Cell);
+        if (s.Kind == StationKind.Coal) s.Coal = CoalAround(s.Cell);
         _stations.Add(s); _at[s.Cell] = s;
         Touch();
     }
@@ -389,13 +398,13 @@ public sealed partial class Board
     }
     internal bool Upgrade(Station s)
     {
-        if (s.Level >= s.Spec.Levels) return false;
+        if (s.Level >= LevelCap(s.Kind)) return false;
         s.Level++; Touch();
         return true;
     }
     internal bool Upgrade(Line l)
     {
-        if (l.Level >= LineRules.Levels || l.Kind == LineKind.Pipe) return false;
+        if (l.Level >= LineCap || l.Kind == LineKind.Pipe) return false;
         l.Level++; Touch();
         return true;
     }
@@ -407,5 +416,5 @@ public sealed partial class Board
         Add(new Station(StationKind.HeatStore, s.Cell) { Level = s.Level });
         return true;
     }
-    public bool CanConvert(Station s) => s.Kind == StationKind.Coal && CoalNear(s.Cell) == null;
+    public bool CanConvert(Station s) => s.Kind == StationKind.Coal && IsUnlocked(StationKind.HeatStore) && Fullest(s.Coal) == null;
 }

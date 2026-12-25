@@ -85,8 +85,9 @@ public partial class Hud
     internal void Onward()
     {
         var sim = Main.Sim;
-        if (Country == null) sim.Do(CommandType.RealmOpen, (int)Sim.Layer.Country);
-        OpenRegions();
+        if (Country == null) sim.Do(CommandType.RealmOpen, (int)Sim.Layer.Country); // dann fliegt BoardOpening hinaus
+        else if (Main.Realm != null) Main.FlyTo(Sim.Layer.Country);
+        if (Main.Realm == null) OpenRegions();
     }
 
     /// <summary>Die Regionen des Lands zum Ansehen und Hinreisen. Ohne Nummer die, in der man gerade ist.</summary>

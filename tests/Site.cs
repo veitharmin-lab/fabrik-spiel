@@ -12,6 +12,9 @@ sealed class Site
         World = new World(_map);
     }
 
+    /// <summary>Auf einer bestehenden Welt, etwa aus einem Spielstand. Kann Windräder und Batterien aufstellen, aber keine Kohlefelder suchen.</summary>
+    public Site(World world) { World = world; _map = null!; }
+
     const int FirstCoal = 12;
 
     public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells)

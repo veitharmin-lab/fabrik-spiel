@@ -169,27 +169,28 @@ public sealed partial class World
     public bool ExportFull => ExportKw >= ExportWantKw;
 
     /// <summary>Bringt dem Umspannwerk, was nach Fabrik, Verträgen und Städten noch da ist, höchstens aber so viel, wie hinaussoll. Der Verlust im Kabel kommt obendrauf.</summary>
-    /// <returns>Eine volle Leitung ließ nicht mehr durch</returns>
-    bool PowerExport(bool[] seen)
+    /// <param name="narrow">je Kabelnetz: Eine volle Leitung ließ nicht mehr durch</param>
+    void PowerExport(bool[] seen, bool[] narrow)
     {
         ExportKw = 0;
-        if (ExportWantKw == 0 || Station == null) return false;
+        if (ExportWantKw == 0 || Station == null) return;
         foreach (var p in _sources) p.OfferKw = p.Saving ? p.LoadKw : p.AvailableKw;
         int[] closed = [.. _sinks, LabNode, ChargeNode];
         long before = _lines.Sum(l => (long)l.LossKw);
-        int came = 0, there = 0; bool narrow = false;
+        int came = 0, there = 0; var full = new bool[narrow.Length];
         for (int round = 0; round < 10 && there < ExportWantKw; round++)
         {
             // Der Verlust wächst mit dem Strom, deshalb im selben Verhältnis etwas mehr
             int more = there <= 0 ? ExportWantKw : (int)Math.Min((long)(ExportWantKw - there) * came / there + 2, int.MaxValue / 8);
-            int got = Distribute(more, ExportNode, closed, seen, out narrow);
+            Array.Clear(full);
+            int got = Distribute(more, ExportNode, closed, seen, narrow: full);
             if (got == 0) break;
             came += got;
             CountLoss(new int[_cities.Count]);
             there = came - Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
         }
         ExportKw = Math.Min(there, ExportWantKw);
-        return narrow && !ExportFull;
+        if (!ExportFull) for (int i = 0; i < full.Length; i++) narrow[i] |= full[i];
     }
 
     int[] _flows = [], _loads = [];
@@ -220,7 +221,7 @@ public sealed partial class World
                 _loads[i] = p.LoadKw; p.OfferKw = p.LoadKw + Math.Max(0, SteadyKw(p)); ask += p.OfferKw - p.LoadKw;
             }
             long before = _lines.Sum(l => (long)l.LossKw);
-            int came = Distribute((int)Math.Min(ask, int.MaxValue / 8), ExportNode, [.. _sinks, LabNode, ChargeNode], seen, out _);
+            int came = Distribute((int)Math.Min(ask, int.MaxValue / 8), ExportNode, [.. _sinks, LabNode, ChargeNode], seen);
             CountLoss(new int[_cities.Count]);
             came -= Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
             rest = Math.Min(rest, came);

@@ -16,7 +16,8 @@ public partial class DevTools
 
     async Task RegionReady()
     {
-        for (double t = 0; t < 60 && Main.Region is not { Ready: true }; t += 0.05) await Wait(0.05);
+        ulong since = Time.GetTicksMsec(); // echte Zeit, auch wenn das Spiel mit festem Takt läuft
+        while (Time.GetTicksMsec() - since < 60_000 && Main.Region is not { Ready: true }) { OS.DelayMsec(5); await Frames(1); }
         if (Main.Region is not { Ready: true }) throw new Exception("Das Regionsbild wird nicht fertig");
     }
 
@@ -162,8 +163,8 @@ public partial class DevTools
         }
         await Wheel(-40, middle);
         float jump = await Still();
-        Check($"Mausrad führt fließend ganz hinaus (größter Schritt {(jump - 1) * 100:0} %)", Main.AtFarthest && Main.OnlyRegion && jump < 1.6f);
-        await Frames(5);
+        Check($"Mausrad führt fließend ganz hinaus (größter Schritt {(jump - 1) * 100:0} %)", (Main.AtFarthest || Main.InRealm) && Main.OnlyRegion && jump < 1.6f);
+        Main.JumpTo(0); await Frames(5); // was über der Region kommt, prüft --realmtest
         CheckPlates("1600 x 900");
         Check("Die Karte steht in der Mitte", MapOnScreen.GetCenter().DistanceTo(middle) < 2);
         Check("Bild und Kamera passen zusammen", (Main.GetCanvasTransform() * region.MapSize).DistanceTo(Main.ToScreen * region.MapSize) < 0.5f);

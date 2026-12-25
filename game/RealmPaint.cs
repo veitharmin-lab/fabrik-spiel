@@ -174,13 +174,19 @@ public sealed class RealmPaint
             if (!mouth) end = to >= 0 ? (at + end) / 2 : end;
             float wide = Wide(_map.River[c]);
             var from = _map.Around(c).Where(o => _map.River[o] > 0 && _map.RiverTo[o] == c).ToList();
-            if (from.Count == 0) Bow(at, (at + end) / 2, end, 0.4f, wide);
-            foreach (int o in from) Bow((Middle(_map, o) + at) / 2, at, end, Wide(_map.River[o]), wide);
+            bool dam = _map.Dam[c] >= 20; // wo ein Staudamm stehen darf, läuft der Fluss genau durch die Feldmitte, dann passt er an die Mauer
+            if (from.Count == 0) Bow(at, (at + end) / 2, end, 0.4f, wide, dam ? at : null);
+            foreach (int o in from)
+            {
+                var start = (Middle(_map, o) + at) / 2;
+                Bow(start, dam ? 2 * at - (start + end) / 2 : at, end, Wide(_map.River[o]), wide, dam ? at : null);
+            }
         }
         static float Wide(int flow) => 0.8f + 0.40f * Math.Min(flow, 9);
     }
 
-    void Bow(Vector2 a, Vector2 b, Vector2 c, float wideA, float wideB)
+    /// <param name="calm">Hier gibt es keine Schlingen</param>
+    void Bow(Vector2 a, Vector2 b, Vector2 c, float wideA, float wideB, Vector2? calm)
     {
         const int steps = 48;
         for (int s = 0; s <= steps; s++)
@@ -189,7 +195,8 @@ public sealed class RealmPaint
             var p = a.Lerp(b, t).Lerp(b.Lerp(c, t), t);
             // Kleine Schlingen, an derselben Stelle immer gleich, damit Bögen aneinander passen
             var turn = new Vector2(Noise(p.X / 24, p.Y / 19, 5) - 0.5f, Noise(p.X / 24, p.Y / 19, 6) - 0.5f) * new Vector2(24, 18);
-            p += turn + new Vector2(Noise(p.X / 8, p.Y / 7, 7) - 0.5f, Noise(p.X / 8, p.Y / 7, 8) - 0.5f) * new Vector2(7, 6);
+            float bends = calm is { } still ? Smooth(3, 12, p.DistanceTo(still)) : 1;
+            p += bends * (turn + new Vector2(Noise(p.X / 8, p.Y / 7, 7) - 0.5f, Noise(p.X / 8, p.Y / 7, 8) - 0.5f) * new Vector2(7, 6));
             float r = Mathf.Lerp(wideA, wideB, t);
             const int reach = 14;
             for (int y = Math.Max(0, (int)p.Y - reach); y <= Math.Min(_rows - 1, (int)p.Y + reach); y++)

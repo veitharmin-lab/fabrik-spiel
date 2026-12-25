@@ -104,6 +104,7 @@ public partial class WorldView
         foreach (var m in Sim.Miners) DrawFeed(m);
         foreach (var m in Sim.Mills) DrawFeed(m);
         foreach (var m in Sim.Factories) DrawFeed(m);
+        foreach (var f in Sim.FreightYards) DrawFeed(f);
         foreach (var l in Sim.Labs) DrawFeed(l);
         foreach (var p in Sim.Plants) DrawFeed(p);
         foreach (var t in Sim.Turbines) DrawFeed(t);

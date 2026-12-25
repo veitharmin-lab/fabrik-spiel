@@ -13,7 +13,7 @@ namespace Fabrik;
 public partial class RealmThings : Node2D
 {
     static readonly Color Dead = new("565c5f"), Idle = new("a07a60"), Flowing = new("d08a58"), Full = new("dc6a48"), Bright = new("e3ded1");
-    static readonly Color Shade = new(0.08f, 0.09f, 0.10f, 0.42f), Steam = new("d9dcdb"), Smoke = new("5d5a58"), PipeBody = new("83796b"), PipeEdge = new("4a443d");
+    static readonly Color Shade = new(0.08f, 0.09f, 0.10f, 0.42f), Steam = new("d9dcdb"), Smoke = new("5a5654"), PipeBody = new("83796b"), PipeEdge = new("4a443d");
     const float W = RealmArt.CellW, H = RealmArt.CellH;
     const ulong Every = 100; // Millisekunden zwischen zwei Bildern der Bewegung
 
@@ -69,10 +69,9 @@ public partial class RealmThings : Node2D
 
     (Color color, float glow) Light(double cx, double cy)
     {
-        var (_, day) = _view.Clock;
-        float t = (float)day / World.DayTicks;
+        float t = _view.MiddayOf(_layer);
         if (!_globe) return RealmSky.At(t + (float)((cx / Map.Width - 0.5) * Map.Spec.ZoneTicks / World.DayTicks));
-        return RealmSky.OnGlobe(t + (float)(cx / Map.Width - 0.5), (float)Map.LatOf(cy - 0.5), _view.Season);
+        return RealmSky.OnGlobe(t + (float)(cx / Map.Width - 0.5), (float)Map.LatOf(cy - 0.5), _view.Season, _view.Camera.Round);
     }
 
     // ---- Zeichnen ----
@@ -203,15 +202,18 @@ public partial class RealmThings : Node2D
         foreach (var (from, steam) in look.Smoke)
         {
             var color = (steam ? Steam : Smoke) * light;
-            for (int i = 0; i < 6; i++)
+            const int count = 11;
+            for (int i = 0; i < count; i++)
             {
-                double age = (time * 0.30 + i / 6.0 + n * 0.37 + cx * 0.13) % 1;
-                float a = (float)age, side = MathF.Floor(0.5f + a * 2.2f); // halbe Breite in Bildpunkten
-                var p = from + new Vector2(a * a * 12 * wind + a * 3, -a * (steam ? 7 : 11)) - anchor;
+                double age = (time * 0.22 + (double)i / count + n * 0.37 + cx * 0.13) % 1;
+                float a = (float)age, side = MathF.Floor(0.9f + a * 3.6f); // halbe Breite in Bildpunkten
+                var p = from + new Vector2(a * a * 16 * wind + a * 4 + MathF.Sin(a * 9 + i * 2.1f) * 0.8f, -a * (steam ? 12 : 20)) - anchor;
                 p = new Vector2(MathF.Round(p.X), MathF.Round(p.Y));
-                var c = new Color(color, (steam ? 0.62f : 0.55f) * strength * (1 - a) * Math.Min(1, a * 8));
-                DrawRect(new Rect2(at + (p - new Vector2(side, side + 1)) * size, new Vector2(side * 2 + 1, side * 2) * size), c);
-                if (side > 0) DrawRect(new Rect2(at + (p - new Vector2(side + 1, side)) * size, new Vector2(side * 2 + 3, side * 2 - 2 + 0.01f) * size), c with { A = c.A * 0.6f });
+                var c = new Color(color, (steam ? 0.62f : 0.80f) * strength * MathF.Pow(1 - a, 0.8f) * Math.Min(1, a * 14));
+                // Rundlich: ein breiter und ein hoher Balken übereinander
+                void Bar(float w, float h) => DrawRect(new Rect2(at + (p - new Vector2(w, h)) * size, new Vector2(w * 2 + 1, h * 2 + 1) * size), c);
+                Bar(side, Math.Max(0, side - 1));
+                if (side > 0) Bar(side - 1, side);
             }
             n++;
         }

@@ -31,11 +31,15 @@ public partial class RegionView : Node2D
     RegionCanvas.Shrinker _shrink = null!;
     Task<(RegionCanvas.Shrinker shrink, Image ground)>? _painting;
     readonly World _sim;
+    ColorRect _fog = null!;
 
     /// <summary>Das Bild der Region ist fertig, man darf hinauszoomen.</summary>
     public bool Ready { get; private set; }
     /// <summary>0 = nur die Fabrik, 1 = nur die Region.</summary>
     public float Share { get; private set; }
+
+    /// <summary>So deutlich sind die Schilder der Städte. Nur dann kann man auf sie zeigen.</summary>
+    public float PlatesShown { get; private set; }
 
     public static bool Fits(World w) => w.Width >= SmallestMap && w.Cities.Count > 1;
 
@@ -80,7 +84,7 @@ public partial class RegionView : Node2D
         var fog = new ShaderMaterial { Shader = Load("nebel") };
         fog.SetShaderParameter("weite", FogMaps);
         fog.SetShaderParameter("saat", (float)((uint)_sim.Seed % 911));
-        AddChild(new ColorRect { Material = fog, Size = MapSize * FogMaps, Position = MapSize * (1 - FogMaps) / 2, MouseFilter = Control.MouseFilterEnum.Ignore });
+        AddChild(_fog = new ColorRect { Material = fog, Size = MapSize * FogMaps, Position = MapSize * (1 - FogMaps) / 2, MouseFilter = Control.MouseFilterEnum.Ignore });
         var picture = PictureMaterial();
         picture.SetShaderParameter("rand", 64f);
         picture.SetShaderParameter("rauschen", Atlas.Noise());
@@ -109,21 +113,26 @@ public partial class RegionView : Node2D
     }
 
     /// <summary>Von Main nach jeder Kamerabewegung, damit Überblendung und Kamera im selben Bild zusammenpassen.</summary>
-    public void Show(float zoom)
+    /// <param name="fog">0 = statt des eigenen Nebels liegt schon die Landkarte darunter</param>
+    /// <param name="visible">So weit weicht die Region der Landkarte, 1 = ganz da</param>
+    public void Show(float zoom, float fog = 1, float visible = 1)
     {
         Share = !Ready ? 0 : Mathf.SmoothStep(0, 1, Mathf.Clamp(Mathf.Log(FadeFrom / zoom) / Mathf.Log(FadeFrom / FadeTo), 0, 1));
-        Visible = Share > 0;
-        _layer.Visible = Visible;
+        float farthest = FarthestZoom(GetViewportRect().Size), whole = Mathf.SmoothStep(0.5f, 0.85f, zoom / farthest); // Schilder gibt es nur, solange die Region den Schirm füllt
+        Visible = Share * visible > 0.004f;
+        PlatesShown = Mathf.Clamp(Share * 2 - 1, 0, 1) * visible * whole;
+        _layer.Visible = PlatesShown > 0;
         if (!Visible) return;
-        Modulate = new Color(1, 1, 1, Share);
+        Modulate = new Color(1, 1, 1, Share * visible);
+        _fog.Visible = fog > 0; _fog.Modulate = new Color(1, 1, 1, fog);
         // Höchstens eine Stadt je Bild neu malen, das merkt man nicht
         foreach (var t in _tiles) if (t.Refresh()) break;
-        foreach (var t in _tiles) t.Light(World.Daylight, zoom);
-        _network.Refresh(zoom);
-        _figure.Scale = Vector2.One / zoom * RegionFigure.Size;
+        foreach (var t in _tiles) t.Light(World.Daylight, Mathf.Max(zoom, farthest)); // noch weiter draußen schrumpft alles gemeinsam
+        _network.Refresh(Mathf.Max(zoom, farthest * 0.7f));
+        _figure.Scale = Vector2.One / Mathf.Max(zoom, farthest) * RegionFigure.Size; _figure.Modulate = new Color(1, 1, 1, whole);
         _figure.Position = World.PositionOf(_sim.Player);
         _figure.QueueRedraw();
-        Plates.Modulate = new Color(1, 1, 1, Mathf.Clamp(Share * 2 - 1, 0, 1));
+        Plates.Modulate = new Color(1, 1, 1, PlatesShown);
     }
 
     /// <summary>Alle Stadtbilder sind auf dem neuesten Stand.</summary>
@@ -302,7 +311,7 @@ public partial class RegionNetwork : Node2D
         Lines(dead, Dead, width); Lines(idle, Idle, width); Lines(flowing, Flowing, width); Lines(full, Full, width);
 
         // Von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Batteries).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.FreightYards).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Batteries).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
         foreach (var e in buildings) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
@@ -316,7 +325,7 @@ public partial class RegionNetwork : Node2D
             {
                 EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[WorldView.TurnOf(Sim, (GridTower)e)],
                 EntityKind.Miner => Atlas.MineShadow[(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.PlantShadow[(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
-                var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, _ => Atlas.LabShadow,
+                var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, EntityKind.Freight => FreightArt.Of[(int)e.Dir].Shadow, _ => Atlas.LabShadow,
             }, e.X, e.Y);
         foreach (var e in buildings)
         {
@@ -331,6 +340,7 @@ public partial class RegionNetwork : Node2D
                 case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant2Glow[d][1], e.X, e.Y); break;
                 case Plant p: Pic(Atlas.Plant[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.PlantGlow[d][1], e.X, e.Y); break;
                 case Works w when Atlas.Works.TryGetValue(w.Kind, out var art): Pic(art.Body[d], e.X, e.Y); if (art.Crane[d] is [var crane, ..]) Pic(crane, e.X, e.Y); break;
+                case FreightYard: var yard = FreightArt.Of[d]; Pic(yard.Body, e.X, e.Y); Pic(yard.Portal, e.X, e.Y); Pic(yard.Crane, e.X, e.Y); break;
                 case Source s when Atlas.Hubs.TryGetValue(s.Kind, out var hub): Pic(hub.Body, e.X, e.Y); if (hub.Rotor.Length > 0) Pic(hub.Rotor[Shapes.Hash(e.X, e.Y) % 12], e.X, e.Y); break;
             }
         }

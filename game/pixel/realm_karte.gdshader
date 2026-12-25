@@ -20,6 +20,8 @@ uniform float gezeigt = -1.0;   // dieser Ort ist gerade gemeint
 uniform float raster = 0.0;     // Feldlinien beim Bauen
 uniform float alpha = 1.0;
 varying vec2 schirm;
+float art_von(ivec2 q) { vec4 t = texelFetch(besitz, clamp(q, ivec2(0), textureSize(besitz, 0) - 1), 0); return t.g < 0.502 ? -9.0 : t.b * 255.0; }
+#include "res://game/pixel/realm_umriss.gdshaderinc"
 void vertex() { schirm = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy; }
 void fragment() {
 	vec2 dx = dFdx(UV), dy = dFdy(UV), f = UV * felder, px = f * vec2(32.0, 25.0), b = floor(px);
@@ -27,6 +29,7 @@ void fragment() {
 	float weit = 1.0 / zoom, grenze = a.r * 255.0 / 16.0, kueste = (a.g - 0.502) * 255.0 / 3.1;
 	float klar = 1.0 - dunst;
 	if (frei > 0.0) klar = max(klar, smoothstep(frei + 1.5, frei - 1.5, length((f - heimat) * vec2(1.0, 0.78)) + (fbm(f * 0.45) - 0.5) * 6.0));
+	vec2 e = min(px, felder * vec2(32.0, 25.0) - px);
 	vec3 c = vec3(0.0);
 	if (klar > 0.0) {
 		c = pixel(boden, UV, dx, dy).rgb;
@@ -64,18 +67,15 @@ void fragment() {
 	}
 	if (klar < 1.0) {
 		vec4 n = nebel(schirm, TIME);
-		if (zoom > 1.5) { // stark vergrößert wäre der Umriss sonst eine Treppe
-			vec2 q = 1.1 / (felder * vec2(32.0, 25.0));
-			vec4 m = (a * 2.0 + texture(angaben, UV + vec2(q.x, 0.0)) + texture(angaben, UV - vec2(q.x, 0.0)) + texture(angaben, UV + vec2(0.0, q.y)) + texture(angaben, UV - vec2(0.0, q.y))
-				+ texture(angaben, UV + q) + texture(angaben, UV - q) + texture(angaben, UV + vec2(q.x, -q.y)) + texture(angaben, UV + vec2(-q.x, q.y))) / 10.0;
-			grenze = m.r * 255.0 / 16.0; kueste = (m.g - 0.502) * 255.0 / 3.1;
-		}
 		float dick = 1.0 * weit, linie = 1.0 - smoothstep(dick, dick * 1.6, min(kueste > 0.0 ? grenze : 99.0, abs(kueste)));
-		vec3 d = mix(n.rgb * (kueste > 0.0 ? 1.045 : 1.0), UMRISS, linie * 0.75 * (0.30 + 0.70 * n.w));
+		if (zoom > 1.5) { // stark vergrößert wäre der Umriss sonst eine Treppe
+			linie = mix(linie, 1.0 - smoothstep(1.0 * weit, 1.7 * weit, umriss(UV)), smoothstep(1.5, 2.2, zoom));
+		}
+		linie *= smoothstep(10.0, 90.0, min(e.x, e.y)); // im Nebel verlieren sich die Umrisse, man soll das Ende der Karte nicht sehen
+		vec3 d = mix(n.rgb * (kueste > 0.0 ? 1.0 + 0.045 * smoothstep(10.0, 130.0, min(e.x, e.y)) : 1.0), UMRISS, linie * 0.75 * (0.30 + 0.70 * n.w));
 		c = mix(d, c, klar);
 	}
 	// Der Rand der Karte läuft aus
-	vec2 e = min(px, felder * vec2(32.0, 25.0) - px);
 	float rand = smoothstep(0.0, 1.0, min(e.x, e.y) / 18.0 - (vn(b * 0.08) * 0.6 + vn(b * 0.25) * 0.4) * 0.8);
 	COLOR = vec4(c, alpha * rand);
 }

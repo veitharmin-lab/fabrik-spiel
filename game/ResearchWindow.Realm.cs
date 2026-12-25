@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+// Forschung für Land, Kontinent und Planet. Jede Ebene hat vier Zweige mit vier Stufen, von links nach rechts. Oben schaltet man zwischen den Ebenen um.
+public partial class ResearchWindow
+{
+    static readonly Vector2 Start = new(104, 392);
+    const float Trunk = 206;
+    static Vector2 PlaceOf(RealmTechInfo t) => new(346 + 206 * t.Step, 98 + 188 * (int)t.Branch);
+
+    static readonly string[] From = ["Industriegebieten", "Feriengebieten", "Rechengebieten", "Wohngebieten"];
+
+    static string PictureOf(RealmTechInfo t) => t.Frees.Length > 0 ? $"ebene_{t.Frees[0].Spec().Id}" : t.Tech switch
+    {
+        RealmTech.FossilTwo => "ebene_kohle", RealmTech.FossilThree => "ebene_gas", RealmTech.GreenTwo => "ebene_wind", RealmTech.GreenPower => "ebene_solar", RealmTech.GreenThree => "ebene_wasser",
+        RealmTech.Institutes or RealmTech.Exchange => "ebene_institut", RealmTech.Restart or RealmTech.NuclearThree or RealmTech.StrongCores => "ebene_atom",
+        RealmTech.StoreTwo => "ebene_batterie", RealmTech.LineThree or RealmTech.CheapLines or RealmTech.StormProof => "symbol_fernmast", RealmTech.StoreThree or RealmTech.HugeStores => "ebene_wasserstoff",
+        RealmTech.Exhaust => "ebene_algen", RealmTech.HotSteam => "symbol_kraftwerk2", RealmTech.DeepMining => "symbol_mine", RealmTech.GreenGrid => "ebene_wind",
+        RealmTech.Superconductor or RealmTech.SeaCables or RealmTech.ThickLines => "symbol_kabel", RealmTech.BigStores => "ebene_pumpspeicher", RealmTech.CheapBuild => "symbol_firma",
+        RealmTech.Prefab => "symbol_montagehalle", RealmTech.BoomTowns => "symbol_haus_hell", RealmTech.ThirdCopy => "ebene_bauplan", RealmTech.GreenWorld => "ebene_solar",
+        RealmTech.HighWinds => "ebene_drachen", RealmTech.GreenPeak => "ebene_aufwind", RealmTech.Shielding => "ebene_empfang", RealmTech.FastIgnition => "ebene_fusion",
+        _ => "ebene_umspannwerk",
+    };
+    static string SignOf(Layer? l) => l switch { Layer.Country => "zeichen_land", Layer.Continent => "zeichen_kontinent", Layer.Planet => "zeichen_planet", _ => "zeichen_region" };
+
+    /// <summary>Welcher Baum offen ist, null = der von der Fabrik.</summary>
+    Layer? _on;
+    RealmTech _step;
+    readonly List<(Layer? Layer, Button Button)> _layers = new();
+    Tree _map = null!;
+    TextureRect _sign = null!;
+    readonly List<(RealmTechInfo Info, TechNode Node)> _steps = new();
+
+    Control BuildLayers()
+    {
+        var row = Box<HBoxContainer>(8);
+        row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        foreach (var l in new Layer?[] { null, Layer.Country, Layer.Continent, Layer.Planet })
+        {
+            var b = Hud.MakeButton(new Vector2(0, 48));
+            (b.SizeFlagsVertical, b.ToggleMode, b.ThemeTypeVariation) = (SizeFlags.ShrinkCenter, true, UiTheme.ToolButton);
+            (b.Text, b.Icon) = (l is { } layer ? Layers.Of(layer).Name : "Region", UiTheme.Picture(SignOf(l)));
+            b.Pressed += () => { PickLayer(l); Refresh(); };
+            _layers.Add((l, b));
+            row.AddChild(b);
+        }
+        return row;
+    }
+
+    Control BuildRealm()
+    {
+        _map = new Tree { CustomMinimumSize = Field, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        foreach (var t in RealmTree.All) _steps.Add((t, new TechNode(_map, PlaceOf(t), t.Name, PictureOf(t), Kinds[(int)t.Kind].color, 0, () => { _step = t.Tech; Refresh(); }, 196)));
+        foreach (var branch in Enum.GetValues<RealmBranch>())
+        {
+            var name = Text(branch.Name(), 18, UiTheme.Muted, false);
+            name.Position = new Vector2(Trunk + 12, 98 + 188 * (int)branch - 34);
+            _map.AddChild(name);
+        }
+        var core = new Panel { Position = Start - new Vector2(Core, Core) / 2, Size = new Vector2(Core, Core), MouseFilter = MouseFilterEnum.Ignore };
+        core.AddThemeStyleboxOverride("panel", UiTheme.Key("knopf_gedrueckt"));
+        _map.AddChild(core);
+        core.AddChild(_sign = new TextureRect { Position = new Vector2(20, 17), Size = new Vector2(Core - 40, Core - 40), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = TextureFilterEnum.Nearest, MouseFilter = MouseFilterEnum.Ignore });
+        return _map;
+    }
+
+    /// <summary>Liegt auch hier jedes Kästchen im Feld, und keines auf einem anderen? Für die Prüfung.</summary>
+    internal static bool StepsFit => Layers.All.All(l =>
+    {
+        var size = new Vector2(Node, Node);
+        var all = RealmTree.In(l.Layer).Select(t => new Rect2(PlaceOf(t) - size / 2, size + new Vector2(0, 34))).ToArray();
+        return all.All(r => new Rect2(Vector2.Zero, Field).Encloses(r)) && !all.Where((a, i) => all.Take(i).Any(b => a.Intersects(b))).Any();
+    });
+
+    int PayableAbove { get { int n = 0; foreach (var b in Sim.Realm.Boards) foreach (var t in RealmTree.In(b.Spec.Layer)) if (Sim.Realm.Research.WhyNot(t.Tech) == ResearchLimit.None) n++; return n; } }
+
+    void PickLayer(Layer? l)
+    {
+        if (l is { } layer && Sim.Realm[layer] == null) l = null;
+        if (l == null && !Sim.LabsFree && Sim.Realm.Top != null) l = Layer.Country;
+        _on = l;
+        _tree.Visible = l == null; _map.Visible = l != null;
+        if (l is not { } now) return;
+        _sign.Texture = UiTheme.Picture(SignOf(l));
+        // Zuerst, was man bezahlen kann, sonst die billigste offene Stufe
+        var research = Sim.Realm.Research;
+        if (RealmTree.Of(_step).Layer == now && research.StateOf(_step) is RealmTechState.Ready or RealmTechState.Open) return;
+        var open = RealmTree.In(now).Where(t => research.StateOf(t.Tech) is RealmTechState.Ready or RealmTechState.Open).OrderByDescending(t => research.StateOf(t.Tech)).ThenBy(t => research.Cost(t.Tech).Points).ToList();
+        _step = open.Count > 0 ? open[0].Tech : RealmTree.In(now, RealmBranch.Industry)[0].Tech;
+    }
+
+    void ShowLayers()
+    {
+        foreach (var (l, b) in _layers)
+        {
+            b.Visible = Sim.Realm.Top != null && (l is { } layer ? Sim.Realm[layer] != null : Sim.LabsFree); // ohne Land gibt es nichts umzuschalten
+            b.SetPressedNoSignal(l == _on);
+        }
+    }
+
+    void ShowRealm(Layer l)
+    {
+        var research = Sim.Realm.Research;
+        _points.Text = $"{research.Points(l):N0}";
+        double rate = research.PointsPerMinute(l);
+        _rate.Text = rate >= 0.5 ? $"+{rate:N0} pro Minute" : "";
+        for (int i = 0; i < Kinds.Length; i++)
+        {
+            _probes[i].Text = $"{research.ProbesOf(l, (Probe)i):N0}";
+            _probes[i].GetParent<Control>().Visible = true;
+        }
+        var lines = new List<(Vector2, Vector2, bool)>();
+        foreach (var branch in Enum.GetValues<RealmBranch>())
+        {
+            var row = RealmTree.In(l, branch);
+            float y = PlaceOf(row[0]).Y; bool begun = research.Knows(row[0].Tech);
+            lines.Add((Start, new Vector2(Trunk, Start.Y), begun));
+            lines.Add((new Vector2(Trunk, Start.Y), new Vector2(Trunk, y), begun));
+        }
+        foreach (var (info, n) in _steps)
+        {
+            var state = info.Layer != l ? TechState.Hidden : research.StateOf(info.Tech) switch
+            {
+                RealmTechState.Done => TechState.Done, RealmTechState.Open or RealmTechState.Ready => TechState.Open, RealmTechState.Next => TechState.Next, RealmTechState.Dark => TechState.Dark, _ => TechState.Hidden,
+            };
+            n.Show(state, info.Tech == _step);
+            if (state != TechState.Hidden) lines.Add((info.Step == 0 ? new Vector2(Trunk, n.At.Y) : n.At - new Vector2(206, 0), n.At, state == TechState.Done));
+        }
+        _map.Set(lines);
+
+        var t = RealmTree.Of(_step);
+        var kind = Kinds[(int)t.Kind];
+        var (points, probes) = research.Cost(_step);
+        var why = research.WhyNot(_step); bool done = why == ResearchLimit.Done;
+        Head(t.Name, t.Text, PictureOf(t));
+        _pointCost.Show("forschungspunkte", "Forschungspunkte", research.Points(l), done ? 0 : points);
+        _probeCost.Show(kind.picture, kind.name, research.ProbesOf(l, t.Kind), done ? 0 : probes);
+        _note.Text = done ? "" : why == ResearchLimit.EarlierFirst ? $"Vorher kommt {RealmTree.In(l, t.Branch)[t.Step - 1].Name}."
+            : !Sim.Realm[l]!.Stations.Any(s => s.Kind == StationKind.Institute) ? "Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz."
+            : points < t.Points ? "Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte."
+            : probes == 0 ? "Die erste Stufe braucht keine Proben."
+            : $"{kind.name} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.";
+        _note.Visible = _note.Text != "";
+        _do.Text = done ? "Erforscht" : "Erforschen";
+        _do.Disabled = why != ResearchLimit.None;
+    }
+}
