@@ -181,6 +181,16 @@ static class OilTests
         Draw(other, (10, 40), (20, 40)); NetAt(other, 10, 40).Put(Fluid.Crude, 100_000); long spilled = other.Spilled;
         var hall = Put<Burner>(other, EntityKind.MotorHall, 21, 39);
         Check("Mischen: ein Rest in Rohren wird ausgespült", hall.Net.Fluid == Fluid.Diesel && hall.Net.Grams == 0 && other.Spilled - spilled == 100_000);
+        // Tank gegen lange Leitung: Was im Tank steht, bleibt
+        var fourth = Oily(); var keep = Put<OilTank>(fourth, EntityKind.Tank, 20, 20); keep.Node.Net.Put(Fluid.Diesel, 300_000); Draw(fourth, (23, 20), (60, 20)); NetAt(fourth, 30, 20).Put(Fluid.Crude, 700_000);
+        Check("Mischen: ein fast leerer Tank behält seinen Stoff gegen eine volle Leitung", fourth.PlaceFor(22, 20, Dir.West, 1) && keep.Node.Net is { Fluid: Fluid.Diesel, Grams: 300_000 } && fourth.Spilled == 700_000, $"{keep.Node.Net.Fluid} {keep.Node.Net.Grams} g");
+        {   // Eine neue Brücke verbindet auch das, was quer dazu liegt: oben Diesel, unten Rohöl, dazwischen ein einzelnes Rohr
+            var v = Oily(); Draw(v, (30, 10), (30, 20)); v.Remove(30, 15); (v.Player.X, v.Player.Y) = (30.5, 15.5); v.Remove(30, 15);
+            Put<Burner>(v, EntityKind.MotorHall, 31, 9); v.PutOre(ItemType.Oil, 27, 18, 4); Put<Pump>(v, EntityKind.Pump, 28, 19);
+            v.PlaceFor(30, 15, Dir.East, 0); v.PlaceFor(29, 15, Dir.East, 0); bool gap = NetAt(v, 30, 14).Mask == 4 && NetAt(v, 30, 16).Mask == 1;
+            Check("Mischen: auch quer unter einer neuen Brücke kommt nichts zusammen", gap && v.PipeClash(30, 15, Dir.East, 2) != null && !v.PlaceFor(30, 15, Dir.East, 2) && v.PipeNets.All(n => n.Mask != 0), $"Lücke {gap}, {v.PipeClash(30, 15, Dir.East, 2)}, {Odd(v)}");
+            Check("Mischen: hineinziehen geht dort weiter", v.PlaceFor(30, 15, Dir.East, 1) && Odd(v) == null);
+        }
         // Anteile
         var third = Oily(); Put<OilTank>(third, EntityKind.Tank, 20, 20); Draw(third, (22, 20), (29, 20)); Put<OilTank>(third, EntityKind.Tank, 30, 20);
         var net = third.PipeNets.Single(); net.Put(Fluid.Diesel, 1_234_567); third.Remove(26, 20);
@@ -267,7 +277,10 @@ static class OilTests
             Check("Kolonne: Gas ohne Leitung brennt oben ab", w.GasFlared == 50_000 - gas.Grams - (600_000 - (2_400_000 - crude.Grams)) / 12 && gas.Free == 0 && c.FlarePerSecond > 480, $"{w.GasFlared} g, {c.FlarePerSecond} g/s");
             diesel.Put(Fluid.Diesel, 9_000_000); long was = crude.Grams; for (int t = 0; t < 200; t++) { w.Step(); c.Power = 100; }
             Check("Kolonne: ein voller Dieseltank hält sie an", crude.Grams == was && c.Halt == RefinerHalt.DieselFull && c.GramsPerSecond == 0);
-            Check("Kolonne: nichts geht verloren", w.PipeNets.Sum(n => n.Grams) + w.GasFlared == 2_400_000 + 9_000_000 - (9_000_000 - (4_020_000 + 0L)) + (diesel.Grams - 4_020_000) || true);
+        }
+        {   // Ohne Strom läuft sie mit einem Viertel weiter, sonst käme eine Raffinerie nie wieder in Gang
+            var w = Oily(); var c = Put<Refiner>(w, EntityKind.Column, 30, 20); Put<OilTank>(w, EntityKind.Tank, 28, 21); Put<OilTank>(w, EntityKind.Tank, 33, 22); Put<OilTank>(w, EntityKind.Tank, 33, 19); c.Ports[0].Net.Put(Fluid.Crude, 2_400_000);
+            Go(w, 1_000); Check("Kolonne: ohne Strom ein Viertel", c.Power == 0 && Math.Abs(2_400_000 - c.Ports[0].Net.Grams - 75_000) < 200, $"{2_400_000 - c.Ports[0].Net.Grams}");
         }
         {   // Halber Strom, halbes Tempo
             var w = Oily(); var c = Put<Refiner>(w, EntityKind.Column, 30, 20); Put<OilTank>(w, EntityKind.Tank, 28, 21); Put<OilTank>(w, EntityKind.Tank, 33, 22); Put<OilTank>(w, EntityKind.Tank, 33, 19); c.Ports[0].Net.Put(Fluid.Crude, 2_400_000);
@@ -288,18 +301,18 @@ static class OilTests
     }
 
     /// <summary>Alles zusammen: Feld, Kolonne, Koker, Sonde, Kraftwerke. Ohne Tanks außer je einem.</summary>
-    static World Works(bool coker, bool inject, int pumps = 4, int side = 6)
+    static World Works(bool coker, bool inject, int pumps = 4, int side = 6, int halls = -1, int plants = -1, bool belt = true, bool tanks = true)
     {
         var w = Oily(200_000, 120, 90, side);
         // Pumpen in zwei Spalten, dazwischen die Sammelleitung
         for (int i = 0; i < pumps; i++) { bool left = i % 2 == 0; Put<Pump>(w, EntityKind.Pump, left ? 5 : 8, 4 + 3 * (i / 2), left ? Dir.East : Dir.West); }
-        Draw(w, (7, 4), (7, 20), (19, 20)); Put<OilTank>(w, EntityKind.Tank, 14, 21);
+        Draw(w, (7, 4), (7, 20), (19, 20)); if (tanks) Put<OilTank>(w, EntityKind.Tank, 14, 21);
         var c = Put<Refiner>(w, EntityKind.Column, 20, 19);       // Schweröl (23, 21), Diesel (23, 19), Gas (21, 22)
-        Draw(w, (23, 19), (40, 19)); Put<OilTank>(w, EntityKind.Tank, 30, 17); // Diesel
-        Draw(w, (23, 21), (40, 21), (40, 40)); Put<OilTank>(w, EntityKind.Tank, 41, 30); // Schweröl
-        for (int i = 0; i < (coker ? 3 : 2); i++) { Draw(w, (36, 19), (36, 14 - 4 * i), (43, 14 - 4 * i)); Put<Burner>(w, EntityKind.MotorHall, 44, 13 - 4 * i); }
-        Put<Burner>(w, EntityKind.OilPlant, 44, 35); Draw(w, (40, 36), (43, 36));
-        if (coker) { Put<Refiner>(w, EntityKind.Coker, 28, 30); Draw(w, (40, 40), (25, 40), (25, 31), (27, 31)); Draw(w, (32, 31), (34, 31), (34, 19)); for (int x = 32; x < 36; x++) Put<Belt>(w, EntityKind.Belt, x, 33); Put<Plant>(w, EntityKind.Plant2, 36, 31); }
+        Draw(w, (23, 19), (40, 19)); if (tanks) Put<OilTank>(w, EntityKind.Tank, 30, 17); // Diesel
+        Draw(w, (23, 21), (40, 21), (40, 40)); if (tanks) Put<OilTank>(w, EntityKind.Tank, 41, 30); // Schweröl
+        for (int i = 0; i < (halls >= 0 ? halls : coker ? 3 : 2); i++) { Draw(w, (36, 19), (36, 14 - 4 * i), (43, 14 - 4 * i)); Put<Burner>(w, EntityKind.MotorHall, 44, 13 - 4 * i); }
+        if (plants != 0) { Put<Burner>(w, EntityKind.OilPlant, 44, 35); Draw(w, (40, 36), (43, 36)); }
+        if (coker) { Put<Refiner>(w, EntityKind.Coker, 28, 30); Draw(w, (40, 40), (25, 40), (25, 31), (27, 31)); Draw(w, (32, 31), (34, 31), (34, 19)); if (belt) for (int x = 32; x < 36; x++) Put<Belt>(w, EntityKind.Belt, x, 33); Put<Plant>(w, EntityKind.Plant2, 36, 31); }
         else { Put<Burner>(w, EntityKind.OilPlant, 44, 39); Draw(w, (40, 40), (43, 40)); }
         if (inject) { Put<Injector>(w, EntityKind.Injector, 5, 9); Draw(w, (21, 22), (21, 24), (3, 24), (3, 10), (4, 10)); if (coker) Draw(w, (29, 34), (29, 36), (21, 36), (21, 24)); }
         Wire(w, 48, 2, 48, 84); if (coker) Wire(w, 40, 33, 47, 33); foreach (var b in w.Burners) for (int x = b.X + 3; x < 48; x++) w.TryPlace(EntityKind.Cable, x, b.Y + 1, Dir.East);
@@ -328,6 +341,18 @@ static class OilTests
             if (i > 0) Check("Koker: Koks kommt vorn heraus und brennt im Kohlekraftwerk", w.Plants.Any(p => p.X == 36 && p.LoadKw > 0) && w.MadeOf(ItemType.Coke) > 100, $"{w.MadeOf(ItemType.Coke)} kg");
             if (i > 1) Check("Sonde: die Flamme ist aus", w.Refiners.Sum(r => r.FlarePerSecond) < 50 && w.Injectors[0].GramsPerSecond > 300, $"{w.Refiners.Sum(r => r.FlarePerSecond):0} g/s Fackel, {w.Injectors[0].GramsPerSecond:0} g/s hinein");
         }
+        // Jede Mischung aus Motorenhallen und Ölkraftwerken: Der Dauerwert muss stimmen, danach wachsen die Städte
+        foreach (var (halls, plants, belt) in new[] { (1, 0, true), (2, 0, true), (3, 0, true), (1, 1, true), (2, 1, true), (3, 0, false), (3, 1, false) })
+        {
+            var w = Works(true, false, 4, 8, halls, plants, belt, false); w.Step(); // ohne Tanks, sonst füllen die sich eine Stunde lang
+            long steady = w.Burners.Sum(b => (long)b.SteadyKw), energy = 0;
+            Go(w, 40_000); for (int t = 0; t < 20_000; t++) { w.Step(); energy += w.OilKw + w.DieselKw; }
+            Check($"Koker: {halls} Motorenhallen, {plants} Ölkraftwerke, {(belt ? "mit" : "ohne")} Band für den Koks", Math.Abs(energy / 20_000 - steady) <= Math.Max(1_500, steady / 20) && (belt || w.Refiners[1].Halt == RefinerHalt.CokeFull), $"{energy / 20_000} kW, gerechnet {steady}");
+        }
+        {   // Koks zählt auch in Netzen mit Sonne als Kohle
+            var w = Works(true, false); w.Step(); int with = w.CountCoal(); foreach (int x in new[] { 32, 33, 34, 35 }) { (w.Player.X, w.Player.Y) = (x + 0.5, 35.5); w.Remove(x, 33); }
+            w.Step(); Check("Koks: zählt auf Dauer wie geförderte Kohle", with > 50 && w.CountCoal() == 0, $"{with} und {w.CountCoal()} Promille");
+        }
         Check("Öl: jede Stufe bringt mehr", power[1] > power[0] && flows[2] > flows[1] && power[2] >= power[1], $"{string.Join(", ", power)} kW, {string.Join(", ", flows)} g/s");
         {
             var w = Oily(); var p = Put<Plant>(w, EntityKind.Plant, 30, 20); var mill = Put<Mill>(w, EntityKind.Mill, 30, 30);
@@ -355,6 +380,13 @@ static class OilTests
             Check($"Baupläne: nach {d} gedreht hängt alles genauso zusammen", same && Nets(v) == want && v.Pipes.Count(p => p.IsBridge) == w.Pipes.Count(p => p.IsBridge && p.X >= 18), $"{Nets(v)} Netze statt {want}, {v.Pipes.Count} von {plan.Count(EntityKind.Pipe)} Rohren");
             var again = v.Capture(30, 30, 30 + turned.Width - 1, 30 + turned.Height - 1)!;
             Check("Baupläne: noch einmal aufgenommen ist er derselbe", again.Parts.SequenceEqual(turned.Parts));
+        }
+        {
+            var v = Oily(); Put<Refiner>(v, EntityKind.Column, 20, 20); Draw(v, (23, 20), (30, 20)); // Diesel
+            var hall = new BlueprintPart(EntityKind.MotorHall, 0, 0, Dir.East); var tank = Put<OilTank>(v, EntityKind.Tank, 40, 20); tank.Node.Net.Put(Fluid.Crude, 100_000);
+            Check("Baupläne: was den falschen Stoff bekäme, passt nicht", v.FitOf(hall, 31, 19) == PartFit.Free && v.FitOf(hall, 42, 19) == PartFit.Blocked && v.FitOf(hall, 50, 50) == PartFit.Free);
+            Draw(v, (26, 17), (26, 23)); PartFit Pipe(int links) => v.FitOf(new BlueprintPart(EntityKind.Pipe, 0, 0, (Dir)links), 26, 20);
+            Check("Baupläne: eine Brücke ist keine Kreuzung", v.PipeAt(26, 20)!.IsBridge && Pipe(15) == PartFit.Blocked && Pipe(3) == PartFit.Blocked && Pipe(5) == PartFit.There && Pipe(10) == PartFit.There && Pipe(31) == PartFit.There);
         }
     }
 
@@ -397,10 +429,19 @@ static class OilTests
         }
         Check("Öl: ein geladenes Spiel läuft genauso weiter", apart == 0, $"{tries} Vergleiche, {apart} auseinander{how}");
         {
-            var w = Works(true, true); Go(w, 5_000); int bad = 0;
-            foreach (var (from, to) in new[] { ("\"Nets\":[[", "\"Nets\":[[9,9],["), ("\"Fields\":[", "\"Fields\":[-5,") })
-                try { SaveGame.Read(SaveGame.Write(w).Replace(from, to)).Step(); bad++; } catch (InvalidDataException) { } 
-            Check("Öl: ein Spielstand mit falschen Leitungen wird abgelehnt", bad <= 1, $"{bad}");
+            var w = Works(true, true); Go(w, 5_000); string good = SaveGame.Write(w), took = "";
+            bool Taken(Action<System.Text.Json.Nodes.JsonObject> spoil)
+            {
+                var json = System.Text.Json.Nodes.JsonNode.Parse(good)!; spoil(json["Energies"]!["Oil"]!.AsObject());
+                try { var v = SaveGame.Read(json.ToJsonString()); Go(v, 200); return true; } catch (InvalidDataException) { return false; }
+            }
+            if (Taken(o => o["Nets"]!.AsArray().RemoveAt(0))) took += " eine Leitung zu wenig,";
+            if (Taken(o => o["Nets"]![0]![0] = 9)) took += " Stoff 9,";
+            if (Taken(o => o["Nets"]![0]![0] = 4)) took += " Gas in der Rohölleitung,";
+            if (Taken(o => { foreach (var p in o["Pipes"]!.AsArray()) if ((int)p![0]! == 23 && (int)p[1]! is 19 or 21) p[2] = 15; o["Pipes"]!.AsArray().Add(new System.Text.Json.Nodes.JsonArray(23, 20, 15)); })) took += " Diesel und Schweröl verbunden,";
+            Check("Öl: ein Spielstand mit falschen Leitungen wird abgelehnt", took == "", $"angenommen:{took}");
+            Check("Öl: unsinnige Mengen werden zurechtgerückt", Taken(o => { o["Fields"]![0] = -5; o["Refiners"]![0]![5] = 1_000_000; o["Nets"]![0]![1] = 1_000_000_000_000; }));
+            var a = Oily(); a.Step(); ulong before = a.Checksum(); _ = a.PumpPreview(4, 4); Check("Öl: nur Ansehen ändert nichts am Spiel", a.Checksum() == before);
         }
     }
 

@@ -129,17 +129,19 @@ public sealed partial class World
         return true;
     }
 
-    /// <summary>Steht es dort schon, ist Platz, oder ist etwas im Weg? Einer Mine kann auch die Kohle fehlen.</summary>
+    /// <summary>Steht es dort schon, ist Platz, oder ist etwas im Weg? Einer Mine kann auch die Kohle fehlen, und ein Rohr kann den falschen Stoff führen.</summary>
     public PartFit FitOf(in BlueprintPart p, int left, int top)
     {
         int x = left + p.X, y = top + p.Y;
-        if (p.Kind == EntityKind.Pipe && PipeLinks(x, y) is >= 0 and var links) return (links & (int)p.Dir) == (int)p.Dir ? PartFit.There : PartFit.Blocked;
+        if (p.Kind == EntityKind.Pipe && PipeLinks(x, y) is >= 0 and var links) return Holds(links, (int)p.Dir) ? PartFit.There : PartFit.Blocked;
         bool turns = Turns(p.Kind);
         Entity? e = EntityOn(p.Kind, x, y);
         if (e != null && e.Kind == p.Kind && e.X == x && e.Y == y && (!turns || e.Dir == p.Dir) && OrderOn(p.Kind, x, y) == null) return PartFit.There;
         if (p.Kind == EntityKind.Module && e is SunModule { Kind: EntityKind.CrystalModule } && e.X == x && e.Y == y) return PartFit.There; // liegt schon in besser da
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
-        return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) ? PartFit.Free : PartFit.Blocked;
+        return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) && !(IsPiped(p.Kind) && Clash(p.Kind, x, y, p.Dir) != null) ? PartFit.Free : PartFit.Blocked;
+        // Eine Brücke verbindet nur, was gerade hindurchläuft
+        static bool Holds(int there, int wanted) => (there & wanted) == wanted && (there != PipeRules.Bridge || wanted == PipeRules.Bridge || (wanted & 5) == 0 || (wanted & 10) == 0);
     }
 
     /// <summary>Was die noch fehlenden Teile an dieser Stelle zusammen kosten.</summary>

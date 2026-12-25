@@ -208,9 +208,20 @@ public partial class DevTools
         await DragPipes((mid + 3, py - 2), (mid + 3, py), (mid + 3, py - 2)); Mouse(Screen(mid + 3, py - 2), MouseButton.Left, false); await Frames(5);
         Check("Zurückgezogen bleibt die Leitung, wie sie war", w.PipeAt(mid + 3, py) is { Links: 5 });
         // An einem Mast ist Schluss, dahinter geht es nicht heimlich weiter
-        w.TryPlace(EntityKind.Pole, mid - 1, py + 4, Dir.East); await Frames(2);
+        await Stand(mid + 0.5, py + 5.5); w.TryPlace(EntityKind.Pole, mid - 1, py + 4, Dir.East); await Frames(2);
         await LayPipes((mid - 3, py + 4), (mid + 1, py + 4));
-        Check("Am Mast hält die Leitung an und nennt ihn", w.PipeAt(mid - 2, py + 4) != null && w.PipeAt(mid, py + 4) == null && w.PipeAt(mid + 1, py + 4) == null && !Main.Laying && Main.View.LastPopup == "Strommast im Weg");
+        Check($"Am Mast hält die Leitung an und nennt ihn: {Main.View.LastPopup}", w.PipeAt(mid - 2, py + 4) != null && w.PipeAt(mid, py + 4) == null && w.PipeAt(mid + 1, py + 4) == null && !Main.Laying && Main.View.LastPopup == "Strommast im Weg");
+        // Schräg über eine Leitung gezogen geht es auch erst einmal hinüber
+        await Stand(mid + 3.5, py + 5.5); await LayPipes((mid + 1, py + 6), (mid + 6, py + 6));
+        await LayPipes((mid + 3, py + 4), (mid + 3, py + 6), (mid + 6, py + 7));
+        Check("Schräg darüber gibt auch eine Brücke", w.PipeAt(mid + 3, py + 6) is { IsBridge: true } slant && slant.Over!.Net != slant.Main.Net && w.PipeAt(mid + 6, py + 7)?.Main.Net == slant.Over.Net);
+        // Hinter der Leiste unten entsteht nichts. Kommt man wieder hervor, hängt sich die Leitung an nichts, was man nicht sah
+        await Stand(mid + 0.5, py + 5.5);
+        await LayPipes((mid + 1, py + 6), (mid + 1, py + 7)); int laid = w.Pipes.Count;
+        await DragPipes((mid - 1, py + 7)); var bar = GetViewport().GetVisibleRect().Size - new Vector2(GetViewport().GetVisibleRect().Size.X / 2, 20); Move(bar); await Frames(3); bool still = Main.Laying && w.Pipes.Count == laid + 1;
+        Move(Screen(mid - 3, py + 7)); await Frames(3); Mouse(Screen(mid - 3, py + 7), MouseButton.Left, false); await Frames(5);
+        Check($"Über die Leiste und zurück zieht man einfach weiter ({w.Pipes.Count - laid} Rohre)", still && w.PipeAt(mid - 3, py + 7) != null);
+        await Stand(12.5, 8.5);
         await Press(Key.Q); await Press(Key.X); await Click(Screen(mid, py + 1)); await Until(() => w.PipeAt(mid, py + 1) == null, 3); await Press(Key.Q);
         Check("Abreißen nimmt nur das Rohr", w.PipeAt(mid, py) is { IsBridge: true } && port.Net == flange.Net);
 
@@ -228,6 +239,14 @@ public partial class DevTools
         Check($"Die Raffinerie läuft: Diesel {w.DieselKw} kW, Öl {w.OilKw} kW, Kohle {w.PlantsKw} kW, Stadt {w.City.SuppliedKw} kW", w.DieselKw > 50_000 && w.City.SuppliedKw > 70_000 && w.Refiners.All(r => r.GramsPerSecond > 0) && w.Injectors[0].GramsPerSecond > 0 && FindLabelWith("Öl und Diesel: ") != null);
         Entity[] Some() => [.. w.Pumps, .. w.Tanks, .. w.Burners, .. w.Refiners, .. w.Injectors, .. w.Plants, .. w.Pipes.Where(q => q.IsBridge)];
         foreach (var e in Some()) await Look(e);
+        // In die Leitung zum Koker tropft es nur hindurch, dort darf nichts flackern
+        foreach (var e in new Entity[] { w.Tanks[2], w.PipeAt(30, 21)!, w.Tanks[1], w.Refiners[1], w.Burners.First(b => b.Kind == EntityKind.OilPlant) })
+        {
+            var way = WorldView.CellCenter(e.X + 1, e.Y + 1) - Main.View.PositionOf(w.Player); Main.LookBy(way); await Frames(2); Move(Screen(e.X + e.Size / 2, e.Y + e.Size / 2)); await Frames(2);
+            string last = Main.TipText, all = last; int changes = 0; for (int i = 0; i < 60; i++) { w.Step(); await Frames(1); if (Main.TipText != last) { changes++; last = Main.TipText; all += " | " + last; } }
+            Check($"{Catalog.Of(e.Kind).Name} {e.X}, {e.Y}: die kurze Karte bleibt ruhig ({changes} Wechsel: {(all.Length > 200 ? all[..200] : all)})", Main.Pointed == e && changes <= 3);
+            Main.LookBy(-way); await Frames(1);
+        }
         await Look(w.Burners.First(b => b.Kind == EntityKind.OilPlant && b.AvailableKw == 0), "kein Schweröl übrig"); // das nimmt alles der Koker, so ist es gewollt
         Main.OpenOverview(Overview.Page.Power); await Frames(3);
         Check("Übersicht zeigt Öl und Diesel", FindLabel("Alle Quellen könnten liefern") != null && FindLabel("Strom aus Diesel") != null && FindLabel("Strom aus Öl") != null && FindLabel("Windstärke") == null);

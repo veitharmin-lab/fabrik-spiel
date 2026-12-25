@@ -49,10 +49,10 @@ public sealed partial class World
     }
 
     /// <summary>
-    /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen mit vollem Strom fördern. Mit Sonne stehen sie am Tag
+    /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen mit vollem Strom fördern und die Koker an Koks geben. Mit Sonne stehen sie am Tag
     /// still, dann ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt.
     /// </summary>
-    int CountCoal()
+    internal int CountCoal()
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
@@ -62,7 +62,7 @@ public sealed partial class World
         foreach (var m in _works)
             if (m.Feeder != null) foreach (var part in m.Recipe.In)
                 if (part.Item == ItemType.Coal) mined -= part.Count * (energy / size) / (m.Recipe.Steps * m.Recipe.StepTicks);
-        return (int)Math.Clamp(mined / size, 0, 1000);
+        return (int)Math.Clamp((mined + CokePower(energy / size)) / size, 0, 1000);
     }
 
     /// <summary>Stellt für jedes Netz mit Sonne zusammen, was es über den Tag braucht und hat.</summary>

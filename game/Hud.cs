@@ -143,6 +143,7 @@ public partial class Hud : CanvasLayer
     Vector2 Mouse => Main.MouseScreen / Scale;
 
     internal Rect2 TipRect => _tip.Visible ? _tip.GetGlobalRect() : default;
+    internal string TipText => string.Join(", ", _tip.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text)); // nur für Prüfläufe
 
     internal Rect2 SlotRect(int slot) => _slots[slot].GetGlobalRect();
     internal bool BarFits => _toolBar.GetGlobalRect() is var r && r.Position.X >= 0 && r.End.X <= _root.Size.X;

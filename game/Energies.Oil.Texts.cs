@@ -93,8 +93,11 @@ public partial class Hud
 
     // ---- Kurz ----
 
-    /// <summary>Was in einer Leitung steht. Nimmt am anderen Ende jemand alles sofort ab, steht nichts darin, und trotzdem fließt es.</summary>
-    string Holds(PipeNet net) => net.Fluid == Fluid.None ? "leeres Rohr" : $"{Catalog.Of(net.Fluid).Name}, {(net.Grams > 0 ? $"{Math.Clamp(Math.Round(net.Level * 100), 1, 100):0} % voll" : FlowOf(net).In is > 0 and var flow ? Kilos(flow) : "gerade leer")}";
+    /// <summary>Steht wirklich etwas darin? Nimmt am anderen Ende jemand alles sofort ab, sind es nur ein paar Gramm, einmal da und gleich wieder weg.</summary>
+    internal static bool Fills(PipeNet net) => net.Grams * 100 >= net.Room;
+
+    /// <summary>Was in einer Leitung steht, oder was gerade hindurchfließt, ohne stehen zu bleiben.</summary>
+    string Holds(PipeNet net) => net.Fluid == Fluid.None ? "leeres Rohr" : $"{Catalog.Of(net.Fluid).Name}, {(Fills(net) ? $"{Math.Round(net.Level * 100):0} % voll" : FlowOf(net).In is > 0 and var flow ? Kilos(flow) : "gerade leer")}";
 
     string? OilProblem(Entity e)
     {
@@ -125,7 +128,7 @@ public partial class Hud
     (string, string) OilTip(Entity e) => e switch
     {
         Pipe p => (Holds(p.Main.Net), p.Over is { } over && over.Net != p.Main.Net ? $"darüber {Holds(over.Net)}" : ""),
-        OilTank t => (t.Node.Net.Grams == 0 ? "leer" : $"{Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom)} {Catalog.Of(t.Node.Net.Fluid).Name}", ""),
+        OilTank t => (!Fills(t.Node.Net) ? "leer" : $"{Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom)} {Catalog.Of(t.Node.Net.Fluid).Name}", ""),
         Pump p => ($"{Kilos(p.GramsPerSecond, p.MostPerSecond)} Rohöl", p.Full ? "wartet, die Leitung ist voll" : p.Field is { } f ? $"Druck im Feld {f.Pressure * 100:0} %" : ""),
         Burner b => (Units.Power(b.LoadKw, b.MaxKw), NoneLeft(b) ?? ""),
         Refiner r => ($"{Kilos(r.GramsPerSecond, r.MaxPerSecond)} {InputOf(r)}", Waits(r) ?? OwnPower(r, r.Power)),
@@ -166,10 +169,10 @@ public partial class Hud
         void Net(PipeNet net)
         {
             var (come, go) = FlowOf(net);
-            Pair(net.Fluid == Fluid.None ? "darin" : Catalog.Of(net.Fluid).Name, net.Grams > 0 ? Tons(net.Grams, net.Room) : come > 0 ? "fließt gleich weiter" : "nichts");
+            Pair(net.Fluid == Fluid.None ? "darin" : Catalog.Of(net.Fluid).Name, Fills(net) ? Tons(net.Grams, net.Room) : come > 0 ? "fließt gleich weiter" : "nichts");
             Bar(net.Level, 1);
             Pair("kommt hinein", Kilos(come)); Pair("geht hinaus", Kilos(go));
-            if (go - come > 100 && net.Grams / (go - come) is var left and > 5) Pair("reicht so noch", Time(left));
+            if (go - come > 100 && Fills(net) && net.Grams / (go - come) is var left and > 5) Pair("reicht so noch", Time(left));
             else if (come - go > 100 && net.Free / (come - go) is var fill and > 5) Pair("voll in", Time(fill));
         }
         static string Time(double seconds) => seconds < 90 ? $"{seconds:0} s" : seconds < 5400 ? $"{seconds / 60:0} min" : $"{seconds / 3600:0.#} Std";
@@ -180,8 +183,8 @@ public partial class Hud
                 if (p.Over is { } over && over.Net != p.Main.Net) { Title("Unten"); Net(p.Main.Net); Line(); Title("Darüber"); Net(over.Net); } else Net(p.Main.Net);
                 break;
             case OilTank t:
-                Head(t.Node.Net.Grams == 0 ? "leer" : Holds(t.Node.Net));
-                Pair("in diesem Tank", t.Node.Net.Grams == 0 ? "nichts" : Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom));
+                Head(!Fills(t.Node.Net) ? "leer" : Holds(t.Node.Net));
+                Pair("in diesem Tank", !Fills(t.Node.Net) ? "nichts" : Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom));
                 Line(); Title("Ganze Leitung"); Net(t.Node.Net);
                 Text("Ein Tank macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht.");
                 break;

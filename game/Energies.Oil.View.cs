@@ -33,13 +33,13 @@ public partial class WorldView
 
     void DrawPipes(int x0, int y0, int x1, int y1)
     {
-        if (Sim.Pipes.Count == 0) return;
         _pipesInView.Clear();
+        FindFlowing();
+        if (Sim.Pipes.Count == 0) return;
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 if (Sim.PipeAt(x, y) is { } p) _pipesInView.Add(p);
         foreach (var p in _pipesInView) Pic(p.IsBridge ? Atlas.Oil.BridgeShadow : Straight(p) is >= 0 and var way && Rests(p) ? Atlas.Oil.SaddleShadow[way] : Atlas.Oil.PipeShadow[p.Joined], Corner(p.X, p.Y));
-        FindFlowing();
         foreach (var p in _pipesInView) DrawPipe(p);
     }
 
@@ -105,10 +105,10 @@ public partial class WorldView
     void DrawTank(Vector2 o, OilTank? t)
     {
         Pic(Atlas.Oil.Tank, o);
-        double level = t?.Node.Net is { Grams: > 0 } net ? net.Level : 0;
+        double level = t != null && Hud.Fills(t.Node.Net) ? t.Node.Net.Level : 0;
         Pic(Atlas.Oil.TankRoof[level == 0 ? 0 : Math.Clamp((int)Math.Ceiling(level * 5), 1, 5)], o);
         if (level > 0) Pic(Step(Atlas.Oil.TankGlass[(int)t!.Node.Net.Fluid], level), o);
-        if (t != null) for (int i = 0; i < t.Size; i++) if (Sim.PipeMeets(t.X + i, t.Y + t.Size - 1, Dir.South, 0)) Pic(Atlas.Oil.FrontJoint, Corner(t.X + i, t.Y + t.Size - 1));
+        if (t != null) for (int i = 0; i < t.Size; i++) if (Sim.TankMeets(t.X + i, t.Y + t.Size - 1, Dir.South)) Pic(Atlas.Oil.FrontJoint, Corner(t.X + i, t.Y + t.Size - 1));
     }
 
     // ---- Tiefpumpe, Einpresssonde ----
@@ -147,7 +147,7 @@ public partial class WorldView
         if (kind == EntityKind.OilPlant)
         {
             if (b.AvailableKw > 0) Pic(art.Glow[d][Flicker(b)], o, _daylight.Bright);
-            if (b.Net is { Grams: > 0, Fluid: Fluid.Crude or Fluid.Heavy } net) Pic(Step(art.Level[d], net.Level), o);
+            if (b.Net.Fluid is Fluid.Crude or Fluid.Heavy && (b.Net.Grams > 0 || _flowing.Contains(b.Net))) Pic(Step(art.Level[d], b.Net.Level), o);
             if (load > 0) DrawSmoke(o + Mouths[(kind, dir)][0], load);
         }
         else

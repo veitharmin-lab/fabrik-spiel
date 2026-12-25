@@ -184,7 +184,7 @@ public sealed partial class World
 
     /// <summary>
     /// Sofort nach jedem Umbau: Was gehört zusammen? Jedes Stück behält seinen Anteil, zwei Reste fließen zusammen, und was mit den neuen Anschlüssen
-    /// nicht zusammenpasst, wird ausgespült. Dass sich zwei volle Tanks mischen, verhindert schon Clash.
+    /// nicht zusammenpasst, wird ausgespült. Was in einem Tank steht, bleibt. Dass sich zwei volle Tanks mischen, verhindert schon Clash.
     /// </summary>
     void RebuildPipes()
     {
@@ -198,21 +198,23 @@ public sealed partial class World
         var all = PipeNodes().ToList();
         foreach (var n in all) n.Seen = false;
         _pipeNets.Clear();
-        Span<long> sums = stackalloc long[5];
+        Span<long> sums = stackalloc long[5], kept = stackalloc long[5];
         foreach (var start in all)
         {
             if (start.Seen) continue;
             var net = new PipeNet(); start.Seen = true; net.Nodes.Add(start);
-            sums.Clear();
+            sums.Clear(); kept.Clear();
             for (int i = 0; i < net.Nodes.Count; i++)
             {
                 var n = net.Nodes[i];
                 foreach (var o in Beside(n)) if (!o.Seen) { o.Seen = true; net.Nodes.Add(o); }
                 n.Net = net; net.Room += n.Room; if (n.Room == PipeRules.TankRoom) net.Tanks++;
                 if (n is Port p) net.Mask &= p.Accepts;
-                sums[(int)n.Held] += n.Share; (n.Held, n.Share) = (Fluid.None, 0);
+                sums[(int)n.Held] += n.Share; if (n.Room == PipeRules.TankRoom) kept[(int)n.Held] += n.Share;
+                (n.Held, n.Share) = (Fluid.None, 0);
             }
-            for (int f = 1; f < sums.Length; f++) if (sums[f] > net.Grams && (net.Mask & PipeRules.Bit((Fluid)f)) != 0) (net.Fluid, net.Grams) = ((Fluid)f, sums[f]);
+            for (int f = 1; f < sums.Length; f++)
+                if ((net.Mask & PipeRules.Bit((Fluid)f)) != 0 && (kept[f], sums[f]).CompareTo((kept[(int)net.Fluid], net.Grams)) > 0) (net.Fluid, net.Grams) = ((Fluid)f, sums[f]);
             if (net.Grams == 0) net.Fluid = PipeRules.Only(net.Mask);
             after += net.Grams;
             _pipeNets.Add(net);
@@ -242,12 +244,13 @@ public sealed partial class World
     }
 
     /// <param name="nodes">neue Stücke mit den Seiten ihres Rohrs, -1 = Anschluss oder Tank</param>
-    /// <param name="joined">sie hängen auch untereinander zusammen</param>
-    (Fluid, Fluid)? Clash((PipeNode Node, int Links)[] nodes, bool joined = false)
+    /// <param name="joined">so viele davon, von vorn gezählt, hängen auch untereinander zusammen</param>
+    (Fluid, Fluid)? Clash((PipeNode Node, int Links)[] nodes, int joined = 0)
     {
-        var groups = new List<(int Set, List<PipeNet> Nets)>();
-        foreach (var (node, links) in nodes)
+        var groups = new List<(int Set, List<PipeNet> Nets, bool Joined)>();
+        for (int k = 0; k < nodes.Length; k++)
         {
+            var (node, links) = nodes[k]; bool with = k < joined;
             int set = node is Port p ? p.Accepts : PipeRules.Any; var nets = new List<PipeNet>();
             foreach (var o in Beside(node, Math.Max(links, 0), links >= 0))
             {
@@ -258,11 +261,11 @@ public sealed partial class World
             }
             for (int i = groups.Count - 1; i >= 0; i--)
             {
-                if (!joined && !groups[i].Nets.Exists(nets.Contains)) continue;
+                if (!(with && groups[i].Joined) && !groups[i].Nets.Exists(nets.Contains)) continue;
                 if ((set & groups[i].Set) == 0) return (PipeRules.First(set), PipeRules.First(groups[i].Set));
-                set &= groups[i].Set; nets.AddRange(groups[i].Nets); groups.RemoveAt(i);
+                set &= groups[i].Set; nets.AddRange(groups[i].Nets); with |= groups[i].Joined; groups.RemoveAt(i);
             }
-            groups.Add((set, nets));
+            groups.Add((set, nets, with));
         }
         return null;
     }
@@ -304,7 +307,8 @@ public sealed partial class World
         int here = how == PipeRules.Crossed && CanCross(x, y, dir) ? PipeRules.Bridge : Math.Max(old, 0) | 1 << (int)dir.Opposite(), before = from | 1 << (int)dir;
         if (here == old && before == from) return (here, before, null);
         Pipe a = new(x, y, (Dir)here), b = new(px, py, (Dir)before);
-        return (here, before, Clash([(a.On(dir), here), (b.On(dir), before)], true));
+        // Eine neue Brücke öffnet auch die Lage quer dazu nach beiden Seiten
+        return (here, before, Clash(a.Over == null ? [(a.On(dir), here), (b.On(dir), before)] : [(a.On(dir), here), (b.On(dir), before), (a.On(dir.Next()), here)], 2));
     }
 
     /// <summary>Was sich mischen würde, wenn man ein Rohr auf dieses Feld zieht. Null, wenn es geht.</summary>
@@ -314,6 +318,8 @@ public sealed partial class World
 
     /// <summary>Ginge es von hier auf dieser Seite weiter, in ein Rohr, das es auch will, in einen Anschluss oder einen Tank?</summary>
     public bool PipeMeets(int x, int y, Dir side, int links) => Across(x, y, side, links, true) != null;
+    /// <summary>Hängt an diesem Randfeld eines Tanks etwas? Dem ist es gleich, wohin das Rohr davor will.</summary>
+    public bool TankMeets(int x, int y, Dir side) => Across(x, y, side) != null;
 
     /// <summary>
     /// Läuft hier ein Rohr quer durch? Dann ist beim Ziehen noch offen, ob man hinüber oder hinein will. An einem Ende will man hinein, außer dort

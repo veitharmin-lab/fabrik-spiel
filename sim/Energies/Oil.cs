@@ -15,7 +15,10 @@ public static class OilRules
     public const int PumpKw = 500;
     /// <summary>Darunter setzen die Pumpen aus.</summary>
     public const int LeastPercent = 25;
-    /// <summary>So viel hebt der Druck auch ohne Strom. Damit hilft sich ein Netz, das nur von Öl lebt, selbst wieder hoch.</summary>
+    /// <summary>
+    /// So viel hebt der Druck auch ohne Strom, und so viel schaffen Kolonne und Koker, die sich dann mit ihrem eigenen Gas heizen. Damit hilft sich ein
+    /// Netz, das nur von Öl lebt, selbst wieder hoch.
+    /// </summary>
     public const int IdlePercent = 25;
     /// <summary>So viel Rohöl muss verbrannt sein, dann gibt es Kolonne und Motorenhalle.</summary>
     public const int BurnedToUnlock = 30_000;   // kg
@@ -347,7 +350,8 @@ public sealed partial class World
     /// <summary>
     /// Nach jedem Umbau, nur aus dem, was dasteht: Vom Verbrauch rückwärts, wie viel jede Kolonne loswird, dann von den Feldern vorwärts bis zu den
     /// Kraftwerken. Gas, das zurück ins Feld geht, holt mehr Öl heraus, und Koker machen nur Diesel, für den nach den Kolonnen noch Platz ist. Deshalb
-    /// läuft das ein paar Mal, bis es sich eingependelt hat. Mengen in Gramm je hundert Ticks.
+    /// läuft das ein paar Mal, bis es sich eingependelt hat. Mengen in Gramm je hundert Ticks. Der Koker geht dabei jedes Mal nur den halben Weg: Nimmt
+    /// nur er das Schweröl, hängt auch die Kolonne an ihm, und beide schaukelten sich sonst auf.
     /// </summary>
     void PlanOil()
     {
@@ -356,20 +360,21 @@ public sealed partial class World
         foreach (var f in OilFields) f.Gas = f.Pumps = 0;
         foreach (var p in _pumps) if (p.Field != null) p.Field.Pumps += PumpMost(p);
         foreach (var net in _pipeNets) net.Column = 0;
-        for (int round = 0; round < 6; round++)
+        for (int round = 0; round < 12; round++)
         {
             foreach (var net in _pipeNets) { net.Want = net.Makes = net.Comes = 0; foreach (var b in net.Burners) net.Want += b.Spec.Grams * hold; }
             foreach (bool coker in new[] { true, false }) // erst die Koker, ihr Schweröl kommt von den Kolonnen
             {
                 foreach (var net in _pipeNets) net.Makes = 0;
-                foreach (var r in _refiners) if (r.Kind == EntityKind.Coker == coker) for (int i = 1; i < r.Ports.Length; i++) r.Ports[i].Net.Makes += r.Most * r.Spec.Out[i - 1].Grams;
+                foreach (var r in _refiners) if (r.Kind == EntityKind.Coker == coker) for (int i = 1; i < r.Ports.Length; i++) r.Ports[i].Net.Makes += r.Lasting * r.Spec.Out[i - 1].Grams;
                 foreach (var r in _refiners)
                 {
                     if (r.Kind == EntityKind.Coker != coker) continue;
-                    r.Plan = r.Most;
+                    long plan = r.Lasting;
                     for (int i = 1; i < r.Ports.Length; i++)
                         if (r.Spec.Out[i - 1].Fluid != Fluid.Gas && r.Ports[i].Net is { Makes: > 0 } net)
-                            r.Plan = Math.Min(r.Plan, r.Most * Math.Clamp(net.Want - (coker ? net.Column : 0), 0, net.Makes) / net.Makes);
+                            plan = Math.Min(plan, (r.Lasting * Math.Clamp(net.Want - (coker ? net.Column : 0), 0, net.Makes) + net.Makes - 1) / net.Makes);
+                    r.Plan = coker && round > 0 ? (r.Plan + plan + 1) / 2 : plan;
                     r.Ports[0].Net.Want += r.Plan * r.Spec.In;
                 }
             }

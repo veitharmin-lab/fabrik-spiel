@@ -142,6 +142,7 @@ public partial class Main : Node2D
     internal System.Collections.Generic.IEnumerable<Rect2> HudPanels => _hud.Panels;
     internal Entity? Detail => _hud.Detail;
     internal Rect2 TipRect => _hud.TipRect;
+    internal string TipText => _hud.TipText;
     internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
     internal void ToggleContracts() => _hud.ToggleContracts();
     internal void ToggleResearch() => _hud.ToggleResearch();
@@ -274,7 +275,7 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); if (_building && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
@@ -333,7 +334,7 @@ public partial class Main : Node2D
                 {
                     _lastCell = Hover;
                     _building = Tool is Tool.Belt or Tool.Cable or Tool.Pipe;
-                    _across = null;
+                    _across = null; _loose = false;
                     Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir);
                 }
                 break;
@@ -408,6 +409,8 @@ public partial class Main : Node2D
     /// <summary>Man zieht gerade quer auf ein liegendes Rohr und hat noch nicht gesagt, ob es hinein oder darüber geht.</summary>
     internal Dir? Across => _building ? _across : null;
     internal bool Laying => _building; // nur für Prüfläufe
+    /// <summary>Die Maus war gerade hinter einer Leiste oder außer Sicht, dort ist nichts entstanden. Danach fängt die Leitung neu an, statt sich an etwas zu hängen, das man nicht sah.</summary>
+    bool _loose;
 
     /// <summary>Rohr ziehen: Es verbindet sich nur, wo man hineinzieht. Kämen zwei Stoffe zusammen, hört es davor auf.</summary>
     void DragPipe()
@@ -419,6 +422,7 @@ public partial class Main : Node2D
             if (_across is { } way)
             {
                 _across = null;
+                if (d.X * way.Dx() + d.Y * way.Dy() > 0) dir = way; // das Ziel liegt dahinter, auch schräg: erst einmal hinüber
                 if (dir == way.Opposite()) { _lastCell += new Vector2I(dir.Dx(), dir.Dy()); continue; } // zurückgezogen heißt: doch nicht
                 if (!LayPipe(_lastCell, way, dir == way ? PipeRules.Crossed : PipeRules.Drawn)) return;
             }
@@ -431,7 +435,12 @@ public partial class Main : Node2D
     /// <returns>Falsch, wenn es hier nicht weitergeht: etwas steht im Weg, oder zwei Stoffe würden sich mischen</returns>
     bool LayPipe(Vector2I at, Dir dir, int how)
     {
-        if (BehindBar(at)) return true;
+        if (BehindBar(at) || !Sim.InSight(at.X + 0.5, at.Y + 0.5)) { _loose = true; return true; }
+        if (_loose)
+        {
+            if (Sim.PipeAt(at.X, at.Y) != null || Sim.OrderOn(EntityKind.Pipe, at.X, at.Y) != null) return true;
+            (_loose, how) = (false, PipeRules.Single);
+        }
         if (!Sim.FitsPlan(EntityKind.Pipe, at.X, at.Y)) // hier endet die Leitung, sonst bliebe hinter dem Hindernis eine Lücke, die man nicht sieht
         {
             if (_view.Blocks(at.X, at.Y) is { } what) _view.Popup($"{what} im Weg", WorldView.CellCenter(at.X, at.Y));

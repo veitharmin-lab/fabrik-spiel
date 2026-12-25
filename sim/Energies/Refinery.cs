@@ -16,7 +16,7 @@ public sealed record RefinerSpec(int Kw, int In, (Fluid Fluid, int Grams)[] Out,
 }
 
 /// <summary>Warum eine Anlage gerade nicht voll arbeitet.</summary>
-public enum RefinerHalt : byte { None, NoPower, Hungry, HeavyFull, DieselFull, CokeFull }
+public enum RefinerHalt : byte { None, Hungry, HeavyFull, DieselFull, CokeFull }
 
 public sealed class Refiner(int x, int y, Dir dir, EntityKind kind) : Entity(kind, x, y, dir), IPiped
 {
@@ -37,8 +37,10 @@ public sealed class Refiner(int x, int y, Dir dir, EntityKind kind) : Entity(kin
     public double FlarePerSecond => Flare.PerSecond;
     public double MaxPerSecond => Spec.In * Spec.Halves * World.TicksPerSecond / 2.0;
 
-    /// <summary>Stücke in hundert Ticks bei vollem Strom.</summary>
-    internal long Most => Feeder == null ? 0 : Spec.Halves * OilRules.Hold / 2;
+    /// <summary>Stücke in hundert Ticks bei vollem Strom, ohne Mast nur ein Viertel.</summary>
+    internal long Most => Spec.Halves * OilRules.Hold / 2 * (Feeder == null ? OilRules.IdlePercent : 100) / 100;
+    /// <summary>Dasselbe auf Dauer: Ein Koker, dessen Koks nirgends hinkann, steht nach sechs Stücken.</summary>
+    internal long Lasting => Spec.Coke > 0 && !(Target is Belt b ? b.Dir != Dir.Opposite() : Target is Plant or Mill or Works or City) ? 0 : Most;
     internal long Plan, Runs; // davon wird es auf Dauer los, und so viele werden es, siehe World.PlanOil
 
     /// <summary>
@@ -64,10 +66,10 @@ public sealed class Refiner(int x, int y, Dir dir, EntityKind kind) : Entity(kin
     {
         var from = Ports[0].Net;
         long done = 0, flared = 0;
-        Halt = Power == 0 ? RefinerHalt.NoPower : Blocked();
+        Halt = Blocked();
         if (Halt == RefinerHalt.None)
         {
-            Progress += Spec.Halves * Power;
+            Progress += Spec.Halves * Math.Max(OilRules.IdlePercent, Power);
             long units = Progress / 200;
             done = Math.Min(units, Math.Max(0, from.Grams - w.Reserved(from)) / Spec.In);
             if (done < units) Halt = RefinerHalt.Hungry;
@@ -146,7 +148,7 @@ public sealed partial class World
     /// <param name="Refiners">Art, x, y, Richtung, Fortschritt, Koks, Koks in Gramm</param>
     /// <param name="Injectors">x, y, Richtung</param>
     /// <param name="Nets">je Leitung Stoff und Gramm, in der Reihenfolge von PipeNodes</param>
-    /// <param name="Fields">je Feld Gramm in Reichweite, null, solange noch nie gerechnet</param>
+    /// <param name="Fields">je Feld Gramm in Reichweite, null, solange alle voll sind</param>
     /// <param name="Rest">gefördert, verbrannt, abgefackelt</param>
     internal sealed record OilData(int[][] Pipes, int[][] Tanks, int[][] Pumps, int[][] Burners, int[][] Refiners, int[][] Injectors, long[][] Nets, long[]? Fields, long[] Rest);
 
@@ -156,7 +158,7 @@ public sealed partial class World
         _burners.Select(b => new[] { (int)b.Kind, b.X, b.Y, (int)b.Dir, b.Fire, b.AvailableKw, (b.Over ? 1 : 0) | (b.FeedsLabs ? 2 : 0) | (b.Selling ? 4 : 0) }).ToArray(),
         _refiners.Select(r => new[] { (int)r.Kind, r.X, r.Y, (int)r.Dir, r.Progress, r.Coke, r.CokeGrams }).ToArray(),
         _injectors.Select(i => new[] { i.X, i.Y, (int)i.Dir }).ToArray(),
-        _pipeNets.Select(n => new[] { (long)n.Fluid, n.Grams }).ToArray(), _oilFields?.Select(f => f.Held).ToArray(), [_oilPumped, _oilBurned, GasFlared]);
+        _pipeNets.Select(n => new[] { (long)n.Fluid, n.Grams }).ToArray(), _oilFields != null && _oilFields.Exists(f => f.Held < f.Room) ? _oilFields.ConvertAll(f => f.Held).ToArray() : null, [_oilPumped, _oilBurned, GasFlared]);
 
     void LoadOil(OilData? d)
     {
@@ -164,17 +166,24 @@ public sealed partial class World
         _pipesHeld = true; // erst wenn alles steht, wird einmal gerechnet
         foreach (var p in d.Pipes) Add(new Pipe(p[0], p[1], (Dir)(p[2] == PipeRules.Bridge ? p[2] : p[2] & PipeRules.Any)));
         foreach (var t in d.Tanks) Add(new OilTank(t[0], t[1]));
-        if (d.Fields is { } held && held.Length == OilFields.Count) for (int i = 0; i < held.Length; i++) OilFields[i].Held = Math.Clamp(held[i], 0, OilFields[i].Room);
+        if (d.Fields is { } held && held.Length == OilFields.Count) for (int i = 0; i < held.Length; i++) OilFields[i].Held = Math.Clamp(held[i], OilFields[i].Room / 100, OilFields[i].Room); // aus dem Nichts käme nichts nach
         foreach (var p in d.Pumps) { var pump = (Pump)Create(EntityKind.Pump, p[0], p[1], (Dir)p[2]); pump.Carry = p[3]; Add(pump); }
         foreach (var b in d.Burners) Add(new Burner(b[1], b[2], (Dir)b[3], (EntityKind)b[0]) { Fire = b[4], AvailableKw = b[5], Over = (b[6] & 1) != 0, FeedsLabs = (b[6] & 2) != 0, Selling = (b[6] & 4) != 0 });
-        foreach (var r in d.Refiners) Add(new Refiner(r[1], r[2], (Dir)r[3], (EntityKind)r[0]) { Progress = r[4], Coke = r[5], CokeGrams = r[6] });
+        foreach (var r in d.Refiners) Add(new Refiner(r[1], r[2], (Dir)r[3], (EntityKind)r[0]) { Progress = Math.Clamp(r[4], 0, 199), Coke = Math.Clamp(r[5], 0, Refiner.CokeRoom), CokeGrams = Math.Clamp(r[6], 0, OilRules.CokeGrams - 1) });
         foreach (var i in d.Injectors) Add(Create(EntityKind.Injector, i[0], i[1], (Dir)i[2]));
         _pipesHeld = false;
         // Erst einmal leer rechnen, damit feststeht, welches Netz welche Nummer hat, dann füllen
         var offers = _burners.ConvertAll(b => b.AvailableKw);
         RebuildPipes();
         if (d.Nets.Length != _pipeNets.Count) throw new InvalidDataException($"{d.Nets.Length} Leitungen im Spielstand, {_pipeNets.Count} auf der Karte");
-        for (int i = 0; i < d.Nets.Length; i++) if (d.Nets[i][1] > 0) (_pipeNets[i].Fluid, _pipeNets[i].Grams) = ((Fluid)d.Nets[i][0], Math.Min(d.Nets[i][1], _pipeNets[i].Room));
+        for (int i = 0; i < d.Nets.Length; i++)
+        {
+            var net = _pipeNets[i]; long fluid = d.Nets[i][0], grams = Math.Min(d.Nets[i][1], net.Room);
+            if (net.Mask == 0) throw new InvalidDataException($"Zwei Stoffe in einer Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
+            if (grams <= 0) continue;
+            if (fluid is < 1 or > 4 || (net.Mask & PipeRules.Bit((Fluid)fluid)) == 0) throw new InvalidDataException($"Falscher Stoff {fluid} in der Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
+            (net.Fluid, net.Grams) = ((Fluid)fluid, grams);
+        }
         for (int i = 0; i < offers.Count; i++) _burners[i].AvailableKw = offers[i];
         if (d.Rest.Length == 3) (_oilPumped, _oilBurned, GasFlared) = (d.Rest[0], d.Rest[1], d.Rest[2]);
     }
