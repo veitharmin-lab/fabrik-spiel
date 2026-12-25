@@ -148,8 +148,8 @@ sealed class RealmBot(World w, Layer layer)
     /// <summary>Leitung zum nächsten Netz, notfalls über Umspannwerke. null = Geld fehlt.</summary>
     bool? Connect(Place p)
     {
-        // Mit Bauplan braucht es am Anfang keine Leitung
-        if (_b.CanCopy(p)) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
+        // Mit Bauplan braucht es am Anfang keine Leitung. Auf den ersten spart er aber nicht eine Viertelstunde lang
+        if (_b.CanCopy(p) && w.Money * 2 >= _b.CopyCost(p)) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
         var mine = Around(p.Cell);
         var net = _b.Places.Where(o => o != p && (o.Connected || o.IsHome)).Select(o => o.Cell).Concat(Plants).Where(c => !mine.Contains(c)).ToList();
         return Reach(p.Cell, net, "Leitung zu " + p.Name);
