@@ -129,7 +129,7 @@ public static class Languages
     {
         var table = new Dictionary<string, string>();
         var here = typeof(Languages).Assembly;
-        foreach (string file in here.GetManifestResourceNames().Where(n => n.StartsWith($"texte/{id}/")).Order(StringComparer.Ordinal))
+        foreach (string file in here.GetManifestResourceNames().Where(n => n.Replace('\\', '/').StartsWith($"texte/{id}/")).Order(StringComparer.Ordinal))
         {
             using var reader = new StreamReader(here.GetManifestResourceStream(file)!, Encoding.UTF8);
             string? key = null;

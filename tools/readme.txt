@@ -19,7 +19,7 @@ Drag them onto a slot of the bar, or click one to build it right away.
 Map and towns
 In the menu, "New game" lets you choose a landscape and a difficulty. If you give the map a name, the same name with
 the same landscape and difficulty always creates exactly this map. Without a name it is random. A map has 8 to 12 towns,
-the harder, the more. Point at a town to see its level and what it needs. The M key jumps from town to town and then
+harder maps have more. Point at a town to see its level and what it needs. The M key jumps from town to town and then
 back to your character. Long cables lose power, the first 150 m are free. Towns need more in the evening than during
 the day.
 

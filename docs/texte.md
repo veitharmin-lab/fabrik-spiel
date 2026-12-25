@@ -31,6 +31,7 @@ es fehlen {0}
 - `dotnet run --project tools/texte -- pruefen` nennt Texte ohne Übersetzung und Übersetzungen, die niemand mehr braucht. Mit `offen` dazu auch alle Stellen, denen das `T(...)` noch fehlt.
 - `dotnet run --project tools/texte -- setzen` legt `T(...)` um jeden Text, für den es eine Übersetzung gibt. Man kann also schreiben wie bisher, übersetzen und setzen lassen.
 - `dotnet run --project tests -c Release -- texte`
+- Am Bildschirm wechselt `--sprachwechsel` in den Einstellungen auf Englisch und zurück, mit `--startbild --sprachwechsel` auf dem Startbildschirm.
 - Bilder auf Englisch: `--sprache=en` zusätzlich zu `--shot=…`. Prüfläufe (`--playtest=…`) suchen Knöpfe nach dem deutschen Text und laufen immer auf Deutsch.
 
 ## Einen Zweig von vor den Klammern einmischen

@@ -72,11 +72,11 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 | Regionsansicht, Herauszoomen aus der Fabrik | [RegionView.cs](game/RegionView.cs) `RegionNetwork`, [Main.Region.cs](game/Main.Region.cs) | [RegionGround.cs](game/RegionGround.cs), [RegionPlates.cs](game/RegionPlates.cs) | `--regiontest` |
 | Bilder der Gebäude, Schatten, Animation | [Buildings.cs](game/Buildings.cs), laden [Atlas.cs](game/Atlas.cs) | [WorldView.cs](game/WorldView.cs) `BoxOf` `Pick` | `--shot=`, fehlende Bilddateien `tests ganzes 1 dateien` |
 | Boden, Bäume, Brücken, Tag und Nacht | [Ground.cs](game/Ground.cs), [LandStyle.cs](game/LandStyle.cs), [Daylight.cs](game/Daylight.cs) | | `--shot=` |
-| Texte, Übersetzung, Sprache wählen | [docs/texte.md](docs/texte.md), [Texts.cs](sim/Texts.cs) `T` `TextList` `Languages`, Englisch in `sim/texte/en` | Wahl [Settings.cs](game/Settings.cs) `SetLanguage`, [Main.cs](game/Main.cs) `Retell`, Werkzeug [Program.cs](tools/texte/Program.cs) | `tests texte`, `dotnet run --project tools/texte -- pruefen` |
+| Texte, Übersetzung, Sprache wählen | [docs/texte.md](docs/texte.md), [Texts.cs](sim/Texts.cs) `T` `TextList` `Languages`, Englisch in `sim/texte/en` | Wahl [Settings.cs](game/Settings.cs) `SetLanguage`, [Main.cs](game/Main.cs) `Retell`, Werkzeug [Program.cs](tools/texte/Program.cs) | `tests texte`, `dotnet run --project tools/texte -- pruefen`, am Bildschirm `--sprachwechsel` und `--sprache=en --texte` |
 | Einheiten, Zahlenformat | [Units.cs](game/Units.cs) | auf den Karten [BoardText.cs](game/BoardText.cs) | |
 | Farben, Rahmen, Schrift der Fenster | [UiTheme.cs](game/UiTheme.cs) | | `--shot=` |
 | Startbildschirm, neue Welt, Einstellungen | [StartScreen.cs](game/StartScreen.cs), [SettingsPanel.cs](game/SettingsPanel.cs) | [Main.cs](game/Main.cs) `NewGame` | `--start`, Fenster und Vollbild `--windowtest`, Einstellungen `--playtest=fabrik` |
-| Windows-Fassung, Versionsnummer | [windows-bauen.sh](tools/windows-bauen.sh), [windows.yml](.github/workflows/windows.yml) | Spieleranleitung [liesmich.txt](tools/liesmich.txt) | |
+| Windows-Fassung, Versionsnummer | [windows-bauen.sh](tools/windows-bauen.sh), [windows.yml](.github/workflows/windows.yml) | Spieleranleitung [liesmich.txt](tools/liesmich.txt), englisch [readme.txt](tools/readme.txt), Lizenzen [lizenzen.txt](tools/lizenzen.txt) | |
 
 ## Änderungen, die viele Stellen treffen
 
