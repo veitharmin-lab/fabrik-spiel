@@ -65,6 +65,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     internal override void Spend(int kw) => Fire -= kw;
     internal override bool MaySell => Stocked && !Saving;
     internal override int ReserveKw => Stocked ? AvailableKw - LoadKw : 0;
+    internal override int DayKw(World w) => Stock > 0 ? w.MaxKwOf(this) : 0; // ob die Minen das schaffen, prüft World.DayLimit
     /// <summary>
     /// Nur mit gut gefülltem Bunker zählt freie Leistung als Reserve. Sonst sähe eine einzige Mine nach viel
     /// Reserve aus, und die Stadt wüchse sofort über den Nachschub hinaus.
@@ -111,6 +112,9 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         FeedsLabs = Stock >= (fed ? Spec.Capacity * 3 / 4 + ResearchRules.StopAboveReserve : Spec.Capacity - ResearchRules.StartBelowFull);
         return AvailableKw != before || Saving != saved || fed != FeedsLabs && w.LabNeedKw > 0;
     }
+
+    /// <summary>Was es im nächsten Tick könnte, ohne schon Kohle nachzulegen.</summary>
+    internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, w.MaxKwOf(this) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
 }
 
 public enum CableState : byte

@@ -570,7 +570,7 @@ public sealed class Rivals
         for (int l = 0; l < _price.Length; l++)
         {
             // Nur übernehmen, was zum Brett passt, sonst fängt der Markt dort neu an
-            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || d.Price[l]?.Length != b.Places.Count || d.Habit[l]?.Length != b.Places.Count || d.Bridge[l]?.Length != b.Places.Count) continue;
+            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || d.Price[l]?.Length != b.Places.Count || d.Habit[l]?.Length != b.Places.Count || d.Bridge?[l]?.Length != b.Places.Count) continue;
             (_price[l], _habit[l], _bridge[l]) = ((int[])d.Price[l]!.Clone(), (int[])d.Habit[l]!.Clone(), (int[])d.Bridge[l]!.Clone());
         }
         foreach (var q in d.Firms)
@@ -585,7 +585,7 @@ public sealed class Rivals
         }
         foreach (var n in d.News) if (n.Length == 6 && n[2] < All.Count && n[5] < Factions.All.Count) _news.Add(new(n[0], (NewsKind)n[1], (int)n[2], (int)n[3], (int)n[4], (int)n[5]));
         NewsCount = _news.Count;
-        foreach (var b in _realm.Boards) if ((int)b.Spec.Layer < d.Live.Length) b.LoadLive(d.Live[(int)b.Spec.Layer]);
+        foreach (var b in _realm.Boards) if ((int)b.Spec.Layer < d.Live?.Length) b.LoadLive(d.Live[(int)b.Spec.Layer]);
     }
 }
 

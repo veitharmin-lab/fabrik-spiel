@@ -114,7 +114,7 @@ public sealed partial class Realm(World world)
             case CommandType.BoardUpgradeLine:
                 return Between() is { } l && l.Kind == LineKind.Power && l.Level < b.LineCap && Pay(PriceAfterParts(kind, b.LineCost(kind, c.A, c.B, l.Level + 1))) && b.Upgrade(l);
             case CommandType.BoardCopy:
-                return c.A >= 0 && c.A < b.Places.Count && b.CanCopy(b.Places[c.A]) && Pay(PriceAfterParts(StationKind.Copy, b.CopyCost(b.Places[c.A]))) && b.PlaceCopy(b.Places[c.A]);
+                return c.A >= 0 && c.A < b.Places.Count && !(layer == Layer.Country && c.A == _w.Regions.Active) && b.CanCopy(b.Places[c.A]) && Pay(PriceAfterParts(StationKind.Copy, b.CopyCost(b.Places[c.A]))) && b.PlaceCopy(b.Places[c.A]);
             case CommandType.BoardAct:
                 if (!On(c.A) || b.StationAt(c.A) is not { } at) return false;
                 return (Act)c.B switch
