@@ -171,17 +171,23 @@ static partial class MarketTests
     static void Rebuilt(Checker Check)
     {
         var (w, b) = Land(connect: 3); Seconds(w, 5 * Minute);
+        // Der Markt rechnet alle zehn Sekunden. Gebaut wird kurz davor, da fiele eine alte Verdrahtung auf
+        void Align() { while (w.Tick % (10 * World.TicksPerSecond) != 10 * World.TicksPerSecond - 9) w.Step(); }
         int joined = 0; string wrong = "";
-        foreach (var from in b.Places) foreach (var to in b.Places)
+        foreach (var to in b.Places.Where(p => !p.Connected).ToList())
         {
-            if (joined >= 4 || w.Do(CommandType.BoardJoin, from.Cell, to.Cell) != 1) continue;
+            Align();
+            if (!b.Places.Where(p => p.Connected || p.IsHome).Any(from => w.Do(CommandType.BoardJoin, from.Cell, to.Cell) == 1)) continue;
             joined++;
-            for (int i = 0; i < 7; i++) w.Step();
-            var y = SaveGame.Read(SaveGame.Write(w)); wrong += Same(w, y, 25);
+            for (int i = 0; i < 3; i++) w.Step();
+            if (!to.Connected) wrong += $"{to.Name} ist noch nicht verbunden. ";
+            wrong += Same(w, SaveGame.Read(SaveGame.Write(w)), 25);
         }
         Check("Gleich nach dem Verbinden gespeichert, läuft es genauso weiter", joined > 0 && wrong == "", $"{joined} Leitungen. {wrong}");
-        bool cut = w.Do(CommandType.BoardCut, b.Places[0].Cell, b.Places[2].Cell) == 1;
-        Check("Gleich nach dem Kappen auch", cut && !b.Places[2].Connected == !SaveGame.Read(SaveGame.Write(w)).Realm[Layer.Country]!.Places[2].Connected && Same(w, SaveGame.Read(SaveGame.Write(w)), 25) is "");
+        (w, b) = Land(connect: 3); Seconds(w, 5 * Minute); Align();
+        bool cut = w.Do(CommandType.BoardCut, b.Places[0].Cell, b.Places[2].Cell) == 1 && !b.Places[2].Connected; w.Step();
+        wrong = Same(w, SaveGame.Read(SaveGame.Write(w)), 25);
+        Check("Gleich nach dem Kappen auch", cut && wrong == "", wrong);
         var z = SaveGame.Read(SaveGame.Write(w)); z.Realm[Layer.Country]!.Outlook(); z.Realm[Layer.Country]!.Outlook(60, true);
         string same = Same(w, z, 25);
         Check("In die Vorschau schauen ändert nichts am Spiel", same == "", same);

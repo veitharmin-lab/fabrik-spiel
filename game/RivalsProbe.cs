@@ -13,6 +13,7 @@ namespace Fabrik;
 /// godot res://game/rivals_probe.tscn -- --stand=datei.json --folge=ordner,schritt;schritt;…
 /// klick Text (drückt, was diesen Text zeigt, „Text#2“ das zweite davon) | bild name | rechne 60 (Sekunden) | geld 1000000 | groesse 1280 720 | tu PlacePrice 3 -1 0 (Befehl) | rad 3 x y
 /// partner id, gehoert id, verhaeltnis id 60, kunden id 40 (setzt eine Firma, höchstens so viel Promille je Ort) | maus Text (zeigt darauf) | ist Text (muss zu sehen sein) | nicht Text (darf nicht) | sag (schreibt alles Sichtbare) | zu | auf
+/// strom 5000 (MW aus der Heimat) | pruefung Coming (Stand der Prüfung) | punkt ja (gibt es Neues?) | fenster (baut das Fenster neu, wie nach einer Reise)
 /// Jeder Fehler beendet mit 1.
 /// </summary>
 public partial class RivalsProbe : Node
@@ -89,6 +90,10 @@ public partial class RivalsProbe : Node
                 case "gehoert": Firm().State = RivalState.Owned; break;
                 case "verhaeltnis": Firm().Mood = int.Parse(p[2]) * 1000; break;
                 case "kunden": foreach (var shares in Firm().Shares) for (int i = 0; i < (shares?.Length ?? 0); i++) shares![i] = Math.Min(shares[i], int.Parse(p[2]) * 1000); break;
+                case "strom": _world.Realm.FactoryMw = int.Parse(p[1]); break;
+                case "pruefung": (_world.Realm.Top!.Exam, _world.Realm.Top.ExamStart) = (Enum.Parse<ExamState>(p[1]), _world.Tick + 5 * 60 * World.TicksPerSecond); break;
+                case "punkt": if (_window.AnyNews != (p[1] == "ja")) throw new Exception($"Punkt am Knopf: {_window.AnyNews}. {string.Join(" ", m.News.Select(m.TextOf))}"); break;
+                case "fenster": _window.QueueFree(); _root.AddChild(_window = new ContractsWindow { Game = () => _world, Closed = () => _window.Visible = false }); await Frames(3); break;
                 case "ist": Find(rest); break;
                 case "nicht": if (Texts.Any(c => TextOf(c).Contains(rest))) throw new Exception($"„{rest}“ ist zu sehen"); break;
                 case "sag": GD.Print(string.Join(" | ", Texts.Select(TextOf))); break;
