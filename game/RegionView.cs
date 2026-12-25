@@ -34,7 +34,7 @@ public partial class RegionView : Node2D
     ColorRect _fog = null!;
 
     /// <summary>Das Bild der Region ist fertig, man darf hinauszoomen.</summary>
-    public bool Ready { get; private set; }
+    public new bool Ready { get; private set; }
     /// <summary>0 = nur die Fabrik, 1 = nur die Region.</summary>
     public float Share { get; private set; }
 
@@ -61,7 +61,7 @@ public partial class RegionView : Node2D
         var style = World.Style;
         var sim = _sim;
         // Der Atlas entsteht beim ersten Zugriff und gehört in den Hauptthread, das ist hier längst geschehen
-        _painting = Task.Run(() =>
+        _painting = Background.Run(() =>
         {
             var shrink = new RegionCanvas.Shrinker();
             return (shrink, RegionGround.Paint(sim, style, shrink).ToImage());

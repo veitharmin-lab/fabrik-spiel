@@ -55,7 +55,7 @@ public sealed class RegionGround
         var picture = new RegionCanvas(Mathf.CeilToInt(w.Width * WorldView.TileW / RegionCanvas.Dot), Mathf.CeilToInt(w.Height * WorldView.TileH / RegionCanvas.Dot));
         var land = new RegionGround(w, style);
         // Zwei Kerne bleiben frei, das Spiel läuft ja schon
-        Parallel.For(0, picture.Height, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) }, y =>
+        Parallel.For(0, picture.Height, Background.Leave(2), y =>
         {
             for (int x = 0; x < picture.Width; x++)
             {
@@ -81,12 +81,14 @@ public sealed class RegionGround
     {
         foreach (bool body in new[] { false, true })
             for (int y = 0; y < _height; y++)
+            {
+                Background.StopIfEnding();
                 for (int x = 0; x < _width; x++)
                 {
                     if (_style.PlantedAt(x, y) is not (>= 0 and var tree)) continue;
                     if ((body ? _style.Trees[tree] : _style.TreeShadows[tree]) is { } s)
                         picture.Put(shrink.Of(s), LandStyle.FootOf(x, y) * new Vector2(WorldView.TileW, WorldView.TileH));
-                }
+                }            }
     }
 
     // ---- Ein Bildpunkt, Reihenfolge wie im Shader ----

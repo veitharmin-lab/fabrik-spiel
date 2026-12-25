@@ -33,13 +33,13 @@ public partial class Hud
     string _said = "";
     ulong _saidUntil;
 
-    /// <summary>Kurze Meldung in der Mitte der Karte, etwa nach dem Speichern. In der Fabrik steht so etwas an der Figur.</summary>
-    internal void Say(string text) => (_said, _saidUntil) = (text, Time.GetTicksMsec() + 2_000);
+    /// <summary>Kurze Meldung oben in der Mitte, etwa nach dem Speichern auf der Karte. In der Fabrik steht so etwas an der Maus, nur Wichtiges auch hier.</summary>
+    internal void Say(string text, uint ms = 2_000) => (_said, _saidUntil) = (text, Time.GetTicksMsec() + ms);
 
     void ShowWord()
     {
         string text = Time.GetTicksMsec() < _saidUntil ? _said : OnMap && Main.Paused ? "PAUSE" : "";
-        bool shown = Main.IsFar && text != "" && !WindowOpen;
+        bool shown = text != "" && !WindowOpen;
         if (_wordBox == null)
         {
             if (!shown) return;

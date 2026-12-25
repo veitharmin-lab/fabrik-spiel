@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar und --playtest=oel.
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel und --playtest=speichern.
 /// </summary>
 public partial class DevTools : Node
 {
@@ -110,6 +110,8 @@ public partial class DevTools : Node
             if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=land")) { await Frames(3); await PlaytestBoard(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); play = true; }
+            if (a == "--playtest=speichern") { await Frames(3); await PlaytestSaving(); play = true; }
+            if (a.StartsWith("--playtest=dauer")) { var p = a.Split(','); await Frames(3); await PlaytestLong(p.Length > 1 ? int.Parse(p[1]) : 120, p.Length > 2 ? int.Parse(p[2]) : 40); play = true; }
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
@@ -554,6 +556,16 @@ public partial class DevTools : Node
             System.IO.File.WriteAllText(SaveFile.FilePath, "{ kaputt");
             Check("Kaputte Datei wird gemeldet und bleibt liegen", SaveFile.Open().State == SaveFile.State.Unreadable && System.IO.File.ReadAllText(SaveFile.FilePath) == "{ kaputt");
             Check("Beiseitelegen", SaveFile.SetAside("defekt") && System.IO.Directory.GetFiles(dir, "*defekt*").Length == 1);
+            string Named(string kind) => System.IO.Path.Combine(dir, $"spielstand.{kind}.json");
+            Check("Vom Laden vorhin liegt eine Sicherung da, sie ist der ganze Stand", SaveFile.Backup() is var (copy, _) && System.IO.File.ReadAllText(copy) == saved && SaveFile.BringBack(copy, true) && System.IO.File.Exists(copy) && SaveFile.Open().World is { } same && SaveGame.Write(same) == saved);
+            for (int day = 1; day <= 7; day++) System.IO.File.WriteAllText(Named($"sicherung-2099010{day}"), day == 7 ? "{ kaputt" : saved);
+            Check("Eine kaputte Sicherung wird übersprungen, fünf bleiben", SaveFile.Open().World != null && System.IO.Directory.GetFiles(dir, "*sicherung*").Length == 5 && SaveFile.Backup() is var (second, _) && second.EndsWith("20990106.json"));
+            Check("Nach „Neues Spiel“ kommt man zurück", SaveFile.LastGame() == null && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.LastGame() is var (old, _) && SaveFile.BringBack(old, false)
+                && SaveFile.LastGame() == null && SaveFile.Open().World is { } again && SaveGame.Write(again) == saved);
+            System.IO.File.WriteAllText(Named("alt-1"), saved);
+            Check("Ein vorhandener Spielstand wird dabei nie ersetzt", !SaveFile.BringBack(Named("alt-1"), false) && !SaveFile.BringBack(Named("alt-1"), true) && System.IO.File.Exists(Named("alt-1")));
+            System.IO.File.Delete(SaveFile.FilePath + ".neu"); System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu"); // so geht das Schreiben auf jedem System schief
+            Check("Schreibfehler: der alte Stand bleibt ganz", !SaveFile.Write(Sim) && SaveFile.Open().World is { } kept && SaveGame.Write(kept) == saved);
         }
         finally { SaveFile.Unlock(); SaveFile.FilePath = real; System.IO.Directory.Delete(dir, true); }
     }

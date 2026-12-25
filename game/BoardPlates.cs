@@ -287,7 +287,7 @@ public partial class BoardPlates : BoardPart
         foreach (var p in _plates) if (p.Shown && p.Place == _pointed) Draw(p);
     }
 
-    void Draw(Plate plate)
+    new void Draw(Plate plate)
     {
         var (p, rect) = (plate.Place, plate.Rect);
         var look = plate.Behind ? Look.Short : Ui.Tool != BoardTool.None ? Look.Name : plate.Look;

@@ -167,7 +167,7 @@ public partial class RegionsWindow : Control
     {
         if (_land != null || _landPainting != null || _landFailed) return;
         var (seed, climate, map) = (Sim.Regions.HomeSeed, Climates.Of(Sim.Regions.HomeBiomeId), Sim.Realm.MapOf(Layer.Country));
-        _landPainting = Task.Run(() =>
+        _landPainting = Background.Run(() =>
         {
             var img = RealmPaint.Paint(new PlanetShape(seed, climate), map, seed, new RegionCanvas.Shrinker()).Ground;
             img.GenerateMipmaps();
@@ -236,7 +236,7 @@ public partial class RegionsWindow : Control
         CityLook.Of(here ? sim.BiomeId : idle ? sim.Regions.Idle.First(r => r.Place == place).BiomeId : plan!.Biome.Id); // merkt sich seine Listen, das muss hier passieren
         var shrink = _shrinkThere ??= new();
         _paintingFor = place;
-        _painting = Task.Run(() =>
+        _painting = Background.Run(() =>
         {
             var w = here ? sim : idle ? sim.Regions.Look(place)! : plan!.Build();
             if (idle) w.Step(); // sonst wären alle Kabel noch tot

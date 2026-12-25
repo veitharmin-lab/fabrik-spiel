@@ -101,7 +101,7 @@ public partial class BoardUi : Control
     // ---- Was die Leisten verdecken ----
 
     /// <summary>Rechteck, das keine Leiste verdeckt, in Einheiten der Oberfläche. Jede Leiste gehört zu dem Rand, an dem sie am wenigsten wegnimmt.</summary>
-    public Rect2 Free { get; private set; }
+    public new Rect2 Free { get; private set; }
 
     /// <summary>
     /// Die Karte darf so weit über ihren Rand, wie dort Leisten liegen. Und was gerade angeklickt wurde, rückt unter der Tafel hervor. Das nur einmal,

@@ -60,7 +60,7 @@ public partial class Main : Node2D
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {
             SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); // noch gibt es keine Welt
-            AddChild(new StartScreen { Chosen = w => Begin(w, start, testing) });
+            AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Before = testing ? null : SaveFile.LastGame() });
             if (testing) AddChild(new DevTools { Main = this });
             return;
         }
@@ -113,17 +113,23 @@ public partial class Main : Node2D
     {
         _blocked = true;
         var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = "Spielstand", CancelButtonText = "Beenden", Exclusive = true, DialogCloseOnEscape = false };
+        var copy = state == SaveFile.State.Unreadable ? SaveFile.Backup() : null;
         (ask.DialogText, ask.OkButtonText) = state switch
         {
             SaveFile.State.OtherWindow => ("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.", "Nochmal versuchen"),
             SaveFile.State.Busy => ("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert.", "Nochmal versuchen"),
+            SaveFile.State.Broken => ("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde.", "Spielstand neu laden"),
+            _ when copy is var (_, when) => ($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen.", "Sicherung laden"),
             _ => ("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.", "Neues Spiel anfangen"),
         };
-        ask.Confirmed += () =>
+        void Again(string? path)
         {
-            if (state == SaveFile.State.Unreadable) SaveFile.SetAside("defekt"); // geht das nicht, kommt die Frage noch einmal
+            // Geht das nicht, kommt die Frage noch einmal
+            if (state == SaveFile.State.Unreadable && SaveFile.SetAside("defekt") && path != null) SaveFile.BringBack(path, true);
             GetTree().ReloadCurrentScene();
-        };
+        }
+        ask.Confirmed += () => Again(copy?.Path);
+        if (copy != null) { ask.AddButton("Neues Spiel anfangen", true, "neu"); ask.CustomAction += _ => Again(null); }
         ask.Canceled += () => GetTree().Quit();
         AddChild(ask);
         ask.PopupCentered();
@@ -164,7 +170,7 @@ public partial class Main : Node2D
         var ask = _closing = new ConfirmationDialog
         {
             Theme = UiTheme.Shared, Title = "Speichern ging nicht", OkButtonText = "Nochmal versuchen", CancelButtonText = "Weiterspielen", Exclusive = true,
-            DialogText = "Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht benutzt gerade ein anderes Programm den Spielstand.",
+            DialogText = "Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht ist kein Platz mehr frei, oder ein anderes Programm benutzt gerade den Spielstand.",
         };
         ask.AddButton("Ohne Speichern beenden", true, "beenden");
         void Done() { _closing = null; _blocked = false; ask.QueueFree(); }
@@ -181,7 +187,8 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (show || !ok) Tell(ok ? "gespeichert" : "Speichern ging nicht");
+        if (!ok) _hud.Say("Speichern ging nicht", 8_000); // muss man merken, auch wenn man gerade woanders hinschaut
+        else if (show) Tell("gespeichert");
         return ok;
     }
 
@@ -223,7 +230,8 @@ public partial class Main : Node2D
         if (!Stopped)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
-            while (_accumulator >= step) { Sim.Step(); _accumulator -= step; }
+            try { while (_accumulator >= step) { Sim.Step(); _accumulator -= step; } }
+            catch (Exception e) { GD.PushError($"Rechnen: {e}"); _saving = false; ShowSaveProblem(SaveFile.State.Broken); } // halb Gerechnetes darf den guten Spielstand nicht ersetzen
         }
         Alpha = (float)(_accumulator / step);
 

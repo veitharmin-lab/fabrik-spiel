@@ -39,7 +39,7 @@ Stimmt eine Zeile nicht, wird sie in derselben Änderung berichtigt. Prüfen: `p
 | Reise, ruhende Region, was mitkommt | [Regions.cs](sim/Realm/Regions.cs) `Travel` `Merge` `Later` `DayAlone` | [Main.Travel.cs](game/Main.Travel.cs), [RegionsWindow.cs](game/RegionsWindow.cs) `Fits` | `tests regionen` |
 | Was eine ruhende Region höchstens einbringt, volle Speicher nach der Rückkehr | [RegionWorth.cs](sim/Realm/RegionWorth.cs) `DayLimit` `MakesPerMinute`, [Night.cs](sim/Energies/Night.cs) `CatchUp` | neue Stromquelle [Power.cs](sim/Power.cs) `DayKw`, gemeinsame Speicher [Store.cs](sim/Energies/Store.cs) `Pot` | `tests regionen`, `tests bahnhof` |
 | Karte aus Seed, Biome, Schwierigkeit | [MapGenerator.cs](sim/MapGen/MapGenerator.cs) `Generate`, [Biome.cs](sim/MapGen/Biome.cs), [MapSettings.cs](sim/MapGen/MapSettings.cs) | [Land.cs](sim/Land.cs) `NewRegion` | maptool `pruefen` |
-| Spielstand lädt nicht, alte oder beschädigte Stände | [Save.cs](sim/Save.cs) `ToData` `FromData`, [SaveCheck.cs](sim/SaveCheck.cs) `Check` | Datei [SaveFile.cs](game/SaveFile.cs), Reise [Regions.cs](sim/Realm/Regions.cs) `Merge`, genauer Grund nur im Protokoll | `tests research`, `tests robust`, `tests ganzes 1 kaputt`, Datei `--playtest=team` |
+| Spielstand lädt nicht, alte oder beschädigte Stände | [Save.cs](sim/Save.cs) `ToData` `FromData`, [SaveCheck.cs](sim/SaveCheck.cs) `Check` | Datei, Sicherungen [SaveFile.cs](game/SaveFile.cs) `Open` `Write` `Backup`, Fragen dazu [Main.cs](game/Main.cs) `ShowSaveProblem`, Reise [Regions.cs](sim/Realm/Regions.cs) `Merge`, genauer Grund nur im Protokoll | `tests research`, `tests robust`, `tests ganzes 1 kaputt`, `--playtest=team`, `--playtest=speichern` |
 
 ## Land, Kontinent, Planet
 
@@ -72,10 +72,11 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 | Regionsansicht, Herauszoomen aus der Fabrik | [RegionView.cs](game/RegionView.cs) `RegionNetwork`, [Main.Region.cs](game/Main.Region.cs) | [RegionGround.cs](game/RegionGround.cs), [RegionPlates.cs](game/RegionPlates.cs) | `--regiontest` |
 | Bilder der Gebäude, Schatten, Animation | [Buildings.cs](game/Buildings.cs), laden [Atlas.cs](game/Atlas.cs) | [WorldView.cs](game/WorldView.cs) `BoxOf` `Pick` | `--shot=`, fehlende Bilddateien `tests ganzes 1 dateien` |
 | Boden, Bäume, Brücken, Tag und Nacht | [Ground.cs](game/Ground.cs), [LandStyle.cs](game/LandStyle.cs), [Daylight.cs](game/Daylight.cs) | | `--shot=` |
+| Malen im Hintergrund, Absturz beim Schließen | [Background.cs](game/Background.cs) `Run` `End` | [RegionView.cs](game/RegionView.cs), [RealmView.cs](game/RealmView.cs), [RegionsWindow.cs](game/RegionsWindow.cs) | mit `--steps=3000 --sichern=DATEI` oft beenden |
 | Einheiten, Zahlenformat | [Units.cs](game/Units.cs) | auf den Karten [BoardText.cs](game/BoardText.cs) | |
 | Farben, Rahmen, Schrift der Fenster | [UiTheme.cs](game/UiTheme.cs) | | `--shot=` |
 | Startbildschirm, neue Welt, Einstellungen | [StartScreen.cs](game/StartScreen.cs), [SettingsPanel.cs](game/SettingsPanel.cs) | [Main.cs](game/Main.cs) `NewGame` | `--start`, Fenster und Vollbild `--windowtest`, Einstellungen `--playtest=fabrik` |
-| Windows-Fassung, Versionsnummer | [windows-bauen.sh](tools/windows-bauen.sh), [windows.yml](.github/workflows/windows.yml) | Spieleranleitung [liesmich.txt](tools/liesmich.txt) | |
+| Windows-Fassung, Versionsnummer | [windows-bauen.sh](tools/windows-bauen.sh), [windows.yml](.github/workflows/windows.yml) | Spieleranleitung [liesmich.txt](tools/liesmich.txt), Lizenztexte [lizenzen.gd](tools/lizenzen.gd) | |
 
 ## Änderungen, die viele Stellen treffen
 
@@ -99,4 +100,4 @@ Neues Gebäude, neue Stromquelle, neues Feld im Spielstand, neue Handlung des Sp
 
 Mehrere Teile gleichzeitig: erst bauen, dann `dotnet run --project tests -c Release --no-build -- TEIL`. Die gebauten Dateien nicht woanders hinkopieren, einige Teile lesen `tests/spielstaende/` relativ dazu. `gross` und `perf` messen Zeiten und laufen nur allein. Auch `logic`, `sonne`, `ebenen` und `ganzes` haben einzelne Zeitgrenzen: Scheitert auf einem vollen Rechner nur so eine, den Teil allein wiederholen.
 
-Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs) und den `DevTools.*.cs` daneben. `--realmtest`, `--regiontest` und `--playtest=abschluss` brauchen `--karte=3,wiese`, `land` braucht einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.
+Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss` `speichern` `dauer`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs) und den `DevTools.*.cs` daneben. `--realmtest`, `--regiontest` und `--playtest=abschluss` brauchen `--karte=3,wiese`, `land`, `speichern` und `dauer` (Stunden im Schnelllauf, misst den Speicher) brauchen einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.

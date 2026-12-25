@@ -64,6 +64,26 @@ Das sind die nächsten beiden Stufen nach dem Windrad. Aus Lithium (hell) und Ku
 Batterien. Sie laden sich, wenn mehr Wind weht, als gebraucht wird, und geben den Strom in der Flaute zurück. Wie voll
 eine ist, zeigt die Platte in ihrem Schlitz. Der Elektro-Ofen macht Stahl ohne Kohle, aber mit viel Strom.
 
+Sonne
+Im Forschungsbaum stehen auch Solarmodule. Aus Quarzsand (hell) macht der Glasofen Glas, das Modulwerk baut daraus mit Kupfererz
+Module. Mit gedrückter Maus zieht man gleich eine ganze Fläche davon auf, ein Wechselrichter bringt ihren Strom ins Kabel.
+Am Mittag liefern sie am meisten, nachts nichts. Dafür gibt es den Sandspeicher und später den Sonnenturm.
+
+Öl
+Nach dem Sprengtrupp kann man Öl erforschen. Tiefpumpen stehen auf den dunkelbraunen Ölfeldern, Rohre zieht man wie Kabel mit
+der Maus. Ein Tank fängt Schwankungen auf, das Ölkraftwerk macht daraus Strom.
+
+Güterbahnhof
+Er bringt fertige Teile aus der Fabrik ins Firmenlager. Damit werden später die Kraftwerke im Land billiger.
+
+Region abschließen und weiter hinaus
+Ist die Hälfte aller Städte fertig gebaut, stehen im Baukatalog Umspannwerk und Fernmasten, frei sind sie mit der letzten
+Stadt. Führ die Fernleitung bis zum Kartenrand und lass einen Tag und eine Nacht lang nirgends das Licht ausgehen. Dann geht es ins
+ganze Land: Dort setzt du ganze Kraftwerke, verbindest Orte mit Leitungen und triffst auf Konkurrenten. Später kommen
+der Kontinent und der Planet dazu. Mit dem Mausrad geht es von der Fabrik bis zur Weltkugel hinaus und wieder zurück.
+Vom Land aus kannst du auch in eine andere Region reisen und dort eine neue Fabrik bauen. Die alte ruht so lange und
+bringt weiter Geld, wenn ihre Kraftwerke von allein versorgt sind.
+
 Übriger Strom
 Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.
 Verkauft wird erst, wenn der Bunker des Kraftwerks voll ist. Jedes neue Stadt-Level bringt dazu einmal etwas Geld.
@@ -90,3 +110,11 @@ Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb di
 %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand.json
 Eine neue Version übernimmt ihn also von selbst. Willst du ihn auf einen anderen PC
 mitnehmen, kopiere diese Datei dort an dieselbe Stelle.
+
+Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand.sicherung-" und das Datum).
+Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Auch nach "Neues Spiel" ist das alte
+nicht weg: Solange du noch keine Landschaft gewählt hast, führt dort ein Knopf zurück.
+
+Wenn etwas schiefgeht
+Im selben Ordner wie der Spielstand liegt unter "logs" ein Protokoll (godot.log und die letzten davor). Mit ihm und dem
+Spielstand lässt sich ein Fehler meistens finden, schick beides mit.
