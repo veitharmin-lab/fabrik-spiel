@@ -415,7 +415,7 @@ static partial class RegionTests
             ("Solar ohne Speicher", () => Sun(SunTests.Park(5, 0, 60_000, start: 4)), 10), ("Solar mit Sandspeichern", () => Sun(SunTests.Park(10, 8, 60_000, start: 6)), 10),
             ("Solar mit zu wenig Speicher", () => Sun(SunTests.Park(8, 1, 60_000, start: 20)), 10), ("Sonnenturm", Tower, 10),
             ("fünf Minen, acht volle Öfen", () => Furnaces(Coal(5)), 6), ("Solar mit Kohle in Reserve, zweites Netz mit Kohle", () => Sun(TwoNets()), 10),
-            ("Turm für zwei Netze", () => Sun(TowerFor(2, pole: true)), 10), ("Turm ohne Mast", () => Sun(TowerFor(1, pole: false)), 10),
+            ("Turm für zwei Netze", () => { var w = Sun(TowerFor(2, pole: true)); Go(w, 6 * World.DayTicks); return w; }, 10), ("Turm ohne Mast", () => Sun(TowerFor(1, pole: false)), 10),
         };
         TestParts.Run((name, ok, info) => Check(name, ok, info), ways.Where(way => Environment.GetEnvironmentVariable("WEG") is not { } only || way.name.Contains(only)).Select(way => (Action<Checker>)(check => One(check, way.name, way.make, way.near))).ToArray());
 
