@@ -38,7 +38,7 @@ static class WindTests
 
     public static void Run(Action<string, bool, string> check, int maps = 12)
     {
-        TestParts.Run(check, Wind, Recipes, c => Ores(c, maps), Line, Grid, Shared, c => Deals(c, maps), Pieces, Storage, Saves);
+        TestParts.Run(check, Wind, Night, Recipes, c => Ores(c, maps), Line, Grid, Shared, c => Deals(c, maps), Pieces, Storage, Saves);
     }
 
     // ---- Wind ----
@@ -70,6 +70,38 @@ static class WindTests
         Check("Windphasen dauern vier bis zehn Minuten", shortestBlow * 5 >= 240 && longestBlow * 5 <= 620, $"{shortestBlow * 5} bis {longestBlow * 5} s");
         Check("Jede Karte hat ihren eigenen Wind", Enumerable.Range(0, 50).Select(s => string.Join(",", Enumerable.Range(0, 40).Select(i => WindRules.At(s, i * 400)))).Distinct().Count() == 50);
         Check("Ertrag nach Abstand", WindRules.YieldAt(2, 12) == 40 && WindRules.YieldAt(7, 12) == 70 && WindRules.YieldAt(12, 12) == 100 && WindRules.YieldAt(double.MaxValue, 12) == 100);
+    }
+
+    /// <summary>Wohnstadt an 42 Windrädern: Nachts braucht sie halb so viel und oft weht mehr als im Schnitt. Trotzdem wächst sie nur, so weit der Wind auf Dauer reicht.</summary>
+    static void Night(Checker Check)
+    {
+        var w = new World(120, 90, 1, null, [City.Square(100, 27, new(2, CityTypes.Find("wohnstadt")!, 12_000, 200_000, 40, 360))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 1_000_000 };
+        foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind, Tech.Batteries }) w.Learn(t);
+        while (w.LevelOf(Upgrade.CableCapacity) < 8 && w.TryBuy(Upgrade.CableCapacity)) { }
+        for (int i = 0; i < 42; i++) Put<Turbine>(w, EntityKind.Turbine, 4 + 12 * (i % 7), 4 + 12 * (i / 7));
+        for (int r = 0; r < 6; r++) Wire(w, 3, 6 + 12 * r, 90, 6 + 12 * r);
+        Wire(w, 90, 1, 90, 88); Wire(w, 90, 30, 99, 30);
+        w.Step(); var c = w.City; int steady = w.Turbines.Sum(t => t.MaxKw) * WindRules.CountPercent / 100, wrong = 0, low = int.MaxValue, high = 0;
+        for (int n = 1; c.DayKw < steady - 7_000; n++) c.SetSteps(n);
+        for (int t = 0; t < 4 * World.DayTicks; t++) { w.Step(); if (!c.FullyLit) continue; if (c.CableShort) wrong++; (low, high) = (Math.Min(low, c.ReachKw), Math.Max(high, c.ReachKw)); }
+        Check("Wohnstadt am Wind wächst auch nachts nicht über die Dauerleistung hinaus", c.DayKw <= steady && c.DayKw >= steady - 5_000, $"{c.DayKw} von {steady} kW");
+        Check("Schwacher Wind heißt nicht, dass ein Kabel voll ist, und die Anzeige springt nicht mit ihm", wrong == 0 && high - low < 3_000, $"{wrong} Ticks, reicht für {low} bis {high} kW");
+        // Zwei Städte an Wind und Kohle: In der Flaute darf die zweite nicht mitzählen, was die erste schon als Reserve hat
+        var flat = CityTypes.Find("kleinstadt")! with { EveningPercent = 100, NightPercent = 100 };
+        w = new World(160, 90, 1, null, [City.Square(100, 27, new(2, flat, 12_000, 200_000, 40, 360)), City.Square(130, 27, new(2, flat, 12_000, 200_000, 40, 360))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 1_000_000 };
+        foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind, Tech.Batteries }) w.Learn(t);
+        while (w.LevelOf(Upgrade.CableCapacity) < 8 && w.TryBuy(Upgrade.CableCapacity)) { }
+        for (int i = 0; i < 14; i++) Put<Turbine>(w, EntityKind.Turbine, 4 + 12 * (i % 7), 4 + 12 * (i / 7));
+        for (int r = 0; r < 2; r++) Wire(w, 3, 6 + 12 * r, 90, 6 + 12 * r);
+        Wire(w, 90, 1, 90, 88); Wire(w, 90, 24, 133, 24); Wire(w, 103, 24, 103, 26); Wire(w, 133, 24, 133, 26);
+        for (int i = 0; i < 2; i++) { Put<Plant>(w, EntityKind.Plant2, 94, 50 + 6 * i, Dir.West); Wire(w, 91, 51 + 6 * i, 93, 51 + 6 * i); }
+        (low, high) = (int.MaxValue, 0); var b = w.Cities[1];
+        for (int t = 0; t < 2 * World.DayTicks; t++)
+        {
+            if (t % 20 == 0) foreach (var x in w.Cities) x.SetSteps(10);
+            Fuel(w); w.Step(); if (t > 5 && b.FullyLit) (low, high) = (Math.Min(low, b.ReachKw), Math.Max(high, b.ReachKw));
+        }
+        Check("Zwei Städte an Wind und Kohle: Auch für die zweite springt die Anzeige nicht", high > 0 && high - low < 3_000, $"reicht für {low} bis {high} kW");
     }
 
     // ---- Tabellen ----
