@@ -19,7 +19,7 @@ Gemeinsame Dateien (Main, Hud, Save, World, Commands, Entities, Research, Atlas,
 ## Nummern (stehen im Spielstand oder in Befehlen, nie umnummerieren)
 | Liste | Wind | S4 | S7 |
 | --- | --- | --- | --- |
-| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | ab 22 (21 ist `Freight` von S8) |
+| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | 22 bis 40 (21 ist `Freight` von S8), vergeben sind schon 41 Splitter und 42 Bandbrücke |
 | `ItemType` | bis 9 | – | ab 10 |
 | `Terrain` | bis `Lithium` | – | dahinter |
 | `Tech` | bis Wind | – | dahinter |
