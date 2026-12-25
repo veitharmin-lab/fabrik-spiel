@@ -30,7 +30,7 @@ static class SunTests
         return v;
     }
     /// <summary>Solarpark links von der Stadt: Kacheln in Reihen, Sandspeicher an der Sammelleitung.</summary>
-    static World Park(int tiles, int sand, int goal, bool steady = true, int start = 0)
+    internal static World Park(int tiles, int sand, int goal, bool steady = true, int start = 0)
     {
         var w = Sunny(goal, 110, 90, steady); var c = w.City;
         for (int i = 0; i < tiles; i++) { int x = 4 + 9 * (i % 6), y = 3 + 9 * (i / 6); Tile(w, x, y); for (int j = 0; j < 3; j++) w.TryPlace(EntityKind.Cable, x + j, y + 4, Dir.East); }

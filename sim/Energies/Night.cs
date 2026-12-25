@@ -113,7 +113,7 @@ public sealed partial class World
 
     /// <summary>
     /// Wie viel darf hinaus, ohne dass den Städten nachts die Speicher leer laufen? Netze ohne Sonne haben hier keine Grenze.
-    /// In gemischten Fällen gibt ein Netz, das es nicht durch die Nacht schafft, gar nichts ab.
+    /// Neben solchen gibt ein Netz, das nicht alles durch die Nacht trägt, nur das ab, was es Tag und Nacht übrig hat.
     /// </summary>
     int ExportHoldKw()
     {
@@ -124,7 +124,7 @@ public sealed partial class World
             if (PlanAt(net) is not { } plan) continue;
             if (plan.LastsFromNow(DayTick, 0, ExportWantKw)) hold += ExportWantKw;
             else if (!plain) hold += plan.SpareFlat();
-            else for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == net) _sources[i].OfferKw = _sources[i].LoadKw;
+            else Hold(net, plan.SpareFlat());
         }
         return plain ? ExportWantKw : (int)Math.Min(ExportWantKw, hold);
     }

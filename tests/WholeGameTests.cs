@@ -7,7 +7,8 @@ using static ExportTests;
 /// <summary>
 /// Teil "ganzes": ein ganzes Spiel auf einmal. Echte Regionen mit Kohle, Wind, Sonne, Werken und Güterbahnhof, dazu Reisen, Konkurrenten und
 /// drei Ebenen darüber. Jemand drückt dort lange alles durcheinander, und nach jedem Abschnitt muss alles stimmen.
-/// "ganzes" dauert etwa eine Minute, "ganzes N" spielt N Runden, "ganzes N TEIL" nur einen Teil (spiel, kaputt, tempo, dateien).
+/// "ganzes" dauert etwa eine Minute, "ganzes N" spielt N Runden, "ganzes N TEIL" nur einen Teil (spiel, land, kaputt, tempo, dateien).
+/// Dahinter passt ein Spielstand: gespielt oder beschädigt wird dann dieser. Bei tempo wird die große Fabrik dort abgelegt und das nächste Mal von dort geladen.
 /// </summary>
 static class WholeGameTests
 {
@@ -16,6 +17,7 @@ static class WholeGameTests
         Checker Check = (name, ok, info) => check(name, ok, info);
         if (only is null or "spiel") Soak(Check, rounds, stand);
         if (only is null or "kaputt") Damaged(Check, rounds, stand);
+        if (only is "land") Mixed(Check);
         if (only is null or "tempo") Tempo(Check, rounds, stand);
         if (only is null or "dateien") { Files(Check); Languages(Check); }
     }
@@ -403,13 +405,14 @@ static class WholeGameTests
         var clock = Stopwatch.StartNew();
         if (stand != null) { for (int round = 0; round < Math.Max(1, rounds); round++) Play(Check, SaveGame.Read(File.ReadAllText(stand)), 100 + round, 30); return; }
         string? home = null; World land = null!;
-        for (int round = 0; round < Math.Max(3, rounds); round++)
+        for (int round = int.Parse(Environment.GetEnvironmentVariable("AB") ?? "0"); // AB=8 fängt bei Runde 8 an
+             round < Math.Max(3, rounds); round++)
         {
-            if (round % 6 == 0)
+            if (round % 6 == 0 || home == null)
             {
                 clock.Restart(); land = Firm(1 + round / 6); home = SaveGame.Write(land);
                 Console.WriteLine($"  Firma gebaut in {clock.Elapsed.TotalSeconds:0.0} s: {land.Plants.Count} Kraftwerke, {land.Miners.Count} Minen, {land.Cables.Count} Kabel, Fernleitung {land.LineComplete}, {string.Join(", ", land.Regions.Idle.Select(r => $"{r.Cities} Städte bringen {r.DayMoney} $ am Tag"))}, {home.Length / 1024} KB");
-                if (round == 0) Promise(Check, Under(SaveGame.Read(home), "planet-mitte"));
+                if (round == 0) { Promise(Check, Under(SaveGame.Read(home), "planet-mitte")); Mixed(Check); }
             }
             clock.Restart();
             var w = SaveGame.Read(home!);
@@ -433,6 +436,35 @@ static class WholeGameTests
         Check("Das Land bekommt nicht mehr, als die Fabrik hinausschickt", got > 0 && sent * 100 >= got * 98, $"{sent / 1000} MWs hinaus, {got / 1000} angekommen, {worst}");
     }
 
+    /// <summary>
+    /// Ein Netz mit Sonne am Umspannwerk, das im Land gefragt ist: neben einem zweiten Netz mit Kohle, und mit Kraftwerken, die nur an der Stadt hängen und
+    /// deshalb nie bis zum Umspannwerk kommen. Beides darf nicht zugesagt werden, wenn es nicht hinausgeht.
+    /// </summary>
+    static void Mixed(Checker Check)
+    {
+        foreach (bool beside in new[] { true, false })
+        {
+            var w = SunTests.Park(12, 11, 25_000, start: 20); var c = w.City; c.SetSteps(c.MaxSteps); w.FinaleDone = w.Realm.RegionDone = true; foreach (var s in w.SandStores) s.Stored = beside ? s.Capacity / 2 : 0;
+            Put<GridStation>(w, EntityKind.GridStation, 62, 20, Dir.North); Wire(w, 60, 22, 61, 22); Put<GridTower>(w, EntityKind.GridTower, 63, 8);
+            c.SetSteps(6);
+            if (beside) { Wire(w, 67, 22, 92, 22); for (int i = 0; i < 4; i++) Put<Plant>(w, EntityKind.Plant2, 72 + 5 * i, 23, Dir.North); }
+            else for (int i = 0; i < 2; i++) Put<Plant>(w, EntityKind.Plant2, c.X + 4 * i, c.Y - 4, Dir.South); // Wand an Wand mit der Stadt, ohne Kabel
+            for (int i = 0; i < 64; i++) { int x = 2 + 3 * (i % 16), y = 86 - 3 * (i / 16); w.PutCoal(x, y, 2); Put<Miner>(w, EntityKind.Miner, x, y).OwnPower = true; } // damit die Kohle auf Dauer zählt, geschaufelt wird sie von Hand
+            w.Do(CommandType.RealmOpen, 0); w = Under(w, "planet-mitte");
+            int late = 0, windows = 0, dark = 0; long sent = 0, got = 0; string worst = "";
+            for (int t = 0; t < World.DayTicks; t++)
+            {
+                foreach (var p in w.Plants) p.Coal = p.Spec.Capacity;
+                w.Step(); if (t < 400) continue;
+                if (!w.City.FullyLit) dark++;
+                sent += w.ExportKw; got += w.Regions.TakenMw * 1000;
+                if (w.Tick % 200 != 180) continue;
+                windows++; if (w.ExportWantKw > w.ExportKw * 1.02 + 2_000 && ++late > 0) worst = $"um {w.DayTick * 24 / World.DayTicks} Uhr {w.ExportKw} von {w.ExportWantKw} kW, zugesagt {w.ExportNowKw}";
+            }
+            Check(beside ? "Neben einem Netz mit Kohle gibt der Solarpark, was er Tag und Nacht übrig hat, und verspricht nicht mehr" : "Was nur an der Stadt hängt, wird dem Land nicht versprochen", got > 0 && dark <= 20 && late <= windows / 20 && got <= sent * 103 / 100 && (!beside || sent / (World.DayTicks - 400) > 170_000), $"{dark} Schritte dunkel, {late} von {windows} mal zu wenig, {sent / 20_000} MWs hinaus, {got / 20_000} angekommen, {worst}");
+        }
+    }
+
     static void Play(Checker Check, World start, int seed, int parts)
     {
         var r = new Random(seed); string name = $"Spiel {seed}";
@@ -440,7 +472,7 @@ static class WholeGameTests
         string first = SaveGame.Write(g.W); var whole = new Echo(Copy(first, g.W), g, g.Log.Count, g.Pokes.Count);
         var driver = new Driver(g, r) { Style = new[] { "preis", "alles", "bund", "kauf" }[(seed + seed / 4) % 4], Mess = seed % 3 * 3 + 1 };
         var seen = new SortedSet<string>(); // was alles vorkam
-        string? bad = null, apart = null; long sent = 0, got = 0; int sections = 0, away = 0;
+        string? bad = null, apart = null; long sent = 0, got = 0; int sections = 0, away = 0, late = 0;
         for (int part = 0; part < parts && bad == null && apart == null; part++)
         {
             string text = SaveGame.Write(g.W); var copy = Copy(text, g.W);
@@ -456,6 +488,11 @@ static class WholeGameTests
                 foreach (var b in g.W.Realm.Boards) if (b.Exam > ExamState.Ready) seen.Add($"{b.Spec.Name} {b.Exam}");
                 foreach (var x in g.W.Realm.Rivals.All) { if (x.Fights != 0) seen.Add("Preiskampf"); if (x.State > RivalState.Active) seen.Add(x.State.ToString()); }
                 if (g.W.Realm[Layer.Country] is { } c) { sent += g.W.ExportKw; got += g.W.Regions.TakenMw * 1000L; }
+                if (g.W.Tick % 200 == 180) // Fällt etwas aus, darf es kurz fehlen. Danach muss das Land wissen, dass weniger kommt
+                {
+                    late = g.W.ExportWantKw > g.W.ExportKw * 1.05 + 2_000 ? late + 1 : 0;
+                    if (late == 4) bad ??= $"seit 40 Sekunden gehen nur {g.W.ExportKw} von {g.W.ExportWantKw} kW hinaus, zugesagt sind {g.W.ExportNowKw}";
+                }
                 if (i % 200 == 199 || i == length - 1)
                 {
                     echo.Catch(g.W.Tick);
@@ -631,7 +668,7 @@ static class WholeGameTests
         foreach (string k in top.Keys.Where(k => k.StartsWith(".Realm.Boards") || k.StartsWith(".Rivals")).ToArray()) top.Remove(k); // die prüft "robust"
         All("Firma", top, (path, what) => Harm(json, path, what), true, 8);
         // In der eingepackten Region
-        string packed = (string)home["Regions"]!["Idle"]![0]!["Packed"]!;
+        string packed = home["Regions"]?["Idle"] is JsonArray { Count: > 0 } idle ? (string)idle[0]!["Packed"]! : Zip("{}");
         var inside = JsonNode.Parse(Unzip(packed))!; string there = inside.ToJsonString();
         All("Ruhend", Fields(inside), (path, what) =>
         {
@@ -764,6 +801,9 @@ static class WholeGameTests
         var slow = acts.MaxBy(a => a.Value.Ms + a.Value.Step);
         Console.WriteLine($"  Befehle: {string.Join(", ", acts.OrderByDescending(a => a.Value.Ms + a.Value.Step).Take(14).Select(a => $"{a.Key.Trim()} {a.Value.Ms:0.0}+{a.Value.Step:0.0}"))}");
         Check("Tempo: Bauen und Kaufen mit dem Schritt danach", slow.Value.Ms + slow.Value.Step <= 40, $"höchstens {slow.Key.Trim()} mit {slow.Value.Ms:0.0} und {slow.Value.Step:0.0} ms");
+        var trips = Enumerable.Range(0, 4).Select(_ => SaveGame.Read(json)).ToArray(); int trip = 0;
+        double travel = Least(() => { var x = trips[trip++]; if (x.Do(CommandType.Travel, x.Regions.Idle[0].Place) == 0) throw new Exception("Reise geht nicht"); x.Successor!.Step(); }, trips.Length);
+        Check("Tempo: Reise in eine große ruhende Region", travel <= 400, $"{travel:0} ms");
         Check("Tempo: Speichern bleibt unter 60 ms", save <= 60, $"{save:0} ms, laden {load:0} ms");
     }
 }
