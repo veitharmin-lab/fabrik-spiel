@@ -224,15 +224,31 @@ public partial class BoardHand : BoardPart
     /// <summary>Rechts neben die Maus, am Rand oder vor einem Kasten auf die andere Seite, notfalls darunter.</summary>
     void Place()
     {
-        var mouse = Ui.Mouse / BoardUi.Unit; var size = _note.Size;
+        var mouse = Ui.Mouse / BoardUi.Unit; var size = _note.Size; var boxes = Ui.Panels.ToList();
         var best = Vector2.Zero; float least = float.MaxValue;
-        foreach (var at in new Vector2[] { new(20, -28), new(-20 - size.X, -28), new(20, -size.Y - 20), new(-20 - size.X, -size.Y - 20), new(20, 24), new(-20 - size.X, 24) })
+        bool Try(Vector2 at)
         {
-            var rect = new Rect2(mouse + at, size);
-            float cost = rect.Area - rect.Intersection(new Rect2(Vector2.Zero, Size)).Area + Ui.Panels.Sum(p => p.Intersection(rect).Area);
-            if (cost < least - 1) (least, best) = (cost, rect.Position);
-            if (cost <= 0) break;
+            var rect = new Rect2(at, size);
+            float cost = rect.Area - rect.Intersection(new Rect2(Vector2.Zero, Size)).Area + boxes.Sum(p => p.Intersection(rect).Area) + (rect.Grow(6).HasPoint(mouse) ? size.X * size.Y : 0);
+            if (cost < least - 1) (least, best) = (cost, at);
+            return cost <= 0;
         }
+        IEnumerable<Vector2> Spots()
+        {
+            var spots = new Vector2[] { new(20, -28), new(-20 - size.X, -28), new(20, -size.Y - 20), new(-20 - size.X, -size.Y - 20), new(20, 24), new(-20 - size.X, 24) };
+            foreach (var s in spots) yield return mouse + s;
+            // Überall liegt etwas im Weg: gleich daneben, wo der Kasten aufhört
+            foreach (var at in spots.Select(s => mouse + s))
+                foreach (var b in boxes)
+                {
+                    if (!b.Intersects(new Rect2(at, size))) continue;
+                    yield return at with { Y = b.Position.Y - size.Y - 6 };
+                    yield return at with { Y = b.End.Y + 6 };
+                    yield return at with { X = b.Position.X - size.X - 6 };
+                    yield return at with { X = b.End.X + 6 };
+                }
+        }
+        Spots().Any(Try);
         _note.Position = best.Clamp(Vector2.Zero, (Size - size).Max(Vector2.Zero)).Round();
     }
 

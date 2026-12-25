@@ -39,8 +39,9 @@ public partial class BoardDetails : BoardPart
         var what = Ui.Selected;
         if (what != _shown) Crowded = false;
         var room = Room();
+        if (what != null && room.Y <= 0 && !Crowded) { Crowded = true; room = Room(); }
         _panel.Visible = what != null && room.Y > 0;
-        if (!_panel.Visible) { _shown = null; return; }
+        if (!_panel.Visible) { (_shown, Crowded) = (null, false); return; }
         bool other = what != _shown || room != _room;
         if (!other && !_again && !Ui.Fresh || !other && _panel.Held) return;
         if (other) Tight = 0;
@@ -69,10 +70,11 @@ public partial class BoardDetails : BoardPart
     Vector2 Room()
     {
         float top = Top, end = Size.Y - Low, left = Size.X - Right - 440;
-        foreach (var r in Crowded ? Ui.Panels.Except(Ui.Part<BoardForecast>().Panels) : Ui.Panels)
+        var ahead = Ui.Part<BoardForecast>().Panels.ToList(); // liegt bei großer Schrift unter den Knöpfen rechts oben, also tiefer als die anderen
+        foreach (var r in Crowded ? Ui.Panels.Except(ahead) : Ui.Panels)
         {
             if (r.End.X <= left || _panel.Visible && r == _panel.GetRect()) continue;
-            if (r.Position.Y < 60) top = Math.Max(top, r.End.Y + 8);
+            if (r.Position.Y < 60 || ahead.Contains(r)) top = Math.Max(top, r.End.Y + 8);
             else if (r.End.Y > Size.Y - 60) end = Math.Min(end, r.Position.Y - 8);
             else return Vector2.Zero;
         }

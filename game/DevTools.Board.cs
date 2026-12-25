@@ -46,17 +46,17 @@ public partial class DevTools
         await Shot("forschung");
         if (RealmTree.In(layer).FirstOrDefault(t => realm.Research.WhyNot(t.Tech) == ResearchLimit.None) is { } open)
         {
-            await Click(FindExactLabel(open.Name) - new Vector2(0, 58)); await Frames(3);
-            await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Frames(3);
+            await Click(Mid(FindLabel(open.Name)!) - new Vector2(0, 58) * BoardUi.Unit); await Frames(3);
+            await Click(Mid(FindExact("Erforschen"))); await Frames(3);
             Check($"Erforscht: {open.Name}", realm.Research.Knows(open.Tech) && FindExact("Erforscht").Disabled);
         }
         if (Sim.LabsFree)
         {
-            await Click(FindExact("Region").GetGlobalRect().GetCenter()); await Frames(3);
+            await Click(Mid(FindExact("Region"))); await Frames(3);
             Check("Knopf „Region“ zeigt die Forschung der Fabrik", FindLabel("Schnelle Mühlen") != null);
             foreach (var b in realm.Boards)
             {
-                await Click(FindExact(b.Spec.Name).GetGlobalRect().GetCenter()); await Frames(3);
+                await Click(Mid(FindExact(b.Spec.Name))); await Frames(3);
                 Check($"Knopf „{b.Spec.Name}“ zeigt seine Stufen", RealmTree.In(b.Spec.Layer).All(t => realm.Research.StateOf(t.Tech) <= RealmTechState.Dark || FindLabel(t.Name) != null) && ResearchWindow.StepsFit);
                 if (b != land) await Shot($"forschung-{b.Spec.Id}");
             }
@@ -86,7 +86,7 @@ public partial class DevTools
         await Click(Maps.PointOf(cell)); await Frames(4);
         Check("Klick auf das Werk zeigt seine Werte", Desk.Selected == land.StationAt(cell) && FindLabel("im Schnitt") != null);
         await Shot("werk");
-        await Click(TryPrice("Abreißen").GetGlobalRect().GetCenter()); await Frames(4);
+        await Click(Mid(TryPrice("Abreißen"))); await Frames(4);
         Check("Knopf in der Tafel reißt es ab", land.StationAt(cell) == null && Desk.Selected == null);
 
         await PlaytestSight(land, Shot);
@@ -112,7 +112,7 @@ public partial class DevTools
         {
             Desk.Select(goal); await Frames(4);
             await Shot("ort");
-            await Click(TryPrice(Sim.Regions.IsIdle(goal.Index) ? "Hinfahren" : "Selbst bauen").GetGlobalRect().GetCenter()); await Frames(4);
+            await Click(Mid(TryPrice(Sim.Regions.IsIdle(goal.Index) ? "Hinfahren" : "Selbst bauen"))); await Frames(4);
             Check("Die Tafel eines Orts führt zum Fenster mit der Region", Main.Hud.WindowOpen);
             await Shot("region");
             var old = Sim; Main.Travel(goal.Index);
@@ -130,14 +130,14 @@ public partial class DevTools
         if (layer > Layer.Country)
         {
             // Mitten im Ziehen einer Leitung geht es woandershin
-            await Click(((Button)Desk.Part<BoardBar>().FindChild("Netz", true, false)).GetGlobalRect().GetCenter()); await Press(Key.Key1); await Frames(3);
+            await Click(Mid(((Button)Desk.Part<BoardBar>().FindChild("Netz", true, false)))); await Press(Key.Key1); await Frames(3);
             var start = Maps.PointOf(land.Places.Where(p => IsFree(p.Cell, 20)).Select(p => p.Cell).First());
             Move(start); Mouse(start, MouseButton.Left, true); await Frames(2); Move(start + new Vector2(60, 30)); await Frames(2);
             Main.FlyTo(layer - 1); await Speed(); await Frames(10);
             Mouse(start + new Vector2(60, 30), MouseButton.Left, false); await Frames(3);
             Check("Ein Wechsel der Ebene mitten beim Ziehen lässt nichts in der Hand", Desk.Layer == layer - 1 && Desk.Tool == BoardTool.None && Desk.Selected == null && !Desk.Part<BoardHand>().Drawing);
             Main.FlyTo(layer); await Speed(); await Frames(10);
-            await Click(((Button)Desk.Part<BoardLayers>().FindChild(Layers.Of(layer - 1).Name, true, false)).GetGlobalRect().GetCenter()); await Speed(); await Frames(10);
+            await Click(Mid(((Button)Desk.Part<BoardLayers>().FindChild(Layers.Of(layer - 1).Name, true, false)))); await Speed(); await Frames(10);
             Check("Die Leiste links führt eine Ebene tiefer", Desk.Layer == layer - 1);
             await Shot("darunter");
             Main.FlyTo(layer); await Speed(); await Frames(10);
@@ -146,7 +146,7 @@ public partial class DevTools
         if (layer < Layer.Planet && realm.CanOpen(layer + 1)) { await PlaytestOpening(land, Shot); }
 
         // Zurück zur Figur
-        await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? back.GetGlobalRect().GetCenter() : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
+        await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? Mid(back) : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
         Check("Knopf „Fabrik“ führt zurück zur Figur", !Main.InRealm && !Main.IsFar && !Desk.Visible && Main.BarFits);
     }
 
@@ -163,7 +163,7 @@ public partial class DevTools
         Main.FlyTo(land.Spec.Layer); await Calm();
         var plates = Desk.Part<BoardPlates>(); var home = land.Places[0];
         // Ein Ort weit links: Die Tafel geht auf, sonst rührt sich nichts
-        var left = land.Places.Where(p => IsFree(p.Cell) && plates.Standing.ContainsKey(p)).OrderBy(p => Maps.PointOf(p.Cell).X).First();
+        var left = land.Places.Where(p => IsFree(p.Cell) && plates.Standing.ContainsKey(p) && Desk.Free.Grow(-10).Encloses(plates.RectOf(p))).OrderBy(p => Maps.PointOf(p.Cell).X).First();
         var before = plates.Standing; var stood = Maps.PointOf(home.Cell);
         await Click(Maps.PointOf(left.Cell)); await Calm();
         Check("Ein Klick auf einen Ort zeigt seine Tafel", Desk.Selected == left && Desk.Part<BoardDetails>().Panels.Any());
@@ -226,7 +226,7 @@ public partial class DevTools
     async Task PlaytestLines(Board land, Func<string, Task> shot)
     {
         var bar = Desk.Part<BoardBar>();
-        await Click(((Button)bar.FindChild("Netz", true, false)).GetGlobalRect().GetCenter()); await Frames(3);
+        await Click(Mid(((Button)bar.FindChild("Netz", true, false)))); await Frames(3);
         await Press(Key.Key1); await Frames(3);
         Check("Gruppe Netz, Platz 1 ist die Leitung", Desk.Tool == BoardTool.Line && Desk.LineKind == LineKind.Power);
         if (!Main.Paused) await Press(Key.Space); // sonst kommt beim Nachrechnen der Kosten Geld herein
@@ -260,10 +260,10 @@ public partial class DevTools
         await shot("leitung");
         if (land.LineCap > 1)
         {
-            await Click(TryPrice("Ausbauen").GetGlobalRect().GetCenter()); await Frames(4);
+            await Click(Mid(TryPrice("Ausbauen"))); await Frames(4);
             Check("Ausbauen macht sie stärker", land.Lines.Any(l => l.Level == 2 && (l.A == line.a && l.B == line.b || l.A == line.b && l.B == line.a)));
         }
-        await Click(TryPrice("Abreißen").GetGlobalRect().GetCenter()); await Frames(4);
+        await Click(Mid(TryPrice("Abreißen"))); await Frames(4);
         Check("Abreißen nimmt sie wieder weg", land.Lines.Count == had && Desk.Selected == null);
         await Press(Key.Space);
         Main.FlyTo(land.Spec.Layer); await Calm();
@@ -299,7 +299,7 @@ public partial class DevTools
             return;
         }
         await shot("pruefung-bereit");
-        await Click(FindExact("Prüfung starten").GetGlobalRect().GetCenter()); await Frames(4);
+        await Click(Mid(FindExact("Prüfung starten"))); await Frames(4);
         Check("Knopf startet die Prüfung", land.Exam == ExamState.Coming && FindLabelWith(land.Spec.Exam) != null && FindLabelWith($"in {BoardForecast.Span((land.ExamStart - land.Now + World.TicksPerSecond - 1) / World.TicksPerSecond)}") != null);
         await shot("pruefung-kommt");
         if (!Main.Paused) await Press(Key.Space);
@@ -325,6 +325,7 @@ public partial class DevTools
             await Press(Key.Key1 + n % 5); if (n % 2 == 0) await Press(Key.Key1 + n % 3);
             if (n % 4 == 3) await Press(Settings.KeyOf(Act.Forecast));
             var at = Maps.PointOf(p.Cell);
+            if (Desk.Covers(at)) at = Desk.Free.GetCenter() * BoardUi.Unit; // sonst träfe es irgendwann den Knopf zur nächsten Ebene
             for (int i = 0; i <= n % 3; i++) { Move(at); Mouse(at, MouseButton.Left, true); Mouse(at, MouseButton.Left, false); }
             if (n % 5 == 4) { Mouse(at, MouseButton.Right, true); Mouse(at, MouseButton.Right, false); }
             await Frames(1); n++;
@@ -340,7 +341,7 @@ public partial class DevTools
     async Task PlaytestOpening(Board land, Func<string, Task> shot)
     {
         var up = land.Spec.Layer + 1; var opening = Desk.Part<BoardOpening>();
-        await Click(FindExact(up == Layer.Continent ? "Zum Kontinent" : "Zum Planeten").GetGlobalRect().GetCenter()); await Frames(4);
+        await Click(Mid(FindExact(up == Layer.Continent ? "Zum Kontinent" : "Zum Planeten"))); await Frames(4);
         Check("Der Knopf nach der Prüfung öffnet die nächste Ebene", Sim.Realm[up] != null && opening.Busy);
         ulong began = Time.GetTicksMsec(); await Until(() => Time.GetTicksMsec() - began > 1800, 5); // mitten in der Schrift
         await shot("aufgehen");
@@ -353,6 +354,9 @@ public partial class DevTools
         await Until(() => !opening.Settling && !Maps.Lifting, 10); await Frames(10);
         await shot("aufgegangen");
     }
+
+    /// <summary>Mitte auf dem Schirm, auch bei anderer Größe der Oberfläche.</summary>
+    static Vector2 Mid(Control c) => c.GetGlobalTransformWithCanvas() * (c.Size / 2);
 
     /// <summary>Knopf mit Preis in der Tafel, gefunden an seinem Text.</summary>
     Button TryPrice(string text) => Desk.FindChildren("*", nameof(Button), true, false).OfType<Button>().First(b => b.IsVisibleInTree() && (b.Text == text || b.FindChildren("*", nameof(Label), true, false).OfType<Label>().Any(l => l.Text == text)));
