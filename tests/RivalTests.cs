@@ -51,10 +51,12 @@ static class RivalTests
 
     public static void Play(int seed, string style, Difficulty difficulty, bool log, int layers = 3)
     {
-        var w = Ready(seed, 1_000_000, difficulty);
+        // ANFANG=Geld,Einnahmen je Minute aus der Fabrik,MW hinaus. Ohne Angabe ein Spieler, der seine Region lange ausgereizt hat
+        int[] from = Environment.GetEnvironmentVariable("ANFANG") is { } own ? own.Split(',').Select(int.Parse).ToArray() : [1_000_000, 40_000, 2_000];
+        var w = Ready(seed, from[0], difficulty, from[2]);
         var m = w.Realm.Rivals; var fame = w.Realm.Standing;
         // 7 und 9 fangen gleich beim Kontinent oder Planeten an, das geht schneller. Darunter gilt dann einfach alles als fertig
-        int skip = layers == 7 ? 1 : layers == 9 ? 2 : 0, pocket = 40_000;
+        int skip = layers == 7 ? 1 : layers == 9 ? 2 : 0, pocket = from[1];
         foreach (var l in Layers.All.Take(skip))
         {
             w.Realm.Open(l.Layer);

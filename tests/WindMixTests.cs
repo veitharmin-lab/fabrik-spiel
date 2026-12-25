@@ -31,6 +31,7 @@ static class WindMixTests
         var w = new World(150, 70, seed, map, [Town(28), Town(112)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, LabsFree = true };
         Learn(w);
         foreach (var c in w.Cities) { c.SetSteps(r.Next(1, c.MaxSteps)); c.Offered = true; }
+        if (seed % 5 == 0) w.Do(CommandType.SetLabs, (int)LabMode.First); // Labore vor den Städten
         return w;
     }
 

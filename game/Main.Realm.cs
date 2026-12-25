@@ -38,6 +38,7 @@ public partial class Main
         }
         _below.Visible = false;
         _realm.Camera.Region = regions.Active;
+        _realm.Camera.JumpTo(0); // gereist wird aus der Karte heraus, danach steht man in der Fabrik
     }
     CanvasLayer _below = null!;
 

@@ -303,7 +303,7 @@ public partial class RegionsWindow : Control
         bool can = regions.CanTravel(_picked);
         _do.Disabled = !can;
         _do.Visible = !here;
-        _note.Text = _stuck == _picked ? "Die Reise dorthin ging gerade nicht. Hier ist alles, wie es war." : here ? "" : !can ? "Sie hängt schon an deinem Netz im Land." : idle != null ? "Alles steht noch so da, wie du es verlassen hast." : "Dort fängst du neu an, mit deinem Geld, deinen Upgrades und Bauplänen. Nur umsehen geht auch.";
+        _note.Text = _stuck == _picked ? "Die Reise dorthin ging gerade nicht. Hier ist alles, wie es war." : here ? "" : !can ? Sim.Realm[Layer.Country]?.Exam is ExamState.Coming or ExamState.Running ? "Während der Prüfung geht das nicht." : "Sie hängt schon an deinem Netz im Land." : idle != null ? "Alles steht noch so da, wie du es verlassen hast." : "Dort fängst du neu an, mit deinem Geld, deinen Upgrades und Bauplänen. Nur umsehen geht auch.";
     }
 
     /// <summary>Namen der Städte auf dem Bild, darunter, was sie fertig gebaut brauchen.</summary>
