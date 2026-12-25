@@ -65,7 +65,8 @@ static class RivalTests
                 Second(w);
                 w.Money += 40_000 / 60;
                 bought += b.Places.Sum(p => (long)p.BoughtMw);
-                if (seconds % 5 == 0 && (!b.AllBuilt || b.MarketReady || b.Exam is ExamState.Coming or ExamState.Running)) for (int i = 0; i < 4 && bot.Act(); i++) { }
+                // Ist alles gebaut und fehlen nur noch Kunden, baut er weiter, solange er neue gar nicht versorgen könnte
+                if (seconds % 5 == 0 && (!b.AllBuilt || b.MarketReady || b.Exam is ExamState.Coming or ExamState.Running || b.Places.Any(p => p.Connected && !p.Own && !Rivals.CanServe(p)))) for (int i = 0; i < 4 && bot.Act(); i++) { }
                 if (seconds % 30 == 7) trader.Act();
                 if (stands != null && seconds % 1800 == 1799) File.WriteAllText($"{stands}/{style}-{seed}-{l.Id}-{seconds / 60 + 1}.json", SaveGame.Write(w)); // Spielstände für game/rivals_probe.tscn
                 if (log) for (; seen < m.NewsCount; seen++) Console.WriteLine($"  {seconds / 60,4} min  * {m.TextOf(m.News[Math.Max(0, m.News.Count - (m.NewsCount - seen))])}");
