@@ -65,7 +65,9 @@ public partial class Hud
         var sim = Main.Sim;
         switch (kind)
         {
-            case EntityKind.Pipe: return sim.PipeAt(at.X, at.Y) is { } p ? Holds(p.Main.Net) : "ziehen, um zu verbinden";
+            case EntityKind.Pipe:
+                if (Main.Across is { } into) return sim.PipeClash(at.X, at.Y, into, PipeRules.Drawn) == null ? "loslassen verbindet\nweiter wird es eine Brücke" : "weiter wird es eine Brücke";
+                return sim.PipeAt(at.X, at.Y) is { } p ? Holds(p.Main.Net) : "ziehen, um zu verbinden";
             case EntityKind.Tank: return $"fasst {Units.Mass(PipeRules.TankRoom / 1000)}";
             case EntityKind.OilPlant or EntityKind.MotorHall: return $"bis {Kilos(BurnerSpec.Of(kind).Grams * World.TicksPerSecond)} {(kind == EntityKind.MotorHall ? "Diesel" : "Öl")}";
             case EntityKind.Column: return $"bis {Kilos(RefinerSpec.Column.In * RefinerSpec.Column.Halves * World.TicksPerSecond / 2.0)} Rohöl";
@@ -82,7 +84,8 @@ public partial class Hud
 
     // ---- Kurz ----
 
-    static string Holds(PipeNet net) => net.Grams == 0 ? "leeres Rohr" : $"{Catalog.Of(net.Fluid).Name}, {Math.Clamp(Math.Round(net.Level * 100), 1, 100):0} % voll";
+    /// <summary>Was in einer Leitung steht. Nimmt am anderen Ende jemand alles sofort ab, steht nichts darin, und trotzdem fließt es.</summary>
+    string Holds(PipeNet net) => net.Fluid == Fluid.None ? "leeres Rohr" : $"{Catalog.Of(net.Fluid).Name}, {(net.Grams > 0 ? $"{Math.Clamp(Math.Round(net.Level * 100), 1, 100):0} % voll" : FlowOf(net).In is > 0 and var flow ? Kilos(flow) : "gerade leer")}";
 
     string? OilProblem(Entity e)
     {
@@ -150,7 +153,7 @@ public partial class Hud
         void Net(PipeNet net)
         {
             var (come, go) = FlowOf(net);
-            Pair(net.Grams == 0 ? "darin" : Catalog.Of(net.Fluid).Name, net.Grams == 0 ? "nichts" : Tons(net.Grams, net.Room));
+            Pair(net.Fluid == Fluid.None ? "darin" : Catalog.Of(net.Fluid).Name, net.Grams > 0 ? Tons(net.Grams, net.Room) : come > 0 ? "fließt gleich weiter" : "nichts");
             Bar(net.Level, 1);
             if (net.Tanks > 0) Pair("Tanks daran", $"{net.Tanks}");
             Pair("kommt hinein", Kilos(come)); Pair("geht hinaus", Kilos(go));

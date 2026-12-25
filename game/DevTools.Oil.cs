@@ -259,4 +259,29 @@ public partial class DevTools
         await Press(Key.Escape); await Frames(2);
         Check($"Kurze Karte und Fenster stimmen bei {_looked} Gebäuden", _looked > 60);
     }
+
+    /// <summary>Baupläne aus der Raffinerie. „hand“ nimmt den letzten gleich in die Hand, sonst steht der Katalog offen.</summary>
+    async Task OilPlans(string what)
+    {
+        int w = Sim.Width; void Save(int x0, int y0, int x1, int y1) => Sim.Do(CommandType.SaveBlueprint, y0 * w + x0, y1 * w + x1);
+        Save(3, 3, 11, 13); Save(17, 16, 34, 25); Save(24, 29, 39, 41); Save(35, 4, 48, 16); Save(13, 18, 41, 26);
+        await Frames(3);
+        if (what == "hand") { Main.TakeBlueprint(Sim.Blueprints[^4]); Move(new Vector2(800, 380)); await Frames(3); return; }
+        Main.ToggleCatalog(); await Frames(3); await Click(FindExact("Baupläne").GetGlobalRect().GetCenter()); Move(new Vector2(700, 60)); await Frames(5);
+    }
+
+    /// <summary>Auf einer echten Karte: Pumpen auf dem nächsten Ölfeld, daneben Tanks, Kraftwerke, Kolonne, Koker und Motorenhalle.</summary>
+    void BuildRegionOil()
+    {
+        LearnOil(); Sim.Money = 1_000_000_000; Sim.Used[(int)ItemType.Oil] = OilRules.BurnedToUnlock;
+        var (ox, oy) = (from y in Enumerable.Range(4, Sim.Height - 8) from x in Enumerable.Range(4, Sim.Width - 8) where Sim.OreAt(x, y) == ItemType.Oil orderby Math.Abs(x - Sim.StartX) + Math.Abs(y - Sim.StartY) select (x, y)).First();
+        int n = 0;
+        for (int y = oy - 12; y < oy + 12; y += 3) for (int x = ox - 12; x < ox + 12; x += 4) if (n < 6 && Sim.OilUnder(x, y).Cells == 4 && Sim.TryPlace(EntityKind.Pump, x, y, Dir.East)) n++;
+        (int x, int y) Near(EntityKind k, int cx, int cy) => (from j in Enumerable.Range(cy - 16, 32) from i in Enumerable.Range(cx - 16, 32) where Sim.Fits(k, i, j) && Sim.OreAt(i, j) == ItemType.None orderby Math.Abs(i - cx) + Math.Abs(j - cy) select (i, j)).First();
+        foreach (var (k, dx, dy) in new[] { (EntityKind.OilPlant, 14, 0), (EntityKind.OilPlant, 14, 4), (EntityKind.Tank, 12, 10), (EntityKind.Tank, 14, 10), (EntityKind.Column, 18, 10), (EntityKind.Coker, 24, 10), (EntityKind.MotorHall, 24, 2) })
+            if (Near(k, ox + dx, oy + dy) is var (px, py)) Put(k, px, py);
+        for (int x = ox - 6; x < ox + 20; x++) if (Sim.Fits(EntityKind.Pipe, x, oy + 8)) Sim.TryPlace(EntityKind.Pipe, x, oy + 8, (Dir)5);
+        (Sim.Player.X, Sim.Player.Y) = (Sim.Player.PrevX, Sim.Player.PrevY) = (ox + 8, oy + 6);
+        GD.Print($"Ölfeld bei {ox}, {oy} mit {Sim.FieldAt(ox, oy)?.Cells} Kacheln, {n} Pumpen, {Sim.OilFields.Count} Felder auf der Karte");
+    }
 }

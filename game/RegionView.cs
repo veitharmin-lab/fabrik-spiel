@@ -253,7 +253,7 @@ public partial class RegionNetwork : Node2D
 {
     public required Func<RegionCanvas.Shrinker> Shrink;
     public required World Sim;
-    static readonly Color Dead = new("565c5f"), Idle = new("a07a60"), Flowing = new("d08a58"), Full = new("dc6a48"), BeltColor = new("3c4146"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
+    static readonly Color Dead = new("565c5f"), Idle = new("a07a60"), Flowing = new("d08a58"), Full = new("dc6a48"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
     readonly Dictionary<Sprite, ImageTexture> _pictures = new();
     ulong _drawnAt;
     float _drawnZoom, _zoom;
@@ -285,6 +285,11 @@ public partial class RegionNetwork : Node2D
         // Der Boden der Karte zeigt noch die Bäume, die für die Module gefällt wurden. Zwischen den Reihen liegt deshalb Schotter
         foreach (var m in Sim.Modules) DrawRect(new Rect2(m.X * WorldView.TileW, m.Y * WorldView.TileH, m.Size * WorldView.TileW, m.Size * WorldView.TileH), new Color(0.33f, 0.35f, 0.30f));
         foreach (var m in Sim.Modules) Pic(Atlas.Sun.ModuleOf(m.Kind).Body[0], m.X, m.Y); // liegen am Boden, unter allen Leitungen
+        var pipes = new List<Vector2>();
+        foreach (var p in Sim.Pipes)
+            for (var d = Dir.East; d <= Dir.North; d++)
+                if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); pipes.Add(at); pipes.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
+        Lines(pipes, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(pipes, PipeColor, Wide(11, 1.3f)); // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
         var belts = new List<Vector2>();
         foreach (var b in Sim.Belts)
         {

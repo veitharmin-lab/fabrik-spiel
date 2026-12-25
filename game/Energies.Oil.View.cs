@@ -64,7 +64,11 @@ public partial class WorldView
     /// <summary>Rohr in der Hand: So verbände es sich hier.</summary>
     void DrawPipePlan(Vector2 o, int x, int y, Dir dir)
     {
-        if (HasPipe(x, y)) return; // hier fängt man an zu ziehen
+        if (HasPipe(x, y)) // hier fängt man an zu ziehen, oder man zieht gerade quer hinein und sieht, wie es verbunden aussähe
+        {
+            if (Main.Across is { } into && Sim.PipeAt(x, y) is { } lies && Sim.PipeClash(x, y, into, PipeRules.Drawn) == null) Pic(Atlas.Oil.Pipe[lies.Joined | 1 << (int)into.Opposite()], o);
+            return;
+        }
         int links = Sim.PipeShape(x, y, dir, PipeRules.Single), joined = 0;
         for (var d = Dir.East; d <= Dir.North; d++) if (Sim.PipeMeets(x, y, d, links)) joined |= 1 << (int)d;
         Pic(Atlas.Oil.Pipe[joined], o);
