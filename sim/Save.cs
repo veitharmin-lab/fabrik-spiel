@@ -123,11 +123,11 @@ public sealed partial class World
         w.BlueprintsFree = d.BlueprintsFree; w._placed = d.Placed;
         foreach (var b in d.Blueprints ?? []) w._blueprints.Add(Blueprint.Load(b));
         if (d.Land is { Ore: < OreRules.Version }) w.PlaceOres(); // ältere Spielstände, erst wenn alles steht
-        w.Regions.Load(d.Regions);
-        w.HelpIfStuck();
         w.DustBurned = d.DustBurned; w.ShortSeconds = d.ShortSeconds;
         w._surplusRevenue = d.SurplusRevenue; w.LevelBonus = d.LevelBonus;
         w._contractRevenue = d.ContractRevenue; w.ContractBonus = d.ContractBonus; w.Fines = d.Fines;
+        w.Regions.Load(d.Regions); // erst, wenn alles Geld stimmt
+        w.HelpIfStuck();
         w.History.Load(w, d.History);
         w.Realm.Load(d.Realm);
         w.Realm.LoadMarket(d.Rivals);

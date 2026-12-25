@@ -261,7 +261,7 @@ public sealed class Standing(Realm realm)
         (Known, _owed, _missing, Spent) = (d.Known, d.Owed, d.Missing, d.Spent);
         Fill(d.Mind, _mind); Fill(d.Level, _level); Fill(d.Heat, _heat); Fill(d.Shut, _shutUntil); Fill(d.Open, _open); Fill(d.Loyal, _loyal);
         for (int i = 0; i < Count; i++) { _level[i] = Math.Clamp(_level[i], 0, StandingRules.Lift.Length - 1); _mind[i] = Math.Clamp(_mind[i], -100 * Point, 100 * Point); }
-        foreach (var m in d.Mix) if (m.Length == OnlyCoal.Length + 1) _mix[m[0]] = m[1..];
+        foreach (var m in d.Mix ?? []) if (m.Length == OnlyCoal.Length + 1) _mix[m[0]] = m[1..];
         static void Fill<T>(T[] from, T[] to) => Array.Copy(from, to, Math.Min(from.Length, to.Length));
     }
 }

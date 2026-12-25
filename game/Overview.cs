@@ -282,7 +282,7 @@ public partial class Overview : PanelContainer
         var all = new (string id, string name, string end, Color color, long total)[]
         {
             ("kohle.abgebaut", "Kohle abgebaut", "Kohle abgebaut", Blue, Sim.CoalMined), ("kohle.verbrannt", "Kohle verbrannt", "Kohle verbrannt", Ochre, Sim.CoalBurned - Sim.DustBurned),
-            ("staub.verbrannt", "Kohlenstaub verbrannt", "Kohlenstaub", Violet, Sim.DustBurned), ("kohle.staedte", "Kohle an Städte", "Kohle an Städte", Rose, Sim.Cities.Sum(c => c.CoalGot)),
+            ("staub.verbrannt", "Kohlenstaub verbrannt", "Kohlenstaub", Violet, Sim.DustBurned), ("kohle.staedte", "Kohle an Städte", "Kohle an Städte", Rose, Sim.CoalToCities),
             ("eisen.abgebaut", "Eisenerz abgebaut", "Eisenerz", Rust, Sim.MadeOf(ItemType.IronOre)), ("kupfer.abgebaut", "Kupfererz abgebaut", "Kupfererz", Green, Sim.MadeOf(ItemType.CopperOre)),
             ("lithium.abgebaut", "Lithium abgebaut", "Lithium", Pale, Sim.MadeOf(ItemType.Lithium)), ("stahl.gemacht", "Stahl gemacht", "Stahl", Light, Sim.MadeOf(ItemType.Steel)), ("kohle.stahl", "Kohle für Stahl", "Kohle für Stahl", Off, Sim.UsedOf(ItemType.Coal)),
         }.Where((e, i) => i < 2 || e.total > 0).ToArray();

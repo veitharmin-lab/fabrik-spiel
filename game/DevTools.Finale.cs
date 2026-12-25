@@ -75,6 +75,12 @@ public partial class DevTools
             await Settled(); Check("  und ihr Bild", window.Settled); await Picture($"8-region-{i}");
         }
         await Press(Key.Escape); Check("Esc schließt das Fenster", !window.Visible);
+        await Frames(2); await ClickOn("Andere Regionen ansehen"); await Frames(3);
+        Check("Eine Zeile oben links öffnet es wieder", window.Visible);
+        Main.Hud.TravelFailed(1); await Frames(3);
+        Check("Geht eine Reise nicht, steht es da", window.Picked == 1 && Shows("Die Reise dorthin ging gerade nicht"));
+        await Click(window.PointOf(2)); await Frames(3); Check("  und nur dort", !Shows("ging gerade nicht"));
+        await Press(Key.Escape);
 
         // Hin
         int goal = Enumerable.Range(1, land.Places.Count - 1).First(i => land.Places[i].Climate != land.Places[0].Climate);
@@ -86,7 +92,7 @@ public partial class DevTools
         await Arrived();
         Check("Angekommen in der anderen Region", Sim != old && Sim.Regions.Active == goal && Sim.Plants.Count == 0 && Sim.Money >= money && Sim.Tick >= tick && Sim.BiomeId == Sim.Regions.PlanOf(goal)!.Biome.Id);
         await Wait(1.2f); Main.View.TimeOfDay = 0.3f; await Picture("10-dort");
-        Check("Oben links steht, was die Heimat bringt", Shows("Die andere Region: +"));
+        Check("Oben links steht die Heimat. Ohne Minen bringt sie nichts, hier legt die Prüfung die Kohle nach", Shows("Die andere Region ruht"));
         long was = Sim.Tick; await Wait(1); Check("Die Zeit läuft weiter", Sim.Tick > was);
         Check("Upgrades und Kraftwerk 2 sind dabei", Sim.StateOf(EntityKind.Plant2) == BuildState.Free && Sim.LevelOf(Upgrade.PlantPower) == World.MaxUpgradeLevel);
         // Mit der Hand bauen geht wie immer
@@ -97,12 +103,20 @@ public partial class DevTools
         Main.Select(Tool.None);
         await RegionReady(); Main.JumpTo(0); await Wait(0.5f); await Picture("11-dort-weit"); Main.JumpTo(1);
 
+        // Auch wenn hier alle Städte fertig sind und die Fernleitung fehlt, kommt man heim
+        var steps = Sim.Cities.Select(c => c.Steps).ToArray();
+        foreach (var c in Sim.Cities) c.SetSteps(c.MaxSteps);
+        await Wait(0.3f);
+        Check("Neben der Abschlussaufgabe bleibt der Weg zurück", Shows("Jetzt fehlt noch die Fernleitung hinaus") && Shows("Die andere Region"));
+        await Picture("11-dort-fertig");
+        for (int i = 0; i < steps.Length; i++) Sim.Cities[i].SetSteps(steps[i]);
+
         // Und zurück
         window = GetTree().Root.FindChildren("*", "", true, false).OfType<RegionsWindow>().First();
         await Frames(3); await ClickOn("Die andere Region"); await Frames(3);
         Check("Klick auf die Zeile öffnet die Regionen", window.Visible && window.Picked == goal);
         await Click(window.PointOf(0)); await Settled();
-        Check("Die Heimat ruht und ist zu sehen", window.Picked == 0 && Shows("Sie ruht und bringt") && window.Go is { Visible: true, Disabled: false });
+        Check("Die Heimat ruht und ist zu sehen", window.Picked == 0 && Shows("Sie ruht und bringt nichts") && window.Go is { Visible: true, Disabled: false });
         await Picture("12-heimat-ruht");
         old = Sim;
         await Click(window.Go.GetGlobalTransformWithCanvas() * (window.Go.Size / 2)); await Frames(2); await Arrived();

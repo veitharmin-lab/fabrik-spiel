@@ -164,6 +164,8 @@ public sealed partial class World
     public int ExportKw { get; private set; }
     /// <summary>So viel könnte auf Dauer hinaus, auch am Abend. Erst nach der Abschlussaufgabe.</summary>
     public int ExportOfferKw { get; private set; }
+    /// <summary>Und so viel ist es gerade jetzt. In einer Flaute weniger, denn was nicht hinausgeht, zahlt auch keiner.</summary>
+    public int ExportNowKw { get; private set; }
     public bool ExportFull => ExportKw >= ExportWantKw;
 
     /// <summary>Bringt dem Umspannwerk, was nach Fabrik, Verträgen und Städten noch da ist, höchstens aber so viel, wie hinaussoll. Der Verlust im Kabel kommt obendrauf.</summary>
@@ -198,7 +200,7 @@ public sealed partial class World
     /// </summary>
     void MeasureExport(bool[] seen)
     {
-        ExportOfferKw = 0;
+        ExportOfferKw = ExportNowKw = 0;
         if (!FinaleDone || !LineComplete) return;
         long rest = -MissingCoalKw();
         // Nur was am selben Netz hängt. Eine Stadt mit eigenem Netz lebt nicht von diesem Strom und gibt auch nichts dazu
@@ -228,6 +230,9 @@ public sealed partial class World
             CountLoss(new int[_cities.Count]);
         }
         ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
+        long now = 0;
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p && _exportNets.Contains(_islandOf[i])) now += p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw;
+        ExportNowKw = (int)Math.Clamp(ExportKw + Math.Min(rest, Math.Max(0, now)), 0, int.MaxValue);
     }
 
     /// <summary>Freie Leistung auf Dauer. Anders als bei den Städten darf der Bunker abends etwas leerer werden, denn was die Minen schaffen, wird eigens nachgerechnet.</summary>
@@ -236,19 +241,23 @@ public sealed partial class World
     /// <summary>So viel mehr verbrauchten alle Kohlekraftwerke bei voller Reserve, als die Minen auf Dauer fördern. Ein voller Bunker sähe sonst nach mehr aus, als dahintersteckt.</summary>
     long MissingCoalKw()
     {
+        long could = 0;
+        foreach (var p in _plants) could += p.LoadKw + SteadyKw(p);
+        return Math.Max(0, could - MinedKw());
+    }
+
+    /// <summary>So viel Strom ergibt die Kohle, die die Minen auf Dauer fördern.</summary>
+    long MinedKw()
+    {
         if (_plants.Count == 0) return 0;
-        long could = 0, energy = 0, size = 0, steps = 0;
-        foreach (var p in _plants)
-        {
-            could += p.LoadKw + SteadyKw(p);
-            energy += (long)MaxKwOf(p) * EnergyOf(p.Kind, p.Fuel); size += MaxKwOf(p);
-        }
+        long energy = 0, size = 0, steps = 0;
+        foreach (var p in _plants) { energy += (long)MaxKwOf(p) * EnergyOf(p.Kind, p.Fuel); size += MaxKwOf(p); }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += MinerStep(m);
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
         foreach (var m in _works)
             foreach (var part in m.Recipe.In)
                 if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
-        return Math.Max(0, could - Math.Max(0, mined));
+        return Math.Max(0, mined);
     }
 
     // ---- Abschlussaufgabe ----
@@ -290,7 +299,7 @@ public sealed partial class World
         if (FinaleDone)
         {
             want = !LineComplete ? 0 : Tick % CityRules.DemandStep == 0 ? Regions.TakenMw * 1000 : ExportWantKw; // im selben Takt wie die Städte, sonst rechnete das Netz dauernd neu
-            if (Tick % TicksPerSecond == 0) Regions.SetOffer(ExportOfferKw / 1000);
+            if (Tick % TicksPerSecond == 0) Regions.SetOffer(ExportOfferKw, ExportNowKw);
         }
         else if (LineComplete && CitiesBuilt) { want = FinaleKw; StepFinale(want); if (FinaleDone) want = 0; }
         else { FinaleClean = 0; _finaleShort = ContractRules.GraceTicks; _finaleSteady = 0; if (Station == null) (FinaleTries, FinaleOutage) = (0, null); }

@@ -36,6 +36,8 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     internal virtual int CalmKw => AvailableKw;
     /// <summary>So viel zählt auf Dauer noch als frei, damit Städte wachsen. Negativ, solange Wind mehr bringt als im Schnitt oder eine Batterie aushilft.</summary>
     internal virtual int ReserveKw => 0;
+    /// <summary>So viel bringt es im Schnitt eines Tages höchstens, wenn niemand mehr eingreift. Danach zahlt eine Region, in der man nicht ist.</summary>
+    internal virtual int DayKw(World w) => AvailableKw;
     /// <summary>Darf mit dem Rest Labore versorgen.</summary>
     internal bool FeedsLabs;
 
@@ -127,6 +129,7 @@ public sealed class Turbine : Source
     public int MaxKw { get; internal set; }
     internal override int CalmKw => 0; // in einer Flaute kann es auch ganz still werden
     internal override int ReserveKw => MaxKw * WindRules.CountPercent / 100 - LoadKw;
+    internal override int DayKw(World w) => (int)((long)MaxKw * WindRules.MeanPercent / 100);
     internal static int FullSpacing(EntityKind k) => k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing;
 }
 

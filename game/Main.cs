@@ -16,7 +16,7 @@ public partial class Main : Node2D
     public float Alpha { get; private set; }
     public bool Paused { get; private set; }
     /// <summary>Die Welt steht: Pause, Menü oder eine wichtige Frage.</summary>
-    public bool Stopped => Paused || _blocked || _hud.MenuOpen;
+    public bool Stopped => Paused || _blocked || Traveling || _hud.MenuOpen;
 
     /// <summary>Mausposition in der Welt, bewegt sich mit der Kamera mit.</summary>
     public Vector2 MouseWorld => GetCanvasTransform().AffineInverse() * _mouse;
@@ -271,7 +271,7 @@ public partial class Main : Node2D
 
     public override void _UnhandledInput(InputEvent ev)
     {
-        if (_blocked) return;
+        if (_blocked || Traveling) return;
         switch (ev)
         {
             case InputEventMouseMotion mm when (mm.ButtonMask & MouseButtonMask.Middle) != 0:

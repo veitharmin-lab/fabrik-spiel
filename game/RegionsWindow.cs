@@ -154,7 +154,7 @@ public partial class RegionsWindow : Control
 
     public void Open(int place)
     {
-        _picked = place;
+        (_picked, _stuck) = (place, -1);
         Visible = true;
         Refresh();
     }
@@ -162,7 +162,7 @@ public partial class RegionsWindow : Control
     /// <summary>Malt schon einmal die Landkarte, damit sie beim ersten Öffnen da ist.</summary>
     public void Prepare()
     {
-        if (_land != null || _landPainting != null) return;
+        if (_land != null || _landPainting != null || _landFailed) return;
         var (seed, climate, map) = (Sim.Regions.HomeSeed, Climates.Of(Sim.Regions.HomeBiomeId), Sim.Realm.MapOf(Layer.Country));
         _landPainting = Task.Run(() =>
         {
@@ -190,7 +190,8 @@ public partial class RegionsWindow : Control
         if (_landPainting is { IsCompleted: true } land)
         {
             _landPainting = null;
-            if (land.IsFaulted) GD.PrintErr($"Landkarte: {land.Exception}"); else _land = ImageTexture.CreateFromImage(land.Result);
+            if (land.IsFaulted) { GD.PrintErr($"Landkarte: {land.Exception}"); _landFailed = true; } // dann eben nur die Orte
+            else _land = ImageTexture.CreateFromImage(land.Result);
         }
         if (_painting is { IsCompleted: true } done)
         {
@@ -214,7 +215,10 @@ public partial class RegionsWindow : Control
         Paint();
         Refresh();
     }
-    int _failed = -1;
+    int _failed = -1, _stuck = -1;
+    bool _landFailed;
+    /// <summary>Dorthin ging die Reise nicht, das steht jetzt im Fenster.</summary>
+    public void Stuck(int place) { Open(place); _stuck = place; }
 
     /// <summary>Immer nur eine Region auf einmal, die gewählte zuerst.</summary>
     void Paint()
@@ -275,7 +279,7 @@ public partial class RegionsWindow : Control
         var from = land.Places[regions.Active];
         var way = new Vector2(site.X - from.X, site.Y - from.Y);
         _where.Text = $"{site.Climate.Name()}, " + (here ? "hier bist du gerade" : $"{Math.Round(way.Length() * land.Spec.KmPerCell / 10) * 10:N0} km im {Winds[Mathf.PosMod(Mathf.RoundToInt(way.Angle() / (Mathf.Pi / 4)), 8)]}");
-        _about.Text = here ? $"Gehst du weg, bringt sie etwa {regions.IncomeIfLeft:N0} $ pro Minute." : idle != null ? $"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute." : plan!.Biome.Description;
+        _about.Text = here ? Sim.Finale == FinaleStage.Running ? "Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn." : regions.IncomeIfLeft is > 0 and var left ? $"Gehst du weg, bringt sie etwa {left:N0} $ pro Minute." : "Gehst du weg, bringt sie nichts."  : idle != null ? idle.IncomePerMinute > 0 ? $"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute." : "Sie ruht und bringt nichts." : plan!.Biome.Description;
 
         int count = here ? Sim.Cities.Count : idle?.Cities ?? plan!.CityCount, built = here ? Sim.Cities.Count(c => c.Built) : idle?.Built ?? 0;
         _cities.Text = plan != null ? $"{count} Städte" : $"{built} von {count} Städten fertig";
@@ -299,7 +303,7 @@ public partial class RegionsWindow : Control
         bool can = regions.CanTravel(_picked);
         _do.Disabled = !can;
         _do.Visible = !here;
-        _note.Text = here ? "" : !can ? "Sie hängt schon an deinem Netz im Land." : idle != null ? "Alles steht noch so da, wie du es verlassen hast." : "Dort fängst du neu an. Geld, Upgrades und Baupläne nimmst du mit.";
+        _note.Text = _stuck == _picked ? "Die Reise dorthin ging gerade nicht. Hier ist alles, wie es war." : here ? "" : !can ? "Sie hängt schon an deinem Netz im Land." : idle != null ? "Alles steht noch so da, wie du es verlassen hast." : "Dort fängst du neu an, mit deinem Geld, deinen Upgrades und Bauplänen. Nur umsehen geht auch.";
     }
 
     /// <summary>Namen der Städte auf dem Bild, darunter, was sie fertig gebaut brauchen.</summary>
