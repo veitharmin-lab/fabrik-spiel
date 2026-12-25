@@ -278,7 +278,7 @@ public partial class Main : Node2D
 
     public override void _UnhandledInput(InputEvent ev)
     {
-        if (_blocked || Traveling || InRealm && OnRealmInput(ev)) return;
+        if (_blocked || Traveling || InRealm && OnRealmInput(ev) || OnOpening(ev)) return;
         switch (ev)
         {
             case InputEventMouseMotion mm when (mm.ButtonMask & MouseButtonMask.Middle) != 0:

@@ -11,7 +11,6 @@ namespace Fabrik;
 /// </summary>
 public partial class BoardForecast : BoardPart
 {
-    const Key Hotkey = Godot.Key.N;
     const float Wide = 560, High = 84, Frame = 16, Gap = 14, BarRoom = 126; // so viel braucht die Bauleiste unten
     static readonly Color Rule = new("3f4954"), Groove = new("14181d");
 
@@ -39,10 +38,17 @@ public partial class BoardForecast : BoardPart
         _big.Visible = any && _open;
         if (any) { if (_open) PlaceBig(); else PlaceSmall(); }
     }
+    int _keys = -1;
     bool _stale; // Zahlen sind neu, der sichtbare Kasten muss sie noch zeigen
 
     /// <summary>Hat sich etwas anderes über die große Vorschau gelegt, etwa eine Reihe der Bauleiste?</summary>
     bool Overlapped => _big.Visible && Ui.GetChildren().OfType<BoardPart>().Any(p => p != this && p is not BoardMoney and not BoardPlates && p.Visible && p.Panels.Any(r => r.Intersects(_big.GetRect().Grow(-4))));
+
+    /// <summary>Für die Schilder: Die große Vorschau ist nur kurz offen, die kleine immer.</summary>
+    internal void AddTo(System.Collections.Generic.List<Rect2> boxes, System.Collections.Generic.List<Rect2> over)
+    {
+        if (_big.Visible) over.Add(_big.GetRect()); else if (_small.Visible) boxes.Add(_small.GetRect());
+    }
 
     void Toggle()
     {
@@ -50,7 +56,7 @@ public partial class BoardForecast : BoardPart
         if (!_open) { Ui.PutAway(); Ui.Select(null); for (int i = 0; i < 4 && Ui.Back(); i++) { } } // was sonst offen ist, geht zu
         _open = !_open; _stale = true;
     }
-    public override bool Key(Key key) { if (key != Hotkey || Settings.ActOf(key) != null || !_small.Visible && !_big.Visible) return false; Toggle(); return true; }
+    public override bool Key(Key key) { if (Settings.ActOf(key) != Act.Forecast || !_small.Visible && !_big.Visible) return false; Toggle(); return true; }
     public override bool Back() { if (!_open) return false; _open = false; _stale = true; return true; }
 
     // ---- Prüfung in Worten ----
@@ -176,7 +182,6 @@ public partial class BoardForecast : BoardPart
         AddChild(_small);
         _small.AddChild(_page);
         _go = ExamButton(50);
-        _key.Text = $"[{Hotkey}]";
         foreach (var c in new Control[] { _light, _graph, _rule, _title, _text, _key, _dark, _go }) _page.AddChild(c);
         _graph.Position = new Vector2(4, 0);
         _small.MouseExited += () => _light.Color = Colors.Transparent;
@@ -206,10 +211,12 @@ public partial class BoardForecast : BoardPart
     {
         var room = Room();
         _key.Visible = _light.Color.A > 0;
+        if (_keys != Settings.Version) (_keys, _stale) = (Settings.Version, true);
         if (!_stale && _small.Position == room.Position && _small.Size.X == room.Size.X) return;
         _stale = false;
         float wide = room.Size.X - 2 * Frame - 8, y = High + 22;
         if (_day != null) _graph.Show(_day, wide, High);
+        _key.Text = $"[{Settings.Label(Act.Forecast)}]";
         _key.Position = new Vector2(4 + wide - WideOf(_key.Text, 16, false), High + 1);
         (_light.Position, _light.Size) = (new Vector2(-4, -4), new Vector2(wide + 16, High + 29));
         var e = _exam;

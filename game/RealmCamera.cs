@@ -40,6 +40,11 @@ public sealed class RealmCamera
     (double lon, double lat)? _fly;
     (double lon, double lat, double km) _from; // dort begann die Fahrt
     double _slack; // so viele Bildschirmpunkte darf eine Karte noch weiter hinaus, weil eine Fahrt abgebrochen wurde. Schrumpft schnell
+    double _pace = 8; // so schnell nähert sich die Fahrt ihrem Ziel, wenn sich die Vergrößerung nicht ändert
+    /// <summary>So viele Bildschirmpunkte verdecken die Leisten links, oben, rechts und unten. So weit darf eine Karte über den Rand, damit jedes Feld frei zu sehen ist.</summary>
+    double[] _bars = new double[4];
+    readonly double[][] _give = [new double[4], new double[4]]; // je flacher Karte: so weit darf sie gerade wirklich
+    public void Cover(double left, double top, double right, double bottom) => _bars = [left, top, right, bottom];
     /// <summary>Fährt gerade hinaus. Dann gleitet alles geradlinig an seinen Platz, und der Rand der Karten hält niemanden fest.</summary>
     bool Leaving => _fly != null && GoalKm > _from.km * 1.02;
 
@@ -270,6 +275,10 @@ public sealed class RealmCamera
     {
         if (_fly != null) GoalKm = Km;
         Let(); _hold = null;
+        Move(by);
+    }
+    void Move(Vector2 by)
+    {
         float k = Round;
         double flat = Km / PerDegree, turn = double.RadiansToDegrees(Km / Earth);
         Lon = Wrap(Lon - by.X * (flat / FlatCos * (1 - k) + turn / Math.Max(0.35, Math.Cos(double.DegreesToRadians(Lat))) * k));
@@ -279,9 +288,26 @@ public sealed class RealmCamera
     /// <summary>Fährt zu einem Feld und so nah heran, dass near mal so viel zu sehen ist wie die ganze Karte. 1 = alles.</summary>
     public void FlyTo(Layer l, double x, double y, double near)
     {
-        _hold = null;
+        _hold = null; _pace = 8;
         _fly = (Map(l).LonOf(x - 0.5), Map(l).LatOf(y - 0.5)); _from = (Lon, Lat, Km); _slack = 0;
         GoalKm = Math.Clamp(Fit(l) / near, NearestKm, FarthestKm);
+    }
+    /// <summary>Schiebt den Blick sanft, bis dieses Feld an diesem Punkt des Schirms liegt, soweit der Rand der Karte es zulässt. Die Vergrößerung bleibt.</summary>
+    public void SlideTo(Layer l, double x, double y, Vector2 point)
+    {
+        Let(); _hold = null;
+        var was = (Lon, Lat, Km); double[][] give = [[.. _give[0]], [.. _give[1]]];
+        Km = GoalKm;
+        if (ScreenOf(l, x, y).depth < 0.3f) (Lon, Lat) = (Map(l).LonOf(x - 0.5), Map(l).LatOf(y - 0.5)); // von der Rückseite der Kugel erst nach vorn
+        for (int i = 0; i < 12; i++)
+        {
+            var by = point - ScreenOf(l, x, y).at;
+            if (by.Length() < 0.5f) break;
+            Move(by); Bound();
+        }
+        _fly = (Lon, Lat); _from = was; _pace = 6;
+        (Lon, Lat, Km) = was;
+        for (int i = 0; i < 2; i++) give[i].CopyTo(_give[i], 0);
     }
     /// <summary>Fährt so weit hinaus, bis diese Ebene ganz zu sehen ist. Die Kugel dreht sich dabei zur Heimat.</summary>
     public void Show(Layer l)
@@ -346,7 +372,7 @@ public sealed class RealmCamera
         }
         else if (_fly is { } to)
         {
-            double part = Km == GoalKm ? 1 - Math.Exp(-8 * delta) : 1 - Math.Exp(-8 * delta * Math.Max(1, 1.2 / (Math.Abs(left) + 0.4)));
+            double part = Km == GoalKm ? 1 - Math.Exp(-_pace * delta) : 1 - Math.Exp(-8 * delta * Math.Max(1, 1.2 / (Math.Abs(left) + 0.4)));
             Lon = Wrap(Lon + Wrap(to.lon - Lon) * part); Lat += (to.lat - Lat) * part;
         }
         else if (_hold is { } h && Km != old)
@@ -375,15 +401,23 @@ public sealed class RealmCamera
         {
             var outer = (Layer)(i + 1);
             double tight = Ease((Near(outer) / (outer == Layer.Planet ? GlobeNear : FlatNear) - 1) / 0.6);
-            double lon, lat, w, h, margin = i < 0 ? 0 : (0.15 * Screen.X + _slack) * Km;
+            double lon, lat, w, h, wide = 1; // wide: so viel vom Spielraum am Rand gilt gerade
             // Über der höchsten offenen Karte liegt nur Nebel. Schaut man dort hinaus, rückt sie in die Mitte, es gibt sonst nichts zu sehen
-            if (outer == Farthest && Opened < Farthest) { tight = 1; margin *= Ease((Near((Layer)i) - 0.5) / 0.4); }
+            if (outer == Farthest && Opened < Farthest) { tight = 1; wide = Ease((Near((Layer)i) - 0.5) / 0.4); }
             if (tight <= 0) continue;
             if (i >= 0) { var m = Map((Layer)i); (lon, lat, w, h) = (m.Lon, m.Lat, m.Width * m.Spec.KmPerCell / 2.0, m.Height * m.Spec.KmPerCell / 2.0); }
             else { (lon, lat) = RegionAt; w = h = HomeCells * Map(Layer.Country).Spec.KmPerCell / 2.0; }
-            double roomX = Math.Max(0, w - halfX) + margin + (halfX + w) * (1 - tight), roomY = Math.Max(0, h - halfY) + margin + (halfY + h) * (1 - tight);
-            double x = Wrap(Lon - lon) * PerDegree * FlatCos, y = (Lat - lat) * PerDegree;
-            Lon = Wrap(lon + Math.Clamp(x, -roomX, roomX) / (PerDegree * FlatCos)); Lat = lat + Math.Clamp(y, -roomY, roomY) / PerDegree;
+            double x = Wrap(Lon - lon) * PerDegree * FlatCos, y = (Lat - lat) * PerDegree, perY = Km / Tilt;
+            double innerX = Math.Max(0, w - halfX), innerY = Math.Max(0, h - halfY), freeX = (halfX + w) * (1 - tight), freeY = (halfY + h) * (1 - tight), least = 0.15 * Screen.X;
+            double Room(int side, double used, double per)
+            {
+                if (i < 0) return 0;
+                // Geht eine Tafel zu, bleibt die Karte liegen: Der Rand rückt nur so weit nach, wie sie ihn gerade nicht braucht
+                double low = Middle.Y - Screen.Y / 2, bar = _bars[side] + (side == 1 ? -low : side == 3 ? low : 0), give = _give[i][side] = Math.Max(bar, Math.Min(_give[i][side], used / per));
+                return (Math.Max(side % 2 == 0 ? least : least * Tilt, give) + _slack) * wide * per;
+            }
+            double west = Room(0, -x - innerX, Km), north = Room(1, y - innerY, perY), east = Room(2, x - innerX, Km), south = Room(3, -y - innerY, perY);
+            Lon = Wrap(lon + Math.Clamp(x, -innerX - west - freeX, innerX + east + freeX) / (PerDegree * FlatCos)); Lat = lat + Math.Clamp(y, -innerY - south - freeY, innerY + north + freeY) / PerDegree;
         }
     }
 }

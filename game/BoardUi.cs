@@ -48,7 +48,9 @@ public partial class BoardUi : Control
 
     readonly List<BoardPart> _parts = new();
     long _second = -1; int _changes = -1;
-    Vector2? _pressed; // hier ging die linke Taste herunter
+    Vector2? _pressed; // hier ging die linke Taste herunter, null, sobald daraus kein Klick mehr wird
+    bool _twice;       // es war der zweite Druck eines Doppelklicks
+    object? _hit, _uncovered;
 
     public BoardUi()
     {
@@ -74,7 +76,7 @@ public partial class BoardUi : Control
         var was = Layer;
         Layer = Map.Active is { } l && Realm[l] is { } b ? l : null;
         if (Layer is { } now) Board = Realm[now]!;
-        if (Layer != was) { PutAway(); Select(null); }
+        if (Layer != was) { PutAway(); Select(null); _hit = null; }
         Visible = Layer != null || Part<BoardOpening>().Busy;
         if (Layer == null) { if (Visible) Part<BoardOpening>().Refresh(delta); return; }
         long second = Sim.Tick / Fabrik.Sim.World.TicksPerSecond;
@@ -84,6 +86,54 @@ public partial class BoardUi : Control
         if (Selected is Line line && !Board.Lines.Contains(line)) Select(null);
         Hover = Covers(Mouse) ? -1 : Map.CellAt(Mouse);
         foreach (var p in _parts) if (p.Visible || p.RefreshesHidden) p.Refresh(delta);
+        KeepInSight();
+    }
+
+    // ---- Was die Leisten verdecken ----
+
+    /// <summary>Rechteck, das keine Leiste verdeckt, in Einheiten der Oberfläche. Jede Leiste gehört zu dem Rand, an dem sie am wenigsten wegnimmt.</summary>
+    public Rect2 Free { get; private set; }
+
+    /// <summary>
+    /// Die Karte darf so weit über ihren Rand, wie dort Leisten liegen. Und was gerade angeklickt wurde, rückt unter der Tafel hervor. Das nur einmal,
+    /// danach gehört die Karte wieder dem Spieler, auch wenn die Tafel zugeht.
+    /// </summary>
+    void KeepInSight()
+    {
+        float left = 0, top = 0, right = 0, bottom = 0;
+        foreach (var r in Panels)
+        {
+            float w = r.End.X / Size.X, n = r.End.Y / Size.Y, e = 1 - r.Position.X / Size.X, s = 1 - r.Position.Y / Size.Y, least = Math.Min(Math.Min(w, e), Math.Min(n, s));
+            if (least > 0.6f) continue; // ein großes Fenster, dahinter muss nichts frei sein
+            if (least == w) left = Math.Max(left, r.End.X); else if (least == e) right = Math.Max(right, Size.X - r.Position.X);
+            else if (least == n) top = Math.Max(top, r.End.Y); else bottom = Math.Max(bottom, Size.Y - r.Position.Y);
+        }
+        Map.Cover(left * Unit, top * Unit, right * Unit, bottom * Unit);
+        Free = new Rect2(left, top, Math.Max(60, Size.X - left - right), Math.Max(60, Size.Y - top - bottom));
+        if (Selected == _uncovered) return;
+        _uncovered = Selected;
+        if (Selected is not { } what) return;
+        var (cell, rect) = SpotOf(what);
+        const float air = 14;
+        if (Map.FrontOf(cell) > 0.3f && new Rect2(Vector2.Zero, Size).Encloses(rect) && !Panels.Any(r => r.Grow(air / 2).Intersects(rect))) return;
+        var free = Free.Grow(-air);
+        var goal = rect.Position.Clamp(free.Position, (free.End - rect.Size).Max(free.Position));
+        Map.LookAt(cell, Map.FrontOf(cell) > 0.3f ? Map.PointOf(cell) + (goal - rect.Position) * Unit : Free.GetCenter() * Unit);
+    }
+
+    /// <summary>Wo das Angeklickte liegt, mit seinem Schild, und ein Feld davon.</summary>
+    (int cell, Rect2 rect) SpotOf(object what)
+    {
+        Rect2 Around(int cell, float cells) { var half = Vector2.One * (cells * Map.CellSize / Unit); return new Rect2(Map.PointOf(cell) / Unit - half, half * 2); }
+        switch (what)
+        {
+            case Place p: return (p.Cell, Part<BoardPlates>().RectOf(p));
+            case Station s: return (s.Cell, Around(s.Cell, 1));
+            case Line l:
+                var whole = Around(l.A, 0.7f).Merge(Around(l.B, 0.7f));
+                return (l.A, whole.Size.X <= Free.Size.X - 40 && whole.Size.Y <= Free.Size.Y - 40 ? whole : new Rect2(Mouse / Unit, Vector2.Zero).Grow(40)); // passt sie nicht ganz hin, zählt die Stelle, an der man sie angeklickt hat
+            default: return (-1, default);
+        }
     }
 
     // ---- In der Hand und angeklickt ----
@@ -111,7 +161,12 @@ public partial class BoardUi : Control
     // ---- Eingaben ----
 
     /// <summary>Über einem Knopf kommt die Bewegung nicht bei Handle an, die Maus ist trotzdem dort.</summary>
-    public override void _Input(InputEvent ev) { if (ev is InputEventMouse m) Mouse = m.Position; }
+    public override void _Input(InputEvent ev)
+    {
+        if (ev is InputEventMouse m) Mouse = m.Position;
+        // Weggezogen, eine andere Taste dazu oder über einem Knopf gedrückt: Das Loslassen ist dann kein Klick mehr, auch nicht zurück am selben Punkt
+        if (ev is InputEventMouseButton { Pressed: true } || _pressed is { } from && from.DistanceTo(Mouse) >= 6) _pressed = null;
+    }
 
     /// <summary>Alles, was gerade über der Karte liegt, in Einheiten der Oberfläche.</summary>
     public IEnumerable<Rect2> Panels => _parts.Where(p => p.Visible).SelectMany(p => p.Panels).Concat(Others());
@@ -124,7 +179,13 @@ public partial class BoardUi : Control
     /// </summary>
     public bool Handle(InputEvent ev)
     {
-        if (Part<BoardOpening>() is { Busy: true } opening) { if (ev is InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true }) opening.Skip(); return true; }
+        var opening = Part<BoardOpening>();
+        if (opening.Busy) { if (ev is InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true }) opening.Skip(); return true; }
+        if (opening.Settling)
+        {
+            if (ev is InputEventKey { Pressed: true, PhysicalKeycode: Godot.Key.Escape }) return true;
+            if (ev is InputEventMouseButton { Pressed: true }) opening.LetGo();
+        }
         if (Layer == null) return false;
         if (ev is InputEventMouse m) Mouse = m.Position;
         switch (ev)
@@ -133,16 +194,17 @@ public partial class BoardUi : Control
                 if (Covers(mb.Position)) { _pressed = null; return true; }
                 if (mb.Pressed)
                 {
-                    _pressed = mb.Position;
+                    (_pressed, _twice) = (mb.Position, mb.DoubleClick); // beim Loslassen weiß Godot nichts mehr vom Doppelklick
                     return Tool == BoardTool.Line && Part<BoardHand>().Begin(Map.CellAt(mb.Position));
                 }
                 bool drew = Tool == BoardTool.Line && Part<BoardHand>().End(Map.CellAt(mb.Position));
                 bool click = _pressed is { } from && from.DistanceTo(mb.Position) < 6;
                 _pressed = null;
                 if (drew || !click) return drew;
-                Click(mb.Position, mb.DoubleClick);
+                Click(mb.Position, _twice);
                 return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }:
+                if (Tool == BoardTool.Line && Part<BoardHand>().Back()) return true; // erst die angefangene Leitung, dann das Werkzeug
                 if (Tool != BoardTool.None) PutAway(); else Select(null);
                 return true;
             case InputEventMouseMotion when Tool == BoardTool.Line && Part<BoardHand>().Drawing: return true;
@@ -155,9 +217,14 @@ public partial class BoardUi : Control
     {
         int cell = Map.CellAt(at);
         if (Tool != BoardTool.None) { Part<BoardHand>().Use(cell, at); return; }
-        object? hit = (object?)Part<BoardPlates>().At(at / Unit) ?? Board.StationAt(cell) ?? (object?)Board.PlaceAt(cell) ?? Map.LineAt(at);
-        if (twice && hit is Place p) { Map.LookAt(p.Cell); return; }
-        Select(hit == Selected ? null : hit);
+        if (twice)
+        {
+            // Der erste Klick hat schon alles getan. Zweimal auf einen Ort fährt hin, zweimal auf etwas anderes ist wie einmal
+            if (_hit is Place p) { Select(p); _uncovered = p; Map.LookAt(p.Cell, Free.GetCenter() * Unit); }
+            return;
+        }
+        _hit = (object?)Part<BoardPlates>().At(at / Unit) ?? Board.StationAt(cell) ?? (object?)Board.PlaceAt(cell) ?? Map.LineAt(at);
+        Select(_hit == Selected ? null : _hit);
     }
 
     bool Key(Key key)

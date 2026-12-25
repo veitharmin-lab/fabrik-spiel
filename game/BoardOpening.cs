@@ -12,19 +12,22 @@ namespace Fabrik;
 public partial class BoardOpening : BoardPart
 {
     const double TextAt = 1.2, Fade = 0.5, Shown = 6; // Sekunden: wann die Schrift kommt, wie lange sie braucht, wann sie frühestens geht
+    const double Rest = 0.6;   // so lange nach dem Überspringen gilt Esc noch der Schrift
     const double Longest = 25; // falls die Karte einmal nicht fertig wird
 
     readonly Label _title = Line(44, 10), _text = Line(24, 7);
     Realm? _realm;           // andere Welt geladen, dann ist nichts neu aufgegangen
     int _top;
     ExamState _exam;
-    Layer? _to;
+    Layer? _to, _after;      // _after: übersprungen, aber die Karte ist noch unterwegs dorthin
     double _time, _gone;     // Sekunden seit dem Anfang, davon seit die Schrift geht
     int _calls;              // die Karte merkt erst beim nächsten Rechnen, dass die Ebene offen ist
     float _hud = 1;
 
     /// <summary>Solange die Schrift läuft, gehören ihr alle Eingaben.</summary>
     public bool Busy => _to != null;
+    /// <summary>Die Schrift ist weg, die Bedienung aber noch nicht da. Noch einmal Esc soll dann nicht in die Fabrik zurückführen.</summary>
+    public bool Settling => _after != null;
 
     static Label Line(int size, int edge)
     {
@@ -57,8 +60,7 @@ public partial class BoardOpening : BoardPart
         (_realm, _top, _exam) = (realm, top, exam);
         if (_to is { } to)
         {
-            _time += delta;
-            if (_calls-- > 0 || Ui.Map.Active != to && (int)_time != (int)(_time - delta)) Ui.Map.FlyTo(to); // ist die Karte noch nicht gemalt, geht es erst etwas später
+            Fly(to, delta);
             if (_gone == 0 && _time > Shown && (Ui.Map.Active == to || _time > Longest)) _gone = _time;
             float ink = Mathf.SmoothStep(0, 1, (float)Math.Clamp((_time - TextAt) / Fade, 0, 1)) * (_gone == 0 ? 1 : 1 - Mathf.SmoothStep(0, 1, (float)Math.Clamp((_time - _gone) / Fade, 0, 1)));
             _title.Modulate = _text.Modulate = new Color(1, 1, 1, ink);
@@ -67,6 +69,10 @@ public partial class BoardOpening : BoardPart
             (_text.Position, _text.Size) = (new Vector2(0, size.Y - 136), new Vector2(size.X, 0));
             if (_gone > 0 && _time > _gone + Fade) Skip();
         }
+        else if (_after is { } on)
+        {
+            if (Ui.Layer == on && _time > Rest || _time > Longest) _after = null; else Fly(on, delta);
+        }
         // Die Leisten kommen erst wieder, wenn die neue Karte frei ist
         float goal = Busy ? 0 : 1;
         if (_hud == goal || goal == 1 && Ui.Layer == null) return;
@@ -74,22 +80,32 @@ public partial class BoardOpening : BoardPart
         foreach (var p in Ui.GetChildren().OfType<BoardPart>()) if (p != this) p.Modulate = new Color(1, 1, 1, _hud);
     }
 
+    void Fly(Layer to, double delta)
+    {
+        _time += delta;
+        if (_calls-- > 0 || Ui.Map.Active != to && (int)_time != (int)(_time - delta)) Ui.Map.FlyTo(to); // ist die Karte noch nicht gemalt, geht es erst etwas später
+    }
+
     static string Waiting(Board b) => $"{b.Places.Count(p => !p.Own)} weitere {b.Spec.PlacesName} warten auf Strom";
 
     void Start(Layer to, string title, string text)
     {
-        (_to, _time, _gone, _calls) = (to, 0, 0, 3);
+        (_to, _after, _time, _gone, _calls) = (to, null, 0, 0, 3);
         (_title.Text, _text.Text) = (title, text);
         MouseFilter = MouseFilterEnum.Stop; // auch unsichtbare Knöpfe sollen jetzt nichts abbekommen
     }
 
     public override void _GuiInput(InputEvent ev) { if (ev is InputEventMouseButton { Pressed: true }) { Skip(); AcceptEvent(); } }
 
-    /// <summary>Schrift weg, weiter geht es.</summary>
+    /// <summary>Schrift weg, weiter geht es. Der Nebel zieht zu Ende, bauen darf man schon.</summary>
     public void Skip()
     {
+        if (_to != null) (_after, _time) = (_to, 0);
         _to = null;
+        Ui.Map.Hurry();
         _title.Modulate = _text.Modulate = Colors.Transparent;
         MouseFilter = MouseFilterEnum.Ignore;
     }
+    /// <summary>Der Spieler fährt selbst weiter, dann bringt ihn hier nichts mehr zurück.</summary>
+    public void LetGo() => _after = null;
 }

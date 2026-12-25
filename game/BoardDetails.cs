@@ -30,6 +30,8 @@ public partial class BoardDetails : BoardPart
     public override void _Ready() { AddChild(_panel); AddChild(_tip); }
 
     public override IEnumerable<Rect2> Panels => _panel.Visible ? [_panel.GetRect()] : [];
+    /// <summary>Für die Schilder: Die Tafel ist nur kurz offen.</summary>
+    internal void AddTo(List<Rect2> over) { if (_panel.Visible) over.Add(_panel.GetRect()); }
 
     public override void Refresh(double delta)
     {

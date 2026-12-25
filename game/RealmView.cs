@@ -134,8 +134,10 @@ public partial class RealmView : Node2D, IBoardMap
 
     // ---- Was die Bedienung braucht ----
 
-    /// <summary>Offene Ebene vor der Kamera, null = die Region. Solange der Nebel noch zieht, ist nichts anklickbar.</summary>
-    public Layer? Active => Camera.Active is { } l && Of(l) is { Painted: true, Lift: >= 1 } ? l : null;
+    /// <summary>Offene Ebene vor der Kamera, null = die Region. Solange der Nebel noch zieht, ist nichts anklickbar, außer man wollte nicht warten.</summary>
+    public Layer? Active => Camera.Active is { } l && Of(l) is { Painted: true } s && s.Lift >= (_hurry ? 0.5f : 1) ? l : null;
+    bool _hurry;
+    public void Hurry() => _hurry = true;
     /// <summary>Feld der Karte unter einem Punkt des Schirms oder -1.</summary>
     public int CellAt(Vector2 screen) => Active is { } l ? Camera.CellAt(l, screen) : -1;
     /// <summary>Mitte eines Felds auf dem Schirm. front unter etwa 0,1 heißt: auf der Rückseite der Kugel.</summary>
@@ -222,12 +224,16 @@ public partial class RealmView : Node2D, IBoardMap
         LetGo();
         if (Pilot != null) Pilot(layer); else if (layer is { } l) Camera.Show(l); else Camera.FlyHome();
     }
-    public void LookAt(int cell)
+    public void LookAt(int cell, Vector2? point = null)
     {
         if (Active is not { } l || cell < 0) return;
+        LetGo();
         var m = Camera.Map(l);
+        if (point is { } at && Camera.Near(l) > 0.85) { Camera.SlideTo(l, m.X(cell) + 0.5, m.Y(cell) + 0.5, at); return; }
         Camera.FlyTo(l, m.X(cell) + 0.5, m.Y(cell) + 0.5, Math.Max(1, Camera.Near(l)));
     }
+
+    public void Cover(float left, float top, float right, float bottom) => Camera.Cover(left, top, right, bottom);
 
     /// <summary>Hebt die Grenze eines Orts hervor, -1 = keine.</summary>
     public void Point(Layer l, int place) => Of(l).Ground.SetShaderParameter("gezeigt", (float)place);
@@ -337,7 +343,8 @@ public partial class RealmView : Node2D, IBoardMap
         Camera.Step(delta);
         Clock = (tick, day);
         // Der Nebel lichtet sich erst, wenn man weit genug draußen ist, um es zu sehen
-        foreach (var s in _sheets) if (Camera.Opened >= s.Layer && s.Painted && Camera.Haze(s.Layer) < 0.3f) s.Lift = Math.Min(1, s.Lift + (float)delta / LiftSeconds);
+        foreach (var s in _sheets) if (Camera.Opened >= s.Layer && s.Painted && Camera.Haze(s.Layer) < 0.3f) s.Lift = Math.Min(1, s.Lift + (float)delta / LiftSeconds * (_hurry ? 3 : 1));
+        if (!Lifting) _hurry = false;
         if (_shown != null && Active != _shown) Forget();
         // Ziehen und Tasten bewegen die Kamera schon vor diesem Aufruf, deshalb zählt, wo sie beim letzten Zeichnen stand
         var now = (Camera.Lon, Camera.Lat, Camera.Km, Camera.Screen);

@@ -122,8 +122,8 @@ public partial class BoardBar : BoardPart
         if (t.Line is { } line) Ui.Take(line); else Ui.Take(t.Kind);
     }
 
-    static int NumberOf(Key key) => Settings.ActOf(key) is >= Act.Slot1 and <= Act.Slot8 and var act ? act - Act.Slot1 : key == Godot.Key.Key9 && Settings.ActOf(key) == null ? 8 : -1;
-    static string KeyName(int slot) => slot < 8 ? Settings.Label(Act.Slot1 + slot) : slot == 8 ? "9" : "";
+    static int NumberOf(Key key) => Settings.ActOf(key) is >= Act.Slot1 and <= Act.Slot8 and var act ? act - Act.Slot1 : -1;
+    static string KeyName(int slot) => slot < 8 ? Settings.Label(Act.Slot1 + slot) : ""; // mehr als acht hat keine Reihe
 
     public override bool Key(Key key)
     {
@@ -146,6 +146,13 @@ public partial class BoardBar : BoardPart
     // ---- Jedes Bild ----
 
     public override IEnumerable<Rect2> Panels => _panel.Visible ? [_panel.GetRect()] : [];
+    /// <summary>Für die Schilder: Unten liegt die Leiste immer, die offene Reihe nur kurz.</summary>
+    internal void AddTo(List<Rect2> boxes, List<Rect2> over)
+    {
+        var all = _panel.GetRect(); const float rest = 96;
+        if (!_row.Visible) { boxes.Add(all); return; }
+        boxes.Add(new Rect2(all.Position.X, all.End.Y - rest, all.Size.X, rest)); over.Add(all);
+    }
 
     public override void Refresh(double delta)
     {
