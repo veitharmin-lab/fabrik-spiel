@@ -11,13 +11,15 @@ Entwurf: https://claude.ai/artifact/VwB5za6TKhMS5BUritKY3n. Führender Zweig: `c
 | S4 Abschluss und Wechsel der Region | `sim/Realm/Regions.cs`, `sim/Export.cs`, `game/Regions*.cs` | S4 |
 | S6 Konkurrenten und Ansehen | `sim/Realm/Rivals.cs`, `sim/Realm/Standing.cs`, `game/Rivals*.cs`, `game/Standing*.cs` | S6 |
 | S7 neue Energien in der Fabrik | `sim/Energies/*`, `game/Energies*.cs` | S7 |
+| S8 Güterbahnhof, die Fabrik liefert Teile | `sim/Freight.cs`, `game/Freight*.cs` | S8 |
+| S2 und S3 im echten Spiel | `game/Main.Realm.cs` (Zoom, S2), `game/Hud.Realm.cs` (Leisten, S3) | beide |
 
 Gemeinsame Dateien (Main, Hud, Save, World, Commands, Entities, Research, Atlas, Catalog): nur wenige Anschlusszeilen, je Bereich in einem eigenen Commit. Sonst eigene `partial`-Dateien.
 
 ## Nummern (stehen im Spielstand oder in Befehlen, nie umnummerieren)
 | Liste | Wind | S4 | S7 |
 | --- | --- | --- | --- |
-| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | ab 21 |
+| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | ab 22 (21 ist `Freight` von S8) |
 | `ItemType` | bis 9 | – | ab 10 |
 | `Terrain` | bis `Lithium` | – | dahinter |
 | `Tech` | bis Wind | – | dahinter |
@@ -27,7 +29,7 @@ Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdr�
 `Tech` der Fabrik bleibt für die Region. Land, Kontinent und Planet bekommen eine eigene Liste `RealmTech` (S5).
 
 ## Spielstand
-`SaveGame.Data` bekommt je Bereich genau ein neues, freiwilliges Feld am Ende, Inhalt in einem eigenen `record` in der eigenen Datei: `Realm` (da), `Regions` (S4), `Rivals` (S6), `Energies` (S7).
+`SaveGame.Data` bekommt je Bereich genau ein neues, freiwilliges Feld am Ende, Inhalt in einem eigenen `record` in der eigenen Datei: `Realm` (da), `Regions` (S4), `Rivals` (S6), `Energies` (S7), `Freight` (S8). Jedes neue Feld gehört in `Regions.Merge` zur Region oder zur Firma, der Test „regionen“ erinnert daran.
 
 Mehrere Regionen (S4), Vorschlag: Es rechnet immer nur eine Region als `World`. Die anderen liegen gepackt daneben:
 `RegionsData(int Active, RegionData[] Others)` mit `RegionData(int Place, string Packed, int ExportMw, int CleanPercent)`. `Place` ist die Nummer des Orts auf der Landkarte (0 = Heimat), `Packed` ist der Spielstand der Region ohne Realm und Regions, mit GZip gepackt. Beim Wechsel entsteht eine neue `World`; Geld, Upgrades, Forschung, Gehilfen und Baupläne gehen mit, `Realm.MoveTo(neueWelt)` nimmt die Ebenen mit.
@@ -41,3 +43,9 @@ Mehrere Regionen (S4), Vorschlag: Es rechnet immer nur eine Region als `World`. 
 - S6 setzt je Sekunde vor `Board.Step`: `Place.RivalPermille`, `Place.PricePercent`, `Place.GrowthPercent`. Aufruf aus `Realm.Step`, bitte als `partial void BeforeStep(Board b)`.
 - Karte und Bedienung treffen sich nur in `game/IBoardMap.cs`. `RealmView` (S2) setzt es um, `Board*.cs` (S3) benutzt es.
 - `Board.Outlook(schritte, exam)` ist die Vorschau auf den nächsten Tag, `PlaceLimit.FullLine` heißt „Leitung ist zu voll“, `ExamWorst` und `ExamGapMw` sagen, woran die letzte Prüfung lag.
+
+## Bedienung (S3)
+- `game/BoardUi.cs` ist ein Control über der Karte: gemeinsamer Zustand (Ebene, Werk in der Hand, Angeklicktes) und Eingaben. Die Teile sind `BoardPart`: Leiste, Hand, Ebenen-Knöpfe, Geld, Vorschau, Schilder, Tafel, Übergang. Sie kennen sich nur über `BoardUi`.
+- Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen.
+- Fenster anderer Bereiche (Verträge, Ansehen, Forschung) liegen darüber und melden ihre Kästen über `BoardUi.Others`.
+- Ausprobieren ohne Fabrik: `game/board_probe.tscn` mit einem Spielstand aus `/mnt/project-files/ebenen/staende/`, Schritte stehen oben in `game/BoardProbe.cs`.

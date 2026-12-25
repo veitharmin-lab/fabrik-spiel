@@ -14,6 +14,7 @@ namespace Fabrik;
 /// --malen=3,wiese,ordner   malt die drei Karten als einzelne Bilder,
 /// --stand=datei.json,wiese lädt einen Spielstand mit Ebenen, dazu
 /// --schuss=ordner,name:ebene:nah:x:y:uhr;…  macht Bilder (Ebene 0 bis 2, x und y in Feldern, Uhr 0 bis 1, leer = wie es ist),
+/// --pruefen=6                prüft die Kamera in so vielen Welten je Klima, ohne Bild,
 /// --film=ordner,sekunden   filmt den Weg von der Region bis zum Planeten und zurück.
 /// Ohne Schuss und Film kann man sich mit Maus und Rad umsehen.
 /// </summary>
@@ -30,6 +31,7 @@ public partial class RealmProbe : Node
     {
         foreach (var a in OS.GetCmdlineUserArgs()) { var p = a.TrimStart('-').Split('=', 2); _args[p[0]] = p.Length > 1 ? p[1] : ""; }
         if (_args.TryGetValue("malen", out var what)) { Paint(what.Split(',')); GetTree().Quit(); return; }
+        if (_args.TryGetValue("pruefen", out var seeds)) { GetTree().Quit(RealmCheck.Run(seeds == "" ? 6 : int.Parse(seeds)) == 0 ? 0 : 1); return; }
         if (!_args.TryGetValue("stand", out var save)) return;
         var s = save.Split(',');
         _world = SaveGame.Read(System.IO.File.ReadAllText(s[0]));
@@ -64,9 +66,9 @@ public partial class RealmProbe : Node
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_view == null) return;
-        if (e is InputEventMouseButton { Pressed: true } b && b.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) _view.Camera.ZoomBy(((InputEventMouseButton)e).ButtonIndex == MouseButton.WheelUp ? 1.15 : 1 / 1.15, ((InputEventMouseButton)e).Position);
-        if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } m) _view.Camera.DragBy(m.Relative);
+        if (_view == null || _manual) return;
+        _view.Handle(e);
+        if (e is InputEventMouseMotion m) _view.Select(_view.CellAt(m.Position));
     }
 
     async Task Frame() => await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
