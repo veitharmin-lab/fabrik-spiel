@@ -56,7 +56,7 @@ public sealed class Standing(Realm realm)
     long _missing; // Gedächtnis für Ausfälle, in Millionsteln des Bedarfs
     static long[] Fresh() { var m = new long[Count]; m[(int)Faction.Towns] = 20 * Point; return m; }
 
-    /// <summary>Leute haben erst eine Meinung, wenn die Firma mehr als ein Dorf versorgt. Einmal bekannt bleibt bekannt.</summary>
+    /// <summary>Leute haben erst eine Meinung, wenn die Firma ihren ersten Vertrag hat. Einmal bekannt bleibt bekannt.</summary>
     public bool Known { get; private set; }
     public readonly Deeds Deeds = new();
     /// <summary>Bezahlt für Kampagnen, alles zusammen.</summary>
@@ -138,11 +138,11 @@ public sealed class Standing(Realm realm)
         var w = realm.World;
         if (!Known)
         {
-            if (realm.Top == null && !w.ContractsKnown && w.Cities.Count(c => c.Connected) < 2) return;
+            if (realm.Top == null && !w.Cities.Any(c => c.Contract != null || c.Trust > 0)) return;
             Known = true;
             Look();
             // Alter Spielstand mitten im Spiel: Sie kennen dich schon lange
-            if (realm.Top != null || w.Cities.Any(c => c.Contract != null)) foreach (var f in Present) { _mind[(int)f.Faction] = Natural(f.Faction) * Point; _open[(int)f.Faction] = Natural(f.Faction) >= StandingRules.Access; }
+            if (realm.Top != null || w.Cities.Any(c => c.Trust > 0 || c.Contract is { } v && w.Tick - v.SignedAt > 60 * World.TicksPerSecond)) foreach (var f in Present) { _mind[(int)f.Faction] = Natural(f.Faction) * Point; _open[(int)f.Faction] = Natural(f.Faction) >= StandingRules.Access; }
         }
         else Look();
         bool changed = false;

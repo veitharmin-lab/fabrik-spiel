@@ -73,7 +73,11 @@ static class MarketTests
         Check("Am Anfang kennt einen niemand", !s.Known && !s.Present.Any() && w.Do(CommandType.Campaign, (int)Faction.Greens, 1) == 0);
         w.Cities[1].Offered = true;
         Seconds(w, 2);
-        Check("Mit dem ersten Angebot gibt es drei Gruppen", s.Known && s.Present.Count() == 3 && s.OpinionOf(Faction.Towns) == 20, $"{s.OpinionOf(Faction.Towns)}");
+        Check("Ein Angebot allein ändert das nicht", !s.Known && w.Welcome(w.Cities[1]));
+        w.Cities[1].Contract = new Contract { Kw = 5000, Price = 300, SignedAt = w.Tick };
+        Seconds(w, 2);
+        w.Cities[1].Contract = null;
+        Check("Mit dem ersten Vertrag gibt es drei Gruppen", s.Known && s.Present.Count() == 3 && s.OpinionOf(Faction.Towns) == 20, $"{s.OpinionOf(Faction.Towns)}");
         Check("Die erste Stadt redet immer mit einem", w.Welcome(w.Cities[1]));
         spa!.Offered = true;
         Check("Der Kurort nicht, solange einen die Grünen nicht mögen", !w.Welcome(spa));
@@ -85,7 +89,7 @@ static class MarketTests
         Check("Treue Kunden zahlen knapp ein Drittel mehr", price == spa.OfferPrice && w.LoyalPrice(spa) == spa.OfferPrice * 130 / 100, $"{spa.OfferPrice} und {w.LoyalPrice(spa)} $/MWh");
         var old = SaveGame.Read(SaveGame.Write(w).Replace("\"Rivals\"", "\"Weg\""));
         Check("Ein Spielstand ohne Ansehen lädt", !old.Realm.Standing.Known);
-        old.Cities[1].Contract = new Contract { Kw = 5000, Price = 300 };
+        old.Cities[1].Contract = new Contract { Kw = 5000, Price = 300, SignedAt = old.Tick - 5000 };
         Seconds(old, 1);
         Check("Und wer schon Verträge hat, ist kein Unbekannter", old.Realm.Standing.Known && Enumerable.Range(0, 3).All(f => Math.Abs(old.Realm.Standing.OpinionOf((Faction)f) - old.Realm.Standing.Natural((Faction)f)) <= 1));
     }
