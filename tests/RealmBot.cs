@@ -60,11 +60,11 @@ sealed class RealmBot(World w, Layer layer)
         for (var l = Layer.Country; l <= layer; l++)
         {
             long saved = 0;
-            // Fehlen nur Proben, geht solange etwas anderes, aber nicht vom Ersparten
+            // Fehlen nur Proben, geht solange etwas anderes. Vom Ersparten nur, was im Vergleich wenig kostet
             foreach (var t in Wishes(l).Where(t => Lab.StateOf(t.Tech) >= RealmTechState.Open))
             {
                 var (points, probes) = Lab.Cost(t.Tech);
-                if (Lab.Points(l) >= saved + points && w.Do(CommandType.BoardResearch, (int)t.Tech, c: (int)l) > 0)
+                if (Lab.Points(l) >= points && (Lab.Points(l) >= saved + points || points * 3 <= saved) && w.Do(CommandType.BoardResearch, (int)t.Tech, c: (int)l) > 0)
                 {
                     Learned.Add(((int)((w.Tick - _start) / World.TicksPerSecond / 60), t));
                     return Note($"erforscht: {t.Name}");

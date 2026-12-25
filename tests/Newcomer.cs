@@ -108,7 +108,7 @@ sealed class Newcomer(World w, Layer layer, int nature = 0)
     {
         if (_b.CanCopy(p) && nature % 3 != 0 && w.Money * 5 > _b.CopyCost(p) * 3) { Save(_b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name); return; }
         var mine = Around(p.Cell);
-        Line(p, _b.Places.Where(o => o != p && (o.Connected || o.Own)).Select(o => o.Cell).Where(c => !mine.Contains(c)).ToList(), "Leitung zu " + p.Name);
+        Line(p, _b.Places.Where(o => o != p && (o.Connected || o.Own)).Select(o => o.Cell).Concat(_b.Stations.Where(s => s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)).Select(s => s.Cell)).Where(c => !mine.Contains(c)).ToList(), "Leitung zu " + p.Name);
     }
 
     void Line(Place p, List<int> net, string name)
