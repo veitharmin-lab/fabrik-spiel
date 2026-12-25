@@ -32,16 +32,25 @@ sealed class RealmBot(World w, Layer layer)
     /// <summary>Was wann erforscht wurde.</summary>
     public readonly List<(int Minute, RealmTechInfo Tech)> Learned = new();
     /// <summary>So viel Prozent vom Bedarf dürfen die Institute höchstens verbrauchen.</summary>
-    public int StudyShare = 8;
+    public int StudyShare = 6;
 
     /// <summary>Jede Karte hat andere Vorlieben: ein Zweig ganz, ein zweiter danach, die anderen nur, wenn Zeit bleibt. Den Anfang jedes Zweigs nimmt jeder mit.</summary>
-    IEnumerable<RealmTechInfo> Wishes(Layer l)
+    public IEnumerable<RealmTechInfo> Wishes(Layer l)
     {
-        int taste = (w.Regions.HomeSeed + (int)l * 5) % 12;
+        int taste = Taste(l);
         var main = (RealmBranch)(taste % 4); var second = (RealmBranch)((taste % 4 + 1 + taste / 4) % 4);
         int Rank(RealmTechInfo t) => t.Step == 0 ? (t.Branch == main ? 0 : t.Branch == RealmBranch.Net ? 1 : 2)
             : t.Branch == main ? 3 + t.Step * 2 : t.Branch == second ? 6 + t.Step * 2 : 20 + t.Step;
         return RealmTree.In(l).Where(t => !Lab.Knows(t.Tech)).OrderBy(Rank).ThenBy(t => t.Branch);
+    }
+
+    long _darkAt = long.MinValue / 2;
+    int Taste(Layer l) => (w.Regions.HomeSeed + (int)l * 5) % 12;
+    /// <summary>Was zum liebsten Zweig passt, baut er auch dann, wenn etwas anderes ein wenig besser wäre.</summary>
+    double Liking(StationKind k)
+    {
+        var branch = k == StationKind.Ocean ? RealmBranch.Industry : k.Spec().Group switch { StationGroup.Fossil => RealmBranch.Industry, StationGroup.Green => RealmBranch.Green, StationGroup.Tech => RealmBranch.Tech, _ => RealmBranch.Net };
+        return (int)branch == Taste(layer) % 4 ? 1.3 : 1;
     }
 
     bool Study()
@@ -61,11 +70,16 @@ sealed class RealmBot(World w, Layer layer)
                 saved += points;
             }
         }
+        // Vorrang, solange nirgends das Licht ausgeht
+        bool dark = _b.Places.Any(p => p.Connected && (!p.FullyLit || p.BoughtMw > 0));
+        if (dark || _b.Exam is ExamState.Coming or ExamState.Running) _darkAt = w.Tick;
+        var mode = w.Tick < _darkAt + 120 * World.TicksPerSecond ? LabMode.Rest : LabMode.First;
+        if (Lab.ModeOf(layer) != mode) w.Do(CommandType.BoardResearch, (int)mode, 1, c: (int)layer);
         // Institute wachsen mit dem Bedarf, aber erst, wenn der erste Ort Strom hat
         if (!Lab.Left(layer) || !_b.Places.Any(p => !p.Own && p.Connected)) return false;
         var labs = _b.Stations.Where(s => s.Kind == StationKind.Institute).ToList();
         double have = labs.Sum(s => (double)_b.PeakMw(s)), aim = Math.Max(_b.PeakMw(StationKind.Institute), _b.DemandMw * StudyShare / 100.0);
-        if (have >= aim || have > 0 && labs.Sum(s => (double)s.Taken) < have * 0.4) return false;
+        if (have >= aim || have > 0 && _b.IncomePerMinute <= 0) return false;
         if (labs.FirstOrDefault(s => s.Level < _b.LevelCap(s.Kind)) is { } small)
             return w.Money >= _b.CostOf(small.Kind, small.Level + 1) * (have > 0 ? 2 : 1) && Do(CommandType.BoardUpgrade, small.Cell) && Note("Institut ausgebaut");
         if (w.Money < _b.CostOf(StationKind.Institute) * (labs.Count > 0 ? 3 : 1)) return false;
@@ -82,6 +96,8 @@ sealed class RealmBot(World w, Layer layer)
             + "\n  Mix: " + string.Join(", ", Stations.All.Where(s => _mix[(int)s.Kind] / all >= 0.005).OrderByDescending(s => _mix[(int)s.Kind]).Select(s => $"{s.Name} {_mix[(int)s.Kind] * 100 / all:0} %"))
             + "; gebaut " + string.Join(", ", Stations.All.Where(s => _b.Stations.Any(o => o.Kind == s.Kind)).Select(s => $"{s.Name} {string.Join("/", Enumerable.Range(1, 3).Select(i => _b.Stations.Count(o => o.Kind == s.Kind && o.Level == i)))}")) + $"; Leitungen {string.Join("/", Enumerable.Range(1, 3).Select(i => _b.Lines.Count(o => o.Kind == LineKind.Power && o.Level == i)))}";
     }
+    /// <summary>Wie es gerade um die Forschung steht.</summary>
+    public string Standing => $"Punkte {Lab.Points(layer):N0} von bisher {Lab.PointsMade(layer):N0}, {Lab.PointsPerMinute(layer):0} je Minute, Institute {_b.Stations.Where(s => s.Kind == StationKind.Institute).Sum(s => (long)s.Taken):N0} von {_b.Stations.Where(s => s.Kind == StationKind.Institute).Sum(s => (long)_b.PeakMw(s)):N0} MW bei {_b.DemandMw:N0} MW Bedarf, Proben " + string.Join(" ", Enum.GetValues<Probe>().Select(p => $"{Lab.ProbesOf(layer, p)} (+{Lab.ProbesPerMinute(layer, p):0.0})"));
     readonly double[] _mix = new double[Enum.GetValues<StationKind>().Length];
     long _mixed;
     /// <summary>Zählt mit, womit der Strom im letzten Drittel gemacht wurde.</summary>
@@ -188,20 +204,22 @@ sealed class RealmBot(World w, Layer layer)
     }
     bool Holds(bool exam) => _b.Outlook(60, exam).Count(a => a.Missing > 0) == 0;
     /// <summary>Wie voll die Speicher sind, 0 bis 1.</summary>
-    double Filled => _b.Stations.Where(s => s.Spec.IsStore).Sum(s => (double)_b.StoreRoom(s)) is > 0 and var room ? _b.Stations.Where(s => s.Spec.IsStore).Sum(s => (double)s.Stock) / room : 1;
+    double Filled => _filled ??= _b.Stations.Where(s => s.Spec.IsStore).Sum(s => (double)_b.StoreRoom(s)) is > 0 and var room ? _b.Stations.Where(s => s.Spec.IsStore).Sum(s => (double)s.Stock) / room : 1;
+    double? _filled, _spare; List<int>? _wells; // gelten für einen Zug
     double SpareNow() => _b.Stations.Sum(s => (double)(s.Can - s.Load)) + _b.Places.Sum(p => _b.CopyMw(p) - p.CopyLoad + (p.Own ? p.OfferMw - p.TakenMw : 0));
 
     bool? Power(Place p, Need need, bool near = false)
     {
         bool firm = need is Need.Firm or Need.Steady, clean = need == Need.Clean;
+        (_spare, _filled, _wells) = (null, null, null);
         var best = new List<(double Score, long Cost, Func<bool> Go, string Name)>();
         void Add(double mw, long cost, Func<bool> go, string name) { if (mw > 0) best.Add((mw / Math.Max(cost, 1), cost, go, name)); }
         if (_b.CanCopy(p) && !clean) Add((long)p.Site.GoalMw * Board.CopyPercent / 100, _b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name);
         foreach (var s in _b.Stations)
         {
-            if (s.Level >= _b.LevelCap(s.Kind) || clean && !s.Spec.Clean || need == Need.Steady && s.Spec.IsStore || Avoid.Contains(s.Kind)) continue;
+            if (s.Level >= _b.LevelCap(s.Kind) || clean && !s.Spec.Clean || need == Need.Steady && s.Spec.IsStore || s.Kind == StationKind.Fusion && !s.Lit || Avoid.Contains(s.Kind)) continue;
             double now = Worth(s.Kind, s.Level, s.Cell, firm, s), then = Worth(s.Kind, s.Level + 1, s.Cell, firm, s);
-            Add((then - now) * Near(p, s.Cell, clean || near), _b.CostOf(s.Kind, s.Level + 1), () => Do(CommandType.BoardUpgrade, s.Cell), "Ausbau " + s.Spec.Name);
+            Add((then - now) * Near(p, s.Cell, clean || near) * Liking(s.Kind), _b.CostOf(s.Kind, s.Level + 1), () => Do(CommandType.BoardUpgrade, s.Cell), "Ausbau " + s.Spec.Name);
         }
         foreach (var k in Kinds)
         {
@@ -212,12 +230,13 @@ sealed class RealmBot(World w, Layer layer)
             for (int c = 0; c < _b.Map.Count; c++)
             {
                 if (_b.Why(k, c) != BuildLimit.None) continue;
-                var (cost, to) = _b.Quote(k, c);
+                var (join, to) = Join(c);
                 if (to < 0) continue;
+                long cost = _b.CostOf(k) + join;
                 if (k == StationKind.Gas) { if (Well(c) < 0) continue; cost += GasExtra(c); }
                 if (k == StationKind.Oil && OilLeft() < _b.PeakMw(k)) { if (!OilCells.Any()) continue; cost += _b.CostOf(StationKind.OilRig); }
-if (k == StationKind.Receiver) cost += (long)((double)_b.LaunchCost * _b.PeakMw(k) / SatMw) + (SkyRoom < _b.PeakMw(k) ? _b.CostOf(StationKind.SpacePort) : 0);
-                double mw = Worth(k, 1, c, firm, null) * Near(p, c, clean || near);
+                if (k == StationKind.Receiver) cost += (long)(_b.PeakMw(k) / (double)SatMw * (_b.LaunchCost + _b.CostOf(StationKind.SpacePort) / Board.SatellitesPerPort));
+                double mw = Worth(k, 1, c, firm, null) * Near(p, c, clean || near) * Liking(k);
                 if (mw / cost > top.score) top = (mw / cost, c, cost, mw);
             }
             if (top.cell >= 0) Add(top.mw, top.cost, () => Place(k, top.cell), spec.Name);
@@ -228,6 +247,16 @@ if (k == StationKind.Receiver) cost += (long)((double)_b.LaunchCost * _b.PeakMw(
         if (w.Money < pick.Cost) { (_saveFor, _saveUntil) = (pick.Cost, w.Tick + 40 * World.TicksPerSecond); return null; }
         if (!pick.Go()) { Trouble = $"{pick.Name} ging nicht"; Log?.Invoke(Trouble); return false; }
         return Note($"{pick.Name} für {p.Name} ({p.Limit})");
+    }
+
+    readonly (long Cost, int To)[] _join = new (long, int)[w.Realm[layer]!.Map.Count];
+    int _joinAt = -1;
+    /// <summary>Leitung von hier zum nächsten Knoten, gemerkt bis zum nächsten Umbau.</summary>
+    (long Cost, int To) Join(int cell)
+    {
+        if (_joinAt != _b.Changes) { Array.Fill(_join, (-1, -1)); _joinAt = _b.Changes; }
+        if (_join[cell].Cost < 0) { int to = _b.NearestNode(cell); _join[cell] = (to < 0 ? 0 : _b.LineCost(LineKind.Power, cell, to), to); }
+        return _join[cell];
     }
 
     /// <summary>Ein Umweg über das halbe Land kostet Strom und Leitungen.</summary>
@@ -249,13 +278,14 @@ if (k == StationKind.Receiver) cost += (long)((double)_b.LaunchCost * _b.PeakMw(
         return k switch
         {
             StationKind.Wind => peak * site * 0.15, StationKind.Solar or StationKind.Tide or StationKind.Lightning => 0, StationKind.Updraft => peak * site * 0.6,
-            StationKind.Kite => peak * 0.1, StationKind.Aurora => peak * 0.09, StationKind.Receiver => peak * 0.1,
+            StationKind.Kite => peak * 0.1, StationKind.Aurora => peak * 0.09, StationKind.Receiver => _b.StormSky < 50 ? peak : peak * 0.1,
+            StationKind.Ocean => peak * _b.NeighbourPercent(k, cell) / 100,
             StationKind.Algae => peak * 0.9 * _b.NeighbourPercent(k, cell) / 200,
             _ => k.Spec().IsStore ? Spare() > 0 && Filled > 0.35 ? Math.Min(peak, peak * k.Spec().StoreSeconds / 330) : 0 : peak,
         };
     }
     /// <summary>Speicher helfen nur, wenn im Schnitt etwas übrig ist.</summary>
-    double Spare() => _b.Stations.Sum(s => (double)_b.MeanMw(s)) + _b.Places.Sum(_b.CopyMw) - _b.Places.Where(p => !p.IsHome).Sum(p => p.DayMw * Board.MeanLoad(p.Type) / 100.0) * 1.15;
+    double Spare() => _spare ??= _b.Stations.Sum(s => (double)_b.MeanMw(s)) + _b.Places.Sum(_b.CopyMw) - _b.Places.Where(p => !p.IsHome).Sum(p => p.DayMw * Board.MeanLoad(p.Type) / 100.0) * 1.15;
     long SatMw => (long)Board.SatelliteMw * _b.Spec.Scale;
     /// <summary>So viel Strom aus dem All kann mit den jetzigen Bahnhöfen noch dazukommen, für das es keinen Empfänger gibt.</summary>
     double SkyRoom => (double)_b.Stations.Count(s => s.Kind == StationKind.SpacePort) * Board.SatellitesPerPort * SatMw - _b.Stations.Where(s => s.Kind == StationKind.Receiver).Sum(s => (double)_b.PeakMw(s));
@@ -264,7 +294,7 @@ if (k == StationKind.Receiver) cost += (long)((double)_b.LaunchCost * _b.PeakMw(
     IEnumerable<int> OilCells => Enumerable.Range(0, _b.Map.Count).Where(c => _b.Why(StationKind.OilRig, c) == BuildLimit.None);
     double GasLeft() => _b.Stations.Where(s => s.Kind == StationKind.GasWell).Sum(_b.WellMw) - _b.Stations.Where(s => s.Kind == StationKind.Gas).Sum(_b.PeakMw);
 
-    int Well(int cell) => Enumerable.Range(0, _b.Map.Count).Where(c => _b.Why(StationKind.GasWell, c) == BuildLimit.None && _b.Map.Distance(c, cell) <= LineRules.MaxCells * 100).OrderBy(c => _b.Map.Distance(c, cell)).FirstOrDefault(-1);
+    int Well(int cell) => (_wells ??= Enumerable.Range(0, _b.Map.Count).Where(c => _b.Why(StationKind.GasWell, c) == BuildLimit.None).ToList()).Where(c => _b.Map.Distance(c, cell) <= LineRules.MaxCells * 100).OrderBy(c => _b.Map.Distance(c, cell)).FirstOrDefault(-1);
     long GasExtra(int cell) => Well(cell) is >= 0 and var c ? _b.CostOf(StationKind.GasWell) + _b.LineCost(LineKind.Pipe, cell, c) : long.MaxValue / 1000;
 
     bool Place(StationKind k, int cell)
@@ -289,7 +319,7 @@ if (k == StationKind.Receiver) cost += (long)((double)_b.LaunchCost * _b.PeakMw(
             {
                 bool? more = null;
                 if (layer == Layer.Continent) foreach (var p in _b.Places.Where(p => !p.IsHome && _b.LinesTo(p) < 2 + _tries / 2)) if ((more = SecondLine(p)) != null) break;
-                more ??= Power(_b.Places[1 + _repair % (_b.Places.Count - 1)], Lacking(true));
+                more ??= _repair % 2 == 0 && _b.ExamWorst is { } worst ? Power(worst, Need.Firm, near: true) : Power(_b.Places[1 + _repair % (_b.Places.Count - 1)], Lacking(true));
                 if (more != true) return Wait();
                 _repair++;
                 return true;

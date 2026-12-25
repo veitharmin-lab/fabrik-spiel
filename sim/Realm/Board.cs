@@ -266,10 +266,11 @@ public sealed partial class Board
         }
     }
 
-    /// <summary>Was die Nachbarn ausmachen, in Prozent: Windparks nehmen sich den Wind, Solarfelder teilen sich die Technik, Algen lieben Abgase.</summary>
+    /// <summary>Was die Nachbarn ausmachen, in Prozent: Windparks nehmen sich den Wind, Solarfelder teilen sich die Technik, Algen lieben Abgase, Meereswärme kühlt das Wasser.</summary>
     public int NeighbourPercent(StationKind k, int cell) => k switch
     {
         StationKind.Wind => Math.Max(40, 100 - 14 * _stations.Count(o => o.Kind == k && o.Cell != cell && Map.Distance(o.Cell, cell) < 230)),
+        StationKind.Ocean => Math.Max(40, 100 - 15 * _stations.Count(o => o.Kind == k && o.Cell != cell && Map.Distance(o.Cell, cell) < 520)),
         StationKind.Solar => 100 + 5 * Math.Min(6, Map.Around(cell).Count(c => _at[c]?.Kind == k)),
         StationKind.Algae => AlgaePercent(cell),
         StationKind.Updraft => 100 - 6 * Map.Around(cell).Count(c => _at[c] != null || _placeAt[c] != 0 || !Dry(Map.Ground[c])),
@@ -304,6 +305,7 @@ public sealed partial class Board
             StationKind.Tide => 32 * site / 1000,
             StationKind.Solar or StationKind.Updraft or StationKind.Kite or StationKind.Lightning or StationKind.Aurora => (RowMean(k, Map.Y(cell)) * site / 1000 + 5) / 10,
             StationKind.Algae => 95 * NeighbourPercent(k, cell) / 200,
+            StationKind.Ocean => NeighbourPercent(k, cell),
             _ => 100,
         };
     }

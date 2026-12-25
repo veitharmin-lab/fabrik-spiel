@@ -50,7 +50,7 @@ public sealed partial class Board
     /// <summary>Im Sonnensturm schützen sie sich und liefern fast nichts.</summary>
     public int SkyAt(long tick) => (int)((long)SkyMw * (1000 - SolarStorm(tick) * StormSky / 100) / 1000);
     public const int SatelliteMw = 2_500, LaunchSeconds = 45, SatellitesPerPort = 12;
-    public long LaunchCost => Scaled(500_000);
+    public long LaunchCost => Scaled(300_000);
     public bool CanLaunch => LaunchDone == 0 && Satellites < SatellitesPerPort * _stations.Count(s => s.Kind == StationKind.SpacePort);
 
     // ---- Netz aufbauen ----
@@ -173,7 +173,7 @@ public sealed partial class Board
                 case StationKind.Geo: s.Can = (int)(peak * (Map.FieldOn(s.Cell) is { } f ? Math.Min(1000, f.Left * 1000 / f.Max) : 0) / 1000); break;
                 case StationKind.Waste: s.Can = TownNear(s.Cell) is { } t ? (int)Math.Min(peak, (long)t.DayMw * (2 + 2 * s.Level) / 100) : 0; break;
                 case StationKind.Nuclear: s.Can = s.Rest > 0 ? 0 : peak; if (s.Rest > 0) s.Rest--; break;
-                case StationKind.Ocean: s.Can = peak; break;
+                case StationKind.Ocean: s.Can = (int)((long)peak * NeighbourPercent(s.Kind, s.Cell) / 100); break;
                 case StationKind.Hydro:
                     s.Stock = Math.Min(LakeRoom(s), s.Stock + Inflow(s));
                     s.Can = (int)Math.Min(peak, s.Stock);
@@ -476,7 +476,7 @@ public sealed partial class Board
             average[_component[s.Node]] += MeanMw(s);
         }
         for (int i = 0; i < _pipes.Count; i++) _give[_realNodes + i] = (int)Math.Min(int.MaxValue / 4, _pipes[i].Sum(w => (long)WellMw(_stations[w])));
-        _give[_skyNode] = SkyMw / 10;
+        _give[_skyNode] = (int)((long)SkyMw * (100 - StormSky) / 100);
         foreach (var p in _places) if (CopyMw(p) + (p.Own ? p.OfferMw : 0) is > 0 and var own) { _give[p.Index] += own; average[_component[p.Index]] += own; }
         var wish = new int[_places.Count];
         foreach (var p in _places)
@@ -532,8 +532,9 @@ public sealed partial class Board
             StationKind.Aurora => peak * 9 / 100,
             StationKind.Hydro => (int)Math.Min(peak, (long)Inflow(s) * 3),
             StationKind.Geo or StationKind.Waste or StationKind.Algae or StationKind.Fusion => s.Can,
-            StationKind.Nuclear or StationKind.Ocean => peak,
-            StationKind.Receiver => peak / 10,
+            StationKind.Nuclear => peak,
+            StationKind.Ocean => (int)((long)peak * NeighbourPercent(s.Kind, s.Cell) / 100),
+            StationKind.Receiver => (int)((long)peak * (100 - StormSky) / 100),
             _ => s.Spec.IsStore ? (int)Math.Min(peak, StoreRoom(s) / 330) : 0, // so lang ist ein Abend
         };
     }
@@ -555,6 +556,7 @@ public sealed partial class Board
     /// <summary>So weit reichen die Bohrungen am selben Rohr.</summary>
     long GasPermille(Station gas)
     {
+        if (_dirty) Wire(); // gleich nach dem Abreißen stimmen die Nummern sonst nicht mehr
         if (!_pipeOf.TryGetValue(gas.Cell, out int g) || g >= _pipes.Count) return 0;
         long need = 0;
         foreach (var s in _stations) if (s.Kind == StationKind.Gas && SharesPipe(s, g)) need += PeakMw(s);

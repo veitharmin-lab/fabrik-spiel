@@ -7,14 +7,15 @@ namespace Fabrik.Sim;
 public static class RealmResearchRules
 {
     /// <summary>So viele MW braucht ein Forschungspunkt eine Minute lang. Auf den größeren Ebenen mal Scale.</summary>
-    public const int MwPerPoint = 10;
+    public const int MwPerPoint = 15;
     public static long EnergyPerPoint(Layer l) => MwPerPoint * 60L * Layers.Of(l).Scale;
     /// <summary>So viele Sekunden braucht ein versorgter Ort für eine Probe, wenn alle Kunden dir gehören.</summary>
     public const int ProbeSeconds = 60;
     /// <summary>Für so viele Stufen eines Zweigs passen Proben ins Lager.</summary>
     public const int StepsAhead = 2;
-    /// <summary>Preis je Stufe. Die erste braucht keine Proben, sonst käme niemand hinein.</summary>
-    public static readonly (int Points, int Probes)[] Costs = [(200, 0), (1_200, 20), (4_000, 60), (9_000, 120)];
+    /// <summary>Preis je Stufe. Die erste braucht keine Proben, sonst käme niemand hinein. Weiter oben sind die Institute von Anfang an größer.</summary>
+    static readonly (int Points, int Probes)[] OnCountry = [(200, 0), (1_200, 20), (4_000, 60), (9_000, 120)], Above = [(300, 0), (2_000, 20), (6_000, 60), (14_000, 120)];
+    public static (int Points, int Probes)[] Costs(Layer l) => l == Layer.Country ? OnCountry : Above;
     /// <summary>Wer in der Fabrik so viele Stufen einer Richtung kennt, zahlt auf dem Land für die ersten Stufen des passenden Zweigs weniger.</summary>
     public const int FactorySteps = 3, HeadStartSteps = 2, HeadStartPercent = 50;
 }
@@ -38,7 +39,7 @@ public enum RealmTech : byte
     // Planet
     Ocean = 32, Prefab = 33, BoomTowns = 34, ThirdCopy = 35,
     Aurora = 36, GreenWorld = 37, HighWinds = 38, GreenPeak = 39,
-    Space = 40, Fusion = 41, FastIgnition = 42, Shielding = 43,
+    Space = 40, Fusion = 41, Shielding = 42, FastIgnition = 43,
     ThickLines = 44, StormProof = 45, HugeStores = 46, WorldGrid = 47,
 }
 
@@ -59,8 +60,8 @@ public sealed record RealmTechInfo(RealmTech Tech, Layer Layer, RealmBranch Bran
     public (StationGroup Group, int Level)[] Caps { get; init; } = [];
     /// <summary>Leitungen dürfen damit bis zu dieser Stufe wachsen, 0 = ändert nichts.</summary>
     public int LineCap { get; init; }
-    public int Points => RealmResearchRules.Costs[Step].Points;
-    public int Probes => RealmResearchRules.Costs[Step].Probes;
+    public int Points => RealmResearchRules.Costs(Layer)[Step].Points;
+    public int Probes => RealmResearchRules.Costs(Layer)[Step].Probes;
     public Probe Kind => RealmTree.ProbeOf(Branch);
 }
 
@@ -120,8 +121,8 @@ public static class RealmTree
         new(RealmTech.GreenPeak, P, Green, 3, "gruenerplanet", "Grüner Planet", "Grüne Werke leisten noch einmal 25 % mehr.", b => More(b, StationGroup.Green, 25)),
         new(RealmTech.Space, P, Blue, 0, "weltraum", "Weltraum", "Weltraumbahnhof und Empfang. Satelliten kennen keine Nacht.") { Frees = [StationKind.SpacePort, StationKind.Receiver] },
         new(RealmTech.Fusion, P, Blue, 1, "fusion", "Fusion", "Fusionskraftwerke. Das Zünden braucht sehr viel Strom, danach brennen sie fast endlos.") { Frees = [StationKind.Fusion] },
-        new(RealmTech.FastIgnition, P, Blue, 2, "zuendung", "Schnelle Zündung", "Fusion zündet doppelt so schnell und braucht dafür nur halb so viel Strom. Technik leistet 10 % mehr.", b => { b.IgniteSpeed = 2; b.IgnitePercent = 20; More(b, StationGroup.Tech, 10); }),
-        new(RealmTech.Shielding, P, Blue, 3, "abschirmung", "Abschirmung", "Satelliten liefern auch im Sonnensturm. Technik leistet 15 % mehr.", b => { b.StormSky = 0; More(b, StationGroup.Tech, 15); }),
+        new(RealmTech.Shielding, P, Blue, 2, "abschirmung", "Abschirmung", "Satelliten liefern auch im Sonnensturm. Technik leistet 15 % mehr.", b => { b.StormSky = 0; More(b, StationGroup.Tech, 15); }),
+        new(RealmTech.FastIgnition, P, Blue, 3, "zuendung", "Schnelle Zündung", "Fusion zündet doppelt so schnell und braucht dafür nur halb so viel Strom. Technik leistet 10 % mehr.", b => { b.IgniteSpeed = 2; b.IgnitePercent = 20; More(b, StationGroup.Tech, 10); }),
         new(RealmTech.ThickLines, P, White, 0, "dickekabel", "Dicke Kabel", "Leitungen verlieren 30 % weniger.", b => b.LossPercent = Less(b.LossPercent, 30)),
         new(RealmTech.StormProof, P, White, 1, "sturmfest", "Sturmfeste Leitungen", "Der Sonnensturm schadet langen Leitungen nicht mehr.", b => b.StormLines = 0),
         new(RealmTech.HugeStores, P, White, 2, "riesenspeicher", "Riesige Speicher", "Speicher fassen 80 % mehr.", b => b.StorePercent += 80),
