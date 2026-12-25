@@ -215,9 +215,10 @@ static class WholeGameTests
             return true;
         }
 
-        public string? Broken()
+        /// <param name="grew">Eben wurde ein Stockwerk fertig, seinen Strom rechnet erst der nächste Schritt mit.</param>
+        public string? Broken(bool grew = false)
         {
-            string? bad = ThoroughTests.Broken(W, W.Settled, Gift - Away.Values.Sum(a => a.Worth), Away.Values.Sum(a => a.Sold));
+            string? bad = ThoroughTests.Broken(W, W.Settled && !grew, Gift - Away.Values.Sum(a => a.Worth), Away.Values.Sum(a => a.Sold));
             foreach (var b in W.Realm.Boards)
             {
                 bad ??= b.Places[0].TakenMw > b.Places[0].OfferMw ? $"{b.Spec.Name}: Heimat gibt {b.Places[0].TakenMw} von {b.Places[0].OfferMw}" : null;
@@ -482,8 +483,8 @@ static class WholeGameTests
             for (int i = 0; i < length && bad == null; i++)
             {
                 if (i == leave) Go();
-                driver.Act(); g.W.Step();
-                if (g.W.Tick % 100 == 10) bad ??= g.Broken();
+                driver.Act(); int floors = g.W.Cities.Sum(c => c.Steps); g.W.Step();
+                if (g.W.Tick % 100 == 10) bad ??= g.Broken(floors != g.W.Cities.Sum(c => c.Steps));
                 if (g.W.Tick % 20 != 0) continue;
                 foreach (var b in g.W.Realm.Boards) if (b.Exam > ExamState.Ready) seen.Add($"{b.Spec.Name} {b.Exam}");
                 foreach (var x in g.W.Realm.Rivals.All) { if (x.Fights != 0) seen.Add("Preiskampf"); if (x.State > RivalState.Active) seen.Add(x.State.ToString()); }
