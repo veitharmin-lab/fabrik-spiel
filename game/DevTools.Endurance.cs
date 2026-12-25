@@ -9,7 +9,7 @@ namespace Fabrik;
 
 // Lange gespielt: Fenster auf und zu, durch alle Ebenen, laden und reisen, immer wieder. Danach dürfen weder Knoten noch Bilder mehr geworden sein.
 // Dazu, wie viel jedes Bild rechnet, in der Fabrik und auf jeder Karte.
-// Aufruf: --laden=STAND.json --playtest=dauer oder --playtest=dauer,RUNDEN,TEIL mit TEIL kosten, fenster, ebenen, laden, reisen. Der Stand braucht ein offenes Land.
+// Aufruf: --laden=STAND.json --playtest=ansammeln oder --playtest=ansammeln,RUNDEN,TEIL mit TEIL kosten, fenster, ebenen, laden, reisen. Der Stand braucht ein offenes Land.
 public partial class DevTools
 {
     readonly record struct Weight(double Nodes, double Orphans, double Objects, double Resources, double TextureMb, double StaticMb, double HeapMb)

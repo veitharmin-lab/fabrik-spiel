@@ -81,7 +81,7 @@ public partial class ContractsWindow : Control
             tabs.inner.AddChild(b);
         }
         deals.AddChild(_pages[0] = BuildCities());
-        deals.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Verträge mit ganzen Regionen gibt es noch nicht, sie kommen in einer späteren Version."));
+        deals.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version."));
         deals.AddChild(_pages[2] = BuildAhead("w_land_schwarz", null, null));
         Visible = false;
     }

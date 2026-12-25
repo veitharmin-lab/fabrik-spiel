@@ -72,7 +72,7 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 | Einheiten, Zahlenformat | [Units.cs](game/Units.cs) | auf den Karten [BoardText.cs](game/BoardText.cs) | |
 | Farben, Rahmen, Schrift der Fenster | [UiTheme.cs](game/UiTheme.cs) | | `--windowtest` |
 | Fenster liegen aufeinander, etwas ist abgeschnitten, Esc, Mausrad geht durch | [Hud.cs](game/Hud.cs) `Behind` `Covers`, auf der Karte [Hud.Realm.cs](game/Hud.Realm.cs) `HideForMap` | Prüfung [DevTools.Windows.cs](game/DevTools.Windows.cs) `Flaws` `WindowManners` | `--playtest=fenster` |
-| Spiel wird mit der Zeit langsamer, Bilder oder Knoten sammeln sich | [DevTools.Endurance.cs](game/DevTools.Endurance.cs) `PlaytestCosts` `PlaytestEndurance` | [Main.Travel.cs](game/Main.Travel.cs) `Enter`, [RealmView.cs](game/RealmView.cs) | `--playtest=dauer` |
+| Spiel wird mit der Zeit langsamer, Bilder oder Knoten sammeln sich | [DevTools.Endurance.cs](game/DevTools.Endurance.cs) `PlaytestCosts` `PlaytestEndurance` | [Main.Travel.cs](game/Main.Travel.cs) `Enter`, [RealmView.cs](game/RealmView.cs) | `--playtest=ansammeln` |
 | Startbildschirm, neue Welt, Einstellungen | [StartScreen.cs](game/StartScreen.cs), [SettingsPanel.cs](game/SettingsPanel.cs) | [Main.cs](game/Main.cs) `NewGame` | `--start` |
 | Windows-Fassung, Versionsnummer | [windows-bauen.sh](tools/windows-bauen.sh), [windows.yml](.github/workflows/windows.yml) | Spieleranleitung [liesmich.txt](tools/liesmich.txt) | |
 
@@ -100,4 +100,4 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 
 Dieselbe Prüfung mehrmals gleichzeitig: erst bauen, dann `dotnet run --project tests -c Release --no-build -- TEIL`. Die gebauten Dateien nicht woanders hinkopieren, einige Teile lesen `tests/spielstaende/` relativ dazu.
 
-Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss` `fenster` `dauer`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). `land` und `dauer` brauchen einen Stand aus `/mnt/project-files/ebenen/staende/echt/`. `fenster` geht jedes Fenster in sieben Bildgrößen durch, `fenster,,-` prüft nur Esc, Mausrad und Klicks.
+Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss` `fenster` `ansammeln`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). `land` und `ansammeln` brauchen einen Stand aus `/mnt/project-files/ebenen/staende/echt/`. `fenster` geht jedes Fenster in sieben Bildgrößen durch, `fenster,,-` prüft nur Esc, Mausrad und Klicks.
