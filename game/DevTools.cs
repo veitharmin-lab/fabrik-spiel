@@ -39,6 +39,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
             if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
             if (a == "--regiontest") { await PlaytestRegion(); play = true; }
+            if (a.StartsWith("--realmtest")) { await PlaytestRealm(a.Contains('=') ? int.Parse(a["--realmtest=".Length..]) : 3); play = true; }
+            if (a.StartsWith("--realmfilm=")) { await FilmRealm(a["--realmfilm=".Length..]); GetTree().Quit(); return; }
             if (a == "--regionplates") { await Frames(3); await RegionReady(); Main.JumpTo(0); await Frames(10); CheckPlates("Karte"); play = true; }
             if (a == "--regionfilm") { await FilmRegion(); GetTree().Quit(); return; }
             if (a == "--regionpace") { await PaceRegion(); play = true; }

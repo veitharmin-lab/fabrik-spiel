@@ -29,7 +29,7 @@ public partial class Main
     /// <summary>Ohne Fahrt auf eine Zoomstufe, für Bilder und Prüfläufe. 0 = ganz hinaus.</summary>
     internal void JumpTo(float zoom)
     {
-        (_flyTo, _zoomAt) = (null, null);
+        (_flyTo, _zoomAt, _outTo, InRealm) = (null, null, null, false);
         _zoomGoal = Mathf.Clamp(zoom, FarthestZoom, NearZoom);
         _camera.Zoom = new Vector2(_zoomGoal, _zoomGoal);
     }
@@ -41,10 +41,10 @@ public partial class Main
 
     void ZoomBy(float f)
     {
-        _flyTo = null;
+        (_flyTo, _outTo) = (null, null);
         bool far = f < 1 ? _zoomGoal <= FarZoom * 1.01f : _zoomGoal < FarZoom * 0.99f;
         if (far) f *= f; // der Weg hinaus ist lang
-        _zoomGoal = Mathf.Clamp(_zoomGoal * f, FarthestZoom, NearZoom);
+        _zoomGoal = Mathf.Clamp(_zoomGoal * f, LowestZoom, NearZoom);
         if (f < 1) _outAt = _mouse;
         if (f < 1 || !far || _mouse.DistanceTo(_outAt) <= 12) _zoomAt = null; // in der Fabrik zur Mitte, damit die Figur im Bild bleibt
         else if (_zoomAt is not { } at || at.mouse.DistanceTo(_mouse) > 2) _zoomAt = (_mouse, ToScreen.AffineInverse() * _mouse);
@@ -53,7 +53,7 @@ public partial class Main
     /// <summary>Hinfliegen und dabei nah herangehen.</summary>
     internal void FlyTo(Func<Vector2> at)
     {
-        (_flyTo, _zoomGoal, _zoomAt) = (at, HomeZoom, null);
+        (_flyTo, _zoomGoal, _zoomAt, _outTo) = (at, HomeZoom, null, null);
     }
 
     internal void FlyHome() => FlyTo(() => _view.PositionOf(Sim.Player));
@@ -61,8 +61,11 @@ public partial class Main
     void StepCamera(float delta, bool walking)
     {
         if (walking && _flyTo != null) _flyTo = () => _view.PositionOf(Sim.Player);
-        _zoomGoal = Mathf.Max(_zoomGoal, FarthestZoom); // Fenster kann sich geändert haben
+        if (InRealm) { StepRealm(delta); return; }
+        _zoomGoal = Mathf.Max(_zoomGoal, LowestZoom); // Fenster kann sich geändert haben
         float old = CameraZoom, zoom = Mathf.Abs(_zoomGoal / old - 1) < 0.002f ? _zoomGoal : old * Mathf.Pow(_zoomGoal / old, 1 - Mathf.Exp(-13 * delta));
+        if (_trip) zoom = Mathf.Clamp(zoom, old * Mathf.Exp(-TripSpeed * delta), old * Mathf.Exp(TripSpeed * delta)); // von den Karten her und dorthin ohne Ruck
+        if (zoom == _zoomGoal) _trip = false;
         _camera.Zoom = new Vector2(zoom, zoom);
         if (walking) { _look *= Mathf.Exp(-6 * delta); _zoomAt = null; }
         if (_flyTo is { } goal)
@@ -77,7 +80,7 @@ public partial class Main
         MoveCamera(Vector2.Zero);
         if (_region == null) return;
         bool was = IsFar;
-        _region.Show(zoom);
+        ShowBelow(zoom);
         if (IsFar && !was) { _building = _mining = false; _markFrom = null; if (_removing) SetRemoving(false); }
     }
 

@@ -196,13 +196,12 @@ public partial class RealmView : Node2D, IBoardMap
     public Line? LineAt(Vector2 point) => Active is { } l ? Things(l).LineAt(point) : null;
     public void Select(Line? line) { if (Showing(out var l)) (Things(l).MarkedLine, Things(l).MarkedCell) = (line, -1); }
 
-    /// <summary>Man will zurück in die Fabrik. Main übernimmt dann die Kamera.</summary>
-    public event Action? Home;
+    /// <summary>Wer die Fahrten zwischen Fabrik und Karten steuert, im Spiel Main. null = es gibt nur die Karten.</summary>
+    public Action<Layer?>? Pilot;
     public void FlyTo(Layer? layer)
     {
-        if (layer is { } l) { if (Camera.Opened >= l) Camera.Show(l); return; }
-        Camera.FlyHome();
-        Home?.Invoke();
+        if (layer is { } to && !(Camera.Opened >= to)) return;
+        if (Pilot != null) Pilot(layer); else if (layer is { } l) Camera.Show(l); else Camera.FlyHome();
     }
     public void LookAt(int cell)
     {
@@ -232,7 +231,7 @@ public partial class RealmView : Node2D, IBoardMap
                 if (b.Pressed) Dragged = false;
                 _pressed = b.Pressed && !(hold && b.ButtonIndex == MouseButton.Left) ? b.Position : null;
                 return b.ButtonIndex == MouseButton.Middle;
-            case InputEventMouseMotion m when _pressed is { } from:
+            case InputEventMouseMotion m when _pressed is { } from && Camera.Opened != null: // im Nebel gibt es nichts zu verschieben
                 if (!Dragged && m.Position.DistanceTo(from) < 6) return false; // eine zittrige Hand ist noch kein Ziehen
                 Camera.DragBy(Dragged ? m.Relative : m.Position - from);
                 Dragged = true;
@@ -242,7 +241,7 @@ public partial class RealmView : Node2D, IBoardMap
     }
 
     /// <summary>Schieben mit den Tasten, direction ist die Laufrichtung der Figur.</summary>
-    public void Push(Vector2 direction, double delta) { if (direction != Vector2.Zero) Camera.DragBy(-direction.Normalized() * (float)(700 * delta) * Camera.Screen.Y / 900); }
+    public void Push(Vector2 direction, double delta) { if (direction != Vector2.Zero && Camera.Opened != null) Camera.DragBy(-direction.Normalized() * (float)(700 * delta) * Camera.Screen.Y / 900); }
 
     // ---- Malen ----
 
@@ -290,13 +289,22 @@ public partial class RealmView : Node2D, IBoardMap
         Camera.Opened = top;
     }
 
-    /// <summary>Bewegt die Kamera und stellt alles danach ein.</summary>
-    public void Step(double delta, long tick, int day)
+    /// <summary>So deutlich ist das Bild der Region noch zu sehen: Es weicht in dem Maß, in dem sich das Land lichtet.</summary>
+    public float RegionShare { get; private set; } = 1;
+
+    /// <summary>Solange man nichts davon sieht: nur malen, was man als Nächstes braucht.</summary>
+    public void Prepare()
     {
         var screen = GetViewportRect().Size;
         if (Camera.Screen != screen) Camera.Resize(screen);
         UpdateOpened();
         PaintNext();
+    }
+
+    /// <summary>Bewegt die Kamera und stellt alles danach ein.</summary>
+    public void Step(double delta, long tick, int day)
+    {
+        Prepare();
         var before = (Camera.Lon, Camera.Lat, Camera.Km);
         Camera.Step(delta);
         Clock = (tick, day);
@@ -327,6 +335,7 @@ public partial class RealmView : Node2D, IBoardMap
             // Was darunter liegt, bleibt als Fleck im Nebel stehen, bis diese Ebene offen ist
             if (open) inner = Math.Min(inner, Mathf.Lerp(1, haze, Mathf.SmoothStep(0, 1, s.Lift)));
         }
+        RegionShare = inner;
     }
 
     /// <summary>Der Rand des Nebels läuft von der Heimat nach außen, bis die ganze Karte frei ist.</summary>
