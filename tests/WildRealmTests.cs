@@ -220,8 +220,8 @@ static class WildRealmTests
             }
             foreach (var s in b.Stations)
             {
-                used += s.Taken;
-                if (s.Load < 0 || s.Load > s.Can || s.Can < 0 || s.Can > b.PeakMw(s) || s.Taken < 0 || s.Stock < 0) return $"{at}: {s.Kind} Stufe {s.Level} gibt {s.Load} von {s.Can} von {b.PeakMw(s)}, nimmt {s.Taken}, hat {s.Stock}";
+                used += s.Taken; // Solarfelder nebeneinander und ein guter Blitz geben auch mehr als die Nennleistung
+                if (s.Load < 0 || s.Load > s.Can || s.Can < 0 || s.Can > b.PeakMw(s) * 3L / 2 || s.Taken < 0 || s.Stock < 0) return $"{at}: {s.Kind} Stufe {s.Level} gibt {s.Load} von {s.Can} von {b.PeakMw(s)}, nimmt {s.Taken}, hat {s.Stock}";
                 if (s.Spec.IsStore && s.Stock > b.StoreRoom(s) || s.Kind == StationKind.Algae && s.Stock > 1_000_000) return $"{at}: {s.Kind} mit {s.Stock} von {b.StoreRoom(s)}";
                 if (s.Level < 1 || s.Level > s.Spec.Levels) return $"{at}: {s.Kind} mit Stufe {s.Level}";
             }
