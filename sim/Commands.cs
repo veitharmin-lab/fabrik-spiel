@@ -9,12 +9,13 @@ public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, S
     Travel = 40, // in eine andere Region, siehe Regions.Travel
     // Konkurrenten und Ansehen, siehe Realm.DoMarket
     Campaign = 60, PlacePrice = 61, BuyRival = 62, Partner = 63, Trade = 64,
+    PlanArea = 80, // eine Fläche Module oder Spiegel, siehe World.PlanArea
     // Reserviert: bis 59 Abschluss und Wechsel der Region, 60 bis 79 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
 }
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
 /// <param name="A">je nach Art: x, Laufrichtung, Upgrade, Platz der Leiste, Nummer der Stadt, Forschung oder Strom für Labore</param>
-/// <param name="C">Nummer des Bauplans, auf der Landkarte die Ebene (und ab 8 Rohr statt Leitung)</param>
+/// <param name="C">Nummer des Bauplans, die zweite Ecke einer Fläche als y * Breite + x, auf der Landkarte die Ebene (und ab 8 Rohr statt Leitung)</param>
 /// <param name="Kind">was gebaut oder in die Leiste gelegt wird</param>
 public readonly record struct Command(long Tick, int Player, CommandType Type, int A = 0, int B = 0, EntityKind Kind = default, Dir Dir = default, int C = 0)
 {
@@ -45,6 +46,7 @@ public sealed partial class World
             case CommandType.Shovel: return At(c.A, c.B) is Plant p ? Shovel(p) : 0;
             case CommandType.SaveBlueprint: return SaveBlueprint(c.A, c.B);
             case CommandType.PlaceBlueprint: return PlaceBlueprint(c.C, c.A, c.B, c.Dir);
+            case CommandType.PlanArea: return PlanArea(c.Kind, c.A, c.B, c.C);
         }
         return c.Type switch
         {

@@ -70,7 +70,7 @@ public static class Factions
             { Base = 20, Cares = [(Reason.Everyone, 55), (Reason.Crowd, -100), (Reason.Coal, -20)], Perk = Perk.LineLoad, PerkSize = 12, PerkText = "Leitungen tragen 12 % mehr" },
 
         new(Faction.Governments, "regierungen", "Regierungen", "Die Regierungen", Layer.Continent, "Mögen es nicht, wenn eine Firma alles allein versorgt.")
-            { Base = 40, Cares = [(Reason.Alone, -90), (Reason.Steady, 20)], Perk = Perk.Cost, PerkSize = 6, PerkText = "Genehmigungen gehen schneller, Bauen kostet 6 % weniger" },
+            { Base = 40, Cares = [(Reason.Alone, -90), (Reason.Steady, 20)], Perk = Perk.Cost, PerkSize = 6, PerkText = "Bauen kostet 6 % weniger" },
         new(Faction.Investors, "anleger", "Anleger", "Die Anleger", Layer.Continent, "Wollen Gewinn sehen und finden billigen Strom schade.")
             { Base = -25, Cares = [(Reason.Profit, 95), (Reason.Price, -20)], Perk = Perk.Firms, PerkSize = 20, PerkText = "Firmen kosten beim Kauf 20 % weniger" },
         new(Faction.Coast, "kuestenleute", "Küstenleute", "Die Küstenleute", Layer.Continent, "Leben vom Meer und fürchten Öl.")
@@ -117,7 +117,8 @@ public static class Factions
             Reason.Tech => $"{much} neuer Technik",
             Reason.Steady => percent >= 95 ? "Bei dir wird es nie dunkel" : percent >= 0 ? "Bei dir wird es selten dunkel" : "Bei dir wird es oft dunkel",
             Reason.Price => percent >= 0 ? "Günstige Preise" : "Hohe Preise",
-            Reason.Alone => "Du versorgst fast alles allein",
+            // 0 sind 40 % aller Kunden, 100 sind alle
+            Reason.Alone => percent >= 75 ? "Du versorgst fast alles allein" : percent >= 35 ? "Du versorgst die meisten allein" : "Du versorgst schon sehr viele",
             Reason.Variety => "Viele verschiedene Energien",
             Reason.Crowd => percent >= 50 ? "Die Landschaft ist zugebaut" : "Masten und Werke in der Landschaft",
             Reason.Dependent => "Du kaufst Strom bei anderen",

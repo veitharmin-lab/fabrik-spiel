@@ -1,7 +1,8 @@
 namespace Fabrik.Sim;
 
 // Ansehen: Jede Gruppe hat eine Meinung von -100 bis 100. Sie folgt langsam dem, was die Firma wirklich tut, auf allen Ebenen zusammen.
-// Eine Kampagne hebt sie darüber hinaus, aber nur bis zum Zugang, nie bis zur Treue. Sie kostet, solange sie läuft, und hört sie auf, sinkt die Meinung wieder.
+// Eine Kampagne legt Punkte obendrauf, aber nur bis zum Zugang, nie bis zur Treue: Die muss man sich verdienen. Sie kostet, solange sie läuft, und hört
+// sie auf, schmelzen die gekauften Punkte wieder.
 
 /// <summary>Stellschrauben des Ansehens. Hergeleitet in ansehen-modell/ im Projektordner.</summary>
 public static class StandingRules
@@ -48,7 +49,7 @@ public sealed class Standing(Realm realm)
 {
     public const int Count = 12;
     const long Point = 1_000_000;
-    readonly long[] _mind = Fresh();
+    readonly long[] _mind = Fresh(), _extra = new long[Count]; // verdient, und was Kampagnen gerade obendrauf legen
     readonly int[] _level = new int[Count], _heat = new int[Count];
     readonly long[] _shutUntil = new long[Count];
     readonly bool[] _open = new bool[Count], _loyal = new bool[Count], _paused = new bool[Count];
@@ -64,7 +65,10 @@ public sealed class Standing(Realm realm)
 
     public bool Exists(Faction f) => Known && (Factions.Of(f).From is not { } layer || realm[layer] != null);
     public IEnumerable<FactionInfo> Present => Factions.All.Where(f => Exists(f.Faction));
-    public int OpinionOf(Faction f) => (int)(_mind[(int)f] / Point);
+    public int OpinionOf(Faction f) => (int)(At((int)f) / Point);
+    long At(int i) => _mind[i] + Math.Clamp(StandingRules.CampaignTop * Point - _mind[i], 0, _extra[i]);
+    /// <summary>Langsam zum Ziel. Das letzte Stück ganz, sonst bliebe es beim Runden knapp davor stehen.</summary>
+    static long Near(long now, long target) => Math.Abs(target - now) < StandingRules.Seconds ? target : now + (target - now) / StandingRules.Seconds;
     /// <summary>Verkauft sie Verträge an uns, oder ist die Tür zu?</summary>
     public bool IsOpen(Faction f) => Factions.Of(f).Always || _open[(int)f];
     public bool IsLoyal(Faction f) => _loyal[(int)f];
@@ -151,9 +155,9 @@ public sealed class Standing(Realm realm)
             var f = info.Faction; int i = (int)f;
             if (!Exists(f)) continue;
             int lift = Campaign(f);
-            long target = Math.Clamp(Natural(f) + lift, -100, 100) * Point;
-            _mind[i] += (target - _mind[i]) / StandingRules.Seconds;
-            bool open = _mind[i] >= (_open[i] ? StandingRules.Shut : StandingRules.Access) * Point;
+            _mind[i] = Near(_mind[i], Natural(f) * Point);
+            _extra[i] = Near(_extra[i], lift * Point);
+            bool open = At(i) >= (_open[i] ? StandingRules.Shut : StandingRules.Access) * Point;
             changed |= open != _open[i] && info.Cities == null;
             _open[i] = open;
             bool loyal = _mind[i] >= (_loyal[i] ? StandingRules.Unloyal : StandingRules.Loyal) * Point;
@@ -210,12 +214,14 @@ public sealed class Standing(Realm realm)
             for (int k = 0; k < b.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) is { } c) mw[(int)c] += b.MwOf[k];
             long copied = b.MwOf[(int)StationKind.Copy];
             for (int c = 0; c < mw.Length; c++) mw[c] += copied * below[c] / 1000;
-            // Eigene Fabriken in anderen Regionen. Die Heimat zählt nicht noch einmal, ihr Strom steht schon oben
-            foreach (var p in b.Places) if (p.Own && !p.IsHome && p.TakenMw > 0) { var mix = MixOf(p.Index); for (int c = 0; c < mw.Length; c++) mw[c] += (long)p.TakenMw * mix[c] / 1000; }
+            // Was andere eigene Regionen abgeben. Die, in der man gerade ist, zählt nicht noch einmal, ihr Strom steht schon oben
+            int active = b.Spec.Layer == Layer.Country ? w.Regions.Active : 0;
+            foreach (var p in b.Places) if (p.Own && p.Index != active && p.TakenMw > 0) { var mix = MixOf(p.Index); for (int c = 0; c < mw.Length; c++) mw[c] += (long)p.TakenMw * mix[c] / 1000; }
             long all = mw.Sum();
             for (int c = 0; c < mw.Length; c++) Deeds.Worth[c] += mw[c] * b.MeanPrice / 60;
             if (all > 0) below = mw.Select(x => (int)(x * 1000 / all)).ToArray();
-            foreach (var p in b.Places) if (p.Connected && !p.Own) { wanted += p.DemandMw; missing += Math.Max(0, p.DemandMw - p.SuppliedMw); }
+            // Wer Kunden die Leitung kappt, lässt sie genauso im Dunkeln sitzen, bis sie ihn vergessen haben
+            foreach (var p in b.Places) if (!p.Own && (p.Connected || realm.Rivals.Remembers(b, p))) { wanted += p.DemandMw; missing += Math.Max(0, p.DemandMw - p.SuppliedMw); }
         }
         long sum = Math.Max(1, Deeds.Worth.Sum());
         for (int c = 0; c < Deeds.Worth.Length; c++) Deeds[(Reason)c] = (int)(Deeds.Worth[c] * 100 / sum);
@@ -224,28 +230,40 @@ public sealed class Standing(Realm realm)
         Deeds[Reason.Steady] = (int)Math.Max(-100, 100 - _missing / 1000);
 
         if (realm.Top is not { } top) return;
-        long price = 0, sold = 0, bought = 0, live = 0, lit = 0;
-        foreach (var p in top.Places)
+        // Jede Ebene zählt so viel, wie dort verkauft wird. Eine frisch geöffnete wirft deshalb nichts um
+        long price = 0, sold = 0, bought = 0, total = 0, oil = 0, income = 0, most = 0, weights = 0, variety = 0, crowd = 0;
+        foreach (var b in realm.Boards)
         {
-            if (p.Own) continue;
-            int step = realm.Rivals.PriceStepOf(top.Spec.Layer, p.Index);
-            price += (long)p.SuppliedMw * -step; sold += p.SuppliedMw; bought += p.BoughtMw;
-            live += p.DayMw;
-            lit += (long)p.DayMw * p.RivalPermille / 1000 + (p.Connected && p.FullyLit ? p.YourDayMw : 0);
+            long sale = 0, all = 0; int kinds = 0;
+            foreach (var p in b.Places)
+            {
+                if (p.Own) continue;
+                price += (long)p.SuppliedMw * -realm.Rivals.PriceStepOf(b.Spec.Layer, p.Index); sale += p.SuppliedMw; bought += p.BoughtMw;
+            }
+            for (int k = 0; k < b.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null) all += b.MwOf[k];
+            for (int k = 0; k < b.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null && b.MwOf[k] * 25L >= Math.Max(1, all)) kinds++;
+            long weight = Math.Max(1, sale);
+            (sold, total, oil, weights) = (sold + sale, total + all, oil + b.MwOf[(int)StationKind.Oil], weights + weight);
+            variety += weight * Math.Clamp((kinds - 1) * 20, 0, 100); crowd += weight * b.CrowdPercent;
+            income += b.IncomePerMinute; most += sale * b.MeanPrice / 60;
         }
         Deeds[Reason.Price] = sold == 0 ? 0 : (int)(price * 100 / sold);
         Deeds[Reason.Dependent] = sold == 0 ? 0 : (int)Math.Min(100, bought * 400 / sold);
+        Deeds[Reason.Variety] = (int)(variety / weights);
+        Deeds[Reason.Crowd] = (int)(crowd / weights);
+        Deeds[Reason.Profit] = most == 0 ? 0 : (int)Math.Clamp(income * 100 / most, -100, 100);
+        Deeds[Reason.Sea] = total == 0 ? 0 : (int)Math.Min(100, oil * 300 / total);
+        Deeds[Reason.Orbit] = Math.Min(100, realm.Boards.Max(b => b.Satellites) * 4);
+        // Wer wie viel versorgt, zählt nur auf der neuesten Ebene, dort geht es um etwas
+        long live = 0, lit = 0;
+        foreach (var p in top.Places)
+        {
+            if (p.Own) continue;
+            live += p.DayMw;
+            lit += (long)p.DayMw * p.RivalPermille / 1000 + (p.Connected && p.FullyLit ? p.YourDayMw : 0);
+        }
         Deeds[Reason.Everyone] = live == 0 ? 0 : (int)(lit * 100 / live);
         Deeds[Reason.Alone] = Math.Clamp((realm.Rivals.YourPercent(top) - 40) * 100 / 60, 0, 100);
-        long total = 0; int kinds = 0;
-        for (int k = 0; k < top.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null) total += top.MwOf[k];
-        for (int k = 0; k < top.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null && top.MwOf[k] * 25L >= Math.Max(1, total)) kinds++;
-        Deeds[Reason.Variety] = Math.Clamp((kinds - 1) * 20, 0, 100);
-        Deeds[Reason.Crowd] = top.CrowdPercent;
-        long most = sold * top.MeanPrice / 60;
-        Deeds[Reason.Profit] = most == 0 ? 0 : (int)Math.Clamp(top.IncomePerMinute * 100 / most, -100, 100);
-        Deeds[Reason.Sea] = total == 0 ? 0 : (int)Math.Min(100, top.MwOf[(int)StationKind.Oil] * 300L / total);
-        Deeds[Reason.Orbit] = Math.Min(100, top.Satellites * 4);
     }
 
     readonly Dictionary<int, int[]> _mix = new(); // je Region, womit sie Strom macht, in Tausendsteln
@@ -254,14 +272,14 @@ public sealed class Standing(Realm realm)
 
     // ---- Spielstand ----
 
-    internal sealed record Data(bool Known, long[] Mind, int[] Level, int[] Heat, long[] Shut, bool[] Open, bool[] Loyal, long Owed, long Missing, long Spent, int[][] Mix);
-    internal Data Save() => new(Known, (long[])_mind.Clone(), (int[])_level.Clone(), (int[])_heat.Clone(), (long[])_shutUntil.Clone(), (bool[])_open.Clone(), (bool[])_loyal.Clone(), _owed, _missing, Spent, _mix.OrderBy(m => m.Key).Select(m => new[] { m.Key }.Concat(m.Value).ToArray()).ToArray());
+    internal sealed record Data(bool Known, long[] Mind, int[] Level, int[] Heat, long[] Shut, bool[] Open, bool[] Loyal, long Owed, long Missing, long Spent, int[][] Mix, long[]? Extra = null);
+    internal Data Save() => new(Known, (long[])_mind.Clone(), (int[])_level.Clone(), (int[])_heat.Clone(), (long[])_shutUntil.Clone(), (bool[])_open.Clone(), (bool[])_loyal.Clone(), _owed, _missing, Spent, _mix.OrderBy(m => m.Key).Select(m => new[] { m.Key }.Concat(m.Value).ToArray()).ToArray(), (long[])_extra.Clone());
     internal void Load(Data d)
     {
         (Known, _owed, _missing, Spent) = (d.Known, d.Owed, d.Missing, d.Spent);
-        Fill(d.Mind, _mind); Fill(d.Level, _level); Fill(d.Heat, _heat); Fill(d.Shut, _shutUntil); Fill(d.Open, _open); Fill(d.Loyal, _loyal);
-        for (int i = 0; i < Count; i++) { _level[i] = Math.Clamp(_level[i], 0, StandingRules.Lift.Length - 1); _mind[i] = Math.Clamp(_mind[i], -100 * Point, 100 * Point); }
-        foreach (var m in d.Mix) if (m.Length == OnlyCoal.Length + 1) _mix[m[0]] = m[1..];
+        Fill(d.Mind, _mind); Fill(d.Level, _level); Fill(d.Heat, _heat); Fill(d.Shut, _shutUntil); Fill(d.Open, _open); Fill(d.Loyal, _loyal); Fill(d.Extra ?? [], _extra);
+        for (int i = 0; i < Count; i++) { _level[i] = Math.Clamp(_level[i], 0, StandingRules.Lift.Length - 1); (_mind[i], _extra[i], _heat[i]) = (Math.Clamp(_mind[i], -100 * Point, 100 * Point), Math.Clamp(_extra[i], 0, 200 * Point), Math.Max(0, _heat[i])); }
+        foreach (var m in d.Mix ?? []) if (m.Length == OnlyCoal.Length + 1) _mix[m[0]] = m[1..].Select(x => Math.Clamp(x, 0, 1000)).ToArray();
         static void Fill<T>(T[] from, T[] to) => Array.Copy(from, to, Math.Min(from.Length, to.Length));
     }
 }
@@ -273,6 +291,8 @@ public sealed partial class World
     /// und die erste Stadt, die sich meldet, tut das immer.
     /// </summary>
     public bool Welcome(City c) => c.Contract != null || Realm.Standing.IsOpen(Factions.Of(c.Type)) || c == _cities[ContractRules.CityAt(0, _cities.Count)];
+    /// <summary>Die Meinung ändert sich, ohne dass das Netz neu gerechnet wird. Der Preis im Angebot geht trotzdem mit.</summary>
+    void FreshOffers() { foreach (var c in _cities) if (c.Offer is { } o && o.Price != LoyalPrice(c)) c.Offer = o with { Price = LoyalPrice(c) }; }
     /// <summary>Wer dir vertraut, zahlt mehr.</summary>
     public int LoyalPrice(City c) => c.OfferPrice * (100 + StandingRules.LoyalPricePercent * Realm.Standing.Loyalty(Factions.Of(c.Type)) / 100) / 100;
 }

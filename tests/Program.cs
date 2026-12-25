@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "abschluss", "regionen", "bahnhof" "konkurrenz" oder "ebenen" [Karten].
-// Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
+// Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
 void Check(string name, bool ok, string info = "")
@@ -24,9 +24,9 @@ long OnBelts(World w, ItemType t) { long n = 0; foreach (var b in w.Belts) forea
 // Kraftwerk, das endlos schluckt, als Ziel für Bänder
 Plant Sink(World w, int x, int y) { w.TryPlace(EntityKind.Plant, x, y, Dir.East); return w.Plants[^1]; }
 
-if (part is "netz" or "netzwind" or "netzexport")
+if (part is "netz" or "netzwind" or "netzexport" or "netzsonne")
 {
-    GridTests.Run(args.Length > 1 ? int.Parse(args[1]) : 2000, Check, args.Length > 2 ? args[2] : null, part == "netzwind", part == "netzexport");
+    GridTests.Run(args.Length > 1 ? int.Parse(args[1]) : 2000, Check, args.Length > 2 ? args[2] : null, part == "netzwind", part == "netzexport", part == "netzsonne");
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
@@ -41,6 +41,7 @@ if (part == "konkurrenz")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "konkurrenzstand") { RivalTests.RegionStands(args[1]); return 0; }
 if (part == "konkurrenzspiel") { RivalTests.Play(int.Parse(args[1]), args.Length > 2 ? args[2] : "preis", args.Length > 3 ? Enum.Parse<Difficulty>(args[3]) : Difficulty.Normal, args.Contains("log"), args.Length > 5 ? int.Parse(args[5]) : args.Contains("log") ? 1 : 3); return 0; }
 if (part == "ebenenforschung")
 {
@@ -51,6 +52,12 @@ if (part == "ebenenforschung")
 if (part == "wind")
 {
     WindTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 12);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "sonne")
+{
+    SunTests.Run(Check);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }

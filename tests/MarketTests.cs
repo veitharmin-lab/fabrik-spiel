@@ -1,15 +1,15 @@
 using Fabrik.Sim;
 
 /// <summary>Teil "konkurrenz": alle Regeln für Konkurrenten und Ansehen. Gespielt wird in RivalTests.</summary>
-static class MarketTests
+static partial class MarketTests
 {
-    public static void Run(Action<string, bool, string> check, int seeds = 6) => TestParts.Run(check, Tables, Start, Region, Campaigns, Scandal, Prices, Dark, Bridge, Buying, Pacts, Holding, Perks, Saves, Climbing, c => Wild(c, seeds));
+    public static void Run(Action<string, bool, string> check, int seeds = 6) => TestParts.Run(check, [Tables, Start, Region, Campaigns, Scandal, Prices, Dark, Bridge, Buying, Pacts, Holding, Perks, Saves, Climbing, .. Edges, c => Wild(c, seeds)]);
 
     static void Seconds(World w, int n) { for (int i = 0; i < n * World.TicksPerSecond; i++) w.Step(); }
     const int Minute = 60;
 
     /// <summary>Land mit viel Geld und viel Strom aus der Heimat. Die ersten Orte hängen daran, ohne dass die Karte eine Rolle spielt.</summary>
-    static (World w, Board b) Land(int seed = 1, Difficulty difficulty = Difficulty.Normal, int connect = 7)
+    internal static (World w, Board b) Land(int seed = 1, Difficulty difficulty = Difficulty.Normal, int connect = 7)
     {
         var w = RivalTests.Ready(seed, 2_000_000_000, difficulty, 60_000);
         w.Do(CommandType.RealmOpen, 0);

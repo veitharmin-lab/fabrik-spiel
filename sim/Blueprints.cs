@@ -100,7 +100,7 @@ public sealed partial class World
         for (int y = Math.Max(0, y0); y <= Math.Min(Height - 1, y1); y++)
             for (int x = Math.Max(0, x0); x <= Math.Min(Width - 1, x1); x++)
             {
-                if (At(x, y) is { Kind: not EntityKind.City } e && !IsExport(e.Kind)) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
+                if (At(x, y) is { Kind: not EntityKind.City } e && !IsExport(e.Kind) && !(e is SunModule && OrderOn(e.Kind, x, y) is { Type: OrderType.Build })) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
                 if (CableAt(x, y) != null) parts.Add(new(EntityKind.Cable, x, y, Dir.East));
                 foreach (var o in new[] { OrderOn(EntityKind.Belt, x, y), OrderOn(EntityKind.Cable, x, y) })
                     if (o is { Type: OrderType.Build } && !IsExport(o.Kind)) parts.Add(new(o.Kind, o.X, o.Y, Turns(o.Kind) ? o.Dir : Dir.East));
@@ -135,6 +135,7 @@ public sealed partial class World
         bool turns = Turns(p.Kind);
         Entity? e = p.Kind == EntityKind.Cable ? CableAt(x, y) : At(x, y);
         if (e != null && e.Kind == p.Kind && e.X == x && e.Y == y && (!turns || e.Dir == p.Dir) && OrderOn(p.Kind, x, y) == null) return PartFit.There;
+        if (p.Kind == EntityKind.Module && e is SunModule { Kind: EntityKind.CrystalModule } && e.X == x && e.Y == y) return PartFit.There; // liegt schon in besser da
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
         return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) ? PartFit.Free : PartFit.Blocked;
     }

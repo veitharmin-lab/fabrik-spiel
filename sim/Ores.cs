@@ -1,24 +1,27 @@
 namespace Fabrik.Sim;
 
-// Eisen, Kupfer und Lithium im Boden. Sie kommen in einem eigenen Schritt auf die fertige Karte, mit eigenem Zufall:
+// Eisen, Kupfer, Lithium und Quarzsand im Boden. Sie kommen in einem eigenen Schritt auf die fertige Karte, mit eigenem Zufall:
 // So bleibt jede Karte sonst Feld für Feld, wie sie war, und auch ältere Spielstände bekommen Erz.
 
 /// <param name="Item">was die Mine daraus holt</param>
 /// <param name="Radius">ungefährer Radius der Felder, von und bis</param>
-public sealed record OreInfo(ItemType Item, Terrain Ground, int MinRadius, int MaxRadius);
+/// <param name="Since">seit dieser Fassung von OreRules</param>
+/// <param name="Desert">so viel größer ist der Radius in der Wüste</param>
+public sealed record OreInfo(ItemType Item, Terrain Ground, int MinRadius, int MaxRadius, int Since = 1, int Desert = 0);
 
 public static class OreRules
 {
     /// <summary>Erhöhen, sobald ältere Spielstände noch etwas dazubekommen sollen. Steht im Spielstand.</summary>
-    public const int Version = 1;
-    public static readonly OreInfo[] All = [new(ItemType.IronOre, Terrain.Iron, 6, 8), new(ItemType.CopperOre, Terrain.Copper, 4, 6), new(ItemType.Lithium, Terrain.Lithium, 4, 5)];
+    public const int Version = 2;
+    public static readonly OreInfo[] All = [new(ItemType.IronOre, Terrain.Iron, 6, 8), new(ItemType.CopperOre, Terrain.Copper, 4, 6), new(ItemType.Lithium, Terrain.Lithium, 4, 5),
+        new(ItemType.Quartz, Terrain.Quartz, 5, 7, Since: 2, Desert: 2)];
     /// <summary>So weit vom Stadtrand liegt ein Feld mindestens und möglichst höchstens.</summary>
     public const int Near = 24, Far = 75, Farthest = 150;
     /// <summary>Frei zwischen zwei Feldern, auch zur Kohle.</summary>
     public const int Gap = 5;
     public const int MinCells = 45;
 
-    public static ItemType ItemIn(Terrain t) => t switch { Terrain.Coal => ItemType.Coal, Terrain.Iron => ItemType.IronOre, Terrain.Copper => ItemType.CopperOre, Terrain.Lithium => ItemType.Lithium, _ => ItemType.None };
+    public static ItemType ItemIn(Terrain t) => t switch { Terrain.Coal => ItemType.Coal, Terrain.Iron => ItemType.IronOre, Terrain.Copper => ItemType.CopperOre, Terrain.Lithium => ItemType.Lithium, Terrain.Quartz => ItemType.Quartz, _ => ItemType.None };
 }
 
 public sealed partial class World
@@ -28,12 +31,12 @@ public sealed partial class World
     /// <summary>Was hier im Boden liegt.</summary>
     public ItemType OreAt(int x, int y) => !InBounds(x, y) ? ItemType.None : _coal[y * Width + x] ? ItemType.Coal : _ore[y * Width + x];
     /// <summary>Kann eine Mine das schon fördern? Kohle immer, alles andere erst, wenn man es braucht.</summary>
-    public bool Digs(ItemType t) => t switch { ItemType.Coal => true, ItemType.IronOre or ItemType.CopperOre => Knows(Tech.Wind), ItemType.Lithium => Knows(Tech.Batteries), _ => false };
+    public bool Digs(ItemType t) => t switch { ItemType.Coal => true, ItemType.IronOre => Knows(Tech.Wind), ItemType.CopperOre => Knows(Tech.Wind) || Knows(Tech.Solar), ItemType.Quartz => Knows(Tech.Solar), ItemType.Lithium => Knows(Tech.Batteries), _ => false };
 
     /// <summary>Was eine Mine an dieser Stelle fördern würde und auf wie vielen Feldern: das, wovon am meisten da ist.</summary>
     public (ItemType Item, int Cells) OreUnder(int x, int y)
     {
-        Span<int> found = stackalloc int[(int)ItemType.Cell + 1];
+        Span<int> found = stackalloc int[PartRules.ItemTypes];
         found.Clear();
         for (int i = 0; i < 4; i++) if (OreAt(x + i % 2, y + i / 2) is not ItemType.None and var t && Digs(t)) found[(int)t]++;
         int best = 0;
@@ -46,9 +49,16 @@ public sealed partial class World
 
     /// <summary>
     /// Je Stadt ab der zweiten ein Feld von jedem Erz, nah beieinander und möglichst bei Kohle, damit daraus eine Fabrik werden kann.
-    /// Nur auf freier Wiese, nie unter etwas Gebautem.
+    /// Nur auf freier Wiese, nie unter etwas Gebautem. Was später dazukam, wird in einem eigenen Durchgang mit eigenem Zufall gelegt,
+    /// so bleibt alles Ältere Feld für Feld, wo es war, auch auf neuen Karten.
     /// </summary>
-    void PlaceOres()
+    /// <param name="have">bis zu dieser Fassung liegt schon alles</param>
+    void PlaceOres(int have)
+    {
+        for (int since = have + 1; since <= OreRules.Version; since++) PlaceOresOf(Math.Max(since, 1));
+    }
+
+    void PlaceOresOf(int since)
     {
         if (_land == null) return;
         int n = Width * Height;
@@ -68,28 +78,32 @@ public sealed partial class World
             return (double)(sums[y1 * (Width + 1) + x1] - sums[y0 * (Width + 1) + x1] - sums[y1 * (Width + 1) + x0] + sums[y0 * (Width + 1) + x0]) / ((x1 - x0) * (y1 - y0));
         }
         var toCoal = StepsFrom(Enumerable.Range(0, n).Where(i => _coal[i]), i => true);
+        // Was später dazukam, wird mit Kupfer zusammen verarbeitet und sucht dessen Nähe
+        var toNext = since == 1 ? toCoal : StepsFrom(Enumerable.Range(0, n).Where(i => _ore[i] == ItemType.CopperOre), i => true);
+        var toOre = since == 1 ? toCoal : StepsFrom(Enumerable.Range(0, n).Where(i => _coal[i] || _ore[i] != ItemType.None), i => true);
         var placed = new List<(int X, int Y, int R)>();
 
         for (int c = 1; c < _cities.Count; c++)
         {
             var city = _cities[c];
-            var rng = new Rng(Rng.Mix(Rng.Mix((uint)Seed ^ 0x4F52450000000000UL) + (ulong)c));
+            var rng = new Rng(Rng.Mix(Rng.Mix((uint)Seed ^ 0x4F52450000000000UL) + (ulong)c + 1000UL * (ulong)(since - 1)));
             var edge = new Noise(rng.Next());
             // So weit muss ein Band oder Kabel wirklich laufen, Seen und Felsen zählen mit
             var toCity = StepsFrom(from s in city.Layout.Sockets let x = city.X + s.X + s.Dir.Dx() let y = city.Y + s.Y + s.Dir.Dy() where InBounds(x, y) select y * Width + x, i => MapData.Connectable(_land[i]) && _grid[i] is not Fabrik.Sim.City);
             (int X, int Y)? home = null; // das Eisen dieser Stadt, alles andere sucht seine Nähe
             foreach (var ore in OreRules.All)
             {
-                int r = rng.Int(ore.MinRadius, ore.MaxRadius);
+                if (ore.Since != since) continue;
+                int r = rng.Int(ore.MinRadius, ore.MaxRadius) + (BiomeId == Biomes.Desert.Id ? ore.Desert : 0);
                 (double Cost, int X, int Y) best = (double.MaxValue, 0, 0);
                 void Try(int x, int y, double share)
                 {
                     if (x < r + 4 || y < r + 4 || x >= Width - r - 4 || y >= Height - r - 4) return;
                     int at = y * Width + x, far = toCity[at];
-                    if (far == int.MaxValue || toCoal[at] < r + OreRules.Gap || FreeShare(x, y, r) < share) return;
+                    if (far == int.MaxValue || toOre[at] < r + OreRules.Gap || FreeShare(x, y, r) < share) return;
                     foreach (var k in _cities) if (DistanceTo(k, x, y) < OreRules.Near + r) return;
                     foreach (var p in placed) if ((p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y) < (p.R + r + OreRules.Gap) * (p.R + r + OreRules.Gap)) return;
-                    double cost = Math.Max(0, far - OreRules.Far) * 2 + (home is var (hx, hy) ? Math.Abs(hx - x) + Math.Abs(hy - y) : toCoal[at]) + (1 - FreeShare(x, y, r)) * 40;
+                    double cost = Math.Max(0, far - OreRules.Far) * 2 + (home is var (hx, hy) ? Math.Abs(hx - x) + Math.Abs(hy - y) : toNext[at]) + (1 - FreeShare(x, y, r)) * 40;
                     if (cost < best.Cost) best = (cost, x, y);
                 }
                 foreach (var (share, reach) in new[] { (0.9, OreRules.Far), (0.75, OreRules.Far), (0.6, OreRules.Farthest), (0.35, OreRules.Farthest) })

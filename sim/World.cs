@@ -37,11 +37,14 @@ public sealed partial class World
         _ => PriceOf(k, Owned(k) - 1),
     };
     /// <summary>Gebaut oder geplant.</summary>
-    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, EntityKind.Freight => _yards.Count, _ => _works.Count(m => m.Kind == k) });
+    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.Inverter => _inverters.Count, EntityKind.SandStore => _sandStores.Count, EntityKind.SunTower => _sunTowers.Count, EntityKind.Module or EntityKind.CrystalModule => _modules.Count(m => m.Kind == k), EntityKind.Mirror => _mirrors.Count, EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, EntityKind.Freight => _yards.Count, _ => _works.Count(m => m.Kind == k) });
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
     internal static long PriceOf(EntityKind k, int n) => WorksSpec.Of(k) is { } s ? Scaled(s.Price, s.Growth, n, s.Calm) : k switch
     {
-        EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery => 0,
+        _ when NeedsPiece(k) => 0,
+        EntityKind.Inverter => Scaled(SunRules.InverterPrice, SunRules.InverterGrowth, n, SunRules.InverterCalm),
+        EntityKind.SandStore => Scaled(SandRules.Price, SandRules.Growth, n, SandRules.Calm),
+        EntityKind.SunTower => Scaled(TowerRules.Price, TowerRules.Growth, n, TowerRules.Calm),
         EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, n, Prices.MineCalm),
         EntityKind.Mill => Scaled(Prices.Mill, Prices.MillGrowth, n, Prices.MillCalm),
         EntityKind.Plant2 => Scaled(Prices.Plant2, Prices.Plant2Growth, n, Prices.Plant2Calm),
@@ -68,7 +71,7 @@ public sealed partial class World
     public City City => _cities[0];
     public long Tick { get; private set; }
     /// <summary>Für Prüfungen.</summary>
-    internal void JumpTo(long tick) { Tick = tick; WindPercent = -1; _gridDirty = true; }
+    internal void JumpTo(long tick) { Tick = tick; WindPercent = SunArc = -1; _gridDirty = true; }
     /// <summary>Ein Tag dauert 20 Minuten, davon rund 6 Minuten Nacht. Das Spiel beginnt kurz nach Sonnenaufgang.</summary>
     public const int DayTicks = 20 * 60 * TicksPerSecond;
     const int FirstMorning = DayTicks / 20;
@@ -120,7 +123,7 @@ public sealed partial class World
             _cities.AddRange(cities ?? NewCities(map));
             NameCities(_cities);
             foreach (var c in _cities) Settle(c);
-            if (cities == null) PlaceOres();
+            if (cities == null) PlaceOres(0);
             Player.X = Player.PrevX = StartX + 1.5;
             Player.Y = Player.PrevY = StartY + 1.5;
             ApplyResearch();
@@ -170,14 +173,14 @@ public sealed partial class World
     public static int SizeOf(EntityKind k) => k switch
     {
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole => 1,
-        EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine or EntityKind.GridTower => 2,
-        EntityKind.Plant2 => 4,
+        EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine or EntityKind.GridTower or EntityKind.Mirror => 2,
+        EntityKind.Plant2 or EntityKind.SunTower => 4,
         EntityKind.GridStation or EntityKind.Freight => 5,
         EntityKind.City => City.Cells, // nur die alte quadratische, sonst gilt der Grundriss
         _ => WorksSpec.Of(k)?.Size ?? 3,
     };
     /// <summary>Hat es eine Vorderseite, oder sieht es von allen Seiten gleich aus?</summary>
-    public static bool Turns(EntityKind k) => k is not (EntityKind.Cable or EntityKind.Pole or EntityKind.Lab or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.GridTower or EntityKind.City);
+    public static bool Turns(EntityKind k) => k is not (EntityKind.Cable or EntityKind.Pole or EntityKind.Lab or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.GridTower or EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower or EntityKind.City);
     /// <summary>Gibt es vorn etwas über eine Rutsche aus?</summary>
     public static bool HasChute(EntityKind k) => k is EntityKind.Miner or EntityKind.Mill || WorksSpec.Of(k) is { HasChute: true };
 
@@ -260,8 +263,7 @@ public sealed partial class World
         for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += PriceOf(EntityKind.Miner, i);
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         for (int i = 0; i < Owned(EntityKind.Lab); i++) worth += PriceOf(EntityKind.Lab, i);
-        foreach (var s in WorksSpec.All) for (int i = 0; i < Owned(s.Kind); i++) worth += PriceOf(s.Kind, i);
-        for (int i = 0; i < Owned(EntityKind.Freight); i++) worth += PriceOf(EntityKind.Freight, i);
+        foreach (var s in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower])) for (int i = 0; i < Owned(s); i++) worth += PriceOf(s, i);
         worth += Owned(EntityKind.GridStation) * ExportRules.StationPrice + Owned(EntityKind.GridTower) * ExportRules.TowerPrice;
         Money += Math.Max(0, PlantReserve - worth);
     }
@@ -312,8 +314,9 @@ public sealed partial class World
                 if (!InBounds(cx, cy) || !GroundFits(k, cx, cy)) return false;
                 bool free = k switch
                 {
-                    EntityKind.Cable => At(cx, cy) is null or Belt && CableAt(cx, cy) == null,
-                    EntityKind.Belt => At(cx, cy) == null,
+                    EntityKind.Cable => (At(cx, cy) is not { } e || OverCables(e.Kind)) && CableAt(cx, cy) == null,
+                    EntityKind.CrystalModule when At(cx, cy) is SunModule { Kind: EntityKind.Module } old && old.X == x && old.Y == y => true, // tauscht das alte an Ort und Stelle aus
+                    _ when OverCables(k) => At(cx, cy) == null,
                     _ => At(cx, cy) == null && CableAt(cx, cy) == null,
                 };
                 if (!free) return false;
@@ -327,6 +330,7 @@ public sealed partial class World
         if (!CanPlace(k, x, y)) return false;
         Money -= CostOf(k);
         if (NeedsPiece(k)) TakePiece(k);
+        if (k == EntityKind.CrystalModule && At(x, y) is SunModule replaced) Remove(replaced);
         Add(Create(k, x, y, dir));
         return true;
     }
@@ -344,6 +348,11 @@ public sealed partial class World
             case EntityKind.Miner: { var (ore, cells) = OreUnder(x, y); return new Miner(x, y, dir, cells, ore); }
             case EntityKind.Turbine or EntityKind.Turbine2: return new Turbine(x, y, k);
             case EntityKind.Battery: return new Battery(x, y);
+            case EntityKind.Module or EntityKind.CrystalModule: return new SunModule(x, y, k);
+            case EntityKind.Inverter: return new Inverter(x, y);
+            case EntityKind.SandStore: return new SandStore(x, y);
+            case EntityKind.Mirror: return new Mirror(x, y);
+            case EntityKind.SunTower: return new SunTower(x, y);
             case EntityKind.GridStation: return new GridStation(x, y, dir);
             case EntityKind.GridTower: return new GridTower(x, y);
             case EntityKind.Freight: return new FreightYard(x, y, dir);
@@ -365,12 +374,18 @@ public sealed partial class World
             case Lab l: _labs.Add(l); break;
             case Works m: _works.Add(m); break;
             case Turbine t: _turbines.Add(t); break;
-            case Battery b: _batteries.Add(b); break;
+            case Battery b: _batteries.Add(b); ListStores(); break;
+            case SunModule m: _modules.Add(m); break;
+            case Inverter i: _inverters.Add(i); break;
+            case SandStore s: _sandStores.Add(s); Scale(s); ListStores(); break;
+            case Mirror m: _mirrors.Add(m); break;
+            case SunTower t: _sunTowers.Add(t); break;
             case GridStation g: Station = g; break;
             case GridTower t: _towers.Add(t); break;
             case FreightYard f: AddYard(f); break;
         }
         Occupy(e, e);
+        _sunDirty |= e is not (Belt or Pole);
         _dirty = true;
     }
 
@@ -407,13 +422,19 @@ public sealed partial class World
                 for (int i = 0; i < m.Yard.Length; i++) if (m.Spec.Recipes[i].Builds is { } big) GivePieces(big, m.Yard[i]);
                 break;
             case Turbine t: _turbines.Remove(t); GivePieces(t.Kind, 1); break;
-            case Battery b: _batteries.Remove(b); GivePieces(b.Kind, 1); break;
+            case Battery b: _batteries.Remove(b); ListStores(); GivePieces(b.Kind, 1); break;
+            case SunModule m: _modules.Remove(m); GivePieces(m.Kind, 1); break;
+            case Inverter i: _inverters.Remove(i); break;
+            case SandStore s: _sandStores.Remove(s); ListStores(); break;
+            case Mirror m: _mirrors.Remove(m); GivePieces(m.Kind, 1); break;
+            case SunTower t: _sunTowers.Remove(t); break;
             case GridStation: Station = null; break;
             case GridTower t: _towers.Remove(t); break;
             case FreightYard f: RemoveYard(f); break;
         }
         if (e is not Cable) Occupy(e, null);
         Money += CostOf(e.Kind);
+        _sunDirty |= e is not (Belt or Pole or Cable);
         _dirty = true;
         return true;
     }
@@ -456,6 +477,7 @@ public sealed partial class World
         if (SuppliedKw < DemandKw) ShortSeconds++;
         Regions.Step();
         Realm.Step();
+        FreshOffers();
         History.Record(this);
     }
 

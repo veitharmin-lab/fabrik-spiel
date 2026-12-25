@@ -5,8 +5,8 @@ namespace Fabrik.Sim;
 /// <summary>Eine Stromquelle. Was sie gerade kann und gibt, verteilt SolveGrid.</summary>
 public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(kind, x, y, dir)
 {
-    internal const int Ranks = 3;
-    /// <summary>Was zuerst Strom gibt: 0 Wind, 1 Batterie, 2 Kohle. So bleibt Kohle übrig, solange es ohne geht.</summary>
+    internal const int Ranks = 4;
+    /// <summary>Was zuerst Strom gibt: 0 Wind und Sonne, 1 Batterie, 2 Kohle, 3 Speicher für die Nacht. So bleibt Kohle übrig, solange es ohne geht.</summary>
     internal virtual int Rank => 2;
     /// <summary>Anschlüsse auf allen vier Seiten, und was von einer anderen Quelle kommt, darf hindurch. So hängen sie in einer Kette.</summary>
     public virtual bool IsHub => false;
@@ -35,8 +35,12 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
 
     /// <summary>So viel ist auch in einer Flaute sicher. Danach richtet sich, ob ein Vertrag passt.</summary>
     internal virtual int CalmKw => AvailableKw;
+    /// <summary>Was es gerade übrig hat, darf in die Speicher. Kohle nicht, sie lässt sich selbst liegen lassen.</summary>
+    internal virtual bool Charges => false;
     /// <summary>So viel zählt auf Dauer noch als frei, damit Städte wachsen. Negativ, solange Wind mehr bringt als im Schnitt oder eine Batterie aushilft.</summary>
     internal virtual int ReserveKw => 0;
+    /// <summary>So viel bringt es im Schnitt eines Tages höchstens, wenn niemand mehr eingreift. Danach zahlt eine Region, in der man nicht ist.</summary>
+    internal virtual int DayKw(World w) => AvailableKw;
     /// <summary>Darf mit dem Rest Labore versorgen.</summary>
     internal bool FeedsLabs;
 
@@ -122,12 +126,14 @@ public sealed class Turbine : Source
     internal override int Rank => 0;
     public override bool IsHub => true;
     internal override bool MaySell => true;
+    internal override bool Charges => true;
     /// <summary>So viel Prozent bleiben, wenn andere Windräder in der Nähe Wind wegnehmen.</summary>
     public int YieldPercent { get; internal set; } = 100;
     /// <summary>Bei vollem Wind, mit Upgrades und Abstand.</summary>
     public int MaxKw { get; internal set; }
     internal override int CalmKw => 0; // in einer Flaute kann es auch ganz still werden
     internal override int ReserveKw => MaxKw * WindRules.CountPercent / 100 - LoadKw;
+    internal override int DayKw(World w) => (int)((long)MaxKw * WindRules.MeanPercent / 100);
     internal static int FullSpacing(EntityKind k) => k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing;
 }
 
@@ -137,7 +143,7 @@ public sealed partial class World
     public IReadOnlyList<Turbine> Turbines => _turbines;
     /// <summary>Alle Quellen in der Reihenfolge, in der sie im Netz stehen. Gilt bis zum nächsten Umbau.</summary>
     readonly List<Source> _sources = new();
-    IEnumerable<Source> AllSources => _plants.Concat<Source>(_turbines).Concat(_batteries);
+    IEnumerable<Source> AllSources => _plants.Concat<Source>(_turbines).Concat(_batteries).Concat(_inverters).Concat(_sandStores);
     bool IsHub(int node) => node >= _joints.Length && node < _joints.Length + _sources.Count && _sources[node - _joints.Length].IsHub;
     /// <summary>Rechnet gerade so, als wäre Flaute.</summary>
     bool _calm;

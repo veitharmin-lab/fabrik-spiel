@@ -4,7 +4,8 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight, Demolish, Mark, Blueprint }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
+    GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -16,7 +17,7 @@ public partial class Main : Node2D
     public float Alpha { get; private set; }
     public bool Paused { get; private set; }
     /// <summary>Die Welt steht: Pause, Menü oder eine wichtige Frage.</summary>
-    public bool Stopped => Paused || _blocked || _hud.MenuOpen;
+    public bool Stopped => Paused || _blocked || Traveling || _hud.MenuOpen;
 
     /// <summary>Mausposition in der Welt, bewegt sich mit der Kamera mit.</summary>
     public Vector2 MouseWorld => GetCanvasTransform().AffineInverse() * _mouse;
@@ -92,6 +93,7 @@ public partial class Main : Node2D
     {
         foreach (var a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
+            else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
             else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
         return new(64, 40, 7);
     }
@@ -176,15 +178,18 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (show || !ok) _view.Popup(ok ? "gespeichert" : "Speichern ging nicht", MouseWorld);
+        if (show || !ok) Tell(ok ? "gespeichert" : "Speichern ging nicht");
         return ok;
     }
+
+    /// <summary>In der Fabrik steht es an der Maus, auf den Karten oben in der Mitte.</summary>
+    void Tell(string text) { if (IsFar) _hud.Say(text); else _view.Popup(text, MouseWorld); }
 
     /// <summary>Von vorn anfangen. Der alte Spielstand bleibt als Datei daneben liegen.</summary>
     public void NewGame()
     {
         if (!_saving) return;
-        if (!Save() || !SaveFile.SetAside("alt")) { _view.Popup("alter Spielstand ist gesperrt", MouseWorld); return; }
+        if (!Save() || !SaveFile.SetAside("alt")) { Tell("alter Spielstand ist gesperrt"); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }
@@ -247,7 +252,7 @@ public partial class Main : Node2D
 
     public void Select(Tool t)
     {
-        Tool = Tool == t ? Tool.None : t; _building = false; _markFrom = null; if (Tool != Tool.Blueprint) Held = null;
+        Tool = Tool == t ? Tool.None : t; _building = false; _markFrom = _areaFrom = null; if (Tool != Tool.Blueprint) Held = null;
         if (IsFar && Tool != Tool.None) FlyHome(); // gebaut wird bei der Figur
     }
 
@@ -267,14 +272,14 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
 
     public override void _UnhandledInput(InputEvent ev)
     {
-        if (_blocked || InRealm && OnRealmInput(ev)) return;
+        if (_blocked || Traveling || InRealm && OnRealmInput(ev)) return;
         switch (ev)
         {
             case InputEventMouseMotion mm when (mm.ButtonMask & MouseButtonMask.Middle) != 0:
@@ -306,6 +311,7 @@ public partial class Main : Node2D
                 if (Tool == Tool.Demolish) SetRemoving(true);
                 else if (Tool == Tool.Mark) _markFrom = Hover;
                 else if (Tool == Tool.Blueprint) PlaceHeld();
+                else if (KindOf(Tool) is { } many && World.IsArea(many)) _areaFrom = Spot;
                 else if (Tool == Tool.None)
                 {
                     if (Pointed is { } on and not Belt)
@@ -325,7 +331,7 @@ public partial class Main : Node2D
                 {
                     _lastCell = Hover;
                     _building = Tool is Tool.Belt or Tool.Cable;
-                    Sim.Do(CommandType.Plan, Hover.X, Hover.Y, KindOf(Tool)!.Value, BuildDir);
+                    Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir);
                 }
                 break;
         }

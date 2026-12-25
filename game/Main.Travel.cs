@@ -29,7 +29,6 @@ public partial class Main
     {
         if (_blocked || Traveling || !Sim.Regions.CanTravel(place)) return;
         var site = Sim.Realm.MapOf(Layer.Country).Places[place];
-        _blocked = true;
         AddChild(_cover = new TravelCover { Place = site.Name, About = site.Climate.Name() });
         try
         {
@@ -38,12 +37,11 @@ public partial class Main
             if (!sim.Regions.IsIdle(place) && sim.Regions.PlanOf(place) is { } plan && !sim.Regions.HasReady(place)) sim.Regions.Supply(plan, await Task.Run(plan.Build));
             sim.Do(CommandType.Travel, place);
             if (sim.Successor is { } next) { Enter(next); Save(); }
-            else GD.PrintErr($"Die Reise nach {site.Name} ging nicht"); // dann bleibt alles, wie es war
+            else { GD.PrintErr($"Die Reise nach {site.Name} ging nicht"); _hud.TravelFailed(place); } // dann bleibt alles, wie es war
             // Das Bild der neuen Region malt sich noch, danach ruckelt nichts mehr
             for (ulong start = Time.GetTicksMsec(); _region is { Ready: false } && Time.GetTicksMsec() - start < 6000;) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
-        catch (Exception e) { GD.PrintErr($"Reise: {e}"); }
-        _blocked = false;
+        catch (Exception e) { GD.PrintErr($"Reise: {e}"); if (Sim.Regions.Active != place) _hud.TravelFailed(place); }
         var cover = _cover; _cover = null;
         cover.Open();
     }
