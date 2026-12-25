@@ -96,6 +96,7 @@ public sealed partial class Board
     public Ahead[] Outlook(int steps = 120, bool exam = false)
     {
         if (_dirty) Wire();
+        _whatIf = exam && Spec.Layer == Layer.Planet;
         var all = new Ahead[steps];
         int seconds = World.DayTicks / World.TicksPerSecond / steps;
         double loss = SuppliedMw > 0 ? 1 + Math.Min(0.3, (double)LostMw / SuppliedMw) : 1.03;
@@ -106,7 +107,7 @@ public sealed partial class Board
             var windy = here.Where(s => s.Spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver).ToList();
             var lakes = here.Where(s => s.Kind == StationKind.Hydro).ToList();
             var stores = here.Where(s => s.Spec.IsStore).ToList();
-            long fixedMw = places.Sum(p => (long)CopyMw(p) + (p.Own ? p.OfferMw : 0)) + Math.Min(SkyMw, here.Where(s => s.Kind == StationKind.Receiver).Sum(s => (long)PeakMw(s)));
+            long fixedMw = places.Sum(p => (long)CopyMw(p) + (p.Own ? p.OfferMw : 0)), dishes = here.Where(s => s.Kind == StationKind.Receiver).Sum(s => (long)PeakMw(s));
             foreach (var s in here) if (s.Kind != StationKind.Hydro && s.Spec.MakesPower && s.Spec.Merit is Merit.Constant or Merit.Fuel or Merit.Dear or Merit.Cheap && !lakes.Contains(s)) fixedMw += MeanMw(s);
             long lakeMw = lakes.Sum(s => (long)PeakMw(s)), lakeIn = lakes.Sum(s => (long)Inflow(s)), lakeRoom = lakes.Sum(LakeRoom), lake = lakes.Sum(s => s.Stock);
             long storeMw = stores.Sum(s => (long)PeakMw(s)), room = stores.Sum(StoreRoom), stock = stores.Sum(s => s.Stock);
@@ -116,6 +117,7 @@ public sealed partial class Board
                 int ahead = i * seconds * World.TicksPerSecond, dayTick = (DayTick + ahead) % World.DayTicks;
                 long demand = places.Sum(p => p.Own ? 0L : DemandAt(p, dayTick)), need = (long)(demand * loss);
                 long weather = windy.Sum(s => (long)WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), Now + ahead, dayTick));
+                weather += Math.Min(dishes, SkyAt(Now + ahead));
                 if (exam && Spec.Layer == Layer.Country && ExamCalm(Now + ahead) == 100) weather = weather * CalmPercent / 100;
                 lake = Math.Min(lakeRoom, lake + lakeIn * seconds);
                 long water = Math.Clamp(need - fixedMw - weather, Math.Min(lakeMw, Math.Max(0, lake + lakeIn * seconds - lakeRoom) / seconds), Math.Min(lakeMw, lake / seconds));
@@ -127,13 +129,15 @@ public sealed partial class Board
                 a = new Ahead(a.Demand + (int)demand, a.Steady + (int)steady, a.Weather + (int)weather, a.Store + (int)give, a.Missing + (int)Math.Min(gap, demand), a.Spare + (int)spare);
             }
         }
+        _whatIf = false;
         return all;
     }
+    bool _whatIf; // die Vorschau tut so, als wäre Prüfung
 
     /// <summary>Stärke des Sonnensturms in Tausendsteln. In der Prüfung des Planeten kommt er immer, zur Mitte des Tages.</summary>
     public int SolarStorm(long tick)
     {
-        int natural = Weather.SolarStorm(tick);
+        int natural = _whatIf && Math.Abs(tick - Now - ExamLength / 2) < 90 * World.TicksPerSecond ? 1000 : Weather.SolarStorm(tick);
         if (Spec.Layer != Layer.Planet || Exam is not (ExamState.Coming or ExamState.Running)) return natural;
         const int edge = 20 * World.TicksPerSecond, half = 100 * World.TicksPerSecond;
         long off = half - Math.Abs(tick - ExamStart - ExamLength / 2);

@@ -150,7 +150,7 @@ sealed class RealmBot(World w, Layer layer)
                 if (to < 0) continue;
                 if (k == StationKind.Gas) { if (Well(c) < 0) continue; cost += GasExtra(c); }
                 if (k == StationKind.Oil && OilLeft() < _b.PeakMw(k)) { if (!OilCells.Any()) continue; cost += _b.CostOf(StationKind.OilRig); }
-                if (k == StationKind.Receiver) cost += _b.LaunchCost * _b.PeakMw(k) / ((long)Board.SatelliteMw * _b.Spec.Scale) + (_b.Stations.Any(s => s.Kind == StationKind.SpacePort) ? 0 : _b.CostOf(StationKind.SpacePort));
+if (k == StationKind.Receiver) cost += (long)((double)_b.LaunchCost * _b.PeakMw(k) / SatMw) + (SkyRoom < _b.PeakMw(k) ? _b.CostOf(StationKind.SpacePort) : 0);
                 double mw = Worth(k, 1, c, firm, null) * Near(p, c, clean || near);
                 if (mw / cost > top.score) top = (mw / cost, c, cost, mw);
             }
@@ -175,6 +175,7 @@ sealed class RealmBot(World w, Layer layer)
         if (k == StationKind.Waste) { var t = _b.TownNear(cell); return t == null ? 0 : Math.Min(peak, t.DayMw * (2 + 2 * level) / 100); }
         if (k == StationKind.Geo) { var f = _b.Map.FieldOn(cell)!; double used = _b.Stations.Where(o => o != s && o.Kind == k && _b.Map.FieldOn(o.Cell) == f).Sum(_b.PeakMw); return Math.Max(0, Math.Min(peak, f.Max / 1200.0 - used)); }
         if (k == StationKind.Gas && s == null && GasLeft() < peak) return peak * 0.5;
+        if (k == StationKind.Receiver && s != null && level > s.Level) peak = mean = Math.Min(peak, _b.PeakMw(s) + Math.Max(0, SkyRoom)) * 0.5; // die Satelliten kosten auch
         if (k == StationKind.Oil && s != null) peak = level == s.Level ? peak : Math.Min(peak, _b.PeakMw(s) + Math.Max(0, OilLeft()));
         if (k == StationKind.Gas && s != null && level > s.Level) peak = Math.Min(peak, _b.PeakMw(s) + Math.Max(0, GasLeft()));
         if (k == StationKind.Nuclear && Constant() + peak - (s != null ? _b.PeakMw(s) : 0) > _b.DemandMw * 0.65) peak = mean = s != null && level == s.Level ? peak : s != null ? _b.PeakMw(s) : 0;
@@ -182,13 +183,16 @@ sealed class RealmBot(World w, Layer layer)
         return k switch
         {
             StationKind.Wind => peak * site * 0.15, StationKind.Solar or StationKind.Tide or StationKind.Lightning => 0, StationKind.Updraft => peak * site * 0.6,
-            StationKind.Kite => peak * 0.1, StationKind.Aurora => peak * 0.09,
+            StationKind.Kite => peak * 0.1, StationKind.Aurora => peak * 0.09, StationKind.Receiver => peak * 0.1,
             StationKind.Algae => peak * 0.9 * _b.NeighbourPercent(k, cell) / 200,
             _ => k.Spec().IsStore ? Spare() > 0 && Filled > 0.35 ? Math.Min(peak, peak * k.Spec().StoreSeconds / 330) : 0 : peak,
         };
     }
     /// <summary>Speicher helfen nur, wenn im Schnitt etwas übrig ist.</summary>
     double Spare() => _b.Stations.Sum(s => (double)_b.MeanMw(s)) + _b.Places.Sum(_b.CopyMw) - _b.Places.Where(p => !p.IsHome).Sum(p => p.DayMw * Board.MeanLoad(p.Type) / 100.0) * 1.15;
+    long SatMw => (long)Board.SatelliteMw * _b.Spec.Scale;
+    /// <summary>So viel Strom aus dem All kann mit den jetzigen Bahnhöfen noch dazukommen, für das es keinen Empfänger gibt.</summary>
+    double SkyRoom => (double)_b.Stations.Count(s => s.Kind == StationKind.SpacePort) * Board.SatellitesPerPort * SatMw - _b.Stations.Where(s => s.Kind == StationKind.Receiver).Sum(s => (double)_b.PeakMw(s));
     double Constant() => _b.Stations.Where(s => s.Spec.Merit == Merit.Constant).Sum(s => (double)_b.PeakMw(s));
     double OilLeft() => _b.Stations.Where(s => s.Kind == StationKind.OilRig).Sum(_b.RigMw) - _b.Stations.Where(s => s.Kind == StationKind.Oil).Sum(s => (double)_b.PeakMw(s));
     IEnumerable<int> OilCells => Enumerable.Range(0, _b.Map.Count).Where(c => _b.Why(StationKind.OilRig, c) == BuildLimit.None);
@@ -200,7 +204,7 @@ sealed class RealmBot(World w, Layer layer)
     bool Place(StationKind k, int cell)
     {
         if (k == StationKind.Oil && OilLeft() < _b.PeakMw(k)) foreach (int c in OilCells.Take(1).ToList()) Do(CommandType.BoardBuild, c, (int)StationKind.OilRig);
-        if (k == StationKind.Receiver && !_b.Stations.Any(s => s.Kind == StationKind.SpacePort))
+        if (k == StationKind.Receiver && SkyRoom < _b.PeakMw(k))
             for (int c = 0; c < _b.Map.Count; c++) if (Do(CommandType.BoardBuild, c, (int)StationKind.SpacePort)) break;
         int well = k == StationKind.Gas ? Well(cell) : -1;
         if (!Do(CommandType.BoardBuild, cell, (int)k)) return false;

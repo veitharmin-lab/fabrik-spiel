@@ -78,11 +78,11 @@ public static class Stations
         new(StationKind.Kite, "drachen", "Höhendrachen", StationGroup.Green, 1_000, 85_000, 12, Merit.Weather, "Fliegt im Starkwind weit oben. Der wandert nach Norden und Süden.") { On = Upper, Apart = 2 },
         new(StationKind.Lightning, "blitz", "Blitzfänger", StationGroup.Tech, 3_000, 60_000, 5, Merit.Weather, "Liefert nur bei Gewitter, dann gewaltig. Genau dann fehlt die Sonne.") { On = [Layer.Continent] },
 
-        new(StationKind.Ocean, "meereswaerme", "Meereswärme", StationGroup.Green, 600, 100_000, 8, Merit.Constant, "Nur in warmen Meeren. Schwach, aber Tag und Nacht gleich.") { On = PlanetOnly },
+        new(StationKind.Ocean, "meereswaerme", "Meereswärme", StationGroup.Green, 500, 110_000, 8, Merit.Constant, "Nur in warmen Meeren. Schwach, aber Tag und Nacht gleich.") { On = PlanetOnly },
         new(StationKind.Aurora, "polarlicht", "Polarlichtnetz", StationGroup.Tech, 2_500, 90_000, 8, Merit.Weather, "Nur im Eis. Im Sonnensturm wird es richtig stark.") { On = PlanetOnly },
-        new(StationKind.Fusion, "fusion", "Fusionskraftwerk", StationGroup.Tech, 9_000, 1_200_000, 12, Merit.Cheap, "Braucht zum Zünden sehr viel Strom auf einmal. Danach fast endlos.") { On = PlanetOnly },
-        new(StationKind.SpacePort, "raumhafen", "Weltraumbahnhof", StationGroup.Tech, 0, 450_000, 0, Merit.None, "Nahe am Äquator. Startet Solarsatelliten.") { On = PlanetOnly, Levels = 1 },
-        new(StationKind.Receiver, "empfang", "Empfangsstation", StationGroup.Tech, 6_000, 80_000, 5, Merit.Weather, "Fängt den Strahl der Satelliten. Ganz ohne Leitung vom Bahnhof.") { On = PlanetOnly },
+        new(StationKind.Fusion, "fusion", "Fusionskraftwerk", StationGroup.Tech, 9_000, 1_800_000, 12, Merit.Cheap, "Braucht zum Zünden sehr viel Strom auf einmal. Danach fast endlos.") { On = PlanetOnly },
+        new(StationKind.SpacePort, "raumhafen", "Weltraumbahnhof", StationGroup.Tech, 0, 900_000, 0, Merit.None, "Nahe am Äquator. Startet Solarsatelliten.") { On = PlanetOnly, Levels = 1 },
+        new(StationKind.Receiver, "empfang", "Empfangsstation", StationGroup.Tech, 6_000, 150_000, 5, Merit.Weather, "Fängt den Strahl der Satelliten. Im Sonnensturm schalten die sich ab.") { On = PlanetOnly },
 
         new(StationKind.Battery, "batterie", "Batteriepark", StationGroup.Storage, 500, 45_000, 2, Merit.Reserve, "Passt überall hin, hält aber nur kurz.") { StoreSeconds = 240 },
         new(StationKind.Pumped, "pumpspeicher", "Pumpspeicher", StationGroup.Storage, 900, 85_000, 2, Merit.Reserve, "Am Hang mit Wasser daneben. Groß und günstig.") { StoreSeconds = 480, Efficiency = 80, On = Lower },

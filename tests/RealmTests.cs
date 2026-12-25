@@ -73,13 +73,27 @@ static class RealmTests
             }
     }
 
+    /// <summary>Nur den Planeten, mit fertigem Kontinent aus der Schublade. Geht viel schneller als alles von vorn.</summary>
+    static World AtPlanet(int seed)
+    {
+        var w = Ready(seed, 150_000_000);
+        foreach (var l in new[] { Layer.Country, Layer.Continent })
+        {
+            w.Realm.Open(l);
+            var b = w.Realm[l]!;
+            foreach (var p in b.Places) p.Size = Place.Full;
+            b.Exam = ExamState.Passed;
+        }
+        return w;
+    }
+
     static void Second(World w) { for (int i = 0; i < World.TicksPerSecond; i++) w.Step(); }
 
     /// <summary>Spielt alle drei Ebenen durch und schreibt auf, wie lange es dauert und was gebaut wird.</summary>
     public static void Play(int seed, bool log, int layers = 3)
     {
-        var w = Ready(seed, 1_000_000);
-        foreach (var l in Layers.All.Take(layers))
+        var w = layers == 9 ? AtPlanet(seed) : Ready(seed, 1_000_000);
+        foreach (var l in layers == 9 ? Layers.All.Skip(2) : Layers.All.Take(layers))
         {
             var clock = Stopwatch.StartNew();
             if (!w.Realm.Open(l.Layer)) { Console.WriteLine($"{l.Name} geht nicht auf"); return; }
@@ -92,7 +106,7 @@ static class RealmTests
             for (; seconds < 5 * 3600 && b.Exam != ExamState.Passed; seconds++)
             {
                 sim.Start(); Second(w); sim.Stop();
-                w.Money += 40_000 / 60; // die Region verdient weiter
+                w.Money += (layers == 9 ? 5_000_000 : 40_000) / 60; // was darunter liegt, verdient weiter
                 if (seconds % 5 == 0) for (int i = 0; i < 4 && bot.Act(); i++) { }
                 if (log && b.Exam != exam)
                 {
