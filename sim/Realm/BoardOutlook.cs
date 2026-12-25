@@ -123,7 +123,7 @@ public sealed partial class Board
             }
             foreach (var p in b._places) _average[b._component[p.Index]] += b.CopyMw(p) + (p.Own ? p.OfferMw : 0);
             _coal = _units.Where(u => u.S.Kind == StationKind.Coal).ToList();
-            _nuclear = _units.Where(u => u.S.Kind == StationKind.Nuclear || u.S.Kind == StationKind.Fusion && u.S.Lit).OrderBy(u => u.Loss).ToList();
+            _nuclear = _units.Where(u => u.S.Kind == StationKind.Nuclear || u.S.Kind == StationKind.Fusion && u.S.Lit).OrderByDescending(u => u.Loss).ToList();
             if (b.Spec.Layer != Layer.Continent || !exam && b.Exam is not (ExamState.Coming or ExamState.Running)) return;
             for (int i = 0; i < lines.Length; i++)
             {
@@ -300,11 +300,14 @@ public sealed partial class Board
                     Field? full = null; foreach (var f in u.S.Coal) if (full == null || _fields[f] > _fields[full]) full = f;
                     _fields[full!] -= Part(coal[u.At], u.Can, coalPeak[u.At]) * _b.FieldUse / 100 * Seconds;
                 }
+                // Wer genau auf seinem Strom sitzen bleibt, weiß das grobe Netz nicht. Atomkraft steht meist weit draußen, also trifft es sie, die fernste zuerst
+                Array.Clear(left);
+                for (int n = 0; n < _nodes; n++) left[_group[n]] += always0[n] - always[n];
                 foreach (var u in _nuclear)
                 {
                     if (u.Can == 0) continue;
                     bool fusion = u.S.Kind == StationKind.Fusion;
-                    int sold = fusion ? (int)Part(u.Can, spare0[u.At] - spare[u.At], spare0[u.At]) : Math.Min(u.Can, always[u.At]); if (!fusion) always[u.At] -= sold; // das nächste zuerst
+                    int sold = fusion ? (int)Part(u.Can, spare0[u.At] - spare[u.At], spare0[u.At]) : (int)Math.Max(0, u.Can - left[_group[u.At]]); if (!fusion) left[_group[u.At]] -= u.Can - sold;
                     u.Unsold = sold * 100L < u.Can * (fusion ? 15L : 70L) ? u.Unsold + Seconds : fusion ? 0 : Math.Max(0, u.Unsold - 2 * Seconds);
                     if (u.Unsold >= 60) (u.Unsold, u.Back) = (0, fusion ? int.MaxValue : now + Seconds + _b.NuclearRest);
                 }
@@ -318,7 +321,7 @@ public sealed partial class Board
         void AskLabs()
         {
             if (!(_labsFirst = _b.Labs == LabMode.First)) return;
-            foreach (var u in _units) if (u.S.Kind == StationKind.Institute) { int mw = Clip(u, u.Peak); _net.Room[_other[u.At]] += mw; _open += mw; }
+            foreach (var u in _units) if (u.S.Kind == StationKind.Institute) { int mw = (int)(Clip(u, u.Peak) * _loss); _net.Room[_other[u.At]] += mw; _open += mw; }
         }
 
         /// <summary>Schickt mw zu denen, die noch etwas nehmen. Danach steht in beiden, was übrig blieb.</summary>
