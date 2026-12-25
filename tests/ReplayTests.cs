@@ -16,6 +16,7 @@ static class ReplayTests
             kinds = [.. kinds, EntityKind.Module, EntityKind.Module, EntityKind.CrystalModule, EntityKind.Inverter, EntityKind.Inverter, EntityKind.SandStore, EntityKind.Mirror, EntityKind.SunTower];
             if (r.Next(12) == 0) { var k = r.Next(4) switch { 0 => EntityKind.Mirror, 1 => EntityKind.CrystalModule, _ => EntityKind.Module }; w.Do(CommandType.PlanArea, x, y, k, c: Math.Clamp(y + r.Next(-8, 9), 0, w.Height - 1) * w.Width + Math.Clamp(x + r.Next(-10, 11), 0, w.Width - 1)); return; }
         }
+        if (w.Realm.Top != null) kinds = [.. kinds, EntityKind.Freight, EntityKind.Freight];
         switch (r.Next(14))
         {
             case 0: w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2)); break;

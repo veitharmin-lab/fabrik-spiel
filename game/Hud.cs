@@ -69,7 +69,7 @@ public partial class Hud : CanvasLayer
         BuildUpgrades(root);
         BuildCatalog(root);
         BuildBar(root);
-        root.AddChild(_contracts = new ContractsWindow { Main = Main, Closed = () => _contracts.Visible = false });
+        root.AddChild(_contracts = new ContractsWindow { Game = () => Main.Sim, Closed = () => _contracts.Visible = false });
         root.AddChild(_research = new ResearchWindow { Main = Main, Closed = () => _research.Visible = false });
         root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
         root.AddChild(_detail = new DetailPanel { Closed = () => ShowDetail(null), Visible = false });
@@ -222,8 +222,9 @@ public partial class Hud : CanvasLayer
             done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
         // Nur wenn wirklich etwas ausfällt
         Lines(_alarm, sim.Cities.Where(c => c.Contract is { Lacking: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
-        _openContracts.Visible = sim.ContractsKnown;
-        PlaceDot(_contractNews, _contracts.News);
+        _openContracts.Visible = _contracts.Available;
+        PlaceDot(_contractNews, _contracts.AnyNews);
+        _contractNews.Color = _contracts.Urgent ? Chart.Warning : UiTheme.Text;
         _openResearch.Visible = sim.LabsFree;
         PlaceDot(_researchNews, _research.News);
         int plans = sim.Orders.Count - removals;

@@ -34,7 +34,7 @@ static class MarketTests
         Check("Jede Gruppe kann man zufriedenstellen und verärgern", Factions.All.All(f => f.Base + f.Cares.Sum(c => Math.Max(0, c.Points)) >= StandingRules.Loyal && f.Base + f.Cares.Sum(c => Math.Min(0, c.Points)) - (f.PointsFor(Reason.Steady) + f.PointsFor(Reason.Price) + f.PointsFor(Reason.Profit)) < StandingRules.Access),
             string.Join(", ", Factions.All.Where(f => f.Base + f.Cares.Sum(c => Math.Max(0, c.Points)) < StandingRules.Loyal).Select(f => f.Name)));
         Check("Jede Ebene hat eigene Konkurrenten", Layers.All.All(l => RivalTable.All.Count(r => r.Layer == l.Layer) >= 3));
-        Check("Für jede Meinung gibt es Worte", Enumerable.Range(-100, 201).All(i => Factions.Word(i).Length > 0));
+        Check("Für jede Meinung gibt es Worte", Factions.All.All(f => Enumerable.Range(-100, 201).All(i => f.Word(i).Length > 0)));
         var (w, b) = Land(connect: 0);
         Check("Für jede Meldung gibt es einen Satz", Enum.GetValues<NewsKind>().All(k => w.Realm.Rivals.TextOf(new(0, k, 0, 0, 1, 1)) is { Length: > 10 } t && t.EndsWith('.')));
         Check("Jede Kraftwerksart hat eine Meinung, Speicher und Knoten nicht", Stations.All.All(s => Factions.ClassOf(s.Kind) != null == (s.MakesPower && !s.IsStore)), string.Join(", ", Stations.All.Where(s => Factions.ClassOf(s.Kind) != null != (s.MakesPower && !s.IsStore)).Select(s => s.Name)));
@@ -73,7 +73,11 @@ static class MarketTests
         Check("Am Anfang kennt einen niemand", !s.Known && !s.Present.Any() && w.Do(CommandType.Campaign, (int)Faction.Greens, 1) == 0);
         w.Cities[1].Offered = true;
         Seconds(w, 2);
-        Check("Mit dem ersten Angebot gibt es drei Gruppen", s.Known && s.Present.Count() == 3 && s.OpinionOf(Faction.Towns) == 20, $"{s.OpinionOf(Faction.Towns)}");
+        Check("Ein Angebot allein ändert das nicht", !s.Known && w.Welcome(w.Cities[1]));
+        w.Cities[1].Contract = new Contract { Kw = 5000, Price = 300, SignedAt = w.Tick };
+        Seconds(w, 2);
+        w.Cities[1].Contract = null;
+        Check("Mit dem ersten Vertrag gibt es drei Gruppen", s.Known && s.Present.Count() == 3 && s.OpinionOf(Faction.Towns) == 20, $"{s.OpinionOf(Faction.Towns)}");
         Check("Die erste Stadt redet immer mit einem", w.Welcome(w.Cities[1]));
         spa!.Offered = true;
         Check("Der Kurort nicht, solange einen die Grünen nicht mögen", !w.Welcome(spa));
@@ -85,7 +89,7 @@ static class MarketTests
         Check("Treue Kunden zahlen knapp ein Drittel mehr", price == spa.OfferPrice && w.LoyalPrice(spa) == spa.OfferPrice * 130 / 100, $"{spa.OfferPrice} und {w.LoyalPrice(spa)} $/MWh");
         var old = SaveGame.Read(SaveGame.Write(w).Replace("\"Rivals\"", "\"Weg\""));
         Check("Ein Spielstand ohne Ansehen lädt", !old.Realm.Standing.Known);
-        old.Cities[1].Contract = new Contract { Kw = 5000, Price = 300 };
+        old.Cities[1].Contract = new Contract { Kw = 5000, Price = 300, SignedAt = old.Tick - 5000 };
         Seconds(old, 1);
         Check("Und wer schon Verträge hat, ist kein Unbekannter", old.Realm.Standing.Known && Enumerable.Range(0, 3).All(f => Math.Abs(old.Realm.Standing.OpinionOf((Faction)f) - old.Realm.Standing.Natural((Faction)f)) <= 1));
     }
@@ -262,7 +266,9 @@ static class MarketTests
         int before = r.Relation;
         Check("Man kann das Bündnis beenden, das nimmt sie übel", w.Do(CommandType.Partner, r.Index, 0) == 1 && r.State == RivalState.Active && r.Relation <= before - 39 && w.Do(CommandType.Partner, r.Index, 0) == 0);
         int gift = m.GiftOf(Perk.LineLoad); other.State = RivalState.Partner;
-        Check("Wer nie verkauft, teilt seinen Vorteil mit Partnern", m.GiftOf(Perk.LineLoad) == gift + other.Info.PerkSize);
+        Check("Wer nie verkauft, teilt seinen ganzen Vorteil mit Partnern", m.GiftOf(Perk.LineLoad) == gift + other.Info.PerkSize);
+        gift = m.GiftOf(r.Info.Perk); r.State = RivalState.Partner;
+        Check("Wer zu kaufen ist, gibt Partnern die Hälfte", m.GiftOf(r.Info.Perk) == gift + r.Info.PerkSize / 2);
     }
 
     static void Holding(Checker Check)
@@ -312,6 +318,15 @@ static class MarketTests
             s.Load(d with { Loyal = loyal }); w.Realm.Refit();
             Check($"{perk}: treue {f.Name} ändern etwas", Values() != before, Values());
         }
+        foreach (var f in Factions.All)
+        {
+            var (w, _) = Land(connect: 0); var s = w.Realm.Standing; var d = s.Save(); var open = new bool[12]; open[(int)f.Faction] = true;
+            s.Load(d with { Open = open, Loyal = new bool[12] });
+            int half = f.Cities == null ? f.PerkSize / 2 : 0;
+            Check($"{f.Name} mit Zugang: {(half > 0 ? "halber Vorteil" : "Verträge, noch kein Vorteil")}", s.PerkOf(f.Faction) == half && w.Realm.Rivals.GiftOf(f.Perk) == half && (half == 0 || f.HalfText.Contains($" {half} %") && f.HalfText != f.PerkText));
+        }
+        foreach (var r in RivalTable.All) Check($"{r.Name} als Partner: {r.PartnerText}", r.PartnerText.Contains($" {r.PartnerPerk} %") && r.PartnerPerk == (r.Sells ? r.PerkSize / 2 : r.PerkSize));
+        foreach (var reason in Enum.GetValues<Reason>()) Check($"Grund {reason} hat Worte", new[] { -100, 0, 20, 100 }.All(p => Factions.TextOf(reason, p).Length > 5));
     }
 
     static void Saves(Checker Check)

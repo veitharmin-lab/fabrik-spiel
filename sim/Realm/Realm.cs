@@ -80,12 +80,6 @@ public sealed partial class Realm(World world)
     /// <summary>Was man mit einem Werk noch machen kann, außer es auszubauen.</summary>
     public enum Act { Ignite, Convert, Launch }
 
-    bool Pay(long cost)
-    {
-        if (cost > _w.Money) return false;
-        Take(-cost);
-        return true;
-    }
     /// <summary>Was über der Region verdient und ausgegeben wurde, zusammengerechnet.</summary>
     public long Balance { get; private set; }
     void Take(long money) { _w.Money += money; Balance += money; }
@@ -102,29 +96,25 @@ public sealed partial class Realm(World world)
         {
             case CommandType.BoardBuild:
                 if (!On(c.A) || c.B < 0 || c.B >= Stations.All.Count || !b.IsUnlocked((StationKind)c.B) || b.Why((StationKind)c.B, c.A) != BuildLimit.None) return false;
-                return Pay(b.Quote((StationKind)c.B, c.A).Cost) && b.Build((StationKind)c.B, c.A);
+                return Pay(PriceAfterParts(b, (StationKind)c.B, c.A), layer, c.A) && b.Build((StationKind)c.B, c.A);
             case CommandType.BoardRemove:
-                if (!On(c.A) || b.StationAt(c.A) is not { } gone) return false;
-                long back = b.RefundOf(gone);
-                if (!b.Remove(c.A)) return false;
-                Take(back);
-                return true;
+                return On(c.A) && b.StationAt(c.A) is { } gone && Refund(b, gone);
             case CommandType.BoardUpgrade:
-                return On(c.A) && b.StationAt(c.A) is { } s && s.Level < s.Spec.Levels && s.Level < b.MaxLevel && Pay(b.CostOf(s.Kind, s.Level + 1)) && b.Upgrade(s);
+                return On(c.A) && b.StationAt(c.A) is { } s && s.Level < s.Spec.Levels && s.Level < b.MaxLevel && Pay(PriceAfterParts(s.Kind, b.CostOf(s.Kind, s.Level + 1)), layer, c.A) && b.Upgrade(s);
             case CommandType.BoardJoin:
-                return On(c.A) && On(c.B) && b.CanJoin(kind, c.A, c.B) && Pay(b.LineCost(kind, c.A, c.B)) && b.Join(kind, c.A, c.B);
+                return On(c.A) && On(c.B) && b.CanJoin(kind, c.A, c.B) && Pay(PriceAfterParts(kind, b.LineCost(kind, c.A, c.B))) && b.Join(kind, c.A, c.B);
             case CommandType.BoardCut: return b.RemoveLine(kind, c.A, c.B);
             case CommandType.BoardUpgradeLine:
-                return Between() is { } l && l.Kind == LineKind.Power && l.Level < LineRules.Levels && Pay(b.LineCost(kind, c.A, c.B, l.Level + 1)) && b.Upgrade(l);
+                return Between() is { } l && l.Kind == LineKind.Power && l.Level < LineRules.Levels && Pay(PriceAfterParts(kind, b.LineCost(kind, c.A, c.B, l.Level + 1))) && b.Upgrade(l);
             case CommandType.BoardCopy:
-                return c.A >= 0 && c.A < b.Places.Count && b.CanCopy(b.Places[c.A]) && Pay(b.CopyCost(b.Places[c.A])) && b.PlaceCopy(b.Places[c.A]);
+                return c.A >= 0 && c.A < b.Places.Count && b.CanCopy(b.Places[c.A]) && Pay(PriceAfterParts(StationKind.Copy, b.CopyCost(b.Places[c.A]))) && b.PlaceCopy(b.Places[c.A]);
             case CommandType.BoardAct:
                 if (!On(c.A) || b.StationAt(c.A) is not { } at) return false;
                 return (Act)c.B switch
                 {
                     Act.Ignite => b.Ignite(at),
-                    Act.Convert => b.CanConvert(at) && Pay(b.ConvertCost(at)) && b.Convert(at),
-                    Act.Launch => at.Kind == StationKind.SpacePort && b.CanLaunch && Pay(b.LaunchCost) && b.Launch(),
+                    Act.Convert => b.CanConvert(at) && Pay(PriceAfterParts(StationKind.HeatStore, b.ConvertCost(at)), layer, c.A) && b.Convert(at),
+                    Act.Launch => at.Kind == StationKind.SpacePort && b.CanLaunch && Pay(LaunchAfterParts(b)) && b.Launch(),
                     _ => false,
                 };
             case CommandType.BoardExam: return b.StartExam();

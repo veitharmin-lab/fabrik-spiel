@@ -11,9 +11,9 @@ namespace Fabrik;
 /// </summary>
 public partial class ContractsWindow : Control
 {
-    public required Main Main;
+    public required Func<World> Game;
     public required Action Closed;
-    World Sim => Main.Sim;
+    World Sim => Game();
 
     enum Tier { Cities, Region, Later }
 
@@ -55,9 +55,7 @@ public partial class ContractsWindow : Control
 
         var head = Row(16, 40, 72);
         all.AddChild(head.outer);
-        var title = Text("Verträge", 34, UiTheme.Text);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        head.inner.AddChild(title);
+        BuildMainTabs(head.inner);
         head.inner.AddChild(_money = Text("", 24, UiTheme.Text));
         var x = Hud.MakeButton(new Vector2(44, 44));
         x.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -67,8 +65,9 @@ public partial class ContractsWindow : Control
         head.inner.AddChild(x);
         all.AddChild(Rule(Line));
 
+        var deals = MainPages(all);
         var tabs = Row(8, 40, 76);
-        all.AddChild(tabs.outer);
+        deals.AddChild(tabs.outer);
         foreach (var tier in Enum.GetValues<Tier>())
         {
             var b = _tabs[(int)tier] = Hud.MakeButton(new Vector2(168, 52));
@@ -81,9 +80,9 @@ public partial class ContractsWindow : Control
             b.Pressed += () => { _tier = tier; Refresh(); };
             tabs.inner.AddChild(b);
         }
-        all.AddChild(_pages[0] = BuildCities());
-        all.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version."));
-        all.AddChild(_pages[2] = BuildAhead("w_land_schwarz", null, null));
+        deals.AddChild(_pages[0] = BuildCities());
+        deals.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version."));
+        deals.AddChild(_pages[2] = BuildAhead("w_land_schwarz", null, null));
         Visible = false;
     }
     static readonly Color Black = new("0b0e11");
@@ -228,17 +227,18 @@ public partial class ContractsWindow : Control
     public void Toggle()
     {
         if (Visible) { Visible = false; return; }
-        if (!Sim.ContractsKnown) return;
+        if (!Available) return;
         Visible = true;
         _tier = Tier.Cities;
         _sure = false;
         // Ein neues Angebot zuerst, sonst was zuletzt offen war
         int fresh = IndexWhere(c => c.Offer != null && c.Contract == null);
         if (fresh >= 0 && News) _picked = fresh;
+        OpenMain(fresh >= 0 && News);
         Refresh();
     }
 
-    public void Pick(City c) { _picked = IndexWhere(o => o == c); _sure = false; Refresh(); }
+    public void Pick(City c) { OpenMain(true); _picked = IndexWhere(o => o == c); _sure = false; Refresh(); }
 
     int IndexWhere(Func<City, bool> f) { for (int i = 0; i < Sim.Cities.Count; i++) if (f(Sim.Cities[i])) return i; return -1; }
 
@@ -272,8 +272,9 @@ public partial class ContractsWindow : Control
 
     void Refresh()
     {
-        _seen = Offers(Sim);
         _money.Text = $"{Sim.Money:N0} $";
+        if (!RefreshMain()) return;
+        _seen = Offers(Sim);
         for (int i = 0; i < _tabs.Length; i++) { _tabs[i].SetPressedNoSignal(i == (int)_tier); _pages[i].Visible = i == (int)_tier; }
         if (_tier != Tier.Cities) return;
         if (_picked < 0 || _picked >= Sim.Cities.Count) _picked = Math.Max(0, IndexWhere(c => c.Offer != null || c.Contract != null));
@@ -291,7 +292,8 @@ public partial class ContractsWindow : Control
         else ShowList();
         _sheet.Visible = city.Contract != null || city.Offer != null;
         _nothing.Visible = !_sheet.Visible;
-        _nothing.Text = !city.Offered ? "Mit dieser Stadt hast du noch keinen Vertrag. Sie meldet sich, wenn andere Städte dir vertrauen."
+        _nothing.Text = !Sim.Welcome(city) ? $"{Factions.Of(Factions.Of(city.Type)).Said} {(Factions.Of(Factions.Of(city.Type)).One ? "will" : "wollen")} hier keinen Vertrag mit dir. Woran es liegt, steht unter „Ansehen“."
+            : !city.Offered ? "Mit dieser Stadt hast du noch keinen Vertrag. Sie meldet sich, wenn andere Städte dir vertrauen."
             : $"Du hast hier gekündigt. In {Minutes(city.NoOfferUntil - Sim.Tick)} macht sie dir ein neues Angebot.";
         if (_sheet.Visible) _sheet.Show(Sim, city, first, _sure);
     }
@@ -362,7 +364,7 @@ public partial class ContractsWindow : Control
             _icon.Show(w, c);
             _name.Text = c.Name;
             bool failing = c.Contract is { Failing: true };
-            _info.Text = failing ? WhyShort(w, c) : c.Contract != null ? c.Offer != null ? "Vertrag läuft, bietet mehr an" : "Vertrag läuft" : c.Offer != null ? "Neues Angebot" : !c.Connected ? "Noch ohne Kabel" : "Normaler Verkauf";
+            _info.Text = failing ? WhyShort(w, c) : c.Contract != null ? c.Offer != null ? "Vertrag läuft, bietet mehr an" : "Vertrag läuft" : c.Offer != null ? "Neues Angebot" : !c.Connected ? "Noch ohne Kabel" : !w.Welcome(c) ? "Will keinen Vertrag" : "Normaler Verkauf";
             _info.AddThemeColorOverride("font_color", failing ? Warning : UiTheme.Muted);
             _kw.Text = c.Contract is { } v ? Units.Power(v.SuppliedKw, v.Kw) : c.Offer is { } o ? Units.Power(o.Kw) : Units.Power(c.SuppliedKw);
             _kw.AddThemeColorOverride("font_color", failing ? Warning : UiTheme.Text);

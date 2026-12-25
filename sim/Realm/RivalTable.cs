@@ -29,10 +29,13 @@ public sealed record RivalInfo(string Id, string Name, string Said, Layer Layer,
     public (Faction Faction, int Opinion)? Asks { get; init; }
     /// <summary>Sie verkauft erst, wenn sie selbst weniger als so viel Prozent versorgt.</summary>
     public int SellsBelow { get; init; } = 100;
-    /// <summary>Was man bekommt: beim Kauf für immer, sonst im Bündnis.</summary>
+    /// <summary>Was man bekommt: ganz und für immer beim Kauf, zur Hälfte im Bündnis.</summary>
     public Perk Perk { get; init; }
     public int PerkSize { get; init; }
     public string PerkText { get; init; } = "";
+    /// <summary>Das bekommt ein Partner: die Hälfte, oder alles, wenn sie nie zu kaufen ist.</summary>
+    public int PartnerPerk => Sells ? PerkSize / 2 : PerkSize;
+    public string PartnerText => Factions.WithSize(PerkText, PerkSize, PartnerPerk);
 }
 
 public static class RivalTable
@@ -47,7 +50,7 @@ public static class RivalTable
             { Steady = 15, Friendly = 10, PacePercent = 160, Sells = false, Perk = Perk.LineLoad, PerkSize = 10, PerkText = "Leitungen tragen 10 % mehr" },
 
         new("kolossal", "Kolossal", "Kolossal", Layer.Continent, "Die größten Gruben des Kontinents. Wer ihr Kunden nimmt, bekommt es mit Kampfpreisen zu tun.", [PowerClass.Coal])
-            { PricePercent = 92, Steady = 5, Fame = -5, Fight = 25, Friendly = -25, PacePercent = 80, ValuePercent = 130, SellsBelow = 15, Perk = Perk.FossilPower, PerkSize = 10, PerkText = "Kraftwerke mit Kohle, Öl und Gas leisten 10 % mehr" },
+            { PricePercent = 92, Steady = 5, Fame = -5, Fight = 25, Friendly = -25, PacePercent = 80, ValuePercent = 130, SellsBelow = 15, Perk = Perk.FossilPower, PerkSize = 10, PerkText = "Fossile Kraftwerke leisten 10 % mehr" },
         new("blitzblank", "Blitzblank", "Blitzblank", Layer.Continent, "Schmutziger Strom, glänzende Plakate.", [PowerClass.OilGas])
             { PricePercent = 105, Fame = 25, Fight = 5, Perk = Perk.Campaigns, PerkSize = 30, PerkText = "Kampagnen kosten 30 % weniger" },
         new("nordlicht", "Nordlicht eG", "Die Nordlicht eG", Layer.Continent, "Gehört allen, die dort Strom kaufen. Deshalb ist sie auch nicht zu haben.", [PowerClass.Green])

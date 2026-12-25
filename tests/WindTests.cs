@@ -246,7 +246,8 @@ static class WindTests
         foreach (var b in w.Belts) foreach (var i in b.Items) if (i.Type == t) n++;
         foreach (var m in w.Factories) n += m.StockOf(t) + (m.Recipe.Out == t ? m.Output : 0);
         foreach (var m in w.Miners) if (m.Ore == t) n += m.Output;
-        return n;
+        foreach (var f in w.FreightYards) n += f.TroughOf(t) + f.WagonOf(t);
+        return n + w.Realm.Depot.CameOf(t);
     }
 
     /// <summary>Jedes Teil muss irgendwo sein: auf einem Band, in einem Gebäude oder verbraucht. Kohle zählt nicht mit.</summary>

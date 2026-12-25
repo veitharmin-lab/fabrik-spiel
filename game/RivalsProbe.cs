@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>
+/// Kleine Szene, um das Vertragsfenster ohne Fabrik auszuprobieren und zu prüfen. Aufruf:
+/// godot res://game/rivals_probe.tscn -- --stand=datei.json --folge=ordner,schritt;schritt;…
+/// klick Text (drückt, was diesen Text zeigt, „Text#2“ das zweite davon) | bild name | rechne 60 (Sekunden) | geld 1000000 | groesse 1280 720 | tu PlacePrice 3 -1 0 (Befehl) | rad 3 x y
+/// partner id, gehoert id, wartet id (setzt eine Firma) | meinung gruppe 40 | ist Text (muss zu sehen sein) | nicht Text (darf nicht) | sag (schreibt alles Sichtbare) | schließen | öffnen
+/// Jeder Fehler beendet mit 1.
+/// </summary>
+public partial class RivalsProbe : Node
+{
+    World _world = null!;
+    ContractsWindow _window = null!;
+    Control _root = null!;
+
+    public override void _Ready()
+    {
+        CultureInfo.CurrentCulture = new("de-DE");
+        var args = OS.GetCmdlineUserArgs().Select(a => a.TrimStart('-').Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "");
+        _world = SaveGame.Read(System.IO.File.ReadAllText(args["stand"]));
+        for (int i = 0; i < 2 * World.TicksPerSecond; i++) _world.Step();
+        var layer = new CanvasLayer(); AddChild(layer);
+        layer.AddChild(new ColorRect { Color = new("55633f"), Size = new Vector2(8000, 8000) });
+        layer.AddChild(_root = new Control { Theme = UiTheme.Shared });
+        _root.AddChild(_window = new ContractsWindow { Game = () => _world, Closed = () => _window.Visible = false });
+        _ = Guard(Run(args["folge"]));
+    }
+
+    public override void _Process(double delta) => _root.Size = GetViewport().GetVisibleRect().Size;
+
+    async Task Guard(Task t)
+    {
+        try { await t; } catch (Exception e) { GD.PrintErr(e.ToString()); GetTree().Quit(1); return; }
+        GetTree().Quit();
+    }
+    async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    static string TextOf(Control c) => c switch { Button b => b.Text, Label l => l.Text, _ => "" };
+    IEnumerable<Control> Texts => _window.FindChildren("*", "Control", true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && TextOf(c) != "");
+    Control Find(string text)
+    {
+        var p = text.Split('#');
+        var all = Texts.Where(c => TextOf(c) == p[0]).ToList();
+        if (all.Count == 0) all = Texts.Where(c => TextOf(c).Contains(p[0])).ToList();
+        int n = p.Length > 1 ? int.Parse(p[1]) - 1 : 0;
+        return n < all.Count ? all[n] : throw new Exception($"„{text}“ ist nicht zu sehen");
+    }
+    void Push(InputEvent e) => GetViewport().PushInput(e, true);
+
+    async Task Run(string all)
+    {
+        int cut = all.IndexOf(','); string folder = all[..cut];
+        await Frames(3);
+        _window.Toggle();
+        if (!_window.Visible) throw new Exception("Das Fenster geht nicht auf");
+        await Frames(3);
+        foreach (var step in all[(cut + 1)..].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = step.Split(' ', StringSplitOptions.RemoveEmptyEntries); string rest = step[p[0].Length..].Trim();
+            var m = _world.Realm.Rivals;
+            Rival Firm() => m.All.First(r => r.Info.Id == p[1]);
+            switch (p[0])
+            {
+                case "klick":
+                {
+                    var c = Find(rest);
+                    if (c is Button { Disabled: true }) throw new Exception($"„{rest}“ ist aus");
+                    var at = c.GetGlobalRect().GetCenter();
+                    Push(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+                    foreach (bool down in new[] { true, false }) { Push(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = down }); await Frames(1); }
+                    break;
+                }
+                case "rad": for (int i = 0; i < int.Parse(p[1]); i++) { var at = new Vector2(int.Parse(p[2]), int.Parse(p[3])); foreach (bool down in new[] { true, false }) Push(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.WheelDown, Pressed = down }); } break;
+                case "maus": { var at = Find(rest).GetGlobalRect().GetCenter(); GetWindow().MousePassthrough = true; Push(new InputEventMouseMotion { Position = at, GlobalPosition = at }); break; }
+                case "bild": await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng($"{folder}/{p[1]}.png"); GD.Print($"Bild {p[1]}"); break;
+                case "rechne": for (int i = 0; i < int.Parse(p[1]) * World.TicksPerSecond; i++) _world.Step(); break;
+                case "geld": _world.Money = long.Parse(p[1]); break;
+                case "groesse": GetWindow().Size = new Vector2I(int.Parse(p[1]), int.Parse(p[2])); await Frames(5); break;
+                case "tu": GD.Print($"{step}: {_world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? int.Parse(p[2]) : 0, p.Length > 3 ? int.Parse(p[3]) : 0, c: p.Length > 4 ? int.Parse(p[4]) : 0)}"); break;
+                case "partner": Firm().State = RivalState.Partner; break;
+                case "gehoert": Firm().State = RivalState.Owned; break;
+                case "verhaeltnis": Firm().Mood = int.Parse(p[2]) * 1000; break;
+                case "ist": Find(rest); break;
+                case "nicht": if (Texts.Any(c => TextOf(c).Contains(rest))) throw new Exception($"„{rest}“ ist zu sehen"); break;
+                case "sag": GD.Print(string.Join(" | ", Texts.Select(TextOf))); break;
+                case "zu": _window.Visible = false; break;
+                case "auf": _window.Toggle(); break;
+                default: throw new Exception($"Schritt „{step}“ kenne ich nicht");
+            }
+            await Frames(3);
+            // Nichts darf aus dem Fenster ragen oder abgeschnitten sein
+            foreach (var c in Texts) if (c is Label { ClipText: false, AutowrapMode: TextServer.AutowrapMode.Off } l && l.Size.X + 0.5f < l.GetMinimumSize().X) throw new Exception($"„{l.Text}“ passt nicht hinein");
+        }
+    }
+}

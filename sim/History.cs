@@ -88,6 +88,9 @@ public sealed class History
         new("silizium.gemacht", Measure.Count, w => w.MadeOf(ItemType.Silicon)),
         new("module.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Module) + w.BuiltOf(EntityKind.CrystalModule)),
         new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
+        new("teile.geliefert", Measure.Count, w => w.Realm.Depot.CameValue), // alles in Dollar
+        new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),
+        new("teile.lager", Measure.Last, w => w.Realm.Depot.Value),
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>
