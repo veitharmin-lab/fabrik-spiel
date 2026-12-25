@@ -162,6 +162,7 @@ public partial class BoardForecast : BoardPart
         public float Long { get; private set; } = Most;
         readonly Label _text = BoardMoney.Word(18, true);
         int _dark = -1;
+        public bool AtLeft { set => _text.HorizontalAlignment = value ? HorizontalAlignment.Left : HorizontalAlignment.Right; }
         public Darkness() { MouseFilter = MouseFilterEnum.Ignore; Size = new Vector2(Long, 36); _text.Size = new Vector2(Long, 0); _text.HorizontalAlignment = HorizontalAlignment.Right; AddChild(_text); }
         public void Set(int dark) { Visible = dark >= 0; if (dark == _dark) return; _dark = dark; _text.Text = $"dunkel {dark} von {Board.ExamSlack} s"; QueueRedraw(); }
         /// <summary>Falsch, wenn nicht einmal die Wörter hinpassen.</summary>
@@ -251,7 +252,7 @@ public partial class BoardForecast : BoardPart
             }
             if (e.Dark >= 0)
             {
-                if (!_dark.Fit(wide - WideOf(e.Title, 20, true) - 24)) { below = 32; _dark.Fit(wide); }
+                if (!_dark.Fit(wide - WideOf(e.Title, 20, true) - 24)) { below = 32; _dark.Fit(wide); _dark.AtLeft = true; } else _dark.AtLeft = false;
                 side = _dark.Long + 20;
             }
             _title.Position = new Vector2(6, top);

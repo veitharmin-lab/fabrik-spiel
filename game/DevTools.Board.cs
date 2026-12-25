@@ -179,6 +179,7 @@ public partial class DevTools
         await Click(Maps.PointOf(right.Cell)); await Calm();
         await shot("frei-nachher");
         Check($"Der Ort ganz rechts ({right.Name}) rückt unter der Tafel hervor", Desk.Selected == right && IsFree(right.Cell, 8));
+        Check($"Kein Schild liegt halb unter einem Kasten{string.Join("", plates.Clipped.Select(n => ", " + n))}", !plates.Clipped.Any());
         var here = Maps.PointOf(right.Cell);
         await Press(Key.Escape); await Calm();
         Check("Geht die Tafel zu, bleibt die Karte liegen", Desk.Selected == null && Maps.PointOf(right.Cell).DistanceTo(here) < 2);

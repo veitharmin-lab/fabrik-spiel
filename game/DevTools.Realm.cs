@@ -183,6 +183,7 @@ public partial class DevTools
         {
             Main.JumpTo(0.7f); await Frames(3);
             Maps.FlyTo(spec.Layer); float top = await Speed(); await Frames(3);
+            if (Maps.Active != spec.Layer) GD.Print($"       vor der Kamera: {Maps.Active}, Nebel zieht: {Maps.Lifting}, Schrift: {Desk.Part<BoardOpening>().Busy}");
             Check($"Fahrt aus der Fabrik zu {spec.Name} in gleichmäßigem Tempo ({top:0.0})", Maps.Active == spec.Layer && top < 5);
             // Gebaut, gelaufen und abgerissen wird hier nicht
             var (x, y, plants) = (Sim.Player.X, Sim.Player.Y, Sim.Plants.Count);

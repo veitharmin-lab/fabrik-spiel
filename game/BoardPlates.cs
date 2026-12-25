@@ -24,7 +24,7 @@ public partial class BoardPlates : BoardPart
     sealed class Plate(Place place)
     {
         public readonly Place Place = place;
-        public int Side = -1, Turn;        // Turn: so weit ist es am Rand der Kugel zur Seite gerückt
+        public int Side = -1; public (int turn, int pull) Turn; // so weit ist es am Rand der Kugel zur Seite und nach innen gerückt
         public Look Look;
         public Vector2 Offset, Foot;       // Offset: Mitte des Schilds von der Mitte des Orts aus
         public Rect2 Rect;
@@ -133,6 +133,9 @@ public partial class BoardPlates : BoardPart
 
     /// <summary>Ein Ort mit seinem Schild, in Einheiten der Oberfläche.</summary>
     public Rect2 RectOf(Place p) { var town = TownRect(p); return p.Index < _plates.Length && _plates[p.Index] is { Shown: true, Behind: false } plate && plate.Place == p ? town.Merge(plate.Rect) : town; }
+
+    /// <summary>Für die Prüfung: Schilder, von denen Kästen ein gutes Stück abschneiden.</summary>
+    internal IEnumerable<string> Clipped => _plates.Where(p => p.Shown && p.Ink == 1 && p.Place != Ui.Selected && _boxes.Concat(_over).Any(b => b.Grow(-4).Intersection(p.Rect).Area > p.Rect.Area * 0.2f)).Select(p => p.Place.Name);
 
     static Vector2 Beside(Rect2 town, Vector2 size, int side) => Sides[side] * (town.Size / 2 + size / 2 + new Vector2(Gap, Gap));
 
@@ -243,17 +246,17 @@ public partial class BoardPlates : BoardPart
         float radius = Ui.Map.CellSize / BoardUi.Unit * map.Width / Mathf.Tau;
         var way = at.DistanceTo(middle) < 1 ? Vector2.Right : (at - middle).Normalized();
         var size = p.Sizes[(int)Look.Short];
-        (Rect2 rect, Vector2 foot) On(int turn)
+        (Rect2 rect, Vector2 foot) On((int turn, int pull) spot)
         {
-            var d = way.Rotated(turn * 0.12f);
-            float half = Math.Abs(d.X) * size.X / 2 + Math.Abs(d.Y) * size.Y / 2, far = radius + Gap + half;
+            var d = way.Rotated(spot.turn * 0.12f);
+            float half = Math.Abs(d.X) * size.X / 2 + Math.Abs(d.Y) * size.Y / 2, far = radius + Gap + half - spot.pull * 40;
             // Nah herangezoomt liegt der Rand der Kugel neben dem Schirm, dann eben am Rand des Schirms
             var room = _screen.Grow(-4);
             if (d.X != 0) far = Math.Min(far, Math.Abs((d.X > 0 ? room.End.X - size.X / 2 : room.Position.X + size.X / 2) - middle.X) / Math.Abs(d.X));
             if (d.Y != 0) far = Math.Min(far, Math.Abs((d.Y > 0 ? room.End.Y - size.Y / 2 : room.Position.Y + size.Y / 2) - middle.Y) / Math.Abs(d.Y));
             return (new Rect2((middle + d * far - size / 2).Round(), size), middle + d * radius);
         }
-        if (!p.Behind || Cost(On(p.Turn).rect, index, true) > 0) p.Turn = Enumerable.Range(0, 27).Select(i => (i + 1) / 2 * (i % 2 == 0 ? 1 : -1)).OrderBy(t => Cost(On(t).rect, index, true)).First();
+        if (!p.Behind || p.Turn.pull > 0 || Cost(On(p.Turn).rect, index, true) > 0) p.Turn = Enumerable.Range(0, 27 * 4).Select(i => (turn: (i % 27 + 1) / 2 * (i % 27 % 2 == 0 ? 1 : -1), pull: i / 27)).MinBy(t => Cost(On(t).rect, index, true)); // rundum voll: ein Stück auf die Kugel herein
         (p.Rect, p.Foot) = On(p.Turn);
         (p.Shown, p.Ink, p.Look) = (true, 1, Look.Short);
     }
