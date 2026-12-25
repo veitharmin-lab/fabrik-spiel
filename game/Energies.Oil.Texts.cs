@@ -36,8 +36,8 @@ public static partial class Catalog
         switch (k)
         {
             case EntityKind.Pump: return new() { ("liefert", $"bis {Kilos(OilRules.PumpGrams * ticks)} Rohöl"), ("braucht", Units.Power(OilRules.PumpKw)), ("steht auf", field) };
-            case EntityKind.Tank: return new() { ("fasst", Units.Mass(PipeRules.TankRoom / 1000)), ("davon", "immer nur einen Stoff") };
-            case EntityKind.Pipe: return new() { ("trägt", "immer nur einen Stoff"), ("quer darüber", "wird es eine Brücke") };
+            case EntityKind.Tank: return new() { ("fasst", Units.Mass(PipeRules.TankRoom / 1000)), ("darin", "nur ein Stoff") };
+            case EntityKind.Pipe: return new() { ("trägt", "nur einen Stoff"), ("quer darüber", "eine Brücke") };
             case EntityKind.OilPlant or EntityKind.MotorHall:
                 string fuel = Kilos(BurnerSpec.Of(k).Grams * ticks);
                 return k == EntityKind.MotorHall ? new() { ("liefert", Units.Power(w.BurnerKwOf(k))), ("braucht", $"{fuel} Diesel") } : new() { ("liefert", Units.Power(w.BurnerKwOf(k))), ("braucht", $"{fuel} Rohöl"), ("oder", $"{fuel} Schweröl") };
@@ -76,6 +76,9 @@ public partial class Hud
         if (before == 0) return $"auf Dauer {Kilos(after)} Rohöl";
         return (after > before ? $"auf Dauer {Kilos(after - before)} mehr" : "das Feld gibt nicht mehr her") + $"\nalle Pumpen darauf zusammen {Kilos(after)}";
     }
+
+    /// <summary>Wer auf den Boden zeigt, will wissen, ob sich das Feld lohnt.</summary>
+    string OilHere(Vector2I at) => Main.Sim.FieldAt(at.X, at.Y) is not { } f ? "" : Main.Sim.Pumps.Any(p => p.Field == f) ? $"Druck im Feld {f.Pressure * 100:0} %" : $"auf Dauer bis {Kilos(f.Strength)}";
 
     // ---- Kurz ----
 

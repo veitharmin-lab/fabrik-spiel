@@ -95,6 +95,7 @@ public partial class Main : Node2D
         foreach (var a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
             else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
+            else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
             else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
         return new(64, 40, 7);
     }
@@ -414,7 +415,8 @@ public partial class Main : Node2D
             if (_across is { } way)
             {
                 _across = null;
-                if (dir != way.Opposite() && !LayPipe(_lastCell, way, dir == way ? PipeRules.Crossed : PipeRules.Drawn)) return; // zurückgezogen heißt: doch nicht
+                if (dir == way.Opposite()) { _lastCell += new Vector2I(dir.Dx(), dir.Dy()); continue; } // zurückgezogen heißt: doch nicht
+                if (!LayPipe(_lastCell, way, dir == way ? PipeRules.Crossed : PipeRules.Drawn)) return;
             }
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());
             if (Sim.LiesAcross(_lastCell.X, _lastCell.Y, dir)) { _across = dir; continue; }

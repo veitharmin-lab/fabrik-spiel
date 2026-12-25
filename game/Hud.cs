@@ -209,8 +209,9 @@ public partial class Hud : CanvasLayer
         // Wohin der Strom geht: Kraftwerke = eigene Fabrik + Stadt
         _income.Text = $"{sim.IncomePerMinute:N0} $ pro Minute";
         _pocket.Text = $"Rucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle";
+        bool others = sim.Plants.Count + sim.Turbines.Count + sim.Inverters.Count + sim.Stores.Count > 0; // ist Öl die einzige Quelle, steht die Summe schon bei ihm
         Lines(_power,
-            sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"{(sim.Turbines.Count + sim.Inverters.Count + sim.SandStores.Count + sim.Burners.Count > 0 ? "Alle Quellen" : "Kraftwerke")} liefern {Units.Power(sim.PlantsKw)}" : null,
+            sim.PlantsKw > 0 && sim.FactoryKw > 0 && (others || sim.Burners.Count == 0) ? $"{(sim.Turbines.Count + sim.Inverters.Count + sim.SandStores.Count + sim.Burners.Count > 0 ? "Alle Quellen" : "Kraftwerke")} liefern {Units.Power(sim.PlantsKw)}" : null,
             sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? $"Flaute, Windräder: {Units.Power(sim.WindKw)}" : $"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind" : null,
             sim.Inverters.Count > 0 ? sim.SunArc == 0 ? "Solarmodule: Nacht" : $"Solarmodule: {Units.Power(sim.SunKw)} bei {SunNow(sim)} % Sonne" : null,
             sim.Burners.Count > 0 ? $"{(sim.Burners.All(b => b.Kind == EntityKind.OilPlant) ? "Ölkraftwerke" : "Öl und Diesel")}: {Units.Power(sim.OilKw + sim.DieselKw)}" : null,
@@ -262,7 +263,7 @@ public partial class Hud : CanvasLayer
     TipCard.Content GroundTip()
     {
         var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
-        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, Main.Sim.Digs(ore) ? "" : "noch nicht zu gebrauchen");
+        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, ore == ItemType.Oil && Main.Sim.Knows(Tech.Oil) ? OilHere(Main.Hover) : Main.Sim.Digs(ore) ? "" : "noch nicht zu gebrauchen");
     }
 
     /// <summary>Sind Windräder oder Batterien geplant, aber keine mehr fertig?</summary>
