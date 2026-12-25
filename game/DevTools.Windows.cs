@@ -42,7 +42,7 @@ public partial class DevTools
             await Press(Key.B);
             for (int g = 0; g < Catalog.Groups.Length; g++)
             {
-                await Frames(2); await Click(Mid(FindExact(Catalog.Groups[g]))); Move(Vector2.One * 4); await Look($"{size} katalog {g}", true);
+                await Frames(2); await Click(Mid(FindExact(Catalog.Groups[g]))); Move(Vector2.One * 4); if (g > 0 && Scrolls().Any(s => s.ScrollVertical > 0)) Check($"{size} %: Die Gruppe {Catalog.Groups[g]} fängt oben an", false); await Look($"{size} katalog {g}", true);
                 foreach (var s in Scrolls()) { s.ScrollVertical = 99_999; await Look($"{size} katalog {g} unten", true); }
             }
             await Press(Key.Escape);
@@ -138,6 +138,15 @@ public partial class DevTools
         }
         await CloseAll(); if (Main.Tool != Tool.None) Main.Select(Tool.None);
 
+        // Der Hinweis oben links führt zum Umspannwerk, auch wenn es im vollen Katalog weit unten steht
+        if (Sim.Station == null)
+        {
+            await Click(Mid(FindLabel("Jetzt fehlt noch die Fernleitung hinaus")!)); await Frames(6);
+            bool Seen(string card) => CardOf(card) is { } c && c.GetParent().GetParent<Control>().GetGlobalRect().Encloses(c.GetGlobalRect().Grow(-2));
+            Check($"{ui} %: Klick auf „Jetzt fehlt noch die Fernleitung hinaus“ zeigt das Umspannwerk", Seen("Umspannwerk") && (Seen("Fernmast") || ui > 100));
+            await CloseAll();
+        }
+
         // Eine unsichtbare Leiste nimmt keinen Klick
         hud.OpenOverview(Overview.Page.Money); await Frames(3);
         var slot = Main.SlotRect(0).GetCenter() * Settings.UiScale / 100f;
@@ -168,6 +177,9 @@ public partial class DevTools
     {
         Sim.Money = 1_840_000_000; Sim.SecondStageSeen = Sim.BlueprintsFree = true; Sim.CoalMined = Math.Max(Sim.CoalMined, MillRules.CoalToUnlock);
         if (Sim.Plants.Count == 0) { BuildRegionGame(6); Sim.Money = 1_840_000_000; }
+        // Öl in die Nähe, für Pumpe und Einpresssonde
+        var (oilX, oilY) = (from y in Enumerable.Range(Sim.StartY - 50, 100) from x in Enumerable.Range(Sim.StartX - 50, 100) where Enumerable.Range(0, 4).All(i => Sim.Fits(EntityKind.Plant2, x + i % 2 * 4, y + i / 2 * 4)) select (x, y)).First();
+        Sim.PutOre(ItemType.Oil, oilX, oilY, 8);
         foreach (var t in ResearchTree.All) if (t.Ready && !Sim.Knows(t.Tech)) Sim.Learn(t.Tech);
         foreach (var k in Enum.GetValues<EntityKind>()) if (World.NeedsPiece(k)) Sim.GivePieces(k, 40);
         for (int i = 0; i < PartRules.TurbinesToUnlock; i++) Sim.CountBuilt(EntityKind.Turbine);
@@ -212,7 +224,7 @@ public partial class DevTools
         var things = new List<(Control what, Rect2 at, string name)>();
         void Walk(Node n, Rect2 seen, Rect2? box, bool rolls)
         {
-            if (n is CanvasItem { Visible: false } or CanvasItem { Modulate.A: < 0.05f } or CanvasLayer { Visible: false }) return;
+            if (n is TipCard or CanvasItem { Visible: false } or CanvasItem { Modulate.A: < 0.05f } or CanvasLayer { Visible: false }) return;
             if (n is Control c)
             {
                 var at = c.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, c.Size);
@@ -249,7 +261,7 @@ public partial class DevTools
         }
         Walk(Main.Hud, screen, null, false);
         // Die Fenster ganz oben: Liegt eines über einem anderen, zählt nur das obere
-        var tops = Main.Hud.GetChild(0).GetChildren().OfType<Control>().Where(c => c.IsVisibleInTree() && c.Modulate.A > 0.05f).ToList();
+        var tops = Main.Hud.GetChild(0).GetChildren().OfType<Control>().Where(c => c is not TipCard && c.IsVisibleInTree() && c.Modulate.A > 0.05f).ToList(); // der Text an der Maus darf überall liegen
         Control TopOf(Control c) { Node n = c; while (n.GetParent() != Main.Hud.GetChild(0)) n = n.GetParent(); return (Control)n; }
         bool Covered(Control what, Rect2 at) => tops.Skip(tops.IndexOf(TopOf(what)) + 1).Any(t => t is ColorRect or ContractsWindow or ResearchWindow or RegionsWindow);
         things.RemoveAll(t => Covered(t.what, t.at));
@@ -262,7 +274,7 @@ public partial class DevTools
                 found.Add($"{a.name} liegt auf {b.name}, {both}");
             }
         var boxes = tops.OfType<PanelContainer>().ToList();
-        for (int i = 0; i < boxes.Count; i++) for (int k = 0; k < i; k++) if (boxes[i] is not TipCard && boxes[k] is not TipCard && boxes[i].GetRect().Intersection(boxes[k].GetRect()) is { Size: { X: > 2, Y: > 2 } } both) found.Add($"Zwei Kästen liegen übereinander, {both}");
+        for (int i = 0; i < boxes.Count; i++) for (int k = 0; k < i; k++) if (boxes[i].GetRect().Intersection(boxes[k].GetRect()) is { Size: { X: > 2, Y: > 2 } } both) found.Add($"Zwei Kästen liegen übereinander, {both}");
         return found;
     }
 }

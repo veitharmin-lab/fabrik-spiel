@@ -63,6 +63,7 @@ public partial class Hud
     IEnumerable<(string name, Control window)> Windows => [("Baukatalog", _catalog), ("Upgrades", _upgradePanel), ("Verträge", _contracts), ("Forschung", _research), ("Übersicht", _overview), ("Regionen", _regions), ("Werte", _detail), ("Einstellungen", _menu)];
     internal IEnumerable<string> OpenWindows => Windows.Where(w => w.window.Visible).Select(w => w.name);
     internal IEnumerable<Rect2> OpenRects => Windows.Where(w => w.window.Visible).Select(w => w.window.GetGlobalRect());
+    internal bool RegionsSettled => _regions.Settled;
     internal bool CornerShown => _corner.IsVisibleInTree();
     internal Rect2 CornerRect => _corner.GetRect();
     internal bool BarShown => _toolBar.IsVisibleInTree();
