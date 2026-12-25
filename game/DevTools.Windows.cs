@@ -210,7 +210,8 @@ public partial class DevTools
             Check($"{ui} %: {b.Spec.Exam}, in der Vorschau ist nichts abgeschnitten ({Desk.Panels.Max(r => r.Size.X):0} breit)", bad.Count == 0 && Desk.Panels.Any(r => r.Size.X > 700));
             await Press(Key.Escape); (b.Exam, b.ExamStart, b.ExamDark) = was; await Frames(2);
         }
-        await FlyHome();
+        Desk.Part<BoardOpening>().Skip(); Desk.Part<BoardOpening>().LetGo(); // auf dem Planeten hält das Spiel die Prüfung jetzt für geschafft
+        Main.FlyTo((Layer?)null); await Speed();
         Check("Keine Taste ist doppelt belegt, und jede steht in den Einstellungen", Settings.Defaults.Select(d => d.key).Distinct().Count() == Settings.Defaults.Length && Enum.GetValues<Act>().All(a => Settings.Defaults.Any(d => d.act == a)));
     }
 
@@ -230,13 +231,6 @@ public partial class DevTools
 
     string FindLabelsAt(Button node) => node.GetParent().GetChildren().OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text != "").OrderBy(l => l.GetGlobalRect().GetCenter().DistanceTo(node.GetGlobalRect().GetCenter())).FirstOrDefault()?.Text.Replace('\n', ' ') ?? "";
     IEnumerable<ScrollContainer> Scrolls() => GetTree().Root.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Where(s => s.IsVisibleInTree() && s.GetVScrollBar() is { Visible: true } bar && bar.MaxValue > bar.Page + 1).ToList();
-
-    /// <summary>Zurück in die Region, bis die Kamera wirklich steht. Vom Planeten her dauert das am längsten.</summary>
-    async Task FlyHome()
-    {
-        Main.FlyTo((Layer?)null); await Speed();
-        float was = -1; for (int same = 0, i = 0; same < 10 && i < 2_000; i++) { float now = Main.GetViewport().GetCamera2D()?.Zoom.X ?? 0; same = now == was && !Main.InRealm ? same + 1 : 0; was = now; await Frames(1); }
-    }
 
     /// <summary>Alles, was es im Spiel gibt, zugleich frei: jedes Gebäude, jede Stufe außer der letzten je Richtung, alle drei Ebenen.</summary>
     /// <param name="look">wird vor jeder Runde Forschung gerufen</param>
@@ -260,7 +254,7 @@ public partial class DevTools
         for (int n = 1; n <= 3; n++) { OpenLayers(n); await Frames(3); Desk.Part<BoardOpening>().Skip(); Desk.Part<BoardOpening>().LetGo(); }
         for (int i = 0; i < 100; i++) Sim.Step();
         await MapsReady(); Maps.SkipLift();
-        await FlyHome();
+        Main.FlyTo((Layer?)null); await Speed();
     }
 
     /// <summary>Von jeder Art eines, irgendwo auf der Karte, für die Fenster mit den Werten.</summary>
