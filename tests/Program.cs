@@ -53,6 +53,12 @@ if (part is "abschluss" or "regionen" or "bahnhof")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "windmix")
+{
+    WindMixTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 40);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
 if (part is "zufall" or "robust" or "gross" or "park" or "warten")
 {
     if (part == "warten") Waiting.Run(); else ThoroughTests.Run(part, args.Length > 1 ? int.Parse(args[1]) : 24, Check);
