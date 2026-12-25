@@ -28,6 +28,13 @@ public partial class RealmView : Node2D, IBoardMap
 
     /// <summary>Uhr des Spiels: Tick und Tageszeit.</summary>
     public (long tick, int day) Clock { get; private set; }
+    /// <summary>Uhrzeit in der Mitte einer Karte, 0 bis 1. Welche Zeit wo gilt, sagt das Wetter des Rechenkerns.</summary>
+    public float MiddayOf(Layer l)
+    {
+        var spec = Layers.Of(l);
+        return Mathf.PosMod((WeatherOf(l).LocalDayTick(spec.Width / 2, Clock.day) - spec.ZoneTicks / (2f * spec.Width)) / World.DayTicks, 1);
+    }
+
     /// <summary>Stand der Sonne in Grad nach Norden.</summary>
     public float Season { get; private set; }
 
@@ -362,7 +369,7 @@ public partial class RealmView : Node2D, IBoardMap
         // Ganz außen blendet sich der Umriss einer Karte im Nebel erst ein
         float fresh = s.Layer == Layer.Continent ? 1 - Mathf.SmoothStep(3f, 5f, (float)Camera.Near(Layer.Country)) : 1;
         g.SetShaderParameter("alpha", alpha * fresh);
-        Set("tag", (float)Clock.day / World.DayTicks); Set("zone", (float)spec.ZoneTicks / World.DayTicks); Set("zug", Drift(s.Layer) * spec.Width);
+        Set("tag", MiddayOf(s.Layer)); Set("zone", (float)spec.ZoneTicks / World.DayTicks); Set("zug", Drift(s.Layer) * spec.Width);
         s.CloudRect!.Visible = things > 0;
         // Wer nah herangeht, will die Werke sehen und nicht die Wolken
         s.Clouds!.SetShaderParameter("alpha", things * Mathf.Lerp(1, 0.45f, Mathf.SmoothStep(1.2f, 2.6f, (float)Camera.Near(s.Layer))));
@@ -376,7 +383,8 @@ public partial class RealmView : Node2D, IBoardMap
         _back.Size = Camera.Screen;
         var g = s.Ground;
         var w = WeatherOf(Layer.Planet);
-        Season = w.Season(Clock.tick) / 10f;
+        // Solange die Kugel flach unter dem eigenen Kontinent liegt, hat sie genau dessen Licht. Erst aus der Ferne kommen Jahreszeit und tiefe Nacht dazu
+        Season = w.Season(Clock.tick) / 10f * Camera.Round;
         float outline = Camera.Farthest == Layer.Planet ? 1 - Mathf.SmoothStep(3f, 5f, (float)Camera.Near(Layer.Continent)) : 0;
         g.SetShaderParameter("schirm", Camera.Screen); g.SetShaderParameter("zentrum", Camera.Middle);
         g.SetShaderParameter("mitte", new Vector2(Mathf.DegToRad((float)Camera.Lon), Mathf.DegToRad((float)Camera.Lat)));
@@ -385,7 +393,7 @@ public partial class RealmView : Node2D, IBoardMap
         g.SetShaderParameter("kosinus", (float)Camera.GlobeCos);
         g.SetShaderParameter("umrisse", outline); g.SetShaderParameter("dunst", mist);
         g.SetShaderParameter("frei", lifting ? Reach(s.Lift, 3.3f) * (1 - Camera.Haze(s.Layer)) : 0f);
-        g.SetShaderParameter("tag", (float)Clock.day / World.DayTicks); g.SetShaderParameter("jahreszeit", Season);
+        g.SetShaderParameter("tag", MiddayOf(Layer.Planet)); g.SetShaderParameter("jahreszeit", Season); g.SetShaderParameter("nachttief", Mathf.Lerp(1, 0.58f, Camera.Round));
         g.SetShaderParameter("zug", Drift(Layer.Planet) * Mathf.Tau % Mathf.Tau);
         g.SetShaderParameter("sturm", w.SolarStorm(Clock.tick) / 1000f);
         var lit = new float[8];

@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung und --playtest=wind.
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind und --playtest=bahnhof.
 /// </summary>
 public partial class DevTools : Node
 {
@@ -78,6 +78,8 @@ public partial class DevTools : Node
             if (a == "--poles") BuildPoles();
             if (a == "--mills") BuildMills();
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
+            if (a.StartsWith("--freight-plans=")) await FreightPlans(a["--freight-plans=".Length..]);
+            if (a.StartsWith("--freight=")) BuildFreight(a["--freight=".Length..]);
             if (a.StartsWith("--wind-plans=")) await WindPlans(a["--wind-plans=".Length..]);
             if (a.StartsWith("--wind-deal=")) await WindDeal(a["--wind-deal=".Length..]);
             if (a.StartsWith("--cell=")) { GetWindow().MousePassthrough = true; await Frames(8); var c = a["--cell=".Length..].Split('x'); Move(Screen(int.Parse(c[0]), int.Parse(c[1]))); await Frames(3); } // auf dieses Feld zeigen
@@ -97,6 +99,7 @@ public partial class DevTools : Node
             if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
@@ -851,7 +854,7 @@ public partial class DevTools : Node
                 if (!Sim.Fits(kind, x, y) || Main.HudCovers(Screen(x, y)) || !Sim.Player.CanReach(x + size / 2, y + size / 2)) continue;
                 // Der Mauszeiger sitzt in der Mitte des Gebäudes
                 await Click(Screen(x + (size - 1) / 2, y + (size - 1) / 2)); await Built();
-                foreach (var e in new Entity?[] { Sim.At(x, y), Sim.At(x + 1, y + 1) })
+                foreach (var e in new Entity?[] { Sim.At(x, y), Sim.At(x + 1, y + 1), Sim.At(x + (size - 1) / 2, y + (size - 1) / 2) })
                     if (e?.Kind == kind) { Check($"{Catalog.Of(kind).Name} per Klick gebaut", true); Sim.Remove(e.X, e.Y); return; }
                 Check($"{Catalog.Of(kind).Name} per Klick gebaut", false); return;
             }

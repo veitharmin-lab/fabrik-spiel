@@ -29,9 +29,9 @@ public partial class BoardDetails
     // ---- Werke ----
 
     /// <summary>Höchste Stufe, die für dieses Werk schon erforscht ist. Die einzige Stelle, die danach fragt.</summary>
-    int LevelCap(Station s) => Board.MaxLevel;
-    /// <summary>Forschungspunkte pro Minute aus so viel Strom. Auch das steht nur hier.</summary>
-    double PointsPerMinute(int mw) => mw / 15.0 / Board.Spec.Scale;
+    int LevelCap(Station s) => Board.LevelCap(s.Kind);
+    /// <summary>Forschungspunkte pro Minute aus so viel Strom.</summary>
+    double PointsPerMinute(int mw) => mw * 60.0 * Board.StudyPercent / 100 / RealmResearchRules.EnergyPerPoint(Board.Spec.Layer);
 
     void Fill(Station s)
     {

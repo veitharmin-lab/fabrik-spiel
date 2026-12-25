@@ -69,10 +69,10 @@ public sealed class ForecastDay
     /// <summary>Wo Morgen, Mittag, Abend und Nacht liegen, von 0 bis 1. Nah am linken Rand steht schon „jetzt“.</summary>
     public IEnumerable<(float At, string Name)> Words => Names.Select(n => (At: (n.at - _now + 1000) % 1000 / 1000f, Name: n.name)).Where(w => w.At is > 0.12f and < 0.94f);
 
-    /// <summary>Der Punkt am Abend und der in der Nacht, auf die es ankommt: wo am meisten fehlt, sonst wo am meisten gebraucht wird.</summary>
+    /// <summary>Der Punkt am Abend und der in der Nacht, auf die es ankommt: wo am meisten fehlt, sonst wo die Speicher am meisten geben, sonst wo es am engsten ist.</summary>
     public Point Evening => Pick(680, 800);
     public Point Night => Pick(900, 1000);
-    Point Pick(int from, int to) => Enumerable.Range(0, Steps).Where(i => Clock((double)i / Steps) is var t && t >= from && t < to).Select(i => At[i]).OrderByDescending(a => a.Missing).ThenByDescending(a => a.Demand).First();
+    Point Pick(int from, int to) => Enumerable.Range(0, Steps).Where(i => Clock((double)i / Steps) is var t && t >= from && t < to).Select(i => At[i]).OrderByDescending(a => a.Missing).ThenByDescending(a => a.Store).ThenBy(a => a.Spare).First();
 
     public string Missing => $"es fehlen {BoardText.Mw(At[Worst].Missing)}";
 
