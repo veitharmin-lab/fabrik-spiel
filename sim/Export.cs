@@ -239,16 +239,17 @@ public sealed partial class World
         if (!FinaleDone || !LineComplete) return;
         // Netze mit Sonne rechnen den ganzen Tag voraus, dort stecken Abend, Nacht und Kohle schon mit drin
         // je Netz mit Sonne: left auf Dauer, today heute, wenn die Speicher noch nicht voll sind. Mehr lässt HoldForNight nicht hinaus
-        long sun = 0, low = 0; bool plain = false; long[] left = new long[_plans.Length], today = new long[_plans.Length];
+        long sun = 0, low = 0; bool plain = false; long[] left = new long[_plans.Length], today = new long[_plans.Length], oil = OilForOthers();
         for (int i = 0; i < _plans.Length; i++)
         {
             if (_plans[i] is not { } plan || !_exportNets.Contains(i)) continue;
-            sun += left[i] = plan.SpareFlat() - _sunExport[i]; // der Tagesplan rechnet ohne die Fernleitung
-            low += left[i] - (today[i] = plan.SpareFlatNow(DayTick) - _sunExport[i]);
+            sun += left[i] = plan.SpareFlat() - _sunExport[i] - oil[i]; // der Tagesplan rechnet ohne die Fernleitung
+            low += left[i] - (today[i] = plan.SpareFlatNow(DayTick) - _sunExport[i] - oil[i]);
         }
         foreach (int net in _exportNets) plain |= !Planned(net);
         bool Planned(int net) => PlanAt(net) != null;
         long rest = plain ? -MissingCoalKw() : 0;
+        foreach (int net in _exportNets) if (!Planned(net)) rest -= oil[net];
         // Nur was am selben Netz hängt. Eine Stadt mit eigenem Netz lebt nicht von diesem Strom und gibt auch nichts dazu
         for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && !Planned(_islandOf[i]) && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
         for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && !Planned(IslandOf(i)) && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
@@ -264,6 +265,33 @@ public sealed partial class World
         // Ein leerer Speicher neben dem Umspannwerk hilft gerade nichts, und was nur an einer Stadt hängt, kommt nicht bis hierher
         if (now > 0) now = Math.Min(now, PassKw(seen, NowKw, today));
         ExportNowKw = (int)Math.Clamp(ExportKw + now, 0, int.MaxValue);
+    }
+    /// <summary>
+    /// Kraftwerke an einer Ölleitung bekommen alle gleich viel, auch wenn sie an verschiedenen Kabelnetzen hängen. Brauchen die Städte eines Netzes ohne
+    /// Fernleitung mehr als dessen Teil, geben die anderen dem Land so viel weniger. Je Netz, in kW.
+    /// </summary>
+    long[] OilForOthers()
+    {
+        var leave = new long[_islandOf.Length + 1];
+        foreach (var pipe in _pipeNets)
+        {
+            var at = pipe.Burners.Where(b => b.ReachesCity).Select(b => (Net: _islandOf[_sources.IndexOf(b)], b.SteadyKw, More: b.MaxKw - b.SteadyKw)).ToList();
+            long have = at.Where(b => _exportNets.Contains(b.Net)).Sum(b => (long)b.SteadyKw);
+            if (have == 0) continue;
+            long lack = Math.Min(have, at.Where(b => !_exportNets.Contains(b.Net)).GroupBy(b => b.Net).Sum(n => Math.Min(LackOf(n.Key), n.Sum(b => (long)b.More))));
+            foreach (var (net, kw, _) in at) if (_exportNets.Contains(net)) leave[net] += kw * lack / have;
+        }
+        return leave;
+    }
+    /// <summary>So viel fehlt den Städten dieses Netzes am Abend, wenn jedes Kraftwerk nur gibt, was es auf Dauer hat.</summary>
+    long LackOf(int net)
+    {
+        if (PlanAt(net) is { } plan) return plan.Lacks(0);
+        long lack = 0;
+        for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == net && _sources[i].ReachesCity) lack -= _sources[i].ReserveKw;
+        for (int i = 0; i < _cities.Count; i++)
+            if (_cities[i] is { Connected: true } c && IslandOf(i) == net) lack += Math.Max(c.EveningKw, c.DemandKw) - c.SuppliedKw + (c.Contract is { } v ? v.Kw - v.SuppliedKw : 0);
+        return Math.Max(0, lack);
     }
     int NowKw(int source) => _sources[source] is var p && p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw - _forCalm[source];
 

@@ -105,12 +105,12 @@ static partial class RegionTests
     }
 
     /// <summary>Zwei Ölkraftwerke hängen an einer Leitung, aber an getrennten Netzen. Das eine versorgt eine große Stadt, das andere eine kleine.</summary>
-    static World OilNets()
+    static World OilNets(int upper = 28_000, int lower = 4_000, int pumps = 4)
     {
-        var w = new World(120, 90, 1, new MapData(120, 90, 1, Biomes.Meadow) { Start = (4, 84) }, [City.Square(100, 10, Even(0, 28_000)), City.Square(100, 60, Even(1, 4_000))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+        var w = new World(120, 90, 1, new MapData(120, 90, 1, Biomes.Meadow) { Start = (4, 84) }, [City.Square(100, 10, Even(0, upper)), City.Square(100, 60, Even(1, lower))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
         WindTests.Learn(w, Tech.Blasting, Tech.Oil, Tech.Gas); while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity);
         w.PutOre(ItemType.Oil, 4, 4, 8);
-        for (int i = 0; i < 4; i++) { bool left = i % 2 == 0; Put<Pump>(w, EntityKind.Pump, left ? 5 : 8, 4 + 2 * (i / 2), left ? Dir.East : Dir.West); }
+        for (int i = 0; i < pumps; i++) { bool left = i % 2 == 0; Put<Pump>(w, EntityKind.Pump, left ? 5 : 8, 4 + 2 * (i / 2), left ? Dir.East : Dir.West); }
         OilTests.Draw(w, (7, 4), (7, 63)); Put<OilTank>(w, EntityKind.Tank, 5, 30);
         for (int i = 0; i < 2; i++) { int y = i == 0 ? 12 : 62; Put<Burner>(w, EntityKind.OilPlant, 14, y); OilTests.Draw(w, (7, y + 1), (13, y + 1)); Wire(w, 17, y + 1, 99, y + 1); }
         w.TryPlace(EntityKind.Pole, 10, 7, Dir.East); w.TryPlace(EntityKind.Pole, 17, 11, Dir.East);
@@ -336,7 +336,7 @@ static partial class RegionTests
     /// <summary>Rückkehr nach kurzer und langer Zeit: Wer dann speichert und lädt, spielt genau dasselbe Spiel weiter.</summary>
     static void Reload(Checker Check)
     {
-        foreach (var (name, make) in new (string, Func<World>)[] { ("zwei Netze", () => TwoNets(4)), ("Turm für zwei Netze", () => TowerFor(2, true)), ("Turm und Kohle", () => TowerCoal(2, 8)), ("zwei Türme", () => TwoTowers(true, 2, 2, 60, 25_000)), ("Solar mit Fernleitung", () => SunExport(16, 6, true)), ("Öl, eine Leitung für zwei Netze", OilNets), ("Raffinerie", () => OilTests.Works(true, true)) })
+        foreach (var (name, make) in new (string, Func<World>)[] { ("zwei Netze", () => TwoNets(4)), ("Turm für zwei Netze", () => TowerFor(2, true)), ("Turm und Kohle", () => TowerCoal(2, 8)), ("zwei Türme", () => TwoTowers(true, 2, 2, 60, 25_000)), ("Solar mit Fernleitung", () => SunExport(16, 6, true)), ("Öl, eine Leitung für zwei Netze", () => OilNets()), ("Raffinerie", () => OilTests.Works(true, true)) })
         {
             var w = make(); WindTests.Learn(w, Tech.Wind, Tech.Batteries); w.GivePieces(EntityKind.Battery, 8); w.GivePieces(EntityKind.Turbine, 20); int put = 0;
             foreach (var c in w.Cables.Where((_, i) => i % 9 == 4).ToList()) if (put < 14 && w.TryPlace(put % 3 == 0 ? EntityKind.Battery : EntityKind.Turbine, c.X + 1, c.Y, Dir.East)) put++;
@@ -367,10 +367,10 @@ static partial class RegionTests
     }
 
     /// <summary>Zufällig gemischte Region: Sonne, Sand, Batterien, Wind, Kohle, Öl, dazu manchmal eine zweite Stadt mit eigenem Netz an derselben Ölleitung.</summary>
-    static World Mixed(Random r, out string what)
+    static World Mixed(Random r, out string what, int most = 130)
     {
         int tiles = r.Next(0, 9), sand = r.Next(0, 8), wind = r.Next(0, 3) * 4, bat = r.Next(0, 5), pumps = r.Next(0, 5), burners = r.Next(1, 4), tanks = r.Next(0, 5), coal = r.Next(0, 3); bool two = r.Next(2) == 0, steady = r.Next(2) == 0;
-        int goal = r.Next(20, 130) * 1000;
+        int goal = r.Next(20, most) * 1000;
         var p0 = steady ? Even(0, goal) : CityPlans.Of(0, 2) with { GoalKw = goal, Type = CityTypes.Small, DollarsPerMwh = r.Next(250, 500) };
         var p1 = Even(1, r.Next(5, 40) * 1000) with { DollarsPerMwh = r.Next(250, 500) };
         var w = new World(200, 130, 1, new MapData(200, 130, 1, Biomes.Meadow) { Start = (4, 124) }, two ? [City.Square(170, 20, p0), City.Square(170, 100, p1)] : [City.Square(170, 20, p0)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
@@ -384,7 +384,7 @@ static partial class RegionTests
         for (int i = 0; i < tiles; i++) { int x = 22 + 11 * (i % 8), y = 26 + 11 * (i / 8); SunTile(w, x, y, EntityKind.CrystalModule); Wire(w, x + 9, y + 4, x + 10, y + 4); Wire(w, x + 10, y + 4, x + 10, 23); }
         for (int i = 0; i < sand; i++) w.TryPlace(EntityKind.SandStore, 19, 50 + 4 * i, Dir.East);
         w.GivePieces(EntityKind.Battery, 9); w.GivePieces(EntityKind.Turbine, 30);
-        for (int i = 0; i < bat; i++) w.TryPlace(EntityKind.Battery, 120 + 4 * i, 21, Dir.East); for (int i = 0; i < wind; i++) w.TryPlace(EntityKind.Turbine, 60 + 5 * i, 20, Dir.East);
+        for (int i = 0; i < bat; i++) w.TryPlace(EntityKind.Battery, 120 + 4 * i, 20, Dir.East); for (int i = 0; i < wind; i++) w.TryPlace(EntityKind.Turbine, 60 + 5 * i, 20, Dir.East);
         for (int i = 0; i < coal; i++) { int x = 30 + 14 * i; if (!w.TryPlace(EntityKind.Plant2, x, 60, Dir.North)) continue; w.Plants[^1].Coal = 1; Wire(w, x + 1, 59, x + 1, 57); for (int y = 64; y < 90; y++) w.TryPlace(EntityKind.Belt, x + 1, y, Dir.North); int n = r.Next(2, 8); for (int m = 0; m < n; m++) { int y = 66 + m / 2 * 3, mx = m % 2 == 0 ? x - 1 : x + 2; w.PutCoal(mx, y, 2); if (w.TryPlace(EntityKind.Miner, mx, y, m % 2 == 0 ? Dir.East : Dir.West)) w.Miners[^1].OwnPower = true; } }
         if (coal > 0) Wire(w, 18, 57, 60, 57);
         what = $"{w.Inverters.Count} Kacheln {w.SandStores.Count} Sand {w.Turbines.Count} Wind {w.Batteries.Count} Batt, Öl {pumps}/{burners}/{tanks}, {w.Plants.Count} Kohle mit {w.Miners.Count} Minen, {w.City.Plan.GoalKw / 1000} MW{(steady ? "" : " abends mehr")}{(two ? $", zweite {p1.GoalKw / 1000} MW" : "")}";

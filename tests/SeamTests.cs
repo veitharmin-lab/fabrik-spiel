@@ -4,7 +4,7 @@ using static ExportTests;
 // Teil "naehte": was zwischen zwei Bereichen passiert, die jeder für sich schon geprüft sind.
 static partial class RegionTests
 {
-    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad);
+    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad, OilAbroad);
 
     /// <summary>Tags läuft sie mit Sonne, nachts mit Kohle. Wann man weggeht, darf für das Ansehen keinen Unterschied machen.</summary>
     static void MixAway(Checker Check)
@@ -49,5 +49,14 @@ static partial class RegionTests
         }
         sent /= 6 * World.DayTicks;
         Check("Flaute: Die Fernleitung lässt den Städten die Batterien", dark[1] <= dark[0] + 20 && sent > 1_000, $"dunkel {dark[1]}, ohne Leitung {dark[0]}, ans Land {sent} kW");
+    }
+
+    /// <summary>Beide Kraftwerke hängen an derselben Ölleitung. Das obere speist auch die Fernleitung, die untere Stadt braucht mehr als die Hälfte vom Öl.</summary>
+    static void OilAbroad(Checker Check)
+    {
+        var w = OilNets(4_000, 20_000, 1); Put<GridStation>(w, EntityKind.GridStation, 50, 14, Dir.South); Put<GridTower>(w, EntityKind.GridTower, 51, 45); Put<GridTower>(w, EntityKind.GridTower, 51, 78);
+        w = Opened(w); w.Do(CommandType.Trade, 0); JoinCountry(w, 2); int before = DarkIn(w, World.DayTicks), dark = 0; long sent = 0;
+        for (int i = 0; i < 4 * World.DayTicks; i++) { w.Step(); if (!w.Cities[1].FullyLit) dark++; sent += w.ExportKw; }
+        Check("Öl fürs Land fehlt nicht der Stadt, die an derselben Leitung hängt", dark == 0, $"{dark} Ticks dunkel, davor {before}, ans Land {sent / (4 * World.DayTicks)} kW, auf Dauer {string.Join(" und ", w.Burners.Select(b => b.SteadyKw))} kW");
     }
 }
