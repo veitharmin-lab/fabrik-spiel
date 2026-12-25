@@ -222,18 +222,21 @@ public sealed class RealmCamera
     /// <summary>Zeigt die Maus auf die Heimat? Es zählt die Stelle, an der die kleinere Karte liegt, und der Ort, der für sie steht. Etwas Rand gehört dazu, beides ist von weit weg klein.</summary>
     bool OverInner(Layer l, Vector2 mouse)
     {
-        var r = l == Layer.Country ? RegionRect : l == Layer.Planet ? GlobeRect() : RectOf(l - 1);
-        if (r.Grow(Math.Max(12, r.Size.X * 0.15f)).HasPoint(mouse)) return true;
+        if (l == Layer.Planet)
+        {
+            // Auf der Kugel ist die Karte des Kontinents kein Rechteck, also in Grad vergleichen
+            var m = Map(Layer.Continent);
+            if (At(mouse, true) is not { } on) return false;
+            double w = m.Width * m.Spec.KmPerCell / 2.0, h = m.Height * m.Spec.KmPerCell / 2.0, edge = Math.Max(12 * Km, w * 0.2);
+            if (Math.Abs(Wrap(on.lon - m.Lon)) * PerDegree * PlanetShape.SinCos(m.Lat).Cos < w + edge && Math.Abs(on.lat - m.Lat) * PerDegree < h + edge) return true;
+        }
+        else
+        {
+            var r = l == Layer.Country ? RegionRect : RectOf(l - 1);
+            if (r.Grow(Math.Max(12, r.Size.X * 0.15f)).HasPoint(mouse)) return true;
+        }
         var home = Map(l).Places[0];
         return PointAt(l, mouse) is { } p && Math.Abs(p.x - home.X - 0.5) < 1.7 && Math.Abs(p.y - home.Y - 0.5) < 1.7;
-        // Auf der Kugel ist die Karte des Kontinents nur ungefähr ein Rechteck
-        Rect2 GlobeRect()
-        {
-            var m = Map(Layer.Continent);
-            var (at, depth) = Project(m.Lon, m.Lat, true);
-            var size = new Vector2((float)(m.Width * m.Spec.KmPerCell / Km), (float)(m.Height * m.Spec.KmPerCell / Km));
-            return depth > 0.3f ? new Rect2(at - size / 2, size) : new Rect2(-1e6f, -1e6f, 0, 0);
-        }
     }
 
     /// <summary>Zieht die Karte um so viele Bildschirmpunkte. Auf der Kugel dreht sie sich.</summary>

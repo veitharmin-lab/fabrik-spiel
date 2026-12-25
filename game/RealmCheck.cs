@@ -151,7 +151,7 @@ public static class RealmCheck
                 // Weit genug weg von der kleineren Karte, in echten Kilometern
                 var inner = maps[(int)l - 1]; var (lon, lat) = c.At(p, true)!.Value;
                 double f = double.DegreesToRadians(lat), g = double.DegreesToRadians(inner.Lat), cos = Math.Sin(f) * Math.Sin(g) + Math.Cos(f) * Math.Cos(g) * Math.Cos(double.DegreesToRadians(lon - inner.Lon));
-                if (6371 * Math.Acos(Math.Clamp(cos, -1, 1)) > inner.Width * inner.Spec.KmPerCell * 0.75) return p;
+                if (6371 * Math.Acos(Math.Clamp(cos, -1, 1)) > inner.Width * inner.Spec.KmPerCell * 0.9) return p;
             }
             return null;
         }
