@@ -17,7 +17,8 @@ public sealed class ForecastDay
     /// <summary>In MW. Steady, Weather, Store und Missing ergeben zusammen genau Demand.</summary>
     /// <param name="CanSteady">So viel gäbe es jederzeit, auch wenn es keiner braucht</param>
     /// <param name="CanWeather">So viel geben Wind und Sonne her</param>
-    public readonly record struct Point(int Demand, int Steady, int Weather, int Store, int Missing, int Spare, int CanSteady, int CanWeather);
+    /// <param name="Jam">So viel von Missing gäbe es, es kommt nur nicht durch die Leitungen</param>
+    public readonly record struct Point(int Demand, int Steady, int Weather, int Store, int Missing, int Spare, int CanSteady, int CanWeather, int Jam);
 
     public readonly Point[] At = new Point[Steps];
     /// <summary>Wann Strom fehlt, von Punkt bis Punkt (der letzte gehört nicht mehr dazu).</summary>
@@ -26,6 +27,8 @@ public sealed class ForecastDay
     public readonly int Worst = -1;
     /// <summary>Teil des Tages, in dem Prüfung ist, von 0 bis 1.</summary>
     public readonly (float From, float To)? Exam;
+    /// <summary>So viel fehlt gerade mehr, als die Vorschau meint, und Leitungen sind voll. Sie rechnet grob, was wirklich ankommt, geht vor.</summary>
+    public readonly int Stuck;
     readonly int _now; // Uhrzeit der Heimat in Tausendsteln, Sonnenaufgang bei 0
     readonly bool _globe;
 
@@ -55,11 +58,13 @@ public sealed class ForecastDay
             (missing, int store) = (Math.Min(Left(missing), demand), Left(a.Store));
             store = Math.Min(store, demand - missing);
             int weather = Math.Min(Left(a.Weather), demand - missing - store);
-            At[i] = new Point(demand, demand - missing - store - weather, weather, store, missing, Left(a.Spare), Left(a.Steady), Left(a.Weather));
+            At[i] = new Point(demand, demand - missing - store - weather, weather, store, missing, Left(a.Spare), Left(a.Steady), Left(a.Weather), Math.Min(Left(a.Jam), missing));
             if (missing * 100L <= demand) continue; // Kleinkram, den sieht man auch auf der Karte nicht
             if (Gaps.Count > 0 && Gaps[^1].To == i) Gaps[^1] = (Gaps[^1].From, i + 1); else Gaps.Add((i, i + 1));
             if (Worst < 0 || missing > At[Worst].Missing) Worst = i;
         }
+        int gone = b.Places.Where(p => p.Connected && !p.Own).Sum(p => Math.Max(0, p.DemandMw - p.SuppliedMw)) - At[0].Missing;
+        if (!exam && gone * 20L > At[0].Demand && b.Lines.Any(BoardUi.IsFull)) Stuck = gone;
     }
 
     /// <summary>Uhrzeit der Heimat in Tausendsteln an dieser Stelle des Tages, 0 = jetzt, 1 = in einem Tag.</summary>
@@ -74,15 +79,18 @@ public sealed class ForecastDay
     public Point Night => Pick(900, 1000);
     Point Pick(int from, int to) => Enumerable.Range(0, Steps).Where(i => Clock((double)i / Steps) is var t && t >= from && t < to).Select(i => At[i]).OrderByDescending(a => a.Missing).ThenByDescending(a => a.Store).ThenBy(a => a.Spare).First();
 
-    public string Missing => $"es fehlen {BoardText.Mw(At[Worst].Missing)}";
+    /// <summary>Am schlimmsten Punkt gäbe es den Strom, er kommt nur nicht an. Dann hilft eine Leitung und kein Kraftwerk.</summary>
+    public bool Jammed => Worst >= 0 && At[Worst].Jam * 2L > At[Worst].Missing;
+    public string Missing => Jammed ? $"{BoardText.Mw(At[Worst].Jam)} stecken fest" : $"es fehlen {BoardText.Mw(At[Worst].Missing)}";
 
     /// <summary>Der ganze Tag in einem Satz.</summary>
     public string Sentence
     {
         get
         {
+            if (Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing)) return $"Volle Leitungen halten gerade {BoardText.Mw(Stuck)} auf";
             if (Worst < 0) return "Der Strom reicht den ganzen Tag";
-            string much = $"fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
+            string much = Jammed ? $"stecken bis zu {BoardText.Mw(At[Worst].Jam)} in vollen Leitungen fest" : $"fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
             if (Gaps.Sum(g => g.To - g.From) > Steps * 6 / 10) return $"Fast den ganzen Tag {much}";
             if (_globe) return Gaps[0].From < 6 ? $"Gerade {much}" : $"In {BoardForecast.Span(Gaps[0].From * World.DayTicks / Steps / World.TicksPerSecond)} {much}"; // Abend ist dort immer irgendwo
             int t = Clock((double)Worst / Steps);

@@ -78,7 +78,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
         if (from != Dir.Opposite()) return false;
-        if (type == ItemType.Coal && Coal < Spec.Capacity) { Coal++; return true; }
+        if (type is ItemType.Coal or ItemType.Coke && Coal < Spec.Capacity) { Coal++; return true; }
         if (type == ItemType.Dust && Spec.DustPercent > 0 && Dust < Spec.Capacity) { Dust++; return true; }
         return false;
     }
@@ -242,6 +242,7 @@ public sealed partial class World
     void RebuildGrid()
     {
         RebuildPoles();
+        PlanOil();
         RebuildWind();
         RebuildSun();
         RebuildLine();
@@ -312,7 +313,7 @@ public sealed partial class World
         ShareSun();
         FindIslands(n, factory);
         FindSun();
-        for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = _plants.Exists(_cities[i].IsNear); }
+        for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = Chimneys().Any(_cities[i].IsNear); }
         FindLines();
         Contract(cap);
         FindGroups();
@@ -412,7 +413,7 @@ public sealed partial class World
         _exportNets = [.. _net[^1].Select(e => seen[e.To]).Distinct()];
         _poleIslands = [.. _poleNets.Select((_, i) => _net[factory + 1 + i].Where(e => e.To < factory).Select(e => seen[e.To]).Distinct().ToArray())];
         var windy = new bool[_net.Length + 1];
-        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Inverter or Store;
+        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Inverter or Store or Burner;
         for (int i = 0; i < _cities.Count; i++) _cities[i].OnWind = windy[IslandOf(i)];
     }
 
@@ -567,7 +568,7 @@ public sealed partial class World
     void StepPower()
     {
         foreach (var p in _plants) _gridDirty |= p.Stoke(this);
-        _gridDirty |= StepWind() | StepSun() | RefreshStores();
+        _gridDirty |= StepWind() | StepSun() | RefreshStores() | StepBurners();
         int stocked = 0;
         foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
         bool changed = _solvedDemand.Length != _cities.Count;
@@ -621,7 +622,7 @@ public sealed partial class World
         var (free, now) = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
         SetOffers(tried, demand, supplied, PlantsKw, free);
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
-        for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
+        for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count + _burners.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
         LimitGrowth(free);
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
         // Vor der Fernleitung gezählt: Verträge gehen ihr vor
@@ -787,6 +788,13 @@ public sealed partial class World
         if (_calm) _fedCalm = true; else _fed = true;
     }
 
+    // Zettel für Distribute, immer dieselben: In einer großen Fabrik fiele sonst je Rechnung über 1 MB Müll an, und das Aufräumen ruckelt
+    Edge?[] _via = [];
+    int[] _way = [], _limit = [];
+    readonly Queue<int> _queue = new();
+    readonly PriorityQueue<int, (int, int)> _near = new(); // nach Länge, bei Gleichstand nach Nummer
+    readonly List<(int rank, int way, int source)> _ranked = [];
+
     /// <summary>
     /// Größtmöglicher Fluss zum Ziel, zusätzlich zu dem, was schon fließt. Durch die Knoten in closed geht nichts, sie behalten ihren Anteil.
     /// Immer wieder den kürzesten Weg mit freiem Platz füllen. Dadurch ist erst
@@ -803,12 +811,9 @@ public sealed partial class World
         bool Mine(int source) => goal == ExportNode ? _exportGroup[_groupOf[n + source]] : group == 0 || _groupOf[n + source] == group;
         bool Foreign(int at, Edge e) => island == 0 && at == goal && group > 0 && _groupOf[e.To] != group;
         int Island(int node) => node < n ? _joints[node].Line.Island : node < n + _sources.Count ? _islandOf[node - n] : 0;
-        var via = new Edge?[_net.Length];
-        var queue = new Queue<int>();
-        var near = new PriorityQueue<int, (int, int)>(); // nach Länge, bei Gleichstand nach Nummer
-        var way = new int[_net.Length];
-        var limit = new int[_sources.Count];
-        var sources = new List<(int rank, int way, int source)>();
+        if (_via.Length != _net.Length) (_via, _way) = (new Edge?[_net.Length], new int[_net.Length]);
+        if (_limit.Length < _sources.Count) _limit = new int[_sources.Count];
+        var (via, way, limit, queue, near, sources) = (_via, _way, _limit, _queue, _near, _ranked);
         int rounds = 0;
         Share();
 

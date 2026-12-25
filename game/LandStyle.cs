@@ -60,7 +60,7 @@ public sealed class LandStyle
 
     string[] Names(string list) => _pictures.GetProperty(list).EnumerateArray().Select(n => n.GetString()!).ToArray();
     float Share(string list) => _pictures.GetProperty(list + "_anteil").GetSingle();
-    bool Open(int x, int y) => _w.TerrainAt(x, y) is Terrain.Meadow or Terrain.Road or Terrain.Bridge or Terrain.Coal or Terrain.Iron or Terrain.Copper or Terrain.Lithium or Terrain.Quartz;
+    bool Open(int x, int y) => _w.TerrainAt(x, y) is Terrain.Meadow or Terrain.Road or Terrain.Bridge or Terrain.Coal or Terrain.Iron or Terrain.Copper or Terrain.Lithium or Terrain.Quartz or Terrain.Oil;
     public bool Near(int x, int y, Terrain t) => _w.InBounds(x - 1, y) && _w.TerrainAt(x - 1, y) == t || _w.InBounds(x + 1, y) && _w.TerrainAt(x + 1, y) == t
         || _w.InBounds(x, y - 1) && _w.TerrainAt(x, y - 1) == t || _w.InBounds(x, y + 1) && _w.TerrainAt(x, y + 1) == t;
 
@@ -110,7 +110,7 @@ public sealed class LandStyle
             if (t is Terrain.Road or Terrain.Bridge) land[i * 4 + 2] = 255;
             if (t == Terrain.Forest) land[i * 4 + 3] = 255;
             if (_w.OreAt(i % w, i / w) switch { ItemType.Coal => 0, ItemType.IronOre => 1, ItemType.CopperOre => 2, ItemType.Lithium => 3, _ => -1 } is >= 0 and var ore) ores[i * 4 + ore] = 255;
-            if (_w.OreAt(i % w, i / w) == ItemType.Quartz) more[i * 4] = 255;
+            if (_w.OreAt(i % w, i / w) switch { ItemType.Quartz => 0, ItemType.Oil => 1, _ => -1 } is >= 0 and var other) more[i * 4 + other] = 255;
             (depth[i * 3], depth[i * 3 + 1], depth[i * 3 + 2]) = (Eighth(inRock[i]), Eighth(inWater[i]), Eighth(toRock[i]));
         }
         foreach (var c in _w.Cities) // der Weg läuft unter dem ersten Stück Stadtstraße weiter

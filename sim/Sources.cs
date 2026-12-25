@@ -5,9 +5,9 @@ namespace Fabrik.Sim;
 /// <summary>Eine Stromquelle. Was sie gerade kann und gibt, verteilt SolveGrid.</summary>
 public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(kind, x, y, dir)
 {
-    internal const int Ranks = 4;
-    /// <summary>Was zuerst Strom gibt: 0 Wind und Sonne, 1 Batterie, 2 Kohle, 3 Speicher für die Nacht. So bleibt Kohle übrig, solange es ohne geht.</summary>
-    internal virtual int Rank => 2;
+    internal const int Ranks = 7;
+    /// <summary>Was zuerst Strom gibt: 0 Wind und Sonne, 1 Batterie, 2 Öl aus einer Leitung, die überläuft, 3 Kohle, 4 Öl, 5 Diesel, 6 Speicher für die Nacht. So bleibt Kohle übrig, solange es ohne geht.</summary>
+    internal virtual int Rank => 3;
     /// <summary>Anschlüsse auf allen vier Seiten, und was von einer anderen Quelle kommt, darf hindurch. So hängen sie in einer Kette.</summary>
     public virtual bool IsHub => false;
     public bool GivesOn(Dir side) => IsHub || Dir == side;
@@ -143,7 +143,7 @@ public sealed partial class World
     public IReadOnlyList<Turbine> Turbines => _turbines;
     /// <summary>Alle Quellen in der Reihenfolge, in der sie im Netz stehen. Gilt bis zum nächsten Umbau.</summary>
     readonly List<Source> _sources = new();
-    IEnumerable<Source> AllSources => _plants.Concat<Source>(_turbines).Concat(_batteries).Concat(_inverters).Concat(_sandStores);
+    IEnumerable<Source> AllSources => _plants.Concat<Source>(_turbines).Concat(_batteries).Concat(_inverters).Concat(_sandStores).Concat(_burners);
     bool IsHub(int node) => node >= _joints.Length && node < _joints.Length + _sources.Count && _sources[node - _joints.Length].IsHub;
     /// <summary>Rechnet gerade so, als wäre Flaute.</summary>
     bool _calm;

@@ -87,6 +87,11 @@ public sealed class History
         new("glas.gemacht", Measure.Count, w => w.MadeOf(ItemType.Glass)),
         new("silizium.gemacht", Measure.Count, w => w.MadeOf(ItemType.Silicon)),
         new("module.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Module) + w.BuiltOf(EntityKind.CrystalModule)),
+        .. Power("oel", w => w.OilKw),
+        .. Power("diesel", w => w.DieselKw),
+        new("oel.gefoerdert", Measure.Count, w => w.MadeOf(ItemType.Oil)), // kg
+        new("oel.verbrannt", Measure.Count, w => w.OilBurned),
+        new("koks.gemacht", Measure.Count, w => w.MadeOf(ItemType.Coke)),
         new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
         new("teile.geliefert", Measure.Count, w => w.Realm.Depot.CameValue), // alles in Dollar
         new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),
@@ -257,6 +262,17 @@ public sealed class History
         Start(w);
         // Andere Auflösung als früher: Die Kurven fangen neu an, das Spiel geht normal weiter
         if (d == null || !d.Steps.SequenceEqual(Levels.Select(l => l.Seconds)) || !d.Sizes.SequenceEqual(Levels.Select(l => l.Capacity))) return;
+        try { Unpack(d); }
+        catch (Exception e) when (e is not OutOfMemoryException) // Kurven sind nur Anzeige, daran soll kein Spiel scheitern
+        {
+            foreach (var s in _series) foreach (var v in s.Values) Array.Clear(v);
+            Start(w);
+        }
+    }
+
+    void Unpack(SaveGame.HistoryData d)
+    {
+        if (d.Since < 0 || d.Seconds < d.Since || d.Seconds > long.MaxValue / 1000) throw new InvalidDataException("Verlauf");
         (Since, Seconds) = (d.Since, d.Seconds);
         using var from = new BinaryReader(new DeflateStream(new MemoryStream(Convert.FromBase64String(d.Values)), CompressionMode.Decompress));
         foreach (string id in d.Ids)

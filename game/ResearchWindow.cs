@@ -33,7 +33,7 @@ public partial class ResearchWindow : Control
         Tech.FastMills => "symbol_kohlemuehle", Tech.ThriftyMotors => "upgrade_minen", Tech.HotBoilers => "upgrade_kraftwerke", Tech.Steam => "symbol_kraftwerk2",
         Tech.FastRotors => "symbol_gehilfe", Tech.LongArms => "symbol_drohne", Tech.BigSwarm => "upgrade_gehilfe", Tech.Depot => "symbol_firma",
         Tech.Instruments => "symbol_labor", Tech.HighVoltage => "upgrade_kabel", Tech.WidePoles => "symbol_mast",
-        Tech.Blasting => "symbol_mine", Tech.Oil => "forschung_oel",
+        Tech.Blasting => "symbol_mine", Tech.Oil => "forschung_oel", Tech.Gas => "symbol_einpresssonde",
         Tech.SmokeFilters => "symbol_kraftwerk", Tech.Wind => "forschung_windrad", Tech.Batteries => "symbol_batterie", Tech.ElectricFurnace => "symbol_elektroofen",
         Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul",
         _ => "forschung_kraftwerk",

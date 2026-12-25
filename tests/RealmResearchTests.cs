@@ -46,7 +46,7 @@ static class RealmResearchTests
     public static void Run(Action<string, bool, string> check)
     {
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
-        Tree(Check); Visible(Check); Prices(Check); Caps(Check); Effects(Check); Points(Check); Modes(Check); Probes(Check); Layers3(Check); WithRivals(Check); Saves(Check); Nonsense(Check);
+        Tree(Check); Visible(Check); Prices(Check); Caps(Check); Effects(Check); Points(Check); Modes(Check); Probes(Check); Layers3(Check); WithRivals(Check); Saves(Check); Nonsense(Check); StartTests.Check(Check);
     }
 
     static void Tree(Action<string, bool, string> check)
@@ -77,11 +77,12 @@ static class RealmResearchTests
         var w = At(Layer.Country); var r = w.Realm.Research;
         r.Give(Layer.Country, 199, 0);
         check("Ein Punkt zu wenig reicht nicht", !Do(w, RealmTech.Gas) && r.WhyNot(RealmTech.Gas) == ResearchLimit.Points && r.Points(Layer.Country) == 199, "");
-        r.Give(Layer.Country, 1_401, 19);
-        check("Die erste Stufe braucht nur Punkte", Do(w, RealmTech.Gas) && r.Points(Layer.Country) == 1_400 && r.ProbesOf(Layer.Country, Probe.Red) == 19, $"{r.Points(Layer.Country)} Punkte");
+        var (points, probes) = RealmResearchRules.Costs(Layer.Country)[1];
+        r.Give(Layer.Country, points + 201, probes - 1);
+        check("Die erste Stufe braucht nur Punkte", Do(w, RealmTech.Gas) && r.Points(Layer.Country) == points + 200 && r.ProbesOf(Layer.Country, Probe.Red) == probes - 1, $"{r.Points(Layer.Country)} Punkte");
         check("Eine Probe zu wenig reicht nicht", !Do(w, RealmTech.FossilTwo) && r.WhyNot(RealmTech.FossilTwo) == ResearchLimit.Probes, "");
         r.Give(Layer.Country, 0, 1);
-        check("Bezahlt wird genau der Preis, nur in der eigenen Farbe", Do(w, RealmTech.FossilTwo) && r.Points(Layer.Country) == 200 && r.ProbesOf(Layer.Country, Probe.Red) == 0 && r.ProbesOf(Layer.Country, Probe.Green) == 20 && r.PointsMade(Layer.Country) == 1_600, "");
+        check("Bezahlt wird genau der Preis, nur in der eigenen Farbe", Do(w, RealmTech.FossilTwo) && r.Points(Layer.Country) == 200 && r.ProbesOf(Layer.Country, Probe.Red) == 0 && r.ProbesOf(Layer.Country, Probe.Green) == probes && r.PointsMade(Layer.Country) == points + 400, "");
         check("Zweimal dasselbe geht nicht", !Do(w, RealmTech.Gas) && r.WhyNot(RealmTech.Gas) == ResearchLimit.Done, "");
         long money = w.Money;
         check("Forschung kostet kein Geld", Do(w, RealmTech.Rivers) && w.Money == money, "");
@@ -89,7 +90,7 @@ static class RealmResearchTests
         var far = At(Layer.Country);
         foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind, Tech.Batteries }) far.Learn(t);
         var f = far.Realm.Research;
-        check("Wer in der Fabrik weit beim Wind ist, zahlt für die ersten grünen Stufen die Hälfte", f.Cost(RealmTech.Rivers) == (100, 0) && f.Cost(RealmTech.GreenTwo) == (600, 20) && f.Cost(RealmTech.GreenPower) == (4_000, 60) && f.Cost(RealmTech.Gas) == (200, 0), "");
+        check("Wer in der Fabrik weit beim Wind ist, zahlt für die ersten grünen Stufen die Hälfte", f.Cost(RealmTech.Rivers) == (100, 0) && f.Cost(RealmTech.GreenTwo) == (points / 2, probes) && f.Cost(RealmTech.GreenPower) == RealmResearchRules.Costs(Layer.Country)[2] && f.Cost(RealmTech.Gas) == (200, 0), "");
         f.Give(Layer.Country, 100, 0);
         check("Und bekommt sie auch dafür", Do(far, RealmTech.Rivers) && f.Points(Layer.Country) == 0, "");
     }
@@ -163,7 +164,7 @@ static class RealmResearchTests
             var w = At(Layer.Continent); var b = w.Realm[Layer.Continent]!; var r = w.Realm.Research;
             var mine = b.Map.Fields.First(f => f.Kind == Deposit.Coal);
             int spot = Enumerable.Range(0, b.Map.Count).First(c => b.Why(StationKind.Coal, c) == BuildLimit.None && b.CoalNear(c) == mine);
-            var plant = Put(b, StationKind.Coal, spot, 3);
+            var plant = Put(b, StationKind.Coal, spot, 3); plant.Smoke = 1_000_000;
             r.Learn(RealmTech.Coasts);
             int pond = b.Map.Around(spot, 2).FirstOrDefault(c => b.StationAt(c) == null && b.PlaceAt(c) == null && b.Map.FieldOn(c) == null, -1);
             int two = b.NeighbourPercent(StationKind.Algae, pond); r.Learn(RealmTech.Exhaust);
@@ -188,7 +189,7 @@ static class RealmResearchTests
             var w = At(Layer.Planet); var b = w.Realm[Layer.Planet]!; var r = w.Realm.Research;
             r.Learn(RealmTech.Space); r.Learn(RealmTech.Fusion);
             long storm = Enumerable.Range(0, 5000).Select(i => i * 100L).First(t => b.SolarStorm(t) == 1000);
-            b.Satellites = 5;
+            b.Satellites = 5; Put(b, StationKind.SpacePort);
             int dark = b.SkyAt(storm); r.Learn(RealmTech.Shielding);
             check("Abschirmung: Satelliten liefern auch im Sonnensturm", dark * 9 < b.SkyMw && b.SkyAt(storm) == b.SkyMw, $"{dark:N0} und {b.SkyAt(storm):N0} MW");
             var p = b.Places.First(o => !o.Own && b.CanCopy(o)); int Copies() { while (w.Do(CommandType.BoardCopy, p.Index, c: 2) > 0) { } return p.Copy; }
@@ -222,7 +223,7 @@ static class RealmResearchTests
         foreach (var t in RealmTree.In(Layer.Country)) r.Learn(t.Tech);
         Seconds(w, 2);
         check("Ist alles erforscht, brauchen Institute keinen Strom mehr", lab.Taken == 0 && b.Labs == LabMode.Off && !r.Left(Layer.Country), "");
-        check("Punkte wachsen mit der Größe der Ebene mit", Math.Abs(r.PointsOf(At(Layer.Planet).Realm[Layer.Planet]!, 1) - 400.0 / RealmResearchRules.MwPerPoint) < 0.1, "");
+        check("Punkte wachsen mit der Größe der Ebene mit", Math.Abs(r.PointsOf(At(Layer.Planet).Realm[Layer.Planet]!, 1) - (double)StationKind.Institute.Spec().Mw / RealmResearchRules.MwPerPoint) < 0.1, "");
     }
 
     static void Modes(Action<string, bool, string> check)
@@ -238,15 +239,16 @@ static class RealmResearchTests
             return (lab.Taken, p.SuppliedMw * 100 / p.DemandMw, w);
         }
         var none = Try(LabMode.Rest, 10); var rest = Try(LabMode.Rest, 1_000); var first = Try(LabMode.First, 10); var off = Try(LabMode.Off, 1_000);
-        check("Nur Rest: erst der Ort, dann das Institut", none.Lab < 20 && none.Place >= 99 && rest.Lab == 400 && rest.Place >= 99, $"{none.Lab} und {rest.Lab} MW, Ort {none.Place} %");
-        check("Vorrang: das Institut bekommt alles, dem Ort fehlt etwas", first.Lab == 400 && first.Place < 99, $"{first.Lab} MW, Ort {first.Place} %");
+        int lab = StationKind.Institute.Spec().Mw;
+        check("Nur Rest: erst der Ort, dann das Institut", none.Lab < 20 && none.Place >= 99 && rest.Lab == lab && rest.Place >= 99, $"{none.Lab} und {rest.Lab} MW, Ort {none.Place} %");
+        check("Vorrang: das Institut bekommt alles, dem Ort fehlt etwas", first.Lab == lab && first.Place < 99, $"{first.Lab} MW, Ort {first.Place} %");
         check("Aus: kein Strom", off.Lab == 0 && off.World.Realm.Research.ModeOf(Layer.Country) == LabMode.Off, "");
         check("Andere Ebenen behalten ihre Betriebsart", off.World.Realm.Research.ModeOf(Layer.Continent) == LabMode.Rest, "");
 
         // Was das Institut nur als Rest bekommt, darf nach oben gehen
         var up = At(Layer.Country); var c = up.Realm[Layer.Country]!; Lab(up, c); up.Realm.FactoryMw = 1_000; Seconds(up, 2);
         int with = c.ExportOffer; Mode(up, Layer.Country, LabMode.First); Seconds(up, 1);
-        check("Der Ebene darüber wird der Strom der Institute mit angeboten, bei Vorrang nicht", with >= 940 && c.ExportOffer < with - 300, $"{with} und {c.ExportOffer} MW");
+        check("Der Ebene darüber wird der Strom der Institute mit angeboten, bei Vorrang nicht", with >= 940 && c.ExportOffer < with - lab * 3 / 4, $"{with} und {c.ExportOffer} MW");
     }
 
     static void Probes(Action<string, bool, string> check)
@@ -265,8 +267,9 @@ static class RealmResearchTests
         p1.RivalPermille = 0; p1.SuppliedMw = p1.DemandMw - 1;
         check("Im Dunkeln keine Proben, aus der Heimat auch nicht", RealmResearch.ProbeSpeed(b, p1) == 0 && RealmResearch.ProbeSpeed(b, b.Places[0]) == 0, "");
         Seconds(w, 1); foreach (var p in red) w.Realm.Rivals.All.ToList().ForEach(o => { if (o.Shares[0] is { } s) s[p.Index] = 0; });
-        r.Give(Layer.Country, 0, 79); Seconds(w, 200);
-        check("Es passen nur Proben für die nächsten zwei Stufen ins Lager", r.ProbeRoom(Layer.Country, Probe.Red) == 80 && r.ProbesOf(Layer.Country, Probe.Red) is >= 80 and <= 90, $"{r.ProbesOf(Layer.Country, Probe.Red)}");
+        int room = RealmResearchRules.Costs(Layer.Country)[1].Probes + RealmResearchRules.Costs(Layer.Country)[2].Probes;
+        r.Give(Layer.Country, 0, room - 1); Seconds(w, 200);
+        check("Es passen nur Proben für die nächsten zwei Stufen ins Lager", r.ProbeRoom(Layer.Country, Probe.Red) == room && r.ProbesOf(Layer.Country, Probe.Red) >= room && r.ProbesOf(Layer.Country, Probe.Red) <= room + 10, $"{r.ProbesOf(Layer.Country, Probe.Red)}");
     }
 
     static void Layers3(Action<string, bool, string> check)
@@ -318,7 +321,7 @@ static class RealmResearchTests
         check("Geladen läuft es genauso weiter", apart < 0, apart < 0 ? "" : $"auseinander nach {apart} s");
 
         // Dieselben Befehle, dasselbe Spiel
-        World Again() { var v = At(Layer.Country, 5); v.Realm.FactoryMw = 6_000; var b = v.Realm[Layer.Country]!; Lab(v, b); for (int s = 0; s < 900; s++) { Seconds(v, 1); if (s % 60 == 0) for (int t = 0; t < 16; t++) Do(v, (RealmTech)t); if (s == 400) Mode(v, Layer.Country, LabMode.First); } return v; }
+        World Again() { var v = At(Layer.Country, 5); v.Realm.FactoryMw = 6_000; var b = v.Realm[Layer.Country]!; Lab(v, b); for (int s = 0; s < 1_200; s++) { Seconds(v, 1); if (s % 60 == 0) for (int t = 0; t < 16; t++) Do(v, (RealmTech)t); if (s == 400) Mode(v, Layer.Country, LabMode.First); } return v; }
         var (one, two) = (Again(), Again());
         check("Dieselben Befehle ergeben dieselbe Forschung", one.Checksum() == two.Checksum() && one.Realm.Research.Knows(RealmTech.Gas), "");
 

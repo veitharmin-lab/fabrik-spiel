@@ -15,7 +15,7 @@ public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, S
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
 /// <param name="A">je nach Art: x, Laufrichtung, Upgrade, Platz der Leiste, Nummer der Stadt, Forschung oder Strom für Labore</param>
-/// <param name="C">Nummer des Bauplans, die zweite Ecke einer Fläche als y * Breite + x, auf der Landkarte die Ebene (und ab 8 Rohr statt Leitung)</param>
+/// <param name="C">Nummer des Bauplans, die zweite Ecke einer Fläche als y * Breite + x, auf der Landkarte die Ebene (und ab 8 Rohr statt Leitung), beim Ziehen eines Rohrs in der Fabrik siehe PipeRules.Single</param>
 /// <param name="Kind">was gebaut oder in die Leiste gelegt wird</param>
 public readonly record struct Command(long Tick, int Player, CommandType Type, int A = 0, int B = 0, EntityKind Kind = default, Dir Dir = default, int C = 0)
 {
@@ -50,7 +50,7 @@ public sealed partial class World
         }
         return c.Type switch
         {
-            CommandType.Plan => TryPlan(c.Kind, c.A, c.B, c.Dir),
+            CommandType.Plan => TryPlan(c.Kind, c.A, c.B, c.Dir, c.C),
             CommandType.Remove => TryPlanRemove(c.A, c.B),
             CommandType.Cancel => CancelOrder(c.A, c.B),
             CommandType.SendHelpers => SendHelpers((double)c.A / Command.Fine, (double)c.B / Command.Fine),
@@ -73,7 +73,11 @@ public sealed partial class World
     /// Prüfwert über den ganzen Zustand. Laufen zwei Rechner auseinander, unterscheidet er sich.
     /// Er liest den Spielstand, deshalb ist Neues automatisch dabei, dazu kommt, was nicht gespeichert wird.
     /// </summary>
-    public ulong Checksum() => Hash($"{SaveGame.Write(this, land: false)}{Player.MoveX}{Player.MoveY}{Player.MineTarget}{Player.MineProgress}");
+    public ulong Checksum()
+    {
+        var c = System.Globalization.CultureInfo.InvariantCulture; // manche Sprachen haben ein eigenes Minus
+        return Hash(string.Create(c, $"{SaveGame.Write(this, land: false)}{Player.MoveX}{Player.MoveY}") + (Player.MineTarget is var (x, y) ? string.Create(c, $"({x}, {y})") : "") + Player.MineProgress.ToString(c));
+    }
     internal static ulong Hash(string text)
     {
         ulong h = 14695981039346656037;

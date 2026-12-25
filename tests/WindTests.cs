@@ -115,7 +115,7 @@ static class WindTests
                 if (!cells.TryGetValue(ore, out var list)) cells[ore] = list = [];
                 list.Add((x, y));
             }
-            foreach (var ore in OreRules.All)
+            foreach (var ore in OreRules.All.Where(o => o.FromCity <= 2)) // Öl prüft OilTests
             {
                 if (!cells.TryGetValue(ore.Item, out var list)) { bad.Add($"{seed}: kein {ore.Item}"); return; }
                 foreach (var c in w.Cities.Skip(1))
@@ -535,7 +535,7 @@ static class WindTests
     }
 
     static string Grid(World w) => $"Wind {w.WindPercent} {string.Join("/", w.Turbines.Select(t => t.LoadKw))}, Batterie {string.Join("/", w.Batteries.Select(b => $"{b.LoadKw} {b.ChargeKw} {b.Stored} {b.Ready} {b.Room}"))}, Kohle {string.Join("/", w.Plants.Select(p => $"{p.LoadKw} {p.AvailableKw} {p.Saving} {p.Selling}"))}, Stadt {w.City.SuppliedKw} von {w.City.DemandKw} {w.City.Limit} {w.City.ReserveKw}, Verlust {w.LossKw}";
-    internal static string? Balance(World w) => w.PlantsKw == w.FactoryKw + w.SuppliedKw + w.LabKw + w.ChargeKw + w.LossKw && w.LossKw >= 0 && w.FreeKw <= w.SpareKw && w.PossibleKw >= w.PlantsKw ? null : $"liefern {w.PlantsKw} von {w.PossibleKw}, frei {w.FreeKw} und {w.SpareKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, laden {w.ChargeKw}, Verlust {w.LossKw}";
+    internal static string? Balance(World w) => w.PlantsKw == w.FactoryKw + w.SuppliedKw + w.LabKw + w.ChargeKw + w.ExportKw + w.LossKw && w.LossKw >= 0 && w.FreeKw <= w.SpareKw && w.PossibleKw >= w.PlantsKw ? null : $"liefern {w.PlantsKw} von {w.PossibleKw}, frei {w.FreeKw} und {w.SpareKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, laden {w.ChargeKw}, hinaus {w.ExportKw}, Verlust {w.LossKw}";
 
     // ---- Spielstand ----
 

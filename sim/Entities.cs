@@ -1,11 +1,12 @@
 namespace Fabrik.Sim;
 
 public enum Dir : byte { East, South, West, North }
-public enum ItemType : byte { None, Coal, Dust, IronOre, CopperOre, Steel, Generator, Blade, Lithium, Cell, Quartz = 10, Glass = 11, Silicon = 12, Crystal = 13 } // ebenso
+public enum ItemType : byte { None, Coal, Dust, IronOre, CopperOre, Steel, Generator, Blade, Lithium, Cell, Quartz = 10, Glass = 11, Silicon = 12, Crystal = 13, Oil = 14, Coke = 15 } // ebenso
 public enum EntityKind : byte { Belt, Miner, Plant, Cable, City, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery,
     GridStation = 19, GridTower = 20,
     Freight = 21,
-    GlassFurnace = 22, ModuleWorks = 23, Module = 24, Inverter = 25, SandStore = 26, MirrorWorks = 27, Mirror = 28, SunTower = 29, SiliconFurnace = 30, CrystalPuller = 31, CrystalModule = 32 } // Zahlen stehen in Spielständen, Neues nur anhängen, ohne Lücken
+    GlassFurnace = 22, ModuleWorks = 23, Module = 24, Inverter = 25, SandStore = 26, MirrorWorks = 27, Mirror = 28, SunTower = 29, SiliconFurnace = 30, CrystalPuller = 31, CrystalModule = 32,
+    Pipe = 33, Pump = 34, Tank = 35, OilPlant = 36, Column = 37, MotorHall = 38, Coker = 39, Injector = 40 } // Zahlen stehen in Spielständen, Neues nur anhängen, ohne Lücken
 
 public static class DirExt
 {

@@ -45,13 +45,17 @@ public sealed partial class Board
     /// <summary>Ein Ort ist gerade ein Level gewachsen, wartet auf die Oberfläche.</summary>
     public readonly Queue<(Place place, int level)> News = new();
 
-    /// <summary>Leistung aller Satelliten zusammen.</summary>
-    public int SkyMw => (int)Math.Min(int.MaxValue / 4, (long)Satellites * SatelliteMw * Spec.Scale * (100 + PowerBonus[(int)StationGroup.Tech]) / 100);
+    /// <summary>So viele Satelliten können alle Weltraumbahnhöfe zusammen steuern.</summary>
+    public int SatelliteRoom { get { int ports = 0; foreach (var s in _stations) if (s.Kind == StationKind.SpacePort) ports++; return SatellitesPerPort * ports; } }
+    /// <summary>Wer einen Bahnhof abreißt, behält die Satelliten am Himmel. Sie liefern aber erst wieder, wenn sie jemand steuert.</summary>
+    public int SatellitesLed => Math.Min(Satellites, SatelliteRoom);
+    /// <summary>Leistung aller gesteuerten Satelliten zusammen.</summary>
+    public int SkyMw => (int)Math.Min(int.MaxValue / 4, (long)SatellitesLed * SatelliteMw * Spec.Scale * (100 + PowerBonus[(int)StationGroup.Tech]) / 100);
     /// <summary>Im Sonnensturm schützen sie sich und liefern fast nichts.</summary>
     public int SkyAt(long tick) => (int)((long)SkyMw * (1000 - SolarStorm(tick) * StormSky / 100) / 1000);
     public const int SatelliteMw = 2_500, LaunchSeconds = 45, SatellitesPerPort = 12;
     public long LaunchCost => Scaled(300_000);
-    public bool CanLaunch => LaunchDone == 0 && Satellites < SatellitesPerPort * _stations.Count(s => s.Kind == StationKind.SpacePort);
+    public bool CanLaunch => LaunchDone == 0 && Satellites < SatelliteRoom;
 
     // ---- Netz aufbauen ----
 
@@ -81,10 +85,9 @@ public sealed partial class Board
         _skyNode = nodes++;
         int plants = _stations.Count(s => s.Kind is StationKind.Gas or StationKind.Receiver);
         _net.Reset(nodes, _lines.Count(l => l.Kind == LineKind.Power) + plants);
-        int NodeAt(int cell) => _at[cell]?.Node ?? (PlaceAt(cell) is { } p && p.Cell == cell ? p.Index : -1);
         foreach (var l in _lines)
         {
-            l.Edge = -1;
+            l.Edge = -1; l.Far = l.Kind == LineKind.Power && !IsLocal(l, TownReach); l.Exposed = l.Kind == LineKind.Power && !IsLocal(l, StormReach);
             if (l.Kind != LineKind.Power || NodeAt(l.A) is not (>= 0 and var a) || NodeAt(l.B) is not (>= 0 and var b)) continue;
             l.Edge = _net.Add(a, b, (int)((long)LineRules.LossOf(l.Level) * l.Length / 100 * LossPercent / 100));
         }
@@ -103,6 +106,8 @@ public sealed partial class Board
         foreach (var p in _places) if (p.Copy > 0 || p.Own) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
     }
 
+    int NodeAt(int cell) => _at[cell]?.Node ?? (PlaceAt(cell) is { } p && p.Cell == cell ? p.Index : -1);
+
     // ---- Eine Sekunde ----
 
     /// <summary>Rechnet eine Sekunde weiter und gibt zurück, was sie an Geld gebracht hat.</summary>
@@ -110,6 +115,7 @@ public sealed partial class Board
     {
         (Now, DayTick) = (tick, dayTick);
         Settle();
+        Watch();
         StepExam();
         StepStations();
         SetDemand();
@@ -117,15 +123,30 @@ public sealed partial class Board
         long cents = Distribute();
         Use();
         if (tick / World.TicksPerSecond % 5 == 0) Plan();
-        long dollars = Grow();
+        long dollars = 0;
         _cents += cents;
         dollars += _cents / 3600; _cents %= 3600;
+        _minute += dollars; // ohne den Bonus fürs Wachsen, den gibt es nur einmal
+        dollars += Grow();
         Earned += dollars;
-        _minute += dollars;
         if (++_minuteSeconds == 10) { IncomePerMinute = _minute * 6; _minute = 0; _minuteSeconds = 0; }
         if (tick / World.TicksPerSecond % 10 == 0) Record();
         return dollars;
     }
+
+    /// <summary>Wie schnell wächst jeder Ort, und wohin laufen die Kunden? Beides macht auch die Welt draußen, deshalb wird es gemessen.</summary>
+    void Watch()
+    {
+        bool share = Now / World.TicksPerSecond % DriftSeconds == DriftSeconds / 2;
+        foreach (var p in _places)
+        {
+            p.Pace = p.SizeWas < 0 ? 0 : p.Size - p.SizeWas; p.SizeWas = p.Size;
+            if (!share) continue;
+            int gone = p.ShareWas < 0 ? 0 : p.RivalPermille - p.ShareWas;
+            p.Drift = Math.Abs(gone) > 10 ? 0 : gone; p.ShareWas = p.RivalPermille; // größere Sprünge sind Verträge und Käufe, die kommen nicht noch einmal
+        }
+    }
+    const int DriftSeconds = 10;
 
     void SetDemand()
     {
@@ -136,7 +157,8 @@ public sealed partial class Board
             DemandMw += p.DemandMw;
         }
     }
-    public int DemandAt(Place p, int dayTick) => (int)((long)p.YourDayMw * LoadPercent(p.Type, Weather.LocalDayTick(p.Site.X, dayTick)) / 100);
+    public int DemandAt(Place p, int dayTick) => DemandAt(p, dayTick, p.YourDayMw);
+    int DemandAt(Place p, int dayTick, long dayMw) => (int)(dayMw * LoadPercent(p.Type, Weather.LocalDayTick(p.Site.X, dayTick)) / 100);
 
     /// <summary>Tagesverlauf in Prozent, derselbe Takt wie bei den Städten.</summary>
     static int LoadPercent(PlaceType type, int localTick) => CityRules.LoadPercent(type.EveningPercent, type.NightPercent, localTick);
@@ -148,7 +170,7 @@ public sealed partial class Board
         {
             if (l.Edge < 0) continue;
             long cap = (long)LineRules.MwOf(l.Level, Spec) * LinePercent / 100;
-            if (storm > 0 && l.Length > 500) cap = cap * (1000 - storm * StormLines / 100) / 1000; // der Sonnensturm trifft nur die langen
+            if (storm > 0 && l.Exposed) cap = cap * (1000 - storm * StormLines / 100) / 1000;
             _net.Cap[l.Edge] = l.OutUntil > Now ? 0 : (int)cap;
             l.Limit = _net.Cap[l.Edge];
         }
@@ -182,6 +204,7 @@ public sealed partial class Board
                 case StationKind.Algae:
                     // Wächst wie alles Lebendige: erst langsam, dann schnell, dann ist der Platz voll
                     s.Stock = Math.Min(1_000_000, s.Stock + s.Stock * (1_050_000 - s.Stock) / 1_000_000 / 170 + 1);
+                    s.Beside = AlgaePercent(s.Cell);
                     s.Can = (int)((long)peak * s.Stock / 1_000_000 * s.Beside / 200);
                     break;
                 case StationKind.Fusion: s.Can = s.Lit ? peak : 0; break;
@@ -267,7 +290,7 @@ public sealed partial class Board
         if (_source.Length != _give.Length) _source = new Station?[_give.Length];
         Array.Clear(_source);
         foreach (var s in _stations) if (s.Node >= 0) _source[s.Node] = s;
-        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad, p.TakenMw) = (0, 0, 0, 0); }
+        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad, p.TakenMw, p.LostMw) = (0, 0, 0, 0, 0); }
 
         void Sent(int from, int to, int sent, int got)
         {
@@ -280,7 +303,7 @@ public sealed partial class Board
             cents -= (long)sent * run;
             if (_phase >= PhaseExport) { Received(to, got); return; }
             var p = _places[to];
-            p.SuppliedMw += got; p.CleanMw += clean ? got : got * partly / 100;
+            p.SuppliedMw += got; p.LostMw += sent - got; p.CleanMw += clean ? got : got * partly / 100;
             long paid = (long)got * p.Site.Price * p.PricePercent / 100;
             cents += paid; _paid[p.Index] += paid;
         }
@@ -414,12 +437,16 @@ public sealed partial class Board
     readonly Dictionary<int, int> _pipeOf = new();
     bool SharesPipe(Station s, int pipe) => _pipeOf.TryGetValue(s.Cell, out int g) && g == pipe;
 
+    /// <summary>So träge folgen die Algen dem Schornstein nebenan. Ein Gaskraftwerk, das nur abends läuft, zählt entsprechend wenig.</summary>
+    const int SmokeSeconds = 240;
+
     /// <summary>Vorräte nach dem Verteilen anpassen.</summary>
     void Use()
     {
         long oil = 0, pumped = 0;
         foreach (var s in _stations)
         {
+            if (s.Kind.IsFossil()) { int more = (int)((long)s.Load * 1_000_000 / PeakMw(s)) - s.Smoke; s.Smoke += Math.Sign(more) * ((Math.Abs(more) + SmokeSeconds - 1) / SmokeSeconds); }
             switch (s.Kind)
             {
                 case StationKind.Coal:
@@ -516,8 +543,23 @@ public sealed partial class Board
     /// <summary>Größter Bedarf am Abend. Mit Zeitzonen haben nicht alle zugleich Abend, das zählt hier nicht als Reserve.</summary>
     static int PlanMw(Place p) => p.PeakMw;
     public static int MeanLoad(PlaceType t) => (100 * 63 + (100 + t.EveningPercent) / 2 * 20 + t.EveningPercent * 12 + t.NightPercent * 5) / 100;
-    /// <summary>Fernleitungen, die hier ankommen. Kurze Kabel im Ortsnetz zählen nicht.</summary>
-    public int LinesTo(Place p) => _lines.Count(l => l.Kind == LineKind.Power && l.Length > LineRules.FreeCells * 150 && (l.A == p.Cell || l.B == p.Cell));
+    /// <summary>Fernleitungen, die hier ankommen und jede für sich Strom bringen könnten. Kurze Kabel im Ortsnetz zählen nicht, tote Enden auch nicht.</summary>
+    public int LinesTo(Place p)
+    {
+        var fed = Fed(p);
+        return _lines.Count(l => l.Kind == LineKind.Power && l.Length > TownReach && (l.A == p.Cell || l.B == p.Cell) && fed(l.A == p.Cell ? l.B : l.A));
+    }
+    /// <summary>Führt eine Leitung zu diesem Feld zu einem Kraftwerk, ohne über den Ort selbst zu gehen?</summary>
+    public Predicate<int> Fed(Place p)
+    {
+        Settle();
+        var root = Enumerable.Range(0, _realNodes).ToArray(); var power = new bool[_realNodes];
+        int Root(int x) { while (root[x] != x) x = root[x] = root[root[x]]; return x; }
+        foreach (var l in _lines) if (l.Edge >= 0 && l.A != p.Cell && l.B != p.Cell) root[Root(NodeAt(l.A))] = Root(NodeAt(l.B));
+        foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower && !s.Spec.IsStore) power[Root(s.Node)] = true;
+        foreach (var q in _places) if (q != p && (q.Own || q.Copy > 0)) power[Root(q.Index)] = true;
+        return cell => NodeAt(cell) is >= 0 and var n && n != p.Index && power[Root(n)];
+    }
 
     /// <summary>Darauf ist auch an einem schlechten Abend Verlass.</summary>
     public int FirmMw(Station s)
@@ -586,16 +628,18 @@ public sealed partial class Board
         {
             if (p.Own) { if (p.Built) Learned.Add(p.Site.Climate); continue; }
             if (p.Limit != PlaceLimit.None || !p.FullyLit || p.BoughtMw > 0) continue;
-            p.Size = Math.Min(Place.Full, p.Size + Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100 * p.GrowthPercent / 100);
+            p.Size = Math.Min(Place.Full, p.Size + GrowthAt(p));
             if (p.Built) { Learned.Add(p.Site.Climate); Changes++; }
             if (p.Level <= p.PaidLevel) continue;
             p.PaidLevel = p.Level;
-            bonus += (long)p.DayMw * p.Site.Price / 60 * 2; // zwei Minuten Einnahmen
+            bonus += (long)p.YourDayMw * p.Site.Price / 60 * 2; // zwei Minuten Einnahmen mit deinen Kunden
             News.Enqueue((p, p.Level));
         }
         return bonus;
     }
     public int GrowthPercent = 100;
+    /// <summary>So viel wächst er in einer Sekunde.</summary>
+    int GrowthAt(Place p) => Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100 * p.GrowthPercent / 100;
     /// <summary>Alles ist gewachsen. Orte, die eine fremde Firma führt, zählen, sobald sie von dir nichts mehr brauchen.</summary>
     public bool AllBuilt => _places.All(p => p.Built || p.Held);
 }

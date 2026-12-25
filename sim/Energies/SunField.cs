@@ -94,11 +94,13 @@ public sealed partial class World
         return n;
     }
 
+    /// <summary>Was Ruß macht.</summary>
+    IEnumerable<Source> Chimneys() => _burners.Count == 0 ? _plants : _plants.Concat<Source>(_burners.Where(b => b.Kind == EntityKind.OilPlant));
     /// <summary>Steht ein Schornstein so nah, dass sich hier Ruß absetzt?</summary>
     public bool SootyAt(int x, int y, int size)
     {
         const int r = SunRules.SootReach;
-        foreach (var p in _plants) if (p.X < x + size + r && p.X + p.Size > x - r && p.Y < y + size + r && p.Y + p.Size > y - r) return true;
+        foreach (var p in Chimneys()) if (p.X < x + size + r && p.X + p.Size > x - r && p.Y < y + size + r && p.Y + p.Size > y - r) return true;
         return false;
     }
 

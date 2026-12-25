@@ -174,11 +174,13 @@ public sealed class Rivals
 
     // ---- Preise ----
 
+    /// <summary>Während einer Prüfung wechselt kein Kunde die Firma. Dafür bleiben auch die Preise, sonst nähme man dann einfach mehr.</summary>
+    public bool PricesFixed(Board b) => IsFrozen(b);
     /// <summary>-1 günstig, 0 normal, 1 teuer.</summary>
     public int PriceStepOf(Layer l, int place) => _price[(int)l]?[place] ?? 0;
     internal bool SetPrice(int layer, int place, int step)
     {
-        if (step is < -1 or > 1 || layer < 0 || layer >= _price.Length || _realm[(Layer)layer] is not { } b || place < 0 || place >= b.Places.Count || b.Places[place].Own) return false;
+        if (step is < -1 or > 1 || layer < 0 || layer >= _price.Length || _realm[(Layer)layer] is not { } b || place < 0 || place >= b.Places.Count || b.Places[place].Own || IsFrozen(b)) return false;
         Ready(b);
         if (_price[layer]![place] == step) return false;
         _price[layer]![place] = step;
@@ -239,22 +241,29 @@ public sealed class Rivals
                 Earn(r, b);
                 if (b != _realm.Top) continue;
                 Feel(r, b);
-                if (r.Competes && b.Exam != ExamState.Passed) { Fight(r, b); Move(r, b); } else { r.Fights = 0; r.Target = -1; }
+                if (r.Competes && b.Exam != ExamState.Passed) { Fight(r, b); Move(r, b); continue; }
+                if (r.Competes && r.Target >= 0 && r.Target < b.Places.Count) Note(NewsKind.StaysAway, r.Index, l, r.Target); // die Ebene ist entschieden, der angekündigte Besuch fällt aus
+                (r.Fights, r.Target) = (0, -1);
             }
         }
         foreach (var p in b.Places) Set(b, p);
+    }
+
+    /// <summary>Welche Orte ohne dich fertig sind, und ob für die Prüfung genug Kunden an dir hängen.</summary>
+    internal void Judge(Board b)
+    {
+        foreach (var p in b.Places) p.Held = IsHeld(p, LeaderAt(b, p));
         b.MarketReady = AlliedPercent(b) >= ExamPercent;
     }
 
     /// <summary>Was der Rechenkern an den Orten braucht.</summary>
     void Set(Board b, Place p)
     {
-        if (p.Own) { p.Held = false; (p.RivalPermille, p.PricePercent, p.GrowthPercent, p.TradePercent) = (0, 100, 100, 0); return; }
+        if (p.Own) { (p.RivalPermille, p.PricePercent, p.GrowthPercent, p.TradePercent) = (0, 100, 100, 0); return; }
         int l = (int)b.Spec.Layer, step = _price[l]![p.Index];
         p.RivalPermille = 1000 - YoursAt(b.Spec.Layer, p.Index) / 1000;
         p.PricePercent = 100 + step * RivalRules.PriceStep + StandingRules.LoyalPlacePercent * _realm.Standing.Loyalty(Factions.Of(p.Type)) / 100;
         var leader = LeaderAt(b, p);
-        p.Held = IsHeld(p, leader);
         p.GrowthPercent = leader != null ? 0 : 100 + (step < 0 ? RivalRules.CheapGrowth : step > 0 ? RivalRules.DearGrowth : 0);
         if (leader != null && !IsFrozen(b)) b.GrowBy(p, RivalRules.GrowthPercent, leader.Competes ? RivalRules.GrowthTop : Place.Full, leader.State == RivalState.Owned);
         ref int bridge = ref _bridge[l]![p.Index];
@@ -561,15 +570,8 @@ public sealed class Rivals
     /// </summary>
     internal bool StartExam(Board b)
     {
-        var (ready, held) = (b.MarketReady, b.Places.Select(p => p.Held).ToArray());
-        foreach (var p in b.Places) p.Held = IsHeld(p, LeaderAt(b, p));
-        b.MarketReady = AlliedPercent(b) >= ExamPercent;
-        if (!b.StartExam())
-        {
-            b.MarketReady = ready; // ein Nein ändert gar nichts, gezeigt wird weiter der Stand der letzten Sekunde
-            foreach (var p in b.Places) p.Held = held[p.Index];
-            return false;
-        }
+        Judge(b);
+        if (!b.StartExam()) return false;
         foreach (var p in b.Places)
         {
             if (p.Own || p.Connected || LeaderAt(b, p) is not { } leader) continue;
@@ -695,7 +697,7 @@ public sealed partial class Realm
     /// <summary>Bucht Geld aus Kampagnen, Firmenkäufen und eigenen Firmen.</summary>
     internal void Book(long money) => Take(money);
     /// <summary>Vorteile sind dazugekommen oder weg.</summary>
-    internal void Refit() { foreach (var b in Boards) Equip(b); Settle(); }
+    internal void Refit() { foreach (var b in Boards) Equip(b); Settle(); Judge(); }
     /// <summary>Nach jedem Umbau sofort neu verdrahten. Sonst rechneten Markt und Ansehen bis zur nächsten Sekunde mit alten Leitungen, ein geladenes Spiel aber mit neuen.</summary>
     void Settle() { foreach (var b in Boards) b.Settle(); }
 

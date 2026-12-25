@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
-// Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
+// Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
 void Check(string name, bool ok, string info = "")
@@ -30,6 +30,8 @@ if (part is "netz" or "netzwind" or "netzexport" or "netzsonne")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "einstiegwerke") { StartTests.Compare(args); return 0; }
+if (part == "einstieg") { StartTests.Run(args); return 0; }
 if (part == "ebenenspiel") { RealmTests.Play(args.Length > 1 ? int.Parse(args[1]) : 1, args.Length > 2, args.Length > 3 ? int.Parse(args[3]) : 3); return 0; }
 if (part == "bahnhofspiel") { FreightTests.Compare(args.Length > 1 ? int.Parse(args[1]) : 3, args.Length > 2 ? int.Parse(args[2]) : 60); return 0; }
 if (part == "ebenenmessen") { RealmTests.Measure(args.Length > 1 ? int.Parse(args[1]) : 4); return 0; }
@@ -55,6 +57,13 @@ if (part == "wind")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part is "oel" or "netzoel")
+{
+    int many = args.Length > 1 ? int.Parse(args[1]) : part == "oel" ? 40 : 400;
+    if (part == "oel") OilTests.Run(Check, many); else OilTests.Nets(Check, many);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
 if (part == "sonne")
 {
     SunTests.Run(Check);
@@ -76,6 +85,12 @@ if (part == "ebenen")
 if (part == "windmix")
 {
     WindMixTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 40);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "ganzes")
+{
+    WholeGameTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 0, args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
@@ -144,7 +159,8 @@ if (part is not ("perf" or "balance" or "region" or "research"))
 }
 if (part == "balance") Balance.Run(args.Length > 1);
 if (part == "region") RegionBalance.Run();
-if (part is not ("logic" or "balance" or "region" or "research"))
+if (part == "regionoel") RegionBalance.RunOil(args.Length > 1 ? [.. args[1].Split(',').Select(s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture))] : [1, 1.5]);
+if (part is not ("logic" or "balance" or "region" or "regionoel" or "research"))
 {   // Leistung: große Fabrik
     var w = new World(400, 200, 1) { Money = 200_000 };
     for (int y = 0; y < w.Height; y++) for (int x = 0; x < w.Width; x++)

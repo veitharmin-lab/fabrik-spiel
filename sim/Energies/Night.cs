@@ -49,10 +49,10 @@ public sealed partial class World
     }
 
     /// <summary>
-    /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen mit vollem Strom fördern. Mit Sonne stehen sie am Tag
+    /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen mit vollem Strom fördern und die Koker an Koks geben. Mit Sonne stehen sie am Tag
     /// still, dann ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt.
     /// </summary>
-    int CountCoal()
+    internal int CountCoal()
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
@@ -62,7 +62,7 @@ public sealed partial class World
         foreach (var m in _works)
             if (m.Feeder != null) foreach (var part in m.Recipe.In)
                 if (part.Item == ItemType.Coal) mined -= part.Count * (energy / size) / (m.Recipe.Steps * m.Recipe.StepTicks);
-        return (int)Math.Clamp(mined / size, 0, 1000);
+        return (int)Math.Clamp((mined + CokePower(energy / size)) / size, 0, 1000);
     }
 
     /// <summary>Stellt für jedes Netz mit Sonne zusammen, was es über den Tag braucht und hat.</summary>
@@ -78,6 +78,7 @@ public sealed partial class World
             switch (_sources[i])
             {
                 case Plant p: plan.SteadyKw += Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); break;
+                case Burner b: plan.SteadyKw += Math.Min(b.SteadyKw, b.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
             }
@@ -111,22 +112,10 @@ public sealed partial class World
         foreach (var plan in _plans) plan?.Close(); // die Fernleitung fehlt hier mit Absicht: Sie bekommt nur, was übrig ist
     }
 
-    /// <summary>
-    /// Wie viel darf hinaus, ohne dass den Städten nachts die Speicher leer laufen? Netze ohne Sonne haben hier keine Grenze.
-    /// In gemischten Fällen gibt ein Netz, das es nicht durch die Nacht schafft, gar nichts ab.
-    /// </summary>
-    int ExportHoldKw()
+    /// <summary>Vor der Fernleitung: Trägt ein Netz mit Sonne nicht alles durch die Nacht, gibt es nur ab, was es Tag und Nacht übrig hat. Sonst liefen den Städten nachts die Speicher leer.</summary>
+    void HoldForNight()
     {
-        long hold = 0; bool plain = false;
-        foreach (int net in _exportNets) plain |= PlanAt(net) == null;
-        foreach (int net in _exportNets)
-        {
-            if (PlanAt(net) is not { } plan) continue;
-            if (plan.LastsFromNow(DayTick, 0, ExportWantKw)) hold += ExportWantKw;
-            else if (!plain) hold += plan.SpareFlat();
-            else for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == net) _sources[i].OfferKw = _sources[i].LoadKw;
-        }
-        return plain ? ExportWantKw : (int)Math.Min(ExportWantKw, hold);
+        foreach (int net in _exportNets) if (PlanAt(net) is { } plan && !plan.LastsFromNow(DayTick, 0, ExportWantKw)) Hold(net, plan.SpareFlat());
     }
     DayPlan? PlanAt(int net) => net < _plans.Length ? _plans[net] : null;
 

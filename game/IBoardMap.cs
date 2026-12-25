@@ -38,6 +38,10 @@ public interface IBoardMap
 
     /// <summary>Fliegt zu einer Ebene, null = zurück in die Fabrik.</summary>
     void FlyTo(Layer? layer);
-    /// <summary>Schiebt den Blick auf dieses Feld.</summary>
-    void LookAt(int cell);
+    /// <summary>Nicht auf den Nebel über einer neuen Ebene warten: Man darf gleich anfangen, der Rest zieht schneller weg.</summary>
+    void Hurry();
+    /// <summary>Schiebt den Blick, bis dieses Feld an diesem Punkt des Fensters liegt. Ohne Punkt in die Mitte.</summary>
+    void LookAt(int cell, Vector2? point = null);
+    /// <summary>So viele Bildschirmpunkte verdecken die Leisten an jedem Rand. So weit lässt sich die Karte dort hereinschieben, und kein Feld bleibt darunter hängen.</summary>
+    void Cover(float left, float top, float right, float bottom);
 }

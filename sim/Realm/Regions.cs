@@ -208,11 +208,13 @@ public sealed class Regions(World world)
     {
         if (!CanTravel(place)) return null;
         var idle = _idle.Find(r => r.Place == place);
-        SaveGame.Data land;
-        try { land = idle != null ? Unpack(idle.Packed) : Found(PlanOf(place)!).ToData(true); }
-        catch (Exception e) when (e is InvalidDataException or JsonException or FormatException) { return null; }
-        var now = _w.ToData(true);
-        var next = World.FromData(Merge(land, now));
+        SaveGame.Data land, now = _w.ToData(true); World next;
+        try
+        {
+            land = idle != null ? Unpack(idle.Packed) : Found(PlanOf(place)!).ToData(true);
+            next = World.FromData(Merge(land, now));
+        }
+        catch (Exception e) when (idle != null && e is not OutOfMemoryException) { return null; } // was hier alles kaputt sein kann, weiß man vorher nicht
 
         // Erst jetzt kann nichts mehr schiefgehen
         var old = _w;
@@ -237,6 +239,7 @@ public sealed class Regions(World world)
         _w = next; Active = place; _ready = null;
         LoadOwn(land.Regions);
         StartMinute();
+        next.Realm.Judge(); // ein Ort gehört jetzt vielleicht wieder zur Landkarte
         return next;
     }
 
@@ -360,7 +363,7 @@ public sealed partial class Board
     internal void TakeOver(Place p)
     {
         (p.Own, p.Size, p.OfferMw) = (true, 0, 0);
-        if (Exam is ExamState.Coming or ExamState.Running) Exam = ExamState.Locked; // sonst wäre man in der Prüfung jeden Ort los, den man nicht versorgen kann
+        if (Exam != ExamState.Passed) Exam = ExamState.Locked; // sonst wäre man in der Prüfung jeden Ort los, den man nicht versorgen kann
         Touch();
     }
     /// <summary>Dort steht nichts mehr von dir. Der Ort gehört wieder zur Landkarte wie jeder andere.</summary>

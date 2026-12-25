@@ -15,17 +15,20 @@ public static partial class Catalog
     public const int Blueprints = 5;
     public static readonly Item[] Items =
     {
-        new(EntityKind.Miner, "Mine", "symbol_mine", 0), new(EntityKind.Mill, "Kohlemühle", "symbol_kohlemuehle", 0),
+        new(EntityKind.Miner, "Mine", "symbol_mine", 0), new(EntityKind.Mill, "Kohlemühle", "symbol_kohlemuehle", 0), new(EntityKind.Pump, "Tiefpumpe", "symbol_tiefpumpe", 0), new(EntityKind.Injector, "Einpresssonde", "symbol_einpresssonde", 0),
         new(EntityKind.Plant, "Kraftwerk 1", "symbol_kraftwerk", 1), new(EntityKind.Plant2, "Kraftwerk 2", "symbol_kraftwerk2", 1),
         new(EntityKind.Turbine, "Windrad", "symbol_windrad", 1), new(EntityKind.Turbine2, "Großes Windrad", "symbol_windrad2", 1), new(EntityKind.Battery, "Batterie", "symbol_batterie", 1),
         new(EntityKind.Module, "Solarmodul", "symbol_modul", 1), new(EntityKind.CrystalModule, "Kristallmodul", "symbol_kristallmodul", 1), new(EntityKind.Inverter, "Wechselrichter", "symbol_wechselrichter", 1),
         new(EntityKind.SandStore, "Sandspeicher", "symbol_sandspeicher", 1), new(EntityKind.Mirror, "Spiegel", "symbol_spiegel", 1), new(EntityKind.SunTower, "Sonnenturm", "symbol_sonnenturm", 1),
+        new(EntityKind.OilPlant, "Ölkraftwerk", "symbol_oelkraftwerk", 1), new(EntityKind.MotorHall, "Motorenhalle", "symbol_motorenhalle", 1),
         new(EntityKind.Furnace, "Schmelzofen", "symbol_schmelzofen", 2), new(EntityKind.Hall, "Montagehalle", "symbol_montagehalle", 2),
         new(EntityKind.GeneratorWorks, "Generatorwerk", "symbol_generatorwerk", 2), new(EntityKind.RotorWorks, "Rotorwerk", "symbol_rotorwerk", 2), new(EntityKind.ElectricFurnace, "Elektro-Ofen", "symbol_elektroofen", 2),
         new(EntityKind.CellWorks, "Zellenwerk", "symbol_zellenwerk", 2), new(EntityKind.BatteryWorks, "Batteriewerk", "symbol_batteriewerk", 2),
         new(EntityKind.GlassFurnace, "Glasofen", "symbol_glasofen", 2), new(EntityKind.ModuleWorks, "Modulwerk", "symbol_modulwerk", 2), new(EntityKind.MirrorWorks, "Spiegelwerk", "symbol_spiegelwerk", 2),
         new(EntityKind.SiliconFurnace, "Siliziumofen", "symbol_siliziumofen", 2), new(EntityKind.CrystalPuller, "Kristallzieher", "symbol_kristallzieher", 2),
+        new(EntityKind.Column, "Kolonne", "symbol_kolonne", 2), new(EntityKind.Coker, "Koker", "symbol_koker", 2),
         new(EntityKind.Belt, "Förderband", "symbol_band", 3), new(EntityKind.Cable, "Kabel", "symbol_kabel", 3), new(EntityKind.Pole, "Strommast", "symbol_mast", 3),
+        new(EntityKind.Pipe, "Rohr", "symbol_rohr", 3), new(EntityKind.Tank, "Tank", "symbol_tank", 3),
         new(EntityKind.GridStation, "Umspannwerk", "symbol_umspannwerk", 3), new(EntityKind.GridTower, "Fernmast", "symbol_fernmast", 3), new(EntityKind.Freight, "Güterbahnhof", "symbol_gueterbahnhof", 3),
         new(EntityKind.Lab, "Labor", "symbol_labor", 4),
     };
@@ -51,6 +54,8 @@ public static partial class Catalog
         ItemType.Glass => new("Glas", "kein Glas"),
         ItemType.Silicon => new("Silizium", "kein Silizium"),
         ItemType.Crystal => new("Kristalle", "keine Kristalle", "Kristall"),
+        ItemType.Oil => new("Rohöl", "kein Rohöl"),
+        ItemType.Coke => new("Koks", "kein Koks"),
         _ => new("Kohle", "keine Kohle"),
     };
 
@@ -89,7 +94,8 @@ public static partial class Catalog
         foreach (var k in new[] { EntityKind.Plant, EntityKind.Plant2 }) kw += plan.Count(k) * w.MaxKwOf(k);
         foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2 }) kw += plan.Count(k) * w.TurbineKwOf(k);
         kw += SunKwOf(w, plan);
-        int plants = Count(EntityKind.Plant, EntityKind.Plant2), turbines = Count(EntityKind.Turbine, EntityKind.Turbine2), mines = Count(EntityKind.Miner), mills = Count(EntityKind.Mill), works = 0;
+        foreach (var k in new[] { EntityKind.OilPlant, EntityKind.MotorHall }) kw += plan.Count(k) * w.BurnerKwOf(k);
+        int plants = Count(EntityKind.Plant, EntityKind.Plant2, EntityKind.OilPlant, EntityKind.MotorHall), turbines = Count(EntityKind.Turbine, EntityKind.Turbine2), mines = Count(EntityKind.Miner), mills = Count(EntityKind.Mill), works = 0;
         // Was herauskommt, zeigt die letzte Fabrik in der Kette: die, deren Teile hier keine andere mehr braucht
         var chain = WorksSpec.All.Where(s => plan.Count(s.Kind) > 0).ToList();
         foreach (var s in chain) works += plan.Count(s.Kind);
@@ -97,12 +103,12 @@ public static partial class Catalog
         bool large = main == EntityKind.Hall && plan.Count(EntityKind.GeneratorWorks) > 0 && plan.Count(EntityKind.RotorWorks) > 0;
         string gives = kw > 0 ? (plants == 0 ? "bis " : "") + Units.Power(kw)
             : main is { } k0 ? (large ? Of(EntityKind.Turbine2).Name : FirstOf(k0) is { Builds: { } big } ? Of(big).Name : Flow(FirstOf(k0).Out, plan.Count(k0) * World.MaxRateOf(FirstOf(k0))))
-            : plan.Count(EntityKind.SunTower) > 0 ? "Hitze für Sandspeicher" : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {(w.Digs(ItemType.IronOre) ? "Rohstoffe" : "Kohle")}" : mills > 0 ? $"{Units.Rate(mills * w.MillRate)} Staub" : plan.Count(EntityKind.Lab) > 0 ? "Forschung" : Count(EntityKind.Battery, EntityKind.SandStore) > 0 ? "Speicher" : plan.Count(EntityKind.Freight) > 0 ? "Teile aufs Land" : Count(EntityKind.Module, EntityKind.CrystalModule) > 0 ? "Solarmodule" : plan.Count(EntityKind.Mirror) > 0 ? "Spiegel" : "Verbindungen";
+            : plan.Count(EntityKind.SunTower) > 0 ? "Hitze für Sandspeicher" : OilGives(plan) is { } oil ? oil : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {(w.Digs(ItemType.IronOre) ? "Rohstoffe" : "Kohle")}" : mills > 0 ? $"{Units.Rate(mills * w.MillRate)} Staub" : plan.Count(EntityKind.Lab) > 0 ? "Forschung" : Count(EntityKind.Battery, EntityKind.SandStore) > 0 ? "Speicher" : plan.Count(EntityKind.Freight) > 0 ? "Teile aufs Land" : Count(EntityKind.Module, EntityKind.CrystalModule) > 0 ? "Solarmodule" : plan.Count(EntityKind.Mirror) > 0 ? "Spiegel" : "Verbindungen";
         var holds = new List<string>();
         void Add(int n, string one, string many) { if (n > 0) holds.Add($"{n} {(n == 1 ? one : many)}"); }
-        Add(plants, "Kraftwerk", "Kraftwerke"); Add(turbines, "Windrad", "Windräder"); Add(plan.Count(EntityKind.Battery), "Batterie", "Batterien"); AddSun(plan, Add); Add(works, "Fabrik", "Fabriken");
+        Add(plants, "Kraftwerk", "Kraftwerke"); Add(turbines, "Windrad", "Windräder"); Add(plan.Count(EntityKind.Battery), "Batterie", "Batterien"); AddSun(plan, Add); AddOil(plan, Add); Add(works, "Fabrik", "Fabriken");
         Add(mines, "Mine", "Minen"); Add(mills, "Mühle", "Mühlen"); Add(plan.Count(EntityKind.Lab), "Labor", "Labore"); Add(plan.Count(EntityKind.Freight), "Bahnhof", "Bahnhöfe");
-        if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Cable), "Kabel", "Kabel"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
+        if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Cable), "Kabel", "Kabel"); Add(plan.Count(EntityKind.Pipe), "Rohr", "Rohre"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
         return (gives, string.Join(", ", holds));
     }
 
@@ -131,6 +137,7 @@ public static partial class Catalog
             EntityKind.Turbine or EntityKind.Turbine2 => new() { ("liefert", $"bis {Units.Power(w.TurbineKwOf(k))}"), ("im Schnitt", Units.Power(w.TurbineKwOf(k) * WindRules.MeanPercent / 100)), ("voller Wind ab", $"{Units.Length(k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand") },
             EntityKind.Battery => new() { ("speichert", Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(BatteryRules.Kw)}"), ("lädt", "übrigen Wind") },
             EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunFacts(w, k),
+            EntityKind.Pipe or EntityKind.Pump or EntityKind.Tank or EntityKind.OilPlant or EntityKind.Column or EntityKind.MotorHall or EntityKind.Coker or EntityKind.Injector => OilFacts(w, k),
             EntityKind.Lab => new() { ("liefert", $"{Points(w, 100)} Punkte pro Minute"), ("braucht", Units.Power(ResearchRules.LabKw)) },
             EntityKind.Freight => new() { ("bringt", "Teile aufs Land"), ("ein Zug fasst", Units.Mass(FreightRules.WagonRoom)), ("braucht", Units.Power(FreightRules.Kw)) },
             EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },

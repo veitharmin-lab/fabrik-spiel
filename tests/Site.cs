@@ -14,6 +14,8 @@ sealed class Site
 
     /// <summary>Auf einer bestehenden Welt, etwa aus einem Spielstand. Kann Windräder und Batterien aufstellen, aber keine Kohlefelder suchen.</summary>
     public Site(World world) { World = world; _map = null!; }
+    /// <summary>Welt, die es schon gibt, mit ihrer Karte.</summary>
+    public Site(World world, MapData map) { World = world; _map = map; }
 
     const int FirstCoal = 12;
 
