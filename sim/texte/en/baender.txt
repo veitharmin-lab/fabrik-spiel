@@ -1,0 +1,51 @@
+# Splitter und Bandbrücke
+Bandbrücke
+= Belt bridge
+Brücke
+= Bridge
+Brücken
+= Bridges
+Splitter
+= Splitter
+ein Band auf bis zu drei
+= one belt into up to three
+je {0}
+= {0} each
+kreuzt
+= crosses
+verteilt
+= splits
+zwei Bänder
+= two belts
+Brücke, es fehlen {0:N0} $
+= Bridge, ${0:N0} short
+kein Band am Ausgang
+= no belt at the outputs
+oben {0}
+= top {0}
+unten {0}
+= bottom {0}
+verteilt der Reihe nach
+= sends items out in turn
+kommt an
+= coming in
+nach links
+= to the left
+nach oben
+= upward
+nach rechts
+= to the right
+nach unten
+= downward
+nichts angeschlossen
+= nothing connected
+Loslassen: mündet ein\nWeiterziehen: Brücke, {0} $
+= Release: merges in\nKeep dragging: bridge, ${0}
+verteilt auf bis zu 3 Bänder
+= splits onto up to 3 belts
+verteilt auf {0} Bänder
+= splits onto {0} belts
+zwei Bänder kreuzen sich
+= two belts cross
+Splitter [viele]
+= Splitters

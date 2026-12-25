@@ -109,8 +109,8 @@ Siliziumofen
 = Silicon furnace
 Kristallzieher
 = Crystal puller
-Kolonne
-= Refinery column
+Raffinerie
+= Refinery
 Koker
 = Coker
 Förderband
@@ -281,8 +281,8 @@ Masten [Fernleitung]
 = Towers
 Tiefpumpen
 = Pumpjacks
-Kolonnen
-= Refinery columns
+Raffinerien
+= Refineries
 Einpresssonden
 = Gas injectors
 Tanks
@@ -325,7 +325,7 @@ steht auf
 = sits on
 speichert
 = stores
-lädt
+lädt mit [Quelle]
 = charges on
 lädt [Zug]
 = loading
@@ -369,10 +369,10 @@ verliert ab {0}
 = {0} all around
 {0} Abstand
 = {0} spacing
-übrigen Wind
+übrigem Wind
 = spare wind
-übrigen Strom
-= spare power
+übriger Sonne
+= spare solar power
 zurück kommen
 = returns
 Licht
@@ -393,8 +393,6 @@ bis {0}
 = up to {0}
 bis·
 = up to·
-Kohle oder Erz
-= Coal or ore
 Kohle, Erz
 = Coal, ore
 {0}, {1:0} × {2:0} m
@@ -443,8 +441,8 @@ Löschen?
 = Delete?
 Pfeiltasten
 = Arrow keys
-{0} laufen  |  {1} weglegen  |  {2} drehen  |  {3} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {4} Bauen  |  {5} Stadt  |  {6} Pause  |  Esc Menü
-= {0} Move  |  {1} Put away  |  {2} Rotate  |  {3} Send helpers  |  Right-click Demolish  |  Mouse wheel Zoom  |  {4} Build  |  {5} Town  |  {6} Pause  |  Esc Menu
+{0} laufen  |  Linksklick Kohle schaufeln  |  Rechtsklick abreißen  |  {1} drehen  |  {2} weglegen  |  Mausrad Zoom  |  {3} Bauen  |  {4} Pause  |  Esc Menü
+= {0} Move  |  Left-click Shovel coal  |  Right-click Demolish  |  {1} Rotate  |  {2} Put away  |  Mouse wheel Zoom  |  {3} Build  |  {4} Pause  |  Esc Menu
 [{0}] Upgrades
 = [{0}] Upgrades
 [{0}] Verträge
@@ -639,8 +637,6 @@ es fehlen {0}
 = {0} short
 noch kein Kabel
 = no cable yet
-zu wenig Reserve
-= not enough reserve
 nachts reicht es nicht
 = not enough at night
 Kraftwerk zu nah
@@ -713,16 +709,10 @@ bekommt Strom
 = receives power
 fertig gebaut
 = fully built
-{0:0} % bis Level {1}
-= {0:0}% to level {1}
 bekommt
 = receives
 abends braucht sie
 = needs in the evening
-höchstens, fertig gebaut
-= at most, when fully built
-Reserve
-= Reserve
 Kohle höchstens
 = peak coal need
 zahlt
@@ -739,8 +729,6 @@ Es fehlen {0}.
 = It is {0} short.
 Es kommt noch kein Kabel an.
 = No cable reaches it yet.
-Es fehlen {0} Reserve.
-= It needs {0} more in reserve.
 Über Flauten hinweg reicht der Wind nicht für mehr.
 = Allowing for calm spells, the wind can't support more growth.
 Es kommt nicht genug Öl nach, um noch mehr zu versorgen.
@@ -761,14 +749,6 @@ Zu wenig Strom
 = Not enough power
 Der Bau ruht
 = Construction is on hold
-Baut an {0} {1}
-= Building {0} {1}
-Haus
-= house
-Häusern
-= houses
-Mit {0} mehr Reserve baut sie schneller.
-= With {0} more in reserve it builds faster.
 
 # Detailansicht: Kraftwerk, Mine, Fabrik
 fährt hoch
@@ -857,9 +837,9 @@ kommt wieder heraus
 = comes back out
 alle {0} Batterien
 = all {0} batteries
-Sie lädt nur mit Strom, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.
-= It only charges with power nobody needs right now. Because there is sun here too, it only helps once coal is no longer enough.
-Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.
+Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.
+= It only charges with wind and solar power nobody needs right now. Because there is solar power here too, it only helps once coal is no longer enough.
+Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.
 = It only charges with wind power nobody needs right now, and helps before any coal is burned.
 forscht
 = researching
@@ -1051,3 +1031,91 @@ Zusammen wert
 = Worth in total
 +{0:N0} $ pro Minute
 = +${0:N0} per minute
+Wind oder Sonne
+= wind or sun
+Sonne oder Wind
+= sun or wind
+hier gibt es nichts zu fördern
+= nothing to mine here
+{0}, noch nicht zu gebrauchen
+= {0}, no use for it yet
+Rohöl holt nur die Tiefpumpe
+= only a pumpjack brings up crude oil
+es gibt schon eins
+= there's already one
+mündet ein
+= merges in
+und bei {0} weiteren Verträgen
+= and {0} more contracts
+wartet auf übrige Sonne
+= waiting for spare solar power
+wartet auf übrigen Wind oder Sonne
+= waiting for spare wind or solar
+Werte
+= Values
+Abends braucht sie mehr als tagsüber, es fehlen {0}.
+= It needs more in the evening than during the day and is {0} short.
+Abends ist für sie kein Strom mehr frei, tagsüber schon.
+= There's no power left for it in the evening, but there is during the day.
+Auf Dauer ist für sie kein Strom mehr frei.·
+= In the long run there's no power left for it.·
+Für Level {0} sind {1} mehr nötig, die Reserve mitgezählt.
+= Level {0} takes {1} more, reserve included.
+Für Level {0} sind {1} mehr nötig.
+= Level {0} takes {1} more.
+Gerade ist für sie kein Strom mehr frei, auf Dauer schon.
+= There's no power left for it right now, but there is in the long run.
+Kabel schafft nicht so viel
+= cable can't carry that much
+Level {0} ab {1}
+= Level {0} at {1}
+Level {0} ab {1} tagsüber
+= Level {0} at {1} by day
+Level {0} ab {1} und {2} Reserve
+= Level {0} at {1} plus {2} reserve
+Mehr Strom passt nicht durch die Kabel zu ihr.·
+= The cables to it can't carry more power.·
+Mehr passt nicht durch die Kabel zu ihr.·
+= The cables to it can't carry more.·
+Mit {0} mehr freiem Strom wächst sie schneller.
+= With {0} more spare power it grows faster.
+Sie will {0} Reserve, frei sind {1}. {2}
+= It wants {0} in reserve, {1} is free. {2}
+Sie will {0} Reserve. Gerade ist weniger frei, auf Dauer reicht es.
+= It wants {0} in reserve. There's less free right now, but enough in the long run.
+Sie wächst nur, solange Strom für sie frei ist.·
+= It only grows while there's power to spare for it.·
+Sie wächst, solange Strom für sie frei ist.
+= It grows as long as there's power to spare for it.
+Wächst
+= Growing
+Wächst gerade nicht
+= Not growing right now
+Wächst nach dem Abend weiter
+= Grows again after the evening
+Wächst nicht weiter
+= No longer growing
+Wächst noch bis {0}
+= Growing, up to {0}
+Wächst noch bis {0} tagsüber
+= Growing, up to {0} by day
+Wächst, Level {0} in {1}
+= Growing, level {0} in {1}
+abends fehlen {0}
+= {0} short in the evening
+braucht Kohle per Band
+= needs coal by belt
+braucht nachts
+= needs at night
+gerade ist nichts frei
+= nothing to spare right now
+noch frei für sie
+= still free for it
+tagsüber braucht sie
+= needs by day
+voll ausgebaut
+= when fully built
+will als Reserve
+= wants in reserve
+{0} mehr nötig
+= {0} more needed

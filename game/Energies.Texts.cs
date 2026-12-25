@@ -29,7 +29,7 @@ public static partial class Catalog
     {
         EntityKind.Module or EntityKind.CrystalModule => new() { ("liefert", $"am Mittag {Units.Power(w.ModuleKwOf(k))}"), ("im Schnitt", Units.Power(w.ModuleKwOf(k) * SunRules.MeanPercent / 100)), ("braucht", Low(T("Wechselrichter", "viele"))) },
         EntityKind.Inverter => new() { ("liefert", $"bis {Units.Power(w.InverterMaxKw)}"), ("braucht", $"etwa {Math.Ceiling(w.InverterMaxKw / (0.95 * w.ModuleKwOf(EntityKind.Module))):0} Solarmodule") },
-        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), ("lädt mit", w.Turbines.Count > 0 ? "Sonne oder Wind" : "übriger Sonne"), ("zurück kommen", $"{SandRules.EfficiencyPercent} %") },
+        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), (T("lädt mit", "Quelle"), w.Turbines.Count > 0 ? "Sonne oder Wind" : "übriger Sonne"), ("zurück kommen", $"{SandRules.EfficiencyPercent} %") },
         EntityKind.Mirror => new() { ("liefert", "Licht"), ("braucht", Low("Sonnenturm")), ("reicht", $"{Units.Length(SunRules.TowerReach)} weit"), ("am besten", "nördlich davon") },
         _ => new() { ("heizt", "Sandspeicher daneben"), ("braucht", $"Spiegel bis {Units.Length(SunRules.TowerReach)} weit"), ("und", Units.Power(TowerRules.Kw)) },
     };

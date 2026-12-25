@@ -49,8 +49,6 @@ davon aus dem Bauplan
 = of that, from the blueprint
 braucht abends
 = needs in the evening
-höchstens, auf Level 10
-= at most, at level 10
 sauberer Strom
 = clean power
 mindestens {0} %
@@ -381,8 +379,6 @@ zwischen {0} und {1}
 = between {0} and {1}
 nach {0} [Ort]
 = to {0}
-am {0}
-= at the {0:low}
 Leitung {0} ist ausgefallen, noch {1} s
 = Line {0} is down for another {1} s
 {0} geschafft
@@ -513,14 +509,14 @@ Der Boden passt nicht
 = Wrong kind of ground
 Hier fließt ein Fluss
 = A river runs here
-Neben das Revier, nicht darauf
+Neben das Kohlefeld, nicht darauf
 = Next to the coal field, not on it
 Hier verboten
 = Not allowed here
 Keine Kohle in der Nähe
 = No coal nearby
-Höchstens zwei Felder vom Revier
-= At most two tiles from the coal field
+Höchstens {0:#,0} km bis zum Kohlefeld
+= At most {0:#,0} km from the coal field
 Kein Gasfeld
 = No gas field
 Kein Ölfeld
@@ -529,8 +525,8 @@ Keine heiße Quelle
 = No hot spring
 Kein Fluss
 = No river
-Der Staudamm muss am Fluss stehen.
-= The dam has to be on a river.
+Der Staudamm muss am Fluss stehen
+= The dam has to be on a river
 Zu flach für einen Staudamm
 = Too flat for a dam
 Kein Wasser daneben
@@ -701,7 +697,7 @@ Institut
 = Institute
 Macht aus übrigem Strom Forschungspunkte.
 = Turns spare power into research points.
-Steht am Revier und baut es leer. Regelt langsam.
+Steht am Kohlefeld und baut es leer. Regelt langsam.
 = Sits by a coal field and empties it. Slow to adjust.
 Gaskraftwerk
 = Gas power plant
@@ -795,3 +791,23 @@ Aus einem alten Kohlekraftwerk.
 = Made from an old coal power plant.
 Hier siehst du dich gerade selbst um
 = You're looking around here right now
+\nErst erforschen: {0}
+= \nResearch first: {0}
+Als eine Leitung ausfiel, fehlten {0}. Eine zweite Leitung hilft.
+= When a line went down, you were {0} short. A second line would help.
+Der Strom reicht
+= There's enough power
+Es fehlen bis zu {0}
+= Up to {0} short
+Im Wasser an der Küste. Wächst langsam heran.
+= In the water along the coast. Grows slowly.
+Wächst erst weiter mit zwei Fernleitungen
+= Only grows further with two long-distance lines
+braucht zwei Fernleitungen
+= needs two long-distance lines
+bei {0}
+= near {0}
+bis {0}{1}{2}
+= up to {0}{1}{2}
+voll ausgebaut, abends
+= when fully built, evening

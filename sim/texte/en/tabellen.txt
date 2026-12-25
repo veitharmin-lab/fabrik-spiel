@@ -23,8 +23,8 @@ Will auch Kohle für ihre Öfen
 = Also wants coal for its furnaces
 Kurort
 = Spa town
-Duldet kein Kohlekraftwerk in der Nähe
-= Won't put up with a coal plant nearby
+Duldet keinen Schornstein in der Nähe
+= Won't put up with a chimney nearby
 Rechenstadt
 = Computing town
 Wächst nur mit Strom in Reserve
@@ -101,8 +101,8 @@ Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.
 = Push gas back into the oil field and turn heavy oil into more diesel.
 Rauchfilter
 = Smoke filters
-Kurorte dulden Kohlekraftwerke schon ab 105 m Abstand.
-= Spa towns accept coal plants from 105 m away.
+Kurorte dulden Schornsteine schon ab 105 m Abstand.
+= Spa towns accept chimneys from 105 m away.
 Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle.
 = Power without any coal, as long as the wind blows. Comes with the smelter and the assembly hall.
 Speichern Strom für die Flaute.

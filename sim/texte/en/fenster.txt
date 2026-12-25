@@ -1,10 +1,10 @@
 # Verträge
 Region
 = Region
-Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.
-= New customers with wishes of their own. You place whole towns at once.
-Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version.
-= The region isn't in the game yet. It's coming in a later version.
+Ganze Regionen als Kunden, jede mit eigenen Wünschen. Den Preis bestimmst du dort selbst.
+= Whole regions as customers, each with its own wishes. You set the price there yourself.
+Kommt, wenn deine Region fertig ist und dein Strom hinaus ins Land geht.
+= Opens once your region is finished and your power goes out into the country.
 Freie Leistung
 = Free capacity
 {0} {1} hier keinen Vertrag mit dir. Woran es liegt, steht unter „Ansehen“.
@@ -419,8 +419,8 @@ Weiße Proben
 = White samples
 Klein- und Wohnstädten
 = small and residential towns
-Das gibt es noch nicht im Spiel, es kommt in einer späteren Version.
-= This isn't in the game yet. It's coming in a later version.
+In der Region gibt es das noch nicht, es kommt in einer späteren Version.
+= This isn't in the region yet. It's coming in a later version.
 Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.
 = Research points come from labs. You'll find them in the build catalog.
 {0} kommen aus {1}, mit Vertrag doppelt so schnell.
@@ -445,7 +445,7 @@ gehört dir
 = yours
 noch nicht da
 = not here yet
-Rivale
+Konkurrent
 = Competitor
 Du
 = You
@@ -731,3 +731,7 @@ Atomkraft [Quelle]
 = nuclear
 Öl, Gas und {0}
 = oil, gas and {0}
+·Eine größere hebt es gerade nicht weiter.
+= ·A bigger campaign won't help more right now.
+Mrd.
+= B

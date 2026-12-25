@@ -91,10 +91,10 @@ vom Strom kommt zurück
 = power that comes back
 alle {0} Sandspeicher
 = all {0} sand batteries
-Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom, den gerade niemand braucht.
-= The tower fills it with glowing sand. It also charges with power nobody needs right now.
-Er lädt nur mit Strom, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.
-= It only charges with power nobody needs right now. Hot sand keeps the heat into the night.
+Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.
+= The tower fills it with glowing sand. It also charges with wind and solar power nobody needs right now.
+Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.
+= It only charges with wind and solar power nobody needs right now. Hot sand keeps the heat into the night.
 wirft Licht auf den Turm
 = throws light onto the tower
 Licht, das ankommt
