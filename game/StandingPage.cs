@@ -49,7 +49,7 @@ public partial class ContractsWindow
             right.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
 
             var line = Flat();
-            line.AddChild(Wide(Text("Image-Kampagne", 20, UiTheme.Text)));
+            line.AddChild(Wide(Text(T("Image-Kampagne"), 20, UiTheme.Text)));
             line.AddChild(_cost);
             right.AddChild(line);
             right.AddChild(Gap(8));
@@ -85,20 +85,20 @@ public partial class ContractsWindow
             _marks.Show(f, s, w.Realm.Top != null);
 
             var why = s.Why(f.Faction).Select(r => (Text: Factions.TextOf(r.Reason, s.Deeds[r.Reason]), r.Points)).ToList();
-            if (Math.Abs(f.Base) >= 10) why.Add((f.Base > 0 ? "Von Haus aus freundlich" : "Von Haus aus misstrauisch", f.Base));
+            if (Math.Abs(f.Base) >= 10) why.Add((f.Base > 0 ? T("Von Haus aus freundlich") : T("Von Haus aus misstrauisch"), f.Base));
             why = why.OrderByDescending(r => Math.Abs(r.Points)).Take(_reasons.Length - 1).ToList();
-            if (lift > 0) why.Add(("Image-Kampagne", lift));
+            if (lift > 0) why.Add((T("Image-Kampagne"), lift));
             for (int i = 0; i < _reasons.Length; i++) _reasons[i].Show(i < why.Count ? why[i] : null);
 
             long shut = s.ShutFor(f.Faction);
             bool hot = s.IsHot(f.Faction);
-            Say(_trend, hot ? "Eine Zeitung stellt Fragen zu deiner Werbung. Mit einer kleineren Kampagne beruhigt es sich wieder."
-                : why.Count == 0 && Math.Abs(goal - opinion) <= 2 ? "Du bist hier noch niemandem aufgefallen."
-                : goal > opinion + 2 ? "Dein Ansehen steigt langsam." : goal < opinion - 2 ? "Dein Ansehen sinkt langsam." : "Dein Ansehen hält sich.");
+            Say(_trend, hot ? T("Eine Zeitung stellt Fragen zu deiner Werbung. Mit einer kleineren Kampagne beruhigt es sich wieder.")
+                : why.Count == 0 && Math.Abs(goal - opinion) <= 2 ? T("Du bist hier noch niemandem aufgefallen.")
+                : goal > opinion + 2 ? T("Dein Ansehen steigt langsam.") : goal < opinion - 2 ? T("Dein Ansehen sinkt langsam.") : T("Dein Ansehen hält sich."));
             Tint(_trend, hot ? Warning : UiTheme.Text);
 
             long cost = s.CostOf(f.Faction, level), income = Income(w);
-            Say(_cost, level == 0 ? "kostet nichts" : $"{BoardText.Money(cost)} pro Minute");
+            Say(_cost, level == 0 ? T("kostet nichts") : T($"{BoardText.Money(cost)} pro Minute"));
             _levels.Picked = level; int top = 0;
             for (int i = 0; i < StandingRules.Lift.Length; i++)
             {
@@ -109,12 +109,12 @@ public partial class ContractsWindow
                 _levels[i].Text = i == 0 || price == 0 || !more ? StandingRules.LevelNames[i] : $"{StandingRules.LevelNames[i]}, {BoardText.Money(price)}";
             }
             bool coal = f.PointsFor(Reason.Coal) < StandingRules.Access && s.Deeds[Reason.Coal] >= 15;
-            string enough = top < StandingRules.Lift.Length - 1 ? " Eine größere hebt es gerade nicht weiter." : ""; // warum die übrigen Knöpfe grau sind
-            Say(_note, shut > 0 ? $"Nach dem Skandal glaubt dir hier niemand mehr. In {BoardText.Time(Math.Ceiling(shut / (60.0 * World.TicksPerSecond)) * 60)} kannst du es wieder versuchen."
-                : s.IsPaused(f.Faction) ? "Dafür reicht dein Geld gerade nicht, die Kampagne ruht."
-                : s.LiftOf(f.Faction, StandingRules.Lift.Length - 1) == 0 ? "Hier brauchst du gerade keine."
-                : level == 0 ? "Hebt das Ansehen, solange sie läuft. Danach sinkt es wieder." + enough
-                : $"{(income > 0 && cost * 100 / income is >= 1 and var part ? $"Das sind {part} % deiner Einnahmen." : "Das fällt kaum auf.")}{(coal ? " Mit mehr Kohle wird es teurer." : "")}{enough}");
+            string enough = top < StandingRules.Lift.Length - 1 ? T(" Eine größere hebt es gerade nicht weiter.") : ""; // warum die übrigen Knöpfe grau sind
+            Say(_note, shut > 0 ? T($"Nach dem Skandal glaubt dir hier niemand mehr. In {BoardText.Time(Math.Ceiling(shut / (60.0 * World.TicksPerSecond)) * 60)} kannst du es wieder versuchen.")
+                : s.IsPaused(f.Faction) ? T("Dafür reicht dein Geld gerade nicht, die Kampagne ruht.")
+                : s.LiftOf(f.Faction, StandingRules.Lift.Length - 1) == 0 ? T("Hier brauchst du gerade keine.")
+                : level == 0 ? T("Hebt das Ansehen, solange sie läuft. Danach sinkt es wieder.") + enough
+                : $"{(income > 0 && cost * 100 / income is >= 1 and var part ? T($"Das sind {part} % deiner Einnahmen.") : T("Das fällt kaum auf."))}{(coal ? T(" Mit mehr Kohle wird es teurer.") : "")}{enough}");
             Tint(_note, s.IsPaused(f.Faction) ? Warning : UiTheme.Muted);
         }
 
@@ -153,7 +153,7 @@ public partial class ContractsWindow
                 int opinion = s.OpinionOf(_info.Faction);
                 Say(_word, _info.Word(opinion));
                 bool hot = s.IsHot(_info.Faction);
-                Say(_side, hot ? "Zeitung fragt nach" : s.ShutFor(_info.Faction) > 0 ? "Skandal" : s.IsPaused(_info.Faction) ? "Kampagne ruht" : s.LevelOf(_info.Faction) > 0 ? "Kampagne läuft" : "");
+                Say(_side, hot ? T("Zeitung fragt nach") : s.ShutFor(_info.Faction) > 0 ? T("Skandal") : s.IsPaused(_info.Faction) ? T("Kampagne ruht") : s.LevelOf(_info.Faction) > 0 ? T("Kampagne läuft") : "");
                 Tint(_side, hot || s.IsPaused(_info.Faction) ? Warning : UiTheme.Muted);
                 _bar.Set([Along(_info.Always ? StandingRules.Loyal : StandingRules.Access)], (0, Along(opinion), Bar));
             }
@@ -182,9 +182,9 @@ public partial class ContractsWindow
                 Visible = reason != null;
                 if (reason is not { } r) return;
                 Say(_text, r.Text);
-                string much = Math.Abs(r.Points) >= 35 ? "stark" : Math.Abs(r.Points) >= 15 ? "" : "leicht";
-                _much = (r.Points > 0 ? $"hebt {much}" : much == "" ? "zieht runter" : $"zieht {much} runter").TrimEnd();
-                _points = $"{r.Points:+0;-0} {Low(Math.Abs(r.Points) == 1 ? "Punkt" : "Punkte")}";
+                string much = Math.Abs(r.Points) >= 35 ? T("stark") : Math.Abs(r.Points) >= 15 ? "" : T("leicht");
+                _much = (r.Points > 0 ? T($"hebt {much}") : much == "" ? T("zieht runter") : T($"zieht {much} runter")).TrimEnd();
+                _points = $"{r.Points:+0;-0} {Low(Math.Abs(r.Points) == 1 ? T("Punkt") : T("Punkte"))}";
                 Say(_how, _over ? _points : _much);
             }
         }
@@ -197,10 +197,10 @@ public partial class ContractsWindow
             public void Show(FactionInfo f, Standing s, bool boards)
             {
                 bool open = s.IsOpen(f.Faction), loyal = s.IsLoyal(f.Faction);
-                Set(0, StandingRules.Access, f.Always ? "" : f.Cities != null ? "Verträge" : "Halber Vorteil", f.Always ? "" : f.Cities != null ? $"mit {f.Cities}" : f.HalfText, open);
+                Set(0, StandingRules.Access, f.Always ? "" : f.Cities != null ? T("Verträge") : T("Halber Vorteil"), f.Always ? "" : f.Cities != null ? T($"mit {f.Cities}") : f.HalfText, open);
                 // Die Vorteile gelten für die Karten ab dem Land. Vorher zählen nur die Verträge
-                if (!boards) Set(1, StandingRules.Loyal, "Treue Kunden", f.Always ? "zahlen etwas mehr" : $"zahlen bis {StandingRules.LoyalPricePercent} % mehr", loyal);
-                else Set(1, StandingRules.Loyal, f.Cities != null ? "Treue Kunden zahlen mehr" : "Ganzer Vorteil", f.PerkText, loyal);
+                if (!boards) Set(1, StandingRules.Loyal, T("Treue Kunden"), f.Always ? T("zahlen etwas mehr") : T($"zahlen bis {StandingRules.LoyalPricePercent} % mehr"), loyal);
+                else Set(1, StandingRules.Loyal, f.Cities != null ? T("Treue Kunden zahlen mehr") : T("Ganzer Vorteil"), f.PerkText, loyal);
             }
             void Set(int i, int opinion, string title, string text, bool reached)
             {

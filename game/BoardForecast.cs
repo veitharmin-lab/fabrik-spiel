@@ -78,7 +78,7 @@ public partial class BoardForecast : BoardPart
     sealed record Exam(string Title, string Text = "", string Button = "", bool Ready = true, int Dark = -1, ExamState State = ExamState.Locked, bool Rivals = false);
 
     /// <summary>„40 Sekunden“, „1 Minute“, „12 Minuten“. Angefangene Minuten zählen ganz.</summary>
-    internal static string Span(long seconds) => seconds <= 0 ? "1 Sekunde" : seconds < 60 ? $"{seconds} Sekunde{(seconds == 1 ? "" : "n")}" : seconds == 60 ? "1 Minute" : $"{(seconds + 59) / 60} Minuten";
+    internal static string Span(long seconds) => seconds <= 0 ? T("1 Sekunde") : seconds < 60 ? T($"{seconds} Sekunde{(seconds == 1 ? "" : "n")}") : seconds == 60 ? T("1 Minute") : T($"{(seconds + 59) / 60} Minuten");
     static long Until(long tick, long now) => (tick - now + World.TicksPerSecond - 1) / World.TicksPerSecond;
 
     Exam Look()
@@ -86,19 +86,19 @@ public partial class BoardForecast : BoardPart
         var b = Board; var spec = b.Spec; string name = spec.Exam;
         var e = b.Exam switch
         {
-            ExamState.Ready => new(name, Missing() ?? spec.ExamText, "Prüfung starten", Missing() == null),
-            ExamState.Locked when Waits => new(name, Missing() ?? spec.ExamText, "Prüfung starten", false),
-            ExamState.Coming => new($"{name}{(spec.Layer == Layer.Planet ? "," : "")} in {Span(Until(b.ExamStart, b.Now))}", spec.Layer switch
+            ExamState.Ready => new(name, Missing() ?? spec.ExamText, T("Prüfung starten"), Missing() == null),
+            ExamState.Locked when Waits => new(name, Missing() ?? spec.ExamText, T("Prüfung starten"), false),
+            ExamState.Coming => new(T($"{name}{(spec.Layer == Layer.Planet ? "," : "")} in {Span(Until(b.ExamStart, b.Now))}"), spec.Layer switch
             {
-                Layer.Country => "Keine Region darf dunkel werden", Layer.Continent => "Dann fallen Leitungen aus", _ => "Mitten im Sonnensturm",
+                Layer.Country => T("Keine Region darf dunkel werden"), Layer.Continent => T("Dann fallen Leitungen aus"), _ => T("Mitten im Sonnensturm"),
             }),
-            ExamState.Running => new Exam($"{name}, noch {Span(Until(b.ExamStart + Board.ExamLength, b.Now))}", spec.Layer == Layer.Continent ? Outage() : "", Dark: b.ExamDark),
-            ExamState.Failed => new(b.ExamWorst is not { } w ? "Es war zu lange dunkel" : b.ExamWorstSeconds > Board.ExamSlack ? $"{w.Name} war zu lange dunkel" : "Es war zu oft dunkel",
-                Missing() ?? Reason(), "Noch einmal", Missing() == null),
+            ExamState.Running => new Exam(T($"{name}, noch {Span(Until(b.ExamStart + Board.ExamLength, b.Now))}"), spec.Layer == Layer.Continent ? Outage() : "", Dark: b.ExamDark),
+            ExamState.Failed => new(b.ExamWorst is not { } w ? T("Es war zu lange dunkel") : b.ExamWorstSeconds > Board.ExamSlack ? T($"{w.Name} war zu lange dunkel") : T("Es war zu oft dunkel"),
+                Missing() ?? Reason(), T("Noch einmal"), Missing() == null),
             ExamState.Passed => Done(),
             _ => new Exam(""),
         };
-        if (Few) e = e with { Button = "Konkurrenten", Ready = true, Rivals = true };
+        if (Few) e = e with { Button = T("Konkurrenten"), Ready = true, Rivals = true };
         return e with { State = b.Exam };
     }
 
@@ -116,17 +116,17 @@ public partial class BoardForecast : BoardPart
         if (Board.ExamWorst is not { } worst || !Dark(worst)) return; // der Satz nennt später genau diesen Ort
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
-        _cause = Board.OtherNetHelps(worst) ? "Ein anderes Netz hätte genug gehabt" : (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand && Board.Lines.Any(BoardUi.IsFull) ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
+        _cause = Board.OtherNetHelps(worst) ? T("Ein anderes Netz hätte genug gehabt") : (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand && Board.Lines.Any(BoardUi.IsFull) ? T("Eine Leitung war zu voll") : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? T("Die Speicher waren leer") : "";
     }
 
     static bool Dark(Place p) => !p.Own && p.SuppliedMw * 100L < p.DemandMw * 99L;
 
     string Reason()
     {
-        if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
-        string gap = $"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.";
-        if (_cut) return $"Als eine Leitung ausfiel, fehlten {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.";
-        return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {(_cause != "" ? $"{_cause}." : gap)}" : _cause != "" ? $"{gap} {_cause}." : gap;
+        if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return T($"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.");
+        string gap = T($"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.");
+        if (_cut) return T($"Als eine Leitung ausfiel, fehlten {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.");
+        return Board.ExamWorstSeconds <= Board.ExamSlack ? T($"Am längsten in {w.Name}. {(_cause != "" ? $"{_cause}." : gap)}") : _cause != "" ? $"{gap} {_cause}." : gap;
     }
 
     /// <summary>Was der Prüfung noch fehlt, null = sie kann beginnen. Orte eines neuen Partners und neue eigene Regionen wachsen erst noch fertig.</summary>
@@ -137,11 +137,11 @@ public partial class BoardForecast : BoardPart
         return left.Count switch
         {
             0 => null,
-            1 when left[0].Own => $"Deine Region {left[0].Name} ist noch nicht fertig.",
-            1 when !all && Ui.Part<BoardPlates>().HintOf(left[0]) is { } hint => $"{left[0].Name}: {hint.text}.",
-            1 => all ? $"{left[0].Name} wächst noch." : $"{left[0].Name} ist noch nicht fertig.",
-            2 => all ? $"{left[0].Name} und {left[1].Name} wachsen noch." : $"{left[0].Name} und {left[1].Name} sind noch nicht fertig.",
-            _ => all ? $"{left.Count} Orte wachsen noch." : $"{left.Count} Orte sind noch nicht fertig.",
+            1 when left[0].Own => T($"Deine Region {left[0].Name} ist noch nicht fertig."),
+            1 when !all && Ui.Part<BoardPlates>().HintOf(left[0]) is { } hint => T($"{left[0].Name}: {hint.text}."),
+            1 => all ? T($"{left[0].Name} wächst noch.") : T($"{left[0].Name} ist noch nicht fertig."),
+            2 => all ? T($"{left[0].Name} und {left[1].Name} wachsen noch.") : T($"{left[0].Name} und {left[1].Name} sind noch nicht fertig."),
+            _ => all ? T($"{left.Count} Orte wachsen noch.") : T($"{left.Count} Orte sind noch nicht fertig."),
         };
     }
 
@@ -149,24 +149,24 @@ public partial class BoardForecast : BoardPart
     {
         var r = Ui.Realm.Rivals;
         bool friends = r.On(Board.Spec.Layer).Any(f => f.State is RivalState.Partner or RivalState.Owned);
-        return friends ? $"Du und deine Partner versorgen {r.AlliedPercent(Board)} %. Nötig sind {r.ExamPercent} % der Kunden." : $"Du versorgst {r.AlliedPercent(Board)} % der Kunden. Nötig sind {r.ExamPercent} %.";
+        return friends ? T($"Du und deine Partner versorgen {r.AlliedPercent(Board)} %. Nötig sind {r.ExamPercent} % der Kunden.") : T($"Du versorgst {r.AlliedPercent(Board)} % der Kunden. Nötig sind {r.ExamPercent} %.");
     }
 
     /// <summary>Welche Leitung gerade fehlt und wie lange noch.</summary>
     string Outage()
     {
-        if (Board.Broken is not { } l) return "Gerade sind alle Leitungen da";
-        string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? $"zwischen {a.Name} und {b.Name}" : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? T($"nach {p.Name}", "Ort")
-            : $"bei {Board.Places.MinBy(o => Math.Min(Board.Map.Distance(l.A, o.Cell), Board.Map.Distance(l.B, o.Cell)))!.Name}";
-        return $"Leitung {where} ist ausgefallen, noch {Until(l.OutUntil, Board.Now)} s";
+        if (Board.Broken is not { } l) return T("Gerade sind alle Leitungen da");
+        string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? T($"zwischen {a.Name} und {b.Name}") : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? T($"nach {p.Name}", "Ort")
+            : T($"bei {Board.Places.MinBy(o => Math.Min(Board.Map.Distance(l.A, o.Cell), Board.Map.Distance(l.B, o.Cell)))!.Name}");
+        return T($"Leitung {where} ist ausgefallen, noch {Until(l.OutUntil, Board.Now)} s");
     }
 
     Layer? Next => Board.Spec.Layer < Layer.Planet ? Board.Spec.Layer + 1 : null;
 
     /// <summary>Geschafft: Der Streifen bietet die nächste Ebene an. Auf dem Planeten bleibt er noch einen Tag stehen, dann geht er still weg.</summary>
     Exam Done() => Next is { } up
-        ? Ui.Realm.CanOpen(up) ? new($"{Board.Spec.Exam} geschafft", up == Layer.Continent ? "Das ganze Land hat Strom." : "Der ganze Kontinent hat Strom.", up == Layer.Continent ? "Zum Kontinent" : "Zum Planeten") : new("")
-        : Board.Now < Board.ExamStart + Board.ExamLength + World.DayTicks ? new("Die ganze Welt hat Strom", BoardOpening.Beginning(Ui.Realm)) : new("");
+        ? Ui.Realm.CanOpen(up) ? new(T($"{Board.Spec.Exam} geschafft"), up == Layer.Continent ? T("Das ganze Land hat Strom.") : T("Der ganze Kontinent hat Strom."), up == Layer.Continent ? T("Zum Kontinent") : T("Zum Planeten")) : new("")
+        : Board.Now < Board.ExamStart + Board.ExamLength + World.DayTicks ? new(T("Die ganze Welt hat Strom"), BoardOpening.Beginning(Ui.Realm)) : new("");
 
     void Press()
     {
@@ -197,7 +197,7 @@ public partial class BoardForecast : BoardPart
         int _dark = -1;
         public bool AtLeft { set => _text.HorizontalAlignment = value ? HorizontalAlignment.Left : HorizontalAlignment.Right; }
         public Darkness() { MouseFilter = MouseFilterEnum.Ignore; Size = new Vector2(Long, 36); _text.Size = new Vector2(Long, 0); _text.HorizontalAlignment = HorizontalAlignment.Right; AddChild(_text); }
-        public void Set(int dark) { Visible = dark >= 0; if (dark == _dark) return; _dark = dark; _text.Text = $"dunkel {dark} von {Board.ExamSlack} s"; QueueRedraw(); }
+        public void Set(int dark) { Visible = dark >= 0; if (dark == _dark) return; _dark = dark; _text.Text = T($"dunkel {dark} von {Board.ExamSlack} s"); QueueRedraw(); }
         /// <summary>Falsch, wenn nicht einmal die Wörter hinpassen.</summary>
         public bool Fit(float room)
         {
@@ -375,12 +375,12 @@ public partial class BoardForecast : BoardPart
         if (button) { (_bigGo.Text, _bigGo.Disabled) = (e.Button, !e.Ready); _bigGo.Size = new Vector2(WideOf(e.Button, 18, true) + 40, 44); right -= _bigGo.Size.X; _bigGo.Position = new Vector2(right, 0); right -= 20; }
         _bigDark.Set(e.Dark);
         if (e.Dark >= 0) { right -= _bigDark.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
-        _head.Text = _try ? "So sähe es aus" : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : "Nächster Tag";
+        _head.Text = _try ? T("So sähe es aus") : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : T("Nächster Tag");
         bool outage = b.Broken != null, short_ = _day.Worst >= 0 || _day.Stuck > 0;
         _says.AddThemeColorOverride("font_color", short_ && !outage ? Chart.Warning : UiTheme.Text);
         _says.Position = new Vector2(_head.Position.X + WideOf(_head.Text, 24, true) + 24, 11);
         float left = Math.Max(0, right - _says.Position.X);
-        _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : WideOf(_day.Sentence, 20, true) <= left ? _day.Sentence : _day.Brief;
+        _says.Text = outage ? T($"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s") : WideOf(_day.Sentence, 20, true) <= left ? _day.Sentence : _day.Brief;
         _says.ClipText = true; _says.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _says.Size = new Vector2(left, 0);
 
@@ -399,7 +399,7 @@ public partial class BoardForecast : BoardPart
         const float cell = 142;
         var day = _day!; var b = Board;
         ForecastDay.Point[] at = [day.At[0], day.Evening, day.Night];
-        string[] heads = b.Spec.Layer == Layer.Planet ? ["jetzt", "abends bei dir", "nachts bei dir"] : ["jetzt", "am Abend", "nachts"];
+        string[] heads = b.Spec.Layer == Layer.Planet ? [T("jetzt"), T("abends bei dir"), T("nachts bei dir")] : [T("jetzt"), T("am Abend"), T("nachts")];
         for (int c = 0; c < 3; c++)
         {
             float x = wide - cell * (3 - c);
@@ -411,7 +411,7 @@ public partial class BoardForecast : BoardPart
         var stores = b.Stations.Where(s => s.Spec.IsStore).ToList();
         long roomy = stores.Sum(b.StoreRoom);
         _notes[1].Text = Names(b, false); _notes[2].Text = Names(b, true);
-        _notes[3].Text = stores.Count == 0 ? "noch keiner gebaut" : $"{stores.Count} gebaut, {(roomy == 0 ? 0 : stores.Sum(s => s.Stock) * 100 / roomy)} % voll";
+        _notes[3].Text = stores.Count == 0 ? T("noch keiner gebaut") : T($"{stores.Count} gebaut, {(roomy == 0 ? 0 : stores.Sum(s => s.Stock) * 100 / roomy)} % voll");
         for (int r = 0; r < 4; r++) (_lines[r].Position, _lines[r].Size) = (new Vector2(0, 32 + r * row), new Vector2(wide, 2));
     }
 
@@ -427,10 +427,10 @@ public partial class BoardForecast : BoardPart
     {
         const int most = 4;
         var all = Short.Where(s => s.kind.Spec().Merit == Merit.Weather == weather).Select(s => (name: T(s.name), mw: b.Stations.Where(o => o.Kind == s.kind).Sum(o => (long)b.MeanMw(o)), any: b.Stations.Any(o => o.Kind == s.kind))).Where(s => s.any).Select(s => (s.name, s.mw)).ToList();
-        if (weather) return all.Count == 0 ? "wie das Wetter wird" : "auch " + List(all.OrderByDescending(s => s.mw).Select(s => s.name).ToArray());
-        if (b.Places.Sum(p => (long)b.CopyMw(p)) is > 0 and var copies) all.Add(("Baupläne", copies));
+        if (weather) return all.Count == 0 ? T("wie das Wetter wird") : T("auch ") + List(all.OrderByDescending(s => s.mw).Select(s => s.name).ToArray());
+        if (b.Places.Sum(p => (long)b.CopyMw(p)) is > 0 and var copies) all.Add((T("Baupläne"), copies));
         if (b.Places.Where(p => p.Own).Sum(p => (long)p.OfferMw) is > 0 and var own) all.Add((BoardText.Home(b.Spec.Layer), own));
         return List(all.OrderByDescending(s => s.mw).Select(s => s.name).ToArray());
-        static string List(string[] n) => n.Length <= most ? string.Join(", ", n) : string.Join(", ", n.Take(most)) + " und mehr";
+        static string List(string[] n) => n.Length <= most ? string.Join(", ", n) : string.Join(", ", n.Take(most)) + T(" und mehr");
     }
 }

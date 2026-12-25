@@ -49,7 +49,7 @@ public partial class RegionPlates : Control
         QueueRedraw();
     }
 
-    static string LevelOf(City c) => $"Level {c.Level} von {c.MaxLevel}";
+    static string LevelOf(City c) => T($"Level {c.Level} von {c.MaxLevel}");
     string? Trouble(City c) => c.Connected ? Hud.Problem(c, Main.Sim) : null;
 
     Vector2 SizeOf(City c)

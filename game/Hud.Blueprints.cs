@@ -25,7 +25,7 @@ public partial class Hud
         grid.AddChild(b);
         var pic = new MarkPicture { Position = new Vector2(68, 26), Size = new Vector2(150, 96), MouseFilter = Control.MouseFilterEnum.Ignore };
         b.AddChild(pic);
-        var text = new Label { Text = "Bereich aufnehmen", ThemeTypeVariation = UiTheme.Name, HorizontalAlignment = HorizontalAlignment.Center, Size = new Vector2(286, 0), Position = new Vector2(0, 146), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var text = new Label { Text = T("Bereich aufnehmen"), ThemeTypeVariation = UiTheme.Name, HorizontalAlignment = HorizontalAlignment.Center, Size = new Vector2(286, 0), Position = new Vector2(0, 146), MouseFilter = Control.MouseFilterEnum.Ignore };
         b.AddChild(text);
     }
 
@@ -48,10 +48,10 @@ public partial class Hud
             gives.Text = Up(Catalog.About(sim, plan).gives);
             int pieces = 0, have = 0; // Windräder und Batterien kosten nichts, müssen aber fertig dastehen
             foreach (var k in Catalog.Pieces) { int n = plan.Count(k); pieces += n; if (n > 0) have += System.Math.Min(n, sim.PiecesOf(k)); }
-            price.Text = have < pieces || cost == 0 && pieces > 0 ? $"{have} von {pieces} fertig" : $"{cost:N0} $"; // was noch fehlt, geht vor
+            price.Text = have < pieces || cost == 0 && pieces > 0 ? T($"{have} von {pieces} fertig") : T($"{cost:N0} $"); // was noch fehlt, geht vor
             price.AddThemeColorOverride("font_color", have == pieces && cost <= sim.Money ? UiTheme.Text : TooExpensive);
             if (_asking == plan && !card.GetGlobalRect().HasPoint(Mouse)) _asking = null;
-            delete.Text = _asking == plan ? "Löschen?" : "×";
+            delete.Text = _asking == plan ? T("Löschen?") : "×";
             delete.Visible = card.GetGlobalRect().HasPoint(Mouse);
         }
     }

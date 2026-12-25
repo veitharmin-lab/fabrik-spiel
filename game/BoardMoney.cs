@@ -59,7 +59,7 @@ public partial class BoardMoney : BoardPart
         _page.AddChild(f);
     }
 
-    static string Dollars(long d, long full) => Math.Abs(d) < full ? $"{d:N0} $" : BoardText.Money(d);
+    static string Dollars(long d, long full) => Math.Abs(d) < full ? T($"{d:N0} $") : BoardText.Money(d);
 
     /// <summary>Was gerade mit Strom hereinkommt, aus Fabriken und von allen Ebenen, denn es ist überall dieselbe Kasse. Brennstoff ist schon abgezogen.</summary>
     static long IncomeOf(World w) => w.IncomePerMinute + w.Regions.IncomePerMinute + w.Realm.Boards.Sum(b => b.IncomePerMinute)
@@ -87,14 +87,14 @@ public partial class BoardMoney : BoardPart
         _money.Text = Dollars(Ui.Sim.Money, 1_000_000_000);
         if (!Ui.Fresh) return;
         long owed = Ui.Realm.Owed; // Brennstoff, für den die Kasse zu leer war, geht von den nächsten Einnahmen ab
-        _income.Text = owed > 0 ? $"noch {Dollars(owed, 10_000_000)} offen" : Steady(Ui.Sim) is { } income ? $"{Dollars(income, 10_000_000)} pro Minute" : "";
+        _income.Text = owed > 0 ? T($"noch {Dollars(owed, 10_000_000)} offen") : Steady(Ui.Sim) is { } income ? T($"{Dollars(income, 10_000_000)} pro Minute") : "";
         _income.AddThemeColorOverride("font_color", owed > 0 ? Chart.Warning : UiTheme.Muted);
         // Orte ohne Leitung zählen nicht mit, wie bei den Städten
         var towns = Board.Places.Where(p => p.Connected && !p.Own).ToList();
         bool any = towns.Count > 0;
         int need = towns.Sum(p => p.DemandMw), got = towns.Sum(p => Math.Min(p.SuppliedMw, p.DemandMw)), home = Board.Places[0].OfferMw;
         string who = BoardText.Home(Board.Spec.Layer);
-        _what.Text = any ? "Strom" : home > 0 ? $"{who} gibt ab" : $"{who} hat nichts übrig";
+        _what.Text = any ? T("Strom") : home > 0 ? T($"{who} gibt ab") : T($"{who} hat nichts übrig");
         _mw.Text = any ? BoardText.Mw(got, need) : home > 0 ? BoardText.Mw(home) : "";
         _groove.Visible = _bar.Visible = any;
         _bar.Size = new Vector2(MathF.Round(_groove.Size.X * (need == 0 ? 1 : Math.Min(1, (float)got / need))), 8);

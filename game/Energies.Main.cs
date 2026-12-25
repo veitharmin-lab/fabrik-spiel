@@ -47,7 +47,7 @@ public partial class Main
         if (KindOf(Tool) is { } kind && _areaFrom is { } from)
         {
             if (!Dragging) { if (Sim.Do(CommandType.Plan, from.X, from.Y, kind) == 0) Sounds.Play(this, "geht_nicht"); }
-            else if (Sim.Do(CommandType.PlanArea, from.X, from.Y, kind, c: Math.Clamp(Hover.Y, 0, Sim.Height - 1) * Sim.Width + Math.Clamp(Hover.X, 0, Sim.Width - 1)) == 0 && AreaSpots.Count > 0) _view.Popup("zu weit weg", MouseWorld);
+            else if (Sim.Do(CommandType.PlanArea, from.X, from.Y, kind, c: Math.Clamp(Hover.Y, 0, Sim.Height - 1) * Sim.Width + Math.Clamp(Hover.X, 0, Sim.Width - 1)) == 0 && AreaSpots.Count > 0) _view.Popup(T("zu weit weg"), MouseWorld);
         }
         _areaFrom = null;
     }

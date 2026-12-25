@@ -44,7 +44,7 @@ public partial class ResearchWindow
         {
             var b = Hud.MakeButton(new Vector2(0, 48));
             (b.SizeFlagsVertical, b.ToggleMode, b.ThemeTypeVariation) = (SizeFlags.ShrinkCenter, true, UiTheme.ToolButton);
-            (b.Text, b.Icon) = (l is { } layer ? Layers.Of(layer).Name : "Region", UiTheme.Picture(SignOf(l)));
+            (b.Text, b.Icon) = (l is { } layer ? Layers.Of(layer).Name : T("Region"), UiTheme.Picture(SignOf(l)));
             b.Pressed += () => { PickLayer(l); Refresh(); };
             _layers.Add((l, b));
             row.AddChild(b);
@@ -108,7 +108,7 @@ public partial class ResearchWindow
         var research = Sim.Realm.Research;
         _points.Text = $"{research.Points(l):N0}";
         double rate = research.PointsPerMinute(l);
-        _rate.Text = rate >= 0.5 ? $"+{rate:N0} pro Minute" : "";
+        _rate.Text = rate >= 0.5 ? T($"+{rate:N0} pro Minute") : "";
         for (int i = 0; i < Kinds.Length; i++)
         {
             _probes[i].Text = $"{research.ProbesOf(l, (Probe)i):N0}";
@@ -138,15 +138,15 @@ public partial class ResearchWindow
         var (points, probes) = research.Cost(_step);
         var why = research.WhyNot(_step); bool done = why == ResearchLimit.Done;
         Head(t.Name, t.Text, PictureOf(t));
-        _pointCost.Show("forschungspunkte", "Forschungspunkte", research.Points(l), done ? 0 : points);
+        _pointCost.Show("forschungspunkte", T("Forschungspunkte"), research.Points(l), done ? 0 : points);
         _probeCost.Show(kind.picture, T(kind.name), research.ProbesOf(l, t.Kind), done ? 0 : probes);
-        _note.Text = done ? "" : why == ResearchLimit.EarlierFirst ? $"Vorher kommt {RealmTree.In(l, t.Branch)[t.Step - 1].Name}."
-            : !Sim.Realm[l]!.Stations.Any(s => s.Kind == StationKind.Institute) ? "Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz."
-            : points < t.Points ? "Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte."
-            : probes == 0 ? "Die erste Stufe braucht keine Proben."
-            : $"{T(kind.name)} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.";
+        _note.Text = done ? "" : why == ResearchLimit.EarlierFirst ? T($"Vorher kommt {RealmTree.In(l, t.Branch)[t.Step - 1].Name}.")
+            : !Sim.Realm[l]!.Stations.Any(s => s.Kind == StationKind.Institute) ? T("Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz.")
+            : points < t.Points ? T("Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.")
+            : probes == 0 ? T("Die erste Stufe braucht keine Proben.")
+            : T($"{T(kind.name)} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.");
         _note.Visible = _note.Text != "";
-        _do.Text = done ? "Erforscht" : "Erforschen";
+        _do.Text = done ? T("Erforscht") : T("Erforschen");
         _do.Disabled = why != ResearchLimit.None;
     }
 }

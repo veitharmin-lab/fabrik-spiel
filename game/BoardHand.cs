@@ -79,11 +79,11 @@ public partial class BoardHand : BoardPart
         Ui.Map.PreviewStation(k, cell, to, true);
         var (hint, stops) = Hint(k, cell, cost, to);
         if (hint == "") hint = FromDepot(bill);
-        _note.Write(Yield(b, k, cell), BoardText.Money(cost) + (to >= 0 ? " mit Leitung" : ""), hint, stops);
+        _note.Write(Yield(b, k, cell), BoardText.Money(cost) + (to >= 0 ? T(" mit Leitung") : ""), hint, stops);
     }
 
     /// <summary>„30 % aus dem Lager“, wenn die Fabrik schon Teile dafür geliefert hat.</summary>
-    static string FromDepot(PartBill bill) => bill.Percent > 0 ? $"{bill.Percent} % aus dem Lager" : "";
+    static string FromDepot(PartBill bill) => bill.Percent > 0 ? T($"{bill.Percent} % aus dem Lager") : "";
 
     static BuildLimit Limit(Board b, StationKind k, int cell) => b.IsUnlocked(k) ? b.Why(k, cell) : BuildLimit.Locked;
 
@@ -106,7 +106,7 @@ public partial class BoardHand : BoardPart
     static bool Varies(StationKind k) => k is StationKind.Wind or StationKind.Solar or StationKind.Hydro or StationKind.Tide or StationKind.Updraft or StationKind.Kite or StationKind.Lightning or StationKind.Aurora or StationKind.Algae;
 
     static string Yield(Board b, StationKind k, int cell) =>
-        Varies(k) ? $"im Schnitt {BoardText.Mw((double)b.PeakMw(k) * b.MeanPercent(k, cell) / 100)}" : BoardBar.PowerOf(b, k) is { Length: > 0 } text ? text : k.Spec().Name;
+        Varies(k) ? T($"im Schnitt {BoardText.Mw((double)b.PeakMw(k) * b.MeanPercent(k, cell) / 100)}") : BoardBar.PowerOf(b, k) is { Length: > 0 } text ? text : k.Spec().Name;
 
     static bool OnGrid(StationKind k) => k is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort);
 
@@ -114,15 +114,15 @@ public partial class BoardHand : BoardPart
     (string text, bool stops) Hint(StationKind k, int cell, long cost, int to)
     {
         var b = Board;
-        if (cost > Ui.Sim.Money) return ($"es fehlen {BoardText.Money(cost - Ui.Sim.Money)}", true);
-        if (to < 0 && OnGrid(k)) return ("kein Netz in der Nähe", true);
+        if (cost > Ui.Sim.Money) return (T($"es fehlen {BoardText.Money(cost - Ui.Sim.Money)}"), true);
+        if (to < 0 && OnGrid(k)) return (T("kein Netz in der Nähe"), true);
         var field = k == StationKind.Coal ? b.CoalNear(cell) : k is StationKind.GasWell or StationKind.OilRig ? b.Map.FieldOn(cell) : null;
-        if (field is { Percent: < 50 }) return ($"nur noch zu {field.Percent} % voll", false);
+        if (field is { Percent: < 50 }) return (T($"nur noch zu {field.Percent} % voll"), false);
         return k switch
         {
-            StationKind.Gas => ("braucht noch ein Rohr", false),
-            StationKind.Oil when b.Stations.All(s => s.Kind != StationKind.OilRig) => ("braucht noch eine Ölförderung", false),
-            StationKind.Receiver when b.Satellites == 0 => ("braucht noch Satelliten", false),
+            StationKind.Gas => (T("braucht noch ein Rohr"), false),
+            StationKind.Oil when b.Stations.All(s => s.Kind != StationKind.OilRig) => (T("braucht noch eine Ölförderung"), false),
+            StationKind.Receiver when b.Satellites == 0 => (T("braucht noch Satelliten"), false),
             _ => ("", false),
         };
     }
@@ -133,27 +133,27 @@ public partial class BoardHand : BoardPart
         int km = b.Spec.KmPerCell;
         return why switch
         {
-            BuildLimit.Occupied => ("Hier steht schon etwas", ""),
-            BuildLimit.Ground => ("Der Boden passt nicht", b.Map.River[cell] > 0 ? "Hier fließt ein Fluss" : k == StationKind.Coal && b.Map.FieldOn(cell) != null ? "Neben das Kohlefeld, nicht darauf" : ""),
-            BuildLimit.Law => ("Hier verboten", b.OwnerOf(cell)?.Site.Law.Text() ?? ""),
-            BuildLimit.NoCoal => ("Keine Kohle in der Nähe", $"Höchstens {2 * km:#,0} km bis zum Kohlefeld"),
-            BuildLimit.NoGas => ("Kein Gasfeld", ""),
-            BuildLimit.NoOil => ("Kein Ölfeld", ""),
-            BuildLimit.NoHeat => ("Keine heiße Quelle", ""),
-            BuildLimit.NoRiver => ("Kein Fluss", "Der Staudamm muss am Fluss stehen"),
-            BuildLimit.NoDrop => ("Zu flach für einen Staudamm", ""),
-            BuildLimit.NoWater => ("Kein Wasser daneben", k == StationKind.Algae ? "Algen wachsen nur im Wasser" : ""),
-            BuildLimit.NoHill => ("Nur am Berg", ""),
-            BuildLimit.NoCoast => ("Nur an der Küste", k == StationKind.Tide ? "Im Wasser, gleich neben dem Land" : k == StationKind.Ocean ? "Im Wasser, nicht an Land" : ""),
-            BuildLimit.TooFarOut => ("Zu weit draußen", ""),
-            BuildLimit.TooClose => ("Zu nah am nächsten", k == StationKind.Waste ? "Ein Ort hat nur Müll für eines" : $"Mindestens {k.Spec().Apart * km:#,0} km Abstand"),
-            BuildLimit.NoTown => ("Kein Ort daneben", ""),
-            BuildLimit.TooCold => ("Das Meer ist hier zu kalt", ""),
-            BuildLimit.NotIce => ("Nur im Eis", ""),
-            BuildLimit.NotEquator => ("Nur nahe am Äquator", ""),
-            BuildLimit.NeedsEmptyField => ("Hier ist noch Gas drin", "Erst leer fördern"),
-            BuildLimit.Locked => ("Noch gesperrt", BoardBar.LockedText(b, k)),
-            _ => ("Zu teuer", ""),
+            BuildLimit.Occupied => (T("Hier steht schon etwas"), ""),
+            BuildLimit.Ground => (T("Der Boden passt nicht"), b.Map.River[cell] > 0 ? T("Hier fließt ein Fluss") : k == StationKind.Coal && b.Map.FieldOn(cell) != null ? T("Neben das Kohlefeld, nicht darauf") : ""),
+            BuildLimit.Law => (T("Hier verboten"), b.OwnerOf(cell)?.Site.Law.Text() ?? ""),
+            BuildLimit.NoCoal => (T("Keine Kohle in der Nähe"), T($"Höchstens {2 * km:#,0} km bis zum Kohlefeld")),
+            BuildLimit.NoGas => (T("Kein Gasfeld"), ""),
+            BuildLimit.NoOil => (T("Kein Ölfeld"), ""),
+            BuildLimit.NoHeat => (T("Keine heiße Quelle"), ""),
+            BuildLimit.NoRiver => (T("Kein Fluss"), T("Der Staudamm muss am Fluss stehen")),
+            BuildLimit.NoDrop => (T("Zu flach für einen Staudamm"), ""),
+            BuildLimit.NoWater => (T("Kein Wasser daneben"), k == StationKind.Algae ? T("Algen wachsen nur im Wasser") : ""),
+            BuildLimit.NoHill => (T("Nur am Berg"), ""),
+            BuildLimit.NoCoast => (T("Nur an der Küste"), k == StationKind.Tide ? T("Im Wasser, gleich neben dem Land") : k == StationKind.Ocean ? T("Im Wasser, nicht an Land") : ""),
+            BuildLimit.TooFarOut => (T("Zu weit draußen"), ""),
+            BuildLimit.TooClose => (T("Zu nah am nächsten"), k == StationKind.Waste ? T("Ein Ort hat nur Müll für eines") : T($"Mindestens {k.Spec().Apart * km:#,0} km Abstand")),
+            BuildLimit.NoTown => (T("Kein Ort daneben"), ""),
+            BuildLimit.TooCold => (T("Das Meer ist hier zu kalt"), ""),
+            BuildLimit.NotIce => (T("Nur im Eis"), ""),
+            BuildLimit.NotEquator => (T("Nur nahe am Äquator"), ""),
+            BuildLimit.NeedsEmptyField => (T("Hier ist noch Gas drin"), T("Erst leer fördern")),
+            BuildLimit.Locked => (T("Noch gesperrt"), BoardBar.LockedText(b, k)),
+            _ => (T("Zu teuer"), ""),
         };
     }
 
@@ -167,8 +167,8 @@ public partial class BoardHand : BoardPart
     {
         int Count(LineKind k) => Board.Lines.Count(l => l.Kind == k && (l.A == s.Cell || l.B == s.Cell));
         int lines = Count(LineKind.Power), pipes = Count(LineKind.Pipe);
-        string wires = lines == 0 ? "" : lines == 1 ? "einer Leitung" : $"{lines} Leitungen", tubes = pipes == 0 ? "" : pipes == 1 ? "einem Rohr" : $"{pipes} Rohren";
-        return wires == "" && tubes == "" ? "" : $" mit {wires}{(wires != "" && tubes != "" ? " und " : "")}{tubes}";
+        string wires = lines == 0 ? "" : lines == 1 ? T("einer Leitung") : T($"{lines} Leitungen"), tubes = pipes == 0 ? "" : pipes == 1 ? T("einem Rohr") : T($"{pipes} Rohren");
+        return wires == "" && tubes == "" ? "" : T($" mit {wires}{(wires != "" && tubes != "" ? T(" und ") : "")}{tubes}");
     }
 
     void Demolish(int cell)
@@ -182,7 +182,7 @@ public partial class BoardHand : BoardPart
                 break;
             case Line l:
                 Ui.Map.Select(l);
-                _note.Write(l.Kind == LineKind.Pipe ? "Gasrohr" : "Leitung", "", "bringt nichts zurück");
+                _note.Write(l.Kind == LineKind.Pipe ? T("Gasrohr") : T("Leitung"), "", T("bringt nichts zurück"));
                 break;
             default: Ui.Map.Select(-1); _note.Visible = false; break;
         }

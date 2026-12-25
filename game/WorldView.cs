@@ -41,7 +41,7 @@ public partial class WorldView : Node2D
         if (_time - _refundAt > 0.5f) (_refund, _coalLost) = (0, 0);
         else _popups.RemoveAll(p => p.text == _refundText && p.born == _refundAt);
         _refund += r.Money; _coalLost += r.CoalLost; _refundAt = _time;
-        _refundText = $"+{_refund:N0} $" + (_coalLost > 0 ? $", {Units.Mass(_coalLost)} Kohle weg" : "");
+        _refundText = T($"+{_refund:N0} $") + (_coalLost > 0 ? T($", {Units.Mass(_coalLost)} Kohle weg") : "");
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
@@ -137,7 +137,7 @@ public partial class WorldView : Node2D
         StepFreight((float)delta);
         ProcessCrew((float)delta);
         foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Sounds.PlayAt(this, r.Size > 1 ? "abreissen" : "legen", new Vector2(r.X * TileW, r.Y * TileH), 0, r.Size > 1 ? 1 : 0.8f); if (r.Money > 0) Main.MoneyBack(); }
-        foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = $"Level {c.Level}, +{bonus:N0} $", new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
+        foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = T($"Level {c.Level}, +{bonus:N0} $"), new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
 
@@ -420,7 +420,7 @@ public partial class WorldView : Node2D
             DrawRect(r, col, false, 3);
             if (clash is { } mixed) _texts.Add(ClashText(c.X, c.Y, mixed), new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
             else if (fits && missing > 0) // Platz passt, nur das Geld fehlt
-                _texts.Add($"es fehlen {missing:N0} $", new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
+                _texts.Add(T($"es fehlen {missing:N0} $"), new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
         }
         else if (Main.Tool == Tool.Blueprint) DrawHeldBlueprint();
         else if (Main.Tool == Tool.Mark) DrawMarking();

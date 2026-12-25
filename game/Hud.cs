@@ -120,11 +120,11 @@ public partial class Hud : CanvasLayer
         static string K(Act a) => Settings.Label(a);
         var walk = new[] { K(Act.Up), K(Act.Left), K(Act.Down), K(Act.Right) };
         string keys = string.Join(Array.TrueForAll(walk, k => k.Length == 1) ? "" : ", ", walk);
-        if (Array.TrueForAll(walk, k => k.StartsWith("Pfeil"))) keys = "Pfeiltasten";
-        _hints.Text = $"{keys} laufen  |  Linksklick Kohle schaufeln  |  Rechtsklick abreißen  |  {K(Act.Rotate)} drehen  |  {K(Act.PutAway)} weglegen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.Pause)} Pause  |  Esc Menü";
-        _openUpgrades.Text = $"[{K(Act.Upgrades)}] Upgrades";
-        _openContracts.Text = $"[{K(Act.Contracts)}] Verträge";
-        _openResearch.Text = $"[{K(Act.Research)}] Forschung";
+        if (Array.TrueForAll(walk, k => k.StartsWith("Pfeil"))) keys = T("Pfeiltasten");
+        _hints.Text = T($"{keys} laufen  |  Linksklick Kohle schaufeln  |  Rechtsklick abreißen  |  {K(Act.Rotate)} drehen  |  {K(Act.PutAway)} weglegen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.Pause)} Pause  |  Esc Menü");
+        _openUpgrades.Text = T($"[{K(Act.Upgrades)}] Upgrades");
+        _openContracts.Text = T($"[{K(Act.Contracts)}] Verträge");
+        _openResearch.Text = T($"[{K(Act.Research)}] Forschung");
         foreach (var (label, act) in _keyLabels) label.Text = K(act);
     }
 
@@ -205,34 +205,34 @@ public partial class Hud : CanvasLayer
         Scale = Vector2.One * (Settings.UiScale / 100f);
         _root.Size = GetViewport().GetVisibleRect().Size / Scale;
         if (_texts != Settings.Version) { _texts = Settings.Version; WriteKeys(); }
-        _money.Text = $"{sim.Money:N0} $";
+        _money.Text = T($"{sim.Money:N0} $");
         _moneyGlow = Mathf.Max(0, _moneyGlow - (float)delta * 1.6f);
         _money.AddThemeColorOverride("font_color", UiTheme.Text.Lerp(MoneyBackColor, _moneyGlow));
         int removals = 0;
         foreach (var o in sim.Orders) if (o.Type == OrderType.Remove) removals++;
         // Wohin der Strom geht: Kraftwerke = eigene Fabrik + Stadt
-        _income.Text = $"{sim.IncomePerMinute:N0} $ pro Minute";
-        _pocket.Text = $"Rucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle";
+        _income.Text = T($"{sim.IncomePerMinute:N0} $ pro Minute");
+        _pocket.Text = T($"Rucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle");
         bool others = sim.Plants.Count + sim.Turbines.Count + sim.Inverters.Count + sim.Stores.Count > 0; // ist Öl die einzige Quelle, steht die Summe schon bei ihm
         Lines(_power,
-            sim.PlantsKw > 0 && sim.FactoryKw > 0 && (others || sim.Burners.Count == 0) ? $"{(sim.Turbines.Count + sim.Inverters.Count + sim.SandStores.Count + sim.Burners.Count > 0 ? "Alle Quellen" : "Kraftwerke")} liefern {Units.Power(sim.PlantsKw)}" : null,
-            sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? $"Flaute, Windräder: {Units.Power(sim.WindKw)}" : $"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind" : null,
-            sim.Inverters.Count > 0 ? sim.SunArc == 0 ? "Solarmodule: Nacht" : $"Solarmodule: {Units.Power(sim.SunKw)} bei {SunNow(sim)} % Sonne" : null,
-            sim.Burners.Count > 0 ? $"{(sim.Burners.All(b => b.Kind == EntityKind.OilPlant) ? "Ölkraftwerke" : "Öl und Diesel")}: {Units.Power(sim.OilKw + sim.DieselKw)}" : null,
-            sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? "Batterien" : sim.Batteries.Count == 0 ? T("Sandspeicher", "viele") : "Speicher")}: {AllStored(sim.Stores)}" : null,
-            sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
-            sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
-            sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
-            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.FreeKw)}" : null,
-            World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? $"Übriger Strom: +{rest:N0} $ pro Minute" : null);
+            sim.PlantsKw > 0 && sim.FactoryKw > 0 && (others || sim.Burners.Count == 0) ? T($"{(sim.Turbines.Count + sim.Inverters.Count + sim.SandStores.Count + sim.Burners.Count > 0 ? T("Alle Quellen") : T("Kraftwerke"))} liefern {Units.Power(sim.PlantsKw)}") : null,
+            sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? T($"Flaute, Windräder: {Units.Power(sim.WindKw)}") : T($"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind") : null,
+            sim.Inverters.Count > 0 ? sim.SunArc == 0 ? T("Solarmodule: Nacht") : T($"Solarmodule: {Units.Power(sim.SunKw)} bei {SunNow(sim)} % Sonne") : null,
+            sim.Burners.Count > 0 ? $"{(sim.Burners.All(b => b.Kind == EntityKind.OilPlant) ? T("Ölkraftwerke") : T("Öl und Diesel"))}: {Units.Power(sim.OilKw + sim.DieselKw)}" : null,
+            sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? T("Batterien") : sim.Batteries.Count == 0 ? T("Sandspeicher", "viele") : T("Speicher"))}: {AllStored(sim.Stores)}" : null,
+            sim.FactoryNeedKw > 0 ? T($"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}") : null,
+            sim.LabKw > 0 ? T($"Labore: {Units.Power(sim.LabKw)}") : null,
+            sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? T($"Verlust in Kabeln: {Units.Power(sim.LossKw)}") : null, // erst ab 5 %, vorher ist er unwichtig
+            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? T($"Noch frei: {Units.Power(sim.FreeKw)}") : null,
+            World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? T($"Übriger Strom: +{rest:N0} $ pro Minute") : null);
         int done = sim.Cities.Count(c => c.Complete);
         Lines(_cities,
-            sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
-            done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
+            sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? T("Städte") : T("Stadt"))}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
+            done == 0 ? null : done == 1 ? T("Eine Stadt ist fertig gebaut und hell") : T($"{done} Städte sind fertig gebaut und hell"));
         // Nur wenn wirklich etwas ausfällt
         var lacking = sim.Cities.Where(c => c.Contract is { Lacking: true }).ToList();
         int more = lacking.Count > 3 ? lacking.Count - 2 : 0; // fällt alles auf einmal aus, wäre die Liste länger als das Bild
-        Lines(_alarm, [.. lacking.Take(lacking.Count - more).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}"), more > 0 ? $"und bei {more} weiteren Verträgen" : null]);
+        Lines(_alarm, [.. lacking.Take(lacking.Count - more).Select(c => T($"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}")), more > 0 ? T($"und bei {more} weiteren Verträgen") : null]);
         _openContracts.Visible = _contracts.Available;
         PlaceDot(_contractNews, _contracts.AnyNews);
         _contractNews.Color = _contracts.Urgent ? Chart.Warning : UiTheme.Text;
@@ -240,7 +240,7 @@ public partial class Hud : CanvasLayer
         PlaceDot(_researchNews, _research.News);
         UpdateFinale((float)delta);
         int plans = sim.Orders.Count - removals;
-        Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : Waits(sim) is { } big ? $", wartet auf {Catalog.Piece(big, 2)}" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
+        Lines(_stats, plans > 0 ? T($"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? T(", wartet auf Geld") : Waits(sim) is { } big ? T($", wartet auf {Catalog.Piece(big, 2)}") : "")}") : null, removals > 0 ? T($"Vorgemerkter Abriss: {removals:N0}") : null, Main.Paused ? T("PAUSE") : null);
         if (HideForMap()) return;
         // Spät im Spiel reichte die Liste bei großer Schrift bis unter die Bauleiste. Dann rücken die Zeilen zusammen
         int gaps = new[] { _power, _cities, _alarm, _stats }.Sum(l => l.Text.Count(c => c == '\n'));
@@ -282,7 +282,7 @@ public partial class Hud : CanvasLayer
     TipCard.Content GroundTip()
     {
         var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
-        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, ore == ItemType.Oil && Main.Sim.Knows(Tech.Oil) ? OilHere(Main.Hover) : Main.Sim.Digs(ore) ? "" : "noch nicht zu gebrauchen");
+        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, ore == ItemType.Oil && Main.Sim.Knows(Tech.Oil) ? OilHere(Main.Hover) : Main.Sim.Digs(ore) ? "" : T("noch nicht zu gebrauchen"));
     }
 
     /// <summary>Sind Windräder oder Batterien geplant, aber keine mehr fertig?</summary>
@@ -309,7 +309,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
-    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? $"{n:N0} fertig" : $"{Catalog.Words(k).none} fertig" : $"{Main.Sim.CostOf(k):N0} $";
+    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? T($"{n:N0} fertig") : T($"{Catalog.Words(k).none} fertig") : T($"{Main.Sim.CostOf(k):N0} $");
 
     /// <summary>Beim Platzieren: was das Gebäude hier schaffen würde.</summary>
     string PreviewTip()
@@ -319,33 +319,33 @@ public partial class Hud : CanvasLayer
         if (Main.Dragging && Main.KindOf(Main.Tool) is { } many) return AreaPreview(many);
         if (Main.Tool == Tool.Demolish)
         {
-            if (sim.OrderAt(at.X, at.Y) is { Site: > 0 } part) return sim.Orders.Any(q => q != part && q.Site == part.Site) ? "ganzen Bauplan zurücknehmen" : "Planung zurücknehmen";
-            if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? $"+{sim.RefundOf(o.Kind):N0} $" : "";
+            if (sim.OrderAt(at.X, at.Y) is { Site: > 0 } part) return sim.Orders.Any(q => q != part && q.Site == part.Site) ? T("ganzen Bauplan zurücknehmen") : T("Planung zurücknehmen");
+            if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? T($"+{sim.RefundOf(o.Kind):N0} $") : "";
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
-            if (World.NeedsPiece(e.Kind)) return $"{Catalog.Piece(e.Kind)} zurück ins Lager";
+            if (World.NeedsPiece(e.Kind)) return T($"{Catalog.Piece(e.Kind)} zurück ins Lager");
             int coal = World.CoalIn(e);
-            return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{Units.Mass(coal)} Kohle gehen verloren" : "");
+            return T($"+{sim.RefundOf(e.Kind):N0} $") + (coal > 0 ? T($"\n{Units.Mass(coal)} Kohle gehen verloren") : "");
         }
         if (Main.KindOf(Main.Tool) is not { } kind) return "";
         if (!sim.FitsPlan(kind, at.X, at.Y)) return WhyNot(kind, at);
-        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Freight or EntityKind.SunTower or EntityKind.Pump or EntityKind.Column or EntityKind.Coker or EntityKind.Injector || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
-        if (WorksSpec.Of(kind) != null) return $"bis {Catalog.Facts(sim, kind)[0].value}{pole}";
+        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Freight or EntityKind.SunTower or EntityKind.Pump or EntityKind.Column or EntityKind.Coker or EntityKind.Injector || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? T("\nkein Strommast in der Nähe") : "";
+        if (WorksSpec.Of(kind) != null) return T($"bis {Catalog.Facts(sim, kind)[0].value}{pole}");
         return kind switch
         {
             EntityKind.Miner => $"{Catalog.Flow(sim.OreUnder(at.X, at.Y).Item, sim.MinerRate(sim.OreUnder(at.X, at.Y).Cells))}{pole}",
             EntityKind.Turbine or EntityKind.Turbine2 => TurbinePreview(kind, at),
-            EntityKind.Battery => sim.PiecesOf(kind) == 0 ? "noch keine fertig, nur geplant" : $"noch {sim.PiecesOf(kind)} fertig",
+            EntityKind.Battery => sim.PiecesOf(kind) == 0 ? T("noch keine fertig, nur geplant") : T($"noch {sim.PiecesOf(kind)} fertig"),
             EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunPreview(kind, at) + pole,
             EntityKind.Pipe or EntityKind.Tank or EntityKind.Pump or EntityKind.OilPlant or EntityKind.MotorHall or EntityKind.Column or EntityKind.Coker or EntityKind.Injector => OilPreview(kind, at) + pole,
-            EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
-            EntityKind.Freight => $"nimmt Teile von hinten{pole}",
-            EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
-            EntityKind.Belt when Main.Across != null && !Main.Bridging => "mündet ein",
-            EntityKind.Belt when Main.Across != null => $"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $",
-            EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
+            EntityKind.Mill => T($"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}"),
+            EntityKind.Freight => T($"nimmt Teile von hinten{pole}"),
+            EntityKind.Plant or EntityKind.Plant2 => T($"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle"),
+            EntityKind.Belt when Main.Across != null && !Main.Bridging => T("mündet ein"),
+            EntityKind.Belt when Main.Across != null => T($"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $"),
+            EntityKind.Belt => T($"bis {Units.Rate(sim.BeltMaxRate)}"),
             EntityKind.Splitter => SplitterPreview(at),
-            EntityKind.Crossing => "zwei Bänder kreuzen sich",
-            EntityKind.Lab => $"bis {Catalog.Points(sim, 100)} Punkte pro Minute{pole}",
+            EntityKind.Crossing => T("zwei Bänder kreuzen sich"),
+            EntityKind.Lab => T($"bis {Catalog.Points(sim, 100)} Punkte pro Minute{pole}"),
             EntityKind.Pole => PolePreview(at),
             EntityKind.GridStation or EntityKind.GridTower => Main.View.LineTip(kind, at.X, at.Y),
             _ => "",
@@ -357,7 +357,7 @@ public partial class Hud : CanvasLayer
         var s = new Splitter(at.X, at.Y, Main.BuildDir);
         int n = 0;
         for (int i = 0; i < Splitter.Ways; i++) if (Main.Sim.LeadsOut(s, i)) n++;
-        return n > 1 ? $"verteilt auf {n} Bänder" : "verteilt auf bis zu 3 Bänder";
+        return n > 1 ? T($"verteilt auf {n} Bänder") : T("verteilt auf bis zu 3 Bänder");
     }
 
     /// <summary>Wie viel es hier im Schnitt bringt, und ob ein Nachbar Wind wegnimmt.</summary>
@@ -365,7 +365,7 @@ public partial class Hud : CanvasLayer
     {
         var sim = Main.Sim;
         var (yield, steals) = sim.WindPreview(kind, at.X, at.Y); int left = sim.PiecesOf(kind);
-        return $"im Schnitt {Units.Power((double)sim.TurbineKwOf(kind) * yield / 100 * WindRules.MeanPercent / 100)}, {(left == 0 ? "aber keins fertig" : $"noch {left} fertig")}" + (yield < 100 ? $"\nzu nah am nächsten, nur {yield} % vom Wind" : steals ? "\nnimmt dem großen daneben Wind weg" : "");
+        return T($"im Schnitt {Units.Power((double)sim.TurbineKwOf(kind) * yield / 100 * WindRules.MeanPercent / 100)}, {(left == 0 ? T("aber keins fertig") : T($"noch {left} fertig"))}") + (yield < 100 ? T($"\nzu nah am nächsten, nur {yield} % vom Wind") : steals ? T("\nnimmt dem großen daneben Wind weg") : "");
     }
 
     string PolePreview(Vector2I at)
@@ -373,8 +373,8 @@ public partial class Hud : CanvasLayer
         var all = Main.Sim.InPoleReach(at.X, at.Y).ToList();
         var words = new List<string>();
         void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {Low(n == 1 ? one : many)}"); }
-        Add(e => e is Miner, "Mine", "Minen", true); Add(e => e is Mill, "Mühle", "Mühlen"); Add(e => e is Works, "Fabrik", "Fabriken"); Add(e => e is Lab, "Labor", "Labore"); Add(e => e is FreightYard, "Bahnhof", "Bahnhöfe");
-        Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Inverter, "Wechselrichter", T("Wechselrichter", "viele")); Add(e => e is SandStore, "Sandspeicher", T("Sandspeicher", "viele")); Add(e => e is SunTower, "Sonnenturm", "Sonnentürme"); Add(e => e is Pump, "Tiefpumpe", "Tiefpumpen"); Add(e => e is Refiner or Injector, "Ölanlage", "Ölanlagen"); Add(e => e is Plant or Burner, "Kraftwerk", "Kraftwerke", true);
-        return $"{string.Join(", ", words)} im Umkreis";
+        Add(e => e is Miner, T("Mine"), T("Minen"), true); Add(e => e is Mill, T("Mühle"), T("Mühlen")); Add(e => e is Works, T("Fabrik"), T("Fabriken")); Add(e => e is Lab, T("Labor"), T("Labore")); Add(e => e is FreightYard, T("Bahnhof"), T("Bahnhöfe"));
+        Add(e => e is Turbine, T("Windrad"), T("Windräder")); Add(e => e is Battery, T("Batterie"), T("Batterien")); Add(e => e is Inverter, T("Wechselrichter"), T("Wechselrichter", "viele")); Add(e => e is SandStore, T("Sandspeicher"), T("Sandspeicher", "viele")); Add(e => e is SunTower, T("Sonnenturm"), T("Sonnentürme")); Add(e => e is Pump, T("Tiefpumpe"), T("Tiefpumpen")); Add(e => e is Refiner or Injector, T("Ölanlage"), T("Ölanlagen")); Add(e => e is Plant or Burner, T("Kraftwerk"), T("Kraftwerke"), true);
+        return T($"{string.Join(", ", words)} im Umkreis");
     }
 }

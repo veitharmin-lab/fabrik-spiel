@@ -352,17 +352,19 @@ bis zum nächsten
 bis zum Kartenrand
 = to the edge of the map
 in andere Regionen
-= to other regions
+= power to other regions
 Strom
-= power
+= Power
+Strom [Umspannwerk]
+= sends
 dazu
-= also needs
+= needs
 Kabel, Fernmasten
-= cables, transmission towers
+= cables, towers
 Teile aufs Land
 = parts to the country
 ein Zug fasst
-= one train holds
+= per train
 verliert ab {0}
 = loses past {0}
 {0} rundum

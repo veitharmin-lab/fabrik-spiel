@@ -53,9 +53,9 @@ public partial class Main
         var r = Marked;
         _markFrom = null;
         int n = Sim.Do(CommandType.SaveBlueprint, r.Position.Y * Sim.Width + r.Position.X, (r.End.Y - 1) * Sim.Width + r.End.X - 1);
-        if (n > 0) { _view.Popup("Bauplan gemerkt", MouseWorld); TakeBlueprint(Sim.Blueprints[n - 1]); }
-        else _view.Popup(Sim.Capture(r.Position.X, r.Position.Y, r.End.X - 1, r.End.Y - 1) != null ? "Speicher für Baupläne ist voll"
-            : r.Size == Vector2I.One ? "mit der Maus einen Bereich aufziehen" : "hier steht nichts", MouseWorld);
+        if (n > 0) { _view.Popup(T("Bauplan gemerkt"), MouseWorld); TakeBlueprint(Sim.Blueprints[n - 1]); }
+        else _view.Popup(Sim.Capture(r.Position.X, r.Position.Y, r.End.X - 1, r.End.Y - 1) != null ? T("Speicher für Baupläne ist voll")
+            : r.Size == Vector2I.One ? T("mit der Maus einen Bereich aufziehen") : T("hier steht nichts"), MouseWorld);
     }
 
     void PlaceHeld()
@@ -63,7 +63,7 @@ public partial class Main
         if (Held == null) return;
         var at = HeldCorner;
         if (Sim.Do(CommandType.PlaceBlueprint, at.X, at.Y, dir: BuildDir, c: NumberOf(Held)) != 0) return;
-        _view.Popup(_view.HeldInSight ? "hier gibt es nichts zu bauen" : "zu weit weg", MouseWorld);
+        _view.Popup(_view.HeldInSight ? T("hier gibt es nichts zu bauen") : T("zu weit weg"), MouseWorld);
         Sounds.Play(this, "geht_nicht");
     }
 }

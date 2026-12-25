@@ -54,6 +54,11 @@ public partial class DevTools
         Main.Hud.ShowDetail(null);
         foreach (var item in Catalog.Items) GD.Print($"~ Leiste {item.Kind}: {Main.Hud.SlotTip(item.Kind).Replace("\n", " / ")}");
         Main.ToggleCatalog(); await Frames(3);
+        var letters = new Label { ThemeTypeVariation = "" }; Main.Hud.FindChildren("*", "GridContainer", true, false)[0].AddChild(letters);
+        foreach (var item in Catalog.Items) // auch die Karten weiter unten und die, die noch verborgen sind
+            if (Catalog.Facts(Sim, item.Kind) is { Count: > 0 } facts && facts.Max(f => Wide(letters, f.word)) + 4 + facts.Max(f => Wide(letters, f.value)) - 258 is > 8 and var over) // 14 Punkte Rand, ein paar davon dürfen es sein
+                Check($"Katalog, {item.Name}: {over:0} Punkte zu breit: {string.Join(", ", facts.Select(f => $"{f.word} | {f.value}"))}", false);
+        letters.QueueFree();
         foreach (var g in Enumerable.Range(0, Catalog.Groups.Count))
             if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == Catalog.Groups[g]) is { } tab) { await Click(tab.GetGlobalRect().GetCenter()); await Say($"Katalog {g}"); }
         Main.ToggleCatalog();

@@ -33,16 +33,16 @@ public static class Units
     public static string PerMinute(double perSecond, double of)
     {
         string now = (perSecond * 60).ToString("0.#"), all = (of * 60).ToString("0.#");
-        return now == all ? now : $"{now} von {all}";
+        return now == all ? now : T($"{now} von {all}");
     }
     public static string Energy(double kwh) => Write(kwh, null, Watts, "h", 2);
     public static string Energy(double kwh, double of) => Write(kwh, of, Watts, "h", 2, true);
     /// <summary>Verlust in Millionsteln je Feld als Prozent je Kilometer.</summary>
-    public static string LossPerKm(int ppm) => $"{ppm / 10_000.0 * 1000 / MetersPerCell:0.#} % je km";
+    public static string LossPerKm(int ppm) => T($"{ppm / 10_000.0 * 1000 / MetersPerCell:0.#} % je km");
     public static string Length(double cells) => Write(cells * MetersPerCell, null, Meters, "", 1);
 
     /// <summary>„24. Dezember, 18:03 Uhr“</summary>
-    public static string Day(DateTime when) => when.ToString("d. MMMM, HH:mm") + " Uhr";
+    public static string Day(DateTime when) => when.ToString(T("d. MMMM, HH:mm")) + T(" Uhr");
 
     /// <summary>Die Einheit steht einmal am Ende und richtet sich nach dem größeren Wert.</summary>
     static string Write(double value, double? of, string[] units, string per, int digits, bool both = false)
@@ -52,6 +52,6 @@ public static class Units
         double scale = Math.Pow(1000, step);
         string format = "#,0." + new string('#', step == 0 && units == Watts ? 0 : digits);
         string now = (value / scale).ToString(format), all = ((of ?? value) / scale).ToString(format);
-        return (now == all && !both ? now : $"{now} von {all}") + $" {units[step]}{per}";
+        return (now == all && !both ? now : T($"{now} von {all}")) + $" {units[step]}{per}";
     }
 }

@@ -168,7 +168,7 @@ s
 min
 = min
 jetzt
-= now
+= Now
 {0} Std
 = {0} h
 {0} Std {1}
