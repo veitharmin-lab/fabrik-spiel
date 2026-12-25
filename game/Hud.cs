@@ -237,9 +237,7 @@ public partial class Hud : CanvasLayer
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : Waits(sim) is { } big ? $", wartet auf {Catalog.Piece(big, 2)}" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (HideForMap()) return;
-        _infoPanel.Visible = true;
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
-        _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
         _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
@@ -256,10 +254,16 @@ public partial class Hud : CanvasLayer
         UpdateUpgrades();
         UpdateDetail();
         UpdateBar();
-        // Was halb hinter der Übersicht läge, verschwindet so lange ganz
-        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _research.Visible || _regions.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
-        _infoPanel.Modulate *= new Color(1, 1, 1, FactoryShare);
+        // Was halb hinter einem Fenster läge, verschwindet so lange ganz und nimmt dann auch keinen Klick mehr
+        bool full = _contracts.Visible || _research.Visible || _regions.Visible;
+        bool Free(Control c) => !full && !Behind(_overview, c);
+        _infoPanel.Visible = Free(_infoPanel);
+        _corner.Visible = Free(_corner) && !_upgradePanel.Visible && !Behind(_catalog, _corner);
+        _toolBar.Visible = Free(_toolBar) && !Main.IsFar && !Behind(_detail, _toolBar); // gebaut wird nur nah dran
+        _infoPanel.Modulate = new Color(1, 1, 1, FactoryShare);
     }
+
+    static bool Behind(Control window, Control c) => window.Visible && window.GetRect().Intersects(c.GetRect());
 
     /// <summary>Erz im Boden, solange nichts darauf steht. Kohle kennt jeder.</summary>
     TipCard.Content GroundTip()

@@ -11,13 +11,18 @@ namespace Fabrik;
 // Aufruf: --karte=3,wiese --playtest=fenster, mit Bildern --playtest=fenster,ORDNER, mit einem eigenen Stand --laden=STAND.json davor.
 public partial class DevTools
 {
-    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125)];
+    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125), (1600, 900, 80)];
 
-    async Task PlaytestWindows(string? to)
+    /// <param name="what">leer oder ORDNER für Bilder, dahinter mit Komma, welche Größen (Nummern aus Formats), „-“ = nur das Verhalten der Fenster</param>
+    async Task PlaytestWindows(string what)
     {
         GetWindow().MousePassthrough = true;
+        var asked = what.Split(','); string? to = asked[0] == "" ? null : asked[0];
+        var chosen = asked.Length < 2 ? Formats : Formats.Where((_, i) => asked[1].Contains($"{i}")).ToArray();
+        RenderingServer.RenderLoopEnabled = false; // gemalt wird nur für Bilder, sonst dauert es auf einem Rechner ohne Grafikkarte ewig
         await UnlockAll(); await Frames(5);
-        async Task Picture(string name) { if (to != null) await Snap($"{to}/{name}.png"); }
+        if (asked.Length < 2 || asked[1].Contains('-')) { await WindowManners(100); await WindowManners(125); }
+        async Task Picture(string name) { if (to == null) return; RenderingServer.RenderLoopEnabled = true; await Snap($"{to}/{name}.png"); RenderingServer.RenderLoopEnabled = false; }
         var hud = Main.Hud;
         int flaws = 0;
         async Task Look(string name, bool picture = false)
@@ -29,20 +34,20 @@ public partial class DevTools
             if (picture || found.Count > 0) await Picture(name.Replace(' ', '-').Replace(',', '-').ToLowerInvariant());
         }
         var kinds = await OneOfEach();
-        foreach (var (w, h, ui) in Formats)
+        foreach (var (w, h, ui) in chosen)
         {
             GetWindow().Size = new Vector2I(w, h); Settings.SetUiScale(ui); await Frames(5);
-            bool first = (w, h, ui) == Formats[0]; string size = $"{w}x{h} {ui}"; flaws = 0;
+            bool first = (w, h, ui) == chosen[0]; string size = $"{w}x{h} {ui}"; flaws = 0;
             Move(new Vector2(GetViewport().GetVisibleRect().Size.X / 2, 4)); await Look($"{size} fabrik", true);
+            await Press(Key.B);
             for (int g = 0; g < Catalog.Groups.Length; g++)
             {
-                if (g == 0) await Press(Key.B);
                 await Frames(2); await Click(Mid(FindExact(Catalog.Groups[g]))); Move(Vector2.One * 4); await Look($"{size} katalog {g}", true);
                 foreach (var s in Scrolls()) { s.ScrollVertical = 99_999; await Look($"{size} katalog {g} unten", true); }
             }
             await Press(Key.Escape);
             await Press(Key.U); await Look($"{size} upgrades", true); await Click(Mid(FindExact("Kabel"))); await Look($"{size} kabel"); await Press(Key.Escape);
-            foreach (var e in kinds) { hud.ShowDetail(e); await Look($"{size} werte {e.Kind}", first || ui == 125); }
+            foreach (var e in kinds) { hud.ShowDetail(e); await Look($"{size} werte {e.Kind}", first && ui == 100); }
             hud.ShowDetail(null);
             foreach (var page in Enum.GetValues<Overview.Page>())
             {
@@ -66,7 +71,93 @@ public partial class DevTools
             hud.OpenMenu(); await Look($"{size} einstellungen", true); await Press(Key.Escape);
             Check($"{size} %: nichts ist abgeschnitten, nichts liegt aufeinander", flaws == 0);
         }
-        Settings.SetUiScale(100); GetWindow().Size = new Vector2I(1600, 900); await Frames(5);
+        Settings.SetUiScale(100); GetWindow().Size = new Vector2I(1600, 900); RenderingServer.RenderLoopEnabled = true; await Frames(5);
+    }
+
+    /// <summary>Nie zwei Fenster zugleich, Esc schließt eins nach dem anderen, und durch ein Fenster geht kein Klick und kein Mausrad.</summary>
+    async Task WindowManners(int ui)
+    {
+        GetWindow().Size = new Vector2I(1600, 900); Settings.SetUiScale(ui); await Frames(5);
+        var hud = Main.Hud; var plant = Sim.Plants[0];
+        Task Now(Action a) { a(); return Frames(1); }
+        // Was sich mit einer Taste öffnen lässt, geht immer. Der Rest nur, solange kein großes Fenster davorliegt
+        (string name, bool key, Func<Task> open)[] ways =
+        [
+            ("Baukatalog", true, () => Press(Key.B)), ("Upgrades", true, () => Press(Key.U)), ("Verträge", true, () => Press(Key.V)), ("Forschung", true, () => Press(Key.T)),
+            ("Übersicht", false, () => Now(() => hud.OpenOverview(Overview.Page.Money))), ("Regionen", false, () => Now(() => hud.OpenRegions())), ("Werte", false, () => Now(() => hud.ShowDetail(plant))),
+        ];
+        async Task CloseAll() { for (int i = 0; i < 9 && hud.OpenWindows.Any(); i++) await Press(Key.Escape); await Frames(2); }
+        await CloseAll();
+        if (Main.Tool != Tool.None) Main.Select(Tool.None);
+        foreach (var a in ways)
+        {
+            await a.open(); await Frames(2);
+            Check($"{ui} %: {a.name} geht auf", hud.OpenWindows.SequenceEqual([a.name]));
+            foreach (var b in ways)
+            {
+                if (a == b || !b.key && hud.WindowOpen) continue;
+                await b.open(); await Frames(2);
+                var both = hud.OpenWindows.ToList();
+                if (both.Count != 1 || both[0] != b.name) Check($"{ui} %: Erst {a.name}, dann {b.name}: offen ist {(both.Count == 0 ? "nichts" : string.Join(" und ", both))}", false);
+                await CloseAll(); await a.open(); await Frames(2);
+            }
+            await Press(Key.Escape); await Frames(2);
+            Check($"{ui} %: Esc schließt {a.name} und sonst nichts", !hud.OpenWindows.Any() && !hud.MenuOpen);
+            await CloseAll();
+        }
+        await Press(Key.Escape); await Frames(2);
+        Check($"{ui} %: Ist nichts mehr offen, öffnet Esc die Einstellungen", hud.OpenWindows.SequenceEqual(["Einstellungen"]));
+        await Press(Key.B); await Press(Key.V); await Frames(2);
+        Check($"{ui} %: Über den Einstellungen geht nichts anderes auf", hud.OpenWindows.SequenceEqual(["Einstellungen"]));
+        await Press(Key.Escape); await Frames(2);
+
+        // Auf jede Stelle eines Fensters klicken und drehen, an der kein Knopf liegt. Dahinter darf sich nichts rühren
+        async Task Holds(string name, Func<string> behind)
+        {
+            await Frames(3);
+            string was = behind(); int through = 0, spots = 0;
+            foreach (var r in hud.OpenRects.ToList())
+                for (int i = 0; i < 16; i++)
+                {
+                    var at = (r.Position + r.Size * new Vector2((i % 4 + 0.5f) / 4, i / 4 is 0 ? 0.03f : i / 4 is 3 ? 0.97f : (i / 4 + 0.5f) / 4)) * Settings.UiScale / 100f;
+                    Move(at); await Frames(1);
+                    if (GetViewport().GuiGetHoveredControl() is BaseButton or LineEdit or Godot.Range) continue;
+                    spots++;
+                    foreach (var button in new[] { MouseButton.WheelUp, MouseButton.WheelDown, MouseButton.WheelDown, MouseButton.Left, MouseButton.Right }) { Mouse(at, button, true); Mouse(at, button, false); }
+                    await Frames(1);
+                    if (behind() != was) { through++; GD.Print($"       {name}: bei {at} ging es durch, {GetViewport().GuiGetHoveredControl()}: {was} wurde {behind()}"); was = behind(); }
+                }
+            await Frames(5);
+            Check($"{ui} %: {name} hält Klicks und Mausrad auf ({spots} Stellen)", spots > 0 && through == 0 && behind() == was);
+        }
+        foreach (var a in ways.Append(("Einstellungen", false, () => Now(hud.OpenMenu))))
+        {
+            await CloseAll(); if (Main.Tool != Tool.Belt) Main.Select(Tool.Belt); // damit ein Klick auch etwas täte
+            await a.open();
+            await Holds(a.Item1, () => $"{Sim.Belts.Count + Sim.Orders.Count} Bänder, {Main.Tool}, Zoom {Main.CameraZoom}, offen {string.Join(",", hud.OpenWindows)}");
+        }
+        await CloseAll(); if (Main.Tool != Tool.None) Main.Select(Tool.None);
+
+        // Eine unsichtbare Leiste nimmt keinen Klick
+        hud.OpenOverview(Overview.Page.Money); await Frames(3);
+        var slot = Main.SlotRect(0).GetCenter() * Settings.UiScale / 100f;
+        if (!hud.BarShown) { await Click(slot); await Frames(2); Check($"{ui} %: Was unter der Übersicht verschwindet, lässt sich auch nicht anklicken", Main.Tool == Tool.None); }
+        await CloseAll();
+
+        // Auf der Landkarte dasselbe
+        await Press(Key.U); await Frames(2);
+        Main.FlyTo(Layer.Country); await Speed(); await Frames(5);
+        Check($"{ui} %: Hinaus mit offenen Upgrades: Auf der Karte sind sie zu, die Knöpfe oben rechts sind da", Main.OnMap && !hud.OpenWindows.Any() && hud.CornerShown);
+        foreach (var a in ways.Take(6).Skip(2).Append(("Einstellungen", false, () => Now(hud.OpenMenu))))
+        {
+            await a.open(); await Frames(2);
+            Check($"{ui} %: Karte, {a.Item1} geht auf, die Knöpfe dahinter sind weg oder frei", hud.OpenWindows.SequenceEqual([a.Item1]) && (hud.MenuOpen || !hud.CornerShown || !hud.OpenRects.Any(r => r.Intersects(hud.CornerRect))));
+            await Holds($"Karte, {a.Item1}", () => $"Bildbreite {Maps.Camera.Km:0} km, gewählt {Desk.Selected}, in der Hand {Desk.Tool}, offen {string.Join(",", hud.OpenWindows)}");
+            await Press(Key.Escape); await Frames(2);
+            Check($"{ui} %: Karte, Esc schließt {a.Item1} und sonst nichts", !hud.OpenWindows.Any() && Main.OnMap);
+        }
+        Main.FlyTo((Layer?)null); await Speed(); await Frames(60);
+        Check("Keine Taste ist doppelt belegt, und jede steht in den Einstellungen", Settings.Defaults.Select(d => d.key).Distinct().Count() == Settings.Defaults.Length && Enum.GetValues<Act>().All(a => Settings.Defaults.Any(d => d.act == a)));
     }
 
     string FindLabelsAt(Button node) => node.GetParent().GetChildren().OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text != "").OrderBy(l => l.GetGlobalRect().GetCenter().DistanceTo(node.GetGlobalRect().GetCenter())).FirstOrDefault()?.Text.Replace('\n', ' ') ?? "";
@@ -82,10 +173,10 @@ public partial class DevTools
         for (int i = 0; i < PartRules.TurbinesToUnlock; i++) Sim.CountBuilt(EntityKind.Turbine);
         Sim.Used[(int)ItemType.Oil] = Math.Max(Sim.OilBurned, OilRules.BurnedToUnlock);
         foreach (var c in Sim.Cities) c.SetSteps(c.MaxSteps);
-        OpenLayers(3);
+        for (int n = 1; n <= 3; n++) { OpenLayers(n); await Frames(3); Desk.Part<BoardOpening>().Skip(); Desk.Part<BoardOpening>().LetGo(); }
         for (int i = 0; i < 100; i++) Sim.Step();
-        await Frames(3);
-        await RegionReady();
+        await MapsReady(); Maps.SkipLift();
+        Main.FlyTo((Layer?)null); await Speed(); await Frames(60);
     }
 
     /// <summary>Von jeder Art eines, irgendwo auf der Karte, für die Fenster mit den Werten.</summary>
@@ -139,7 +230,7 @@ public partial class DevTools
                 }
                 if (c is Button button)
                 {
-                    float wide = text == "" ? 0 : button.GetThemeFont("font").GetStringSize(text, HorizontalAlignment.Left, -1, button.GetThemeFontSize("font_size")).X;
+                    float wide = text == "" ? -99 : button.GetThemeFont("font").GetStringSize(text, HorizontalAlignment.Left, -1, button.GetThemeFontSize("font_size")).X;
                     float room = button.Size.X - button.GetThemeStylebox("normal").GetMinimumSize().X - (button.Icon != null ? button.Icon.GetWidth() + button.GetThemeConstant("h_separation") : 0);
                     if (!text.Contains('\n') && wide > room + 1) found.Add($"Knopf „{text}“ ist zu schmal, {wide:0} in {room:0}");
                     if (!rolls && !seen.Grow(1).Encloses(at)) found.Add($"Knopf „{text}“ ist abgeschnitten, {at} in {seen}");

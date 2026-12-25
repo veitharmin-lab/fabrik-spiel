@@ -171,7 +171,7 @@ public partial class Hud
     {
         _catalogOpen = !_catalogOpen;
         if (!_catalogOpen) return;
-        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = false; // beide zusammen verdecken zu viel
+        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = _regions.Visible = false; // beide zusammen verdecken zu viel
         Detail = null;
     }
 
