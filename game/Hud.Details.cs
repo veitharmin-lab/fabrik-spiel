@@ -472,7 +472,7 @@ public partial class DetailPanel : PanelContainer
             {
                 buttons = null;
                 var b = Hud.MakeButton(new Vector2(0, 52 - 6 * Tight));
-                b.Alignment = HorizontalAlignment.Left;
+                (b.Name, b.Alignment) = (r.Icon, HorizontalAlignment.Left);
                 var price = new Label { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore, OffsetRight = -14, OffsetBottom = -4 };
                 price.AddThemeFontOverride("font", UiTheme.SemiBold);
                 price.SetAnchorsPreset(LayoutPreset.FullRect, true);
