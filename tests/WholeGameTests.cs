@@ -16,6 +16,7 @@ static class WholeGameTests
         Checker Check = (name, ok, info) => check(name, ok, info);
         if (only is null or "spiel") Soak(Check, rounds, stands);
         if (only is null or "kaputt") Damaged(Check, rounds);
+        if (only is null or "tempo") Tempo(Check, rounds);
         if (only is null or "dateien") { Files(Check); Languages(Check); }
     }
 
@@ -57,7 +58,7 @@ static class WholeGameTests
         void Poles(params (int, int)[] at) { foreach (var (x, y) in at) Put<Pole>(w, EntityKind.Pole, ox + x, oy + y); }
         // Kohle für das eigene Kraftwerk
         for (int i = 0; i < 6; i++) Mine(ItemType.Coal, 2 + 3 * i, 5, Dir.South);
-        Belts(2, 7, 19, 7, Dir.East); Put<Plant>(w, EntityKind.Plant, ox + 20, oy + 6).Coal = 40; w.CoalMined += 40;
+        Belts(2, 7, 19, 7, Dir.East); var own = Put<Plant>(w, EntityKind.Plant, ox + 20, oy + 6); own.Coal = own.Spec.Capacity; w.CoalMined += own.Coal;
         // Erz, Ofen, Halle
         for (int i = 0; i < 3; i++) Mine(ItemType.IronOre, 2 + 3 * i, 9, Dir.South);
         Belts(2, 11, 15, 11, Dir.East); Mine(ItemType.Coal, 11, 13, Dir.North); Belts(11, 12, 15, 12, Dir.East); // sonst hält das Erz die Kohle auf
@@ -378,9 +379,9 @@ static class WholeGameTests
     }
 
     /// <summary>Eine Firma mit fertiger Heimat und zwei weiteren Regionen, das Land ist eben erst offen.</summary>
-    static World Firm(int seed)
+    static World Firm(int seed, int cities = 5, int plants = 9)
     {
-        var w = Finished(seed, Biomes.All[seed % Biomes.All.Count], 5, 9, 5);
+        var w = Finished(seed, Biomes.All[seed % Biomes.All.Count], cities, plants, 5);
         w.FinaleDone = true; w.Regions.Finish(); Go(w, 100);
         for (int place = 1; place < 3; place++)
         {
@@ -581,6 +582,17 @@ static class WholeGameTests
     {
         var clock = Stopwatch.StartNew(); string json = SaveGame.Write(Small()); var r = new Random(rounds);
         Console.WriteLine($"  Kleine Firma in {clock.Elapsed.TotalSeconds:0.0} s, {json.Length / 1024} KB, unbeschädigt: {Survives(json, true)}");
+        {   // Kurven sind nur Anzeige. Sind sie kaputt, fangen sie neu an, das Spiel geht weiter
+            var all = JsonNode.Parse(json)!; string values = (string)all["History"]!["Values"]!; all["History"]!["Values"] = values[..(values.Length / 2)] + "AAAA";
+            World? w = null; try { w = SaveGame.Read(all.ToJsonString()); } catch { }
+            Check("Kaputte Verläufe kosten nicht den Spielstand", w != null && w.Checksum() == SaveGame.Read(json).Checksum() && w.History.Seconds == w.History.Since && w.History.Seconds == w.Tick / 20);
+            foreach (var (what, value) in new (string, JsonNode)[] { ("HelperLevel", 7), ("Levels", new JsonArray(2_000_000_000, 0, 0, 0)), ("Tick", -9_000_000_000_000_000) })
+            {
+                all = JsonNode.Parse(json)!; all[what] = value; string message = "";
+                try { SaveGame.Read(all.ToJsonString()); } catch (Exception e) { message = $"{e.GetType().Name}: {e.Message}"; }
+                Check($"Unsinn in {what} fällt beim Laden mit klarer Meldung auf", message.StartsWith("InvalidDataException"), message);
+            }
+        }
         var seen = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(); int tries = 0, refused = 0, fine = 0;
         void All(string name, SortedDictionary<string, List<string[]>> fields, Func<string[], string, string?> harm, bool travel, int seconds)
         {
@@ -592,7 +604,7 @@ static class WholeGameTests
                 if (harm(j.Path, j.b) is not { } text) return;
                 string how = Survives(text, travel); Interlocked.Increment(ref tries); Interlocked.Increment(ref done);
                 if (how == "nein") Interlocked.Increment(ref refused); else if (how == "gut") Interlocked.Increment(ref fine);
-                else seen.TryAdd($"{name}{j.Key} = {j.b}", how);
+                else if (seen.TryAdd($"{name}{j.Key} = {j.b}", how) && rounds > 0) Console.WriteLine($"       {name}{j.Key} = {j.b}: {how}");
             });
             Console.WriteLine($"  {name}: {fields.Count} verschiedene Stellen, {done} Versuche in {until.Elapsed.TotalSeconds:0} s");
         }
@@ -612,7 +624,7 @@ static class WholeGameTests
             string text = OldSave(old); var fields = Fields(JsonNode.Parse(text)!);
             All(old, fields, (path, what) => Harm(text, path, what), false, 2);
         }
-        foreach (var (what, how) in seen.OrderBy(x => x.Value).ThenBy(x => x.Key)) Console.WriteLine($"       {what}: {how}");
+        if (rounds == 0) foreach (var (what, how) in seen.OrderBy(x => x.Value).ThenBy(x => x.Key)) Console.WriteLine($"       {what}: {how}");
         Check("Beschädigte Spielstände fallen beim Laden auf, nie später im Spiel, und nichts bleibt hängen", seen.IsEmpty && tries > 100, $"{tries} Versuche, {refused} abgelehnt, {fine} spielbar, {seen.Count} schlimm");
     }
 
@@ -672,5 +684,29 @@ static class WholeGameTests
         }
         System.Globalization.CultureInfo.CurrentCulture = mine;
         Check("Spielstand und Prüfwert sind in jeder Sprache gleich", bad.Count == 0, string.Join(", ", bad));
+    }
+
+    // ---- Tempo ----
+
+    static void Tempo(Checker Check, int rounds)
+    {
+        var w = Firm(2, 10, 6); w = Under(w, "planet-mitte"); w.Money = long.MaxValue / 8;
+        foreach (var t in RealmTree.All) w.Realm.Research.Learn(t.Tech);
+        var r = new Random(4);
+        foreach (var b in w.Realm.Boards.ToArray()) for (int i = 0; i < 4_000 && b.Stations.Count < 220; i++) if (r.Next(3) > 0) RealmLogicTests.Act(w, r, b.Spec.Layer); else foreach (var s in b.Stations) if (r.Next(200) == 0) w.Do(CommandType.BoardUpgrade, s.Cell, c: (int)b.Spec.Layer);
+        Go(w, 400); string json = SaveGame.Write(w);
+        // Jeden Schritt mehrmals rechnen und den schnellsten nehmen, sonst misst man die anderen Programme mit
+        const int Ticks = 4_000; int times = 4 + rounds; var best = new double[Ticks]; Array.Fill(best, double.MaxValue);
+        for (int n = 0; n < times; n++)
+        {
+            var x = SaveGame.Read(json); GC.Collect();
+            for (int i = 0; i < Ticks; i++) { long t = Stopwatch.GetTimestamp(); x.Step(); best[i] = Math.Min(best[i], Stopwatch.GetElapsedTime(t).TotalMilliseconds); }
+        }
+        double Least(Action act, int times) { double least = double.MaxValue; for (int i = 0; i < times; i++) { long t = Stopwatch.GetTimestamp(); act(); least = Math.Min(least, Stopwatch.GetElapsedTime(t).TotalMilliseconds); } return least; }
+        double save = Least(() => SaveGame.Write(w), 12), load = Least(() => SaveGame.Read(json), 6), mean = best.Average(); int worst = Array.IndexOf(best, best.Max());
+        Console.WriteLine($"  {w.Cities.Count} Städte, {w.Plants.Count} Kraftwerke, {w.Miners.Count} Minen, {w.Cables.Count} Kabel, {w.Regions.Idle.Count} ruhen, Karten {string.Join(" ", w.Realm.Boards.Select(b => $"{b.Stations.Count}/{b.Lines.Count}"))}, {json.Length / 1024} KB; teuerste Schritte {string.Join(" ", best.Select((ms, i) => (ms, i)).OrderByDescending(p => p.ms).Take(10).Select(p => $"{(p.i + w.Tick + 1) % 24_000}:{p.ms:0.0}"))}");
+        var (every, second) = (best.Where((_, i) => (i + w.Tick + 1) % 20 != 0).Average(), best.Where((_, i) => (i + w.Tick + 1) % 20 == 0).Average());
+        Check("Tempo: ein Schritt mit großer Fabrik und drei vollen Ebenen", mean <= 1 && best[worst] <= 12, $"im Mittel {mean:0.00} ms (je Sekunde einmal {second:0.0} ms, sonst {every:0.00}), höchstens {best[worst]:0.0} ms");
+        Check("Tempo: Speichern bleibt unter 60 ms", save <= 60, $"{save:0} ms, laden {load:0} ms");
     }
 }

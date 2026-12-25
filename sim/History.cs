@@ -257,6 +257,17 @@ public sealed class History
         Start(w);
         // Andere Auflösung als früher: Die Kurven fangen neu an, das Spiel geht normal weiter
         if (d == null || !d.Steps.SequenceEqual(Levels.Select(l => l.Seconds)) || !d.Sizes.SequenceEqual(Levels.Select(l => l.Capacity))) return;
+        try { Unpack(d); }
+        catch (Exception e) when (e is not OutOfMemoryException) // Kurven sind nur Anzeige, daran soll kein Spiel scheitern
+        {
+            foreach (var s in _series) foreach (var v in s.Values) Array.Clear(v);
+            Start(w);
+        }
+    }
+
+    void Unpack(SaveGame.HistoryData d)
+    {
+        if (d.Since < 0 || d.Seconds < d.Since || d.Seconds > long.MaxValue / 1000) throw new InvalidDataException("Verlauf");
         (Since, Seconds) = (d.Since, d.Seconds);
         using var from = new BinaryReader(new DeflateStream(new MemoryStream(Convert.FromBase64String(d.Values)), CompressionMode.Decompress));
         foreach (string id in d.Ids)
