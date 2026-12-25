@@ -176,7 +176,7 @@ public partial class DevTools
         await Wheel(-60, middle); await Speed();
         Check($"Ein verschobenes Land ({pulled:0}) rückt beim Hinausschauen in die Mitte", pulled > 100 && Land().DistanceTo(Maps.Camera.Middle) < 1);
         await Interrupt(middle, layers);
-        if (layers > 1) { OpenLayers(layers); await RealmReady(); Maps.SkipLift(); }
+        if (layers > 1) { OpenLayers(layers); await Frames(3); await RealmReady(); Maps.SkipLift(); } // erst nach einem Bild weiß die Karte davon
         while (Desk.Part<BoardOpening>() is { Busy: true } or { Settling: true }) await Frames(1); // sie zieht sonst jede Fahrt zu sich
 
         foreach (var spec in Layers.All.Take(layers))
