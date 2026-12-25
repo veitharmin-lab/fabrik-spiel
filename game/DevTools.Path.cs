@@ -68,6 +68,9 @@ public partial class DevTools
         static string Reason(Button card) => string.Join(" ", card.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.GetParent() is VBoxContainer).Select(l => l.Text));
 
         await Picture("1-start"); await Shops("1-start");
+        Main.Take(EntityKind.Miner); Move(Screen((int)Sim.Player.X + 2, (int)Sim.Player.Y + 1)); await Frames(4);
+        Check("Neben der Kohle passt die Mine nicht, und es steht da, warum", !Sim.Fits(EntityKind.Miner, Main.Spot.X, Main.Spot.Y) && FindLabel("hier gibt es nichts zu fördern") != null);
+        Main.Select(Tool.None);
         Sim.Money = 1000;
         Feed(0, 25); Run(200); await Picture("2-licht"); await Shops("2-licht"); await Windows("2-licht");
         Sim.Credit(20_000); Sim.CoalMined = MillRules.CoalToUnlock;

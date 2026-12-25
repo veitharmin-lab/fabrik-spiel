@@ -134,13 +134,13 @@ public partial class BoardHand : BoardPart
         return why switch
         {
             BuildLimit.Occupied => ("Hier steht schon etwas", ""),
-            BuildLimit.Ground => ("Der Boden passt nicht", b.Map.River[cell] > 0 ? "Hier fließt ein Fluss" : k == StationKind.Coal && b.Map.FieldOn(cell) != null ? "Neben das Revier, nicht darauf" : ""),
+            BuildLimit.Ground => ("Der Boden passt nicht", b.Map.River[cell] > 0 ? "Hier fließt ein Fluss" : k == StationKind.Coal && b.Map.FieldOn(cell) != null ? "Neben das Kohlefeld, nicht darauf" : ""),
             BuildLimit.Law => ("Hier verboten", b.OwnerOf(cell)?.Site.Law.Text() ?? ""),
-            BuildLimit.NoCoal => ("Keine Kohle in der Nähe", "Höchstens zwei Felder vom Revier"),
+            BuildLimit.NoCoal => ("Keine Kohle in der Nähe", $"Höchstens {2 * km:#,0} km bis zum Kohlefeld"),
             BuildLimit.NoGas => ("Kein Gasfeld", ""),
             BuildLimit.NoOil => ("Kein Ölfeld", ""),
             BuildLimit.NoHeat => ("Keine heiße Quelle", ""),
-            BuildLimit.NoRiver => ("Kein Fluss", "Der Staudamm muss am Fluss stehen."),
+            BuildLimit.NoRiver => ("Kein Fluss", "Der Staudamm muss am Fluss stehen"),
             BuildLimit.NoDrop => ("Zu flach für einen Staudamm", ""),
             BuildLimit.NoWater => ("Kein Wasser daneben", k == StationKind.Algae ? "Algen wachsen nur im Wasser" : ""),
             BuildLimit.NoHill => ("Nur am Berg", ""),

@@ -46,7 +46,7 @@ in der Nähe und 10 MW, so viel wie ein ganzes Kraftwerk, und macht daraus Forsc
 Strom, den die Städte übrig lassen. Ein Klick auf das Labor zeigt die Werte, dort kann man ihm auch Vorrang geben.
 Die Taste T öffnet den Forschungsbaum. Für jede Richtung sieht man, was als Nächstes kommt. Ab der zweiten Stufe
 braucht man dazu Proben. Die liefern die Städte von selbst, jede Art ihre eigene Farbe, mit Vertrag doppelt so schnell.
-Drei weitere Richtungen zeigen sich mit der dritten Stadt.
+Drei weitere Richtungen zeigen sich mit der dritten Stadt, die Sonne kommt nach dem Rauchfilter dazu.
 
 Windräder
 Nach dem Rauchfilter kannst du das Windrad erforschen, dann steht im Baukatalog die Kategorie "Fabriken". Windräder kauft
@@ -63,6 +63,33 @@ Batterien und Elektro-Ofen
 Das sind die nächsten beiden Stufen nach dem Windrad. Aus Lithium (hell) und Kupfererz werden Zellen, aus Zellen und Stahl
 Batterien. Sie laden sich, wenn mehr Wind weht, als gebraucht wird, und geben den Strom in der Flaute zurück. Wie voll
 eine ist, zeigt die Platte in ihrem Schlitz. Der Elektro-Ofen macht Stahl ohne Kohle, aber mit viel Strom.
+
+Solar
+Nach dem Rauchfilter kannst du auch die Solarmodule erforschen. Der Glasofen macht aus Quarzsand Glas, das Modulwerk macht
+aus Glas und Kupfererz Solarmodule. Lege sie dicht aneinander zu einer Fläche und stelle einen Wechselrichter daran, von
+dort geht der Strom ins Kabel. Schornsteine in der Nähe machen die Module schmutzig, dann bringen sie weniger. Für die
+Nacht gibt es den Sandspeicher: Er nimmt übrigen Strom auf, etwas weniger als die Hälfte bekommst du zurück. Später kommen
+der Sonnenturm, der auch nachts Strom macht, und Kristallmodule.
+
+Öl
+Nach dem Sprengtrupp kannst du Öl erforschen. Auf einem Ölfeld holt die Tiefpumpe Rohöl herauf, Rohre bringen es ins
+Ölkraftwerk. Ein Feld wird nie leer. Stehen viele Pumpen darauf, holt aber jede weniger, beim Aufstellen steht dabei, wie viel.
+In einem Rohr fließt immer nur ein Stoff. Hat dein Ölkraftwerk genug Rohöl verbrannt, kommen Kolonne und Motorenhalle
+dazu: Die Kolonne macht aus Rohöl Diesel, und die Motorenhalle holt daraus mehr Strom.
+
+Die Region abschließen
+Sind alle Städte fertig gebaut, fehlt noch die Fernleitung: Ein Umspannwerk nimmt den Strom aus deinen Kabeln auf, und
+Fernmasten tragen ihn bis an den Rand der Karte. Bekommen dann alle Städte und die Fernleitung einen Tag und eine Nacht lang
+genug Strom (20 Minuten), ist die Region geschafft. Die Zeile oben links sagt, was noch fehlt.
+
+Land, Kontinent, Planet
+Danach zoomst du weiter hinaus auf die Landkarte. Dort baust du ganze Kraftwerke und Leitungen von Ort zu Ort. Deine Fabrik
+läuft weiter und liefert, was sie übrig hat. In einer Region im Land kannst du auch selbst eine neue Fabrik bauen, oder du
+kopierst eine Region, die du schon fertig hast. Mit der Landkarte kommen im Fenster "Verträge" zwei neue Reiter dazu:
+"Konkurrenten" sind andere Stromfirmen, die dieselben Kunden wollen, "Ansehen" zeigt, was die Leute von dir halten. Im
+Forschungsfenster hat jede Ebene ihren eigenen Baum, die Punkte kommen dort aus Instituten. Und in der Fabrik gibt es den
+Güterbahnhof: Er bringt Stahl, Rotorblätter und andere Teile hinaus und macht das Bauen auf der Karte billiger.
+Zum Abschluss wartet auf jeder Ebene eine Prüfung, danach geht die nächste auf.
 
 Übriger Strom
 Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.
