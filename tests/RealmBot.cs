@@ -178,6 +178,19 @@ sealed class RealmBot(World w, Layer layer)
         return Reach(p.Cell, net, "Zweite Leitung zu " + p.Name);
     }
 
+    /// <summary>Verbindet den ersten Ort, der nicht am größten Netz hängt, auf dem kürzesten Weg damit. False = alles hängt zusammen.</summary>
+    bool? Bridge()
+    {
+        var places = _b.Places.Where(p => !p.IsHome && !p.Own && p.Connected).ToList();
+        if (places.Count < 2) return false;
+        var main = places.Select(p => Around(p.Cell)).MaxBy(n => n.Count)!;
+        if (places.FirstOrDefault(p => !main.Contains(p.Cell)) is not { } lone) return false;
+        var nodes = _b.Places.Select(p => p.Cell).Concat(Plants).Where(main.Contains).ToList();
+        foreach (var (from, to) in Around(lone.Cell).SelectMany(a => nodes.Select(c => (a, c))).OrderBy(q => _b.Map.Distance(q.a, q.c)).Where(q => _b.CanJoin(LineKind.Power, q.a, q.c)).Take(1))
+            return w.Money >= _b.LineCost(LineKind.Power, from, to) ? Do(CommandType.BoardJoin, from, to) && Note("Netz verbunden bei " + lone.Name) : null;
+        return false;
+    }
+
     bool? Reach(int from, List<int> net, string why)
     {
         if (net.Count == 0) return false;
@@ -358,6 +371,8 @@ sealed class RealmBot(World w, Layer layer)
                 if (jams)
                     foreach (var p in _b.Places.Where(p => !p.IsHome && _b.LinesTo(p) < 2 + Math.Min(2, _steady / 7)))
                         if (SecondLine(p) is var more && more != false) return more == true || Wait();
+                // Hängt ein Ort an einem eigenen Netz, nützen ihm die vollen Speicher der anderen nichts
+                if (Bridge() is var bridge && bridge != false) return bridge == true || Wait();
                 if (_filling == 0) _filling = w.Tick;
                 if (w.Tick < _filling + World.DayTicks / 12) return false;
                 // Reicht es nach mehreren Tagen noch immer nicht, baut er mehr auf einmal
