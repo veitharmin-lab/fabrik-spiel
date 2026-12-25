@@ -145,9 +145,12 @@ public partial class ForecastGraph : Control
         else if (day.Worst >= 0)
         {
             var gap = day.Gaps.Find(g => g.From <= day.Worst && day.Worst < g.To);
-            float left = gap.From * Size.X / ForecastDay.Steps - 8, right = gap.To * Size.X / ForecastDay.Steps + 8, wide = Wide(day.Missing, UiTheme.SemiBold);
-            bool before = left > wide && (left > Size.X * 0.6f || right + wide > Size.X);
-            if (before) Put(day.Missing, left, -1, 1, true); else if (right + wide <= Size.X) Put(day.Missing, right, -1, 0, true); else Put(day.Missing, Size.X / 2, -1, 0.5f, true);
+            float wide = Wide(day.Missing, UiTheme.SemiBold), left = gap.From * Size.X / ForecastDay.Steps - 8 - wide, right = gap.To * Size.X / ForecastDay.Steps + 8;
+            var (from, to) = day.Exam is { } e ? (e.From * Size.X, e.To * Size.X) : (0, Size.X);
+            bool Free(float x) => x >= 4 && x + wide <= Size.X - 4 && !(x < from + 4 && x + wide > from - 4 && from > 0) && !(x < to + 4 && x + wide > to - 4 && to < Size.X); // nicht über den Rahmen der Prüfung
+            float[] spots = left > Size.X * 0.4f ? [left, right, to + 8, from - 8 - wide, to - 8 - wide] : [right, left, to + 8, from - 8 - wide, to - 8 - wide];
+            int spot = Array.FindIndex(spots, Free);
+            Put(day.Missing, spot < 0 ? (Size.X - wide) / 2 : spots[spot], -1, 0, true);
         }
         for (int i = _used; i < _words.Count; i++) _words[i].Visible = false;
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Fabrik.Sim;
 using Godot;
@@ -64,15 +65,32 @@ public partial class BoardMoney : BoardPart
     static long IncomeOf(World w) => w.IncomePerMinute + w.Regions.IncomePerMinute + w.Realm.Boards.Sum(b => b.IncomePerMinute)
         + w.Realm.Rivals.All.Where(r => r.State == RivalState.Owned).Sum(r => w.Realm.Rivals.RevenueOf(r) * RivalRules.Margin / 100);
 
+    readonly Queue<long> _recent = new();
+    long _asked;
+
+    /// <summary>
+    /// Mitte der letzten 25 Sekunden. Wächst ein Ort ein Level, zahlt er einmal für zwei Minuten, und ein Brett rechnet das für zehn Sekunden auf die Minute
+    /// hoch, das wäre dann ein Vielfaches. Null, solange nach dem Laden noch nicht alle Bretter gemessen haben.
+    /// </summary>
+    long? Steady(World w)
+    {
+        if (Math.Abs(w.Tick - _asked) > 2 * World.TicksPerSecond) _recent.Clear();
+        _asked = w.Tick;
+        if (w.Realm.Boards.Any(b => b.SuppliedMw > 0 && b.IncomePerMinute == 0)) return null;
+        _recent.Enqueue(IncomeOf(w));
+        if (_recent.Count > 25) _recent.Dequeue();
+        return _recent.Order().ElementAt(_recent.Count / 2);
+    }
+
     public override void Refresh(double delta)
     {
         _money.Text = Dollars(Ui.Sim.Money, 1_000_000_000);
         if (!Ui.Fresh) return;
-        _income.Text = $"{Dollars(IncomeOf(Ui.Sim), 10_000_000)} pro Minute";
+        _income.Text = Steady(Ui.Sim) is { } income ? $"{Dollars(income, 10_000_000)} pro Minute" : "";
         // Orte ohne Leitung zählen nicht mit, wie bei den Städten
         var towns = Board.Places.Where(p => p.Connected && !p.Own).ToList();
         bool any = towns.Count > 0;
-        int need = towns.Sum(p => p.DemandMw), got = towns.Sum(p => p.SuppliedMw), home = Board.Places[0].OfferMw;
+        int need = towns.Sum(p => p.DemandMw), got = towns.Sum(p => Math.Min(p.SuppliedMw, p.DemandMw)), home = Board.Places[0].OfferMw;
         string who = BoardText.Home(Board.Spec.Layer);
         _what.Text = any ? "Strom" : home > 0 ? $"{who} gibt ab" : $"{who} hat nichts übrig";
         _mw.Text = any ? BoardText.Mw(got, need) : home > 0 ? BoardText.Mw(home) : "";

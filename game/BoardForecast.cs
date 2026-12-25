@@ -19,6 +19,7 @@ public partial class BoardForecast : BoardPart
     Board? _of;        // zu diesem Brett gehört _day
     bool _try;         // die Maus liegt auf dem Knopf, also so zeichnen, als liefe schon die Prüfung
     double _wait;      // so lange wird noch nicht neu gerechnet
+    bool _due;         // seit dem letzten Mal ist etwas passiert
     Exam _exam = new("");
     bool _open;
 
@@ -30,10 +31,10 @@ public partial class BoardForecast : BoardPart
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
         bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
         foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && Board.Exam is ExamState.Ready or ExamState.Failed;
-        _wait -= delta;
-        if (any && (_of != Board || _try != exam || Ui.Fresh && _wait <= 0)) { _day = new ForecastDay(Board, exam); _wait = 2; _stale = true; }
+        _wait -= delta; _due |= Ui.Fresh;
+        if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
         (_of, _try) = (Board, exam);
-        if (Ui.Fresh || _exam.State != Board.Exam) { _exam = Look(); _stale = true; }
+        if (Ui.Fresh || _exam.State != Board.Exam) { Watch(); _exam = Look(); _stale = true; }
         _small.Visible = any && !_open;
         _big.Visible = any && _open;
         if (any) { if (_open) PlaceBig(); else PlaceSmall(); }
@@ -72,7 +73,7 @@ public partial class BoardForecast : BoardPart
             ExamState.Ready => b.MarketReady ? new(name, spec.ExamText, "Prüfung starten") : new(name, Market(), "Prüfung starten", false),
             ExamState.Coming => new($"{name} in {Span(Until(b.ExamStart, b.Now))}", spec.Layer switch
             {
-                Layer.Country => "Danach darf keine Region dunkel werden", Layer.Continent => "Dann fallen Leitungen aus", _ => "Mitten im Sonnensturm",
+                Layer.Country => "Keine Region darf dunkel werden", Layer.Continent => "Dann fallen Leitungen aus", _ => "Mitten im Sonnensturm",
             }),
             ExamState.Running => new Exam($"{name}, noch {Span(Until(b.ExamStart + Board.ExamLength, b.Now))}", spec.Layer == Layer.Continent ? Outage() : "", Dark: b.ExamDark),
             ExamState.Failed => new(b.ExamWorst is not { } w ? "Es war zu lange dunkel" : b.ExamWorstSeconds > Board.ExamSlack ? $"{w.Name} war zu lange dunkel" : "Es war zu oft dunkel",
@@ -83,18 +84,30 @@ public partial class BoardForecast : BoardPart
         return e with { State = b.Exam };
     }
 
+    string _cause = ""; // woran es lag, nur wenn man zugesehen hat
+
+    /// <summary>Schaut während der Prüfung hin, warum es dunkel ist. Der Rechenkern merkt sich nur, wo und wie viel gefehlt hat.</summary>
+    void Watch()
+    {
+        if (Board.Exam == ExamState.Coming || _of != Board) _cause = "";
+        if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
+        var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
+        // Reicht der Strom nach der Vorschau und fehlt trotzdem etwas, kommt er nicht durch: Volle Leitungen kennt sie nicht
+        _cause = _day.At[0].Missing * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
+    }
+
     string Reason()
     {
-        string gap = Board.ExamGapMw > 0 ? $"es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}" : "";
-        if (Board.ExamWorst is not { } w || gap == "") return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
-        return Board.ExamWorstSeconds > Board.ExamSlack ? $"{Board.ExamWorstSeconds} Sekunden lang, {gap}." : $"Am längsten in {w.Name}, {gap}.";
+        if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
+        string gap = $"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.";
+        return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {gap}" : _cause != "" ? $"{gap} {_cause}." : gap;
     }
 
     string Market()
     {
         var r = Ui.Realm.Rivals;
         bool friends = r.On(Board.Spec.Layer).Any(f => f.State is RivalState.Partner or RivalState.Owned);
-        return $"{(friends ? "Du und deine Partner versorgen" : "Du versorgst")} {r.AlliedPercent(Board)} % der Kunden. Für die Prüfung müssen es {r.ExamPercent} % sein.";
+        return friends ? $"Du und deine Partner versorgen {r.AlliedPercent(Board)} %. Nötig sind {r.ExamPercent} % der Kunden." : $"Du versorgst {r.AlliedPercent(Board)} % der Kunden. Nötig sind {r.ExamPercent} %.";
     }
 
     /// <summary>Welche Leitung gerade fehlt und wie lange noch.</summary>
@@ -221,7 +234,7 @@ public partial class BoardForecast : BoardPart
             float high;
             if (beside) { _text.AutowrapMode = TextServer.AutowrapMode.Off; _text.Size = Vector2.Zero; _text.Position = new Vector2(wide + 2 - WideOf(e.Text, 18, false), top + 2); high = 28; }
             else if (e.Dark >= 0 && e.Text != "") { high = Lay(e.Text, wide - 4, top + 34) + 36; } // was ausgefallen ist, braucht die ganze Breite
-            else high = 26 + (e.Text == "" ? 12 : Lay(e.Text, wide - 4 - side, top + 25));
+            else high = 26 + (e.Text == "" ? 12 : Lay(Apart(e.Text, wide - 4 - side), wide - 4 - side, top + 25));
             high = Math.Max(high, button ? 58 : 0);
             _go.Position = new Vector2(4 + wide - 2 - _go.Size.X, MathF.Round(top + (high - 50) / 2) - 2);
             _dark.Position = new Vector2(4 + wide - 2 - Darkness.Long, top - 4);
@@ -232,11 +245,15 @@ public partial class BoardForecast : BoardPart
         _small.Size = _small.GetCombinedMinimumSize();
     }
 
+    /// <summary>Jeder Satz auf eine eigene Zeile, wenn beide passen.</summary>
+    static string Apart(string text, float wide) => text.Split(". ") is [var a, var b] && WideOf(a + ".", 18, false) <= wide && WideOf(b, 18, false) <= wide ? $"{a}.\n{b}" : text;
+
     /// <summary>Legt den Text mit Umbruch hin und gibt zurück, wie hoch er wird.</summary>
     float Lay(string text, float wide, float y)
     {
         int lines = Math.Max(1, (int)MathF.Round(UiTheme.Medium.GetMultilineStringSize(text, HorizontalAlignment.Left, wide, 18).Y / UiTheme.Medium.GetHeight(18)));
         _text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _text.Text = text;
         (_text.Position, _text.Size) = (new Vector2(6, y), new Vector2(wide, lines * 23));
         return lines * 23;
     }
@@ -302,7 +319,7 @@ public partial class BoardForecast : BoardPart
         if (e.Dark >= 0) { right -= Darkness.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
         _head.Text = _try ? "So sähe es aus" : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : "Nächster Tag";
         bool outage = b.Broken != null, short_ = _day.Worst >= 0;
-        _says.Text = outage ? e.Text : _day.Sentence;
+        _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : _day.Sentence;
         _says.AddThemeColorOverride("font_color", short_ && !outage ? Chart.Warning : UiTheme.Text);
         _says.Position = new Vector2(_head.Position.X + WideOf(_head.Text, 24, true) + 24, 11);
         _says.ClipText = true; _says.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
