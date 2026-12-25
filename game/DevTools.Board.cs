@@ -30,7 +30,7 @@ public partial class DevTools
         var middle = GetViewport().GetVisibleRect().Size / 2;
         // Gespielt wird auf der obersten offenen Ebene
         var realm = Sim.Realm; var land = realm.Top!; var layer = land.Spec.Layer; string here = land.Spec.Name, first = RealmTree.In(layer).First().Name;
-        await RealmReady(); Maps.SkipLift(); await Frames(5);
+        await MapsReady(); Maps.SkipLift(); await Frames(5);
         Check("In der Fabrik ist von der Landkarte nichts zu sehen", !Desk.Visible && !Main.OnMap && Main.BarFits);
 
         // Hinaus
@@ -118,7 +118,7 @@ public partial class DevTools
             var old = Sim; Main.Travel(goal.Index);
             for (int i = 0; i < 3000 && (Main.Traveling || Sim == old); i++) await Frames(1);
             Check($"Reise nach {goal.Name}", Sim != old && Sim.Regions.Active == goal.Index);
-            await RealmReady(); await Frames(5);
+            await MapsReady(); await Frames(5);
             Check("Man steht in der neuen Fabrik, die Karte ist zu", !Main.OnMap && !Desk.Visible);
             Main.FlyTo(Layer.Country); await Speed(); await Frames(10);
             Check("Die Karte zeigt danach dieselbe Welt weiter", Main.OnMap && Desk.Visible && Desk.Board == Sim.Realm[Layer.Country] && Desk.Sim == Sim);
@@ -149,6 +149,9 @@ public partial class DevTools
         await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? back.GetGlobalRect().GetCenter() : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
         Check("Knopf „Fabrik“ führt zurück zur Figur", !Main.InRealm && !Main.IsFar && !Desk.Visible && Main.BarFits);
     }
+
+    /// <summary>Auf einem ausgelasteten Rechner dauert das Malen der Karten länger, als RealmReady wartet.</summary>
+    async Task MapsReady() { for (int i = 0; ; i++) try { await RealmReady(); return; } catch (Exception e) when (i < 5) { GD.Print($"       {e.Message}, warte weiter"); } }
 
     /// <summary>Warten, bis die Karte stillsteht.</summary>
     async Task Calm() { for (int i = 0; i < 600 && (i < 3 || Maps.Camera.Moving); i++) await Frames(1); await Frames(3); }

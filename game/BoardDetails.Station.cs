@@ -82,6 +82,9 @@ public partial class BoardDetails
         return s.Kind switch
         {
             StationKind.Nuclear when s.Rest > 0 => $"Steht noch still für {BoardText.Time(s.Rest)}",
+            // Das merkt man sonst erst, wenn es dunkel ist
+            StationKind.Nuclear when s.Unsold > 10 => $"Zu wenig Abnehmer, steht in {60 - s.Unsold} s still",
+            StationKind.Fusion when s.Lit && s.Unsold > 10 => $"Zu wenig Abnehmer, geht in {60 - s.Unsold} s aus",
             StationKind.Coal when Board.CoalNear(s.Cell) == null && !Board.CanConvert(s) => "Das Kohlefeld ist leer",
             StationKind.Gas when PipeOf(s.Cell).Wells.Count == 0 => "Noch ohne Rohr vom Gasfeld",
             StationKind.Gas when PipeOf(s.Cell).Room == 0 => "Das Gasfeld ist leer",

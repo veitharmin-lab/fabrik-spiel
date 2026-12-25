@@ -12,9 +12,9 @@ namespace Fabrik;
 /// Kleine Szene, um die Bedienung der Ebenen ohne Fabrik auszuprobieren und zu prüfen. Aufruf:
 /// godot res://game/board_probe.tscn -- --stand=datei.json [--folge=ordner,schritt;schritt;…]
 /// Ohne Folge spielt man selbst. Schritte einer Folge, Werte mit Leerzeichen getrennt:
-/// ebene 0..2 (hinspringen) | nah 2 x y (zweifach, Mitte auf Feld x y) | maus x y | feld x y (Maus auf Feld) | ort 3 (Maus auf Ort) | werk Coal 0 (Maus auf Werk) | zeig Coal (Tafel dazu, auch wenn es verdeckt liegt), zeig Line 3 | klick | rechts | druck | los | rad 1 (oder -1)
+/// ebene 0..2 (hinspringen) | nah 2 x y (zweifach, Mitte auf Feld x y) | maus x y | feld x y (Maus auf Feld) | ort 3 (Maus auf Ort) | werk Coal 0 (Maus auf Werk) | zeig Coal (Tafel dazu, auch wenn es verdeckt liegt), zeig Line 3, zeig Ort 2, zeig Leer (leeres Kohlewerk) | klick | rechts | druck | los | rad 1 (oder -1)
 /// taste X (Name aus Godots Key) | bild name | warte 0.5 (Sekunden, Spiel läuft) | rechne 60 (Sekunden, nur rechnen) | uhr 0.8 (Tageszeit, nur Anzeige)
-/// wissen (alles erforschen) | baue Institute 2 (an den besten Stellen, kostet Geld) | rohr (von einer Bohrung zum nächsten Gaskraftwerk) | geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
+/// wissen (alles erforschen) | leere Coal (alle Kohlefelder sind leer) | baue Institute 2 (an den besten Stellen, kostet Geld) | rohr (von einer Bohrung zum nächsten Gaskraftwerk) | geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
 /// ui 125 (Größe der Oberfläche) | laufe 3 (Sekunden in groben Schritten) | mess 200 (Rechenzeit der Bedienung je Bild, ohne Grafik) | passt (prüft, ob etwas aus dem Fenster ragt oder Text abgeschnitten ist)
 /// pruefung Running 300 12 (stellt die Prüfung der offenen Ebene ein: Zustand, Beginn in Sekunden ab jetzt, so lange war es schon dunkel)
 /// Jeder Fehler beendet mit 1.
@@ -95,7 +95,7 @@ public partial class BoardProbe : Node
                 case "feld": Move(_view.PointOf(_ui.Board.Map.Cell((int)N(1), (int)N(2)))); break;
                 case "ort": Move(_view.PointOf(_ui.Board.Places[(int)N(1)].Cell)); break;
                 case "werk": Move(_view.PointOf(_ui.Board.Stations.Where(o => o.Kind == Enum.Parse<StationKind>(p[1])).ElementAt(p.Length > 2 ? (int)N(2) : 0).Cell)); break;
-                case "zeig": _ui.Select(p[1] == "Line" ? _ui.Board.Lines[(int)N(2)] : _ui.Board.Stations.FirstOrDefault(o => o.Kind == Enum.Parse<StationKind>(p[1]))); await Frames(2); break;
+                case "zeig": _ui.Select(p[1] == "Line" ? _ui.Board.Lines[(int)N(2)] : p[1] == "Ort" ? _ui.Board.Places[(int)N(2)] : p[1] == "Leer" ? _ui.Board.Stations.FirstOrDefault(_ui.Board.CanConvert) : _ui.Board.Stations.FirstOrDefault(o => o.Kind == Enum.Parse<StationKind>(p[1]))); await Frames(2); break;
                 case "klick": Button(MouseButton.Left, true); await Frames(2); Button(MouseButton.Left, false); break;
                 case "rechts": Button(MouseButton.Right, true); await Frames(2); Button(MouseButton.Right, false); break;
                 case "druck": Button(MouseButton.Left, true); break;
@@ -129,6 +129,7 @@ public partial class BoardProbe : Node
                     GD.Print($"Rohr: {_ui.Send(CommandType.BoardJoin, w, g, LineKind.Pipe)}");
                     break;
                 }
+                case "leere": foreach (var f in _ui.Board.Map.Fields.Where(f => f.Kind == Enum.Parse<Deposit>(p[1]))) f.Left = 0; break;
                 case "uhr": _clock = (int)(N(1) * World.DayTicks); break;
                 case "geld": _world.Money = (long)N(1); break;
                 case "tu": { long got = _world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? (int)N(2) : 0, p.Length > 3 ? (int)N(3) : 0, c: p.Length > 4 ? (int)N(4) : 0); GD.Print($"{step}: {got}"); break; }

@@ -142,7 +142,7 @@ public partial class ForecastGraph : Control
         var day = _day!;
         _used = 0;
         float under = High + (Fine ? 4 : 1);
-        Put("jetzt", 0, under, 0);
+        Put("jetzt", 2, under, 0);
         foreach (var (at, name) in day.Words) Put(name, at * Size.X, under, 0.5f);
         if (Fine) for (double v = Step; v < _top * 0.97; v += Step) { if (Y(v) >= 24) Put(BoardText.Mw(v), 6, Y(v) - 23, 0, rim: true); }
         else if (day.Worst >= 0)
