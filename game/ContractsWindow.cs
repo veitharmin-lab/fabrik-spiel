@@ -7,7 +7,8 @@ namespace Fabrik;
 
 /// <summary>
 /// Vertragsfenster nach ui/vertraege/vertraege.md: links die Städte, rechts der Vertrag als Blatt Papier. Das Spiel läuft dahinter weiter.
-/// Je Stufe ein Reiter. Rechts neben der Überschrift ist Platz für „Ansehen“.
+/// Je Stufe ein Reiter: die jetzige sichtbar, die nächste grau, die übernächste schwarz (so von Veith entschieden). Neben der Überschrift stehen später
+/// „Ansehen“ und „Konkurrenten“, siehe RivalsParts.cs.
 /// </summary>
 public partial class ContractsWindow : Control
 {
@@ -278,6 +279,7 @@ public partial class ContractsWindow : Control
         _seen = Offers(Sim);
         _tiers.Visible = !Sim.Realm.Boards.Any(); // im Land stehen die Preise an den Orten und bei den Konkurrenten
         if (!_tiers.Visible) _tier = Tier.Cities;
+        _pages[0].AddThemeConstantOverride("margin_top", _tiers.Visible ? 0 : 24);
         for (int i = 0; i < _tabs.Length; i++) { _tabs[i].SetPressedNoSignal(i == (int)_tier); _pages[i].Visible = i == (int)_tier; }
         if (_tier != Tier.Cities) return;
         if (_picked < 0 || _picked >= Sim.Cities.Count) _picked = Math.Max(0, IndexWhere(c => c.Offer != null || c.Contract != null));

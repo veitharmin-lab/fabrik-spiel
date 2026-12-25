@@ -30,6 +30,8 @@ public partial class BoardDetails
 
     /// <summary>Höchste Stufe, die für dieses Werk schon erforscht ist. Die einzige Stelle, die danach fragt.</summary>
     int LevelCap(Station s) => Board.LevelCap(s.Kind);
+    /// <summary>Welche Forschung den Ausbau freigibt.</summary>
+    static string First(RealmTech? tech) => tech is { } t ? $"\nErst erforschen: {RealmTree.Of(t).Name}" : "";
     /// <summary>Forschungspunkte pro Minute aus so viel Strom.</summary>
     double PointsPerMinute(int mw) => mw * 60.0 * Board.StudyPercent / 100 / RealmResearchRules.EnergyPerPoint(Board.Spec.Layer);
 
@@ -59,7 +61,8 @@ public partial class BoardDetails
         {
             Rule();
             int next = s.Level + 1;
-            Offer("ausbau", $"Ausbauen auf Stufe {next}", Effect(s, next), "Ausbauen", Ui.Realm.PriceAfterParts(s.Kind, Board.CostOf(s.Kind, next)), next > LevelCap(s) ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgrade, s.Cell));
+            bool locked = next > LevelCap(s);
+            Offer("ausbau", $"Ausbauen auf Stufe {next}", Effect(s, next) + (locked ? First(RealmTree.NeededFor(Board.Spec.Layer, s.Spec.Group, next)) : ""), "Ausbauen", Ui.Realm.PriceAfterParts(s.Kind, Board.CostOf(s.Kind, next)), locked ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgrade, s.Cell));
         }
         Rule();
         var (cash, parts) = Ui.Realm.RefundAfterParts(Board, s);
@@ -293,7 +296,8 @@ public partial class BoardDetails
             {
                 Rule();
                 int next = l.Level + 1;
-                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw(BoardUi.MostOf(Board, next))}{(Loss(l, next) is var less && less != Loss(l, l.Level) ? $", verliert nur {less}" : "")}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), next > Board.LineCap ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
+                bool locked = next > Board.LineCap;
+                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw(BoardUi.MostOf(Board, next))}{(Loss(l, next) is var less && less != Loss(l, l.Level) ? $", verliert nur {less}" : "")}{(locked ? First(RealmTree.NeededForLine(Board.Spec.Layer, next)) : "")}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), locked ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
             }
         }
         Rule();

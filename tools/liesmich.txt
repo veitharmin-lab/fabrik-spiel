@@ -20,7 +20,7 @@ Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit. Gibt man d
 demselben Namen, derselben Landschaft und Schwierigkeit immer wieder genau diese Karte. Ohne Namen ist sie zufällig. Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele.
 Ein Spielstand aus einer älteren Version läuft auf seiner alten Karte weiter. Zeigt man auf eine, stehen dort ihr
 Level und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
-Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
+Lange Kabel verlieren Strom, die ersten 150 m sind frei. Wohnstädte brauchen abends mehr Strom als am Tag.
 
 Ganze Region ansehen
 Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt steht
@@ -32,6 +32,7 @@ Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. D
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
 dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
 Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
+Mit dem ersten Vertrag kommt der Reiter "Ansehen" dazu. Er zeigt, was die Leute von deiner Firma halten und warum.
 
 Baupläne
 Sobald drei Städte an deinem Netz hängen, gibt es im Baukatalog die Kategorie "Baupläne". Mit C (oder dem Feld
@@ -46,7 +47,7 @@ in der Nähe und 10 MW, so viel wie ein ganzes Kraftwerk, und macht daraus Forsc
 Strom, den die Städte übrig lassen. Ein Klick auf das Labor zeigt die Werte, dort kann man ihm auch Vorrang geben.
 Die Taste T öffnet den Forschungsbaum. Für jede Richtung sieht man, was als Nächstes kommt. Ab der zweiten Stufe
 braucht man dazu Proben. Die liefern die Städte von selbst, jede Art ihre eigene Farbe, mit Vertrag doppelt so schnell.
-Drei weitere Richtungen zeigen sich mit der dritten Stadt.
+Drei weitere Richtungen zeigen sich mit der dritten Stadt, die Sonne kommt nach dem Rauchfilter dazu.
 
 Windräder
 Nach dem Rauchfilter kannst du das Windrad erforschen, dann steht im Baukatalog die Kategorie "Fabriken". Windräder kauft
@@ -64,25 +65,32 @@ Das sind die nächsten beiden Stufen nach dem Windrad. Aus Lithium (hell) und Ku
 Batterien. Sie laden sich, wenn mehr Wind weht, als gebraucht wird, und geben den Strom in der Flaute zurück. Wie voll
 eine ist, zeigt die Platte in ihrem Schlitz. Der Elektro-Ofen macht Stahl ohne Kohle, aber mit viel Strom.
 
-Sonne
-Im Forschungsbaum stehen auch Solarmodule. Aus Quarzsand (hell) macht der Glasofen Glas, das Modulwerk baut daraus mit Kupfererz
-Module. Mit gedrückter Maus zieht man gleich eine ganze Fläche davon auf, ein Wechselrichter bringt ihren Strom ins Kabel.
-Am Mittag liefern sie am meisten, nachts nichts. Dafür gibt es den Sandspeicher und später den Sonnenturm.
+Solar
+Nach dem Rauchfilter kannst du auch die Solarmodule erforschen. Der Glasofen macht aus Quarzsand Glas, das Modulwerk macht
+aus Glas und Kupfererz Solarmodule. Lege sie dicht aneinander zu einer Fläche und stelle einen Wechselrichter daran, von
+dort geht der Strom ins Kabel. Schornsteine in der Nähe machen die Module schmutzig, dann bringen sie weniger. Für die
+Nacht gibt es den Sandspeicher: Er nimmt übrigen Strom aus Wind und Sonne auf, etwas weniger als die Hälfte bekommst du zurück. Später kommen
+der Sonnenturm, der auch nachts Strom macht, und Kristallmodule.
 
 Öl
-Nach dem Sprengtrupp kann man Öl erforschen. Tiefpumpen stehen auf den dunkelbraunen Ölfeldern, Rohre zieht man wie Kabel mit
-der Maus. Ein Tank fängt Schwankungen auf, das Ölkraftwerk macht daraus Strom.
+Nach dem Sprengtrupp kannst du Öl erforschen. Auf einem Ölfeld holt die Tiefpumpe Rohöl herauf, Rohre bringen es ins
+Ölkraftwerk. Ein Feld wird nie leer. Stehen viele Pumpen darauf, holt aber jede weniger, beim Aufstellen steht dabei, wie viel.
+In einem Rohr fließt immer nur ein Stoff. Hat dein Ölkraftwerk genug Rohöl verbrannt, kommen Raffinerie und Motorenhalle
+dazu: Die Raffinerie macht aus Rohöl Diesel, und die Motorenhalle holt daraus mehr Strom.
 
-Güterbahnhof
-Er bringt fertige Teile aus der Fabrik ins Firmenlager. Damit werden später die Kraftwerke im Land billiger.
+Die Region abschließen
+Sind alle Städte fertig gebaut, fehlt noch die Fernleitung: Ein Umspannwerk nimmt den Strom aus deinen Kabeln auf, und
+Fernmasten tragen ihn bis an den Rand der Karte. Bekommen dann alle Städte und die Fernleitung einen Tag und eine Nacht lang
+genug Strom (20 Minuten), ist die Region geschafft. Die Zeile oben links sagt, was noch fehlt.
 
-Region abschließen und weiter hinaus
-Ist die Hälfte aller Städte fertig gebaut, stehen im Baukatalog Umspannwerk und Fernmasten, frei sind sie mit der letzten
-Stadt. Führ die Fernleitung bis zum Kartenrand und lass einen Tag und eine Nacht lang nirgends das Licht ausgehen. Dann geht es ins
-ganze Land: Dort setzt du ganze Kraftwerke, verbindest Orte mit Leitungen und triffst auf Konkurrenten. Später kommen
-der Kontinent und der Planet dazu. Mit dem Mausrad geht es von der Fabrik bis zur Weltkugel hinaus und wieder zurück.
-Vom Land aus kannst du auch in eine andere Region reisen und dort eine neue Fabrik bauen. Die alte ruht so lange und
-bringt weiter Geld, wenn ihre Kraftwerke von allein versorgt sind.
+Land, Kontinent, Planet
+Danach zoomst du weiter hinaus auf die Landkarte. Dort baust du ganze Kraftwerke und Leitungen von Ort zu Ort. Deine Fabrik
+läuft weiter und liefert, was sie übrig hat. In einer Region im Land kannst du auch selbst eine neue Fabrik bauen, oder du
+kopierst eine Region, die du schon fertig hast. Die alte ruht so lange und bringt weiter Geld, wenn ihre Kraftwerke von allein
+versorgt sind. Im Fenster "Verträge" kommt der Reiter "Konkurrenten" dazu, das sind andere
+Stromfirmen, die dieselben Kunden wollen. Im Forschungsfenster hat jede Ebene ihren eigenen Baum, die Punkte kommen dort
+aus Instituten. Und in der Fabrik gibt es den Güterbahnhof: Er bringt Stahl, Rotorblätter und andere Teile hinaus und macht das Bauen auf der Karte billiger.
+Zum Abschluss wartet auf jeder Ebene eine Prüfung, danach geht die nächste auf.
 
 Übriger Strom
 Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.

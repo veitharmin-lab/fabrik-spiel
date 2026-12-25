@@ -92,7 +92,7 @@ public partial class ContractsWindow
             if (_picked >= 0) ShowFirm(w, board, m.All[_picked]); else if (_picked == You) ShowYou(w, board); else ShowNews(w);
         }
 
-        static string StateOf(Rival r) => r.State switch { RivalState.Partner => "Partner", RivalState.Owned => "gehört dir", RivalState.Waiting => "noch nicht da", _ => "Rivale" };
+        static string StateOf(Rival r) => r.State switch { RivalState.Partner => "Partner", RivalState.Owned => "gehört dir", RivalState.Waiting => "noch nicht da", _ => "Konkurrent" };
 
         sealed partial class FirmRow : PickRow
         {
