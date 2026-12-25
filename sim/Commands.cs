@@ -7,7 +7,9 @@ public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, S
     // Land, Kontinent, Planet, siehe Realm.Do
     RealmOpen = 18, BoardBuild, BoardRemove, BoardUpgrade, BoardJoin, BoardCut, BoardUpgradeLine, BoardCopy, BoardAct, BoardExam, BoardResearch,
     Travel = 40, // in eine andere Region, siehe Regions.Travel
-    // Reserviert: bis 59 Abschluss und Wechsel der Region, ab 60 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
+    // Konkurrenten und Ansehen, siehe Realm.DoMarket
+    Campaign = 60, PlacePrice = 61, BuyRival = 62, Partner = 63, Trade = 64,
+    // Reserviert: bis 59 Abschluss und Wechsel der Region, 60 bis 79 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
 }
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
@@ -59,7 +61,8 @@ public sealed partial class World
             CommandType.Research => TryResearch(c.A),
             CommandType.SetLabs => SetLabMode(c.A),
             CommandType.Travel => TryTravel(c.A),
-            >= CommandType.RealmOpen and <= CommandType.BoardExam => Realm.Do(c),
+            >= CommandType.RealmOpen and <= CommandType.BoardResearch => Realm.Do(c),
+            >= CommandType.Campaign and <= CommandType.Trade => Realm.DoMarket(c),
             _ => false,
         } ? 1 : 0;
     }

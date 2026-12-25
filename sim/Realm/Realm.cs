@@ -47,7 +47,15 @@ public sealed partial class Realm(World world)
     }
 
     /// <summary>Was Forschung und Fabrik an diesem Brett verbessern.</summary>
-    void Equip(Board b) { }
+    void Equip(Board b)
+    {
+        // Immer ganz neu setzen, das hier läuft auch mitten im Spiel
+        Array.Clear(b.PowerBonus);
+        b.CostPercent = b.LossPercent = b.LinePercent = b.StorePercent = b.GrowthPercent = 100;
+        AfterEquip(b);
+    }
+    /// <summary>Vorteile aus Ansehen, Partnern und gekauften Firmen, auf alles andere obendrauf.</summary>
+    partial void AfterEquip(Board b);
 
     /// <summary>Konkurrenten und Ansehen setzen hier ihre Werte an den Orten.</summary>
     partial void BeforeStep(Board b);
@@ -55,6 +63,7 @@ public sealed partial class Realm(World world)
     /// <summary>Einmal je Sekunde.</summary>
     internal void Step()
     {
+        Standing.Step();
         for (int i = 0; i < _boards.Length; i++)
         {
             if (_boards[i] is not { } b) return;

@@ -24,7 +24,7 @@ public sealed partial class Board
 
     internal bool StartExam()
     {
-        if (Exam is not (ExamState.Ready or ExamState.Failed) || !AllBuilt) return false;
+        if (Exam is not (ExamState.Ready or ExamState.Failed) || !AllBuilt || !MarketReady) return false;
         (Exam, ExamStart, ExamDark, ExamGapMw, _examDark) = (ExamState.Coming, Now + ExamNotice, 0, 0, new int[_places.Count]);
         return true;
     }
