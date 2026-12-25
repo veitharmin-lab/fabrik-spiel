@@ -15,6 +15,7 @@ public partial class BoardHand : BoardPart
     (StationKind kind, int changes, int fields)? _painted;
     /// <summary>Wofür Text und Vorschau zuletzt gerechnet wurden.</summary>
     object? _asked;
+    Layer? _layer;
     int _done = -1; // hier wurde gerade gebaut, bis die Maus weiterzieht, sagt der Text nichts
     ulong _removedAt;
     Vector2 _removedMouse;
@@ -34,6 +35,7 @@ public partial class BoardHand : BoardPart
 
     public override void Refresh(double delta)
     {
+        if (_layer != Ui.Layer) { _layer = Ui.Layer; _floats.Clear(); QueueRedraw(); }
         Rise(delta);
         if (Ui.Hover != _done) _done = -1;
         switch (Ui.Tool)
@@ -151,8 +153,8 @@ public partial class BoardHand : BoardPart
 
     // ---- Abreißen ----
 
-    /// <summary>Was die Spitzhacke hier treffen würde: ein Werk, sonst eine Leitung. Orte bleiben stehen.</summary>
-    object? Target(int cell, Vector2 at) => cell < 0 ? null : (object?)Board.StationAt(cell) ?? Ui.Map.LineAt(at);
+    /// <summary>Was die Spitzhacke hier treffen würde: ein Werk, sonst eine Leitung. Orte bleiben stehen, mitten im Ort sieht man auch keine Leitung.</summary>
+    object? Target(int cell, Vector2 at) => cell < 0 || Board.PlaceAt(cell)?.Cell == cell ? null : (object?)Board.StationAt(cell) ?? Ui.Map.LineAt(at);
 
     /// <summary>„ mit 2 Leitungen“: Was an einem Werk hängt, geht mit ihm weg und bringt nichts zurück.</summary>
     string GoesToo(Station s)
