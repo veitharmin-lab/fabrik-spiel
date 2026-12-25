@@ -24,15 +24,18 @@ public partial class DevTools
             File.WriteAllLines($"{to}/{name}.txt", ReadAll());
         }
         void Run(int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); } }
+        // Die Stadt ist so weit gebaut und hat Kraftwerke an ihren Anschlüssen: Kraftwerk 1, bis es das zweite gibt
         void Feed(int city, int percent)
         {
             var c = Sim.Cities[city]; long money = Sim.Money; Sim.Money = 1_000_000_000;
             c.SetSteps(c.MaxSteps * percent / 100);
+            var kind = Sim.StateOf(EntityKind.Plant2) == BuildState.Free ? EntityKind.Plant2 : EntityKind.Plant; int size = World.SizeOf(kind);
+            if (kind == EntityKind.Plant2) foreach (var old in Sim.Plants.Where(p => p.Kind == EntityKind.Plant).ToArray()) Sim.Remove(old.X, old.Y);
             foreach (var s in c.Layout.Sockets)
             {
-                int x = c.X + s.X, y = c.Y + s.Y; const int size = 4;
+                int x = c.X + s.X, y = c.Y + s.Y;
                 var (px, py) = s.Dir switch { Dir.East => (x + 1, y - 1), Dir.West => (x - size, y - 1), Dir.South => (x - 1, y + 1), _ => (x - 1, y - size) };
-                Sim.TryPlace(EntityKind.Plant2, px, py, s.Dir.Opposite());
+                Sim.TryPlace(kind, px, py, s.Dir.Opposite());
             }
             Sim.Money = money;
             Run(60);
@@ -66,11 +69,15 @@ public partial class DevTools
 
         await Picture("1-start"); await Shops("1-start");
         Sim.Money = 1000;
-        Feed(0, 25); await Picture("2-licht"); await Shops("2-licht"); await Windows("2-licht");
+        Feed(0, 25); Run(200); await Picture("2-licht"); await Shops("2-licht"); await Windows("2-licht");
         Sim.Credit(20_000); Sim.CoalMined = MillRules.CoalToUnlock;
         Feed(0, 70); await Picture("3-angebot"); await Windows("3-angebot"); await Shops("3-angebot");
         Feed(1, 20); await Picture("4-stadt2"); await Windows("4-stadt2"); await Shops("4-stadt2");
+        int Shown() => Catalog.Items.Count(i => Sim.StateOf(i.Kind) != BuildState.Hidden);
+        int two = Shown();
         Feed(2, 20); await Picture("5-stadt3"); await Windows("5-stadt3"); await Shops("5-stadt3");
+        Check("Mit der dritten Stadt kommt kein neues Gebäude dazu, erst mit der Forschung", Shown() == two);
+        long had = Sim.Money; PlaceLabs(Sim, 1); Sim.Money = had;
         Sim.Learn(Tech.Blasting); Sim.Learn(Tech.SmokeFilters); Sim.Points = 700; Run(5); await Windows("6-richtungen"); await Shops("6-richtungen");
         foreach (var t in new[] { Tech.Wind, Tech.Solar, Tech.Oil }) Sim.Learn(t);
         Run(5); await Windows("7-energien"); await Shops("7-energien");

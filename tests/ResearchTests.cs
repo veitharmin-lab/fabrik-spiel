@@ -90,7 +90,7 @@ static class ResearchTests
                 {
                     var s = ResearchTree.In(b).Select(t => w.StateOf(t.Tech)).ToArray();
                     int done = s.TakeWhile(x => x == TechState.Done).Count();
-                    var want = Enumerable.Range(0, s.Length).Select(i => i < done ? TechState.Done : (i - done) switch { 0 => TechState.Open, 1 => TechState.Next, 2 => TechState.Dark, _ => TechState.Hidden });
+                    var want = !w.IsVisible(b) ? s.Select(_ => TechState.Hidden) : Enumerable.Range(0, s.Length).Select(i => i < done ? TechState.Done : (i - done) switch { 0 => TechState.Open, 1 => TechState.Next, 2 => TechState.Dark, _ => TechState.Hidden });
                     rule &= s.SequenceEqual(want);
                 }
                 var can = ResearchTree.All.Where(t => t.Ready && w.StateOf(t.Tech) == TechState.Open).ToArray();
@@ -119,8 +119,19 @@ static class ResearchTests
         v.GiveProbes(Probe.Red, price.Probes);
         check("Genau genug reicht", v.Do(CommandType.Research, (int)Tech.ThriftyMotors) == 1, "");
         foreach (var t in ResearchTree.All.Where(t => t.Ready)) v.Learn(t.Tech);
+        check("Mit der dritten Stadt kommen drei Richtungen, die Sonne erst mit dem Rauchfilter", SunComesLater(), "");
         v.BlueprintsFree = true; v.Points = 99999; v.GiveProbes(Probe.Red, 999);
         check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", v.StateOf(Tech.Steam) == TechState.Open && v.Do(CommandType.Research, (int)Tech.Steam) == 0, "");
+    }
+
+    static bool SunComesLater()
+    {
+        var w = Small();
+        bool before = w.StateOf(Tech.Solar) == TechState.Hidden && w.StateOf(EntityKind.Module) == BuildState.Hidden && w.StateOf(Tech.SmokeFilters) == TechState.Open && w.StateOf(EntityKind.Turbine) == BuildState.Hidden;
+        w.Learn(Tech.SmokeFilters);
+        bool after = w.StateOf(Tech.Solar) == TechState.Open && w.StateOf(EntityKind.Module) == BuildState.Locked && w.StateOf(EntityKind.Turbine) == BuildState.Locked;
+        var old = Small(); old.Learn(Tech.Solar); // Spielstand, in dem die Sonne schon vor dem Rauchfilter erforscht war
+        return before && after && old.StateOf(Tech.SunTower) == TechState.Open && old.StateOf(EntityKind.Module) == BuildState.Free;
     }
 
     static void Unlock(Action<string, bool, string> check)
