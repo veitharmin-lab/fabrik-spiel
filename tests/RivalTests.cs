@@ -65,11 +65,11 @@ static class RivalTests
         {
             if (!w.Realm.Open(l.Layer)) { Console.WriteLine($"{l.Name} geht nicht auf"); return; }
             var b = w.Realm[l.Layer]!;
-            long purse = w.Money;
+            long purse = w.Money; bool alles = Environment.GetEnvironmentVariable("ALLES") == "1";
             var bot = new RealmBot(w, l.Layer); var trader = new Trader(w, style);
             long start = w.Tick; int seconds = 0, seen = m.NewsCount; long spent = fame.Spent, bought = 0, crowd = 0;
             if (log) trader.Log = t => Console.WriteLine($"  {(w.Tick - start) / 1200,4} min  {t}");
-            if (log) bot.Log = t => { if (t.StartsWith("Prüfung") || t.StartsWith("erforscht")) trader.Log!(t); };
+            if (log) bot.Log = t => { if (alles || t.StartsWith("Prüfung") || t.StartsWith("erforscht")) trader.Log!(t); };
             var watch = Stopwatch.StartNew(); var exam = b.Exam;
             for (; seconds < 8 * 3600 && b.Exam != ExamState.Passed; seconds++)
             {

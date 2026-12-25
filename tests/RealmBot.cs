@@ -213,7 +213,7 @@ sealed class RealmBot(World w, Layer layer)
         bool firm = need is Need.Firm or Need.Steady, clean = need == Need.Clean;
         (_spare, _filled, _wells) = (null, null, null);
         var best = new List<(double Score, long Cost, Func<bool> Go, string Name)>();
-        void Add(double mw, long cost, Func<bool> go, string name) { if (mw > 0) best.Add((mw / Math.Max(cost, 1), cost, go, name)); }
+        void Add(double mw, long cost, Func<bool> go, string name) { if (mw > 0) best.Add((mw / Math.Max(cost, 1) * Math.Pow(0.85, Tired(p, name)), cost, go, name)); }
         if (_b.CanCopy(p) && !clean) Add((long)p.Site.GoalMw * Board.CopyPercent / 100, _b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name);
         foreach (var s in _b.Stations)
         {
@@ -246,8 +246,14 @@ sealed class RealmBot(World w, Layer layer)
         var pick = best.MaxBy(x => x.Score);
         if (w.Money < pick.Cost) { (_saveFor, _saveUntil) = (pick.Cost, w.Tick + 40 * World.TicksPerSecond); return null; }
         if (!pick.Go()) { Trouble = $"{pick.Name} ging nicht"; Log?.Invoke(Trouble); return false; }
+        _tired[(p.Index, Bare(pick.Name))] = (p.Size, Tired(p, pick.Name) + 1);
         return Note($"{pick.Name} für {p.Name} ({p.Limit})");
     }
+
+    readonly Dictionary<(int Place, string Name), (int Size, int Times)> _tired = new();
+    static string Bare(string name) => name.Replace("Ausbau ", "");
+    /// <summary>So oft hat er dasselbe für diesen Ort schon gebaut, ohne dass der gewachsen ist. Dann versucht er lieber etwas anderes.</summary>
+    int Tired(Place p, string name) => _tired.TryGetValue((p.Index, Bare(name)), out var t) && t.Size == p.Size ? t.Times : 0;
 
     readonly (long Cost, int To)[] _join = new (long, int)[w.Realm[layer]!.Map.Count];
     int _joinAt = -1;
@@ -331,7 +337,8 @@ sealed class RealmBot(World w, Layer layer)
             {
                 if (_filling == 0) _filling = w.Tick;
                 if (w.Tick < _filling + World.DayTicks / 12) return false;
-                _filling = 0;
+                // Reicht es nach mehreren Tagen noch immer nicht, baut er mehr auf einmal
+                if (_steady % Math.Min(8, 1 + _steady / 7) == 0) _filling = 0;
                 return Power(_b.Places[1 + _steady++ % (_b.Places.Count - 1)], Filled < 0.7 && Spare() < 0 ? Need.Mean : Lacking(true)) == true || Wait();
             }
             _tries++; _repair = 0; _filling = 0;
