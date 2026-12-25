@@ -51,28 +51,29 @@ public static class SaveFile
     {
         try
         {
-            string copy = Beside($"sicherung-{DateTime.Now:yyyyMMdd}");
+            string copy = Today;
             if (!File.Exists(copy)) { File.Copy(FilePath, copy + ".neu", true); File.Move(copy + ".neu", copy); } // eine halbe Sicherung gilt sonst den ganzen Tag
             foreach (string old in Named("sicherung").Skip(Kept)) File.Delete(old);
         }
         catch (Exception e) { GD.PushWarning($"Sicherung ging nicht: {e.Message}"); }
     }
 
+    static string Today => Beside($"sicherung-{DateTime.Now:yyyyMMdd}");
     static string Beside(string name) => Path.ChangeExtension(FilePath, $".{name}.json");
     /// <summary>Dateien neben dem Spielstand, die neueste zuerst. Der Tag steht im Namen, das Datum der Datei gehört dem Stand darin.</summary>
     static string[] Named(string kind) => [.. Directory.GetFiles(Path.GetDirectoryName(FilePath)!, Path.GetFileNameWithoutExtension(FilePath) + $".{kind}-*.json").OrderDescending(StringComparer.Ordinal)];
 
-    /// <summary>Die neueste Sicherung, die sich laden lässt, und von wann der Stand darin ist.</summary>
-    public static (string Path, DateTime When)? Backup() => Newest("sicherung");
+    /// <summary>Die neueste Sicherung, die sich laden lässt, und von wann der Stand darin ist. Auf Wunsch nur eine, die im Spiel vor einem Tick liegt.</summary>
+    public static (string Path, DateTime When)? Backup(long before = long.MaxValue) => Newest("sicherung", before);
     /// <summary>Der Stand, den man mit „Neues Spiel“ zuletzt beiseitegelegt hat.</summary>
     public static (string Path, DateTime When)? LastGame() => Newest("alt");
 
-    static (string, DateTime)? Newest(string kind)
+    static (string, DateTime)? Newest(string kind, long before = long.MaxValue)
     {
         try
         {
             foreach (string path in Named(kind))
-                try { SaveGame.Read(File.ReadAllText(path)); return (path, File.GetLastWriteTime(path)); }
+                try { if (SaveGame.Read(File.ReadAllText(path)).Tick < before) return (path, File.GetLastWriteTime(path)); }
                 catch (Exception e) { GD.Print($"{Path.GetFileName(path)} nicht lesbar: {e.Message}"); }
         }
         catch (Exception e) { GD.Print($"Keine älteren Stände: {e.Message}"); }
@@ -80,10 +81,19 @@ public static class SaveFile
     }
 
     /// <summary>Macht eine dieser Dateien wieder zum Spielstand. Nur, wenn dort gerade keiner liegt.</summary>
-    public static bool BringBack(string path, bool keep)
+    public static bool BringBack(string path)
     {
-        try { if (keep) File.Copy(path, FilePath); else File.Move(path, FilePath); return true; }
+        try { File.Move(path, FilePath); return true; }
         catch (Exception e) { GD.PushWarning($"Älterer Stand ließ sich nicht zurückholen: {e.Message}"); return false; }
+    }
+
+    /// <summary>Weiter mit einer Sicherung, der jetzige Spielstand bleibt daneben liegen. Erst wenn die Kopie fertig ist, wird getauscht, sonst wäre bei vollem Datenträger keiner mehr da.</summary>
+    public static bool UseBackup(string path)
+    {
+        string part = FilePath + ".neu";
+        try { File.Copy(path, part, true); }
+        catch (Exception e) { GD.PushWarning($"Sicherung ließ sich nicht zurückholen: {e.Message}"); return false; }
+        return SetAside("defekt") && BringBack(part);
     }
 
     static bool TryLock()
@@ -115,7 +125,12 @@ public static class SaveFile
 
     public static bool SetAside(string why)
     {
-        try { File.Move(FilePath, Beside($"{why}-{DateTime.Now:yyyyMMdd-HHmmss}")); return true; }
+        try
+        {
+            File.Move(FilePath, Beside($"{why}-{DateTime.Now:yyyyMMdd-HHmmss}"));
+            if (why == "alt") File.Delete(Today); // sonst bekäme das neue Spiel heute keine eigene Sicherung
+            return true;
+        }
         catch (Exception e) { GD.PushWarning($"Spielstand ließ sich nicht verschieben: {e.Message}"); return false; }
     }
 }

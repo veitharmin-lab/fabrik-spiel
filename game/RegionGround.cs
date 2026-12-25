@@ -88,7 +88,8 @@ public sealed class RegionGround
                     if (_style.PlantedAt(x, y) is not (>= 0 and var tree)) continue;
                     if ((body ? _style.Trees[tree] : _style.TreeShadows[tree]) is { } s)
                         picture.Put(shrink.Of(s), LandStyle.FootOf(x, y) * new Vector2(WorldView.TileW, WorldView.TileH));
-                }            }
+                }
+            }
     }
 
     // ---- Ein Bildpunkt, Reihenfolge wie im Shader ----

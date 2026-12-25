@@ -64,7 +64,7 @@ public partial class StartScreen : CanvasLayer
         if (Before is not var (path, when)) return;
         var back = Hud.MakeButton(new Vector2(0, 44));
         back.Text = $"Zurück zum alten Spiel vom {Units.Day(when)}";
-        back.Pressed += () => { if (SaveFile.BringBack(path, false)) GetTree().ReloadCurrentScene(); };
+        back.Pressed += () => { if (SaveFile.BringBack(path)) GetTree().ReloadCurrentScene(); };
         _choice.AddChild(back);
     }
 
