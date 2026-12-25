@@ -1,7 +1,7 @@
 #!/bin/bash
 # bilder.sh ZIELORDNER [weitere Startargumente, z. B. --sprache=en]: nimmt die Bilder für die Seite auf, 1920x1080.
 # 1 bis 5 kommen auf die Seite, der Rest ist Reserve. Vorher staende.sh laufen lassen.
-Z=$1; shift; S=/tmp/s/saves; M=--mouse=60x880; D=$(cd "$(dirname "$0")" && pwd)
+Z=$1; shift; S=/tmp/s/saves; M=--mouse=1106x817; D=$(cd "$(dirname "$0")" && pwd)
 E=/mnt/project-files/ebenen/staende/echt # Spielstände mit Land, Kontinent und Planet
 karte() { (cd "$D/../.." && timeout 200 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1920x1080 -- --laden=$E/$2.json --clip=karte:$3,/tmp/s/$1.png "${@:4}" > /tmp/s/$1.log 2>&1); }
 $D/shot.sh 1 --laden=/tmp/s/1.json --zoom=0.75 $M "$@" &

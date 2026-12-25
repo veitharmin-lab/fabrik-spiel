@@ -123,7 +123,7 @@ public partial class DevTools
         await Reach(Screen(turns[0].X, turns[0].Y), 0.4f); Mouse(_at, MouseButton.Left, true); await Frames(2);
         foreach (var t in turns.Skip(1)) await Reach(Screen(t.X, t.Y), 0.35f + 0.02f * (Screen(t.X, t.Y) - _at).Length() / 45);
         Mouse(_at, MouseButton.Left, false); await Press(Key.Q); await Frames(4);
-        await Reach(new Vector2(1240, 690), 0.5f);
+        await Reach(new Vector2(1450, 740), 0.5f); // freie Wiese, sonst geht über der Stadt das Hinweisfeld auf
         var me = new Vector2((float)Sim.Player.X, (float)Sim.Player.Y); var town = new Vector2(Sim.City.X + Sim.City.Layout.Width / 2f, Sim.City.Y + Sim.City.Layout.Height / 2f);
         await Glide(me, town + new Vector2(-5, 0), CameraNow, 1.05f, 3.2f); // die Fenster gehen an
         await Wait(0.8);
