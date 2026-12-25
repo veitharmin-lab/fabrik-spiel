@@ -138,7 +138,13 @@ public sealed class Regions(World world)
         return _w.FinaleDone ? Place.Full : (int)Math.Min(Place.Full - 1, built * Place.Full / all);
     }
 
+    /// <summary>So viel bringt diese Region ungefähr weiter, wenn man weggeht, in $ pro Minute.</summary>
+    public long IncomeIfLeft => DayMean().Money / Minutes;
+
     // ---- Reisen ----
+
+    /// <summary>Eine ruhende Region zum Ansehen, etwa für ihre Karte. Sie hängt an nichts und darf nebenher entstehen. Null, wenn dort keine ruht.</summary>
+    public World? Look(int place) => _idle.Find(r => r.Place == place) is { } idle ? World.FromData(Unpack(idle.Packed)) : null;
 
     /// <summary>Was an diesem Ort wartet. Für Orte, an denen schon eine Fabrik steht, gilt die Welt selbst.</summary>
     public RegionPlan? PlanOf(int place)
