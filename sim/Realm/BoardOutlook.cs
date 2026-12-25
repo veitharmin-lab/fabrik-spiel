@@ -77,9 +77,10 @@ public sealed partial class Board
             _fields = b.Map.Fields.ToDictionary(f => f, f => f.Left);
             _size = b._places.Select(p => (long)p.Size).ToArray();
             _grows = b._places.Select(p => p.Connected && !p.Own && !p.Built && p.Limit is PlaceLimit.None or PlaceLimit.NoPower or PlaceLimit.Evening or PlaceLimit.FullLine).ToArray();
+            var used = new bool[b._component.Length]; foreach (var p in b._places) used[b._component[p.Index]] |= !p.Own || p.Connected; // Werke, an denen kein Ort hängt, zählen nicht
             // Werke am Ende einer Leitung an ihren Nachbarn heranziehen, solange die Leitung dabei keine Rolle spielt oder nur dieses eine Werk bremst
             int total = b._realNodes, places = b._places.Count;
-            var lines = b._lines.Where(l => l.Edge >= 0).Select(l => (Line: l, A: b.NodeAt(l.A), B: b.NodeAt(l.B))).ToArray();
+            var lines = b._lines.Where(l => l.Edge >= 0).Select(l => (Line: l, A: b.NodeAt(l.A), B: b.NodeAt(l.B))).Where(l => used[b._component[l.A]]).ToArray();
             int[] degree = new int[total], only = new int[total], kids = new int[total], up = new int[total], core = new int[total];
             var peak = new long[total]; var way = new long[total]; var over = new Line?[total]; var gone = new bool[lines.Length];
             Array.Fill(up, -1);
@@ -98,7 +99,7 @@ public sealed partial class Board
                 if (--degree[to] == 1 && to >= places) ends.Enqueue(to);
             }
             _group = new int[total];
-            for (int n = 0; n < total; n++) if (up[n] < 0) { _group[_nodes] = b._component[n]; core[n] = _nodes++; }
+            for (int n = 0; n < total; n++) if (up[n] < 0 && used[b._component[n]] || n < places) { _group[_nodes] = b._component[n]; core[n] = _nodes++; }
             (_source, _sink) = (_nodes, _nodes + 1);
             _net.Reset(_nodes + 2, lines.Length + 3 * _nodes);
             for (int i = 0; i < lines.Length; i++) if (!gone[i]) _lines.Add((lines[i].Line, _net.Add(core[lines[i].A], core[lines[i].B]), core[lines[i].A], core[lines[i].B]));
@@ -107,7 +108,7 @@ public sealed partial class Board
             _average = new long[b._component.Length];
             foreach (var s in b._stations)
             {
-                if (s.Node < 0 || s.Kind == StationKind.Hub) continue;
+                if (s.Node < 0 || s.Kind == StationKind.Hub || !used[b._component[s.Node]]) continue;
                 long loss = 0; int n = s.Node; for (; up[n] >= 0; n = up[n]) loss += way[n];
                 _units.Add(new Unit
                 {
@@ -230,7 +231,7 @@ public sealed partial class Board
                 if (Tested(_tick))
                 {
                     for (int n = 0; n < _nodes; n++) spare[n] = always[n] + wind[n] + cheap[n] + own[n] + dear[n] + last[n] + Math.Min(fuel[n], coalPeak[n] / 12); // Kohle kommt in der kurzen Zeit nicht weit
-                    double worst = WorstOutage(spare);
+                    double worst = WorstOutage(spare, j % 3 == 0);
                     missing += worst; jam += worst;
                 }
                 for (int n = 0; n < _nodes; n++) _net.Room[_place[n]] = 0;
@@ -325,34 +326,46 @@ public sealed partial class Board
         // ---- Belastungsprobe ----
 
         int[] _calm = [];
+        readonly List<(int, int)> _flows = new();
+        readonly HashSet<int> _missed = new();
+        const int Outages = ExamLength / World.TicksPerSecond / OutageEvery;
         /// <summary>
         /// So viel fehlt zusätzlich, wenn gerade die Fernleitung ausfällt, die am meisten schadet. Der verteilte Strom steht noch im Netz: Für jede Leitung
         /// wird nur gesucht, wie viel von ihrem Strom einen anderen Weg oder ein anderes Werk findet.
         /// </summary>
         /// <param name="free">Was je Knoten noch einspringen könnte</param>
-        int WorstOutage(int[] free)
+        /// <param name="all">Alle prüfen. Sonst nur die, die beim letzten Mal gefehlt haben, und die allervollsten</param>
+        int WorstOutage(int[] free, bool all)
         {
             int size = _net.Arcs, worst = 0;
             if (_calm.Length < size) _calm = new int[size];
             for (int n = 0; n < _nodes; n++) _net.Room[_from[n]] = free[n];
             Array.Copy(_net.Room, _calm, size);
-            foreach (var (line, arc, a, b) in _lines)
-            {
-                int flow = (_calm[arc + 1] - _calm[arc]) / 2;
-                if (!line.Far || Math.Abs(flow) <= worst) continue;
-                _net.Room[arc] = _net.Room[arc + 1] = 0;
-                worst = Math.Max(worst, Math.Abs(flow) - (flow > 0 ? _net.Push(a, b, flow) : _net.Push(b, a, -flow)));
-                Array.Copy(_calm, _net.Room, size);
-            }
-            foreach (var (_, behind) in _stubs)
+            // In einer Prüfung kommen nur die vollsten dran. Mit denen anzufangen spart auch Zeit: Mehr als sie trägt, kann eine Leitung nicht kosten
+            _flows.Clear();
+            for (int i = 0; i < _lines.Count; i++) if (_lines[i].Line.Far && Math.Abs(_calm[_lines[i].Arc + 1] - _calm[_lines[i].Arc]) / 2 is > 0 and var flow) _flows.Add((-flow, i));
+            for (int i = 0; i < _stubs.Count; i++)
             {
                 // Hier hängen nur Werke: Was sie liefern, muss von woanders zu ihrem Knoten kommen
-                int n = behind[0].At; long lost = 0;
-                foreach (var u in behind) lost += u.Can;
-                int gap = (int)Math.Min(lost - _calm[_from[n]], _calm[_from[n] + 1]);
-                if (gap <= worst) continue;
-                _net.Room[_from[n]] = _net.Room[_from[n] + 1] = 0;
-                worst = Math.Max(worst, gap - _net.Push(_source, n, gap));
+                int n = _stubs[i].Behind[0].At; long lost = 0;
+                foreach (var u in _stubs[i].Behind) lost += u.Can;
+                if ((int)Math.Min(lost - _calm[_from[n]], _calm[_from[n] + 1]) is > 0 and var gap) _flows.Add((-gap, _lines.Count + i));
+            }
+            _flows.Sort(); if (all) _missed.Clear();
+            for (int k = 0; k < Math.Min(_flows.Count, Outages); k++)
+            {
+                var (minus, i) = _flows[k];
+                if (-minus <= worst) break;
+                if (!all && k >= 5 && !_missed.Contains(i)) continue;
+                int got;
+                if (i < _lines.Count)
+                {
+                    var (_, arc, a, b) = _lines[i]; _net.Room[arc] = _net.Room[arc + 1] = 0;
+                    got = _calm[arc + 1] > _calm[arc] ? _net.Push(a, b, -minus) : _net.Push(b, a, -minus);
+                }
+                else { int n = _stubs[i - _lines.Count].Behind[0].At; _net.Room[_from[n]] = _net.Room[_from[n] + 1] = 0; got = _net.Push(_source, n, -minus); }
+                if (-minus > got) _missed.Add(i);
+                worst = Math.Max(worst, -minus - got);
                 Array.Copy(_calm, _net.Room, size);
             }
             return worst;

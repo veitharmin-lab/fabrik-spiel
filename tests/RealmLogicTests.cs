@@ -943,8 +943,9 @@ static partial class RealmLogicTests
             Run(b, 100, dayTick: null);
             double best = double.MaxValue;
             for (int round = 0; round < 8; round++) { double t = Cpu(); Run(b, 50, dayTick: null); best = Math.Min(best, (Cpu() - t) / 50); }
-            double t0 = Cpu(); b.Outlook(); double ahead = Cpu() - t0;
-            Check($"{l.Name}: ein volles Brett rechnet schnell genug", best < 1 && ahead < 100, $"{b.Stations.Count} Werke, {b.Lines.Count} Leitungen, {best:0.00} ms je Sekunde, Vorschau {ahead:0} ms");
+            double ahead = double.MaxValue, exam = double.MaxValue; b.Outlook(); b.Outlook(120, true);
+            for (int round = 0; round < 12; round++) { double t = Cpu(); b.Outlook(); ahead = Math.Min(ahead, Cpu() - t); t = Cpu(); b.Outlook(120, true); exam = Math.Min(exam, Cpu() - t); }
+            Check($"{l.Name}: ein volles Brett rechnet schnell genug", best < 1 && ahead < 20 && exam < 20, $"{b.Stations.Count} Werke, {b.Lines.Count} Leitungen, {best:0.00} ms je Sekunde, Vorschau {ahead:0.0} ms, auf die Prüfung {exam:0.0} ms");
         }
         double start = Cpu(), worst = 0;
         for (int n = 0; n < 30; n++) { double t = Cpu(); BoardGenerator.Generate(n / 3 + 1, (Layer)(n % 3), Climate.Meadow, 9_000); worst = Math.Max(worst, Cpu() - t); }

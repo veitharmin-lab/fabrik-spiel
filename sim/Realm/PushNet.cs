@@ -41,19 +41,20 @@ internal sealed class PushNet
         return sum;
     }
 
+    /// <summary>Wie weit ist es noch bis to? Von hinten gesucht, denn meist fehlt es nur noch an wenigen Stellen, und dann ist die Suche schnell zu Ende.</summary>
     bool Reach(int from, int to)
     {
         Array.Fill(_level, -1, 0, _nodes);
-        _level[from] = 0; _queue[0] = from;
+        _level[to] = 0; _queue[0] = to;
         for (int head = 0, tail = 1; head < tail; head++)
         {
             int n = _queue[head];
             for (int e = _first[n]; e >= 0; e = _next[e])
             {
                 int m = _to[e];
-                if (Room[e] <= 0 || _level[m] >= 0) continue;
+                if (Room[e ^ 1] <= 0 || _level[m] >= 0) continue;
                 _level[m] = _level[n] + 1;
-                if (m == to) return true;
+                if (m == from) return true;
                 _queue[tail++] = m;
             }
         }
@@ -67,7 +68,7 @@ internal sealed class PushNet
         for (; _at[n] >= 0; _at[n] = _next[_at[n]])
         {
             int e = _at[n], m = _to[e];
-            if (Room[e] <= 0 || _level[m] != _level[n] + 1) continue;
+            if (Room[e] <= 0 || _level[m] != _level[n] - 1) continue;
             int got = Send(m, to, Math.Min(most - sum, Room[e]));
             if (got == 0) continue;
             Room[e] -= got; Room[e ^ 1] += got; sum += got;
