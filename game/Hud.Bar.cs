@@ -269,6 +269,7 @@ public partial class Hud
             EntityKind.Lab => (sim.Cities.Count(o => o.Connected), ResearchRules.FromCity, "Städte am Netz: {0} von {1}"),
             EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 => (sim.BuiltOf(EntityKind.Turbine), PartRules.TurbinesToUnlock, "Windräder gebaut: {0} von {1}"),
             EntityKind.GridStation or EntityKind.GridTower => (sim.Cities.Count(o => o.Built), sim.Cities.Count, "Städte fertig gebaut: {0} von {1}"),
+            EntityKind.Freight => (0, 1, "Kommt mit der Landkarte"),
             _ when World.NeededFor(kind) is { } tech => (Math.Min(sim.Points, ResearchTree.Of(tech).Points), ResearchTree.Of(tech).Points, $"Erst erforschen: {ResearchTree.Of(tech).Name}"),
             _ => (sim.CoalMined, MillRules.CoalToUnlock, ""),
         };

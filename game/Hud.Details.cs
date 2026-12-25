@@ -70,6 +70,7 @@ public partial class Hud
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
         Turbine or Battery when !Main.View.Connected((Source)e) => "kein Kabel",
         Turbine or Battery when !((Source)e).HasUse => "keine Stadt am Kabel",
+        FreightYard f => FreightProblem(f),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
@@ -91,6 +92,7 @@ public partial class Hud
             Miner m => Two(Catalog.Flow(m.Ore, sim.RateOf(m), sim.MinerRate(m.Cells)), OwnPower(m, m.Power)),
             Works { Spec.HasChute: true } m => Two(Catalog.Flow(m.Recipe.Out, sim.RateOf(m), World.MaxRateOf(m.Recipe)), OwnPower(m, m.Power)),
             Works m => Two(m.Full ? "Hof ist voll" : m.Part > 0 ? $"{Catalog.Of(m.Recipe.Builds!.Value).Name} zu {m.Part * 100:0} % fertig" : Catalog.Of(m.Kind).Name, m.YardCount > 0 ? $"{m.YardCount} fertig auf dem Hof" : OwnPower(m, m.Power)),
+            FreightYard f => FreightTip(f),
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), $"Wind {sim.WindPercent} %" + (t.YieldPercent < 100 ? ", steht zu eng" : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
@@ -118,6 +120,7 @@ public partial class Hud
 
     List<DetailPanel.Row> RowsFor(Entity e)
     {
+        if (e is FreightYard yard) return FreightRows(yard);
         var sim = Main.Sim;
         var rows = new List<DetailPanel.Row>();
         void Head(string icon, string name, string sub, bool warn = false) => rows.Add(new(DetailPanel.Kind.Head, name, sub, warn, Icon: icon));
