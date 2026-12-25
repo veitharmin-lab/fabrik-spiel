@@ -570,11 +570,13 @@ public sealed partial class World
         var most = Deliver(_cities.Select((c, i) => c.Connected ? demand[i] + c.UsefulReserveKw : 0).ToArray(), first, seen, out _);
         var tried = TryOffers(demand, first, seen);
         var supplied = Deliver(demand, first, seen, out bool bottleneck);
-        var free = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
+        var (free, now) = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
         SetOffers(tried, demand, supplied, PlantsKw, free);
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
         for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _batteries.Count > 0 && free[IslandOf(i)] < 0;
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
+        // Vor der Fernleitung gezählt: Verträge gehen ihr vor
+        for (int i = 0; i < k; i++) { var c = _cities[i]; (c.NetFreeKw, c.NetSpareKw) = c.Connected ? (now[IslandOf(i)], free[IslandOf(i)]) : (FreeKw, SpareKw); }
         bool rest = false;
         for (int i = 0; i < k; i++)
         {
@@ -646,8 +648,8 @@ public sealed partial class World
         void Judge(Cable c, bool live) => c.State = bottleneck && c.LoadKw >= CableMaxKw - PowerRules.HouseKw ? CableState.Strained : c.LoadKw > 0 ? CableState.Flowing : live ? CableState.Idle : CableState.Dead;
     }
 
-    /// <summary>Was die Quellen mit Anschluss auf Dauer noch übrig haben, je Netz. Dazu die Summen: auf Dauer und davon gerade jetzt.</summary>
-    int[] CountFree()
+    /// <summary>Was die Quellen mit Anschluss noch übrig haben, je Netz: auf Dauer (auch unter null) und davon gerade jetzt. Setzt auch die Summen.</summary>
+    (int[] free, int[] now) CountFree()
     {
         var free = new int[_islandOf.Length + 1]; var now = new int[free.Length];
         for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p) { free[_islandOf[i]] += p.ReserveKw; now[_islandOf[i]] += p.AvailableKw - p.LoadKw; }
@@ -655,10 +657,9 @@ public sealed partial class World
         for (int i = 0; i < free.Length; i++)
         {
             SpareKw += Math.Max(0, free[i]);
-            FreeKw += Math.Clamp(now[i], 0, Math.Max(0, free[i])); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
+            FreeKw += now[i] = Math.Clamp(now[i], 0, Math.Max(0, free[i])); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
         }
-        for (int i = 0; i < _cities.Count; i++) { var c = _cities[i]; int lasting = Math.Max(0, free[IslandOf(i)]); (c.NetFreeKw, c.NetSpareKw) = c.Connected ? (Math.Clamp(now[IslandOf(i)], 0, lasting), lasting) : (FreeKw, SpareKw); }
-        return free;
+        return (free, now);
     }
 
     /// <summary>

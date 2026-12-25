@@ -48,6 +48,7 @@ public partial class WorldView : Node2D
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
+        if (k == EntityKind.GridTower) return TowerBox(x, y);
         float h = HeightOf(k), side = k == EntityKind.Pole ? 14 : 0;
         int size = World.SizeOf(k);
         return new Rect2(x * TileW + side, y * TileH - h, size * TileW - 2 * side, size * TileH + h);
@@ -62,8 +63,9 @@ public partial class WorldView : Node2D
         var c = ToCell(p);
         for (int dy = 6; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is Turbine t && TowerOf(t).HasPoint(p)) return t;
+            else if (Sim.At(c.X, c.Y + dy) is GridTower g && TowerCovers(g, p)) return g;
         for (int dy = 2; dy >= 0; dy--)
-            if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or City)) // eine Stadt zählt nur auf ihren eigenen Feldern
+            if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
                 if (BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e;
         return Sim.Top(c.X, c.Y);
     }
@@ -159,6 +161,7 @@ public partial class WorldView : Node2D
             bool near = t.X >= x0 - 9 && t.X <= x1 && foot >= y0 && foot <= y1 + 7, seen = t.X >= x0 && foot <= y1;
             if (near && !seen) _standing.Add(new(foot + 1, t, -1, default));
         }
+        StandTowers(x0, y0, x1, y1);
         StandCities(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
@@ -169,10 +172,12 @@ public partial class WorldView : Node2D
                 if (Sim.At(cable.X, cable.Y) is Belt) DrawCable(cable.X, cable.Y, cable, 0.55f);
 
         DrawOrders();
+        DrawPlannedLine();
         foreach (var s in _standing) DrawShadow(s);
         if (_daylight.Pool.A > 0) foreach (var s in _standing) if (s.Part is { } part) DrawPartPool(part);
         DrawBuildingsAndPlayer();
         DrawPoleWires();
+        DrawLongLine();
         DrawOrderMarks();
         DrawHelpers();
         DrawSight();
@@ -208,6 +213,7 @@ public partial class WorldView : Node2D
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
             case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
             case EntityKind.Pole: Pic(Atlas.PoleShadow, PoleFoot(e.X, e.Y)); break;
+            case EntityKind.GridStation or EntityKind.GridTower: DrawLineShadow(e); break;
         }
     }
 
@@ -312,6 +318,8 @@ public partial class WorldView : Node2D
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
             case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
             case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery: DrawHub(kind, o, m as Source); break;
+            case EntityKind.GridStation: DrawStation(o, dir, m as GridStation); break;
+            case EntityKind.GridTower: DrawTower(x, y, m as GridTower); break;
             default: DrawWorks(kind, o, dir, m as Works); break;
         }
     }
@@ -335,7 +343,7 @@ public partial class WorldView : Node2D
         int size = World.SizeOf(kind);
         Vector2 at;
         if (World.HasChute(kind)) { var (ox, oy) = World.OutputCell(x, y, size, dir); at = CellCenter(ox, oy); }
-        else if (kind is EntityKind.Plant or EntityKind.Plant2) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
+        else if (kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.GridStation) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
         else return;
         Vector2 along = new(dir.Dx() * TileW, dir.Dy() * TileH), across = new(-dir.Dy() * TileW, dir.Dx() * TileH);
         Vector2 P(float a, float b) => at + along * a + across * b;
@@ -357,6 +365,7 @@ public partial class WorldView : Node2D
             DrawPolePlan(kind, c.X, c.Y, Main.BuildDir);
             if (kind is EntityKind.Turbine or EntityKind.Turbine2) DrawWindPlan(kind, c.X, c.Y);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
+            DrawLinePlan(kind, c.X, c.Y);
             DrawExit(kind, c.X, c.Y, Main.BuildDir);
             var r = new Rect2(c.X * TileW, c.Y * TileH, size * TileW, size * TileH);
             var col = fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);

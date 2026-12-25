@@ -38,6 +38,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
             if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
             if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
+            if (a.StartsWith("--finale=")) await BuildFinale(a["--finale=".Length..]);
+            if (a.StartsWith("--linepictures=")) { await LinePictures(a["--linepictures=".Length..]); GetTree().Quit(); return; }
             if (a == "--regiontest") { await PlaytestRegion(); play = true; }
             if (a.StartsWith("--realmtest")) { await PlaytestRealm(a.Contains('=') ? int.Parse(a["--realmtest=".Length..]) : 3); play = true; }
             if (a.StartsWith("--realmfilm=")) { await FilmRealm(a["--realmfilm=".Length..]); GetTree().Quit(); return; }
@@ -94,6 +96,7 @@ public partial class DevTools : Node
             if (a is "--playtest" or "--playtest=team") play = team = true;
             if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }

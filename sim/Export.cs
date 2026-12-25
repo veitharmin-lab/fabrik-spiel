@@ -59,6 +59,8 @@ public sealed partial class World
     /// <summary>Über diese Seite der Karte geht sie hinaus.</summary>
     public Dir ExitSide { get; private set; }
     public bool LineComplete => ExitTower != null;
+    /// <summary>Hängt das Umspannwerk an einem Kabel?</summary>
+    public bool StationWired => Station != null && _exportNets.Length > 0;
     /// <summary>Alle Masten vom Umspannwerk bis zum Kartenrand.</summary>
     public List<GridTower> LineWay()
     {
@@ -83,20 +85,41 @@ public sealed partial class World
     }
 
     /// <summary>Woran sich ein Mast an dieser Stelle hängen würde. Nur was schon mit dem Umspannwerk verbunden ist, zählt.</summary>
-    public Entity? LineFrom(int x, int y)
+    public Entity? LineFrom(int x, int y) => LineFrom(Station, _towers, x, y);
+    static Entity? LineFrom(GridStation? station, List<GridTower> towers, int x, int y)
     {
         Entity? best = null; long least = long.MaxValue;
-        if (Station != null && Hangs(Station, x, y, out long d)) (best, least) = (Station, d);
-        foreach (var t in _towers) if (t.From != null && Hangs(t, x, y, out d) && d < least) (best, least) = (t, d);
+        if (station != null && Hangs(station, x, y, out long d)) (best, least) = (station, d);
+        foreach (var t in towers) if (t.From != null && Hangs(t, x, y, out d) && d < least) (best, least) = (t, d);
         return best;
     }
+
+    /// <summary>Die Fernleitung, wie sie aussähe, wenn alles Geplante schon stünde. Umspannwerk und Masten sind nur Abbilder, sie gehören nicht zur Welt.</summary>
+    public sealed record LinePlan(GridStation? Station, List<GridTower> Towers)
+    {
+        /// <summary>Woran sich ein weiterer Mast hängen würde.</summary>
+        public Entity? From(int x, int y) => LineFrom(Station, Towers, x, y);
+    }
+    public LinePlan PlanLine()
+    {
+        var station = Station == null ? null : new GridStation(Station.X, Station.Y, Station.Dir);
+        var towers = _towers.ConvertAll(t => new GridTower(t.X, t.Y));
+        foreach (var o in _orders)
+            if (o.Type != OrderType.Build) continue;
+            else if (o.Kind == EntityKind.GridTower) towers.Add(new(o.X, o.Y));
+            else if (o.Kind == EntityKind.GridStation) station = new(o.X, o.Y, o.Dir);
+        Connect(station, towers);
+        return new(station, towers);
+    }
+
     /// <summary>Die Seite, über die eine Leitung von einem Mast an dieser Stelle hinausginge. Null, wenn der Kartenrand zu weit weg ist.</summary>
     public Dir? EdgeAt(int x, int y)
     {
         var (side, far) = MapEdge(x, y);
         return far <= 2 * ExportRules.EdgeReach ? side : null;
     }
-    (Dir side, int far) MapEdge(int x, int y)
+    /// <summary>Der nächste Kartenrand, von der Mitte eines Masts aus in halben Feldern.</summary>
+    public (Dir side, int far) MapEdge(int x, int y)
     {
         int size = SizeOf(EntityKind.GridTower), cx = 2 * x + size, cy = 2 * y + size;
         var best = (Dir.East, 2 * Width - cx);
@@ -104,24 +127,30 @@ public sealed partial class World
         return best;
     }
 
-    /// <summary>Hängt jeden Mast an das nächste verbundene Stück und sucht, wo die Leitung hinausgeht.</summary>
-    void RebuildLine()
+    /// <summary>Hängt jeden Mast an das nächste verbundene Stück.</summary>
+    static void Connect(GridStation? station, List<GridTower> towers)
     {
-        ExitTower = null;
-        foreach (var t in _towers) t.From = null;
-        if (Station == null) return;
-        var open = new List<GridTower>(_towers);
+        foreach (var t in towers) t.From = null;
+        if (station == null) return;
+        var open = new List<GridTower>(towers);
         while (open.Count > 0)
         {
             GridTower? next = null; Entity? from = null; long least = long.MaxValue;
             foreach (var t in open)
             {
-                if (Hangs(Station, t.X, t.Y, out long d) && d < least) (next, from, least) = (t, Station, d);
-                foreach (var o in _towers) if (o.From != null && Hangs(o, t.X, t.Y, out d) && d < least) (next, from, least) = (t, o, d);
+                if (Hangs(station, t.X, t.Y, out long d) && d < least) (next, from, least) = (t, station, d);
+                foreach (var o in towers) if (o.From != null && Hangs(o, t.X, t.Y, out d) && d < least) (next, from, least) = (t, o, d);
             }
             if (next == null) break;
             next.From = from; open.Remove(next);
         }
+    }
+
+    /// <summary>Verbindet alle Masten neu und sucht, wo die Leitung hinausgeht.</summary>
+    void RebuildLine()
+    {
+        ExitTower = null;
+        Connect(Station, _towers);
         int near = 2 * ExportRules.EdgeReach + 1;
         foreach (var t in _towers) if (t.From != null && MapEdge(t.X, t.Y) is var (side, far) && far < near) (ExitTower, ExitSide, near) = (t, side, far);
     }

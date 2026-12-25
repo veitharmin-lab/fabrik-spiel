@@ -27,7 +27,7 @@ public partial class Hud
         if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
         if (_upgradesOpen) Detail = null;
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
-        _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible;
+        _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;
         _detail.Show(RowsFor(e));
         _detail.Size = _detail.GetCombinedMinimumSize();
@@ -73,6 +73,7 @@ public partial class Hud
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
+        GridStation or GridTower => LineProblem(e),
         Cable { State: CableState.Strained } => "Kabel voll",
         Pole { Live: false } => "kein Strom",
         City c => Problem(c),
@@ -95,6 +96,7 @@ public partial class Hud
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
+            GridStation or GridTower => LineTip(e),
             Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
             Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? $"{c.Line.LossPercent:0.#} % Verlust" : ""),
             City c => new(c.Name, "", Problem(c), LevelOf(c), c.Built ? null : c,
@@ -274,6 +276,8 @@ public partial class Hud
                 Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant)}");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
+            case GridStation: StationRows(rows, icon, name, about); break;
+            case GridTower t: TowerRows(rows, t, icon, name, about); break;
         }
         return rows;
 

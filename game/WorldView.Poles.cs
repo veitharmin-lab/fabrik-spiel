@@ -126,7 +126,7 @@ public partial class WorldView
     /// </summary>
     void DrawPolePlan(EntityKind kind, int x, int y, Dir dir)
     {
-        if (kind is EntityKind.Belt or EntityKind.Cable) return;
+        if (kind is EntityKind.Belt or EntityKind.Cable or EntityKind.GridStation or EntityKind.GridTower) return;
         foreach (var p in Sim.Poles) PoleRing(p.X, p.Y, 0.05f, 0.22f);
         foreach (var o in Sim.Orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Pole }) PoleRing(o.X, o.Y, 0.05f, 0.22f);
         if (!Sim.FitsPlan(kind, x, y)) return;

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fabrik;
 
-public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, Demolish, Mark, Blueprint }
+public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -68,9 +68,16 @@ public partial class Main : Node2D
 
     void Begin(World world, SaveFile.Result start, bool testing)
     {
-        Sim = world;
         SetProcess(true); SetProcessInput(true); SetProcessUnhandledInput(true);
         _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
+        SetUp(world);
+        if (!testing && !_saving) ShowSaveProblem(start.State);
+    }
+
+    /// <summary>Alles, was eine Welt zeigt. Beim Start und nach jeder Reise.</summary>
+    void SetUp(World world)
+    {
+        Sim = world;
         _view = new WorldView { Main = this };
         AddChild(_view);
         if (RegionView.Fits(world)) { AddChild(_region = new RegionView(this, _view)); BeginRealm(); }
@@ -78,7 +85,6 @@ public partial class Main : Node2D
         AddChild(_camera);
         _hud = new Hud { Main = this };
         AddChild(_hud);
-        if (!testing && !_saving) ShowSaveProblem(start.State);
     }
 
     /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte, mit --laden=datei.json in einem Spielstand.</summary>
