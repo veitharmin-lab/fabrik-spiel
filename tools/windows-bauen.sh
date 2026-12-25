@@ -11,5 +11,9 @@ godot --headless --path . --import
 godot --headless --path . --export-release Windows "$out/$name/Fabrik.exe"
 test -s "$out/$name/Fabrik.exe" && test -s "$out/$name/Fabrik.pck" # Godot meldet Fehler nicht immer
 sed "s/{version}/$version/" tools/liesmich.txt | sed 's/$/\r/' > "$out/$name/Lies mich.txt"
+# Schrift, .NET und Godot dürfen nur mit ihren Lizenztexten weitergegeben werden
+godot --headless --path . --script tools/lizenzen.gd -- "$out/lizenzen.txt"
+sed 's/$/\r/' "$out/lizenzen.txt" > "$out/$name/Lizenzen.txt"; rm "$out/lizenzen.txt"
+test "$(wc -c < "$out/$name/Lizenzen.txt")" -gt 50000
 (cd "$out" && zip -qr9 "$name-Windows.zip" "$name")
 ls -lh "$out/$name-Windows.zip"
