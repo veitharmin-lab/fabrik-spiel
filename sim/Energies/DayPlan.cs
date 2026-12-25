@@ -22,6 +22,9 @@ internal sealed class DayPlan
     /// <summary>Speicher zählen nicht ganz: Voll laden sie erst nach, wenn etwas fehlt, und leer bleiben sie bis zu einem Polster leer.</summary>
     const int TrustPercent = 93;
 
+    /// <summary>So viel Prozent lässt die Fernleitung den Städten bis zum Morgen übrig. Innerhalb eines Schritts geht die Sonne erst auf, ganz auf Kante wäre es dann kurz dunkel.</summary>
+    public const int ExportKeep = 2;
+
     static readonly int[] Arc = Enumerable.Range(0, Steps).Select(i => SunRules.ArcAt(TickOf(i))).ToArray();
     /// <summary>Uhrzeit in der Mitte des Schritts.</summary>
     public static int TickOf(int step) => step * StepTicks + StepTicks / 2;
@@ -89,25 +92,28 @@ internal sealed class DayPlan
     /// <summary>Rechnet so viele Schritte weiter. Falsch, sobald etwas fehlt.</summary>
     /// <param name="grow">zusätzlicher Bedarf mit dem Tagesverlauf aus Shape</param>
     /// <param name="flat">zusätzlicher Bedarf rund um die Uhr</param>
-    bool Run(long grow, long flat, int from, int steps)
+    /// <param name="dark">Fehlt etwas, bleibt es eben dunkel, und es geht weiter</param>
+    /// <param name="gone">so viele Ticks des ersten Schritts sind schon vorbei</param>
+    bool Run(long grow, long flat, int from, int steps, bool dark = false, int gone = 0)
     {
-        for (int n = 0; n < steps; n++)
+        int ticks = StepTicks - gone;
+        for (int n = 0; n < steps; n++, ticks = StepTicks)
         {
             int i = (from + n) % Steps;
             long open = LoadKw[i] + grow * Shape[i] / 100 + flat - SunKw[i] - WindKw;
-            for (int t = 0; t < Tanks.Count; t++) if (Tanks[t].HeatKw > 0) _level[t] = Math.Max(_level[t], Math.Min(RoomOf(t), _level[t] + (long)Tanks[t].HeatKw * Arc[i] / SunRules.Full * StepTicks));
+            for (int t = 0; t < Tanks.Count; t++) if (Tanks[t].HeatKw > 0) _level[t] = Math.Max(_level[t], Math.Min(RoomOf(t), _level[t] + (long)Tanks[t].HeatKw * Arc[i] / SunRules.Full * ticks));
             if (open > 0)
             {
                 open -= Math.Min(open, SteadyKw);
                 if (open == 0) continue;
                 long could = 0;
                 for (int t = 0; t < Tanks.Count; t++) could += Could(t);
-                if (could < open) return false;
+                if (could < open) { if (!dark) return false; open = could; }
                 for (int t = 0; t < Tanks.Count; t++)
                 {
                     long can = Could(t), part = could == 0 ? 0 : (open * can + could - 1) / could;
                     part = Math.Min(part, open);
-                    _level[t] -= part * StepTicks; open -= part; could -= can;
+                    _level[t] -= part * ticks; open -= part; could -= can;
                 }
                 continue;
             }
@@ -116,13 +122,27 @@ internal sealed class DayPlan
             {
                 long room = RoomOf(t) - _level[t];
                 if (room <= 0) continue;
-                long take = Math.Min(Math.Min(left, Tanks[t].TakeKw), (room * 100 / Tanks[t].Percent + StepTicks - 1) / StepTicks);
-                _level[t] = Math.Min(RoomOf(t), _level[t] + take * StepTicks * Tanks[t].Percent / 100);
+                long take = Math.Min(Math.Min(left, Tanks[t].TakeKw), (room * 100 / Tanks[t].Percent + ticks - 1) / ticks);
+                _level[t] = Math.Min(RoomOf(t), _level[t] + take * ticks * Tanks[t].Percent / 100);
                 left -= take;
             }
         }
         return true;
-        long Could(int t) => Math.Min(Tanks[t].GiveKw, _level[t] / StepTicks);
+        long Could(int t) => Math.Min(Tanks[t].GiveKw, _level[t] / ticks);
+    }
+
+    /// <summary>Lässt so viele Schritte vergehen, vom jetzigen Vorrat an. Danach sagt FillOf, wie voll alles ist.</summary>
+    public void Pass(int from, int steps)
+    {
+        _level.Clear();
+        foreach (var t in Tanks) _level.Add(t.Now);
+        Run(0, 0, from, steps, dark: true);
+    }
+    /// <summary>Vorrat eines Speichers nach Pass. In einem Topf sind alle gleich voll.</summary>
+    public long FillOf(Store s, SunTower? tower)
+    {
+        for (int t = 0; t < Tanks.Count; t++) if (Tanks[t].Percent == s.EfficiencyPercent && _towers[t] == tower) return Math.Min(s.Capacity, (long)((Int128)_level[t] * s.Capacity / Tanks[t].Room));
+        return s.Stored;
     }
 
     long RoomOf(int t) => Tanks[t].Room * TrustPercent / 100;
@@ -145,13 +165,14 @@ internal sealed class DayPlan
 
     /// <summary>Reicht auch das, was jetzt in den Speichern ist, bis sie sich wieder gefüllt haben?</summary>
     /// <param name="calm">rechnet, als wehte bis dahin gar kein Wind</param>
-    public bool LastsFromNow(int dayTick, long grow, long flat, bool calm = false)
+    /// <param name="keep">so viel Prozent des Platzes sollen übrig bleiben</param>
+    public bool LastsFromNow(int dayTick, long grow, long flat, bool calm = false, int keep = 0)
     {
         _level.Clear();
-        foreach (var t in Tanks) _level.Add(t.Now * 97 / 100);
+        foreach (var t in Tanks) _level.Add(Math.Max(0, t.Now * 97 / 100 - t.Room * keep / 100));
         long wind = WindKw;
         if (calm) WindKw = 0;
-        bool ok = Run(grow, flat, dayTick / StepTicks, Steps);
+        bool ok = Run(grow, flat, dayTick / StepTicks, Steps, gone: dayTick % StepTicks / SunRules.Hold * SunRules.Hold); // so alt ist der Vorrat, der hier steht
         WindKw = wind;
         return ok;
     }
@@ -182,8 +203,11 @@ internal sealed class DayPlan
     }
 
     /// <summary>So viel kann rund um die Uhr noch dazukommen. Null, wenn es jetzt schon nicht reicht.</summary>
-    public long SpareFlat(long step = 100)
+    public long SpareFlat() => _spareFlat ??= FindFlat();
+    long? _spareFlat;
+    long FindFlat()
     {
+        const long step = 100;
         if (!Lasts()) return 0;
         long low = 0, high = SteadyKw + WindKw + step;
         foreach (var t in Tanks) high += t.GiveKw;
@@ -192,6 +216,20 @@ internal sealed class DayPlan
         {
             long mid = (low + high) / 2;
             if (Lasts(0, mid)) low = mid; else high = mid;
+        }
+        return low;
+    }
+
+    /// <summary>Dasselbe, aber auch nicht mehr, als die Speicher so, wie sie jetzt gefüllt sind, bis morgen durchhalten.</summary>
+    public long SpareFlatNow(int dayTick)
+    {
+        const long step = 100;
+        long low = 0, high = SpareFlat();
+        if (LastsFromNow(dayTick, 0, high, keep: ExportKeep)) return high;
+        while (high - low > step)
+        {
+            long mid = (low + high) / 2;
+            if (LastsFromNow(dayTick, 0, mid, keep: ExportKeep)) low = mid; else high = mid;
         }
         return low;
     }

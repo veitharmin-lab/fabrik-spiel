@@ -29,6 +29,10 @@ public sealed class SunTower(int x, int y) : Entity(EntityKind.SunTower, x, y, D
     public int Power { get; internal set; }
     /// <summary>Hitze zur Mittagszeit mit Upgrades und Klima, schon als Strom gerechnet, der daraus wird.</summary>
     public int NoonKw { get; internal set; }
+    /// <summary>Davon sicher. Ohne Mast läuft nur der kleine Teil, der keinen Strom braucht.</summary>
+    internal int SteadyNoonKw => Feeder != null ? NoonKw : NoonKw * TowerRules.IdlePercent / 100;
+    /// <summary>Im Tagesmittel.</summary>
+    internal int DayHeatKw => (int)((long)SteadyNoonKw * SunRules.MeanPercent / 100);
     /// <summary>So viel kommt gerade in den Speichern an.</summary>
     public int HeatKw { get; internal set; }
     /// <summary>Alle Speicher sind voll, oder es steht keiner da: Die Hitze geht verloren.</summary>
@@ -123,15 +127,25 @@ public sealed partial class World
     void RebuildTowers()
     {
         int quarters = 4 + LevelOf(Upgrade.PlantPower);
-        foreach (var s in _sandStores) (s.Heated, s.DayHeatKw) = (false, 0);
+        foreach (var s in _sandStores) s.Heated = false;
         foreach (var t in _sunTowers)
         {
             long percent = 0;
             foreach (var m in t.Mirrors) percent += m.YieldPercent;
             t.NoonKw = (int)(percent * SunRules.MirrorKw / 100 * quarters / 4 * SunPercent / 100 * SandRules.EfficiencyPercent / 100);
             if (t.NoonKw > 0) foreach (var s in t.Stores) s.Heated = true;
-            if (t.Stores.Count > 0 && t.Feeder != null) t.Stores[0].DayHeatKw += (int)((long)t.NoonKw * SunRules.MeanPercent / 100);
         }
+    }
+
+    /// <summary>
+    /// Wie sich die Hitze eines Turms auf die Kabelnetze seiner Speicher verteilt, nach deren Größe. Was an keiner Stadt hängt, ist bald voll und nimmt nichts mehr.
+    /// </summary>
+    IEnumerable<(SandStore First, int NoonKw)> HeatOf(SunTower t)
+    {
+        var used = t.Stores.FindAll(s => s.ReachesCity);
+        if (used.Count == 0) used = t.Stores;
+        long room = used.Sum(s => s.Capacity);
+        foreach (var net in used.GroupBy(s => _islandOf[_sources.IndexOf(s)])) yield return (net.First(), (int)(t.SteadyNoonKw * net.Sum(s => s.Capacity) / room));
     }
 
     /// <summary>Glühender Sand fällt in den leersten Speicher.</summary>

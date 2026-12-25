@@ -65,6 +65,25 @@ public sealed partial class World
         return (int)Math.Clamp(mined / size, 0, 1000);
     }
 
+    /// <summary>Mehrere Türme am selben Block: Der erste steht für alle.</summary>
+    SunTower? BlockOf(SandStore s) => _sunTowers.Find(t => t.NoonKw > 0 && t.Stores.Contains(s));
+
+    /// <summary>
+    /// Zurück nach so langer Zeit: Die Speicher sind so voll, wie sie es um diese Uhrzeit wären, wenn alles weitergelaufen ist. Sonst stünde man am Abend
+    /// mit dem Vorrat vom Morgen da, und die Nacht wäre dunkel, obwohl dort nichts fehlt. Nur in Netzen mit Sonne, die anderen kennen keinen Tag.
+    /// </summary>
+    internal void CatchUp(long ticks)
+    {
+        int steps = (int)Math.Min(ticks / DayPlan.StepTicks, 2 * DayPlan.Steps);
+        if (steps == 0 || _stores.Count == 0 || !Knows(Tech.Solar)) return;
+        Settle();
+        int now = DayTick / DayPlan.StepTicks;
+        foreach (var plan in _plans) plan?.Pass((now - steps + 2 * DayPlan.Steps) % DayPlan.Steps, steps);
+        foreach (var s in _stores)
+            if (PlanAt(_islandOf[_sources.IndexOf(s)]) is { } plan) s.Stored = s.Planned = plan.FillOf(s, s is SandStore { Heated: true } h ? BlockOf(h) : null);
+        _dirty = true; // ab hier rechnet alles neu, genau wie nach dem Laden
+    }
+
     /// <summary>Stellt für jedes Netz mit Sonne zusammen, was es über den Tag braucht und hat.</summary>
     void PlanDays(int[] supplied)
     {
@@ -89,8 +108,7 @@ public sealed partial class World
                 plan.AddStore(s, s is SandStore { Heated: true } h ? BlockOf(h) : null);
             }
         foreach (var t in _sunTowers)
-            if (t.NoonKw > 0 && t.Feeder != null && t.Stores.Count > 0) _plans[_islandOf[_sources.IndexOf(t.Stores[0])]]?.AddHeat(BlockOf(t.Stores[0])!, t.NoonKw);
-        SunTower? BlockOf(SandStore s) => _sunTowers.Find(t => t.NoonKw > 0 && t.Stores.Contains(s)); // mehrere Türme am selben Block: Der erste steht für alle
+            if (t is { NoonKw: > 0, Stores.Count: > 0 }) foreach (var (s, kw) in HeatOf(t)) _plans[_islandOf[_sources.IndexOf(s)]]?.AddHeat(BlockOf(s)!, kw);
         for (int i = 0; i < _cities.Count; i++)
         {
             var c = _cities[i];
@@ -122,8 +140,8 @@ public sealed partial class World
         foreach (int net in _exportNets)
         {
             if (PlanAt(net) is not { } plan) continue;
-            if (plan.LastsFromNow(DayTick, 0, ExportWantKw)) hold += ExportWantKw;
-            else if (!plain) hold += plan.SpareFlat();
+            if (plan.LastsFromNow(DayTick, 0, ExportWantKw, keep: DayPlan.ExportKeep)) hold += ExportWantKw;
+            else if (!plain) hold += plan.SpareFlatNow(DayTick);
             else for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == net) _sources[i].OfferKw = _sources[i].LoadKw;
         }
         return plain ? ExportWantKw : (int)Math.Min(ExportWantKw, hold);

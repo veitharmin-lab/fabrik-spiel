@@ -7,11 +7,12 @@ public sealed partial class World
 {
     /// <summary>Alles, was auf dem Gelände von dir ist oder schon geplant. Städte zählen nicht.</summary>
     internal bool HasBuildings => _cables.Count + _orders.Count > 0 || Array.Exists(_grid, e => e is { Kind: not EntityKind.City });
-    /// <summary>Eine leere Region ohne Städte, die je Strom oder Kohle bekamen. Dort wartet nichts auf dich.</summary>
-    internal bool Untouched => !HasBuildings && _cities.TrueForAll(c => c.Revenue == 0 && c.CoalGot == 0);
+    /// <summary>Eine leere Region, in der noch keine Stadt gewachsen ist. Dort wartet nichts auf dich, auch wenn kurz einmal Licht brannte.</summary>
+    internal bool Untouched => !HasBuildings && _cities.TrueForAll(c => c.Steps <= c.FirstSteps);
 
+    internal long CoalToCitiesHere => _cities.Sum(c => c.CoalGot);
     /// <summary>Kohle, die alle Regionen zusammen an Städte geliefert haben.</summary>
-    public long CoalToCities => _cities.Sum(c => c.CoalGot) + Regions.CoalElsewhere;
+    public long CoalToCities => CoalToCitiesHere + Regions.CoalElsewhere;
 
     /// <summary>Seit dem letzten Umbau ist das Netz neu gerechnet. Davor passen Quellen und Netze nicht zusammen.</summary>
     internal bool Settled => !_dirty;
@@ -22,6 +23,7 @@ public sealed partial class World
     internal void Settle()
     {
         Rebuild();
+        LookAhead(); // sonst gälte noch die Kohle von Minen, die eben erst abgerissen wurden
         foreach (var p in _plants) p.Guess(this);
         foreach (var c in _cities) c.SetTime(DayTick);
         RefreshStores();
@@ -31,24 +33,27 @@ public sealed partial class World
     /// <summary>
     /// So viel ist an einem Tag höchstens zu holen: Geld der Städte in $, Verkauf von Übrigem in $, Forschung in kW mal Tick.
     /// Kohle zählt nur, soweit die Minen nachkommen, Wind mit seinem Schnitt. Was nur in diesem Augenblick fehlt, zählt nicht: Dafür ist der Schnitt
-    /// des letzten Tages da, die Grenze hier fängt nur ab, was nicht mehr steht.
+    /// des letzten Tages da, die Grenze hier fängt nur ab, was nicht mehr steht. Deshalb im Zweifel lieber zu viel: Kohle und Turmhitze gehen
+    /// dorthin, wo sie gebraucht werden, jede aber nur einmal.
     /// </summary>
     internal (long Cities, long Surplus, long Study) DayLimit()
     {
         int nets = _islandOf.Length + 1;
         long[] coal = new long[nets], can = new long[nets];
-        long all = 0, bonus = 0;
-        for (int i = 0; i < _sources.Count; i++)
+        long bonus = 0;
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity) (_sources[i] is Plant ? coal : can)[_islandOf[i]] += _sources[i].DayKw(this);
+        // Vorräte, aus denen mehrere Netze schöpfen: je Netz höchstens so viel, alle zusammen höchstens Total
+        var pools = new List<(long[] Most, long Total)> { (coal, coal.Sum() == 0 ? 0 : MinedKw(best: true)) };
+        foreach (var t in _sunTowers)
         {
-            if (!_sources[i].ReachesCity) continue;
-            int kw = _sources[i].DayKw(this);
-            if (_sources[i] is Plant) { coal[_islandOf[i]] += kw; all += kw; } else can[_islandOf[i]] += kw;
+            var most = new long[nets];
+            foreach (var s in t.Stores) if (s.ReachesCity) most[_islandOf[_sources.IndexOf(s)]] = t.DayHeatKw;
+            pools.Add((most, t.DayHeatKw));
         }
-        long mined = all == 0 ? 0 : Math.Min(all, MinedKw(best: true));
-        for (int n = 0; n < nets; n++) if (all > 0) can[n] += coal[n] * mined / all;
         foreach (var c in _cities) if (c.Connected && c.Contract is { } v) bonus += v.Bonus;
 
         long paid = 0, sold = 0;
+        long[] left = new long[nets], whole = new long[pools.Count]; long[][] each = [.. pools.Select(_ => new long[nets])];
         long[] deals = new long[nets], houses = new long[nets], dealPay = new long[nets], housePay = new long[nets];
         for (int at = 0; at < DayTicks; at += CityRules.DemandStep)
         {
@@ -61,26 +66,38 @@ public sealed partial class World
                 deals[n] += deal; dealPay[n] += deal * (c.Contract?.Price ?? 0);
                 houses[n] += kw; housePay[n] += kw * c.Plan.DollarsPerMwh;
             }
-            for (int n = 0; n < nets; n++)
-            {
-                long left = can[n];
-                paid += Part(dealPay[n], deals[n], ref left) + Part(housePay[n], houses[n], ref left);
-                sold += left * PowerRules.SurplusPrice;
-            }
+            can.CopyTo(left, 0);
+            for (int p = 0; p < pools.Count; p++) { whole[p] = pools[p].Total; pools[p].Most.CopyTo(each[p], 0); }
+            for (int n = 0; n < nets; n++) paid += Part(dealPay[n], deals[n], n);
+            for (int n = 0; n < nets; n++) paid += Part(housePay[n], houses[n], n);
+            for (int n = 0; n < nets; n++) sold += Take(long.MaxValue, n) * PowerRules.SurplusPrice;
         }
         return (paid * CityRules.DemandStep / RevenuePerDollar + bonus, sold * CityRules.DemandStep / RevenuePerDollar,
-            can.Sum() == 0 ? 0 : (long)_labs.Count * ResearchRules.LabKw * (Knows(Tech.Instruments) ? ResearchRules.LabPercent : 100) / 100 * DayTicks);
+            can.Sum() + pools.Sum(p => Math.Min(p.Total, p.Most.Sum())) == 0 ? 0 : (long)_labs.Count * ResearchRules.LabKw * (Knows(Tech.Instruments) ? ResearchRules.LabPercent : 100) / 100 * DayTicks);
 
-        static long Part(long pay, long need, ref long left)
+        long Take(long need, int n)
         {
-            if (need <= left) { left -= need; return pay; }
-            long part = pay * left / need; left = 0;
-            return part;
+            long got = Math.Min(need, left[n]); left[n] -= got;
+            for (int p = 0; p < pools.Count && got < need; p++)
+            {
+                long more = Math.Min(need - got, Math.Min(whole[p], each[p][n]));
+                got += more; whole[p] -= more; each[p][n] -= more;
+            }
+            return got;
         }
+        long Part(long pay, long need, int n) => need == 0 ? 0 : pay * Take(need, n) / need;
     }
 
-    /// <summary>Braucht keinen Strom oder hängt an einem Mast. Ob gerade genug kommt, ist eine Frage des Augenblicks.</summary>
-    bool Powered(Entity e) => NeedKw(e) == 0 || e.Feeder != null;
+    /// <summary>
+    /// Braucht keinen Strom oder hängt an Masten, zu denen auch ein Kraftwerk, Wind oder Sonne gehört. Ob gerade genug kommt, ist eine Frage des Augenblicks.
+    /// </summary>
+    bool Powered(Entity e)
+    {
+        if (NeedKw(e) == 0) return true;
+        if (e.Feeder?.Net is not { } net || _poleNets.IndexOf(net) is not (>= 0 and var at)) return false;
+        for (int i = 0; i < _sources.Count; i++) if (_groupOf[_joints.Length + i] == GroupOfPoles(at) && (_sources[i].DayKw(this) > 0 || _sources[i] is SandStore { Heated: true })) return true;
+        return false;
+    }
 
     /// <summary>
     /// So viele Stück je Minute kann die Fabrik von jedem Teil höchstens machen, so wie sie jetzt dasteht: Minen, Öfen und Werke hintereinander,
@@ -89,6 +106,7 @@ public sealed partial class World
     internal double[] MakesPerMinute()
     {
         var can = new double[FreightRules.Items]; var known = new bool[can.Length];
+        if (!_yards.Exists(Powered)) return can; // ohne Bahnhof fährt nichts ab
         double Of(ItemType t)
         {
             int i = (int)t;

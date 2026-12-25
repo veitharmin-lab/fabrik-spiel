@@ -210,8 +210,8 @@ public sealed partial class World
         ExportOfferKw = ExportNowKw = 0;
         if (!FinaleDone || !LineComplete) return;
         // Netze mit Sonne rechnen den ganzen Tag voraus, dort stecken Abend, Nacht und Kohle schon mit drin
-        long sun = 0; bool plain = false;
-        for (int i = 0; i < _plans.Length; i++) if (_plans[i] is { } plan && _exportNets.Contains(i)) sun += plan.SpareFlat();
+        long sun = 0, low = 0; bool plain = false; // low: so viel weniger geben sie heute, weil die Speicher noch nicht voll sind
+        for (int i = 0; i < _plans.Length; i++) if (_plans[i] is { } plan && _exportNets.Contains(i)) { sun += plan.SpareFlat(); low += plan.SpareFlat() - plan.SpareFlatNow(DayTick); }
         foreach (int net in _exportNets) plain |= !Planned(net);
         bool Planned(int net) => PlanAt(net) != null;
         long rest = plain ? -MissingCoalKw() : 0;
@@ -219,6 +219,7 @@ public sealed partial class World
         for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && !Planned(_islandOf[i]) && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
         for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && !Planned(IslandOf(i)) && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
         rest += sun - _sunExportKw; // der Tagesplan rechnet ohne die Fernleitung
+        long most = rest - low;
         if (rest > 0)
         {
             int edges = 0, at = 0;
@@ -245,7 +246,7 @@ public sealed partial class World
         ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
         long now = 0;
         for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p && _exportNets.Contains(_islandOf[i])) now += p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw;
-        ExportNowKw = (int)Math.Clamp(ExportKw + Math.Min(rest, Math.Max(0, now)), 0, int.MaxValue);
+        ExportNowKw = (int)Math.Clamp(ExportKw + Math.Min(Math.Min(rest, most), Math.Max(0, now)), 0, int.MaxValue);
     }
 
     /// <summary>Was eine Quelle zu ihrer besten Zeit gibt. In Netzen mit Sonne misst das, was die Kabel durchlassen: am Tag von den Modulen, nachts von den Speichern.</summary>
@@ -274,6 +275,7 @@ public sealed partial class World
         }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += best ? Powered(m) ? m.Cells * MinerSpeedPercent : 0 : MinerStep(m);
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
+        if (best) return mined; // ob die Öfen wirklich etwas davon verbrauchen, weiß niemand, sie können auch stehen
         foreach (var m in _works)
             foreach (var part in m.Recipe.In)
                 if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
