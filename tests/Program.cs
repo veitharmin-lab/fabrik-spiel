@@ -151,7 +151,8 @@ if (part is not ("perf" or "balance" or "region" or "research"))
 }
 if (part == "balance") Balance.Run(args.Length > 1);
 if (part == "region") RegionBalance.Run();
-if (part is not ("logic" or "balance" or "region" or "research"))
+if (part == "regionoel") RegionBalance.RunOil(args.Length > 1 ? [.. args[1].Split(',').Select(s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture))] : [1, 1.5]);
+if (part is not ("logic" or "balance" or "region" or "regionoel" or "research"))
 {   // Leistung: große Fabrik
     var w = new World(400, 200, 1) { Money = 200_000 };
     for (int y = 0; y < w.Height; y++) for (int x = 0; x < w.Width; x++)

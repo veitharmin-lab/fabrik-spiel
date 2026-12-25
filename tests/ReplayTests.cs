@@ -48,6 +48,11 @@ static class ReplayTests
     static World Start(int seed)
     {
         var w = new World(64, 40, seed) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
+        if (seed % 4 == 0) // Erz steht nur mit einer Karte im Spielstand, deshalb dieselbe Wiese noch einmal als Karte
+        {
+            var plain = w; w = new World(64, 40, seed, new MapData(64, 40, seed, Biomes.Meadow) { Start = (plain.StartX, plain.StartY) }, [City.Square(plain.City.X, plain.City.Y, plain.City.Plan)]) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
+            for (int cy = 0; cy < w.Height; cy++) for (int cx = 0; cx < w.Width; cx++) if (plain.HasCoal(cx, cy)) w.PutCoal(cx, cy, 1);
+        }
         int x = w.StartX - 5, y = w.StartY - 1;
         w.TryPlace(EntityKind.Miner, x - 2, y - 1, Dir.East);
         w.TryPlace(EntityKind.Belt, x, y, Dir.East);
@@ -94,7 +99,7 @@ static class ReplayTests
             int first = Enumerable.Range(0, sums.Count).FirstOrDefault(i => sums[i] != again[i], -1);
             string info = $"{w.Log.Count} Befehle, {w.Belts.Count} Bänder, {w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke, {w.Mills.Count} Mühlen, {w.Factories.Count} Fabriken, {w.Turbines.Count} Windräder, {w.Batteries.Count} Batterien, {w.Modules.Count} Module, {w.Inverters.Count + w.SandStores.Count + w.SunTowers.Count} Solarbauten, {w.Mirrors.Count} Spiegel, {w.Helpers.Count} Bots";
             check($"Dieselben Befehle, dasselbe Spiel (Karte {seed})", first < 0, first < 0 ? info : $"auseinander ab Sekunde {first}");
-            check("Dabei ist auch wirklich etwas passiert", w.Belts.Count > 5 && w.Miners.Count + w.Factories.Count > 2 && w.Plants.Count > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle");
+            check("Dabei ist auch wirklich etwas passiert", w.Belts.Count > 5 && w.Miners.Count + w.Factories.Count > 2 && w.Plants.Count + w.Modules.Count + w.Burners.Count + w.Pumps.Count > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle");
 
             // Ein einziger anderer Befehl muss auffallen
             var other = new List<Command>(w.Log);
