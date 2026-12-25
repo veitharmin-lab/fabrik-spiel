@@ -25,7 +25,7 @@ public static class RivalRules
     /// <summary>Mit weniger lohnt sich ein Ort nicht, dann zieht sich eine Firma zurück.</summary>
     public const int Least = 80_000, WorthIt = 200_000, StillWorthIt = 130_000, FirstShare = 30_000, PerPlace = 2;
 
-    /// <summary>So schnell wächst ein Ort durch andere Firmen, in Prozent, und so weit. Nur wo du führst, wird er ganz fertig.</summary>
+    /// <summary>So schnell wächst ein Ort durch andere Firmen, in Prozent, und so weit. Ganz fertig wird er nur, wo du, ein Partner oder eine deiner Firmen führt.</summary>
     public const int GrowthPercent = 60, GrowthTop = 700_000;
     /// <summary>Die nächsten Orte gehören am Anfang dir, erst wenn sie angeschlossen sind, kommen andere.</summary>
     public const int YoursFirst = 2;
@@ -37,10 +37,13 @@ public static class RivalRules
     /// <summary>Wer verkauft, will so viele Minuten seiner Einnahmen. Und nur an jemanden, der doppelt so groß ist und genug versorgt.</summary>
     public const int PriceMinutes = 45, BuyFrom = 40, BuyTimes = 2;
     /// <summary>Ab diesem Verhältnis schlägt eine Firma ein Bündnis nicht aus, darunter kündigt sie es.</summary>
-    public const int PartnerFrom = 40, PartnerUntil = 10, PartnerBreak = 40;
+    public const int PartnerFrom = 35, PartnerUntil = 15, PartnerBreak = 40;
 
-    /// <summary>Strom von anderen, wenn sonst das Licht ausginge: höchstens so viel Prozent vom Bedarf, so viel Prozent vom Preis.</summary>
-    public const int TradeTop = 25, TradeCost = 200, TradeCostPartner = 125;
+    /// <summary>
+    /// Strom von anderen, wenn sonst das Licht ausginge: höchstens so viel Prozent vom Bedarf, so viel Prozent vom Preis. Er überbrückt nur:
+    /// Nach BridgeSeconds ist Schluss, und erst wer wieder doppelt so lange selbst liefert, bekommt neuen. So lebt niemand davon, und keiner verdient daran.
+    /// </summary>
+    public const int TradeTop = 25, TradeCost = 200, TradeCostPartner = 125, BridgeSeconds = 300;
 
     /// <summary>So viel Prozent der Ebene müssen vor der Prüfung du, deine Partner und deine Firmen versorgen.</summary>
     public static int ExamPercent(Difficulty d) => d switch { Difficulty.Easy => 50, Difficulty.Hard => 70, _ => 60 };
@@ -97,7 +100,7 @@ public sealed class Rivals
 {
     readonly Realm _realm;
     public readonly IReadOnlyList<Rival> All = RivalTable.All.Select((r, i) => new Rival(r, i)).ToArray();
-    readonly int[]?[] _price = new int[]?[Layers.All.Count], _habit = new int[]?[Layers.All.Count]; // Gewohnheit in Tausendsteln
+    readonly int[]?[] _price = new int[]?[Layers.All.Count], _habit = new int[]?[Layers.All.Count], _bridge = new int[]?[Layers.All.Count]; // Gewohnheit in Tausendsteln, Zukauf in halben Sekunden
     /// <summary>Kauft Strom bei anderen, bevor es irgendwo dunkel wird.</summary>
     public bool Trades { get; internal set; } = true;
     /// <summary>Was der Zukauf und deine Firmen bisher gebracht oder gekostet haben.</summary>
@@ -144,7 +147,7 @@ public sealed class Rivals
     /// <summary>Du, deine Partner und deine Firmen zusammen.</summary>
     public int AlliedPercent(Board b) => Percent(b, p => Yours(b, p) + All.Sum(r => r.State is RivalState.Partner or RivalState.Owned ? r.Shares[(int)b.Spec.Layer]?[p.Index] ?? 0 : 0));
     public int ExamPercent => RivalRules.ExamPercent(Difficulty);
-    /// <summary>Diese Orte führt eine fremde Firma. Solange das so ist, werden sie nicht fertig.</summary>
+    /// <summary>Diese Orte führt eine fremde Firma. Solange das so ist, wachsen sie nicht zu Ende.</summary>
     public IEnumerable<Place> HeldPlaces(Board b) => b.Places.Where(p => !p.Built && LeaderAt(b, p) is { State: RivalState.Active });
 
     // ---- Preise ----
@@ -164,6 +167,8 @@ public sealed class Rivals
 
     /// <summary>-40 bis 25: So sehr haben sich die Leute an dich gewöhnt.</summary>
     public int HabitAt(Layer l, int place) => (_habit[(int)l]?[place] ?? 0) / 1000;
+    /// <summary>So viele Sekunden könnten andere hier noch aushelfen.</summary>
+    public int BridgeAt(Layer l, int place) => (_bridge[(int)l]?[place] ?? 0) / 2;
     public Bid YourBid(Board b, Place p)
     {
         var l = b.Spec.Layer;
@@ -221,14 +226,17 @@ public sealed class Rivals
     /// <summary>Was der Rechenkern an den Orten braucht.</summary>
     void Set(Board b, Place p)
     {
-        if (p.Own) { (p.RivalPermille, p.PricePercent, p.GrowthPercent, p.TradePercent) = (0, 100, 100, 0); return; }
+        if (p.Own) { p.Held = false; (p.RivalPermille, p.PricePercent, p.GrowthPercent, p.TradePercent) = (0, 100, 100, 0); return; }
         int l = (int)b.Spec.Layer, step = _price[l]![p.Index];
         p.RivalPermille = 1000 - YoursAt(b.Spec.Layer, p.Index) / 1000;
         p.PricePercent = 100 + step * RivalRules.PriceStep + StandingRules.LoyalPlacePercent * _realm.Standing.Loyalty(Factions.Of(p.Type)) / 100;
         var leader = LeaderAt(b, p);
+        p.Held = leader is { Competes: true } && p.Size >= RivalRules.GrowthTop && !p.Built;
         p.GrowthPercent = leader != null ? 0 : 100 + (step < 0 ? RivalRules.CheapGrowth : step > 0 ? RivalRules.DearGrowth : 0);
         if (leader != null && !IsFrozen(b)) b.GrowBy(p, RivalRules.GrowthPercent, leader.Competes ? RivalRules.GrowthTop : Place.Full, leader.State == RivalState.Owned);
-        var seller = Trades && p.Connected && !IsFrozen(b) && _realm.World.Money > (long)p.DemandMw * p.Site.Price / 60 ? SellerAt(b, p) : null;
+        ref int bridge = ref _bridge[l]![p.Index];
+        if (p.BoughtMw > 0) bridge = Math.Max(0, bridge - 2); else if (p.Connected && p.FullyLit && p.SuppliedMw > 0) bridge = Math.Min(RivalRules.BridgeSeconds * 2, bridge + 1);
+        var seller = Trades && bridge > 0 && p.Connected && !IsFrozen(b) && _realm.World.Money > (long)p.DemandMw * p.Site.Price / 60 ? SellerAt(b, p) : null;
         p.TradePercent = seller == null ? 0 : RivalRules.TradeTop;
         p.TradeCost = seller?.State == RivalState.Partner ? RivalRules.TradeCostPartner : RivalRules.TradeCost;
     }
@@ -238,17 +246,18 @@ public sealed class Rivals
     {
         int l = (int)b.Spec.Layer;
         if (_price[l] != null) return;
-        (_price[l], _habit[l]) = (new int[b.Places.Count], new int[b.Places.Count]);
+        (_price[l], _habit[l], _bridge[l]) = (new int[b.Places.Count], new int[b.Places.Count], new int[b.Places.Count]);
         long minute = World.TicksPerSecond * 60, pace = RivalRules.MoveMinutes * minute * RivalRules.PacePercent(Difficulty) / 100;
         var here = All.Where(r => r.Info.Layer == b.Spec.Layer).ToList();
         // Wer eine Ebene tiefer am stärksten geblieben ist, kommt mit
         if (l > 0 && All.Where(r => r.Competes && r.IsOn(b.Spec.Layer - 1)).MaxBy(r => MwOf(r, b.Spec.Layer - 1)) is { } strongest && MwOf(strongest, b.Spec.Layer - 1) > 0) here.Add(strongest);
+        foreach (var r in All) (r.Target, r.Fights) = (-1, 0); // was auf der Ebene darunter noch geplant war, fällt aus
         for (int i = 0; i < here.Count; i++)
         {
             var r = here[i];
             bool climbs = r.Info.Layer != b.Spec.Layer, late = Difficulty == Difficulty.Easy && i == here.Count - 1;
             r.State = RivalState.Active; r.Shares[l] = new int[b.Places.Count];
-            (r.Target, r.Fights, r.Trade) = (-1, 0, 0);
+            r.Trade = 0;
             if (!climbs) r.Mood = r.Info.Friendly * 1000;
             r.NextMove = _realm.World.Tick + pace * r.Info.PacePercent / 100 * (late ? 300 : 60 + 40 * i) / 100;
             int starts = late ? 0 : Difficulty == Difficulty.Hard && i == 0 ? 2 : 1;
@@ -547,12 +556,12 @@ public sealed class Rivals
 
     // ---- Spielstand ----
 
-    internal sealed record Data(Standing.Data Standing, RivalData[] Firms, int[]?[] Price, int[]?[] Habit, bool Trades, long[][] News, long FirmIncome);
+    internal sealed record Data(Standing.Data Standing, RivalData[] Firms, int[]?[] Price, int[]?[] Habit, int[]?[] Bridge, bool Trades, long[][] News, long FirmIncome, Board.Live?[] Live);
     internal sealed record RivalData(string Id, RivalState State, int[]?[] Shares, int[] Home, long Purse, int Mood, int Trade, long NextMove, int Target, long EnterAt, int Fights);
 
     internal Data Save() => new(_realm.Standing.Save(),
         All.Where(r => r.State != RivalState.Waiting).Select(r => new RivalData(r.Info.Id, r.State, Copy(r.Shares), (int[])r.HomeAt.Clone(), r.Purse, r.Mood, r.Trade, r.NextMove, r.Target, r.EnterAt, r.Fights)).ToArray(),
-        Copy(_price), Copy(_habit), Trades, _news.Select(n => new[] { n.Tick, (long)n.Kind, n.Firm < 0 ? -1 : n.Firm, n.Layer, n.Place, n.Faction }).ToArray(), FirmIncome);
+        Copy(_price), Copy(_habit), Copy(_bridge), Trades, _news.Select(n => new[] { n.Tick, (long)n.Kind, n.Firm < 0 ? -1 : n.Firm, n.Layer, n.Place, n.Faction }).ToArray(), FirmIncome, Layers.All.Select(l => _realm[l.Layer]?.SaveLive()).ToArray());
     static int[]?[] Copy(int[]?[] from) => from.Select(a => (int[]?)a?.Clone()).ToArray();
 
     internal void Load(Data? d)
@@ -563,8 +572,8 @@ public sealed class Rivals
         for (int l = 0; l < _price.Length; l++)
         {
             // Nur übernehmen, was zum Brett passt, sonst fängt der Markt dort neu an
-            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || d.Price[l]?.Length != b.Places.Count || d.Habit[l]?.Length != b.Places.Count) continue;
-            (_price[l], _habit[l]) = ((int[])d.Price[l]!.Clone(), (int[])d.Habit[l]!.Clone());
+            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || d.Price[l]?.Length != b.Places.Count || d.Habit[l]?.Length != b.Places.Count || d.Bridge[l]?.Length != b.Places.Count) continue;
+            (_price[l], _habit[l], _bridge[l]) = ((int[])d.Price[l]!.Clone(), (int[])d.Habit[l]!.Clone(), (int[])d.Bridge[l]!.Clone());
         }
         foreach (var q in d.Firms)
         {
@@ -578,6 +587,7 @@ public sealed class Rivals
         }
         foreach (var n in d.News) if (n.Length == 6 && n[2] < All.Count && n[5] < Factions.All.Count) _news.Add(new(n[0], (NewsKind)n[1], (int)n[2], (int)n[3], (int)n[4], (int)n[5]));
         NewsCount = _news.Count;
+        foreach (var b in _realm.Boards) if ((int)b.Spec.Layer < d.Live.Length) b.LoadLive(d.Live[(int)b.Spec.Layer]);
     }
 }
 
@@ -680,7 +690,7 @@ public sealed partial class Board
             return cells;
         }
     }
-    const int CrowdFull = 400;
+    const int CrowdFull = 900;
 }
 
 public sealed partial class World

@@ -108,6 +108,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int PricePercent { get; internal set; } = 100;
     /// <summary>Schneller oder langsamer wachsen, 100 = normal.</summary>
     public int GrowthPercent { get; internal set; } = 100;
+    /// <summary>Fertig, soweit es ohne dich geht: Eine fremde Firma führt hier. Für die Prüfung ist das in Ordnung.</summary>
+    public bool Held { get; internal set; }
     /// <summary>So viel Prozent vom Bedarf würden andere Firmen im Notfall liefern, und was das kostet, in Prozent vom Preis.</summary>
     public int TradePercent { get; internal set; }
     public int TradeCost { get; internal set; } = 200;
