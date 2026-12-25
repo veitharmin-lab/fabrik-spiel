@@ -12,8 +12,8 @@ public sealed record RegionPlan(int Place, int Seed, Biome Biome, Difficulty Dif
 {
     public IReadOnlyList<CityPlan> Cities { get; } = CityPlans.Roll(Seed, CityCount);
     public int GoalMw => Cities.Sum(c => c.GoalKw / 1000);
-    /// <summary>Dauert etwa eine Sekunde, deshalb am besten nebenher und dann an Regions.Supply geben.</summary>
-    public MapData Generate() => MapGenerator.Generate(Seed, Biome, MapSettings.WithCities(CityCount));
+    /// <summary>Die leere Region, wie man sie beim ersten Besuch vorfindet. Dauert etwa eine Sekunde, deshalb nebenher bauen und dann an Regions.Supply geben.</summary>
+    public World Build() => World.NewRegion(MapGenerator.Generate(Seed, Biome, MapSettings.WithCities(CityCount)), Difficulty);
 }
 
 /// <summary>Eine Region, in der man gerade nicht ist.</summary>
@@ -152,11 +152,11 @@ public sealed class Regions(World world)
         return new RegionPlan(place, seed, Climates.BiomeOf(site.Climate), HomeDifficulty, cities);
     }
 
-    (int Place, MapData Map)? _ready;
-    /// <summary>Karte, die nebenher schon fertig wurde. Ändert nichts am Ergebnis, nur die Wartezeit.</summary>
-    public void Supply(RegionPlan plan, MapData map)
+    (int Place, World World)? _ready;
+    /// <summary>Region, die nebenher schon fertig wurde. Ändert nichts am Ergebnis, nur die Wartezeit. Sie darf noch keinen Schritt gerechnet haben.</summary>
+    public void Supply(RegionPlan plan, World empty)
     {
-        if (map.Seed == plan.Seed && map.Biome.Id == plan.Biome.Id && map.Cities.Count == plan.CityCount) _ready = (plan.Place, map);
+        if (empty.Tick == 0 && empty.Seed == plan.Seed && empty.BiomeId == plan.Biome.Id && empty.Cities.Count == plan.CityCount) _ready = (plan.Place, empty);
     }
 
     public bool IsIdle(int place) => _idle.Exists(r => r.Place == place);
@@ -187,7 +187,7 @@ public sealed class Regions(World world)
         foreach (var c in old.Cities) probes[(int)ResearchTree.ProbeOf(c.Type)] += old.ProbeSpeed(c);
         if (idle != null) _idle.Remove(idle);
         _idle.Add(new(new(Active, old.BiomeId, old.Cities.Count, old.Cities.Count(c => c.Built), old.FinaleDone, money, study, probes, 0, 0,
-            Pack(now with { History = old.History.Save(cities: true), Blueprints = null, Realm = null, Regions = SaveOwn() }))));
+            Pack(now with { History = old.History.Save(cities: true), Blueprints = null, Realm = null, Rivals = null, Regions = SaveOwn() }))));
         _idle.Sort((a, b) => a.Place.CompareTo(b.Place));
 
         next.History.Follow(old.History);
@@ -199,7 +199,7 @@ public sealed class Regions(World world)
         return next;
     }
 
-    World Found(RegionPlan plan) => World.NewRegion(_ready is { } r && r.Place == plan.Place ? r.Map : plan.Generate(), plan.Difficulty);
+    World Found(RegionPlan plan) => _ready is { } r && r.Place == plan.Place ? r.World : plan.Build();
 
     /// <summary>
     /// Setzt zusammen, was der Region gehört (land) und was der Firma gehört (firm). Ein neues Feld im Spielstand kommt von selbst aus der Region.
@@ -216,7 +216,7 @@ public sealed class Regions(World world)
         BlueprintsFree = firm.BlueprintsFree, Blueprints = firm.Blueprints, Placed = Math.Max(land.Placed, firm.Placed),
         Research = firm.Research! with { Labs = land.Research?.Labs ?? [], Rate = [] },
         Parts = firm.Parts! with { Works = land.Parts?.Works ?? [], Turbines = land.Parts?.Turbines ?? [], Batteries = land.Parts?.Batteries ?? [] },
-        Realm = null,
+        Realm = null, Rivals = null, // ziehen als Ganzes mit um, siehe World.MoveTo
     };
 
     // ---- Spielstand ----
