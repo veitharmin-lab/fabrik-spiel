@@ -262,6 +262,15 @@ public partial class RegionsWindow : Control
     static string Hectares(int cells) => $"{cells * Units.MetersPerCell * Units.MetersPerCell / 10_000:0.0} ha";
     static readonly string[] Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
 
+    long _left, _leftAt = -1;
+    /// <summary>Rechnet einen ganzen Tag durch, deshalb nur einmal je Sekunde.</summary>
+    long IncomeIfLeft()
+    {
+        long second = Sim.Tick / World.TicksPerSecond;
+        if (second != _leftAt) (_leftAt, _left) = (second, Sim.Regions.IncomeIfLeft);
+        return _left;
+    }
+
     void Refresh()
     {
         var (land, regions) = (Land, Sim.Regions);
@@ -279,7 +288,7 @@ public partial class RegionsWindow : Control
         var from = land.Places[regions.Active];
         var way = new Vector2(site.X - from.X, site.Y - from.Y);
         _where.Text = $"{site.Climate.Name()}, " + (here ? "hier bist du gerade" : $"{Math.Round(way.Length() * land.Spec.KmPerCell / 10) * 10:N0} km im {Winds[Mathf.PosMod(Mathf.RoundToInt(way.Angle() / (Mathf.Pi / 4)), 8)]}");
-        _about.Text = here ? Sim.Finale == FinaleStage.Running ? "Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn." : regions.IncomeIfLeft is > 0 and var left ? $"Gehst du weg, bringt sie etwa {left:N0} $ pro Minute." : "Gehst du weg, bringt sie nichts."  : idle != null ? idle.IncomePerMinute > 0 ? $"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute." : "Sie ruht und bringt nichts." : plan!.Biome.Description;
+        _about.Text = here ? Sim.Finale == FinaleStage.Running ? "Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn." : IncomeIfLeft() is > 0 and var left ? $"Gehst du weg, bringt sie etwa {left:N0} $ pro Minute." : "Gehst du weg, bringt sie nichts."  : idle != null ? idle.IncomePerMinute > 0 ? $"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute." : "Sie ruht und bringt nichts." : plan!.Biome.Description;
 
         int count = here ? Sim.Cities.Count : idle?.Cities ?? plan!.CityCount, built = here ? Sim.Cities.Count(c => c.Built) : idle?.Built ?? 0;
         _cities.Text = plan != null ? $"{count} Städte" : $"{built} von {count} Städten fertig";
