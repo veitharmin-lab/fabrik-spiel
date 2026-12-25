@@ -94,7 +94,7 @@ static partial class RealmLogicTests
     }
 
     /// <summary>Ein Spieler ohne Plan. Er baut, verbindet, reißt ab, baut aus und um, alles nur über Befehle.</summary>
-    static bool Act(World w, Random r, Layer l)
+    internal static bool Act(World w, Random r, Layer l)
     {
         if (w.Realm[l] is not { } b) return Do(w, l, CommandType.BoardExam);
         int Any() => b.Stations.Count > 0 && r.Next(4) > 0 ? b.Stations[r.Next(b.Stations.Count)].Cell : b.Places[r.Next(b.Places.Count)].Cell;
@@ -144,13 +144,13 @@ static partial class RealmLogicTests
     // ---- Netz ----
 
     /// <summary>Was vor der Sekunde da war, damit man danach nachrechnen kann.</summary>
-    sealed record Before(Dictionary<Station, long> Stock, long Oil, Dictionary<Field, long> Left, long Earned, long PlaceMoney)
+    internal sealed record Before(Dictionary<Station, long> Stock, long Oil, Dictionary<Field, long> Left, long Earned, long PlaceMoney)
     {
         public static Before Of(Board b) => new(b.Stations.ToDictionary(s => s, s => s.Stock), b.OilStock, b.Map.Fields.ToDictionary(f => f, f => f.Left), b.Earned, b.Places.Sum(p => p.Earned));
     }
 
     /// <summary>Rechnet nach, ob in dieser Sekunde Strom verschwunden oder aus dem Nichts entstanden ist. Leer heißt, alles geht auf.</summary>
-    static string Audit(Board b, Before was, bool deficit = true)
+    internal static string Audit(Board b, Before was, bool deficit = true)
     {
         long made = b.Stations.Where(s => s.Spec.MakesPower).Sum(s => (long)s.Load) + b.Places.Sum(p => (long)p.TakenMw + p.CopyLoad);
         long used = b.Places.Sum(p => (long)p.SuppliedMw - p.BoughtMw) + b.Stations.Sum(s => (long)s.Taken) + b.ExportMw + b.LostMw;

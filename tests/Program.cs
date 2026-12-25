@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Fabrik.Sim;
 
 // Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
-// Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
+// Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
 void Check(string name, bool ok, string info = "")
@@ -85,6 +85,12 @@ if (part == "ebenen")
 if (part == "windmix")
 {
     WindMixTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 40);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "ganzes")
+{
+    WholeGameTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 0, args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }

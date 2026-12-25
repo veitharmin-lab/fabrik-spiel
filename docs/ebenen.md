@@ -33,6 +33,10 @@ Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdr�
 
 Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen ruhen gepackt in `World.Regions.Idle` (Ort, Biom, Stand, Einnahmen am Tag, gepackter Spielstand). Eine ruhende Region wächst nicht, verdient und forscht aber wie im Schnitt ihres letzten Tages, höchstens so viel, wie dort noch steht (`World.DayLimit` in `sim/Realm/RegionWorth.cs`). Eine neue Stromquelle sagt dafür in `Source.DayKw`, was sie im Schnitt eines Tages allein schafft. `CommandType.Travel` mit dem Ort packt die jetzige ein und legt die neue Welt in `World.Successor`. Was reist und was bleibt, steht nur in `Regions.Merge`: Geld, Upgrades, Forschung, Gehilfen und Baupläne gehören der Firma, alles Gebaute der Region.
 
+Beschädigte Spielstände: `sim/SaveCheck.cs` lehnt beim Laden ab, was das Spiel später abstürzen oder hängen ließe (Plätze, Stufen, Arten, Zahl der Städte). Es darf nie etwas ablehnen, was das Spiel selbst schreibt, Gehilfen dürfen zum Beispiel neben der Karte schweben. Neue Felder mit Plätzen, Nummern oder Stufen bekommen dort eine Zeile. `tests ganzes 1 kaputt [STAND]` macht jede Stelle eines Spielstands auf zwölf Arten kaputt.
+
+Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien]` (`tests/WholeGameTests.cs`) spielt echte Regionen mit drei Ebenen darüber, prüft nach jedem Abschnitt Laden, Geld, Teile und Strom, dazu Tempo und alles, was auf Windows anders ist.
+
 ## Schnittstellen des Rechenkerns
 - `World.Realm` ist immer da, `Realm[Layer]` ist das Brett oder null. `Realm.MapOf(Layer)` gibt die Karte auch vor dem Freischalten (Nebel, Umrisse). `BoardMap.FrameIn(obere)` sagt, wo die Karte in der nächstgrößeren liegt.
 - Karte: `BoardMap` (Boden, Fluss mit Richtung, Relief, Besitz, Vorkommen, Orte). Wetter: `Weather` (Wind, Wolken, Sonne, Starkwind, Gezeiten, Sonnensturm), hängt nur an Seed, Ort und Tick.
