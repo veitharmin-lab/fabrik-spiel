@@ -28,9 +28,11 @@ const vec3 UMRISS = vec3(0.372, 0.402, 0.420);
 
 /// Wie dicht die Wolken sind: 0 klar, 1 dünn, 2 dicht, 3 schwer. menge kommt vom Wetter des Spiels, fein ist die Form am Rand.
 float wolkenart(float menge, float fein) {
-	float d = menge * 1.10 + (fein - 0.5) * 1.25;
-	return d > 1.02 ? 3.0 : d > 0.80 ? 2.0 : d > 0.62 ? 1.0 : 0.0;
+	float d = menge * 0.95 + (fein - 0.5) * 2.1;
+	return d > 1.05 ? 3.0 : d > 0.82 ? 2.0 : d > 0.62 ? 1.0 : 0.0;
 }
+/// Wolken decken nie ganz zu, man soll die Werke darunter noch erkennen.
+float wolkendecke(float art) { return art > 2.5 ? 0.46 : art > 1.5 ? 0.36 : 0.20; }
 vec3 wolkenton(float art) { return art > 2.5 ? vec3(0.610, 0.635, 0.660) : art > 1.5 ? vec3(0.735, 0.752, 0.765) : vec3(0.800, 0.812, 0.815); }
 
 /// Beim Bauen: 1 = geht hier nicht, 2 bis 5 = geht, je heller, desto besser, 6 = unter der Maus. im ist der Abstand zur Feldmitte.
