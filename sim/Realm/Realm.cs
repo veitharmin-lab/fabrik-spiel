@@ -87,9 +87,9 @@ public sealed partial class Realm(World world)
 
     internal bool Do(Command c)
     {
-        bool done = Run(c);
+        if (!Run(c)) return false; // ein abgelehnter Befehl ändert gar nichts
         Settle();
-        return done;
+        return true;
     }
 
     bool Run(Command c)
