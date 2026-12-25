@@ -77,6 +77,8 @@ Eine Leitung hierher ist zu voll
 = A line to this place is overloaded
 Es fehlt Strom
 = Not enough power
+Es fehlt Strom, ein anderes Netz hätte genug
+= Not enough power, but another grid has plenty
 Wächst erst weiter mit eigenem Strom
 = Only grows further with power of your own
 Wächst erst weiter, wenn der Strom auch abends reicht
@@ -353,6 +355,8 @@ Noch einmal
 = Try again
 Eine Leitung war zu voll
 = A line was overloaded
+Ein anderes Netz hätte genug gehabt
+= Another grid had enough
 Die Speicher waren leer
 = The storage was empty
 Mehr als {0} Sekunden waren es zusammen.
@@ -369,6 +373,14 @@ Deine Region {0} ist noch nicht fertig.
 = {0} and {1} are still growing.
 {0} Orte wachsen noch.
 = {0} places are still growing.
+{0} ist noch nicht fertig.
+= {0} isn't finished yet.
+{0} und {1} sind noch nicht fertig.
+= {0} and {1} aren't finished yet.
+{0} Orte sind noch nicht fertig.
+= {0} places aren't finished yet.
+{0}: {1}.
+= {0}: {1}.
 Du und deine Partner versorgen {0} %. Nötig sind {1} % der Kunden.
 = You and your partners supply {0}%. It takes {1}% of the customers.
 Du versorgst {0} % der Kunden. Nötig sind {1} %.
@@ -463,6 +475,12 @@ stecken bis zu {0} in vollen Leitungen fest
 = up to {0} stuck in full lines
 fehlen bis zu {0}
 = up to {0} short
+{0}, ein anderes Netz hätte genug
+= {0}, but another grid has enough
+Ein anderes Netz hätte genug
+= Another grid has enough
+Kein Ort bekommt Strom von dir
+= No place gets power from you
 Fast den ganzen Tag {0}
 = {0:cap} almost all day
 Gerade {0}

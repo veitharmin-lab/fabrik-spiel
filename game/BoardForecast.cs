@@ -23,7 +23,9 @@ public partial class BoardForecast : BoardPart
     bool _open;
     /// <summary>Fehlen der Prüfung Kunden, führt der Knopf zu den Konkurrenten, denn dort holt man sie.</summary>
     public Action? Rivals;
-    bool Few => !Board.MarketReady && Board.Exam is ExamState.Ready or ExamState.Failed;
+    bool Few => !Board.MarketReady && (Board.Exam is ExamState.Ready or ExamState.Failed || Waits);
+    /// <summary>Sie war schon bereit, aber jetzt wächst wieder ein Ort, etwa der eines neuen Partners.</summary>
+    bool Waits => Board.Exam == ExamState.Locked && Board.ExamKnown;
 
     public BoardForecast() { BuildSmall(); BuildBig(); }
 
@@ -31,7 +33,7 @@ public partial class BoardForecast : BoardPart
     {
         if (_of != Board) (_open, _try, _cause, _cut, _anyway) = (false, false, "", false, false);
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
-        bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
+        bool any = Board.Places.Any(p => p.Connected && !p.Own) || Board.ExamKnown && Look().Title != "", exam = false; // wer alles selbst baut, muss trotzdem an die Prüfung kommen
         foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && !Few && Board.Exam is ExamState.Ready or ExamState.Failed;
         _wait -= delta; if (Ui.Fresh) _due = true;
         if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0 && !Ui.Fresh)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
@@ -72,7 +74,8 @@ public partial class BoardForecast : BoardPart
     /// <param name="Text">Darunter, höchstens zwei kurze Sätze</param>
     /// <param name="Button">Leer = kein Knopf</param>
     /// <param name="Dark">So viele Sekunden war es schon dunkel, -1 = nicht zeigen</param>
-    sealed record Exam(string Title, string Text = "", string Button = "", bool Ready = true, int Dark = -1, ExamState State = ExamState.Locked);
+    /// <param name="Rivals">Der Knopf führt zu den Konkurrenten</param>
+    sealed record Exam(string Title, string Text = "", string Button = "", bool Ready = true, int Dark = -1, ExamState State = ExamState.Locked, bool Rivals = false);
 
     /// <summary>„40 Sekunden“, „1 Minute“, „12 Minuten“. Angefangene Minuten zählen ganz.</summary>
     internal static string Span(long seconds) => seconds <= 0 ? "1 Sekunde" : seconds < 60 ? $"{seconds} Sekunde{(seconds == 1 ? "" : "n")}" : seconds == 60 ? "1 Minute" : $"{(seconds + 59) / 60} Minuten";
@@ -84,6 +87,7 @@ public partial class BoardForecast : BoardPart
         var e = b.Exam switch
         {
             ExamState.Ready => new(name, Missing() ?? spec.ExamText, "Prüfung starten", Missing() == null),
+            ExamState.Locked when Waits => new(name, Missing() ?? spec.ExamText, "Prüfung starten", false),
             ExamState.Coming => new($"{name}{(spec.Layer == Layer.Planet ? "," : "")} in {Span(Until(b.ExamStart, b.Now))}", spec.Layer switch
             {
                 Layer.Country => "Keine Region darf dunkel werden", Layer.Continent => "Dann fallen Leitungen aus", _ => "Mitten im Sonnensturm",
@@ -94,7 +98,7 @@ public partial class BoardForecast : BoardPart
             ExamState.Passed => Done(),
             _ => new Exam(""),
         };
-        if (Few) e = e with { Button = "Konkurrenten", Ready = true };
+        if (Few) e = e with { Button = "Konkurrenten", Ready = true, Rivals = true };
         return e with { State = b.Exam };
     }
 
@@ -106,13 +110,16 @@ public partial class BoardForecast : BoardPart
     void Watch()
     {
         if (Board.Exam == ExamState.Coming) (_cause, _cut, _anyway) = ("", false, false);
-        if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
+        if (Board.Exam != ExamState.Running || _day == null || !Board.Places.Any(Dark)) return;
         if (Board.Broken != null) { _cut = !_anyway; return; }
         (_cut, _anyway) = (false, true);
+        if (Board.ExamWorst is not { } worst || !Dark(worst)) return; // der Satz nennt später genau diesen Ort
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
-        _cause = (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
+        _cause = Board.OtherNetHelps(worst) ? "Ein anderes Netz hätte genug gehabt" : (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand && Board.Lines.Any(BoardUi.IsFull) ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
     }
+
+    static bool Dark(Place p) => !p.Own && p.SuppliedMw * 100L < p.DemandMw * 99L;
 
     string Reason()
     {
@@ -126,13 +133,15 @@ public partial class BoardForecast : BoardPart
     string? Missing()
     {
         if (!Board.MarketReady) return Market();
-        var left = Board.Places.Where(p => !p.Built && !p.Held).ToList();
+        var left = Board.Places.Where(p => !p.Built && !p.Held).ToList(); bool all = left.All(p => Ui.Realm.Rivals.Grows(Board, p)); // die anderen warten auf etwas
         return left.Count switch
         {
             0 => null,
-            1 => left[0].Own ? $"Deine Region {left[0].Name} ist noch nicht fertig." : $"{left[0].Name} wächst noch.",
-            2 => $"{left[0].Name} und {left[1].Name} wachsen noch.",
-            _ => $"{left.Count} Orte wachsen noch.",
+            1 when left[0].Own => $"Deine Region {left[0].Name} ist noch nicht fertig.",
+            1 when !all && Ui.Part<BoardPlates>().HintOf(left[0]) is { } hint => $"{left[0].Name}: {hint.text}.",
+            1 => all ? $"{left[0].Name} wächst noch." : $"{left[0].Name} ist noch nicht fertig.",
+            2 => all ? $"{left[0].Name} und {left[1].Name} wachsen noch." : $"{left[0].Name} und {left[1].Name} sind noch nicht fertig.",
+            _ => all ? $"{left.Count} Orte wachsen noch." : $"{left.Count} Orte sind noch nicht fertig.",
         };
     }
 
@@ -161,7 +170,7 @@ public partial class BoardForecast : BoardPart
 
     void Press()
     {
-        if (Few) { Rivals?.Invoke(); return; }
+        if (_exam.Rivals) { Rivals?.Invoke(); return; } // es zählt, was auf dem Knopf steht
         if (Board.Exam == ExamState.Passed) { if (Next is { } up) Ui.Sim.Do(CommandType.RealmOpen, (int)up); }
         else Ui.Send(CommandType.BoardExam, 0);
         _exam = Look(); _wait = 0; _stale = true;

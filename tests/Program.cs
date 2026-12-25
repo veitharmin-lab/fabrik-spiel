@@ -90,6 +90,14 @@ if (part == "ebenen")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "vergleich") { foreach (string f in args.Skip(1)) EveningTests.Compare(f); return 0; }
+if (part is "abend" or "bandwerk")
+{
+    int maps = args.Length > 1 ? int.Parse(args[1]) : 12;
+    if (part == "abend") EveningTests.Run(maps, Check); else EveningTests.Belts(maps, Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
 if (part == "wildebenen")
 {
     WildRealmTests.Run(args.Length > 1 ? int.Parse(args[1]) : 48, args.Length > 2 ? int.Parse(args[2]) : 1, args.Length > 3 ? args[3] : null, Check);

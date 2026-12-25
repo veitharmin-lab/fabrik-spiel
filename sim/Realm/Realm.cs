@@ -202,7 +202,7 @@ public sealed partial class Board
             [p.DemandMw, p.SuppliedMw, p.CleanMw, p.BoughtMw, (int)p.Limit, p.Firm ? 1 : 0, (int)_paid[p.Index], _examDark.Length > p.Index ? _examDark[p.Index] : 0, p.RivalPermille, p.PricePercent, p.TradeCost])).ToArray(),
         _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat, s.Smoke }).ToArray(),
         _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now), l.Flow, l.Busy }).ToArray(),
-        Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, _cents, ExamGapMw],
+        Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, _cents, ExamGapMw, ExamKnown ? 1 : 0],
         Last: [IncomePerMinute, _minute, _minuteSeconds, MarketReady ? 1 : 0, DayTick], MwOf: (int[])MwOf.Clone(), Outages: SaveOutages());
 
     internal static Board Load(int seed, Layer layer, Realm.BoardData d)
@@ -225,6 +225,7 @@ public sealed partial class Board
         foreach (var c in d.Learned) b.Learned.Add(c);
         (b.Exam, b.ExamStart, b.ExamDark, b.Now, b.ExportMw, b.ExportOffer, b._cents) = ((ExamState)d.Exam[0], d.Exam[1], (int)d.Exam[2], d.Exam[3], (int)d.Exam[4], (int)d.Exam[5], d.Exam[6]);
         if (d.Exam.Length > 7) b.ExamGapMw = (int)d.Exam[7];
+        b.ExamKnown |= d.Exam.Length > 8 ? d.Exam[8] != 0 : b.ExamStart != 0; // alte Stände wissen nur, ob sie schon einmal lief
         if (d.Last is { Length: >= 5 } last) (b.IncomePerMinute, b._minute, b._minuteSeconds, b.MarketReady, b.DayTick) = (last[0], last[1], (int)last[2], last[3] != 0, (int)last[4]);
         d.MwOf?.Take(b.MwOf.Length).ToArray().CopyTo(b.MwOf, 0); // später kommen Werke dazu
         b.LoadOutages(d.Outages);

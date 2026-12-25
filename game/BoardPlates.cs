@@ -46,7 +46,7 @@ public partial class BoardPlates : BoardPart
     public Place? At(Vector2 at) => _plates.FirstOrDefault(p => p.Shown && p.Rect.Grow(2).HasPoint(at))?.Place;
 
     /// <summary>Der eine Hinweis auf dem Schild. Fehlt gerade wirklich Strom, ist er orange.</summary>
-    (string text, bool warn)? HintOf(Place p) => p switch
+    internal (string text, bool warn)? HintOf(Place p) => p switch
     {
         { Own: true } or { Connected: false } => null,
         { FullyLit: false } => (IsJammed(p) ? IsCut(p) ? "Leitung ausgefallen" : "Leitung ist zu voll" : $"es fehlen {BoardText.Mw(p.DemandMw - p.SuppliedMw)}", true),
