@@ -63,13 +63,15 @@ sealed class RealmBot(World w, Layer layer)
             // Fehlen nur Proben, geht solange etwas anderes, aber nicht vom Ersparten
             foreach (var t in Wishes(l).Where(t => Lab.StateOf(t.Tech) >= RealmTechState.Open))
             {
-                var (points, _) = Lab.Cost(t.Tech);
+                var (points, probes) = Lab.Cost(t.Tech);
                 if (Lab.Points(l) >= saved + points && w.Do(CommandType.BoardResearch, (int)t.Tech, c: (int)l) > 0)
                 {
                     Learned.Add(((int)((w.Tick - _start) / World.TicksPerSecond / 60), t));
                     return Note($"erforscht: {t.Name}");
                 }
-                saved += points;
+                // Fehlen vor allem Proben, kommen die Punkte bis dahin von selbst wieder zusammen
+                double wait = Math.Max(0, probes - Lab.ProbesOf(l, t.Kind)) / Math.Max(0.1, Lab.ProbesPerMinute(l, t.Kind));
+                saved += Math.Max(0, points - (long)(wait * Lab.PointsPerMinute(l) / 2));
             }
         }
         // Vorrang, solange nirgends das Licht ausgeht
@@ -339,6 +341,7 @@ sealed class RealmBot(World w, Layer layer)
             {
                 bool? more = null;
                 if (layer == Layer.Continent) foreach (var p in _b.Places.Where(p => !p.IsHome && _b.LinesTo(p) < 2 + _tries / 2)) if ((more = SecondLine(p)) != null) break;
+                if (layer == Layer.Country && _tries > 1 && _repair == 1 && _b.ExamWorst is { } far && _b.Lines.Any(l => l.Kind == LineKind.Power && (l.A == far.Cell || l.B == far.Cell) && l.EveningFlow >= l.Limit * 97L / 100)) more = SecondLine(far); // die Leitung dorthin ist voll
                 more ??= _repair % 2 == 0 && _b.ExamWorst is { } worst ? Power(worst, Need.Firm, near: true) : Power(_b.Places[1 + _repair % (_b.Places.Count - 1)], Lacking(true));
                 if (more != true) return Wait();
                 _repair++;
@@ -355,6 +358,7 @@ sealed class RealmBot(World w, Layer layer)
                 if (_steady % Math.Min(8, 1 + _steady / 7) == 0) _filling = 0;
                 return Power(_b.Places[1 + _steady++ % (_b.Places.Count - 1)], Filled < 0.7 && Spare() < 0 ? Need.Mean : Lacking(true)) == true || Wait();
             }
+            if (_b.ExamWorst is { } was) Log?.Invoke($"Zuletzt fehlte es in {was.Name} {_b.ExamWorstSeconds} s, höchstens {_b.ExamGapMw:N0} MW; Leitungen dort " + string.Join(", ", _b.Lines.Where(l => l.Kind == LineKind.Power && (l.A == was.Cell || l.B == was.Cell)).Select(l => $"Stufe {l.Level} {l.EveningFlow}/{l.Limit}")));
             _tries++; _repair = 0; _filling = 0;
             return Do(CommandType.BoardExam, 0) && Note($"Prüfung, Versuch {_tries}");
         }

@@ -28,6 +28,8 @@ static class StartTests
         public readonly List<(int Second, string What)> Learned = new();
         public readonly double[] Mix = new double[Enum.GetValues<StationKind>().Length];
         public string Mw = "";
+        /// <summary>Woran es beim ersten Ort lag, bis er zum ersten Mal wuchs, in Sekunden.</summary>
+        public readonly int[] Held = new int[Enum.GetValues<PlaceLimit>().Length];
         /// <summary>Alle fünf Minuten Geld und was die Ebene je Minute einbringt.</summary>
         public readonly List<(long Money, long Income)> Course = new();
         /// <summary>Längste Zeit ohne Aufstieg, neuen Ort oder Forschung.</summary>
@@ -74,6 +76,7 @@ static class StartTests
                 if (lit[p.Index] == 120) { lit[p.Index] = -1; r.News.Add((now, "hell " + p.Name)); if (r.FirstLit < 0) r.FirstLit = now; else if (r.SecondLit < 0) r.SecondLit = now; }
                 if (p.Level > level[p.Index]) { level[p.Index] = p.Level; if (p.Connected && p.RivalPermille < 500) { r.News.Add((now, $"{p.Name} {p.Level}")); if (r.FirstUp < 0) r.FirstUp = now; } }
             }
+            if (r.FirstUp < 0 && b.Places.Where(p => p.Connected && !p.Own).ToList() is { Count: > 0 } mine) r.Held[(int)mine.MinBy(p => (p.Limit == PlaceLimit.None ? 0 : 1, -p.Size, p.Index))!.Limit]++;
             foreach (var t in RealmTree.In(layer)) if (!knew.Contains(t.Tech) && w.Realm.Research.Knows(t.Tech)) { knew.Add(t.Tech); r.News.Add((now, t.Name)); r.Learned.Add((now, t.Name)); }
             income += ((b.Earned - earned) * 60 - income) / 120; earned = b.Earned; // geglättet über zwei Minuten
             if (r.More < 0 && income >= r.IncomeStart / 4) r.More = now;
@@ -82,7 +85,7 @@ static class StartTests
             poor = w.Money < cheapest && !b.AllBuilt ? poor + 1 : 0;
             if (poor > r.Poor) (r.Poor, r.PoorFrom) = (poor, now - poor);
             for (int i = 0; i < r.Mix.Length; i++) r.Mix[i] = r.Mix[i] * 0.9985 + b.MwOf[i];
-            if (log != null && now % 600 == 0) log($"{now / 60,4} min: Geld {w.Money:N0}, {b.IncomePerMinute:N0} $/min, {b.SuppliedMw:N0} von {b.DemandMw:N0} MW; " + string.Join(" ", b.Places.Skip(1).Select(p => $"{p.Name[..Math.Min(5, p.Name.Length)]} {p.Level}{(p.Limit is PlaceLimit.None or PlaceLimit.Done ? "" : p.Limit)}")));
+            if (log != null && now % 600 == 0) log($"{now / 60,4} min: Geld {w.Money:N0}, {b.IncomePerMinute:N0} $/min, {b.SuppliedMw:N0} von {b.DemandMw:N0} MW; " + string.Join(" ", b.Places.Skip(1).Select(p => $"{p.Name[..Math.Min(5, p.Name.Length)]} {p.Level}{(p.Limit is PlaceLimit.None or PlaceLimit.Done ? "" : p.Limit)}")) + $"; Punkte {w.Realm.Research.Points(layer)} (+{w.Realm.Research.PointsPerMinute(layer):0}), Proben {string.Join("/", Enum.GetValues<Probe>().Select(x => w.Realm.Research.ProbesOf(layer, x)))} (+{string.Join("/", Enum.GetValues<Probe>().Select(x => w.Realm.Research.ProbesPerMinute(layer, x).ToString("0.0")))})");
         }
         (r.Passed, r.MoneyEnd, r.Income, r.Dark, r.Tries) = (b.Exam == ExamState.Passed, w.Money, b.IncomePerMinute, b.ShortSeconds is var d ? (int)d : 0, bot?.Tries ?? fresh!.Tries);
         r.Mw = string.Join(", ", (bot?.Built ?? fresh!.Built).OrderByDescending(x => x.Value).Select(x => $"{x.Value} {x.Key.Spec().Name}"));
@@ -110,7 +113,7 @@ static class StartTests
                 var watch = Stopwatch.StartNew();
                 var r = Play(w, l.Layer, good, from[1], seed, hours, log: log ? t => Console.WriteLine(t) : null);
                 Console.WriteLine(Line(r, $"{seed,2} {biome.Id,-6} {difficulty,-6} {l.Id,-9}") + $" [{watch.ElapsedMilliseconds / 1000} s]");
-                if (hours < 9) { Console.WriteLine("     alle 5 min Tausend $ und $/min: " + string.Join("  ", r.Course.Select(c => $"{c.Money / 1000}/{c.Income / 1000.0:0.0}")) + "\n     " + string.Join(", ", r.News.Select(x => $"{x.Second / 60} {x.What}"))); break; }
+                if (hours < 9) { Console.WriteLine("     alle 5 min Tausend $ und $/min: " + string.Join("  ", r.Course.Select(c => $"{c.Money / 1000}/{c.Income / 1000.0:0.0}")) + "\n     " + string.Join(", ", r.News.Select(x => $"{x.Second / 60} {x.What}")) + $"\n     {w.Realm[l.Layer]!.Places[1].Type.Name}, bis zum ersten Aufstieg: " + string.Join(", ", Enum.GetValues<PlaceLimit>().Where(x => r.Held[(int)x] >= 30).Select(x => $"{x} {r.Held[(int)x] / 60.0:0}"))); break; }
                 if (!r.Passed) { var b = w.Realm[l.Layer]!; Console.WriteLine($"   hängt: {b.Exam}, {string.Join(" ", b.Places.Skip(1).Select(p => $"{p.Name} {p.Level} {p.Limit} {(p.Held ? "gehalten" : "")}"))}; Markt {w.Realm.Rivals.AlliedPercent(b)} %"); break; }
             }
         }
@@ -135,7 +138,7 @@ static class StartTests
             Console.WriteLine($"{l.Name}: Kosten je MW im Schnitt / am Abend in $, laufend $/MWh, je Feld MW, Plätze, größter Anteil am Bedarf ({seeds.Count} Karten, Stufe 1 und höchste)");
             foreach (var s in Stations.All.Where(s => s.MakesPower && s.On.Contains(l.Layer) && s.Kind != StationKind.Home))
             {
-                var mean = new List<double>(); var firm = new List<double>(); var top = new List<double>(); var spots = new List<double>(); var share = new List<double>();
+                var mean = new List<double>(); var firm = new List<double>(); var top = new List<double>(); var spots = new List<double>(); var share = new List<double>(); var way = new List<double>();
                 foreach (int seed in seeds)
                 {
                     var b = Board.New(seed, l.Layer, Climates.Of(Biomes.All[seed % 3].Id), 8_000 * l.Scale);
@@ -176,6 +179,7 @@ static class StartTests
                     double Cost(int level) => Enumerable.Range(1, level).Sum(i => (double)b.CostOf(s.Kind, i)) + line + Extra(level);
                     var best = put.OrderByDescending(o => Mean(o, 1)).Take(12).ToList();
                     int high = s.Levels;
+                    way.Add(best.Average(o => b.Places.Min(p => b.Map.Distance(p.Cell, o.Cell))) / 100.0);
                     mean.Add(Cost(1) / Math.Max(1, best.Average(o => Mean(o, 1)))); firm.Add(Cost(1) / Math.Max(1, best.Average(o => Firm(o, 1)))); top.Add(Cost(high) / Math.Max(1, best.Average(o => Mean(o, high))));
                     double fields = s.Kind switch { StationKind.Gas => 0, _ => put.Sum(o => Mean(o, high)) };
                     if (s.Kind == StationKind.Geo) fields = b.Map.Fields.Where(f => f.Kind == Deposit.Heat).Sum(f => f.Max / 1200.0);
@@ -183,7 +187,7 @@ static class StartTests
                     spots.Add(put.Count); share.Add(fields * 100 / all);
                 }
                 string M(List<double> v) => v.Count == 0 ? "   -" : v.Average() > 5000 ? "   -" : $"{v.Average(),4:0}";
-                Console.WriteLine($"  {s.Name,-16} {M(mean)} / {M(firm)}, Stufe {s.Levels}: {M(top)} | läuft {s.Run,3} | {s.Mw * StationSpec.LevelPercent[s.Levels] / 100 * l.Scale,8:N0} MW je Feld | Plätze {spots.Average(),4:0} ({spots.Min():0} bis {spots.Max():0}), schafft {share.Average(),4:0} % ({share.Min():0} bis {share.Max():0})");
+                Console.WriteLine($"  {s.Name,-16} {M(mean)} / {M(firm)}, Stufe {s.Levels}: {M(top)} | läuft {s.Run,3} | Weg {(way.Count > 0 ? way.Average() : 0),4:0.0} Felder, Verlust {(way.Count > 0 ? way.Average() * LineRules.LossOf(1) / 10_000 : 0):0.0} % | {s.Mw * StationSpec.LevelPercent[s.Levels] / 100 * l.Scale,8:N0} MW je Feld | Plätze {spots.Average(),4:0} ({spots.Min():0} bis {spots.Max():0}), schafft {share.Average(),4:0} % ({share.Min():0} bis {share.Max():0})");
             }
         }
     }

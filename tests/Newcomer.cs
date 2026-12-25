@@ -151,7 +151,8 @@ sealed class Newcomer(World w, Layer layer, int nature = 0)
             var up = _b.Stations.Where(s => s.Level < _b.LevelCap(s.Kind) && mine.Contains(s.Cell) && !(calm && s.Kind is StationKind.Wind or StationKind.Solar) && (s.Spec.MakesPower || fails > 3 && s.Spec.IsStore) && (!clean || s.Spec.Clean) && Times(p, s.Kind) < 3).ToList();
             if (up.Count > 0) { var s = Any(up); Save(_b.CostOf(s.Kind, s.Level + 1), () => Do(CommandType.BoardUpgrade, s.Cell) && Tried(p, s.Kind), "Ausbau " + s.Spec.Name); return; }
         }
-        var kinds = Stations.All.Where(s => s.Buildable && s.On.Contains(layer) && _b.IsUnlocked(s.Kind) && s.MakesPower && (!clean || s.Clean) && Times(p, s.Kind) < 3 && !(calm && s.Kind is StationKind.Wind or StationKind.Solar)
+        bool learnt = evening && Luck(70); // nach Sonnenuntergang hilft kein Solarfeld, das merkt er meistens
+        var kinds = Stations.All.Where(s => s.Buildable && s.On.Contains(layer) && _b.IsUnlocked(s.Kind) && s.MakesPower && (!clean || s.Clean) && Times(p, s.Kind) < 3 && !(calm && s.Kind is StationKind.Wind or StationKind.Solar) && !(learnt && s.Kind == StationKind.Solar)
             && (!s.IsStore || evening && fails >= 4)).OrderBy(s => s.Cost).ToList(); // Speicher fallen ihm erst ein, wenn sonst nichts hilft
         if (kinds.Count == 0) { foreach (var k in _tried.Keys.Where(k => k.Place == p.Index).ToList()) _tried.Remove(k); return; }
         for (int go = 0; go < 6; go++)
