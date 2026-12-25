@@ -58,9 +58,19 @@ public partial class DevTools
         await Wait(1.2f); await Picture("6-geschafft");
 
         // Ins Land
+        await RealmReady();
         await ClickOn("Weiter ins Land"); await Frames(3);
+        for (int i = 0; i < 4000 && !(Main.OnMap && Desk.Visible && Desk.Layer == Layer.Country); i++) await Frames(1);
+        Check("Der Klick fliegt hinaus aufs Land, der Nebel weicht", Sim.Realm[Layer.Country] != null && Main.OnMap && Desk.Visible);
+        Check($"Dazu steht da, was wartet", Shows("warten auf Strom"));
+        await Wait(1.5f); await Picture("6b-land-geht-auf");
+        await Press(Key.Escape); Desk.Part<BoardOpening>().Skip(); await Wait(1);
+        Check("Danach ist seine Bedienung da", Desk.Part<BoardBar>().Modulate.A > 0.9f && !Desk.Part<BoardOpening>().Busy);
+        await Picture("6c-land");
+        Main.FlyTo((Layer?)null); for (int i = 0; i < 2000 && (Main.InRealm || Main.IsFar); i++) await Frames(1); await Wait(0.5f);
+        await ClickOn("Andere Regionen ansehen"); await Frames(3);
         var window = GetTree().Root.FindChildren("*", "", true, false).OfType<RegionsWindow>().First();
-        Check("Der Klick öffnet Land und Regionen", Sim.Realm[Layer.Country] != null && window.Visible && Shows("hier bist du gerade"));
+        Check("Das Fenster Regionen geht auf, die eigene ist gewählt", window.Visible && Shows("hier bist du gerade"));
         async Task Settled() { for (double t = 0; t < 40 && !window.Settled; t += 0.1) await Wait(0.1f); await Frames(20); }
         await Settled();
         Check("Die eigene Region ist zu sehen", window.Settled && !window.Go.Visible);
