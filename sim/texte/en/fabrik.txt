@@ -372,7 +372,7 @@ verliert ab {0}
 übrigem Wind
 = spare wind
 übriger Sonne
-= spare sun
+= spare solar power
 zurück kommen
 = returns
 Licht
@@ -1038,7 +1038,7 @@ Sonne oder Wind
 hier gibt es nichts zu fördern
 = nothing to mine here
 {0}, noch nicht zu gebrauchen
-= {0}, no use yet
+= {0}, no use for it yet
 Rohöl holt nur die Tiefpumpe
 = only a pumpjack brings up crude oil
 es gibt schon eins
@@ -1048,9 +1048,9 @@ mündet ein
 und bei {0} weiteren Verträgen
 = and {0} more contracts
 wartet auf übrige Sonne
-= waiting for spare sun
+= waiting for spare solar power
 wartet auf übrigen Wind oder Sonne
-= waiting for spare wind or sun
+= waiting for spare wind or solar
 Werte
 = Values
 Abends braucht sie mehr als tagsüber, es fehlen {0}.
@@ -1092,13 +1092,13 @@ Wächst
 Wächst gerade nicht
 = Not growing right now
 Wächst nach dem Abend weiter
-= Growing again after the evening
+= Grows again after the evening
 Wächst nicht weiter
 = No longer growing
 Wächst noch bis {0}
-= Growing up to {0}
+= Growing, up to {0}
 Wächst noch bis {0} tagsüber
-= Growing up to {0} by day
+= Growing, up to {0} by day
 Wächst, Level {0} in {1}
 = Growing, level {0} in {1}
 abends fehlen {0}

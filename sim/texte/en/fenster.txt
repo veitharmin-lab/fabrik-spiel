@@ -732,6 +732,6 @@ Atomkraft [Quelle]
 Öl, Gas und {0}
 = oil, gas and {0}
 ·Eine größere hebt es gerade nicht weiter.
-= ·A bigger one won't raise it any further right now.
+= ·A bigger campaign won't help more right now.
 Mrd.
 = B

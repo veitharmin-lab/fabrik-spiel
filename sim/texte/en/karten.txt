@@ -794,7 +794,7 @@ Hier siehst du dich gerade selbst um
 \nErst erforschen: {0}
 = \nResearch first: {0}
 Als eine Leitung ausfiel, fehlten {0}. Eine zweite Leitung hilft.
-= When a line went down, you were {0} short. A second line helps.
+= When a line went down, you were {0} short. A second line would help.
 Der Strom reicht
 = There's enough power
 Es fehlen bis zu {0}

@@ -188,9 +188,9 @@ d. MMMM, HH:mm
 Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {0}. Die kaputte Datei bleibt daneben liegen.
 = Your saved game can't be read. It is damaged or comes from another version.\nThere's a backup from {0}. The broken file stays next to it.
 Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde.
-= Something went wrong in the game, so it can't go on like this.\nYou'll continue from the last save.
+= The game ran into an error and can't keep running.\nYou'll continue from the last save.
 Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {0}. Der letzte Spielstand bleibt daneben liegen.
-= Something went wrong in the game again, so it can't go on like this.\nThere's a backup from {0}. The latest save stays next to it.
+= The game ran into an error again and can't keep running.\nThere's a backup from {0}. The latest save stays next to it.
 Sicherung laden
 = Load backup
 Spielstand neu laden
