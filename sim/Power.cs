@@ -525,10 +525,12 @@ public sealed partial class World
     int[] Deliver(int[] wanted, int[] first, bool[] seen, out bool[] narrow, int[]? second = null, bool[]? capped = null)
     {
         var send = (int[])wanted.Clone();
-        var arrived = new int[wanted.Length];
+        int n = wanted.Length;
+        int[] arrived = new int[n], firstToo = new int[n], secondToo = second == null ? [] : new int[n], sent = new int[n];
+        narrow = new bool[_islandOf.Length + 1]; var full = capped == null ? null : new bool[narrow.Length];
         for (int round = 0; ; round++)
         {
-            var sent = Supply(send, WithLoss(first), seen, out narrow, second == null ? null : WithLoss(second), capped);
+            Supply(sent, send, WithLoss(first, firstToo), seen, narrow, second == null ? null : WithLoss(second, secondToo), capped, full);
             var loss = _lastLoss = CountLoss(sent);
             bool done = true;
             for (int i = 0; i < wanted.Length; i++)
@@ -543,10 +545,9 @@ public sealed partial class World
             }
             if (done) return arrived;
         }
-        int[] WithLoss(int[] part) // samt ihrem Anteil am Verlust
+        int[] WithLoss(int[] part, int[] all) // samt ihrem Anteil am Verlust
         {
-            var all = new int[part.Length];
-            for (int i = 0; i < all.Length; i++) if (part[i] > 0) all[i] = (int)(((long)part[i] * send[i] + wanted[i] - 1) / wanted[i]);
+            for (int i = 0; i < all.Length; i++) all[i] = part[i] > 0 ? (int)(((long)part[i] * send[i] + wanted[i] - 1) / wanted[i]) : 0;
             return all;
         }
     }
@@ -636,11 +637,10 @@ public sealed partial class World
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
         for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count + _burners.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
         LimitGrowth(free);
-        var lasting = (int[])free.Clone(); var needs = new long[free.Length];
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
         // Vor der Fernleitung gezählt: Verträge gehen ihr vor
         for (int i = 0; i < k; i++) { var c = _cities[i]; (c.NetFreeKw, c.NetSpareKw) = c.Connected ? (now[IslandOf(i)], free[IslandOf(i)]) : (FreeKw, SpareKw); }
-        var room = CountRoom(); var lull = new int[free.Length];
+        int[] room = CountRoom(), lasting = (int[])room.Clone(), lull = new int[free.Length]; var needs = new long[free.Length];
         for (int i = 0; i < free.Length; i++) lull[i] = Math.Max(0, free[i] - now[i]);
         for (int i = 0; i < k; i++) if (IslandOf(i) is var net && !_sunny[net]) { int later = need[i] - demand[i]; free[net] = Math.Max(0, free[net] - later); room[net] -= later; lasting[net] -= later; needs[net] += need[i]; } // was nachts nur bis zum Morgen frei ist. Mit Sonne steckt das schon im Tagesplan
         bool rest = false;
@@ -648,7 +648,7 @@ public sealed partial class World
         {
             CountReach(i, most[i] - need[i], free[IslandOf(i)], room[IslandOf(i)], lull[IslandOf(i)], capped[i]);
             room[IslandOf(i)] -= Math.Min(_cities[i].RoomKw, _cities[i].NextFloorKw);
-            free[IslandOf(i)] -= _cities[i].ReserveKw; // dieselbe Reserve zählt nicht zweimal
+            free[IslandOf(i)] -= Math.Max(_cities[i].ReserveKw, Math.Min(_cities[i].SpareKw, _cities[i].UsefulReserveKw)); // dieselbe Reserve zählt nicht zweimal, auch wenn sie nur gerade nicht weht
             int deal = Math.Min(first[i], supplied[i]), whole = deal + _cities[i].WholeFloors(supplied[i] - deal);
             rest |= whole < supplied[i]; supplied[i] = whole;
         }
@@ -753,7 +753,8 @@ public sealed partial class World
     {
         var c = _cities[i];
         bool sunny = _sunny[IslandOf(i)]; // dann entscheidet der Tagesplan, siehe NightRoomKw
-        c.RoomKw = !c.Connected ? 0 : sunny ? int.MaxValue : Math.Clamp(more, 0, Math.Max(0, room));
+        c.OnSun = sunny;
+        c.RoomKw = !c.Connected ? 0 : !sunny ? Math.Clamp(more, 0, Math.Max(0, room)) : capped ? Math.Max(0, more) : int.MaxValue; // Kabel kennt der Tagesplan nicht
         c.ReserveKw = Math.Clamp(more, 0, free);
         int spare = capped ? c.ReserveKw : (int)Math.Clamp((long)more + lull, 0, free);
         if (spare >= c.UsefulReserveKw)
@@ -805,21 +806,19 @@ public sealed partial class World
     public int SuppliedKw => _cities.Sum(c => c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0));
     public int DemandKw => _cities.Sum(c => (c.Connected ? c.DemandKw : 0) + (c.Contract?.Kw ?? 0));
 
-    /// <summary>Erst die eigene Fabrik, sonst fehlte ihr gleich die Kohle, dann die Verträge, dann mit dem Rest die Städte der Reihe nach. Gibt zurück, was dort ankommt.</summary>
-    int[] Supply(int[] cityKw, int[] first, bool[] seen, out bool[] narrow, int[]? second = null, bool[]? capped = null)
+    /// <summary>Erst die eigene Fabrik, sonst fehlte ihr gleich die Kohle, dann die Verträge, dann mit dem Rest die Städte der Reihe nach. In came steht, was dort ankommt.</summary>
+    void Supply(int[] came, int[] cityKw, int[] first, bool[] seen, bool[] narrow, int[]? second, bool[]? capped, bool[]? full)
     {
         foreach (var p in _sources) p.OfferKw = _calm ? p.CalmKw : p.AvailableKw;
         FeedFactory(seen);
         foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving) p.OfferKw = p.LoadKw; }
         int cities = _joints.Length + _sources.Count;
-        narrow = new bool[_islandOf.Length + 1];
-        var came = new int[cityKw.Length]; var full = capped == null ? null : new bool[narrow.Length];
+        Array.Clear(came); Array.Clear(narrow);
         if (capped != null) Array.Clear(capped);
         Fill(first, null, narrow);
         if (LabMode == LabMode.First && LabNeedKw > 0) for (int g = 1; g <= _groups; g++) if (_groupLabs[g] > 0) Distribute(_groupLabs[g], LabNode, _sinks, seen, g);
         if (second != null) Fill(second, first, narrow);
         Fill(cityKw, second ?? first, second == null ? narrow : null); // passt nur die Reserve nicht mehr durch, bremst das niemanden
-        return came;
 
         void Fill(int[] upTo, int[]? before, bool[]? narrow)
         {

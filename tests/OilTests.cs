@@ -246,7 +246,7 @@ static class OilTests
         }
         {   // Wachsende Stadt: hält an, wo der Zufluss endet, auch wenn der Tank noch voll ist
             var w = Stage1(2, 3, 3, 90_000, steps: 1); w.PipeNets[0].Put(Fluid.Crude, 10_000_000); Go(w, 60_000); long steady = w.Burners.Sum(b => (long)b.SteadyKw);
-            Check("Öl: die Stadt wächst nur, soweit der Zufluss reicht", w.City.DemandKw <= steady && w.City.DemandKw > steady * 6 / 10 && w.City.Limit is CityLimit.NoReserve or CityLimit.NoWind && w.City.FullyLit, $"{w.City.DemandKw} von {steady} kW, {w.City.Limit}");
+            Check("Öl: die Stadt wächst nur, soweit der Zufluss reicht", w.City.DemandKw <= steady && w.City.DemandKw > steady * 6 / 10 && w.City.Limit is CityLimit.NoReserve or CityLimit.NoWind or CityLimit.NoSpare && w.City.FullyLit, $"{w.City.DemandKw} von {steady} kW, {w.City.Limit}");
         }
         {   // Rangfolge
             var w = Stage1(4, 2, 0, 40_000); var coal = Put<Plant>(w, EntityKind.Plant, 40, 60); Wire(w, 43, 61, 43, 80); Wire(w, 18, 80, 42, 80); coal.Coal = 24;

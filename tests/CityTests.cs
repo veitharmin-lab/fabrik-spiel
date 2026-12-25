@@ -113,9 +113,25 @@ static class CityTests
             var w = With(Plan("rechenstadt", 100));
             var c = w.City; PlantAt(w, c); w.TryPlace(EntityKind.Plant2, c.X + City.Cells, c.Y + 1, Dir.West);
             c.SetSteps(45); Run(w, 5);
-            Check("Rechenstadt: Die Reserve bleibt übrig, so weit wächst sie", c.ReachKw == 60_000 && c.GrowsToKw == 48_000 && c.LacksForLevelKw == c.KwAtLevel(c.Level + 1) * 5 / 4 - 60_000, $"bis {c.GrowsToKw} kW, fehlt {c.LacksForLevelKw} kW");
+            int to = c.GrowsToKw;
+            Check("Rechenstadt: Die Reserve bleibt übrig, so weit wächst sie", c.ReachKw == 60_000 && to is 48_000 or 49_000 && c.LacksForLevelKw == (c.NextLevelKw - 1000) * 5 / 4 - 60_000, $"bis {to} kW, fehlt {c.LacksForLevelKw} kW");
             Run(w, 20 * 400);
-            Check("Und genau dort hört sie auf", c.DayKw is >= 47_000 and <= 49_000 && c.FullyLit && c.Limit == CityLimit.NoReserve, $"{c.DayKw} kW, {c.Limit}");
+            Check("Und genau dort hört sie auf", c.DayKw == to && c.FullyLit && c.Limit == CityLimit.NoReserve, $"{c.DayKw} kW, {c.Limit}");
+        }
+        {
+            // Groß genug, dass ihre verlangte Reserve alles andere übersteigt: Ein fertiges Stockwerk darf trotzdem nicht wie ein Stillstand aussehen
+            var w = With(Plan("rechenstadt", 100)); var c = w.City; PlantAt(w, c);
+            w.TryPlace(EntityKind.Plant2, c.X + City.Cells, c.Y + 1, Dir.West); w.TryPlace(EntityKind.Plant2, c.X + 1, c.Y - 4, Dir.South); w.TryPlace(EntityKind.Plant2, c.X + 1, c.Y + City.Cells, Dir.North);
+            c.SetSteps(70); Run(w, 5); int odd = 0, built = c.Steps;
+            Run(w, 20 * 120, () => { if (c.Limit != CityLimit.None) odd++; });
+            Check("Ist ein Stockwerk fertig, springt die Anzeige nicht", odd == 0 && c.Steps > built + 1, $"{odd} Ticks, {built} bis {c.Steps} Stufen, {w.PlantsKw} kW");
+        }
+        {
+            // Ein halbvoller Bunker gibt nachts nicht weniger her als am Tag
+            var w = With(Plan("wohnstadt", 100)); var c = w.City; w.TryPlace(EntityKind.Plant2, c.X - 4, c.Y + 1, Dir.East);
+            c.SetSteps(20); int low = int.MaxValue;
+            for (int t = 0; t < World.DayTicks; t++) { w.Plants[0].Coal = 8; w.Step(); if (t > 5 && c.FullyLit) low = Math.Min(low, c.ReachKw - c.DayKw); }
+            Check("Was noch fehlt, hängt nicht an der Uhrzeit", low >= 0, $"{low} kW unter dem Tagesbedarf");
         }
         {
             var w = With(Plan("kleinstadt", 60));

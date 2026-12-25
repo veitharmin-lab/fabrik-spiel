@@ -70,8 +70,17 @@ public sealed partial class City : Entity
     public int ReachKw { get; internal set; }
     /// <summary>So viel davon ist auf Dauer noch frei, höchstens so viel, wie die Kabel zu ihr tragen.</summary>
     public int SpareKw { get; internal set; }
-    /// <summary>So weit wächst sie damit: Was sie als Reserve verlangt, bleibt übrig.</summary>
-    public int GrowsToKw => Math.Clamp((int)((long)ReachKw * 100 / (100 + Type.ReservePercent)), Math.Min(DayKw, GoalKw), GoalKw);
+    /// <summary>So weit wächst sie damit, in ganzen Häusern: bis das nächste nicht mehr passt oder die Reserve fehlt, die sie verlangt.</summary>
+    public int GrowsToKw
+    {
+        get
+        {
+            int steps = Steps;
+            foreach (int area in Coming()) { if (WithReserve(KwOf(steps, 100)) > ReachKw || KwOf(steps + area, 100) > ReachKw) break; steps += area; }
+            return KwOf(steps, 100);
+        }
+    }
+    int WithReserve(int kw) => (int)((long)kw * (100 + Type.ReservePercent) / 100);
     /// <summary>In ihrem Netz ist mehr übrig, als durch die Kabel zu ihr passt.</summary>
     public bool CableShort { get; internal set; }
     /// <summary>In ihrem Kabelnetz frei: gerade jetzt, und auf Dauer. Ohne Kabel zählt, was es überhaupt gibt.</summary>
@@ -79,6 +88,8 @@ public sealed partial class City : Entity
     public int NetSpareKw { get; internal set; }
     /// <summary>Hängen Windräder oder Batterien an ihrem Netz?</summary>
     public bool OnWind { get; internal set; }
+    /// <summary>Auch Sonne speist ihr Netz. Dann entscheidet der Tagesplan, wie weit sie wächst, und er rechnet den Abend schon mit.</summary>
+    internal bool OnSun;
     /// <summary>Ihr Netz braucht schon mehr, als Wind auf Dauer und Kohle zusammen hergeben. Dann wächst sie nicht weiter, sonst säße sie nach der nächsten Flaute im Dunkeln.</summary>
     internal bool Windy;
     /// <summary>Alles, was sie je gezahlt hat, in kW mal Tick mal Preis.</summary>
@@ -105,7 +116,7 @@ public sealed partial class City : Entity
     public bool Complete => Built && FullyLit;
     /// <summary>Wie FullyLit, nur zählt ein eben fertiges Stockwerk noch nicht als dunkel: Es bekommt im nächsten Schritt Strom.</summary>
     public bool Lit => FullyLit || _fresh;
-    bool _fresh;
+    bool _fresh; // gerade kam ein Stockwerk dazu, Reserve und Raum gelten noch für die Stadt davor
 
     // ---- Level: zeigt, wie weit sie gebaut ist, und damit, wie viel Strom sie nimmt. Das höchste hängt an Größe und Art ----
 
@@ -119,17 +130,18 @@ public sealed partial class City : Entity
     /// <summary>So viel braucht sie am Tag, wenn sie dieses Level erreicht.</summary>
     public int KwAtLevel(int level) => KwOf(StepsOf(level), 100);
     /// <summary>Damit beginnt für sie das nächste Level: so viel braucht sie am Tag, wenn das Haus steht, das sie über die Schwelle bringt.</summary>
-    public int NextLevelKw
+    public int NextLevelKw => KwOf(ToNextLevel().Then, 100);
+    /// <summary>So viel Strom muss dafür da sein. Ihre Reserve will sie haben, bis das letzte Haus davor steht.</summary>
+    public int NextLevelNeedsKw => ToNextLevel() is var (before, then) ? Math.Max(KwOf(then, 100), WithReserve(KwOf(before, 100))) : 0;
+    /// <summary>So viel Strom fehlt ihr dafür noch. Null, wenn er reicht.</summary>
+    public int LacksForLevelKw => Built ? 0 : Math.Max(0, NextLevelNeedsKw - ReachKw);
+    /// <summary>Wie viele Felder stehen vor und nach dem Haus, das sie über die Schwelle bringt?</summary>
+    (int Before, int Then) ToNextLevel()
     {
-        get
-        {
-            int steps = Steps, end = StepsOf(Level + 1);
-            foreach (int area in Coming()) { if (steps >= end) break; steps += area; }
-            return KwOf(steps, 100);
-        }
+        int steps = Steps, before = Steps, end = StepsOf(Level + 1);
+        foreach (int area in Coming()) { if (steps >= end) break; before = steps; steps += area; }
+        return (before, steps);
     }
-    /// <summary>So viel Strom fehlt ihr dafür noch, samt der Reserve, die sie dabei will. Null, wenn er reicht.</summary>
-    public int LacksForLevelKw => Built ? 0 : Math.Max(0, (int)((long)NextLevelKw * (100 + Type.ReservePercent) / 100) - ReachKw);
 
     /// <summary>Felder der nächsten Häuser, zuerst die, an denen schon gebaut wird.</summary>
     IEnumerable<int> Coming()
@@ -152,7 +164,7 @@ public sealed partial class City : Entity
         while (steps < end)
         {
             if (ticks > 10 * World.DayTicks) return null;
-            int time = _dayTick + ticks, load = Math.Max(100, CityRules.LoadPercent(Type, time % World.DayTicks)), perTick = PerTick(steps);
+            int time = _dayTick + ticks, load = OnSun ? 100 : Math.Max(100, CityRules.LoadPercent(Type, time % World.DayTicks)), perTick = PerTick(steps);
             int wanted = Math.Min(CityRules.MaxSites, 1 + Math.Max(0, ReachKw - KwOf(steps, load)) / ReservePerSite);
             while (open.Count < wanted && coming.TryDequeue(out int area)) open.Add((_growthPerCell * area, area));
             int wait = CityRules.DemandStep - time % CityRules.DemandStep, busy = 0, sum = steps;
@@ -214,8 +226,8 @@ public sealed partial class City : Entity
     }
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
-        : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot
-        : NextFloorKw > RoomKw ? CityLimit.NoSpare : CityLimit.None;
+        : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : !_fresh && ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot
+        : !_fresh && NextFloorKw > RoomKw ? CityLimit.NoSpare : CityLimit.None;
 
     /// <summary>So viel mehr braucht sie mit so vielen Feldern mehr.</summary>
     int MoreKw(int area) => KwOf(Steps + area, BusyPercent) - NeedKw;
@@ -295,8 +307,9 @@ public sealed partial class City : Entity
     {
         Span<int> seen = stackalloc int[LotCount];
         seen.Clear();
+        foreach (var s in _sites) seen[s.Lot] = -MaxFloors; // dort wird schon gebaut
         foreach (int lot in _sequence)
-            if (++seen[lot] > _floors[lot] && !_sites.Exists(s => s.Lot == lot)) return lot;
+            if (++seen[lot] > _floors[lot]) return lot;
         return -1;
     }
 
