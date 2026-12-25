@@ -8,7 +8,7 @@ public static class StandingRules
 {
     /// <summary>Ab hier gibt es Verträge. Wieder zu ist die Tür erst etwas darunter, sonst klappert sie.</summary>
     public const int Access = 10, Shut = 7;
-    /// <summary>Ab hier bringt eine Gruppe ihren Vorteil mit, darunter ist er wieder weg.</summary>
+    /// <summary>Ab hier bringt eine Gruppe ihren ganzen Vorteil mit, darunter ist er wieder weg.</summary>
     public const int Loyal = 45, Unloyal = 40;
     /// <summary>Treue Kunden zahlen mehr, bei LoyalFull am meisten.</summary>
     public const int LoyalFull = 58, LoyalPricePercent = 30, LoyalPlacePercent = 15;
@@ -68,6 +68,8 @@ public sealed class Standing(Realm realm)
     /// <summary>Verkauft sie Verträge an uns, oder ist die Tür zu?</summary>
     public bool IsOpen(Faction f) => Factions.Of(f).Always || _open[(int)f];
     public bool IsLoyal(Faction f) => _loyal[(int)f];
+    /// <summary>So groß ist ihr Vorteil gerade: ganz bei Treue, halb ab dem Zugang, wenn sie sonst nichts zu bieten hat.</summary>
+    public int PerkOf(Faction f) => IsLoyal(f) ? Factions.Of(f).PerkSize : IsOpen(f) && Factions.Of(f).Cities == null ? Factions.Of(f).HalfPerk : 0;
     /// <summary>0 bis 100, so treu sind ihre Kunden.</summary>
     public int Loyalty(Faction f) => Math.Clamp((OpinionOf(f) - StandingRules.Loyal) * 100 / (StandingRules.LoyalFull - StandingRules.Loyal), 0, 100);
 
@@ -151,7 +153,9 @@ public sealed class Standing(Realm realm)
             int lift = Campaign(f);
             long target = Math.Clamp(Natural(f) + lift, -100, 100) * Point;
             _mind[i] += (target - _mind[i]) / StandingRules.Seconds;
-            _open[i] = _mind[i] >= (_open[i] ? StandingRules.Shut : StandingRules.Access) * Point;
+            bool open = _mind[i] >= (_open[i] ? StandingRules.Shut : StandingRules.Access) * Point;
+            changed |= open != _open[i] && info.Cities == null;
+            _open[i] = open;
             bool loyal = _mind[i] >= (_loyal[i] ? StandingRules.Unloyal : StandingRules.Loyal) * Point;
             if (loyal != _loyal[i]) { _loyal[i] = loyal; changed = true; realm.Rivals.Note(loyal ? NewsKind.Loyal : NewsKind.Unloyal, faction: i); }
         }
