@@ -75,7 +75,7 @@ public partial class DevTools
         Check("Ohne Ort zeigt es die eigene Region", window.Visible && Shows("hier bist du gerade"));
         async Task Settled() { for (double t = 0; t < 40 && !window.Settled; t += 0.1) await Wait(0.1f); await Frames(20); }
         await Settled();
-        Check("Die eigene Region ist zu sehen", window.Settled && !window.Go.Visible);
+        Check("Die eigene Region ist zu sehen", window.Settled && !window.Go.Visible && window.Fits);
         await Picture("7-hier");
         var land = Sim.Realm.MapOf(Layer.Country);
         for (int i = 1; i < land.Places.Count; i++)
@@ -83,6 +83,7 @@ public partial class DevTools
             await Click(window.PointOf(i)); await Frames(2);
             var plan = Sim.Regions.PlanOf(i)!;
             Check($"{land.Places[i].Name}: Name, Städte und Reise stehen da", window.Picked == i && Shows(land.Places[i].Name) && Shows($"{plan.CityCount} Städte") && window.Go is { Visible: true, Disabled: false });
+            await Frames(2); Check("  und alles passt ins Fenster", window.Fits);
             if (i > 2) continue;
             await Settled(); Check("  und ihr Bild", window.Settled); await Picture($"8-region-{i}");
         }

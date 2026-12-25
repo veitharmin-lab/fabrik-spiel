@@ -43,6 +43,7 @@ public partial class RegionsWindow : Control
     readonly DetailPanel.Gauge[] _oreBar = new DetailPanel.Gauge[RegionSurvey.Kinds.Length];
     Button _do = null!;
     RegionPicture? _picture;
+    Control _side = null!;
     Preview? _shown;
 
     public override void _Ready()
@@ -90,9 +91,9 @@ public partial class RegionsWindow : Control
         _field.AddChild(_names = new Names { MouseFilter = MouseFilterEnum.Ignore, Size = Field });
 
         body.AddChild(new ColorRect { Color = Line, CustomMinimumSize = new Vector2(2, 0), MouseFilter = MouseFilterEnum.Ignore });
-        var side = Pad(24, 24, 24, 24);
+        var side = Pad(24, 20, 24, 20);
         side.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        body.AddChild(side);
+        body.AddChild(_side = side);
         var right = Box<VBoxContainer>(5);
         side.AddChild(right);
         right.AddChild(_map = new LandMap { Of = this, CustomMinimumSize = new Vector2(Side, Mathf.Round(Side * 28 * RealmArt.CellH / (44 * RealmArt.CellW))) });
@@ -102,6 +103,8 @@ public partial class RegionsWindow : Control
         right.AddChild(Pair(_cities = Text("", 20, UiTheme.Text), _power = Text("", 20, UiTheme.Text)));
         right.AddChild(new HSeparator());
         right.AddChild(Pair(Text("Im Boden", 20, UiTheme.Text), _mark = Text("heller Strich: so viel wie hier", 18, UiTheme.Muted, false)));
+        var ores = Box<VBoxContainer>(0);
+        right.AddChild(ores);
         for (int i = 0; i < _ore.Length; i++)
         {
             var row = Box<HBoxContainer>(12);
@@ -111,13 +114,13 @@ public partial class RegionsWindow : Control
             row.AddChild(_oreBar[i] = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(0, 20), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
             row.AddChild(_ore[i] = Text("", 20, UiTheme.Text));
             (_ore[i].CustomMinimumSize, _ore[i].HorizontalAlignment) = (new Vector2(84, 0), HorizontalAlignment.Right);
-            right.AddChild(row);
+            ores.AddChild(row);
         }
         right.AddChild(new HSeparator());
         right.AddChild(_copy = Wrap(Text("", 18, UiTheme.Muted, false)));
         right.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         right.AddChild(_note = Wrap(Text("", 18, UiTheme.Muted, false)));
-        right.AddChild(_do = Hud.MakeButton(new Vector2(0, 60)));
+        right.AddChild(_do = Hud.MakeButton(new Vector2(0, 52)));
         _do.Text = "Hinreisen";
         _do.Pressed += () => { Closed(); Main.Travel(_picked); };
         VisibilityChanged += () => { if (!Visible) Forget(); };
@@ -184,6 +187,8 @@ public partial class RegionsWindow : Control
     /// <summary>Fertig gemalt, und die gewählte Region ist zu sehen. Für Prüfläufe.</summary>
     internal bool Settled => Visible && _land != null && _painting == null && _shown != null && _shown == _known.GetValueOrDefault(_picked);
     internal int Picked => _picked;
+    /// <summary>Passt alles hinein? Sonst wächst das Fenster unten aus dem Bild.</summary>
+    internal bool Fits => _side.GetCombinedMinimumSize() is var least && least.X <= Window.X - Field.X && least.Y <= Field.Y;
 
     public override void _Process(double delta)
     {
