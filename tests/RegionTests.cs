@@ -9,7 +9,7 @@ static class RegionTests
     public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old);
 
     /// <summary>Fertige Heimat mit laufender Fabrik, das Land ist offen.</summary>
-    static World Open()
+    internal static World Open()
     {
         var w = Mined(10);
         w.Money = 50_000_000;
@@ -21,8 +21,8 @@ static class RegionTests
         if (w.Do(CommandType.RealmOpen, 0) != 1) throw new Exception("Das Land geht nicht auf");
         return w;
     }
-    static World Travel(World w, int place) => w.Do(CommandType.Travel, place) == 1 ? w.Successor! : throw new Exception($"Reise nach {place} geht nicht");
-    static int FreePlace(World w) => w.Realm[Layer.Country]!.Places.First(p => w.Regions.CanFound(p.Index)).Index;
+    internal static World Travel(World w, int place) => w.Do(CommandType.Travel, place) == 1 ? w.Successor! : throw new Exception($"Reise nach {place} geht nicht");
+    internal static int FreePlace(World w) => w.Realm[Layer.Country]!.Places.First(p => w.Regions.CanFound(p.Index)).Index;
 
     static void Plans(Checker Check)
     {
@@ -148,7 +148,7 @@ static class RegionTests
     {
         string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
-            both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals"];
+            both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
         var open = all.Except(land).Except(firm).Except(both).ToArray();
         Check("Für jedes Feld im Spielstand steht fest, ob es mitreist", open.Length == 0, open.Length == 0 ? $"{all.Length} Felder" : $"fehlt in Regions.Merge und hier: {string.Join(", ", open)}");

@@ -80,6 +80,9 @@ public sealed class History
         .. Power("fernleitung", w => w.ExportKw),
         new("geld.regionen", Measure.Count, w => w.Regions.Earned), // steckt nicht in geld.verdient
         new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
+        new("teile.geliefert", Measure.Count, w => w.Realm.Depot.CameValue), // alles in Dollar
+        new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),
+        new("teile.lager", Measure.Last, w => w.Realm.Depot.Value),
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>
