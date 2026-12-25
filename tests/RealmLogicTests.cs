@@ -805,6 +805,21 @@ static class RealmLogicTests
         });
         Check("Jede Karte hat alle Orte, erreichbar und mit bezahlbarem Anfang", wrong.Count == 0, wrong.Count == 0 ? $"{maps} Karten" : $"{maps} Karten, {first}: {string.Join("; ", wrong.Select(x => $"{x.Value} mal {x.Key}"))}");
         Check("Fast jedes Werk passt irgendwo hin", missing.Values.All(n => n <= maps / 3 / 10), missing.Count == 0 ? "überall alle" : string.Join("; ", missing.Select(x => $"{x.Key} fehlt auf {x.Value} von {maps / 3}")));
+        // Der Heimatkontinent sieht auf der Kugel aus wie auf seiner eigenen Karte
+        int fields = 0, coast = 0, ground = 0;
+        for (int n = 0; n < _maps * homes.Length; n++)
+        {
+            var (k, p) = (BoardGenerator.Generate(n / homes.Length + 1, Layer.Continent, homes[n % homes.Length], 60_000), BoardGenerator.Generate(n / homes.Length + 1, Layer.Planet, homes[n % homes.Length], 400_000));
+            foreach (var g in Enumerable.Range(0, k.Count).GroupBy(c => p.Cell((int)Math.Floor((k.LonOf(k.X(c)) - p.Lon + 180) * p.Width / 360), (int)Math.Floor((90 - k.LatOf(k.Y(c))) * p.Height / 180))))
+            {
+                if (g.Count() < 51 * PlanetShape.SinCos(p.LatOf(p.Y(g.Key))).Cos * 0.6) continue;
+                fields++; bool wet = g.Count(k.IsWater) * 2 >= g.Count();
+                if (wet == p.IsWater(g.Key)) coast++;
+                var most = g.Where(c => k.IsWater(c) == wet).GroupBy(c => k.Ground[c]).Max(x => x.Count());
+                if (g.Count(c => k.Ground[c] == p.Ground[g.Key]) == most || p.Ground[g.Key] == Ground.Hills && g.Count(c => k.Ground[c] == Ground.Mountain) == most) ground++;
+            }
+        }
+        Check("Der Heimatkontinent hat auf der Kugel dasselbe Gelände wie auf seiner Karte", fields > 20 * _maps && coast == fields && ground == fields, $"{fields} Felder, Küste stimmt bei {coast * 100 / fields} %, Gelände bei {ground * 100 / fields} %");
         bool same = true;
         foreach (var l in Layers.All) for (int seed = 1; seed <= 5; seed++) { var (a, c) = (BoardGenerator.Generate(seed, l.Layer, Climate.Desert, 9_000), BoardGenerator.Generate(seed, l.Layer, Climate.Desert, 9_000)); same &= a.Pack().SequenceEqual(c.Pack()) && a.Places.SequenceEqual(c.Places) && a.Fields.Select(f => f.Max).SequenceEqual(c.Fields.Select(f => f.Max)); }
         Check("Dieselbe Welt, dieselbe Karte", same);

@@ -27,6 +27,7 @@ internal sealed class BoardGenerator
         var g = new BoardGenerator(planet, spec, seed, home);
         g.Locate();
         g.Shape();
+        if (layer == Layer.Planet) g.MatchHome();
         g.Rivers();
         g.Settle(homeMw);
         g.Borders();
@@ -103,6 +104,35 @@ internal sealed class BoardGenerator
         for (int c = 0; c < n; c++) if (_map.Ground[c] == Ground.Sea && !open.Contains(c)) _map.Ground[c] = Ground.Lake;
         double top = land.Max(c => _high[c]);
         for (int c = 0; c < n; c++) _map.Relief[c] = _high[c] <= 0 ? (byte)0 : (byte)Math.Clamp(20 + 235 * _high[c] / top, 0, 255);
+    }
+
+    /// <summary>
+    /// Den Heimatkontinent kennt man schon von seiner eigenen Karte. Auf der Kugel liegt dasselbe Land, nur gröber: Wo die Karte ein Feld mindestens
+    /// zur Hälfte bedeckt, entscheidet erst die Mehrheit über Land oder Wasser und dann das häufigste Gelände.
+    /// </summary>
+    void MatchHome()
+    {
+        var home = new BoardGenerator(_planet, Layers.Continent, _seed, _home);
+        home.Locate(); home.Shape();
+        var m = home._map;
+        var found = new int[_map.Count, Enum.GetValues<Ground>().Length]; var high = new int[_map.Count];
+        for (int c = 0; c < m.Count; c++) { int at = CellOf(m.LonOf(m.X(c)), m.LatOf(m.Y(c))); found[at, (int)m.Ground[c]]++; high[at] += m.Relief[c]; }
+        double full = (double)_spec.KmPerCell * _spec.KmPerCell / (m.Spec.KmPerCell * m.Spec.KmPerCell);
+        for (int c = 0; c < _map.Count; c++)
+        {
+            int Of(Ground g) => found[c, (int)g];
+            int all = Enum.GetValues<Ground>().Sum(Of), wet = Of(Ground.Sea) + Of(Ground.Lake);
+            if (all < full * PlanetShape.SinCos(_map.LatOf(_map.Y(c))).Cos / 2) continue;
+            _map.Ground[c] = wet * 2 >= all ? Of(Ground.Lake) > Of(Ground.Sea) ? Ground.Lake : Ground.Sea
+                : Enum.GetValues<Ground>().Where(g => g is not (Ground.Sea or Ground.Lake)).MaxBy(Of);
+            _map.Relief[c] = _map.IsWater(c) ? (byte)0 : (byte)Math.Max(20, high[c] / all);
+        }
+    }
+
+    int CellOf(double lon, double lat)
+    {
+        double x = (lon - _map.Lon + 180) * _map.Width / 360 - 0.5, y = (90 - lat) * _map.Height / 180 - 0.5;
+        return _map.Cell((int)Math.Floor(x + 0.5), Math.Clamp((int)Math.Floor(y + 0.5), 0, _map.Height - 1));
     }
 
     /// <summary>Einzelne Inselchen und Löcher verschwinden, sonst wirkt die Küste wie Rauschen.</summary>
@@ -244,11 +274,6 @@ internal sealed class BoardGenerator
             string name;
             do name = PlaceNames.Of(_spec.Layer, climates[i], _rng); while (!names.Add(name));
             _map.Places.Add(new PlaceSite(_map.X(spots[i]), _map.Y(spots[i]), name, type, climates[i], goal * 12 / 100, goal, price, law));
-        }
-        int CellOf(double lon, double lat)
-        {
-            double x = (lon - _map.Lon + 180) * _map.Width / 360 - 0.5, y = (90 - lat) * _map.Height / 180 - 0.5;
-            return _map.Cell((int)Math.Floor(x + 0.5), Math.Clamp((int)Math.Floor(y + 0.5), 0, _map.Height - 1));
         }
         int Nearest(int from, int[] not, int apart, double _)
         {
