@@ -3,8 +3,8 @@ shader_type canvas_item;
 #include "res://game/pixel/realm.gdshaderinc"
 uniform sampler2D boden : filter_linear_mipmap, repeat_enable; // Alpha 0 = Wasser
 uniform sampler2D kappen : filter_linear_mipmap, repeat_enable;  // beide Pole von oben, Norden links
-uniform sampler2D angaben : filter_linear, repeat_enable;      // halb so groß. Rot: Abstand zur Küste, Alpha: Lichter
-uniform sampler2D besitz : filter_nearest, repeat_enable;      // dasselbe Bild, für die Nummer des Kontinents in Blau
+uniform sampler2D angaben : filter_linear, repeat_enable;      // halb so groß. Rot: Abstand zur Küste
+uniform sampler2D besitz : filter_nearest, repeat_enable;      // dasselbe Bild mit harten Pixeln. Blau: Nummer des Kontinents, Alpha: Lichter
 uniform sampler2D wolken : filter_linear, repeat_enable;
 uniform sampler2D verlauf : filter_linear, repeat_enable;
 uniform sampler2D farbfelder : filter_nearest, repeat_enable;
@@ -19,6 +19,7 @@ uniform float kosinus = 0.7;      // der Bezugsbreite, solange es flach ist
 uniform bool bild = false;        // ist die Oberfläche schon gemalt?
 uniform float umrisse = 1.0;      // 0 = nur Nebel, noch keine Ebene zu ahnen
 uniform float dunst = 0.0;
+uniform vec3 nebellicht = vec3(1.0); // Tageszeit auf dem Nebel
 uniform float frei = 0.0;         // so weit um die Heimat ist der Nebel schon weg, im Bogenmaß
 uniform vec2 heimat = vec2(0.0);
 uniform float tag = 0.3;
@@ -55,6 +56,7 @@ void fragment() {
 	vec2 s = UV * schirm - zentrum, p = s / radius;
 	float r = length(p), z = sqrt(max(0.0, 1.0 - r * r));
 	vec4 n = nebel(UV * schirm, TIME);
+	n.rgb *= nebellicht;
 	vec3 hinten = mix(weltall(UV * schirm), n.rgb * mix(1.0, 0.72, rund * umrisse), dunst);
 	// Welcher Ort der Welt liegt hier? g ist die Länge ab der Mitte und die Breite
 	vec2 g = vec2(p.x / kosinus, mitte.y - p.y / stauchung);
@@ -76,10 +78,12 @@ void fragment() {
 	vec3 c = vec3(0.0);
 	if (klar > 0.0) {
 		vec4 b = oberflaeche(uv, dx, dy, grad);
+		if (dunst > 0.25 && frei <= 0.0) b = mix(b, texture(boden, uv), smoothstep(0.25, 0.60, dunst)); // im Dunst hinter der näheren Karte verschwimmen die groben Pixel
 		c = b.rgb;
 		vec2 feld = vec2(uv.x, uv.y) * vec2(3136.0, 1568.0);
 		if (b.a < 0.5 && schritt < 2.5) { float w = vn(floor(vec2(feld.x * 0.4 + floor(TIME * 1.4), feld.y * 1.3)) * 0.37); c *= w > 0.72 ? 1.07 : w < 0.24 ? 0.96 : 1.0; }
-		float o = floor(texture(besitz, uv).b * 255.0 + 0.5);
+		vec4 hart = texture(besitz, uv);
+		float o = floor(hart.b * 255.0 + 0.5);
 		if (gezeigt >= 0.0 && abs(o - gezeigt) < 0.5 && kueste > 0.0) { c = mix(c, vec3(0.89, 0.87, 0.82), 0.75 * (1.0 - smoothstep(1.0 * schritt, 2.4 * schritt, kueste))); c *= 1.05; }
 		vec2 im = abs(fract(uv * vec2(56.0, 28.0)) - 0.5);
 		c = feldfarbe(c, floor(texture(farbfelder, uv).r * 255.0 + 0.5), im);
@@ -91,13 +95,16 @@ void fragment() {
 		float art = wolkenart(texture(wolken, uv).r, fein);
 		if (art > 0.5) c = mix(c, wolkenton(art), wolkendecke(art));
 		// Tag und Nacht wandern über die Kugel, dieselbe Rechnung wie im Wetter des Spiels
-		float t = tag + uv.x - 0.5, ab = fract(t - 0.36 + 0.5) - 0.5, spaet = 0.5 - abs(ab), weich = 0.5 - (sqrt(spaet * spaet + 0.0036) - 0.06 * (1.0 - spaet * 2.0)), halb = clamp(0.300 + grad * jahreszeit / 12000.0, 0.0, 0.620);
-		float x = halb < 0.004 ? 9.0 : weich / halb, w = clamp((x - 0.80) / 0.567, 0.0, 1.0);
+		float t = tag + uv.x - 0.5, ab = fract(t - 0.36 + 0.5) - 0.5, spaet = 0.5 - abs(ab), weich = 0.5 - (sqrt(spaet * spaet + 0.0036) - 0.06 * (1.0 - spaet * 2.0)), halb = clamp(0.300 + (grad - degrees(heimat.y)) * jahreszeit / 12000.0, 0.0, 0.620);
+		// Die Heimat behält beim Rauszoomen ihre Tageszeit, die Jahreszeit dreht sich um ihre Breite
+		float x = halb < 0.004 ? 9.0 : weich / halb, neigung = radians(jahreszeit), hoch = sin(g.y) * sin(neigung) + cos(g.y) * cos(neigung) * cos(ab * TAU);
+		x = mix(x, 0.80 + 0.567 * (0.12 - hoch) / 0.34, rund * smoothstep(50.0, 72.0, abs(grad))); // am Pol treffen sich alle Uhrzeiten, dort zählt der Stand der Sonne
+		float w = clamp((x - 0.80) / 0.567, 0.0, 1.0), frueh = clamp(0.5 - 1.6 * sin(ab * TAU) * max(cos(g.y), 1.0 - rund), 0.0, 1.0);
 		// Am Äquator dieselben Uhrzeiten wie auf den flachen Karten: hell ab 0,10, dunkel ab 0,77
-		vec4 sonne = x < 0.80 ? vec4(1.0, 1.0, 1.0, 0.0) : texture(verlauf, vec2(ab < 0.0 ? 1.10 - w * 0.15 : 0.58 + w * 0.19, 0.5));
+		vec4 sonne = x < 0.80 ? vec4(1.0, 1.0, 1.0, 0.0) : mix(texture(verlauf, vec2(0.58 + w * 0.19, 0.5)), texture(verlauf, vec2(1.10 - w * 0.15, 0.5)), frueh);
 		float nacht = sonne.a;
 		c *= sonne.rgb * mix(1.0, nachttief, nacht);
-		if (nacht > 0.0 && o < 7.5 && art < 1.5) c += a.a * licht[int(o)] * nacht * vec3(1.00, 0.76, 0.42) * 0.72 * step(0.08, a.a);
+		if (nacht > 0.0 && o < 7.5 && art < 1.5) c += hart.a * licht[int(o)] * nacht * vec3(1.00, 0.76, 0.42) * 0.72 * step(0.08, hart.a);
 		// Polarlicht, im Sonnensturm kräftig
 		float pol = smoothstep(9.0, 0.0, abs(abs(grad) - 71.0 + (vn3(ort * 5.0 + TIME * 0.05) - 0.5) * 9.0));
 		c += pol * nacht * (0.10 + 0.55 * sturm) * vec3(0.20, 0.52, 0.40) * (0.4 + 0.9 * vn3(ort * vec3(26.0, 5.0, 26.0) + vec3(0.0, TIME * 0.25, 0.0)));
@@ -108,12 +115,12 @@ void fragment() {
 	if (klar < 1.0) {
 		float linie = bild ? 1.0 - smoothstep(1.0 * schritt, 1.8 * schritt, abs(kueste)) : 0.0;
 		if (bild && schritt < 0.7) linie = mix(linie, 1.0 - smoothstep(0.5 * schritt, 0.85 * schritt, umriss(uv)), smoothstep(0.7, 0.5, schritt)); // angaben ist halb so groß
-		vec3 d = mix(n.rgb * (kueste > 0.0 && bild ? 1.05 : 1.0), UMRISS, linie * 0.75 * (0.30 + 0.70 * n.w) * umrisse);
+		vec3 d = mix(n.rgb * (kueste > 0.0 && bild ? 1.05 : 1.0), UMRISS * nebellicht, linie * 0.75 * (0.30 + 0.70 * n.w) * umrisse);
 		d *= mix(1.0, 0.72 + 0.36 * z, rund * umrisse);
 		c = mix(d, c, klar);
 	}
 	// Außerhalb der Kugel: ein dünner Saum aus Luft, dann das All
-	float drin = mix(1.0, 1.0 - smoothstep(1.0 - 0.6 / radius, 1.0 + 0.9 / radius, r), smoothstep(0.0, 0.6, rund));
+	float drin = mix(1.0, 1.0 - smoothstep(1.0 - 0.6 / radius, 1.0 + 0.9 / radius, r), smoothstep(0.0, 0.02, rund));
 	float saum = smoothstep(1.0 + 13.0 / radius, 1.0, r) * step(1.0, r) * rund;
 	COLOR = vec4(mix(mix(hinten, vec3(0.42, 0.52, 0.60), saum * saum * 0.42 * klar), c, drin), 1.0);
 }

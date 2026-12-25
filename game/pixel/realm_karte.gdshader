@@ -14,6 +14,7 @@ uniform float tag = 0.3;        // Uhrzeit in der Mitte der Karte
 uniform float zone = 0.0;       // Zeitunterschied zwischen links und rechts
 uniform float zug = 0.0;        // so viele Felder sind die Wolken schon gezogen
 uniform float dunst = 0.0;      // 1 = im Nebel, nur Umrisse
+uniform vec3 nebellicht = vec3(1.0); // Tageszeit auf dem Nebel
 uniform float frei = 0.0;       // so weit um die Heimat hat sich der Nebel schon gelichtet, in Feldern
 uniform vec2 heimat = vec2(22.0, 14.0);
 uniform float gezeigt = -1.0;   // dieser Ort ist gerade gemeint
@@ -33,6 +34,7 @@ void fragment() {
 	vec3 c = vec3(0.0);
 	if (klar > 0.0) {
 		c = pixel(boden, UV, dx, dy).rgb;
+		if (dunst > 0.25 && frei <= 0.0) c = mix(c, texture(boden, UV).rgb, smoothstep(0.25, 0.60, dunst)); // im Dunst hinter der näheren Karte verschwimmen die groben Pixel
 		if (a.a > 0.5 && zoom > 0.35) { // Wellen ziehen langsam
 			float w1 = vn(floor(vec2(b.x * 0.45, b.y * 1.7) + vec2(floor(TIME * 1.6), 0.0)) * 0.37), w2 = vn(floor(vec2(b.x * 0.4, b.y * 1.5) - vec2(floor(TIME * 1.6), 0.0)) * 0.41 + 90.0);
 			c *= w1 > 0.66 && w2 > 0.60 ? 1.10 : w1 < 0.30 && w2 < 0.42 ? 0.95 : 1.0;
@@ -73,9 +75,9 @@ void fragment() {
 		}
 		linie *= smoothstep(10.0, 90.0, min(e.x, e.y)); // im Nebel verlieren sich die Umrisse, man soll das Ende der Karte nicht sehen
 		vec3 d = mix(n.rgb * (kueste > 0.0 ? 1.0 + 0.045 * smoothstep(10.0, 130.0, min(e.x, e.y)) : 1.0), UMRISS, linie * 0.75 * (0.30 + 0.70 * n.w));
-		c = mix(d, c, klar);
+		c = mix(d * nebellicht, c, klar);
 	}
-	// Der Rand der Karte läuft aus
-	float rand = smoothstep(0.0, 1.0, min(e.x, e.y) / 18.0 - (vn(b * 0.08) * 0.6 + vn(b * 0.25) * 0.4) * 0.8);
+	// Der Rand der Karte läuft über zwei Felder aus
+	float rand = smoothstep(0.0, 1.0, min(e.x, e.y) / 70.0 - (vn(b * 0.08) * 0.6 + vn(b * 0.25) * 0.4) * 0.8);
 	COLOR = vec4(c, alpha * rand);
 }
