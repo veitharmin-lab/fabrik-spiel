@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Fabrik.Sim;
 
 // Strom: Kraftwerk, Kabel und die Verteilung im Netz. Die Städte stehen in City.cs. Leistung steht in kW,
@@ -540,8 +542,9 @@ public sealed partial class World
                 // Mehr war nicht da. Kam deshalb nicht einmal an, was ihr vor der Reserve der anderen zusteht, geht es mit Aufschlag für den Verlust noch einmal los
                 bool again = second != null && loss[i] > 0 && came < second[i];
                 if (came >= wanted[i] || sent[i] < send[i] && !again || round == 6) continue;
-                done = false;
-                send[i] = came == 0 ? wanted[i] + loss[i] + 1 : (int)Math.Min((long)wanted[i] * sent[i] / came + 2, int.MaxValue / 8); // der Verlust wächst mit dem Strom
+                int more = came == 0 ? wanted[i] + loss[i] + 1 : (int)Math.Min((long)wanted[i] * sent[i] / came + 2, int.MaxValue / 8); // der Verlust wächst mit dem Strom
+                done &= more == send[i]; // dasselbe noch einmal zu schicken brächte auch nur dasselbe
+                send[i] = more;
             }
             if (done) return arrived;
         }
@@ -859,8 +862,10 @@ public sealed partial class World
     Edge?[] _via = [];
     int[] _way = [], _limit = [];
     readonly Queue<int> _queue = new();
-    readonly PriorityQueue<int, (int, int)> _near = new(); // nach Länge, bei Gleichstand nach Nummer
-    readonly List<(int rank, int way, int source)> _ranked = [];
+    readonly PriorityQueue<int, long> _near = new(); // nach Länge, bei Gleichstand nach Nummer
+    readonly List<long> _ranked = [];
+    static long Near(int way, int node) => (long)way << 32 | (uint)node; // beides in einer Zahl: Sie zu vergleichen geht viel schneller als ein Paar
+    static long Ranked(int rank, int way, int source) => (long)rank << 56 | (long)way << 20 | (uint)source;
 
     /// <summary>
     /// Größtmöglicher Fluss zum Ziel, zusätzlich zu dem, was schon fließt. Durch die Knoten in closed geht nichts, sie behalten ihren Anteil.
@@ -891,7 +896,7 @@ public sealed partial class World
             Array.Clear(seen); queue.Clear();
             foreach (int c in closed) seen[c] = true; seen[goal] = true; queue.Enqueue(goal);
             while (queue.TryDequeue(out int at)) // rückwärts vom Ziel: Wer kommt noch durch?
-                foreach (var e in _net[at])
+                foreach (var e in CollectionsMarshal.AsSpan(_net[at]))
                     if (!seen[e.To] && e.Back.Cap > e.Back.Flow && !Foreign(at, e)) { seen[e.To] = true; queue.Enqueue(e.To); }
             Span<long> spares = stackalloc long[Source.Ranks];
             spares.Clear();
@@ -912,27 +917,29 @@ public sealed partial class World
             // Rückwärts vom Ziel: von überall der kürzeste Weg dorthin, auf dem noch Platz ist
             Array.Clear(via); near.Clear(); Array.Fill(way, int.MaxValue);
             foreach (int c in closed) way[c] = -1; // kürzer geht es nicht, also kommt niemand hinein
-            way[goal] = 0; near.Enqueue(goal, (0, goal));
+            way[goal] = 0; near.Enqueue(goal, Near(0, goal));
             while (near.TryDequeue(out int at, out var rank))
             {
-                if (rank.Item1 > way[at]) continue; // inzwischen gab es einen kürzeren Weg hierher
-                foreach (var e in _net[at])
+                if (rank >> 32 > way[at]) continue; // inzwischen gab es einen kürzeren Weg hierher
+                int here = way[at] + 1;
+                foreach (var e in CollectionsMarshal.AsSpan(_net[at]))
                 {
-                    int far = way[at] + 1 + e.Cells;
-                    if (e.Back.Cap <= e.Back.Flow || far >= way[e.To] || Foreign(at, e)) continue;
-                    way[e.To] = far; via[e.To] = e.Back; near.Enqueue(e.To, (far, e.To));
+                    int far = here + e.Cells;
+                    if (far >= way[e.To] || e.Back.Cap <= e.Back.Flow || Foreign(at, e)) continue;
+                    way[e.To] = far; via[e.To] = e.Back; near.Enqueue(e.To, Near(far, e.To));
                 }
             }
             sources.Clear();
-            for (int i = 0; i < _sources.Count; i++) if (limit[i] > _sources[i].LoadKw && via[n + i] != null) sources.Add((_sources[i].Rank, way[n + i], i));
+            for (int i = 0; i < _sources.Count; i++) if (limit[i] > _sources[i].LoadKw && via[n + i] != null) sources.Add(Ranked(_sources[i].Rank, way[n + i], i));
             if (sources.Count == 0 && rounds <= 4) { Share(); continue; }
             if (sources.Count == 0) { if (narrow != null) Blocked(narrow); break; }
             // Erst aller Wind, dann Batterien, dann Kohle, sonst nähme die nähere Batterie dem Wind das Kabel weg. Innerhalb einer Art das nächste
             // zuerst. Ist ein Weg inzwischen voll, sucht die nächste Runde einen anderen, und solange wartet die nächste Art
             sources.Sort();
-            int turn = sources[0].rank; bool stuck = false;
-            foreach (var (rank, _, i) in sources)
+            int turn = (int)(sources[0] >> 56); bool stuck = false;
+            foreach (long next in sources)
             {
+                int rank = (int)(next >> 56), i = (int)(next & 0xFFFFF);
                 if (rank != turn) { if (stuck) break; turn = rank; }
                 var source = _sources[i];
                 int amount = Math.Min(open, limit[i] - source.LoadKw);

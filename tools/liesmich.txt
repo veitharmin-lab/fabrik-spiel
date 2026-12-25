@@ -21,16 +21,18 @@ Ziehst du ein Förderband quer über ein anderes, entsteht eine Bandbrücke. Ein
 
 Karte und Städte
 Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit. Gibt man der Karte einen Namen, bekommt man mit
-demselben Namen, derselben Landschaft und Schwierigkeit immer wieder genau diese Karte. Ohne Namen ist sie zufällig. Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele.
-Ein Spielstand aus einer älteren Version läuft auf seiner alten Karte weiter. Zeigt man auf eine, stehen dort ihr
-Level und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
+demselben Namen, derselben Landschaft und Schwierigkeit immer wieder genau diese Karte. Ohne Namen ist sie zufällig.
+Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele. Ein Spielstand aus einer älteren Version läuft
+auf seiner alten Karte weiter. Zeigt man auf eine Stadt, stehen dort ihr Level und was sie braucht. Das Level zeigt, wie
+weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
 Lange Kabel verlieren Strom, die ersten 150 m sind frei. Wohnstädte brauchen abends mehr Strom als am Tag.
 
 Ganze Region ansehen
-Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt stehen
-ihr Level und ein Balken. Ganz voll heißt fertig gebaut, an jeder Kerbe beginnt ein Level. Kupfer ist Strom, der ankommt,
-blass ist Strom, der für sie noch frei ist: So weit wächst sie. Ein Klick zeigt alle Werte, ein Doppelklick oder das
-Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut wird nur in der Nähe.
+Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt steht
+ihr Level, und sobald ein Kabel ankommt, auch ein Balken. Ganz voll heißt fertig gebaut, an jeder Kerbe beginnt ein
+Level. Kupfer ist Strom, der ankommt, blass ist Strom, der für sie noch frei ist: So weit wächst sie. Ein Klick zeigt
+alle Werte, ein Doppelklick oder das Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut
+wird nur in der Nähe.
 
 Verträge
 Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. Dann gibt es oben rechts den Knopf
@@ -79,9 +81,9 @@ zurück. Später kommen der Sonnenturm, der auch nachts Strom macht, und Kristal
 
 Öl
 Nach dem Sprengtrupp kannst du Öl erforschen. Auf einem Ölfeld holt die Tiefpumpe Rohöl herauf, Rohre bringen es ins
-Ölkraftwerk. Ein Feld wird nie leer. Stehen viele Pumpen darauf, holt aber jede weniger, beim Aufstellen steht dabei, wie viel.
-In einem Rohr fließt immer nur ein Stoff. Hat dein Ölkraftwerk genug Rohöl verbrannt, kommen Raffinerie und Motorenhalle
-dazu: Die Raffinerie macht aus Rohöl Diesel, und die Motorenhalle holt daraus mehr Strom.
+Ölkraftwerk. Ein Feld wird nie leer. Stehen viele Pumpen darauf, holt aber jede weniger, beim Aufstellen steht dabei,
+wie viel. In einem Rohr fließt immer nur ein Stoff. Hat dein Ölkraftwerk genug Rohöl verbrannt, kommen Raffinerie und
+Motorenhalle dazu: Die Raffinerie macht aus Rohöl Diesel, und die Motorenhalle holt daraus mehr Strom.
 
 Die Region abschließen
 Sind alle Städte fertig gebaut, fehlt noch die Fernleitung: Ein Umspannwerk nimmt den Strom aus deinen Kabeln auf, und
@@ -89,26 +91,27 @@ Fernmasten tragen ihn bis an den Rand der Karte. Bekommen dann alle Städte und 
 genug Strom (20 Minuten), ist die Region geschafft. Die Zeile oben links sagt, was noch fehlt.
 
 Land, Kontinent, Planet
-Danach zoomst du weiter hinaus auf die Landkarte. Dort baust du ganze Kraftwerke und Leitungen von Ort zu Ort. Deine Fabrik
-läuft weiter und liefert, was sie übrig hat. In einer Region im Land kannst du auch selbst eine neue Fabrik bauen, oder du
-kopierst eine Region, die du schon fertig hast. Die alte ruht so lange und bringt weiter Geld, wenn ihre Kraftwerke von allein
-versorgt sind. Im Fenster "Verträge" kommt der Reiter "Konkurrenten" dazu, das sind andere
+Danach zoomst du weiter hinaus auf die Landkarte. Dort baust du ganze Kraftwerke und Leitungen von Ort zu Ort. Deine
+Fabrik läuft weiter und liefert, was sie übrig hat. In einer Region im Land kannst du auch selbst eine neue Fabrik
+bauen, oder du kopierst eine Region, die du schon fertig hast. Die alte ruht so lange und bringt weiter Geld, wenn ihre
+Kraftwerke von allein versorgt sind. Im Fenster "Verträge" kommt der Reiter "Konkurrenten" dazu, das sind andere
 Stromfirmen, die dieselben Kunden wollen. Im Forschungsfenster hat jede Ebene ihren eigenen Baum, die Punkte kommen dort
-aus Instituten. Und in der Fabrik gibt es den Güterbahnhof: Er bringt Stahl, Rotorblätter und andere Teile hinaus und macht das Bauen auf der Karte billiger.
-Zum Abschluss wartet auf jeder Ebene eine Prüfung, danach geht die nächste auf.
+aus Instituten. Und in der Fabrik gibt es den Güterbahnhof: Er bringt Stahl, Rotorblätter und andere Teile hinaus und
+macht das Bauen auf der Karte billiger. Zum Abschluss wartet auf jeder Ebene eine Prüfung, danach geht die nächste auf.
 
 Übriger Strom
-Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.
-Verkauft wird erst, wenn der Bunker des Kraftwerks voll ist. Jedes neue Stadt-Level bringt dazu einmal etwas Geld.
+Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises. Ein
+Kohlekraftwerk verkauft übrigen Strom erst, wenn sein Bunker voll ist. Jedes neue Stadt-Level bringt dazu einmal etwas
+Geld.
 
 Werte ansehen
 Beim Draufzeigen steht nur das Wichtigste. Ein Klick auf ein Gebäude oder eine Stadt öffnet rechts alle Werte.
-Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk sie wie bisher hinein.
+Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk sie hinein.
 
 Übersicht
-Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und
-Tabellen. Zeigt man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle
-hebt ihre Kurve hervor. Bei älteren Spielständen beginnt die Aufzeichnung mit dieser Version.
+Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und Tabellen. Zeigt
+man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle hebt ihre Kurve hervor.
+Ist ein Spielstand älter als die Übersicht, beginnt die Aufzeichnung beim ersten Laden.
 
 Kohlemühle und Kraftwerk 2
 Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgebauter Kohle frei.
