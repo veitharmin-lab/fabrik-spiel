@@ -196,7 +196,12 @@ public partial class RegionsWindow : Control
         {
             _painting = null;
             if (done.IsFaulted) { GD.PrintErr($"Region {_paintingFor}: {done.Exception}"); _failed = _paintingFor; }
-            else if (Visible) { _known[_paintingFor] = done.Result; if (done.Result.Fresh is { } plan) Sim.Regions.Supply(plan, done.Result.World); }
+            else if (Visible)
+            {
+                if (_known.Count >= 3) _known.Remove(_known.Keys.First(k => k != _picked)); // die älteste, jede belegt etwa 40 MB
+                _known[_paintingFor] = done.Result;
+                if (done.Result.Fresh is { } plan) Sim.Regions.Supply(plan, done.Result.World);
+            }
             if (!Visible) _shrinkThere = null;
         }
         if (!Visible) return;
