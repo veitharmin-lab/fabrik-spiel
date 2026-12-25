@@ -56,7 +56,7 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 | Ansehen, Gruppen, Kampagne, Skandal | [Standing.cs](sim/Realm/Standing.cs) `Step` `Campaign`, [Factions.cs](sim/Realm/Factions.cs) | [StandingPage.cs](game/StandingPage.cs) | `tests konkurrenz 3` |
 | Form von Land und Planet, Orte, Vorkommen | [BoardGenerator.cs](sim/Realm/BoardGenerator.cs) `Generate`, [PlanetShape.cs](sim/Realm/PlanetShape.cs) | [BoardMap.cs](sim/Realm/BoardMap.cs) `FrameIn` | `tests ebenen 60` |
 | Kartenbild, Weltkugel, Dinge auf der Karte | [RealmPaint.cs](game/RealmPaint.cs), [RealmGlobePaint.cs](game/RealmGlobePaint.cs), [RealmThings.cs](game/RealmThings.cs) | [RealmView.cs](game/RealmView.cs), [IBoardMap.cs](game/IBoardMap.cs) | `--realmtest` |
-| Zoomen und Schieben durch die Ebenen | [RealmCamera.cs](game/RealmCamera.cs), [Main.Realm.cs](game/Main.Realm.cs) | [RealmCheck.cs](game/RealmCheck.cs) | `--realmtest` |
+| Zoomen und Schieben durch die Ebenen | [RealmCamera.cs](game/RealmCamera.cs), [Main.Realm.cs](game/Main.Realm.cs) | [RealmCheck.cs](game/RealmCheck.cs) | `--pruefen=8`, `--realmtest` |
 | Leisten, Tafeln, Eingaben auf der Karte | [BoardUi.cs](game/BoardUi.cs) `Handle` `Send`, [Main.Board.cs](game/Main.Board.cs) | [Hud.Realm.cs](game/Hud.Realm.cs) | `--playtest=land` |
 
 ## Bedienung und Bild
@@ -98,4 +98,4 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 
 Dieselbe Prüfung mehrmals gleichzeitig: erst bauen, dann `dotnet run --project tests -c Release --no-build -- TEIL`. Die gebauten Dateien nicht woanders hinkopieren, einige Teile lesen `tests/spielstaende/` relativ dazu.
 
-Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). `land` braucht einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.
+Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). Kamera der Karten ohne Fenster (20 Sekunden): `godot --headless --path . res://game/realm_probe.tscn -- --pruefen=8`. `land` braucht einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.
