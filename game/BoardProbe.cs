@@ -71,7 +71,8 @@ public partial class BoardProbe : Node
     async Task Frame(double delta = 1 / 60.0)
     {
         _view.Step(delta, _world.Tick, Day);
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (DisplayServer.GetName() == "headless") await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // ohne Bild wird nie gezeichnet
+        else await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
     }
     async Task Frames(int n) { for (int i = 0; i < n; i++) await Frame(); }
 

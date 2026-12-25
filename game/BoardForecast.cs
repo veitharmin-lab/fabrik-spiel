@@ -70,14 +70,14 @@ public partial class BoardForecast : BoardPart
         var b = Board; var spec = b.Spec; string name = spec.Exam;
         var e = b.Exam switch
         {
-            ExamState.Ready => b.MarketReady ? new(name, spec.ExamText, "Prüfung starten") : new(name, Market(), "Prüfung starten", false),
+            ExamState.Ready => new(name, Missing() ?? spec.ExamText, "Prüfung starten", Missing() == null),
             ExamState.Coming => new($"{name}{(spec.Layer == Layer.Planet ? "," : "")} in {Span(Until(b.ExamStart, b.Now))}", spec.Layer switch
             {
                 Layer.Country => "Keine Region darf dunkel werden", Layer.Continent => "Dann fallen Leitungen aus", _ => "Mitten im Sonnensturm",
             }),
             ExamState.Running => new Exam($"{name}, noch {Span(Until(b.ExamStart + Board.ExamLength, b.Now))}", spec.Layer == Layer.Continent ? Outage() : "", Dark: b.ExamDark),
             ExamState.Failed => new(b.ExamWorst is not { } w ? "Es war zu lange dunkel" : b.ExamWorstSeconds > Board.ExamSlack ? $"{w.Name} war zu lange dunkel" : "Es war zu oft dunkel",
-                b.MarketReady ? Reason() : Market(), "Noch einmal", b.MarketReady),
+                Missing() ?? Reason(), "Noch einmal", Missing() == null),
             ExamState.Passed => Done(),
             _ => new Exam(""),
         };
@@ -101,6 +101,20 @@ public partial class BoardForecast : BoardPart
         if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
         string gap = $"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.";
         return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {gap}" : _cause != "" ? $"{gap} {_cause}." : gap;
+    }
+
+    /// <summary>Was der Prüfung noch fehlt, null = sie kann beginnen. Orte eines neuen Partners und neue eigene Regionen wachsen erst noch fertig.</summary>
+    string? Missing()
+    {
+        if (!Board.MarketReady) return Market();
+        var left = Board.Places.Where(p => !p.Built && !p.Held).ToList();
+        return left.Count switch
+        {
+            0 => null,
+            1 => left[0].Own ? $"Deine Region {left[0].Name} ist noch nicht fertig." : $"{left[0].Name} wächst noch.",
+            2 => $"{left[0].Name} und {left[1].Name} wachsen noch.",
+            _ => $"{left.Count} Orte wachsen noch.",
+        };
     }
 
     string Market()
