@@ -276,14 +276,14 @@ public partial class DevTools
         if (!part.Panels.Any()) { GD.Print("--     noch kein Ort am Netz, also keine Vorschau"); return; }
         float small = part.Panels.First().Size.X;
         await Press(Settings.KeyOf(Act.Forecast)); await Frames(4);
-        Check("Taste N öffnet die große Vorschau", part.Panels.Single().Size.X > small && FindLabel("Bedarf") != null);
+        Check("Taste N öffnet die große Vorschau", part.Panels.Single().Size.X > small && (FindLabel("Bedarf") != null || Desk.Size.Y < 700)); // bei sehr großer Schrift bleibt nur der Graph
         Check("Die große Vorschau verdeckt weder Geld noch Leisten", !BoardProbe.Misfits(Desk).Any());
         await shot("vorschau");
         await Press(Key.Escape); await Frames(3);
         Check("Esc macht sie wieder klein", part.Panels.Single().Size.X == small && Main.OnMap);
-        Settings.Bind(Act.Forecast, Key.M); await Press(Key.N); await Frames(3); bool old = part.Panels.Single().Size.X > small; await Press(Key.M); await Frames(3);
+        Settings.Bind(Act.Forecast, Key.J); await Press(Key.N); await Frames(3); bool old = part.Panels.Single().Size.X > small; await Press(Key.J); await Frames(3);
         Check("Die Taste der Vorschau lässt sich umlegen", !old && part.Panels.Single().Size.X > small);
-        await Press(Key.M); Settings.Bind(Act.Forecast, Key.N); await Frames(3);
+        await Press(Key.J); Settings.Bind(Act.Forecast, Key.N); await Frames(3);
         await Click(part.Panels.Single().Position * BoardUi.Unit + new Vector2(120, 60) * BoardUi.Unit); await Frames(3);
         await Press(Key.Key1); await Frames(4);
         Check("Eine Gruppe der Bauleiste schließt sie auch", part.Panels.Single().Size.X == small);

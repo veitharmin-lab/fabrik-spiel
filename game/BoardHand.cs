@@ -237,16 +237,10 @@ public partial class BoardHand : BoardPart
         {
             var spots = new Vector2[] { new(20, -28), new(-20 - size.X, -28), new(20, -size.Y - 20), new(-20 - size.X, -size.Y - 20), new(20, 24), new(-20 - size.X, 24) };
             foreach (var s in spots) yield return mouse + s;
-            // Überall liegt etwas im Weg: gleich daneben, wo der Kasten aufhört
-            foreach (var at in spots.Select(s => mouse + s))
-                foreach (var b in boxes)
-                {
-                    if (!b.Intersects(new Rect2(at, size))) continue;
-                    yield return at with { Y = b.Position.Y - size.Y - 6 };
-                    yield return at with { Y = b.End.Y + 6 };
-                    yield return at with { X = b.Position.X - size.X - 6 };
-                    yield return at with { X = b.End.X + 6 };
-                }
+            // Überall liegt etwas im Weg: gleich daneben, wo die Kästen aufhören, das Nächste zuerst
+            var xs = spots.Select(s => mouse.X + s.X).Concat(boxes.SelectMany(b => new[] { b.Position.X - size.X - 6, b.End.X + 6 })).Distinct().ToList();
+            var ys = spots.Select(s => mouse.Y + s.Y).Concat(boxes.SelectMany(b => new[] { b.Position.Y - size.Y - 6, b.End.Y + 6 })).Distinct().ToList();
+            foreach (var at in xs.SelectMany(x => ys.Select(y => new Vector2(x, y))).OrderBy(at => (at + size / 2).DistanceSquaredTo(mouse))) yield return at;
         }
         Spots().Any(Try);
         _note.Position = best.Clamp(Vector2.Zero, (Size - size).Max(Vector2.Zero)).Round();

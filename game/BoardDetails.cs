@@ -60,7 +60,9 @@ public partial class BoardDetails : BoardPart
             _room = room = Room();
             Tight = -1;
         }
-        _panel.Position = new Vector2(Size.X - _panel.Size.X - Right, room.X);
+        // Reicht auch das nicht (150 % auf einem niedrigen Fenster), wird sie im Ganzen etwas kleiner, statt auf der Leiste zu liegen
+        _panel.Scale = Vector2.One * Math.Clamp(room.Y / _panel.Size.Y, 0.65f, 1);
+        _panel.Position = new Vector2(Size.X - _panel.Size.X * _panel.Scale.X - Right, room.X);
     }
 
     /// <summary>Die Tafel braucht den Platz der kleinen Vorschau.</summary>

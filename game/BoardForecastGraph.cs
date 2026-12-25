@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -144,7 +145,12 @@ public partial class ForecastGraph : Control
         float under = High + (Fine ? 4 : 1);
         Put("jetzt", 2, under, 0);
         foreach (var (at, name) in day.Words) Put(name, at * Size.X, under, 0.5f);
-        if (Fine) for (double v = Step; v < _top * 0.97; v += Step) { if (Y(v) >= 24) Put(BoardText.Mw(v), 6, Y(v) - 23, 0, rim: true); }
+        if (Fine)
+        {
+            // Die Zahl steht über ihrem Strich, läuft dort die Linie vom Bedarf durch, darunter
+            bool Crossed(float y) => day.At.Take(ForecastDay.Steps * 80 / Math.Max(80, (int)Size.X)).Any(a => Y(a.Demand) > y + 1 && Y(a.Demand) < y + 23);
+            for (double v = Step; v < _top * 0.97; v += Step) if (Y(v) >= 24) Put(BoardText.Mw(v), 6, Crossed(Y(v) - 23) && !Crossed(Y(v) + 1) && Y(v) + 24 < High ? Y(v) + 1 : Y(v) - 23, 0, rim: true);
+        }
         else if (day.Worst >= 0)
         {
             var gap = day.Gaps.Find(g => g.From <= day.Worst && day.Worst < g.To);
