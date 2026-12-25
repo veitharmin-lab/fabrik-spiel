@@ -172,8 +172,9 @@ sealed class RealmBot(World w, Layer layer)
     bool? SecondLine(Place p)
     {
         var have = _b.Lines.Where(l => l.A == p.Cell || l.B == p.Cell).Select(l => l.A == p.Cell ? l.B : l.A).ToHashSet();
+        var fed = _b.Fed(p);
         var net = _b.Places.Where(o => o != p).Select(o => o.Cell).Concat(Plants)
-            .Where(c => !have.Contains(c) && _b.Map.Distance(c, p.Cell) > LineRules.FreeCells * 150).ToList();
+            .Where(c => !have.Contains(c) && fed(c) && _b.Map.Distance(c, p.Cell) > LineRules.FreeCells * 150).ToList();
         return Reach(p.Cell, net, "Zweite Leitung zu " + p.Name);
     }
 
@@ -208,7 +209,6 @@ sealed class RealmBot(World w, Layer layer)
         double missing = day.Average(a => (double)a.Missing), spare = day.Average(a => (double)a.Spare);
         return missing > spare * 0.6 ? Need.Steady : Need.Firm;
     }
-    bool Holds(bool exam) => _b.Outlook(60, exam).Count(a => a.Missing > 0) == 0;
     /// <summary>Wie voll die Speicher sind, 0 bis 1.</summary>
     double Filled => _filled ??= _b.Stations.Where(s => s.Spec.IsStore).Sum(s => (double)_b.StoreRoom(s)) is > 0 and var room ? _b.Stations.Where(s => s.Spec.IsStore).Sum(s => (double)s.Stock) / room : 1;
     double? _filled, _spare; List<int>? _wells; // gelten für einen Zug
@@ -350,8 +350,14 @@ sealed class RealmBot(World w, Layer layer)
             var weak = _b.Places.FirstOrDefault(p => !p.IsHome && !p.Firm);
             if (weak != null) return Power(weak, Need.Firm) == true || Wait();
             // Erst antreten, wenn die Vorschau für den Prüfungstag hält
-            if (!Holds(true))
+            var day = _b.Outlook(60, true); bool jams = layer == Layer.Continent && day.Any(a => a.Jam > 0);
+            // Scheitert es nur noch daran, dass eine Leitung ausfällt, zeigt die Prüfung selbst am besten, an welchem Ort
+            if (day.Any(a => a.Missing > (jams && _steady >= 8 ? a.Jam : 0)))
             {
+                // Fällt eine Leitung aus und es reicht nur deshalb nicht, hilft kein Kraftwerk, sondern ein zweiter Weg
+                if (jams)
+                    foreach (var p in _b.Places.Where(p => !p.IsHome && _b.LinesTo(p) < 2 + Math.Min(2, _steady / 7)))
+                        if (SecondLine(p) is var more && more != false) return more == true || Wait();
                 if (_filling == 0) _filling = w.Tick;
                 if (w.Tick < _filling + World.DayTicks / 12) return false;
                 // Reicht es nach mehreren Tagen noch immer nicht, baut er mehr auf einmal

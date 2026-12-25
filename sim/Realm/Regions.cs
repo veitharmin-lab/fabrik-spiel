@@ -237,6 +237,7 @@ public sealed class Regions(World world)
         _w = next; Active = place; _ready = null;
         LoadOwn(land.Regions);
         StartMinute();
+        next.Realm.Judge(); // ein Ort gehört jetzt vielleicht wieder zur Landkarte
         return next;
     }
 
@@ -360,7 +361,7 @@ public sealed partial class Board
     internal void TakeOver(Place p)
     {
         (p.Own, p.Size, p.OfferMw) = (true, 0, 0);
-        if (Exam is ExamState.Coming or ExamState.Running) Exam = ExamState.Locked; // sonst wäre man in der Prüfung jeden Ort los, den man nicht versorgen kann
+        if (Exam != ExamState.Passed) Exam = ExamState.Locked; // sonst wäre man in der Prüfung jeden Ort los, den man nicht versorgen kann
         Touch();
     }
     /// <summary>Dort steht nichts mehr von dir. Der Ort gehört wieder zur Landkarte wie jeder andere.</summary>
