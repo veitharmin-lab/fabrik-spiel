@@ -606,7 +606,7 @@ static partial class RealmLogicTests
         {
             var b = w.Realm[l.Layer]!; bool last = l.Layer == Layer.Planet;
             Alone(w);
-            Check($"{l.Name}: vorher keine Prüfung", b.Exam == ExamState.Locked && !Do(w, l.Layer, CommandType.BoardExam));
+            Check($"{l.Name}: vorher keine Prüfung", b.Exam == ExamState.Locked && !b.ExamKnown && !Do(w, l.Layer, CommandType.BoardExam));
             Finish(b); foreach (var p in b.Places.Skip(2)) Do(w, l.Layer, CommandType.PlacePrice, p.Index, 0);
             var wind = l.Layer == Layer.Country ? new Station(StationKind.Wind, Enumerable.Range(0, b.Map.Count).First(c => b.Why(StationKind.Wind, c) == BuildLimit.None)) : null; if (wind != null) b.Add(wind);
             Go(w, 10);
@@ -728,6 +728,7 @@ static partial class RealmLogicTests
             var w = Finished(4, Layer.Country); var b = w.Realm[Layer.Country]!; Go(w, 5);
             bool ready = b.Exam == ExamState.Ready && b.CanStartExam; var alone = b.Places[3];
             b.RemoveLine(LineKind.Power, b.Places[0].Cell, alone.Cell); b.TakeOver(alone); bool now = b.CanStartExam; Go(w, 3);
+            Check("Dass es die Prüfung gibt, weiß man danach noch, auch nach dem Laden", b.ExamKnown && SaveGame.Read(SaveGame.Write(w)).Realm[Layer.Country]!.ExamKnown);
             Check("Wer einen fertigen Ort neu anfängt, ist nicht mehr bereit", ready && !now && b.Exam == ExamState.Locked && !Do(w, Layer.Country, CommandType.BoardExam), $"{b.Exam}");
             alone.Size = Place.Full; Go(w, 2);
             Check("Ist er wieder fertig, geht es weiter", b.Exam == ExamState.Ready && b.CanStartExam && Do(w, Layer.Country, CommandType.BoardExam) && b.Exam == ExamState.Coming, $"{b.Exam}");

@@ -23,7 +23,9 @@ public partial class BoardForecast : BoardPart
     bool _open;
     /// <summary>Fehlen der Prüfung Kunden, führt der Knopf zu den Konkurrenten, denn dort holt man sie.</summary>
     public Action? Rivals;
-    bool Few => !Board.MarketReady && Board.Exam is ExamState.Ready or ExamState.Failed;
+    bool Few => !Board.MarketReady && (Board.Exam is ExamState.Ready or ExamState.Failed || Waits);
+    /// <summary>Sie war schon bereit, aber jetzt wächst wieder ein Ort, etwa der eines neuen Partners.</summary>
+    bool Waits => Board.Exam == ExamState.Locked && Board.ExamKnown;
 
     public BoardForecast() { BuildSmall(); BuildBig(); }
 
@@ -84,6 +86,7 @@ public partial class BoardForecast : BoardPart
         var e = b.Exam switch
         {
             ExamState.Ready => new(name, Missing() ?? spec.ExamText, "Prüfung starten", Missing() == null),
+            ExamState.Locked when Waits => new(name, Missing() ?? spec.ExamText, "Prüfung starten", false),
             ExamState.Coming => new($"{name}{(spec.Layer == Layer.Planet ? "," : "")} in {Span(Until(b.ExamStart, b.Now))}", spec.Layer switch
             {
                 Layer.Country => "Keine Region darf dunkel werden", Layer.Continent => "Dann fallen Leitungen aus", _ => "Mitten im Sonnensturm",
