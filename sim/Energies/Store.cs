@@ -46,9 +46,10 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     internal bool Room = true;
     /// <summary>Fast voll und wird geheizt: Dann gibt er zuerst ab, sonst ginge die Hitze verloren.</summary>
     internal bool Over;
-    bool _half;
+    /// <summary>Mindestens halb voll.</summary>
+    internal bool Half { get; private set; }
     /// <summary>Nur mit gutem Vorrat hilft er einem Vertrag über die Flaute. In Netzen mit Sonne rechnet der Tagesplan nach, ob der Vorrat reicht.</summary>
-    internal override int CalmKw => Late ? MaxKw : _half ? AvailableKw : 0;
+    internal override int CalmKw => Late ? MaxKw : Half ? AvailableKw : 0;
 
     /// <summary>Was er gibt, muss erst wieder hinein.</summary>
     internal override int ReserveKw => -LoadKw;
@@ -64,8 +65,8 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
         // Leer heißt unter einer halben Sekunde Vorrat. Weiter geht es erst mit etwas Polster, sonst flackerte das Licht
         bool ready = Stored >= (Ready ? MaxKw * World.TicksPerSecond / 2 : Capacity / 20), room = Stored < (Room ? Capacity : Capacity / 100 * 97);
         bool half = Stored >= Capacity / 2, over = Heated && Stored >= Capacity / 100 * (Over ? 90 : 97);
-        bool changed = ready != Ready || room != Room || half != _half || over != Over;
-        (Ready, Room, _half, Over) = (ready, room, half, over);
+        bool changed = ready != Ready || room != Room || half != Half || over != Over;
+        (Ready, Room, Half, Over) = (ready, room, half, over);
         AvailableKw = Ready ? MaxKw : 0;
         return changed;
     }

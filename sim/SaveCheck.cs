@@ -83,8 +83,9 @@ static class SaveCheck
         int places = d.Realm?.Boards is [{ } land, ..] ? land.Places.Length : int.MaxValue; // eine Region ohne Karte darüber bekommt ihren Platz erst nach der Reise
         In(firm.Active, 0, places - 1, "Region"); var seen = new HashSet<int> { firm.Active };
         const long Plenty = long.MaxValue / 1_000_000;
-        In(firm.Now.Length, 4, 6, "Region merkt sich"); In(firm.Now[3], 0, Plenty, "Fernleitung der Region mit"); if (firm.Now.Length > 5) In(firm.Now[5], 0, Plenty, "Fernleitung der Region mit");
-        foreach (var m in firm.DayMinutes ?? []) In(m[0], 0, World.DayTicks / World.TicksPerSecond / 60 - 1, "Minute des Tages");
+        In(firm.Now.Length, 4, 6 + Enum.GetValues<PowerClass>().Length, "Region merkt sich"); In(firm.Now[3], 0, Plenty, "Fernleitung der Region mit"); if (firm.Now.Length > 5) In(firm.Now[5], 0, Plenty, "Fernleitung der Region mit");
+        foreach (var m in firm.DayMinutes ?? []) { In(m[0], 0, World.DayTicks / World.TicksPerSecond / 60 - 1, "Minute des Tages"); foreach (long n in m.Skip(5)) In(n, 0, Plenty, "Strom einer Minute mit"); }
+        foreach (long n in firm.Now.Skip(6)) In(n, 0, Plenty, "Strom der Region mit");
         foreach (var r in firm.Idle)
         {
             In(r.Place, 0, places - 1, "Region"); Need(seen.Add(r.Place), "eine Region gibt es zweimal"); In(r.Probes.Length, 0, Enum.GetValues<Probe>().Length, "Proben"); Need(r.Packed != null && r.Biome != null, "eine Region ist leer");

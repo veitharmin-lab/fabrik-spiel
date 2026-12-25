@@ -104,6 +104,10 @@ public sealed class Regions(World world)
     long _money, _surplus, _study;  // Stand am Anfang der laufenden Minute
     long _sent;                     // was in dieser Minute ans Land ging, in kW mal Tick
     long _offer;                    // geglättetes Angebot in kW
+    static readonly int Classes = Enum.GetValues<PowerClass>().Length;
+    /// <summary>Genauso je Minute, woraus ihr Strom kam, in kW mal Sekunde je PowerClass. Null, wenn sie noch nicht gemessen ist.</summary>
+    readonly long[]?[] _made = new long[Minutes][];
+    readonly long[] _madeNow = new long[Classes];
 
     /// <param name="Surplus">Davon Verkauf an das große Netz</param>
     /// <param name="Sent">ans Land geliefert, in kW mal Tick. Das zahlt das Land selbst</param>
@@ -122,14 +126,16 @@ public sealed class Regions(World world)
 
     long MoneyNow => _w.Earned - _w.LevelBonus - _w.Fines;
     Share Since => new(MoneyNow - _money, _w.SurplusIncome - _surplus, _w.StudyMade - _study, _sent);
-    void StartMinute() => (_second, _money, _surplus, _study, _sent) = (0, MoneyNow, _w.SurplusIncome, _w.StudyMade, 0);
+    void StartMinute() { (_second, _money, _surplus, _study, _sent) = (0, MoneyNow, _w.SurplusIncome, _w.StudyMade, 0); Array.Clear(_madeNow); }
 
     void Note()
     {
         _second++;
         if (_w.FinaleDone) _sent += (long)_w.ExportKw * World.TicksPerSecond;
+        _w.AddMix(_madeNow);
         if (_w.DayTick % MinuteTicks != 0) return;
-        if (_second >= 30) _day[(_w.DayTick / MinuteTicks + Minutes - 1) % Minutes] = Since.Times(60, _second); // angebrochene Minuten zählen erst ab der Hälfte
+        int at = (_w.DayTick / MinuteTicks + Minutes - 1) % Minutes;
+        if (_second >= 30) (_day[at], _made[at]) = (Since.Times(60, _second), _madeNow.Select(kw => kw * 60 / _second).ToArray()); // angebrochene Minuten zählen erst ab der Hälfte
         StartMinute();
     }
 
@@ -139,6 +145,14 @@ public sealed class Regions(World world)
         long money = 0, surplus = 0, study = 0, sent = 0; int n = 0;
         foreach (var d in _day) if (d is { } m) { money += m.Money; surplus += m.Surplus; study += m.Study; sent += m.Sent; n++; }
         return n > 0 ? new Share(money, surplus, study, sent).Times(Minutes, n) : _second > 0 ? Since.Times(Minutes * 60, _second) : default;
+    }
+
+    /// <summary>Woraus diese Region am letzten Tag ihren Strom gemacht hat, je PowerClass. Mittags wäre es sonst nur Sonne und nachts nur Kohle.</summary>
+    internal long[] DayMix()
+    {
+        var sum = (long[])_madeNow.Clone();
+        foreach (var m in _made) if (m != null) for (int c = 0; c < sum.Length; c++) sum[c] += m[c];
+        return sum;
     }
 
     /// <summary>Was sie allein weiter bringt: der Schnitt, aber höchstens das, was jetzt noch dasteht.</summary>
@@ -315,25 +329,26 @@ public sealed class Regions(World world)
     // ---- Spielstand ----
 
     /// <param name="Export">Umspannwerk und Fernleitung der Region, in der man gerade ist</param>
-    /// <param name="Now">laufende Sekunde, Stand von Geld und Forschung am Anfang der Minute, geglättetes Angebot, Stand vom Verkauf an das große Netz</param>
-    /// <param name="DayMinutes">je gemessener Minute des Tages: welche, Geld, davon Verkauf an das große Netz, Forschung, ans Land geliefert</param>
+    /// <param name="Now">laufende Sekunde, Stand von Geld und Forschung am Anfang der Minute, geglättetes Angebot, Stand vom Verkauf an das große Netz, ans Land geliefert, Strom je Art</param>
+    /// <param name="DayMinutes">je gemessener Minute des Tages: welche, Geld, davon Verkauf an das große Netz, Forschung, ans Land geliefert, Strom je Art</param>
     /// <param name="CoalGone">siehe _coalGone</param>
     internal sealed record Data(int Active, IdleData[] Idle, World.ExportData? Export, long[] Now, HomeData? Home = null, long Earned = 0, long[][]? DayMinutes = null, long CoalGone = 0);
     internal sealed record IdleData(int Place, string Biome, int Cities, int Built, bool Done, long DayMoney, long DayStudy, int[] Probes, long RestMoney, long RestStudy, string Packed, long DaySurplus = 0, long Coal = 0, long DaySent = 0, long DayRoom = 0);
     internal sealed record HomeData(int Seed, string Biome, int GoalMw, Difficulty Difficulty);
 
     /// <summary>Nur was zu dieser einen Region gehört.</summary>
-    Data SaveOwn() => new(Active, [], _w.SaveExport(), [_second, _money, _study, _offer, _surplus, _sent],
-        DayMinutes: Enumerable.Range(0, Minutes).Where(i => _day[i] != null).Select(i => new[] { i, _day[i]!.Value.Money, _day[i]!.Value.Surplus, _day[i]!.Value.Study, _day[i]!.Value.Sent }).ToArray());
+    Data SaveOwn() => new(Active, [], _w.SaveExport(), [_second, _money, _study, _offer, _surplus, _sent, .. _madeNow],
+        DayMinutes: Enumerable.Range(0, Minutes).Where(i => _day[i] != null).Select(i => (long[])[i, _day[i]!.Value.Money, _day[i]!.Value.Surplus, _day[i]!.Value.Study, _day[i]!.Value.Sent, .. _made[i] ?? []]).ToArray());
     void LoadOwn(Data? d)
     {
-        Array.Clear(_day); _offer = 0;
+        Array.Clear(_day); Array.Clear(_made); _offer = 0;
         StartMinute(); // aus einem älteren Spielstand: ab jetzt zählen
         if (d == null) return;
-        foreach (var m in d.DayMinutes ?? []) _day[m[0]] = new(m[1], m[2], m[3], m.Length > 4 ? m[4] : 0);
+        foreach (var m in d.DayMinutes ?? []) (_day[m[0]], _made[m[0]]) = (new(m[1], m[2], m[3], m.Length > 4 ? m[4] : 0), m.Length == 5 + Classes ? m[5..] : null);
         _offer = d.Now[3];
         if (d.Now.Length > 4) (_second, _money, _study, _surplus) = ((int)d.Now[0], d.Now[1], d.Now[2], d.Now[4]);
         if (d.Now.Length > 5) _sent = d.Now[5];
+        if (d.Now.Length == 6 + Classes) d.Now[6..].CopyTo(_madeNow, 0);
     }
 
     /// <param name="land">Ohne: nur ein Prüfwert statt der gepackten Karten</param>
