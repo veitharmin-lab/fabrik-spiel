@@ -114,3 +114,7 @@ mitnehmen, kopiere diese Datei dort an dieselbe Stelle.
 Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand.sicherung-" und das Datum).
 Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Auch nach "Neues Spiel" ist das alte
 nicht weg: Solange du noch keine Landschaft gewählt hast, führt dort ein Knopf zurück.
+
+Wenn etwas schiefgeht
+Im selben Ordner wie der Spielstand liegt unter "logs" ein Protokoll (godot.log und die letzten davor). Mit ihm und dem
+Spielstand lässt sich ein Fehler meistens finden, schick beides mit.
