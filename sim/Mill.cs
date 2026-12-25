@@ -68,7 +68,7 @@ public sealed partial class World
     public long CoalMilled { get; internal set; }
 
     /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
-    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_labs).Concat(AllSources);
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_yards).Concat(_labs).Concat(AllSources);
 
     public int MillStep(Mill m) => 3 * m.Power * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
     /// <summary>Ohne Forschung.</summary>
@@ -82,6 +82,7 @@ public sealed partial class World
     {
         EntityKind.Lab => LabsFree ? BuildState.Free : ContractsKnown ? BuildState.Locked : BuildState.Hidden,
         EntityKind.GridStation or EntityKind.GridTower => StateOfExport(),
+        EntityKind.Freight => StateOfFreight(),
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
         EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 =>
             BuiltOf(EntityKind.Turbine) >= PartRules.TurbinesToUnlock ? BuildState.Free : BuiltOf(EntityKind.Turbine) > 0 ? BuildState.Locked : BuildState.Hidden,
