@@ -32,7 +32,7 @@ static partial class RealmLogicTests
         foreach (var l in Layers.All)
         {
             if (!w.Realm.Open(l.Layer)) break;
-            var b = w.Realm[l.Layer]!; var bot = new RealmBot(w, l.Layer); var trader = new RivalTests.Trader(w, "preis");
+            var b = w.Realm[l.Layer]!; var bot = new RealmBot(w, l.Layer) { JoinsNets = true }; var trader = new RivalTests.Trader(w, "preis");
             for (int s = 1; s < 5 * 3600 && b.Exam != ExamState.Passed; s++)
             {
                 Go(w, 1); w.Money += 40_000 / 60;

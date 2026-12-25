@@ -9,7 +9,7 @@ public sealed partial class Board
     /// <summary>So viele Sekunden darf es zusammen irgendwo dunkel sein.</summary>
     public const int ExamSlack = 40;
 
-    public ExamState Exam { get; internal set; }
+    public ExamState Exam { get; internal set { field = value; ExamKnown |= value != ExamState.Locked; } }
     /// <summary>War sie schon einmal bereit? Dann bleibt sie zu sehen und sagt, worauf sie wartet, wenn doch wieder ein Ort wächst.</summary>
     public bool ExamKnown { get; private set; }
     /// <summary>Ab diesem Tick läuft die Prüfung.</summary>
@@ -34,8 +34,7 @@ public sealed partial class Board
     /// <summary>Bereit ist sie nur, solange alles fertig ist. Wer einen fertigen Ort als Region übernimmt, muss den erst wieder aufbauen.</summary>
     internal void Judge()
     {
-        ExamKnown |= Exam != ExamState.Locked;
-        if (Exam == ExamState.Locked && AllBuilt) (Exam, ExamKnown) = (ExamState.Ready, true);
+        if (Exam == ExamState.Locked && AllBuilt) Exam = ExamState.Ready;
         else if (Exam is ExamState.Ready or ExamState.Failed && !AllBuilt) Exam = ExamState.Locked;
     }
 

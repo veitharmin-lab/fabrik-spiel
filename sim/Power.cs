@@ -834,9 +834,10 @@ public sealed partial class World
             {
                 int kw = Math.Min(upTo[i], cityKw[i]) - came[i];
                 if (kw <= 0 || before != null && came[i] < Math.Min(before[i], cityKw[i])) continue; // kam schon das davor nicht ganz an, geht auch nicht mehr
+                if (full != null) Array.Clear(full); // sonst zählte noch ein volles Kabel in einem anderen Netz vom letzten Mal
                 came[i] += Distribute(kw, cities + i, _keep, seen, narrow: full ?? narrow);
                 if (full == null || !full[IslandOf(i)]) continue;
-                capped![i] = true; full[IslandOf(i)] = false; if (narrow != null) narrow[IslandOf(i)] = true;
+                capped![i] = true; if (narrow != null) narrow[IslandOf(i)] = true;
             }
         }
     }

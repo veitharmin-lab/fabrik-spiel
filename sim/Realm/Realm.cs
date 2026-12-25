@@ -225,7 +225,7 @@ public sealed partial class Board
         foreach (var c in d.Learned) b.Learned.Add(c);
         (b.Exam, b.ExamStart, b.ExamDark, b.Now, b.ExportMw, b.ExportOffer, b._cents) = ((ExamState)d.Exam[0], d.Exam[1], (int)d.Exam[2], d.Exam[3], (int)d.Exam[4], (int)d.Exam[5], d.Exam[6]);
         if (d.Exam.Length > 7) b.ExamGapMw = (int)d.Exam[7];
-        b.ExamKnown = d.Exam.Length > 8 ? d.Exam[8] != 0 : b.Exam != ExamState.Locked;
+        b.ExamKnown |= d.Exam.Length > 8 ? d.Exam[8] != 0 : b.ExamStart != 0; // alte Stände wissen nur, ob sie schon einmal lief
         if (d.Last is { Length: >= 5 } last) (b.IncomePerMinute, b._minute, b._minuteSeconds, b.MarketReady, b.DayTick) = (last[0], last[1], (int)last[2], last[3] != 0, (int)last[4]);
         d.MwOf?.Take(b.MwOf.Length).ToArray().CopyTo(b.MwOf, 0); // später kommen Werke dazu
         b.LoadOutages(d.Outages);

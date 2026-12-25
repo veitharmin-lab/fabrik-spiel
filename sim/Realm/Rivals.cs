@@ -275,6 +275,8 @@ public sealed class Rivals
         p.TradeCost = seller?.State == RivalState.Partner ? RivalRules.TradeCostPartner : RivalRules.TradeCost;
     }
 
+    /// <summary>Wächst er gerade, durch dich oder durch die Firma, die ihn führt? Sonst muss man erst etwas für ihn tun.</summary>
+    public bool Grows(Board b, Place p) => !p.Own && !p.Built && !p.Held && (LeaderAt(b, p) != null || p.Limit == PlaceLimit.None && p.FullyLit && p.BoughtMw == 0);
     /// <summary>Weiter wächst ein Ort nicht, den eine fremde Firma führt.</summary>
     static bool IsHeld(Place p, Rival? leader) => !p.Own && leader is { Competes: true } && p.Size >= RivalRules.GrowthTop && !p.Built;
 
@@ -741,8 +743,8 @@ public sealed partial class Board
 {
     /// <summary>Genug von dieser Ebene hängt an dir, deinen Partnern und deinen Firmen. Ohne Konkurrenten immer.</summary>
     public bool MarketReady { get; internal set; } = true;
-    /// <summary>Leitungen verlieren jetzt anders viel, das Netz muss neu gerechnet werden.</summary>
-    internal void Rewire() => _dirty = true;
+    /// <summary>Vorteile oder Kunden sind jetzt andere: Das Netz muss neu gerechnet und die Anzeige neu geschrieben werden, auch in der Pause.</summary>
+    internal void Rewire() => Touch();
     internal void Settle() { if (_dirty) Wire(); }
 
     /// <summary>Ein Ort wächst durch jemand anderen, eine Sekunde lang.</summary>

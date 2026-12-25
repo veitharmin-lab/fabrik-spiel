@@ -11,7 +11,7 @@ static partial class RealmLogicTests
     public static void Run(Action<string, bool, string> check, int maps, string? only = null)
     {
         _maps = maps;
-        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money, Preview];
+        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Islands, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money, Preview];
         TestParts.Run(check, parts.Where(p => only == null || p.Method.Name == only).ToArray());
         if (only is null or nameof(Speed)) TestParts.Run(check, Speed); // misst Zeiten, deshalb allein
     }
@@ -243,6 +243,37 @@ static partial class RealmLogicTests
         var never = Stations.All.Where(s => (s.MakesPower || s.Kind == StationKind.Institute) && !seen.Contains(s.Kind)).Select(s => s.Name).ToList();
         Check("Dabei lief jede Art von Werk", never.Count == 0, string.Join(", ", never));
         Check("Es waren genug verschiedene Bretter", boards >= 200 && loops > boards / 4 && split > boards / 10 && lines > boards * 15);
+    }
+
+    /// <summary>Fehlt an einem Ort Strom, den ein anderes, nicht verbundenes Netz übrig hat, dann heißt der Grund nicht „volle Leitung“.</summary>
+    static void Islands(Checker Check)
+    {
+        (Board b, Place poor, Place rich) Two(int copies)
+        {
+            var b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000); var (poor, rich) = (b.Places[1], b.Places[2]);
+            (poor.Size, poor.Copy, rich.Copy) = (Place.Full, 1, copies);
+            Run(b, 5); return (b, poor, rich);
+        }
+        string Say(Board b, Place p) { var a = b.Outlook(12)[0]; return $"will {p.DemandMw}, bekommt {p.SuppliedMw}; Vorschau: fehlt {a.Missing}, Jam {a.Jam}, anderes Netz {a.Apart}, übrig {a.Spare}"; }
+        // Das andere Netz hat reichlich
+        var (b, poor, rich) = Two(20); var ahead = b.Outlook(12);
+        Check("Ein anderes Netz hätte genug: Die Vorschau sagt es", ahead.All(a => a.Missing > 1_000 && a.Apart * 10L >= a.Missing * 9L && a.Jam == 0), Say(b, poor));
+        Check("  und der Ort auch", b.OtherNetHelps(poor) && !b.OtherNetHelps(rich) && !b.OtherNetHelps(b.Places[0]), Say(b, poor));
+        // Volle Speicher hinter einer dünnen Leitung ändern daran nichts, die sind bald leer
+        var store = Put(b, StationKind.Battery, 13, 18, 3, join: false); Link(b, store.Cell, poor.Cell, 1); store.Stock = b.StoreRoom(store) / 10; Run(b, 2);
+        Check("  auch mit einem Speicher im eigenen Netz", b.OtherNetHelps(poor) || poor.FullyLit, Say(b, poor));
+        for (int i = 0; i < 4; i++) Link(b, poor.Cell, rich.Cell);
+        Run(b, 5); ahead = b.Outlook(12);
+        Check("  verbunden ist alles gut", poor.FullyLit && !b.OtherNetHelps(poor) && ahead[0].Missing == 0 && ahead[0].Apart == 0, Say(b, poor));
+        // Dasselbe Netz, aber die Leitung ist zu dünn: Dann liegt es an der Leitung
+        (b, poor, rich) = Two(20); Link(b, poor.Cell, rich.Cell, 1); Run(b, 5); ahead = b.Outlook(12);
+        Check("Im selben Netz liegt es an der Leitung", !poor.FullyLit && !b.OtherNetHelps(poor) && ahead[0].Jam > 0 && ahead[0].Apart == 0, Say(b, poor));
+        // Das andere Netz hat selbst nichts übrig
+        (b, poor, rich) = Two(2); ahead = b.Outlook(12);
+        Check("Hat das andere Netz nichts übrig, hilft es auch nicht", !b.OtherNetHelps(poor) && ahead[0].Apart * 10L < ahead[0].Missing * 9L, Say(b, poor));
+        // Zwei Orte teilen sich, was ein drittes Netz übrig hat: Zusammen bekommen sie nie mehr als das
+        int odd = 0; for (int seed = 1; seed <= 40; seed++) { var w = Wild(seed, new Random(seed), 60); Go(w, 20); foreach (var x in w.Realm.Boards) foreach (bool exam in new[] { false, true }) odd += x.Outlook(40, exam).Count(a => a.Apart < 0 || a.Apart > a.Missing || a.Apart > a.Spare + a.Missing); }
+        Check("Auf wilden Karten ist es nie mehr, als fehlt", odd == 0, $"{odd}");
     }
 
     static void Jams(Checker Check)
@@ -730,6 +761,16 @@ static partial class RealmLogicTests
             b.RemoveLine(LineKind.Power, b.Places[0].Cell, alone.Cell); b.TakeOver(alone); bool now = b.CanStartExam; Go(w, 3);
             Check("Dass es die Prüfung gibt, weiß man danach noch, auch nach dem Laden", b.ExamKnown && SaveGame.Read(SaveGame.Write(w)).Realm[Layer.Country]!.ExamKnown);
             Check("Wer einen fertigen Ort neu anfängt, ist nicht mehr bereit", ready && !now && b.Exam == ExamState.Locked && !Do(w, Layer.Country, CommandType.BoardExam), $"{b.Exam}");
+            {   // Stände von früher haben dieses Feld nicht. Lief die Prüfung schon einmal, weiß man es trotzdem
+                var d = b.Save(); (long known, d.Exam[1]) = (d.Exam[8], 0);
+                Check("Alte Stände: Nur eine Prüfung, die schon lief, ist bekannt", known == 1 && !Board.Load(4, Layer.Country, d with { Exam = d.Exam[..8] }).ExamKnown && Board.Load(4, Layer.Country, d with { Exam = [d.Exam[0], 5_000, .. d.Exam[2..8]] }).ExamKnown);
+            }
+            {   // „Wächst noch“ heißt: Man muss nur warten
+                var m = w.Realm.Rivals; bool own = m.Grows(b, alone); var p = b.Places[4]; p.Size = Place.Full / 2;
+                b.RemoveLine(LineKind.Power, b.Places[0].Cell, p.Cell); Go(w, 3); int size = p.Size; Go(w, 5); bool still = p.Size == size && !m.Grows(b, p);
+                Link(b, b.Places[0].Cell, p.Cell); if (p.Type.Lines > 1) Link(b, b.Places[0].Cell, p.Cell); Go(w, 3); size = p.Size; Go(w, 5);
+                Check("Ohne Leitung wächst ein Ort nicht, mit ihr schon, und so steht es da", !own && still && p.Size > size == m.Grows(b, p), $"{p.Name}: {p.Limit}, {size} auf {p.Size}"); p.Size = Place.Full;
+            }
             alone.Size = Place.Full; Go(w, 2);
             Check("Ist er wieder fertig, geht es weiter", b.Exam == ExamState.Ready && b.CanStartExam && Do(w, Layer.Country, CommandType.BoardExam) && b.Exam == ExamState.Coming, $"{b.Exam}");
             // Auch in der Pause stimmt die Anzeige: Wer allen die Leitung kappt, hat keine Kunden mehr

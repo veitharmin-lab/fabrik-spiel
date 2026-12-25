@@ -106,6 +106,21 @@ public sealed partial class Board
         foreach (var p in _places) if (p.Copy > 0 || p.Own) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
     }
 
+    /// <summary>
+    /// Hier fehlt Strom, und Werke in einem anderen, nicht verbundenen Netz hätten genug davon übrig. Im eigenen springen höchstens noch Speicher ein,
+    /// sonst läge es an einer Leitung.
+    /// </summary>
+    public bool OtherNetHelps(Place p)
+    {
+        if (p.Own || !p.Connected) return false;
+        Settle();
+        long gap = p.DemandMw - p.SuppliedMw, here = 0, there = 0;
+        void Add(int node, long idle) { if (idle > 0) if (_component[node] == _component[p.Index]) here += idle; else there += idle; }
+        foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower && !s.Spec.IsStore && s.Kind != StationKind.Hydro) Add(s.Node, s.Can - s.Load);
+        foreach (var q in _places) Add(q.Index, (q.Own ? q.OfferMw - q.TakenMw : 0) + CopyMw(q) - q.CopyLoad);
+        return gap > 0 && here < gap && there >= gap;
+    }
+
     int NodeAt(int cell) => _at[cell]?.Node ?? (PlaceAt(cell) is { } p && p.Cell == cell ? p.Index : -1);
 
     // ---- Eine Sekunde ----

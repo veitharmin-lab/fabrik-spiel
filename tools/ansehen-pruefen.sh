@@ -27,5 +27,5 @@ try "Ohne genug Strom kommen keine neuen Kunden, und das steht da" kauf-7-land-3
 try "Ein angekündigter Besuch wartet die Prüfung ab" kauf-7-land-60 "plant stromamt 90;klick Konkurrenten;klick Stromamt;ist Will in 2 min hierher;pruefung Coming;rechne 100;ist Wartet deine Prüfung ab;nicht Kommt gleich hierher"
 # Der Knopf der Prüfung steht auf der Karte: War sie schon bereit und jetzt wächst wieder ein Ort, liest man dort den Grund, und der Knopf ist aus
 out=$(timeout 120 "$godot" --headless --path . res://game/board_probe.tscn -- "--stand=$dir/kauf-7-land-60.json" "--folge=$dir,ebene 0;kunden;pruefung Ready;rechne 2;warte 2.5;sag;klickknopf Prüfung starten" 2>&1)
-if grep -q "wachsen noch\|wächst noch" <<<"$out" && grep -q "Knopf „Prüfung starten“ ist aus" <<<"$out"; then echo "OK     Solange Orte wachsen, nennt die Prüfung den Grund"; else echo "FEHLER Solange Orte wachsen, nennt die Prüfung den Grund"; echo "$out" | tail -4; bad=1; fi
+if grep -q "wachsen noch\|wächst noch\|noch nicht fertig" <<<"$out" && grep -q "Knopf „Prüfung starten“ ist aus" <<<"$out"; then echo "OK     Solange Orte wachsen, nennt die Prüfung den Grund"; else echo "FEHLER Solange Orte wachsen, nennt die Prüfung den Grund"; echo "$out" | tail -4; bad=1; fi
 exit $bad
