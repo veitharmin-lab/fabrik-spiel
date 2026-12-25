@@ -173,7 +173,7 @@ public sealed partial class Board
             // Was es gibt, in der Reihenfolge des Netzes. X davor ist, was davon am Anfang da war
             int[] always = Mw(), wind = Mw(), cheap = Mw(), fuel = Mw(), own = Mw(), dear = Mw(), last = Mw();
             int[] always0 = Mw(), cheap0 = Mw(), fuel0 = Mw(), dear0 = Mw(), last0 = Mw();
-            int[] coal = Mw(), coalPeak = Mw(), kept = Mw(), spare = Mw(), spare0 = Mw(), spareFuel = Mw(), wish = Mw(), firm = Mw();
+            int[] coal = Mw(), coalPeak = Mw(), kept = Mw(), spare = Mw(), spare0 = Mw(), spareFuel = Mw(), wish = Mw(), firm = Mw(), fusion = Mw(), glow = Mw();
             var left = new long[_b._component.Length]; var pipeUsed = new long[_b._pipes.Count]; var pipeNeed = new long[_b._pipes.Count]; var wells = new long[_b._pipes.Count];
             long skyNeed = 1, oilNeed = Math.Max(1, _b.OilNeed()), oil = _b.OilStock, oilRoom = _b.OilRoom, rigs = 0;
             foreach (var s in _b._stations) if (s.Kind == StationKind.OilRig) rigs += _b.RigMw(s);
@@ -187,7 +187,7 @@ public sealed partial class Board
                 if (j % 4 == 0) Plan(firm);
 
                 // ---- Was es gibt ----
-                foreach (var a in (ReadOnlySpan<int[]>)[always, wind, cheap, fuel, own, dear, last, wish, kept, coalPeak]) Array.Clear(a);
+                foreach (var a in (ReadOnlySpan<int[]>)[always, wind, cheap, fuel, own, dear, last, wish, kept, coalPeak, fusion]) Array.Clear(a);
                 Array.Clear(wells); Array.Clear(pipeUsed);
                 for (int i = 0; i < wells.Length; i++) foreach (int w in _b._pipes[i]) if (_b.Map.FieldOn(_b._stations[w].Cell) is { } f && _fields[f] > 0) wells[i] += _b.PeakMw(_b._stations[w]);
                 double steady = 0, weather = 0, store = 0, need = 0; long sky = _b.SkyAt(_tick), oilCan = Math.Min(oilNeed, oil / Seconds + rigs), oilUsed = 0;
@@ -201,7 +201,7 @@ public sealed partial class Board
                         case StationKind.Gas: if (u.Pipe >= 0) mw = Clip(u, (long)u.Peak * Math.Min(wells[u.Pipe], pipeNeed[u.Pipe]) / pipeNeed[u.Pipe]); dear[u.At] += mw; steady += mw; break;
                         case StationKind.Oil: mw = Clip(u, u.Peak * oilCan / oilNeed); dear[u.At] += mw; steady += mw; break;
                         case StationKind.Receiver: mw = Clip(u, Math.Min(u.Peak, sky * u.Peak / skyNeed)); wind[u.At] += mw; weather += mw; break;
-                        case StationKind.Fusion: mw = u.S.Lit && now >= u.Back ? Clip(u, u.Peak) : 0; cheap[u.At] += mw; steady += mw; break;
+                        case StationKind.Fusion: mw = u.S.Lit && now >= u.Back ? Clip(u, u.Peak) : 0; cheap[u.At] += mw; fusion[u.At] += mw; steady += mw; break;
                         case StationKind.Nuclear: mw = now >= u.Back ? Clip(u, u.Peak) : 0; always[u.At] += mw; steady += mw; break;
                         default:
                             if (u.Room > 0)
@@ -267,14 +267,13 @@ public sealed partial class Board
                     u.Stock -= used * Seconds;
                     if (u.S.Kind == StationKind.Hydro) { steady += used; if (u.Stock >= u.Room) wind[n] += (int)Math.Max(0, Math.Min(u.Can, _b.Inflow(u.S)) - used); }
                     else { store += used; if (used == 0) u.Want = Clip(u, Math.Min(u.Peak, (u.Room - u.Stock) * 100 / u.S.Spec.Efficiency / Seconds)); }
-                    cheap0[n] -= u.Upper; cheap[n] -= (int)(u.Upper - Part(u.Upper, cheap0[n] + u.Upper - cheap[n], cheap0[n] + u.Upper)); // übrig bleibt, was die Fusion hat
                 }
                 oil = Math.Clamp(oil + (rigs - oilUsed) * Seconds, 0, oilRoom);
                 for (int i = 0; i < wells.Length; i++)
                     if (wells[i] > 0) foreach (int w in _b._pipes[i]) if (_b.Map.FieldOn(_b._stations[w].Cell) is { } f && _fields[f] > 0) _fields[f] -= pipeUsed[i] * _b.PeakMw(_b._stations[w]) / wells[i] * _b.FieldUse / 100 * Seconds;
 
                 // ---- Was übrig ist: erst nach oben, dann in die Speicher, zuletzt in die Institute ----
-                for (int n = 0; n < _nodes; n++) { spare[n] = spare0[n] = always[n] + wind[n] + Math.Max(0, cheap[n]); spareFuel[n] = fuel[n] + own[n]; }
+                for (int n = 0; n < _nodes; n++) { glow[n] = (int)Part(fusion[n], cheap[n], cheap0[n]); spare[n] = spare0[n] = always[n] + wind[n] + glow[n]; spareFuel[n] = fuel[n] + own[n]; }
                 if (_b.ExportWish > 0) { wish[0] = _b.ExportWish; Fill(spare, wish); Fill(spareFuel, wish); wish[0] = 0; }
                 Load(spare, false); Load(spareFuel, true); // mit Kohle nur bis zur Hälfte
                 if (_nuclear.Count > 0 && _b.Labs == LabMode.Rest) { Array.Clear(wish); foreach (var u in _units) if (u.S.Kind == StationKind.Institute) wish[u.At] += Clip(u, u.Peak); Fill(spare, wish); }
@@ -306,10 +305,11 @@ public sealed partial class Board
                 foreach (var u in _nuclear)
                 {
                     if (u.Can == 0) continue;
-                    bool fusion = u.S.Kind == StationKind.Fusion;
-                    int sold = fusion ? (int)Part(u.Can, spare0[u.At] - spare[u.At], spare0[u.At]) : (int)Math.Max(0, u.Can - left[_group[u.At]]); if (!fusion) left[_group[u.At]] -= u.Can - sold;
-                    u.Unsold = sold * 100L < u.Can * (fusion ? 15L : 70L) ? u.Unsold + Seconds : fusion ? 0 : Math.Max(0, u.Unsold - 2 * Seconds);
-                    if (u.Unsold >= 60) (u.Unsold, u.Back) = (0, fusion ? int.MaxValue : now + Seconds + _b.NuclearRest);
+                    bool hot = u.S.Kind == StationKind.Fusion;
+                    long sold = hot ? Part(u.Can, fusion[u.At] - Part(glow[u.At], spare[u.At], spare0[u.At]), fusion[u.At]) : Math.Max(0, u.Can - left[_group[u.At]]);
+                    if (!hot) left[_group[u.At]] -= u.Can - sold;
+                    u.Unsold = sold * 100L < u.Can * (hot ? 15L : 70L) ? u.Unsold + Seconds : hot ? 0 : Math.Max(0, u.Unsold - 2 * Seconds);
+                    if (u.Unsold >= 60) (u.Unsold, u.Back) = (0, hot ? int.MaxValue : now + Seconds + _b.NuclearRest);
                 }
                 (all[j].Steady, all[j].Store, all[j].Spare) = (steady, store, Math.Max(0, steady + weather + store + missing - need));
             }
