@@ -58,7 +58,7 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 | Ansehen, Gruppen, Kampagne, Skandal | [Standing.cs](sim/Realm/Standing.cs) `Step` `Campaign`, [Factions.cs](sim/Realm/Factions.cs) | [StandingPage.cs](game/StandingPage.cs) | `tests konkurrenz 3` |
 | Form von Land und Planet, Orte, Vorkommen | [BoardGenerator.cs](sim/Realm/BoardGenerator.cs) `Generate`, [PlanetShape.cs](sim/Realm/PlanetShape.cs) | [BoardMap.cs](sim/Realm/BoardMap.cs) `FrameIn` | `tests ebenen 60` |
 | Kartenbild, Weltkugel, Eis an den Polen, Dinge auf der Karte | [RealmPaint.cs](game/RealmPaint.cs) `Dry`, [RealmGlobePaint.cs](game/RealmGlobePaint.cs) `Land` `Sea`, [RealmThings.cs](game/RealmThings.cs) | Gelände [BoardGenerator.cs](sim/Realm/BoardGenerator.cs) `Shape` (ändert neue Karten), [RealmView.cs](game/RealmView.cs), [IBoardMap.cs](game/IBoardMap.cs) | `--realmtest` |
-| Zoomen und Schieben durch die Ebenen | [RealmCamera.cs](game/RealmCamera.cs), [Main.Realm.cs](game/Main.Realm.cs) | [RealmCheck.cs](game/RealmCheck.cs) | `--realmtest`, Kamera ohne Bild: `godot --headless res://game/realm_probe.tscn -- --pruefen=6` |
+| Zoomen und Schieben durch die Ebenen | [RealmCamera.cs](game/RealmCamera.cs), [Main.Realm.cs](game/Main.Realm.cs) | [RealmCheck.cs](game/RealmCheck.cs) | `--realmtest`, Kamera ohne Bild: `godot --headless --path . res://game/realm_probe.tscn -- --pruefen=8` |
 | Leisten, Tafeln, Eingaben auf der Karte | [BoardUi.cs](game/BoardUi.cs) `Handle` `Send`, [Main.Board.cs](game/Main.Board.cs), Leitung ziehen [BoardHandLine.cs](game/BoardHandLine.cs) | [Hud.Realm.cs](game/Hud.Realm.cs) | `--playtest=land` |
 
 ## Bedienung und Bild
