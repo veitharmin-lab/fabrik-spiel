@@ -69,10 +69,9 @@ public partial class RealmThings : Node2D
 
     (Color color, float glow) Light(double cx, double cy)
     {
-        var (_, day) = _view.Clock;
-        float t = (float)day / World.DayTicks;
+        float t = _view.MiddayOf(_layer);
         if (!_globe) return RealmSky.At(t + (float)((cx / Map.Width - 0.5) * Map.Spec.ZoneTicks / World.DayTicks));
-        return RealmSky.OnGlobe(t + (float)(cx / Map.Width - 0.5), (float)Map.LatOf(cy - 0.5), _view.Season);
+        return RealmSky.OnGlobe(t + (float)(cx / Map.Width - 0.5), (float)Map.LatOf(cy - 0.5), _view.Season, _view.Camera.Round);
     }
 
     // ---- Zeichnen ----
