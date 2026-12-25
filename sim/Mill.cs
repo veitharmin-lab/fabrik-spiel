@@ -41,7 +41,7 @@ public sealed class Mill(int x, int y, Dir dir) : Entity(EntityKind.Mill, x, y, 
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
-        if (type != ItemType.Coal || from != Dir.Opposite() || Input >= MillRules.Capacity) return false;
+        if (type is not (ItemType.Coal or ItemType.Coke) || from != Dir.Opposite() || Input >= MillRules.Capacity) return false;
         Input++;
         return true;
     }
@@ -68,7 +68,7 @@ public sealed partial class World
     public long CoalMilled { get; internal set; }
 
     /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
-    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_yards).Concat(_labs).Concat(_sunTowers).Concat(AllSources);
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_yards).Concat(_labs).Concat(_sunTowers).Concat(AllSources).Concat(OilUsers());
 
     public int MillStep(Mill m) => 3 * m.Power * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
     /// <summary>Ohne Forschung.</summary>
@@ -84,6 +84,8 @@ public sealed partial class World
         EntityKind.GridStation or EntityKind.GridTower => StateOfExport(),
         EntityKind.Freight => StateOfFreight(),
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
+        EntityKind.Column or EntityKind.MotorHall when Knows(Tech.Oil) => OilBurned >= OilRules.BurnedToUnlock ? BuildState.Free : BuildState.Locked,
+        EntityKind.Column or EntityKind.MotorHall => BuildState.Hidden,
         EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 =>
             BuiltOf(EntityKind.Turbine) >= PartRules.TurbinesToUnlock ? BuildState.Free : BuiltOf(EntityKind.Turbine) > 0 ? BuildState.Locked : BuildState.Hidden,
         _ => NeededFor(k) is not { } tech || Knows(tech) ? BuildState.Free : StateOf(tech) == TechState.Open && ResearchTree.Of(tech).Ready ? BuildState.Locked : BuildState.Hidden,
@@ -95,6 +97,8 @@ public sealed partial class World
         EntityKind.GlassFurnace or EntityKind.ModuleWorks or EntityKind.Module or EntityKind.Inverter or EntityKind.SandStore => Tech.Solar,
         EntityKind.MirrorWorks or EntityKind.Mirror or EntityKind.SunTower => Tech.SunTower,
         EntityKind.SiliconFurnace or EntityKind.CrystalPuller or EntityKind.CrystalModule => Tech.Crystals,
+        EntityKind.Pipe or EntityKind.Pump or EntityKind.Tank or EntityKind.OilPlant or EntityKind.Column or EntityKind.MotorHall => Tech.Oil,
+        EntityKind.Coker or EntityKind.Injector => Tech.Gas,
         EntityKind.Furnace or EntityKind.Hall or EntityKind.Turbine => Tech.Wind,
         EntityKind.CellWorks or EntityKind.BatteryWorks or EntityKind.Battery => Tech.Batteries,
         EntityKind.ElectricFurnace => Tech.ElectricFurnace,

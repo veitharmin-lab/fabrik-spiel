@@ -78,6 +78,7 @@ public sealed partial class World
             switch (_sources[i])
             {
                 case Plant p: plan.SteadyKw += Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); break;
+                case Burner b: plan.SteadyKw += Math.Min(b.SteadyKw, b.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
             }

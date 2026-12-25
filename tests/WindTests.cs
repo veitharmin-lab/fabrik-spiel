@@ -115,7 +115,7 @@ static class WindTests
                 if (!cells.TryGetValue(ore, out var list)) cells[ore] = list = [];
                 list.Add((x, y));
             }
-            foreach (var ore in OreRules.All)
+            foreach (var ore in OreRules.All.Where(o => o.FromCity <= 2)) // Öl prüft OilTests
             {
                 if (!cells.TryGetValue(ore.Item, out var list)) { bad.Add($"{seed}: kein {ore.Item}"); return; }
                 foreach (var c in w.Cities.Skip(1))

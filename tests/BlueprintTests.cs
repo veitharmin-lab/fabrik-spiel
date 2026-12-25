@@ -72,7 +72,7 @@ static class BlueprintTests
                         if (length != parts.Count(p => p.Kind == EntityKind.Belt)) { ok = false; bad += $" {kind} {d} gedreht um {turn}"; }
                     }
                 }
-            Check("Rutschen treffen nach jedem Drehen ihr Band", ok && kinds.Length == 10, $"{kinds.Length} Arten{bad}");
+            Check("Rutschen treffen nach jedem Drehen ihr Band", ok && kinds.Length == 11, $"{kinds.Length} Arten{bad}");
         }
         {   // Merken, hinlegen, Gehilfen bauen ihn auf, auch wenn die Figur weggeht
             var w = Empty();

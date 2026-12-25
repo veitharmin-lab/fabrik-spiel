@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
-// Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
+// Umfangreich, vor jeder Version: "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 int failed = 0;
 void Check(string name, bool ok, string info = "")
@@ -52,6 +52,13 @@ if (part == "ebenenforschung")
 if (part == "wind")
 {
     WindTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 12);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part is "oel" or "netzoel")
+{
+    int many = args.Length > 1 ? int.Parse(args[1]) : part == "oel" ? 40 : 400;
+    if (part == "oel") OilTests.Run(Check, many); else OilTests.Nets(Check, many);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }

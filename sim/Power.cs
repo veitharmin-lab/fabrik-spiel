@@ -78,7 +78,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
         if (from != Dir.Opposite()) return false;
-        if (type == ItemType.Coal && Coal < Spec.Capacity) { Coal++; return true; }
+        if (type is ItemType.Coal or ItemType.Coke && Coal < Spec.Capacity) { Coal++; return true; }
         if (type == ItemType.Dust && Spec.DustPercent > 0 && Dust < Spec.Capacity) { Dust++; return true; }
         return false;
     }
@@ -242,6 +242,7 @@ public sealed partial class World
     void RebuildGrid()
     {
         RebuildPoles();
+        PlanOil();
         RebuildWind();
         RebuildSun();
         RebuildLine();
@@ -312,7 +313,7 @@ public sealed partial class World
         ShareSun();
         FindIslands(n, factory);
         FindSun();
-        for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = _plants.Exists(_cities[i].IsNear); }
+        for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = Chimneys().Any(_cities[i].IsNear); }
         FindLines();
         Contract(cap);
         FindGroups();
@@ -412,7 +413,7 @@ public sealed partial class World
         _exportNets = [.. _net[^1].Select(e => seen[e.To]).Distinct()];
         _poleIslands = [.. _poleNets.Select((_, i) => _net[factory + 1 + i].Where(e => e.To < factory).Select(e => seen[e.To]).Distinct().ToArray())];
         var windy = new bool[_net.Length + 1];
-        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Inverter or Store;
+        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Inverter or Store or Burner;
         for (int i = 0; i < _cities.Count; i++) _cities[i].OnWind = windy[IslandOf(i)];
     }
 
@@ -567,7 +568,7 @@ public sealed partial class World
     void StepPower()
     {
         foreach (var p in _plants) _gridDirty |= p.Stoke(this);
-        _gridDirty |= StepWind() | StepSun() | RefreshStores();
+        _gridDirty |= StepWind() | StepSun() | RefreshStores() | StepBurners();
         int stocked = 0;
         foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
         bool changed = _solvedDemand.Length != _cities.Count;
@@ -621,7 +622,7 @@ public sealed partial class World
         var (free, now) = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
         SetOffers(tried, demand, supplied, PlantsKw, free);
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
-        for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
+        for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count + _burners.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
         LimitGrowth(free);
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
         // Vor der Fernleitung gezählt: Verträge gehen ihr vor

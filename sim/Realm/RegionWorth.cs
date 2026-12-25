@@ -6,7 +6,7 @@ namespace Fabrik.Sim;
 public sealed partial class World
 {
     /// <summary>Alles, was auf dem Gelände von dir ist oder schon geplant. Städte zählen nicht.</summary>
-    internal bool HasBuildings => _cables.Count + _orders.Count > 0 || Array.Exists(_grid, e => e is { Kind: not EntityKind.City });
+    internal bool HasBuildings => _cables.Count + _pipes.Count + _orders.Count > 0 || Array.Exists(_grid, e => e is { Kind: not EntityKind.City });
     /// <summary>Eine leere Region ohne Städte, die je Strom bekamen. Dort wartet nichts auf dich.</summary>
     internal bool Untouched => !HasBuildings && _cities.TrueForAll(c => c.Revenue == 0);
 
