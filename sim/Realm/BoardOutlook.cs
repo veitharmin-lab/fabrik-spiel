@@ -12,7 +12,7 @@ public sealed partial class Board
 
     /// <summary>
     /// Der nächste Tag in Schritten: was gebraucht wird, was die Werke dann hergeben und was davon ankommt. Orte, die gerade wachsen, wachsen weiter,
-    /// solange es reicht: An einem Tag kommt so leicht ein Drittel dazu.
+    /// solange es reicht, und Kunden wechseln weiter wie zuletzt: An einem Tag kommt so leicht ein Drittel dazu.
     /// </summary>
     /// <param name="exam">So, als liefe ab sofort die Prüfung. Auf dem Kontinent fehlt dann zu jeder Zeit die Leitung, deren Ausfall am meisten schadet</param>
     public Ahead[] Outlook(int steps = 120, bool exam = false)
@@ -31,20 +31,20 @@ public sealed partial class Board
             int dayTick = (int)((DayTick + (long)i * World.DayTicks / all.Length) % World.DayTicks), demand = 0, none = 0;
             foreach (var p in _places)
                 if (p.Own) continue;
-                else if (p.Connected) demand += DemandAt(p, dayTick, a.Sizes[p.Index]);
+                else if (p.Connected) demand += DemandAt(p, dayTick, a.Days[p.Index]);
                 else none += DemandAt(p, dayTick); // hier fehlt immer alles
             all[i] = new Ahead(demand + none, (int)Mix(a.Steady, b.Steady), (int)Mix(a.Weather, b.Weather), (int)Mix(a.Store, b.Store), none + (int)(demand * Mix(a.Missing, b.Missing)), (int)Mix(a.Spare, b.Spare), (int)(demand * Mix(a.Jam, b.Jam)));
         }
         return all;
     }
-    int DemandAt(Place p, int dayTick, long size) => (int)((long)DemandAt(p, dayTick) * (p.Site.StartMw + (p.Site.GoalMw - p.Site.StartMw) * size / Place.Full) / Math.Max(1, p.DayMw));
 
     /// <summary>Der Tag im Groben. Lebt nur für eine Vorschau.</summary>
     sealed class DaySketch
     {
         const int Count = 40, Seconds = World.DayTicks / World.TicksPerSecond / Count;
         /// <param name="Missing">Anteil am Bedarf, Jam ebenso</param>
-        public record struct Point(double Steady, double Weather, double Store, double Missing, double Spare, double Jam, long[] Sizes);
+        /// <param name="Days">Bedarf am Tag je Ort</param>
+        public record struct Point(double Steady, double Weather, double Store, double Missing, double Spare, double Jam, long[] Days);
 
         /// <summary>Ein Werk an seinem Knoten im verkleinerten Netz. Stub ist die Stichleitung, wenn sie weniger trägt als das Werk schafft.</summary>
         sealed class Unit
@@ -66,7 +66,8 @@ public sealed partial class Board
         readonly double _loss;
         readonly double[] _lossTo; // je Ort, der Weg dorthin zählt auf vollen Leitungen mit
         readonly long[] _size, _average;
-        readonly bool[] _grows;
+        readonly double[] _yours, _drift; // Anteil der Kunden in Tausendsteln und wie viele gerade in zehn Sekunden dazukommen
+        readonly bool[] _grows, _serves;
         readonly Dictionary<Field, long> _fields; // Reviere, die im Lauf des Tages leer werden
 
         public DaySketch(Board b, bool exam)
@@ -76,6 +77,9 @@ public sealed partial class Board
             _lossTo = b._places.Select(p => p.SuppliedMw - p.BoughtMw is > 0 and var got ? 1 + Math.Min(0.4, (double)p.LostMw / got) : _loss).ToArray();
             _fields = b.Map.Fields.ToDictionary(f => f, f => f.Left);
             _size = b._places.Select(p => (long)p.Size).ToArray();
+            _yours = b._places.Select(p => 1000.0 - p.RivalPermille).ToArray();
+            _drift = b._places.Select(p => exam || b.Exam is ExamState.Coming or ExamState.Running ? 0.0 : -p.Drift).ToArray(); // in der Prüfung wechselt keiner
+            _serves = b._places.Select(p => p.Connected && !p.Own).ToArray();
             _grows = b._places.Select(p => p.Connected && !p.Own && !p.Built && p.Limit is PlaceLimit.None or PlaceLimit.NoPower or PlaceLimit.Evening or PlaceLimit.FullLine).ToArray();
             var used = new bool[b._component.Length]; foreach (var p in b._places) used[b._component[p.Index]] |= !p.Own || p.Connected; // Werke, an denen kein Ort hängt, zählen nicht
             // Werke am Ende einer Leitung an ihren Nachbarn heranziehen, solange die Leitung dabei keine Rolle spielt oder nur dieses eine Werk bremst
@@ -103,7 +107,7 @@ public sealed partial class Board
             (_source, _sink) = (_nodes, _nodes + 1);
             _net.Reset(_nodes + 2, lines.Length + 3 * _nodes);
             for (int i = 0; i < lines.Length; i++) if (!gone[i]) _lines.Add((lines[i].Line, _net.Add(core[lines[i].A], core[lines[i].B]), core[lines[i].A], core[lines[i].B]));
-            (_from, _place, _other) = (new int[_nodes], new int[_nodes], new int[_nodes]);
+            (_from, _place, _other, _held) = (new int[_nodes], new int[_nodes], new int[_nodes], new int[_nodes]);
             for (int n = 0; n < _nodes; n++) (_from[n], _place[n], _other[n]) = (_net.Add(_source, n), _net.Add(n, _sink), _net.Add(n, _sink));
             _average = new long[b._component.Length];
             foreach (var s in b._stations)
@@ -138,7 +142,8 @@ public sealed partial class Board
             return (int)(storm > 0 && l.Exposed ? cap * (1000 - storm * _b.StormLines / 100) / 1000 : cap);
         }
 
-        long _tick; int _storm, _open;
+        long _tick; int _storm, _open; bool _labsFirst;
+        readonly int[] _held;
         int Clip(Unit u, long mw) => (int)(u.Stub == null ? mw : Math.Min(mw, CapOf(u.Stub, _tick, _storm)));
         void OpenLines() { foreach (var (line, arc, _, _) in _lines) _net.Room[arc] = _net.Room[arc + 1] = CapOf(line, _tick, _storm); for (int n = 0; n < _nodes; n++) foreach (int arc in (ReadOnlySpan<int>)[_from[n], _place[n], _other[n]]) _net.Room[arc] = _net.Room[arc + 1] = 0; }
         /// <summary>Schickt los, was in mw steht, und lässt darin, was keiner nimmt.</summary>
@@ -148,7 +153,15 @@ public sealed partial class Board
             bool any = false;
             for (int n = 0; n < _nodes; n++) any |= (_net.Room[_from[n]] = mw[n]) > 0;
             if (!any) return 0;
-            int sent = _net.Push(_source, _sink); _open -= sent;
+            int sent = 0;
+            if (_labsFirst)
+            {
+                // Mit Vorrang nehmen sich die Institute von jeder Quelle zuerst
+                for (int n = 0; n < _nodes; n++) (_held[n], _net.Room[_place[n]]) = (_net.Room[_place[n]], 0);
+                sent = _net.Push(_source, _sink);
+                for (int n = 0; n < _nodes; n++) _net.Room[_place[n]] = _held[n];
+            }
+            sent += _net.Push(_source, _sink); _open -= sent;
             for (int n = 0; n < _nodes; n++) { mw[n] = _net.Room[_from[n]]; _net.Room[_from[n]] = 0; }
             return sent;
         }
@@ -212,12 +225,13 @@ public sealed partial class Board
 
                 // ---- Verteilen ----
                 OpenLines();
-                foreach (var p in _b._places) if (!p.Own && p.Connected) { int mw = (int)(_b.DemandAt(p, dayTick, _size[p.Index]) * _lossTo[p.Index]); _net.Room[_place[p.Index]] = mw; need += mw; }
+                foreach (var p in _b._places) if (!p.Own && p.Connected) { int mw = (int)(_b.DemandAt(p, dayTick, DayOf(p)) * _lossTo[p.Index]); _net.Room[_place[p.Index]] = mw; need += mw; }
                 _open = (int)need;
-                if (_b.Labs == LabMode.First) foreach (var u in _units) if (u.S.Kind == StationKind.Institute) { int mw = Clip(u, u.Peak); _net.Room[_other[u.At]] += mw; _open += mw; }
+                AskLabs();
                 always.CopyTo(always0, 0); cheap.CopyTo(cheap0, 0); fuel.CopyTo(fuel0, 0); dear.CopyTo(dear0, 0); last.CopyTo(last0, 0);
                 Give(always); Give(wind); Give(cheap); Give(fuel); Give(own); Give(dear);
                 for (int n = 0; n < _nodes; n++) { _open -= _net.Room[_other[n]]; _net.Room[_other[n]] = 0; } // die Reserve bleibt den Orten
+                _labsFirst = false;
                 Give(last);
                 Array.Clear(left);
                 foreach (var a in (ReadOnlySpan<int[]>)[always, wind, cheap, fuel, own, dear, last]) for (int n = 0; n < _nodes; n++) left[_group[n]] += a[n];
@@ -226,7 +240,12 @@ public sealed partial class Board
                 {
                     int gap = _net.Room[_place[p.Index]], i = p.Index;
                     if (gap > 0) { missing += gap; long there = Math.Min(gap, left[_group[i]]); jam += there; left[_group[i]] -= there; }
-                    else if (_grows[i]) _size[i] = Math.Min(Place.Full, _size[i] + (long)_b.GrowthAt(p) * Seconds);
+                    // Orte, die ein Konkurrent führt, wachsen auch ohne dich
+                    if (p.GrowthPercent == 0) _size[i] = Math.Min(Place.Full, _size[i] + (long)p.Pace * Seconds);
+                    else if (_grows[i] && gap == 0) _size[i] = Math.Min(Place.Full, _size[i] + (long)_b.GrowthAt(p) * Seconds);
+                    // Neue Kunden kommen nur, wo es für sie reicht. Je weiter der Wechsel ist, desto langsamer geht er
+                    if (_drift[i] < 0 || _drift[i] > 0 && gap == 0 && _serves[i]) _yours[i] = Math.Clamp(_yours[i] + _drift[i] * Seconds / DriftSeconds, 0, 1000);
+                    _drift[i] *= 0.9;
                 }
                 if (Tested(_tick))
                 {
@@ -235,7 +254,7 @@ public sealed partial class Board
                     missing += worst; jam += worst;
                 }
                 for (int n = 0; n < _nodes; n++) _net.Room[_place[n]] = 0;
-                all[j] = new Point(steady, weather, 0, need == 0 ? 0 : missing / need, 0, need == 0 ? 0 : jam / need, (long[])_size.Clone());
+                all[j] = new Point(steady, weather, 0, need == 0 ? 0 : missing / need, 0, need == 0 ? 0 : jam / need, _b._places.Select(DayOf).ToArray());
 
                 // ---- Vorräte ----
                 foreach (var u in _units)
@@ -293,7 +312,14 @@ public sealed partial class Board
             }
             return all;
         }
+        long DayOf(Place p) => (long)((p.Site.StartMw + (p.Site.GoalMw - p.Site.StartMw) * _size[p.Index] / Place.Full) * _yours[p.Index] / 1000);
         static long Part(long of, long part, long all) => all <= 0 ? 0 : of * part / all;
+
+        void AskLabs()
+        {
+            if (!(_labsFirst = _b.Labs == LabMode.First)) return;
+            foreach (var u in _units) if (u.S.Kind == StationKind.Institute) { int mw = Clip(u, u.Peak); _net.Room[_other[u.At]] += mw; _open += mw; }
+        }
 
         /// <summary>Schickt mw zu denen, die noch etwas nehmen. Danach steht in beiden, was übrig blieb.</summary>
         void Fill(int[] mw, int[] wish)
@@ -315,12 +341,16 @@ public sealed partial class Board
             {
                 firm[p.Index] += _b.CopyMw(p) + (p.Own ? p.OfferMw : 0);
                 if (p.Own || !p.Connected) continue;
-                long day = p.YourDayMw * (p.Site.StartMw + (p.Site.GoalMw - p.Site.StartMw) * _size[p.Index] / Place.Full) / Math.Max(1, p.DayMw);
+                long day = DayOf(p);
                 int mw = (int)(day * Math.Max(100, p.Type.EveningPercent) / 100 * (100 + (p.Built ? 0 : p.Type.ReservePercent)) / 100 * _lossTo[p.Index]);
                 _net.Room[_place[p.Index]] = mw; _open += mw; need[_group[p.Index]] += day * MeanLoad(p.Type) / 100;
             }
-            Give(firm);
-            foreach (var p in _b._places) if (_grows[p.Index] && (_net.Room[_place[p.Index]] > 0 || _average[_group[p.Index]] * 93 < need[_group[p.Index]] * 100)) _grows[p.Index] = false;
+            AskLabs(); Give(firm); _labsFirst = false;
+            foreach (var p in _b._places)
+            {
+                if (_net.Room[_place[p.Index]] > 0) _grows[p.Index] = _serves[p.Index] = false;
+                if (_average[_group[p.Index]] * 93 < need[_group[p.Index]] * 100) _grows[p.Index] = false;
+            }
         }
 
         // ---- Belastungsprobe ----

@@ -85,7 +85,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }
     public int CleanMw { get; internal set; }
-    internal int LostMw; // auf dem Weg hierher verloren, nur für die Vorschau
+    // Nur für die Vorschau: auf dem Weg hierher verloren, Wachstum in der letzten Sekunde, Kunden in Tausendsteln, die in den letzten zehn Sekunden zu Konkurrenten gingen
+    internal int LostMw, Pace, SizeWas = -1, Drift, ShareWas = -1;
     /// <summary>Davon will er von dir, der Rest kommt von Konkurrenten.</summary>
     public int YourDayMw => (int)((long)DayMw * (1000 - RivalPermille) / 1000);
     public int PeakMw => (int)((long)YourDayMw * Math.Max(100, Type.EveningPercent) / 100);

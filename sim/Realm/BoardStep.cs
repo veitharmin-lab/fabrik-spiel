@@ -115,6 +115,7 @@ public sealed partial class Board
     {
         (Now, DayTick) = (tick, dayTick);
         Settle();
+        Watch();
         StepExam();
         StepStations();
         SetDemand();
@@ -133,6 +134,20 @@ public sealed partial class Board
         return dollars;
     }
 
+    /// <summary>Wie schnell wächst jeder Ort, und wohin laufen die Kunden? Beides macht auch die Welt draußen, deshalb wird es gemessen.</summary>
+    void Watch()
+    {
+        bool share = Now / World.TicksPerSecond % DriftSeconds == DriftSeconds / 2;
+        foreach (var p in _places)
+        {
+            p.Pace = p.SizeWas < 0 ? 0 : p.Size - p.SizeWas; p.SizeWas = p.Size;
+            if (!share) continue;
+            int gone = p.ShareWas < 0 ? 0 : p.RivalPermille - p.ShareWas;
+            p.Drift = Math.Abs(gone) > 10 ? 0 : gone; p.ShareWas = p.RivalPermille; // größere Sprünge sind Verträge und Käufe, die kommen nicht noch einmal
+        }
+    }
+    const int DriftSeconds = 10;
+
     void SetDemand()
     {
         DemandMw = 0;
@@ -142,7 +157,8 @@ public sealed partial class Board
             DemandMw += p.DemandMw;
         }
     }
-    public int DemandAt(Place p, int dayTick) => (int)((long)p.YourDayMw * LoadPercent(p.Type, Weather.LocalDayTick(p.Site.X, dayTick)) / 100);
+    public int DemandAt(Place p, int dayTick) => DemandAt(p, dayTick, p.YourDayMw);
+    int DemandAt(Place p, int dayTick, long dayMw) => (int)(dayMw * LoadPercent(p.Type, Weather.LocalDayTick(p.Site.X, dayTick)) / 100);
 
     /// <summary>Tagesverlauf in Prozent, derselbe Takt wie bei den Städten.</summary>
     static int LoadPercent(PlaceType type, int localTick) => CityRules.LoadPercent(type.EveningPercent, type.NightPercent, localTick);

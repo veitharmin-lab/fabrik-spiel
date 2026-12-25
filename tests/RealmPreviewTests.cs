@@ -49,7 +49,7 @@ static partial class RealmLogicTests
                         foreach (var l in b.Lines) if (r.Next(8) == 0) l.Level = 1;
                         foreach (var s in b.Stations) if (s.Spec.IsStore && r.Next(4) == 0) s.Stock = b.StoreRoom(s) * r.Next(101) / 100;
                     }
-                    Go(w, 5);
+                    Go(w, 25);
                     return w;
                 });
             }
@@ -87,7 +87,7 @@ static partial class RealmLogicTests
                         long want = 0, miss = 0;
                         foreach (var p in boards[i].Places) if (!p.Own && !apart[i].Contains(p)) { want += p.DemandMw; miss += p.DemandMw - (p.SuppliedMw - p.BoughtMw); }
                         need[i][s / Seconds] += want; gap[i][s / Seconds] += miss; darkest[i][s / Seconds] = Math.Max(darkest[i][s / Seconds], want == 0 ? 0 : miss * 1000 / want);
-                        if (loud && s % Seconds == 5 && miss * 100 > want) { var b = boards[i]; spies.TryAdd((day.Name, exam, i), $"      bei {s} s fehlen {miss * 100.0 / want:0.0} %: " + string.Join(", ", b.Stations.Where(x => b.PeakMw(x) > 0).GroupBy(x => x.Kind).Select(g => $"{g.Key} {g.Sum(x => x.Load):N0}/{g.Sum(x => x.Can):N0}/{g.Sum(b.PeakMw):N0}{(g.Any(x => x.Rest > 0) ? " ruht" : "")}")) + $"; Bedarf {want:N0} vorher {said[i][0][s / Seconds].Demand:N0}, Heimat {b.Places[0].TakenMw:N0}/{b.Places[0].OfferMw:N0}, nach oben {b.ExportMw:N0}/{b.ExportWish:N0}, volle Leitungen {b.Lines.Count(l => l.Kind == LineKind.Power && Math.Abs(l.Flow) >= l.Limit * 99L / 100)}, dunkel {string.Join(" ", b.Places.Where(p => !p.Own && p.SuppliedMw - p.BoughtMw < p.DemandMw * 99L / 100).Select(p => $"{p.Name} {p.SuppliedMw}/{p.DemandMw} (Verlust {p.LostMw}, Leitungen {string.Join(" ", b.Lines.Where(l => l.A == p.Cell || l.B == p.Cell).Select(l => $"{Math.Abs(l.Flow)}/{l.Limit}"))}, gewachsen {p.Size / 10_000}, Limit {p.Limit}, Konkurrenz {p.RivalPermille})"))}; Vorschau {said[i][0][s / Seconds]}"); }
+                        if (loud && s % Seconds == 5 && miss * 100 > want) { var b = boards[i]; spies.TryAdd((day.Name, exam, i), $"      bei {s} s fehlen {miss * 100.0 / want:0.0} %: " + string.Join(", ", b.Stations.Where(x => b.PeakMw(x) > 0).GroupBy(x => x.Kind).Select(g => $"{g.Key} {g.Sum(x => x.Load):N0}/{g.Sum(x => x.Can):N0}/{g.Sum(b.PeakMw):N0}{(g.Any(x => x.Rest > 0) ? " ruht" : "")}")) + $"; Bedarf {want:N0} vorher {said[i][0][s / Seconds].Demand:N0}, Heimat {b.Places[0].TakenMw:N0}/{b.Places[0].OfferMw:N0}, nach oben {b.ExportMw:N0}/{b.ExportWish:N0}, volle Leitungen {b.Lines.Count(l => l.Kind == LineKind.Power && Math.Abs(l.Flow) >= l.Limit * 99L / 100)}, dunkel {string.Join(" ", b.Places.Where(p => !p.Own && p.SuppliedMw - p.BoughtMw < p.DemandMw * 99L / 100).Select(p => $"{p.Name} {p.SuppliedMw}/{p.DemandMw} (Verlust {p.LostMw}, Leitungen {string.Join(" ", b.Lines.Where(l => l.A == p.Cell || l.B == p.Cell).Select(l => $"{Math.Abs(l.Flow)}/{l.Limit}"))}, gewachsen {p.Size / 10_000}, Limit {p.Limit}, Konkurrenz {p.RivalPermille})"))}; Vorschau {said[i][0][s / Seconds]}, jetzt {b.Outlook(120, exam == 1)[0]}"); }
                     }
                 }
                 for (int i = 0; i < boards.Count; i++)
