@@ -141,6 +141,7 @@ public partial class BoardProbe : Node
                     var b = _ui.Board; var day = new ForecastDay(b, false);
                     foreach (var pl in b.Places) GD.Print($"  {pl.Name}: Level {pl.Level}, will {pl.DemandMw}, bekommt {pl.SuppliedMw}, {pl.Limit}, eigen {pl.Own}");
                     foreach (var g in b.Stations.GroupBy(o => o.Kind)) GD.Print($"  {g.Count()} {g.Key}: liefert {g.Sum(o => o.Load)}, könnte {g.Sum(o => o.Can)}, höchstens {g.Sum(b.PeakMw)}, im Schnitt {g.Sum(b.MeanMw)}, nimmt {g.Sum(o => o.Taken)}, Vorrat {g.Sum(o => o.Stock)}, ohne Leitung {g.Count(o => b.Lines.All(l => l.A != o.Cell && l.B != o.Cell))}");
+                    foreach (var f in b.Stations.Where(o => o.Kind == StationKind.Fusion && !o.Lit)) GD.Print($"  Fusion {f.Cell}: braucht {b.IgnitionMw(f)}, bekommt {f.Taken}, übrig {_ui.Part<BoardDetails>().SpareFor(f)}, Hitze {f.Heat}");
                     GD.Print($"  Leitungen {b.Lines.Count}, voll {b.Lines.Count(BoardUi.IsFull)}, Vorschau jetzt {day.At[0]}, {day.Sentence}");
                     break;
                 }

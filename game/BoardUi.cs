@@ -167,6 +167,9 @@ public partial class BoardUi : Control
     /// <summary>Mehr passt nicht durch diese Leitung.</summary>
     internal static bool IsFull(Line l) => l.Kind == LineKind.Power && l.Limit > 0 && Math.Abs(l.Flow) >= l.Limit * 0.97;
 
+    /// <summary>So viel trägt eine Leitung dieser Stufe, mit allem, was erforscht ist.</summary>
+    internal static int MostOf(Board b, int level) => (int)((long)LineRules.MwOf(level, b.Spec) * b.LinePercent / 100);
+
     /// <summary>Befehl an diese Ebene. Falsch, wenn es nicht ging.</summary>
     public bool Send(CommandType type, int a, int b = 0, LineKind line = LineKind.Power) => Layer is { } l && Sim.Do(type, a, b, c: (int)l | (int)line << 3) > 0;
 

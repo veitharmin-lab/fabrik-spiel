@@ -206,13 +206,14 @@ public partial class BoardBar : BoardPart
         {
             bool open = IsOpen(s.Tool);
             if (s.Open != open) { s.Open = open; s.Button.Disabled = !open; s.Picture.Texture = Picture(PictureOf(s.Tool), !open); }
-            long cost = s.Tool.Line is { } line ? PerKm(line) : Board.CostOf(s.Tool.Kind);
+            long cost = s.Tool.Line is { } line ? PerKm(Board, line) : Board.CostOf(s.Tool.Kind);
             s.Price.Text = !open ? "gesperrt" : s.Tool.Line != null ? $"{cost:#,0} $ je km" : BoardText.Money(cost);
             s.Price.AddThemeColorOverride("font_color", open && cost <= Ui.Sim.Money ? UiTheme.Text : TooExpensive);
         }
     }
 
-    long PerKm(LineKind line) => (long)(line == LineKind.Pipe ? LineRules.PipeCostPerCell : LineRules.CostPerCell) * Board.Spec.Scale * Board.CostPercent / 100 / Board.Spec.KmPerCell;
+    /// <summary>Preis über Land, durchs Meer kostet es mehr.</summary>
+    internal static long PerKm(Board b, LineKind line) => (long)(line == LineKind.Pipe ? LineRules.PipeCostPerCell : LineRules.CostPerCell) * b.LineCostPercent / 100 * b.Spec.Scale * b.CostPercent / 100 / b.Spec.KmPerCell;
 
     // ---- Kurztext ----
 
@@ -238,7 +239,7 @@ public partial class BoardBar : BoardPart
 
     string DoesOf(Tool t)
     {
-        if (t.Line is { } line) return $"{(line == LineKind.Power ? $"bis {BoardText.Mw(LineRules.MwOf(1, Board.Spec))}, " : "")}höchstens {LineRules.MaxCells * Board.Spec.KmPerCell:#,0} km weit";
+        if (t.Line is { } line) return $"{(line == LineKind.Power ? $"bis {BoardText.Mw(BoardUi.MostOf(Board, 1))}, " : "")}höchstens {LineRules.MaxCells * Board.Spec.KmPerCell:#,0} km weit";
         return PowerOf(Board, t.Kind);
     }
 

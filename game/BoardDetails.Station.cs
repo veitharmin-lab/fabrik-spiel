@@ -55,7 +55,7 @@ public partial class BoardDetails
             Rule();
             Offer("umbau", "Das Feld ist leer", "Das alte Werk kann Wärme speichern.", "Zum Wärmespeicher umbauen", Ui.Realm.PriceAfterParts(StationKind.HeatStore, Board.ConvertCost(s)), null, () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Convert));
         }
-        else if (s.Level < spec.Levels)
+        else if (s.Level < spec.Levels && (s.Kind != StationKind.Institute || Ui.Realm.Research.Left(Board.Spec.Layer)))
         {
             Rule();
             int next = s.Level + 1;
@@ -87,7 +87,7 @@ public partial class BoardDetails
             StationKind.Gas when PipeOf(s.Cell).Room == 0 => "Das Gasfeld ist leer",
             StationKind.Oil when Board.OilStock == 0 => "Kein Öl in den Tanks",
             StationKind.Receiver when Board.Satellites == 0 => "Noch kein Satellit am Himmel",
-            StationKind.Receiver when Board.SolarStorm(Board.Now) > 0 => "Sonnensturm, die Satelliten schützen sich",
+            StationKind.Receiver when Board.SkyAt(Board.Now) < Board.SkyMw * 0.95 => "Sonnensturm, die Satelliten schützen sich",
             _ => null,
         };
     }
@@ -144,6 +144,7 @@ public partial class BoardDetails
                 Pair("es fließt hindurch", BoardText.Mw(ends.Sum(l => (long)Math.Abs(l.Flow)) / 2));
                 break;
             case StationKind.Institute:
+                if (!Ui.Realm.Research.Left(Board.Spec.Layer)) { Note("Hier ist alles erforscht"); break; }
                 Bar(s.Taken, peak);
                 Pair("verbraucht", BoardText.Mw(s.Taken, peak));
                 Pair("Punkte pro Minute", $"{PointsPerMinute(s.Taken):0.#}");
@@ -189,22 +190,46 @@ public partial class BoardDetails
         Price("zuenden", on ? "Zünden abbrechen" : "Zünden", on ? $"{IgnitedPercent(s)} %" : Board.IgniteSpeed > 1 ? $"{60 / Board.IgniteSpeed} s lang" : "eine Minute lang", () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Ignite));
     }
 
-    /// <summary>Strom, der in diesem Netz gerade übrig ist. Beim Zünden wird nicht geladen, und die Speicher helfen mit.</summary>
-    long SpareFor(Station fusion)
+    /// <summary>
+    /// Strom, der gerade übrig ist und auch bis hierher durchkommt. Beim Zünden wird nicht geladen, und die Speicher helfen mit.
+    /// Volle Leitungen lassen nichts mehr durch, deshalb wird gesucht, wie viel auf allen Wegen zusammen noch passt.
+    /// </summary>
+    internal long SpareFor(Station fusion)
     {
-        var net = Reach(fusion.Cell, LineKind.Power);
-        long spare = 0, sky = 0, dishes = 0;
+        const int all = -1, sky = -2; // davor liegen alle Quellen, und alle Empfangsstationen teilen sich einen Himmel
+        var room = new Dictionary<int, Dictionary<int, long>>();
+        void Way(int a, int b, long there, long back)
+        {
+            foreach (var (from, to, mw) in new[] { (a, b, there), (b, a, back) })
+            {
+                if (!room.TryGetValue(from, out var ways)) room[from] = ways = new();
+                ways[to] = ways.GetValueOrDefault(to) + Math.Max(0, mw);
+            }
+        }
+        long load = 0;
         foreach (var s in Board.Stations)
         {
-            if (!net.Contains(s.Cell)) continue;
-            if (s.Kind == StationKind.Receiver) { dishes += s.Can; sky += s.Load; }
-            else if (s.Kind == StationKind.Gas) spare += Math.Max(0, Math.Min(s.Can, PipeOf(s.Cell).Room) - s.Load);
-            else if (s.Spec.MakesPower) spare += Math.Max(0, s.Can - s.Load);
-            if (s.Spec.IsStore || s.Kind == StationKind.Institute && Board.Labs == LabMode.Rest) spare += s.Taken;
+            long spare = s.Kind == StationKind.Gas ? Math.Min(s.Can, PipeOf(s.Cell).Room) - s.Load : s.Spec.MakesPower ? s.Can - s.Load : 0;
+            if (s.Spec.IsStore || s.Kind == StationKind.Institute && Board.Labs == LabMode.Rest) spare = Math.Max(0, spare) + s.Taken;
+            if (s.Kind == StationKind.Receiver) load += s.Load;
+            if (spare > 0) Way(s.Kind == StationKind.Receiver ? sky : all, s.Cell, spare, 0);
         }
-        spare += Math.Max(0, Math.Min(dishes, Board.SkyAt(Board.Now)) - sky);
-        foreach (var p in Board.Places) if (net.Contains(p.Cell)) spare += Math.Max(0, (p.Own ? p.OfferMw : 0) - p.TakenMw) + Math.Max(0, Board.CopyMw(p) - p.CopyLoad);
-        return spare;
+        Way(all, sky, Board.SkyAt(Board.Now) - load, 0);
+        foreach (var p in Board.Places) Way(all, p.Cell, Math.Max(0, (p.Own ? p.OfferMw : 0) - p.TakenMw) + Math.Max(0, Board.CopyMw(p) - p.CopyLoad), 0);
+        foreach (var l in Board.Lines) if (l.Kind == LineKind.Power) Way(l.A, l.B, l.Limit - l.Flow, l.Limit + l.Flow);
+        long found = 0;
+        for (int tries = 0; tries < 500; tries++)
+        {
+            // Kürzester Weg, auf dem noch etwas passt
+            var from = new Dictionary<int, int> { [all] = all }; var next = new Queue<int>([all]);
+            while (next.TryDequeue(out int at) && !from.ContainsKey(fusion.Cell)) foreach (var (to, mw) in room.GetValueOrDefault(at) ?? []) if (mw > 0 && from.TryAdd(to, at)) next.Enqueue(to);
+            if (!from.ContainsKey(fusion.Cell)) break;
+            long fits = long.MaxValue;
+            for (int c = fusion.Cell; c != all; c = from[c]) fits = Math.Min(fits, room[from[c]][c]);
+            for (int c = fusion.Cell; c != all; c = from[c]) { room[from[c]][c] -= fits; room[c][from[c]] = room[c].GetValueOrDefault(from[c]) + fits; }
+            found += fits;
+        }
+        return found;
     }
 
     // ---- Weltraumbahnhof ----
@@ -229,7 +254,6 @@ public partial class BoardDetails
     {
         var research = Ui.Realm.Research; var layer = Board.Spec.Layer;
         Rule();
-        if (!research.Left(layer)) { Text("Hier ist alles erforscht."); return; }
         Note("Strom für alle Institute");
         foreach (var (mode, word) in new[] { (LabMode.Rest, "Übriger"), (LabMode.First, "Vorrang"), (LabMode.Off, "Aus") })
             _rows.Add(new(DetailPanel.Kind.Button, word, At: research.ModeOf(layer) == mode ? 2 : 1, Press: () => { Ui.Sim.Do(CommandType.BoardResearch, (int)mode, 1, c: (int)layer); _again = true; }));
@@ -265,7 +289,7 @@ public partial class BoardDetails
             {
                 Rule();
                 int next = l.Level + 1;
-                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw((double)LineRules.MwOf(next, Board.Spec) * Board.LinePercent / 100)}, verliert nur {Loss(l, next)}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), next > Board.LineCap ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
+                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw(BoardUi.MostOf(Board, next))}{(Loss(l, next) is var less && less != Loss(l, l.Level) ? $", verliert nur {less}" : "")}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), next > Board.LineCap ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
             }
         }
         Rule();
@@ -273,7 +297,7 @@ public partial class BoardDetails
     }
 
     /// <summary>Was sie höchstens trägt. Der Rechenkern weiß es bei einer neuen Leitung erst nach der nächsten Sekunde.</summary>
-    int LimitOf(Line l) => l.Limit > 0 ? l.Limit : (int)((long)LineRules.MwOf(l.Level, Board.Spec) * Board.LinePercent / 100);
+    int LimitOf(Line l) => l.Limit > 0 ? l.Limit : BoardUi.MostOf(Board, l.Level);
     string Loss(Line l, int level) => $"{(double)LineRules.LossOf(level) * l.Length / 100 * Board.LossPercent / 100 / 10_000:0.#} %";
     string NameAt(int cell) => Board.StationAt(cell)?.Spec.Name ?? Board.PlaceAt(cell)?.Name ?? "";
 

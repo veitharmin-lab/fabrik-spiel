@@ -92,6 +92,7 @@ public partial class DevTools
         await PlaytestSight(land, Shot);
         await PlaytestLines(land, Shot);
         await PlaytestForecast(land, Shot);
+        await PlaytestHaste(land);
 
         // Große Fenster über der Karte
         await Press(Key.V); await Frames(3);
@@ -128,6 +129,14 @@ public partial class DevTools
         // Eine Ebene hinunter und wieder hinauf
         if (layer > Layer.Country)
         {
+            // Mitten im Ziehen einer Leitung geht es woandershin
+            await Click(((Button)Desk.Part<BoardBar>().FindChild("Netz", true, false)).GetGlobalRect().GetCenter()); await Press(Key.Key1); await Frames(3);
+            var start = Maps.PointOf(land.Places.Where(p => IsFree(p.Cell, 20)).Select(p => p.Cell).First());
+            Move(start); Mouse(start, MouseButton.Left, true); await Frames(2); Move(start + new Vector2(60, 30)); await Frames(2);
+            Main.FlyTo(layer - 1); await Speed(); await Frames(10);
+            Mouse(start + new Vector2(60, 30), MouseButton.Left, false); await Frames(3);
+            Check("Ein Wechsel der Ebene mitten beim Ziehen lässt nichts in der Hand", Desk.Layer == layer - 1 && Desk.Tool == BoardTool.None && Desk.Selected == null && !Desk.Part<BoardHand>().Drawing);
+            Main.FlyTo(layer); await Speed(); await Frames(10);
             await Click(((Button)Desk.Part<BoardLayers>().FindChild(Layers.Of(layer - 1).Name, true, false)).GetGlobalRect().GetCenter()); await Speed(); await Frames(10);
             Check("Die Leiste links führt eine Ebene tiefer", Desk.Layer == layer - 1);
             await Shot("darunter");
@@ -216,6 +225,8 @@ public partial class DevTools
         if (pair is not { } line) { GD.Print("--     hier passt keine Leitung mehr hin"); await Press(Key.Space); await Press(Key.Q); await Press(Key.Escape); return; }
         var (from, to) = (Maps.PointOf(line.a), Maps.PointOf(line.b));
         int had = land.Lines.Count; long money = Sim.Money, price = Sim.Realm.PriceAfterParts(LineKind.Power, land.LineCost(LineKind.Power, line.a, line.b)).Cash;
+        bool dry = Enumerable.Range(0, 60).All(i => land.CellBetween(line.a, line.b, i, 60) is >= 0 and var c && land.Map.Ground[c] != Fabrik.Sim.Ground.Sea);
+        if (dry) Check("Der Preis je km auf dem Platz der Leiste stimmt", Math.Abs((double)BoardBar.PerKm(land, LineKind.Power) * land.Map.Distance(line.a, line.b) * land.Spec.KmPerCell / 100 / land.LineCost(LineKind.Power, line.a, line.b) - 1) < 0.03);
         // Erst abbrechen: rechte Taste mitten im Ziehen
         Move(from); Mouse(from, MouseButton.Left, true); await Frames(2); Move(from.Lerp(to, 0.5f)); await Frames(3);
         await shot("leitung-ziehen");
@@ -286,6 +297,27 @@ public partial class DevTools
         await shot("pruefung-gescheitert");
         await Press(Key.Space);
         (land.Exam, land.ExamStart, land.ExamDark) = kept; await Frames(5);
+    }
+
+    /// <summary>Hektisch durcheinander drücken und klicken, ohne Geld. Danach muss alles wieder aufzuräumen sein.</summary>
+    async Task PlaytestHaste(Board land)
+    {
+        long money = Sim.Money; Sim.Money = 0; bool paused = Main.Paused; if (!paused) await Press(Key.Space);
+        int stations = land.Stations.Count, lines = land.Lines.Count, n = 0;
+        foreach (var p in land.Places.Concat(land.Places))
+        {
+            await Press(Key.Key1 + n % 5); if (n % 2 == 0) await Press(Key.Key1 + n % 3);
+            if (n % 4 == 3) await Press(Settings.KeyOf(Act.Forecast));
+            var at = Maps.PointOf(p.Cell);
+            for (int i = 0; i <= n % 3; i++) { Move(at); Mouse(at, MouseButton.Left, true); Mouse(at, MouseButton.Left, false); }
+            if (n % 5 == 4) { Mouse(at, MouseButton.Right, true); Mouse(at, MouseButton.Right, false); }
+            await Frames(1); n++;
+        }
+        for (int i = 0; i < 6 && (Desk.Tool != BoardTool.None || Desk.Selected != null); i++) await Press(Key.Escape);
+        Check("Hektisches Klicken ohne Geld baut nichts, und Esc räumt alles auf", land.Stations.Count == stations && land.Lines.Count <= lines + 1 && Desk.Tool == BoardTool.None && Desk.Selected == null && Main.OnMap);
+        for (int i = 0; i < 3; i++) if (Desk.Panels.Count() > 7) await Press(Key.Escape);
+        Sim.Money = money; if (!paused) await Press(Key.Space);
+        Main.FlyTo(land.Spec.Layer); await Calm();
     }
 
     /// <summary>Die nächste Ebene geht auf: Überspringen, zweimal Esc, und die Bedienung ist gleich da.</summary>
