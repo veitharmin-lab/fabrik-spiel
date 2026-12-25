@@ -31,8 +31,7 @@ public sealed partial class World
     {
         for (int i = 0; i < cities.Count; i++)
         {
-            int before = cities.Take(i).Count(c => c.Type == cities[i].Type);
-            cities[i].Name = before == 0 ? cities[i].Type.Name : $"{cities[i].Type.Name} {before + 1}";
+            cities[i].Number = 1 + cities.Take(i).Count(c => c.Type == cities[i].Type);
         }
     }
 

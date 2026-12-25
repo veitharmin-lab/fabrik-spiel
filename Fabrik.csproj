@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Simulation, Tests und Kartenwerkzeug sind eigene Projekte ohne Godot -->
-    <Compile Remove="sim/**;tests/**;maptool/**" />
+    <Compile Remove="sim/**;tests/**;maptool/**;tools/**" />
     <ProjectReference Include="sim/Fabrik.Sim.csproj" />
   </ItemGroup>
 </Project>

@@ -69,7 +69,7 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public readonly int Index = index;
     public readonly PlaceSite Site = site;
     public readonly int Cell = cell;
-    public string Name => Site.Name;
+    public string Name => Site.Title;
     public PlaceType Type => Site.Type;
     public const int Full = 1_000_000, MaxLevel = 10;
     /// <summary>Wie weit er gewachsen ist, in Millionsteln.</summary>

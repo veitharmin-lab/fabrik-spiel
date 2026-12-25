@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis.Text;
 
 // Hält die Texte des Spiels zweisprachig. Anleitung in docs/texte.md.
 //   setzen    legt T(...) um jeden Text im Code, für den es in sim/texte/en eine Übersetzung gibt
+//   nehmen    nimmt sie wieder weg, um einen Zweig von davor einzumischen, siehe einmischen.sh
 //   pruefen   nennt Texte ohne Übersetzung, Übersetzungen ohne Text und falsche Platzhalter
 //   liste     alle Zeichenketten als Tabelle, zum Suchen
 // Ob etwas ein Text für Spieler ist, entscheidet die Übersetzung. Kürzel, Bildnamen und Farben haben keine und bleiben, wie sie sind.
@@ -31,6 +32,7 @@ foreach (string file in new[] { "game", "sim" }.SelectMany(d => Directory.Enumer
         if (mode == "liste") { if (key.Any(c => char.IsLetter(c) || c is '%' or '$')) Console.WriteLine($"{at}\t{from}\t{key.Replace("\n", "\\n")}"); continue; }
         if (Wrapped(n) is { } call)
         {
+            if (mode == "nehmen" && call.ArgumentList.Arguments.Count == 1) { changes.Add(new(new(call.SpanStart, n.SpanStart - call.SpanStart), "")); changes.Add(new(new(n.Span.End, call.Span.End - n.Span.End), "")); set++; }
             if (call.ArgumentList.Arguments is [_, { Expression: LiteralExpressionSyntax use }]) key += $" [{use.Token.ValueText}]";
             used.Add(key);
             if (!english.ContainsKey(key) && key.Any(char.IsLetter)) missing.TryAdd(key, at);
@@ -52,7 +54,8 @@ foreach (string file in new[] { "game", "sim" }.SelectMany(d => Directory.Enumer
     if (changes.Count > 0) File.WriteAllText(file, SourceText.From(code).WithChanges(changes.Select((c, i) => (c, i)).OrderBy(x => x.c.Span.Start).ThenBy(x => Order(changes, x.i)).Select(x => x.c)).ToString());
 }
 if (mode == "liste") return 0;
-if (mode == "setzen") Console.WriteLine($"{set} Texte eingeklammert");
+if (mode is "setzen" or "nehmen") Console.WriteLine($"{set} Texte {(mode == "setzen" ? "eingeklammert" : "ohne Klammer")}");
+if (mode == "nehmen") return 0;
 
 // Ortsnamen und Teile davon stehen im Code als Bausteine
 foreach (string part in english.Keys.Where(k => k.StartsWith('-') || k.EndsWith('-'))) used.Add(part);
@@ -136,10 +139,10 @@ static string Consumer(SyntaxNode n)
 static class Rules
 {
     /// Prüfläufe suchen Knöpfe nach dem deutschen Text und laufen immer auf Deutsch, die anderen enthalten nur Bildnamen und Kürzel
-    public static readonly Regex Skip = new(@"DevTools|Probe|RealmCheck|MapCheck|CityLayoutCheck|SaveCheck|History|Atlas|UiTheme|Art\.cs|CityShapes|LandStyle|CityLook|RegionGround|Daylight|StartPicture|sim/Texts|sim/Save\.cs|SaveFile");
+    public static readonly Regex Skip = new(@"DevTools|Probe|RealmCheck|MapCheck|CityLayoutCheck|SaveCheck|History|Atlas|UiTheme|Art\.cs|CityShapes|LandStyle|CityLook|RegionGround|Daylight|StartPicture|sim/Texts|sim/Save\.cs|SaveFile|BoardGenerator");
     /// Hier ist es nie ein Text: Vergleiche, Knotennamen, Design, Dateien, Meldungen für Entwickler
-    public static readonly Regex Never = new(@"^(==|Muster|throw|=Name|new (Color|\w*Exception|System\S*|FileStream)|\[\]\S*args|\(\)(Picture|FindChildren|FindChild|AddTheme\w+|SetShaderParameter|Load\w*|Print\w*|Push\w+|StartsWith|EndsWith|Contains|Get\w+|Has\w+|Set\w+|TryGet\w+|TweenProperty|Remove\w*Override|GlobalizePath|FileExists|Combine|ReadImage|WriteAllText|Named|Values|Mean|Most|Sum|TotalOf|Binned|PerMinute))$");
-    static readonly Regex Id = new(@"^([a-z0-9]*(_[a-z{}0-9]*)+|[a-z]+\.[a-z{}0-9.]*|[0-9a-f]{6}|[a-zäöüß]+|(res|user)://.*|--\S+|[A-Z][a-z]*\.\S+)$");
+    public static readonly Regex Never = new(@"^(==|=>OldName|\(\)Replace|Muster|throw|=Name|new (Color|\w*Exception|System\S*|FileStream)|\[\]\S*args|\(\)(Picture|FindChildren|FindChild|AddTheme\w+|SetShaderParameter|Load\w*|Print\w*|Push\w+|StartsWith|EndsWith|Contains|Get\w+|Has\w+|Set\w+|TryGet\w+|TweenProperty|Remove\w*Override|GlobalizePath|FileExists|Combine|ReadImage|WriteAllText|Named|Values|Mean|Most|Sum|TotalOf|Binned|PerMinute))$");
+    static readonly Regex Id = new(@"^([a-z0-9]*(_[a-z{}0-9]*)+|[a-z]+\.[a-z{}0-9.]*|[0-9a-f]{6}|[a-zäöüß]+|(res|user)://.*|--\S+|[A-Z][a-z]*\.\S+|[kMGT]W|kg/s|de-DE|kraftwerk2|bauplan3|\?KGOE|\.o,f\^Md\*)$"); // Kürzel, Dateinamen, Einheiten
     public static bool LooksGerman(string s) => Regex.Replace(s, @"\{[^}]*\}", "") is var t && Regex.IsMatch(t, @"\p{L}{2}|[%$]") && !Id.IsMatch(s) || s.Contains(' ') && Regex.IsMatch(t, @"\p{L}{2}");
 }
 

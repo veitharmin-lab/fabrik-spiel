@@ -34,6 +34,10 @@ public enum Perk : byte { None, Growth, Cost, GreenPower, TechPower, FossilPower
 /// <param name="Want">Was sie will, ein kurzer Satz für den Spieler</param>
 public sealed record FactionInfo(Faction Faction, string Id, string Name, string Said, Layer? From, string Want)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Said { get => T(field); init; } = Said;
+    public string Want { get => T(field); init; } = Want;
     /// <summary>So denkt sie, bevor irgendetwas zählt.</summary>
     public int Base { get; init; }
     public (Reason Reason, int Points)[] Cares { get; init; } = [];
@@ -41,9 +45,9 @@ public sealed record FactionInfo(Faction Faction, string Id, string Name, string
     public bool Always { get; init; }
     public Perk Perk { get; init; }
     public int PerkSize { get; init; }
-    public string PerkText { get; init; } = "";
+    public string PerkText { get => T(field); init; } = "";
     /// <summary>„Verträge mit …“, wenn ganze Städte ihr gehören. Alle anderen helfen ab dem Zugang mit dem halben Vorteil.</summary>
-    public string? Cities { get; init; }
+    public string? Cities { get => field is { } s ? T(s) : null; init; }
     public int HalfPerk => PerkSize / 2;
     public string HalfText => Factions.WithSize(PerkText, PerkSize, HalfPerk);
     /// <summary>„Die Industrie steht“, aber „die Grünen stehen“.</summary>
@@ -102,7 +106,7 @@ public static class Factions
         _ => k.Spec() is { MakesPower: true, IsStore: false, Group: StationGroup.Green } ? PowerClass.Green : null,
     };
 
-    internal static string WithSize(string text, int size, int other) => text.Replace($"{size} %", $"{other} %");
+    internal static string WithSize(string text, int size, int other) => text.Replace($"{size} %", $"{other} %").Replace($"{size}%", $"{other}%");
 
     /// <summary>Ein Grund in Worten. Der Prozentwert kommt aus Deeds.</summary>
     public static string TextOf(Reason r, int percent)
@@ -136,5 +140,5 @@ public static class Factions
         (-20, "warten ab", "wartet ab"), (-45, "misstrauen dir", "misstraut dir"), (-101, "meiden dich", "meidet dich"),
     ];
     /// <summary>Die Meinung in Worten, passt hinter FactionInfo.Said.</summary>
-    public static string Word(this FactionInfo f, int opinion) { foreach (var (from, many, one) in Words) if (opinion >= from) return f.One ? one : many; return ""; }
+    public static string Word(this FactionInfo f, int opinion) { foreach (var (from, many, one) in Words) if (opinion >= from) return T(f.One ? one : many); return ""; }
 }

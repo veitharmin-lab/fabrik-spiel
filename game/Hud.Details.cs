@@ -380,12 +380,12 @@ public partial class TipCard : PanelContainer
     {
         Visible = !c.Empty;
         if (c.Empty) return;
-        void Set(Label l, string? text) { l.Text = text ?? ""; l.Visible = l.Text != ""; }
+        void Set(Label l, string? text) { l.Text = Up(text ?? ""); l.Visible = l.Text != ""; }
         Set(_first, c.First); Set(_right, c.Right); Set(_rest, c.Rest); Set(_problem, c.Problem);
         _bar.Visible = c.Growing != null;
         if (c.Growing is { } city) _bar.Set((double)city.SuppliedKw / Math.Max(city.PeakKw, city.DemandKw), (double)city.DemandKw / Math.Max(city.PeakKw, city.DemandKw));
         _row.Visible = c.Pairs != null;
-        if (c.Pairs is { Length: 2 } p) (_pairs[0].Text, _pairs[1].Text, _pairs[2].Text, _pairs[3].Text) = (p[0].word, p[0].value, p[1].word, p[1].value);
+        if (c.Pairs is { Length: 2 } p) (_pairs[0].Text, _pairs[1].Text, _pairs[2].Text, _pairs[3].Text) = (Up(p[0].word), p[0].value, Up(p[1].word), p[1].value);
     }
 }
 
@@ -417,6 +417,7 @@ public partial class DetailPanel : PanelContainer
 
     public void Show(List<Row> rows)
     {
+        if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Offer or Kind.Price or Kind.Levels ? r.Value : Up(r.Value) });
         string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
         {

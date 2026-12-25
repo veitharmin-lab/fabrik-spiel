@@ -206,7 +206,7 @@ public partial class ForecastGraph : Control
         float y = at.Y + 8;
         foreach (var r in rows)
         {
-            bool warn = gap && r.Name == "fehlt";
+            bool warn = r.Color == Chart.Warning;
             Chart.DrawSwatch(_over, new Vector2(at.X + 14, y + 7), r.Color, r.Kind);
             _over.DrawString(UiTheme.Medium, new Vector2(at.X + 34, y + 19), r.Name, HorizontalAlignment.Left, -1, 18, UiTheme.Muted);
             _over.DrawString(UiTheme.SemiBold, new Vector2(at.X + size.X - 14 - Wide(r.Value, UiTheme.SemiBold), y + 19), r.Value, HorizontalAlignment.Left, -1, 18, warn ? Chart.Warning : UiTheme.Text);

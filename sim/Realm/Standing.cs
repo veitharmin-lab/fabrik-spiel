@@ -18,7 +18,7 @@ public static class StandingRules
 
     /// <summary>So viele Punkte hebt eine Kampagne je Stufe: keine, klein, mittel, groß. Höher als CampaignTop kommt sie nie.</summary>
     public static readonly int[] Lift = [0, 40, 75, 100];
-    public static readonly string[] LevelNames = ["Keine", "Klein", "Mittel", "Groß"];
+    public static readonly TextList LevelNames = ["Keine", "Klein", "Mittel", "Groß"];
     public const int CampaignTop = 40;
     /// <summary>So viel Promille vom Wert des Stroms, der einer Gruppe nicht gefällt, kosten LiftBase gekaufte Punkte. Mehr Punkte kosten überproportional mehr.</summary>
     public const int CostPermille = 300, LiftBase = 70;

@@ -435,8 +435,6 @@ Erst erforschen: {0}
 = [{0}] capture an area, [{1}] rotate. Anything that doesn't fit is left out
 In die Leiste ziehen, oder anklicken und gleich bauen
 = Drag into the bar, or click to build right away
-Aufnehmen
-= Capture
 Bereich aufnehmen
 = Capture area
 {0} von {1} fertig
@@ -1051,3 +1049,5 @@ ein Stück ersetzt
 = one piece replaces
 Zusammen wert
 = Worth in total
++{0:N0} $ pro Minute
+= +${0:N0} per minute

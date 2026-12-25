@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Fabrik.Sim;
 using Godot;
 
 namespace Fabrik;
@@ -59,6 +60,7 @@ public partial class SettingsPanel : ColorRect
         Choice(left, "Größe der Oberfläche", Array.ConvertAll(Settings.Scales, s => $"{s} %"), () => Array.IndexOf(Settings.Scales, Settings.UiScale), i => Settings.SetUiScale(Settings.Scales[i]));
 
         left.AddChild(new Label { Text = "Spiel" });
+        Choice(left, "Sprache", Array.ConvertAll(Languages.All, l => l.Name), () => (int)Settings.Language, i => { if (i != (int)Settings.Language) { Settings.SetLanguage((Fabrik.Sim.Language)i); Main.Retell(); } });
         var game = new HBoxContainer();
         left.AddChild(game);
         _newGame = Wide("Neues Spiel", OnNewGame);
@@ -77,7 +79,7 @@ public partial class SettingsPanel : ColorRect
             var b = Hud.MakeButton(new Vector2(130, 36));
             b.Pressed += () => { _waiting = act; _version = -1; };
             _keys[act] = b;
-            Row(list!, name, 150).AddChild(b);
+            Row(list!, T(name), 150).AddChild(b);
         }
         var foot = new HBoxContainer();
         right.AddChild(foot);
@@ -186,7 +188,7 @@ public partial class SettingsPanel : ColorRect
             bool two = Settings.IsDouble(act);
             foreach (var state in new[] { "font_color", "font_hover_color" })
                 if (two) b.AddThemeColorOverride(state, Double); else b.RemoveThemeColorOverride(state);
-            if (two) { if (!twice.TryGetValue(Settings.Label(act), out var names)) twice[Settings.Label(act)] = names = new(); names.Add(name); }
+            if (two) { if (!twice.TryGetValue(Settings.Label(act), out var names)) twice[Settings.Label(act)] = names = new(); names.Add(T(name)); }
         }
         var lines = new List<string>();
         foreach (var (key, names) in twice) lines.Add($"{key} liegt doppelt: {string.Join(", ", names)}");

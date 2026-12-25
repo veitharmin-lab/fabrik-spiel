@@ -72,7 +72,7 @@ public sealed class ForecastDay
     public bool IsNight(double share) => Clock(share) >= Sunset;
 
     /// <summary>Wo Morgen, Mittag, Abend und Nacht liegen, von 0 bis 1. Nah am linken Rand steht schon „jetzt“.</summary>
-    public IEnumerable<(float At, string Name)> Words => Names.Select(n => (At: (n.at - _now + 1000) % 1000 / 1000f, Name: n.name)).Where(w => w.At is > 0.12f and < 0.94f);
+    public IEnumerable<(float At, string Name)> Words => Names.Select(n => (At: (n.at - _now + 1000) % 1000 / 1000f, Name: T(n.name))).Where(w => w.At is > 0.12f and < 0.94f);
 
     /// <summary>Der Punkt am Abend und der in der Nacht, auf die es ankommt: wo am meisten fehlt, sonst wo die Speicher am meisten geben, sonst wo es am engsten ist.</summary>
     public Point Evening => Pick(680, 800);

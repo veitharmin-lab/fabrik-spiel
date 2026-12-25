@@ -493,7 +493,7 @@ public partial class ContractsWindow : Control
             if (sun && w.NightShortKw(c, o) is > 0 and var night) return $"Nachts fehlen {Units.Power(night)}, dafür braucht es mehr Speicher, Module oder Kohle";
             int calm = sun ? 0 : w.CalmShortKw(c, o), always = sun ? 0 : Math.Max(0, o.NeedKw - c.NetSpareKw);
             return calm > 0 && calm >= always ? $"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien"
-                : always > 0 ? $"{(c.OnWind ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(always)}"
+                : always > 0 ? T($"{(c.OnWind ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(always)}", "Mangel")
                 : sun && !o.Calm ? w.Turbines.Count > 0 ? "Für eine Nacht ohne Wind sind die Speicher noch zu leer" : "Die Speicher sind noch zu leer für diese Nacht" : c.NetFreeKw < o.NeedKw ? sun ? "Gerade ist dafür zu wenig Strom übrig" : "Gerade weht dafür zu wenig Wind" : "Hier kommt davon zu wenig an, es fehlen Kabel";
         }
 

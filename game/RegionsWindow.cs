@@ -260,7 +260,7 @@ public partial class RegionsWindow : Control
     BoardMap Land => Sim.Realm.MapOf(Layer.Country);
     Place? PlaceOf(int i) => Sim.Realm[Layer.Country] is { } b && i < b.Places.Count ? b.Places[i] : null;
     static string Hectares(int cells) => $"{cells * Units.MetersPerCell * Units.MetersPerCell / 10_000:0.0} ha";
-    static readonly string[] Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
+    static readonly TextList Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
 
     void Refresh()
     {
@@ -275,7 +275,7 @@ public partial class RegionsWindow : Control
         _wait.Text = seen != null ? "" : _failed == _picked ? "Davon gibt es kein Bild" : "Die Karte entsteht";
         _map.QueueRedraw();
 
-        _name.Text = site.Name;
+        _name.Text = site.Title;
         var from = land.Places[regions.Active];
         var way = new Vector2(site.X - from.X, site.Y - from.Y);
         _where.Text = $"{site.Climate.Name()}, " + (here ? "hier bist du gerade" : $"{Math.Round(way.Length() * land.Spec.KmPerCell / 10) * 10:N0} km im {Winds[Mathf.PosMod(Mathf.RoundToInt(way.Angle() / (Mathf.Pi / 4)), 8)]}");

@@ -141,7 +141,7 @@ public partial class Hud
         }
         Bar(sim.ExportKw, sim.FinaleKw, power: true);
         Pair("geht hinaus", Units.Filled(sim.ExportKw, sim.FinaleKw, power: true));
-        Pair("Fernleitung", sim.LineComplete ? "reicht bis zum Rand" : sim.Towers.Count(t => t.From != null) is var n && n == 0 ? "noch kein Mast" : $"{n} {(n == 1 ? "Mast" : "Masten")}, noch nicht am Rand");
+        Pair("Fernleitung", sim.LineComplete ? "reicht bis zum Rand" : sim.Towers.Count(t => t.From != null) is var n && n == 0 ? "noch kein Mast" : $"{n} {(n == 1 ? T("Mast", "Fernleitung") : T("Masten", "Fernleitung"))}, noch nicht am Rand");
         Pair("Städte fertig gebaut", $"{sim.Cities.Count(c => c.Built)} von {sim.Cities.Count}");
         Line();
         rows.Add(new(DetailPanel.Kind.Title, "Ein Tag und eine Nacht ohne Ausfall"));

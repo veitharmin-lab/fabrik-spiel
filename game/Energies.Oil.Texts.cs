@@ -19,7 +19,7 @@ public static partial class Catalog
 
     static void AddOil(Blueprint plan, Action<int, string, string> add)
     {
-        add(plan.Count(EntityKind.Pump), "Tiefpumpe", "Tiefpumpen"); add(plan.Count(EntityKind.Column), "Kolonne", "Kolonnen"); add(plan.Count(EntityKind.Coker), "Koker", "Koker");
+        add(plan.Count(EntityKind.Pump), "Tiefpumpe", "Tiefpumpen"); add(plan.Count(EntityKind.Column), "Kolonne", "Kolonnen"); add(plan.Count(EntityKind.Coker), "Koker", T("Koker", "viele"));
         add(plan.Count(EntityKind.Injector), "Einpresssonde", "Einpresssonden"); add(plan.Count(EntityKind.Tank), "Tank", "Tanks");
     }
 

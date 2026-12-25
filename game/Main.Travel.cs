@@ -29,7 +29,7 @@ public partial class Main
     {
         if (_blocked || Traveling || !Sim.Regions.CanTravel(place)) return;
         var site = Sim.Realm.MapOf(Layer.Country).Places[place];
-        AddChild(_cover = new TravelCover { Place = site.Name, About = site.Climate.Name() });
+        AddChild(_cover = new TravelCover { Place = site.Title, About = site.Climate.Name() });
         try
         {
             await _cover.Close();

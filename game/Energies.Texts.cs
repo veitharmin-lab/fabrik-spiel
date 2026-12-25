@@ -21,8 +21,8 @@ public static partial class Catalog
     static void AddSun(Blueprint plan, Action<int, string, string> add)
     {
         add(plan.Count(EntityKind.Module), "Solarmodul", "Solarmodule"); add(plan.Count(EntityKind.CrystalModule), "Kristallmodul", "Kristallmodule");
-        add(plan.Count(EntityKind.Inverter), "Wechselrichter", "Wechselrichter"); add(plan.Count(EntityKind.SunTower), "Sonnenturm", "Sonnentürme");
-        add(plan.Count(EntityKind.Mirror), "Spiegel", "Spiegel"); add(plan.Count(EntityKind.SandStore), "Sandspeicher", "Sandspeicher");
+        add(plan.Count(EntityKind.Inverter), "Wechselrichter", T("Wechselrichter", "viele")); add(plan.Count(EntityKind.SunTower), "Sonnenturm", "Sonnentürme");
+        add(plan.Count(EntityKind.Mirror), "Spiegel", T("Spiegel", "viele")); add(plan.Count(EntityKind.SandStore), "Sandspeicher", T("Sandspeicher", "viele"));
     }
 
     static List<(string word, string value)> SunFacts(World w, EntityKind k) => k switch

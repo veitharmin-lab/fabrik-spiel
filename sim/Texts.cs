@@ -21,6 +21,12 @@ public static class Texts
 
     /// <summary>Dasselbe mit Werten darin. Der Schlüssel ist der Text mit {0}, {1} und so weiter, samt Zahlenformat.</summary>
     public static string T(ref TextHandler german) => german.Finish();
+    public static string T(ref TextHandler german, string use) => german.Finish(use);
+
+    /// <summary>Für einen Text mitten im Satz oder in einer Aufzählung: auf Englisch „3 mines“, auf Deutsch bleibt es „3 Minen“.</summary>
+    public static string Low(string text) => Languages.Current == Language.German ? text : TextFormat.Low(text);
+    /// <summary>Für einen Text am Anfang einer Zeile: auf Englisch „Power“ und „Working“, auf Deutsch bleibt es, wie es dasteht.</summary>
+    public static string Up(string text) => Languages.Current == Language.German ? text : TextFormat.Cap(text);
 }
 
 /// <summary>Setzt $"..." zusammen: auf Deutsch geradewegs den Text, sonst Schlüssel und Werte.</summary>
@@ -52,10 +58,10 @@ public ref struct TextHandler
         _text.AppendLiteral("}");
     }
 
-    internal string Finish()
+    internal string Finish(string? use = null)
     {
         string text = _text.ToStringAndClear();
-        return _values == null ? text : string.Format(TextFormat.Now, Languages.Find(text) ?? text, _values);
+        return _values == null ? text : string.Format(TextFormat.Now, Languages.Find(use == null ? text : $"{text} [{use}]") ?? text, _values);
     }
 }
 
@@ -66,12 +72,14 @@ public ref struct TextHandler
 sealed class TextFormat : IFormatProvider, ICustomFormatter
 {
     public static readonly TextFormat Now = new();
+    /// <summary>„MW“ und „VIP“ bleiben groß, „kW“ bleibt klein.</summary>
+    public static string Low(string s) => s.Length == 0 || s.Length > 1 && char.IsUpper(s[1]) ? s : char.ToLowerInvariant(s[0]) + s[1..];
+    public static string Cap(string s) => s.Length == 0 || s.Length > 1 && char.IsUpper(s[1]) ? s : char.ToUpperInvariant(s[0]) + s[1..];
     public object? GetFormat(Type? type) => type == typeof(ICustomFormatter) ? this : CultureInfo.CurrentCulture.GetFormat(type!);
     public string Format(string? format, object? value, IFormatProvider? provider)
     {
-        string plain = value as string ?? "";
-        if (format == "low") return plain.Length > 1 && char.IsUpper(plain[1]) ? plain : char.ToLower(plain.FirstOrDefault('\0')) is not '\0' and var c ? c + plain[1..] : ""; // „MW“ und „VIP“ bleiben groß
-        if (format == "cap") return plain.Length > 0 ? char.ToUpper(plain[0]) + plain[1..] : "";
+        if (format == "low") return Low(value as string ?? "");
+        if (format == "cap") return Cap(value as string ?? "");
         if (format is ['?', .. var words])
         {
             bool one = value is string s ? s == "1" : Convert.ToDouble(value, CultureInfo.InvariantCulture) == 1;
@@ -105,9 +113,10 @@ public static class Languages
 
     public static Language? Parse(string? id) { foreach (var l in All) if (l.Id == id) return l.Language; return null; }
 
+    internal static string? Look(string key) => _table.GetValueOrDefault(key);
     internal static string? Find(string key)
     {
-        if (_table.TryGetValue(key, out var text)) return text;
+        if (Look(key) is { } text) return text;
         if (key.Any(char.IsLetter)) lock (_missing) _missing.Add(key);
         return null;
     }
@@ -150,6 +159,7 @@ public sealed class TextList : IReadOnlyList<string>
     TextList(string[] german) => _german = german;
     public static TextList Of(ReadOnlySpan<string> german) => new(german.ToArray());
     public int Count => _german.Length;
+    public int Length => _german.Length;
     public string this[int i] => T(_german[i]);
     public IEnumerator<string> GetEnumerator() => _german.Select(g => T(g)).GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

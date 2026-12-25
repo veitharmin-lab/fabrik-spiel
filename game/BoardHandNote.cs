@@ -26,7 +26,7 @@ public partial class BoardNote : PanelContainer
     public void Write(string first, string second = "", string third = "", bool strong = false)
     {
         Visible = true;
-        foreach (var (l, text) in new[] { (_first, first), (_second, second), (_third, third) }) { l.Text = text; l.Visible = text != ""; }
+        foreach (var (l, text) in new[] { (_first, first), (_second, second), (_third, third) }) { l.Text = Up(text); l.Visible = text != ""; }
         _third.AddThemeColorOverride("font_color", strong ? UiTheme.Text : UiTheme.Muted);
         Size = GetCombinedMinimumSize();
     }

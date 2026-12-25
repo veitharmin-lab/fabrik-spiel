@@ -179,3 +179,5 @@ Bild runter
 = Page Down
 Taste {0}
 = Key {0}
+Sprache
+= Language

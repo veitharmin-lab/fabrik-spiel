@@ -297,3 +297,5 @@ Fels
 = {0} takes {1}
 {0} und {1} mischen sich nicht
 = {0} and {1:low} don't mix
+lädt mit
+= charging at

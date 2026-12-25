@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Fabrik.Sim;
 using Godot;
 
 namespace Fabrik;
@@ -32,6 +33,8 @@ public static class Settings
     public static bool VSync { get; private set; } = true;
     public static int Rate { get; private set; }
     public static int UiScale { get; private set; } = 100;
+    /// <summary>Solange niemand eine wählt, die des Systems: Deutsch, wenn es deutsch ist, sonst Englisch.</summary>
+    public static Fabrik.Sim.Language Language { get; private set; }
     /// <summary>Fenstergröße, null = nie geändert.</summary>
     public static Vector2I? WindowSize { get; private set; }
 
@@ -75,6 +78,14 @@ public static class Settings
     public static void SetVSync(bool on) { VSync = on; Changed(); ApplyRate(); }
     public static void SetRate(int rate) { Rate = rate; Changed(); ApplyRate(); }
     public static void SetUiScale(int percent) { UiScale = percent; Changed(); }
+
+    /// <summary>Die Oberfläche muss danach neu entstehen, siehe Main.Retell.</summary>
+    public static void SetLanguage(Fabrik.Sim.Language language) { Speak(language); Changed(); }
+    static void Speak(Fabrik.Sim.Language language)
+    {
+        Languages.Use(Language = language);
+        foreach (var (act, key) in Keys) Labels[act] = LabelOf(key); // „Leertaste“ oder „Space“
+    }
 
     static void Changed() { Version++; Write(); }
 
@@ -132,6 +143,7 @@ public static class Settings
             foreach (var (act, _, key) in Defaults)
                 Set(act, Enum.TryParse(file.GetValue("tasten", act.ToString(), file.GetValue("tasten", OldName(act), "")).AsString(), out Key k) && k is not (Key.None or Key.Escape) ? k : key);
         }
+        Speak(Languages.Parse(file.GetValue("spiel", "sprache", "").AsString()) ?? (OS.GetLocaleLanguage() == "de" ? Fabrik.Sim.Language.German : Fabrik.Sim.Language.English));
         FilePath = path;
         Version++;
     }
@@ -148,6 +160,7 @@ public static class Settings
         file.SetValue("bild", "bilder", Rate);
         file.SetValue("bild", "oberflaeche", UiScale);
         if (WindowSize is { } size) file.SetValue("bild", "fenster", size);
+        file.SetValue("spiel", "sprache", Languages.All[(int)Language].Id);
         foreach (var (act, key) in Keys) file.SetValue("tasten", act.ToString(), key.ToString());
         if (file.Save(FilePath) is not Error.Ok and var err) GD.PushWarning($"Einstellungen nicht gespeichert: {err}");
     }

@@ -138,7 +138,7 @@ public partial class BoardForecast : BoardPart
     string Outage()
     {
         if (Board.Broken is not { } l) return "Gerade sind alle Leitungen da";
-        string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? $"zwischen {a.Name} und {b.Name}" : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? $"nach {p.Name}"
+        string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? $"zwischen {a.Name} und {b.Name}" : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? T($"nach {p.Name}", "Ort")
             : (Board.StationAt(l.A) ?? Board.StationAt(l.B)) is { } s ? $"am {s.Spec.Name}" : "";
         return $"Leitung {where} ist ausgefallen, noch {Until(l.OutUntil, Board.Now)} s";
     }
@@ -307,7 +307,7 @@ public partial class BoardForecast : BoardPart
     readonly Control _table = new() { MouseFilter = MouseFilterEnum.Ignore };
     readonly Label[] _columns = new Label[3], _notes = new Label[4], _cells = new Label[12];
     readonly ColorRect[] _lines = new ColorRect[4];
-    static readonly string[] RowNames = ["Bedarf", "Jederzeit", "Wind und Sonne", "Speicher"];
+    static readonly TextList RowNames = ["Bedarf", "Jederzeit", "Wind und Sonne", "Speicher"];
     Button _bigGo = null!, _close = null!;
 
     void BuildBig()
@@ -406,7 +406,7 @@ public partial class BoardForecast : BoardPart
     static string Names(Board b, bool weather)
     {
         const int most = 4;
-        var all = Short.Where(s => s.kind.Spec().Merit == Merit.Weather == weather).Select(s => (s.name, mw: b.Stations.Where(o => o.Kind == s.kind).Sum(o => (long)b.MeanMw(o)), any: b.Stations.Any(o => o.Kind == s.kind))).Where(s => s.any).Select(s => (s.name, s.mw)).ToList();
+        var all = Short.Where(s => s.kind.Spec().Merit == Merit.Weather == weather).Select(s => (name: T(s.name), mw: b.Stations.Where(o => o.Kind == s.kind).Sum(o => (long)b.MeanMw(o)), any: b.Stations.Any(o => o.Kind == s.kind))).Where(s => s.any).Select(s => (s.name, s.mw)).ToList();
         if (weather) return all.Count == 0 ? "wie das Wetter wird" : "auch " + List(all.OrderByDescending(s => s.mw).Select(s => s.name).ToArray());
         if (b.Places.Sum(p => (long)b.CopyMw(p)) is > 0 and var copies) all.Add(("Baupläne", copies));
         if (b.Places.Where(p => p.Own).Sum(p => (long)p.OfferMw) is > 0 and var own) all.Add((BoardText.Home(b.Spec.Layer), own));

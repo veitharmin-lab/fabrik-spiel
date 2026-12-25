@@ -64,9 +64,9 @@ public partial class Overview : PanelContainer
             bar.AddChild(b);
             return b;
         }
-        for (int i = 0; i < Pages.Length; i++) { var page = Pages[i].page; _tabs[i] = Choice(Pages[i].name, 152, () => { if (_page != page) _picked = -1; _page = page; }); }
+        for (int i = 0; i < Pages.Length; i++) { var page = Pages[i].page; _tabs[i] = Choice(T(Pages[i].name), 152, () => { if (_page != page) _picked = -1; _page = page; }); }
         bar.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        for (int i = 0; i < Ranges.Length; i++) { int mine = i; _times[i] = Choice(Ranges[i].name, 104, () => _range = mine); }
+        for (int i = 0; i < Ranges.Length; i++) { int mine = i; _times[i] = Choice(T(Ranges[i].name), 104, () => _range = mine); }
 
         var charts = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         charts.AddThemeConstantOverride("separation", 20);
@@ -139,7 +139,7 @@ public partial class Overview : PanelContainer
     List<History.Span> _spans = [];
     bool All => Ranges[_range].seconds == 0;
     long From => All ? Log.Since : Math.Max(Log.Since, Log.Seconds - Ranges[_range].seconds);
-    string InRange => $"in {Ranges[_range].name}";
+    string InRange => T($"in {T(Ranges[_range].name)}", "Zeitraum");
 
     void Reset(Chart c, IEnumerable<(long, long)> times)
     {
@@ -219,7 +219,7 @@ public partial class Overview : PanelContainer
     // ---- Tabelle ----
 
     int _used;
-    void Heads(params string[] names) { for (int i = 0; i < _heads.Length; i++) { _heads[i].Visible = i < names.Length; if (i < names.Length) _heads[i].Text = names[i]; } }
+    void Heads(params string[] names) { for (int i = 0; i < _heads.Length; i++) { _heads[i].Visible = i < names.Length; if (i < names.Length) _heads[i].Text = Up(names[i]); } }
     Row AddRow(string name, Color color, Swatch kind, params string[] cells)
     {
         int mine = _used++;
@@ -351,7 +351,7 @@ public partial class Overview : PanelContainer
         // Angeklickt bleibt nur diese Art Ausgaben stehen
         var bars = Enumerable.Range(0, (int)bins).Select(i => _picked >= cost && _picked < last ? Math.Max(0, costs[_picked - cost][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
         bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
-        _second.Title = $"Je {word} in $";
+        _second.Title = $"Je {T(word)} in $";
         _second.Bars = [new("Ausgaben", Rose, bars, _picked >= 0 && (_picked < cost || _picked == last) ? Faded : 1)];
         _second.Lines = [new("Einnahmen", Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked < cost ? 1 : Faded)];
         var times = _second.Times;
