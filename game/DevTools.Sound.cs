@@ -202,7 +202,8 @@ public partial class DevTools
         var files = DirAccess.GetFilesAt("res://game/klang/").Where(f => f.EndsWith(".ogg")).Select(f => f[..^4]).ToHashSet();
         foreach (var s in Sounds.All.Values) if (!files.Remove(s.Name)) for (int i = 1; i <= s.Takes.Length; i++) files.Remove($"{s.Name}_{i}");
         var code = string.Concat(DirAccess.GetFilesAt("res://game/").Where(f => f.EndsWith(".cs") && !f.StartsWith("DevTools")).Select(f => FileAccess.GetFileAsString("res://game/" + f)));
-        string lost = string.Join(" ", files.Concat(Sounds.All.Keys.Where(k => !code.Contains($"\"{k}\""))));
+        // Im fertigen Programm steckt kein Quellcode, dort zählen nur die Dateien
+        string lost = string.Join(" ", files.Concat(Sounds.All.Keys.Where(k => code.Trim() != "" && !code.Contains($"\"{k}\""))));
         if (lost != "") GD.Print($"Übrig: {lost}");
         return lost;
     }
