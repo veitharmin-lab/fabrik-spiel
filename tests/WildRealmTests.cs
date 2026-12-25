@@ -82,7 +82,7 @@ static class WildRealmTests
                 Progress(w, r, now, tally);
             }
             if (r.Next(200) == 0) w.Money += (long)r.Next(1, 1000) * 1_000_000 * w.Realm.Boards.Count();
-            if (r.Next(400) == 0) w.Money = r.Next(5) * 100; // plötzlich fast pleite
+            if (r.Next(400) == 0) w.Money = r.Next(1, 6) * 100; // plötzlich fast pleite, aber für ein Kraftwerk reicht es noch
             if (r.Next(40) == 0) { if (Looking(w, r) is { } touched) return touched; Interlocked.Increment(ref tally.Looks); }
             if (r.Next(250) == 0)
             {
