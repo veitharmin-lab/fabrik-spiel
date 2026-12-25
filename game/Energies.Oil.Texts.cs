@@ -110,7 +110,7 @@ public partial class Hud
             case Refiner r:
                 if (!r.Ports[0].Used) return "kein Rohr am Einlass";
                 for (int i = 0; i < r.Spec.Out.Length; i++) if (r.Spec.Out[i].Fluid != Fluid.Gas && !r.Ports[i + 1].Used) return $"kein Rohr für {Catalog.Of(r.Spec.Out[i].Fluid).Name}";
-                return PowerProblem(r, r.Power) ?? (r.Halt == RefinerHalt.Hungry ? $"{(r.GramsPerSecond == 0 ? "kein" : "zu wenig")} {InputOf(r)}" : null);
+                return PowerProblem(r, r.Power) ?? (r.Halt == RefinerHalt.Hungry ? $"{(r.GramsPerSecond == 0 ? "kein" : "zu wenig")} {Low(InputOf(r))}" : null);
             case Injector i: return !i.Ports[0].Used ? "kein Rohr am Einlass" : PowerProblem(i, i.Power) ?? (i.GramsPerSecond == 0 && !i.Full ? "kein Gas" : null);
             default: return null;
         }
@@ -128,10 +128,10 @@ public partial class Hud
     (string, string) OilTip(Entity e) => e switch
     {
         Pipe p => (Holds(p.Main.Net), p.Over is { } over && over.Net != p.Main.Net ? $"darüber {Holds(over.Net)}" : ""),
-        OilTank t => (!Fills(t.Node.Net) ? "leer" : $"{Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom)} {Catalog.Of(t.Node.Net.Fluid).Name}", ""),
+        OilTank t => (!Fills(t.Node.Net) ? "leer" : $"{Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom)} {Low(Catalog.Of(t.Node.Net.Fluid).Name)}", ""),
         Pump p => ($"{Kilos(p.GramsPerSecond, p.MostPerSecond)} Rohöl", p.Full ? "wartet, die Leitung ist voll" : p.Field is { } f ? $"Druck im Feld {f.Pressure * 100:0} %" : ""),
         Burner b => (Units.Power(b.LoadKw, b.MaxKw), NoneLeft(b) ?? ""),
-        Refiner r => ($"{Kilos(r.GramsPerSecond, r.MaxPerSecond)} {InputOf(r)}", Waits(r) ?? OwnPower(r, r.Power)),
+        Refiner r => ($"{Kilos(r.GramsPerSecond, r.MaxPerSecond)} {Low(InputOf(r))}", Waits(r) ?? OwnPower(r, r.Power)),
         Injector i => i.GramsPerSecond == 0 && i.Full ? ("das Feld ist voll", "") : ($"{Kilos(i.GramsPerSecond, InjectorRules.Grams * World.TicksPerSecond)} Gas", OwnPower(i, i.Power)),
         _ => ("", ""),
     };

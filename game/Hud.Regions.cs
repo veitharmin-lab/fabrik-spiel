@@ -184,7 +184,7 @@ public partial class Hud
                 l.AddThemeColorOverride("font_color", UiTheme.Text); l.AddThemeColorOverride("font_outline_color", new Color("14181d")); l.AddThemeConstantOverride("outline_size", 8);
                 AddChild(l);
             }
-            Add($"{places[w.Regions.Active].Name} ist versorgt", 44, UiTheme.SemiBold);
+            Add($"{places[w.Regions.Active].Title} ist versorgt", 44, UiTheme.SemiBold);
             if (waiting > 0) Add(waiting == 1 ? "Eine Region wartet noch auf Strom" : $"{waiting} weitere Regionen warten auf Strom", 24, UiTheme.Medium);
             AddChild(new Control { CustomMinimumSize = new Vector2(0, 170), MouseFilter = MouseFilterEnum.Ignore });
         }

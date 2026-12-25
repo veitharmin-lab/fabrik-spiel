@@ -122,7 +122,7 @@ Leitung ist zu voll
 andere helfen aus
 = others are helping out
 abends zu wenig Strom
-= not enough power in the evening
+= short in the evening
 im Schnitt zu wenig Strom
 = not enough power on average
 will saubereren Strom

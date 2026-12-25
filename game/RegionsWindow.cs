@@ -378,7 +378,7 @@ public partial class RegionsWindow : Control
                 if (!mine && !wired) DrawRect(box.Grow(-1), Steel, false, 2);
                 if (i == Of._picked) DrawRect(box.Grow(5), UiTheme.Text, false, 2);
                 else if (i == _over) DrawRect(box.Grow(5), Steel, false, 2);
-                string name = places[i].Name;
+                string name = places[i].Title;
                 var size = new Vector2(UiTheme.SemiBold.GetStringSize(name, HorizontalAlignment.Left, -1, 16).X, 17);
                 foreach (var side in new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(1, 0), new Vector2(-1, 0) })
                 {

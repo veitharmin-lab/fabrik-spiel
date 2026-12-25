@@ -374,7 +374,7 @@ verliert ab {0}
 übrigen Strom
 = spare power
 zurück kommen
-= comes back
+= returns
 Licht
 = light
 nördlich davon
@@ -384,7 +384,7 @@ Sandspeicher daneben
 Spiegel bis {0} weit
 = mirrors up to {0} away
 {0} weit
-= {0} far
+= {0}
 etwa {0:0} Solarmodule
 = about {0:0} solar panels
 am Mittag {0}
@@ -444,7 +444,7 @@ Löschen?
 Pfeiltasten
 = Arrow keys
 {0} laufen  |  {1} weglegen  |  {2} drehen  |  {3} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {4} Bauen  |  {5} Stadt  |  {6} Pause  |  Esc Menü
-= {0} move  |  {1} put away  |  {2} rotate  |  {3} send bots  |  Right-click demolish  |  Mouse wheel zoom  |  {4} Build  |  {5} Town  |  {6} Pause  |  Esc Menu
+= {0} Move  |  {1} Put away  |  {2} Rotate  |  {3} Send bots  |  Right-click Demolish  |  Mouse wheel Zoom  |  {4} Build  |  {5} Town  |  {6} Pause  |  Esc Menu
 [{0}] Upgrades
 = [{0}] Upgrades
 [{0}] Verträge
@@ -536,7 +536,7 @@ erst ein Kraftwerk bauen
 {0} auf {1}
 = {0} to {1}
 {0} Stück, Reichweite {1}
-= {0} units, range {1}
+= {0} {0:?unit|units}, range {1}
 Standardkabel. Jede Stufe gilt sofort für alle verlegten Kabel ({0}).
 = Standard cable. Each level applies to every cable you've laid ({0}) right away.
 

@@ -85,7 +85,7 @@ public partial class Hud
         _ => null,
     };
 
-    TipCard.Content TipFor(Entity? e)
+    internal TipCard.Content TipFor(Entity? e)
     {
         var sim = Main.Sim;
         if (e == null || e == Detail) return default;

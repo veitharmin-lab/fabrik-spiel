@@ -116,6 +116,7 @@ public partial class DevTools : Node
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
             if (a.StartsWith("--sichern=")) { System.IO.File.WriteAllText(a["--sichern=".Length..], SaveGame.Write(Sim)); GetTree().Quit(); return; }
+            if (a.StartsWith("--texte")) { try { await ReadTexts(a.Contains('=') ? a["--texte=".Length..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }
         await Frames(5);
@@ -125,8 +126,12 @@ public partial class DevTools : Node
         await ToSignal(GetTree().CreateTimer(1.0), SceneTreeTimer.SignalName.Timeout);
         if (shot != null) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); // kommt ohne Fenster nie
         if (shot != null) GD.Print($"Bild: {GetViewport().GetTexture().GetImage().SavePng(shot)}");
+        TellMissing();
         GetTree().Quit(_failed == 0 ? 0 : 1);
     }
+
+    /// <summary>Was mit --sprache=en deutsch geblieben ist.</summary>
+    internal static void TellMissing() { foreach (string text in Languages.Missing) GD.Print($"OHNE ÜBERSETZUNG {text}"); }
 
     async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     void Check(string name, bool ok) { GD.Print($"{(ok ? "OK    " : "FEHLER")} {name}"); if (!ok) _failed++; }
@@ -624,6 +629,7 @@ public partial class DevTools : Node
 
     Label? FindLabel(string text)
     {
+        text = T(text); // Prüfläufe nennen die Texte auf Deutsch, auch mit --sprache=en
         foreach (var n in GetTree().Root.FindChildren("*", "Label", true, false))
             if (n is Label l && l.IsVisibleInTree() && l.Text == text) return l;
         return null;
@@ -633,7 +639,7 @@ public partial class DevTools : Node
     /// <summary>Karte im Baukatalog.</summary>
     Vector2 CardAt(string name) => CardOf(name)!.GetGlobalRect().GetCenter();
     /// <summary>Der Name kann auch in den Werten einer anderen Karte stehen, nur die Überschrift hängt direkt am Knopf.</summary>
-    Button? CardOf(string name) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text == name && l.GetParent() is Button)?.GetParent<Button>();
+    Button? CardOf(string name) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text == T(name) && l.GetParent() is Button)?.GetParent<Button>();
 
     async Task DragTo(Vector2 from, Vector2 to)
     {
@@ -883,6 +889,7 @@ public partial class DevTools : Node
 
     Button FindExact(string text)
     {
+        text = T(text);
         foreach (var n in GetTree().Root.FindChildren("*", "Button", true, false))
             if (n is Button b && b.IsVisibleInTree() && b.Text == text) return b;
         throw new Exception($"Knopf fehlt: {text}");

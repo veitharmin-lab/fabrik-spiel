@@ -284,7 +284,7 @@ public partial class Hud : CanvasLayer
     bool Covered(Vector2 at) => _catalogOpen && _catalog.GetGlobalRect().HasPoint(at);
 
     /// <summary>Name, Preis und Werte zu einem Platz der Leiste.</summary>
-    string SlotTip(EntityKind k)
+    internal string SlotTip(EntityKind k)
     {
         string text = $"{Catalog.Of(k).Name}, {PriceOf(k)}";
         foreach (var (word, value) in Catalog.Facts(Main.Sim, k)) text += $"\n{Up(word)} {value}";

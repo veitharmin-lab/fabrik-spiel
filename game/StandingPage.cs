@@ -182,7 +182,7 @@ public partial class ContractsWindow
                 Say(_text, r.Text);
                 string much = Math.Abs(r.Points) >= 35 ? "stark" : Math.Abs(r.Points) >= 15 ? "" : "leicht";
                 _much = (r.Points > 0 ? $"hebt {much}" : much == "" ? "zieht runter" : $"zieht {much} runter").TrimEnd();
-                _points = $"{r.Points:+0;-0} {(Math.Abs(r.Points) == 1 ? "Punkt" : "Punkte")}";
+                _points = $"{r.Points:+0;-0} {Low(Math.Abs(r.Points) == 1 ? "Punkt" : "Punkte")}";
                 Say(_how, _over ? _points : _much);
             }
         }

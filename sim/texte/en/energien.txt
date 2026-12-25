@@ -146,7 +146,7 @@ als Brücke
 {0} Koks
 = {0} coke
 holt heraus
-= brings up
+= yields
 Loslassen: verbinden\nWeiterziehen: Brücke
 = Release: connect\nKeep dragging: bridge
 Weiterziehen: Brücke
