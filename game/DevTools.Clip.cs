@@ -17,6 +17,7 @@ public partial class DevTools
     async Task Clip(string name)
     {
         GetWindow().MousePassthrough = true;
+        Move(new Vector2(1100, 790)); // auf der Leiste, dort klappt nichts auf
         await RegionReady(); await Frames(10);
         string what = name.Split(':')[0], arg = name.Contains(':') ? name[(name.IndexOf(':') + 1)..] : "";
         GD.Print($"Szene ab Bild {Engine.GetFramesDrawn()}");
@@ -33,6 +34,7 @@ public partial class DevTools
         GetTree().Quit();
     }
 
+    float CameraNow => Main.CameraZoom;
     static float Ease(float t) => t * t * (3 - 2 * t);
 
     /// <summary>Kamerafahrt von Feld zu Feld mit weichem Anfang und Ende, dabei den Zoom mitziehen.</summary>
@@ -79,7 +81,7 @@ public partial class DevTools
     async Task Reach(Vector2 goal, float seconds)
     {
         var from = _at; int n = Math.Max(1, (int)(seconds * 60));
-        for (int i = 1; i <= n; i++) { Point(from.Lerp(goal, Ease(i / (float)n))); await Frames(1); }
+        for (int i = 1; i <= n; i++) { Point(from.Lerp(goal, 1 - Mathf.Pow(1 - i / (float)n, 2.6f))); await Frames(1); }
     }
     void Point(Vector2 p) { _at = p; Move(p); if (_cursor != null) _cursor.Position = p; }
     async Task Tap(Vector2 p, float seconds) { await Reach(p, seconds); Mouse(p, MouseButton.Left, true); await Frames(3); Mouse(p, MouseButton.Left, false); await Frames(5); }
@@ -120,8 +122,10 @@ public partial class DevTools
         await Reach(Screen(turns[0].X, turns[0].Y), 0.4f); Mouse(_at, MouseButton.Left, true); await Frames(2);
         foreach (var t in turns.Skip(1)) await Reach(Screen(t.X, t.Y), 0.35f + 0.02f * (Screen(t.X, t.Y) - _at).Length() / 45);
         Mouse(_at, MouseButton.Left, false); await Press(Key.Q); await Frames(4);
-        await Reach(new Vector2(1180, 640), 0.6f);
-        await Wait(3);
+        await Reach(new Vector2(1240, 690), 0.5f);
+        var me = new Vector2((float)Sim.Player.X, (float)Sim.Player.Y); var town = new Vector2(Sim.City.X + Sim.City.Layout.Width / 2f, Sim.City.Y + Sim.City.Layout.Height / 2f);
+        await Glide(me, town + new Vector2(-5, 0), CameraNow, 1.05f, 3.2f); // die Fenster gehen an
+        await Wait(0.8);
     }
     /// <summary>Zeitraffer: eine Sekunde Spiel je Bild. Die Stadt wächst, es wird Abend, die Lichter gehen an.</summary>
     async Task ClipTown()

@@ -37,6 +37,7 @@ static class Scene
 
         // Zeitraffer: Reserve für viele Baustellen, damit man die Stadt wachsen sieht
         {
+            for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.MinerSpeed); }
             Plants(site, w.Cities[0], EntityKind.Plant, 2, 6); w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 30 / 100);
             while (w.DayTick < World.DayTicks * 40 / 100 || w.DayTick > World.DayTicks * 45 / 100) Go(w, 5);
             w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 30 / 100); w.HireForTest(1); Save("f-wachsen");
