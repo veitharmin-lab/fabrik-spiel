@@ -363,7 +363,7 @@ static class WholeGameTests
     // ---- Dauerlauf ----
 
     /// <summary>Die Karten eines anderen Spielstands über dieser Fabrik.</summary>
-    static World Under(World w, string save)
+    internal static World Under(World w, string save)
     {
         var top = JsonSerializer.Deserialize<SaveGame.Data>(OldSave(save))!;
         var x = World.FromData(w.ToData(true) with { Realm = top.Realm, Rivals = top.Rivals });
