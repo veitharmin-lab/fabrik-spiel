@@ -16,7 +16,7 @@
     "vertrag":      { "gruppe": "zeichen", "laut": -5, "abstand": 0.5, "stimmen": 1, "wann": "Vertrag unterschrieben" },
     "stufe":        { "gruppe": "zeichen", "laut": -6, "abstand": 4, "stimmen": 1, "wann": "Stadt steigt ein Level auf, Prüfung bestanden" },
     "forschung":    { "gruppe": "zeichen", "laut": -5, "abstand": 1, "stimmen": 1, "wann": "Forschung fertig" },
-    "strom_weg":    { "gruppe": "zeichen", "laut": -4, "abstand": 45, "stimmen": 1, "wann": "in einer Stadt fällt der Strom aus" },
+    "strom_weg":    { "gruppe": "zeichen", "laut": -6, "abstand": 45, "stimmen": 1, "wann": "in einer Stadt fällt der Strom aus" },
     "strom_da":     { "gruppe": "zeichen", "laut": -6, "abstand": 20, "stimmen": 1, "wann": "eine Stadt hat (wieder) Strom" },
 
     "hacke_leicht": { "gruppe": "fabrik", "laut": -8, "arten": 4, "streuung": 0.05, "abstand": 0.1, "stimmen": 3, "wann": "Kohle von Hand, jeder zweite Schlag" },

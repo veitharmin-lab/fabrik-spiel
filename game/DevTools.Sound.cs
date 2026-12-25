@@ -102,6 +102,7 @@ public partial class DevTools
     async Task TourSound(string stops)
     {
         double film = 0; GetTree().ProcessFrame += () => film += GetProcessDeltaTime();
+        Sounds.Played = name => GD.Print($"[{film:0.00}] Klang {name}");
         if (Main.Region != null) await RegionReady();
         foreach (var stop in stops.Split(';'))
         {

@@ -181,6 +181,7 @@ public partial class Soundscape : Node2D
     Tool _tool;
     bool _window;
     int _small, _big, _deals, _known, _passed, _orders;
+    long _from;
     int[] _levels = [];
     bool[] _lit = [];
     double[] _turning = [];
@@ -192,7 +193,7 @@ public partial class Soundscape : Node2D
     void Watch(double delta)
     {
         bool fresh = _seen != Sim; // geladen oder angekommen: Was schon da ist, macht kein Geräusch
-        if (fresh) { _seen = Sim; _levels = Sim.Cities.Select(c => c.Level).ToArray(); _lit = Sim.Cities.Select(c => Lit(c) > 0.5f).ToArray(); _turning = new double[Sim.Cities.Count]; _sinceSlow = 1; }
+        if (fresh) { _seen = Sim; _from = Sim.Tick; _levels = Sim.Cities.Select(c => c.Level).ToArray(); _lit = new bool[_levels.Length]; _turning = new double[_levels.Length]; _sinceSlow = 1; }
 
         var (small, big) = Main.View.PartCount;
         if (!fresh)
@@ -217,17 +218,19 @@ public partial class Soundscape : Node2D
             if (done > _passed) Sounds.Play(this, "stufe", 2);
         }
         (_deals, _known, _passed) = (deals, known, done);
+        bool starting = Sim.Tick - _from < World.TicksPerSecond; // der Strom verteilt sich erst mit den ersten Schritten
         for (int i = 0; i < _levels.Length; i++)
         {
             var c = Sim.Cities[i];
-            if (c.Level > _levels[i] && !fresh) Sounds.Play(this, "stufe");
+            float near = Db(Reach(c.Layout.X + c.Layout.Width / 2.0, c.Layout.Y + c.Layout.Height / 2.0, (c.Layout.Width + c.Layout.Height) / 4.0)) * 0.7f; // eine ferne Stadt stört weniger
+            if (c.Level > _levels[i] && !fresh) Sounds.Play(this, "stufe", Mathf.Max(-8, near));
             _levels[i] = c.Level;
+            if (starting) { _lit[i] = Lit(c) > 0.5f; continue; }
             // Erst wenn es eine Sekunde so bleibt, sonst flackert auch der Ton
             if (_lit[i] ? Lit(c) > 0.4f : Lit(c) < 0.6f) { _turning[i] = 0; continue; }
             if ((_turning[i] += passed) < 1) continue;
             (_lit[i], _turning[i]) = (!_lit[i], 0);
-            float gain = Mathf.Max(-12, Db(Reach(c.Layout.X + c.Layout.Width / 2.0, c.Layout.Y + c.Layout.Height / 2.0, (c.Layout.Width + c.Layout.Height) / 4.0)) * 0.7f); // eine ferne Stadt stört weniger
-            Sounds.Play(this, _lit[i] ? "strom_da" : "strom_weg", gain);
+            Sounds.Play(this, _lit[i] ? "strom_da" : "strom_weg", Mathf.Max(-12, near));
         }
     }
 
