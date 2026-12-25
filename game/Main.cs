@@ -15,6 +15,8 @@ public partial class Main : Node2D
     public Vector2I Hover { get; private set; }
     public float Alpha { get; private set; }
     public bool Paused { get; private set; }
+    /// <summary>Die Welt steht: Pause, Menü oder eine wichtige Frage.</summary>
+    public bool Stopped => Paused || _blocked || _hud.MenuOpen;
 
     /// <summary>Mausposition in der Welt, bewegt sich mit der Kamera mit.</summary>
     public Vector2 MouseWorld => GetCanvasTransform().AffineInverse() * _mouse;
@@ -203,7 +205,7 @@ public partial class Main : Node2D
         if (dig != Sim.Player.MineTarget) Sim.Do(dig == null ? CommandType.StopMining : CommandType.Mine, Hover.X, Hover.Y);
 
         const double step = 1.0 / World.TicksPerSecond;
-        if (!Paused && !_blocked && !_hud.MenuOpen)
+        if (!Stopped)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
             while (_accumulator >= step) { Sim.Step(); _accumulator -= step; }

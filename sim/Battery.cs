@@ -26,7 +26,8 @@ public sealed class Battery(int x, int y) : Source(EntityKind.Battery, x, y, Dir
     /// <summary>Hat noch Platz. Voll bleibt sie voll, bis etwas fehlt.</summary>
     internal bool Room = true;
     /// <summary>Nur mit gutem Vorrat hilft sie einem Vertrag über die Flaute.</summary>
-    internal override int CalmKw => Stored >= BatteryRules.Capacity / 2 ? AvailableKw : 0;
+    internal override int CalmKw => _half ? AvailableKw : 0;
+    bool _half;
 
     /// <summary>Was sie gibt, muss erst wieder hinein.</summary>
     internal override int ReserveKw => -LoadKw;
@@ -39,8 +40,8 @@ public sealed class Battery(int x, int y) : Source(EntityKind.Battery, x, y, Dir
     internal bool Refresh()
     {
         bool ready = Stored >= (Ready ? BatteryRules.Empty : BatteryRules.Again), room = Stored < (Room ? BatteryRules.Capacity : BatteryRules.NotFull);
-        bool changed = ready != Ready || room != Room;
-        (Ready, Room) = (ready, room);
+        bool half = Stored >= BatteryRules.Capacity / 2, changed = ready != Ready || room != Room || half != _half;
+        (Ready, Room, _half) = (ready, room, half);
         AvailableKw = Ready ? BatteryRules.Kw : 0;
         return changed;
     }
@@ -86,7 +87,7 @@ public sealed partial class World
         foreach (var p in _sources) left += (p.OfferKw = p is Turbine ? p.AvailableKw : p.LoadKw) - p.LoadKw;
         if (left == 0) return;
         long before = _lines.Sum(l => (long)l.LossKw);
-        int came = 0; int[] closed = [.. _sinks, LabNode];
+        int came = 0; int[] closed = [.. _sinks, LabNode, ExportNode];
         if (left < want) // reicht es nicht für alle, bekommt jede gleich viel
         {
             foreach (var e in _net[ChargeNode]) e.Back.Cap = (int)((e.Back.Cap * left + want - 1) / want);

@@ -41,7 +41,7 @@ public sealed class Blueprint
 
     /// <summary>
     /// Die Rutsche von Mine, Mühle und Fabriken sitzt nicht in der Mitte und nicht in jeder Richtung an derselben Ecke. Endet sie nach dem
-    /// Drehen ein Feld neben ihrem Band, kommt dort ein Stück Band dazu, damit nichts abreißt.
+    /// Drehen neben ihrem Band, bei kleinen Gebäuden ein Feld, bei großen zwei, kommen dort Bänder dazu, damit nichts abreißt.
     /// </summary>
     Blueprint Turn(int times)
     {
@@ -63,9 +63,8 @@ public sealed class Blueprint
             if (!before.ContainsKey(goal)) continue;
             var wanted = Move(goal.x, goal.y, 1);
             var end = World.OutputCell(now.X, now.Y, now.Size, now.Dir);
-            if (end == wanted || after.ContainsKey(end)) continue;
-            var link = new BlueprintPart(EntityKind.Belt, end.x, end.y, wanted.x > end.x ? Dir.East : wanted.x < end.x ? Dir.West : wanted.y > end.y ? Dir.South : Dir.North);
-            turned.Add(link); after[end] = link;
+            var way = wanted.x > end.x ? Dir.East : wanted.x < end.x ? Dir.West : wanted.y > end.y ? Dir.South : Dir.North;
+            for (; end != wanted && !after.ContainsKey(end); end = (end.x + way.Dx(), end.y + way.Dy())) turned.Add(after[end] = new BlueprintPart(EntityKind.Belt, end.x, end.y, way));
         }
         return new Blueprint(turned);
 
@@ -101,10 +100,10 @@ public sealed partial class World
         for (int y = Math.Max(0, y0); y <= Math.Min(Height - 1, y1); y++)
             for (int x = Math.Max(0, x0); x <= Math.Min(Width - 1, x1); x++)
             {
-                if (At(x, y) is { Kind: not EntityKind.City } e) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
+                if (At(x, y) is { Kind: not EntityKind.City } e && !IsExport(e.Kind)) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
                 if (CableAt(x, y) != null) parts.Add(new(EntityKind.Cable, x, y, Dir.East));
                 foreach (var o in new[] { OrderOn(EntityKind.Belt, x, y), OrderOn(EntityKind.Cable, x, y) })
-                    if (o is { Type: OrderType.Build }) parts.Add(new(o.Kind, o.X, o.Y, Turns(o.Kind) ? o.Dir : Dir.East));
+                    if (o is { Type: OrderType.Build } && !IsExport(o.Kind)) parts.Add(new(o.Kind, o.X, o.Y, Turns(o.Kind) ? o.Dir : Dir.East));
             }
         if (parts.Count == 0) return null;
         var plan = new Blueprint(parts);

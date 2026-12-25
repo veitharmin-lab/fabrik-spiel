@@ -11,7 +11,7 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null, bool BlueprintsFree = false, int[][][]? Blueprints = null, int Placed = 0, long SurplusRevenue = 0, long LevelBonus = 0, ResearchData? Research = null, PartsData? Parts = null, Realm.Data? Realm = null, Rivals.Data? Rivals = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null, bool BlueprintsFree = false, int[][][]? Blueprints = null, int Placed = 0, long SurplusRevenue = 0, long LevelBonus = 0, ResearchData? Research = null, PartsData? Parts = null, Realm.Data? Realm = null, Regions.Data? Regions = null, Rivals.Data? Rivals = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record LandData(string Biome, string Cells, int StartX, int StartY, int[][] Cities, int MapVersion, int CityVersion, Difficulty Difficulty = Difficulty.Normal, int Ore = 0);
     internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout, long Revenue = 0, long CoalGot = 0, DealData? Deal = null, int? PaidLevel = null);
     /// <summary>Vertrauen und Vertrag einer Stadt, fehlt vor dem ersten Angebot. Contract: Leistung, Preis, unterschrieben, Ausfall, ohne Ausfall, Bonus minus Strafen, dann seit 0.8 Strom seit der letzten Lücke und Korrektur am Bonus.</summary>
@@ -22,7 +22,7 @@ public static class SaveGame
     internal sealed record LayoutData(int X, int Y, int Width, int Height, string Ground, string[] Kinds, int[][] Lots, int[][] Sockets, int[][] Decor);
     internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
     internal sealed record ItemData(ItemType Type, Dir From, int Pos, int Moved);
-    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null, bool OwnPower = true); // ohne Angabe von vor den Masten
+    internal sealed record MinerData(int X, int Y, Dir Dir, int Progress, int Output, long[]? Rate = null, bool OwnPower = true, ItemType Ore = ItemType.None, int Cells = 0); // ohne Angabe von vor den Masten, ohne Ore von vor dem Erz
     internal sealed record PlantData(int X, int Y, Dir Dir, int Coal, int Fire, int Steam = 0, int Cold = 0, bool Hungry = false, bool Saving = false, int FactoryKw = 0, EntityKind Kind = EntityKind.Plant, int Dust = 0, ItemType Fuel = ItemType.Coal, bool Selling = false, bool FeedsLabs = false);
     internal sealed record MillData(int X, int Y, Dir Dir, int Input, int Output, int Progress, long[]? Rate = null);
     /// <summary>Studied und Spent in kW mal Tick, Probes in Ticks je Sorte, Known mit den Id aus ResearchTree.</summary>
@@ -53,7 +53,7 @@ public sealed partial class World
         _land != null ? "" : string.Concat(_coal.Select(c => c ? '1' : '0')), // steckt sonst im Gelände
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
             b.Items.ToArray().Select(i => new SaveGame.ItemData(i.Type, i.From, i.Pos, i.Moved)).ToArray(), b.Meter.Save())).ToArray(),
-        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save(), m.OwnPower)).ToArray(),
+        _miners.Select(m => new SaveGame.MinerData(m.X, m.Y, m.Dir, m.Progress, m.Output, m.Meter.Save(), m.OwnPower, m.Ore, m.Cells)).ToArray(),
         _plants.Select(p => new SaveGame.PlantData(p.X, p.Y, p.Dir, p.Coal, p.Fire, p.Steam, p.Cold, p.Hungry, p.Saving, p.FactoryKw, p.Kind, p.Dust, p.Fuel, p.Selling, p.FeedsLabs)).ToArray(),
         _cables.Select(c => new[] { c.X, c.Y }).ToArray(),
         0, 0, new(Player.X, Player.Y, Player.Pocket, Player.CoalByHand),
@@ -63,7 +63,7 @@ public sealed partial class World
         null, null, _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
         _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone(), land ? SaveLand() : null,
         _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue, DustBurned, ShortSeconds, _contractRevenue, ContractBonus, Fines, land ? History.Save() : null,
-        BlueprintsFree, _blueprints.Select(b => b.Save()).ToArray(), _placed, _surplusRevenue, LevelBonus, SaveResearch(), SaveParts(), Realm.Save(), Realm.SaveMarket());
+        BlueprintsFree, _blueprints.Select(b => b.Save()).ToArray(), _placed, _surplusRevenue, LevelBonus, SaveResearch(), SaveParts(), Realm.Save(), Regions.Save(land), Realm.SaveMarket());
 
     internal static World FromData(SaveGame.Data d)
     {
@@ -86,7 +86,8 @@ public sealed partial class World
         }
         foreach (var m in d.Miners)
         {
-            var miner = (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir);
+            // Auf gemischtem Boden bleibt sie bei dem, was sie beim Bauen gefunden hat, auch wenn sie inzwischen etwas anderes könnte
+            var miner = m.Ore == ItemType.None ? (Miner)w.Create(EntityKind.Miner, m.X, m.Y, m.Dir) : new Miner(m.X, m.Y, m.Dir, m.Cells, m.Ore);
             miner.Progress = m.Progress; miner.Output = m.Output; miner.OwnPower = m.OwnPower;
             miner.Meter.Load(m.Rate);
             w.Add(miner);
@@ -121,6 +122,7 @@ public sealed partial class World
         w.BlueprintsFree = d.BlueprintsFree; w._placed = d.Placed;
         foreach (var b in d.Blueprints ?? []) w._blueprints.Add(Blueprint.Load(b));
         if (d.Land is { Ore: < OreRules.Version }) w.PlaceOres(); // ältere Spielstände, erst wenn alles steht
+        w.Regions.Load(d.Regions);
         w.HelpIfStuck();
         w.DustBurned = d.DustBurned; w.ShortSeconds = d.ShortSeconds;
         w._surplusRevenue = d.SurplusRevenue; w.LevelBonus = d.LevelBonus;

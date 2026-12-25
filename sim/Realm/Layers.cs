@@ -46,6 +46,8 @@ public static class Climates
 {
     static readonly string[] Names = ["Wiesen", "Wüste", "Bergland", "Küste", "Wald", "Eis"];
     public static string Name(this Climate c) => Names[(int)c];
+    /// <summary>Biom einer Fabrikregion in diesem Klima. Küste, Wald und Eis haben noch keine eigenen Karten.</summary>
+    public static Biome BiomeOf(Climate c) => c switch { Climate.Desert => Biomes.Desert, Climate.Mountains => Biomes.Mountains, _ => Biomes.Meadow };
     /// <summary>Klima der Region, in der alles anfing.</summary>
     public static Climate Of(string biomeId) => biomeId == Biomes.Desert.Id ? Climate.Desert : biomeId == Biomes.Mountains.Id ? Climate.Mountains : Climate.Meadow;
 }

@@ -10,10 +10,11 @@ internal sealed class BoardGenerator
     readonly Rng _rng;
     readonly double[] _high; // Höhe für Flüsse, unter 0 ist Meer
     readonly Climate _home;
+    readonly int _seed;
 
     BoardGenerator(PlanetShape planet, LayerSpec spec, int seed, Climate home)
     {
-        (_planet, _spec, _home) = (planet, spec, home);
+        (_planet, _spec, _home, _seed) = (planet, spec, home, seed);
         _map = new BoardMap(spec);
         _rng = new Rng(Rng.Mix((uint)seed ^ (ulong)(spec.Layer + 1) << 40 ^ 0x424F415244UL));
         _high = new double[_map.Count];
@@ -47,6 +48,7 @@ internal sealed class BoardGenerator
         {
             var (dx, dy) = _rng.Direction();
             double far = home.RadiusKm * _rng.Range(0.35, 1.0);
+            if (Math.Abs(dy) * far > 1_050 || Math.Abs(dx) * far > 1_850) continue; // muss ganz auf der Karte des Kontinents liegen
             _map.Lat = home.Lat + dy * far / PlanetShape.KmPerDegree; _map.Lon = home.Lon + dx * far / (PlanetShape.KmPerDegree * cos);
             int land = 0, all = 0, edge = 0;
             for (int y = 1; y < _map.Height; y += 3)
@@ -199,8 +201,17 @@ internal sealed class BoardGenerator
             var fit = Enumerable.Range(0, n).Where(Fits).ToList();
             var want = fit.Where(c => ClimateAt(c) == _home).ToList();
             if (want.Count == 0) want = fit;
+            if (_spec.Layer == Layer.Continent)
+            {
+                // Die Heimat ist das Land, das man schon kennt. Beim Rauszoomen schrumpft seine Karte genau dorthin
+                var land = new BoardGenerator(_planet, Layers.Country, _seed, _home);
+                land.Locate();
+                double hx = _map.Width / 2.0 + (land._map.Lon - _map.Lon) * PlanetShape.KmPerDegree * PlanetShape.SinCos(_map.Lat).Cos / _spec.KmPerCell - 0.5;
+                double hy = _map.Height / 2.0 - (land._map.Lat - _map.Lat) * PlanetShape.KmPerDegree / _spec.KmPerCell - 0.5;
+                spots.Add(fit.OrderBy(c => (_map.X(c) - hx) * (_map.X(c) - hx) + (_map.Y(c) - hy) * (_map.Y(c) - hy)).First());
+            }
             // Die Heimat nicht ganz am Rand, dann ist nach allen Seiten etwas zu tun
-            spots.Add(want.OrderBy(c => Math.Abs(_map.X(c) - _map.Width / 2) + Math.Abs(_map.Y(c) - _map.Height / 2) + _rng.Unit() * 6).First());
+            else spots.Add(want.OrderBy(c => Math.Abs(_map.X(c) - _map.Width / 2) + Math.Abs(_map.Y(c) - _map.Height / 2) + _rng.Unit() * 6).First());
             for (; spots.Count < count; )
             {
                 var best = fit.Where(c => spots.All(s => _map.Distance(c, s) >= gap * 100)).ToList();
@@ -215,7 +226,7 @@ internal sealed class BoardGenerator
         var types = Shuffled(PlaceTypes.All.Concat(PlaceTypes.All).ToList());
         types.Insert(0, PlaceTypes.Homes);
         var climates = spots.Select(ClimateAt).ToList();
-        climates[0] = _spec.Layer == Layer.Country ? _home : climates[0];
+        if (_spec.Layer != Layer.Planet) climates[0] = _home;
         var names = new HashSet<string>();
         for (int i = 0; i < spots.Count; i++)
         {

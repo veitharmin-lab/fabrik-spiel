@@ -47,8 +47,10 @@ public sealed partial class Board
 
     /// <summary>Leistung aller Satelliten zusammen.</summary>
     public int SkyMw => (int)Math.Min(int.MaxValue / 4, (long)Satellites * SatelliteMw * Spec.Scale * (100 + PowerBonus[(int)StationGroup.Tech]) / 100);
+    /// <summary>Im Sonnensturm schützen sie sich und liefern fast nichts.</summary>
+    public int SkyAt(long tick) => (int)((long)SkyMw * (1000 - SolarStorm(tick) * 9 / 10) / 1000);
     public const int SatelliteMw = 2_500, LaunchSeconds = 45, SatellitesPerPort = 12;
-    public long LaunchCost => Scaled(300_000);
+    public long LaunchCost => Scaled(500_000);
     public bool CanLaunch => LaunchDone == 0 && Satellites < SatellitesPerPort * _stations.Count(s => s.Kind == StationKind.SpacePort);
 
     // ---- Netz aufbauen ----
@@ -297,7 +299,7 @@ public sealed partial class Board
                 else if (merit != rank) continue;
                 if (left > 0) _give[s.Node] += left;
             }
-            if (rank == Merit.Weather && SkyMw > 0) _give[_skyNode] = SkyMw;
+            if (rank == Merit.Weather && SkyMw > 0) _give[_skyNode] = SkyAt(Now);
             if (rank == Merit.Dear)
                 for (int i = 0; i < _pipes.Count; i++) _give[_realNodes + i] = (int)Math.Min(int.MaxValue / 4, _pipes[i].Sum(w => (long)WellMw(_stations[w])));
         }
@@ -463,7 +465,7 @@ public sealed partial class Board
             average[_component[s.Node]] += MeanMw(s);
         }
         for (int i = 0; i < _pipes.Count; i++) _give[_realNodes + i] = (int)Math.Min(int.MaxValue / 4, _pipes[i].Sum(w => (long)WellMw(_stations[w])));
-        _give[_skyNode] = SkyMw;
+        _give[_skyNode] = SkyMw / 10;
         foreach (var p in _places) if (CopyMw(p) + (p.Own ? p.OfferMw : 0) is > 0 and var own) { _give[p.Index] += own; average[_component[p.Index]] += own; }
         var wish = new int[_places.Count];
         foreach (var p in _places)
@@ -512,7 +514,8 @@ public sealed partial class Board
             StationKind.Aurora => peak * 9 / 100,
             StationKind.Hydro => (int)Math.Min(peak, (long)Inflow(s) * 3),
             StationKind.Geo or StationKind.Waste or StationKind.Algae or StationKind.Fusion => s.Can,
-            StationKind.Nuclear or StationKind.Receiver or StationKind.Ocean => peak,
+            StationKind.Nuclear or StationKind.Ocean => peak,
+            StationKind.Receiver => peak / 10,
             _ => s.Spec.IsStore ? (int)Math.Min(peak, StoreRoom(s) / 330) : 0, // so lang ist ein Abend
         };
     }
@@ -523,6 +526,13 @@ public sealed partial class Board
         long need = 0, have = extraMw;
         foreach (var s in _stations) if (s.Kind == StationKind.Oil) need += PeakMw(s); else if (s.Kind == StationKind.OilRig) have += RigMw(s);
         return need == 0 ? 0 : Math.Min(1000, have * 1000 / need);
+    }
+    /// <summary>So weit reichen die Satelliten für alle Empfänger.</summary>
+    long SkyPermille()
+    {
+        long need = 0;
+        foreach (var s in _stations) if (s.Kind == StationKind.Receiver) need += PeakMw(s);
+        return need == 0 ? 0 : Math.Min(1000, SkyMw * 1000L / need);
     }
     /// <summary>So weit reichen die Bohrungen am selben Rohr.</summary>
     long GasPermille(Station gas)
@@ -540,6 +550,7 @@ public sealed partial class Board
         StationKind.Gas => (int)(PeakMw(s) * GasPermille(s) / 1000),
         StationKind.Coal or StationKind.Geo or StationKind.Waste or StationKind.Fusion => FirmMw(s),
         StationKind.Algae => s.Can,
+        StationKind.Receiver => (int)(PeakMw(s) * SkyPermille() / 1000),
         StationKind.Hydro => Inflow(s),
         _ => s.Spec.IsStore || !s.Spec.MakesPower ? 0 : (int)((long)PeakMw(s) * MeanPercent(s.Kind, s.Cell) / 100),
     };

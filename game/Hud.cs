@@ -213,7 +213,7 @@ public partial class Hud : CanvasLayer
             sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
             sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
-            sim.EnergySold > 0 && sim.SpareKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.SpareKw)}" : null,
+            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? $"Noch frei: {Units.Power(sim.FreeKw)}" : null,
             World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? $"Übriger Strom: +{rest:N0} $ pro Minute" : null);
         int done = sim.Cities.Count(c => c.Complete);
         Lines(_cities,
@@ -280,7 +280,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
-    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? $"{n} fertig" : "keins fertig" : $"{Main.Sim.CostOf(k):N0} $";
+    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? $"{n} fertig" : k == EntityKind.Battery ? "keine fertig" : "keins fertig" : $"{Main.Sim.CostOf(k):N0} $";
 
     /// <summary>Beim Platzieren: was das Gebäude hier schaffen würde.</summary>
     string PreviewTip()
@@ -289,7 +289,7 @@ public partial class Hud : CanvasLayer
         if (Covers(Main.MouseScreen)) return "";
         if (Main.Tool == Tool.Demolish)
         {
-            if (sim.OrderAt(at.X, at.Y) is { Site: > 0 }) return "ganzen Bauplan zurücknehmen";
+            if (sim.OrderAt(at.X, at.Y) is { Site: > 0 } part) return sim.Orders.Any(q => q != part && q.Site == part.Site) ? "ganzen Bauplan zurücknehmen" : "Planung zurücknehmen";
             if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? $"+{sim.RefundOf(o.Kind):N0} $" : "";
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
             if (World.NeedsPiece(e.Kind)) return $"{Catalog.Piece(e.Kind)} zurück ins Lager";
@@ -317,8 +317,8 @@ public partial class Hud : CanvasLayer
     string TurbinePreview(EntityKind kind, Vector2I at)
     {
         var sim = Main.Sim;
-        int yield = sim.YieldAt(kind, at.X, at.Y), left = sim.PiecesOf(kind);
-        return $"im Schnitt {Units.Power((double)sim.TurbineKwOf(kind) * yield / 100 * WindRules.MeanPercent / 100)}, {(left == 0 ? "aber keins fertig" : $"noch {left} fertig")}" + (yield < 100 ? $"\nzu nah am nächsten, nur {yield} % vom Wind" : "");
+        var (yield, steals) = sim.WindPreview(kind, at.X, at.Y); int left = sim.PiecesOf(kind);
+        return $"im Schnitt {Units.Power((double)sim.TurbineKwOf(kind) * yield / 100 * WindRules.MeanPercent / 100)}, {(left == 0 ? "aber keins fertig" : $"noch {left} fertig")}" + (yield < 100 ? $"\nzu nah am nächsten, nur {yield} % vom Wind" : steals ? "\nnimmt dem großen daneben Wind weg" : "");
     }
 
     string PolePreview(Vector2I at)

@@ -110,9 +110,9 @@ public partial class Hud
     {
         var box = Panel(root, Control.LayoutPreset.TopLeft);
         _catalog = (Control)box.GetParent().GetParent();
-        _catalog.CustomMinimumSize = new Vector2(808, 0);
+        _catalog.CustomMinimumSize = new Vector2(826, 0); // mit Platz für den Rollbalken
         box.AddChild(Head("Bauen", ToggleCatalog));
-        var body = new HBoxContainer { CustomMinimumSize = new Vector2(0, 300) };
+        var body = _catalogBody = new HBoxContainer { CustomMinimumSize = new Vector2(0, 300) };
         body.AddThemeConstantOverride("separation", 14);
         box.AddChild(body);
         var left = new VBoxContainer();
@@ -135,7 +135,7 @@ public partial class Hud
         var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 14);
         grid.AddThemeConstantOverride("v_separation", 14);
-        scroll.AddChild(grid);
+        scroll.AddChild(_catalogGrid = grid);
         foreach (var item in Catalog.Items) { var card = MakeCard(item); _cards.Add(card); grid.AddChild(card.Button); }
         BuildBlueprintGroup(grid);
         box.AddChild(_catalogHint = new Label());
@@ -243,6 +243,10 @@ public partial class Hud
         _catalog.Position = new Vector2(Math.Min(_infoPanel.GetRect().End.X + 12, _root.Size.X - _catalog.Size.X - 12), 12);
         foreach (var c in _cards) UpdateCard(c);
         UpdateBlueprints(_group == Catalog.Blueprints);
+        // So hoch, wie die Gebäude es brauchen, aber nie bis über die Leiste
+        float tall = Mathf.Clamp(_catalogGrid.GetCombinedMinimumSize().Y, 300, Mathf.Max(300, _root.Size.Y - 330));
+        if (_catalogBody.CustomMinimumSize.Y != tall) _catalogBody.CustomMinimumSize = new Vector2(0, tall);
+        if (_catalog.Size.Y > _catalog.GetCombinedMinimumSize().Y) _catalog.Size = Vector2.Zero;
         _catalogHint.Text = _group == Catalog.Blueprints ? $"[{Settings.Label(Act.Blueprint)}] Bereich aufnehmen, [{Settings.Label(Act.Rotate)}] drehen. Was nicht passt, bleibt weg" : "In die Leiste ziehen, oder anklicken und gleich bauen";
     }
 
