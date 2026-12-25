@@ -123,13 +123,14 @@ public sealed partial class World
     void RebuildTowers()
     {
         int quarters = 4 + LevelOf(Upgrade.PlantPower);
-        foreach (var s in _sandStores) s.Heated = false;
+        foreach (var s in _sandStores) (s.Heated, s.DayHeatKw) = (false, 0);
         foreach (var t in _sunTowers)
         {
             long percent = 0;
             foreach (var m in t.Mirrors) percent += m.YieldPercent;
             t.NoonKw = (int)(percent * SunRules.MirrorKw / 100 * quarters / 4 * SunPercent / 100 * SandRules.EfficiencyPercent / 100);
             if (t.NoonKw > 0) foreach (var s in t.Stores) s.Heated = true;
+            if (t.Stores.Count > 0 && t.Feeder != null) t.Stores[0].DayHeatKw += (int)((long)t.NoonKw * SunRules.MeanPercent / 100);
         }
     }
 

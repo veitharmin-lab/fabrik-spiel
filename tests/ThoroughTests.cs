@@ -12,7 +12,7 @@ static class ThoroughTests
     public static void Run(string part, int count, Action<string, bool, string> check)
     {
         if (part == "zufall") Wild(count, check);
-        if (part == "robust") { Nonsense(check); Damaged(check); }
+        if (part == "robust") { Nonsense(check); Damaged(check); DamagedLand(check); }
         if (part == "gross") { Sockets(check); Large(check); }
         if (part == "park") foreach (int cities in new[] { 4, 10 }) Large(cities, check, 0, 20);
     }
@@ -258,6 +258,58 @@ static class ThoroughTests
         }
         foreach (var (what, text) in later) Console.WriteLine($"       {what}: {text}");
         check("Beschädigte Spielstände fallen beim Laden auf, nicht erst im Spiel", later.Count == 0, $"{unread} abgelehnt, {fine} spielbar, {later.Count} stürzen später ab");
+    }
+
+    /// <summary>Dasselbe mit Land, Konkurrenten und Ansehen: jeder Wert einmal unsinnig, jede Liste einmal zu kurz.</summary>
+    static void DamagedLand(Action<string, bool, string> check)
+    {
+        var (w, b) = MarketTests.Land(2, connect: 5);
+        for (int c = 0, n = 0; c < b.Map.Count && n < 5; c++) if (w.Do(CommandType.BoardBuild, c, n % 5) > 0) n++;
+        w.Do(CommandType.Campaign, (int)Faction.Greens, 1);
+        for (int i = 0; i < 30_000; i++) w.Step();
+        string json = SaveGame.Write(w);
+        // Jeder Wert unter „Realm“ und „Rivals“, von langen Listen nur die ersten und der letzte. Karten und Felder sind Geländedaten, die kommen aus dem Seed
+        var paths = new List<string[]>();
+        void Walk(JsonNode? node, string[] at)
+        {
+            if (at.Length > 0) paths.Add(at);
+            if (at.Length > 0 && at[^1] is "Map" or "Fields") return;
+            if (node is JsonObject o) foreach (var (key, value) in o) Walk(value, [.. at, key]);
+            else if (node is JsonArray a) for (int i = 0; i < a.Count; i++) if (i < 3 || i == a.Count - 1) Walk(a[i], [.. at, i.ToString()]);
+        }
+        foreach (string part in new[] { "Realm", "Rivals" }) Walk(JsonNode.Parse(json)![part]!, [part]);
+        int unread = 0, fine = 0; var later = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(); var seen = new HashSet<string>();
+        var tries = new List<(string What, string Text)>();
+        foreach (var path in paths)
+        {
+            // Gleichartige Stellen nur ein paar Mal: der zehnte Ort geht genauso kaputt wie der erste
+            string kind = string.Join('.', path.Select(p => char.IsDigit(p[0]) ? "#" : p)); int nth = 0; while (!seen.Add(kind + nth)) nth++;
+            if (nth >= 12) continue;
+            foreach (string what in new[] { "null", "-1", "7", "2000000000", "-9000000000000000", "kurz", "weg" })
+            {
+                var all = JsonNode.Parse(json)!; JsonNode at = all;
+                foreach (string p in path[..^1]) at = at is JsonArray l ? l[int.Parse(p)]! : at[p]!;
+                var old = at is JsonArray x ? x[int.Parse(path[^1])] : at[path[^1]];
+                if (what == "kurz") { if (old is JsonArray { Count: > 0 } list) list.RemoveAt(list.Count - 1); else continue; }
+                else if (what == "weg") { if (at is JsonObject o) o.Remove(path[^1]); else continue; }
+                else
+                {
+                    if (old is JsonArray or JsonObject && what != "null") continue;
+                    var value = JsonNode.Parse(what);
+                    if (at is JsonArray l) l[int.Parse(path[^1])] = value; else at[path[^1]] = value;
+                }
+                tries.Add(($"{kind} = {what}", all.ToJsonString()));
+            }
+        }
+        System.Threading.Tasks.Parallel.ForEach(tries, t =>
+        {
+            World loaded;
+            try { loaded = SaveGame.Read(t.Text); } catch { Interlocked.Increment(ref unread); return; }
+            try { for (int i = 0; i < 260; i++) loaded.Step(); loaded.Realm.Boards.ToList().ForEach(b => b.Outlook()); SaveGame.Write(loaded); Interlocked.Increment(ref fine); }
+            catch (Exception e) { later.TryAdd(t.What, $"{e.GetType().Name} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
+        });
+        foreach (var (what, text) in later.OrderBy(l => l.Key)) Console.WriteLine($"       {what}: {text}");
+        check("Auch ein beschädigtes Land fällt beim Laden auf, nicht erst im Spiel", later.IsEmpty, $"{tries.Count} Versuche, {unread} abgelehnt, {fine} spielbar, {later.Count} Arten stürzen später ab");
     }
 
     // ---- Große Fabriken ----

@@ -51,6 +51,9 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
 
     /// <summary>Was er gibt, muss erst wieder hinein.</summary>
     internal override int ReserveKw => -LoadKw;
+    /// <summary>So viel Hitze bringt ihm ein Turm im Tagesmittel, gezählt als Strom.</summary>
+    internal int DayHeatKw;
+    internal override int DayKw(World w) => DayHeatKw; // alles andere gibt er nur zurück
 
     internal override void Decide() => Selling = false;
     internal override void Spend(int kw) => Stored = Math.Max(0, Stored - kw);

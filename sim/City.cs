@@ -105,6 +105,8 @@ public sealed partial class City : Entity
     }
 
     internal int KwAt(int steps) => KwOf(steps, LoadPercent);
+    /// <summary>Bedarf zu dieser Tageszeit, wie sie jetzt dasteht.</summary>
+    internal int KwAtTime(int dayTick) => KwOf(Steps, CityRules.LoadPercent(Type, dayTick));
     /// <summary>Aufgerundet, damit aus der Leistung wieder genau die Schritte werden.</summary>
     int KwOf(int steps, int percent) => (int)(((long)Plan.GoalKw * steps * percent + MaxSteps * 100L - 1) / (MaxSteps * 100L));
     static int AreaOf(CityLot l) => l.W * l.H;

@@ -41,6 +41,7 @@ public partial class Main
 
     void ZoomBy(float f)
     {
+        if ((_flyTo != null || _outTo != null) && f > 1 == _zoomGoal < CameraZoom) _zoomGoal = CameraZoom; // gegen die Fahrt gedreht: von hier aus zurück
         (_flyTo, _outTo) = (null, null);
         bool far = f < 1 ? _zoomGoal <= FarZoom * 1.01f : _zoomGoal < FarZoom * 0.99f;
         if (far) f *= f; // der Weg hinaus ist lang
@@ -54,6 +55,7 @@ public partial class Main
     internal void FlyTo(Func<Vector2> at)
     {
         (_flyTo, _zoomGoal, _zoomAt, _outTo) = (at, HomeZoom, null, null);
+        _realm?.LetGo();
     }
 
     internal void FlyHome() => FlyTo(() => _view.PositionOf(Sim.Player));
@@ -91,10 +93,11 @@ public partial class Main
         // Weit draußen rückt die Karte in die Mitte, statt dass man am Rand in den Nebel schaut
         var edge = _region == null ? Vector2.Zero : (ScreenSize / 2 / CameraZoom - size * 0.1f).Clamp(Vector2.Zero, size / 2);
         if (by != Vector2.Zero) (_flyTo, _zoomAt) = (null, null);
-        if (by != Vector2.Zero && edge != Vector2.Zero) _look = _camera.Position - player; // von dort weiterziehen, wo man wirklich ist
-        _camera.Position = (player + _look + by).Clamp(edge, size - edge);
+        var before = _camera.Position;
+        var from = by != Vector2.Zero && edge != Vector2.Zero ? before : player + _look; // von dort weiterziehen, wo man wirklich ist
+        _camera.Position = (from + by).Clamp(edge, size - edge);
         // Solange die Karte nur zum Anschauen in die Mitte rückt, merkt sich die Kamera, wo sie eigentlich steht: Hineinzoomen führt dorthin zurück
-        if (edge == Vector2.Zero || by != Vector2.Zero) _look = _camera.Position - player;
+        if (edge == Vector2.Zero || by != Vector2.Zero && _camera.Position != before) _look = _camera.Position - player;
     }
 
     /// <summary>Maus in der Fernsicht: Rad zoomt, Klick auf eine Stadt zeigt ihre Werte, Doppelklick fliegt hin.</summary>

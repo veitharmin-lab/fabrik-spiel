@@ -127,9 +127,15 @@ public partial class DevTools : Node
     Vector2 Screen(int x, int y) => Main.GetCanvasTransform() * WorldView.CellCenter(x, y);
     void Push(InputEvent e) => GetViewport().PushInput(e, true);
 
-    void Move(Vector2 p) => Push(new InputEventMouseMotion { Position = p, GlobalPosition = p });
-    void Mouse(Vector2 p, MouseButton b, bool down) =>
-        Push(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = b, Pressed = down });
+    MouseButtonMask _held; // gedrückte Tasten der Maus, wie sie ein echtes Ereignis auch mitbringt
+    Vector2 _movedTo;
+    void Move(Vector2 p) { Push(new InputEventMouseMotion { Position = p, GlobalPosition = p, Relative = p - _movedTo, ButtonMask = _held }); _movedTo = p; }
+    void Mouse(Vector2 p, MouseButton b, bool down)
+    {
+        var bit = b switch { MouseButton.Left => MouseButtonMask.Left, MouseButton.Right => MouseButtonMask.Right, MouseButton.Middle => MouseButtonMask.Middle, _ => (MouseButtonMask)0 };
+        _held = down ? _held | bit : _held & ~bit;
+        Push(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = b, Pressed = down, ButtonMask = _held });
+    }
     async Task Click(Vector2 p, MouseButton b = MouseButton.Left)
     {
         Move(p); Mouse(p, b, true); await Frames(2); Mouse(p, b, false); await Frames(1);

@@ -48,6 +48,9 @@ internal sealed class DayPlan
         if (modulesKw > 0) for (int i = 0; i < Steps; i++) SunKw[i] += Math.Min(maxKw, (long)modulesKw * Arc[i] / SunRules.Full);
     }
 
+    /// <summary>So viel bringt ein Wechselrichter im Tagesmittel.</summary>
+    public static int MeanSunKw(int modulesKw, int maxKw) { long sum = 0; for (int i = 0; i < Steps; i++) sum += Math.Min(maxKw, (long)modulesKw * Arc[i] / SunRules.Full); return (int)(sum / Steps); }
+
     public int MeanLoadKw { get { long sum = 0; foreach (long l in LoadKw) sum += l; return (int)(sum / Steps); } }
 
     public void AddLoad(int kw) { for (int i = 0; i < Steps; i++) LoadKw[i] += kw; }

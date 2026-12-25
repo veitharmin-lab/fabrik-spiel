@@ -52,7 +52,7 @@ public sealed class History
         new("kohle.verbrannt", Measure.Count, w => w.CoalBurned - w.DustBurned),
         new("kohle.gemahlen", Measure.Count, w => w.CoalMilled),
         new("staub.verbrannt", Measure.Count, w => w.DustBurned),
-        new("kohle.staedte", Measure.Count, w => w.Cities.Sum(c => c.CoalGot)),
+        new("kohle.staedte", Measure.Count, w => w.CoalToCities),
         new("kohle.bunker", Measure.Mean, w => w.Plants.Sum(p => (long)p.Coal)),
         new("staub.bunker", Measure.Mean, w => w.Plants.Sum(p => (long)p.Dust)),
         new("geld.stand", Measure.Last, w => w.Money),

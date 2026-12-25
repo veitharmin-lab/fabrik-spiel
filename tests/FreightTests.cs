@@ -243,6 +243,7 @@ static class FreightTests
         var w = new World(16, 16, seed) { Money = money };
         w.Realm.RegionDone = true;
         foreach (var l in Layers.All) { if (!w.Realm.Open(l.Layer)) throw new Exception("Ebene geht nicht auf"); w.Realm[l.Layer]!.Exam = ExamState.Passed; foreach (var p in w.Realm[l.Layer]!.Places) p.Size = Place.Full; }
+        foreach (var t in RealmTree.All) w.Realm.Research.Learn(t.Tech); // Ausbau und Werke hängen sonst an der Forschung
         return w;
     }
 
@@ -275,7 +276,7 @@ static class FreightTests
                     while (s.Level < s.Spec.Levels)
                     {
                         StockAll(w); long cost = b.CostOf(s.Kind, s.Level + 1); bill = w.Realm.PriceAfterParts(s.Kind, cost); money = w.Money;
-                        if (w.Do(CommandType.BoardUpgrade, cell, c: (int)b.Spec.Layer) != 1 || money - w.Money != bill.Cash || bill.Cost != cost) Bad($"{spec.Name} Stufe {s.Level}");
+                        if (w.Do(CommandType.BoardUpgrade, cell, c: (int)b.Spec.Layer) != 1 || money - w.Money != bill.Cash || bill.Cost != cost) { Bad($"{spec.Name} Stufe {s.Level}"); break; }
                         levels++;
                     }
                     if (to >= 0 && b.Lines.FirstOrDefault(l => l.Joins(cell, to)) is { } line)

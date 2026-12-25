@@ -82,7 +82,7 @@ public partial class ContractsWindow
             double now = Along(opinion), then = Math.Abs(goal - opinion) > 2 ? Along(goal) : now; // blass: wohin es sich gerade bewegt
             var faint = Bar.Darkened(0.5f);
             _bar.Set(f.Always ? [Along(StandingRules.Loyal)] : [Along(StandingRules.Access), Along(StandingRules.Loyal)], then >= now ? [(0, now, Bar), (now, then, faint)] : [(0, then, Bar), (then, now, faint)]);
-            _marks.Show(f, s);
+            _marks.Show(f, s, w.Realm.Top != null);
 
             var why = s.Why(f.Faction).Select(r => (Text: Factions.TextOf(r.Reason, s.Deeds[r.Reason]), r.Points)).ToList();
             if (Math.Abs(f.Base) >= 10) why.Add((f.Base > 0 ? "Von Haus aus freundlich" : "Von Haus aus misstrauisch", f.Base));
@@ -161,10 +161,14 @@ public partial class ContractsWindow
         sealed partial class ReasonRow : VBoxContainer
         {
             readonly Label _text = Clip(Text("", 20, UiTheme.Muted, false)), _how = Text("", 20, UiTheme.Text);
+            string _much = "", _points = "";
+            bool _over;
             public ReasonRow()
             {
                 AddThemeConstantOverride("separation", 0);
                 MouseFilter = MouseFilterEnum.Pass;
+                MouseEntered += () => { _over = true; Say(_how, _points); };
+                MouseExited += () => { _over = false; Say(_how, _much); };
                 var row = Flat(20);
                 row.CustomMinimumSize = new Vector2(0, 36);
                 row.AddChild(Wide(_text)); row.AddChild(_how);
@@ -177,8 +181,9 @@ public partial class ContractsWindow
                 if (reason is not { } r) return;
                 Say(_text, r.Text);
                 string much = Math.Abs(r.Points) >= 35 ? "stark" : Math.Abs(r.Points) >= 15 ? "" : "leicht";
-                Say(_how, (r.Points > 0 ? $"hebt {much}" : much == "" ? "zieht runter" : $"zieht {much} runter").TrimEnd());
-                TooltipText = $"{r.Points:+0;-0} Punkte";
+                _much = (r.Points > 0 ? $"hebt {much}" : much == "" ? "zieht runter" : $"zieht {much} runter").TrimEnd();
+                _points = $"{r.Points:+0;-0} {(Math.Abs(r.Points) == 1 ? "Punkt" : "Punkte")}";
+                Say(_how, _over ? _points : _much);
             }
         }
 
@@ -187,11 +192,13 @@ public partial class ContractsWindow
         {
             readonly Label[] _titles = [Text("", 18, UiTheme.Text), Text("", 18, UiTheme.Text)], _texts = [Text("", 18, UiTheme.Muted, false), Text("", 18, UiTheme.Muted, false)];
             public Marks() { CustomMinimumSize = new Vector2(0, 50); MouseFilter = MouseFilterEnum.Ignore; foreach (var l in _titles.Concat(_texts)) AddChild(l); }
-            public void Show(FactionInfo f, Standing s)
+            public void Show(FactionInfo f, Standing s, bool boards)
             {
                 bool open = s.IsOpen(f.Faction), loyal = s.IsLoyal(f.Faction);
                 Set(0, StandingRules.Access, f.Always ? "" : f.Cities != null ? "Verträge" : "Halber Vorteil", f.Always ? "" : f.Cities != null ? $"mit {f.Cities}" : f.HalfText, open);
-                Set(1, StandingRules.Loyal, f.Cities != null ? "Treue Kunden zahlen mehr" : "Ganzer Vorteil", f.PerkText, loyal);
+                // Die Vorteile gelten für die Karten ab dem Land. Vorher zählen nur die Verträge
+                if (!boards) Set(1, StandingRules.Loyal, "Treue Kunden", f.Always ? "zahlen etwas mehr" : $"zahlen bis {StandingRules.LoyalPricePercent} % mehr", loyal);
+                else Set(1, StandingRules.Loyal, f.Cities != null ? "Treue Kunden zahlen mehr" : "Ganzer Vorteil", f.PerkText, loyal);
             }
             void Set(int i, int opinion, string title, string text, bool reached)
             {

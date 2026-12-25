@@ -43,6 +43,7 @@ public sealed class Inverter : Source
     public int ModulesKw { get; internal set; }
     public int NoonKw => Math.Min(MaxKw, ModulesKw);
     internal int At(int arc) => (int)Math.Min(MaxKw, (long)ModulesKw * arc / SunRules.Full);
+    internal override int DayKw(World w) => DayPlan.MeanSunKw(ModulesKw, MaxKw);
     internal override int ReserveKw => At(SunRules.Full) * SunRules.MeanPercent / 100 - LoadKw; // nur ohne Tagesrechnung von Bedeutung
 }
 
