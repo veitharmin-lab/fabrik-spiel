@@ -1,0 +1,468 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Fabrik.Sim;
+using static ExportTests;
+
+/// <summary>
+/// Teil "ganzes": ein ganzes Spiel auf einmal. Echte Regionen mit Kohle, Wind, Sonne, Werken und Güterbahnhof, dazu Reisen, Konkurrenten und
+/// drei Ebenen darüber. Jemand drückt dort lange alles durcheinander, und nach jedem Abschnitt muss alles stimmen.
+/// "ganzes" dauert etwa eine Minute, "ganzes N" spielt N Runden, "ganzes N TEIL" nur einen Teil (spiel, kaputt, tempo, dateien).
+/// </summary>
+static class WholeGameTests
+{
+    public static void Run(Action<string, bool, string> check, int rounds, string? only, string? stands)
+    {
+        Checker Check = (name, ok, info) => check(name, ok, info);
+        if (only is null or "spiel") Soak(Check, rounds, stands);
+    }
+
+    // ---- Eine echte Region bauen ----
+
+    const int YardWidth = 66, YardHeight = 62;
+
+    /// <summary>Welt auf einer Karte wie im Spiel, nur mit einem freien Platz für den Werkhof.</summary>
+    static World Ground(MapData map, out (int X, int Y) yard)
+    {
+        var w = new World(map); // erst die Städte, sie sehen sich das Gelände ringsum genau an
+        // Der freieste Platz nicht zu weit von der ersten Stadt
+        var sum = new int[(map.Width + 1) * (map.Height + 1)];
+        for (int y = 0; y < map.Height; y++) for (int x = 0; x < map.Width; x++)
+            sum[(y + 1) * (map.Width + 1) + x + 1] = sum[y * (map.Width + 1) + x + 1] + sum[(y + 1) * (map.Width + 1) + x] - sum[y * (map.Width + 1) + x] + (MapData.Buildable(map[x, y]) && map[x, y] is Terrain.Meadow ? 0 : 1);
+        int Bad(int x, int y) => sum[(y + YardHeight) * (map.Width + 1) + x + YardWidth] - sum[y * (map.Width + 1) + x + YardWidth] - sum[(y + YardHeight) * (map.Width + 1) + x] + sum[y * (map.Width + 1) + x];
+        var best = (X: -1, Y: -1); double least = double.MaxValue; var home = map.Cities[0];
+        for (int y = 6; y < map.Height - YardHeight - 6; y += 3) for (int x = 6; x < map.Width - YardWidth - 6; x += 3)
+        {
+            if (map.Cities.Any(c => c.X < x + YardWidth + 14 && c.X + c.Size > x - 14 && c.Y < y + YardHeight + 14 && c.Y + c.Size > y - 14) || map.Start.X < x + YardWidth + 6 && map.Start.X > x - 6 && map.Start.Y < y + YardHeight + 6 && map.Start.Y > y - 6) continue;
+            double score = Bad(x, y) + 3.0 * Math.Sqrt((x - home.X) * (double)(x - home.X) + (y - home.Y) * (double)(y - home.Y));
+            if (score < least) (least, best) = (score, (x, y));
+        }
+        for (int y = best.Y; y < best.Y + YardHeight; y++) for (int x = best.X; x < best.X + YardWidth; x++) if (map[x, y] != Terrain.Road) map[x, y] = Terrain.Meadow;
+        yard = best;
+        return w;
+    }
+
+    static T Set<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity { if (World.NeedsPiece(k)) w.GivePieces(k, 1); return Put<T>(w, k, x, y, d); }
+
+    /// <summary>
+    /// Werkhof: oben eine Kette vom Erz bis zum Windrad mit eigenem Kraftwerk, in der Mitte Stahl für den Güterbahnhof, unten Module, Turm und Speicher.
+    /// Gibt zurück, von wo aus Kabel zum Netz müssen.
+    /// </summary>
+    static List<(int X, int Y)> Works(World w, int ox, int oy)
+    {
+        void Belts(int x0, int y0, int x1, int y1, Dir d) { for (int x = Math.Min(x0, x1); x <= Math.Max(x0, x1); x++) for (int y = Math.Min(y0, y1); y <= Math.Max(y0, y1); y++) Put<Belt>(w, EntityKind.Belt, ox + x, oy + y, d); }
+        void Mine(ItemType t, int x, int y, Dir d) { if (t == ItemType.Coal) w.PutCoal(ox + x, oy + y, 2); else w.PutOre(t, ox + x, oy + y, 2); Put<Miner>(w, EntityKind.Miner, ox + x, oy + y, d); }
+        void Poles(params (int, int)[] at) { foreach (var (x, y) in at) Put<Pole>(w, EntityKind.Pole, ox + x, oy + y); }
+        // Kohle für das eigene Kraftwerk
+        for (int i = 0; i < 6; i++) Mine(ItemType.Coal, 2 + 3 * i, 5, Dir.South);
+        Belts(2, 7, 19, 7, Dir.East); Put<Plant>(w, EntityKind.Plant, ox + 20, oy + 6).Coal = 40; w.CoalMined += 40;
+        // Erz, Ofen, Halle
+        for (int i = 0; i < 3; i++) Mine(ItemType.IronOre, 2 + 3 * i, 9, Dir.South);
+        Belts(2, 11, 15, 11, Dir.East); Mine(ItemType.Coal, 11, 13, Dir.North); Belts(11, 12, 15, 12, Dir.East); // sonst hält das Erz die Kohle auf
+        Put<Works>(w, EntityKind.Furnace, ox + 16, oy + 10); Belts(19, 12, 25, 12, Dir.East);
+        Put<Works>(w, EntityKind.Hall, ox + 26, oy + 11);
+        Mine(ItemType.CopperOre, 22, 16, Dir.East); Belts(24, 15, 24, 17, Dir.North); Belts(24, 14, 25, 14, Dir.East);
+        Poles((4, 8), (10, 8), (17, 9), (25, 9), (21, 14), (21, 21), (14, 21), (6, 21), (27, 21), (9, 15), (9, 27));
+        // Stahl für den Zug
+        for (int i = 0; i < 3; i++) Mine(ItemType.IronOre, 2 + 3 * i, 22, Dir.South);
+        Belts(2, 24, 15, 24, Dir.East); Mine(ItemType.Coal, 11, 26, Dir.North); Belts(11, 25, 15, 25, Dir.East);
+        Put<Works>(w, EntityKind.Furnace, ox + 16, oy + 23); Belts(19, 25, 27, 25, Dir.East);
+        if (w.StateOf(EntityKind.Freight) == BuildState.Free) Put<FreightYard>(w, EntityKind.Freight, ox + 28, oy + 23);
+        // Zwei Kacheln Module, Turm mit Speichern und Spiegeln
+        for (int t = 0; t < 2; t++)
+        {
+            for (int i = 0; i < 9; i++) if (i != 4) Set<SunModule>(w, t == 0 ? EntityKind.Module : EntityKind.CrystalModule, ox + 2 + 9 * t + 3 * (i % 3), oy + 34 + 3 * (i / 3));
+            Put<Inverter>(w, EntityKind.Inverter, ox + 5 + 9 * t, oy + 37);
+        }
+        for (int x = 8; x <= 10; x++) w.TryPlace(EntityKind.Cable, ox + x, oy + 38, Dir.East);
+        for (int x = 11; x <= 13; x++) w.TryPlace(EntityKind.Cable, ox + x, oy + 38, Dir.East);
+        for (int x = 17; x <= 20; x++) w.TryPlace(EntityKind.Cable, ox + x, oy + 38, Dir.East);
+        Put<SunTower>(w, EntityKind.SunTower, ox + 45, oy + 52);
+        for (int i = 0; i < 3; i++) Put<SandStore>(w, EntityKind.SandStore, ox + 49 + 3 * i, oy + 52);
+        Poles((49, 56));
+        foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, ox + 30, oy + 32, ox + 62, oy + 48).Take(40)) Set<Mirror>(w, EntityKind.Mirror, x, y);
+        return [(ox + 20, oy + 38), (ox + 58, oy + 53), (ox + 50, oy + 51)];
+    }
+
+    /// <summary>Kürzester Weg für ein Kabel von hier zum nächsten Netz, das nicht hier schon hängt.</summary>
+    static bool Hook(World w, params (int X, int Y)[] from)
+    {
+        var before = new Dictionary<int, int>(); var queue = new Queue<int>(); var own = new HashSet<int>();
+        void Mine(int x, int y) { if (!w.InBounds(x, y) || w.CableAt(x, y) == null || !own.Add(y * w.Width + x)) return; for (var d = Dir.East; d <= Dir.North; d++) Mine(x + d.Dx(), y + d.Dy()); }
+        void Visit(int x, int y, int at) { int k = y * w.Width + x; if (w.InBounds(x, y) && w.Fits(EntityKind.Cable, x, y) && before.TryAdd(k, at)) queue.Enqueue(k); }
+        foreach (var (x, y) in from) if (w.CableAt(x, y) != null) { Mine(x, y); } else Visit(x, y, -1);
+        foreach (int k in own.ToList()) for (var d = Dir.East; d <= Dir.North; d++) Visit(k % w.Width + d.Dx(), k / w.Width + d.Dy(), -1);
+        while (queue.TryDequeue(out int at))
+            for (var d = Dir.East; d <= Dir.North; d++)
+            {
+                int nx = at % w.Width + d.Dx(), ny = at / w.Width + d.Dy();
+                if (w.CableAt(nx, ny) == null || own.Contains(ny * w.Width + nx)) { Visit(nx, ny, at); continue; }
+                for (int k = at; k >= 0; k = before[k]) w.TryPlace(EntityKind.Cable, k % w.Width, k / w.Width, Dir.East);
+                return true;
+            }
+        return false;
+    }
+
+    static Dir Turn(Dir d) => (Dir)(((int)d + 1) & 3);
+
+    /// <summary>Umspannwerk und Masten bis zum Kartenrand, wo eben Platz ist.</summary>
+    static bool Line(World w, int nearX, int nearY)
+    {
+        (int, int)? Spot(EntityKind k, double x, double y, int reach, Func<int, int, bool>? good = null)
+        {
+            for (int r = 0; r <= reach; r++) for (int i = 0; i < Math.Max(1, 8 * r); i++)
+            {
+                double a = i * Math.Tau / Math.Max(1, 8 * r); int px = (int)(x + r * Math.Cos(a)), py = (int)(y + r * Math.Sin(a));
+                if (w.Fits(k, px, py) && (good == null || good(px, py))) return (px, py);
+            }
+            return null;
+        }
+        // Der kürzeste Weg hinaus
+        var (side, _) = w.MapEdge(nearX, nearY);
+        if (Spot(EntityKind.GridStation, nearX, nearY, 60) is not var (sx, sy)) return false;
+        Put<GridStation>(w, EntityKind.GridStation, sx, sy, side); var back = side.Opposite();
+        var ends = Enumerable.Range(0, 5).SelectMany(i => new[] { back, Turn(side), Turn(side).Opposite() }.Select(d => (sx + (d.Dx() > 0 ? 5 : d.Dx() < 0 ? -1 : i), sy + (d.Dy() > 0 ? 5 : d.Dy() < 0 ? -1 : i)))).ToArray();
+        if (!Hook(w, ends)) return false;
+        double x = sx + 2 + 14 * side.Dx(), y = sy + 2 + 14 * side.Dy();
+        for (int i = 0; i < 40 && !w.LineComplete; i++)
+        {
+            if (Spot(EntityKind.GridTower, x, y, 12, (px, py) => w.LineFrom(px, py) != null) is not var (tx, ty)) return false;
+            Put<GridTower>(w, EntityKind.GridTower, tx, ty); w.Step();
+            (x, y) = (tx + 22 * side.Dx(), ty + 22 * side.Dy());
+            x = Math.Clamp(x, 3, w.Width - 5); y = Math.Clamp(y, 3, w.Height - 5);
+        }
+        return w.LineComplete;
+    }
+
+    /// <summary>Alles, was eine Region haben kann. Danach steht die Fabrik und läuft.</summary>
+    /// <param name="plants">Kraftwerke mit Minen je Stadt</param>
+    static void Fill(World w, MapData map, (int X, int Y)? yard, int plants, int winds)
+    {
+        var site = new Site(w, map);
+        long money = w.Money; w.Money = long.MaxValue / 4;
+        w.SecondStageSeen = true;
+        var loose = yard is var (ox, oy) ? Works(w, ox, oy) : [];
+        foreach (var c in w.Cities)
+            for (int i = 0; i < plants; i++)
+                if (site.Find(EntityKind.Plant2, 8, Site.Middle(c, true), Site.Middle(c, false), 150, 24) is { } l) { if (site.Build(l) is { } p) site.Connect(p, c); } else break;
+        foreach (var c in w.Cities)
+            for (int i = 0; i < winds; i++) { site.Raise(i % 3 == 0 ? EntityKind.Turbine2 : EntityKind.Turbine, Site.Middle(c, true), Site.Middle(c, false), 110, 60); if (i % 4 == 0) site.Raise(EntityKind.Battery, Site.Middle(c, true), Site.Middle(c, false)); }
+        foreach (var at in loose) if (!Hook(w, at)) throw new Exception("Der Werkhof kommt nicht ans Netz");
+        if (w.CitiesBuilt || w.StateOf(EntityKind.GridStation) == BuildState.Free) { var (x, y) = yard is var (px, py) ? (px + YardWidth / 2, py - 12) : (w.City.X + 30, w.City.Y - 12); Line(w, x, y); }
+        w.Money = money;
+    }
+
+    static void LearnAll(World w)
+    {
+        for (var t = Tech.SmokeFilters; t <= Tech.Crystals; t++) if (!w.Knows(t)) w.Learn(t);
+        while (w.BuiltOf(EntityKind.Turbine) < 10) w.CountBuilt(EntityKind.Turbine);
+        w.BlueprintsFree = w.LabsFree = true;
+    }
+
+    static World Finished(int seed, Biome biome, int cities, int plants, int winds)
+    {
+        var map = MapGenerator.Generate(seed, biome, MapSettings.WithCities(cities)); var w = Ground(map, out var yard);
+        LearnAll(w);
+        w.Money = long.MaxValue / 4; w.CoalMined = MillRules.CoalToUnlock; w.SecondStageSeen = true;
+        foreach (var u in Enum.GetValues<Upgrade>()) while (w.TryBuy(u)) { }
+        w.HireForTest(4);
+        foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+        w.Realm.RegionDone = true; w.Do(CommandType.RealmOpen, 0);
+        w.Money = 0;
+        Fill(w, map, yard, plants, winds);
+        return w;
+    }
+
+    // ---- Ein Spiel, das man genau noch einmal spielen kann ----
+
+    /// <summary>
+    /// Eine Welt samt allem, was mit ihr geschah: die Befehle und die Eingriffe des Tests, in der richtigen Reihenfolge. Eingriffe sind reine Funktionen
+    /// der Welt, deshalb lässt sich jedes Stück mit einer Kopie nachspielen.
+    /// </summary>
+    sealed class Game
+    {
+        public World W; public long Gift;
+        public readonly List<Command> Log = new();
+        public readonly List<(int At, long Tick, Action<World> Do)> Pokes = new();
+        /// <summary>Was in ruhenden Regionen steht und was deren Städte bezahlt haben.</summary>
+        public readonly Dictionary<int, (long Worth, long Sold)> Away = new();
+        public int Trips, Founded, Visits;
+
+        public Game(World w)
+        {
+            W = w; w.Log = Log;
+            foreach (var r in w.Regions.Idle) { var there = w.Regions.Look(r.Place)!; Away[r.Place] = (ThoroughTests.Worth(there), there.Cities.Sum(c => c.Earned)); }
+            Gift = ThoroughTests.Worth(w) + Away.Values.Sum(a => a.Worth) - w.SpentOnBuildings;
+        }
+
+        public void Poke(Action<World> act) { Pokes.Add((Log.Count, W.Tick, act)); act(W); }
+        public void Give(long money) { Gift += money; Poke(w => w.Money += money); }
+
+        public bool Travel(int place)
+        {
+            var old = W; bool found = old.Regions.CanFound(place), idle = old.Regions.IsIdle(place); int from = old.Regions.Active;
+            var left = (ThoroughTests.Worth(old), old.Cities.Sum(c => c.Earned)); bool empty = from > 0 && old.Untouched;
+            Supply(old, place);
+            if (old.Do(CommandType.Travel, place) == 0) { if (found || idle) throw new Exception($"Reise nach {place} geht nicht"); return false; }
+            W = old.Successor!; Trips++; if (found) Founded++; if (empty) Visits++;
+            if (!empty) Away[from] = left;
+            Away.Remove(place);
+            return true;
+        }
+
+        public string? Broken()
+        {
+            string? bad = ThoroughTests.Broken(W, W.Settled, Gift - Away.Values.Sum(a => a.Worth), Away.Values.Sum(a => a.Sold));
+            foreach (var b in W.Realm.Boards)
+            {
+                bad ??= b.Places[0].TakenMw > b.Places[0].OfferMw ? $"{b.Spec.Name}: Heimat gibt {b.Places[0].TakenMw} von {b.Places[0].OfferMw}" : null;
+                for (int c = 0; c < b.Map.Count; c++) if (W.Realm.Depot.InsideOf(b.Spec.Layer, c) is { } parts && (b.StationAt(c) == null || parts.Any(n => n < 0))) bad ??= $"{b.Spec.Name}: Teile auf Feld {c}, dort steht {b.StationAt(c)?.Kind}";
+                foreach (var s in b.Stations) if (s.Stock < 0 || s.Level < 1) bad ??= $"{s.Kind} Stufe {s.Level} mit {s.Stock}";
+            }
+            if (W.ExportKw < 0 || W.ExportKw > W.ExportWantKw) bad ??= $"Fernleitung {W.ExportKw} von {W.ExportWantKw} kW";
+            return bad;
+        }
+    }
+
+    /// <summary>Spielt nach, was in einem Spiel geschah.</summary>
+    sealed class Echo(World w, Game g, int log, int poke)
+    {
+        public World W = w; int _log = log, _poke = poke;
+        public void Catch(long until)
+        {
+            for (; ; W.Step())
+            {
+                while (true)
+                    if (_poke < g.Pokes.Count && g.Pokes[_poke].At == _log && g.Pokes[_poke].Tick == W.Tick) g.Pokes[_poke++].Do(W);
+                    else if (_log < g.Log.Count && g.Log[_log].Tick == W.Tick)
+                    {
+                        var c = g.Log[_log++];
+                        if (c.Type == CommandType.Travel) Supply(W, c.A);
+                        W.Do(c); if (W.Successor != null) W = W.Successor;
+                    }
+                    else break;
+                if (W.Tick >= until) return;
+            }
+        }
+    }
+
+    static World Copy(string json, World of)
+    {
+        var w = SaveGame.Read(json); var (a, b) = (w.Player, of.Player);
+        (a.MoveX, a.MoveY, a.MineTarget, a.MineProgress) = (b.MoveX, b.MoveY, b.MineTarget, b.MineProgress); // Tasten und die Spitzhacke stehen nicht im Spielstand
+        return w;
+    }
+
+    /// <summary>Neue Regionen, die schon einmal entstanden sind. Eine zu erzeugen dauert fast eine Sekunde.</summary>
+    static readonly Dictionary<(int, string, int), string> Fresh = new();
+    static void Supply(World w, int place)
+    {
+        if (!w.Regions.CanFound(place) || w.Regions.HasReady(place)) return;
+        var plan = w.Regions.PlanOf(place)!; var key = (plan.Seed, plan.Biome.Id, plan.CityCount);
+        if (Fresh.TryGetValue(key, out var json)) w.Regions.Supply(plan, SaveGame.Read(json));
+        else { var made = plan.Build(); Fresh[key] = SaveGame.Write(made); w.Regions.Supply(plan, made); }
+    }
+
+    /// <summary>Wo zwei Spielstände zum ersten Mal auseinandergehen.</summary>
+    static string Apart(string a, string b)
+    {
+        static string? Walk(JsonNode? a, JsonNode? b, string at)
+        {
+            if (a is JsonObject x && b is JsonObject y) { foreach (var (k, v) in x) if (Walk(v, y[k], $"{at}.{k}") is { } bad) return bad; return null; }
+            if (a is JsonArray p && b is JsonArray q) { if (p.Count != q.Count) return $"{at}: {p.Count} statt {q.Count} Einträge"; for (int i = 0; i < p.Count; i++) if (Walk(p[i], q[i], $"{at}[{i}]") is { } bad) return bad; return null; }
+            string s = a?.ToJsonString() ?? "null", t = b?.ToJsonString() ?? "null";
+            return s == t ? null : $"{at}: {(s.Length > 80 ? s[..80] : s)} statt {(t.Length > 80 ? t[..80] : t)}";
+        }
+        return Walk(JsonNode.Parse(a), JsonNode.Parse(b), "") ?? "nur in dem, was nicht gespeichert wird";
+    }
+
+    // ---- Jemand, der alles durcheinander drückt ----
+
+    sealed class Driver(Game g, Random r)
+    {
+        RealmBot? _bot; RivalTests.Trader? _trader; World? _seen; Board? _board;
+        public int Exams, Fights, Deals, Prices;
+        public string Style = "preis";
+        /// <summary>Wie wild in der Fabrik gebaut und abgerissen wird, von 0 bis 10.</summary>
+        public int Mess = 3;
+
+        public void Act()
+        {
+            var w = g.W; int t = (int)(w.Tick % 100_000);
+            if (t % 400 == 0) Jump();
+            if (r.Next(10) < Mess && r.Next(3) == 0) ReplayTests.Act(w, r);
+            if (r.Next(60) == 0 && w.Do(CommandType.SignContract, r.Next(w.Cities.Count)) == 1) Deals++;
+            if (r.Next(3000) == 0) w.Do(CommandType.CancelContract, r.Next(w.Cities.Count));
+            if (r.Next(900) == 0) w.Do(CommandType.SetLabs, r.Next(3));
+            if (r.Next(900) == 0) w.Do(CommandType.Research, r.Next(ResearchTree.All.Length + 1));
+            if (w.FreightYards.Count > 0 && r.Next(60) == 0)
+            {
+                int yard = r.Next(w.FreightYards.Count), n = r.Next(1, 20); var item = FreightRules.Parts[r.Next(4)].Item;
+                g.Poke(x => { var f = x.FreightYards[yard]; for (int i = 0; i < n && f.TryInsert(x, item, f.Dir.Opposite(), 0, 0); i++) x.Made[(int)item]++; });
+            }
+            if (r.Next(2_000) == 0 && w.Money < 200_000) g.Give(r.Next(50_000_000));
+            if (r.Next(4_000) == 0) { long all = w.Money; g.Give(-all); } // plötzlich pleite
+            if (w.Realm.Top is { } top)
+            {
+                if (_seen != w || _board != top) (_seen, _board, _bot, _trader) = (w, top, new(w, top.Spec.Layer), new(w, Style));
+                if (t % 100 == 0) _bot!.Act();
+                if (t % 100 == 60) _trader!.Act();
+                if (r.Next(12) == 0) Market(w);
+                if (r.Next(12) == 0) RealmLogicTests.Act(w, r, (Layer)r.Next(3));
+                if (r.Next(60) == 0) w.Do(CommandType.RealmOpen, r.Next(3));
+                if (top.Exam == ExamState.Ready && r.Next(200) == 0) Exams += w.Do(CommandType.BoardExam, c: (int)top.Spec.Layer);
+            }
+        }
+
+        void Jump()
+        {
+            var w = g.W; int x = w.StartX, y = w.StartY;
+            switch (r.Next(4))
+            {
+                case 0 when w.Plants.Count > 0: { var p = w.Plants[r.Next(w.Plants.Count)]; (x, y) = (p.X - 2, p.Y); break; }
+                case 1: { var c = w.Cities[r.Next(w.Cities.Count)]; (x, y) = (c.X - 3, c.Y - 3); break; }
+                case 2 when w.FreightYards.Count > 0: { var f = w.FreightYards[0]; (x, y) = (f.X + r.Next(-25, 12), f.Y + r.Next(-18, 30)); break; }
+            }
+            double px = Math.Clamp(x + 0.5, 1, w.Width - 1), py = Math.Clamp(y + 0.5, 1, w.Height - 1);
+            g.Poke(q => { q.Player.X = q.Player.PrevX = px; q.Player.Y = q.Player.PrevY = py; });
+        }
+
+        void Market(World w)
+        {
+            int l = r.Next(3);
+            switch (r.Next(6))
+            {
+                case 0: case 1: if (w.Realm[(Layer)l] is { } b) Prices += w.Do(CommandType.PlacePrice, r.Next(b.Places.Count), r.Next(-2, 3), c: l); break;
+                case 2: w.Do(CommandType.Campaign, r.Next(4), r.Next(4)); break;
+                case 3: if (r.Next(10) == 0) w.Do(CommandType.BuyRival, r.Next(8)); break;
+                case 4: if (r.Next(5) == 0) w.Do(CommandType.Partner, r.Next(8), r.Next(2)); break;
+                default: if (r.Next(20) == 0) w.Do(CommandType.Trade, r.Next(2)); break;
+            }
+        }
+    }
+
+    // ---- Dauerlauf ----
+
+    /// <summary>Die Karten eines anderen Spielstands über dieser Fabrik.</summary>
+    static World Under(World w, string save)
+    {
+        var top = JsonSerializer.Deserialize<SaveGame.Data>(OldSave(save))!;
+        var x = World.FromData(w.ToData(true) with { Realm = top.Realm, Rivals = top.Rivals });
+        foreach (var r in x.Regions.Idle) x.Realm[Layer.Country]!.TakeOver(x.Realm[Layer.Country]!.Places[r.Place]);
+        return x;
+    }
+
+    /// <summary>Alle Orte dieser Ebene fertig, die Prüfung wartet oder ist geschafft.</summary>
+    static void Fulfil(World w, Layer l, ExamState exam)
+    {
+        var b = w.Realm[l]!;
+        foreach (var p in b.Places) if (!p.Own || p.IsHome) p.Size = Place.Full;
+        b.Exam = exam;
+    }
+
+    /// <summary>Eine Firma mit fertiger Heimat und zwei weiteren Regionen, das Land ist eben erst offen.</summary>
+    static World Firm(int seed)
+    {
+        var w = Finished(seed, Biomes.All[seed % Biomes.All.Count], 5, 9, 5);
+        w.FinaleDone = true; w.Regions.Finish(); Go(w, 100);
+        for (int place = 1; place < 3; place++)
+        {
+            var plan = w.Regions.PlanOf(place)!; var map = MapGenerator.Generate(plan.Seed, plan.Biome, MapSettings.WithCities(plan.CityCount));
+            w.Regions.Supply(plan, World.NewRegion(map, plan.Difficulty));
+            if (w.Do(CommandType.Travel, place) == 0) throw new Exception($"Region {place} geht nicht");
+            w = w.Successor!;
+            foreach (var c in w.Cities) c.SetSteps(c.MaxSteps * (place == 1 ? 100 : 40) / 100);
+            Fill(w, map, null, 4, 4);
+            if (place == 1) { w.FinaleDone = true; w.Regions.Finish(); }
+            Go(w, 1_300);
+        }
+        w.Do(CommandType.Travel, 0); w = w.Successor!; Go(w, 100);
+        return w;
+    }
+
+    static void Soak(Checker Check, int rounds, string? stands)
+    {
+        var clock = Stopwatch.StartNew();
+        string? home = null; World land = null!;
+        for (int round = 0; round < Math.Max(3, rounds); round++)
+        {
+            if (round % 6 == 0)
+            {
+                clock.Restart(); land = Firm(1 + round / 6); home = SaveGame.Write(land);
+                Console.WriteLine($"  Firma gebaut in {clock.Elapsed.TotalSeconds:0.0} s: {land.Plants.Count} Kraftwerke, {land.Miners.Count} Minen, {land.Cables.Count} Kabel, Fernleitung {land.LineComplete}, {string.Join(", ", land.Regions.Idle.Select(r => $"{r.Cities} Städte bringen {r.DayMoney} $ am Tag"))}, {home.Length / 1024} KB");
+                if (round == 0) Promise(Check, Under(SaveGame.Read(home), "planet-mitte"));
+            }
+            clock.Restart();
+            var w = SaveGame.Read(home!);
+            if (round % 3 == 1) w = Under(w, "land-mitte"); else if (round % 3 == 2) w = Under(w, "planet-mitte");
+            Play(Check, w, round, rounds == 0 ? 14 : 30);
+            Console.WriteLine($"  Runde {round}: {clock.Elapsed.TotalSeconds:0.0} s");
+        }
+    }
+
+    /// <summary>Was die Fabrik dem Land zusagt, geht auch wirklich hinaus, selbst wenn dünne Kabel bremsen und die Batterien daneben leer sind.</summary>
+    static void Promise(Checker Check, World w)
+    {
+        long sent = 0, got = 0; string worst = ""; int gap = 0;
+        for (int t = 0; t < 6_000; t++)
+        {
+            w.Step();
+            if (w.Tick % 20 != 0 || t < 400) continue; // die Fernleitung zieht alle zehn Sekunden nach
+            sent += w.ExportKw; got += w.Regions.TakenMw * 1000L;
+            if (w.Tick % 200 == 20 && w.ExportWantKw - w.ExportKw > gap) (gap, worst) = (w.ExportWantKw - w.ExportKw, $"in Schritt {w.Tick} {w.ExportKw} von {w.ExportWantKw} kW");
+        }
+        Check("Das Land bekommt nicht mehr, als die Fabrik hinausschickt", got > 0 && sent * 100 >= got * 98, $"{sent / 1000} MWs hinaus, {got / 1000} angekommen, {worst}");
+    }
+
+    static void Play(Checker Check, World start, int seed, int parts)
+    {
+        var r = new Random(seed); string name = $"Spiel {seed}";
+        var g = new Game(start); g.Give(5_000_000);
+        string first = SaveGame.Write(g.W); var whole = new Echo(Copy(first, g.W), g, g.Log.Count, g.Pokes.Count);
+        var driver = new Driver(g, r) { Style = new[] { "preis", "alles", "bund", "kauf" }[seed % 4], Mess = seed % 3 * 3 + 1 };
+        string? bad = null, apart = null; long sent = 0, got = 0; int sections = 0, away = 0;
+        for (int part = 0; part < parts && bad == null && apart == null; part++)
+        {
+            string text = SaveGame.Write(g.W); var copy = Copy(text, g.W);
+            if (SaveGame.Write(copy) is var again && again != text) { apart = $"Abschnitt {part}, gleich nach dem Laden: {Apart(again, text)}"; break; }
+            var echo = new Echo(copy, g, g.Log.Count, g.Pokes.Count);
+            int length = 100 * r.Next(3, 12), leave = r.Next(3) == 0 ? r.Next(length) : -1;
+            for (int i = 0; i < length && bad == null; i++)
+            {
+                if (i == leave) Go();
+                driver.Act(); g.W.Step();
+                if (g.W.Tick % 100 == 10) bad ??= g.Broken();
+                if (g.W.Tick % 20 != 0) continue;
+                if (g.W.Realm[Layer.Country] is { } c) { sent += g.W.ExportKw; got += g.W.Regions.TakenMw * 1000L; }
+                if (i % 200 == 199 || i == length - 1)
+                {
+                    echo.Catch(g.W.Tick);
+                    if (echo.W.Checksum() != g.W.Checksum()) { apart = $"Abschnitt {part}, nach {i} Schritten, Region {g.W.Regions.Active}: {Apart(SaveGame.Write(echo.W), SaveGame.Write(g.W))}"; break; }
+                }
+            }
+            sections++; if (g.W.Regions.Active > 0) away++;
+            if (part % 4 == 3 || part == parts - 1)
+            {
+                whole.Catch(g.W.Tick);
+                if (whole.W.Checksum() != g.W.Checksum()) apart ??= $"von Anfang an nachgespielt, Abschnitt {part}: {Apart(SaveGame.Write(whole.W), SaveGame.Write(g.W))}";
+            }
+        }
+        var e = g.W;
+        string info = $"{e.Tick} Schritte, {g.Log.Count} Befehle, {g.Trips} Reisen ({g.Founded} neu, {g.Visits} nur Besuch), {e.Regions.Idle.Count} ruhen, {away} Abschnitte weg, Prüfungen {driver.Exams}, Preise {driver.Prices}, Verträge {driver.Deals}, Karten {string.Join(" ", e.Realm.Boards.Select(b => $"{b.Stations.Count}/{b.Lines.Count}/{b.Exam}"))}, Lager {e.Realm.Depot.Value}, Geld {e.Money}, Ausfuhr {sent / 1000} von {got / 1000} MWs";
+        Console.WriteLine($"    {info}");
+        Check($"{name}: geladen und nachgespielt bleibt alles gleich ({sections} Abschnitte)", apart == null, apart ?? "");
+        Check($"{name}: Geld, Teile und Strom stimmen immer", bad == null, $"{bad} (Schritt {e.Tick}, Region {e.Regions.Active})");
+
+        // Hin, zurück oder ganz neu, manchmal mehrmals hintereinander
+        void Go()
+        {
+            for (int n = r.Next(3) == 0 ? 3 : 1; n > 0; n--)
+            {
+                var goals = g.W.Realm.MapOf(Layer.Country).Places.Select((_, i) => i).Where(g.W.Regions.CanTravel).ToList();
+                if (goals.Count == 0) return;
+                var old = goals.Where(g.W.Regions.IsIdle).ToList(); // öfter dorthin, wo schon etwas steht
+                g.Travel(old.Count > 0 && r.Next(3) > 0 ? old[r.Next(old.Count)] : goals[r.Next(Math.Min(goals.Count, 3))]);
+            }
+        }
+    }
+}

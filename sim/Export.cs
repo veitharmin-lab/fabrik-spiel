@@ -219,33 +219,42 @@ public sealed partial class World
         for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && !Planned(_islandOf[i]) && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
         for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && !Planned(IslandOf(i)) && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
         rest += sun - _sunExportKw; // der Tagesplan rechnet ohne die Fernleitung
-        if (rest > 0)
-        {
-            int edges = 0, at = 0;
-            foreach (var list in _net) edges += list.Count;
-            if (_flows.Length < edges) _flows = new int[edges];
-            if (_loads.Length < _sources.Count) _loads = new int[_sources.Count];
-            foreach (var list in _net) foreach (var e in list) _flows[at++] = e.Flow;
-            long ask = 0;
-            for (int i = 0; i < _sources.Count; i++)
-            {
-                var p = _sources[i];
-                _loads[i] = p.LoadKw; p.OfferKw = Planned(_islandOf[i]) ? Math.Max(p.LoadKw, MostKw(p)) : p.LoadKw + Math.Max(0, SteadyKw(p)); ask += p.OfferKw - p.LoadKw;
-            }
-            long before = _lines.Sum(l => (long)l.LossKw);
-            int came = Distribute((int)Math.Min(ask, int.MaxValue / 8), ExportNode, [.. _sinks, LabNode, ChargeNode], seen);
-            CountLoss(new int[_cities.Count]);
-            came -= Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
-            rest = Math.Min(rest, came);
-            at = 0;
-            foreach (var list in _net) foreach (var e in list) e.Flow = _flows[at++];
-            for (int i = 0; i < _sources.Count; i++) _sources[i].LoadKw = _loads[i];
-            CountLoss(new int[_cities.Count]);
-        }
+        long most = rest <= 0 ? 0 : PassKw(seen, i => Planned(_islandOf[i]) ? Math.Max(_sources[i].LoadKw, MostKw(_sources[i])) : _sources[i].LoadKw + Math.Max(0, SteadyKw(_sources[i])));
+        bool tight = most < rest;
+        if (tight) rest = most;
         ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
         long now = 0;
-        for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p && _exportNets.Contains(_islandOf[i])) now += p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw;
-        ExportNowKw = (int)Math.Clamp(ExportKw + Math.Min(rest, Math.Max(0, now)), 0, int.MaxValue);
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p && _exportNets.Contains(_islandOf[i])) now += NowKw(p);
+        now = Math.Min(rest, Math.Max(0, now));
+        // Bremsen die Kabel, hilft ein leerer Speicher neben dem Umspannwerk gerade nichts
+        if (tight && now > 0) now = Math.Min(now, PassKw(seen, i => _sources[i].LoadKw + Math.Max(0, NowKw(_sources[i]))));
+        ExportNowKw = (int)Math.Clamp(ExportKw + now, 0, int.MaxValue);
+    }
+    static int NowKw(Source p) => p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw;
+
+    /// <summary>So viel käme zusätzlich am Umspannwerk an, wenn jede Quelle so viel anbietet. Danach steht alles wieder wie vorher.</summary>
+    long PassKw(bool[] seen, Func<int, int> offer)
+    {
+        int edges = 0, at = 0;
+        foreach (var list in _net) edges += list.Count;
+        if (_flows.Length < edges) _flows = new int[edges];
+        if (_loads.Length < _sources.Count) _loads = new int[_sources.Count];
+        foreach (var list in _net) foreach (var e in list) _flows[at++] = e.Flow;
+        long ask = 0;
+        for (int i = 0; i < _sources.Count; i++)
+        {
+            var p = _sources[i];
+            _loads[i] = p.LoadKw; p.OfferKw = offer(i); ask += p.OfferKw - p.LoadKw;
+        }
+        long before = _lines.Sum(l => (long)l.LossKw);
+        int came = Distribute((int)Math.Min(ask, int.MaxValue / 8), ExportNode, [.. _sinks, LabNode, ChargeNode], seen);
+        CountLoss(new int[_cities.Count]);
+        came -= Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
+        at = 0;
+        foreach (var list in _net) foreach (var e in list) e.Flow = _flows[at++];
+        for (int i = 0; i < _sources.Count; i++) _sources[i].LoadKw = _loads[i];
+        CountLoss(new int[_cities.Count]);
+        return came;
     }
 
     /// <summary>Was eine Quelle zu ihrer besten Zeit gibt. In Netzen mit Sonne misst das, was die Kabel durchlassen: am Tag von den Modulen, nachts von den Speichern.</summary>
