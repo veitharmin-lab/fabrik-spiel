@@ -26,11 +26,17 @@ public partial class Main
     /// <summary>Tiefer als bis zur ganzen Region geht das Ziel nur, wenn es dort weitergeht.</summary>
     float LowestZoom => FarthestZoom * (RealmReady ? 0.4f : 1);
 
+    /// <summary>Nach dem Laden und nach jeder Reise. Die Karten bleiben beim Reisen dieselben, nur die eigene Region liegt danach woanders.</summary>
     void BeginRealm()
     {
         var regions = Sim.Regions;
-        AddChild(_below = new CanvasLayer { Layer = -1, Visible = false }); // hinter der Fabrik und der Region
-        _below.AddChild(_realm = new RealmView(regions.HomeSeed, Climates.Of(regions.HomeBiomeId), l => Sim.Realm.MapOf(l), l => Sim.Realm[l]) { Pilot = FlyTo });
+        (InRealm, _trip, _outTo) = (false, false, null);
+        if (_realm == null)
+        {
+            AddChild(_below = new CanvasLayer { Layer = -1 }); // hinter der Fabrik und der Region
+            _below.AddChild(_realm = new RealmView(regions.HomeSeed, Climates.Of(regions.HomeBiomeId), l => Sim.Realm.MapOf(l), l => Sim.Realm[l]) { Pilot = FlyTo });
+        }
+        _below.Visible = false;
         _realm.Camera.Region = regions.Active;
     }
     CanvasLayer _below = null!;
@@ -39,7 +45,9 @@ public partial class Main
     internal void FlyTo(Layer? layer)
     {
         if (layer is not { } l) { FlyHome(); return; }
-        if (!RealmReady || !(_realm!.Camera.Opened >= l)) return;
+        if (!RealmReady) return;
+        _realm!.UpdateOpened();
+        if (!(_realm.Camera.Opened >= l)) return;
         (_flyTo, _building, _mining) = (null, false, false);
         if (InRealm) { _realm.Camera.Show(l); return; }
         (_outTo, _zoomAt, _trip, _zoomGoal) = (l, null, true, LowestZoom);

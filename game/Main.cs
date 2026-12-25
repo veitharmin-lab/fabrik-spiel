@@ -220,6 +220,7 @@ public partial class Main : Node2D
         Alpha = (float)(_accumulator / step);
 
         StepCamera((float)delta, walk != Vector2.Zero);
+        _hud.OnMap = OnMap;
 
         Hover = WorldView.ToCell(MouseWorld);
         if (!IsFar && !_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut

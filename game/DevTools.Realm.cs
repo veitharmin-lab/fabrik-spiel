@@ -45,7 +45,7 @@ public partial class DevTools
         var middle = new Vector2(800, 450);
         if (p.Length > 2) // eine Ebene nach der anderen geht auf, während man hinsieht
         {
-            for (int n = 1; n <= 3; n++) { OpenLayers(n - 1); await RealmReady(); Maps.SkipLift(); if (n == 1) await Slowly(-46, middle); else Main.FlyTo((Layer)(n - 2)); await Speed(); OpenLayers(n); await RealmReady(); Main.FlyTo((Layer)(n - 1)); await Roll(330); }
+            for (int n = 1; n <= 3; n++) { OpenLayers(n - 1); await RealmReady(); Maps.SkipLift(); if (n == 1) { Maps.Camera.JumpTo(99); await Wheel(-46, middle); } else Main.FlyTo((Layer)(n - 2)); await Speed(); OpenLayers(n); await RealmReady(); Main.FlyTo((Layer)(n - 1)); await Roll(330); }
             return;
         }
         await Roll(12);
