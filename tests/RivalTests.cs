@@ -41,7 +41,8 @@ static class RivalTests
             {
                 // Kampagne nur, wo Orte dieser Gruppe umkämpft sind
                 bool useful = b.Places.Any(p => !p.Own && Factions.Of(p.Type) == f.Faction && p.RivalPermille > 300);
-                int level = useful && w.Realm.Standing.Natural(f.Faction) < 20 ? 2 : 0;
+                // Hält ein anderer einen Ort fest, wirbt er dort mit allem, was er hat
+                int level = m.HeldPlaces(b).Any(p => Factions.Of(p.Type) == f.Faction) && w.Money > 50_000L * b.Spec.Scale ? 3 : useful && w.Realm.Standing.Natural(f.Faction) < 20 ? 2 : 0;
                 if (w.Realm.Standing.LevelOf(f.Faction) != level && w.Do(CommandType.Campaign, (int)f.Faction, level) > 0) Campaigns++;
             }
         }
