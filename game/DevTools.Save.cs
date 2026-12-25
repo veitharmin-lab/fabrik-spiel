@@ -78,12 +78,14 @@ public partial class DevTools
         GetWindow().MousePassthrough = true;
         Engine.MaxFps = 0; await Frames(3);
         long start = Sim.Tick, end = start + minutes * 60L * World.TicksPerSecond; ulong since = Time.GetTicksMsec(), frames = Engine.GetProcessFrames(); int round = 0, saved = 0, built = 0, entered = 0;
-        var marks = new System.Collections.Generic.List<(double Heap, double Nodes, double Objects, double Orphans)>();
+        // Gleich nach dem Aufbau fehlen die Fenster, die erst beim ersten Öffnen entstehen, deshalb zwei Reihen
+        System.Collections.Generic.List<(double Heap, double Nodes, double Objects, double Orphans)> fresh = [], marks = []; bool rebuilt = true;
         void Mark()
         {
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             double heap = GC.GetTotalMemory(true) / 1e6, nodes = Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), objects = Performance.GetMonitor(Performance.Monitor.ObjectCount), orphans = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
-            marks.Add((heap, nodes, objects, orphans));
+            if (rebuilt) marks.Clear();
+            (rebuilt ? fresh : marks).Add((heap, nodes, objects, orphans)); rebuilt = false;
             GD.Print($"       {(Sim.Tick - start) / 1200,4} min, Bild {Engine.GetProcessFrames() - frames,6}: Programm {System.Environment.WorkingSet / 1e6:0} MB, Spiel {heap:0.0} MB, Godot {OS.GetStaticMemoryUsage() / 1e6:0} MB, Bilder {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB, {objects} Objekte, {nodes} Knoten, {orphans} lose, Stand {SaveGame.Write(Sim).Length / 1024} KB");
         }
         async Task Play(int n) { for (int i = 0; i < n && Sim.Tick < end; i++) { for (int k = 0; k < speed && !Main.Stopped; k++) Sim.Step(); await Frames(1); } }
@@ -103,16 +105,18 @@ public partial class DevTools
                 if (step == 8) { await Window(Main.ToggleCatalog); await Press(Key.U); await Play(3); await Press(Key.U); }
                 if (step == 9) for (int i = 0; i < 200; i++) { int x = Sim.StartX + i % 20 - 10, y = Sim.StartY + i / 20 - 5; if (Sim.TryPlace(EntityKind.Belt, x, y, Dir.East)) { built++; await Play(1); Sim.Remove(x, y); } }
                 if (step == 10 && Main.Save()) saved++;
-                if (step == 11 && entered < 3 && Sim.Tick - start > (end - start) * (entered + 1) / 4) { entered++; Main.Enter(SaveGame.Read(File.ReadAllText(SaveFile.FilePath))); await RegionReady(); if (Sim.Realm.Top != null) { await MapsReady(); Maps.SkipLift(); } }
+                if (step == 11 && entered < 2 && Sim.Tick - start > (end - start) * (entered + 1) / 8) { entered++; rebuilt = true; Main.Enter(SaveGame.Read(File.ReadAllText(SaveFile.FilePath))); await RegionReady(); if (Sim.Realm.Top != null) { await MapsReady(); Maps.SkipLift(); } }
                 await Play(40);
             }
             Main.JumpTo(0.7f); await Frames(5); Mark();
             GD.Print($"       {minutes} Minuten Spielzeit in {(Time.GetTicksMsec() - since) / 1000} s, {round} Runden, {saved} mal gespeichert, {built} mal gebaut, {entered} mal neu aufgebaut");
-            // Je nachdem, was gerade offen war, schwankt es. Es zählt nur, ob es über das Höchste der ersten Hälfte hinauswächst
-            var early = marks.Take(marks.Count / 2).ToArray(); var last = marks[^1];
-            (double Heap, double Nodes, double Objects, double Orphans) first = (early.Max(m => m.Heap), early.Max(m => m.Nodes), early.Max(m => m.Objects), early.Max(m => m.Orphans));
-            Check($"Knoten und Objekte wachsen nicht weiter ({first.Nodes} zu {last.Nodes}, {first.Objects} zu {last.Objects}, lose {first.Orphans} zu {last.Orphans})", last.Nodes < first.Nodes * 1.1 + 50 && last.Objects < first.Objects * 1.1 + 500 && last.Orphans <= first.Orphans + 20);
-            Check($"Der Speicher des Spiels auch nicht ({first.Heap:0} zu {last.Heap:0} MB)", last.Heap < first.Heap * 1.3 + 20);
+            foreach (var (what, row) in new[] { ("Welt neu aufbauen", fresh), ("Umlauf um Umlauf", marks) })
+            {
+                if (row.Count < 2) { Check($"{what}: zu kurz zum Vergleichen, ab 120 Minuten reicht es", false); continue; }
+                var (first, last) = (row[0], row[^1]);
+                Check($"{what}, {row.Count} mal gemessen: Knoten und Objekte wachsen nicht ({first.Nodes} zu {last.Nodes}, {first.Objects} zu {last.Objects}, lose {first.Orphans} zu {last.Orphans})", last.Nodes < first.Nodes * 1.1 + 50 && last.Objects < first.Objects * 1.1 + 500 && last.Orphans <= first.Orphans + 20);
+                Check($"{what}: der Speicher des Spiels auch nicht ({first.Heap:0} zu {last.Heap:0} MB)", last.Heap < first.Heap * 1.3 + 20);
+            }
         }
         catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; }
         finally { Main.Saving = false; SaveFile.Unlock(); SaveFile.FilePath = real; Directory.Delete(dir, true); }
