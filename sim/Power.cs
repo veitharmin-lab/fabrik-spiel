@@ -377,6 +377,9 @@ public sealed partial class World
     int[] _islandOf = []; // für alle Quellen, danach alle Städte: Was dieselbe Nummer hat, ist verbunden
     int IslandOf(int city) => _islandOf[_sources.Count + city];
 
+    /// <summary>Hängen beide Städte am selben Kabelnetz? Direkt nach einem Umbau noch nicht, bis neu gerechnet ist.</summary>
+    public bool SameNet(City a, City b) => a == b || a.Connected && b.Connected && _islandOf.Length == _sources.Count + _cities.Count && IslandOf(_cities.IndexOf(a)) == IslandOf(_cities.IndexOf(b));
+
     void FindIslands(int cables, int factory)
     {
         var seen = new int[factory]; var queue = new Queue<int>(); int islands = 0;
@@ -564,8 +567,9 @@ public sealed partial class World
         for (int i = 0; i < free.Length; i++)
         {
             SpareKw += free[i] = Math.Max(0, free[i]);
-            FreeKw += Math.Clamp(now[i], 0, free[i]); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
+            FreeKw += now[i] = Math.Clamp(now[i], 0, free[i]); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
         }
+        for (int i = 0; i < k; i++) { var c = _cities[i]; (c.NetFreeKw, c.NetSpareKw) = c.Connected ? (now[IslandOf(i)], free[IslandOf(i)]) : (FreeKw, SpareKw); }
         bool rest = false;
         for (int i = 0; i < k; i++)
         {
