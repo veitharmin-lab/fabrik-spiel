@@ -23,11 +23,11 @@ public static class Layers
     {
         Exam = "Dunkelflaute", ExamText = "Ein Tag fast ohne Wind und Sonne. Keine Region darf dunkel werden.",
     };
-    public static readonly LayerSpec Continent = new(Layer.Continent, "kontinent", "Kontinent", "Land", "Länder", 44, 28, 100, 8, 8, World.DayTicks / 6, 100)
+    public static readonly LayerSpec Continent = new(Layer.Continent, "kontinent", "Kontinent", "Land", "Länder", 44, 28, 100, 8, 8, World.DayTicks / 6, 110)
     {
         Exam = "Belastungsprobe", ExamText = "Einen Tag lang fällt eine Leitung nach der anderen aus. Jedes Land braucht einen zweiten Weg.",
     };
-    public static readonly LayerSpec Planet = new(Layer.Planet, "planet", "Planet", "Kontinent", "Kontinente", 56, 28, 714, 100, 7, World.DayTicks, 130)
+    public static readonly LayerSpec Planet = new(Layer.Planet, "planet", "Planet", "Kontinent", "Kontinente", 56, 28, 714, 100, 7, World.DayTicks, 145)
     {
         Exam = "Ein Tag für alle", ExamText = "Einen Tag lang Strom für die ganze Welt, mitten im Sonnensturm.",
     };

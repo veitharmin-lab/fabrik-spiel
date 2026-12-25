@@ -138,7 +138,8 @@ public static class RealmTree
     public static RealmTechInfo Of(RealmTech t) => All[(int)t];
     public static IEnumerable<RealmTechInfo> In(Layer l) => All.Where(t => t.Layer == l);
     /// <summary>Ein Zweig in der Reihenfolge, in der man ihn erforscht.</summary>
-    public static IEnumerable<RealmTechInfo> In(Layer l, RealmBranch b) => All.Where(t => t.Layer == l && t.Branch == b).OrderBy(t => t.Step);
+    public static IReadOnlyList<RealmTechInfo> In(Layer l, RealmBranch b) => Rows[(int)l * 4 + (int)b];
+    static readonly RealmTechInfo[][] Rows = Enumerable.Range(0, Layers.All.Count * 4).Select(i => All.Where(t => (int)t.Layer * 4 + (int)t.Branch == i).OrderBy(t => t.Step).ToArray()).ToArray();
 
     static readonly string[] BranchNames = ["Industrie", "Grün", "Technik", "Netz"];
     public static string Name(this RealmBranch b) => BranchNames[(int)b];
@@ -184,7 +185,7 @@ public sealed class RealmResearch
         return Missing(t) switch { 0 => WhyNot(tech) == ResearchLimit.None ? RealmTechState.Ready : RealmTechState.Open, 1 => RealmTechState.Next, 2 => RealmTechState.Dark, _ => RealmTechState.Hidden };
     }
     /// <summary>So viele Stufen fehlen in diesem Zweig noch davor.</summary>
-    int Missing(RealmTechInfo t) => RealmTree.In(t.Layer, t.Branch).Count(o => o.Step < t.Step && !Knows(o.Tech));
+    int Missing(RealmTechInfo t) { int n = 0; foreach (var o in RealmTree.In(t.Layer, t.Branch)) if (o.Step < t.Step && !Knows(o.Tech)) n++; return n; }
 
     /// <summary>Was gerade dagegen spricht. Punkte gehen vor, danach fehlen nur noch Proben.</summary>
     public ResearchLimit WhyNot(RealmTech tech)
@@ -208,7 +209,7 @@ public sealed class RealmResearch
     public bool HasHeadStart(RealmBranch b) => ResearchTree.All.Count(t => (int)ResearchTree.ProbeOf(t.Branch) == (int)b && _realm.World.Knows(t.Tech)) >= RealmResearchRules.FactorySteps;
 
     /// <summary>Gibt es auf dieser Ebene noch etwas, wofür man Punkte braucht?</summary>
-    public bool Left(Layer l) => RealmTree.In(l).Any(t => !Knows(t.Tech));
+    public bool Left(Layer l) { foreach (var t in RealmTree.All) if (t.Layer == l && !Knows(t.Tech)) return true; return false; }
 
     // ---- Punkte und Proben ----
 
@@ -230,7 +231,12 @@ public sealed class RealmResearch
         return lit ? (1000 - p.RivalPermille) * b.ProbePercent / 100 : 0;
     }
     /// <summary>So viele passen höchstens ins Lager: genug für die nächsten Stufen.</summary>
-    public int ProbeRoom(Layer l, Probe p) => RealmTree.In(l, (RealmBranch)p).Where(t => !Knows(t.Tech)).Take(RealmResearchRules.StepsAhead).Sum(t => t.Probes);
+    public int ProbeRoom(Layer l, Probe p)
+    {
+        int room = 0, ahead = 0;
+        foreach (var t in RealmTree.In(l, (RealmBranch)p)) if (!Knows(t.Tech) && ahead++ < RealmResearchRules.StepsAhead) room += t.Probes;
+        return room;
+    }
 
     /// <summary>Welchen Strom die Institute dieser Ebene bekommen.</summary>
     public LabMode ModeOf(Layer l) => _of[(int)l].Mode;
