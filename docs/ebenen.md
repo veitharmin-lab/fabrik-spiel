@@ -49,3 +49,12 @@ Mehrere Regionen (S4), Vorschlag: Es rechnet immer nur eine Region als `World`. 
 - Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen.
 - Fenster anderer Bereiche (Verträge, Ansehen, Forschung) liegen darüber und melden ihre Kästen über `BoardUi.Others`.
 - Ausprobieren ohne Fabrik: `game/board_probe.tscn` mit einem Spielstand aus `/mnt/project-files/ebenen/staende/`, Schritte stehen oben in `game/BoardProbe.cs`.
+
+## Konkurrenten und Ansehen (S6)
+- `sim/Realm/Standing.cs` + `Factions.cs`: zwölf Gruppen mit Meinung von -100 bis 100. `IsOpen` (ab 10, zu unter 7) gibt Verträge mit ihren Städten oder den halben Vorteil, `IsLoyal` (ab 45, verloren unter 40) den ganzen. Eine Kampagne (`CommandType.Campaign`, A Gruppe, B Stufe 0 bis 3) hebt nur bis 40, also nie bis zur Treue. Der Skandal steht hinter `StandingRules.Scandals`.
+- `sim/Realm/Rivals.cs` + `RivalTable.cs`: elf Firmen. Je Ort hat jede einen Anteil der Kunden in Millionsteln, der Rest gehört dem Spieler, sobald seine Leitung dort ankommt. Gerechnet wird einmal je Sekunde vor `Board.Step`. Preis je Ort: `PlacePrice` (A Ort, B -1/0/1, C Ebene). Kaufen `BuyRival`, Bündnis `Partner`, Zukauf bei Ausfall `Trade`.
+- Prüfung: Orte, in denen eine Firma führt, wachsen nur bis 70 % und zählen dann als erledigt. Dafür braucht `Board.MarketReady` genug Kunden bei Spieler, Partner und gekauften Firmen: `Rivals.AlliedPercent` gegen `Rivals.ExamPercent`.
+- Fürs Schild am Ort: `Rivals.LeaderAt(board, place)` (null heißt Spieler), `RivalsArt.SmallSign(info)` in 16 x 16, `RivalsArt.ColorOf(info)`.
+- `BoardLive.cs` hält im Spielstand fest, was ein Brett sonst erst nach einer Sekunde wieder wüsste.
+- Fenster: `ContractsWindow` mit drei Hauptreitern. `game/StandingPage.cs`, `game/RivalsPage.cs`, gemeinsame Teile in `game/RivalsParts.cs`. `ContractsWindow.Game` liefert die Welt, deshalb läuft das Fenster auch ohne Fabrik: `game/rivals_probe.tscn`.
+- Prüfen: `tests konkurrenz [Seeds]` (Regeln), `tests konkurrenzspiel SEED STIL SCHWIERIGKEIT x EBENEN` (ganze Spiele, Stile preis, kauf, bund, nichts, teuer, alles), `tools/ansehen-pruefen.sh GODOT` (Klicktest).
