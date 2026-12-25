@@ -36,7 +36,7 @@ public partial class DevTools
                 b.TryInsert(Sim, b.Dir.Dy() == 0 ? ItemType.Coal : ItemType.IronOre, b.Dir.Opposite(), 0, 0);
     }
 
-    /// <summary>alle: Splitter und Brücken in jeder Lage. werk: ein Kohleband versorgt drei Kraftwerke, ein Erzband läuft hinüber. Enden sind offen, dort staut es sich.</summary>
+    /// <summary>alle: Splitter und Brücken in jeder Lage. werk: ein Kohleband versorgt drei Kraftwerke, ein Erzband läuft quer hindurch. An offenen Enden staut es sich.</summary>
     void BuildBelts(string what)
     {
         Main.Saving = false; Clear(0, 0, Sim.City.X - 1, Sim.Height - 1);
@@ -68,13 +68,6 @@ public partial class DevTools
             every = 5;
             foreach (int y in new[] { 9, 14, 19 }) Put(EntityKind.Plant, 24, y);
             Lay(12, 10,
-                "    >>>v   >",
-                "    ^  v    ",
-                "    ^  v    ",
-                "    ^  v    ",
-                ">>>>>>>v    ");
-            Clear(12, 10, 23, 24);
-            Lay(12, 10,
                 "      >>>>>>",
                 "      ^  v  ",
                 "      ^  v  ",
@@ -85,10 +78,8 @@ public partial class DevTools
                 "      v  v  ",
                 "      v  v  ",
                 "      v  v  ",
-                "      >>>+>>",
-                "         v  ",
-                "         >>>");
-            Clear(21, 11, 21, 11); Lay(21, 11, "v");
+                "      >>>+>>");
+            Belts(21, 21, Dir.South, 45); // das Erz fährt noch lange weiter
             Wire(27, 10, 27, 24); Wire(27, 24, Sim.City.X - 1, 24); Wire(Sim.City.X - 1, 24, Sim.City.X - 1, 43); Sim.City.SetSteps(Sim.City.MaxSteps);
             foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity / 2;
         }
