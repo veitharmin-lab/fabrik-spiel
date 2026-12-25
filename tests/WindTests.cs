@@ -417,6 +417,35 @@ static class WindTests
             }
             Check("Jede Stadt rechnet mit ihrem eigenen Netz", none && wrong == 0 && apart > 1000 && calmHere > 1000 && calmThere == 0, $"{wrong} falsch, {calmHere} Ticks Mangel bei Flaute im Windnetz, {calmThere} im Kohlenetz {first}");
         }
+        {   // Zwei Kraftwerke, eins nur am Mast. Es soll die Fabrik übernehmen, damit das andere ganz für die Stadt da ist
+            var w = Small(90_000); var c = w.City; c.SetSteps(c.MaxSteps); Learn(w, Tech.Batteries, Tech.ElectricFurnace); int y = 30; for (int i = 0; i < 8; i++) w.TryBuy(Upgrade.CableCapacity);
+            var b = Put<Plant>(w, EntityKind.Plant2, 10, y - 1); Wire(w, 14, y, c.X - 1, y); Put<Pole>(w, EntityKind.Pole, 30, y + 1);
+            var a = Put<Plant>(w, EntityKind.Plant2, 32, y + 2); var f = Put<Works>(w, EntityKind.ElectricFurnace, 27, y + 3); Fuel(w); Go(w, 20 * 60, () => Fuel(w));
+            Check("Ein Kraftwerk am Mast nimmt dem an der Stadt die Fabrik ab", !a.ReachesCity && b.ReachesCity && f.Power == 100 && a.LoadKw == w.FactoryKw && b.LoadKw >= w.MaxKwOf(b.Kind) - c.StepKw && b.LoadKw == c.SuppliedKw + w.LossKw,
+                $"am Mast {a.LoadKw} von {a.AvailableKw}, an der Stadt {b.LoadKw} von {b.AvailableKw}, Fabrik {w.FactoryKw}, Stadt {c.SuppliedKw} von {c.DemandKw}");
+        }
+        {   // Ein volles Kabel zum Mast bremst die Stadt nebenan, weil das andere Kraftwerk den Rest der Fabrik tragen muss
+            foreach (bool own in new[] { false, true }) // das Kraftwerk am vollen Kabel hat dazu eine eigene, satte Stadt
+            {
+                City Town(int x, int y, int goal) => City.Square(x, y, CityPlans.Of(0, 1) with { GoalKw = goal, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
+                var w = new World(90, 60, 1, new MapData(90, 60, 1, Biomes.Meadow) { Start = (4, 54) }, own ? [Town(12, 8, 5_000), Town(78, 27, 60_000)] : [Town(78, 27, 60_000)]) { Money = 10_000_000, SecondStageSeen = true, CoalMined = 500 };
+                Learn(w, Tech.SmokeFilters, Tech.Wind, Tech.Batteries, Tech.ElectricFurnace); foreach (var q in w.Cities) q.SetSteps(q.MaxSteps); var c = w.Cities[^1];
+                var s = Put<Plant>(w, EntityKind.Plant2, 4, 29); Wire(w, 4 + s.Size, 30, 19, 30); foreach (int x in new[] { 20, 28, 36 }) Put<Pole>(w, EntityKind.Pole, x, 30);
+                if (own) for (int cy = 29; w.At(14, cy) is not City; cy--) Put<Cable>(w, EntityKind.Cable, 14, cy);
+                foreach (var (x, fy) in new[] { (19, 26), (19, 33), (26, 26), (26, 33) }) Put<Works>(w, EntityKind.ElectricFurnace, x, fy);
+                var t = Put<Plant>(w, EntityKind.Plant2, 38, 29); Wire(w, 38 + t.Size, 30, c.X - 1, 30); Go(w, 20 * 90, () => Fuel(w));
+                var tight = w.CableAt(10, 30)!; // vor dem Abzweig zur eigenen Stadt
+                Check($"Volles Kabel zum Mast bremst die Stadt nebenan und zeigt es{(own ? ", auch mit eigener satter Stadt" : "")}", tight.State == CableState.Strained && w.CableAt(60, 30)!.State == CableState.Flowing && s.LimitNow == (own ? PlantLimit.CableFull : PlantLimit.NoCity) && !c.FullyLit && (!own || w.City.FullyLit),
+                    $"Kabel {tight.LoadKw} {tight.State}, {s.LoadKw} von {s.AvailableKw} {s.LimitNow}, daneben {t.LoadKw} von {t.AvailableKw} {t.LimitNow}, Stadt {c.SuppliedKw} von {c.DemandKw}");
+            }
+        }
+        {   // Der Verlust einer Leitung, die nur zu Masten führt, geht eine Stadt in einem anderen Netz nichts an
+            var w = Small(90_000); var c = w.City; c.SetSteps(c.MaxSteps); Learn(w, Tech.Batteries, Tech.ElectricFurnace);
+            var b = Put<Plant>(w, EntityKind.Plant2, 60, 29); Wire(w, 60 + b.Size, 30, c.X - 1, 30);
+            var far = Put<Plant>(w, EntityKind.Plant2, 4, 49); Wire(w, 4 + far.Size, 50, 69, 50); Put<Pole>(w, EntityKind.Pole, 70, 50); var f = Put<Works>(w, EntityKind.ElectricFurnace, 71, 52);
+            Go(w, 20 * 60, () => Fuel(w)); var line = w.CableAt(30, 50)!.Line; int lost = w.CableAt(70, 30)!.Line.LossKw;
+            Check("Verlust auf dem Weg zu fremden Masten trägt nicht die Stadt", f.Power == 100 && line.LossKw > 0 && b.LoadKw == c.SuppliedKw + lost, $"{line.LossKw} kW Verlust nebenan, Kraftwerk {b.LoadKw}, Stadt {c.SuppliedKw} und {lost} auf ihrem Kabel");
+        }
         {   // In der Pause Gebautes meldet noch nichts
             var w = Two(1, 5_000, 5_000); var t = Put<Turbine>(w, EntityKind.Turbine, 20, 20); bool before = t.HasUse; Go(w, 1); bool lonely = t.HasUse; Wire(w, 22, 21, 59, 30); Go(w, 1);
             Check("Ob ein Windrad zu etwas führt, steht erst nach dem Rechnen fest", before && !lonely && t.HasUse, $"{before} {lonely} {t.HasUse}");

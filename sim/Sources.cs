@@ -26,6 +26,7 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     internal bool Saving;
     /// <summary>So viel darf im jetzigen Rechenschritt verteilt werden.</summary>
     internal int OfferKw;
+    internal int OwnKw, OwnKwCalm; // davon für die eigene Fabrik, auch bei Flaute
     internal bool ReachesCity;
     /// <summary>Führt es zu einer Stadt oder wenigstens zu einem Mast?</summary>
     public bool HasUse { get; internal set; } = true; // bis zum ersten Rechnen, in der Pause Gebautes ist noch nicht dran

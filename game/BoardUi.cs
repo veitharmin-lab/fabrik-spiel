@@ -110,6 +110,9 @@ public partial class BoardUi : Control
 
     // ---- Eingaben ----
 
+    /// <summary>Über einem Knopf kommt die Bewegung nicht bei Handle an, die Maus ist trotzdem dort.</summary>
+    public override void _Input(InputEvent ev) { if (ev is InputEventMouse m) Mouse = m.Position; }
+
     /// <summary>Alles, was gerade über der Karte liegt, in Einheiten der Oberfläche.</summary>
     public IEnumerable<Rect2> Panels => _parts.Where(p => p.Visible).SelectMany(p => p.Panels).Concat(Others());
     /// <summary>Liegt an diesem Punkt des Fensters ein Kasten über der Karte? Schilder zählen nicht, die haben eigene Klicks.</summary>

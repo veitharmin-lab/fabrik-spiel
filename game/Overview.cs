@@ -12,14 +12,14 @@ namespace Fabrik;
 /// </summary>
 public partial class Overview : PanelContainer
 {
-    public enum Page { Power, Resources, Money, Cities }
+    public enum Page { Power, Resources, Money, Cities, Depot }
 
     public required Main Main;
     public required Action Closed;
     World Sim => Main.Sim;
     History Log => Sim.History;
 
-    static readonly (Page page, string name)[] Pages = [(Page.Power, "Strom"), (Page.Resources, "Rohstoffe"), (Page.Money, "Geld"), (Page.Cities, "Städte")];
+    static readonly (Page page, string name)[] Pages = [(Page.Power, "Strom"), (Page.Resources, "Rohstoffe"), (Page.Money, "Geld"), (Page.Cities, "Städte"), (Page.Depot, "Lager")];
     /// <summary>Zeiträume in Sekunden, 0 = alles.</summary>
     static readonly (int seconds, string name)[] Ranges = [(60, "1 min"), (600, "10 min"), (3600, "1 Std"), (0, "Alles")];
 
@@ -112,7 +112,7 @@ public partial class Overview : PanelContainer
     void Refresh()
     {
         _shown = Log.Seconds;
-        for (int i = 0; i < _tabs.Length; i++) _tabs[i].SetPressedNoSignal(Pages[i].page == _page);
+        for (int i = 0; i < _tabs.Length; i++) { _tabs[i].SetPressedNoSignal(Pages[i].page == _page); _tabs[i].Visible = Pages[i].page != Page.Depot || Sim.Realm.Depot.Known || Sim.FreightYards.Count > 0; }
         for (int i = 0; i < _times.Length; i++) _times[i].SetPressedNoSignal(i == _range);
         _second.Visible = _page == Page.Money;
         _chart.NamesAtEnd = _page != Page.Money;
@@ -125,6 +125,7 @@ public partial class Overview : PanelContainer
             case Page.Resources: ShowResources(); break;
             case Page.Money: ShowMoney(); break;
             case Page.Cities: ShowCities(); break;
+            case Page.Depot: ShowDepot(); break;
         }
         for (int i = 0; i < _rows.Count; i++) { _rows[i].Visible = i < _used; _rows[i].Picked = i == _picked; }
         _scroll.CustomMinimumSize = new Vector2(0, Math.Min(_used, MostRows) * Row.Height);

@@ -8,7 +8,7 @@ Entwurf: https://claude.ai/artifact/VwB5za6TKhMS5BUritKY3n. Führender Zweig: `c
 | S1 Rechenkern, S5 Forschung je Ebene | `sim/Realm/*` außer den unten genannten | Spiel bis zum Planeten ausbauen |
 | S2 Karten, Kugel, Zoom | `game/Realm*.cs`, `game/pixel/realm*`, `game/pixel/ebenen/` | Karten von Land bis Weltkugel zeichnen |
 | S3 Bedienung auf der Karte | `game/Board*.cs` (Fenster, Leisten, Schilder) | Spiel bis zum Planeten ausbauen, Entwurf vom UI-Thread |
-| S4 Abschluss und Wechsel der Region | `sim/Realm/Regions.cs`, `sim/Export.cs`, `game/Regions*.cs` | S4 |
+| S4 Abschluss und Wechsel der Region | `sim/Realm/Regions.cs`, `sim/Export.cs`, `game/Region*.cs` (neu: `RegionsWindow`, `RegionPicture`), `game/Hud.Regions.cs`, `game/Main.Travel.cs`, `game/WorldView.Line.cs` | S4 |
 | S6 Konkurrenten und Ansehen | `sim/Realm/Rivals.cs`, `sim/Realm/Standing.cs`, `game/Rivals*.cs`, `game/Standing*.cs` | S6 |
 | S7 neue Energien in der Fabrik | `sim/Energies/*`, `game/Energies*.cs` | S7 |
 | S8 Güterbahnhof, die Fabrik liefert Teile | `sim/Freight.cs`, `game/Freight*.cs` | S8 |
@@ -31,8 +31,7 @@ Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdr�
 ## Spielstand
 `SaveGame.Data` bekommt je Bereich genau ein neues, freiwilliges Feld am Ende, Inhalt in einem eigenen `record` in der eigenen Datei: `Realm` (da), `Regions` (S4), `Rivals` (S6), `Energies` (S7), `Freight` (S8). Jedes neue Feld gehört in `Regions.Merge` zur Region oder zur Firma, der Test „regionen“ erinnert daran.
 
-Mehrere Regionen (S4), Vorschlag: Es rechnet immer nur eine Region als `World`. Die anderen liegen gepackt daneben:
-`RegionsData(int Active, RegionData[] Others)` mit `RegionData(int Place, string Packed, int ExportMw, int CleanPercent)`. `Place` ist die Nummer des Orts auf der Landkarte (0 = Heimat), `Packed` ist der Spielstand der Region ohne Realm und Regions, mit GZip gepackt. Beim Wechsel entsteht eine neue `World`; Geld, Upgrades, Forschung, Gehilfen und Baupläne gehen mit, `Realm.MoveTo(neueWelt)` nimmt die Ebenen mit.
+Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen ruhen gepackt in `World.Regions.Idle` (Ort, Biom, Stand, Einnahmen am Tag, gepackter Spielstand). Eine ruhende Region wächst nicht, verdient und forscht aber wie im Schnitt ihres letzten Tages. `CommandType.Travel` mit dem Ort packt die jetzige ein und legt die neue Welt in `World.Successor`. Was reist und was bleibt, steht nur in `Regions.Merge`: Geld, Upgrades, Forschung, Gehilfen und Baupläne gehören der Firma, alles Gebaute der Region.
 
 ## Schnittstellen des Rechenkerns
 - `World.Realm` ist immer da, `Realm[Layer]` ist das Brett oder null. `Realm.MapOf(Layer)` gibt die Karte auch vor dem Freischalten (Nebel, Umrisse). `BoardMap.FrameIn(obere)` sagt, wo die Karte in der nächstgrößeren liegt.
@@ -49,3 +48,11 @@ Mehrere Regionen (S4), Vorschlag: Es rechnet immer nur eine Region als `World`. 
 - Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen.
 - Fenster anderer Bereiche (Verträge, Ansehen, Forschung) liegen darüber und melden ihre Kästen über `BoardUi.Others`.
 - Ausprobieren ohne Fabrik: `game/board_probe.tscn` mit einem Spielstand aus `/mnt/project-files/ebenen/staende/`, Schritte stehen oben in `game/BoardProbe.cs`.
+
+## Abschluss und Reise (S4)
+- Ablauf: alle Städte fertig, dann Umspannwerk und Fernmasten bis zum Kartenrand, dann einen Tag und eine Nacht ohne Ausfall (`World.Finale`, `sim/Export.cs`). Danach `Realm.RegionDone`, der Spieler öffnet das Land selbst über die Zeile oben links oder das Umspannwerk (`Hud.Onward`). Fliegt die Karte künftig dorthin, gehört der Aufruf in `Hud.Onward`.
+- `Hud.OpenRegions(ort)` öffnet das Fenster Regionen mit diesem Ort, ohne Nummer mit dem jetzigen. Gedacht für einen Knopf „Region ansehen“ an der Tafel eines Orts im Land.
+- `Main.Travel(ort)` reist mit Vorhang. Vorher fragen: `World.Regions.CanTravel(ort)`. Ein Ort, an dem schon eine Leitung oder ein Bauplan hängt, lässt sich nicht mehr selbst gründen.
+- Nach einer Reise sind `Main.Sim`, `Main.View`, `Main.Region` und das `Hud` neu. Was sich die Welt merkt, muss jedes Mal neu fragen oder in `Main.SetUp` entstehen und in `Main.Enter` verschwinden.
+- `RegionPicture` zeigt eine beliebige `World` als Bild von oben, auch eine ruhende (`Regions.Look`) oder eine, die es noch nicht gibt (`Regions.PlanOf(ort).Build()`, nebenher rufen).
+- Prüfen: `--karte=3,wiese --playtest=abschluss`, mit Bildern `--playtest=abschluss,ORDNER`. Einzelne Stände: `--finale=staedte|leitung|aus|fertig`.

@@ -123,32 +123,35 @@ public sealed partial class World
     {
         ChargeKw = 0;
         if (_stores.Count == 0) return;
-        for (int i = 0; i < _stores.Count; i++) { _stores[i].ChargeKw = 0; _net[ChargeNode][i].Back.Cap = 0; }
-        long left = 0;
-        foreach (var p in _sources) left += (p.OfferKw = p.Charges ? p.AvailableKw : p.LoadKw) - p.LoadKw;
-        if (left == 0) return;
-        long before = _lines.Sum(l => (long)l.LossKw);
-        int came = 0; int[] closed = [.. _sinks, LabNode, ExportNode];
-        for (int from = 0, to; from < _stores.Count && left > came; from = to)
+        int n = _joints.Length; var ends = _net[ChargeNode]; int Group(int store) => _groupOf[ends[store].To];
+        for (int i = 0; i < _stores.Count; i++) { _stores[i].ChargeKw = 0; ends[i].Back.Cap = 0; }
+        var left = new long[_groups + 1]; var came = new int[_groups + 1];
+        for (int i = 0; i < _sources.Count; i++) { var p = _sources[i]; left[_groupOf[n + i]] += (p.OfferKw = p.Charges ? p.AvailableKw : p.LoadKw) - p.LoadKw; }
+        var before = LossByGroup(); int[] closed = [.. _sinks, LabNode, ExportNode];
+        for (int from = 0, to; from < _stores.Count; from = to)
         {
-            to = from; int want = 0;
-            for (; to < _stores.Count && _stores[to].EfficiencyPercent == _stores[from].EfficiencyPercent; to++)
-                want += _net[ChargeNode][to].Back.Cap = _stores[to] is { Room: true, LoadKw: 0 } s ? s.TakeKw : 0;
-            if (want == 0) continue;
-            int got = 0; long open = left - came;
-            if (open < want) // reicht es nicht für alle, bekommt jeder gleich viel
+            var want = new int[_groups + 1];
+            for (to = from; to < _stores.Count && _stores[to].EfficiencyPercent == _stores[from].EfficiencyPercent; to++)
+                want[Group(to)] += ends[to].Back.Cap = _stores[to] is { Room: true, LoadKw: 0 } s ? s.TakeKw : 0;
+            for (int g = 1; g <= _groups; g++)
             {
-                for (int i = from; i < to; i++) { var e = _net[ChargeNode][i].Back; e.Cap = (int)((e.Cap * open + want - 1) / want); }
-                got = Distribute((int)open, ChargeNode, closed, seen, out _);
-                for (int i = from; i < to; i++) if (_net[ChargeNode][i].Back is { Cap: > 0 } e) e.Cap = _stores[i].TakeKw;
+                long open = left[g] - came[g]; int got = 0;
+                if (want[g] == 0 || open <= 0) continue;
+                if (open < want[g]) // reicht es nicht für alle, bekommt jeder gleich viel
+                {
+                    for (int i = from; i < to; i++) if (Group(i) == g) ends[i].Back.Cap = (int)((ends[i].Back.Cap * open + want[g] - 1) / want[g]);
+                    got = Distribute((int)open, ChargeNode, closed, seen, g);
+                    for (int i = from; i < to; i++) if (Group(i) == g && ends[i].Back is { Cap: > 0 } e) e.Cap = _stores[i].TakeKw;
+                }
+                int rest = (int)Math.Min(want[g], open) - got; // kommt einer nicht an seinen Anteil, nehmen ihn die anderen
+                if (rest > 0) got += Distribute(rest, ChargeNode, closed, seen, g);
+                came[g] += got;
             }
-            int rest = (int)Math.Min(want, open) - got; // kommt einer nicht an seinen Anteil, nehmen ihn die anderen
-            if (rest > 0) got += Distribute(rest, ChargeNode, closed, seen, out _);
-            came += got;
         }
-        if (came == 0) return;
+        if (!came.Any(kw => kw > 0)) return;
         CountLoss(new int[_cities.Count]);
-        int loss = Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
-        for (int i = 0; i < _stores.Count; i++) ChargeKw += _stores[i].ChargeKw = (int)((long)_net[ChargeNode][i].Back.Flow * (came - loss) / came);
+        var after = LossByGroup();
+        for (int i = 0; i < _stores.Count; i++)
+            if (came[Group(i)] is > 0 and var kw) ChargeKw += _stores[i].ChargeKw = (int)((long)ends[i].Back.Flow * (kw - Math.Clamp(after[Group(i)] - before[Group(i)], 0, kw)) / kw);
     }
 }

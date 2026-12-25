@@ -273,28 +273,29 @@ public sealed partial class World
         if (LabNeedKw > 0 && LabMode == LabMode.Rest)
         {
             foreach (var p in _sources) p.OfferKw = p.FeedsLabs ? Math.Max(p.LoadKw, p.AvailableKw) : p.LoadKw;
-            long before = _lines.Sum(l => (long)l.LossKw);
-            int came = Distribute(LabNeedKw, LabNode, [.. _sinks, ChargeNode, ExportNode], seen, out _);
-            if (came > 0) { CountLoss(new int[_cities.Count]); ShareLabs(came, (int)(_lines.Sum(l => (long)l.LossKw) - before)); return; }
+            var before = LossByGroup(); var came = new int[_groups + 1]; int[] closed = [.. _sinks, ChargeNode, ExportNode];
+            for (int g = 1; g <= _groups; g++) if (_groupLabs[g] > 0) came[g] = Distribute(_groupLabs[g], LabNode, closed, seen, g);
+            if (came.Any(kw => kw > 0)) { CountLoss(new int[_cities.Count]); ShareLabs(came, before); return; }
         }
-        ShareLabs(1, 0);
+        ShareLabs(new int[_groups + 1], []);
     }
 
-    /// <param name="loss">was auf dem Weg zu den Laboren zusätzlich verloren ging. Heben sich Ströme im Kabel auf, kann es auch weniger als vorher sein</param>
-    void ShareLabs(int came, int loss)
+    int[] _labsGot = []; // je Gruppe
+
+    /// <param name="before">Verlust ohne die Labore, je Gruppe. Heben sich Ströme im Kabel auf, kann es mit ihnen auch weniger sein</param>
+    void ShareLabs(int[] came, long[] before)
     {
+        _labsGot = new int[_groups + 1]; var after = LossByGroup();
         int factory = LabNode - _poleNets.Count - 1;
         for (int i = 0; i < _poleNets.Count; i++)
         {
-            var net = _poleNets[i];
-            net.LabKw = net.LabNeedKw == 0 ? 0 : (int)((long)_net[factory + 1 + i].Find(e => e.To == LabNode)!.Flow * Math.Clamp(came - loss, 0, came) / came);
-            LabKw += net.LabKw;
+            var net = _poleNets[i]; int g = GroupOfPoles(i);
+            long flow = net.LabNeedKw == 0 ? 0 : _net[factory + 1 + i].Find(e => e.To == LabNode)!.Flow;
+            net.LabKw = (int)(came[g] == 0 ? flow : flow * Math.Clamp(came[g] - (after[g] - before[g]), 0, came[g]) / came[g]);
+            LabKw += net.LabKw; _labsGot[g] += net.LabKw;
         }
         foreach (var l in _labs) l.Power = l.Feeder?.Net is { LabNeedKw: > 0 } n ? (int)(100L * n.LabKw / n.LabNeedKw) : 0;
     }
-
-    /// <summary>Die Labore könnten noch mehr brauchen.</summary>
-    bool LabsHungry => LabNeedKw > 0 && LabKw < LabNeedKw;
 
     // ---- Spielstand ----
 

@@ -9,6 +9,7 @@ namespace Fabrik;
 /// <summary>
 /// Forschungsfenster nach ui/forschung/bilder: links der Baum mit dem Kraftwerk in der Mitte, rechts die gewählte Stufe. Das Spiel läuft
 /// dahinter weiter. Von jeder Richtung sieht man die nächste Stufe, die danach grau, die übernächste schwarz, weiter nichts.
+/// Land, Kontinent und Planet haben eigene Bäume im selben Fenster, siehe ResearchWindow.Realm.cs.
 /// </summary>
 public partial class ResearchWindow : Control
 {
@@ -64,7 +65,7 @@ public partial class ResearchWindow : Control
     Label _points = null!, _rate = null!;
     readonly Label[] _probes = new Label[Kinds.Length];
     Tree _tree = null!;
-    readonly List<TechNode> _nodes = new();
+    readonly List<(TechInfo Info, TechNode Node)> _nodes = new();
     TextureRect _picture = null!;
     Label _name = null!, _effect = null!, _note = null!;
     Cost _pointCost = null!, _probeCost = null!;
@@ -92,8 +93,8 @@ public partial class ResearchWindow : Control
         var head = Box<HBoxContainer>(26);
         edge.AddChild(head);
         var title = Text("Forschung", 34, UiTheme.Text);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
+        head.AddChild(BuildLayers());
         for (int i = 0; i < Kinds.Length; i++) head.AddChild(With(Kinds[i].picture, _probes[i] = Text("", 24, UiTheme.Text)));
         var points = With("forschungspunkte", _points = Text("", 24, UiTheme.Text));
         points.AddChild(_rate = Text("", 18, UiTheme.Muted, false));
@@ -110,11 +111,12 @@ public partial class ResearchWindow : Control
         body.SizeFlagsVertical = SizeFlags.ExpandFill;
         all.AddChild(body);
         body.AddChild(_tree = new Tree { CustomMinimumSize = Field, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore });
-        foreach (var t in ResearchTree.All) _nodes.Add(new TechNode(_tree, t, () => { _picked = t.Tech; Refresh(); }));
+        foreach (var t in ResearchTree.All) _nodes.Add((t, new TechNode(_tree, PlaceOf(t), t.Name, PictureOf(t.Tech), Kinds[(int)t.Kind].color, t.Branch is Branch.Tech or Branch.Green or Branch.Sun ? 0 : t.Branch == Branch.Coal && t.Step >= 2 ? -1 : 1, () => { _picked = t.Tech; Refresh(); })));
         var core = new Panel { Position = Middle - new Vector2(Core, Core) / 2, Size = new Vector2(Core, Core), MouseFilter = MouseFilterEnum.Ignore };
         core.AddThemeStyleboxOverride("panel", UiTheme.Key("knopf_gedrueckt"));
         _tree.AddChild(core);
         PictureIn(core, UiTheme.Picture("symbol_kraftwerk"), Core - 16);
+        body.AddChild(BuildRealm());
 
         body.AddChild(new ColorRect { Color = Line, CustomMinimumSize = new Vector2(2, 0), MouseFilter = MouseFilterEnum.Ignore });
         var side = Pad(24, 34, 24, 34);
@@ -130,7 +132,7 @@ public partial class ResearchWindow : Control
         right.AddChild(_note = Wrap(Text("", 20, UiTheme.Muted, false)));
         right.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
         right.AddChild(_do = Hud.MakeButton(new Vector2(0, 64)));
-        _do.Pressed += () => { Sim.Do(CommandType.Research, (int)_picked); Refresh(); };
+        _do.Pressed += () => { if (_on is { } l) Sim.Do(CommandType.BoardResearch, (int)_step, 0, c: (int)l); else Sim.Do(CommandType.Research, (int)_picked); Refresh(); };
         Visible = false;
     }
 
@@ -188,7 +190,6 @@ public partial class ResearchWindow : Control
     /// <summary>Eine Stufe im Baum: Knopf mit Bild, Name daneben oder darunter, unten ein Streifen in der Farbe der Richtung, wenn sie erforscht ist.</summary>
     sealed class TechNode
     {
-        public readonly TechInfo Info;
         public readonly Vector2 At;
         readonly Button _button;
         readonly TextureRect _image;
@@ -197,22 +198,22 @@ public partial class ResearchWindow : Control
         readonly Texture2D _color, _gray, _black;
         TechState? _state;
 
-        public TechNode(Control on, TechInfo t, Action pick)
+        /// <param name="side">Der Name steht: 0 darunter, 1 rechts, -1 links</param>
+        public TechNode(Control on, Vector2 at, string name, string picture, Color strip, int side, Action pick, float wide = 130)
         {
-            (Info, At) = (t, PlaceOf(t));
+            At = at;
             _button = Hud.MakeButton(new Vector2(Node, Node));
             (_button.Position, _button.Size, _button.ToggleMode, _button.ThemeTypeVariation) = (At - new Vector2(Node, Node) / 2, new Vector2(Node, Node), true, UiTheme.ToolButton);
             _button.Pressed += pick;
             on.AddChild(_button);
-            string picture = PictureOf(t.Tech);
             (_color, _gray, _black) = (UiTheme.Picture(picture), UiTheme.Gray(picture), UiTheme.Black(picture));
             _image = PictureIn(_button, _color, Node - 16);
-            _strip = new ColorRect { Color = Kinds[(int)t.Kind].color, Position = new Vector2(8, Node - 9), Size = new Vector2(Node - 16, 4), MouseFilter = MouseFilterEnum.Ignore };
+            _strip = new ColorRect { Color = strip, Position = new Vector2(8, Node - 9), Size = new Vector2(Node - 16, 4), MouseFilter = MouseFilterEnum.Ignore };
             _button.AddChild(_strip);
-            bool below = t.Branch is Branch.Tech or Branch.Green or Branch.Sun, left = t.Branch == Branch.Coal && t.Step >= 2;
-            _name = Text(below ? t.Name.Replace(' ', '\n') : t.Name, 18, UiTheme.Text); // nebeneinander ist nur Platz für ein Wort
-            (_name.Size, _name.Position, _name.HorizontalAlignment) = below ? (new Vector2(130, 26), At + new Vector2(-65, Node / 2 + 5), HorizontalAlignment.Center)
-                : left ? (new Vector2(150, 48), At + new Vector2(-Node / 2 - 162, -24), HorizontalAlignment.Right) : (new Vector2(130, 48), At + new Vector2(Node / 2 + 12, -24), HorizontalAlignment.Left);
+            bool below = side == 0;
+            _name = Text(below && wide <= 130 ? name.Replace(' ', '\n') : name, 18, UiTheme.Text); // nebeneinander ist nur Platz für ein Wort
+            (_name.Size, _name.Position, _name.HorizontalAlignment) = below ? (new Vector2(wide, 26), At + new Vector2(-wide / 2, Node / 2 + 5), HorizontalAlignment.Center)
+                : side < 0 ? (new Vector2(150, 48), At + new Vector2(-Node / 2 - 162, -24), HorizontalAlignment.Right) : (new Vector2(130, 48), At + new Vector2(Node / 2 + 12, -24), HorizontalAlignment.Left);
             if (_name.Position.X < 4) (_name.Position, _name.HorizontalAlignment) = (new Vector2(4, _name.Position.Y), HorizontalAlignment.Left); // am linken Rand wäre der Anfang abgeschnitten
             _name.VerticalAlignment = below ? VerticalAlignment.Top : VerticalAlignment.Center;
             _name.AddThemeConstantOverride("line_spacing", -2);
@@ -275,8 +276,10 @@ public partial class ResearchWindow : Control
     public void Toggle()
     {
         if (Visible) { Visible = false; return; }
-        if (!Sim.LabsFree) return;
+        if (!Sim.LabsFree && Sim.Realm.Top == null) return;
         Visible = true;
+        PickLayer(Main.OnMap && Main.BoardUi?.Layer is { } l ? l : null);
+        if (_on != null) return;
         // Zuerst, was man bezahlen kann, sonst bleibt stehen, was zuletzt offen war
         var free = ResearchTree.All.Where(t => Sim.CanResearch(t.Tech)).ToArray();
         if (free.Length > 0 && !Sim.CanResearch(_picked)) _picked = free[0].Tech;
@@ -284,7 +287,7 @@ public partial class ResearchWindow : Control
         Refresh();
     }
 
-    int Payable => ResearchTree.All.Count(t => Sim.CanResearch(t.Tech));
+    int Payable => ResearchTree.All.Count(t => Sim.CanResearch(t.Tech)) + PayableAbove;
     /// <summary>Kann man mehr erforschen als beim letzten Blick ins Fenster?</summary>
     public bool News { get { int now = Payable; if (now < _seen) _seen = now; return now > _seen; } }
 
@@ -304,6 +307,8 @@ public partial class ResearchWindow : Control
     void Refresh()
     {
         _seen = Payable;
+        ShowLayers();
+        if (_on is { } layer) { ShowRealm(layer); return; }
         _points.Text = $"{Sim.Points:N0}";
         double rate = Sim.PointsPerMinute;
         _rate.Text = rate >= 0.5 ? $"+{rate:N0} pro Minute" : "";
@@ -315,16 +320,24 @@ public partial class ResearchWindow : Control
             _probes[i].GetParent<Control>().Visible = have > 0 || Enum.GetValues<Branch>().Any(b => ResearchTree.ProbeOf(b) == (Probe)i && Sim.IsVisible(b));
         }
         var lines = new List<(Vector2, Vector2, bool)>();
-        foreach (var n in _nodes)
+        foreach (var (info, n) in _nodes)
         {
-            var state = Sim.StateOf(n.Info.Tech);
-            n.Show(state, n.Info.Tech == _picked);
+            var state = Sim.StateOf(info.Tech);
+            n.Show(state, info.Tech == _picked);
             if (state == TechState.Hidden) continue;
-            var from = n.Info is { Step: 0, Branch: Branch.Sun } ? Middle - new Vector2(52, 52) : n.Info.Step == 0 || n.Info.Branch == Branch.Coal ? Middle : _nodes[(int)n.Info.Tech - 1].At;
+            var from = info is { Step: 0, Branch: Branch.Sun } ? Middle - new Vector2(52, 52) : info.Step == 0 || info.Branch == Branch.Coal ? Middle : _nodes[(int)info.Tech - 1].Node.At;
             lines.Add((from, n.At, state == TechState.Done));
         }
         _tree.Set(lines);
         ShowPicked();
+    }
+
+    void Head(string name, string effect, string picture)
+    {
+        if (_name.Text == name) return;
+        (_name.Text, _effect.Text) = (name, effect);
+        var p = UiTheme.Picture(picture);
+        _picture.Texture = p; _picture.CustomMinimumSize = new Vector2(0, Math.Min(126, p.GetHeight() * (p.GetHeight() < 45 ? 2 : 1.5f)));
     }
 
     void ShowPicked()
@@ -332,7 +345,7 @@ public partial class ResearchWindow : Control
         var t = ResearchTree.Of(_picked);
         var state = Sim.StateOf(_picked);
         var kind = Kinds[(int)t.Kind];
-        if (_name.Text != t.Name) { _name.Text = t.Name; _effect.Text = t.Effect; var p = UiTheme.Picture(PictureOf(_picked)); _picture.Texture = p; _picture.CustomMinimumSize = new Vector2(0, Math.Min(126, p.GetHeight() * 1.5f)); }
+        Head(t.Name, t.Effect, PictureOf(_picked));
         bool open = state == TechState.Open && t.Ready;
         _pointCost.Show("forschungspunkte", "Forschungspunkte", Sim.Points, state == TechState.Done ? 0 : t.Points);
         _probeCost.Show(kind.picture, kind.name, Sim.ProbesOf(t.Kind), state == TechState.Done ? 0 : t.Probes);

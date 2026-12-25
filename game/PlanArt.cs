@@ -48,6 +48,10 @@ public sealed class PlanArt
                 case EntityKind.Module or EntityKind.CrystalModule: Module(on, p, o, c); break;
                 case EntityKind.Mirror: Atlas.Draw(on, Atlas.Sun.Mirror[4][1], o, c); break;
                 case EntityKind.SunTower: foreach (var s in new[] { Atlas.Sun.Tower, Atlas.Sun.Head[0], Atlas.Sun.Lift[0] }) Atlas.Draw(on, s, o, c); break;
+                case EntityKind.Freight:
+                    var yard = FreightArt.Of[(int)p.Dir];
+                    Atlas.Draw(on, yard.Body, o, c); Atlas.Draw(on, yard.Train, o + yard.Stop, c); Atlas.Draw(on, yard.Portal, o, c); Atlas.Draw(on, yard.Crane, o, c);
+                    break;
                 case var k when Atlas.Works.TryGetValue(k, out var works):
                     Atlas.Draw(on, works.Body[(int)p.Dir], o, c);
                     foreach (var layer in new[] { works.Run, k == EntityKind.ModuleWorks ? works.Arm : works.Making, works.Crane }) if (layer[(int)p.Dir] is [var first, ..]) Atlas.Draw(on, first, o, c);
@@ -106,7 +110,7 @@ public sealed class PlanArt
             if (!back) Atlas.Draw(on, Atlas.BeltStart[d], o, c);
         }
         var next = Top(p.X + p.Dir.Dx(), p.Y + p.Dir.Dy());
-        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { } m && (m.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill || WorksSpec.Of(m.Kind) != null) && m.Dir == p.Dir;
+        bool goesOn = next is { Kind: EntityKind.Belt } b && b.Dir != p.Dir.Opposite() || next is { } m && (m.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight || WorksSpec.Of(m.Kind) != null) && m.Dir == p.Dir;
         if (!goesOn) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
     }
 

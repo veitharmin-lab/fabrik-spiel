@@ -38,7 +38,7 @@ static class ExportTests
         return w;
     }
 
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Free, Lines, Grid, Exam, Offer, Saves);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Free, Lines, Grid, Apart, Exam, Offer, Saves);
 
     static void Free(Checker Check)
     {
@@ -87,6 +87,13 @@ static class ExportTests
         Check("Masten hängen sich aneinander", a.From == w.Station && b.From == a && c.From == b && lost.From == null && !w.LineComplete);
         var d = Tower(195, 40);
         Check("Eine Lücke schließen verbindet alles dahinter", d.From == c && lost.From == d);
+        (w.Player.X, w.Player.Y) = (247, 66);
+        w.TryPlan(EntityKind.GridTower, 230, 70, Dir.East);
+        w.TryPlan(EntityKind.GridTower, 262, 70, Dir.East);
+        var plan = w.PlanLine();
+        Check("Der Plan rechnet mit, was noch nicht steht", plan.From(290, 70) is GridTower { X: 262, Y: 70, From: GridTower { X: 230, Y: 70, From: GridTower { X: 230, Y: 40 } } } && w.LineFrom(290, 70) == null && plan.Station is { X: 80, Dir: Dir.South } && w.Towers.All(t => t.From != null));
+        w.Do(CommandType.Cancel, 230, 70); w.Do(CommandType.Cancel, 262, 70);
+        Check("Ohne die Planung wieder nicht", w.PlanLine().From(290, 70) == null && w.Orders.Count == 0);
         var end = Tower(262, 41);
         Check("20 Felder vor dem Rand reichen noch nicht ganz", !w.LineComplete && w.EdgeAt(262, 41) == null && w.EdgeAt(279, 41) == Dir.East, $"{w.EdgeAt(262, 41)}");
         var exit = Tower(279, 41);
@@ -195,6 +202,7 @@ static class ExportTests
         // Das Land nimmt alles. Dabei darf keine Stadt der Region dunkel werden, auch abends nicht
         w.Money = 100_000_000;
         Check("Das Land geht auf", w.Do(CommandType.RealmOpen, 0) == 1);
+        w.Do(CommandType.Trade, 0); // ohne Zukauf von anderen Firmen, sonst zählte deren Rechnung mit
         var b = w.Realm[Layer.Country]!; var home = b.Places[0];
         foreach (var p in b.Places.Skip(1).OrderBy(p => b.Map.Distance(home.Cell, p.Cell)))
             if (Road(w, b, home.Cell, p.Cell)) break;
@@ -212,6 +220,28 @@ static class ExportTests
         Check("Das Angebot bleibt über den Tag gleich", most - least <= 3_000, $"{least} bis {most} kW");
         Check("Bezahlt wird es vom Land", home.TakenMw * 1000 <= w.ExportOfferKw + 1000 && b.IncomePerMinute > 0, $"{home.TakenMw} MW, {b.IncomePerMinute} $/min");
     }
+
+    /// <summary>Ein volles Kabel in einem Netz ohne Umspannwerk darf im Netz mit Umspannwerk nichts melden.</summary>
+    static void Apart(Checker Check)
+    {
+        World Make(bool second)
+        {
+            var plan = CityPlans.Of(0, 1) with { GoalKw = 60_000 };
+            var w = new World(150, 70, 1, new MapData(150, 70, 1, Biomes.Meadow) { Start = (74, 66) }, [City.Square(28, 30, plan), City.Square(112, 30, plan)]) { Money = 10_000_000, SecondStageSeen = true, CoalMined = 500 };
+            foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+            void Burn(int x, EntityKind kind = EntityKind.Plant2) { Put<Plant>(w, kind, x, 36, Dir.North); Wire(w, x + 1, 35, x + 1, 34); }
+            var a = w.Cities[0]; Put<GridStation>(w, EntityKind.GridStation, 60, 34, Dir.South); Put<GridTower>(w, EntityKind.GridTower, 61, 50); Put<GridTower>(w, EntityKind.GridTower, 61, 66);
+            Wire(w, 5, 33, a.X - 1, 33); Burn(6); Wire(w, a.X + a.Layout.Width, 33, 60, 33); Burn(42, EntityKind.Plant); Burn(50, EntityKind.Plant); // zusammen knapp unter der Grenze des Kabels
+            if (second) { Wire(w, 90, 33, w.Cities[1].X - 1, 33); Burn(91); Burn(99); }
+            a.SetSteps(1); w.Cities[1].Offered = true; w.Cities[1].Contract = new Contract { Kw = 5000, Price = 900, SignedAt = w.Tick };
+            for (int i = 0; i < 60 * 20; i++) { a.SetSteps(1); foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; } SetWant(w, 90_000); w.Step(); }
+            return w;
+        }
+        var alone = Make(false); var both = Make(true);
+        string Left(World w) => string.Join(" ", w.Plants.Where(p => p.X < 75).Select(p => $"{p.LoadKw} {p.LimitNow}")) + " | " + string.Join(" ", w.Cables.Where(c => c.X < 75).GroupBy(c => (c.State, c.LoadKw)).Select(g => $"{g.Count()}x {g.Key}"));
+        Check("Ein volles Kabel ohne Umspannwerk meldet drüben nichts", alone.ExportKw > 0 && alone.ExportKw == both.ExportKw && both.Cables.Any(c => c.X > 75 && c.State == CableState.Strained) && Left(alone) == Left(both), $"{alone.ExportKw} kW | allein {Left(alone)} | zusammen {Left(both)} | drüben {both.Cities[1].SuppliedKw} und {both.Cities[1].Contract!.SuppliedKw}, {string.Join(" ", both.Cables.Where(c => c.X > 75).GroupBy(c => (c.State, c.LoadKw)).Select(g => $"{g.Count()}x {g.Key}"))}");
+    }
+    static void SetWant(World w, int kw) => typeof(World).GetProperty(nameof(World.ExportWantKw))!.SetValue(w, kw);
 
     /// <summary>Freileitungen von Feld zu Feld, so weit eine reicht.</summary>
     internal static bool Road(World w, Board b, int from, int to)

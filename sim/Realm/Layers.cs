@@ -19,15 +19,15 @@ public sealed record LayerSpec(Layer Layer, string Id, string Name, string Place
 
 public static class Layers
 {
-    public static readonly LayerSpec Country = new(Layer.Country, "land", "Land", "Region", "Regionen", 44, 28, 10, 1, 8, 0, 60)
+    public static readonly LayerSpec Country = new(Layer.Country, "land", "Land", "Region", "Regionen", 44, 28, 10, 1, 8, 0, 70)
     {
         Exam = "Dunkelflaute", ExamText = "Ein Tag fast ohne Wind und Sonne. Keine Region darf dunkel werden.",
     };
-    public static readonly LayerSpec Continent = new(Layer.Continent, "kontinent", "Kontinent", "Land", "Länder", 44, 28, 100, 8, 8, World.DayTicks / 6, 75)
+    public static readonly LayerSpec Continent = new(Layer.Continent, "kontinent", "Kontinent", "Land", "Länder", 44, 28, 100, 8, 8, World.DayTicks / 6, 125)
     {
         Exam = "Belastungsprobe", ExamText = "Einen Tag lang fällt eine Leitung nach der anderen aus. Jedes Land braucht einen zweiten Weg.",
     };
-    public static readonly LayerSpec Planet = new(Layer.Planet, "planet", "Planet", "Kontinent", "Kontinente", 56, 28, 714, 100, 7, World.DayTicks, 90)
+    public static readonly LayerSpec Planet = new(Layer.Planet, "planet", "Planet", "Kontinent", "Kontinente", 56, 28, 714, 100, 7, World.DayTicks, 145)
     {
         Exam = "Ein Tag für alle", ExamText = "Einen Tag lang Strom für die ganze Welt, mitten im Sonnensturm.",
     };

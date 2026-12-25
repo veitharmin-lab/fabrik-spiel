@@ -62,7 +62,11 @@
   "kristallzieher_S": [32, 16],
   "kristallzieher_W": [70, 14],
   "kristallzieher_N": [32, 40],
-  "labor": [10, -8]
+  "labor": [10, -8],
+  "gueterbahnhof_E": [73.5, -12.5],
+  "gueterbahnhof_S": [141.5, 30.5],
+  "gueterbahnhof_W": [86.5, -12.5],
+  "gueterbahnhof_N": [141.5, 40.5]
  },
  "kraftwerk_isolatoren": {
   "E": [[87, -3], [87, 23], [87, 47]],

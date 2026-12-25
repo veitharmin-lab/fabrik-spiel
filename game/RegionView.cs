@@ -31,11 +31,15 @@ public partial class RegionView : Node2D
     RegionCanvas.Shrinker _shrink = null!;
     Task<(RegionCanvas.Shrinker shrink, Image ground)>? _painting;
     readonly World _sim;
+    ColorRect _fog = null!;
 
     /// <summary>Das Bild der Region ist fertig, man darf hinauszoomen.</summary>
     public bool Ready { get; private set; }
     /// <summary>0 = nur die Fabrik, 1 = nur die Region.</summary>
     public float Share { get; private set; }
+
+    /// <summary>So deutlich sind die Schilder der Städte. Nur dann kann man auf sie zeigen.</summary>
+    public float PlatesShown { get; private set; }
 
     public static bool Fits(World w) => w.Width >= SmallestMap && w.Cities.Count > 1;
 
@@ -43,7 +47,7 @@ public partial class RegionView : Node2D
     public RegionView(Main main, WorldView world)
     {
         (Main, World, _sim) = (main, world, main.Sim);
-        _network = new RegionNetwork { Region = this, Sim = _sim };
+        _network = new RegionNetwork { Shrink = () => _shrink, Sim = _sim };
         _figure = new RegionFigure { Region = this };
         Visible = false;
     }
@@ -80,7 +84,7 @@ public partial class RegionView : Node2D
         var fog = new ShaderMaterial { Shader = Load("nebel") };
         fog.SetShaderParameter("weite", FogMaps);
         fog.SetShaderParameter("saat", (float)((uint)_sim.Seed % 911));
-        AddChild(new ColorRect { Material = fog, Size = MapSize * FogMaps, Position = MapSize * (1 - FogMaps) / 2, MouseFilter = Control.MouseFilterEnum.Ignore });
+        AddChild(_fog = new ColorRect { Material = fog, Size = MapSize * FogMaps, Position = MapSize * (1 - FogMaps) / 2, MouseFilter = Control.MouseFilterEnum.Ignore });
         var picture = PictureMaterial();
         picture.SetShaderParameter("rand", 64f);
         picture.SetShaderParameter("rauschen", Atlas.Noise());
@@ -109,21 +113,26 @@ public partial class RegionView : Node2D
     }
 
     /// <summary>Von Main nach jeder Kamerabewegung, damit Überblendung und Kamera im selben Bild zusammenpassen.</summary>
-    public void Show(float zoom)
+    /// <param name="fog">0 = statt des eigenen Nebels liegt schon die Landkarte darunter</param>
+    /// <param name="visible">So weit weicht die Region der Landkarte, 1 = ganz da</param>
+    public void Show(float zoom, float fog = 1, float visible = 1)
     {
         Share = !Ready ? 0 : Mathf.SmoothStep(0, 1, Mathf.Clamp(Mathf.Log(FadeFrom / zoom) / Mathf.Log(FadeFrom / FadeTo), 0, 1));
-        Visible = Share > 0;
-        _layer.Visible = Visible;
+        float farthest = FarthestZoom(GetViewportRect().Size), whole = Mathf.SmoothStep(0.5f, 0.85f, zoom / farthest); // Schilder gibt es nur, solange die Region den Schirm füllt
+        Visible = Share * visible > 0.004f;
+        PlatesShown = Mathf.Clamp(Share * 2 - 1, 0, 1) * visible * whole;
+        _layer.Visible = PlatesShown > 0;
         if (!Visible) return;
-        Modulate = new Color(1, 1, 1, Share);
+        Modulate = new Color(1, 1, 1, Share * visible);
+        _fog.Visible = fog > 0; _fog.Modulate = new Color(1, 1, 1, fog);
         // Höchstens eine Stadt je Bild neu malen, das merkt man nicht
         foreach (var t in _tiles) if (t.Refresh()) break;
-        foreach (var t in _tiles) t.Light(World.Daylight, zoom);
-        _network.Refresh(zoom);
-        _figure.Scale = Vector2.One / zoom * RegionFigure.Size;
+        foreach (var t in _tiles) t.Light(World.Daylight, Mathf.Max(zoom, farthest)); // noch weiter draußen schrumpft alles gemeinsam
+        _network.Refresh(Mathf.Max(zoom, farthest * 0.7f));
+        _figure.Scale = Vector2.One / Mathf.Max(zoom, farthest) * RegionFigure.Size; _figure.Modulate = new Color(1, 1, 1, whole);
         _figure.Position = World.PositionOf(_sim.Player);
         _figure.QueueRedraw();
-        Plates.Modulate = new Color(1, 1, 1, Mathf.Clamp(Share * 2 - 1, 0, 1));
+        Plates.Modulate = new Color(1, 1, 1, PlatesShown);
     }
 
     /// <summary>Alle Stadtbilder sind auf dem neuesten Stand.</summary>
@@ -222,7 +231,8 @@ public partial class CityTile : Node2D
     static readonly Color Clearing = new("cfc3a0");
 
     /// <summary>Von ganz weit oben hebt sich die Stadt durch einen hellen Hof vom Gelände ab, nachts durch ihren Lichtschein.</summary>
-    public void Light(Daylight day, float zoom)
+    public void Light(Daylight day, float zoom) => Light(day.Bright, day.Pool, zoom);
+    internal void Light(Color bright, Color pool, float zoom)
     {
         void Around(TextureRect r, float times, float pixels)
         {
@@ -231,17 +241,17 @@ public partial class CityTile : Node2D
         }
         Around(_clearing, 1.7f, 44); Around(_glow, 2.1f, 64);
         _clearing.Modulate = new Color(Clearing, 0.62f * Mathf.Clamp((0.13f - zoom) / 0.09f, 0, 1));
-        _lampPic.Modulate = day.Bright;
+        _lampPic.Modulate = bright;
         float share = _city.DemandKw == 0 ? 0 : Math.Min(1, (float)_city.SuppliedKw / _city.DemandKw);
-        _glow.Visible = day.Pool.A > 0.01f && share > 0;
-        _glow.Modulate = new Color(day.Pool, Math.Min(1, day.Pool.A * (zoom < 0.08f ? 2.4f : 1.5f)) * share);
+        _glow.Visible = pool.A > 0.01f && share > 0;
+        _glow.Modulate = new Color(pool, Math.Min(1, pool.A * (zoom < 0.08f ? 2.4f : 1.5f)) * share);
     }
 }
 
 /// <summary>Kraftwerke, Minen, Bänder und Leitungen. Leitungen behalten auf dem Schirm eine Mindestbreite, sonst sähe man sie nicht mehr.</summary>
 public partial class RegionNetwork : Node2D
 {
-    public required RegionView Region;
+    public required Func<RegionCanvas.Shrinker> Shrink;
     public required World Sim;
     static readonly Color Dead = new("565c5f"), Idle = new("a07a60"), Flowing = new("d08a58"), Full = new("dc6a48"), BeltColor = new("3c4146"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
     readonly Dictionary<Sprite, ImageTexture> _pictures = new();
@@ -266,7 +276,7 @@ public partial class RegionNetwork : Node2D
 
     void Pic(in Sprite s, int x, int y)
     {
-        if (!_pictures.TryGetValue(s, out var t)) _pictures[s] = t = Region.Shrink.Texture(s);
+        if (!_pictures.TryGetValue(s, out var t)) _pictures[s] = t = Shrink().Texture(s);
         DrawTextureRect(t, new Rect2(new Vector2(x * WorldView.TileW, y * WorldView.TileH) + s.Offset, t.GetSize() * RegionCanvas.Dot), false);
     }
 
@@ -304,24 +314,29 @@ public partial class RegionNetwork : Node2D
         Lines(dead, Dead, width); Lines(idle, Idle, width); Lines(flowing, Flowing, width); Lines(full, Full, width);
 
         // Von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Stores).Concat(Sim.Inverters).Concat(Sim.SunTowers).Concat(Sim.Mirrors).OrderBy(e => e.Y + e.Size).ToList();
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.FreightYards).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Stores).Concat(Sim.Inverters).Concat(Sim.SunTowers).Concat(Sim.Mirrors).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
         foreach (var e in buildings) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
         void Wire(Entity a, Entity b, bool on) { var l = on ? live : cut; l.Add(Middle(a)); l.Add(Middle(b)); }
         Lines(cut, Dead, Wide(4, 1)); Lines(live, Flowing, Wide(4, 1));
 
+        DrawLongLine();
+
         foreach (var e in buildings) // Schatten zuerst
             Pic(e.Kind switch
             {
+                EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[WorldView.TurnOf(Sim, (GridTower)e)],
                 EntityKind.Miner => Atlas.MineShadow[(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.PlantShadow[(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
-                var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, EntityKind.SunTower => Atlas.Sun.TowerShadow, EntityKind.Mirror => Atlas.Sun.MirrorShadow[4][1], _ => Atlas.LabShadow,
+                var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, EntityKind.SunTower => Atlas.Sun.TowerShadow, EntityKind.Mirror => Atlas.Sun.MirrorShadow[4][1], EntityKind.Freight => FreightArt.Of[(int)e.Dir].Shadow, _ => Atlas.LabShadow,
             }, e.X, e.Y);
         foreach (var e in buildings)
         {
             int d = (int)e.Dir;
             switch (e)
             {
+                case GridStation: Pic(LineArt.Station[d], e.X, e.Y); break;
+                case GridTower t: Pic(LineArt.Tower[WorldView.TurnOf(Sim, t)], e.X, e.Y); break;
                 case Miner m: Pic(Atlas.MineOf(m.Ore)[d][0], e.X, e.Y); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;
@@ -330,6 +345,7 @@ public partial class RegionNetwork : Node2D
                 case Works w when Atlas.Works.TryGetValue(w.Kind, out var art): Pic(art.Body[d], e.X, e.Y); if (art.Crane[d] is [var crane, ..]) Pic(crane, e.X, e.Y); break;
                 case Mirror: Pic(Atlas.Sun.Mirror[4][1], e.X, e.Y); break;
                 case SunTower t: Pic(Atlas.Sun.Tower, e.X, e.Y); Pic(Atlas.Sun.Head[t.HeatKw > 0 ? 4 : 0], e.X, e.Y); break;
+                case FreightYard: var yard = FreightArt.Of[d]; Pic(yard.Body, e.X, e.Y); Pic(yard.Portal, e.X, e.Y); Pic(yard.Crane, e.X, e.Y); break;
                 case Source s when Atlas.Hubs.TryGetValue(s.Kind, out var hub): Pic(hub.Body, e.X, e.Y); if (hub.Rotor.Length > 0) Pic(hub.Rotor[Shapes.Hash(e.X, e.Y) % 12], e.X, e.Y); break;
             }
         }
