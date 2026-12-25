@@ -214,6 +214,36 @@ public partial class RealmView : Node2D, IBoardMap
     /// <summary>Hebt die Grenze eines Orts hervor, -1 = keine.</summary>
     public void Point(Layer l, int place) => Of(l).Ground.SetShaderParameter("gezeigt", (float)place);
 
+    // ---- Maus und Tasten ----
+
+    Vector2? _pressed;
+    /// <summary>Die Maus zieht gerade die Karte. Bleibt bis zum nächsten Druck wahr, damit das Loslassen nicht als Klick zählt.</summary>
+    public bool Dragged { get; private set; }
+
+    /// <summary>Rad zoomt, Ziehen mit links oder dem Rad verschiebt oder dreht. Wahr, wenn das Ereignis damit erledigt ist.</summary>
+    /// <param name="hold">Links ziehen soll etwas anderes tun, zum Beispiel eine Leitung legen</param>
+    public bool Handle(InputEvent e, bool hold = false)
+    {
+        switch (e)
+        {
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } b: Camera.ZoomBy(1.2, b.Position); return true;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } b: Camera.ZoomBy(1 / 1.2, b.Position); return true;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle } b:
+                if (b.Pressed) Dragged = false;
+                _pressed = b.Pressed && !(hold && b.ButtonIndex == MouseButton.Left) ? b.Position : null;
+                return b.ButtonIndex == MouseButton.Middle;
+            case InputEventMouseMotion m when _pressed is { } from:
+                if (!Dragged && m.Position.DistanceTo(from) < 6) return false; // eine zittrige Hand ist noch kein Ziehen
+                Camera.DragBy(Dragged ? m.Relative : m.Position - from);
+                Dragged = true;
+                return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>Schieben mit den Tasten, direction ist die Laufrichtung der Figur.</summary>
+    public void Push(Vector2 direction, double delta) { if (direction != Vector2.Zero) Camera.DragBy(-direction.Normalized() * (float)(700 * delta) * Camera.Screen.Y / 900); }
+
     // ---- Malen ----
 
     /// <summary>Malt höchstens eine Karte zur Zeit, die wichtigste zuerst: was offen ist, dann die eine Ebene darüber.</summary>
