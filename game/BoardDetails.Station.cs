@@ -232,8 +232,8 @@ public partial class BoardDetails
         else
         {
             int flow = Math.Abs(l.Flow); bool dark = Board.Places.Any(p => p.Connected && !p.FullyLit);
-            if (l.OutUntil > Board.Now) Note($"Ausgefallen, noch {BoardText.Time((l.OutUntil - Board.Now) / (double)World.TicksPerSecond)}", true);
-            else if (flow >= l.Limit * 0.97) Note("Die Leitung ist voll", dark); // Orange nur, wenn wirklich jemandem Strom fehlt
+            if (l.OutUntil > Board.Now) Note($"Ausgefallen, noch {BoardText.Time((l.OutUntil - Board.Now) / (double)World.TicksPerSecond)}", dark); // Orange nur, wenn wirklich jemandem Strom fehlt
+            else if (flow >= l.Limit * 0.97) Note("Die Leitung ist voll", dark);
             Bar(flow, l.Limit);
             Pair("Länge", BoardText.Km(Board, l.Length));
             Pair("trägt gerade", BoardText.Mw(flow, l.Limit));
