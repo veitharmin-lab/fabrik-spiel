@@ -168,7 +168,7 @@ static class WildRealmTests
         foreach (var b in x.Boards)
         {
             var l = b.Spec.Layer;
-            sum += b.Outlook(40).Length + b.Outlook(40, true).Length + b.MeanPrice + b.CrowdPercent + b.SkyMw + b.OilRoom + b.LaunchCost + m.YourPercent(b) + m.AlliedPercent(b);
+            sum += b.Outlook(40).Length + b.Outlook(40, true).Length + b.MeanPrice + b.CrowdPercent + b.SkyMw + b.OilRoom + b.LaunchCost + m.YourPercent(b) + m.AlliedPercent(b) + b.Places.Count(p => b.OtherNetHelps(p) || m.Grows(b, p)) + (b.ExamKnown ? 1 : 0);
             for (int i = 0; i < 60; i++)
             {
                 int cell = r.Next(b.Map.Count); var k = (StationKind)r.Next(Stations.All.Count); var why = b.Why(k, cell);
