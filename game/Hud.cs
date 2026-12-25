@@ -108,6 +108,9 @@ public partial class Hud : CanvasLayer
     /// <summary>Solange es noch kein Angebot gab, passiert nichts.</summary>
     public void ToggleContracts() { _contracts.Toggle(); if (_contracts.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _research.Visible = _regions.Visible = false; }
 
+    /// <summary>Gleich bei den Konkurrenten, egal was zuletzt offen war.</summary>
+    public void OpenRivals() { if (!_contracts.Visible) ToggleContracts(); _contracts.ShowRivals(); }
+
     /// <summary>Solange man kein Labor bauen kann, passiert nichts.</summary>
     public void ToggleResearch() { _research.Toggle(); if (_research.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _contracts.Visible = _regions.Visible = false; }
 

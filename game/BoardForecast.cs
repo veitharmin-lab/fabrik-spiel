@@ -21,6 +21,9 @@ public partial class BoardForecast : BoardPart
     bool _due;         // seit dem letzten Mal ist etwas passiert
     Exam _exam = new("");
     bool _open;
+    /// <summary>Fehlen der Prüfung Kunden, führt der Knopf zu den Konkurrenten, denn dort holt man sie.</summary>
+    public Action? Rivals;
+    bool Few => !Board.MarketReady && Board.Exam is ExamState.Ready or ExamState.Failed;
 
     public BoardForecast() { BuildSmall(); BuildBig(); }
 
@@ -29,7 +32,7 @@ public partial class BoardForecast : BoardPart
         if (_of != Board) (_open, _try, _cause) = (false, false, "");
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
         bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
-        foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && Board.Exam is ExamState.Ready or ExamState.Failed;
+        foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && !Few && Board.Exam is ExamState.Ready or ExamState.Failed;
         _wait -= delta; if (Ui.Fresh) _due = true;
         if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0 && !Ui.Fresh)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
         (_of, _try) = (Board, exam);
@@ -91,6 +94,7 @@ public partial class BoardForecast : BoardPart
             ExamState.Passed => Done(),
             _ => new Exam(""),
         };
+        if (Few) e = e with { Button = "Konkurrenten", Ready = true };
         return e with { State = b.Exam };
     }
 
@@ -152,6 +156,7 @@ public partial class BoardForecast : BoardPart
 
     void Press()
     {
+        if (Few) { Rivals?.Invoke(); return; }
         if (Board.Exam == ExamState.Passed) { if (Next is { } up) Ui.Sim.Do(CommandType.RealmOpen, (int)up); }
         else Ui.Send(CommandType.BoardExam, 0);
         _exam = Look(); _wait = 0; _stale = true;
@@ -349,7 +354,7 @@ public partial class BoardForecast : BoardPart
         float rest = 36 + 58 + 30 + (table ? 32 + 4 * row : 4), high = MathF.Floor(Math.Clamp(room - rest, 120, 300) / 2) * 2;
 
         var e = _exam; var b = Board;
-        bool button = e.Button != "" && e.Ready && b.Exam != ExamState.Passed; // warum er aus ist, sagt nur der Streifen
+        bool button = e.Button != "" && e.Ready && !Few && b.Exam != ExamState.Passed; // warum er aus ist, sagt nur der Streifen
         float right = inner + 32 - 4;
         _close.Position = new Vector2(right - 44, 0); right -= 60;
         _bigGo.Visible = button;

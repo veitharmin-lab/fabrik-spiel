@@ -36,7 +36,7 @@ public partial class BoardPlates : BoardPart
 
     Plate[] _plates = [];
     Board? _board;
-    int _changes;
+    int _changes; bool _built; // _built: seit die Hand zuletzt leer war, ist etwas gebaut worden
     float _fade;
     object? _selected;
     Place? _pointed;
@@ -115,11 +115,13 @@ public partial class BoardPlates : BoardPart
         _boxes.AddRange(Ui.Others());
         for (int i = 0; i < _boxes.Count; i++) _boxes[i] = _boxes[i].Grow(4);
         _towns.Clear(); _towns.AddRange(_plates.Select(p => TownRect(p.Place)));
-        bool built = _changes != Board.Changes, free = Ui.Tool == BoardTool.None;
+        bool free = Ui.Tool == BoardTool.None;
+        _built |= _changes != Board.Changes;
         _changes = Board.Changes;
         _works.Clear();
-        if (built || _plates.Any(p => p.Side < 0)) foreach (var s in Board.Stations) if (Ui.Map.InView(s.Cell)) _works.Add(Around(Ui.Map.PointOf(s.Cell) / BoardUi.Unit, 0.5f, 1));
+        if (_built && free || _plates.Any(p => p.Side < 0)) foreach (var s in Board.Stations) if (Ui.Map.InView(s.Cell)) _works.Add(Around(Ui.Map.PointOf(s.Cell) / BoardUi.Unit, 0.5f, 1));
         for (int i = 0; i < _plates.Length; i++) Set(_plates[i], i, free, (float)delta);
+        if (free) _built = false;
         TurnToSelected();
         _pointed = free && !Ui.Covers(Ui.Mouse) ? At(Ui.Mouse / BoardUi.Unit) ?? Board.PlaceAt(Ui.Hover) : null;
         QueueRedraw();
@@ -204,6 +206,7 @@ public partial class BoardPlates : BoardPart
             return (best, Cost(On(best, look).Grow(room), index, true));
         }
         bool Fits(float cost, Look look) => cost < 0.02f * On(0, look).Area;
+        float Hides(Rect2 r) => _works.Sum(w => w.Intersection(r).Area);
 
         if (p.Side >= 0)
         {
@@ -214,6 +217,8 @@ public partial class BoardPlates : BoardPart
             // Wieder größer erst, wenn rundum etwas Luft ist
             for (var look = Look.Full; look < p.Look; look++) if (Best(look, 10) is var (s, c) && c <= 0) { (p.Look, p.Side) = (look, s); return; }
             if (stays && under > 0 && Best(p.Look, 0) is var (free, cost) && Fits(cost, p.Look)) p.Side = free;
+            // Was man gerade gebaut hat, soll man auch sehen und anklicken können
+            else if (stays && _built && Hides(now) is > 0 and var hides && hides > 0.3f * _works.Max(w => w.Area) && Best(p.Look, 0) is var (clear, much) && Fits(much, p.Look) && Hides(On(clear, p.Look)) < hides / 2) p.Side = clear;
             if (stays) return;
         }
         for (var look = p.Look; ; look++)

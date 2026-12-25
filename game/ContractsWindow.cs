@@ -22,6 +22,7 @@ public partial class ContractsWindow : Control
     static readonly Color Paper = new("d9d5c8"), Ink = new("23282d"), SoftInk = new("565c5e"), WarnInk = new("9a4316"), PaperLine = new("b9b5a8");
 
     Tier _tier;
+    Control _tiers = null!; // die Reihe darüber
     int _picked = -1; // Nummer der Stadt
     bool _sure;       // einmal auf Kündigen geklickt
     long _seen;       // Angebote beim letzten Blick ins Fenster
@@ -67,21 +68,21 @@ public partial class ContractsWindow : Control
 
         var deals = MainPages(all);
         var tabs = Row(8, 40, 76);
-        deals.AddChild(tabs.outer);
+        deals.AddChild(_tiers = tabs.outer);
         foreach (var tier in Enum.GetValues<Tier>())
         {
             var b = _tabs[(int)tier] = Hud.MakeButton(new Vector2(168, 52));
             b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             b.ToggleMode = true;
             b.ThemeTypeVariation = UiTheme.ToolButton;
-            b.Text = tier switch { Tier.Cities => "Städte", Tier.Region => "Region", _ => "" };
+            b.Text = tier switch { Tier.Cities => "Städte", Tier.Region => "Regionen", _ => "" };
             if (tier == Tier.Region) foreach (var state in new[] { "", "pressed_", "hover_", "hover_pressed_" }) b.AddThemeColorOverride($"font_{state}color", UiTheme.Muted);
             if (tier == Tier.Later) b.AddChild(new ColorRect { Color = Black, Position = new Vector2(38, 16), Size = new Vector2(92, 16), MouseFilter = MouseFilterEnum.Ignore });
             b.Pressed += () => { _tier = tier; Refresh(); };
             tabs.inner.AddChild(b);
         }
         deals.AddChild(_pages[0] = BuildCities());
-        deals.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version."));
+        deals.AddChild(_pages[1] = BuildAhead("w_region_grau", "Ganze Regionen als Kunden, jede mit eigenen Wünschen. Den Preis bestimmst du dort selbst.", "Kommt, wenn deine Region fertig ist und dein Strom hinaus ins Land geht."));
         deals.AddChild(_pages[2] = BuildAhead("w_land_schwarz", null, null));
         Visible = false;
     }
@@ -275,6 +276,8 @@ public partial class ContractsWindow : Control
         _money.Text = $"{Sim.Money:N0} $";
         if (!RefreshMain()) return;
         _seen = Offers(Sim);
+        _tiers.Visible = !Sim.Realm.Boards.Any(); // im Land stehen die Preise an den Orten und bei den Konkurrenten
+        if (!_tiers.Visible) _tier = Tier.Cities;
         for (int i = 0; i < _tabs.Length; i++) { _tabs[i].SetPressedNoSignal(i == (int)_tier); _pages[i].Visible = i == (int)_tier; }
         if (_tier != Tier.Cities) return;
         if (_picked < 0 || _picked >= Sim.Cities.Count) _picked = Math.Max(0, IndexWhere(c => c.Offer != null || c.Contract != null));
