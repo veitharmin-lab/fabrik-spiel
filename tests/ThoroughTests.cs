@@ -144,6 +144,11 @@ static class ThoroughTests
                         var p = w.Plants[r.Next(w.Plants.Count)];
                         w.TryPlace(EntityKind.Pole, p.X + r.Next(-3, 7), p.Y + r.Next(-3, 7), Dir.East);
                         for (int k = 0; k < 8; k++) w.TryPlace(EntityKind.Lab, p.X + r.Next(-6, 9), p.Y + r.Next(-6, 9), Dir.East);
+                        if (wind && w.TryPlace(EntityKind.Inverter, p.X + r.Next(-6, 9), p.Y + r.Next(-6, 9), Dir.East)) // Wechselrichter mit Modulen darum herum
+                        {
+                            var u = w.Inverters[^1]; w.GivePieces(EntityKind.Module, 8); given[3] += 8;
+                            for (int k = 0; k < 12; k++) w.TryPlace(EntityKind.Module, u.X + r.Next(-3, 4), u.Y + r.Next(-3, 4), Dir.East);
+                        }
                         for (int k = 0; k < 6 && w.Knows(Tech.Oil); k++) // und Kraftwerke mit einem Tank dahinter
                         {
                             int bx = p.X + r.Next(-6, 9), by = p.Y + r.Next(-6, 9);
