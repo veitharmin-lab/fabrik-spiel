@@ -195,9 +195,8 @@ public sealed class History
 
     internal SaveGame.HistoryData Save()
     {
-        using var packed = new MemoryStream();
-        using (var zip = new DeflateStream(packed, CompressionLevel.Fastest, true))
-        using (var to = new BinaryWriter(zip))
+        using var plain = new MemoryStream(); // erst sammeln, dann packen: Byte für Byte in den Packer ist viel langsamer
+        using (var to = new BinaryWriter(plain, System.Text.Encoding.UTF8, true))
             foreach (var s in _series)
             {
                 to.Write7BitEncodedInt64(s.Total);
@@ -207,6 +206,8 @@ public sealed class History
                     foreach (long v in Read(s.Type.Id, l)) { to.Write7BitEncodedInt64(Fold(v - last)); last = v; }
                 }
             }
+        using var packed = new MemoryStream();
+        using (var zip = new DeflateStream(packed, CompressionLevel.Fastest, true)) zip.Write(plain.GetBuffer(), 0, (int)plain.Length);
         return new(Since, Seconds, Levels.Select(l => l.Seconds).ToArray(), Levels.Select(l => l.Capacity).ToArray(), _series.Select(s => s.Type.Id).ToArray(), Convert.ToBase64String(packed.ToArray()));
     }
 
