@@ -1,0 +1,146 @@
+namespace Fabrik.Sim;
+
+// Speicher: Batterien und Sandspeicher. Beide laden aus übrigem Wind und übriger Sonne, der Sandspeicher auch aus der Hitze eines
+// Sonnenturms, der an ihm steht. In Netzen ohne Sonne geben sie vor der Kohle ab, denn eine Flaute ist kurz. Mit Sonne geben sie
+// danach ab, sonst wären sie mitten in der Nacht leer.
+
+public static class SandRules
+{
+    public const int Kw = 10_000;               // so viel Strom gibt er
+    public const int HeatKw = 25_000;           // so viel Strom nimmt die Heizung auf
+    public const long Capacity = 1_500L * 3600 * World.TicksPerSecond; // 1,5 MWh Strom in kW mal Tick, reicht neun Minuten
+    public const double Price = 2_500, Growth = 1.15; public const int Calm = 8;
+    /// <summary>So viel vom Strom kommt nach dem Umweg über die Hitze wieder heraus.</summary>
+    public const int EfficiencyPercent = 40;
+}
+
+/// <summary>Gibt ab, was er vorher aufgenommen hat. Anschlüsse auf allen vier Seiten.</summary>
+public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, Dir.East)
+{
+    /// <summary>Mit Upgrades: so viel gibt er, so viel nimmt er auf, so viel passt hinein (kW mal Tick).</summary>
+    public int MaxKw { get; internal set; }
+    public int TakeKw { get; internal set; }
+    public long Capacity { get; internal set; }
+    /// <summary>So viel vom Geladenen kommt wieder heraus.</summary>
+    public abstract int EfficiencyPercent { get; }
+    /// <summary>Ihn heizt ein Turm.</summary>
+    internal bool Heated;
+    /// <summary>Sein Netz lebt auch von der Sonne, dann hält er sich zurück, bis die Kohle nicht mehr reicht.</summary>
+    internal bool Late;
+
+    public override bool IsHub => true;
+    /// <summary>Vorrat in kW mal Tick.</summary>
+    public long Stored { get; internal set; }
+    public double Level => (double)Stored / Capacity;
+    /// <summary>So viel lädt er gerade aus dem Netz.</summary>
+    public int ChargeKw { get; internal set; }
+    /// <summary>Hat genug Vorrat zum Abgeben. Leer bleibt er leer, bis wieder ein Polster da ist.</summary>
+    internal bool Ready;
+    /// <summary>Hat noch Platz. Voll bleibt er voll, bis etwas fehlt.</summary>
+    internal bool Room = true;
+    /// <summary>Fast voll und wird geheizt: Dann gibt er zuerst ab, sonst ginge die Hitze verloren.</summary>
+    internal bool Over;
+    bool _half;
+    /// <summary>Nur mit gutem Vorrat hilft er einem Vertrag über die Flaute. In Netzen mit Sonne rechnet der Tagesplan nach, ob der Vorrat reicht.</summary>
+    internal override int CalmKw => Late ? MaxKw : _half ? AvailableKw : 0;
+
+    /// <summary>Was er gibt, muss erst wieder hinein.</summary>
+    internal override int ReserveKw => -LoadKw;
+
+    internal override void Decide() => Selling = false;
+    internal override void Spend(int kw) => Stored = Math.Max(0, Stored - kw);
+    internal void Charge() => Stored = Math.Min(Capacity, Stored + (long)ChargeKw * EfficiencyPercent / 100);
+
+    /// <summary>Hat sich geändert, was er kann?</summary>
+    internal bool Refresh()
+    {
+        // Leer heißt unter einer halben Sekunde Vorrat. Weiter geht es erst mit etwas Polster, sonst flackerte das Licht
+        bool ready = Stored >= (Ready ? MaxKw * World.TicksPerSecond / 2 : Capacity / 20), room = Stored < (Room ? Capacity : Capacity / 100 * 97);
+        bool half = Stored >= Capacity / 2, over = Heated && Stored >= Capacity / 100 * (Over ? 90 : 97);
+        bool changed = ready != Ready || room != Room || half != _half || over != Over;
+        (Ready, Room, _half, Over) = (ready, room, half, over);
+        AvailableKw = Ready ? MaxKw : 0;
+        return changed;
+    }
+}
+
+/// <summary>Runder Silo voller Sand. Heißer Sand hält die Wärme fast ohne Verlust und macht daraus Strom, wenn er gebraucht wird.</summary>
+public sealed class SandStore : Store
+{
+    public SandStore(int x, int y) : base(EntityKind.SandStore, x, y) => (MaxKw, TakeKw, Capacity) = (SandRules.Kw, SandRules.HeatKw, SandRules.Capacity);
+    public override int EfficiencyPercent => SandRules.EfficiencyPercent;
+    internal override int Rank => Over ? 0 : 3;
+}
+
+public sealed partial class World
+{
+    readonly List<SandStore> _sandStores = new();
+    public IReadOnlyList<SandStore> SandStores => _sandStores;
+    /// <summary>Erst Batterien, dann Sandspeicher: Sie laden in dieser Reihenfolge, denn bei Batterien geht am wenigsten verloren.</summary>
+    readonly List<Store> _stores = new();
+    public IReadOnlyList<Store> Stores => _stores;
+
+    /// <summary>So viel fließt gerade in alle Speicher, gemessen am Speicher.</summary>
+    public int ChargeKw { get; private set; }
+    /// <summary>Was Batterien gerade geben, ohne Sandspeicher.</summary>
+    public int BatteryKw => _batteries.Sum(b => b.LoadKw);
+    public int SandKw => _sandStores.Sum(b => b.LoadKw);
+    /// <summary>Vorrat aller Speicher in kW mal Tick.</summary>
+    public long Stored => _stores.Sum(b => b.Stored);
+
+    /// <summary>Knoten, in den alle Speicher zusammen laden. Er kommt nach den Laboren.</summary>
+    int ChargeNode => LabNode + 1;
+
+    /// <summary>Nach jedem Umbau: Sandspeicher wachsen mit demselben Upgrade wie Kraftwerke, Türme und Module.</summary>
+    void RebuildStores()
+    {
+        _stores.Clear(); _stores.AddRange(_batteries); _stores.AddRange(_sandStores);
+        int quarters = 4 + LevelOf(Upgrade.PlantPower);
+        foreach (var s in _sandStores) (s.MaxKw, s.TakeKw, s.Capacity) = (SandRules.Kw / 4 * quarters, SandRules.HeatKw / 4 * quarters, SandRules.Capacity / 4 * quarters);
+    }
+
+    /// <summary>Hat sich geändert, welcher Speicher abgeben oder laden kann?</summary>
+    bool RefreshStores()
+    {
+        bool changed = false;
+        foreach (var b in _stores) changed |= b.Refresh();
+        return changed;
+    }
+
+    /// <summary>
+    /// Verteilt übrigen Wind und übrige Sonne auf die Speicher. Fabrik, Verträge und Städte behalten genau, was sie haben. Was unterwegs verloren geht,
+    /// fehlt beim Laden.
+    /// </summary>
+    void ChargeStores(bool[] seen)
+    {
+        ChargeKw = 0;
+        if (_stores.Count == 0) return;
+        for (int i = 0; i < _stores.Count; i++) { _stores[i].ChargeKw = 0; _net[ChargeNode][i].Back.Cap = 0; }
+        long left = 0;
+        foreach (var p in _sources) left += (p.OfferKw = p.Charges ? p.AvailableKw : p.LoadKw) - p.LoadKw;
+        if (left == 0) return;
+        long before = _lines.Sum(l => (long)l.LossKw);
+        int came = 0; int[] closed = [.. _sinks, LabNode, ExportNode];
+        for (int from = 0, to; from < _stores.Count && left > came; from = to)
+        {
+            to = from; int want = 0;
+            for (; to < _stores.Count && _stores[to].EfficiencyPercent == _stores[from].EfficiencyPercent; to++)
+                want += _net[ChargeNode][to].Back.Cap = _stores[to] is { Room: true, LoadKw: 0 } s ? s.TakeKw : 0;
+            if (want == 0) continue;
+            int got = 0; long open = left - came;
+            if (open < want) // reicht es nicht für alle, bekommt jeder gleich viel
+            {
+                for (int i = from; i < to; i++) { var e = _net[ChargeNode][i].Back; e.Cap = (int)((e.Cap * open + want - 1) / want); }
+                got = Distribute((int)open, ChargeNode, closed, seen, out _);
+                for (int i = from; i < to; i++) if (_net[ChargeNode][i].Back is { Cap: > 0 } e) e.Cap = _stores[i].TakeKw;
+            }
+            int rest = (int)Math.Min(want, open) - got; // kommt einer nicht an seinen Anteil, nehmen ihn die anderen
+            if (rest > 0) got += Distribute(rest, ChargeNode, closed, seen, out _);
+            came += got;
+        }
+        if (came == 0) return;
+        CountLoss(new int[_cities.Count]);
+        int loss = Math.Clamp((int)(_lines.Sum(l => (long)l.LossKw) - before), 0, came);
+        for (int i = 0; i < _stores.Count; i++) ChargeKw += _stores[i].ChargeKw = (int)((long)_net[ChargeNode][i].Back.Flow * (came - loss) / came);
+    }
+}

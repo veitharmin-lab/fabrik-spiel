@@ -68,7 +68,7 @@ public sealed partial class World
     public long CoalMilled { get; internal set; }
 
     /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
-    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_labs).Concat(AllSources);
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_labs).Concat(_sunTowers).Concat(AllSources);
 
     public int MillStep(Mill m) => 3 * m.Power * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
     /// <summary>Ohne Forschung.</summary>
@@ -80,6 +80,7 @@ public sealed partial class World
 
     public BuildState StateOf(EntityKind k) => k switch
     {
+        EntityKind.Freight => BuildState.Hidden, // Platzhalter, den Güterbahnhof baut ein anderer Zweig
         EntityKind.Lab => LabsFree ? BuildState.Free : ContractsKnown ? BuildState.Locked : BuildState.Hidden,
         EntityKind.GridStation or EntityKind.GridTower => StateOfExport(),
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
@@ -91,6 +92,9 @@ public sealed partial class World
     /// <summary>Diese Forschung schaltet das Gebäude frei.</summary>
     public static Tech? NeededFor(EntityKind k) => k switch
     {
+        EntityKind.GlassFurnace or EntityKind.ModuleWorks or EntityKind.Module or EntityKind.Inverter or EntityKind.SandStore => Tech.Solar,
+        EntityKind.MirrorWorks or EntityKind.Mirror or EntityKind.SunTower => Tech.SunTower,
+        EntityKind.SiliconFurnace or EntityKind.CrystalPuller or EntityKind.CrystalModule => Tech.Crystals,
         EntityKind.Furnace or EntityKind.Hall or EntityKind.Turbine => Tech.Wind,
         EntityKind.CellWorks or EntityKind.BatteryWorks or EntityKind.Battery => Tech.Batteries,
         EntityKind.ElectricFurnace => Tech.ElectricFurnace,

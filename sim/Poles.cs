@@ -57,6 +57,7 @@ public sealed partial class World
         Miner { OwnPower: false } => MinerKw,
         Mill => MillKw,
         Works m => m.Spec.Kw,
+        SunTower => TowerRules.Kw,
         Lab => LabMode != LabMode.Off && ResearchLeft ? ResearchRules.LabKw : 0,
         _ => 0,
     };
@@ -110,7 +111,7 @@ public sealed partial class World
             _poles[i].Net = net;
         }
         FactoryNeedKw = 0;
-        foreach (var m in _miners.Concat<Entity>(_mills).Concat(_works))
+        foreach (var m in _miners.Concat<Entity>(_mills).Concat(_works).Concat(_sunTowers))
         {
             if (m.Feeder?.Net is { } net) net.NeedKw += NeedKw(m);
             FactoryNeedKw += NeedKw(m);
@@ -127,6 +128,7 @@ public sealed partial class World
         foreach (var m in _miners) m.Power = NeedKw(m) == 0 ? 100 : Share(m);
         foreach (var m in _mills) m.Power = Share(m);
         foreach (var m in _works) m.Power = Share(m);
+        foreach (var t in _sunTowers) t.Power = Share(t);
         static int Share(Entity e) => e.Feeder?.Net is { NeedKw: > 0 } net ? (int)(100L * net.SuppliedKw / net.NeedKw) : 0;
     }
 }

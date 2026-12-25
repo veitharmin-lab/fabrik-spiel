@@ -238,6 +238,7 @@ public sealed partial class World
     {
         RebuildPoles();
         RebuildWind();
+        RebuildSun();
         RebuildLine();
         _sources.Clear(); _sources.AddRange(AllSources);
         int n = _cables.Count, cities = n + _sources.Count, factory = cities + _cities.Count;
@@ -287,7 +288,7 @@ public sealed partial class World
                     else if (next is Source q && q != joined && q.IsHub && (!p.IsHub || side is Dir.East or Dir.South) && Wired(x, y, side)) { Join(index[p], index[q], cap, p.IsHub ? cap : 0, side); joined = q; }
                 }
             }
-        foreach (var b in _batteries) Join(index[b], factory + 2 + _poleNets.Count, 0, 0, default); // wie viel, sagt ChargeBatteries
+        foreach (var b in _stores) Join(index[b], factory + 2 + _poleNets.Count, 0, 0, default); // wie viel, sagt ChargeStores
         const int plenty = int.MaxValue / 4; // Masten haben keine Grenze
         for (int i = 0; i < _poleNets.Count; i++) Join(factory + 1 + i, factory, _poleNets[i].NeedKw, 0, default);
         for (int i = 0; i < _poleNets.Count; i++) if (_poleNets[i].LabNeedKw > 0) Join(factory + 1 + i, factory + 1 + _poleNets.Count, _poleNets[i].LabNeedKw, 0, default);
@@ -303,7 +304,9 @@ public sealed partial class World
         for (int i = factory + 1; i <= factory + _poleNets.Count; i++) { reach[i] = true; queue.Enqueue(i); }
         Back();
         for (int i = 0; i < _sources.Count; i++) _sources[i].HasUse = reach[n + i];
+        ShareSun();
         FindIslands(n, factory);
+        FindSun();
         for (int i = 0; i < _cities.Count; i++) { _cities[i].Connected = _net[cities + i].Count > 0; _cities[i].Sooty = _plants.Exists(_cities[i].IsNear); }
         FindLines();
         Contract(cap);
@@ -397,6 +400,7 @@ public sealed partial class World
         }
         _islandOf = seen[cables..];
         _exportNets = [.. _net[^1].Select(e => seen[e.To]).Distinct()];
+        _poleIslands = [.. _poleNets.Select((_, i) => _net[factory + 1 + i].Where(e => e.To < factory).Select(e => seen[e.To]).Distinct().ToArray())];
     }
 
     /// <summary>Verlust je Feld in Millionsteln. Dickere Kabel verlieren etwas weniger.</summary>
@@ -515,7 +519,7 @@ public sealed partial class World
     void StepPower()
     {
         foreach (var p in _plants) _gridDirty |= p.Stoke(this);
-        _gridDirty |= StepWind() | RefreshBatteries();
+        _gridDirty |= StepWind() | StepSun() | RefreshStores();
         int stocked = 0;
         foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
         bool changed = _solvedDemand.Length != _cities.Count;
@@ -523,7 +527,8 @@ public sealed partial class World
         if (_gridDirty || changed || stocked != _solvedStock) { _solvedStock = stocked; SolveGrid(); }
 
         long before = _revenue / RevenuePerDollar, now = _revenue;
-        foreach (var b in _batteries) b.Charge();
+        foreach (var b in _stores) b.Charge();
+        HeatStores();
         foreach (var p in _sources)
         {
             p.Spend(p.LoadKw);
@@ -564,10 +569,15 @@ public sealed partial class World
         var most = Deliver(_cities.Select((c, i) => c.Connected ? demand[i] + c.UsefulReserveKw : 0).ToArray(), first, seen, out _);
         var tried = TryOffers(demand, first, seen);
         var supplied = Deliver(demand, first, seen, out bool bottleneck);
+        PlanDays(supplied);
         var free = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
         SetOffers(tried, demand, supplied, PlantsKw, free);
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
-        for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _batteries.Count > 0 && free[IslandOf(i)] < 0;
+        for (int i = 0; i < k; i++)
+        {
+            bool sun = _sunny[IslandOf(i)], less = free[IslandOf(i)] < 0;
+            (_cities[i].Windy, _cities[i].NightShort) = (!sun && less && _turbines.Count + _stores.Count > 0, sun && less);
+        }
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
         bool rest = false;
         for (int i = 0; i < k; i++)
@@ -601,7 +611,7 @@ public sealed partial class World
         if (ExportKw > 0) CountFree();
         MeasureExport(seen);
         PossibleKw = PlantsKw + FreeKw;
-        ChargeBatteries(seen); // vor den Laboren, die warten eher
+        ChargeStores(seen); // vor den Laboren, die warten eher
         PowerLabs(seen);
         PossibleKw = Math.Max(PossibleKw, PlantsKw); // Labore und Batterien nehmen auch, was nicht als frei zählt
         LossKw = PlantsKw - FactoryKw - SuppliedKw - LabKw - ChargeKw - ExportKw;
@@ -645,6 +655,7 @@ public sealed partial class World
     {
         var free = new int[_islandOf.Length + 1]; var now = new int[free.Length];
         for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p) { free[_islandOf[i]] += p.ReserveKw; now[_islandOf[i]] += p.AvailableKw - p.LoadKw; }
+        CountNights(free);
         SpareKw = FreeKw = 0;
         for (int i = 0; i < free.Length; i++)
         {

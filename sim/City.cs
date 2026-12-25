@@ -29,7 +29,7 @@ public static class CityRules
 }
 
 /// <summary>Warum eine Stadt gerade nicht wächst.</summary>
-public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done, NoWind }
+public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done, NoWind, NoNight }
 
 /// <summary>
 /// Stadt auf ihrem Grundriss. Sie wächst Stockwerk für Stockwerk, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist.
@@ -136,7 +136,7 @@ public sealed partial class City : Entity
     }
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !FullyLit ? CityLimit.NoPower
-        : Windy ? CityLimit.NoWind : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
+        : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
 
     /// <summary>So viele Häuser wachsen gerade.</summary>
     public int ActiveSites => Limit == CityLimit.None ? _sites.Count : 0;

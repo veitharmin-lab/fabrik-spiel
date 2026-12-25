@@ -1,0 +1,118 @@
+namespace Fabrik.Sim;
+
+// Netze, die von der Sonne leben: Für sie rechnet DayPlan bei jeder Verteilung einen ganzen Tag voraus. Alle anderen Netze zählen freie
+// Leistung wie bisher (CountFree in Power.cs), deshalb laufen Spiele ohne Sonne genauso weiter.
+
+public sealed partial class City
+{
+    /// <summary>Ihr Netz hat Sonne, aber nachts reicht der Strom schon für das nicht, was heute da ist. Dann wächst sie nicht weiter.</summary>
+    internal bool NightShort;
+    /// <summary>Bedarf des jetzigen Ausbaus zu einer anderen Uhrzeit.</summary>
+    internal int KwLater(int dayTick) => KwOf(Steps, CityRules.LoadPercent(Type, dayTick));
+}
+
+public sealed partial class World
+{
+    /// <summary>Je Netz der Tagesplan, null bei Netzen ohne Sonne. Gilt bis zur nächsten Verteilung.</summary>
+    DayPlan?[] _plans = [];
+    /// <summary>In diesen Netzen gibt es Sonne, bekannt seit dem letzten Umbau.</summary>
+    bool[] _sunny = [];
+    bool AnySun => Array.IndexOf(_sunny, true) >= 0;
+    /// <summary>Je Mast-Netz die Nummern der Netze, die hineinspeisen.</summary>
+    int[][] _poleIslands = [];
+
+    /// <summary>Lebt diese Stadt auch von der Sonne?</summary>
+    public bool HasSun(City c) => _cities.IndexOf(c) is >= 0 and var i && _islandOf.Length == _sources.Count + _cities.Count && IslandOf(i) < _sunny.Length && _sunny[IslandOf(i)];
+
+    /// <summary>Nach jedem Umbau: Wo scheint die Sonne hinein? Speicher geben dort erst nach der Kohle ab.</summary>
+    void FindSun()
+    {
+        _sunny = new bool[_islandOf.Length + 1];
+        for (int i = 0; i < _sources.Count; i++) _sunny[_islandOf[i]] |= _sources[i] is Inverter { ModulesKw: > 0 } or SandStore { Heated: true };
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i] is Store s) s.Late = _sunny[_islandOf[i]];
+    }
+
+    /// <summary>
+    /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen fördern. Mit Sonne stehen sie am Tag
+    /// still, dann ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt.
+    /// </summary>
+    int CoalPermille()
+    {
+        if (_plants.Count == 0) return 0;
+        long energy = 0, size = 0, steps = 0;
+        foreach (var p in _plants) { long kw = MaxKwOf(p); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000; }
+        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += MinerStep(m);
+        long mined = steps * (energy / size) / Miner.ProgressNeeded;
+        foreach (var m in _works)
+            foreach (var part in m.Recipe.In)
+                if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
+        return (int)Math.Clamp(mined / size, 0, 1000);
+    }
+
+    /// <summary>Stellt für jedes Netz mit Sonne zusammen, was es über den Tag braucht und hat.</summary>
+    void PlanDays(int[] supplied)
+    {
+        _plans = [];
+        if (!AnySun) return;
+        _plans = new DayPlan?[_sunny.Length];
+        for (int i = 0; i < _plans.Length; i++) if (_sunny[i]) _plans[i] = new DayPlan();
+        int coal = CoalPermille();
+        for (int i = 0; i < _sources.Count; i++)
+        {
+            if (_plans[_islandOf[i]] is not { } plan) continue;
+            switch (_sources[i])
+            {
+                case Plant p: plan.SteadyKw += Math.Min((long)MaxKwOf(p) * coal / 1000, p.Stock > 0 ? (long)MaxKwOf(p) * p.Steam / Plant.FullSteam : p.AvailableKw); break;
+                case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
+                case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
+            }
+        }
+        for (int pass = 0; pass < 2; pass++) // Batterien zuerst, sie laden auch zuerst
+            for (int i = 0; i < _sources.Count; i++)
+            {
+                if (_sources[i] is not Store s || s is Battery != (pass == 0) || _plans[_islandOf[i]] is not { } plan) continue;
+                plan.AddStore(s, s is SandStore { Heated: true } h ? BlockOf(h) : null);
+            }
+        foreach (var t in _sunTowers)
+            if (t.NoonKw > 0 && t.Feeder != null && t.Stores.Count > 0) _plans[_islandOf[_sources.IndexOf(t.Stores[0])]]?.AddHeat(BlockOf(t.Stores[0])!, t.NoonKw);
+        SunTower? BlockOf(SandStore s) => _sunTowers.Find(t => t.NoonKw > 0 && t.Stores.Contains(s)); // mehrere Türme am selben Block: Der erste steht für alle
+        for (int i = 0; i < _cities.Count; i++)
+        {
+            var c = _cities[i];
+            if (!c.Connected || _plans[IslandOf(i)] is not { } plan) continue;
+            long loss = supplied[i] > 0 ? Math.Min(500, 1000L * _lastLoss[i] / supplied[i]) : 0;
+            for (int s = 0; s < DayPlan.Steps; s++)
+            {
+                int at = DayPlan.TickOf(s);
+                plan.LoadKw[s] += (long)(c.KwLater(at) + (c.Contract?.Kw ?? 0)) * (1000 + loss) / 1000;
+                if (!c.Built) plan.Shape[s] = Math.Max(plan.Shape[s], (int)(CityRules.LoadPercent(c.Type, at) * (1000 + loss) / 1000));
+            }
+        }
+        for (int i = 0; i < _poleNets.Count; i++)
+        {
+            int kw = _poleNets[i].NeedKw + (LabMode == LabMode.First ? _poleNets[i].LabNeedKw : 0);
+            foreach (int net in _poleIslands[i]) _plans[net]?.AddLoad(kw / _poleIslands[i].Length);
+        }
+        if (Station != null) foreach (int net in _exportNets) _plans[net]?.AddLoad(ExportWantKw);
+        foreach (var plan in _plans) plan?.Close();
+    }
+
+    /// <summary>In Netzen mit Sonne zählt nur, was auch nachts reicht. Überschreibt, was CountFree dort gezählt hat.</summary>
+    void CountNights(int[] free)
+    {
+        for (int i = 0; i < _plans.Length; i++) if (_plans[i] is { } plan) free[i] = (int)Math.Clamp(plan.Free, int.MinValue / 4, int.MaxValue / 4);
+    }
+
+    /// <summary>Trägt das Netz dieser Stadt einen Vertrag, auf Dauer und auch schon in dieser Nacht? Ohne Sonne immer wahr.</summary>
+    bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Lasts(0, needKw) && plan.LastsFromNow(DayTick, needKw);
+
+    /// <summary>Tagesplan des Netzes dieser Stadt, null ohne Sonne. Gilt bis zur nächsten Verteilung.</summary>
+    internal DayPlan? PlanOf(City c) => HasSun(c) && IslandOf(_cities.IndexOf(c)) is var i && i < _plans.Length ? _plans[i] : null;
+
+    /// <summary>So viel fehlt nachts, um das Angebot auf Dauer zu tragen.</summary>
+    public int NightShortKw(City city, Offer o)
+    {
+        int i = _cities.IndexOf(city);
+        return i < 0 || !HasSun(city) || IslandOf(i) >= _plans.Length || _plans[IslandOf(i)] is not { } plan ? 0 : (int)plan.Lacks(o.NeedKw);
+    }
+}

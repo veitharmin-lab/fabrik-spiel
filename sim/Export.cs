@@ -171,10 +171,16 @@ public sealed partial class World
     {
         ExportOfferKw = 0;
         if (!FinaleDone || !LineComplete) return;
-        long rest = -MissingCoalKw();
+        // Netze mit Sonne rechnen den ganzen Tag voraus, dort stecken Abend, Nacht und Kohle schon mit drin
+        long sun = 0; bool plain = false;
+        for (int i = 0; i < _plans.Length; i++) if (_plans[i] is { } plan && _exportNets.Contains(i)) sun += plan.SpareFlat();
+        foreach (int net in _exportNets) plain |= net >= _plans.Length || _plans[net] == null;
+        bool Planned(int net) => net < _plans.Length && _plans[net] != null;
+        long rest = plain ? -MissingCoalKw() : 0;
         // Nur was am selben Netz hängt. Eine Stadt mit eigenem Netz lebt nicht von diesem Strom und gibt auch nichts dazu
-        for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
-        for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity && !Planned(_islandOf[i]) && _exportNets.Contains(_islandOf[i])) rest += SteadyKw(_sources[i]);
+        for (int i = 0; i < _cities.Count; i++) if (_cities[i].Connected && !Planned(IslandOf(i)) && _exportNets.Contains(IslandOf(i))) rest -= Math.Max(0, _cities[i].EveningKw - _cities[i].DemandKw);
+        rest += sun;
         if (rest > 0)
         {
             int edges = 0, at = 0;
@@ -186,7 +192,7 @@ public sealed partial class World
             for (int i = 0; i < _sources.Count; i++)
             {
                 var p = _sources[i];
-                _loads[i] = p.LoadKw; p.OfferKw = p.LoadKw + Math.Max(0, SteadyKw(p)); ask += p.OfferKw - p.LoadKw;
+                _loads[i] = p.LoadKw; p.OfferKw = Planned(_islandOf[i]) ? Math.Max(p.LoadKw, MostKw(p)) : p.LoadKw + Math.Max(0, SteadyKw(p)); ask += p.OfferKw - p.LoadKw;
             }
             long before = _lines.Sum(l => (long)l.LossKw);
             int came = Distribute((int)Math.Min(ask, int.MaxValue / 8), ExportNode, [.. _sinks, LabNode, ChargeNode], seen, out _);
@@ -201,6 +207,8 @@ public sealed partial class World
         ExportOfferKw = (int)Math.Clamp(ExportKw + rest, 0, int.MaxValue);
     }
 
+    /// <summary>Was eine Quelle zu ihrer besten Zeit gibt. In Netzen mit Sonne misst das, was die Kabel durchlassen: am Tag von den Modulen, nachts von den Speichern.</summary>
+    static int MostKw(Source p) => p switch { Inverter i => i.NoonKw, Store s => s.MaxKw, _ => p.AvailableKw };
     /// <summary>Freie Leistung auf Dauer. Anders als bei den Städten darf der Bunker abends etwas leerer werden, denn was die Minen schaffen, wird eigens nachgerechnet.</summary>
     static int SteadyKw(Source p) => p is Plant q ? q.Stock * 4 >= q.Spec.Capacity ? q.AvailableKw - q.LoadKw : 0 : p.ReserveKw;
 

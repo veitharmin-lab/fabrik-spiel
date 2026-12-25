@@ -128,7 +128,7 @@ public sealed partial class World
             int[] wanted = [.. demand], ahead = [.. first];
             wanted[i] += extra; ahead[i] += extra;
             bool calm = true;
-            if (_turbines.Count > 0) // Auf Wind darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute Strafe
+            if (_turbines.Count + _inverters.Count > 0) // Auf Wind und Sonne darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute Strafe
             {
                 _calm = true;
                 var alone = Deliver(ahead, ahead, seen, out _);
@@ -160,7 +160,8 @@ public sealed partial class World
                 else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
                     need = extra + (int)((long)extra * t.lossPermille / 1000);
                 calm = t.calm;
-                if (windy[IslandOf(i)]) fits &= free[IslandOf(i)] >= need; // guter Wind oder eine volle Batterie helfen eine Weile, der Vertrag läuft länger
+                if (_sunny[IslandOf(i)]) calm &= !fits || NightHolds(i, need);
+                else if (windy[IslandOf(i)]) fits &= free[IslandOf(i)] >= need; // guter Wind oder eine volle Batterie helfen eine Weile, der Vertrag läuft länger
             }
             c.Offer = new(c.OfferKw, c.OfferPrice, need, fits && calm, calm);
         }

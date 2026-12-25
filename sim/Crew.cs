@@ -173,8 +173,8 @@ public sealed partial class World
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
             {
-                if (_orderAt.TryGetValue((cx, cy), out var top) && !(k == EntityKind.Cable && top.Kind == EntityKind.Belt)) return false;
-                if (k != EntityKind.Belt && _cableOrderAt.ContainsKey((cx, cy))) return false;
+                if (_orderAt.TryGetValue((cx, cy), out var top) && !(k == EntityKind.Cable && OverCables(top.Kind))) return false;
+                if (!OverCables(k) && _cableOrderAt.ContainsKey((cx, cy))) return false;
             }
         return true;
     }
@@ -370,7 +370,7 @@ public sealed partial class World
         for (int i = 0; i < 4; i++)
         {
             int cx = (int)(x + (i % 2 == 0 ? -0.22 : 0.22)), cy = (int)(y + (i < 2 ? -0.15 : 0.15));
-            if (At(cx, cy) is { } e and not (Belt or Pole) && !(e is City c && !c.Layout.Blocks(cx, cy)) || !Walkable(cx, cy)) return true;
+            if (At(cx, cy) is { } e && !CanWalkOver(e.Kind) && !(e is City c && !c.Layout.Blocks(cx, cy)) || !Walkable(cx, cy)) return true;
         }
         return false;
     }
@@ -387,11 +387,15 @@ public sealed partial class World
         if (h.Job == null)
         {
             double bestDist = double.MaxValue;
+            Span<sbyte> pays = stackalloc sbyte[2 * _planned.Length]; // gleiche Teile kosten gleich viel: je Art einmal nachsehen, bei großen Flächen sind es Hunderte
             foreach (var o in _orders)
             {
                 if (o.Claim != null || !(o.Site > 0 || InSight(o))) continue;
                 double d = o.DistanceTo(h.X, h.Y) + (o.Site > 0 ? Width + Height : 0); // Einzelnes will man meistens gleich haben
-                if (d < bestDist && Payable(o)) { h.Job = o; bestDist = d; }
+                if (d >= bestDist) continue;
+                ref sbyte pay = ref pays[2 * (int)o.Kind + (o.Unpaid ? 1 : 0)];
+                if (pay == 0) pay = Payable(o) ? (sbyte)1 : (sbyte)-1;
+                if (pay > 0) { h.Job = o; bestDist = d; }
             }
             if (h.Job != null) h.Job.Claim = h;
         }

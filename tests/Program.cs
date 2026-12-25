@@ -41,6 +41,12 @@ if (part == "wind")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "sonne")
+{
+    SunTests.Run(Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
 if (part is "abschluss" or "regionen")
 {
     if (part == "abschluss") ExportTests.Run(Check); else RegionTests.Run(Check);
