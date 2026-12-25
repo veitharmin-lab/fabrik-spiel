@@ -28,7 +28,8 @@ static class RivalTests
             foreach (var p in b.Places.Where(p => !p.Own))
             {
                 bool rival = m.All.Any(r => r.Competes && (r.ShareAt(b.Spec.Layer, p.Index) > 0 || r.Target == p.Index));
-                int want = style switch { "nichts" => 0, "teuer" => 1, "bund" => 0, _ => rival ? -1 : 0 };
+                bool partner = m.All.Any(r => r.State == RivalState.Partner && r.IsOn(b.Spec.Layer)), theirs = m.All.Any(r => r.State == RivalState.Partner && r.ShareAt(b.Spec.Layer, p.Index) > 0);
+                int want = style switch { "nichts" => 0, "teuer" => 1, "bund" => partner && rival && !theirs ? -1 : 0, _ => rival ? -1 : 0 };
                 if (m.PriceStepOf(b.Spec.Layer, p.Index) != want && w.Do(CommandType.PlacePrice, p.Index, want, c: l) > 0) Prices++;
             }
             foreach (var r in m.All)
@@ -74,8 +75,8 @@ static class RivalTests
                     Console.WriteLine("        " + string.Join(", ", fame.Present.Select(f => $"{f.Name} {fame.OpinionOf(f.Faction)}({fame.Natural(f.Faction)}{(fame.LevelOf(f.Faction) > 0 ? $"+{fame.LiftOf(f.Faction, fame.LevelOf(f.Faction))} für {fame.CostOf(f.Faction, fame.LevelOf(f.Faction)):N0}" : "")})")));
                 }
             }
-            crowd = b.CrowdPercent;
-            Console.WriteLine($"{l.Name}, Seed {seed}, {style}, {difficulty}: {(b.Exam == ExamState.Passed ? "geschafft" : $"NICHT geschafft, {b.Exam}, gehalten: {string.Join(", ", m.HeldPlaces(b).Select(p => p.Name))}, {bot.Trouble}")} nach {seconds / 60} min, dunkel {b.ShortSeconds / 60} min, {b.IncomePerMinute:N0} $/min, du {m.YourPercent(b)} %, zusammen {m.AlliedPercent(b)} %, Käufe {trader.Buys}, Bündnisse {trader.Pacts}, Kampagnen {fame.Spent - spent:N0} $, zugekauft {bought / 3600:N0} MWh, Masten {crowd} %, Prüfungen {bot.Tries}, {watch.ElapsedMilliseconds / 1000} s");
+            crowd = b.Crowd;
+            Console.WriteLine($"{l.Name}, Seed {seed}, {style}, {difficulty}: {(b.Exam == ExamState.Passed ? "geschafft" : $"NICHT geschafft, {b.Exam}, gehalten: {string.Join(", ", m.HeldPlaces(b).Select(p => p.Name))}, {bot.Trouble}")} nach {seconds / 60} min, dunkel {b.ShortSeconds / 60} min, {b.IncomePerMinute:N0} $/min, du {m.YourPercent(b)} %, zusammen {m.AlliedPercent(b)} %, Käufe {trader.Buys}, Bündnisse {trader.Pacts}, Kampagnen {fame.Spent - spent:N0} $, zugekauft {bought / 3600:N0} MWh, Masten {crowd}, Prüfungen {bot.Tries}, {watch.ElapsedMilliseconds / 1000} s");
             Console.WriteLine("  " + string.Join(", ", m.On(l.Layer).Select(r => $"{r.Info.Name} {r.State} {m.PercentOf(r, b)} %")) + "; " + string.Join(", ", fame.Present.Select(f => $"{f.Name} {fame.OpinionOf(f.Faction)}{(fame.IsLoyal(f.Faction) ? "!" : "")}")));
             if (b.Exam != ExamState.Passed) return;
         }

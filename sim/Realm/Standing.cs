@@ -138,8 +138,11 @@ public sealed class Standing(Realm realm)
         {
             if (realm.Top == null && !w.ContractsKnown && w.Cities.Count(c => c.Connected) < 2) return;
             Known = true;
+            Look();
+            // Alter Spielstand mitten im Spiel: Sie kennen dich schon lange
+            if (realm.Top != null || w.Cities.Any(c => c.Contract != null)) foreach (var f in Present) { _mind[(int)f.Faction] = Natural(f.Faction) * Point; _open[(int)f.Faction] = Natural(f.Faction) >= StandingRules.Access; }
         }
-        Look();
+        else Look();
         bool changed = false;
         foreach (var info in Factions.All)
         {
@@ -188,21 +191,26 @@ public sealed class Standing(Realm realm)
         var w = realm.World;
         Array.Clear(Deeds.Worth);
         long missing = Math.Max(0, w.DemandKw - w.SuppliedKw) / 1000, wanted = w.DemandKw / 1000;
-        // Die Fabrik selbst. Mix der Ebene darunter in Tausendsteln, Baupläne machen Strom wie das Vorbild
-        var below = new long[Deeds.Worth.Length];
-        w.AddMix(below);
-        long kw = 0;
-        for (int c = 0; c < below.Length; c++) { Deeds.Worth[c] += World.IncomeAt(1000) * below[c] / 1000; kw += below[c]; }
-        if (kw == 0) (below[(int)PowerClass.Coal], kw) = (1, 1);
+        // Die Region, in der man gerade ist. Für die anderen zählt, womit sie zuletzt liefen
+        var made = new long[Deeds.Worth.Length];
+        w.AddMix(made);
+        long here = made.Sum();
+        if (here > 0) _mix[w.Regions.Active] = made.Select(kw => (int)(kw * 1000 / here)).ToArray();
+        for (int c = 0; c < made.Length; c++) Deeds.Worth[c] += World.IncomeAt(1000) * made[c] / 1000;
+        foreach (var r in w.Regions.Idle) { var mix = MixOf(r.Place); for (int c = 0; c < mix.Length; c++) Deeds.Worth[c] += r.IncomePerMinute * mix[c] / 1000; }
+        // Mischung der Ebene darunter in Tausendsteln. Baupläne machen Strom wie das Vorbild
+        var below = MixOf(0);
         foreach (var b in realm.Boards)
         {
             var mw = new long[below.Length];
             for (int k = 0; k < b.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) is { } c) mw[(int)c] += b.MwOf[k];
             long copied = b.MwOf[(int)StationKind.Copy];
-            foreach (var p in b.Places) if (p.Own && !p.IsHome) copied += p.TakenMw;
-            long all = 0;
-            for (int c = 0; c < mw.Length; c++) { mw[c] += copied * below[c] / kw; Deeds.Worth[c] += mw[c] * b.MeanPrice / 60; all += mw[c]; }
-            if (all > 0) (below, kw) = (mw, all);
+            for (int c = 0; c < mw.Length; c++) mw[c] += copied * below[c] / 1000;
+            // Eigene Fabriken in anderen Regionen. Die Heimat zählt nicht noch einmal, ihr Strom steht schon oben
+            foreach (var p in b.Places) if (p.Own && !p.IsHome && p.TakenMw > 0) { var mix = MixOf(p.Index); for (int c = 0; c < mw.Length; c++) mw[c] += (long)p.TakenMw * mix[c] / 1000; }
+            long all = mw.Sum();
+            for (int c = 0; c < mw.Length; c++) Deeds.Worth[c] += mw[c] * b.MeanPrice / 60;
+            if (all > 0) below = mw.Select(x => (int)(x * 1000 / all)).ToArray();
             foreach (var p in b.Places) if (p.Connected && !p.Own) { wanted += p.DemandMw; missing += Math.Max(0, p.DemandMw - p.SuppliedMw); }
         }
         long sum = Math.Max(1, Deeds.Worth.Sum());
@@ -225,26 +233,42 @@ public sealed class Standing(Realm realm)
         Deeds[Reason.Dependent] = sold == 0 ? 0 : (int)Math.Min(100, bought * 400 / sold);
         Deeds[Reason.Everyone] = live == 0 ? 0 : (int)(lit * 100 / live);
         Deeds[Reason.Alone] = Math.Clamp((realm.Rivals.YourPercent(top) - 40) * 100 / 60, 0, 100);
-        long made = 0, most = 0; int kinds = 0;
-        for (int k = 0; k < top.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null) made += top.MwOf[k];
-        for (int k = 0; k < top.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null && top.MwOf[k] * 25L >= Math.Max(1, made)) kinds++;
+        long total = 0; int kinds = 0;
+        for (int k = 0; k < top.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null) total += top.MwOf[k];
+        for (int k = 0; k < top.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) != null && top.MwOf[k] * 25L >= Math.Max(1, total)) kinds++;
         Deeds[Reason.Variety] = Math.Clamp((kinds - 1) * 20, 0, 100);
         Deeds[Reason.Crowd] = top.CrowdPercent;
-        most = sold * top.MeanPrice / 60;
+        long most = sold * top.MeanPrice / 60;
         Deeds[Reason.Profit] = most == 0 ? 0 : (int)Math.Clamp(top.IncomePerMinute * 100 / most, -100, 100);
-        Deeds[Reason.Sea] = made == 0 ? 0 : (int)Math.Min(100, top.MwOf[(int)StationKind.Oil] * 300L / made);
-        Deeds[Reason.Orbit] = Math.Min(100, top.Satellites * 10);
+        Deeds[Reason.Sea] = total == 0 ? 0 : (int)Math.Min(100, top.MwOf[(int)StationKind.Oil] * 300L / total);
+        Deeds[Reason.Orbit] = Math.Min(100, top.Satellites * 4);
     }
+
+    readonly Dictionary<int, int[]> _mix = new(); // je Region, womit sie Strom macht, in Tausendsteln
+    static readonly int[] OnlyCoal = [1000, 0, 0, 0, 0];
+    int[] MixOf(int region) => _mix.GetValueOrDefault(region, OnlyCoal);
 
     // ---- Spielstand ----
 
-    internal sealed record Data(bool Known, long[] Mind, int[] Level, int[] Heat, long[] Shut, bool[] Open, bool[] Loyal, long Owed, long Missing, long Spent);
-    internal Data Save() => new(Known, (long[])_mind.Clone(), (int[])_level.Clone(), (int[])_heat.Clone(), (long[])_shutUntil.Clone(), (bool[])_open.Clone(), (bool[])_loyal.Clone(), _owed, _missing, Spent);
+    internal sealed record Data(bool Known, long[] Mind, int[] Level, int[] Heat, long[] Shut, bool[] Open, bool[] Loyal, long Owed, long Missing, long Spent, int[][] Mix);
+    internal Data Save() => new(Known, (long[])_mind.Clone(), (int[])_level.Clone(), (int[])_heat.Clone(), (long[])_shutUntil.Clone(), (bool[])_open.Clone(), (bool[])_loyal.Clone(), _owed, _missing, Spent, _mix.OrderBy(m => m.Key).Select(m => new[] { m.Key }.Concat(m.Value).ToArray()).ToArray());
     internal void Load(Data d)
     {
         (Known, _owed, _missing, Spent) = (d.Known, d.Owed, d.Missing, d.Spent);
         Fill(d.Mind, _mind); Fill(d.Level, _level); Fill(d.Heat, _heat); Fill(d.Shut, _shutUntil); Fill(d.Open, _open); Fill(d.Loyal, _loyal);
         for (int i = 0; i < Count; i++) { _level[i] = Math.Clamp(_level[i], 0, StandingRules.Lift.Length - 1); _mind[i] = Math.Clamp(_mind[i], -100 * Point, 100 * Point); }
+        foreach (var m in d.Mix) if (m.Length == OnlyCoal.Length + 1) _mix[m[0]] = m[1..];
         static void Fill<T>(T[] from, T[] to) => Array.Copy(from, to, Math.Min(from.Length, to.Length));
     }
+}
+
+public sealed partial class World
+{
+    /// <summary>
+    /// Redet diese Stadt über Verträge mit dir? Ist ihre Gruppe schlecht auf dich zu sprechen, kommt kein neues Angebot. Laufende Verträge bleiben,
+    /// und die erste Stadt, die sich meldet, tut das immer.
+    /// </summary>
+    public bool Welcome(City c) => c.Contract != null || Realm.Standing.IsOpen(Factions.Of(c.Type)) || c == _cities[ContractRules.CityAt(0, _cities.Count)];
+    /// <summary>Wer dir vertraut, zahlt mehr.</summary>
+    public int LoyalPrice(City c) => c.OfferPrice * (100 + StandingRules.LoyalPricePercent * Realm.Standing.Loyalty(Factions.Of(c.Type)) / 100) / 100;
 }
