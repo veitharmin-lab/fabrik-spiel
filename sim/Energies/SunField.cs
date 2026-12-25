@@ -162,8 +162,9 @@ public sealed partial class World
     /// <summary>Alle paar Sekunden steht die Sonne ein Stück weiter. Hat sich dadurch etwas geändert?</summary>
     bool StepSun()
     {
-        if (Tick % SunRules.Hold != 0) return false;
+        if (Tick % SunRules.Hold != 0 && SunArc >= 0) return false;
         SunArc = SunRules.ArcAt(DayTick);
+        LookAhead();
         if (_inverters.Count + _mirrors.Count == 0) return false;
         foreach (var i in _inverters) i.AvailableKw = i.At(SunArc);
         return true; // auch nachts: Verträge richten sich danach, was noch in den Speichern ist

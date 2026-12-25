@@ -27,6 +27,16 @@ public sealed partial class World
     /// <summary>Je Mast-Netz die Nummern der Netze, die hineinspeisen.</summary>
     int[][] _poleIslands = [];
 
+    /// <summary>Was CountCoal beim letzten Blick auf die Uhr ergab.</summary>
+    int _coalPermille;
+
+    /// <summary>Alles, was sich zwischen zwei Verteilungen ändert, ohne eine neue auszulösen, wird nur im festen Takt abgelesen und steht im Spielstand.</summary>
+    void LookAhead()
+    {
+        foreach (var s in _stores) s.Planned = s.Stored;
+        _coalPermille = Knows(Tech.Solar) ? CountCoal() : 0;
+    }
+
     /// <summary>Lebt diese Stadt auch von der Sonne?</summary>
     public bool HasSun(City c) => _cities.IndexOf(c) is >= 0 and var i && _islandOf.Length == _sources.Count + _cities.Count && IslandOf(i) < _sunny.Length && _sunny[IslandOf(i)];
 
@@ -39,19 +49,19 @@ public sealed partial class World
     }
 
     /// <summary>
-    /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen fördern. Mit Sonne stehen sie am Tag
+    /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen mit vollem Strom fördern. Mit Sonne stehen sie am Tag
     /// still, dann ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt.
     /// </summary>
-    int CoalPermille()
+    int CountCoal()
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
         foreach (var p in _plants) { long kw = MaxKwOf(p); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000; }
-        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += MinerStep(m);
+        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += m.OwnPower || m.Feeder != null ? m.Cells * MinerSpeedPercent : 0;
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
         foreach (var m in _works)
-            foreach (var part in m.Recipe.In)
-                if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
+            if (m.Feeder != null) foreach (var part in m.Recipe.In)
+                if (part.Item == ItemType.Coal) mined -= part.Count * (energy / size) / (m.Recipe.Steps * m.Recipe.StepTicks);
         return (int)Math.Clamp(mined / size, 0, 1000);
     }
 
@@ -62,13 +72,12 @@ public sealed partial class World
         if (!AnySun) return;
         _plans = new DayPlan?[_sunny.Length];
         for (int i = 0; i < _plans.Length; i++) if (_sunny[i]) _plans[i] = new DayPlan();
-        int coal = CoalPermille();
         for (int i = 0; i < _sources.Count; i++)
         {
             if (_plans[_islandOf[i]] is not { } plan) continue;
             switch (_sources[i])
             {
-                case Plant p: plan.SteadyKw += Math.Min((long)MaxKwOf(p) * coal / 1000, p.Stock > 0 ? (long)MaxKwOf(p) * p.Steam / Plant.FullSteam : p.AvailableKw); break;
+                case Plant p: plan.SteadyKw += Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
             }

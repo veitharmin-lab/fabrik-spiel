@@ -32,6 +32,11 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     /// <summary>Vorrat in kW mal Tick.</summary>
     public long Stored { get; internal set; }
     public double Level => (double)Stored / Capacity;
+    /// <summary>
+    /// Vorrat beim letzten Blick auf die Uhr. Damit rechnet der Tagesplan: Er wird im selben Takt neu gerechnet, und ein geladenes Spiel kommt
+    /// so auf genau dasselbe Ergebnis, auch mitten darin.
+    /// </summary>
+    internal long Planned;
     /// <summary>So viel lädt er gerade aus dem Netz.</summary>
     public int ChargeKw { get; internal set; }
     /// <summary>Hat genug Vorrat zum Abgeben. Leer bleibt er leer, bis wieder ein Polster da ist.</summary>
@@ -91,12 +96,17 @@ public sealed partial class World
     /// <summary>Knoten, in den alle Speicher zusammen laden. Er kommt nach den Laboren.</summary>
     int ChargeNode => LabNode + 1;
 
+    void ListStores() { _stores.Clear(); _stores.AddRange(_batteries); _stores.AddRange(_sandStores); }
+
     /// <summary>Nach jedem Umbau: Sandspeicher wachsen mit demselben Upgrade wie Kraftwerke, Türme und Module.</summary>
     void RebuildStores()
     {
-        _stores.Clear(); _stores.AddRange(_batteries); _stores.AddRange(_sandStores);
+        foreach (var s in _sandStores) Scale(s);
+    }
+    void Scale(SandStore s)
+    {
         int quarters = 4 + LevelOf(Upgrade.PlantPower);
-        foreach (var s in _sandStores) (s.MaxKw, s.TakeKw, s.Capacity) = (SandRules.Kw / 4 * quarters, SandRules.HeatKw / 4 * quarters, SandRules.Capacity / 4 * quarters);
+        (s.MaxKw, s.TakeKw, s.Capacity) = (SandRules.Kw / 4 * quarters, SandRules.HeatKw / 4 * quarters, SandRules.Capacity / 4 * quarters);
     }
 
     /// <summary>Hat sich geändert, welcher Speicher abgeben oder laden kann?</summary>

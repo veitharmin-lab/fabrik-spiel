@@ -64,7 +64,7 @@ internal sealed class DayPlan
             _towers.Add(tower);
         }
         var t = Tanks[at];
-        t.Room += s.Capacity; t.GiveKw += s.MaxKw; t.TakeKw += s.TakeKw; t.Now += s.Stored;
+        t.Room += s.Capacity; t.GiveKw += s.MaxKw; t.TakeKw += s.TakeKw; t.Now += s.Planned;
         Tanks[at] = t;
     }
 

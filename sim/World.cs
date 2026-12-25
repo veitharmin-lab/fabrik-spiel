@@ -70,7 +70,7 @@ public sealed partial class World
     public City City => _cities[0];
     public long Tick { get; private set; }
     /// <summary>Für Prüfungen.</summary>
-    internal void JumpTo(long tick) { Tick = tick; WindPercent = -1; _gridDirty = true; }
+    internal void JumpTo(long tick) { Tick = tick; WindPercent = SunArc = -1; _gridDirty = true; }
     /// <summary>Ein Tag dauert 20 Minuten, davon rund 6 Minuten Nacht. Das Spiel beginnt kurz nach Sonnenaufgang.</summary>
     public const int DayTicks = 20 * 60 * TicksPerSecond;
     const int FirstMorning = DayTicks / 20;
@@ -372,10 +372,10 @@ public sealed partial class World
             case Lab l: _labs.Add(l); break;
             case Works m: _works.Add(m); break;
             case Turbine t: _turbines.Add(t); break;
-            case Battery b: _batteries.Add(b); break;
+            case Battery b: _batteries.Add(b); ListStores(); break;
             case SunModule m: _modules.Add(m); break;
             case Inverter i: _inverters.Add(i); break;
-            case SandStore s: _sandStores.Add(s); break;
+            case SandStore s: _sandStores.Add(s); Scale(s); ListStores(); break;
             case Mirror m: _mirrors.Add(m); break;
             case SunTower t: _sunTowers.Add(t); break;
             case GridStation g: Station = g; break;
@@ -419,10 +419,10 @@ public sealed partial class World
                 for (int i = 0; i < m.Yard.Length; i++) if (m.Spec.Recipes[i].Builds is { } big) GivePieces(big, m.Yard[i]);
                 break;
             case Turbine t: _turbines.Remove(t); GivePieces(t.Kind, 1); break;
-            case Battery b: _batteries.Remove(b); GivePieces(b.Kind, 1); break;
+            case Battery b: _batteries.Remove(b); ListStores(); GivePieces(b.Kind, 1); break;
             case SunModule m: _modules.Remove(m); GivePieces(m.Kind, 1); break;
             case Inverter i: _inverters.Remove(i); break;
-            case SandStore s: _sandStores.Remove(s); break;
+            case SandStore s: _sandStores.Remove(s); ListStores(); break;
             case Mirror m: _mirrors.Remove(m); GivePieces(m.Kind, 1); break;
             case SunTower t: _sunTowers.Remove(t); break;
             case GridStation: Station = null; break;
