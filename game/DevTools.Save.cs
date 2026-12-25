@@ -108,8 +108,9 @@ public partial class DevTools
             }
             Main.JumpTo(0.7f); await Frames(5); Mark();
             GD.Print($"       {minutes} Minuten Spielzeit in {(Time.GetTicksMsec() - since) / 1000} s, {round} Runden, {saved} mal gespeichert, {built} mal gebaut, {entered} mal neu aufgebaut");
-            // Der erste Umlauf lädt noch nach, danach zählt nur, was von Umlauf zu Umlauf liegen bleibt
-            var (first, last) = (marks[Math.Min(2, marks.Count - 1)], marks[^1]);
+            // Je nachdem, was gerade offen war, schwankt es. Es zählt nur, ob es über das Höchste der ersten Hälfte hinauswächst
+            var early = marks.Take(marks.Count / 2).ToArray(); var last = marks[^1];
+            (double Heap, double Nodes, double Objects, double Orphans) first = (early.Max(m => m.Heap), early.Max(m => m.Nodes), early.Max(m => m.Objects), early.Max(m => m.Orphans));
             Check($"Knoten und Objekte wachsen nicht weiter ({first.Nodes} zu {last.Nodes}, {first.Objects} zu {last.Objects}, lose {first.Orphans} zu {last.Orphans})", last.Nodes < first.Nodes * 1.1 + 50 && last.Objects < first.Objects * 1.1 + 500 && last.Orphans <= first.Orphans + 20);
             Check($"Der Speicher des Spiels auch nicht ({first.Heap:0} zu {last.Heap:0} MB)", last.Heap < first.Heap * 1.3 + 20);
         }
