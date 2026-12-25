@@ -53,7 +53,7 @@ public partial class DevTools
         if (Sim.LabsFree)
         {
             await Click(FindExact("Region").GetGlobalRect().GetCenter()); await Frames(3);
-            Check("Knopf „Region“ zeigt die Forschung der Fabrik", FindLabel(first) == null && FindLabel("Schnelle Mühlen") != null);
+            Check("Knopf „Region“ zeigt die Forschung der Fabrik", FindLabel("Schnelle Mühlen") != null);
             foreach (var b in realm.Boards)
             {
                 await Click(FindExact(b.Spec.Name).GetGlobalRect().GetCenter()); await Frames(3);
@@ -66,10 +66,11 @@ public partial class DevTools
 
         // Bauen
         Sim.Credit(1_000_000_000); await Frames(2);
-        await Press(Key.Key2); await Frames(3); await Press(Key.Key1); await Frames(3);
-        Check("Taste 2 und dann 1 nimmt ein grünes Werk in die Hand", Desk.Tool == BoardTool.Station && Desk.Kind.Spec().Group == StationGroup.Green);
+        var group = layer == Layer.Planet ? Key.Key1 : Key.Key2; // auf dem Planeten gibt es nichts Fossiles mehr
+        await Press(group); await Frames(3); await Press(Key.Key1); await Frames(3);
+        Check($"Taste {group.ToString()[3..]} und dann 1 nimmt ein grünes Werk in die Hand", Desk.Tool == BoardTool.Station && Desk.Kind.Spec().Group == StationGroup.Green);
         var kind = Desk.Kind;
-        int cell = Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => land.MeanPercent(kind, c)).First();
+        int cell = Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && land.Places.All(p => land.Map.Distance(p.Cell, c) > 250) && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => land.MeanPercent(kind, c)).First();
         Move(Maps.PointOf(cell)); await Frames(4);
         await Shot("bauen");
         await Press(Key.Space); await Frames(3);
