@@ -164,6 +164,9 @@ public partial class BoardUi : Control
         else Map.Select(what switch { Place p => p.Cell, Station s => s.Cell, _ => -1 });
     }
 
+    /// <summary>Mehr passt nicht durch diese Leitung.</summary>
+    internal static bool IsFull(Line l) => l.Kind == LineKind.Power && l.Limit > 0 && Math.Abs(l.Flow) >= l.Limit * 0.97;
+
     /// <summary>Befehl an diese Ebene. Falsch, wenn es nicht ging.</summary>
     public bool Send(CommandType type, int a, int b = 0, LineKind line = LineKind.Power) => Layer is { } l && Sim.Do(type, a, b, c: (int)l | (int)line << 3) > 0;
 

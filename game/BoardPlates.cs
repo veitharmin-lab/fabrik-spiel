@@ -65,7 +65,7 @@ public partial class BoardPlates : BoardPart
     internal bool IsCut(Place p) => Board.Lines.Any(l => l.OutUntil > Board.Now && (l.A == p.Cell || l.B == p.Cell));
 
     /// <summary>Kommt der Strom wegen einer vollen Leitung nicht an? Bei fertigen Orten sagt der Rechenkern es nicht mehr, dort zählt, was gerade hineinfließt.</summary>
-    internal bool IsJammed(Place p) => p.Limit == PlaceLimit.FullLine || p.Built && Board.Lines.Any(l => l.Kind == LineKind.Power && (l.B == p.Cell ? l.Flow : l.A == p.Cell ? -l.Flow : 0) is > 0 and var flow && flow >= l.Limit * 0.97);
+    internal bool IsJammed(Place p) => p.Limit == PlaceLimit.FullLine || p.Built && Board.Lines.Any(l => (l.B == p.Cell ? l.Flow : l.A == p.Cell ? -l.Flow : 0) > 0 && BoardUi.IsFull(l));
 
     string SecondLine(Place p) => p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
 

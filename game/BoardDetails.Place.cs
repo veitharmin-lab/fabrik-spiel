@@ -41,8 +41,8 @@ public partial class BoardDetails
         {
             Rule();
             // Woher der Plan stammt: ein fertiger Ort mit demselben Klima
-            string from = Board.Places.FirstOrDefault(q => q.Built && q.Site.Climate == p.Site.Climate)?.Name ?? p.Site.Climate.Name();
-            Offer("bauplan", $"Bauplan aus {from}", $"Gleiches Klima, versorgt {(p.Copy > 0 ? "weitere " : "")}{Board.CopyPercent} % des Orts", $"liefert {BoardText.Mw((long)p.Site.GoalMw * Board.CopyPercent / 100)}", Ui.Realm.PriceAfterParts(StationKind.Copy, Board.CopyCost(p)), null, () => Ui.Send(CommandType.BoardCopy, p.Index));
+            string from = Board.Places.FirstOrDefault(q => q != p && q.Built && q.Site.Climate == p.Site.Climate)?.Name is { } name ? $"Bauplan aus {name}" : p.Built ? "Bauplan von hier" : $"Bauplan aus {p.Site.Climate.Name()}";
+            Offer("bauplan", from, $"Gleiches Klima, versorgt {(p.Copy > 0 ? "weitere " : "")}{Board.CopyPercent} % des Orts", $"liefert {BoardText.Mw((long)p.Site.GoalMw * Board.CopyPercent / 100)}", Ui.Realm.PriceAfterParts(StationKind.Copy, Board.CopyCost(p)), null, () => Ui.Send(CommandType.BoardCopy, p.Index));
         }
         TravelRow(p);
     }

@@ -14,7 +14,7 @@ namespace Fabrik;
 /// Ohne Folge spielt man selbst. Schritte einer Folge, Werte mit Leerzeichen getrennt:
 /// ebene 0..2 (hinspringen) | nah 2 x y (zweifach, Mitte auf Feld x y) | maus x y | feld x y (Maus auf Feld) | ort 3 (Maus auf Ort) | werk Coal 0 (Maus auf Werk) | zeig Coal (Tafel dazu, auch wenn es verdeckt liegt), zeig Line 3 | klick | rechts | druck | los | rad 1 (oder -1)
 /// taste X (Name aus Godots Key) | bild name | warte 0.5 (Sekunden, Spiel läuft) | rechne 60 (Sekunden, nur rechnen) | uhr 0.8 (Tageszeit, nur Anzeige)
-/// geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
+/// wissen (alles erforschen) | baue Institute 2 (an den besten Stellen, kostet Geld) | rohr (von einer Bohrung zum nächsten Gaskraftwerk) | geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
 /// ui 125 (Größe der Oberfläche) | laufe 3 (Sekunden in groben Schritten) | mess 200 (Rechenzeit der Bedienung je Bild, ohne Grafik) | passt (prüft, ob etwas aus dem Fenster ragt oder Text abgeschnitten ist)
 /// pruefung Running 300 12 (stellt die Prüfung der offenen Ebene ein: Zustand, Beginn in Sekunden ab jetzt, so lange war es schon dunkel)
 /// Jeder Fehler beendet mit 1.
@@ -105,6 +105,30 @@ public partial class BoardProbe : Node
                 case "bild": await Frames(3); GetViewport().GetTexture().GetImage().SavePng($"{folder}/{p[1]}.png"); GD.Print($"Bild {p[1]}"); break;
                 case "warte": for (double t = 0; t < N(1); t += 1 / 60.0) { for (_rest += World.TicksPerSecond / 60.0; _rest >= 1; _rest--) _world.Step(); await Frame(); } break;
                 case "rechne": for (int i = 0; i < N(1) * World.TicksPerSecond; i++) _world.Step(); break;
+                case "wissen":
+                    _world.Realm.Research.Give(_ui.Board.Spec.Layer, 1_000_000, 100_000);
+                    foreach (var tech in RealmTree.In(_ui.Board.Spec.Layer).OrderBy(o => o.Step)) _world.Do(CommandType.BoardResearch, (int)tech.Tech, c: (int)_ui.Board.Spec.Layer);
+                    GD.Print($"Unbekannt bleibt: {string.Join(", ", RealmTree.In(_ui.Board.Spec.Layer).Where(o => !_world.Realm.Research.Knows(o.Tech)).Select(o => o.Name))}");
+                    break;
+                case "baue":
+                {
+                    var b = _ui.Board; var k = Enum.Parse<StationKind>(p[1]);
+                    for (int i = 0; i < (p.Length > 2 ? N(2) : 1); i++)
+                    {
+                        var cells = Enumerable.Range(0, b.Map.Count).Where(c => b.Why(k, c) == BuildLimit.None).ToList();
+                        if (cells.Count == 0) { GD.Print($"{k} passt nirgends hin"); break; }
+                        int cell = k is StationKind.Gas or StationKind.GasWell ? cells.MinBy(c => b.Stations.Where(o => o.Kind is StationKind.Gas or StationKind.GasWell && o.Kind != k).Select(o => b.Map.Distance(o.Cell, c)).Append(9_999).Min()) : cells.MaxBy(c => b.MeanPercent(k, c) - (b.Quote(k, c).To < 0 ? 1_000 : 0));
+                        GD.Print($"{k} auf {b.Map.X(cell)} {b.Map.Y(cell)}: {_world.Do(CommandType.BoardBuild, cell, (int)k, c: (int)b.Spec.Layer)}");
+                    }
+                    break;
+                }
+                case "rohr":
+                {
+                    var b = _ui.Board;
+                    var (w, g) = b.Stations.Where(o => o.Kind == StationKind.GasWell).SelectMany(w => b.Stations.Where(o => o.Kind == StationKind.Gas).Select(g => (w.Cell, g.Cell))).Where(o => b.CanJoin(LineKind.Pipe, o.Item1, o.Item2)).MinBy(o => b.Map.Distance(o.Item1, o.Item2));
+                    GD.Print($"Rohr: {_ui.Send(CommandType.BoardJoin, w, g, LineKind.Pipe)}");
+                    break;
+                }
                 case "uhr": _clock = (int)(N(1) * World.DayTicks); break;
                 case "geld": _world.Money = (long)N(1); break;
                 case "tu": { long got = _world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? (int)N(2) : 0, p.Length > 3 ? (int)N(3) : 0, c: p.Length > 4 ? (int)N(4) : 0); GD.Print($"{step}: {got}"); break; }
@@ -117,7 +141,7 @@ public partial class BoardProbe : Node
                     var b = _ui.Board; var day = new ForecastDay(b, false);
                     foreach (var pl in b.Places) GD.Print($"  {pl.Name}: Level {pl.Level}, will {pl.DemandMw}, bekommt {pl.SuppliedMw}, {pl.Limit}, eigen {pl.Own}");
                     foreach (var g in b.Stations.GroupBy(o => o.Kind)) GD.Print($"  {g.Count()} {g.Key}: liefert {g.Sum(o => o.Load)}, könnte {g.Sum(o => o.Can)}, höchstens {g.Sum(b.PeakMw)}, im Schnitt {g.Sum(b.MeanMw)}, nimmt {g.Sum(o => o.Taken)}, Vorrat {g.Sum(o => o.Stock)}, ohne Leitung {g.Count(o => b.Lines.All(l => l.A != o.Cell && l.B != o.Cell))}");
-                    GD.Print($"  Leitungen {b.Lines.Count}, voll {b.Lines.Count(l => l.Kind == LineKind.Power && Math.Abs(l.Flow) >= l.Limit * 0.97)}, Vorschau jetzt {day.At[0]}, {day.Sentence}");
+                    GD.Print($"  Leitungen {b.Lines.Count}, voll {b.Lines.Count(BoardUi.IsFull)}, Vorschau jetzt {day.At[0]}, {day.Sentence}");
                     break;
                 }
                 case "passt": foreach (var bad in Misfits(_ui)) GD.Print($"PASST NICHT: {bad}"); break;

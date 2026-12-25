@@ -63,7 +63,7 @@ public sealed class ForecastDay
             if (Worst < 0 || missing > At[Worst].Missing) Worst = i;
         }
         int gone = b.Places.Where(p => p.Connected && !p.Own).Sum(p => Math.Max(0, p.DemandMw - p.SuppliedMw)) - At[0].Missing;
-        if (!exam && gone * 20L > At[0].Demand && b.Lines.Any(l => l.Kind == LineKind.Power && Math.Abs(l.Flow) >= l.Limit * 0.97)) Stuck = gone;
+        if (!exam && gone * 20L > At[0].Demand && b.Lines.Any(BoardUi.IsFull)) Stuck = gone;
     }
 
     /// <summary>Uhrzeit der Heimat in Tausendsteln an dieser Stelle des Tages, 0 = jetzt, 1 = in einem Tag.</summary>

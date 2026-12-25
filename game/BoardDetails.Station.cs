@@ -18,13 +18,13 @@ public partial class BoardDetails
         { Kind: StationKind.SpacePort } => Board.Satellites == 1 ? "ein Satellit" : $"{Board.Satellites} Satelliten",
         { Kind: StationKind.Institute } => $"verbraucht {BoardText.Mw(s.Taken)}",
         { Kind: StationKind.GasWell } => $"fördert {BoardText.Mw(WellFlow(s))}",
-        { Kind: StationKind.OilRig } => $"fördert {BoardText.Mw(Board.RigMw(s))}",
+        { Kind: StationKind.OilRig } => TanksFull ? "die Tanks sind voll" : $"fördert {BoardText.Mw(Board.RigMw(s))}",
         { Kind: StationKind.Fusion, Lit: false } => s.Heat >= 0 ? $"zündet, {IgnitedPercent(s)} %" : "nicht gezündet",
         _ => $"liefert {BoardText.Mw(s.Load)}",
     });
 
     TipCard.Content TipFor(Line l) => l.Kind == LineKind.Pipe ? new("Gasrohr", BoardText.Mw(PipeOf(l.A).Flow))
-        : new("Leitung", l.OutUntil > Board.Now ? "ausgefallen" : BoardText.Mw(Math.Abs(l.Flow), l.Limit));
+        : new("Leitung", l.OutUntil > Board.Now ? "ausgefallen" : BoardText.Mw(Math.Abs(l.Flow), LimitOf(l)));
 
     // ---- Werke ----
 
@@ -39,6 +39,7 @@ public partial class BoardDetails
         Head($"ebene_{spec.Id}", spec.Name, spec.Levels > 1 ? $"Stufe {s.Level} von {spec.Levels}" : spec.Tip);
         Rule();
         int peak = Board.PeakMw(s);
+        if ((spec.IsStore || s.Kind == StationKind.Institute) && Trouble(s) is { } apart) Note(apart);
         if (spec.IsStore) StoreRows(s, peak);
         else if (s.Kind == StationKind.Fusion && !s.Lit) FusionRows(s);
         else if (spec.MakesPower)
@@ -112,6 +113,7 @@ public partial class BoardDetails
             case StationKind.GasWell:
             {
                 int flow = WellFlow(s);
+                if (Board.Map.FieldOn(s.Cell) is { Empty: true }) { Note("Das Gasfeld ist leer"); break; }
                 if (PipeOf(s.Cell).Plants == 0) Note("Noch ohne Rohr zu einem Gaskraftwerk");
                 Bar(flow, peak);
                 Pair("geht durch das Rohr", BoardText.Mw(flow, Board.WellMw(s)));
@@ -120,11 +122,12 @@ public partial class BoardDetails
             }
             case StationKind.OilRig:
             {
-                int flow = Board.RigMw(s);
-                Bar(flow, peak);
-                Pair("fördert gerade", BoardText.Mw(flow, peak));
+                int flow = Board.RigMw(s); bool empty = Board.Map.FieldOn(s.Cell) is { Empty: true };
+                if (empty) Note("Das Ölfeld ist leer");
+                else if (TanksFull) Pair("fördert höchstens", BoardText.Mw(flow));
+                else { Bar(flow, peak); Pair("fördert gerade", BoardText.Mw(flow, peak)); }
                 Pair("alle Tanks zusammen", $"{Percent((double)Board.OilStock / Math.Max(1, Board.OilRoom))} voll");
-                if (Board.Map.FieldOn(s.Cell) is { } oil) FieldRows(oil, 0);
+                if (!empty && Board.Map.FieldOn(s.Cell) is { } oil) FieldRows(oil, 0);
                 break;
             }
             case StationKind.Oil: Pair("alle Tanks zusammen", $"{Percent((double)Board.OilStock / Math.Max(1, Board.OilRoom))} voll"); break;
@@ -149,6 +152,9 @@ public partial class BoardDetails
             case StationKind.SpacePort: PortRows(); break;
         }
     }
+
+    /// <summary>Dann steht die Förderung still, bis wieder Öl verbrannt wird.</summary>
+    bool TanksFull => Board.OilStock * 100 >= Board.OilRoom * 99;
 
     void FieldRows(Field f, int perSecond)
     {
@@ -247,12 +253,12 @@ public partial class BoardDetails
         }
         else
         {
-            int flow = Math.Abs(l.Flow); bool dark = Board.Places.Any(p => p.Connected && !p.FullyLit);
+            int flow = Math.Abs(l.Flow), most = LimitOf(l); bool dark = Board.Places.Any(p => p.Connected && !p.FullyLit);
             if (l.OutUntil > Board.Now) Note($"Ausgefallen, noch {BoardText.Time((l.OutUntil - Board.Now) / (double)World.TicksPerSecond)}", dark); // Orange nur, wenn wirklich jemandem Strom fehlt
-            else if (flow >= l.Limit * 0.97) Note("Die Leitung ist voll", dark);
-            Bar(flow, l.Limit);
+            else if (BoardUi.IsFull(l)) Note("Die Leitung ist voll", dark);
+            Bar(flow, most);
             Pair("Länge", BoardText.Km(Board, l.Length));
-            Pair("trägt gerade", BoardText.Mw(flow, l.Limit));
+            Pair("trägt gerade", BoardText.Mw(flow, most));
             Pair("bräuchte abends", BoardText.Mw(l.EveningFlow));
             Pair("geht verloren", Loss(l, l.Level));
             if (l.Level < LineRules.Levels)
@@ -266,6 +272,8 @@ public partial class BoardDetails
         Price("abriss", "Abreißen", "bringt nichts", () => Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind));
     }
 
+    /// <summary>Was sie höchstens trägt. Der Rechenkern weiß es bei einer neuen Leitung erst nach der nächsten Sekunde.</summary>
+    int LimitOf(Line l) => l.Limit > 0 ? l.Limit : (int)((long)LineRules.MwOf(l.Level, Board.Spec) * Board.LinePercent / 100);
     string Loss(Line l, int level) => $"{(double)LineRules.LossOf(level) * l.Length / 100 * Board.LossPercent / 100 / 10_000:0.#} %";
     string NameAt(int cell) => Board.StationAt(cell)?.Spec.Name ?? Board.PlaceAt(cell)?.Name ?? "";
 

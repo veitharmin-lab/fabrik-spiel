@@ -47,6 +47,8 @@ Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen
 - `game/BoardUi.cs` ist ein Control über der Karte: gemeinsamer Zustand (Ebene, Werk in der Hand, Angeklicktes) und Eingaben. Die Teile sind `BoardPart`: Leiste, Hand, Ebenen-Knöpfe, Geld, Vorschau, Schilder, Tafel, Übergang. Sie kennen sich nur über `BoardUi`.
 - Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen.
 - Fenster anderer Bereiche (Verträge, Ansehen, Forschung) liegen darüber und melden ihre Kästen über `BoardUi.Others`.
+- Freie Sicht: `BoardUi.KeepInSight` sagt der Karte mit `Cover`, was die Leisten verdecken, und rückt Angeklicktes einmal mit `LookAt(feld, punkt)` heraus. Beim Schließen bleibt die Karte liegen. Schilder weichen festen Kästen aus, unter kurz Offenem (Tafel, Reihe, große Vorschau) blenden sie nur aus.
+- `Board.Outlook` kennt volle Leitungen nicht. Die Vorschau vergleicht deshalb mit dem, was gerade wirklich ankommt, und sagt es dazu (`ForecastDay.Stuck`).
 - Ausprobieren ohne Fabrik: `game/board_probe.tscn` mit einem Spielstand aus `/mnt/project-files/ebenen/staende/`, Schritte stehen oben in `game/BoardProbe.cs`.
 
 ## Abschluss und Reise (S4)
