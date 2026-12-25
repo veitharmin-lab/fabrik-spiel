@@ -5,6 +5,7 @@ HIER = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.di
 from lib import *
 from functools import lru_cache
 PI = np.pi
+STIMM, GLOCKE = 1., 430.   # Brummen mal STIMM, Schlagton der Rathausglocke. spiel/machen.py stimmt damit alles auf dieselben Töne
 
 # ============ Werkbank ============
 def norm(x): return x / (np.abs(x).max() + 1e-12)
@@ -125,9 +126,9 @@ def schuetz(gross, seed, hell=1.):
     r = rng(200 + seed); schrank = platte(.62 + .5 * gross, .45 + .3 * gross, .0022 + .001 * gross, (.33, .27), .15 + .1 * gross, 900, fmin=90, tilt=-.1, seed=10 + seed % 4); arm = stab(1150 - 480 * gross, .055 + .03 * gross, -.1, seed % 5)
     d = r.uniform(.011, .016) + .007 * gross; m = (.22 + .14 * gross) / hell; K = [(0, .45, m), (d, 1, m), (d + r.uniform(.016, .022), .3, m * 1.3), (d + r.uniform(.045, .055), .1, m * 1.6)]
     return mix(P(stoss(schrank, K), -2), P(stoss(arm, K), -3), P(biss(1.2, 1500, 7000, seed), -14, d), P(erde(66 + 50 * (1 - gross), .09 + .06 * gross, seed, .4, .3), -14 + 9 * gross, d))
-def turmglocke(staerke=1., lang=2.6, f=430., seed=1):
+def turmglocke(staerke=1., lang=2.6, f=None, seed=1):
     """die Rathausglocke, in stufe und stadt dieselbe. Jeder Teilton ist doppelt da und schwebt, weil keine echte Glocke ganz rund ist"""
-    V = np.array([.5, 1, 1.189, 1.502, 2, 2.52, 2.67, 3.01, 4.18, 5.45, 6.82, 8.3]); A = np.array([.42, .6, .65, .25, .9, .35, .3, .5, .42, .3, .2, .15]) * np.where(V > 2.2, 1.7, 1); T = np.array([1., .8, .72, .5, .62, .42, .36, .40, .28, .2, .15, .12]) ** .6 * lang * 2; r = rng(seed)
+    f = f or GLOCKE; V = np.array([.5, 1, 1.189, 1.502, 2, 2.52, 2.67, 3.01, 4.18, 5.45, 6.82, 8.3]); A = np.array([.42, .6, .65, .25, .9, .35, .3, .5, .42, .3, .2, .15]) * np.where(V > 2.2, 1.7, 1); T = np.array([1., .8, .72, .5, .62, .42, .36, .40, .28, .2, .15, .12]) ** .6 * lang * 2; r = rng(seed)
     y = sum(klangkoerper(f * V * (1 + d * r.uniform(.002, .0045, 12)), T, A * g, lang) for d, g in ((0, 1.), (1, .7)))
     y = signal.fftconvolve(y, puls(.35))[:n(lang)]; return staerke * mix(P(y, 0), P(stoss(stab(690, .05, -.2, 2), [(0, 1, .4)], .12), -11), P(biss(2.5, 600, 4000, 61), -15))
 # ============ Schleifen ============
@@ -286,7 +287,7 @@ def stadt():
         for i in (0, 1): place(L[i], z, s[:, i], g)
     r = rng(1200); f = np.fft.rfftfreq(n(sek), 1 / SR); gem = cnoise(sek, lambda f: rosa(f) * (glocke_f(f, 95, .8) + .30 * glocke_f(f, 330, .8) + .05 * glocke_f(f, 1000, .8)), 1201)
     for i in (0, 1): L[i] += .022 * (.8 * gem + .6 * cnoise(sek, lambda f: rosa(f) * (glocke_f(f, 110, .7) + .42 * glocke_f(f, 380, .8) + .07 * glocke_f(f, 1000, .8)), 1202 + i)) * cwobble(sek, .15, .3, 1204 + i)
-    for i in (0, 1): L[i] += .012 * sum(a * csine(sek, q, ph + i * .7) * cwobble(sek, .3, .4, 1210 + k) for k, (q, a, ph) in enumerate(((100, 1, 0), (200, .6, 1), (300, .3, 2))))
+    for i in (0, 1): L[i] += .012 * sum(a * csine(sek, q * STIMM, ph + i * .7) * cwobble(sek, .3, .4, 1210 + k) for k, (q, a, ph) in enumerate(((100, 1, 0), (200, .6, 1), (300, .3, 2))))
     # Leben hinter Fenstern
     for z, sd, l, f0, p, g in ((.6, 1, 1.9, 118, -.5, 1.), (2.9, 2, 1.3, 196, -.42, .8), (5.1, 3, 2.2, 112, .55, .7), (9.4, 4, 1.7, 205, .1, .8), (11.5, 5, 2.4, 124, .18, .9), (14.6, 6, 1.1, 188, -.6, .8), (18.4, 7, 2.0, 131, .62, .8), (20.9, 8, 1.6, 210, .5, .7)):
         v = sum(np.concatenate([np.zeros(n(.5 * j)), zu(stimme(sd + 20 * j, l, f0 * (1, 1.55)[j]), l)])[:n(l + .5)] if j else zu(stimme(sd, l, f0), l + .5) for j in (0, 1)); v = lp(v, 1500, 1); legen(z, ort(P(v, 0)[0], .6, 1500), p, .085 * g)
@@ -347,7 +348,7 @@ def vertrag():
     y = mix(P(stempel, 0), P(papier(.36, 1), -15, .42), P(papier(.22, 2, 1700), -18, .76), P(mappe, -1.5, .93), P(buegel, -10, 1.29)); return aus(ort(drive(norm(y), 1.9), .4), 1.75, .25)
 def lampe(seed, l, f=100.):
     """Straßenlampe geht an: das Vorschaltgerät brummt an, dann steht das Licht"""
-    x = t(l); r = rng(1700 + seed); e = np.minimum(1, x / .22) ** 1.6; return sum(a * np.sin(2 * PI * f * h * (1 + .002 * seed) * x + r.uniform(0, 6)) for h, a in ((1, .6), (2, 1.), (3, .5), (4, .5), (6, .32), (8, .16), (12, .06))) * e
+    x = t(l); r = rng(1700 + seed); e = np.minimum(1, x / .22) ** 1.6; return sum(a * np.sin(2 * PI * f * STIMM * h * (1 + .002 * seed) * x + r.uniform(0, 6)) for h, a in ((1, .6), (2, 1.), (3, .5), (4, .5), (6, .32), (8, .16), (12, .06))) * e
 def stufe():
     T = []
     for i, (z, g, s, sd) in enumerate(((0, .95, -2.5, 1), (.30, .70, -1.5, 4), (.57, .45, 0, 6))):
@@ -365,7 +366,7 @@ def forschung():
 def laufwerk(sek, r, a, seed, takt=7.):
     """alles, was sich dreht, bei Drehzahl r(t) (1 = normal) und Kraft a(t): Generator, Luft, Lager und die Klinke, die mitzählt"""
     x = t(sek); R, A = r(x), a(x); ph = 2 * PI * np.cumsum(R) / SR; W = 1 + .25 * lp(noise(sek, 1890 + seed), 3) * 60
-    hum = sum(g * np.sin(f * ph + p) * A ** (.7 + .12 * i) for i, (f, g, p) in enumerate(((50, .45, 0), (100, 1., .5), (101, .3, 0), (150, .4, 1), (200, .75, 2), (300, .6, .2), (400, .5, 1.1), (600, .32, 2.2), (800, .18, 1), (1200, .08, 0)))) * (1 + .22 * np.sin(12.5 * ph))
+    hum = sum(g * np.sin(f * STIMM * ph + p) * A ** (.7 + .12 * i) for i, (f, g, p) in enumerate(((50, .45, 0), (100, 1., .5), (101, .3, 0), (150, .4, 1), (200, .75, 2), (300, .6, .2), (400, .5, 1.1), (600, .32, 2.2), (800, .18, 1), (1200, .08, 0)))) * (1 + .22 * np.sin(12.5 * ph))
     luft = strom(noise(sek, 1900 + seed), lambda f, z: rosa(f) * (glocke_f(f, 90 + 800 * r(z), .6) + .8 * glocke_f(f, 50 + 260 * r(z), .5) + .35 * glocke_f(f, 200 + 2200 * r(z), .6)) * a(z) ** 1.1, ring=False) * (1 + .5 * np.sin(25 * ph)); w = np.cumsum(R) / SR * takt; i = np.flatnonzero(np.diff(np.floor(w)) > 0); return hum, luft, x[i], R[i]
 def strom_weg():
     sek = 3.2; r = lambda x: np.clip(np.exp(-(np.maximum(x - .06, 0) / 1.55) ** 1.5), .0, 1); a = lambda x: np.clip(np.exp(-(np.maximum(x, 0) / 1.45) ** 2.1), 0, 1) * np.minimum(1, np.maximum(x, 0) / .02)

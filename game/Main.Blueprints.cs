@@ -62,7 +62,8 @@ public partial class Main
     {
         if (Held == null) return;
         var at = HeldCorner;
-        if (Sim.Do(CommandType.PlaceBlueprint, at.X, at.Y, dir: BuildDir, c: NumberOf(Held)) == 0)
-            _view.Popup(_view.HeldInSight ? "hier gibt es nichts zu bauen" : "zu weit weg", MouseWorld);
+        if (Sim.Do(CommandType.PlaceBlueprint, at.X, at.Y, dir: BuildDir, c: NumberOf(Held)) != 0) return;
+        _view.Popup(_view.HeldInSight ? "hier gibt es nichts zu bauen" : "zu weit weg", MouseWorld);
+        Sounds.Play(this, "geht_nicht");
     }
 }

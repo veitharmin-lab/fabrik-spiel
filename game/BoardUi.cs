@@ -171,7 +171,12 @@ public partial class BoardUi : Control
     internal static int MostOf(Board b, int level) => (int)((long)LineRules.MwOf(level, b.Spec) * b.LinePercent / 100);
 
     /// <summary>Befehl an diese Ebene. Falsch, wenn es nicht ging.</summary>
-    public bool Send(CommandType type, int a, int b = 0, LineKind line = LineKind.Power) => Layer is { } l && Sim.Do(type, a, b, c: (int)l | (int)line << 3) > 0;
+    public bool Send(CommandType type, int a, int b = 0, LineKind line = LineKind.Power)
+    {
+        bool done = Layer is { } l && Sim.Do(type, a, b, c: (int)l | (int)line << 3) > 0;
+        Sounds.Play(this, !done ? "geht_nicht" : type switch { CommandType.BoardJoin => "legen", CommandType.BoardRemove or CommandType.BoardCut => "abreissen", CommandType.BoardExam or CommandType.BoardBuild => "bauen", _ => "klick" });
+        return done;
+    }
 
     // ---- Eingaben ----
 
