@@ -5,13 +5,13 @@ using Fabrik.Sim;
 /// Teil "ebenen": der Rechenkern von Land, Kontinent und Planet. Spielstand, Wiederholung, Netz, Speicher, Vorkommen, Orte, Prüfungen, Karten,
 /// unsinnige Befehle und Geld. "ebenen" [Karten je Klima] [nur dieser Abschnitt, etwa Flows].
 /// </summary>
-static class RealmLogicTests
+static partial class RealmLogicTests
 {
     static int _maps;
     public static void Run(Action<string, bool, string> check, int maps, string? only = null)
     {
         _maps = maps;
-        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money];
+        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money, Preview];
         TestParts.Run(check, parts.Where(p => only == null || p.Method.Name == only).ToArray());
         if (only is null or nameof(Speed)) TestParts.Run(check, Speed); // misst Zeiten, deshalb allein
     }

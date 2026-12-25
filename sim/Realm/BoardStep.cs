@@ -85,7 +85,6 @@ public sealed partial class Board
         _skyNode = nodes++;
         int plants = _stations.Count(s => s.Kind is StationKind.Gas or StationKind.Receiver);
         _net.Reset(nodes, _lines.Count(l => l.Kind == LineKind.Power) + plants);
-        int NodeAt(int cell) => _at[cell]?.Node ?? (PlaceAt(cell) is { } p && p.Cell == cell ? p.Index : -1);
         foreach (var l in _lines)
         {
             l.Edge = -1; l.Far = l.Kind == LineKind.Power && !IsLocal(l, TownReach); l.Exposed = l.Kind == LineKind.Power && !IsLocal(l, StormReach);
@@ -106,6 +105,8 @@ public sealed partial class Board
         foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower) foreach (var p in _places) if (_component[p.Index] == _component[s.Node]) p.Connected = true;
         foreach (var p in _places) if (p.Copy > 0 || p.Own) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
     }
+
+    int NodeAt(int cell) => _at[cell]?.Node ?? (PlaceAt(cell) is { } p && p.Cell == cell ? p.Index : -1);
 
     // ---- Eine Sekunde ----
 
@@ -273,7 +274,7 @@ public sealed partial class Board
         if (_source.Length != _give.Length) _source = new Station?[_give.Length];
         Array.Clear(_source);
         foreach (var s in _stations) if (s.Node >= 0) _source[s.Node] = s;
-        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad, p.TakenMw) = (0, 0, 0, 0); }
+        foreach (var p in _places) { _want[p.Index] = p.DemandMw; (p.SuppliedMw, p.CleanMw, p.CopyLoad, p.TakenMw, p.LostMw) = (0, 0, 0, 0, 0); }
 
         void Sent(int from, int to, int sent, int got)
         {
@@ -286,7 +287,7 @@ public sealed partial class Board
             cents -= (long)sent * run;
             if (_phase >= PhaseExport) { Received(to, got); return; }
             var p = _places[to];
-            p.SuppliedMw += got; p.CleanMw += clean ? got : got * partly / 100;
+            p.SuppliedMw += got; p.LostMw += sent - got; p.CleanMw += clean ? got : got * partly / 100;
             long paid = (long)got * p.Site.Price * p.PricePercent / 100;
             cents += paid; _paid[p.Index] += paid;
         }
@@ -596,7 +597,7 @@ public sealed partial class Board
         {
             if (p.Own) { if (p.Built) Learned.Add(p.Site.Climate); continue; }
             if (p.Limit != PlaceLimit.None || !p.FullyLit || p.BoughtMw > 0) continue;
-            p.Size = Math.Min(Place.Full, p.Size + Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100 * p.GrowthPercent / 100);
+            p.Size = Math.Min(Place.Full, p.Size + GrowthAt(p));
             if (p.Built) { Learned.Add(p.Site.Climate); Changes++; }
             if (p.Level <= p.PaidLevel) continue;
             p.PaidLevel = p.Level;
@@ -606,6 +607,8 @@ public sealed partial class Board
         return bonus;
     }
     public int GrowthPercent = 100;
+    /// <summary>So viel wächst er in einer Sekunde.</summary>
+    int GrowthAt(Place p) => Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100 * p.GrowthPercent / 100;
     /// <summary>Alles ist gewachsen. Orte, die eine fremde Firma führt, zählen, sobald sie von dir nichts mehr brauchen.</summary>
     public bool AllBuilt => _places.All(p => p.Built || p.Held);
 }
