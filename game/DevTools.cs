@@ -38,6 +38,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
             if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
             if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
+            if (a.StartsWith("--finale=")) await BuildFinale(a["--finale=".Length..]);
+            if (a.StartsWith("--linepictures=")) { await LinePictures(a["--linepictures=".Length..]); GetTree().Quit(); return; }
             if (a == "--regiontest") { await PlaytestRegion(); play = true; }
             if (a == "--regionplates") { await Frames(3); await RegionReady(); Main.JumpTo(0); await Frames(10); CheckPlates("Karte"); play = true; }
             if (a == "--regionfilm") { await FilmRegion(); GetTree().Quit(); return; }

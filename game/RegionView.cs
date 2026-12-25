@@ -301,16 +301,19 @@ public partial class RegionNetwork : Node2D
         Lines(dead, Dead, width); Lines(idle, Idle, width); Lines(flowing, Flowing, width); Lines(full, Full, width);
 
         // Von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Batteries).OrderBy(e => e.Y + e.Size).ToList();
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Batteries).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
         foreach (var e in buildings) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
         void Wire(Entity a, Entity b, bool on) { var l = on ? live : cut; l.Add(Middle(a)); l.Add(Middle(b)); }
         Lines(cut, Dead, Wide(4, 1)); Lines(live, Flowing, Wide(4, 1));
 
+        DrawLongLine();
+
         foreach (var e in buildings) // Schatten zuerst
             Pic(e.Kind switch
             {
+                EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[Region.World.TurnOf((GridTower)e)],
                 EntityKind.Miner => Atlas.MineShadow[(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.PlantShadow[(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
                 var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, _ => Atlas.LabShadow,
             }, e.X, e.Y);
@@ -319,6 +322,8 @@ public partial class RegionNetwork : Node2D
             int d = (int)e.Dir;
             switch (e)
             {
+                case GridStation: Pic(LineArt.Station[d], e.X, e.Y); break;
+                case GridTower t: Pic(LineArt.Tower[Region.World.TurnOf(t)], e.X, e.Y); break;
                 case Miner m: Pic(Atlas.MineOf(m.Ore)[d][0], e.X, e.Y); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;

@@ -22,6 +22,7 @@ public static class Catalog
         new(EntityKind.GeneratorWorks, "Generatorwerk", "symbol_generatorwerk", 2), new(EntityKind.RotorWorks, "Rotorwerk", "symbol_rotorwerk", 2), new(EntityKind.ElectricFurnace, "Elektro-Ofen", "symbol_elektroofen", 2),
         new(EntityKind.CellWorks, "Zellenwerk", "symbol_zellenwerk", 2), new(EntityKind.BatteryWorks, "Batteriewerk", "symbol_batteriewerk", 2),
         new(EntityKind.Belt, "Förderband", "symbol_band", 3), new(EntityKind.Cable, "Kabel", "symbol_kabel", 3), new(EntityKind.Pole, "Strommast", "symbol_mast", 3),
+        new(EntityKind.GridStation, "Umspannwerk", "symbol_umspannwerk", 3), new(EntityKind.GridTower, "Fernmast", "symbol_fernmast", 3),
         new(EntityKind.Lab, "Labor", "symbol_labor", 4),
     };
     public static Item Of(EntityKind k) => Array.Find(Items, i => i.Kind == k)!;
@@ -117,6 +118,8 @@ public static class Catalog
             EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },
             EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
             EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} im Umkreis"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
+            EntityKind.GridStation => new() { ("bringt", "Strom aus der Region hinaus"), ("braucht", "Kabel und Fernmasten") },
+            EntityKind.GridTower => new() { ("bis zum nächsten", Units.Length(ExportRules.Span)), ("bis zum Kartenrand", Units.Length(ExportRules.EdgeReach)) },
             _ => new(),
         };
     }
