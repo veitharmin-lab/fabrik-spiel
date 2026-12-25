@@ -65,7 +65,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     internal override void Spend(int kw) => Fire -= kw;
     internal override bool MaySell => Stocked && !Saving;
     internal override int ReserveKw => Stocked ? AvailableKw - LoadKw : 0;
-    internal override int DayKw(World w) => Stock > 0 ? w.MaxKwOf(this) : 0; // ob die Minen das schaffen, prüft World.DayLimit
+    internal override int DayKw(World w) => Steam > 0 || Stock > 0 ? w.MaxKwOf(this) : 0; // knapp gefüttert ist er oft leer, ob die Minen es schaffen, prüft World.DayLimit
     /// <summary>
     /// Nur mit gut gefülltem Bunker zählt freie Leistung als Reserve. Sonst sähe eine einzige Mine nach viel
     /// Reserve aus, und die Stadt wüchse sofort über den Nachschub hinaus.

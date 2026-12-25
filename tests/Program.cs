@@ -83,6 +83,12 @@ if (part == "ebenen")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "wildebenen")
+{
+    WildRealmTests.Run(args.Length > 1 ? int.Parse(args[1]) : 48, args.Length > 2 ? int.Parse(args[2]) : 1, args.Length > 3 ? args[3] : null, Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
 if (part == "windmix")
 {
     WindMixTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 40);
