@@ -34,6 +34,8 @@ jobs:
         run: |
           dotnet run --project tests -c Release -- wind 12
           dotnet run --project tests -c Release -- windmix 400
+      - name: Texte in beiden Sprachen prüfen
+        run: dotnet run --project tests -c Release -- texte
       - name: Windows-Programm bauen
         run: tools/windows-bauen.sh
       - uses: actions/upload-artifact@v4
@@ -41,7 +43,7 @@ jobs:
   pruefen:
     needs: bauen
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/download-artifact@v4
         with: { name: windows }
@@ -54,10 +56,11 @@ jobs:
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0
-          $runs = [ordered]@{ fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; region = '--karte=3,wiese --regiontest' }
+          $runs = [ordered]@{ fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; region = '--karte=3,wiese --regiontest'
+            solar = '--playtest=solar'; oel = '--playtest=oel'; baender = '--playtest=baender'; bahnhof = '--playtest=bahnhof'; klang = '--playtest=klang'; abschluss = '--karte=3,wiese --playtest=abschluss' }
           foreach ($part in $runs.Keys) {
             $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $($runs[$part])" -PassThru
-            if (-not $p.WaitForExit(180000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
+            if (-not $p.WaitForExit(360000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
             Get-Content "$part.log" -Encoding utf8
           }
           exit $bad
