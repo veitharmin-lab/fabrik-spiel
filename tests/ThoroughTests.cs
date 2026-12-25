@@ -163,11 +163,11 @@ static class ThoroughTests
                     }
                     if (w.PipeNets.Count > 0 && r.Next(60) == 0 && w.PipeNets[r.Next(w.PipeNets.Count)] is { Fluid: not Fluid.None } net) net.Put(net.Fluid, net.Room / 3); // Öl, als käme es von anderswo
                     if (wind && r.Next(150) == 0) { int k = r.Next(big.Length); if (k > 2 && !w.Knows(Tech.Crystals)) k -= 3; int n = k > 2 ? 8 : 1; w.GivePieces(big[k], n); given[k] += n; }
-                    if (wind && r.Next(400) == 0) w.JumpTo(w.Tick + r.Next(20_000) / World.TicksPerSecond * World.TicksPerSecond);
+                    if (wind && r.Next(400) == 0) w.JumpTo(w.Tick + r.Next(20_000) / OilRules.Hold * OilRules.Hold); // in ganzen Takten, für die das Öl eingeteilt ist
                     if (r.Next(200) == 0) w.Do(CommandType.SetLabs, r.Next(-1, 4));
                     if (r.Next(1500) == 0) { w.Points += r.Next(12_000); w.GiveProbes((Probe)r.Next(4), 200); }
                     if (r.Next(100) == 0 && w.Do(CommandType.Research, r.Next(-1, ResearchTree.All.Length + 1)) == 1) Interlocked.Increment(ref learned);
-                    Entity[] Sources() => [.. w.Plants, .. w.Turbines, .. w.Batteries, .. w.Inverters, .. w.SandStores, .. w.Modules];
+                    Entity[] Sources() => [.. w.Plants, .. w.Turbines, .. w.Batteries, .. w.Inverters, .. w.SandStores, .. w.Modules, .. w.Burners];
                     var sources = Sources(); long steps = w.Cities.Sum(c => (long)c.Steps);
                     w.Step();
                     bool settled = sources.SequenceEqual(Sources()) && steps == w.Cities.Sum(c => (long)c.Steps); // ein neues Stockwerk rechnet erst der nächste Schritt ein
