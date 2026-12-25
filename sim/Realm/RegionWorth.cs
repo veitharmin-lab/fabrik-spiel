@@ -38,7 +38,7 @@ public sealed partial class World
     /// </summary>
     internal (long Cities, long Surplus, long Study) DayLimit()
     {
-        int nets = _islandOf.Length + 1;
+        int nets = _islandOf.Length == 0 ? 1 : _islandOf.Max() + 1;
         long[] coal = new long[nets], can = new long[nets];
         long bonus = 0;
         for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity) (_sources[i] is Plant ? coal : can)[_islandOf[i]] += _sources[i].DayKw(this);
@@ -50,7 +50,18 @@ public sealed partial class World
             foreach (var s in t.Stores) if (s.ReachesCity) most[_islandOf[_sources.IndexOf(s)]] = t.DayHeatKw;
             pools.Add((most, t.DayHeatKw));
         }
+        // Wer nur einen Vorrat hat, soll nicht leer ausgehen, weil ein anderer ihn unnötig anzapft: zuerst leeren, was die wenigsten erreichen, Kohle zuletzt
+        pools = [.. pools.Skip(1).Append(pools[0]).OrderBy(p => p.Most.Count(kw => kw > 0))];
         foreach (var c in _cities) if (c.Connected && c.Contract is { } v) bonus += v.Bonus;
+        // Reicht es nicht für alle, zählt der bessere Preis
+        long[] use = new long[nets], pay = new long[nets];
+        for (int i = 0; i < _cities.Count; i++)
+        {
+            if (!_cities[i].Connected) continue;
+            int n = IslandOf(i), kw = _cities[i].DemandKw, deal = _cities[i].Contract?.Kw ?? 0;
+            use[n] += kw + deal; pay[n] += (long)kw * _cities[i].Plan.DollarsPerMwh + (long)deal * (_cities[i].Contract?.Price ?? 0);
+        }
+        int[] order = [.. Enumerable.Range(0, nets).Where(n => use[n] > 0).OrderByDescending(n => pay[n] / use[n])];
 
         long paid = 0, sold = 0;
         long[] left = new long[nets], whole = new long[pools.Count]; long[][] each = [.. pools.Select(_ => new long[nets])];
@@ -68,9 +79,9 @@ public sealed partial class World
             }
             can.CopyTo(left, 0);
             for (int p = 0; p < pools.Count; p++) { whole[p] = pools[p].Total; pools[p].Most.CopyTo(each[p], 0); }
-            for (int n = 0; n < nets; n++) paid += Part(dealPay[n], deals[n], n);
-            for (int n = 0; n < nets; n++) paid += Part(housePay[n], houses[n], n);
-            for (int n = 0; n < nets; n++) sold += Take(long.MaxValue, n) * PowerRules.SurplusPrice;
+            foreach (int n in order) paid += Part(dealPay[n], deals[n], n);
+            foreach (int n in order) paid += Part(housePay[n], houses[n], n);
+            foreach (int n in order) sold += Take(long.MaxValue, n) * PowerRules.SurplusPrice; // das große Netz hängt an den Städten
         }
         return (paid * CityRules.DemandStep / RevenuePerDollar + bonus, sold * CityRules.DemandStep / RevenuePerDollar,
             can.Sum() + pools.Sum(p => Math.Min(p.Total, p.Most.Sum())) == 0 ? 0 : (long)_labs.Count * ResearchRules.LabKw * (Knows(Tech.Instruments) ? ResearchRules.LabPercent : 100) / 100 * DayTicks);

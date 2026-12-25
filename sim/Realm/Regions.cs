@@ -20,7 +20,8 @@ public sealed record RegionPlan(int Place, int Seed, Biome Biome, Difficulty Dif
 public sealed class IdleRegion
 {
     readonly Regions.IdleData _d;
-    internal IdleRegion(Regions.IdleData d) => (_d, RestMoney, RestStudy) = (d, d.RestMoney, d.RestStudy);
+    readonly Regions _all;
+    internal IdleRegion(Regions.IdleData d, Regions all) => (_d, _all, RestMoney, RestStudy) = (d, all, d.RestMoney, d.RestStudy);
 
     public int Place => _d.Place;
     public string BiomeId => _d.Biome;
@@ -29,10 +30,10 @@ public sealed class IdleRegion
     /// <summary>Ihre Abschlussaufgabe ist geschafft.</summary>
     public bool Done => _d.Done;
     /// <summary>So viel verdient sie am Tag, in $. Was sie ans Land liefert, zahlt das Land.</summary>
-    public long DayMoney => Regions.WithLand(_d.DayMoney, _d.DaySurplus, _d.DaySent, LandKw);
+    public long DayMoney => Regions.WithLand(_d.DayMoney, _d.DaySurplus, _d.DayRoom, _d.DaySent, LandKw);
     public long IncomePerMinute => DayMoney * World.TicksPerSecond * 60 / World.DayTicks;
     /// <summary>So viel nimmt das Land gerade von ihr.</summary>
-    internal int LandKw;
+    internal int LandKw => _all.LandKwAt(Place);
     internal long CoalToCities => _d.Coal;
     internal long DayStudy => _d.DayStudy;
     internal int[] Probes => _d.Probes;
@@ -106,7 +107,8 @@ public sealed class Regions(World world)
 
     /// <param name="Surplus">Davon Verkauf an das große Netz</param>
     /// <param name="Sent">ans Land geliefert, in kW mal Tick. Das zahlt das Land selbst</param>
-    readonly record struct Share(long Money, long Surplus, long Study, long Sent)
+    /// <param name="Room">so viel mehr könnte das große Netz höchstens noch abkaufen. Steht erst fest, wenn man geht</param>
+    readonly record struct Share(long Money, long Surplus, long Study, long Sent, long Room = 0)
     {
         public Share Times(long a, long b) => new(Money * a / b, Surplus * a / b, Study * a / b, Sent * a / b);
     }
@@ -115,7 +117,8 @@ public sealed class Regions(World world)
     /// Was das Land jetzt mehr nimmt als am gemessenen Tag, fehlt beim Verkauf an das große Netz, und was es weniger nimmt, kommt dort dazu.
     /// Der übrige Strom ist damit immer genau einmal bezahlt.
     /// </summary>
-    internal static long WithLand(long money, long surplus, long sent, int landKw) => money - Math.Min(surplus, ((long)landKw * World.DayTicks - sent) * PowerRules.SurplusPrice / World.RevenuePerDollar);
+    /// <param name="room">so viel könnte das große Netz ihr höchstens noch dazu abkaufen, in $</param>
+    internal static long WithLand(long money, long surplus, long room, long sent, int landKw) => money - Math.Clamp(((long)landKw * World.DayTicks - sent) * PowerRules.SurplusPrice / World.RevenuePerDollar, -room, surplus);
 
     long MoneyNow => _w.Earned - _w.LevelBonus - _w.Fines;
     Share Since => new(MoneyNow - _money, _w.SurplusIncome - _surplus, _w.StudyMade - _study, _sent);
@@ -144,10 +147,10 @@ public sealed class Regions(World world)
     {
         var mean = DayMean(); var most = _w.DayLimit();
         long surplus = Math.Clamp(mean.Surplus, 0, most.Surplus);
-        return new(Math.Clamp(mean.Money - mean.Surplus, 0, most.Cities) + surplus, surplus, Math.Clamp(mean.Study, 0, most.Study), Math.Clamp(mean.Sent, 0, (long)offerKw * World.DayTicks));
+        return new(Math.Clamp(mean.Money - mean.Surplus, 0, most.Cities) + surplus, surplus, Math.Clamp(mean.Study, 0, most.Study), Math.Clamp(mean.Sent, 0, (long)offerKw * World.DayTicks), most.Surplus - surplus);
     }
     /// <summary>So viel nimmt das Land von diesem Ort gerade.</summary>
-    static int LandKwOf(Place p) => Math.Min(p.TakenMw, p.OfferMw) * 1000;
+    internal int LandKwAt(int place) => Country is { } b && place < b.Places.Count ? Math.Min(b.Places[place].TakenMw, b.Places[place].OfferMw) * 1000 : 0;
 
     /// <summary>Einmal je Sekunde, vor den Ebenen darüber.</summary>
     internal void Step()
@@ -157,7 +160,6 @@ public sealed class Regions(World world)
         if (Here is { IsHome: false, Own: true } here && !here.Built) here.Size = SizeNow();
         foreach (var r in _idle)
         {
-            r.LandKw = Country is { } b ? LandKwOf(b.Places[r.Place]) : 0;
             r.RestMoney += r.DayMoney; r.RestStudy += r.DayStudy;
             long money = r.RestMoney / (Minutes * 60), study = r.RestStudy / (Minutes * 60), before = _w.StudyMade;
             r.RestMoney -= money * Minutes * 60; r.RestStudy -= study * Minutes * 60;
@@ -187,7 +189,7 @@ public sealed class Regions(World world)
         get
         {
             var day = _w.Settled ? DayAlone(OfferKw) : DayMean();
-            return WithLand(day.Money, day.Surplus, day.Sent, Here is { } p ? Math.Min(LandKwOf(p), OfferKw) : 0) / Minutes;
+            return WithLand(day.Money, day.Surplus, day.Room, day.Sent, Math.Min(LandKwAt(Active), OfferKw)) / Minutes;
         }
     }
     /// <summary>Was sie von jetzt an auf Dauer ans Land abgibt.</summary>
@@ -251,7 +253,7 @@ public sealed class Regions(World world)
         int offer = OfferKw;
         PutOffer(offer / 1000);
         if (Here is { IsHome: false, Own: true } here) here.Size = SizeNow();
-        var day = DayAlone(offer);
+        var day = DayAlone(offer); int landKw = LandKwAt(place);
         var probes = new int[Enum.GetValues<Probe>().Length];
         foreach (var c in old.Cities) probes[(int)ResearchTree.ProbeOf(c.Type)] += old.ProbeSpeed(c);
         if (idle != null) _idle.Remove(idle);
@@ -262,7 +264,7 @@ public sealed class Regions(World world)
         }
         else _idle.Add(new(new(Active, old.BiomeId, old.Cities.Count, old.Cities.Count(c => c.Built), old.FinaleDone, day.Money, day.Study, probes, 0, 0,
             Pack(now with { History = old.History.Save(cities: true), Blueprints = null, Realm = null, Rivals = null, Freight = now.Freight?.OfRegion(), Regions = SaveOwn() }),
-            day.Surplus, old.CoalToCitiesHere, day.Sent)));
+            day.Surplus, old.CoalToCitiesHere, day.Sent, day.Room), this));
         _idle.Sort((a, b) => a.Place.CompareTo(b.Place));
 
         next.History.Follow(old.History);
@@ -270,7 +272,7 @@ public sealed class Regions(World world)
         _w = next; Active = place; _ready = null;
         LoadOwn(land.Regions);
         StartMinute();
-        if (idle != null) next.CatchUp(old.Tick - land.Tick);
+        if (idle != null) next.CatchUp(old.Tick - land.Tick, landKw);
         return next;
     }
 
@@ -314,7 +316,7 @@ public sealed class Regions(World world)
     /// <param name="DayMinutes">je gemessener Minute des Tages: welche, Geld, davon Verkauf an das große Netz, Forschung, ans Land geliefert</param>
     /// <param name="CoalGone">siehe _coalGone</param>
     internal sealed record Data(int Active, IdleData[] Idle, World.ExportData? Export, long[] Now, HomeData? Home = null, long Earned = 0, long[][]? DayMinutes = null, long CoalGone = 0);
-    internal sealed record IdleData(int Place, string Biome, int Cities, int Built, bool Done, long DayMoney, long DayStudy, int[] Probes, long RestMoney, long RestStudy, string Packed, long DaySurplus = 0, long Coal = 0, long DaySent = 0);
+    internal sealed record IdleData(int Place, string Biome, int Cities, int Built, bool Done, long DayMoney, long DayStudy, int[] Probes, long RestMoney, long RestStudy, string Packed, long DaySurplus = 0, long Coal = 0, long DaySent = 0, long DayRoom = 0);
     internal sealed record HomeData(int Seed, string Biome, int GoalMw, Difficulty Difficulty);
 
     /// <summary>Nur was zu dieser einen Region gehört.</summary>
@@ -343,7 +345,7 @@ public sealed class Regions(World world)
         if (d == null) return;
         (Active, _home, Earned, _coalGone) = (d.Active, d.Home, d.Earned, d.CoalGone);
         _w.LoadExport(d.Export);
-        foreach (var r in d.Idle) _idle.Add(new(r));
+        foreach (var r in d.Idle) _idle.Add(new(r, this));
     }
 
     static string Pack(SaveGame.Data d)
