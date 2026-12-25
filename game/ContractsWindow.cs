@@ -11,9 +11,9 @@ namespace Fabrik;
 /// </summary>
 public partial class ContractsWindow : Control
 {
-    public required Main Main;
+    public required Func<World> Game;
     public required Action Closed;
-    World Sim => Main.Sim;
+    World Sim => Game();
 
     enum Tier { Cities, Region, Later }
 
@@ -55,9 +55,7 @@ public partial class ContractsWindow : Control
 
         var head = Row(16, 40, 72);
         all.AddChild(head.outer);
-        var title = Text("Verträge", 34, UiTheme.Text);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        head.inner.AddChild(title);
+        BuildMainTabs(head.inner);
         head.inner.AddChild(_money = Text("", 24, UiTheme.Text));
         var x = Hud.MakeButton(new Vector2(44, 44));
         x.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -67,8 +65,9 @@ public partial class ContractsWindow : Control
         head.inner.AddChild(x);
         all.AddChild(Rule(Line));
 
+        var deals = MainPages(all);
         var tabs = Row(8, 40, 76);
-        all.AddChild(tabs.outer);
+        deals.AddChild(tabs.outer);
         foreach (var tier in Enum.GetValues<Tier>())
         {
             var b = _tabs[(int)tier] = Hud.MakeButton(new Vector2(168, 52));
@@ -81,9 +80,9 @@ public partial class ContractsWindow : Control
             b.Pressed += () => { _tier = tier; Refresh(); };
             tabs.inner.AddChild(b);
         }
-        all.AddChild(_pages[0] = BuildCities());
-        all.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version."));
-        all.AddChild(_pages[2] = BuildAhead("w_land_schwarz", null, null));
+        deals.AddChild(_pages[0] = BuildCities());
+        deals.AddChild(_pages[1] = BuildAhead("w_region_grau", "Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.", "Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version."));
+        deals.AddChild(_pages[2] = BuildAhead("w_land_schwarz", null, null));
         Visible = false;
     }
     static readonly Color Black = new("0b0e11");
@@ -228,17 +227,18 @@ public partial class ContractsWindow : Control
     public void Toggle()
     {
         if (Visible) { Visible = false; return; }
-        if (!Sim.ContractsKnown) return;
+        if (!Available) return;
         Visible = true;
         _tier = Tier.Cities;
         _sure = false;
         // Ein neues Angebot zuerst, sonst was zuletzt offen war
         int fresh = IndexWhere(c => c.Offer != null && c.Contract == null);
         if (fresh >= 0 && News) _picked = fresh;
+        OpenMain(fresh >= 0 && News);
         Refresh();
     }
 
-    public void Pick(City c) { _picked = IndexWhere(o => o == c); _sure = false; Refresh(); }
+    public void Pick(City c) { OpenMain(true); _picked = IndexWhere(o => o == c); _sure = false; Refresh(); }
 
     int IndexWhere(Func<City, bool> f) { for (int i = 0; i < Sim.Cities.Count; i++) if (f(Sim.Cities[i])) return i; return -1; }
 
@@ -272,8 +272,9 @@ public partial class ContractsWindow : Control
 
     void Refresh()
     {
-        _seen = Offers(Sim);
         _money.Text = $"{Sim.Money:N0} $";
+        if (!RefreshMain()) return;
+        _seen = Offers(Sim);
         for (int i = 0; i < _tabs.Length; i++) { _tabs[i].SetPressedNoSignal(i == (int)_tier); _pages[i].Visible = i == (int)_tier; }
         if (_tier != Tier.Cities) return;
         if (_picked < 0 || _picked >= Sim.Cities.Count) _picked = Math.Max(0, IndexWhere(c => c.Offer != null || c.Contract != null));
@@ -291,7 +292,8 @@ public partial class ContractsWindow : Control
         else ShowList();
         _sheet.Visible = city.Contract != null || city.Offer != null;
         _nothing.Visible = !_sheet.Visible;
-        _nothing.Text = !city.Offered ? "Mit dieser Stadt hast du noch keinen Vertrag. Sie meldet sich, wenn andere Städte dir vertrauen."
+        _nothing.Text = !Sim.Welcome(city) ? $"{Factions.Of(Factions.Of(city.Type)).Said} {(Factions.Of(Factions.Of(city.Type)).One ? "will" : "wollen")} hier keinen Vertrag mit dir. Woran es liegt, steht unter „Ansehen“."
+            : !city.Offered ? "Mit dieser Stadt hast du noch keinen Vertrag. Sie meldet sich, wenn andere Städte dir vertrauen."
             : $"Du hast hier gekündigt. In {Minutes(city.NoOfferUntil - Sim.Tick)} macht sie dir ein neues Angebot.";
         if (_sheet.Visible) _sheet.Show(Sim, city, first, _sure);
     }
@@ -315,7 +317,7 @@ public partial class ContractsWindow : Control
     }
 
     /// <summary>Warum kommt der Strom für einen Vertrag nicht an?</summary>
-    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : w.Turbines.Count > 0 && WindRules.IsCalm(w.WindPercent) ? "Zu wenig Strom in der Flaute" : w.FreeKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
+    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : c.OnWind && WindRules.IsCalm(w.WindPercent) ? "Zu wenig Strom in der Flaute" : c.NetFreeKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
 
     sealed partial class CityRow : PanelContainer
     {
@@ -362,7 +364,7 @@ public partial class ContractsWindow : Control
             _icon.Show(w, c);
             _name.Text = c.Name;
             bool failing = c.Contract is { Failing: true };
-            _info.Text = failing ? WhyShort(w, c) : c.Contract != null ? c.Offer != null ? "Vertrag läuft, bietet mehr an" : "Vertrag läuft" : c.Offer != null ? "Neues Angebot" : !c.Connected ? "Noch ohne Kabel" : "Normaler Verkauf";
+            _info.Text = failing ? WhyShort(w, c) : c.Contract != null ? c.Offer != null ? "Vertrag läuft, bietet mehr an" : "Vertrag läuft" : c.Offer != null ? "Neues Angebot" : !c.Connected ? "Noch ohne Kabel" : !w.Welcome(c) ? "Will keinen Vertrag" : "Normaler Verkauf";
             _info.AddThemeColorOverride("font_color", failing ? Warning : UiTheme.Muted);
             _kw.Text = c.Contract is { } v ? Units.Power(v.SuppliedKw, v.Kw) : c.Offer is { } o ? Units.Power(o.Kw) : Units.Power(c.SuppliedKw);
             _kw.AddThemeColorOverride("font_color", failing ? Warning : UiTheme.Text);
@@ -462,12 +464,12 @@ public partial class ContractsWindow : Control
                 $"{World.IncomeAt(o.Kw, o.Price):N0} $ pro Minute, {o.Price * 100 / c.Plan.DollarsPerMwh - 100} % über dem normalen Preis", o.Bonus, o.Fine);
             _trustRow.Visible = !first;
             _barName.Text = "Deine freie Leistung";
-            _barValue.Text = Units.Power(w.FreeKw);
+            _barValue.Text = Units.Power(c.NetFreeKw);
             _barValue.Visible = true;
-            double most = Math.Max(w.FreeKw, o.NeedKw) * 1.15;
-            _bar.Set(o.NeedKw / most, (w.FreeKw / most, Copper));
+            double most = Math.Max(c.NetFreeKw, o.NeedKw) * 1.15;
+            _bar.Set(o.NeedKw / most, ((double)c.NetFreeKw / most, Copper));
             _note.Text = (o.NeedKw > o.Kw ? $"Nötig sind {Units.Power(o.NeedKw)}, davon gehen {Units.Power(o.NeedKw - o.Kw)} im Kabel verloren." : $"Nötig sind {Units.Power(o.NeedKw)}.") + " Der Vertrag geht immer vor."
-                + Evening(w, o.NeedKw);
+                + Evening(w, c, o.NeedKw);
             _note.Visible = true;
             _verdict.Text = Verdict(w, c, o);
             _verdict.AddThemeColorOverride("font_color", o.Fits ? Ink : WarnInk);
@@ -476,17 +478,22 @@ public partial class ContractsWindow : Control
         }
 
         /// <summary>Abends steigt der Bedarf der Häuser. Das sagt der Vertrag vorher.</summary>
-        static string Evening(World w, int need)
+        static string Evening(World w, City city, int need)
         {
-            int more = w.Cities.Sum(c => c.Connected ? Math.Max(0, c.EveningKw - c.DemandKw) : 0);
-            return more > 0 && w.FreeKw >= need && w.FreeKw - need < more ? $" Abends brauchen die Häuser {Units.Power(more)} mehr als jetzt, dann wird es knapp." : "";
+            int more = w.Cities.Sum(c => c.Connected && w.SameNet(c, city) ? Math.Max(0, c.EveningKw - c.DemandKw) : 0);
+            return more > 0 && city.NetFreeKw >= need && city.NetFreeKw - need < more ? $" Abends brauchen die Häuser {Units.Power(more)} mehr als jetzt, dann wird es knapp." : "";
         }
 
-        static string Verdict(World w, City c, Offer o) => o.Fits ? $"Reicht, {Units.Power(Math.Max(0, w.FreeKw - o.NeedKw))} bleiben übrig"
-            : !c.Connected ? "Zu dieser Stadt führt noch kein Kabel"
-            : w.CalmShortKw(c, o) is > 0 and var calm ? $"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien"
-            : w.SpareKw < o.NeedKw ? $"{(w.Turbines.Count > 0 ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(o.NeedKw - w.SpareKw)}"
-            : w.FreeKw < o.NeedKw ? "Gerade weht dafür zu wenig Wind" : "Hier kommt davon zu wenig an, es fehlen Kabel";
+        /// <summary>Es zählt nur das Netz dieser Stadt. Fehlt es auf Dauer und in der Flaute, steht der größere Mangel da.</summary>
+        static string Verdict(World w, City c, Offer o)
+        {
+            if (o.Fits) return $"Reicht, {Units.Power(Math.Max(0, c.NetFreeKw - o.NeedKw))} bleiben übrig";
+            if (!c.Connected) return "Zu dieser Stadt führt noch kein Kabel";
+            int calm = w.CalmShortKw(c, o), always = Math.Max(0, o.NeedKw - c.NetSpareKw);
+            return calm > 0 && calm >= always ? $"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien"
+                : always > 0 ? $"{(c.OnWind ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(always)}"
+                : c.NetFreeKw < o.NeedKw ? "Gerade weht dafür zu wenig Wind" : "Hier kommt davon zu wenig an, es fehlen Kabel";
+        }
 
         void ShowRunning(World w, City c, Contract v, bool sure)
         {
@@ -504,7 +511,7 @@ public partial class ContractsWindow : Control
             _bar.Set(null, (part, new Color("9aa9b2")));
             var o = c.Offer;
             _note.Text = sure ? "Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot." + (v is { ShortTicks: > 0, Failing: false } ? " Weil gerade Strom fehlt, kostet es auch die Strafe." : "")
-                : o is { } more ? $"Angebot: {Units.Power(more.Kw)} statt {Units.Power(v.Kw)} für {more.Price:N0} $ je MWh. Dafür sind {Units.Power(more.NeedKw)} mehr nötig, frei sind {Units.Power(w.FreeKw)}."
+                : o is { } more ? $"Angebot: {Units.Power(more.Kw)} statt {Units.Power(v.Kw)} für {more.Price:N0} $ je MWh. Dafür sind {Units.Power(more.NeedKw)} mehr nötig, frei sind {Units.Power(c.NetFreeKw)}."
                 : most ? "Mehr Vertrauen geht nicht." : "Danach steigt das Vertrauen, und die Stadt bietet dir einen größeren Vertrag an.";
             _verdict.Visible = o is { Fits: false } && !sure;
             if (o is { } q) { _verdict.Text = Verdict(w, c, q); _verdict.AddThemeColorOverride("font_color", WarnInk); }

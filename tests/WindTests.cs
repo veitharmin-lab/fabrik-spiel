@@ -314,6 +314,26 @@ static class WindTests
             w.Money = 1_000_000_000; for (int i = 0; i < 8; i++) w.TryBuy(Upgrade.PlantPower); Go(w, 1);
             Check("Das Upgrade gilt auch für Windräder", a.MaxKw == 15_000 && w.TurbineKwOf(EntityKind.Turbine2) == 30_000);
         }
+        {   // Die Vorschau verspricht genau, was danach passiert, auch für Geplantes
+            int wrong = 0, steal = 0, free = 0, near = 0; string first = "";
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                var r = new Random(seed); var w = Small(); w.GivePieces(EntityKind.Turbine, 0);
+                for (int i = 0; i < 25; i++)
+                {
+                    var k = r.Next(3) == 0 ? EntityKind.Turbine2 : EntityKind.Turbine; int x = r.Next(4, 60), y = r.Next(4, 50);
+                    if (!w.Fits(k, x, y)) continue;
+                    var (yield, steals) = w.WindPreview(k, x, y); var before = w.Turbines.ToDictionary(t => t, t => t.YieldPercent);
+                    var t = Put<Turbine>(w, k, x, y); Go(w, 1); bool lost = before.Any(b => b.Key.YieldPercent < b.Value);
+                    if (steals) steal++; else if (yield < 100) near++; else free++;
+                    if (yield == t.YieldPercent && steals == lost) continue;
+                    wrong++; if (first == "") first = $"Karte {seed}, {k} {x},{y}: {yield} statt {t.YieldPercent}, {steals} statt {lost}";
+                }
+            }
+            Check("Die Vorschau beim Hinstellen stimmt mit dem Ergebnis überein", wrong == 0 && steal > 50 && free > 20 && near > 5, $"{steal} nehmen Wind weg, {near} stehen nur selbst schlechter, {free} frei, {wrong} falsch {first}");
+            var plan = Small(); plan.Player.X = 20; plan.Player.Y = 28; bool two = plan.TryPlan(EntityKind.Turbine, 20, 20, Dir.East) && plan.TryPlan(EntityKind.Turbine, 24, 20, Dir.East);
+            Check("Auch Geplantes zählt, aber nur, wenn es wirklich verliert", two && plan.Turbines.Count == 0 && plan.WindPreview(EntityKind.Turbine, 20, 26).steals == false && plan.WindPreview(EntityKind.Turbine, 20, 23).steals && plan.WindPreview(EntityKind.Turbine, 20, 23).yield < 100, $"{two} {plan.WindPreview(EntityKind.Turbine, 20, 26)} {plan.WindPreview(EntityKind.Turbine, 20, 23)}");
+        }
         {   // Wachstum mit Wind
             var w = Small(60_000); var c = w.City; int start = c.Steps;
             for (int i = 0; i < 12; i++) Put<Turbine>(w, EntityKind.Turbine, 4 + 12 * (i % 6), 14 + 14 * (i / 6));
@@ -382,6 +402,24 @@ static class WindTests
             b.Stored = BatteryRules.Capacity * 9 / 10; Go(w, 200, () => Fuel(w)); bool signed = w.TrySign(0);
             b.Stored = BatteryRules.Capacity * 4 / 10; Go(w, 100, () => Fuel(w));
             Check("Eine leere Batterie im Windnetz sperrt keinen Vertrag im Kohlenetz", signed && c.Offer is { Fits: true, Calm: true }, $"{signed} {c.Offer}");
+        }
+        {   // Jede Stadt zeigt die Zahlen ihres eigenen Netzes
+            var w = Two(1, 25_000, 25_000); var (a, c) = (w.Cities[0], w.Cities[1]); a.SetSteps(5); c.SetSteps(5); Go(w, 2);
+            bool none = a.NetFreeKw == w.FreeKw && !a.OnWind && !w.SameNet(a, c);
+            Park(w, 8); CoalAtB(w, EntityKind.Plant); a.Offered = c.Offered = true; int wrong = 0, apart = 0, calmHere = 0, calmThere = 0; string first = "";
+            for (int i = 0; i < 20 * 60 * 40; i++)
+            {
+                Fuel(w); w.Step(); bool ok = w.FreeKw == a.NetFreeKw + c.NetFreeKw && w.SpareKw == a.NetSpareKw + c.NetSpareKw && a.OnWind && !c.OnWind && a.NetFreeKw <= a.NetSpareKw;
+                if (a.NetFreeKw != c.NetFreeKw) apart++;
+                if (a.Offer is { } x && w.CalmShortKw(a, x) > 0) calmHere++;
+                if (c.Offer is { } y) { if (w.CalmShortKw(c, y) > 0 || !y.Calm) calmThere++; if (!y.Fits && c.NetFreeKw >= y.NeedKw) ok = false; }
+                if (!ok) { wrong++; if (first == "") first = $"Tick {i}: frei {w.FreeKw} = {a.NetFreeKw} + {c.NetFreeKw}, Dauer {w.SpareKw} = {a.NetSpareKw} + {c.NetSpareKw}, {a.Offer} {c.Offer}"; }
+            }
+            Check("Jede Stadt rechnet mit ihrem eigenen Netz", none && wrong == 0 && apart > 1000 && calmHere > 1000 && calmThere == 0, $"{wrong} falsch, {calmHere} Ticks Mangel bei Flaute im Windnetz, {calmThere} im Kohlenetz {first}");
+        }
+        {   // In der Pause Gebautes meldet noch nichts
+            var w = Two(1, 5_000, 5_000); var t = Put<Turbine>(w, EntityKind.Turbine, 20, 20); bool before = t.HasUse; Go(w, 1); bool lonely = t.HasUse; Wire(w, 22, 21, 59, 30); Go(w, 1);
+            Check("Ob ein Windrad zu etwas führt, steht erst nach dem Rechnen fest", before && !lonely && t.HasUse, $"{before} {lonely} {t.HasUse}");
         }
         {   // Fällt der Vorrat unter die Hälfte, gilt das Angebot sofort nicht mehr, geladen oder nicht
             var w = Two(1, 25_000, 25_000); var a = w.Cities[0]; a.SetSteps(5); Park(w, 8); var b = Put<Battery>(w, EntityKind.Battery, 54, 31); a.Offered = true;

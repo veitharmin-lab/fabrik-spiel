@@ -207,7 +207,8 @@ public partial class DevTools : Node
         await Walk(Key.D, () => Sim.Player.X > sx - 3);
         await Press(Key.Key4);
         await Wait(0.3);
-        await Drag(new(hx + 6, cy), new(sx, cy)); await Drag(new(sx, cy), new(sx, Sim.City.Y + 2)); await Built();
+        await Drag(new(hx + 6, cy), new(sx, cy)); await Drag(new(sx, cy), new(sx, Sim.City.Y + 2));
+        await Walk(Key.D, () => Sim.Player.X > sx - 2); await Built(); // von einem Fleck aus sind nicht beide Enden sicher in Reichweite
         await Press(Key.Q);
         await Until(() => Sim.City.FullyLit, 15);
         Check($"Stadt ist hell ({Sim.City.SuppliedKw} von {Sim.City.DemandKw} kW)", Sim.City.FullyLit);
@@ -655,7 +656,9 @@ public partial class DevTools : Node
         }
         async Task Open(string start) { await Click(Shown(start).GetGlobalRect().GetCenter()); await Frames(3); }
         await Open("Rucksack");
-        Check("Klick auf den Rucksack öffnet die Rohstoffe", FindLabel("Übersicht") != null && FindLabel("Kohle abgebaut") != null && FindLabel(Units.Mass(Sim.CoalMined)) != null);
+        bool Mined() => FindLabel(Units.Mass(Sim.CoalMined)) != null; // die Zahl im Fenster folgt einmal je Sekunde
+        await Until(Mined, 3);
+        Check("Klick auf den Rucksack öffnet die Rohstoffe", FindLabel("Übersicht") != null && FindLabel("Kohle abgebaut") != null && Mined());
         long tick = Sim.Tick; await Frames(20);
         Check("Das Spiel läuft dahinter weiter", Sim.Tick > tick);
         await Click(FindExact("Strom").GetGlobalRect().GetCenter()); await Frames(2);
