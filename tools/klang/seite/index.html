@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hörproben der Fabrik</title>
+<meta name="claude:search" content="Hörproben für ein Fabrikspiel in Pixelgrafik. Eine bewegte Szene mit Minen, Förderband, Kraftwerk, Windrad und Stadt klingt in drei Richtungen: Werkstatt, Klingende Fabrik und Pixel. Man schaltet um, klickt Gebäude an, löst Ereignisse wie Bauen oder Stromausfall aus und stellt sich eine eigene Mischung zusammen. Soundboard, Klangvergleich, Sounddesign.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--tief:#14181d;--grund:#1d2329;--stahl:#262d35;--hell:#3b4956;--kante:#56656f;--text:#e2dfd2;--leise:#b0b5b1;--licht:#ffe0a8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--grund);color:var(--text);font:500 17px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3,b,button{font-weight:600}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08}h2{font-size:26px;line-height:1.15}h3{font-size:19px}
+.breit{max-width:1240px;margin:0 auto;padding-inline:max(16px,3vw)}
+header{padding-block:22px 16px}header p{color:var(--leise);max-width:66ch;margin-top:6px}
+button{font:600 16px/1.2 Barlow,"Segoe UI",sans-serif;color:var(--text);background:var(--hell);border:0;border-top:2px solid var(--kante);border-bottom:3px solid var(--tief);min-height:44px;padding:8px 16px;cursor:pointer}
+button:hover{background:#465664}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--licht);outline-offset:2px}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--licht);color:#231c10;border-color:#fff1d2 transparent #b58f4c}
+/* Bühne */
+.rahmen{position:relative}.rolle{overflow-x:auto;background:var(--tief)}
+.buehne{position:relative;width:100%;min-width:820px;max-width:1420px;margin:0 auto;aspect-ratio:16/9;max-height:max(400px,62vh);overflow:hidden;background:#5d6b48 url(film/tag.jpg) center/cover}
+.bild{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);aspect-ratio:16/9}
+video{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s}video.an{opacity:1}
+.ort{position:absolute;background:none;border:2px solid transparent;padding:0;min-height:0}
+.ort:hover,.ort[aria-pressed=true],.ort[aria-pressed=true]:hover{background:#ffe0a81f;border-color:var(--licht)}
+.ort span{position:absolute;left:50%;top:100%;transform:translate(-50%,3px);background:#14181dd9;color:var(--text);font-size:14px;padding:2px 8px;white-space:nowrap;pointer-events:none}
+.ort.hoch span{top:auto;bottom:100%;transform:translate(-50%,-3px)}
+.ort[aria-pressed=true] span{background:var(--licht);color:#231c10}
+#start{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;font-size:20px;padding:16px 28px;background:var(--licht);color:#231c10;border-color:#fff1d2 transparent #b58f4c;box-shadow:0 8px 30px #000a}#start:hover{background:#fff0cf}#start[hidden]{display:none}
+#sagt{min-height:28px;color:var(--leise)}
+/* Pult */
+.pult{background:var(--stahl);border-top:3px solid var(--kante);border-bottom:3px solid var(--tief)}
+.pult .breit{padding-block:18px 20px;display:grid;gap:16px}
+.reihe{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.reihe>b{flex:0 0 108px;color:var(--leise)}
+.wahl button{flex:1 1 150px;font-size:18px;min-height:52px}
+input[type=range]{accent-color:var(--licht);width:min(220px,50vw);height:44px}
+/* Vergleich */
+main{padding-block:34px 50px;display:grid;gap:34px}
+.kopf{display:grid;gap:6px;max-width:70ch}.kopf p{color:var(--leise)}
+.liste{display:grid;gap:10px;margin-top:16px}
+.klang{display:grid;grid-template-columns:170px repeat(3,minmax(0,1fr));gap:8px;background:var(--stahl);padding:12px}
+.klang>div:first-child{display:grid;align-content:space-between;gap:8px;justify-items:start}
+.probe{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;background:var(--grund);padding:10px;align-content:space-between}
+.probe .hoer{padding:0;width:44px}.probe .hoer svg{width:18px;height:18px;fill:currentColor;vertical-align:middle}
+.probe p{font-size:15px;line-height:1.35;color:var(--leise)}.probe p b{display:block;color:var(--text)}
+.probe .nimm{grid-column:1/-1;font-size:15px}
+.probe.gut{box-shadow:inset 0 0 0 2px var(--licht)}
+.keins{font-size:15px;padding-inline:12px}
+textarea{width:100%;min-height:120px;background:var(--tief);color:var(--text);border:2px solid var(--hell);padding:12px;font:500 17px/1.45 Barlow,"Segoe UI",sans-serif;resize:vertical}
+.ende{display:grid;gap:12px}#stand{color:var(--leise)}
+@media(max-width:820px){.klang{grid-template-columns:minmax(0,1fr)}.klang>div:first-child{display:flex;justify-content:space-between;align-items:center}.probe{grid-template-columns:44px minmax(0,1fr) auto;align-items:center}.probe .nimm{grid-column:auto}.reihe>b{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){video{transition:none}}
+</style>
+</head>
+<body>
+<header class="breit"><h1>Hörproben der Fabrik</h1>
+<p>Dieselbe Szene in drei Klangrichtungen. Schalte um, während es läuft, und klick ein Gebäude an, um nur dieses zu hören. Kopfhörer oder gute Boxen lohnen sich.</p></header>
+<div class="rahmen"><div class="rolle" id="rolle"><div class="buehne"><div class="bild" id="bild">
+<video id="v-tag" class="an" src="film/tag.mp4" poster="film/tag.jpg" muted loop playsinline preload="auto"></video>
+<video id="v-nacht" src="film/nacht.mp4" muted loop playsinline preload="auto"></video>
+<video id="v-aus" src="film/aus.mp4" muted loop playsinline preload="auto"></video>
+</div></div></div><button id="start">Ton an</button></div>
+<section class="pult"><div class="breit">
+<p id="sagt" aria-live="polite">Tippe auf „Ton an“.</p>
+<div class="reihe wahl" id="richtung"></div>
+<div class="reihe" id="zeit"><b>Zustand</b></div>
+<div class="reihe" id="tun"><b>Auslösen</b></div>
+<div class="reihe"><b><label for="laut">Lautstärke</label></b><input id="laut" type="range" min="0" max="100" value="70"></div>
+</div></section>
+<main class="breit">
+<section><div class="kopf"><h2>Einzeln vergleichen und auswählen</h2><p>Nimm je Zeile, was dir am besten gefällt, auch quer durch die Richtungen. „Meine Mischung“ oben spielt genau diese Auswahl. Du musst nicht alles ausfüllen.</p></div><div class="liste" id="liste"></div></section>
+<section class="ende"><div class="kopf"><h2>Was stört, was fehlt?</h2><p>Einfache Worte reichen: zu blechern, zu laut, nervt nach einer Minute, mehr Wumms.</p></div>
+<label for="notiz" hidden>Notiz</label><textarea id="notiz" placeholder="Zum Beispiel: Die Mine ist gut, aber das Kraftwerk klingt nach Staubsauger."></textarea>
+<div class="reihe"><button id="kopieren">Auswahl als Text kopieren</button><span id="stand"></span></div></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),R=[['werkstatt','Werkstatt'],['klingend','Klingende Fabrik'],['pixel','Pixel']],RN=Object.fromEntries(R);
+// Schleifen: Schlüssel, Name, Länge in Sekunden, Kopien [Stereo-Ort, Versatz in s, Lautstärke]
+const SCHLEIFEN={tag:['Wiese am Tag',24,[[0,0,1]]],nacht:['Wiese bei Nacht',24,[[0,0,1]]],mine:['Mine',8,[[-.55,0,.62],[-.38,2,.5],[-.5,10/3,.5]]],band:['Förderband',8,[[-.35,0,1]]],kraftwerk:['Kraftwerk',8,[[-.1,0,.85]]],windrad:['Windrad',8,[[.12,0,1]]],leitung:['Stromleitung',8,[[.25,0,1]]],stadt:['Stadt',24,[[.35,0,1]]],hacke:['Kohle abbauen',8,[[-.6,0,.6]]]};
+const EINZEL={bauen:'Bauen',abreissen:'Abreißen',geht_nicht:'Geht hier nicht',klick:'Knopf',vertrag:'Vertrag unterschrieben',stufe:'Stadt steigt auf',forschung:'Forschung fertig',strom_weg:'Strom fällt aus',strom_da:'Strom ist zurück'};
+const TEXT=/*TEXT*/{}/*ENDE*/;
+const ZEIT={tag:['Tag',['tag','mine','band','kraftwerk','windrad','leitung','stadt','hacke']],nacht:['Nacht',['nacht','mine','band','kraftwerk','windrad','leitung','stadt','hacke']],aus:['Stromausfall',['nacht','band','windrad']]};
+// Orte im Bild in Einheiten von 1600 x 900: x, y, Breite, Höhe, Schild oben
+const ORTE=[['band',375,462,195,50,0],['mine',108,340,258,122,1],['mine',212,488,102,100,0],['hacke',62,535,96,84,0],['kraftwerk',566,352,158,198,0],['leitung',945,462,130,56,0],['windrad',800,240,128,230,1],['stadt',1082,412,358,298,0],['wiese',95,110,172,142,0]];
+let wahl={},notiz='',geaendert=0;
+try{const g=JSON.parse(localStorage.getItem('hoerproben')||'null');if(g){wahl=g.wahl||{};notiz=g.notiz||'';geaendert=g.geaendert||0}}catch{}
+let richtung='werkstatt',zeit='tag',solo=null,vor=null,ac=null,meister,szene,nebenbei,t0=0,db=null;
+const name=k=>SCHLEIFEN[k]?.[0]||EINZEL[k],gilt=k=>richtung==='mix'?(RN[wahl[k]]?wahl[k]:wahl[k]==='keins'?null:'werkstatt'):richtung;
+const film=()=>$('v-'+zeit);
+// ---- Ton
+const puffer=new Map();
+function lade(d,f){const u=`klang/${d}/${f}.mp3`;if(!puffer.has(u))puffer.set(u,fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).catch(e=>{puffer.delete(u);sage('Ein Klang ließ sich nicht laden. Lade die Seite neu.');throw e}));return puffer.get(u)}
+const laeuft=new Map(); // "mine|werkstatt|0" -> {src,g}
+async function schleife(k,d,pan,ab,ziel,ein=.25){
+  const b=await lade(d,k),dur=SCHLEIFEN[k][1],src=ac.createBufferSource(),g=ac.createGain(),p=ac.createStereoPanner();
+  src.buffer=b;src.loop=true;src.loopStart=.2;src.loopEnd=.2+dur;p.pan.value=pan;src.connect(g).connect(p).connect(ziel);
+  const w=ac.currentTime+.03,ph=((w-t0+ab+.05)%dur+dur)%dur;g.gain.value=0;src.start(w,.2+ph);return{src,g,ein};
+}
+const zu=(g,v,s)=>{const n=ac.currentTime;g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(v,n,s/3)};
+function ende(o,s=.35){zu(o.g,0,s);o.src.stop(ac.currentTime+s*2.2)}
+let lauf=0;
+async function stelle(ein=.3){
+  if(!ac)return;const dies=++lauf,soll=new Map();
+  for(const k of ZEIT[zeit][1]){const d=gilt(k);if(!d)continue;SCHLEIFEN[k][2].forEach(([p,ab,v],i)=>soll.set(`${k}|${d}|${i}`,[k,d,p,ab,v*(solo?(solo===k||(solo==='wiese'&&(k==='tag'||k==='nacht'))?1.5:.04):1)]))}
+  for(const[id,o]of laeuft)if(!soll.has(id)){laeuft.delete(id);Promise.resolve(o).then(o=>ende(o,ein),()=>{})}
+  for(const[id,[k,d,p,ab,v]]of soll){if(!laeuft.has(id)){const o=schleife(k,d,p,ab,szene);laeuft.set(id,o);o.catch(()=>laeuft.delete(id))}
+    laeuft.get(id).then(o=>{if(laeuft.has(id)&&dies===lauf)zu(o.g,v,ein)},()=>{})}
+}
+let dran={};
+async function einmal(k,d,ziel=nebenbei){if(!d)return;const f=k==='bauen'?`bauen_${dran[d]=(dran[d]||0)%3+1}`:k,b=await lade(d,f),s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=1;s.connect(g).connect(ziel);s.start();return{src:s,g,dauer:b.duration}}
+function an(){
+  if(ac)return ac.resume();
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  ac=new (window.AudioContext||window.webkitAudioContext)();const c=ac.createDynamicsCompressor();c.threshold.value=-10;c.ratio.value=8;c.attack.value=.004;c.release.value=.2;c.knee.value=6;
+  meister=ac.createGain();szene=ac.createGain();nebenbei=ac.createGain();szene.connect(meister);nebenbei.connect(meister);meister.connect(c).connect(ac.destination);lautstaerke();
+  for(const v of document.querySelectorAll('video'))v.play().catch(()=>{});
+  t0=ac.currentTime-film().currentTime;$('start').hidden=true;sage();stelle(1.2);
+  setTimeout(()=>{for(const[d]of R)for(const k of ZEIT.tag[1])lade(d,k).catch(()=>{})},2500);
+  setInterval(takt,1500);return Promise.resolve();
+}
+// Film und Ton im Gleichschritt halten, damit der Schlag zur Spitzhacke passt
+function takt(){if(ac.state!=='running')return;const s=(ac.currentTime-t0)%8;for(const v of document.querySelectorAll('video')){let d=s-v.currentTime;d-=8*Math.round(d/8);if(Math.abs(d)>.6)v.currentTime=s;else v.playbackRate=1+Math.max(-.1,Math.min(.1,d*.5))}}
+const lautstaerke=()=>{if(meister)meister.gain.setTargetAtTime((+$('laut').value/70)**2*1.6,ac.currentTime,.05)};
+// ---- Oberfläche
+const SAGT={werkstatt:'Werkstatt: echtes Material, nah und trocken. Eisen, Holz, Stein, Dampf.',klingend:'Klingende Fabrik: Die Maschinen sind aufeinander gestimmt und ergeben zusammen leise Musik.',pixel:'Pixel: weiche, alte Computerklänge, passend zur Grafik.',mix:'Meine Mischung: deine Auswahl von unten. Wo du nichts gewählt hast, spielt Werkstatt.'};
+function sage(s){$('sagt').textContent=s||(solo?`Du hörst jetzt vor allem: ${solo==='wiese'?'Wiese':name(solo)}. Nochmal anklicken bringt alles zurück.`:SAGT[richtung])}
+const knopf=(t,f,o={})=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;Object.assign(b,o);return b};
+const druck=(b,x)=>b.setAttribute('aria-pressed',x);
+const rk={},zk={},ok=[];
+for(const[d,n]of[...R,['mix','Meine Mischung']])$('richtung').append(rk[d]=knopf(n,()=>{richtung=d;an().then(()=>stelle());male()},{id:'r-'+d}));
+async function wechsle(z){
+  const vorher=zeit;zeit=z;await an();
+  for(const v of document.querySelectorAll('video'))v.classList.toggle('an',v===film());
+  if(z==='aus'&&vorher!=='aus'){ // die Maschinen laufen aus, statt abzureißen
+    for(const[id,p]of laeuft)if(!ZEIT.aus[1].includes(id.split('|')[0])){laeuft.delete(id);p.then(o=>{const n=ac.currentTime;o.src.playbackRate.setValueAtTime(1,n);o.src.playbackRate.linearRampToValueAtTime(.55,n+1.8);ende(o,1.9)},()=>{})}
+    einmal('strom_weg',gilt('strom_weg'));stelle(1.5);
+  }else if(vorher==='aus'&&z!=='aus'){einmal('strom_da',gilt('strom_da'));stelle(3.2)}else stelle(1.2);
+  male();
+}
+for(const z in ZEIT)$('zeit').append(zk[z]=knopf(ZEIT[z][0],()=>wechsle(z),{id:'z-'+z}));
+for(const k of['bauen','abreissen','geht_nicht','klick','vertrag','stufe','forschung'])$('tun').append(knopf(EINZEL[k],()=>an().then(()=>einmal(k,gilt(k))),{id:'t-'+k}));
+for(const[k,x,y,w,h,hoch]of ORTE){const b=knopf('',()=>{solo=solo===k?null:k;an().then(()=>stelle());male()});b.className='ort'+(hoch?' hoch':'');b.style.cssText=`left:${x/16}%;top:${y/9}%;width:${w/16}%;height:${h/9}%`;const s=document.createElement('span');s.textContent=k==='wiese'?'Wiese':name(k);b.append(s);b.dataset.k=k;ok.push(b);$('bild').append(b)}
+$('start').onclick=an;$('laut').oninput=lautstaerke;
+const SPIEL='<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg>',HALT='<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg>';
+let vorKnopf=null,vorUhr=0;
+async function probe(k,d,b){
+  await an();const gleich=vorKnopf===b;stopp();if(gleich)return;vorKnopf=b;b.innerHTML=HALT;szene.gain.setTargetAtTime(.0,ac.currentTime,.06);
+  try{if(SCHLEIFEN[k]){const o=await schleife(k,d,0,0,nebenbei);if(vorKnopf!==b)return;zu(o.g,1.5,.15);vor=o;vorUhr=setTimeout(stopp,k in{tag:1,nacht:1,stadt:1}?12000:8000)}
+  else{const o=await einmal(k,d);if(vorKnopf!==b)return;vor=o;vorUhr=setTimeout(stopp,o.dauer*1000+250)}}catch{stopp()}
+}
+function stopp(){clearTimeout(vorUhr);if(vorKnopf)vorKnopf.innerHTML=SPIEL;vorKnopf=null;if(vor){try{ende(vor,.15)}catch{}vor=null}if(ac)szene.gain.setTargetAtTime(1,ac.currentTime,.25)}
+const zeilen={};
+for(const k of['mine','band','kraftwerk','windrad','leitung','stadt','hacke','tag','nacht',...Object.keys(EINZEL)]){
+  const z=document.createElement('article');z.className='klang';const k0=document.createElement('div'),h=document.createElement('h3');h.textContent=name(k);
+  const kn=knopf('Keins passt',()=>nimm(k,'keins'));kn.className='keins';k0.append(h,kn);z.append(k0);zeilen[k]={keins:kn};
+  for(const[d,n]of R){const c=document.createElement('div');c.className='probe';const s=knopf('',()=>probe(k,d,s));s.className='hoer';s.innerHTML=SPIEL;s.setAttribute('aria-label',`${name(k)}, ${n} anhören`);
+    const p=document.createElement('p'),b=document.createElement('b');b.textContent=n;p.append(b,TEXT[d]?.[k]||'');const m=knopf('Nehmen',()=>nimm(k,d));m.className='nimm';m.setAttribute('aria-label',`${name(k)} aus ${n} nehmen`);c.append(s,p,m);z.append(c);zeilen[k][d]=[c,m]}
+  $('liste').append(z)}
+function nimm(k,d){if(wahl[k]===d)delete wahl[k];else wahl[k]=d;sichere();male();if(richtung==='mix')stelle()}
+function male(){
+  for(const d in rk)druck(rk[d],d===richtung);for(const z in zk)druck(zk[z],z===zeit);for(const b of ok)druck(b,b.dataset.k===solo);
+  for(const k in zeilen){druck(zeilen[k].keins,wahl[k]==='keins');for(const[d]of R){const[c,m]=zeilen[k][d],g=wahl[k]===d;c.classList.toggle('gut',g);druck(m,g);m.textContent=g?'Genommen':'Nehmen'}}
+  if(ac)sage();
+}
+const alsText=()=>['Meine Auswahl bei den Hörproben:',...Object.keys(zeilen).filter(k=>wahl[k]).map(k=>`- ${name(k)}: ${RN[wahl[k]]||'keins passt'}`),notiz&&`Notiz: ${notiz}`].filter(Boolean).join('\n');
+$('kopieren').onclick=()=>navigator.clipboard.writeText(alsText()).then(()=>$('stand').textContent='Kopiert. Du kannst den Text in den Chat einfügen.',()=>$('stand').textContent='Kopieren ging nicht. Schreib mir einfach im Chat, was dir gefällt.');
+// ---- Merken: sofort in diesem Browser, dazu in der Datenbank der Seite, damit Claude die Auswahl lesen kann
+let uhr=0,schreibt=Promise.resolve();
+function sichere(){geaendert=Date.now();try{localStorage.setItem('hoerproben',JSON.stringify({wahl,notiz,geaendert}))}catch{}
+  clearTimeout(uhr);uhr=setTimeout(schreibe,900)}
+function schreibe(){if(!db)return;schreibt=schreibt.then(()=>db.doc('urteil/aktuell').set({wahl:{...wahl},notiz,geaendert})).then(()=>$('stand').textContent='Gespeichert. Sag mir im Chat Bescheid, dann lese ich deine Auswahl hier.',()=>$('stand').textContent='Nur in diesem Browser gemerkt. Kopier die Auswahl für mich in den Chat.')}
+$('notiz').value=notiz;$('notiz').oninput=e=>{notiz=e.target.value;sichere()};
+(async()=>{try{const d=await window.claude?.use?.('db');if(!d)return;const s=await d.doc('urteil/aktuell').get();db=d;const g=s.exists?s.data():null;
+  if(g&&(g.geaendert||0)>geaendert){wahl={...g.wahl};notiz=g.notiz||'';geaendert=g.geaendert;if(document.activeElement!==$('notiz'))$('notiz').value=notiz;male();if(richtung==='mix')stelle()}else if(geaendert>(g?.geaendert||0))schreibe()}catch{}})();
+for(const v of document.querySelectorAll('video'))if(!matchMedia('(prefers-reduced-motion:reduce)').matches)v.play().catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+male();
+}
+</script>
+</body>
+</html>

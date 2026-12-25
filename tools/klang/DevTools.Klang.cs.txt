@@ -1,0 +1,38 @@
+using System;
+using Fabrik.Sim;
+using Godot;
+namespace Fabrik;
+public partial class DevTools
+{
+    async System.Threading.Tasks.Task Klang(string what)
+    {
+        Sim.Money = 100000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
+        foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind }) Sim.Learn(t);
+        Sim.GivePieces(EntityKind.Turbine, 4);
+        int x = Sim.StartX + 4, belt = Sim.StartY - 1, wire = belt - 1;
+        GD.Print($"Start {Sim.StartX},{Sim.StartY} Stadt {Sim.City.X},{Sim.City.Y} Karte {Sim.Width}x{Sim.Height}");
+        Clear(x - 12, belt - 8, Sim.City.X - 1, belt + 8);
+        Sim.TryPlace(EntityKind.Miner, x - 8, belt - 2, Dir.South);
+        Sim.TryPlace(EntityKind.Miner, x - 5, belt - 2, Dir.South);
+        Sim.TryPlace(EntityKind.Miner, x - 6, belt + 1, Dir.North);
+        Belts(x - 8, belt, Dir.East, 9);
+        Sim.TryPlace(EntityKind.Plant, x + 1, belt - 1, Dir.East);
+        Cables(x + 4, Sim.City.X - 1, belt);
+        for (int y = Math.Min(belt, Sim.City.Y + 2); y <= Math.Max(belt, Sim.City.Y + 2); y++) Sim.TryPlace(EntityKind.Cable, Sim.City.X - 1, y, Dir.South);
+        GD.Print("Windrad ", Sim.TryPlace(EntityKind.Turbine, x + 6, belt - 2, Dir.East));
+        GD.Print("Mast ", Sim.TryPlace(EntityKind.Pole, x - 3, belt + 1, Dir.East));
+        GD.Print("Mast ", Sim.TryPlace(EntityKind.Pole, x + 4, belt + 1, Dir.East));
+        Sim.City.SetSteps(16);
+        Sim.Plants[^1].Coal = 20;
+        for (int i = 0; i < 3000; i++) { Sim.Plants[^1].Coal = Math.Max(Sim.Plants[^1].Coal, 20); Sim.Step(); }
+        var p = Sim.Player; (p.X, p.Y) = (p.PrevX, p.PrevY) = (x - 8.0, belt + 3.2);
+        if (what == "aus") { Sim.Plants[^1].Coal = 0; foreach (var m in Sim.Miners) { } Sim.Remove(x - 3, belt + 1); Sim.Remove(x + 4, belt + 1); Sim.Remove(Sim.City.X - 2, belt); for (int i = 0; i < 1500; i++) { foreach (var pl in Sim.Plants) pl.Coal = 0; Sim.Step(); } }
+        await Frames(3);
+        foreach (var n in Main.GetChildren()) if (n is Hud h) { h.Visible = false; foreach (var c in h.GetChildren()) if (c is Control k) k.Visible = false; }
+        Main.JumpTo(0.8f); await Frames(3);
+        Main.LookBy(WorldView.CellCenter(x + 5, belt - 1) - Main.View.PositionOf(p));
+        if (what != "aus") Main.KlangDig = (x - 7, belt + 4);
+        else GetTree().ProcessFrame += () => { foreach (var pl in Sim.Plants) pl.Coal = 0; };
+        if (what != "aus") GetTree().ProcessFrame += () => { foreach (var pl in Sim.Plants) pl.Coal = 20; Sim.Player.Pocket = 0; };
+    }
+}
