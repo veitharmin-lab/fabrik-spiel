@@ -271,9 +271,60 @@ static partial class RealmLogicTests
         // Das andere Netz hat selbst nichts übrig
         (b, poor, rich) = Two(2); ahead = b.Outlook(12);
         Check("Hat das andere Netz nichts übrig, hilft es auch nicht", !b.OtherNetHelps(poor) && ahead[0].Apart * 10L < ahead[0].Missing * 9L, Say(b, poor));
+        // Ort und Vorschau sagen immer dasselbe, auch wenn der Schein trügt
+        void Same(string name, Board b, Place p, bool helps)
+        {
+            Run(b, 5); var a = b.Outlook(12)[0]; bool said = a.Missing > 0 && a.Apart * 10L >= a.Missing * 9L;
+            Check(name, !p.FullyLit && b.OtherNetHelps(p) == helps && said == helps, $"Ort sagt {b.OtherNetHelps(p)}, Vorschau {said}: {Say(b, p)}");
+        }
+        (Board b, Place poor, Place rich) Three(int copies) // wie Two, dazu ein Gasfeld
+        {
+            var b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000, more: m => m.AddField(new Field(Deposit.Gas, [m.Cell(20, 8), m.Cell(21, 8)], 900_000_000)));
+            var (poor, rich) = (b.Places[1], b.Places[2]); (poor.Size, poor.Copy, rich.Copy) = (Place.Full, 1, copies); return (b, poor, rich);
+        }
+        void Burners(Board b, Place at) // vier Gaskraftwerke an einer einzigen Bohrung
+        {
+            var well = Put(b, StationKind.GasWell, 20, 8, join: false);
+            for (int i = 0; i < 4; i++) { var gas = Put(b, StationKind.Gas, 17 + i, 11, 3, join: false); b.AddLine(new Line(LineKind.Pipe, well.Cell, gas.Cell, 500)); Link(b, gas.Cell, at.Cell); }
+        }
+        (b, poor, rich) = Three(0); Burners(b, rich);
+        Same("Gaskraftwerke ohne genug Gas sind keine Hilfe", b, poor, false);
+        (b, poor, rich) = Three(20); Burners(b, poor);
+        Same("  und verdecken sie auch nicht", b, poor, true);
+        // Im eigenen Netz steckt Strom hinter einer dünnen Leitung und lädt nebenbei Speicher: Dann liegt es an der Leitung, auch wenn ein drittes Netz genug hätte
+        foreach (bool stores in new[] { false, true })
+        {
+            b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000); poor = b.Places[1]; var near = b.Places[2]; (poor.Size, near.Copy, b.Places[3].Copy) = (Place.Full, 10, 20);
+            var hub = Put(b, StationKind.Hub, 18, 11, join: false); Link(b, near.Cell, hub.Cell, 1); Link(b, hub.Cell, poor.Cell); near.Copy = 0;
+            foreach (int c in Enumerable.Range(0, b.Map.Count).Where(c => b.Why(StationKind.Nuclear, c) == BuildLimit.None).OrderBy(c => b.Map.Distance(c, near.Cell)).Take(1).ToList()) { b.Build(StationKind.Nuclear, c, false); b.StationAt(c)!.Level = 3; Link(b, c, near.Cell); }
+            if (stores) for (int i = 0; i < 6; i++) { var s = Put(b, StationKind.Battery, 19 + i, 18, 3, join: false); Link(b, s.Cell, near.Cell); }
+            Same($"Volle Leitung im eigenen Netz geht vor{(stores ? ", auch wenn der Rest Speicher lädt" : "")}", b, poor, false);
+        }
+        // Umgekehrt hilft ein anderes Netz auch, wenn es seinen Rest gerade in Speicher lädt
+        (b, poor, rich) = Two(8); for (int i = 0; i < 12; i++) { var s = Put(b, StationKind.Battery, 17 + i, 18, 3, join: false); Link(b, s.Cell, rich.Cell); }
+        Same("Was ein anderes Netz in Speicher lädt, wäre für den Ort da", b, poor, true);
+        // Zwei andere Netze haben zusammen genug, keines allein
+        b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000); poor = b.Places[1]; (poor.Size, poor.Copy, b.Places[2].Copy, b.Places[3].Copy) = (Place.Full, 1, 2, 2);
+        Same("Zwei halbe Netze sind kein ganzes", b, poor, false);
+        b.Places[3].Copy = 4; Same("  eines, das allein genügt, schon", b, poor, true);
+        // Ein Werk allein hinter einer dünnen Leitung
+        (b, poor, rich) = Two(20); { int c = Enumerable.Range(0, b.Map.Count).Where(c => b.Why(StationKind.Nuclear, c) == BuildLimit.None).MinBy(c => b.Map.Distance(c, poor.Cell)); b.Build(StationKind.Nuclear, c, false); b.StationAt(c)!.Level = 3; Link(b, c, poor.Cell, 1); }
+        Same("Ein Werk hinter einer dünnen Leitung geht vor", b, poor, false);
         // Zwei Orte teilen sich, was ein drittes Netz übrig hat: Zusammen bekommen sie nie mehr als das
         int odd = 0; for (int seed = 1; seed <= 40; seed++) { var w = Wild(seed, new Random(seed), 60); Go(w, 20); foreach (var x in w.Realm.Boards) foreach (bool exam in new[] { false, true }) odd += x.Outlook(40, exam).Count(a => a.Apart < 0 || a.Apart > a.Missing || a.Apart > a.Spare + a.Missing); }
         Check("Auf wilden Karten ist es nie mehr, als fehlt", odd == 0, $"{odd}");
+        int asked = 0, agreed = 0; string apart = "";
+        for (int seed = 1; seed <= 150; seed++)
+        {
+            var w = Wild(seed, new Random(seed), 60); Go(w, 20);
+            foreach (var x in w.Realm.Boards)
+            {
+                if (x.Places.Where(p => !p.Own && p.Connected && p.SuppliedMw * 100L < p.DemandMw * 98L).ToList() is not [var dark]) continue;
+                var a = x.Outlook(120)[0]; int none = x.Places.Where(p => !p.Own && !p.Connected).Sum(p => p.DemandMw); bool says = a.Missing - none > 0 && a.Apart * 10L >= (a.Missing - none) * 9L; asked++;
+                if (says == x.OtherNetHelps(dark)) agreed++; else apart += $" {seed}/{x.Spec.Name}";
+            }
+        }
+        Check("Auf wilden Karten sagen Ort und Vorschau dasselbe", asked > 30 && agreed * 100 >= asked * 95, $"{agreed} von {asked}, anders:{apart}");
     }
 
     static void Jams(Checker Check)

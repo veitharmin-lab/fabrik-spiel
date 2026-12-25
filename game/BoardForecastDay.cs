@@ -32,6 +32,7 @@ public sealed class ForecastDay
     public readonly int Stuck;
     readonly int _now; // Uhrzeit der Heimat in Tausendsteln, Sonnenaufgang bei 0
     readonly bool _globe;
+    readonly bool _alone; // keiner der fremden Orte hängt an einem Werk
 
     const int Sunset = 720;
     static readonly (int at, string name)[] Names = [(30, "Morgen"), (360, "Mittag"), (720, "Abend"), (900, "Nacht")];
@@ -41,6 +42,7 @@ public sealed class ForecastDay
     {
         _now = (int)(b.Weather.LocalDayTick(b.Places[0].Site.X, b.DayTick) * 1000L / World.DayTicks);
         _globe = b.Spec.Layer == Layer.Planet;
+        _alone = b.Places.Any(p => !p.Own) && !b.Places.Any(p => !p.Own && p.Connected);
         if (exam) Exam = (0, 1);
         else if (b.Exam is ExamState.Coming or ExamState.Running)
         {
@@ -87,10 +89,10 @@ public sealed class ForecastDay
     public string Missing => Jammed ? $"{BoardText.Mw(At[Worst].Jam)} stecken fest" : $"es fehlen {BoardText.Mw(At[Worst].Missing)}";
 
     /// <summary>Wenn neben einer laufenden Prüfung für den ganzen Satz kein Platz ist. Wann es fehlt, zeigt der Graph.</summary>
-    public string Brief => Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing) ? $"{BoardText.Mw(Stuck)} stecken fest" : Worst < 0 ? "Der Strom reicht" : Split ? "Ein anderes Netz hätte genug" : Jammed ? Missing : $"Es fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
+    public string Brief => _alone ? Sentence : Stuck > 0 && (Worst < 0 || Stuck > At[Worst].Missing) ? $"{BoardText.Mw(Stuck)} stecken fest" : Worst < 0 ? "Der Strom reicht" : Split ? "Ein anderes Netz hätte genug" : Jammed ? Missing : $"Es fehlen bis zu {BoardText.Mw(At[Worst].Missing)}";
 
     /// <summary>Der ganze Tag in einem Satz.</summary>
-    public string Sentence => Split && !(Stuck > At[Worst].Missing) ? $"{Plain}, ein anderes Netz hätte genug" : Plain;
+    public string Sentence => _alone ? "Kein Ort bekommt Strom von dir" : Split && !(Stuck > At[Worst].Missing) ? $"{Plain}, ein anderes Netz hätte genug" : Plain;
     string Plain
     {
         get

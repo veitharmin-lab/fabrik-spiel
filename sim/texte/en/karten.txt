@@ -479,6 +479,8 @@ fehlen bis zu {0}
 = {0}, but another grid has enough
 Ein anderes Netz hätte genug
 = Another grid has enough
+Kein Ort bekommt Strom von dir
+= No place gets power from you
 Fast den ganzen Tag {0}
 = {0:cap} almost all day
 Gerade {0}

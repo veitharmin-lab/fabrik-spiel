@@ -102,23 +102,41 @@ public sealed partial class Board
         int Root(int x) { while (_component[x] != x) x = _component[x] = _component[_component[x]]; return x; }
         foreach (var l in _lines) if (l.Edge >= 0) _component[Root(NodeAt(l.A))] = Root(NodeAt(l.B));
         for (int i = 0; i < nodes; i++) _component[i] = Root(i);
+        _idle = new long[nodes]; // bis zur nächsten Sekunde weiß man es nicht
         foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower) foreach (var p in _places) if (_component[p.Index] == _component[s.Node]) p.Connected = true;
         foreach (var p in _places) if (p.Copy > 0 || p.Own) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
     }
 
     /// <summary>
-    /// Hier fehlt Strom, und Werke in einem anderen, nicht verbundenen Netz hätten genug davon übrig. Im eigenen springen höchstens noch Speicher ein,
+    /// Hier fehlt Strom, und Werke in einem einzigen anderen, nicht verbundenen Netz hätten genug davon übrig. Im eigenen springen höchstens noch Speicher ein,
     /// sonst läge es an einer Leitung.
     /// </summary>
     public bool OtherNetHelps(Place p)
     {
         if (p.Own || !p.Connected) return false;
         Settle();
-        long gap = p.DemandMw - p.SuppliedMw, here = 0, there = 0;
-        void Add(int node, long idle) { if (idle > 0) if (_component[node] == _component[p.Index]) here += idle; else there += idle; }
-        foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower && !s.Spec.IsStore && s.Kind != StationKind.Hydro) Add(s.Node, s.Can - s.Load);
-        foreach (var q in _places) Add(q.Index, (q.Own ? q.OfferMw - q.TakenMw : 0) + CopyMw(q) - q.CopyLoad);
-        return gap > 0 && here < gap && there >= gap;
+        int net = _component[p.Index]; long gap = p.DemandMw - p.SuppliedMw;
+        return gap > 0 && _idle[net] < gap && _places.Where(q => !q.Own || q.Connected).Select(q => _component[q.Index]).Any(n => n != net && _idle[n] >= gap);
+    }
+
+    /// <summary>So viel hatten die Werke jedes Stromnetzes übrig, als die Orte versorgt waren und bevor der Rest nach oben, in Speicher und in Institute ging. Ohne Speicher und Stauseen, die sind bald leer.</summary>
+    long[] _idle = [];
+    void CountIdle(int[] gas, int sky)
+    {
+        Array.Clear(_idle);
+        foreach (var s in _stations)
+        {
+            if (s.Node < 0 || !s.Spec.MakesPower || s.Spec.IsStore || s.Kind == StationKind.Hydro) continue;
+            int idle = s.Can - s.Load;
+            if (s.Edge >= 0)
+            {
+                // Hier begrenzt, was Bohrungen und Satelliten noch hergeben
+                ref int left = ref sky; if (s.Kind == StationKind.Gas) left = ref gas[_pipeOf[s.Cell]];
+                left -= idle = Math.Min(left, _net.Cap[s.Edge] - _net.Flow[s.Edge]);
+            }
+            _idle[_component[s.Node]] += idle;
+        }
+        foreach (var q in _places) _idle[_component[q.Index]] += (q.Own ? q.OfferMw - q.TakenMw : 0) + CopyMw(q) - q.CopyLoad;
     }
 
     int NodeAt(int cell) => _at[cell]?.Node ?? (PlaceAt(cell) is { } p && p.Cell == cell ? p.Index : -1);
@@ -355,11 +373,12 @@ public sealed partial class Board
 
         foreach (var s in _stations) if (s.Edge >= 0) _net.Cap[s.Edge] = s.Can;
         WishStudy();
-        _phase = PhasePlaces;
+        _phase = PhasePlaces; var gasLeft = new int[_pipes.Count]; int skyLeft = 0;
         foreach (var rank in Ranks)
         {
             Offer(rank);
             Serve(rank != Merit.Reserve);
+            if (rank == Merit.Weather) skyLeft = _give[_skyNode]; else if (rank == Merit.Dear) Array.Copy(_give, _realNodes, gasLeft, 0, gasLeft.Length);
             if (rank is Merit.Constant or Merit.Weather or Merit.Cheap) Keep(_spare);
             else if (rank == Merit.Fuel) Keep(_spareFuel);
             if (rank == Merit.Fuel)
@@ -376,6 +395,7 @@ public sealed partial class Board
                 _phase = PhasePlaces;
             }
         }
+        CountIdle(gasLeft, skyLeft);
         cents += Trade();
         // Von den Speichern selbst nicht noch einmal laden
         foreach (var s in _stations) if (s.Node >= 0 && (s.Spec.IsStore || s.Kind == StationKind.Hydro)) _spare[s.Node] = s.Kind == StationKind.Hydro && s.Stock >= LakeRoom(s) ? Math.Max(0, Math.Min(s.Can, Inflow(s)) - s.Load) : 0;

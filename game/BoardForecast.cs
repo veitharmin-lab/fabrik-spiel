@@ -110,13 +110,16 @@ public partial class BoardForecast : BoardPart
     void Watch()
     {
         if (Board.Exam == ExamState.Coming) (_cause, _cut, _anyway) = ("", false, false);
-        if (Board.Exam != ExamState.Running || _day == null || Board.Places.Where(p => !p.Own && p.SuppliedMw * 100L < p.DemandMw * 99L).MaxBy(p => p.DemandMw - p.SuppliedMw) is not { } worst) return;
+        if (Board.Exam != ExamState.Running || _day == null || !Board.Places.Any(Dark)) return;
         if (Board.Broken != null) { _cut = !_anyway; return; }
         (_cut, _anyway) = (false, true);
+        if (Board.ExamWorst is not { } worst || !Dark(worst)) return; // der Satz nennt später genau diesen Ort
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
         _cause = Board.OtherNetHelps(worst) ? "Ein anderes Netz hätte genug gehabt" : (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand && Board.Lines.Any(BoardUi.IsFull) ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
     }
+
+    static bool Dark(Place p) => !p.Own && p.SuppliedMw * 100L < p.DemandMw * 99L;
 
     string Reason()
     {
