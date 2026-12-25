@@ -33,14 +33,14 @@ public partial class DevTools
         if (!Maps.Settled) throw new Exception("Die Landkarten werden nicht fertig");
     }
 
-    /// <summary>Bilder im Vorbeifahren: --realmfilm=ORDNER,EBENEN. Mit einem dritten Wert zeigt es, wie sich der Nebel lichtet. Jedes Bild ist eine sechzigstel Sekunde Spielzeit weiter, gespeichert wird jedes vierte.</summary>
+    /// <summary>Bilder im Vorbeifahren: --realmfilm=ORDNER,EBENEN. Mit einem dritten Wert zeigt es, wie sich der Nebel lichtet. Jedes Bild ist eine sechzigstel Sekunde Spielzeit weiter, gespeichert wird jedes zweite.</summary>
     async Task FilmRealm(string args)
     {
-        var p = args.Split(','); int shot = 0;
+        var p = args.Split(','); int shot = 0, count = 0;
         await RealmReady();
-        OpenLayers(int.Parse(p[1]));
+        if (int.Parse(p[1]) < 9) OpenLayers(int.Parse(p[1]));
         await RealmReady(); Maps.SkipLift();
-        async Task Roll(int frames) { for (int i = 0; i < frames; i++) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (i % 4 == 0) GetViewport().GetTexture().GetImage().SavePng($"{p[0]}/{shot++:0000}.png"); } }
+        async Task Roll(int frames) { for (int i = 0; i < frames; i++) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (count++ % 2 == 0) GetViewport().GetTexture().GetImage().SavePng($"{p[0]}/{shot++:0000}.png"); } }
         async Task Slowly(int notches, Vector2 at) { for (int i = Math.Abs(notches); i > 0; i--) { await Wheel(Math.Sign(notches), at); await Roll(5); } }
         var middle = new Vector2(800, 450);
         if (p.Length > 2) // eine Ebene nach der anderen geht auf, während man hinsieht
@@ -48,9 +48,13 @@ public partial class DevTools
             for (int n = 1; n <= 3; n++) { OpenLayers(n - 1); await RealmReady(); Maps.SkipLift(); if (n == 1) { Maps.Camera.JumpTo(99); await Wheel(-46, middle); } else Main.FlyTo((Layer)(n - 2)); await Speed(); OpenLayers(n); await RealmReady(); Main.FlyTo((Layer)(n - 1)); await Roll(330); }
             return;
         }
-        await Roll(12);
-        await Slowly(-46, middle); await Roll(60);
-        Main.FlyTo((Layer?)null); await Roll(260);
+        // Ein Rundgang: Region, Land, Kontinent, Planet, einmal drehen und zurück. 9 Ebenen heißt: so, wie der Spielstand ist
+        await Roll(40);
+        await Slowly(-11, middle); await Roll(50);
+        foreach (var l in Layers.All.Where(l => Sim.Realm[l.Layer] != null)) { Main.FlyTo(l.Layer); await Roll(l.Layer == Layer.Country ? 170 : 150); }
+        if (Maps.Active == Layer.Planet) for (int i = 0; i < 110; i++) { Maps.Camera.DragBy(new Vector2(-9 * Mathf.Sin(i / 110f * Mathf.Pi), 0)); await Roll(1); }
+        await Roll(30);
+        Main.FlyTo((Layer?)null); await Roll(270);
     }
 
     /// <summary>Wartet, bis die Kamera steht. Gibt zurück, wie schnell sie höchstens war: so oft das e-fache in der Sekunde.</summary>
