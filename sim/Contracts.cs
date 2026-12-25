@@ -143,8 +143,8 @@ public sealed partial class World
 
     void SetOffers((int needKw, int[] arrived, int lossPermille, bool calm)?[] tried, int[] demand, int[] supplied, int plantsKw, int[] free)
     {
-        var windy = new bool[free.Length]; // Netze mit Wind oder Batterien
-        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Battery;
+        for (int i = 0; i < _cities.Count; i++) _cities[i].OnWind = false;
+        for (int s = 0; s < _sources.Count; s++) if (_sources[s] is Turbine or Battery) for (int i = 0; i < _cities.Count; i++) _cities[i].OnWind |= _islandOf[s] == IslandOf(i);
         for (int i = 0; i < tried.Length; i++)
         {
             var c = _cities[i];
@@ -159,8 +159,8 @@ public sealed partial class World
                 if (fits) need = t.needKw - plantsKw;
                 else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
                     need = extra + (int)((long)extra * t.lossPermille / 1000);
-                calm = t.calm;
-                if (windy[IslandOf(i)]) fits &= free[IslandOf(i)] >= need; // guter Wind oder eine volle Batterie helfen eine Weile, der Vertrag läuft länger
+                calm = t.calm || !c.OnWind;
+                if (c.OnWind) fits &= free[IslandOf(i)] >= need; // guter Wind oder eine volle Batterie helfen eine Weile, der Vertrag läuft länger
             }
             c.Offer = new(c.OfferKw, c.OfferPrice, need, fits && calm, calm);
         }
@@ -169,7 +169,7 @@ public sealed partial class World
     /// <summary>So viel fehlt in diesem Netz bei Flaute, um mit dem Angebot alle Verträge zu halten. Null auch, wenn es an den Kabeln liegt.</summary>
     public int CalmShortKw(City city, Offer o)
     {
-        if (o.Calm || _islandOf.Length != _sources.Count + _cities.Count) return 0;
+        if (o.Calm || !city.OnWind || _islandOf.Length != _sources.Count + _cities.Count) return 0;
         int at = IslandOf(_cities.IndexOf(city)), kw = o.NeedKw;
         for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == at) kw += _cities[i].Contract?.Kw ?? 0;
         for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == at) kw += _sources[i].FactoryKw - _sources[i].CalmKw;
