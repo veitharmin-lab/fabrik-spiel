@@ -96,6 +96,14 @@ public partial class Main
         _region.Show(zoom, 0, _realm.RegionShare);
     }
 
+    /// <summary>Zwischen Region und Land geben sich die Anzeigen der Fabrik und der Karte weich die Hand, im Takt der Bilder darunter.</summary>
+    void FadeDesks()
+    {
+        float haze = InRealm && _realm!.Camera.Opened != null ? _realm.Camera.Haze(Layer.Country) : 1;
+        _hud.FactoryShare = Mathf.SmoothStep(0.5f, 0.95f, haze);
+        if (_board != null) _board.Modulate = new Color(1, 1, 1, !InRealm || _board.Part<BoardOpening>().Busy ? 1 : Mathf.SmoothStep(0.5f, 0.1f, haze)); // der Vorspann einer neuen Ebene blendet selbst
+    }
+
     /// <summary>Eingaben über den Karten. Falsch = Main macht weiter wie sonst.</summary>
     bool OnRealmInput(InputEvent ev)
     {

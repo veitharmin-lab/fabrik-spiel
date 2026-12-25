@@ -45,14 +45,14 @@ public partial class DevTools
         var middle = new Vector2(800, 450);
         if (p.Length > 2) // eine Ebene nach der anderen geht auf, während man hinsieht
         {
-            for (int n = 1; n <= 3; n++) { OpenLayers(n - 1); await RealmReady(); Maps.SkipLift(); if (n == 1) { Maps.Camera.JumpTo(99); await Wheel(-46, middle); } else Main.FlyTo((Layer)(n - 2)); await Speed(); OpenLayers(n); await RealmReady(); Main.FlyTo((Layer)(n - 1)); await Roll(330); }
+            for (int n = 1; n <= 3; n++) { OpenLayers(n - 1); await RealmReady(); Maps.SkipLift(); if (n == 1) { Maps.Camera.JumpTo(99); await Wheel(-46, middle); } else Main.FlyTo((Layer)(n - 2)); await Speed(); OpenLayers(n); await RealmReady(); Main.FlyTo((Layer)(n - 1)); await Roll(330); while (Desk.Part<BoardOpening>().Busy) await Roll(1); await Roll(60); }
             return;
         }
         // Ein Rundgang: Region, Land, Kontinent, Planet, einmal drehen und zurück. 9 Ebenen heißt: so, wie der Spielstand ist
         await Roll(40);
-        await Slowly(-11, middle); await Roll(50);
+        await Slowly(-11, middle); Move(new Vector2(1590, 560)); await Roll(50); // am Rand zeigt die Maus auf nichts
         foreach (var l in Layers.All.Where(l => Sim.Realm[l.Layer] != null)) { Main.FlyTo(l.Layer); await Roll(l.Layer == Layer.Country ? 170 : 150); }
-        if (Maps.Active == Layer.Planet) for (int i = 0; i < 110; i++) { Maps.Camera.DragBy(new Vector2(-9 * Mathf.Sin(i / 110f * Mathf.Pi), 0)); await Roll(1); }
+        if (Maps.Active == Layer.Planet) for (int i = 0; i < 300; i++) { Maps.Camera.DragBy(new Vector2(-10.4f * Mathf.Cos(Mathf.DegToRad((float)Maps.Camera.Lat)) * Mathf.Sin(i / 300f * Mathf.Pi), 0)); await Roll(1); } // einmal herum
         await Roll(30);
         Main.FlyTo((Layer?)null); await Roll(270);
     }

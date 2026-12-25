@@ -10,6 +10,8 @@ public partial class Hud
 {
     /// <summary>Hat man Land, Kontinent oder Planet vor sich? Setzt Main.</summary>
     internal bool OnMap;
+    /// <summary>Wie deutlich die Werte der Fabrik noch zu sehen sind, 1 = ganz. Auf dem Weg zur Karte verblassen sie. Setzt Main.</summary>
+    internal float FactoryShare = 1;
 
     /// <summary>Blendet alles aus, was nur zur Fabrik gehört. Wahr, wenn es dabei bleibt.</summary>
     bool HideForMap()
