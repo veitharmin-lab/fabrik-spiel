@@ -658,9 +658,11 @@ public sealed partial class World
             int deal = Math.Min(first[i], supplied[i]), whole = deal + _cities[i].WholeFloors(supplied[i] - deal);
             rest |= whole < supplied[i]; supplied[i] = whole;
         }
-        if (rest) supplied = Deliver(supplied, Least(first, supplied), seen, out _);
+        if (rest) Again();
         // Bremst ein Kabel, wird die Menge, die durchpasst, noch einmal gerecht auf alle verteilt
-        if (narrow.Contains(true)) supplied = Deliver(supplied, Least(first, supplied), seen, out _);
+        if (narrow.Contains(true)) Again();
+        // Auch hier gilt die Regel vom Abend, sonst fiele der Verlust in einem Netz anders aus, nur weil ein ganz anderes neu verteilt wird
+        void Again() => supplied = Deliver(supplied, Least(first, supplied), seen, out _, day == null ? null : Least(day, supplied));
         static int[] Least(int[] a, int[] b) => a.Zip(b, Math.Min).ToArray();
         var dark = new bool[free.Length]; var lacking = new bool[_groups + 1]; var step = new int[free.Length]; Array.Fill(step, int.MaxValue); // je Netz: Fehlt einer Stadt etwas, und wie viel mindestens?
         void Short(int city, int kw) { dark[IslandOf(city)] = lacking[_groupOf[n + _sources.Count + city]] = true; step[IslandOf(city)] = Math.Min(step[IslandOf(city)], kw); }
@@ -832,9 +834,10 @@ public sealed partial class World
             {
                 int kw = Math.Min(upTo[i], cityKw[i]) - came[i];
                 if (kw <= 0 || before != null && came[i] < Math.Min(before[i], cityKw[i])) continue; // kam schon das davor nicht ganz an, geht auch nicht mehr
+                if (full != null) Array.Clear(full); // sonst zählte noch ein volles Kabel in einem anderen Netz vom letzten Mal
                 came[i] += Distribute(kw, cities + i, _keep, seen, narrow: full ?? narrow);
                 if (full == null || !full[IslandOf(i)]) continue;
-                capped![i] = true; full[IslandOf(i)] = false; if (narrow != null) narrow[IslandOf(i)] = true;
+                capped![i] = true; if (narrow != null) narrow[IslandOf(i)] = true;
             }
         }
     }

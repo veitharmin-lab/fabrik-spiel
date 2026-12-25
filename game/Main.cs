@@ -129,16 +129,16 @@ public partial class Main : Node2D
         _blocked = true;
         bool broken = state == SaveFile.State.Broken, again = broken && _brokeBefore;
         _brokeBefore |= broken;
-        var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = "Spielstand", CancelButtonText = "Beenden", Exclusive = true, DialogCloseOnEscape = false };
+        var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = T("Spielstand"), CancelButtonText = T("Beenden"), Exclusive = true, DialogCloseOnEscape = false };
         var copy = state == SaveFile.State.Unreadable ? SaveFile.Backup() : again ? SaveFile.Backup(Sim.Tick - 5 * 60 * World.TicksPerSecond) : null;
         (ask.DialogText, ask.OkButtonText) = state switch
         {
-            SaveFile.State.OtherWindow => ("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.", "Nochmal versuchen"),
-            SaveFile.State.Busy => ("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert.", "Nochmal versuchen"),
-            SaveFile.State.Broken when copy is var (_, when) => ($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen.", "Sicherung laden"),
-            SaveFile.State.Broken => ("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde.", "Spielstand neu laden"),
-            _ when copy is var (_, when) => ($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen.", "Sicherung laden"),
-            _ => ("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.", "Neues Spiel anfangen"),
+            SaveFile.State.OtherWindow => (T("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben."), T("Nochmal versuchen")),
+            SaveFile.State.Busy => (T("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert."), T("Nochmal versuchen")),
+            SaveFile.State.Broken when copy is var (_, when) => (T($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen."), T("Sicherung laden")),
+            SaveFile.State.Broken => (T("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde."), T("Spielstand neu laden")),
+            _ when copy is var (_, when) => (T($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen."), T("Sicherung laden")),
+            _ => (T("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen."), T("Neues Spiel anfangen")),
         };
         void Again(string? path)
         {
@@ -147,7 +147,7 @@ public partial class Main : Node2D
             GetTree().ReloadCurrentScene();
         }
         ask.Confirmed += () => Again(copy?.Path);
-        if (copy != null) { ask.AddButton(broken ? "Spielstand neu laden" : "Neues Spiel anfangen", true, "ohne"); ask.CustomAction += _ => Again(null); }
+        if (copy != null) { ask.AddButton(broken ? T("Spielstand neu laden") : T("Neues Spiel anfangen"), true, "ohne"); ask.CustomAction += _ => Again(null); }
         ask.Canceled += () => GetTree().Quit();
         AddChild(ask);
         ask.PopupCentered();
@@ -187,10 +187,10 @@ public partial class Main : Node2D
         _blocked = true;
         var ask = _closing = new ConfirmationDialog
         {
-            Theme = UiTheme.Shared, Title = "Speichern ging nicht", OkButtonText = "Nochmal versuchen", CancelButtonText = "Weiterspielen", Exclusive = true,
-            DialogText = "Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht ist kein Platz mehr frei, oder ein anderes Programm benutzt gerade den Spielstand.",
+            Theme = UiTheme.Shared, Title = T("Speichern ging nicht"), OkButtonText = T("Nochmal versuchen"), CancelButtonText = T("Weiterspielen"), Exclusive = true,
+            DialogText = T("Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht ist kein Platz mehr frei, oder ein anderes Programm benutzt gerade den Spielstand."),
         };
-        ask.AddButton("Ohne Speichern beenden", true, "beenden");
+        ask.AddButton(T("Ohne Speichern beenden"), true, "beenden");
         void Done() { _closing = null; _blocked = false; ask.QueueFree(); }
         ask.Confirmed += () => { Done(); Close(); };
         ask.Canceled += Done;
@@ -205,8 +205,8 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (!ok) _hud.Say("Speichern ging nicht", true); // muss man merken, auch wenn man gerade woanders hinschaut
-        else if (show) Tell("gespeichert");
+        if (!ok) _hud.Say(T("Speichern ging nicht"), true); // muss man merken, auch wenn man gerade woanders hinschaut
+        else if (show) Tell(T("gespeichert"));
         return ok;
     }
 
@@ -218,7 +218,7 @@ public partial class Main : Node2D
     {
         if (!_saving) return;
         if (!Save()) return; // steht schon da
-        if (!SaveFile.SetAside("alt")) { _hud.Say("alter Spielstand ist gesperrt", true); return; }
+        if (!SaveFile.SetAside("alt")) { _hud.Say(T("alter Spielstand ist gesperrt"), true); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }
@@ -358,7 +358,7 @@ public partial class Main : Node2D
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
                     bool near = Sim.Player.CanReach(Hover.X, Hover.Y);
                     if (near && Sim.Player.Pocket < CrewRules.PocketSize) break;
-                    _view.Popup(near ? "Rucksack voll" : "zu weit weg", MouseWorld);
+                    _view.Popup(near ? T("Rucksack voll") : T("zu weit weg"), MouseWorld);
                     Sounds.Play(this, "geht_nicht");
                 }
                 else
@@ -376,7 +376,7 @@ public partial class Main : Node2D
     /// <summary>Klick mit leerer Hand aufs Kraftwerk: Kohle aus dem Rucksack hineinschaufeln.</summary>
     void Use(Plant p)
     {
-        _view.Popup($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle", MouseWorld);
+        _view.Popup(T($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle"), MouseWorld);
         Sounds.PlayAt(this, "schaufeln", _view.PositionOf(Sim.Player));
     }
 
@@ -463,7 +463,7 @@ public partial class Main : Node2D
     {
         if (Sim.BridgeFor(at.X, at.Y, way) is not { } lies) return true;
         long missing = Sim.MissingFor(EntityKind.Crossing, at.X, at.Y);
-        if (missing > 0) { _view.Popup($"Brücke, es fehlen {missing:N0} $", WorldView.CellCenter(at.X, at.Y)); _building = false; return false; }
+        if (missing > 0) { _view.Popup(T($"Brücke, es fehlen {missing:N0} $"), WorldView.CellCenter(at.X, at.Y)); _building = false; return false; }
         var behind = at + new Vector2I(way.Dx(), way.Dy()); var (over, under) = Crossing.WaysOf(lies);
         _laid.Push(new(at, way, way.Dy() == 0 ? under : over, Sim.At(behind.X, behind.Y) == null && Sim.OrderOn(EntityKind.Belt, behind.X, behind.Y) == null));
         Sim.Do(CommandType.Plan, at.X, at.Y, EntityKind.Crossing, lies);
@@ -545,7 +545,7 @@ public partial class Main : Node2D
         }
         if (!Sim.FitsPlan(EntityKind.Pipe, at.X, at.Y)) // hier endet die Leitung, sonst bliebe hinter dem Hindernis eine Lücke, die man nicht sieht
         {
-            if (_view.Blocks(at.X, at.Y) is { } what) _view.Popup($"{what} im Weg", WorldView.CellCenter(at.X, at.Y));
+            if (_view.Blocks(at.X, at.Y) is { } what) _view.Popup(T($"{what} im Weg"), WorldView.CellCenter(at.X, at.Y));
             _building = false;
             return false;
         }
@@ -563,7 +563,7 @@ public partial class Main : Node2D
     {
         if (IsFar) return;
         bool sent = Sim.Do(CommandType.SendHelpers, (int)(MouseWorld.X / WorldView.TileW * Command.Fine), (int)(MouseWorld.Y / WorldView.TileH * Command.Fine)) != 0;
-        _view.Popup(sent ? (Sim.Post == null ? "folgt mir" : "hierher") : Sim.HelperLevel == 0 ? "noch kein Gehilfe" : "außer Sicht", MouseWorld);
+        _view.Popup(sent ? (Sim.Post == null ? T("folgt mir") : T("hierher")) : Sim.HelperLevel == 0 ? T("noch kein Gehilfe") : T("außer Sicht"), MouseWorld);
     }
 
     internal WorldView View => _view;

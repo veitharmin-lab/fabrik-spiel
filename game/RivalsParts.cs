@@ -26,7 +26,7 @@ public partial class ContractsWindow
         head.AddChild(row);
         foreach (var main in Enum.GetValues<Part>())
         {
-            var b = _mains[(int)main] = new Button { Text = main switch { Part.Deals => "Verträge", Part.Standing => "Ansehen", _ => "Konkurrenten" }, ToggleMode = true, FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.Fill };
+            var b = _mains[(int)main] = new Button { Text = main switch { Part.Deals => T("Verträge"), Part.Standing => T("Ansehen"), _ => T("Konkurrenten") }, ToggleMode = true, FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.Fill };
             StyleBoxFlat Under(Color c) => new() { DrawCenter = false, BorderColor = c, BorderWidthBottom = 4 };
             foreach (var state in new[] { "normal", "hover", "disabled" }) b.AddThemeStyleboxOverride(state, Under(Colors.Transparent));
             foreach (var state in new[] { "pressed", "hover_pressed" }) b.AddThemeStyleboxOverride(state, Under(UiTheme.Text));

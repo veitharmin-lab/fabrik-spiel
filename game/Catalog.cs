@@ -42,26 +42,26 @@ public static partial class Catalog
     public sealed record Good(string Name, string None, string? One = null) { public bool Pieces => One != null; }
     public static Good Of(ItemType t) => t switch
     {
-        ItemType.Dust => new("Kohlenstaub", "kein Kohlenstaub"),
-        ItemType.IronOre => new("Eisenerz", "kein Eisenerz"),
-        ItemType.CopperOre => new("Kupfererz", "kein Kupfererz"),
-        ItemType.Steel => new("Stahl", "kein Stahl"),
-        ItemType.Generator => new("Generatoren", "keine Generatoren", "Generator"),
-        ItemType.Blade => new("Rotorblätter", "keine Rotorblätter", "Rotorblatt"),
-        ItemType.Lithium => new("Lithium", "kein Lithium"),
-        ItemType.Cell => new("Zellen", "keine Zellen"),
-        ItemType.Quartz => new("Quarzsand", "kein Quarzsand"),
-        ItemType.Glass => new("Glas", "kein Glas"),
-        ItemType.Silicon => new("Silizium", "kein Silizium"),
-        ItemType.Crystal => new("Kristalle", "keine Kristalle", "Kristall"),
-        ItemType.Oil => new("Rohöl", "kein Rohöl"),
-        ItemType.Coke => new("Koks", "kein Koks"),
-        _ => new("Kohle", "keine Kohle"),
+        ItemType.Dust => new(T("Kohlenstaub"), T("kein Kohlenstaub")),
+        ItemType.IronOre => new(T("Eisenerz"), T("kein Eisenerz")),
+        ItemType.CopperOre => new(T("Kupfererz"), T("kein Kupfererz")),
+        ItemType.Steel => new(T("Stahl"), T("kein Stahl")),
+        ItemType.Generator => new(T("Generatoren"), T("keine Generatoren"), T("Generator")),
+        ItemType.Blade => new(T("Rotorblätter"), T("keine Rotorblätter"), T("Rotorblatt")),
+        ItemType.Lithium => new(T("Lithium"), T("kein Lithium")),
+        ItemType.Cell => new(T("Zellen"), T("keine Zellen")),
+        ItemType.Quartz => new(T("Quarzsand"), T("kein Quarzsand")),
+        ItemType.Glass => new(T("Glas"), T("kein Glas")),
+        ItemType.Silicon => new(T("Silizium"), T("kein Silizium")),
+        ItemType.Crystal => new(T("Kristalle"), T("keine Kristalle"), T("Kristall")),
+        ItemType.Oil => new(T("Rohöl"), T("kein Rohöl")),
+        ItemType.Coke => new(T("Koks"), T("kein Koks")),
+        _ => new(T("Kohle"), T("keine Kohle")),
     };
 
     /// <summary>„1,5 kg/s Eisenerz“ oder „3 Rotorblätter/min“.</summary>
-    public static string Flow(ItemType t, double perSecond) => Of(t) is { Pieces: true } g ? $"{perSecond * 60:0.#} {(Math.Abs(perSecond * 60 - 1) < 0.05 ? Low(g.One!) : Low(g.Name))}/min" : $"{Units.Rate(perSecond)} {Low(Of(t).Name)}";
-    public static string Flow(ItemType t, double perSecond, double of) => Of(t) is { Pieces: true } g ? $"{Units.PerMinute(perSecond, of)} {(Math.Abs(of * 60 - 1) < 0.05 ? Low(g.One!) : Low(g.Name))}/min" : $"{Units.Rate(perSecond, of)} {Low(Of(t).Name)}";
+    public static string Flow(ItemType t, double perSecond) => Of(t) is { Pieces: true } g ? T($"{perSecond * 60:0.#} {(Math.Abs(perSecond * 60 - 1) < 0.05 ? Low(g.One!) : Low(g.Name))}/min") : $"{Units.Rate(perSecond)} {Low(Of(t).Name)}";
+    public static string Flow(ItemType t, double perSecond, double of) => Of(t) is { Pieces: true } g ? T($"{Units.PerMinute(perSecond, of)} {(Math.Abs(of * 60 - 1) < 0.05 ? Low(g.One!) : Low(g.Name))}/min") : $"{Units.Rate(perSecond, of)} {Low(Of(t).Name)}";
 
     /// <summary>Was eine Fabrik nach und nach bekommen kann, ohne was es noch gar nicht gibt. Das letzte Rezept ist immer das erste, das man bauen kann.</summary>
     public static Recipe FirstOf(EntityKind k) => WorksSpec.Of(k)!.Recipes[^1];
@@ -69,15 +69,15 @@ public static partial class Catalog
     /// <summary>Große Stücke mitten im Satz: „1 großes Windrad“, „3 Batterien“.</summary>
     public static string Piece(EntityKind k, int n = 1) => Low(k switch
     {
-        EntityKind.Turbine2 => n == 1 ? "großes Windrad" : "große Windräder",
-        EntityKind.Battery => n == 1 ? "Batterie" : "Batterien",
-        EntityKind.Module => n == 1 ? "Solarmodul" : "Solarmodule",
-        EntityKind.CrystalModule => n == 1 ? "Kristallmodul" : "Kristallmodule",
-        EntityKind.Mirror => n == 1 ? "Spiegel" : T("Spiegel", "viele"),
-        _ => n == 1 ? "Windrad" : "Windräder",
+        EntityKind.Turbine2 => n == 1 ? T("großes Windrad") : T("große Windräder"),
+        EntityKind.Battery => n == 1 ? T("Batterie") : T("Batterien"),
+        EntityKind.Module => n == 1 ? T("Solarmodul") : T("Solarmodule"),
+        EntityKind.CrystalModule => n == 1 ? T("Kristallmodul") : T("Kristallmodule"),
+        EntityKind.Mirror => n == 1 ? T("Spiegel") : T("Spiegel", "viele"),
+        _ => n == 1 ? T("Windrad") : T("Windräder"),
     });
     /// <summary>„ein Windrad“, „eine Batterie“, „ein Spiegel“, dazu passend „nächstes“ und „keins“.</summary>
-    public static (string one, string next, string none) Words(EntityKind k) => k switch { EntityKind.Battery => ("eine", "nächste", "keine"), EntityKind.Mirror => ("ein", "nächster", "keiner"), _ => ("ein", "nächstes", "keins") };
+    public static (string one, string next, string none) Words(EntityKind k) => k switch { EntityKind.Battery => (T("eine"), T("nächste"), T("keine")), EntityKind.Mirror => (T("ein"), T("nächster"), T("keiner")), _ => (T("ein"), T("nächstes"), T("keins")) };
     /// <summary>Alles, was man fertig vom Hof einer Fabrik holt, statt es mit Geld zu bezahlen.</summary>
     public static readonly EntityKind[] Pieces = Items.Select(i => i.Kind).Where(World.NeedsPiece).ToArray();
     /// <summary>Die Fabrik, aus der es kommt.</summary>
@@ -101,14 +101,14 @@ public static partial class Catalog
         foreach (var s in chain) works += plan.Count(s.Kind);
         EntityKind? main = chain.OrderBy(s => s.HasChute && chain.Any(q => q != s && q.Inputs.Contains(FirstOf(s.Kind).Out)) ? 1 : 0).ThenBy(s => s.HasChute ? 1 : 0).FirstOrDefault()?.Kind;
         bool large = main == EntityKind.Hall && plan.Count(EntityKind.GeneratorWorks) > 0 && plan.Count(EntityKind.RotorWorks) > 0;
-        string gives = kw > 0 ? (plants == 0 ? "bis " : "") + Units.Power(kw)
+        string gives = kw > 0 ? (plants == 0 ? T("bis ") : "") + Units.Power(kw)
             : main is { } k0 ? (large ? Of(EntityKind.Turbine2).Name : FirstOf(k0) is { Builds: { } big } ? Of(big).Name : Flow(FirstOf(k0).Out, plan.Count(k0) * World.MaxRateOf(FirstOf(k0))))
-            : plan.Count(EntityKind.SunTower) > 0 ? "Hitze für Sandspeicher" : OilGives(plan) is { } oil ? oil : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {Low(w.Digs(ItemType.IronOre) ? "Rohstoffe" : "Kohle")}" : mills > 0 ? $"{Units.Rate(mills * w.MillRate)} Staub" : plan.Count(EntityKind.Lab) > 0 ? "Forschung" : Count(EntityKind.Battery, EntityKind.SandStore) > 0 ? "Speicher" : plan.Count(EntityKind.Freight) > 0 ? "Teile aufs Land" : Count(EntityKind.Module, EntityKind.CrystalModule) > 0 ? "Solarmodule" : plan.Count(EntityKind.Mirror) > 0 ? T("Spiegel", "viele") : "Verbindungen";
+            : plan.Count(EntityKind.SunTower) > 0 ? T("Hitze für Sandspeicher") : OilGives(plan) is { } oil ? oil : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {Low(w.Digs(ItemType.IronOre) ? T("Rohstoffe") : T("Kohle"))}" : mills > 0 ? T($"{Units.Rate(mills * w.MillRate)} Staub") : plan.Count(EntityKind.Lab) > 0 ? T("Forschung") : Count(EntityKind.Battery, EntityKind.SandStore) > 0 ? T("Speicher") : plan.Count(EntityKind.Freight) > 0 ? T("Teile aufs Land") : Count(EntityKind.Module, EntityKind.CrystalModule) > 0 ? T("Solarmodule") : plan.Count(EntityKind.Mirror) > 0 ? T("Spiegel", "viele") : T("Verbindungen");
         var holds = new List<string>();
         void Add(int n, string one, string many) { if (n > 0) holds.Add($"{n} {Low(n == 1 ? one : many)}"); }
-        Add(plants, "Kraftwerk", "Kraftwerke"); Add(turbines, "Windrad", "Windräder"); Add(plan.Count(EntityKind.Battery), "Batterie", "Batterien"); AddSun(plan, Add); AddOil(plan, Add); Add(works, "Fabrik", "Fabriken");
-        Add(mines, "Mine", "Minen"); Add(mills, "Mühle", "Mühlen"); Add(plan.Count(EntityKind.Lab), "Labor", "Labore"); Add(plan.Count(EntityKind.Freight), "Bahnhof", "Bahnhöfe");
-        if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), "Band", "Bänder"); Add(plan.Count(EntityKind.Splitter), "Splitter", T("Splitter", "viele")); Add(plan.Count(EntityKind.Crossing), "Brücke", "Brücken"); Add(plan.Count(EntityKind.Cable), "Kabel", T("Kabel", "viele")); Add(plan.Count(EntityKind.Pipe), "Rohr", "Rohre"); Add(plan.Count(EntityKind.Pole), "Mast", "Masten"); }
+        Add(plants, T("Kraftwerk"), T("Kraftwerke")); Add(turbines, T("Windrad"), T("Windräder")); Add(plan.Count(EntityKind.Battery), T("Batterie"), T("Batterien")); AddSun(plan, Add); AddOil(plan, Add); Add(works, T("Fabrik"), T("Fabriken"));
+        Add(mines, T("Mine"), T("Minen")); Add(mills, T("Mühle"), T("Mühlen")); Add(plan.Count(EntityKind.Lab), T("Labor"), T("Labore")); Add(plan.Count(EntityKind.Freight), T("Bahnhof"), T("Bahnhöfe"));
+        if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), T("Band"), T("Bänder")); Add(plan.Count(EntityKind.Splitter), T("Splitter"), T("Splitter", "viele")); Add(plan.Count(EntityKind.Crossing), T("Brücke"), T("Brücken")); Add(plan.Count(EntityKind.Cable), T("Kabel"), T("Kabel", "viele")); Add(plan.Count(EntityKind.Pipe), T("Rohr"), T("Rohre")); Add(plan.Count(EntityKind.Pole), T("Mast"), T("Masten")); }
         return (gives, string.Join(", ", holds));
     }
 
@@ -117,7 +117,7 @@ public static partial class Catalog
     {
         var words = new List<string>();
         foreach (var k in Pieces) if (parts.Count(p => p == k) is > 0 and var n) words.Add($"{n} {Piece(k, n)}");
-        if (cost > 0 || words.Count == 0) words.Insert(0, $"{cost:N0} $");
+        if (cost > 0 || words.Count == 0) words.Insert(0, T($"{cost:N0} $"));
         return string.Join(" + ", words);
     }
 
@@ -130,32 +130,32 @@ public static partial class Catalog
         if (WorksSpec.Of(k) is { } spec) return Factory(spec, spec.Recipes[0] is { Builds: { } best } && w.StateOf(best) == BuildState.Free ? spec.Recipes[0] : FirstOf(k));
         return k switch
         {
-            EntityKind.Miner => new() { ("liefert", $"{Units.Rate(w.MinerRate(4))} {Low(w.Digs(ItemType.IronOre) ? "Kohle, Erz" : "Kohle")}"), ("braucht", Units.Power(w.MinerKw)), ("steht auf", $"{(w.Digs(ItemType.IronOre) ? "Kohle, Erz" : "Kohle")}, {2 * Units.MetersPerCell:0} × {2 * Units.MetersPerCell:0} m") },
-            EntityKind.Mill => new() { ("liefert", $"{Units.Rate(w.MillRate)} Kohlenstaub"), ("braucht", $"{Units.Rate(w.MillRate)} Kohle"), ("und", Units.Power(w.MillKw)) },
-            EntityKind.Plant => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle") },
-            EntityKind.Plant2 => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle"), ("oder", $"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub") },
-            EntityKind.Turbine or EntityKind.Turbine2 => new() { ("liefert", $"bis {Units.Power(w.TurbineKwOf(k))}"), ("im Schnitt", Units.Power(w.TurbineKwOf(k) * WindRules.MeanPercent / 100)), ("voller Wind ab", $"{Units.Length(k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand") },
-            EntityKind.Battery => new() { ("speichert", Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(BatteryRules.Kw)}"), (T("lädt mit", "Quelle"), w.Inverters.Count > 0 ? "Wind oder Sonne" : "übrigem Wind") },
+            EntityKind.Miner => new() { (T("liefert"), $"{Units.Rate(w.MinerRate(4))} {Low(w.Digs(ItemType.IronOre) ? T("Kohle, Erz") : T("Kohle"))}"), (T("braucht"), Units.Power(w.MinerKw)), (T("steht auf"), T($"{(w.Digs(ItemType.IronOre) ? T("Kohle, Erz") : T("Kohle"))}, {2 * Units.MetersPerCell:0} × {2 * Units.MetersPerCell:0} m")) },
+            EntityKind.Mill => new() { (T("liefert"), T($"{Units.Rate(w.MillRate)} Kohlenstaub")), (T("braucht"), T($"{Units.Rate(w.MillRate)} Kohle")), (T("und"), Units.Power(w.MillKw)) },
+            EntityKind.Plant => new() { (T("liefert"), Units.Power(w.MaxKwOf(k))), (T("braucht"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle")) },
+            EntityKind.Plant2 => new() { (T("liefert"), Units.Power(w.MaxKwOf(k))), (T("braucht"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle")), (T("oder"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub")) },
+            EntityKind.Turbine or EntityKind.Turbine2 => new() { (T("liefert"), T($"bis {Units.Power(w.TurbineKwOf(k))}")), (T("im Schnitt"), Units.Power(w.TurbineKwOf(k) * WindRules.MeanPercent / 100)), (T("voller Wind ab"), T($"{Units.Length(k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand")) },
+            EntityKind.Battery => new() { (T("speichert"), Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), (T("liefert"), T($"bis {Units.Power(BatteryRules.Kw)}")), (T("lädt mit", "Quelle"), w.Inverters.Count > 0 ? T("Wind oder Sonne") : T("übrigem Wind")) },
             EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunFacts(w, k),
             EntityKind.Pipe or EntityKind.Pump or EntityKind.Tank or EntityKind.OilPlant or EntityKind.Column or EntityKind.MotorHall or EntityKind.Coker or EntityKind.Injector => OilFacts(w, k),
-            EntityKind.Lab => new() { ("liefert", $"{Points(w, 100)} Punkte pro Minute"), ("braucht", Units.Power(ResearchRules.LabKw)) },
-            EntityKind.Freight => new() { (T("bringt", "Zug"), "Teile aufs Land"), ("ein Zug fasst", Units.Mass(FreightRules.WagonRoom)), ("braucht", Units.Power(FreightRules.Kw)) },
-            EntityKind.Belt => new() { ("trägt", Units.Rate(w.BeltMaxRate)) },
-            EntityKind.Splitter => new() { ("verteilt", "ein Band auf bis zu drei"), ("trägt", Units.Rate(w.BeltMaxRate)) },
-            EntityKind.Crossing => new() { ("kreuzt", "zwei Bänder"), ("trägt", $"je {Units.Rate(w.BeltMaxRate)}") },
-            EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
-            EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} rundum"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
-            EntityKind.GridStation => new() { ("Strom", "in andere Regionen"), ("dazu", "Kabel, Fernmasten") },
-            EntityKind.GridTower => new() { ("bis zum nächsten", Units.Length(ExportRules.Span)), ("bis zum Kartenrand", Units.Length(ExportRules.EdgeReach)) },
+            EntityKind.Lab => new() { (T("liefert"), T($"{Points(w, 100)} Punkte pro Minute")), (T("braucht"), Units.Power(ResearchRules.LabKw)) },
+            EntityKind.Freight => new() { (T("bringt", "Zug"), T("Teile aufs Land")), (T("ein Zug fasst"), Units.Mass(FreightRules.WagonRoom)), (T("braucht"), Units.Power(FreightRules.Kw)) },
+            EntityKind.Belt => new() { (T("trägt"), Units.Rate(w.BeltMaxRate)) },
+            EntityKind.Splitter => new() { (T("verteilt"), T("ein Band auf bis zu drei")), (T("trägt"), Units.Rate(w.BeltMaxRate)) },
+            EntityKind.Crossing => new() { (T("kreuzt"), T("zwei Bänder")), (T("trägt"), T($"je {Units.Rate(w.BeltMaxRate)}")) },
+            EntityKind.Cable => new() { (T("trägt"), Units.Power(w.CableMaxKw)), (T($"verliert ab {Units.Length(PowerRules.CableFreeCells)}"), Units.LossPerKm(w.CableLossPpm)) },
+            EntityKind.Pole => new() { (T("reicht"), T($"{Units.Length(w.PoleReach)} rundum")), (T("bis zum nächsten"), Units.Length(w.PoleLink)) },
+            EntityKind.GridStation => new() { (T("Strom", "Umspannwerk"), T("in andere Regionen")), (T("dazu"), T("Kabel, Fernmasten")) },
+            EntityKind.GridTower => new() { (T("bis zum nächsten"), Units.Length(ExportRules.Span)), (T("bis zum Kartenrand"), Units.Length(ExportRules.EdgeReach)) },
             _ => new(),
         };
     }
 
     static List<(string, string)> Factory(WorksSpec spec, Recipe r)
     {
-        var facts = new List<(string, string)> { ("liefert", r.Builds is { } big ? $"{60 / r.Seconds:0.#} {Piece(big, (int)Math.Round(60 / r.Seconds))}/min" : Flow(r.Out, World.MaxRateOf(r))) };
-        foreach (var p in r.In) facts.Add((facts.Count == 1 ? "braucht" : "und", Flow(p.Item, p.Count / r.Seconds)));
-        facts.Add(("und", Units.Power(spec.Kw) + (spec.LeastPower > 0 ? ", nie weniger" : "")));
+        var facts = new List<(string, string)> { (T("liefert"), r.Builds is { } big ? T($"{60 / r.Seconds:0.#} {Piece(big, (int)Math.Round(60 / r.Seconds))}/min") : Flow(r.Out, World.MaxRateOf(r))) };
+        foreach (var p in r.In) facts.Add((facts.Count == 1 ? T("braucht") : T("und"), Flow(p.Item, p.Count / r.Seconds)));
+        facts.Add((T("und"), Units.Power(spec.Kw) + (spec.LeastPower > 0 ? T(", nie weniger") : "")));
         return facts;
     }
 }

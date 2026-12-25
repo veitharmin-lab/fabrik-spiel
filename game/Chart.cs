@@ -206,7 +206,7 @@ public partial class Chart : Control
             float x = plot.Position.X + Column(at) * 2, wide = Wide(text, UiTheme.Medium);
             Write(text, Math.Clamp(x - wide / 2, plot.Position.X, plot.End.X - wide), plot.End.Y + 20, UiTheme.Muted);
         }
-        if (Times.Length == 0) { Write("Die Aufzeichnung beginnt gerade", plot.GetCenter().X, plot.GetCenter().Y, UiTheme.Muted, 0.5f); return; }
+        if (Times.Length == 0) { Write(T("Die Aufzeichnung beginnt gerade"), plot.GetCenter().X, plot.GetCenter().Y, UiTheme.Muted, 0.5f); return; }
         if (NamesAtEnd) DrawNames(plot, Y);
         else
         {

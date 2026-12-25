@@ -46,18 +46,18 @@ public partial class BoardPlates : BoardPart
     public Place? At(Vector2 at) => _plates.FirstOrDefault(p => p.Shown && p.Rect.Grow(2).HasPoint(at))?.Place;
 
     /// <summary>Der eine Hinweis auf dem Schild. Fehlt gerade wirklich Strom, ist er orange.</summary>
-    (string text, bool warn)? HintOf(Place p) => p switch
+    internal (string text, bool warn)? HintOf(Place p) => p switch
     {
         { Own: true } or { Connected: false } => null,
-        { FullyLit: false } => (IsJammed(p) ? IsCut(p) ? "Leitung ausgefallen" : "Leitung ist zu voll" : $"es fehlen {BoardText.Mw(p.DemandMw - p.SuppliedMw)}", true),
-        { BoughtMw: > 0 } => ("andere helfen aus", false),
+        { FullyLit: false } => (IsJammed(p) ? IsCut(p) ? T("Leitung ausgefallen") : T("Leitung ist zu voll") : T($"es fehlen {BoardText.Mw(p.DemandMw - p.SuppliedMw)}"), true),
+        { BoughtMw: > 0 } => (T("andere helfen aus"), false),
         _ => p.Limit switch
         {
-            PlaceLimit.Evening => ("abends zu wenig Strom", false),
-            PlaceLimit.FullLine => ("Leitung ist zu voll", false),
-            PlaceLimit.Average => ("im Schnitt zu wenig Strom", false),
-            PlaceLimit.Dirty => ("will saubereren Strom", false),
-            PlaceLimit.SecondLine => (HasDeadLine(p) ? "zweite Leitung führt ins Leere" : FarLines(p) == 0 ? "braucht zwei Fernleitungen" : "braucht eine zweite Leitung", false),
+            PlaceLimit.Evening => (T("abends zu wenig Strom"), false),
+            PlaceLimit.FullLine => (T("Leitung ist zu voll"), false),
+            PlaceLimit.Average => (T("im Schnitt zu wenig Strom"), false),
+            PlaceLimit.Dirty => (T("will saubereren Strom"), false),
+            PlaceLimit.SecondLine => (HasDeadLine(p) ? T("zweite Leitung führt ins Leere") : FarLines(p) == 0 ? T("braucht zwei Fernleitungen") : T("braucht eine zweite Leitung"), false),
             _ => null,
         },
     };
@@ -71,7 +71,7 @@ public partial class BoardPlates : BoardPart
     internal bool HasDeadLine(Place p) => FarLines(p) >= p.Type.Lines;
     internal int FarLines(Place p) => Board.Lines.Count(l => l.Kind == LineKind.Power && l.Length > Board.TownReach && (l.A == p.Cell || l.B == p.Cell));
 
-    string SecondLine(Place p) => Board.Spec.Layer == Layer.Country && Ui.Sim.Regions.Active is > 0 and var at && at == p.Index ? "hier bist du gerade" : p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
+    string SecondLine(Place p) => Board.Spec.Layer == Layer.Country && Ui.Sim.Regions.Active is > 0 and var at && at == p.Index ? T("hier bist du gerade") : p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? T("selbst gebaut") : T($"Level {p.Level} von {Place.MaxLevel}");
 
     void Measure(Plate plate)
     {

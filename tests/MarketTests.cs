@@ -253,7 +253,9 @@ static partial class MarketTests
         var m = w.Realm.Rivals; var r = Firm(w, "luftikus"); var other = Firm(w, "stromamt");
         Check("Freunde werden braucht Zeit", m.WhyNotPartner(r) == DealLimit.Relation && w.Do(CommandType.Partner, r.Index, 1) == 0);
         Seconds(w, 40 * Minute);
+        int was = w.Realm.Top!.Changes;
         Check("Ohne Preiskampf und mit genug Größe schlägt Luftikus ein", w.Do(CommandType.Partner, r.Index, 1) == 1 && r.State == RivalState.Partner, $"Verhältnis {r.Relation}");
+        Check("Die Karte merkt es sofort, auch in der Pause", w.Realm.Top!.Changes != was);
         other.Mood = 90_000;
         Check("Ein zweiter Partner auf derselben Ebene geht nicht", m.WhyNotPartner(other) == DealLimit.OnePartner && w.Do(CommandType.Partner, other.Index, 1) == 0);
         var shares = b.Places.Select(p => r.ShareAt(Layer.Country, p.Index)).ToArray();

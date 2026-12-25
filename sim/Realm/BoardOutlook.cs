@@ -6,9 +6,10 @@ public sealed partial class Board
 {
     /// <summary>
     /// Ein Punkt der Vorschau in MW. Missing fehlt trotz allem, Spare bliebe übrig und könnte in Speicher. Jam ist der Teil von Missing, für den
-    /// es Strom gäbe, er kommt nur nicht durch die Leitungen.
+    /// es Strom gäbe, er kommt nur nicht durch die Leitungen. Apart ist der Teil von Missing, den Werke in einem einzigen anderen, nicht verbundenen Netz übrig
+    /// haben, während im eigenen höchstens noch Speicher einspringen könnten.
     /// </summary>
-    public readonly record struct Ahead(int Demand, int Steady, int Weather, int Store, int Missing, int Spare, int Jam = 0);
+    public readonly record struct Ahead(int Demand, int Steady, int Weather, int Store, int Missing, int Spare, int Jam = 0, int Apart = 0);
 
     /// <summary>
     /// Der nächste Tag in Schritten: was gebraucht wird, was die Werke dann hergeben und was davon ankommt. Orte, die gerade wachsen, wachsen weiter,
@@ -33,7 +34,7 @@ public sealed partial class Board
                 if (p.Own) continue;
                 else if (p.Connected) demand += DemandAt(p, dayTick, a.Days[p.Index]);
                 else none += DemandAt(p, dayTick); // hier fehlt immer alles
-            all[i] = new Ahead(demand + none, (int)Mix(a.Steady, b.Steady), (int)Mix(a.Weather, b.Weather), (int)Mix(a.Store, b.Store), none + (int)(demand * Mix(a.Missing, b.Missing)), (int)Mix(a.Spare, b.Spare), (int)(demand * Mix(a.Jam, b.Jam)));
+            all[i] = new Ahead(demand + none, (int)Mix(a.Steady, b.Steady), (int)Mix(a.Weather, b.Weather), (int)Mix(a.Store, b.Store), none + (int)(demand * Mix(a.Missing, b.Missing)), (int)Mix(a.Spare, b.Spare), (int)(demand * Mix(a.Jam, b.Jam)), (int)(demand * Mix(a.Apart, b.Apart)));
         }
         return all;
     }
@@ -42,9 +43,9 @@ public sealed partial class Board
     sealed class DaySketch
     {
         const int Count = 40, Seconds = World.DayTicks / World.TicksPerSecond / Count;
-        /// <param name="Missing">Anteil am Bedarf, Jam ebenso</param>
+        /// <param name="Missing">Anteil am Bedarf, Jam und Apart ebenso</param>
         /// <param name="Days">Bedarf am Tag je Ort</param>
-        public record struct Point(double Steady, double Weather, double Store, double Missing, double Spare, double Jam, long[] Days);
+        public record struct Point(double Steady, double Weather, double Store, double Missing, double Spare, double Jam, double Apart, long[] Days);
 
         /// <summary>Ein Werk an seinem Knoten im verkleinerten Netz. Stub ist die Stichleitung, wenn sie weniger trägt als das Werk schafft.</summary>
         sealed class Unit
@@ -123,7 +124,8 @@ public sealed partial class Board
             }
             foreach (var p in b._places) _average[b._component[p.Index]] += b.CopyMw(p) + (p.Own ? p.OfferMw : 0);
             _coal = _units.Where(u => u.S.Kind == StationKind.Coal).ToList();
-            _nuclear = _units.Where(u => u.S.Kind == StationKind.Nuclear || u.S.Kind == StationKind.Fusion && u.S.Lit).OrderByDescending(u => u.Loss).ToList();
+            // Wer jetzt schon kaum etwas loswird, schaltet auch zuerst ab. Danach das Werk mit dem weitesten Weg
+            _nuclear = _units.Where(u => u.S.Kind == StationKind.Nuclear || u.S.Kind == StationKind.Fusion && u.S.Lit).OrderByDescending(u => u.S.Unsold > 0 || u.S.Rest > 0 || u.S.Load * 100L < u.S.Can * 70L).ThenByDescending(u => u.Loss).ToList();
             if (b.Spec.Layer != Layer.Continent || !exam && b.Exam is not (ExamState.Coming or ExamState.Running)) return;
             for (int i = 0; i < lines.Length; i++)
             {
@@ -174,7 +176,7 @@ public sealed partial class Board
             int[] always = Mw(), wind = Mw(), cheap = Mw(), fuel = Mw(), own = Mw(), dear = Mw(), last = Mw();
             int[] always0 = Mw(), cheap0 = Mw(), fuel0 = Mw(), dear0 = Mw(), last0 = Mw();
             int[] coal = Mw(), coalPeak = Mw(), kept = Mw(), spare = Mw(), spare0 = Mw(), spareFuel = Mw(), wish = Mw(), firm = Mw(), fusion = Mw(), glow = Mw();
-            var left = new long[_b._component.Length]; var pipeUsed = new long[_b._pipes.Count]; var pipeNeed = new long[_b._pipes.Count]; var wells = new long[_b._pipes.Count];
+            long[] left = new long[_b._component.Length], idle = new long[left.Length], stuck = new long[left.Length]; var nets = _group.Take(_nodes).Distinct().ToArray(); var pipeUsed = new long[_b._pipes.Count]; var pipeNeed = new long[_b._pipes.Count]; var wells = new long[_b._pipes.Count];
             long skyNeed = 1, oilNeed = Math.Max(1, _b.OilNeed()), oil = _b.OilStock, oilRoom = _b.OilRoom, rigs = 0;
             foreach (var s in _b._stations) if (s.Kind == StationKind.OilRig) rigs += _b.RigMw(s);
             foreach (var u in _units) { if (u.S.Kind == StationKind.Receiver) skyNeed += u.Peak; if (u.Pipe >= 0) pipeNeed[u.Pipe] += u.Peak; }
@@ -188,7 +190,8 @@ public sealed partial class Board
 
                 // ---- Was es gibt ----
                 foreach (var a in (ReadOnlySpan<int[]>)[always, wind, cheap, fuel, own, dear, last, wish, kept, coalPeak, fusion]) Array.Clear(a);
-                Array.Clear(wells); Array.Clear(pipeUsed);
+                Array.Clear(wells); Array.Clear(pipeUsed); Array.Clear(stuck);
+                int Cut(Unit u, long mw) { int can = Clip(u, mw); stuck[_group[u.At]] += mw - can; return can; } // was am Ende einer Leitung nicht wegkommt, steckt auch fest
                 for (int i = 0; i < wells.Length; i++) foreach (int w in _b._pipes[i]) if (_b.Map.FieldOn(_b._stations[w].Cell) is { } f && _fields[f] > 0) wells[i] += _b.PeakMw(_b._stations[w]);
                 double steady = 0, weather = 0, store = 0, need = 0; long sky = _b.SkyAt(_tick), oilCan = Math.Min(oilNeed, oil / Seconds + rigs), oilUsed = 0;
                 foreach (var u in _units)
@@ -197,12 +200,12 @@ public sealed partial class Board
                     switch (u.S.Kind)
                     {
                         case StationKind.Institute: continue;
-                        case StationKind.Coal: u.Can = u.S.Coal.Any(f => _fields[f] > 0) ? Clip(u, u.Peak) : 0; coalPeak[u.At] += u.Can; continue;
-                        case StationKind.Gas: if (u.Pipe >= 0) mw = Clip(u, (long)u.Peak * Math.Min(wells[u.Pipe], pipeNeed[u.Pipe]) / pipeNeed[u.Pipe]); dear[u.At] += mw; steady += mw; break;
-                        case StationKind.Oil: mw = Clip(u, u.Peak * oilCan / oilNeed); dear[u.At] += mw; steady += mw; break;
-                        case StationKind.Receiver: mw = Clip(u, Math.Min(u.Peak, sky * u.Peak / skyNeed)); wind[u.At] += mw; weather += mw; break;
-                        case StationKind.Fusion: mw = u.S.Lit && now >= u.Back ? Clip(u, u.Peak) : 0; cheap[u.At] += mw; fusion[u.At] += mw; steady += mw; break;
-                        case StationKind.Nuclear: mw = now >= u.Back ? Clip(u, u.Peak) : 0; always[u.At] += mw; steady += mw; break;
+                        case StationKind.Coal: u.Can = u.S.Coal.Any(f => _fields[f] > 0) ? Cut(u, u.Peak) : 0; coalPeak[u.At] += u.Can; continue;
+                        case StationKind.Gas: if (u.Pipe >= 0) mw = Cut(u, (long)u.Peak * Math.Min(wells[u.Pipe], pipeNeed[u.Pipe]) / pipeNeed[u.Pipe]); dear[u.At] += mw; steady += mw; break;
+                        case StationKind.Oil: mw = Cut(u, u.Peak * oilCan / oilNeed); dear[u.At] += mw; steady += mw; break;
+                        case StationKind.Receiver: mw = Cut(u, Math.Min(u.Peak, sky * u.Peak / skyNeed)); wind[u.At] += mw; weather += mw; break;
+                        case StationKind.Fusion: mw = u.S.Lit && now >= u.Back ? Cut(u, u.Peak) : 0; cheap[u.At] += mw; fusion[u.At] += mw; steady += mw; break;
+                        case StationKind.Nuclear: mw = now >= u.Back ? Cut(u, u.Peak) : 0; always[u.At] += mw; steady += mw; break;
                         default:
                             if (u.Room > 0)
                             {
@@ -210,8 +213,8 @@ public sealed partial class Board
                                 mw = Clip(u, Math.Min(u.Peak, u.Stock / Seconds)); u.Upper = (int)Math.Clamp((u.Stock - u.Room / 2) / Seconds, 0, mw);
                                 cheap[u.At] += u.Upper; last[u.At] += mw - u.Upper;
                             }
-                            else if (u.S.Spec.Merit == Merit.Weather) { mw = Clip(u, (long)_b.WeatherMw(u.S, u.Peak, _b.Map.X(u.S.Cell), _b.Map.Y(u.S.Cell), _tick, dayTick) * calm / 100); wind[u.At] += mw; weather += mw; }
-                            else { mw = Clip(u, u.S.Can); always[u.At] += mw; steady += mw; }
+                            else if (u.S.Spec.Merit == Merit.Weather) { mw = Cut(u, (long)_b.WeatherMw(u.S, u.Peak, _b.Map.X(u.S.Cell), _b.Map.Y(u.S.Cell), _tick, dayTick) * calm / 100); wind[u.At] += mw; weather += mw; }
+                            else { mw = Cut(u, u.S.Can); always[u.At] += mw; steady += mw; }
                             break;
                     }
                     u.Can = mw;
@@ -233,19 +236,29 @@ public sealed partial class Board
                 for (int n = 0; n < _nodes; n++) { _open -= _net.Room[_other[n]]; _net.Room[_other[n]] = 0; } // die Reserve bleibt den Orten
                 _labsFirst = false;
                 Give(last);
-                Array.Clear(left);
+                Array.Clear(left); Array.Clear(idle);
                 foreach (var a in (ReadOnlySpan<int[]>)[always, wind, cheap, fuel, own, dear, last]) for (int n = 0; n < _nodes; n++) left[_group[n]] += a[n];
-                double missing = 0, jam = 0;
+                foreach (var a in (ReadOnlySpan<int[]>)[always, wind, fuel, own, dear]) for (int n = 0; n < _nodes; n++) idle[_group[n]] += a[n]; // ohne Speicher und Stauseen, die sind bald leer
+                double missing = 0, jam = 0, apart = 0;
+                for (int g = 0; g < left.Length; g++) left[g] += stuck[g];
                 foreach (var p in _b._places)
                 {
                     int gap = _net.Room[_place[p.Index]], i = p.Index;
-                    if (gap > 0) { missing += gap; long there = Math.Min(gap, left[_group[i]]); jam += there; left[_group[i]] -= there; }
+                    if (gap > 0) { missing += gap; long there = Math.Min(gap, left[_group[i]]); jam += there; left[_group[i]] -= there; Borrow(_group[i], gap); }
                     // Orte, die ein Konkurrent führt, wachsen auch ohne dich
                     if (p.GrowthPercent == 0) _size[i] = Math.Min(Place.Full, _size[i] + (long)p.Pace * Seconds);
                     else if (_grows[i] && gap == 0) _size[i] = Math.Min(Place.Full, _size[i] + (long)_b.GrowthAt(p) * Seconds);
                     // Neue Kunden kommen nur, wo es für sie reicht. Je weiter der Wechsel ist, desto langsamer geht er
                     if (_drift[i] < 0 || _drift[i] > 0 && gap == 0 && _serves[i]) _yours[i] = Math.Clamp(_yours[i] + _drift[i] * Seconds / DriftSeconds, 0, 1000);
                     _drift[i] *= 0.9;
+                }
+                void Borrow(int net, long gap)
+                {
+                    long behind = Math.Min(gap, stuck[net]); stuck[net] -= behind; gap -= behind;
+                    long own = Math.Min(gap, idle[net]); idle[net] -= own; gap -= own;
+                    int most = -1; foreach (int n in nets) if (n != net && (most < 0 || idle[n] > idle[most])) most = n;
+                    if (most < 0) return;
+                    long other = Math.Min(gap, idle[most]); apart += other; idle[most] -= other;
                 }
                 if (Tested(_tick))
                 {
@@ -254,7 +267,7 @@ public sealed partial class Board
                     missing += worst; jam += worst;
                 }
                 for (int n = 0; n < _nodes; n++) _net.Room[_place[n]] = 0;
-                all[j] = new Point(steady, weather, 0, need == 0 ? 0 : missing / need, 0, need == 0 ? 0 : jam / need, _b._places.Select(DayOf).ToArray());
+                all[j] = new Point(steady, weather, 0, need == 0 ? 0 : missing / need, 0, need == 0 ? 0 : jam / need, need == 0 ? 0 : apart / need, _b._places.Select(DayOf).ToArray());
 
                 // ---- Vorräte ----
                 foreach (var u in _units)
@@ -299,7 +312,7 @@ public sealed partial class Board
                     Field? full = null; foreach (var f in u.S.Coal) if (full == null || _fields[f] > _fields[full]) full = f;
                     _fields[full!] -= Part(coal[u.At], u.Can, coalPeak[u.At]) * _b.FieldUse / 100 * Seconds;
                 }
-                // Wer genau auf seinem Strom sitzen bleibt, weiß das grobe Netz nicht. Atomkraft steht meist weit draußen, also trifft es sie, die fernste zuerst
+                // Wer genau auf seinem Strom sitzen bleibt, weiß das grobe Netz nicht. Atomkraft steht meist weit draußen, also trifft es sie, in der Reihenfolge von _nuclear
                 Array.Clear(left);
                 for (int n = 0; n < _nodes; n++) left[_group[n]] += always0[n] - always[n];
                 foreach (var u in _nuclear)

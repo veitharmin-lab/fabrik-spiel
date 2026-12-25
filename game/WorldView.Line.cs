@@ -220,10 +220,10 @@ public partial class WorldView
     /// <summary>Was an dieser Stelle aus der Leitung würde, für den Hinweis an der Maus.</summary>
     internal string LineTip(EntityKind kind, int x, int y)
     {
-        if (kind == EntityKind.GridStation) return "Kabel an drei Seiten, Fernleitung an der vierten";
+        if (kind == EntityKind.GridStation) return T("Kabel an drei Seiten, Fernleitung an der vierten");
         var plan = _linePlan;
-        if (plan.Station == null) return "zuerst das Umspannwerk";
-        if (plan.From(x, y) == null) return $"zu weit weg, höchstens {Units.Length(ExportRules.Span)} bis zum nächsten";
-        return Sim.EdgeAt(x, y) != null ? "von hier geht sie hinaus" : $"noch {Units.Length(Math.Ceiling(Sim.MapEdge(x, y).far / 2.0) - ExportRules.EdgeReach)} bis zum Rand";
+        if (plan.Station == null) return T("zuerst das Umspannwerk");
+        if (plan.From(x, y) == null) return T($"zu weit weg, höchstens {Units.Length(ExportRules.Span)} bis zum nächsten");
+        return Sim.EdgeAt(x, y) != null ? T("von hier geht sie hinaus") : T($"noch {Units.Length(Math.Ceiling(Sim.MapEdge(x, y).far / 2.0) - ExportRules.EdgeReach)} bis zum Rand");
     }
 }

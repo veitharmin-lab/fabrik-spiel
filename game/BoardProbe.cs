@@ -17,6 +17,7 @@ namespace Fabrik;
 /// wissen (alles erforschen) | leere Coal (alle Kohlefelder sind leer) | baue Institute 2 (an den besten Stellen, kostet Geld) | rohr (von einer Bohrung zum nächsten Gaskraftwerk) | geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
 /// ui 125 (Größe der Oberfläche) | laufe 3 (Sekunden in groben Schritten) | mess 200 (Rechenzeit der Bedienung je Bild, ohne Grafik) | passt (prüft, ob etwas aus dem Fenster ragt oder Text abgeschnitten ist)
 /// pruefung Running 300 12 (stellt die Prüfung der offenen Ebene ein: Zustand, Beginn in Sekunden ab jetzt, so lange war es schon dunkel)
+/// kunden (auf der offenen Ebene gehören alle Kunden dir)
 /// Jeder Fehler beendet mit 1.
 /// </summary>
 public partial class BoardProbe : Node
@@ -135,6 +136,7 @@ public partial class BoardProbe : Node
                 case "uhr": _clock = (int)(N(1) * World.DayTicks); break;
                 case "geld": _world.Money = (long)N(1); break;
                 case "tu": { long got = _world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? (int)N(2) : 0, p.Length > 3 ? (int)N(3) : 0, c: p.Length > 4 ? (int)N(4) : 0); GD.Print($"{step}: {got}"); break; }
+                case "kunden": foreach (var r in _world.Realm.Rivals.All) if (r.Shares[(int)_ui.Board.Spec.Layer] is { } shares) Array.Clear(shares); break;
                 case "pruefung": { var b = _ui.Board; (b.Exam, b.ExamStart, b.ExamDark) = (Enum.Parse<ExamState>(p[1]), b.Now + (p.Length > 2 ? (long)N(2) * World.TicksPerSecond : 0), p.Length > 3 ? (int)N(3) : 0); break; }
                 case "einzeln": // Orte, die nur noch an einer Fernleitung hängen, stehen danach in der Belastungsprobe im Dunkeln
                 {

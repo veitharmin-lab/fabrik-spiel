@@ -275,6 +275,8 @@ public sealed class Rivals
         p.TradeCost = seller?.State == RivalState.Partner ? RivalRules.TradeCostPartner : RivalRules.TradeCost;
     }
 
+    /// <summary>Wächst er gerade, durch dich oder durch die Firma, die ihn führt? Sonst muss man erst etwas für ihn tun.</summary>
+    public bool Grows(Board b, Place p) => !p.Own && !p.Built && !p.Held && (LeaderAt(b, p) != null || p.Limit == PlaceLimit.None && p.FullyLit && p.BoughtMw == 0);
     /// <summary>Weiter wächst ein Ort nicht, den eine fremde Firma führt.</summary>
     static bool IsHeld(Place p, Rival? leader) => !p.Own && leader is { Competes: true } && p.Size >= RivalRules.GrowthTop && !p.Built;
 
@@ -616,24 +618,24 @@ public sealed class Rivals
         string firm = n.Firm >= 0 ? All[n.Firm].Info.Said : "", place = n.Place >= 0 && _realm[(Layer)n.Layer] is { } b ? b.Places[n.Place].Name : "", group = n.Faction >= 0 ? Factions.All[n.Faction].Said : ""; bool one = n.Faction >= 0 && Factions.All[n.Faction].One;
         return n.Kind switch
         {
-            NewsKind.Arrived => $"{firm} versorgt {place}.",
-            NewsKind.Climbed => $"{firm} ist mit dir gewachsen und versorgt jetzt {place}.",
-            NewsKind.Plans => $"{firm} will nach {place}.",
-            NewsKind.Entered => $"{firm} wirbt jetzt um Kunden in {place}.",
-            NewsKind.StaysAway => $"{firm} kommt doch nicht nach {place}. Gegen dich lohnt es sich nicht.",
-            NewsKind.Left => $"{firm} gibt {place} auf.",
-            NewsKind.YouLead => $"In {place} hast du jetzt die meisten Kunden.",
-            NewsKind.TheyLead => $"{firm} hat dich in {place} überholt.",
-            NewsKind.Fight => $"{firm} macht Kampfpreise in {place}.",
-            NewsKind.FightEnds => $"{firm} hat kein Geld mehr für Kampfpreise in {place}.",
-            NewsKind.FightOver => $"{firm} macht in {place} wieder normale Preise.",
-            NewsKind.Bought => $"{firm} gehört jetzt dir.",
-            NewsKind.Partner => $"{firm} und du seid Partner.",
-            NewsKind.PartnerEnds => $"Das Bündnis mit {(n.Firm >= 0 ? All[n.Firm].Info.Name : "")} ist vorbei.",
-            NewsKind.Loyal => $"{group} {(one ? "verlässt" : "verlassen")} sich auf dich. {Factions.All[Math.Max(0, n.Faction)].PerkText}.",
-            NewsKind.Unloyal => $"{group} {(one ? "verlässt" : "verlassen")} sich nicht mehr auf dich.",
-            NewsKind.Hot => $"Eine Zeitung stellt Fragen zu deiner Werbung. {group} {(one ? "wird" : "werden")} misstrauisch.",
-            NewsKind.Scandal => $"Skandal: Deine Werbung war zu schön. {group} {(one ? "glaubt" : "glauben")} dir erst einmal nichts mehr.",
+            NewsKind.Arrived => T($"{firm} versorgt {place}."),
+            NewsKind.Climbed => T($"{firm} ist mit dir gewachsen und versorgt jetzt {place}."),
+            NewsKind.Plans => T($"{firm} will nach {place}."),
+            NewsKind.Entered => T($"{firm} wirbt jetzt um Kunden in {place}."),
+            NewsKind.StaysAway => T($"{firm} kommt doch nicht nach {place}. Gegen dich lohnt es sich nicht."),
+            NewsKind.Left => T($"{firm} gibt {place} auf."),
+            NewsKind.YouLead => T($"In {place} hast du jetzt die meisten Kunden."),
+            NewsKind.TheyLead => T($"{firm} hat dich in {place} überholt."),
+            NewsKind.Fight => T($"{firm} macht Kampfpreise in {place}."),
+            NewsKind.FightEnds => T($"{firm} hat kein Geld mehr für Kampfpreise in {place}."),
+            NewsKind.FightOver => T($"{firm} macht in {place} wieder normale Preise."),
+            NewsKind.Bought => T($"{firm} gehört jetzt dir."),
+            NewsKind.Partner => T($"{firm} und du seid Partner."),
+            NewsKind.PartnerEnds => T($"Das Bündnis mit {(n.Firm >= 0 ? All[n.Firm].Info.Name : "")} ist vorbei."),
+            NewsKind.Loyal => T($"{group} {(one ? T("verlässt") : T("verlassen"))} sich auf dich. {Factions.All[Math.Max(0, n.Faction)].PerkText}."),
+            NewsKind.Unloyal => T($"{group} {(one ? T("verlässt") : T("verlassen"))} sich nicht mehr auf dich."),
+            NewsKind.Hot => T($"Eine Zeitung stellt Fragen zu deiner Werbung. {group} {(one ? T("wird") : T("werden"))} misstrauisch."),
+            NewsKind.Scandal => T($"Skandal: Deine Werbung war zu schön. {group} {(one ? T("glaubt") : T("glauben"))} dir erst einmal nichts mehr."),
             _ => "",
         };
     }
@@ -741,8 +743,8 @@ public sealed partial class Board
 {
     /// <summary>Genug von dieser Ebene hängt an dir, deinen Partnern und deinen Firmen. Ohne Konkurrenten immer.</summary>
     public bool MarketReady { get; internal set; } = true;
-    /// <summary>Leitungen verlieren jetzt anders viel, das Netz muss neu gerechnet werden.</summary>
-    internal void Rewire() => _dirty = true;
+    /// <summary>Vorteile oder Kunden sind jetzt andere: Das Netz muss neu gerechnet und die Anzeige neu geschrieben werden, auch in der Pause.</summary>
+    internal void Rewire() => Touch();
     internal void Settle() { if (_dirty) Wire(); }
 
     /// <summary>Ein Ort wächst durch jemand anderen, eine Sekunde lang.</summary>

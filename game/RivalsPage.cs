@@ -36,7 +36,7 @@ public partial class ContractsWindow
             _layers.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             left.AddChild(Gap(16));
             var line = Flat();
-            line.AddChild(Wide(Text("Du und deine Partner", 20, UiTheme.Text)));
+            line.AddChild(Wide(Text(T("Du und deine Partner"), 20, UiTheme.Text)));
             line.AddChild(_sum);
             left.AddChild(line);
             left.AddChild(Gap(8));
@@ -76,9 +76,9 @@ public partial class ContractsWindow
             var firms = m.On(board.Spec.Layer).OrderBy(r => r.State switch { RivalState.Owned => 0, RivalState.Partner => 1, _ => 2 }).ThenBy(r => r.Index).ToList();
             if (_picked >= 0 && firms.All(r => r.Index != _picked)) _picked = You;
             int allied = m.AlliedPercent(board), need = m.ExamPercent;
-            Say(_sum, $"{allied} %");
+            Say(_sum, T($"{allied} %"));
             _whole.Stack([need / 100.0], firms.Select(r => (m.PercentOf(r, board) / 100.0, RivalsArt.ColorOf(r.Info))).Prepend((m.YourPercent(board) / 100.0, RivalsArt.You)));
-            Say(_exam, board.Exam == ExamState.Passed ? "Diese Ebene hast du geschafft" : allied >= need ? $"Genug Kunden für die Prüfung, dafür braucht es {need} %" : $"Ab {need} % darf die Prüfung starten");
+            Say(_exam, board.Exam == ExamState.Passed ? T("Diese Ebene hast du geschafft") : allied >= need ? T($"Genug Kunden für die Prüfung, dafür braucht es {need} %") : T($"Ab {need} % darf die Prüfung starten"));
             while (_rows.Count < firms.Count + 1) { var row = new FirmRow(); _rows.Add(row); _list.AddChild(row); }
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -92,7 +92,7 @@ public partial class ContractsWindow
             if (_picked >= 0) ShowFirm(w, board, m.All[_picked]); else if (_picked == You) ShowYou(w, board); else ShowNews(w);
         }
 
-        static string StateOf(Rival r) => r.State switch { RivalState.Partner => "Partner", RivalState.Owned => "gehört dir", RivalState.Waiting => "noch nicht da", _ => "Konkurrent" };
+        static string StateOf(Rival r) => r.State switch { RivalState.Partner => T("Partner"), RivalState.Owned => T("gehört dir"), RivalState.Waiting => T("noch nicht da"), _ => T("Konkurrent") };
 
         sealed partial class FirmRow : PickRow
         {
@@ -113,7 +113,7 @@ public partial class ContractsWindow
             {
                 (Click, Picked) = (click, picked);
                 _sign.Picture = RivalsArt.Sign(r);
-                Say(_name, r?.Name ?? "Du"); Say(_word, word); Say(_part, $"{percent} %");
+                Say(_name, r?.Name ?? T("Du")); Say(_word, word); Say(_part, T($"{percent} %"));
                 _word.Visible = word != "";
             }
         }
@@ -126,7 +126,7 @@ public partial class ContractsWindow
                 Click = click;
                 var row = Flat(18);
                 AddChild(row);
-                row.AddChild(Text("Meldungen", 22, UiTheme.Text));
+                row.AddChild(Text(T("Meldungen"), 22, UiTheme.Text));
                 row.AddChild(_dot);
             }
             public void Show(bool picked, bool news) => (Picked, _dot.Visible) = (picked, news);
@@ -175,9 +175,9 @@ public partial class ContractsWindow
                 _price.Visible = p.Connected && !p.Own;
                 _price.Picked = m.PriceStepOf(_layer, p.Index) + 1;
                 bool still = m.PricesFixed(b); _price.Off = still;
-                if (still && _price.Visible && why == "") why = "In der Prüfung bleibt dein Preis";
+                if (still && _price.Visible && why == "") why = T("In der Prüfung bleibt dein Preis");
                 _none.Visible = !_price.Visible;
-                Say(_none, p.Own ? "deine eigene Region" : "noch ohne deine Leitung");
+                Say(_none, p.Own ? T("deine eigene Region") : T("noch ohne deine Leitung"));
                 _second.Visible = why != "";
                 Say(_why, why);
             }
@@ -198,7 +198,7 @@ public partial class ContractsWindow
         readonly Art _sign = new(96, 96, most: 3), _house = new(160, 132, down: true, most: 1);
         readonly Label _name = Text("", 34, UiTheme.Text), _motto = Wrap(Text("", 18, UiTheme.Muted, false)), _power = Wrap(Text("", 18, UiTheme.Text, false));
         readonly VBoxContainer _bond = Column(0), _placeBox = Column(0);
-        readonly Label _bondWord = Text("", 20, UiTheme.Text), _advice = Text("", 18, UiTheme.Muted, false), _pact = Text("Bündnis möglich", 18, UiTheme.Muted, false), _placesHead = Text("Orte", 18, UiTheme.Muted, false), _pricesHead = Text("dein Preis", 18, UiTheme.Muted, false);
+        readonly Label _bondWord = Text("", 20, UiTheme.Text), _advice = Text("", 18, UiTheme.Muted, false), _pact = Text(T("Bündnis möglich"), 18, UiTheme.Muted, false), _placesHead = Text(T("Orte"), 18, UiTheme.Muted, false), _pricesHead = Text(T("dein Preis"), 18, UiTheme.Muted, false);
         readonly MarkBar _bondBar = new(24, 5);
         readonly List<PlaceRow> _firmPlaces = new();
         readonly HBoxContainer _deals = Flat(28);
@@ -219,7 +219,7 @@ public partial class ContractsWindow
 
             _firm.AddChild(_bond);
             var line = Flat();
-            line.AddChild(Wide(Text("Verhältnis zu dir", 20, UiTheme.Text)));
+            line.AddChild(Wide(Text(T("Verhältnis zu dir"), 20, UiTheme.Text)));
             line.AddChild(_bondWord);
             _bond.AddChild(line);
             _bond.AddChild(Gap(6));
@@ -245,7 +245,7 @@ public partial class ContractsWindow
             _firm.AddChild(Gap(14));
             _firm.AddChild(_owned);
             _firm.AddChild(_deals);
-            foreach (var (title, text, button, click) in new[] { ("Kaufen", _buyText, _buy, (Action)Buy), ("Bündnis", _pactText, _join, Join) })
+            foreach (var (title, text, button, click) in new[] { (T("Kaufen"), _buyText, _buy, (Action)Buy), (T("Bündnis"), _pactText, _join, Join) })
             {
                 var box = Wide(Column(0));
                 box.SizeFlagsStretchRatio = 1;
@@ -280,77 +280,77 @@ public partial class ContractsWindow
 
             bool owned = r.State == RivalState.Owned;
             _bond.Visible = !owned;
-            Say(_bondWord, r.Relation switch { >= RivalRules.PartnerFrom => "gut", >= 10 => "freundlich", > -10 => "neutral", > -35 => "angespannt", _ => "feindlich" });
+            Say(_bondWord, r.Relation switch { >= RivalRules.PartnerFrom => T("gut"), >= 10 => T("freundlich"), > -10 => T("neutral"), > -35 => T("angespannt"), _ => T("feindlich") });
             double at = (r.Relation + 100) / 200.0;
             _bondBar.Set([(RivalRules.PartnerFrom + 100) / 200.0], (Math.Min(0.5, at), Math.Max(0.5, at), Bar));
-            Say(_advice, b != w.Realm.Top ? "" : r.Relation >= RivalRules.PartnerFrom ? "Günstige Preise verderben es" : "Teure Preise verbessern es");
+            Say(_advice, b != w.Realm.Top ? "" : r.Relation >= RivalRules.PartnerFrom ? T("Günstige Preise verderben es") : T("Teure Preise verbessern es"));
 
             var places = new List<(Place, string)>();
             foreach (var p in b.Places.Where(p => r.ShareAt(l, p.Index) > 0).OrderByDescending(p => r.ShareAt(l, p.Index))) places.Add((p, owned ? "" : Why(m, b, p, r)));
-            if (r.Target >= 0 && r.Target < b.Places.Count && l == b.Spec.Layer && w.Realm.Top == b && places.All(p => p.Item1.Index != r.Target)) places.Add((b.Places[r.Target], b.Exam is ExamState.Coming or ExamState.Running ? "Wartet deine Prüfung ab" : Coming((r.EnterAt - w.Tick) / World.TicksPerSecond)));
-            Say(_placesHead, places.Count > 0 ? "Orte" : "Zurzeit keine Orte"); _pricesHead.Visible = places.Count > 0;
+            if (r.Target >= 0 && r.Target < b.Places.Count && l == b.Spec.Layer && w.Realm.Top == b && places.All(p => p.Item1.Index != r.Target)) places.Add((b.Places[r.Target], b.Exam is ExamState.Coming or ExamState.Running ? T("Wartet deine Prüfung ab") : Coming((r.EnterAt - w.Tick) / World.TicksPerSecond)));
+            Say(_placesHead, places.Count > 0 ? T("Orte") : T("Zurzeit keine Orte")); _pricesHead.Visible = places.Count > 0;
             Fill(_firmPlaces, _placeBox, _world, b, places);
 
             _owned.Visible = owned; _deals.Visible = !owned;
-            Say(_owned, $"Diese Firma gehört dir. {info.PerkText}, und ihre Orte zählen für dich.");
+            Say(_owned, T($"Diese Firma gehört dir. {info.PerkText}, und ihre Orte zählen für dich."));
             var no = m.WhyNotBuy(r);
             long price = m.PriceOf(r);
-            Say(_buyText, info.Sells ? $"{info.PerkText}, für immer. Ihre Orte gehören dann dir." : "Diese Firma kann niemand kaufen.");
+            Say(_buyText, info.Sells ? T($"{info.PerkText}, für immer. Ihre Orte gehören dann dir.") : T("Diese Firma kann niemand kaufen."));
             _buy.Disabled = no != DealLimit.None;
-            _buy.Text = no == DealLimit.None ? _sure == 1 ? "Wirklich kaufen?" : $"Kaufen für {BoardText.Money(price)}" : no == DealLimit.Money ? $"{BoardText.Money(price)}, dir fehlen {BoardText.Money(price - w.Money)}" : Reason(no, r, m.HighestOf(r) is { } high && high != l ? high : null);
+            _buy.Text = no == DealLimit.None ? _sure == 1 ? T("Wirklich kaufen?") : T($"Kaufen für {BoardText.Money(price)}") : no == DealLimit.Money ? T($"{BoardText.Money(price)}, dir fehlen {BoardText.Money(price - w.Money)}") : Reason(no, r, m.HighestOf(r) is { } high && high != l ? high : null);
 
             bool partner = r.State == RivalState.Partner;
             no = partner ? m.WhyNotEnd(r) : m.WhyNotPartner(r);
-            Say(_pactText, $"{info.PartnerText}. Ihr Anteil zählt für die Prüfung mit.");
+            Say(_pactText, T($"{info.PartnerText}. Ihr Anteil zählt für die Prüfung mit."));
             _join.Disabled = no != DealLimit.None;
-            _join.Text = no != DealLimit.None ? Reason(no, r) : partner ? _sure == 2 ? "Wirklich beenden?" : "Bündnis beenden" : "Bündnis schließen";
+            _join.Text = no != DealLimit.None ? Reason(no, r) : partner ? _sure == 2 ? T("Wirklich beenden?") : T("Bündnis beenden") : T("Bündnis schließen");
         }
 
         /// <summary>Volle Minuten, damit die Zeile nicht jede Sekunde zappelt.</summary>
-        static string Coming(long seconds) => seconds > 60 ? $"Will in {(seconds + 59) / 60} min hierher" : "Kommt gleich hierher";
+        static string Coming(long seconds) => seconds > 60 ? T($"Will in {(seconds + 59) / 60} min hierher") : T("Kommt gleich hierher");
 
         /// <param name="other">Verhandelt wird auf einer anderen Ebene als der gezeigten</param>
         static string Reason(DealLimit no, Rival r, Layer? other = null) => no switch
         {
-            DealLimit.NeverSells => "Verkauft nie",
-            DealLimit.TooSmall => $"Erst ab {RivalRules.BuyFrom} % {On(other)}",
-            DealLimit.Unproven => "Erst ein paar Minuten beliefern",
-            DealLimit.NotTwice => other == null ? "Du musst doppelt so groß sein" : $"Erst doppelt so groß {On(other)}",
-            DealLimit.StillStrong => $"Erst wenn sie {(other == null ? "" : $"{On(other)} ")}unter {r.Info.SellsBelow} % fällt",
-            DealLimit.Asks => Factions.Of(r.Info.Asks!.Value.Faction) is var f ? $"{f.Said} {(f.One ? "muss" : "müssen")} dir vertrauen" : "",
-            DealLimit.Relation => "Erst bei besserem Verhältnis",
-            DealLimit.OnePartner => "Du hast schon einen Partner",
-            DealLimit.Exam => "Nicht während der Prüfung",
-            _ => "Nur auf der neuesten Ebene",
+            DealLimit.NeverSells => T("Verkauft nie"),
+            DealLimit.TooSmall => T($"Erst ab {RivalRules.BuyFrom} % {On(other)}"),
+            DealLimit.Unproven => T("Erst ein paar Minuten beliefern"),
+            DealLimit.NotTwice => other == null ? T("Du musst doppelt so groß sein") : T($"Erst doppelt so groß {On(other)}"),
+            DealLimit.StillStrong => T($"Erst wenn sie {(other == null ? "" : $"{On(other)} ")}unter {r.Info.SellsBelow} % fällt"),
+            DealLimit.Asks => Factions.Of(r.Info.Asks!.Value.Faction) is var f ? T($"{f.Said} {(f.One ? T("muss") : T("müssen"))} dir vertrauen") : "",
+            DealLimit.Relation => T("Erst bei besserem Verhältnis"),
+            DealLimit.OnePartner => T("Du hast schon einen Partner"),
+            DealLimit.Exam => T("Nicht während der Prüfung"),
+            _ => T("Nur auf der neuesten Ebene"),
         };
 
-        static string On(Layer? l) => l switch { null => "auf dieser Ebene", Layer.Country => "im Land", Layer.Continent => "auf dem Kontinent", _ => "auf dem Planeten" };
+        static string On(Layer? l) => l switch { null => T("auf dieser Ebene"), Layer.Country => T("im Land"), Layer.Continent => T("auf dem Kontinent"), _ => T("auf dem Planeten") };
 
         /// <summary>Warum führt sie hier? Höchstens die zwei größten Unterschiede.</summary>
         static string Why(Rivals m, Board b, Place p, Rival r)
         {
-            if (p.Own) return "Weicht deiner Region";
+            if (p.Own) return T("Weicht deiner Region");
             if (!p.Connected || m.LeaderAt(b, p) != r) return "";
             var (you, they) = (m.YourBid(b, p), m.BidOf(r, b, p));
-            if (r.State == RivalState.Partner) return b.Exam == ExamState.Passed ? "" : "Zählt für die Prüfung mit";
+            if (r.State == RivalState.Partner) return b.Exam == ExamState.Passed ? "" : T("Zählt für die Prüfung mit");
             var why = new (int more, string text)[]
             {
-                (they.Fight - you.Fight, "macht Kampfpreise"), (they.Price - you.Price, "billiger als du"), (they.Opinion - you.Opinion, "beliebter als du"),
-                (they.Habit - you.Habit, you.Habit < 0 ? "bei dir war es dunkel" : "gilt als verlässlich"), (they.Home - you.Home, "dort zu Hause"),
+                (they.Fight - you.Fight, T("macht Kampfpreise")), (they.Price - you.Price, T("billiger als du")), (they.Opinion - you.Opinion, T("beliebter als du")),
+                (they.Habit - you.Habit, you.Habit < 0 ? T("bei dir war es dunkel") : T("gilt als verlässlich")), (they.Home - you.Home, T("dort zu Hause")),
             }.Where(x => x.more >= 4).OrderByDescending(x => x.more).Take(2).Select(x => x.text).ToList();
             if (you.Sum > they.Sum)
             {
                 // Aufholen kann nur, wer neue Kunden auch versorgen könnte. In der Prüfung steht der Markt still
-                if (b.Exam is ExamState.Coming or ExamState.Running) return why.Count == 0 ? "Noch vorn" : $"Noch vorn: {string.Join(", ", why)}";
+                if (b.Exam is ExamState.Coming or ExamState.Running) return why.Count == 0 ? T("Noch vorn") : T($"Noch vorn: {string.Join(", ", why)}");
                 if (!Rivals.CanServe(p)) return p.Limit switch
                 {
-                    PlaceLimit.FullLine => "Noch vorn. Für neue Kunden ist deine Leitung zu voll",
-                    PlaceLimit.Evening => "Noch vorn. Neue Kunden kommen erst mit mehr Strom am Abend",
-                    _ => "Noch vorn. Neue Kunden kommen erst, wenn dein Strom reicht",
+                    PlaceLimit.FullLine => T("Noch vorn. Für neue Kunden ist deine Leitung zu voll"),
+                    PlaceLimit.Evening => T("Noch vorn. Neue Kunden kommen erst mit mehr Strom am Abend"),
+                    _ => T("Noch vorn. Neue Kunden kommen erst, wenn dein Strom reicht"),
                 };
-                return why.Count == 0 ? "Noch vorn, aber du holst auf" : $"Noch vorn: {string.Join(", ", why)}. Du holst auf";
+                return why.Count == 0 ? T("Noch vorn, aber du holst auf") : T($"Noch vorn: {string.Join(", ", why)}. Du holst auf");
             }
-            return why.Count == 0 ? "War zuerst da" : $"Führt hier: {string.Join(", ", why)}";
+            return why.Count == 0 ? T("War zuerst da") : T($"Führt hier: {string.Join(", ", why)}");
         }
 
         // ---- Rechts: du ----
@@ -367,8 +367,8 @@ public partial class ContractsWindow
             head.AddChild(new Art(96, 96, most: 6) { Picture = RivalsArt.Sign(null) });
             var words = Wide(Column(4));
             words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            words.AddChild(Text("Deine Preise", 34, UiTheme.Text));
-            words.AddChild(Wrap(Text("Günstig bringt Kunden und lässt Orte schneller wachsen. Teuer bringt mehr Geld.", 20, UiTheme.Muted, false)));
+            words.AddChild(Text(T("Deine Preise"), 34, UiTheme.Text));
+            words.AddChild(Wrap(Text(T("Günstig bringt Kunden und lässt Orte schneller wachsen. Teuer bringt mehr Geld."), 20, UiTheme.Muted, false)));
             head.AddChild(words);
             _you.AddChild(Gap(24));
             _you.AddChild(Rule(Line));
@@ -379,10 +379,10 @@ public partial class ContractsWindow
             var row = Flat(20);
             _you.AddChild(row);
             var texts = Wide(Column(0));
-            texts.AddChild(Text("Bei Ausfall Strom von anderen kaufen", 20, UiTheme.Text));
+            texts.AddChild(Text(T("Bei Ausfall Strom von anderen kaufen"), 20, UiTheme.Text));
             texts.AddChild(_tradeText);
             row.AddChild(texts);
-            row.AddChild(_trade = new Choice(["An", "Aus"], new Vector2(88, 48), 8, i => { _world().Do(CommandType.Trade, 1 - i); Refresh(false); }));
+            row.AddChild(_trade = new Choice([T("An"), T("Aus")], new Vector2(88, 48), 8, i => { _world().Do(CommandType.Trade, 1 - i); Refresh(false); }));
         }
 
         void ShowYou(World w, Board b)
@@ -391,7 +391,7 @@ public partial class ContractsWindow
             Fill(_yourPlaces, _yourBox, _world, b, b.Places.Where(p => !p.IsHome).OrderByDescending(p => p.Connected && !p.Own).ThenBy(p => p.Index).Select(p => (p, "")).ToList());
             _trade.Picked = m.Trades ? 0 : 1;
             bool partner = m.On(b.Spec.Layer).Any(r => r.State == RivalState.Partner);
-            Say(_tradeText, $"Höchstens {RivalRules.BridgeSeconds / 60} Minuten je Ort, zum doppelten Preis{(partner ? ", beim Partner ein Viertel teurer" : "")}");
+            Say(_tradeText, T($"Höchstens {RivalRules.BridgeSeconds / 60} Minuten je Ort, zum doppelten Preis{(partner ? T(", beim Partner ein Viertel teurer") : "")}"));
         }
 
         // ---- Rechts: Meldungen ----
@@ -400,7 +400,7 @@ public partial class ContractsWindow
 
         void BuildNews()
         {
-            _news.AddChild(Text("Meldungen", 34, UiTheme.Text));
+            _news.AddChild(Text(T("Meldungen"), 34, UiTheme.Text));
             _news.AddChild(Gap(16));
             _news.AddChild(Rule(Line));
             for (int i = 0; i < Rivals.NewsKept; i++)
@@ -427,7 +427,7 @@ public partial class ContractsWindow
                 if (i >= news.Count) continue;
                 var n = news[i];
                 long minutes = (w.Tick - n.Tick) / (60 * World.TicksPerSecond);
-                Say(when, minutes == 0 ? "gerade eben" : $"vor {minutes} min");
+                Say(when, minutes == 0 ? T("gerade eben") : T($"vor {minutes} min"));
                 Say(text, m.TextOf(n));
                 sign.Picture = n.Faction >= 0 ? RivalsArt.Tiny(Factions.All[n.Faction]) : RivalsArt.Sign(n.Kind == NewsKind.YouLead || n.Firm < 0 ? null : m.All[n.Firm].Info);
             }

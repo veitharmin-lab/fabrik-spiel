@@ -49,7 +49,7 @@ public partial class Overview : PanelContainer
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 12);
         margin.AddChild(box);
-        box.AddChild(Hud.Head("Übersicht", Closed));
+        box.AddChild(Hud.Head(T("Übersicht"), Closed));
 
         var bar = new HBoxContainer();
         bar.AddThemeConstantOverride("separation", 8);
@@ -158,35 +158,35 @@ public partial class Overview : PanelContainer
         long near = Math.Max(1, span / 9); // so nah am Rand ist kein Platz mehr
         if (All)
         {
-            all.Add((start, start == 0 ? "Start" : "ab hier aufgezeichnet"));
+            all.Add((start, start == 0 ? T("Start") : T("ab hier aufgezeichnet")));
             for (long t = (start / step + 1) * step; t < end - near; t += step) if (t - start > (start == 0 ? near : near * 2)) all.Add((t, Clock(t)));
         }
         else
         {
             bool whole = span < Ranges[_range].seconds; // das Spiel ist jünger als der Zeitraum
-            if (whole) all.Add((start, start == 0 ? "Start" : "ab hier aufgezeichnet"));
+            if (whole) all.Add((start, start == 0 ? T("Start") : T("ab hier aufgezeichnet")));
             bool first = true;
             for (long back = span / step * step; back > 0; back -= step)
             {
                 if (back < near || whole && end - back - start < near * (start == 0 ? 1 : 2)) continue;
                 string number = step < 60 ? $"{back}" : $"{back / 60}";
-                all.Add((end - back, first ? $"vor {number} {(step < 60 ? "s" : "min")}" : number));
+                all.Add((end - back, first ? T($"vor {number} {(step < 60 ? T("s") : T("min"))}") : number));
                 first = false;
             }
         }
-        all.Add((end, "jetzt"));
+        all.Add((end, T("jetzt")));
         return all;
     }
 
-    static string Clock(long t) => t < 60 ? $"{t} s" : t < 3600 ? $"{t / 60} min" : t % 3600 == 0 ? $"{t / 3600} Std" : $"{t / 3600} Std {t % 3600 / 60}";
+    static string Clock(long t) => t < 60 ? T($"{t} s") : t < 3600 ? T($"{t / 60} min") : t % 3600 == 0 ? T($"{t / 3600} Std") : T($"{t / 3600} Std {t % 3600 / 60}");
 
     string Ago(long from, long to)
     {
-        if (All) return $"nach {Long(from)}";
+        if (All) return T($"nach {Long(from)}");
         long back = Log.Seconds - to;
-        return back <= 0 ? "jetzt" : $"vor {Long(back)}";
+        return back <= 0 ? T("jetzt") : T($"vor {Long(back)}");
     }
-    static string Long(long s) => s < 60 ? $"{s} s" : s < 3600 ? $"{s / 60} min" + (s % 60 > 0 ? $" {s % 60} s" : "") : $"{s / 3600} Std" + (s % 3600 >= 60 ? $" {s % 3600 / 60} min" : "");
+    static string Long(long s) => s < 60 ? T($"{s} s") : s < 3600 ? T($"{s / 60} min") + (s % 60 > 0 ? T($" {s % 60} s") : "") : T($"{s / 3600} Std") + (s % 3600 >= 60 ? T($" {s % 3600 / 60} min") : "");
 
     // ---- Zahlen ----
 
@@ -216,7 +216,7 @@ public partial class Overview : PanelContainer
 
     static void PowerScale(Chart c, double most) => (c.Unit, c.UnitSize) = most >= 999_999.5 ? ("GW", 1e6) : most >= 999.5 ? ("MW", 1000) : ("kW", 1);
     /// <summary>Ab 5 Millionen kürzer, sonst passen die Zahlen nicht mehr neben das Bild.</summary>
-    static void MoneyScale(Chart c, double most) => (c.Unit, c.UnitSize) = most > 5e8 ? ("Mrd.", 1e9) : most > 5e6 ? ("Mio.", 1e6) : ("", 1);
+    static void MoneyScale(Chart c, double most) => (c.Unit, c.UnitSize) = most > 5e8 ? (T("Mrd."), 1e9) : most > 5e6 ? (T("Mio."), 1e6) : ("", 1);
 
     // ---- Tabelle ----
 
@@ -240,54 +240,54 @@ public partial class Overview : PanelContainer
     {
         double[] can = Values("strom.moeglich"), cities = Values("strom.staedte"), need = Values("strom.bedarf"), own = Values("strom.fabrik"), loss = Values("strom.verlust"), labs = Values("strom.labore"), missing = Values("strom.fehlt");
         int lab = Sim.PointsMade > 0 || Sim.Labs.Count > 0 ? 1 : 0; // Labore stehen erst da, wenn es welche gibt
-        _chart.Areas = [new("Städte", Ochre, cities, Strength(1, Solid)), new("Eigene Fabrik", Blue, own, Strength(2, Solid)), .. lab > 0 ? new Chart.Curve[] { new("Labore", Violet, labs, Strength(3, Solid)) } : [], new("Verlust", Rose, loss, Strength(3 + lab, Solid))];
-        _chart.Lines = [new("Möglich", Light, can, _picked == 4 + lab ? 1 : Strength(0))];
+        _chart.Areas = [new(T("Städte"), Ochre, cities, Strength(1, Solid)), new(T("Eigene Fabrik"), Blue, own, Strength(2, Solid)), .. lab > 0 ? new Chart.Curve[] { new(T("Labore"), Violet, labs, Strength(3, Solid)) } : [], new(T("Verlust"), Rose, loss, Strength(3 + lab, Solid))];
+        _chart.Lines = [new(T("Möglich"), Light, can, _picked == 4 + lab ? 1 : Strength(0))];
         double[] blown = Values("strom.wind"), coal = Values("strom.kraftwerk1").Zip(Values("strom.kraftwerk2"), (a, b) => a + b).ToArray(), stored = Values("strom.batterie"), sunny = Values("strom.sonne"), sand = Values("strom.sand");
         bool wind = Sim.Turbines.Count > 0 || blown.Any(v => v > 0), sun = Sim.Inverters.Count > 0 || sunny.Any(v => v > 0);
         double[] crude = Values("strom.oel"), diesel = Values("strom.diesel");
         bool oil = Sim.Burners.Any(b => b.Kind == EntityKind.OilPlant) || crude.Any(v => v > 0), motors = Sim.Burners.Any(b => b.Kind == EntityKind.MotorHall) || diesel.Any(v => v > 0), more = wind || sun || oil || motors || Sim.Stores.Count > 0;
-        if (wind) _chart.Lines.Add(new("Wind", Green, blown, Strength(5 + lab)));
-        if (sun) _chart.Lines.Add(new("Sonne", Amber, sunny, Strength(5 + lab + (wind ? 1 : 0))));
-        if (oil) _chart.Lines.Add(new("Öl", Rust, crude, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0))));
-        if (motors) _chart.Lines.Add(new("Diesel", Slate, diesel, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
+        if (wind) _chart.Lines.Add(new(T("Wind"), Green, blown, Strength(5 + lab)));
+        if (sun) _chart.Lines.Add(new(T("Sonne"), Amber, sunny, Strength(5 + lab + (wind ? 1 : 0))));
+        if (oil) _chart.Lines.Add(new(T("Öl"), Rust, crude, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0))));
+        if (motors) _chart.Lines.Add(new(T("Diesel"), Slate, diesel, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
         _chart.Marks = missing.Select(m => m > 0).ToArray();
         PowerScale(_chart, can.DefaultIfEmpty().Max());
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
         [
-            new("Möglich", Units.Power(can[i]), Light, Swatch.Line),
-            new("Städte", Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
-            new("Eigene Fabrik", Units.Power(own[i]), Blue, Swatch.Fill),
-            .. lab > 0 ? new Chart.TipLine[] { new("Labore", Units.Power(labs[i]), Violet, Swatch.Fill) } : [],
-            new("Verlust", Units.Power(loss[i]), Rose, Swatch.Fill),
-            .. wind ? new Chart.TipLine[] { new("Wind", Units.Power(blown[i]), Green, Swatch.Line) } : [],
-            .. sun ? new Chart.TipLine[] { new("Sonne", Units.Power(sunny[i]), Amber, Swatch.Line) } : [],
-            .. oil ? new Chart.TipLine[] { new("Öl", Units.Power(crude[i]), Rust, Swatch.Line) } : [],
-            .. motors ? new Chart.TipLine[] { new("Diesel", Units.Power(diesel[i]), Slate, Swatch.Line) } : [],
-        ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? $"{Long((long)missing[i])} lang zu wenig Strom" : "Zu wenig Strom");
+            new(T("Möglich"), Units.Power(can[i]), Light, Swatch.Line),
+            new(T("Städte"), Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
+            new(T("Eigene Fabrik"), Units.Power(own[i]), Blue, Swatch.Fill),
+            .. lab > 0 ? new Chart.TipLine[] { new(T("Labore"), Units.Power(labs[i]), Violet, Swatch.Fill) } : [],
+            new(T("Verlust"), Units.Power(loss[i]), Rose, Swatch.Fill),
+            .. wind ? new Chart.TipLine[] { new(T("Wind"), Units.Power(blown[i]), Green, Swatch.Line) } : [],
+            .. sun ? new Chart.TipLine[] { new(T("Sonne"), Units.Power(sunny[i]), Amber, Swatch.Line) } : [],
+            .. oil ? new Chart.TipLine[] { new(T("Öl"), Units.Power(crude[i]), Rust, Swatch.Line) } : [],
+            .. motors ? new Chart.TipLine[] { new(T("Diesel"), Units.Power(diesel[i]), Slate, Swatch.Line) } : [],
+        ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? T($"{Long((long)missing[i])} lang zu wenig Strom") : T("Zu wenig Strom"));
 
-        Heads("jetzt", "Durchschnitt", "Höchstwert");
+        Heads(T("jetzt"), T("Durchschnitt"), T("Höchstwert"));
         void Line(string name, Color c, Swatch kind, string id, int now) => AddRow(name, c, kind, Units.Power(now), Units.Power(Mean("strom." + id)), Units.Power(Most($"strom.{id}.hoch")));
-        Line(more ? "Alle Quellen könnten liefern" : "Kraftwerke könnten liefern", Light, Swatch.Line, "moeglich", Sim.PossibleKw);
-        Line("Städte", Ochre, Swatch.Fill, "staedte", Sim.SuppliedKw);
-        Line("Eigene Fabrik", Blue, Swatch.Fill, "fabrik", Sim.FactoryKw);
-        if (lab > 0) Line("Labore", Violet, Swatch.Fill, "labore", Sim.LabKw);
-        Line("Verlust in Kabeln", Rose, Swatch.Fill, "verlust", Sim.LossKw);
-        Line("Noch frei", Off, Swatch.Frame, "frei", Sim.FreeKw);
+        Line(more ? T("Alle Quellen könnten liefern") : T("Kraftwerke könnten liefern"), Light, Swatch.Line, "moeglich", Sim.PossibleKw);
+        Line(T("Städte"), Ochre, Swatch.Fill, "staedte", Sim.SuppliedKw);
+        Line(T("Eigene Fabrik"), Blue, Swatch.Fill, "fabrik", Sim.FactoryKw);
+        if (lab > 0) Line(T("Labore"), Violet, Swatch.Fill, "labore", Sim.LabKw);
+        Line(T("Verlust in Kabeln"), Rose, Swatch.Fill, "verlust", Sim.LossKw);
+        Line(T("Noch frei"), Off, Swatch.Frame, "frei", Sim.FreeKw);
         // Woher der Strom kommt, erst wenn es mehr als Kohle gibt
         if (!more) return;
         double Average(double[] v) => _spans.Count == 0 ? 0 : v.Zip(_spans, (x, s) => x * s.Seconds).Sum() / _spans.Sum(s => s.Seconds);
         void From(string name, Color c, Swatch kind, double now, double[] v, string id) => AddRow(name, c, kind, Units.Power(now), Units.Power(Average(v)), Units.Power(Most($"strom.{id}.hoch")));
-        if (wind) From("Strom aus Wind", Green, Swatch.Line, Sim.WindKw, blown, "wind");
-        if (sun) From("Strom aus Sonne", Amber, Swatch.Line, Sim.SunKw, sunny, "sonne");
-        if (oil) From("Strom aus Öl", Rust, Swatch.Line, Sim.OilKw, crude, "oel");
-        if (motors) From("Strom aus Diesel", Slate, Swatch.Line, Sim.DieselKw, diesel, "diesel");
-        From("Strom aus Kohle", Off, Swatch.None, Sim.Plants.Sum(p => p.LoadKw), coal, "kohle");
+        if (wind) From(T("Strom aus Wind"), Green, Swatch.Line, Sim.WindKw, blown, "wind");
+        if (sun) From(T("Strom aus Sonne"), Amber, Swatch.Line, Sim.SunKw, sunny, "sonne");
+        if (oil) From(T("Strom aus Öl"), Rust, Swatch.Line, Sim.OilKw, crude, "oel");
+        if (motors) From(T("Strom aus Diesel"), Slate, Swatch.Line, Sim.DieselKw, diesel, "diesel");
+        From(T("Strom aus Kohle"), Off, Swatch.None, Sim.Plants.Sum(p => p.LoadKw), coal, "kohle");
         bool cells = Sim.Batteries.Count > 0 || stored.Any(v => v > 0), silos = Sim.SandStores.Count > 0 || sand.Any(v => v > 0);
-        if (cells) From("Strom aus Batterien", Off, Swatch.None, Sim.BatteryKw, stored, "batterie");
-        if (silos) From("Strom aus Sandspeichern", Off, Swatch.None, Sim.SandKw, sand, "sand");
-        if (cells || silos) From(!silos ? "In Batterien geladen" : !cells ? "In Sandspeicher geladen" : "In Speicher geladen", Off, Swatch.None, Sim.ChargeKw, Values("strom.laden"), "laden");
-        if (Sim.SunTowers.Count > 0) From("Hitze vom Sonnenturm, als Strom", Off, Swatch.None, Sim.HeatKw, Values("strom.turm"), "turm");
-        if (wind) AddRow("Windstärke", Off, Swatch.None, $"{Sim.WindPercent} %", $"{Mean("wind.staerke"):0} %", $"{Most("wind.staerke.hoch"):0} %");
+        if (cells) From(T("Strom aus Batterien"), Off, Swatch.None, Sim.BatteryKw, stored, "batterie");
+        if (silos) From(T("Strom aus Sandspeichern"), Off, Swatch.None, Sim.SandKw, sand, "sand");
+        if (cells || silos) From(!silos ? T("In Batterien geladen") : !cells ? T("In Sandspeicher geladen") : T("In Speicher geladen"), Off, Swatch.None, Sim.ChargeKw, Values("strom.laden"), "laden");
+        if (Sim.SunTowers.Count > 0) From(T("Hitze vom Sonnenturm, als Strom"), Off, Swatch.None, Sim.HeatKw, Values("strom.turm"), "turm");
+        if (wind) AddRow(T("Windstärke"), Off, Swatch.None, T($"{Sim.WindPercent} %"), T($"{Mean("wind.staerke"):0} %"), T($"{Most("wind.staerke.hoch"):0} %"));
     }
 
     void ShowResources()
@@ -295,13 +295,13 @@ public partial class Overview : PanelContainer
         // Was es noch nicht gibt, steht auch nicht da
         var all = new (string id, string name, string end, Color color, long total)[]
         {
-            ("kohle.abgebaut", "Kohle abgebaut", "Kohle abgebaut", Blue, Sim.CoalMined), ("kohle.verbrannt", Sim.MadeOf(ItemType.Coke) > 0 ? "Kohle und Koks verbrannt" : "Kohle verbrannt", "Kohle verbrannt", Ochre, Sim.CoalBurned - Sim.DustBurned),
-            ("staub.verbrannt", "Kohlenstaub verbrannt", "Kohlenstaub", Violet, Sim.DustBurned), ("kohle.staedte", "Kohle an Städte", "Kohle an Städte", Rose, Sim.CoalToCities),
-            ("eisen.abgebaut", "Eisenerz abgebaut", "Eisenerz", Rust, Sim.MadeOf(ItemType.IronOre)), ("kupfer.abgebaut", "Kupfererz abgebaut", "Kupfererz", Green, Sim.MadeOf(ItemType.CopperOre)),
-            ("lithium.abgebaut", "Lithium abgebaut", "Lithium", Pale, Sim.MadeOf(ItemType.Lithium)), ("stahl.gemacht", "Stahl gemacht", "Stahl", Light, Sim.MadeOf(ItemType.Steel)), ("quarz.abgebaut", "Quarzsand abgebaut", "Quarzsand", Sand, Sim.MadeOf(ItemType.Quartz)),
-            ("glas.gemacht", "Glas gemacht", "Glas", Glass, Sim.MadeOf(ItemType.Glass)), ("silizium.gemacht", "Silizium gemacht", "Silizium", Slate, Sim.MadeOf(ItemType.Silicon)),
-            ("oel.gefoerdert", "Rohöl gefördert", "Rohöl", Crude, Sim.MadeOf(ItemType.Oil)), ("koks.gemacht", "Koks gemacht", "Koks", Ash, Sim.MadeOf(ItemType.Coke)),
-            ("kohle.stahl", Sim.MadeOf(ItemType.Silicon) > 0 ? "Kohle für Stahl und Silizium" : "Kohle für Stahl", "Kohle für Fabriken", Off, Sim.UsedOf(ItemType.Coal)),
+            ("kohle.abgebaut", T("Kohle abgebaut"), T("Kohle abgebaut"), Blue, Sim.CoalMined), ("kohle.verbrannt", Sim.MadeOf(ItemType.Coke) > 0 ? T("Kohle und Koks verbrannt") : T("Kohle verbrannt"), T("Kohle verbrannt"), Ochre, Sim.CoalBurned - Sim.DustBurned),
+            ("staub.verbrannt", T("Kohlenstaub verbrannt"), T("Kohlenstaub"), Violet, Sim.DustBurned), ("kohle.staedte", T("Kohle an Städte"), T("Kohle an Städte"), Rose, Sim.CoalToCities),
+            ("eisen.abgebaut", T("Eisenerz abgebaut"), T("Eisenerz"), Rust, Sim.MadeOf(ItemType.IronOre)), ("kupfer.abgebaut", T("Kupfererz abgebaut"), T("Kupfererz"), Green, Sim.MadeOf(ItemType.CopperOre)),
+            ("lithium.abgebaut", T("Lithium abgebaut"), T("Lithium"), Pale, Sim.MadeOf(ItemType.Lithium)), ("stahl.gemacht", T("Stahl gemacht"), T("Stahl"), Light, Sim.MadeOf(ItemType.Steel)), ("quarz.abgebaut", T("Quarzsand abgebaut"), T("Quarzsand"), Sand, Sim.MadeOf(ItemType.Quartz)),
+            ("glas.gemacht", T("Glas gemacht"), T("Glas"), Glass, Sim.MadeOf(ItemType.Glass)), ("silizium.gemacht", T("Silizium gemacht"), T("Silizium"), Slate, Sim.MadeOf(ItemType.Silicon)),
+            ("oel.gefoerdert", T("Rohöl gefördert"), T("Rohöl"), Crude, Sim.MadeOf(ItemType.Oil)), ("koks.gemacht", T("Koks gemacht"), T("Koks"), Ash, Sim.MadeOf(ItemType.Coke)),
+            ("kohle.stahl", Sim.MadeOf(ItemType.Silicon) > 0 ? T("Kohle für Stahl und Silizium") : T("Kohle für Stahl"), T("Kohle für Fabriken"), Off, Sim.UsedOf(ItemType.Coal)),
         }.Where((e, i) => i < 2 || e.total > 0).ToArray();
         var rates = all.Select(e => Rate(e.id)).ToArray();
         for (int i = 0; i < all.Length; i++) _chart.Lines.Add(new(all[i].end, all[i].color, rates[i], Strength(i)));
@@ -309,7 +309,7 @@ public partial class Overview : PanelContainer
         (_chart.Unit, _chart.UnitSize) = most * Units.KgPerPiece >= 999.5 ? ("t/s", 1000 / Units.KgPerPiece) : ("kg/s", 1 / Units.KgPerPiece);
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), all.Select((e, k) => new Chart.TipLine(e.end, Units.Rate(rates[k][i]), e.color, Swatch.Fill)).ToList(), null);
 
-        Heads(All ? ["jetzt", "Durchschnitt", "ganzes Spiel"] : ["jetzt", "Durchschnitt", InRange, "ganzes Spiel"]);
+        Heads(All ? [T("jetzt"), T("Durchschnitt"), T("ganzes Spiel")] : [T("jetzt"), T("Durchschnitt"), InRange, T("ganzes Spiel")]);
         for (int i = 0; i < all.Length; i++)
         {
             double mean = _spans.Count == 0 ? 0 : (double)Sum(all[i].id) / _spans.Sum(s => s.Seconds);
@@ -328,20 +328,20 @@ public partial class Overview : PanelContainer
     void ShowMoney()
     {
         var balance = Values("geld.stand");
-        _chart.Title = "Kontostand in $";
+        _chart.Title = T("Kontostand in $");
         _chart.Areas = [new("", Ochre, balance, 0.16f)];
         bool deals = Sim.ContractsKnown;
         // Einnahmen neben dem normalen Verkauf, jede erst, wenn es sie gibt
         var extra = new List<(string id, string name, long total)>();
-        if (deals) extra.Add(("geld.vertraege", "Verträge", Sim.ContractIncome));
-        if (Sim.SurplusIncome > 0) extra.Add(("geld.netz", "Übriger Strom", Sim.SurplusIncome));
-        if (Sim.LevelBonus > 0) extra.Add(("geld.level", "Neue Stadt-Level", Sim.LevelBonus));
+        if (deals) extra.Add(("geld.vertraege", T("Verträge"), Sim.ContractIncome));
+        if (Sim.SurplusIncome > 0) extra.Add(("geld.netz", T("Übriger Strom"), Sim.SurplusIncome));
+        if (Sim.LevelBonus > 0) extra.Add(("geld.level", T("Neue Stadt-Level"), Sim.LevelBonus));
         int cost = 1 + extra.Count, last = cost + 3; // erste Zeile der Ausgaben und Zeile des Kontostands
         _chart.Lines = [new("", Ochre, balance, Strength(last))];
         MoneyScale(_chart, balance.DefaultIfEmpty().Max());
-        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new("Kontostand", $"{balance[i]:N0} $", Ochre, Swatch.Fill)], null);
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("Kontostand"), T($"{balance[i]:N0} $"), Ochre, Swatch.Fill)], null);
 
-        string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen"], names = ["Gebäude", "Upgrades", "Gehilfen", "Strafen"];
+        string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen"], names = [T("Gebäude"), T("Upgrades"), T("Gehilfen"), T("Strafen")];
         long span = Log.Seconds - From;
         var (bin, word) = Bins.FirstOrDefault(b => span <= b.seconds * 60L, Bins[^1]);
         long first = From / bin, bins = Math.Max(0, (Log.Seconds + bin - 1) / bin - first);
@@ -353,32 +353,32 @@ public partial class Overview : PanelContainer
         // Angeklickt bleibt nur diese Art Ausgaben stehen
         var bars = Enumerable.Range(0, (int)bins).Select(i => _picked >= cost && _picked < last ? Math.Max(0, costs[_picked - cost][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
         bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
-        _second.Title = $"Je {T(word)} in $";
+        _second.Title = T($"Je {T(word)} in $");
         MoneyScale(_second, Math.Max(bars.DefaultIfEmpty().Max(), income.DefaultIfEmpty().Max()));
-        _second.Bars = [new("Ausgaben", Rose, bars, _picked >= 0 && (_picked < cost || _picked == last) ? Faded : 1)];
-        _second.Lines = [new("Einnahmen", Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked < cost ? 1 : Faded)];
+        _second.Bars = [new(T("Ausgaben"), Rose, bars, _picked >= 0 && (_picked < cost || _picked == last) ? Faded : 1)];
+        _second.Lines = [new(T("Einnahmen"), Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked < cost ? 1 : Faded)];
         var times = _second.Times;
         _second.Tip = i =>
         {
-            var lines = new List<Chart.TipLine> { new("Strom verkauft", Plus(income[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
+            var lines = new List<Chart.TipLine> { new(T("Strom verkauft"), Plus(income[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
             for (int k = 0; k < extras.Length; k++) if (extras[k][i] > 0) lines.Add(new(extra[k].name, Plus(extras[k][i]), Blue, Swatch.Line));
             for (int k = 0; k < costs.Length; k++) if (costs[k][i] != 0) lines.Add(new(names[k], Minus(costs[k][i]), Rose, Swatch.Fill));
             return (Ago(times[i].Item1, times[i].Item2), lines, null);
         };
 
-        Heads(All ? ["ganzes Spiel"] : [InRange, "ganzes Spiel"]);
+        Heads(All ? [T("ganzes Spiel")] : [InRange, T("ganzes Spiel")]);
         void Line(string name, Color c, string inRange, string total) { if (All) AddRow(name, c, Swatch.Fill, total); else AddRow(name, c, Swatch.Fill, inRange, total); }
-        Line("Strom verkauft", Blue, Plus(Sum("geld.verdient") - extra.Sum(e => Sum(e.id))), Plus(Sim.Earned - extra.Sum(e => e.total)));
+        Line(T("Strom verkauft"), Blue, Plus(Sum("geld.verdient") - extra.Sum(e => Sum(e.id))), Plus(Sim.Earned - extra.Sum(e => e.total)));
         foreach (var (id, title, total) in extra)
-            if (id == "geld.vertraege") Line("Verträge, abzüglich Strafen", Blue, Plus(Sum(id) - Sum("geld.strafen")), Plus(total - Sim.Fines));
+            if (id == "geld.vertraege") Line(T("Verträge, abzüglich Strafen"), Blue, Plus(Sum(id) - Sum("geld.strafen")), Plus(total - Sim.Fines));
             else Line(title, Blue, Plus(Sum(id)), Plus(total));
         long[] totals = [Sim.SpentOnBuildings, Sim.SpentOnUpgrades, Sim.SpentOnHelpers];
         for (int k = 0; k < totals.Length; k++) Line(names[k], Rose, Minus(Sum(spent[k])), Minus(totals[k]));
         long change = Sum("geld.verdient") - spent.Sum(Sum);
-        Line("Kontostand", Ochre, Plus(change), $"{Sim.Money:N0} $");
+        Line(T("Kontostand"), Ochre, Plus(change), T($"{Sim.Money:N0} $"));
     }
     static string Plus(double v) => Minus(-v);
-    static string Minus(double v) => v == 0 ? "0 $" : v < 0 ? $"+{-v:N0} $" : $"−{v:N0} $";
+    static string Minus(double v) => v == 0 ? T("0 $") : v < 0 ? T($"+{-v:N0} $") : T($"−{v:N0} $");
 
     void ShowCities()
     {
@@ -396,13 +396,13 @@ public partial class Overview : PanelContainer
             return (Ago(_spans[i].From, _spans[i].To), on.Select(k => new Chart.TipLine(Sim.Cities[k].Name, Units.Power(got[k][i], Math.Max(got[k][i], need[k][i])), Of(k), Swatch.Fill)).ToList(), null);
         };
 
-        Heads("bekommt", "braucht", "wächst bis", "zahlt");
+        Heads(T("bekommt"), T("braucht"), T("wächst bis"), T("zahlt"));
         for (int i = 0; i < Sim.Cities.Count; i++)
         {
             var c = Sim.Cities[i];
-            var row = AddRow(c.Name + (c.Connected ? "" : ", noch ohne Kabel"), c.Connected ? Of(i) : new Color(Of(i), 0.5f), Swatch.Fill,
+            var row = AddRow(c.Name + (c.Connected ? "" : T(", noch ohne Kabel")), c.Connected ? Of(i) : new Color(Of(i), 0.5f), Swatch.Fill,
                 Units.Power(c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0)), Units.Power(c.DemandKw + (c.Contract?.Kw ?? 0)), Units.Power(c.GoalKw + (c.Contract?.Kw ?? 0)),
-                $"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh) + (c.Contract is { } v ? World.IncomeAt(v.SuppliedKw, v.Price) : 0):N0} $ pro min");
+                T($"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh) + (c.Contract is { } v ? World.IncomeAt(v.SuppliedKw, v.Price) : 0):N0} $ pro min"));
             row.ShowBar(2, (float)c.Steps / c.MaxSteps);
             row.Faint = !c.Connected;
         }

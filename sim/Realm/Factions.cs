@@ -111,25 +111,25 @@ public static class Factions
     /// <summary>Ein Grund in Worten. Der Prozentwert kommt aus Deeds.</summary>
     public static string TextOf(Reason r, int percent)
     {
-        string much = percent >= 50 ? "Viel Strom aus" : percent >= 15 ? "Strom aus" : "Etwas Strom aus";
+        string much = percent >= 50 ? T("Viel Strom aus") : percent >= 15 ? T("Strom aus") : T("Etwas Strom aus");
         return r switch
         {
-            Reason.Coal => $"{much} Kohle",
-            Reason.OilGas => $"{much} Öl und Gas",
-            Reason.Green => $"{much} Wind, Wasser und Sonne",
-            Reason.Nuclear => $"{much} Atomkraft",
-            Reason.Tech => $"{much} neuer Technik",
-            Reason.Steady => percent >= 95 ? "Bei dir wird es nie dunkel" : percent >= 0 ? "Bei dir wird es selten dunkel" : "Bei dir wird es oft dunkel",
-            Reason.Price => percent >= 0 ? "Günstige Preise" : "Hohe Preise",
+            Reason.Coal => T($"{much} Kohle"),
+            Reason.OilGas => T($"{much} Öl und Gas"),
+            Reason.Green => T($"{much} Wind, Wasser und Sonne"),
+            Reason.Nuclear => T($"{much} Atomkraft"),
+            Reason.Tech => T($"{much} neuer Technik"),
+            Reason.Steady => percent >= 95 ? T("Bei dir wird es nie dunkel") : percent >= 0 ? T("Bei dir wird es selten dunkel") : T("Bei dir wird es oft dunkel"),
+            Reason.Price => percent >= 0 ? T("Günstige Preise") : T("Hohe Preise"),
             // 0 sind 40 % aller Kunden, 100 sind alle
-            Reason.Alone => percent >= 75 ? "Du versorgst fast alles allein" : percent >= 35 ? "Du versorgst die meisten allein" : "Du versorgst schon sehr viele",
-            Reason.Variety => "Viele verschiedene Energien",
-            Reason.Crowd => percent >= 50 ? "Die Landschaft ist zugebaut" : "Masten und Werke in der Landschaft",
-            Reason.Dependent => "Du kaufst Strom bei anderen",
-            Reason.Profit => percent >= 0 ? "Guter Gewinn" : "Verluste",
-            Reason.Everyone => percent >= 90 ? "Überall gibt es Strom" : $"{percent} % haben verlässlich Strom",
-            Reason.Sea => "Öl aus dem Meer",
-            Reason.Orbit => "Satelliten im All",
+            Reason.Alone => percent >= 75 ? T("Du versorgst fast alles allein") : percent >= 35 ? T("Du versorgst die meisten allein") : T("Du versorgst schon sehr viele"),
+            Reason.Variety => T("Viele verschiedene Energien"),
+            Reason.Crowd => percent >= 50 ? T("Die Landschaft ist zugebaut") : T("Masten und Werke in der Landschaft"),
+            Reason.Dependent => T("Du kaufst Strom bei anderen"),
+            Reason.Profit => percent >= 0 ? T("Guter Gewinn") : T("Verluste"),
+            Reason.Everyone => percent >= 90 ? T("Überall gibt es Strom") : T($"{percent} % haben verlässlich Strom"),
+            Reason.Sea => T("Öl aus dem Meer"),
+            Reason.Orbit => T("Satelliten im All"),
             _ => "",
         };
     }
