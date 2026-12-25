@@ -135,6 +135,17 @@ public partial class BoardProbe : Node
                 case "geld": _world.Money = (long)N(1); break;
                 case "tu": { long got = _world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? (int)N(2) : 0, p.Length > 3 ? (int)N(3) : 0, c: p.Length > 4 ? (int)N(4) : 0); GD.Print($"{step}: {got}"); break; }
                 case "pruefung": { var b = _ui.Board; (b.Exam, b.ExamStart, b.ExamDark) = (Enum.Parse<ExamState>(p[1]), b.Now + (p.Length > 2 ? (long)N(2) * World.TicksPerSecond : 0), p.Length > 3 ? (int)N(3) : 0); break; }
+                case "einzeln": // Orte, die nur noch an einer Fernleitung hängen, stehen danach in der Belastungsprobe im Dunkeln
+                {
+                    var b = _ui.Board;
+                    foreach (var pl in b.Places.Where(o => !o.Own))
+                    {
+                        var far = b.Lines.Where(l => l.Kind == LineKind.Power && l.Far && (l.A == pl.Cell || l.B == pl.Cell)).OrderByDescending(l => Math.Abs(l.Flow)).ToList();
+                        GD.Print($"  {pl.Name}: {far.Count} Fernleitungen am Ort");
+                        if (p.Length > 1 && pl.Index == (int)N(1)) foreach (var l in far.Skip(1)) _ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind);
+                    }
+                    break;
+                }
                 case "laufe": for (double t = 0; t < N(1); t += 0.1) { for (int i = 0; i < World.TicksPerSecond / 10; i++) _world.Step(); await Frame(0.1); } break;
                 case "ui": Settings.SetUiScale((int)N(1)); await Frames(5); break;
                 case "mess": Measure((int)N(1), step); break;

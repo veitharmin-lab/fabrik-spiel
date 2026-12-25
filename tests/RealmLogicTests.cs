@@ -505,6 +505,13 @@ static partial class RealmLogicTests
         b = Fed(PlaceTypes.Industry, 9_000);
         int blind = b.Map.Cell(9, 20); Put(b, StationKind.Hub, 9, 20, join: false); Link(b, blind, b.Places[1].Cell); { var s = Put(b, StationKind.Battery, 9, 22, join: false); s.Stock = b.StoreRoom(s); Link(b, s.Cell, blind); }
         Case("Zweite Leitung ins Leere", b, PlaceLimit.SecondLine, () => Link(b, b.Places[0].Cell, blind));
+        // Eigener Strom am Ort genügt allen außer dem Industriegebiet, auch ganz ohne Fernleitung
+        foreach (var type in new[] { PlaceTypes.Homes, PlaceTypes.Computing, PlaceTypes.Industry })
+        {
+            b = Flat(Layer.Country, [type]); var town = b.Places[1]; town.Copy = 8;
+            Run(b, 60, dayTick: 8_000); int size = town.Size; Run(b, 60, dayTick: 8_000);
+            Check($"{type.Name} nur mit Bauplan, ohne Fernleitung", b.LinesTo(town) == 0 && (type.Lines > 1 ? town.Limit == PlaceLimit.SecondLine && town.Size == size : town.Limit == PlaceLimit.None && town.Size > size), $"{town.Limit}, {town.SuppliedMw} von {town.DemandMw} MW");
+        }
         b = Fed(PlaceTypes.Computing, 30_000, 2_900, 1);
         Case("Leitung zu voll", b, PlaceLimit.FullLine, () => b.Upgrade(b.Lines[0]));
         // Fehlt das Gas, ist nicht die Leitung schuld

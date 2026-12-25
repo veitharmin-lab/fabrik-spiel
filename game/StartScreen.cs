@@ -57,7 +57,7 @@ public partial class StartScreen : CanvasLayer
             level.AddChild(b);
         }
         _choice.AddChild(level);
-        _choice.AddChild(new Label { Text = "Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr." });
+        _choice.AddChild(new Label { Text = "Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr. Später wird auch das Geld knapper." });
     }
 
     static Label Lines(string text, float width) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };

@@ -66,7 +66,7 @@ public partial class DevTools : Node
             }
             if (a == "--contracts") { await Frames(3); Main.ToggleContracts(); await Frames(3); }
             if (a == "--sign") Sim.Do(CommandType.SignContract, 1);
-            if (a == "--region") await Click(FindExact("Region").GetGlobalRect().GetCenter());
+            if (a == "--region") await Click(FindExact("Regionen").GetGlobalRect().GetCenter());
             if (a == "--menu") { await Frames(3); await Press(Key.Escape); }
             if (a.StartsWith("--labs=")) PlaceLabs(Sim, int.Parse(a["--labs=".Length..]));
             if (a.StartsWith("--known=")) foreach (var id in a["--known=".Length..].Split(',')) Sim.Learn(ResearchTree.All.First(t => t.Id == id).Tech);
@@ -720,8 +720,8 @@ public partial class DevTools : Node
         Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
         Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
         Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
-        await Click(FindExact("Region").GetGlobalRect().GetCenter()); await Frames(2);
-        Check("Reiter Region zeigt nur den Ausblick", FindLabel("Läuft seit heute") == null && FindLabel("Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.") != null);
+        await Click(FindExact("Regionen").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Reiter Regionen zeigt nur den Ausblick", FindLabel("Läuft seit heute") == null && FindLabelWith("Ganze Regionen als Kunden") != null);
         await Click(FindExact("Städte").GetGlobalRect().GetCenter()); await Frames(2);
         await Click(FindExact("Kündigen").GetGlobalRect().GetCenter()); await Frames(2);
         Check("Kündigen fragt nach", city.Contract != null);

@@ -64,7 +64,7 @@ public partial class BoardDetails
             PlaceLimit.FullLine => ("Wächst erst weiter, wenn die Leitung hierher mehr trägt", false),
             PlaceLimit.Average => ("Wächst erst weiter mit mehr Strom im Schnitt", false),
             PlaceLimit.Dirty => ("Wächst erst weiter mit saubererem Strom", false),
-            PlaceLimit.SecondLine => (Ui.Part<BoardPlates>().HasDeadLine(p) ? "Die zweite Leitung führt noch zu keinem Kraftwerk" : "Wächst erst weiter mit einer zweiten Leitung", false),
+            PlaceLimit.SecondLine => (Ui.Part<BoardPlates>().HasDeadLine(p) ? "Die zweite Leitung führt noch zu keinem Kraftwerk" : Ui.Part<BoardPlates>().FarLines(p) == 0 ? "Wächst erst weiter mit zwei Fernleitungen" : "Wächst erst weiter mit einer zweiten Leitung", false),
             _ => Ui.Realm.Rivals.LeaderAt(Board, p) is { Competes: true } ? ("Wächst erst weiter, wenn die meisten Kunden bei dir sind", false) : null,
         },
     };
