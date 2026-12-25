@@ -1,9 +1,9 @@
 using Fabrik.Sim;
 
 /// <summary>Teil "konkurrenz": alle Regeln für Konkurrenten und Ansehen. Gespielt wird in RivalTests.</summary>
-static class MarketTests
+static partial class MarketTests
 {
-    public static void Run(Action<string, bool, string> check, int seeds = 6) => TestParts.Run(check, Tables, Start, Region, Campaigns, Scandal, Prices, Dark, Bridge, Buying, Pacts, Holding, Perks, Saves, Climbing, c => Wild(c, seeds));
+    public static void Run(Action<string, bool, string> check, int seeds = 6) => TestParts.Run(check, [Tables, Start, Region, Campaigns, Scandal, Prices, Dark, Bridge, Buying, Pacts, Holding, Perks, Saves, Climbing, .. Edges, c => Wild(c, seeds)]);
 
     static void Seconds(World w, int n) { for (int i = 0; i < n * World.TicksPerSecond; i++) w.Step(); }
     const int Minute = 60;
