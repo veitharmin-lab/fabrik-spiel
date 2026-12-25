@@ -91,11 +91,11 @@ public sealed partial class World
             if (left[g] < want[g]) // reicht es nicht für alle, bekommt jede gleich viel
             {
                 for (int i = 0; i < ends.Count; i++) if (Group(i) == g) ends[i].Back.Cap = (int)((ends[i].Back.Cap * left[g] + want[g] - 1) / want[g]);
-                came[g] = Distribute((int)left[g], ChargeNode, closed, seen, out _, g);
+                came[g] = Distribute((int)left[g], ChargeNode, closed, seen, g);
                 for (int i = 0; i < ends.Count; i++) if (Group(i) == g && ends[i].Back is { Cap: > 0 } e) e.Cap = BatteryRules.Kw;
             }
             int rest = (int)Math.Min(want[g], left[g]) - came[g]; // kommt eine nicht an ihren Anteil, nehmen ihn die anderen
-            if (rest > 0) came[g] += Distribute(rest, ChargeNode, closed, seen, out _, g);
+            if (rest > 0) came[g] += Distribute(rest, ChargeNode, closed, seen, g);
         }
         if (!came.Any(kw => kw > 0)) return;
         CountLoss(new int[_cities.Count]);

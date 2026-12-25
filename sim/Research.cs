@@ -268,7 +268,7 @@ public sealed partial class World
         {
             foreach (var p in _sources) p.OfferKw = p.FeedsLabs ? Math.Max(p.LoadKw, p.AvailableKw) : p.LoadKw;
             var before = LossByGroup(); var came = new int[_groups + 1]; int[] closed = [.. _sinks, ChargeNode];
-            for (int g = 1; g <= _groups; g++) if (_groupLabs[g] > 0) came[g] = Distribute(_groupLabs[g], LabNode, closed, seen, out _, g);
+            for (int g = 1; g <= _groups; g++) if (_groupLabs[g] > 0) came[g] = Distribute(_groupLabs[g], LabNode, closed, seen, g);
             if (came.Any(kw => kw > 0)) { CountLoss(new int[_cities.Count]); ShareLabs(came, before); return; }
         }
         ShareLabs(new int[_groups + 1], []);
