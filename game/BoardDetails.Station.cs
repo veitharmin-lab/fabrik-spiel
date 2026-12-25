@@ -164,7 +164,7 @@ public partial class BoardDetails
         Pair("gefüllt", Percent((double)s.Stock / room));
         if (s.Load > 0) { Pair("gibt gerade ab", BoardText.Mw(s.Load, peak)); Pair("reicht noch", Lasts((double)s.Stock / s.Load)); }
         else if (back > 0 && s.Stock < room) { Pair("lädt gerade mit", BoardText.Mw(s.Taken, peak)); Pair("voll in", Lasts((double)(room - s.Stock) / back)); }
-        else { Pair("gibt höchstens ab", BoardText.Mw(peak)); Pair("reicht dann", Lasts((double)s.Stock / peak)); }
+        else { Pair("gibt höchstens ab", BoardText.Mw(peak)); Pair("reicht voll für", Lasts((double)room / peak)); }
     }
 
     // ---- Fusion ----
@@ -178,8 +178,7 @@ public partial class BoardDetails
         Bar(on ? s.Taken : Math.Min(need, SpareFor(s)), need);
         Pair("zum Zünden nötig", BoardText.Mw(need));
         Pair(on ? "bekommt gerade" : "dafür gerade frei", BoardText.Mw(on ? s.Taken : SpareFor(s)));
-        if (Tight < 2) Text("Das braucht sie eine Minute lang am Stück.");
-        Price("zuenden", on ? "Zünden abbrechen" : "Zünden", on ? $"{IgnitedPercent(s)} %" : "", () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Ignite));
+        Price("zuenden", on ? "Zünden abbrechen" : "Zünden", on ? $"{IgnitedPercent(s)} %" : "eine Minute lang", () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Ignite));
     }
 
     /// <summary>Strom, der in diesem Netz gerade übrig ist. Beim Zünden wird nicht geladen, und die Speicher helfen mit.</summary>
@@ -210,7 +209,7 @@ public partial class BoardDetails
         Pair("Empfang reicht für", BoardText.Mw(Board.Stations.Where(o => o.Kind == StationKind.Receiver).Sum(o => (long)Board.PeakMw(o))));
         Rule();
         double left = (Board.LaunchDone - Board.Now) / (double)World.TicksPerSecond;
-        string? why = Board.LaunchDone > 0 ? $"noch {BoardText.Time(Math.Max(0, left))}" : Board.Satellites >= room ? "mehr schafft ein Bahnhof nicht" : null;
+        string? why = Board.LaunchDone > 0 ? $"noch {BoardText.Time(Math.Max(0, left))}" : Board.Satellites >= room ? "kein Platz mehr" : null;
         int cell = ((Station)Ui.Selected!).Cell;
         Offer("start", "Nächster Satellit", $"bringt {BoardText.Mw((double)Board.SatelliteMw * Board.Spec.Scale * (100 + Board.PowerBonus[(int)StationGroup.Tech]) / 100)}", "Satellit starten", Board.LaunchCost, why, () => Ui.Send(CommandType.BoardAct, cell, (int)Realm.Act.Launch));
     }

@@ -20,16 +20,18 @@ public partial class BoardDetails
         if (Reason(p) is { } why) Note(why.text, why.warn);
         Rule();
 
-        int peak = Math.Max(p.PeakMw, p.DemandMw), goal = Math.Max(peak, (int)((long)p.Site.GoalMw * (1000 - p.RivalPermille) / 1000 * Math.Max(100, p.Type.EveningPercent) / 100));
+        // Ohne Leitung zählt der ganze Ort, sonst nur, was er von dir will
+        int evening = Math.Max(100, p.Type.EveningPercent), yours = p.Connected ? 1000 - p.RivalPermille : 1000, now = p.Connected ? p.DemandMw : p.DayMw;
+        int peak = Math.Max(now, (int)((long)p.DayMw * yours / 1000 * evening / 100)), goal = Math.Max(peak, (int)((long)p.Site.GoalMw * yours / 1000 * evening / 100));
         Bar(p.SuppliedMw, goal, p.Built ? -1 : peak);
-        if (p.Connected) Pair("bekommt", BoardText.Mw(p.SuppliedMw, p.DemandMw)); else Pair("braucht", BoardText.Mw(p.DemandMw));
+        Pair(p.Connected ? "bekommt" : "braucht", p.Connected ? BoardText.Mw(p.SuppliedMw, now) : BoardText.Mw(now));
         if (p.BoughtMw > 0) Pair("davon zugekauft", BoardText.Mw(p.BoughtMw));
         if (p.CopyLoad > 0) Pair("davon aus dem Bauplan", BoardText.Mw(p.CopyLoad));
         if (p.Type.EveningPercent > 100) Pair("braucht abends", BoardText.Mw(peak));
         if (!p.Built && Tight < 2) Pair("höchstens, auf Level 10", BoardText.Mw(goal));
         Rule();
 
-        if (p.Type.CleanPercent > 0) Pair("sauberer Strom", $"{p.CleanMean / 100} von {p.Type.CleanPercent} %");
+        if (p.Type.CleanPercent > 0) Pair("sauberer Strom", p.Connected ? $"{p.CleanMean / 100} von {p.Type.CleanPercent} %" : $"mindestens {p.Type.CleanPercent} %");
         Pair("zahlt", $"{(long)p.Site.Price * p.PricePercent / 100:N0} $/MWh");
         if (p.RivalPermille > 0) Pair("Kunden bei dir", $"{Ui.Realm.Rivals.YourShareAt(Board, p) / 10} %");
         if (p.Site.Law != Law.None) Text(p.Site.Law.Text());
@@ -51,7 +53,7 @@ public partial class BoardDetails
     /// <summary>Ein Satz, warum er nicht wächst. Orange nur, wenn gerade wirklich Strom fehlt.</summary>
     (string text, bool warn)? Reason(Place p) => p switch
     {
-        { Connected: false } => ("Noch ohne Leitung", false),
+        { Connected: false } => (Ui.Realm.Rivals.LeaderAt(Board, p) is { } other ? $"{other.Info.Said} liefert hier" : "Noch ohne Leitung", false),
         { FullyLit: false } => (p.Limit == PlaceLimit.FullLine ? "Eine Leitung hierher ist zu voll" : "Es fehlt Strom", true),
         { Built: true } => null,
         { BoughtMw: > 0 } => ("Wächst erst weiter mit eigenem Strom", false),

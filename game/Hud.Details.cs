@@ -462,7 +462,9 @@ public partial class DetailPanel : PanelContainer
             case Kind.Offer:
             {
                 var left = new Label { ThemeTypeVariation = UiTheme.Name };
-                var (row, right) = Pair(left, new Label());
+                var (row, right) = Pair(left, new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, ClipText = true }); // lange Gründe machen das Fenster nicht breiter
+                left.SizeFlagsHorizontal = SizeFlags.Fill;
+                row.AddThemeConstantOverride("separation", 12);
                 _box.AddChild(row);
                 return n => { left.Text = n.Name; right.Text = n.Value; };
             }
