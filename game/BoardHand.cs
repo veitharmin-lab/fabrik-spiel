@@ -132,7 +132,7 @@ public partial class BoardHand : BoardPart
             BuildLimit.NoGas => ("Kein Gasfeld", ""),
             BuildLimit.NoOil => ("Kein Ölfeld", ""),
             BuildLimit.NoHeat => ("Keine heiße Quelle", ""),
-            BuildLimit.NoRiver => ("Kein Fluss", "Der Staudamm muss am Fluss stehen"),
+            BuildLimit.NoRiver => ("Kein Fluss", "Der Staudamm muss am Fluss stehen."),
             BuildLimit.NoDrop => ("Zu flach für einen Staudamm", ""),
             BuildLimit.NoWater => ("Kein Wasser daneben", k == StationKind.Algae ? "Algen wachsen nur im Wasser" : ""),
             BuildLimit.NoHill => ("Nur am Berg", ""),
@@ -154,6 +154,15 @@ public partial class BoardHand : BoardPart
     /// <summary>Was die Spitzhacke hier treffen würde: ein Werk, sonst eine Leitung. Orte bleiben stehen.</summary>
     object? Target(int cell, Vector2 at) => cell < 0 ? null : (object?)Board.StationAt(cell) ?? Ui.Map.LineAt(at);
 
+    /// <summary>„ mit 2 Leitungen“: Was an einem Werk hängt, geht mit ihm weg und bringt nichts zurück.</summary>
+    string GoesToo(Station s)
+    {
+        int Count(LineKind k) => Board.Lines.Count(l => l.Kind == k && (l.A == s.Cell || l.B == s.Cell));
+        int lines = Count(LineKind.Power), pipes = Count(LineKind.Pipe);
+        string wires = lines == 0 ? "" : lines == 1 ? "einer Leitung" : $"{lines} Leitungen", tubes = pipes == 0 ? "" : pipes == 1 ? "einem Rohr" : $"{pipes} Rohren";
+        return wires == "" && tubes == "" ? "" : $" mit {wires}{(wires != "" && tubes != "" ? " und " : "")}{tubes}";
+    }
+
     void Demolish(int cell)
     {
         if (!Asks((cell, Ui.Mouse))) return;
@@ -161,8 +170,7 @@ public partial class BoardHand : BoardPart
         {
             case Station s:
                 Ui.Map.Select(s.Cell);
-                int lines = Board.Lines.Count(l => l.A == s.Cell || l.B == s.Cell);
-                _note.Write($"+{BoardText.Money(Board.RefundOf(s))}", "", s.Spec.Name + (lines == 0 ? "" : lines == 1 ? " mit einer Leitung" : $" mit {lines} Leitungen"));
+                _note.Write($"+{BoardText.Money(Board.RefundOf(s))}", "", s.Spec.Name + GoesToo(s));
                 break;
             case Line l:
                 Ui.Map.Select(l);

@@ -61,7 +61,7 @@ public partial class BoardLayers : BoardPart
         {
             bool here = s.Layer != null && s.Layer == Ui.Layer;
             if (s.Button.ButtonPressed != here) s.Button.SetPressedNoSignal(here); // ein Klick schaltet den Knopf erst einmal selbst um
-            s.Label.Visible = s.Button.Visible && (here || s.Button.IsHovered() && !(s.Layer > top + 1));
+            s.Label.Visible = s.Button.Visible && (here || s.Button.IsHovered() && !(s.Layer is { } l && (int)l > (int)top + 1));
             if (s.Label.Visible) s.Label.Position = Corner + new Vector2(_panel.Size.X + 14, s.Button.Position.Y + 16 + (Side - s.Label.Size.Y) / 2 - 2).Round();
         }
     }
@@ -71,7 +71,7 @@ public partial class BoardLayers : BoardPart
     {
         foreach (var s in _steps)
         {
-            int above = s.Layer is { } l ? l - top : 0;
+            int above = s.Layer is { } l ? (int)l - (int)top : 0;
             s.Button.Disabled = above > 0;
             s.Icon.Texture = UiTheme.Picture(s.Picture + (above <= 0 ? "" : above == 1 ? "_grau" : "_schwarz"));
         }
