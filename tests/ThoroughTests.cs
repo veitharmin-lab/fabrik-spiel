@@ -19,16 +19,13 @@ static class ThoroughTests
 
     // ---- Buchhaltung ----
 
-    /// <summary>Alles, was in jedem Augenblick stimmen muss. Gibt den ersten Fehler zurück.</summary>
-    /// <param name="settled">false, wenn Figur oder Bots am Ende des Schritts noch gebaut haben. Der Strom wird dann erst im nächsten neu verteilt.</param>
-    /// <param name="gift">Geld, das der Test verschenkt hat und das in keiner Einnahme steht.</param>
-    public static string? Broken(World w, bool settled = true, long gift = 0)
+    /// <summary>Alles, was in dieser Region steht oder schon bezahlt ist.</summary>
+    internal static long Worth(World w)
     {
-        if (w.Money < 0) return $"Geld {w.Money}";
         long worth = 0;
-        foreach (var k in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab, EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower]))
+        foreach (var k in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab, EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower, EntityKind.GridStation, EntityKind.GridTower]))
         {
-            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, EntityKind.Freight => w.FreightYards.Count, EntityKind.Inverter => w.Inverters.Count, EntityKind.SandStore => w.SandStores.Count, EntityKind.SunTower => w.SunTowers.Count, _ => w.Plants.Count(p => p.Kind == k) + w.Factories.Count(p => p.Kind == k) };
+            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, EntityKind.Freight => w.FreightYards.Count, EntityKind.Inverter => w.Inverters.Count, EntityKind.SandStore => w.SandStores.Count, EntityKind.SunTower => w.SunTowers.Count, EntityKind.GridStation => w.Station == null ? 0 : 1, EntityKind.GridTower => w.Towers.Count, _ => w.Plants.Count(p => p.Kind == k) + w.Factories.Count(p => p.Kind == k) };
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
         foreach (var k in OilRules.Machines)
@@ -38,9 +35,21 @@ static class ThoroughTests
         }
         foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count), (EntityKind.Pipe, w.Pipes.Count) })
             worth += w.CostOf(k) * (n + w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k));
+        return worth;
+    }
+
+    /// <summary>Alles, was in jedem Augenblick stimmen muss. Gibt den ersten Fehler zurück.</summary>
+    /// <param name="settled">false, wenn Figur oder Bots am Ende des Schritts noch gebaut haben. Der Strom wird dann erst im nächsten neu verteilt.</param>
+    /// <param name="gift">Geld, das der Test verschenkt hat und das in keiner Einnahme steht.</param>
+    /// <param name="sold">Was Städte anderer Regionen je bezahlt haben.</param>
+    public static string? Broken(World w, bool settled = true, long gift = 0, long sold = 0)
+    {
+        if (w.Money < 0) return $"Geld {w.Money}";
+        long worth = Worth(w);
         if (worth != w.SpentOnBuildings + gift) return $"Gebäude sind {worth} $ wert, ausgegeben wurden {w.SpentOnBuildings + gift} $";
-        long sold = w.SurplusIncome + w.Cities.Sum(c => c.Earned) + w.ContractBonus + w.LevelBonus;
-        if (Math.Abs(w.Earned - sold) > w.Cities.Count + 2) return $"Eingenommen {w.Earned} $, einzeln gezählt {sold} $";
+        int cents = w.Cities.Count + (sold > 0 ? 50 : 2);
+        sold += w.SurplusIncome + w.Cities.Sum(c => c.Earned) + w.ContractBonus + w.LevelBonus;
+        if (Math.Abs(w.Earned - sold) > cents) return $"Eingenommen {w.Earned} $, einzeln gezählt {sold} $";
         foreach (var c in w.Cities) if (c.Level < 1 || c.Level > c.MaxLevel || c.Built != (c.Level == c.MaxLevel)) return $"{c.Name}: Level {c.Level} von {c.MaxLevel}";
         if (settled && WindTests.Balance(w) is { } odd) return odd;
         if (w.LabKw < 0 || w.LabKw > w.LabNeedKw) return $"Labore bekommen {w.LabKw} von {w.LabNeedKw}";

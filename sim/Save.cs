@@ -67,6 +67,7 @@ public sealed partial class World
 
     internal static World FromData(SaveGame.Data d)
     {
+        SaveCheck.Check(d);
         var w = d.Land == null ? new World(d.Width, d.Height, d.Seed) : FromLand(d.Width, d.Height, d.Seed, d.Land, d.Cities?.Select(City.Restore).ToList());
         (w.Tick, w.Money, w.Earned, w.CoalMined) = (d.Tick, d.Money, d.Earned, d.CoalMined);
         (w.CoalBurned, w.EnergySold, w.HelperLevel) = (d.CoalBurned, d.EnergySold, d.HelperLevel);

@@ -73,7 +73,11 @@ public sealed partial class World
     /// Prüfwert über den ganzen Zustand. Laufen zwei Rechner auseinander, unterscheidet er sich.
     /// Er liest den Spielstand, deshalb ist Neues automatisch dabei, dazu kommt, was nicht gespeichert wird.
     /// </summary>
-    public ulong Checksum() => Hash($"{SaveGame.Write(this, land: false)}{Player.MoveX}{Player.MoveY}{Player.MineTarget}{Player.MineProgress}");
+    public ulong Checksum()
+    {
+        var c = System.Globalization.CultureInfo.InvariantCulture; // manche Sprachen haben ein eigenes Minus
+        return Hash(string.Create(c, $"{SaveGame.Write(this, land: false)}{Player.MoveX}{Player.MoveY}") + (Player.MineTarget is var (x, y) ? string.Create(c, $"({x}, {y})") : "") + Player.MineProgress.ToString(c));
+    }
     internal static ulong Hash(string text)
     {
         ulong h = 14695981039346656037;

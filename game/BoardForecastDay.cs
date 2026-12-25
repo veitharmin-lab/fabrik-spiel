@@ -17,7 +17,8 @@ public sealed class ForecastDay
     /// <summary>In MW. Steady, Weather, Store und Missing ergeben zusammen genau Demand.</summary>
     /// <param name="CanSteady">So viel gäbe es jederzeit, auch wenn es keiner braucht</param>
     /// <param name="CanWeather">So viel geben Wind und Sonne her</param>
-    public readonly record struct Point(int Demand, int Steady, int Weather, int Store, int Missing, int Spare, int CanSteady, int CanWeather);
+    /// <param name="Jam">So viel von Missing gäbe es, es kommt nur nicht durch die Leitungen</param>
+    public readonly record struct Point(int Demand, int Steady, int Weather, int Store, int Missing, int Spare, int CanSteady, int CanWeather, int Jam);
 
     public readonly Point[] At = new Point[Steps];
     /// <summary>Wann Strom fehlt, von Punkt bis Punkt (der letzte gehört nicht mehr dazu).</summary>
@@ -55,7 +56,7 @@ public sealed class ForecastDay
             (missing, int store) = (Math.Min(Left(missing), demand), Left(a.Store));
             store = Math.Min(store, demand - missing);
             int weather = Math.Min(Left(a.Weather), demand - missing - store);
-            At[i] = new Point(demand, demand - missing - store - weather, weather, store, missing, Left(a.Spare), Left(a.Steady), Left(a.Weather));
+            At[i] = new Point(demand, demand - missing - store - weather, weather, store, missing, Left(a.Spare), Left(a.Steady), Left(a.Weather), Math.Min(Left(a.Jam), missing));
             if (missing * 100L <= demand) continue; // Kleinkram, den sieht man auch auf der Karte nicht
             if (Gaps.Count > 0 && Gaps[^1].To == i) Gaps[^1] = (Gaps[^1].From, i + 1); else Gaps.Add((i, i + 1));
             if (Worst < 0 || missing > At[Worst].Missing) Worst = i;

@@ -86,6 +86,7 @@ public partial class BoardDetails
             StationKind.Gas when PipeOf(s.Cell).Room == 0 => "Das Gasfeld ist leer",
             StationKind.Oil when Board.OilStock == 0 => "Kein Öl in den Tanks",
             StationKind.Receiver when Board.Satellites == 0 => "Noch kein Satellit am Himmel",
+            StationKind.Receiver when Board.SatellitesLed == 0 => "Ohne Weltraumbahnhof steuert niemand die Satelliten",
             StationKind.Receiver when Board.SolarStorm(Board.Now) > 0 => "Sonnensturm, die Satelliten schützen sich",
             _ => null,
         };
@@ -205,7 +206,7 @@ public partial class BoardDetails
 
     void PortRows()
     {
-        int room = Board.SatellitesPerPort * Board.Stations.Count(o => o.Kind == StationKind.SpacePort);
+        int room = Board.SatelliteRoom;
         Pair("Satelliten", $"{Board.Satellites} von {room}");
         Pair("alle zusammen", BoardText.Mw(Board.SkyAt(Board.Now)));
         Pair("Empfang reicht für", BoardText.Mw(Board.Stations.Where(o => o.Kind == StationKind.Receiver).Sum(o => (long)Board.PeakMw(o))));

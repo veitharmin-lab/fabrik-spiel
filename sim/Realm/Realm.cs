@@ -72,8 +72,9 @@ public sealed partial class Realm(World world)
             b.ExportWish = i + 1 < _boards.Length ? _boards[i + 1]?.HomeTaken ?? 0 : 0;
             BeforeStep(b);
             long money = b.Step(_w.Tick, _w.DayTick);
-            Take(Math.Max(money, -_w.Money));
+            Settle(money);
             Research.Step(b);
+            Judge(b);
         }
     }
 
@@ -86,10 +87,30 @@ public sealed partial class Realm(World world)
     public long Balance { get; private set; }
     void Take(long money) { _w.Money += money; Balance += money; }
 
+    /// <summary>Laufende Kosten, für die kein Geld da war, in Dollar.</summary>
+    public long Owed { get; private set; }
+    const int OwedSeconds = 1_200; // mehr als einen Tag wartet niemand auf sein Geld
+    /// <summary>
+    /// Was ein Brett in einer Sekunde gebracht oder gekostet hat. Reicht das Geld nicht, gehen die Kosten von den nächsten Einnahmen ab, aber nur
+    /// zur Hälfte. So lohnt es sich nicht, pleite zu sein, und man kommt trotzdem immer wieder heraus.
+    /// </summary>
+    void Settle(long money)
+    {
+        if (money >= 0) { long back = Math.Min(Owed, money / 2); Owed -= back; Take(money - back); return; }
+        long open = Math.Max(0, -money - _w.Money);
+        Take(money + open);
+        if (Owed < open * OwedSeconds) Owed += open;
+    }
+
+    /// <summary>Gilt eine Ebene als fertig, und darf die Prüfung beginnen? Nach jeder Sekunde und jedem Befehl, damit die Anzeige nie etwas anderes sagt als der Start.</summary>
+    void Judge(Board b) { Rivals.Judge(b); b.Judge(); }
+    internal void Judge() { foreach (var b in Boards) Judge(b); }
+
     internal bool Do(Command c)
     {
         if (!Run(c)) return false; // ein abgelehnter Befehl ändert gar nichts
         Settle();
+        Judge();
         return true;
     }
 
@@ -134,19 +155,20 @@ public sealed partial class Realm(World world)
 
     // ---- Spielstand ----
 
-    internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0, RealmResearch.Data? Research = null);
+    internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0, RealmResearch.Data? Research = null, long Owed = 0);
+    /// <param name="Outages">Belastungsprobe: von Feld, zu Feld, noch so viele Ticks weg, war schon dran</param>
     /// <param name="Last">Einnahmen je Minute, die laufenden zehn Sekunden (Geld und Sekunde), ob der Markt eine Prüfung erlaubt, Uhrzeit. Fehlt wie MwOf in älteren Spielständen</param>
-    internal sealed record BoardData(string[] Map, double Lon, double Lat, FieldData[] Fields, PlaceData[] Places, long[][] Stations, int[][] Lines, Climate[] Learned, long Earned, long Study, long ShortSeconds, long OilStock, int Satellites, long LaunchDone, long[] Exam, int Version = BoardGenerator.Version, long[]? Last = null, int[]? MwOf = null);
+    internal sealed record BoardData(string[] Map, double Lon, double Lat, FieldData[] Fields, PlaceData[] Places, long[][] Stations, int[][] Lines, Climate[] Learned, long Earned, long Study, long ShortSeconds, long OilStock, int Satellites, long LaunchDone, long[] Exam, int Version = BoardGenerator.Version, long[]? Last = null, int[]? MwOf = null, long[][]? Outages = null);
     internal sealed record FieldData(Deposit Kind, int[] Cells, long Max, long Left);
     /// <param name="Last">Was in der letzten Sekunde war, damit es nach dem Laden genauso weitergeht: Bedarf, bekommen, sauber, zugekauft, Grund, reicht es abends, Rest unter einem Dollar, dunkle Sekunden der Prüfung, Anteil der Konkurrenten, Preis, Preis des Zukaufs</param>
     internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean, bool Own, int OfferMw, int TakenMw, int[]? Last = null);
 
-    internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance, Research.Save());
+    internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance, Research.Save(), Owed);
 
     internal void Load(Data? d)
     {
         if (d == null) return;
-        (RegionDone, FactoryMw, Balance) = (d.RegionDone, d.FactoryMw, d.Balance);
+        (RegionDone, FactoryMw, Balance, Owed) = (d.RegionDone, d.FactoryMw, d.Balance, Math.Max(0, d.Owed));
         for (int i = 0; i < Math.Min(d.Boards.Length, _boards.Length); i++)
         {
             if (d.Boards[i] is not { } q) continue;
@@ -178,10 +200,10 @@ public sealed partial class Board
     internal Realm.BoardData Save() => new(Map.Pack(), Map.Lon, Map.Lat, Map.Fields.Select(f => new Realm.FieldData(f.Kind, f.Cells, f.Max, f.Left)).ToArray(),
         _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw,
             [p.DemandMw, p.SuppliedMw, p.CleanMw, p.BoughtMw, (int)p.Limit, p.Firm ? 1 : 0, (int)_paid[p.Index], _examDark.Length > p.Index ? _examDark[p.Index] : 0, p.RivalPermille, p.PricePercent, p.TradeCost])).ToArray(),
-        _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat }).ToArray(),
-        _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now) }).ToArray(),
+        _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat, s.Smoke }).ToArray(),
+        _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now), l.Flow, l.Busy }).ToArray(),
         Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, _cents, ExamGapMw],
-        Last: [IncomePerMinute, _minute, _minuteSeconds, MarketReady ? 1 : 0, DayTick], MwOf: (int[])MwOf.Clone());
+        Last: [IncomePerMinute, _minute, _minuteSeconds, MarketReady ? 1 : 0, DayTick], MwOf: (int[])MwOf.Clone(), Outages: SaveOutages());
 
     internal static Board Load(int seed, Layer layer, Realm.BoardData d)
     {
@@ -199,14 +221,21 @@ public sealed partial class Board
             (p.DemandMw, p.SuppliedMw, p.CleanMw, p.BoughtMw, p.Limit, p.Firm, b._paid[i], b._examDark[i]) = (v[0], v[1], v[2], v[3], (PlaceLimit)v[4], v[5] != 0, v[6], v[7]);
             (p.RivalPermille, p.PricePercent, p.TradeCost) = (v[8], v[9], v[10]);
         }
-        foreach (var s in d.Stations) b.Add(new Station((StationKind)s[0], (int)s[1]) { Level = (int)s[2], Stock = s[3], Last = (int)s[4], Rest = (int)s[5], Unsold = (int)s[6], Lit = s[7] != 0, Heat = (int)s[8] });
+        foreach (var s in d.Stations) b.Add(new Station((StationKind)s[0], (int)s[1]) { Level = (int)s[2], Stock = s[3], Last = (int)s[4], Rest = (int)s[5], Unsold = (int)s[6], Lit = s[7] != 0, Heat = (int)s[8], Smoke = SmokeOf(b, s) });
         foreach (var c in d.Learned) b.Learned.Add(c);
         (b.Exam, b.ExamStart, b.ExamDark, b.Now, b.ExportMw, b.ExportOffer, b._cents) = ((ExamState)d.Exam[0], d.Exam[1], (int)d.Exam[2], d.Exam[3], (int)d.Exam[4], (int)d.Exam[5], d.Exam[6]);
         if (d.Exam.Length > 7) b.ExamGapMw = (int)d.Exam[7];
         if (d.Last is { Length: >= 5 } last) (b.IncomePerMinute, b._minute, b._minuteSeconds, b.MarketReady, b.DayTick) = (last[0], last[1], (int)last[2], last[3] != 0, (int)last[4]);
         d.MwOf?.Take(b.MwOf.Length).ToArray().CopyTo(b.MwOf, 0); // später kommen Werke dazu
-        foreach (var l in d.Lines) b.AddLine(new Line((LineKind)l[0], l[1], l[2], map.Distance(l[1], l[2])) { Level = l[3], OutUntil = l[4] == 0 ? 0 : b.Now + l[4] });
+        b.LoadOutages(d.Outages);
+        foreach (var l in d.Lines) b.AddLine(new Line((LineKind)l[0], l[1], l[2], map.Distance(l[1], l[2])) { Level = l[3], OutUntil = l[4] == 0 ? 0 : b.Now + l[4], Flow = l.Length > 5 ? l[5] : 0, Busy = l.Length > 6 ? l[6] : 0 });
         b.Settle();
         return b;
+    }
+    /// <summary>Früher rauchte jeder Schornstein immer, auch in einem älteren Spielstand fängt er so an. Bei Kohle weiß man es besser.</summary>
+    static int SmokeOf(Board b, long[] s)
+    {
+        var k = (StationKind)s[0];
+        return s.Length > 9 ? (int)s[9] : !k.IsFossil() ? 0 : k == StationKind.Coal ? s[4] > 0 ? 1_000_000 : 0 : 1_000_000;
     }
 }

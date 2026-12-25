@@ -31,6 +31,7 @@ public sealed class Station(StationKind kind, int cell)
     internal int Node = -1, Edge = -1; // Platz im Netz, Edge führt vom Rohr oder vom Satelliten hierher
     internal int Beside = 100;         // was die Nachbarn ausmachen, in Prozent, ändert sich nur beim Bauen
     internal Field[] Coal = [];        // Kohle in Reichweite, für Kohlekraftwerke
+    internal int Smoke;                // Kohle, Gas und Öl: wie sehr der Schornstein in den letzten Minuten rauchte, in Millionsteln
 }
 
 /// <summary>Stromleitung oder Rohr von Feld zu Feld.</summary>
@@ -49,6 +50,13 @@ public sealed class Line(LineKind kind, int a, int b, int length)
     /// <summary>Bis zu diesem Tick ist sie ausgefallen.</summary>
     public long OutUntil { get; internal set; }
     internal int Edge = -1;
+    /// <summary>Belastungsprobe: So viel hat sie seit dem letzten Ausfall höchstens getragen, in MW.</summary>
+    internal int Busy;
+    /// <summary>Fernleitung: Sie kann in der Belastungsprobe ausfallen. Kurze Kabel dicht am eigenen Ort nie.</summary>
+    public bool Far { get; internal set; }
+    /// <summary>So lang oder so weit draußen, dass der Sonnensturm sie trifft.</summary>
+    public bool Exposed { get; internal set; }
+    internal (int, int) Ends => A < B ? (A, B) : (B, A);
     public bool Joins(int a, int b) => A == a && B == b || A == b && B == a;
 }
 
@@ -80,6 +88,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }
     public int CleanMw { get; internal set; }
+    // Nur für die Vorschau: auf dem Weg hierher verloren, Wachstum in der letzten Sekunde, Kunden in Tausendsteln, die in den letzten zehn Sekunden zu Konkurrenten gingen
+    internal int LostMw, Pace, SizeWas = -1, Drift, ShareWas = -1;
     /// <summary>Davon will er von dir, der Rest kommt von Konkurrenten.</summary>
     public int YourDayMw => (int)((long)DayMw * (1000 - RivalPermille) / 1000);
     public int PeakMw => (int)((long)YourDayMw * Math.Max(100, Type.EveningPercent) / 100);
@@ -285,13 +295,13 @@ public sealed partial class Board
         _ => 100,
     };
 
-    /// <summary>Ein Schornstein reicht für drei Farmen, dann teilen sie sich die Abgase.</summary>
+    /// <summary>Ein Schornstein, der voll raucht, reicht für drei Farmen, dann teilen sie sich die Abgase. Ein kalter gibt nichts.</summary>
     int AlgaePercent(int cell)
     {
-        int chimneys = 0, farms = 1;
+        long smoke = 0; int farms = 1;
         foreach (int c in Map.Around(cell, 2))
-            if (_at[c] is { } o) { if (o.Kind.IsFossil()) chimneys++; else if (o.Kind == StationKind.Algae && c != cell) farms++; }
-        return 100 + Math.Min(AlgaeExtra, 3 * AlgaeExtra * chimneys / farms);
+            if (_at[c] is { } o) { smoke += o.Smoke; if (o.Kind == StationKind.Algae && c != cell) farms++; }
+        return 100 + (int)Math.Min(AlgaeExtra, 3 * AlgaeExtra * smoke / 1_000_000 / farms);
     }
 
     /// <summary>Höchste Leistung in MW. Kohle, Gas und Speicher schaffen sie immer, Wind und Sonne nur an besten Tagen.</summary>
@@ -375,7 +385,7 @@ public sealed partial class Board
         _stations.Add(s); _at[s.Cell] = s;
         Touch();
     }
-    internal void AddLine(Line l) { _lines.Add(l); Touch(); }
+    internal void AddLine(Line l) { if (l.Kind == LineKind.Power && _outages.TryGetValue(l.Ends, out long until) && until > Now) l.OutUntil = until; _lines.Add(l); Touch(); }
     void Touch() { _dirty = true; Changes++; }
 
     /// <summary>Kann zwischen diesen Feldern eine Leitung liegen?</summary>
@@ -400,16 +410,29 @@ public sealed partial class Board
     {
         if (_at[cell] is not { } s) return false;
         _stations.Remove(s); _at[cell] = null;
-        _lines.RemoveAll(l => l.A == cell || l.B == cell);
+        Cut(l => l.A == cell || l.B == cell);
         Touch();
         return true;
     }
     internal bool RemoveLine(LineKind kind, int a, int b)
     {
-        if (_lines.RemoveAll(l => l.Kind == kind && l.Joins(a, b)) == 0) return false;
+        if (Cut(l => l.Kind == kind && l.Joins(a, b)) == 0) return false;
         Touch();
         return true;
     }
+    int Cut(Predicate<Line> which)
+    {
+        // Mitten in der Belastungsprobe wäre eine Leitung sonst im richtigen Augenblick weg und gleich wieder da
+        if (Tests) foreach (var l in _lines) if (l.Far && which(l)) _outages[l.Ends] = Math.Max(_outages.GetValueOrDefault(l.Ends), Now + OutageSeconds * World.TicksPerSecond);
+        return _lines.RemoveAll(which);
+    }
+
+    /// <summary>
+    /// Kurze Kabel im eigenen Gebiet, höchstens so weit vom Ort weg. Alles andere ist eine Fernleitung, egal in wie viele Stücke man sie teilt: Irgendein
+    /// Stück liegt immer weit draußen oder führt über die Grenze.
+    /// </summary>
+    bool IsLocal(Line l, int reach) => l.Length <= reach && Map.Owner[l.A] == Map.Owner[l.B] && OwnerOf(l.A) is { } p && Map.Distance(l.A, p.Cell) <= reach && Map.Distance(l.B, p.Cell) <= reach;
+    const int TownReach = LineRules.FreeCells * 150, StormReach = 500;
     internal bool Upgrade(Station s)
     {
         if (s.Level >= LevelCap(s.Kind)) return false;
