@@ -6,6 +6,8 @@ namespace Fabrik.Sim;
 public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, Shovel, SendHelpers, BuyUpgrade, BuyHelper, SetBar, SignContract, CancelContract, SaveBlueprint, PlaceBlueprint, DeleteBlueprint, Research, SetLabs,
     // Land, Kontinent, Planet, siehe Realm.Do
     RealmOpen = 18, BoardBuild, BoardRemove, BoardUpgrade, BoardJoin, BoardCut, BoardUpgradeLine, BoardCopy, BoardAct, BoardExam, BoardResearch,
+    // Konkurrenten und Ansehen, siehe Realm.DoMarket
+    Campaign = 60, PlacePrice = 61, BuyRival = 62, Partner = 63, Trade = 64,
     // Reserviert: ab 40 Abschluss und Wechsel der Region, ab 60 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
 }
 
@@ -56,6 +58,7 @@ public sealed partial class World
             CommandType.Research => TryResearch(c.A),
             CommandType.SetLabs => SetLabMode(c.A),
             >= CommandType.RealmOpen and <= CommandType.BoardExam => Realm.Do(c),
+            >= CommandType.Campaign and <= CommandType.Trade => Realm.DoMarket(c),
             _ => false,
         } ? 1 : 0;
     }

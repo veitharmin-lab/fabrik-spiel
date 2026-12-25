@@ -325,6 +325,7 @@ public sealed partial class Board
                 _phase = PhasePlaces;
             }
         }
+        cents += Trade();
         // Von den Speichern selbst nicht noch einmal laden
         foreach (var s in _stations) if (s.Node >= 0 && (s.Spec.IsStore || s.Kind == StationKind.Hydro)) _spare[s.Node] = s.Kind == StationKind.Hydro && s.Stock >= LakeRoom(s) ? Math.Max(0, Math.Min(s.Can, Inflow(s)) - s.Load) : 0;
 
@@ -480,7 +481,7 @@ public sealed partial class Board
         {
             bool jam = _want[p.Index] > 0 && left[_component[p.Index]] >= _want[p.Index];
             p.Firm = _want[p.Index] * 100L <= wish[p.Index];
-            p.Limit = p.Own || p.Built ? PlaceLimit.Done : !p.Connected ? PlaceLimit.NoLine : !p.FullyLit ? jam ? PlaceLimit.FullLine : PlaceLimit.NoPower
+            p.Limit = p.Own || p.Built ? PlaceLimit.Done : !p.Connected ? PlaceLimit.NoLine : !p.FullyLit || p.BoughtMw > 0 ? jam ? PlaceLimit.FullLine : PlaceLimit.NoPower
                 : !p.Firm ? jam ? PlaceLimit.FullLine : PlaceLimit.Evening
                 : average[_component[p.Index]] * 93 < need[_component[p.Index]] * 100 ? PlaceLimit.Average
                 : p.CleanMean < p.Type.CleanPercent * 100 ? PlaceLimit.Dirty
@@ -551,7 +552,7 @@ public sealed partial class Board
         foreach (var p in _places)
         {
             if (p.Own) { if (p.Built) Learned.Add(p.Site.Climate); continue; }
-            if (p.Limit != PlaceLimit.None || !p.FullyLit) continue;
+            if (p.Limit != PlaceLimit.None || !p.FullyLit || p.BoughtMw > 0) continue;
             p.Size = Math.Min(Place.Full, p.Size + Place.Full / (Spec.Minutes * 60) * GrowthPercent / 100 * p.GrowthPercent / 100);
             if (p.Built) { Learned.Add(p.Site.Climate); Changes++; }
             if (p.Level <= p.PaidLevel) continue;

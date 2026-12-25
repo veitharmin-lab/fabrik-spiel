@@ -34,6 +34,7 @@ if (part == "ebenenspiel") { RealmTests.Play(args.Length > 1 ? int.Parse(args[1]
 if (part == "ebenenmessen") { RealmTests.Measure(args.Length > 1 ? int.Parse(args[1]) : 4); return 0; }
 if (part == "ebenenexport") { RealmTests.Export(args[1], args.Length > 2 ? int.Parse(args[2]) : 1); return 0; }
 if (part == "ebenenbild") { RealmTests.Sketch(args.Length > 1 ? int.Parse(args[1]) : 1); return 0; }
+if (part == "konkurrenzspiel") { RivalTests.Play(int.Parse(args[1]), args.Length > 2 ? args[2] : "preis", args.Length > 3 ? Enum.Parse<Difficulty>(args[3]) : Difficulty.Normal, args.Contains("log"), args.Length > 5 ? int.Parse(args[5]) : args.Contains("log") ? 1 : 3); return 0; }
 if (part == "wind")
 {
     WindTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 12);
