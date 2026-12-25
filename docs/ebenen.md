@@ -39,3 +39,5 @@ Mehrere Regionen (S4), Vorschlag: Es rechnet immer nur eine Region als `World`. 
 - Befehle: `World.Do(CommandType.BoardBuild, feld, werk, c: ebene)`, alle in `Realm.Do`.
 - S4 setzt: `Realm.RegionDone`, `Realm.FactoryMw` (wird zum Angebot von Ort 0) und an jedem Ort mit eigener Fabrik `Place.Own`, `Place.OfferMw`, `Place.Size`. Der Rechenkern setzt `Place.TakenMw`. Eigene Orte haben auf der Karte Bedarf 0, bei voller Größe gibt es ihr Klima als Bauplan.
 - S6 setzt je Sekunde vor `Board.Step`: `Place.RivalPermille`, `Place.PricePercent`, `Place.GrowthPercent`. Aufruf aus `Realm.Step`, bitte als `partial void BeforeStep(Board b)`.
+- Karte und Bedienung treffen sich nur in `game/IBoardMap.cs`. `RealmView` (S2) setzt es um, `Board*.cs` (S3) benutzt es.
+- `Board.Outlook(schritte, exam)` ist die Vorschau auf den nächsten Tag, `PlaceLimit.FullLine` heißt „Leitung ist zu voll“, `ExamWorst` und `ExamGapMw` sagen, woran die letzte Prüfung lag.
