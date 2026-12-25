@@ -241,7 +241,7 @@ public partial class Hud : CanvasLayer
         _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(MenuOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
+        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);
@@ -308,7 +308,8 @@ public partial class Hud : CanvasLayer
             int coal = World.CoalIn(e);
             return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{Units.Mass(coal)} Kohle gehen verloren" : "");
         }
-        if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
+        if (Main.KindOf(Main.Tool) is not { } kind) return "";
+        if (!sim.FitsPlan(kind, at.X, at.Y)) return WhyNot(kind, at);
         string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Freight or EntityKind.SunTower or EntityKind.Pump or EntityKind.Column or EntityKind.Coker or EntityKind.Injector || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
         if (WorksSpec.Of(kind) != null) return $"bis {Catalog.Facts(sim, kind)[0].value}{pole}";
         return kind switch

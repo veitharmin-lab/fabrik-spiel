@@ -39,7 +39,27 @@ public partial class WorldView
             for (int x = x0; x <= x1; x++)
                 if (Sim.PipeAt(x, y) is { } p) _pipesInView.Add(p);
         foreach (var p in _pipesInView) Pic(p.IsBridge ? Atlas.Oil.BridgeShadow : Straight(p) is >= 0 and var way && Rests(p) ? Atlas.Oil.SaddleShadow[way] : Atlas.Oil.PipeShadow[p.Joined], Corner(p.X, p.Y));
+        FindFlowing();
         foreach (var p in _pipesInView) DrawPipe(p);
+    }
+
+    /// <summary>Leitungen, in die gerade etwas hineinfließt. Nimmt am anderen Ende jemand alles sofort ab, steht nichts darin, und im Glas sieht man es trotzdem.</summary>
+    readonly HashSet<PipeNet> _flowing = new();
+    void FindFlowing()
+    {
+        _flowing.Clear();
+        foreach (var p in Sim.Pumps) if (p.GramsPerSecond > 0) _flowing.Add(p.Ports[0].Net);
+        foreach (var r in Sim.Refiners)
+            for (int i = 0; i < r.Spec.Out.Length; i++) if (Hud.MadeBy(r, i) > 0) _flowing.Add(r.Ports[i + 1].Net);
+    }
+
+    /// <summary>Was im Schauglas steht. Gas füllt es immer ganz, und was fließt, ist mehr als ein dünner Strich.</summary>
+    Sprite? InGlass(PipeNet net, int way)
+    {
+        bool flows = _flowing.Contains(net);
+        if (net.Fluid == Fluid.None || net.Grams == 0 && !flows) return null;
+        var steps = Atlas.Oil.Inside[way][(int)net.Fluid];
+        return net.Fluid == Fluid.Gas ? steps[^1] : steps[Math.Clamp((int)Math.Ceiling(net.Level * steps.Length), flows ? 2 : 1, steps.Length) - 1];
     }
 
     /// <summary>0 = gerade von Ost nach West, 1 = gerade von Nord nach Süd, sonst -1.</summary>
@@ -55,7 +75,7 @@ public partial class WorldView
         if (way < 0 || !Glazed(p)) { Pic(way >= 0 && Rests(p) ? Atlas.Oil.Saddle[way] : Atlas.Oil.Pipe[p.Joined], o); return; }
         Pic(Atlas.Oil.Pipe[p.Joined], o);
         Pic(Atlas.Oil.Glass[way], o);
-        if (p.Main.Net is { Grams: > 0 } net) Pic(Step(Atlas.Oil.Inside[way][(int)net.Fluid], net.Level), o);
+        if (InGlass(p.Main.Net, way) is { } inside) Pic(inside, o);
     }
 
     /// <summary>Bild zum Füllstand. Schon ein Rest zeigt das erste.</summary>
@@ -134,10 +154,39 @@ public partial class WorldView
         {
             // Unter Last schnell, im Leerlauf tuckert sie nur
             Pic(art.Run[d][(int)(Move(b, load > 0 ? 2.2f + 1.4f * load : b.AvailableKw > 0 ? 0.7f : 0).Fast * art.Run[d].Length)], o);
+            if (load > 0) Pic(art.Lamps![d], o, new Color(_daylight.Bright, Mathf.Clamp(0.6f + (_daylight.Bright.R - 1) * 0.6f, 0.6f, 1)));
             if (load > 0) for (int i = 0; i < 2; i++) DrawPuffs(o + Mouths[(kind, dir)][i], load, i * 0.5f);
         }
         DrawJoints(b.Ports);
-        DrawLeads(b.X, b.Y, b.Size, dir);
+        for (int i = 0; i < b.Size; i++)
+        {
+            var (cx, cy) = Edge(b.X, b.Y, b.Size, dir, i);
+            if (!Sim.Wired(cx, cy, dir)) continue;
+            if (i == b.Size / 2) Pic(Atlas.Lead[d], new Vector2(cx * TileW, cy * TileH));
+            else if (kind == EntityKind.OilPlant || dir != Dir.North) DrawSideLead(o, dir, i); // hinter dem Dach der Halle sähe man es nicht
+        }
+    }
+
+    static readonly Color[] Copper = [new("39261a"), new("8c5a3a"), new("5f3d28"), new("20140f")];
+
+    /// <summary>Es gibt nur einen Isolator, in der Mitte. Liegt das Kabel ein Feld daneben, führt eine Schiene am Rand der Platte dorthin.</summary>
+    void DrawSideLead(Vector2 o, Dir dir, int i)
+    {
+        void Rail(float x, float y, float w, float h, bool lying)
+        {
+            for (int k = 0; k < 4; k++) DrawRect(lying ? new Rect2(o + new Vector2(x, y + 2 * k), w, 2) : new Rect2(o + new Vector2(x + 2 * k, y), 2, h), Copper[k]);
+        }
+        if (dir is Dir.South or Dir.North)
+        {
+            float from = i * TileW + 28, mid = 96, y = dir == Dir.South ? 140 : 2;
+            Rail(Math.Min(from, mid), y, Math.Abs(from - mid) + (from > mid ? 8 : 0), 8, true);
+            if (dir == Dir.North) Rail(from, -4, 8, 6, false); else Rail(from, 146, 8, 4, false);
+        }
+        else
+        {
+            float at = i * TileH + 18, mid = 66, x = dir == Dir.East ? 182 : 2;
+            Rail(x, Math.Min(at, mid), 8, Math.Abs(at - mid) + (at > mid ? 8 : 0), false);
+        }
     }
 
     /// <summary>Kurze Stöße aus einem Auspuff.</summary>
@@ -222,6 +271,10 @@ public partial class WorldView
         foreach (var r in Sim.Refiners) Show(r, r.Ports);
         foreach (var i in Sim.Injectors) Show(i, i.Ports);
     }
+
+    /// <summary>Was einem Rohr hier im Weg steht. Null, wenn es einfach daran endet, wie an einem Tank.</summary>
+    internal string? Blocks(int x, int y) => Sim.At(x, y) is { } e ? e is City ? "Stadt" : e is IPiped or OilTank ? null : Catalog.Of(e.Kind).Name : Sim.OrderAt(x, y) is { Type: OrderType.Build } o ? Catalog.Of(o.Kind).Name
+        : Sim.GroundFits(EntityKind.Pipe, x, y) ? null : Sim.TerrainAt(x, y) switch { Terrain.Water => "Wasser", Terrain.Forest => "Wald", _ => "Fels" };
 
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>
     internal string ClashText(int x, int y, (Fluid A, Fluid B) c)

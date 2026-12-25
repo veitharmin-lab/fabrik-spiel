@@ -351,7 +351,7 @@ public partial class RegionNetwork : Node2D
                 case Mirror: Pic(Atlas.Sun.Mirror[4][1], e.X, e.Y); break;
                 case SunTower t: Pic(Atlas.Sun.Tower, e.X, e.Y); Pic(Atlas.Sun.Head[t.HeatKw > 0 ? 4 : 0], e.X, e.Y); break;
                 case FreightYard: var yard = FreightArt.Of[d]; Pic(yard.Body, e.X, e.Y); Pic(yard.Portal, e.X, e.Y); Pic(yard.Crane, e.X, e.Y); break;
-                case OilTank: Pic(Atlas.Oil.Tank, e.X, e.Y); Pic(Atlas.Oil.TankRoof[3], e.X, e.Y); break;
+                case OilTank: Pic(Atlas.Oil.Tank, e.X, e.Y); Pic(Atlas.Oil.TankRoof[5], e.X, e.Y); break;
                 case var m when Atlas.Oil.Machines.TryGetValue(m.Kind, out var oil):
                     Pic(oil.Body[d], e.X, e.Y);
                     if (m is Pump) Pic(oil.Run[d][Shapes.Hash(e.X, e.Y) % 8], e.X, e.Y);

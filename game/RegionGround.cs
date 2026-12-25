@@ -113,7 +113,7 @@ public sealed class RegionGround
         if (Cover(_road, x, y) + ragged > 0.5f) g = _way * (0.95f + 0.10f * m);
 
         float near = Ore(x, y), edge = near + (m - 0.5f) * 0.5f;
-        if (near >= 0.02f && edge >= 0.42f) g = OreColor(_byOre[CellOf(x, y)]) * (0.86f + 0.28f * m);
+        if (near >= 0.02f && edge >= 0.42f) g = OreColor(_byOre[CellOf(x, y)]) * (0.86f + 0.28f * m) * (_byOre[CellOf(x, y)] == ItemType.Oil && Noise(x * 0.55f, y * 1.1f) > 0.56f ? 0.38f : 1); // schwarze Lachen, wie von nahem
         else if (near >= 0.02f && edge >= 0.20f) g = _earth * (0.9f + 0.2f * m);
 
         float wetRaw = Cover(_water, x, y), wet = wetRaw + ragged;

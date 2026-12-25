@@ -37,16 +37,16 @@ public static partial class Catalog
         {
             case EntityKind.Pump: return new() { ("liefert", $"bis {Kilos(OilRules.PumpGrams * ticks)} Rohöl"), ("braucht", Units.Power(OilRules.PumpKw)), ("steht auf", field) };
             case EntityKind.Tank: return new() { ("fasst", Units.Mass(PipeRules.TankRoom / 1000)), ("darin", "nur ein Stoff") };
-            case EntityKind.Pipe: return new() { ("trägt", "nur einen Stoff"), ("quer darüber", "eine Brücke") };
+            case EntityKind.Pipe: return new() { ("trägt", "nur einen Stoff"), ("kreuzt andere", "als Brücke") };
             case EntityKind.OilPlant or EntityKind.MotorHall:
                 string fuel = Kilos(BurnerSpec.Of(k).Grams * ticks);
                 return k == EntityKind.MotorHall ? new() { ("liefert", Units.Power(w.BurnerKwOf(k))), ("braucht", $"{fuel} Diesel") } : new() { ("liefert", Units.Power(w.BurnerKwOf(k))), ("braucht", $"{fuel} Rohöl"), ("oder", $"{fuel} Schweröl") };
             case EntityKind.Column:
                 var c = RefinerSpec.Column;
-                return new() { ("liefert", $"{Rate(c, c.Out[1].Grams)} Diesel"), ("und", $"{Rate(c, c.Out[0].Grams)} Schweröl"), ("braucht", $"{Rate(c, c.In)} Rohöl"), ("und", Units.Power(c.Kw)) };
+                return new() { ("liefert", $"{Rate(c, c.Out[1].Grams)} Diesel"), ("und", $"{Rate(c, c.Out[0].Grams)} Schweröl"), ("und", $"{Rate(c, c.Out[2].Grams)} Gas"), ("braucht", $"{Rate(c, c.In)} Rohöl"), ("und", Units.Power(c.Kw)) };
             case EntityKind.Coker:
                 var o = RefinerSpec.Coker;
-                return new() { ("liefert", $"{Rate(o, o.Out[0].Grams)} Diesel"), ("und", $"{Rate(o, o.Coke)} Koks"), ("braucht", $"{Rate(o, o.In)} Schweröl"), ("und", Units.Power(o.Kw)) };
+                return new() { ("liefert", $"{Rate(o, o.Out[0].Grams)} Diesel"), ("und", $"{Rate(o, o.Coke)} Koks"), ("und", $"{Rate(o, o.Out[1].Grams)} Gas"), ("braucht", $"{Rate(o, o.In)} Schweröl"), ("und", Units.Power(o.Kw)) };
             default: return new() { ("holt heraus", $"bis {Kilos(InjectorRules.Grams * InjectorRules.Lift * ticks)} Rohöl"), ("braucht", $"{Kilos(InjectorRules.Grams * ticks)} Gas"), ("und", Units.Power(InjectorRules.Kw)), ("steht auf", field) };
         }
     }
@@ -56,7 +56,7 @@ public partial class Hud
 {
     static string Kilos(double grams) => Units.Rate(grams / 1000);
     static string Kilos(double grams, double of) => Units.Rate(grams / 1000, of / 1000);
-    static string Tons(double grams, double of) => Units.Filled(grams / 1000, of / 1000);
+    static string Tons(double grams, double of) => Units.Filled(Math.Round(grams / 1000), Math.Round(of / 1000));
 
     // ---- Beim Hinstellen ----
 
@@ -66,7 +66,7 @@ public partial class Hud
         switch (kind)
         {
             case EntityKind.Pipe:
-                if (Main.Across is { } into) return sim.PipeClash(at.X, at.Y, into, PipeRules.Drawn) == null ? "loslassen verbindet\nweiter wird es eine Brücke" : "weiter wird es eine Brücke";
+                if (Main.Across is { } into) return sim.PipeClash(at.X, at.Y, into, PipeRules.Drawn) == null ? "Loslassen: verbinden\nWeiterziehen: Brücke" : "Weiterziehen: Brücke";
                 return sim.PipeAt(at.X, at.Y) is { } p ? Holds(p.Main.Net) : "ziehen, um zu verbinden";
             case EntityKind.Tank: return $"fasst {Units.Mass(PipeRules.TankRoom / 1000)}";
             case EntityKind.OilPlant or EntityKind.MotorHall: return $"bis {Kilos(BurnerSpec.Of(kind).Grams * World.TicksPerSecond)} {(kind == EntityKind.MotorHall ? "Diesel" : "Öl")}";
@@ -77,6 +77,15 @@ public partial class Hud
         if (sim.PumpPreview(at.X, at.Y) is not var (before, after, field)) return "";
         if (before == 0) return $"auf Dauer {Kilos(after)} Rohöl";
         return (after > before ? $"auf Dauer {Kilos(after - before)} mehr" : "das Feld gibt nicht mehr her") + $"\nalle Pumpen darauf zusammen {Kilos(after)}";
+    }
+
+    /// <summary>Warum es hier rot ist, wenn man es nicht von selbst sieht.</summary>
+    string WhyNot(EntityKind kind, Vector2I at)
+    {
+        var sim = Main.Sim; int size = World.SizeOf(kind);
+        if (!sim.InSight(at.X + size / 2.0, at.Y + size / 2.0)) return "";
+        for (int i = 0; i < size * size; i++) if (kind != EntityKind.Cable && sim.PipeAt(at.X + i % size, at.Y + i / size) != null) return "hier liegt ein Rohr";
+        return OilRules.NeedsField(kind) && sim.OilUnder(at.X, at.Y).Cells == 0 ? "nur auf einem Ölfeld" : "";
     }
 
     /// <summary>Wer auf den Boden zeigt, will wissen, ob sich das Feld lohnt.</summary>
@@ -94,7 +103,7 @@ public partial class Hud
             case Pump p: return !p.Ports[0].Used ? "kein Rohr am Auslass" : p.Field is { SteadyPressure: <= OilRules.LeastPercent * 100 } ? "zu viele Pumpen auf dem Feld" : PowerProblem(p, p.Power);
             case Burner b:
                 string fuel = b.Kind == EntityKind.MotorHall ? "Diesel" : "Öl";
-                return !b.Ports[0].Used ? "kein Rohr am Einlass" : !Main.View.Connected(b) ? "kein Kabel" : !b.HasUse ? "keine Stadt am Kabel" : b.AvailableKw == 0 ? $"kein {fuel}" : b.LoadKw >= b.AvailableKw && b.AvailableKw < b.MaxKw * 9 / 10 ? $"zu wenig {fuel}" : null;
+                return !b.Ports[0].Used ? "kein Rohr am Einlass" : !Main.View.Connected(b) ? "kein Kabel" : !b.HasUse ? "keine Stadt am Kabel" : LeftOver(b) ? null : b.AvailableKw == 0 ? $"kein {fuel}" : b.LoadKw >= b.AvailableKw && b.AvailableKw < b.MaxKw * 9 / 10 ? $"zu wenig {fuel}" : null;
             case Refiner r:
                 if (!r.Ports[0].Used) return "kein Rohr am Einlass";
                 for (int i = 0; i < r.Spec.Out.Length; i++) if (r.Spec.Out[i].Fluid != Fluid.Gas && !r.Ports[i + 1].Used) return $"kein Rohr für {Catalog.Of(r.Spec.Out[i].Fluid).Name}";
@@ -103,6 +112,10 @@ public partial class Hud
             default: return null;
         }
     }
+
+    /// <summary>Kolonne und Koker nehmen sich zuerst, was sie brauchen. Bleibt dann nichts übrig, ist das so gewollt.</summary>
+    bool LeftOver(Burner b) => b.Net.Refiners.Count > 0 && b.AvailableKw < b.MaxKw && FlowOf(b.Net).In > 0;
+    string? NoneLeft(Burner b) => b.AvailableKw == 0 && LeftOver(b) ? $"{Catalog.Of(b.Net.Fluid).None} übrig" : null;
 
     static string InputOf(Refiner r) => r.Kind == EntityKind.Coker ? "Schweröl" : "Rohöl";
 
@@ -114,9 +127,9 @@ public partial class Hud
         Pipe p => (Holds(p.Main.Net), p.Over is { } over && over.Net != p.Main.Net ? $"darüber {Holds(over.Net)}" : ""),
         OilTank t => (t.Node.Net.Grams == 0 ? "leer" : $"{Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom)} {Catalog.Of(t.Node.Net.Fluid).Name}", ""),
         Pump p => ($"{Kilos(p.GramsPerSecond, p.MostPerSecond)} Rohöl", p.Full ? "wartet, die Leitung ist voll" : p.Field is { } f ? $"Druck im Feld {f.Pressure * 100:0} %" : ""),
-        Burner b => (Units.Power(b.LoadKw, b.MaxKw), ""),
+        Burner b => (Units.Power(b.LoadKw, b.MaxKw), NoneLeft(b) ?? ""),
         Refiner r => ($"{Kilos(r.GramsPerSecond, r.MaxPerSecond)} {InputOf(r)}", Waits(r) ?? OwnPower(r, r.Power)),
-        Injector i => i.Full ? ("das Feld ist voll", "") : ($"{Kilos(i.GramsPerSecond, InjectorRules.Grams * World.TicksPerSecond)} Gas", OwnPower(i, i.Power)),
+        Injector i => i.GramsPerSecond == 0 && i.Full ? ("das Feld ist voll", "") : ($"{Kilos(i.GramsPerSecond, InjectorRules.Grams * World.TicksPerSecond)} Gas", OwnPower(i, i.Power)),
         _ => ("", ""),
     };
 
@@ -138,7 +151,7 @@ public partial class Hud
     }
 
     /// <summary>So viel geht an diesem Ausgang in die Leitung.</summary>
-    static double MadeBy(Refiner r, int i) => r.GramsPerSecond * r.Spec.Out[i].Grams / r.Spec.In - (r.Spec.Out[i].Fluid == Fluid.Gas ? r.FlarePerSecond : 0);
+    internal static double MadeBy(Refiner r, int i) => r.GramsPerSecond * r.Spec.Out[i].Grams / r.Spec.In - (r.Spec.Out[i].Fluid == Fluid.Gas ? r.FlarePerSecond : 0);
 
     void OilRows(Entity e, List<DetailPanel.Row> rows, string icon, string name, string about)
     {
@@ -155,7 +168,6 @@ public partial class Hud
             var (come, go) = FlowOf(net);
             Pair(net.Fluid == Fluid.None ? "darin" : Catalog.Of(net.Fluid).Name, net.Grams > 0 ? Tons(net.Grams, net.Room) : come > 0 ? "fließt gleich weiter" : "nichts");
             Bar(net.Level, 1);
-            if (net.Tanks > 0) Pair("Tanks daran", $"{net.Tanks}");
             Pair("kommt hinein", Kilos(come)); Pair("geht hinaus", Kilos(go));
             if (go - come > 100 && net.Grams / (go - come) is var left and > 5) Pair("reicht so noch", Time(left));
             else if (come - go > 100 && net.Free / (come - go) is var fill and > 5) Pair("voll in", Time(fill));
@@ -164,12 +176,13 @@ public partial class Hud
         switch (e)
         {
             case Pipe p:
-                Head(p.IsBridge ? "zwei Rohre kreuzen sich, ohne sich zu verbinden" : "verbindet nur, wohin man es gezogen hat");
+                Head(p.IsBridge ? "zwei Rohre kreuzen sich, ohne sich zu verbinden" : Holds(p.Main.Net));
                 if (p.Over is { } over && over.Net != p.Main.Net) { Title("Unten"); Net(p.Main.Net); Line(); Title("Darüber"); Net(over.Net); } else Net(p.Main.Net);
                 break;
             case OilTank t:
-                Head(t.Node.Net.Grams == 0 ? "leer" : "steht zusammen mit seiner Leitung gleich hoch");
-                Net(t.Node.Net);
+                Head(t.Node.Net.Grams == 0 ? "leer" : Holds(t.Node.Net));
+                Pair("in diesem Tank", t.Node.Net.Grams == 0 ? "nichts" : Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom));
+                Line(); Title("Ganze Leitung"); Net(t.Node.Net);
                 Text("Ein Tank macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht.");
                 break;
             case Pump p:
@@ -181,7 +194,6 @@ public partial class Hud
                 {
                     Line(); Title("Das Ölfeld");
                     Pair("Druck", $"{f.Pressure * 100:0} %"); Bar(f.Pressure, 1);
-                    Pair("Pumpen darauf", $"{sim.Pumps.Count(o => o.Field == f)}");
                     Pair("zusammen auf Dauer", Kilos(f.SteadyGrams, Math.Max(f.Strength, f.SteadyGrams)));
                     Text(f.SteadyPressure < 4_500 ? "Es sind zu viele Pumpen. Mit weniger käme mehr heraus, denn am meisten fließt nach, wenn das Feld halb voll ist."
                         : f.SteadyPressure > 6_000 ? "Das Feld verträgt noch mehr Pumpen. Ganz leer wird es nie." : "Mehr gibt das Feld kaum her. Ganz leer wird es nie.");
@@ -189,30 +201,33 @@ public partial class Hud
                 break;
             case Burner b:
                 bool motor = b.Kind == EntityKind.MotorHall;
-                Head(b.LoadKw >= b.MaxKw ? "läuft voll" : b.LoadKw > 0 ? "liefert, was das Netz braucht" : "niemand braucht gerade Strom");
+                Head(NoneLeft(b) is { } none ? $"wartet, {none}" : b.LoadKw >= b.MaxKw ? "läuft voll" : b.LoadKw > 0 ? "liefert, was das Netz braucht" : "niemand braucht gerade Strom");
                 Bar(b.LoadKw, b.MaxKw, b.AvailableKw, power: true);
-                Pair("liefert", Units.Filled(b.LoadKw, b.MaxKw, power: true)); Pair("auf Dauer möglich", Units.Power(b.SteadyKw));
+                Pair("liefert", Units.Filled(b.LoadKw, b.MaxKw, power: true)); if (b.SteadyKw < b.MaxKw) Pair("auf Dauer möglich", Units.Power(b.SteadyKw));
                 if (b.FactoryKw > 0) Pair("an die eigene Fabrik", Units.Power(b.FactoryKw));
                 if (b.SurplusKw >= PowerRules.HouseKw) Pair("übrig, ins Netz", Units.Power(b.SurplusKw));
                 Pair($"verbrennt {Catalog.Of(b.Net.Fluid == Fluid.None ? motor ? Fluid.Diesel : Fluid.Crude : b.Net.Fluid).Name}", Kilos(b.GramsPerSecond, b.Spec.Grams * World.TicksPerSecond));
                 Line(); Title("In der Leitung"); Net(b.Net);
                 Text(b.Over && b.Net.Fluid is Fluid.Heavy or Fluid.Diesel ? "Die Leitung läuft fast über. Bis wieder Platz ist, liefert es noch vor der Kohle."
-                    : motor ? "Motoren holen aus jedem Kilo doppelt so viel Strom. Sie springen ein, wenn sonst nichts mehr reicht." : "Öl kann warten. Deshalb gehen Wind, Sonne und Kohle vor.");
+                    : motor ? "Motoren holen aus jedem Kilo doppelt so viel Strom. Sie springen ein, wenn sonst nichts mehr reicht." : "Läuft erst, wenn Wind, Sonne und Kohle nicht reichen.");
                 break;
             case Refiner r:
                 Head(Waits(r) ?? (r.GramsPerSecond > 0 ? "arbeitet" : "fährt hoch"));
                 Bar(r.GramsPerSecond, r.MaxPerSecond);
                 Pair($"zerlegt {InputOf(r)}", Kilos(r.GramsPerSecond, r.MaxPerSecond));
                 Line(); Title("Daraus wird");
-                for (int i = 0; i < r.Spec.Out.Length; i++) Pair(Catalog.Of(r.Spec.Out[i].Fluid).Name, Kilos(r.GramsPerSecond * r.Spec.Out[i].Grams / r.Spec.In));
+                for (int i = 0; i < r.Spec.Out.Length; i++)
+                {
+                    Pair(Catalog.Of(r.Spec.Out[i].Fluid).Name, Kilos(r.GramsPerSecond * r.Spec.Out[i].Grams / r.Spec.In));
+                    if (r.Spec.Out[i].Fluid == Fluid.Gas && r.FlarePerSecond > 0) Pair("davon verbrennt oben", Kilos(r.FlarePerSecond));
+                }
                 if (r.Spec.Coke > 0) Pair("Koks", Kilos(r.GramsPerSecond * r.Spec.Coke / r.Spec.In));
-                if (r.FlarePerSecond > 0) Pair("Gas, das oben verbrennt", Kilos(r.FlarePerSecond));
                 OwnUse(r.Power);
                 Text(r.Kind == EntityKind.Coker ? "Im Koker wird aus dem zähen Rest noch einmal Diesel. Übrig bleibt Koks, der in Kraftwerken so gut brennt wie Kohle."
                     : "Diesel und Schweröl müssen beide abfließen, sonst steht sie still. Nur das Gas kann als Flamme in die Luft.");
                 break;
             case Injector i:
-                Head(i.Full ? "wartet, das Feld ist voll" : "drückt Gas ins Feld");
+                Head(i.GramsPerSecond == 0 && i.Full ? "wartet, das Feld ist voll" : i.Field is { Pressure: > 0.99 } ? "hält den Druck im Feld" : "drückt Gas ins Feld");
                 Bar(i.GramsPerSecond, InjectorRules.Grams * World.TicksPerSecond);
                 Pair("presst Gas ein", Kilos(i.GramsPerSecond, InjectorRules.Grams * World.TicksPerSecond)); Pair("bringt Rohöl", Kilos(i.GramsPerSecond * InjectorRules.Lift));
                 if (i.Field is { } under) Pair("Druck im Feld", $"{under.Pressure * 100:0} %");

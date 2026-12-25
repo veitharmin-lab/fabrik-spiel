@@ -41,6 +41,8 @@ public static partial class Atlas
             public readonly Sprite[][] Level = Layer(name, level, 1);
             /// <summary>Flamme auf dem dünnen Rohr, wenn das Gas nirgends hin kann.</summary>
             public readonly Sprite[][] Flame = Layer(name, "fackel", 0);
+            /// <summary>Lampen unter dem Dach, an, solange sie Strom liefert.</summary>
+            public readonly Sprite[]? Lamps = All.ContainsKey($"{name}_E_licht") ? PerDir(d => All[$"{name}_{d}_licht"]) : null;
         }
         public static readonly Dictionary<EntityKind, Machine> Machines = new()
         {

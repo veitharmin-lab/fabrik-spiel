@@ -407,6 +407,7 @@ public partial class Main : Node2D
     Dir? _across;
     /// <summary>Man zieht gerade quer auf ein liegendes Rohr und hat noch nicht gesagt, ob es hinein oder darüber geht.</summary>
     internal Dir? Across => _building ? _across : null;
+    internal bool Laying => _building; // nur für Prüfläufe
 
     /// <summary>Rohr ziehen: Es verbindet sich nur, wo man hineinzieht. Kämen zwei Stoffe zusammen, hört es davor auf.</summary>
     void DragPipe()
@@ -427,11 +428,17 @@ public partial class Main : Node2D
         }
     }
 
-    /// <returns>Falsch, wenn sich dort zwei Stoffe mischen würden</returns>
+    /// <returns>Falsch, wenn es hier nicht weitergeht: etwas steht im Weg, oder zwei Stoffe würden sich mischen</returns>
     bool LayPipe(Vector2I at, Dir dir, int how)
     {
         if (BehindBar(at)) return true;
-        if (Sim.FitsPlan(EntityKind.Pipe, at.X, at.Y) && Sim.PipeClash(at.X, at.Y, dir, how) is { } clash)
+        if (!Sim.FitsPlan(EntityKind.Pipe, at.X, at.Y)) // hier endet die Leitung, sonst bliebe hinter dem Hindernis eine Lücke, die man nicht sieht
+        {
+            if (_view.Blocks(at.X, at.Y) is { } what) _view.Popup($"{what} im Weg", WorldView.CellCenter(at.X, at.Y));
+            _building = false;
+            return false;
+        }
+        if (Sim.PipeClash(at.X, at.Y, dir, how) is { } clash)
         {
             _view.Popup(_view.ClashText(at.X, at.Y, clash), WorldView.CellCenter(at.X, at.Y));
             _building = false;

@@ -179,7 +179,7 @@ public partial class DevTools
         await Take("Rohstoffe", "Tiefpumpe");
         Check("Tiefpumpe liegt in der Hand", Main.Tool == Tool.Pump);
         Move(Screen(15, 6)); await Frames(3);
-        Check("Neben dem Feld passt sie nicht", !w.Fits(EntityKind.Pump, Main.Spot.X, Main.Spot.Y));
+        Check("Neben dem Feld passt sie nicht, und es steht da, warum", !w.Fits(EntityKind.Pump, Main.Spot.X, Main.Spot.Y) && FindLabel("nur auf einem Ölfeld") != null);
         Move(Screen(6, 6)); await Frames(3);
         Check($"Auf dem Feld steht, was sie auf Dauer bringt: {FindLabelWith("auf Dauer ")?.Text}", w.Fits(EntityKind.Pump, Main.Spot.X, Main.Spot.Y) && FindLabelWith("auf Dauer ") != null && Main.TipRect.Size is { X: > 0, Y: < 104 });
         await Click(Screen(6, 6)); await Until(() => w.Pumps.Count == 1, 3);
@@ -207,6 +207,10 @@ public partial class DevTools
         Check("Hineingezogen wird es ein Abzweig", w.PipeAt(mid + 2, py) is { IsBridge: false } b2 && w.PipeAt(mid + 2, py - 2)!.Main.Net == port.Net && b2.Joined == 13);
         await DragPipes((mid + 3, py - 2), (mid + 3, py), (mid + 3, py - 2)); Mouse(Screen(mid + 3, py - 2), MouseButton.Left, false); await Frames(5);
         Check("Zurückgezogen bleibt die Leitung, wie sie war", w.PipeAt(mid + 3, py) is { Links: 5 });
+        // An einem Mast ist Schluss, dahinter geht es nicht heimlich weiter
+        w.TryPlace(EntityKind.Pole, mid - 1, py + 4, Dir.East); await Frames(2);
+        await LayPipes((mid - 3, py + 4), (mid + 1, py + 4));
+        Check("Am Mast hält die Leitung an und nennt ihn", w.PipeAt(mid - 2, py + 4) != null && w.PipeAt(mid, py + 4) == null && w.PipeAt(mid + 1, py + 4) == null && !Main.Laying && Main.View.LastPopup == "Strommast im Weg");
         await Press(Key.Q); await Press(Key.X); await Click(Screen(mid, py + 1)); await Until(() => w.PipeAt(mid, py + 1) == null, 3); await Press(Key.Q);
         Check("Abreißen nimmt nur das Rohr", w.PipeAt(mid, py) is { IsBridge: true } && port.Net == flange.Net);
 
@@ -224,6 +228,7 @@ public partial class DevTools
         Check($"Die Raffinerie läuft: Diesel {w.DieselKw} kW, Öl {w.OilKw} kW, Kohle {w.PlantsKw} kW, Stadt {w.City.SuppliedKw} kW", w.DieselKw > 50_000 && w.City.SuppliedKw > 70_000 && w.Refiners.All(r => r.GramsPerSecond > 0) && w.Injectors[0].GramsPerSecond > 0 && FindLabelWith("Öl und Diesel: ") != null);
         Entity[] Some() => [.. w.Pumps, .. w.Tanks, .. w.Burners, .. w.Refiners, .. w.Injectors, .. w.Plants, .. w.Pipes.Where(q => q.IsBridge)];
         foreach (var e in Some()) await Look(e);
+        await Look(w.Burners.First(b => b.Kind == EntityKind.OilPlant && b.AvailableKw == 0), "kein Schweröl übrig"); // das nimmt alles der Koker, so ist es gewollt
         Main.OpenOverview(Overview.Page.Power); await Frames(3);
         Check("Übersicht zeigt Öl und Diesel", FindLabel("Alle Quellen könnten liefern") != null && FindLabel("Strom aus Diesel") != null && FindLabel("Strom aus Öl") != null && FindLabel("Windstärke") == null);
         Main.OpenOverview(Overview.Page.Resources); await Frames(3);
