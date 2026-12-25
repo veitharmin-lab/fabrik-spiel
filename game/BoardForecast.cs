@@ -99,12 +99,14 @@ public partial class BoardForecast : BoardPart
     }
 
     string _cause = ""; // woran es lag, nur wenn man zugesehen hat
+    const string Cut = "Als eine Leitung ausfiel";
 
     /// <summary>Schaut während der Prüfung hin, warum es dunkel ist. Der Rechenkern merkt sich nur, wo und wie viel gefehlt hat.</summary>
     void Watch()
     {
         if (Board.Exam == ExamState.Coming) _cause = "";
         if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
+        if (Board.Broken != null) { _cause = Cut; return; }
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
         _cause = (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
@@ -114,6 +116,7 @@ public partial class BoardForecast : BoardPart
     {
         if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
         string gap = $"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.";
+        if (_cause == Cut) return $"{Cut}, fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.";
         return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {gap}" : _cause != "" ? $"{gap} {_cause}." : gap;
     }
 
