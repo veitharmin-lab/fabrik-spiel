@@ -5,7 +5,7 @@ using Fabrik.Sim;
 static class JunctionTests
 {
     public static void Run(Action<string, bool, string> check, int maps)
-        => TestParts.Run(check, Shares, Blocked, Closing, Neighbours, Independent, Rows, Directions, Loops, Replacing, Planning, Turning, Buildings, Saves, Damaged, Speed, C => Random(C, maps));
+        => TestParts.Run(check, Shares, Blocked, Closing, Neighbours, Independent, Rows, Directions, Loops, Replacing, Planning, Dragging, Turning, Buildings, Saves, Damaged, Speed, C => Random(C, maps));
 
     // ---- Werkzeug ----
 
@@ -386,6 +386,57 @@ static class JunctionTests
             w.Player.X = 40 - CrewRules.PlayerReach - 3; ok = w.TryPlanRemove(40, 40) && !w.CanPlan(k, 40, 40) && w.Orders is [{ Type: OrderType.Remove }]; w.Player.X = 38; w.Step();
             Check($"{k}: aus der Ferne abgerissen", ok && w.At(40, 40) == null);
         }
+    }
+
+    /// <summary>Quer über ein Band gezogen: wo eine Brücke entsteht und wie sie liegt. Und wie herum ein Splitter in der Hand liegt.</summary>
+    static void Dragging(Checker Check)
+    {
+        string bad = "";
+        foreach (Dir lies in Enum.GetValues<Dir>()) foreach (var way in new[] { lies.Next(), lies.Next().Opposite() })
+        {
+            var w = Empty(); var (bx, by) = From(40, 40, lies.Opposite(), 3); Line(w, bx, by, lies, 7); var (ex, ey) = From(40, 40, lies, 3); string at = $"{lies} quer {way}";
+            if (w.BridgeFor(40, 40, way) is not { } dir || Crossing.WaysOf(dir) is var (over, under) && (lies.Dy() == 0 ? (over, under) != (lies, way) : (over, under) != (way, lies))) { bad += $"{at}: keine oder falsch herum. "; continue; }
+            if (w.BridgeFor(40, 40, lies) != null || w.BridgeFor(40, 40, lies.Opposite()) != null) bad += $"{at}: auch längs. ";
+            if (w.BridgeFor(ex, ey, way) != null || w.BridgeFor(bx, by, way) != null) bad += $"{at}: auch an Anfang oder Ende. ";
+            if (w.BridgeFor(40 + 5 * way.Dx(), 40 + 5 * way.Dy(), way) != null) bad += $"{at}: auch auf der Wiese. ";
+            var (tx, ty) = From(40, 40, way, 1); var (hx, hy) = From(40, 40, way.Opposite(), 1);
+            Put<Belt>(w, EntityKind.Belt, tx, ty, way.Opposite()); if (w.BridgeFor(40, 40, way) != null) bad += $"{at}: auch gegen ein Band, das entgegenkommt. "; w.Remove(tx, ty);
+            Put<Belt>(w, EntityKind.Belt, hx, hy, way); Put<Crossing>(w, EntityKind.Crossing, 40, 40, dir); Put<Belt>(w, EntityKind.Belt, tx, ty, way); w.Step();
+            var c = (Crossing)w.At(40, 40)!; if (c.Lane(lies) == null || c.Lane(way) == null || c.Dir != dir) bad += $"{at}: gebaut liegt sie anders. ";
+        }
+        Check("Quer über ein durchlaufendes Band wird es eine Brücke, und so herum bleibt sie auch", bad == "", bad);
+        {
+            var w = Empty(); Line(w, 36, 40, Dir.East, 4); Line(w, 40, 40, Dir.South, 4);
+            Check("In einer Kurve nicht", w.BridgeFor(40, 40, Dir.South) == null && w.BridgeFor(40, 40, Dir.East) == null && w.BridgeFor(40, 40, Dir.West) == null);
+            Line(w, 40, 38, Dir.South, 2); Check("Mündet hier schon ein Band ein, führt man es darüber hinweg weiter. Von drüben entgegen geht es nicht", w.BridgeFor(40, 40, Dir.East) == Crossing.DirOf(Dir.East, Dir.South) && w.BridgeFor(40, 40, Dir.West) == null);
+        }
+        {
+            var w = Empty(); Line(w, 36, 40, Dir.East, 9); Put<Crossing>(w, EntityKind.Crossing, 40, 40); Put<Splitter>(w, EntityKind.Splitter, 42, 40);
+            Check("Neben Brücke und Splitter auch, auf ihnen selbst nicht", w.BridgeFor(39, 40, Dir.South) != null && w.BridgeFor(41, 40, Dir.North) != null && w.BridgeFor(43, 40, Dir.South) != null && w.BridgeFor(40, 40, Dir.South) == null && w.BridgeFor(42, 40, Dir.South) == null);
+            Check("Ein Splitter liegt so, wie das Band läuft", w.FittingDir(EntityKind.Splitter, 38, 40) == Dir.East && w.FittingDir(EntityKind.Splitter, 45, 40) == Dir.East && w.FittingDir(EntityKind.Splitter, 42, 40) == Dir.East && w.FittingDir(EntityKind.Splitter, 42, 41) == Dir.South && w.FittingDir(EntityKind.Splitter, 42, 39) == Dir.North && w.FittingDir(EntityKind.Splitter, 60, 60) == null);
+            Line(w, 45, 43, Dir.North, 3); Check("Kommen zwei Bänder an, entscheidet der Spieler", w.FittingDir(EntityKind.Splitter, 45, 40) == null && w.FittingDir(EntityKind.Crossing, 45, 40) == Crossing.DirOf(Dir.East, Dir.North));
+        }
+        // Geplant oder gebaut darf keinen Unterschied machen
+        int same = 0, bridges = 0; bad = "";
+        for (int seed = 1; seed <= 40 && bad == ""; seed++)
+        {
+            var r = new Random(seed); World a = Empty(), b = Empty(); b.Player.X = 29; b.Player.Y = 40;
+            for (int i = 0; i < 260; i++)
+            {
+                int x = 34 + r.Next(14), y = 34 + r.Next(12); var d = (Dir)r.Next(4); var k = r.Next(8) switch { 0 => EntityKind.Splitter, 1 => EntityKind.Crossing, _ => EntityKind.Belt };
+                if (a.At(x, y) == null && a.TryPlace(k, x, y, d) != b.TryPlan(k, x, y, d)) bad = $"Karte {seed}: {k} auf {x}, {y} nur einmal erlaubt";
+            }
+            if (bad != "") break;
+            // Gebaute Brücken richten sich aus, geplante noch nicht. Verglichen wird, was danebenliegt, nur ohne sie
+            if (a.Crossings.Any(c => b.OrderAt(c.X, c.Y)!.Dir != c.Dir)) foreach (var c in a.Crossings.ToArray()) { b.CancelOrder(c.X, c.Y); a.Remove(c.X, c.Y); }
+            for (int y = 33; y < 47; y++) for (int x = 33; x < 49; x++) foreach (Dir way in Enum.GetValues<Dir>())
+            {
+                var one = a.BridgeFor(x, y, way); if (one != b.BridgeFor(x, y, way)) bad = $"Karte {seed}: {x}, {y} nach {way}: gebaut {one}, geplant {b.BridgeFor(x, y, way)}"; else same++;
+                if (one != null) bridges++;
+                foreach (var k in new[] { EntityKind.Splitter, EntityKind.Crossing }) if (a.FittingDir(k, x, y) != b.FittingDir(k, x, y)) bad = $"Karte {seed}: {k} auf {x}, {y}: gebaut {a.FittingDir(k, x, y)}, geplant {b.FittingDir(k, x, y)}";
+            }
+        }
+        Check("Geplante Bänder zählen genau wie gebaute", bad == "" && bridges > 200, $"{same} Felder, {bridges} Brücken {bad}");
     }
 
     /// <summary>Ein Bauplan mit Mine, Splittern und Brücken läuft in jeder Drehung gleich.</summary>
