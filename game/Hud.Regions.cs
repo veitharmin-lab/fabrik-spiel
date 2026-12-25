@@ -61,7 +61,8 @@ public partial class Hud
                 (first, second) = ("Die Region ist versorgt", "Weiter ins Land");
                 break;
             case FinaleStage.Done or FinaleStage.Cities when sim.Regions.Idle.Count > 0:
-                first = $"{(sim.Regions.Idle.Count == 1 ? "Die andere Region" : "Andere Regionen")}: +{sim.Regions.IncomePerMinute:N0} $ pro Minute";
+                string others = sim.Regions.Idle.Count == 1 ? "Die andere Region" : "Andere Regionen";
+                first = sim.Regions.IncomePerMinute > 0 ? $"{others}: +{sim.Regions.IncomePerMinute:N0} $ pro Minute" : $"{others} {(sim.Regions.Idle.Count == 1 ? "ruht" : "ruhen")}";
                 break;
         }
         Lines(_finale, first, second);

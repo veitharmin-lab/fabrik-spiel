@@ -93,7 +93,7 @@ public sealed partial class City
 public sealed partial class World
 {
     /// <summary>Einmal gesehen bleibt gesehen.</summary>
-    public bool ContractsKnown => _cities.Exists(c => c.Offered);
+    public bool ContractsKnown => Realm.RegionDone || _cities.Exists(c => c.Offered); // wer schon eine Region geschafft hat, kennt sie auch in der nächsten
     /// <summary>Alles aus Verträgen: Strom, dazu Bonus.</summary>
     public long ContractIncome => _contractRevenue / RevenuePerDollar + ContractBonus;
     public long ContractBonus { get; internal set; }

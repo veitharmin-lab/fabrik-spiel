@@ -59,7 +59,7 @@ public sealed partial class TravelCover : CanvasLayer
     {
         Layer = 50; // über allen Fenstern
         AddChild(_scene = new Scene { Of = this, MouseFilter = Control.MouseFilterEnum.Stop, Modulate = Colors.Transparent, Theme = UiTheme.Shared });
-        _scene.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _scene.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
     }
 
     /// <summary>Zieht zu und steht dann einen Augenblick, damit man den Namen lesen kann.</summary>
@@ -95,7 +95,7 @@ public sealed partial class TravelCover : CanvasLayer
             var tips = LineArt.TowerTips[LineArt.TurnFor(Vector2.Right)];
             var foot = new Vector2(tower.Offset.X + tower.Source.Size.X * Atlas.Scale / 2, tower.Offset.Y + tower.Source.Size.Y * Atlas.Scale) * scale; // Mitte unten
             var corners = new System.Collections.Generic.List<Vector2>();
-            for (float x = Size.X / 2 % step - step; x < Size.X + step; x += step) corners.Add(new Vector2(x, ground + 10) - foot);
+            for (float x = (Size.X / 2 + step / 2) % step - step; x < Size.X + step; x += step) corners.Add(new Vector2(x, ground + 10) - foot); // in der Mitte bleibt Platz für den Namen
             for (int i = 0; i + 1 < corners.Count; i++)
                 foreach (var tip in tips)
                 {
@@ -105,8 +105,8 @@ public sealed partial class TravelCover : CanvasLayer
                     DrawPolyline(rope, Rope, 2, true);
                 }
             foreach (var c in corners) DrawTextureRectRegion(Atlas.Texture, new Rect2(c + tower.Offset * scale, tower.Source.Size * Atlas.Scale * scale), tower.Source, new Color(0.62f, 0.66f, 0.7f));
-            Middle(Of.Place, UiTheme.SemiBold, 44, Size.Y * 0.30f, UiTheme.Text);
-            Middle(Of.About, UiTheme.Medium, 24, Size.Y * 0.30f + 38, UiTheme.Muted);
+            Middle(Of.Place, UiTheme.SemiBold, 44, Size.Y * 0.24f, UiTheme.Text);
+            Middle(Of.About, UiTheme.Medium, 24, Size.Y * 0.24f + 38, UiTheme.Muted);
         }
 
         void Middle(string text, Font font, int size, float y, Color color) => DrawString(font, new Vector2(0, Mathf.Round(y)), text, HorizontalAlignment.Center, Size.X, size, color);

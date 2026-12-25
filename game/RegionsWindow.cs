@@ -311,6 +311,7 @@ public partial class RegionsWindow : Control
             {
                 var town = RegionView.RectOf(c);
                 var foot = At + new Vector2(town.GetCenter().X, town.End.Y) * Zoom;
+                if (foot.Y + 46 > Size.Y) foot.Y = At.Y + town.Position.Y * Zoom - 48; // unten ist kein Platz mehr
                 Write(foot + new Vector2(0, 20), c.Name, UiTheme.SemiBold, 18, UiTheme.Text);
                 Write(foot + new Vector2(0, 38), Units.Power(c.GoalKw), UiTheme.Medium, 16, new Color("c3c8c8"));
             }
@@ -319,7 +320,7 @@ public partial class RegionsWindow : Control
         void Write(Vector2 middle, string text, Font font, int size, Color color)
         {
             float wide = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
-            var at = new Vector2(Mathf.Clamp(middle.X - wide / 2, 8, Size.X - wide - 8), Math.Min(middle.Y, Size.Y - 8)).Round();
+            var at = new Vector2(Mathf.Clamp(middle.X - wide / 2, 8, Size.X - wide - 8), middle.Y).Round();
             DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, size, 6, new Color(Hollow, 0.85f));
             DrawString(font, at, text, HorizontalAlignment.Left, -1, size, color);
         }
