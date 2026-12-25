@@ -14,6 +14,8 @@ sealed class RealmBot(World w, Layer layer)
     public HashSet<StationKind> Avoid = new();
     /// <summary>Was die Ebenen darunter je Minute einbringen. Damit spart er nicht ewig auf etwas Großes, 0 = unbekannt.</summary>
     public long Pocket;
+    /// <summary>Verbindet getrennte Netze vor der Prüfung. In den Ständen für die Vorschau nicht: Dort gibt sie danach noch falschen Alarm (Stand vorschau-fehlalarm-land-6-120).</summary>
+    public bool JoinsNets;
     string _last = "";
     public Action<string>? Log;
 
@@ -372,7 +374,7 @@ sealed class RealmBot(World w, Layer layer)
                     foreach (var p in _b.Places.Where(p => !p.IsHome && _b.LinesTo(p) < 2 + Math.Min(2, _steady / 7)))
                         if (SecondLine(p) is var more && more != false) return more == true || Wait();
                 // Hängt ein Ort an einem eigenen Netz, nützen ihm die vollen Speicher der anderen nichts
-                if (Bridge() is var bridge && bridge != false) return bridge == true || Wait();
+                if (JoinsNets && Bridge() is var bridge && bridge != false) return bridge == true || Wait();
                 if (_filling == 0) _filling = w.Tick;
                 if (w.Tick < _filling + World.DayTicks / 12) return false;
                 // Reicht es nach mehreren Tagen noch immer nicht, baut er mehr auf einmal

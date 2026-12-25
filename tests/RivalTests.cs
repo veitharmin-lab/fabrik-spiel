@@ -71,7 +71,7 @@ static class RivalTests
             var b = w.Realm[l.Layer]!;
             long purse = w.Money;
             bool alles = Environment.GetEnvironmentVariable("ALLES") == "1"; // zeigt im Protokoll jeden Bau
-            var bot = new RealmBot(w, l.Layer); var trader = new Trader(w, style);
+            var bot = new RealmBot(w, l.Layer) { JoinsNets = true }; var trader = new Trader(w, style);
             long start = w.Tick; int seconds = 0, seen = m.NewsCount; long spent = fame.Spent, bought = 0, crowd = 0;
             if (log) trader.Log = t => Console.WriteLine($"  {(w.Tick - start) / 1200,4} min  {t}");
             if (log) bot.Log = t => { if (alles || t.StartsWith("Prüfung") || t.StartsWith("erforscht")) trader.Log!(t); };
