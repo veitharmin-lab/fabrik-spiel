@@ -272,11 +272,16 @@ public sealed class RealmResearch
 
     // ---- Wirkung ----
 
+    /// <summary>Für Prüfungen am Rechenkern: Alles ist offen, nichts verbessert.</summary>
+    internal bool Off;
+
     /// <summary>Setzt am Brett alles neu, was die Forschung freigibt und verbessert.</summary>
     internal void Equip(Board b)
     {
         var l = b.Spec.Layer;
-        b.Reset(l == Layer.Country ? 1 : LineRules.Levels);
+        b.Reset(l == Layer.Country && !Off ? 1 : LineRules.Levels);
+        b.Labs = Left(l) ? ModeOf(l) : LabMode.Off;
+        if (Off) return;
         b.Unlocked = [.. l == Layer.Country ? RealmTree.First : Stations.All.Where(s => s.On.Any(o => o < l)).Select(s => s.Kind)];
         foreach (var t in RealmTree.All)
         {
@@ -286,7 +291,6 @@ public sealed class RealmResearch
             b.LineCap = Math.Max(b.LineCap, t.LineCap);
             t.Apply?.Invoke(b);
         }
-        b.Labs = Left(l) ? ModeOf(l) : LabMode.Off;
     }
 
     // ---- Spielstand ----

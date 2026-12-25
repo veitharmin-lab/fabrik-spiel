@@ -195,7 +195,11 @@ internal sealed class BoardGenerator
         }
         var spots = new List<int>();
         if (_spec.Layer == Layer.Planet)
+        {
             foreach (var m in _planet.Masses) spots.Add(Nearest(CellOf(m.Lon, m.Lat), Array.Empty<int>(), 0, m.At.Y));
+            // Selten besteht ein Kontinent nur aus Bergen. Dann liegen rund um seinen Ort Hügel, sonst ließe sich dort nichts bauen
+            foreach (int s in spots) if (_map.Ground[s] == Ground.Mountain) foreach (int o in _map.Around(s, 2).Append(s)) if (_map.Ground[o] == Ground.Mountain) _map.Ground[o] = Ground.Hills;
+        }
         else
         {
             var fit = Enumerable.Range(0, n).Where(Fits).ToList();
