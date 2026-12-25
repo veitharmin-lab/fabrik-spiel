@@ -167,7 +167,7 @@ public sealed partial class Board
     }
 
     internal Realm.BoardData Save() => new(Map.Pack(), Map.Lon, Map.Lat, Map.Fields.Select(f => new Realm.FieldData(f.Kind, f.Cells, f.Max, f.Left)).ToArray(),
-        _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean, p.Own, p.OfferMw, p.TakenMw)).ToArray(),
+        _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw)).ToArray(),
         _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat }).ToArray(),
         _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now) }).ToArray(),
         Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, _cents]);
@@ -179,7 +179,7 @@ public sealed partial class Board
         foreach (var p in d.Places) map.Places.Add(new PlaceSite(p.X, p.Y, p.Name, PlaceTypes.Find(p.Type), p.Climate, p.StartMw, p.GoalMw, p.Price, p.Law));
         foreach (var f in d.Fields) map.AddField(new Field(f.Kind, f.Cells, f.Max) { Left = f.Left });
         var b = new Board(seed, map) { Earned = d.Earned, Study = d.Study, ShortSeconds = d.ShortSeconds, OilStock = d.OilStock, Satellites = d.Satellites, LaunchDone = d.LaunchDone };
-        for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.CleanMean, p.Own, p.OfferMw, p.TakenMw) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean, q.Own, q.OfferMw, q.TakenMw); }
+        for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean, q.Own, q.OfferMw, q.TakenMw); }
         foreach (var s in d.Stations) b.Add(new Station((StationKind)s[0], (int)s[1]) { Level = (int)s[2], Stock = s[3], Last = (int)s[4], Rest = (int)s[5], Unsold = (int)s[6], Lit = s[7] != 0, Heat = (int)s[8] });
         foreach (var c in d.Learned) b.Learned.Add(c);
         (b.Exam, b.ExamStart, b.ExamDark, b.Now, b.ExportMw, b.ExportOffer, b._cents) = ((ExamState)d.Exam[0], d.Exam[1], (int)d.Exam[2], d.Exam[3], (int)d.Exam[4], (int)d.Exam[5], d.Exam[6]);

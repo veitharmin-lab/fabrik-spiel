@@ -14,13 +14,18 @@ public sealed partial class Board
     public long ExamStart { get; internal set; }
     /// <summary>So viele Sekunden war es während der Prüfung schon dunkel.</summary>
     public int ExamDark { get; internal set; }
+    /// <summary>Wo es in der letzten Prüfung am längsten dunkel war, wie lange dort, und wie viel MW im schlimmsten Moment gefehlt haben.</summary>
+    public Place? ExamWorst => _examDark.Length > 0 && _examDark.Max() is > 0 and var most ? _places[Array.IndexOf(_examDark, most)] : null;
+    public int ExamWorstSeconds => _examDark.Length > 0 ? _examDark.Max() : 0;
+    public int ExamGapMw { get; private set; }
+    int[] _examDark = [];
     /// <summary>Welche Leitung gerade ausgefallen ist.</summary>
     public Line? Broken { get; private set; }
 
     internal bool StartExam()
     {
         if (Exam is not (ExamState.Ready or ExamState.Failed) || !AllBuilt) return false;
-        (Exam, ExamStart, ExamDark) = (ExamState.Coming, Now + ExamNotice, 0);
+        (Exam, ExamStart, ExamDark, ExamGapMw, _examDark) = (ExamState.Coming, Now + ExamNotice, 0, 0, new int[_places.Count]);
         return true;
     }
 
@@ -30,7 +35,18 @@ public sealed partial class Board
         if (Exam == ExamState.Coming && Now >= ExamStart) Exam = ExamState.Running;
         Broken = null;
         if (Exam != ExamState.Running) return;
-        if (_places.Any(p => !p.Own && p.SuppliedMw * 100L < p.DemandMw * 99L) && Now > ExamStart) ExamDark++;
+        if (Now > ExamStart)
+        {
+            if (_examDark.Length != _places.Count) _examDark = new int[_places.Count];
+            bool dark = false; int gap = 0;
+            foreach (var p in _places)
+            {
+                if (p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L) continue;
+                dark = true; gap += p.DemandMw - p.SuppliedMw; _examDark[p.Index]++;
+            }
+            if (dark) ExamDark++;
+            ExamGapMw = Math.Max(ExamGapMw, gap);
+        }
         if (ExamDark > ExamSlack) { Exam = ExamState.Failed; return; }
         if (Now >= ExamStart + ExamLength) { Exam = ExamState.Passed; return; }
         if (Spec.Layer != Layer.Continent) return;
@@ -44,10 +60,11 @@ public sealed partial class Board
     }
 
     /// <summary>So viel Prozent von Wind und Sonne bleiben zu dieser Zeit.</summary>
+    const int CalmPercent = 8;
     int ExamCalm(long tick)
     {
         if (Spec.Layer != Layer.Country || Exam is not (ExamState.Coming or ExamState.Running)) return 100;
-        const int fade = 60 * World.TicksPerSecond, low = 8;
+        const int fade = 60 * World.TicksPerSecond, low = CalmPercent;
         if (tick < ExamStart - fade || tick > ExamStart + ExamLength) return 100;
         return tick >= ExamStart ? low : low + (100 - low) * (int)(ExamStart - tick) / fade;
     }
@@ -68,21 +85,58 @@ public sealed partial class Board
         while (_samples.Count > SamplesKept) _samples.Dequeue();
     }
 
+    /// <summary>Ein Punkt der Vorschau in MW. Missing fehlt trotz allem, Spare bliebe übrig und könnte in Speicher.</summary>
+    public readonly record struct Ahead(int Demand, int Steady, int Weather, int Store, int Missing, int Spare);
+
     /// <summary>
-    /// Was zu einem späteren Zeitpunkt gebraucht wird und was die Werke dann hergeben: vom Wetter abhängig, regelbar und aus Speichern.
-    /// Das Netz bleibt dabei außen vor. Das Wetter kennt das Spiel im Voraus, die Vorhersage stimmt also.
+    /// Der nächste Tag in Schritten: was gebraucht wird und was die Werke dann hergeben. Speicher zählen nur, soweit etwas drin ist, und
+    /// getrennte Netze helfen einander nicht. Volle Leitungen bleiben außen vor, die meldet der Ort selbst.
     /// </summary>
-    public (int Demand, int Weather, int Steady, int Store) Forecast(long tick, int dayTick)
+    /// <param name="exam">So, als liefe ab sofort die Prüfung</param>
+    public Ahead[] Outlook(int steps = 120, bool exam = false)
     {
-        int demand = _places.Sum(p => p.Own ? 0 : DemandAt(p, dayTick)), weather = 0, steady = _places.Sum(p => CopyMw(p) + (p.Own ? p.OfferMw : 0)), store = 0;
-        foreach (var s in _stations)
+        if (_dirty) Wire();
+        var all = new Ahead[steps];
+        int seconds = World.DayTicks / World.TicksPerSecond / steps;
+        double loss = SuppliedMw > 0 ? 1 + Math.Min(0.3, (double)LostMw / SuppliedMw) : 1.03;
+        foreach (int net in _places.Where(p => p.Connected || !p.Own).Select(p => _component[p.Index]).Distinct().ToList())
         {
-            if (s.Kind == StationKind.Receiver || !s.Spec.MakesPower && !s.Spec.IsStore) continue;
-            if (s.Spec.IsStore) store += FirmMw(s);
-            else if (s.Spec.Merit == Merit.Weather) weather += WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), tick, dayTick);
-            else steady += FirmMw(s);
+            var places = _places.Where(p => _component[p.Index] == net).ToList();
+            var here = _stations.Where(s => s.Node >= 0 && _component[s.Node] == net).ToList();
+            var windy = here.Where(s => s.Spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver).ToList();
+            var lakes = here.Where(s => s.Kind == StationKind.Hydro).ToList();
+            var stores = here.Where(s => s.Spec.IsStore).ToList();
+            long fixedMw = places.Sum(p => (long)CopyMw(p) + (p.Own ? p.OfferMw : 0)) + Math.Min(SkyMw, here.Where(s => s.Kind == StationKind.Receiver).Sum(s => (long)PeakMw(s)));
+            foreach (var s in here) if (s.Kind != StationKind.Hydro && s.Spec.MakesPower && s.Spec.Merit is Merit.Constant or Merit.Fuel or Merit.Dear or Merit.Cheap && !lakes.Contains(s)) fixedMw += MeanMw(s);
+            long lakeMw = lakes.Sum(s => (long)PeakMw(s)), lakeIn = lakes.Sum(s => (long)Inflow(s)), lakeRoom = lakes.Sum(LakeRoom), lake = lakes.Sum(s => s.Stock);
+            long storeMw = stores.Sum(s => (long)PeakMw(s)), room = stores.Sum(StoreRoom), stock = stores.Sum(s => s.Stock);
+            double back = room == 0 ? 0 : stores.Sum(s => (double)StoreRoom(s) * s.Spec.Efficiency) / room / 100;
+            for (int i = 0; i < steps; i++)
+            {
+                int ahead = i * seconds * World.TicksPerSecond, dayTick = (DayTick + ahead) % World.DayTicks;
+                long demand = places.Sum(p => p.Own ? 0L : DemandAt(p, dayTick)), need = (long)(demand * loss);
+                long weather = windy.Sum(s => (long)WeatherMw(s, PeakMw(s), Map.X(s.Cell), Map.Y(s.Cell), Now + ahead, dayTick));
+                if (exam && Spec.Layer == Layer.Country && ExamCalm(Now + ahead) == 100) weather = weather * CalmPercent / 100;
+                lake = Math.Min(lakeRoom, lake + lakeIn * seconds);
+                long water = Math.Clamp(need - fixedMw - weather, Math.Min(lakeMw, Math.Max(0, lake + lakeIn * seconds - lakeRoom) / seconds), Math.Min(lakeMw, lake / seconds));
+                lake -= water * seconds;
+                long steady = fixedMw + water, gap = need - steady - weather, give = 0, spare = 0;
+                if (gap > 0) { give = Math.Min(gap, Math.Min(storeMw, stock / seconds)); stock -= give * seconds; gap -= give; }
+                else { spare = -gap; gap = 0; stock = Math.Min(room, stock + (long)(Math.Min(spare, storeMw) * back) * seconds); }
+                ref var a = ref all[i];
+                a = new Ahead(a.Demand + (int)demand, a.Steady + (int)steady, a.Weather + (int)weather, a.Store + (int)give, a.Missing + (int)Math.Min(gap, demand), a.Spare + (int)spare);
+            }
         }
-        steady += Math.Min(SkyMw, _stations.Where(s => s.Kind == StationKind.Receiver).Sum(PeakMw));
-        return (demand, weather, steady, store);
+        return all;
+    }
+
+    /// <summary>Stärke des Sonnensturms in Tausendsteln. In der Prüfung des Planeten kommt er immer, zur Mitte des Tages.</summary>
+    public int SolarStorm(long tick)
+    {
+        int natural = Weather.SolarStorm(tick);
+        if (Spec.Layer != Layer.Planet || Exam is not (ExamState.Coming or ExamState.Running)) return natural;
+        const int edge = 20 * World.TicksPerSecond, half = 100 * World.TicksPerSecond;
+        long off = half - Math.Abs(tick - ExamStart - ExamLength / 2);
+        return Math.Max(natural, (int)Math.Clamp(off * 1000 / edge, 0, 1000));
     }
 }

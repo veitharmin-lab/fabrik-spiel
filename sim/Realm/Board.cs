@@ -51,7 +51,7 @@ public sealed class Line(LineKind kind, int a, int b, int length)
 }
 
 /// <summary>Warum ein Ort gerade nicht wächst.</summary>
-public enum PlaceLimit : byte { None, NoLine, NoPower, Evening, Average, Dirty, SecondLine, Done }
+public enum PlaceLimit : byte { None, NoLine, NoPower, Evening, Average, Dirty, SecondLine, Done, FullLine }
 
 /// <summary>Region, Land oder Kontinent auf der Karte.</summary>
 public sealed class Place(int index, PlaceSite site, int cell)
@@ -81,8 +81,9 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int YourDayMw => (int)((long)DayMw * (1000 - RivalPermille) / 1000);
     public int PeakMw => (int)((long)YourDayMw * Math.Max(100, Type.EveningPercent) / 100);
     public int CleanPercent => SuppliedMw == 0 ? 0 : (int)((long)CleanMw * 100 / SuppliedMw);
-    /// <summary>Geglättet über etwa eine Minute, sonst sprängen Anzeige und Wachstum hin und her.</summary>
-    public int CleanMean { get; internal set; }
+    /// <summary>Geglättet über etwa sieben Minuten, in Hundertsteln eines Prozents. Eine Nacht ohne Sonne soll nicht alles anhalten.</summary>
+    public int CleanMean => Clean / 100;
+    internal int Clean; // in Millionsteln
     public bool Connected { get; internal set; }
     public bool FullyLit => SuppliedMw >= DemandMw;
     public PlaceLimit Limit { get; internal set; }
@@ -171,7 +172,7 @@ public sealed partial class Board
 
     public long CostOf(StationKind k, int level = 1) => Scaled((long)k.Spec().Cost * StationSpec.LevelCostPercent[level] / 100);
     long Scaled(long dollars) => dollars * Spec.Scale * CostPercent / 100;
-    public const int CopyPercent = 30, CopyLevels = 2, CopyDollarsPerMw = 210;
+    public const int CopyPercent = 30, CopyLevels = 2, CopyDollarsPerMw = 140;
     public long CopyCost(Place p) => (long)p.Site.GoalMw * CopyPercent / 100 * CopyDollarsPerMw * CostPercent / 100;
     public int CopyMw(Place p) => (int)((long)p.Site.GoalMw * CopyPercent * p.Copy / 100);
 
@@ -265,10 +266,19 @@ public sealed partial class Board
     {
         StationKind.Wind => Math.Max(40, 100 - 14 * _stations.Count(o => o.Kind == k && o.Cell != cell && Map.Distance(o.Cell, cell) < 230)),
         StationKind.Solar => 100 + 5 * Math.Min(6, Map.Around(cell).Count(c => _at[c]?.Kind == k)),
-        StationKind.Algae => Map.Around(cell, 2).Any(c => _at[c] is { } o && (o.Kind.IsFossil() || o.Kind == StationKind.Waste)) ? 200 : 100,
+        StationKind.Algae => AlgaePercent(cell),
         StationKind.Updraft => 100 - 6 * Map.Around(cell).Count(c => _at[c] != null || _placeAt[c] != 0 || !Dry(Map.Ground[c])),
         _ => 100,
     };
+
+    /// <summary>Ein Schornstein reicht für drei Farmen, dann teilen sie sich die Abgase.</summary>
+    int AlgaePercent(int cell)
+    {
+        int chimneys = 0, farms = 1;
+        foreach (int c in Map.Around(cell, 2))
+            if (_at[c] is { } o) { if (o.Kind.IsFossil()) chimneys++; else if (o.Kind == StationKind.Algae && c != cell) farms++; }
+        return 100 + Math.Min(100, 300 * chimneys / farms);
+    }
 
     /// <summary>Höchste Leistung in MW. Kohle, Gas und Speicher schaffen sie immer, Wind und Sonne nur an besten Tagen.</summary>
     public int PeakMw(StationKind k, int level = 1)
@@ -285,14 +295,10 @@ public sealed partial class Board
         return k switch
         {
             StationKind.Wind => site * 50 / 1000,
-            StationKind.Solar => (int)(site * (Spec.Layer == Layer.Planet ? Math.Max(6, 31 - Math.Abs(Map.LatOf(Map.Y(cell))) * 0.28) : 32) / 1000),
             StationKind.Hydro => 50 * site / 1000,
             StationKind.Tide => 32 * site / 1000,
-            StationKind.Updraft => 78 * site / 1000,
-            StationKind.Kite => 34,
-            StationKind.Lightning => 5,
-            StationKind.Aurora => 25,
-            StationKind.Algae => 90 * NeighbourPercent(k, cell) / 100,
+            StationKind.Solar or StationKind.Updraft or StationKind.Kite or StationKind.Lightning or StationKind.Aurora => (RowMean(k, Map.Y(cell)) * site / 1000 + 5) / 10,
+            StationKind.Algae => 95 * NeighbourPercent(k, cell) / 200,
             _ => 100,
         };
     }
