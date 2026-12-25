@@ -190,7 +190,7 @@ public partial class SettingsPanel : ColorRect
         }
         var lines = new List<string>();
         foreach (var (key, names) in twice) lines.Add($"{key} liegt doppelt: {string.Join(", ", names)}");
-        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen";
+        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen, gedrückt zum Verschieben";
         if (_waiting == null && lines.Count > 0) _note.AddThemeColorOverride("font_color", Double); else _note.RemoveThemeColorOverride("font_color");
     }
 

@@ -18,14 +18,14 @@ public partial class Hud
     public void ShowDetail(Entity? e)
     {
         Detail = e is Belt ? null : e;
-        if (Detail != null) _upgradesOpen = false;
+        if (Detail != null) _upgradesOpen = _catalogOpen = false;
     }
 
     void UpdateDetail()
     {
         var sim = Main.Sim;
         if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : gone is Pipe ? sim.PipeAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
-        if (_upgradesOpen) Detail = null;
+        if (_upgradesOpen || _catalogOpen) Detail = null;
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
         _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;

@@ -114,6 +114,8 @@ public partial class DevTools : Node
             if (a == "--playtest=speichern") { await Frames(3); await PlaytestSaving(); play = true; }
             if (a.StartsWith("--playtest=dauer")) { var p = a.Split(','); await Frames(3); await PlaytestLong(p.Length > 1 ? int.Parse(p[1]) : 120, p.Length > 2 ? int.Parse(p[2]) : 40); play = true; }
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=fenster")) { try { await Frames(3); await PlaytestWindows(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : ""); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=ansammeln")) { try { await Frames(3); await PlaytestEndurance(a.Split(',')[1..]); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }

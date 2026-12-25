@@ -127,7 +127,6 @@ public partial class Hud
         int offers = Array.FindAll(_upgrades, x => x.Visible).Length + (sim.HelperVisible ? 1 + sim.HelperLevel : 0);
         if (_known < 0 || _upgradesOpen) _known = offers;
         _upgradePanel.Visible = offers > 0 && _upgradesOpen;
-        _corner.Visible = !_upgradePanel.Visible;
         _openUpgrades.Visible = offers > 0; // der Knopf kommt erst, wenn es etwas zu kaufen gibt
         PlaceDot(_news, offers > _known);
 
@@ -145,6 +144,6 @@ public partial class Hud
     {
         if (!_upgradePanel.Visible && !_openUpgrades.Visible) return;
         _upgradesOpen = !_upgradesOpen;
-        if (_upgradesOpen) _catalogOpen = _overview.Visible = _contracts.Visible = _research.Visible = false;
+        if (_upgradesOpen) _catalogOpen = _overview.Visible = _contracts.Visible = _research.Visible = _regions.Visible = false;
     }
 }

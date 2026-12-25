@@ -230,7 +230,9 @@ public partial class Hud : CanvasLayer
             sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
             done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
         // Nur wenn wirklich etwas ausfällt
-        Lines(_alarm, sim.Cities.Where(c => c.Contract is { Lacking: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
+        var lacking = sim.Cities.Where(c => c.Contract is { Lacking: true }).ToList();
+        int more = lacking.Count > 3 ? lacking.Count - 2 : 0; // fällt alles auf einmal aus, wäre die Liste länger als das Bild
+        Lines(_alarm, [.. lacking.Take(lacking.Count - more).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}"), more > 0 ? $"und bei {more} weiteren Verträgen" : null]);
         _openContracts.Visible = _contracts.Available;
         PlaceDot(_contractNews, _contracts.AnyNews);
         _contractNews.Color = _contracts.Urgent ? Chart.Warning : UiTheme.Text;
@@ -240,9 +242,11 @@ public partial class Hud : CanvasLayer
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : Waits(sim) is { } big ? $", wartet auf {Catalog.Piece(big, 2)}" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (HideForMap()) return;
-        _infoPanel.Visible = true;
+        // Spät im Spiel reichte die Liste bei großer Schrift bis unter die Bauleiste. Dann rücken die Zeilen zusammen
+        int gaps = new[] { _power, _cities, _alarm, _stats }.Sum(l => l.Text.Count(c => c == '\n'));
+        float whole = _infoPanel.GetCombinedMinimumSize().Y + (_infoPanel.Theme != null ? gaps * Saved : 0);
+        _infoPanel.Theme = _infoPanel.Position.Y + whole > _toolBar.Position.Y - 8 ? Dense : null;
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
-        _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
         _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
@@ -259,10 +263,20 @@ public partial class Hud : CanvasLayer
         UpdateUpgrades();
         UpdateDetail();
         UpdateBar();
-        // Was halb hinter der Übersicht läge, verschwindet so lange ganz
-        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _research.Visible || _regions.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
-        _infoPanel.Modulate *= new Color(1, 1, 1, FactoryShare);
+        // Was halb hinter einem Fenster läge, verschwindet so lange ganz und nimmt dann auch keinen Klick mehr
+        bool full = _contracts.Visible || _research.Visible || _regions.Visible;
+        bool Free(Control c) => !full && !Behind(_overview, c);
+        _infoPanel.Visible = Free(_infoPanel);
+        _corner.Visible = Free(_corner) && !_upgradePanel.Visible && !Behind(_catalog, _corner);
+        _toolBar.Visible = Free(_toolBar) && !Main.IsFar && !Behind(_detail, _toolBar); // gebaut wird nur nah dran
+        _infoPanel.Modulate = new Color(1, 1, 1, FactoryShare);
     }
+
+    const int Saved = 5; // so viel wird jede Zeile niedriger
+    static readonly Theme Dense = DenseLines();
+    static Theme DenseLines() { var t = new Theme(); t.SetConstant("line_spacing", "Label", ThemeDB.GetDefaultTheme().GetConstant("line_spacing", "Label") - Saved); return t; }
+
+    static bool Behind(Control window, Control c) => window.Visible && window.GetRect().Intersects(c.GetRect());
 
     /// <summary>Erz im Boden, solange nichts darauf steht. Kohle kennt jeder.</summary>
     TipCard.Content GroundTip()

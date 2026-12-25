@@ -110,7 +110,7 @@ public partial class Main
         if (BoardInput?.Invoke(ev) == true) return true;
         if (ev is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown })
         {
-            if (_hud.Covers(_mouse)) return true;
+            if (_hud.Covers(_mouse) || _board?.Covers(_mouse) == true) return true; // wie in der Fabrik: Leisten und Tafeln halten das Mausrad auf
             _flyTo = null;
         }
         if (_realm!.Handle(ev)) { if (ev is not InputEventMouseButton { ButtonIndex: MouseButton.Middle }) _flyTo = null; return true; }

@@ -78,7 +78,7 @@ public partial class Hud
         var sim = Main.Sim;
         if (sim.FinaleDone && Country == null) Onward();
         else if (sim.Station is { } s) ShowDetail(s);
-        else { _upgradesOpen = false; _group = Array.Find(Catalog.Items, i => i.Kind == EntityKind.GridStation)!.Group; _catalogOpen = true; }
+        else ShowInCatalog(EntityKind.GridStation, EntityKind.GridTower);
     }
 
     /// <summary>Der Schritt ins Land.</summary>
