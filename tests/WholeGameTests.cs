@@ -73,6 +73,7 @@ static class WholeGameTests
         Belts(2, 24, 15, 24, Dir.East); Mine(ItemType.Coal, 11, 26, Dir.North); Belts(11, 25, 15, 25, Dir.East);
         Put<Works>(w, EntityKind.Furnace, ox + 16, oy + 23); Belts(19, 25, 27, 25, Dir.East);
         if (w.StateOf(EntityKind.Freight) == BuildState.Free) Put<FreightYard>(w, EntityKind.Freight, ox + 28, oy + 23);
+        Belts(21, 23, 21, 27, Dir.South); Put<Crossing>(w, EntityKind.Crossing, ox + 21, oy + 25); Put<Splitter>(w, EntityKind.Splitter, ox + 23, oy + 25); Belts(23, 26, 23, 27, Dir.South); // eine Brücke und ein Splitter, dessen zweiter Ausgang voll läuft
         // Zwei Kacheln Module, Turm mit Speichern und Spiegeln
         for (int t = 0; t < 2; t++)
         {
@@ -682,8 +683,9 @@ static class WholeGameTests
             var w = OilTests.Works(coker: true, inject: true); w.BlueprintsFree = true; w.Step();
             var pipe = w.Pipes[w.Pipes.Count / 2]; w.Do(CommandType.SaveBlueprint, (pipe.Y - 4) * w.Width + pipe.X - 4, (pipe.Y + 4) * w.Width + pipe.X + 4);
             w.Money = 1_000_000; (w.Player.X, w.Player.Y) = (30, 70); foreach (int x in new[] { 14, 15, 16 }) w.Do(CommandType.Plan, x, 60, EntityKind.Pipe); // zu weit weg, das bleibt ein Auftrag
+            JunctionTests.Knot(w); for (int t = 0; t < 60; t++) w.Step();
             string text = SaveGame.Write(w); var fields = Fields(JsonNode.Parse(text)!);
-            foreach (string k in fields.Keys.Where(k => !k.StartsWith(".Energies.Oil") && !k.StartsWith(".Orders") && !k.StartsWith(".Blueprints")).ToArray()) fields.Remove(k);
+            foreach (string k in fields.Keys.Where(k => !k.StartsWith(".Energies.Oil") && !k.StartsWith(".Junctions") && !k.StartsWith(".Orders") && !k.StartsWith(".Blueprints")).ToArray()) fields.Remove(k);
             Console.WriteLine($"  Ölfirma mit {w.Pipes.Count} Rohren, {w.Orders.Count} Aufträgen, {w.Blueprints.Count} Bauplänen, unbeschädigt: {Survives(text, false)}");
             Check("Eine Ölfirma lädt, auch mit Rohren in Aufträgen und Bauplänen", w.Orders.Count == 3 && w.Blueprints.Count == 1 && Survives(text, false) == "gut");
             All("Öl", fields, (path, what) => Harm(text, path, what), false, 6);

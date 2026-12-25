@@ -65,6 +65,8 @@ public sealed class Blueprint
             var end = World.OutputCell(now.X, now.Y, now.Size, now.Dir);
             var way = wanted.x > end.x ? Dir.East : wanted.x < end.x ? Dir.West : wanted.y > end.y ? Dir.South : Dir.North;
             for (; end != wanted && !after.ContainsKey(end); end = (end.x + way.Dx(), end.y + way.Dy())) turned.Add(after[end] = new BlueprintPart(EntityKind.Belt, end.x, end.y, way));
+            // Ein Splitter nimmt nur hinten an. Auf dieser Seite war nichts, sonst käme das Band hier nicht heran, also verliert er keinen Ausgang
+            if (end == wanted && after[end] is { Kind: EntityKind.Splitter } s && wanted != World.OutputCell(now.X, now.Y, now.Size, now.Dir)) turned[turned.IndexOf(s)] = after[end] = s with { Dir = way };
         }
         return new Blueprint(turned);
 
@@ -100,7 +102,7 @@ public sealed partial class World
         for (int y = Math.Max(0, y0); y <= Math.Min(Height - 1, y1); y++)
             for (int x = Math.Max(0, x0); x <= Math.Min(Width - 1, x1); x++)
             {
-                if (At(x, y) is { Kind: not EntityKind.City } e && !IsExport(e.Kind) && !(e is SunModule && OrderOn(e.Kind, x, y) is { Type: OrderType.Build })) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
+                if (At(x, y) is { Kind: not EntityKind.City } e && !IsExport(e.Kind) && !(e is SunModule or Belt && OrderOn(e.Kind, x, y) is { Type: OrderType.Build })) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
                 if (CableAt(x, y) != null) parts.Add(new(EntityKind.Cable, x, y, Dir.East));
                 if (PipeAt(x, y) is { } pipe && OrderOn(EntityKind.Pipe, x, y) == null) parts.Add(new(EntityKind.Pipe, x, y, pipe.Dir));
                 foreach (var o in new[] { OrderOn(EntityKind.Belt, x, y), OrderOn(EntityKind.Cable, x, y), OrderOn(EntityKind.Pipe, x, y) })
@@ -138,6 +140,7 @@ public sealed partial class World
         Entity? e = EntityOn(p.Kind, x, y);
         if (e != null && e.Kind == p.Kind && e.X == x && e.Y == y && (!turns || e.Dir == p.Dir) && OrderOn(p.Kind, x, y) == null) return PartFit.There;
         if (p.Kind == EntityKind.Module && e is SunModule { Kind: EntityKind.CrystalModule } && e.X == x && e.Y == y) return PartFit.There; // liegt schon in besser da
+        if (e is Crossing over && OrderOn(p.Kind, x, y) == null && (p.Kind == EntityKind.Crossing || p.Kind == EntityKind.Belt && over.Lane(p.Dir) != null)) return PartFit.There; // darüber oder darunter läuft es schon
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
         return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) && !(IsPiped(p.Kind) && Clash(p.Kind, x, y, p.Dir) != null) ? PartFit.Free : PartFit.Blocked;
         // Eine Brücke verbindet nur, was gerade hindurchläuft

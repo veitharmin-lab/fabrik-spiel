@@ -33,7 +33,7 @@ static class ThoroughTests
             int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + w.Pumps.Concat<Entity>(w.Tanks).Concat(w.Burners).Concat(w.Refiners).Concat(w.Injectors).Count(e => e.Kind == k);
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
-        foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count), (EntityKind.Pipe, w.Pipes.Count) })
+        foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count), (EntityKind.Pipe, w.Pipes.Count), (EntityKind.Splitter, w.Splitters.Count), (EntityKind.Crossing, w.Crossings.Count) })
             worth += w.CostOf(k) * (n + w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k));
         return worth;
     }
@@ -76,9 +76,7 @@ static class ThoroughTests
         }
         if (FreightTests.Broken(w) is { } freight) return freight;
         foreach (var c in w.Cables) if (c.LoadKw > w.CableMaxKw) return $"Kabel trägt {c.LoadKw} von {w.CableMaxKw}";
-        foreach (var b in w.Belts)
-            for (int i = 0; i < b.Count; i++)
-                if (b.Items[i].Pos is < 0 or >= Belt.Length || i > 0 && b.Items[i - 1].Pos - b.Items[i].Pos < Belt.Spacing) return $"Kohle liegt falsch auf dem Band {b.X},{b.Y}";
+        if (JunctionTests.Odd(w) is { } belts) return belts;
         foreach (var c in w.Cities)
         {
             if (c.SuppliedKw < 0 || c.SuppliedKw > c.DemandKw) return $"{c.Name} bekommt {c.SuppliedKw} von {c.DemandKw}";
@@ -91,7 +89,7 @@ static class ThoroughTests
     }
 
     /// <summary>Alle Kohle und aller Koks, was noch irgendwo liegt oder verbraucht ist. Muss dem Geförderten und Gebackenen gleichen, bis auf das beim Abriss Verlorene.</summary>
-    static long CoalFound(World w) => w.Belts.Sum(b => (long)World.CoalIn(b)) + w.Miners.Sum(m => (long)World.CoalIn(m)) + w.Factories.Sum(m => (long)World.CoalIn(m)) + w.UsedOf(ItemType.Coal) + w.Mills.Sum(m => (long)m.Input + m.Output) + w.Refiners.Sum(m => (long)m.Coke)
+    static long CoalFound(World w) => w.Belts.Concat<Entity>(w.Splitters).Concat(w.Crossings).Sum(b => (long)World.CoalIn(b)) + w.Miners.Sum(m => (long)World.CoalIn(m)) + w.Factories.Sum(m => (long)World.CoalIn(m)) + w.UsedOf(ItemType.Coal) + w.Mills.Sum(m => (long)m.Input + m.Output) + w.Refiners.Sum(m => (long)m.Coke)
         + w.Plants.Sum(p => (long)p.Coal + p.Dust) + w.CoalBurned + w.Player.Pocket + w.Cities.Sum(c => c.CoalGot);
 
     // ---- Wilde Spieler ----

@@ -88,7 +88,7 @@ static class WindTests
         Check("Rezepte: Die Schritte verbrauchen zusammen genau die Teile", sums);
         Check("Rezepte: Ohne ein Teil jeder Sorte beginnt nichts", first);
         Check("Rezepte: Was ein Schritt braucht, passt hinein", room);
-        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 5 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.GridStation or EntityKind.GridTower || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
+        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 5 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Splitter or EntityKind.Crossing or EntityKind.Cable or EntityKind.Pole or EntityKind.GridStation or EntityKind.GridTower || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
     }
 
     // ---- Erze ----
@@ -243,7 +243,7 @@ static class WindTests
     internal static long Found(World w, ItemType t)
     {
         long n = w.UsedOf(t);
-        foreach (var b in w.Belts) foreach (var i in b.Items) if (i.Type == t) n++;
+        foreach (var b in w.Belts.Concat<Entity>(w.Splitters).Concat(w.Crossings)) foreach (var i in World.ItemsOn(b)) if (i.Type == t) n++;
         foreach (var m in w.Factories) n += m.StockOf(t) + (m.Recipe.Out == t ? m.Output : 0);
         foreach (var m in w.Miners) if (m.Ore == t) n += m.Output;
         foreach (var f in w.FreightYards) n += f.TroughOf(t) + f.WagonOf(t);

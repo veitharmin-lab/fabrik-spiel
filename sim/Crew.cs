@@ -148,7 +148,7 @@ public sealed partial class World
     /// <summary>So viel Geld fehlt noch. Was schon da ist, zum Beispiel ein Band zum Umdrehen, kostet nichts.</summary>
     public long MissingFor(EntityKind k, int x, int y)
     {
-        bool there = k == EntityKind.Belt && (At(x, y) is Belt || OrderOn(k, x, y) is { Kind: EntityKind.Belt }) || k == EntityKind.Cable && CableAt(x, y) != null || k == EntityKind.Pipe && (PipeAt(x, y) ?? (object?)OrderOn(k, x, y)) != null;
+        bool there = IsBelting(k) && (At(x, y)?.Kind == k || OrderOn(k, x, y)?.Kind == k) || k == EntityKind.Cable && CableAt(x, y) != null || k == EntityKind.Pipe && (PipeAt(x, y) ?? (object?)OrderOn(k, x, y)) != null;
         return there ? 0 : Math.Max(0, CostOf(k) - Money);
     }
 
@@ -156,10 +156,10 @@ public sealed partial class World
     public bool FitsPlan(EntityKind k, int x, int y)
     {
         if (!InSight(x + SizeOf(k) / 2.0, y + SizeOf(k) / 2.0)) return false;
-        if (k == EntityKind.Belt)
+        if (IsBelting(k))
         {
-            if (OrderOn(k, x, y) is { } o) return o.Kind == EntityKind.Belt && o.Type != OrderType.Remove;
-            if (At(x, y) is Belt) return true;
+            if (OrderOn(k, x, y) is { } o) return o.Type != OrderType.Remove && (o.Kind == k || IsJunction(k) && o.Kind == EntityKind.Belt);
+            if (At(x, y)?.Kind == k) return true;
         }
         if (k == EntityKind.Cable && CableAt(x, y) != null) return true; // liegt schon
         if (k == EntityKind.Pipe && (OrderOn(k, x, y) is { Type: not OrderType.Remove } || PipeAt(x, y) != null && OrderOn(k, x, y) == null)) return true;
@@ -195,16 +195,17 @@ public sealed partial class World
             AddOrder(new Order(OrderType.Build, k, x, y, Dir.East) { Site = ++_placed, Unpaid = true });
             return true;
         }
+        if (IsJunction(k) && OrderOn(k, x, y) is { Kind: EntityKind.Belt } belt) Drop(belt); // das geplante Band braucht es dann nicht mehr
         if (OrderOn(k, x, y) == null && InReach(x, y, SizeOf(k)))
         {
             TryPlace(k, x, y, dir);
             StepAside();
             return true;
         }
-        if (k == EntityKind.Belt)
+        if (IsBelting(k))
         {
             if (OrderOn(k, x, y) is { } planned) { planned.Dir = dir; return true; }
-            if (At(x, y) is Belt old)
+            if (At(x, y) is { } old && old.Kind == k)
             {
                 if (old.Dir != dir) AddOrder(new Order(OrderType.Rotate, k, x, y, dir));
                 return true;
@@ -297,7 +298,7 @@ public sealed partial class World
                 TryPlace(o.Kind, o.X, o.Y, o.Dir);
                 StepAside();
                 break;
-            case OrderType.Rotate when At(o.X, o.Y) is Belt:
+            case OrderType.Rotate when At(o.X, o.Y)?.Kind == o.Kind:
                 TryPlace(o.Kind, o.X, o.Y, o.Dir);
                 break;
             case OrderType.Remove:

@@ -273,6 +273,7 @@ public sealed class Regions(World world)
             Belts = land.Belts.Select(b => b with { Rate = Move(b.Rate) }).ToArray(), Miners = land.Miners.Select(m => m with { Rate = Move(m.Rate) }).ToArray(),
             Mills = land.Mills?.Select(m => m with { Rate = Move(m.Rate) }).ToArray(), Cities = land.Cities?.Select(c => c with { Rate = Move(c.Rate) }).ToArray(),
             Parts = land.Parts == null ? null : land.Parts with { Works = land.Parts.Works.Select(m => m with { Rate = Move(m.Rate) }).ToArray() },
+            Junctions = land.Junctions == null ? null : new(land.Junctions.Splitters.Select(s => s with { Rates = s.Rates.Select(Move).ToArray() }).ToArray(), land.Junctions.Crossings.Select(c => c with { Rates = c.Rates.Select(Move).ToArray() }).ToArray()),
         };
     }
 

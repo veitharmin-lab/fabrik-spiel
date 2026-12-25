@@ -40,7 +40,7 @@ public sealed class Refiner(int x, int y, Dir dir, EntityKind kind) : Entity(kin
     /// <summary>Stücke in hundert Ticks bei vollem Strom, ohne Mast nur ein Viertel.</summary>
     internal long Most => Spec.Halves * OilRules.Hold / 2 * (Feeder == null ? OilRules.IdlePercent : 100) / 100;
     /// <summary>Dasselbe auf Dauer: Ein Koker, dessen Koks nirgends hinkann, steht nach sechs Stücken.</summary>
-    internal long Lasting => Spec.Coke > 0 && !(Target is Belt b ? b.Dir != Dir.Opposite() : Target is Plant or Mill or Works or City) ? 0 : Most;
+    internal long Lasting => Spec.Coke > 0 && !(Target is Belt b ? b.Dir != Dir.Opposite() : Target is Plant or Mill or Works or City or Splitter) ? 0 : Most;
     internal long Plan, Runs; // davon wird es auf Dauer los, und so viele werden es, siehe World.PlanOil
 
     /// <summary>

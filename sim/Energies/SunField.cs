@@ -73,7 +73,7 @@ public sealed partial class World
 
     static bool IsModule(EntityKind k) => k is EntityKind.Module or EntityKind.CrystalModule;
     /// <summary>Darunter ist Platz für Kabel.</summary>
-    internal static bool OverCables(EntityKind k) => k is EntityKind.Belt or EntityKind.Mirror || IsModule(k);
+    internal static bool OverCables(EntityKind k) => k == EntityKind.Mirror || IsBelting(k) || IsModule(k);
     /// <summary>Hier kommt man zu Fuß darüber oder dazwischen hindurch.</summary>
     static bool CanWalkOver(EntityKind k) => OverCables(k) || k == EntityKind.Pole;
 
