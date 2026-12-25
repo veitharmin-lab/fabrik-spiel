@@ -579,10 +579,7 @@ public sealed partial class World
         var free = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
         SetOffers(tried, demand, supplied, PlantsKw, free);
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
-        for (int i = 0; i < k; i++)
-        {
-            _cities[i].Windy = !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0 && _turbines.Count + _stores.Count > 0;
-        }
+        for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
         LimitGrowth(free);
         for (int i = 0; i < free.Length; i++) free[i] = Math.Max(0, free[i]);
         bool rest = false;
