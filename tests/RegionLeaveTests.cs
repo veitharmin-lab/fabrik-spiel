@@ -365,4 +365,51 @@ static partial class RegionTests
         OilTests.Draw(next, (next.StartX, next.StartY), (next.StartX + 3, next.StartY)); int pipes = next.Pipes.Count; next = Travel(next, 0);
         Check("Öl: Schon ein Rohr hält die neue Region besetzt", pipes > 0 && next.Regions.Idle.Count == 1 && next.Regions.Idle[0].Place == to, $"{pipes} Rohre, {next.Regions.Idle.Count} ruhende Regionen");
     }
+
+    /// <summary>Zufällig gemischte Region: Sonne, Sand, Batterien, Wind, Kohle, Öl, dazu manchmal eine zweite Stadt mit eigenem Netz an derselben Ölleitung.</summary>
+    static World Mixed(Random r, out string what)
+    {
+        int tiles = r.Next(0, 9), sand = r.Next(0, 8), wind = r.Next(0, 3) * 4, bat = r.Next(0, 5), pumps = r.Next(0, 5), burners = r.Next(1, 4), tanks = r.Next(0, 5), coal = r.Next(0, 3); bool two = r.Next(2) == 0, steady = r.Next(2) == 0;
+        int goal = r.Next(20, 130) * 1000;
+        var p0 = steady ? Even(0, goal) : CityPlans.Of(0, 2) with { GoalKw = goal, Type = CityTypes.Small, DollarsPerMwh = r.Next(250, 500) };
+        var p1 = Even(1, r.Next(5, 40) * 1000) with { DollarsPerMwh = r.Next(250, 500) };
+        var w = new World(200, 130, 1, new MapData(200, 130, 1, Biomes.Meadow) { Start = (4, 124) }, two ? [City.Square(170, 20, p0), City.Square(170, 100, p1)] : [City.Square(170, 20, p0)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+        WindTests.Learn(w, Tech.SmokeFilters, Tech.Solar, Tech.SunTower, Tech.Crystals, Tech.Blasting, Tech.Oil, Tech.Gas, Tech.Wind, Tech.Batteries); while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity);
+        w.PutOre(ItemType.Oil, 4, 4, 8);
+        for (int i = 0; i < pumps; i++) { bool left = i % 2 == 0; Put<Pump>(w, EntityKind.Pump, left ? 5 : 8, 4 + 2 * (i / 2), left ? Dir.East : Dir.West); }
+        OilTests.Draw(w, (7, 4), (7, 105)); for (int i = 0; i < tanks; i++) Put<OilTank>(w, EntityKind.Tank, 5, 30 + 2 * i);
+        for (int i = 0; i < burners; i++) { int y = 14 + 5 * i; Put<Burner>(w, EntityKind.OilPlant, 14, y); OilTests.Draw(w, (7, y + 1), (13, y + 1)); w.TryPlace(EntityKind.Cable, 17, y + 1, Dir.East); }
+        Wire(w, 18, 4, 18, 90); Wire(w, 18, 23, 169, 23); w.TryPlace(EntityKind.Pole, 10, 7, Dir.East); w.TryPlace(EntityKind.Pole, 17, 11, Dir.East);
+        if (two) { Put<Burner>(w, EntityKind.OilPlant, 14, 102); OilTests.Draw(w, (7, 103), (13, 103)); Wire(w, 17, 103, 169, 103); }
+        for (int i = 0; i < tiles; i++) { int x = 22 + 11 * (i % 8), y = 26 + 11 * (i / 8); SunTile(w, x, y, EntityKind.CrystalModule); Wire(w, x + 9, y + 4, x + 10, y + 4); Wire(w, x + 10, y + 4, x + 10, 23); }
+        for (int i = 0; i < sand; i++) w.TryPlace(EntityKind.SandStore, 19, 50 + 4 * i, Dir.East);
+        w.GivePieces(EntityKind.Battery, 9); w.GivePieces(EntityKind.Turbine, 30);
+        for (int i = 0; i < bat; i++) w.TryPlace(EntityKind.Battery, 120 + 4 * i, 21, Dir.East); for (int i = 0; i < wind; i++) w.TryPlace(EntityKind.Turbine, 60 + 5 * i, 20, Dir.East);
+        for (int i = 0; i < coal; i++) { int x = 30 + 14 * i; if (!w.TryPlace(EntityKind.Plant2, x, 60, Dir.North)) continue; w.Plants[^1].Coal = 1; Wire(w, x + 1, 59, x + 1, 57); for (int y = 64; y < 90; y++) w.TryPlace(EntityKind.Belt, x + 1, y, Dir.North); int n = r.Next(2, 8); for (int m = 0; m < n; m++) { int y = 66 + m / 2 * 3, mx = m % 2 == 0 ? x - 1 : x + 2; w.PutCoal(mx, y, 2); if (w.TryPlace(EntityKind.Miner, mx, y, m % 2 == 0 ? Dir.East : Dir.West)) w.Miners[^1].OwnPower = true; } }
+        if (coal > 0) Wire(w, 18, 57, 60, 57);
+        what = $"{w.Inverters.Count} Kacheln {w.SandStores.Count} Sand {w.Turbines.Count} Wind {w.Batteries.Count} Batt, Öl {pumps}/{burners}/{tanks}, {w.Plants.Count} Kohle mit {w.Miners.Count} Minen, {w.City.Plan.GoalKw / 1000} MW{(steady ? "" : " abends mehr")}{(two ? $", zweite {p1.GoalKw / 1000} MW" : "")}";
+        return w;
+    }
+    /// <summary>Zufällig gemischte Regionen: weggehen, nach zufälliger Zeit wiederkommen, daneben dieselbe, in der man geblieben ist. Mehr Fälle mit FAELLE=100, andere mit SAAT=2.</summary>
+    static void Mixes(Checker Check)
+    {
+        int n = int.Parse(Environment.GetEnvironmentVariable("FAELLE") ?? "12"), seed = int.Parse(Environment.GetEnvironmentVariable("SAAT") ?? "2"), money = 0; var odd = new List<string>(); var gate = new object();
+        Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, k =>
+        {
+            var r = new Random(seed * 1_000 + k); var w = Mixed(r, out string what); w.City.SetSteps(Math.Max(1, w.City.MaxSteps * r.Next(10, 101) / 100)); foreach (var c in w.Cities.Skip(1)) c.SetSteps(c.MaxSteps);
+            w = Opened(w); Go(w, r.Next(World.DayTicks)); int to = FreePlace(w), trip = r.Next(1_000, 60_000);
+            var gone = Travel(Copied(w), to); long idle = gone.Regions.Idle[0].DayMoney;
+            var stay = Copied(w); long start = Sold(stay); int steps = stay.Cities.Sum(c => c.Steps); Go(stay, World.DayTicks); long real = Sold(stay) - start;
+            bool off = stay.Cities.Sum(c => c.Steps) == steps && Math.Abs(idle - real) * 100 > real * 15 + 1_000; // solange die Tanks noch voll sind, verdient man beim Bleiben etwas mehr als auf Dauer
+            stay = Copied(w); Go(stay, trip); while (gone.Tick < stay.Tick) gone.Step(); var home = Travel(gone, 0); for (int i = 0; i < home.Cities.Count; i++) home.Cities[i].SetSteps(stay.Cities[i].Steps); // gleich große Städte
+            var one = Copied(home); var two = Copied(home); Go(one, 700); two = Copied(two); Go(two, 700); bool same = one.Checksum() == two.Checksum();
+            int dark = DarkIn(stay, World.DayTicks), late = DarkIn(home, World.DayTicks);
+            lock (gate)
+            {
+                if (off) { money++; what += $", Geld {idle} statt {real}"; }
+                if (!same || dark < 500 && late > dark + 200 || off) odd.Add($"\n   Fall {k}: {what}, {trip} Ticks weg, dunkel {late}, geblieben {dark}{(same ? "" : ", geladen anders")}");
+            }
+        });
+        Check($"{n} zufällig gemischte Regionen verlassen und wiederbesucht", odd.Count == money && money <= n / 10, string.Concat(odd));
+    }
 }
