@@ -44,6 +44,7 @@ public static class RealmCheck
             foreach (var layer in Layers.All) foreach (var r in Cells(layer.Layer)) yield return r;
             foreach (var r in Holds()) yield return r;
             foreach (var r in Travels()) yield return r;
+            foreach (var r in Edges()) yield return r;
             yield return Wild();
         }
 
@@ -138,6 +139,53 @@ public static class RealmCheck
             yield return ("Region allein", c.Active == null && c.Near(Layer.Country) > 0.99, $"aktiv {c.Active}, nah {c.Near(Layer.Country):0.00}");
         }
 
+        /// <summary>Unter den Leisten und Tafeln bleibt kein Feld liegen, und der Spielraum dafür verschiebt nichts von selbst.</summary>
+        IEnumerable<(string, bool, string)> Edges()
+        {
+            foreach (var l in new[] { Layer.Country, Layer.Continent })
+                foreach (var opened in new[] { l, Layer.Planet })
+                {
+                    var c = New(opened); var m = maps[(int)l];
+                    c.Show(l); Rest(c);
+                    var calm = (c.Lon, c.Lat);
+                    float left = screen.X * 0.07f, top = screen.Y * 0.18f, right = screen.X * 0.28f, bottom = screen.Y * 0.24f;
+                    c.Cover(left, top, right, bottom); for (int i = 0; i < 60; i++) c.Step(1 / 60.0);
+                    double moved = c.Project(calm.Lon, calm.Lat, true).at.DistanceTo(c.Middle);
+                    yield return ($"Leisten schieben die Karte nicht, {l} bis {opened}", moved < 0.5, $"{moved:0.0} Punkte");
+                    int hidden = 0, missed = 0; string note = "", slid = "";
+                    foreach (double near in new[] { 1, 1.6, 2.4 })
+                        foreach (var (x, y) in new[] { (0, 0), (m.Width - 1, 0), (0, m.Height - 1), (m.Width - 1, m.Height - 1), (m.Width / 2, 0), (m.Width / 2, m.Height - 1) })
+                        {
+                            var free = new Rect2(left, top, screen.X - left - right, screen.Y - top - bottom).Grow(1);
+                            // Von Hand hinziehen
+                            c.FlyTo(l, m.Width / 2.0, m.Height / 2.0, near); Rest(c);
+                            for (int i = 0; i < 400; i++)
+                            {
+                                var at = c.ScreenOf(l, x + 0.5, y + 0.5).at;
+                                if (free.HasPoint(at)) break;
+                                c.DragBy((free.GetCenter() - at).LimitLength(60)); c.Step(1 / 60.0);
+                            }
+                            for (int i = 0; i < 60; i++) c.Step(1 / 60.0);
+                            var end = c.ScreenOf(l, x + 0.5, y + 0.5).at;
+                            if (!free.HasPoint(end)) { hidden++; note = $"Feld {x},{y} bei {end}, frei ist {free}, nah {near}"; }
+                            // Und von selbst hingleiten, ohne dass es am Rand zittert oder nach dem Schließen der Tafel springt
+                            c.FlyTo(l, m.Width / 2.0, m.Height / 2.0, near); Rest(c);
+                            var goal = c.ScreenOf(l, x + 0.5, y + 0.5).at.Clamp(free.Position + Vector2.One * 20, free.End - Vector2.One * 20);
+                            c.SlideTo(l, x + 0.5, y + 0.5, goal); Rest(c);
+                            var there = c.ScreenOf(l, x + 0.5, y + 0.5).at;
+                            c.Cover(left, top, 0, bottom); for (int i = 0; i < 60; i++) c.Step(1 / 60.0);
+                            var after = c.ScreenOf(l, x + 0.5, y + 0.5).at;
+                            c.Cover(left, top, right, bottom);
+                            if (c.Moving || !free.HasPoint(there) || after.DistanceTo(there) > 0.5f) { missed++; slid = $"Feld {x},{y} soll nach {goal}, liegt bei {there}, danach {after}, nah {near}, fährt noch {c.Moving}"; }
+                        }
+                    yield return ($"Jedes Feld lässt sich unter den Leisten hervorziehen, {l} bis {opened}", hidden == 0, note);
+                    yield return ($"Angeklicktes gleitet hervor und bleibt liegen, {l} bis {opened}", missed == 0, $"{missed} von 18: {slid}");
+                    c.Cover(0, 0, 0, 0); c.Show(l); Rest(c);
+                    double off = c.Project(calm.Lon, calm.Lat, true).at.DistanceTo(c.Middle);
+                    yield return ($"In Ruhe liegt die Karte wieder in der Mitte, {l} bis {opened}", off < 1.5, $"{off:0.0} Punkte daneben");
+                }
+        }
+
         /// <summary>Ein Punkt auf der Karte, der weder die Heimat noch ihr Rand ist.</summary>
         Vector2? Away(RealmCamera c, Layer l)
         {
@@ -163,13 +211,15 @@ public static class RealmCheck
             for (int i = 0; i < 3000; i++)
             {
                 var mouse = new Vector2((float)_rng.NextDouble() * screen.X, (float)_rng.NextDouble() * screen.Y);
-                switch (_rng.Next(6))
+                switch (_rng.Next(8))
                 {
                     case 0: c.ZoomBy(1.3, mouse); break;
                     case 1: c.ZoomBy(1 / 1.3, mouse); break;
                     case 2: c.DragBy(mouse - screen / 2); break;
                     case 3: var l = (Layer)_rng.Next(3); if (_rng.Next(4) == 0) c.Show(l); else c.FlyTo(l, _rng.NextDouble() * maps[(int)l].Width, _rng.NextDouble() * maps[(int)l].Height, 0.5 + _rng.NextDouble() * 3); break;
                     case 4: if (_rng.Next(5) == 0) c.FlyHome(); break;
+                    case 5: c.Cover(_rng.NextDouble() * screen.X * 0.3, _rng.NextDouble() * screen.Y * 0.3, _rng.NextDouble() * screen.X * 0.3, _rng.NextDouble() * screen.Y * 0.3); break;
+                    case 6: if (c.Active is { } a) c.SlideTo(a, _rng.NextDouble() * maps[(int)a].Width, _rng.NextDouble() * maps[(int)a].Height, mouse); break;
                     default: if (_rng.Next(20) == 0) c.Opened = (Layer)Math.Max((int)c.Opened!, _rng.Next(3)); break;
                 }
                 c.Step(_rng.NextDouble() * 0.1);
