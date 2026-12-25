@@ -15,6 +15,7 @@ namespace Fabrik;
 /// ebene 0..2 (hinspringen) | nah 2 x y (zweifach, Mitte auf Feld x y) | maus x y | feld x y (Maus auf Feld) | ort 3 (Maus auf Ort) | klick | rechts | druck | los | rad 1 (oder -1)
 /// taste X (Name aus Godots Key) | bild name | warte 0.5 (Sekunden, Spiel läuft) | rechne 60 (Sekunden, nur rechnen) | uhr 0.8 (Tageszeit, nur Anzeige)
 /// geld 1000000 | tu BoardBuild a b c (Befehl) | groesse 1280 720 | klickknopf Text (drückt den ersten sichtbaren Knopf mit diesem Text) | sag (schreibt, was sichtbar ist)
+/// pruefung Running 300 12 (stellt die Prüfung der offenen Ebene ein: Zustand, Beginn in Sekunden ab jetzt, so lange war es schon dunkel)
 /// Jeder Fehler beendet mit 1.
 /// </summary>
 public partial class BoardProbe : Node
@@ -104,6 +105,7 @@ public partial class BoardProbe : Node
                 case "uhr": _clock = (int)(N(1) * World.DayTicks); break;
                 case "geld": _world.Money = (long)N(1); break;
                 case "tu": { long got = _world.Do(Enum.Parse<CommandType>(p[1]), p.Length > 2 ? (int)N(2) : 0, p.Length > 3 ? (int)N(3) : 0, c: p.Length > 4 ? (int)N(4) : 0); GD.Print($"{step}: {got}"); break; }
+                case "pruefung": { var b = _ui.Board; (b.Exam, b.ExamStart, b.ExamDark) = (Enum.Parse<ExamState>(p[1]), b.Now + (p.Length > 2 ? (long)N(2) * World.TicksPerSecond : 0), p.Length > 3 ? (int)N(3) : 0); break; }
                 case "groesse": GetWindow().Size = new Vector2I((int)N(1), (int)N(2)); await Frames(5); break;
                 case "klickknopf":
                 {
