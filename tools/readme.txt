@@ -15,19 +15,22 @@ The game runs in English or German.
 Building
 The "Build" button or the B key opens the build catalog with all buildings and their values.
 Drag them onto a slot of the bar, or click one to build it right away.
-Drag a conveyor belt across another one and it crosses on a bridge. A splitter shares one belt between up to three.
+Helpers come with the upgrades. The F key sends them to where the mouse points. Press F over your character and they
+follow you again.
+Drag a conveyor belt straight across another one and you get a belt bridge. A splitter splits one belt into up to three.
 
 Map and towns
 In the menu, "New game" lets you choose a landscape and a difficulty. If you give the map a name, the same name with
 the same landscape and difficulty always creates exactly this map. Without a name it is random. A map has 8 to 12 towns,
 harder maps have more. Point at a town to see its level and what it needs. The M key jumps from town to town and then
-back to your character. Long cables lose power, the first 150 m are free. Towns need more in the evening than during
-the day.
+back to your character. A town's level shows how far it is built up, big towns have more levels. A saved game from an
+older version continues on its old map. Long cables lose power, the first 150 m are free. Residential towns need more
+power in the evening than during the day.
 
 Seeing the whole region
 Keep zooming out with the mouse wheel: the factory turns smoothly into the map of the whole region. Every town shows its
-level and a bar. A full bar means the town is finished, and a level starts at each notch. Copper is power that arrives,
-pale copper is power still free for the town: that is how far it will grow. A click shows all values, a double-click or
+level and a bar. A full bar means the town is fully built, and a new level starts at each notch. Copper is power that
+arrives, pale is power still free for the town: that's how far it will grow. A click shows all values, a double-click or
 the mouse wheel over a town takes you there, Esc takes you back to your character. You can only build nearby.
 
 Contracts
@@ -35,6 +38,7 @@ Once the first town is 60% developed, the second one offers you a contract. A "C
 the top right corner. You supply a fixed amount of power day and night, on top of your regular sales, and get more per MWh
 for it. A whole day without an outage earns a bonus and trust, an outage costs a penalty. Contracts run until you cancel.
 You can do that at any time, but it costs one level of trust and a day without an offer.
+Your first contract adds the "Reputation" tab. It shows what people think of your company, and why.
 
 Blueprints
 As soon as three towns are on your grid, the build catalog has a "Blueprints" category. Press C (or the "Capture area"
@@ -48,7 +52,8 @@ As soon as two towns are on your grid, the build catalog has the lab under "Rese
 10 MW, as much as a whole power plant delivers, and turns it into research points. By default it only takes power the
 towns leave over. Click the lab to see its values, you can also give it priority there. The T key opens the research
 tree. From the second level on you also need samples. The towns deliver them on their own, each type its own color, and
-twice as fast with a contract. Three more branches appear with the third town.
+twice as fast with a contract. Three more branches appear with the third town, and the sun follows after the smoke
+filters.
 
 Wind turbines
 After the smoke filters you can research the wind turbine, then the build catalog has a "Factories" category. You don't
@@ -66,6 +71,33 @@ These are the next two steps after the wind turbine. Lithium (light) and copper 
 batteries. They charge when there is more wind than needed and give the power back during a calm. The plate in the slot
 shows how full one is. The electric furnace makes steel without coal, but with a lot of power.
 
+Solar power
+After the smoke filters you can also research solar panels. The glass furnace makes glass from quartz sand, and the panel
+factory makes solar panels from glass and copper ore. Lay them side by side to form a field and put an inverter next to
+it, that's where the power goes into the cable. Chimneys nearby make the panels dirty, and then they deliver less. For
+the night there is the sand battery: it takes in spare power from sun and wind and gives a little less than half of it
+back. Later you get the solar tower, which makes power at night, too, and crystal panels.
+
+Oil
+After the blasting crew you can research oil. On an oil field the pumpjack brings up crude oil, and pipes carry it to the
+oil power plant. A field never runs dry. But the more pumps stand on it, the less each one brings up, and the preview
+tells you how much. A pipe only ever carries one fluid. Once your oil power plant has burned enough crude oil, you get
+the refinery and the engine hall: the refinery turns crude oil into diesel, and the engine hall gets more power out of it.
+
+Completing the region
+When all towns are fully built, only the transmission line is missing: a substation takes the power from your cables, and
+transmission towers carry it to the edge of the map. If all towns and the transmission line then get enough power for a
+whole day and night (20 minutes), the region is complete. The line in the top left corner tells you what's still missing.
+
+Country, continent, planet
+After that you zoom out farther, to the country map. There you build whole power plants, and power lines from place to
+place. Your factory keeps running and delivers what it can spare. In a region of the country you can also build a new
+factory yourself, or copy a region you have already finished. Meanwhile the old one rests and keeps earning money if its
+power plants are supplied on their own. The "Contracts" window gets a "Competitors" tab, these are other power companies
+that want the same customers. In the research window every map has its own tree, and the points come from institutes
+there. And your factory gets the freight station: it sends out steel, rotor blades and other parts and makes building on
+the map cheaper. At the end of every map a test is waiting, and then the next map opens.
+
 Spare power
 The grid buys power that no town needs right now, but only for about a fifth of the price. Power is only sold once the
 power plant's bunker is full. Every new town level also earns some money once.
@@ -76,7 +108,8 @@ If you have coal in your backpack and stand close enough, clicking a power plant
 
 Overview
 Click the values in the top left corner (money, backpack, power, towns) to open the overview with charts and tables.
-Point at a chart to see the values from back then. Click a row of the table to highlight its line.
+Point at a chart to see the values from back then. Click a row of the table to highlight its line. In older saved games
+the recording starts with this version.
 
 Coal mill and power plant 2
 They appear in the catalog with your second power plant and are unlocked after mining 500 kg of coal.
@@ -90,3 +123,13 @@ Save file
 The game saves every 30 seconds and when you close it. The file is outside this folder:
 %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand.json
 So a new version picks it up on its own. To take it to another PC, copy this file to the same place there.
+
+Next to it are backups from the last five days you played ("spielstand.sicherung-" and the date). If the saved game ever
+can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand.json"
+somewhere else and rename the backup to "spielstand.json".
+Your old game isn't gone after "New game" either: until you choose a landscape, a button there takes you back. After that
+it is in the same folder as "spielstand.alt-" with the date.
+
+If something goes wrong
+In the same folder as the saved game, "logs" contains a log (godot.log and the ones before it). With it and the saved game
+most problems can be found, so please send both.

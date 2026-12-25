@@ -135,7 +135,7 @@ public static partial class Catalog
             EntityKind.Plant => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle") },
             EntityKind.Plant2 => new() { ("liefert", Units.Power(w.MaxKwOf(k))), ("braucht", $"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle"), ("oder", $"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub") },
             EntityKind.Turbine or EntityKind.Turbine2 => new() { ("liefert", $"bis {Units.Power(w.TurbineKwOf(k))}"), ("im Schnitt", Units.Power(w.TurbineKwOf(k) * WindRules.MeanPercent / 100)), ("voller Wind ab", $"{Units.Length(k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand") },
-            EntityKind.Battery => new() { ("speichert", Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(BatteryRules.Kw)}"), ("lädt mit", w.Inverters.Count > 0 ? "Wind oder Sonne" : "übrigem Wind") },
+            EntityKind.Battery => new() { ("speichert", Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(BatteryRules.Kw)}"), (T("lädt mit", "Quelle"), w.Inverters.Count > 0 ? "Wind oder Sonne" : "übrigem Wind") },
             EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunFacts(w, k),
             EntityKind.Pipe or EntityKind.Pump or EntityKind.Tank or EntityKind.OilPlant or EntityKind.Column or EntityKind.MotorHall or EntityKind.Coker or EntityKind.Injector => OilFacts(w, k),
             EntityKind.Lab => new() { ("liefert", $"{Points(w, 100)} Punkte pro Minute"), ("braucht", Units.Power(ResearchRules.LabKw)) },

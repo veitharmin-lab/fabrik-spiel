@@ -21,8 +21,8 @@ Mittel
 = Medium
 Schwer
 = Hard
-Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr.
-= A map has 8 to 12 towns. Harder maps have more.
+Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr. Später wird auch das Geld knapper.
+= A map has 8 to 12 towns. Harder maps have more, and money gets tighter later on.
 Diese Karte ist nicht gelungen. Versuch einen anderen Namen oder eine andere Landschaft.
 = This map didn't work out. Try a different name or landscape.
 
@@ -43,8 +43,8 @@ Neues Spiel anfangen
 = Start a new game
 Weiterspielen
 = Keep playing
-Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht benutzt gerade ein anderes Programm den Spielstand.
-= Your latest progress hasn't been saved yet.\nAnother program may be using the saved game right now.
+Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht ist kein Platz mehr frei, oder ein anderes Programm benutzt gerade den Spielstand.
+= Your latest progress hasn't been saved yet.\nThe disk may be full, or another program may be using the saved game right now.
 Ohne Speichern beenden
 = Quit without saving
 
@@ -93,8 +93,8 @@ Wirklich? Nochmal
 = {0} is used twice: {1}
 Neue Taste drücken, Esc bricht ab
 = Press a new key, Esc cancels
-Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen
-= Fixed: Esc for this menu, right-click to demolish, mouse wheel to zoom
+Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen, gedrückt zum Verschieben
+= Fixed: Esc for this menu, right-click to demolish, mouse wheel to zoom, hold it to pan
 
 # Tasten
 Nach oben
@@ -109,7 +109,7 @@ Drehen
 = Rotate
 Weglegen
 = Put away
-Bots schicken
+Gehilfen schicken
 = Send helpers
 Zur Stadt schauen
 = Look at the town
@@ -181,3 +181,25 @@ Taste {0}
 = Key {0}
 Sprache
 = Language
+·Uhr
+= 
+d. MMMM, HH:mm
+= MMMM d, h:mm tt
+Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {0}. Die kaputte Datei bleibt daneben liegen.
+= Your saved game can't be read. It is damaged or comes from another version.\nThere's a backup from {0}. The broken file stays next to it.
+Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde.
+= Something went wrong in the game, so it can't go on like this.\nYou'll continue from the last save.
+Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {0}. Der letzte Spielstand bleibt daneben liegen.
+= Something went wrong in the game again, so it can't go on like this.\nThere's a backup from {0}. The latest save stays next to it.
+Sicherung laden
+= Load backup
+Spielstand neu laden
+= Reload last save
+Zurück zum alten Spiel vom {0}
+= Back to the old game from {0}
+Ton
+= Sound
+Lautstärke
+= Volume
+Natur und Stadt
+= Nature and towns
