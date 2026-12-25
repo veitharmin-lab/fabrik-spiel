@@ -84,21 +84,22 @@ public partial class ContractsWindow
 
     // ---- Neuigkeiten ----
 
-    long _groupsSeen = -1, _firmsSeen = -1;
-    World? _seenIn;
+    // Gilt für das ganze Spiel, nicht für dieses Fenster: Auf einer Reise in eine andere Region entsteht das Fenster neu, die Meldungen reisen mit
+    static long _groupsSeen = -1, _firmsSeen = -1, _endedAt = -1;
+    static Realm? _seenIn;
 
     /// <summary>Nur was den Spieler angeht. Was er selbst getan hat, weiß er schon.</summary>
-    bool Fresh(bool groups, long seen) => Sim.Realm.Rivals.News.Any(n => n.Tick > seen && (n.Faction >= 0 ? groups : !groups && n.Kind is NewsKind.Arrived or NewsKind.Plans or NewsKind.YouLead or NewsKind.TheyLead or NewsKind.Fight or NewsKind.PartnerEnds));
+    bool Fresh(bool groups, long seen) => Sim.Realm.Rivals.News.Any(n => n.Tick > seen && (n.Faction >= 0 ? groups : !groups && n.Kind is NewsKind.Arrived or NewsKind.Plans or NewsKind.YouLead or NewsKind.TheyLead or NewsKind.Fight || !groups && n.Kind == NewsKind.PartnerEnds && n.Tick != _endedAt));
     void NewWorld()
     {
-        if (_seenIn == Sim) return;
+        if (_seenIn == Sim.Realm) return;
         // Frisch geladen: Was im Spielstand steht, hat man schon gesehen
-        (_seenIn, _groupsSeen, _firmsSeen) = (Sim, Sim.Tick, Sim.Tick);
+        (_seenIn, _groupsSeen, _firmsSeen, _endedAt) = (Sim.Realm, Sim.Tick, Sim.Tick, -1);
     }
     bool GroupNews { get { NewWorld(); return HasStanding(Sim) && Fresh(true, _groupsSeen); } }
     bool FirmNews { get { NewWorld(); return HasRivals(Sim) && Fresh(false, _firmsSeen); } }
     /// <summary>Gibt es irgendwo im Fenster etwas Neues? Für den Punkt am Knopf.</summary>
-    public bool AnyNews => News || GroupNews || FirmNews;
+    public bool AnyNews { get { NewWorld(); return News || GroupNews || FirmNews; } }
     /// <summary>Eine Zeitung fragt nach: Hier kann man noch etwas tun.</summary>
     public bool Urgent => HasStanding(Sim) && Factions.All.Any(f => Sim.Realm.Standing.IsHot(f.Faction));
 

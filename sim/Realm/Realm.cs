@@ -63,7 +63,7 @@ public sealed partial class Realm(World world)
     /// <summary>Einmal je Sekunde.</summary>
     internal void Step()
     {
-        foreach (var b in Boards) b.Refresh();
+        Settle();
         Standing.Step();
         for (int i = 0; i < _boards.Length; i++)
         {
@@ -88,11 +88,12 @@ public sealed partial class Realm(World world)
 
     internal bool Do(Command c)
     {
-        if (!Try(c)) return false;
-        foreach (var b in Boards) b.Refresh();
+        if (!Run(c)) return false; // ein abgelehnter Befehl ändert gar nichts
+        Settle();
         return true;
     }
-    bool Try(Command c)
+
+    bool Run(Command c)
     {
         if (c.C is < 0 or > 15) return false;
         var layer = (Layer)(c.C & 7); var kind = (LineKind)(c.C >> 3 & 1);
@@ -125,7 +126,7 @@ public sealed partial class Realm(World world)
                     Act.Launch => at.Kind == StationKind.SpacePort && b.CanLaunch && Pay(LaunchAfterParts(b)) && b.Launch(),
                     _ => false,
                 };
-            case CommandType.BoardExam: return b.StartExam();
+            case CommandType.BoardExam: return Rivals.StartExam(b);
             case CommandType.BoardResearch: return c.B switch { 0 => Research.Research(layer, c.A), 1 => Research.SetMode(layer, c.A), _ => false };
             default: return false;
         }
@@ -205,7 +206,7 @@ public sealed partial class Board
         if (d.Last is { Length: >= 5 } last) (b.IncomePerMinute, b._minute, b._minuteSeconds, b.MarketReady, b.DayTick) = (last[0], last[1], (int)last[2], last[3] != 0, (int)last[4]);
         d.MwOf?.Take(b.MwOf.Length).ToArray().CopyTo(b.MwOf, 0); // später kommen Werke dazu
         foreach (var l in d.Lines) b.AddLine(new Line((LineKind)l[0], l[1], l[2], map.Distance(l[1], l[2])) { Level = l[3], OutUntil = l[4] == 0 ? 0 : b.Now + l[4] });
-        b.Refresh();
+        b.Settle();
         return b;
     }
 }

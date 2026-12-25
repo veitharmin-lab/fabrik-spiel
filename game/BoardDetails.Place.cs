@@ -55,7 +55,7 @@ public partial class BoardDetails
     {
         _ when Board.IsVisited(p) => ("Hier siehst du dich gerade selbst um", false),
         { Connected: false } => (Ui.Realm.Rivals.LeaderAt(Board, p) is { } other ? $"{other.Info.Said} liefert hier" : "Noch ohne Leitung", false),
-        { FullyLit: false } => (p.Limit == PlaceLimit.FullLine ? "Eine Leitung hierher ist zu voll" : "Es fehlt Strom", true),
+        { FullyLit: false } => (Ui.Part<BoardPlates>().IsCut(p) ? "Eine Leitung hierher ist ausgefallen" : p.Limit == PlaceLimit.FullLine ? "Eine Leitung hierher ist zu voll" : "Es fehlt Strom", true),
         { Built: true } => null,
         { BoughtMw: > 0 } => ("Wächst erst weiter mit eigenem Strom", false),
         _ => p.Limit switch

@@ -29,6 +29,7 @@ public sealed class RealmPaint
     readonly float[] _high, _up, _river, _deep;
     readonly byte[] _owner, _border;
     readonly Lie[] _lie; // Gelände je Feld, unter Wasser das der nächsten Küste
+    readonly float[] _sandy;
     readonly bool[] _lake, _rich; // _rich: hier oder nebenan liegt ein Vorkommen
     readonly bool _cold;
 
@@ -42,6 +43,9 @@ public sealed class RealmPaint
         (_owner, _border) = (new byte[n], new byte[n]);
         _lie = Dry(map);
         _lake = Lakes(map);
+        var sand = Enumerable.Range(0, map.Count).Select(c => SandAround(map, _lie, c)).ToArray();
+        // Tief im Gebirge zählt, was weiter außen liegt, sonst wäre nur sein Fuß rot
+        _sandy = Enumerable.Range(0, map.Count).Select(c => _lie[c] == Lie.Mountain ? Math.Max(sand[c], map.Around(c).Average(o => sand[o])) : sand[c]).ToArray();
         _rich = Enumerable.Range(0, map.Count).Select(c => map.FieldAt[c] != 0 || map.Around(c).Any(o => map.FieldAt[o] != 0)).ToArray();
         _cold = Math.Abs(map.Lat) > 45;
     }
@@ -77,7 +81,8 @@ public sealed class RealmPaint
             }
             lie = next;
         }
-        for (int c = 0; c < lie.Length; c++) if (lie[c] is Lie.Sea or Lie.Lake) lie[c] = Lie.Plain;
+        // Weit draußen im Meer ist es gleich. Nur um die Pole der Kugel liegt Eis, denn genau dort kann die feine Küste noch Land haben
+        for (int c = 0; c < lie.Length; c++) if (lie[c] is Lie.Sea or Lie.Lake) lie[c] = map.Spec.Layer == Layer.Planet && Math.Abs(map.LatOf(map.Y(c))) > 66 ? Lie.Ice : Lie.Plain;
         return lie;
     }
 
@@ -484,20 +489,29 @@ public sealed class RealmPaint
         if (_river[i] < 0) return Water * (_river[i] > -0.9f ? 1.30f : 1.10f) * Grade;
         float up = _up[i], grain = Noise(x / 1.7f, y * 0.75f, 91);
         Vector3 c;
-        float peak = 0;
-        if (up > 6) { var (u, v) = Warp((x + 0.5f) / CellW, (y + 0.5f) / CellH); peak = Share(g => g == Lie.Mountain, u, v); }
+        float peak = 0, wu = 0, wv = 0;
+        if (up > 6) { (wu, wv) = Warp((x + 0.5f) / CellW, (y + 0.5f) / CellH); peak = Share(g => g == Lie.Mountain, wu, wv); }
         // Licht von links vorn
         float gx = (Up(x + 1, y) - Up(x - 1, y)) / 2, gy = (Up(x, y + 1) - Up(x, y - 1)) / 2 * 0.78f;
         float light = (0.62f * gx - 0.42f * gy + 0.72f) / MathF.Sqrt(1 + gx * gx + gy * gy); // gx > 0: steigt nach rechts, schaut also zum Licht
         if (peak > 0.42f && up > 7 + grain * 3)
         {
-            bool red = Share(g => g == Lie.Desert, (x + 0.5f) / CellW, (y + 0.5f) / CellH) > 0.05f || Desertish(x, y);
+            float rough = Fbm(x / 17f, y * 1.28f / 17, 53);
+            bool red = Sandy(wu, wv) + (rough - 0.5f) * 0.30f > 0.33f;
             var (stone, wall) = red ? (RedStone, RedWall) : (Stone, Wall);
             float line = (_cold ? 24 : 32) + (Fbm(x / 8f, y / 8f, 92) - 0.5f) * 13;
             float level = Math.Clamp(light, 0, 1.1f) + Dither(x, y) * 0.10f;
             float q = MathF.Floor(level * 6) / 6;
             c = !red && up > line && q > 0.32f ? Snow * (0.58f + 0.46f * q) : wall.Lerp(stone * 1.12f, Math.Clamp(q * 1.12f, 0, 1));
             if (grain < 0.16f) c *= 0.90f;
+            // Heiße Quellen gibt es auch mitten im Fels
+            if (_rich[Near(x / CellW, y / CellH)] && FieldShare(Deposit.Heat, wu, wv) > 0)
+            {
+                float fine = Noise(x / 1.7f, y * 1.28f / 1.7f, 51);
+                var spring = Riches(x, y, (x + 0.5f) / CellW, (y + 0.5f) / CellH, rough, fine, c);
+                bool steep = gx * gx + gy * gy > 0.8f; // an der Wand steht kein Wasser, dort ist nur der Stein verfärbt
+                if (spring != c) c = (steep ? c.Lerp(new Vector3(0.560f, 0.470f, 0.370f), 0.45f) : spring) * Math.Clamp(0.40f + q * 0.84f, 0.62f, 1.16f);
+            }
         }
         else
         {
@@ -515,11 +529,20 @@ public sealed class RealmPaint
         return c * Grade;
     }
 
-    bool Desertish(int x, int y)
+    /// <summary>Wie sehr die Gegend Wüste ist, 0 bis 1. Dort ist der Fels rot.</summary>
+    float Sandy(float u, float v)
     {
-        int c = Near(x / CellW, y / CellH), sand = 0, all = 0;
-        foreach (int o in _map.Around(c)) { if (_lie[o] == Lie.Mountain) continue; all++; if (_lie[o] == Lie.Desert) sand++; }
-        return sand * 2 > all;
+        float x = u - 0.5f, y = v - 0.5f;
+        int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+        float fx = x - x0, fy = y - y0;
+        return Mathf.Lerp(Mathf.Lerp(_sandy[Near(x0, y0)], _sandy[Near(x0 + 1, y0)], fx), Mathf.Lerp(_sandy[Near(x0, y0 + 1)], _sandy[Near(x0 + 1, y0 + 1)], fx), fy);
+    }
+    static float SandAround(BoardMap map, Lie[] lie, int c)
+    {
+        if (lie[c] == Lie.Desert) return 1;
+        int sand = 0, all = 0;
+        foreach (int o in map.Around(c)) { if (lie[o] == Lie.Mountain) continue; all++; if (lie[o] == Lie.Desert) sand++; }
+        return all == 0 ? 0 : (float)sand / all;
     }
 
     /// <summary>Wirft weiter links vorn etwas seinen Schatten hierher?</summary>

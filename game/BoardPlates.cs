@@ -44,10 +44,10 @@ public partial class BoardPlates : BoardPart
     public Place? At(Vector2 at) => _plates.FirstOrDefault(p => p.Shown && p.Rect.Grow(2).HasPoint(at))?.Place;
 
     /// <summary>Der eine Hinweis auf dem Schild. Fehlt gerade wirklich Strom, ist er orange.</summary>
-    static (string text, bool warn)? HintOf(Place p) => p switch
+    (string text, bool warn)? HintOf(Place p) => p switch
     {
         { Own: true } or { Connected: false } => null,
-        { FullyLit: false } => (p.Limit == PlaceLimit.FullLine ? "Leitung ist zu voll" : $"es fehlen {BoardText.Mw(p.DemandMw - p.SuppliedMw)}", true),
+        { FullyLit: false } => (p.Limit == PlaceLimit.FullLine ? IsCut(p) ? "Leitung ausgefallen" : "Leitung ist zu voll" : $"es fehlen {BoardText.Mw(p.DemandMw - p.SuppliedMw)}", true),
         { BoughtMw: > 0 } => ("andere helfen aus", false),
         _ => p.Limit switch
         {
@@ -59,6 +59,8 @@ public partial class BoardPlates : BoardPart
             _ => null,
         },
     };
+    /// <summary>Ist gerade eine Leitung an diesem Ort ausgefallen?</summary>
+    internal bool IsCut(Place p) => Board.Lines.Any(l => l.OutUntil > Board.Now && (l.A == p.Cell || l.B == p.Cell));
 
     string SecondLine(Place p) => Board.Spec.Layer == Layer.Country && Ui.Sim.Regions.Active is > 0 and var at && at == p.Index ? "hier bist du gerade" : p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
 

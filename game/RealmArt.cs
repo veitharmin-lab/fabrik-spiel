@@ -69,14 +69,19 @@ public static class RealmSky
     }
 
     /// <summary>Licht an einer Stelle des Planeten. Hier zählt auch die Breite: im Sommer wird es am Pol nie dunkel. Dieselbe Rechnung wie in realm_kugel.gdshader.</summary>
-    public static (Color color, float glow) OnGlobe(float localTime, float latitude, float season, float depth)
+    public static (Color color, float glow) OnGlobe(float localTime, float latitude, float season, float round, float home)
     {
-        float off = Mathf.PosMod(localTime - 0.36f + 0.5f, 1) - 0.5f, half = Math.Clamp(0.3f + latitude * season / 12000, 0, 0.62f);
+        float off = Mathf.PosMod(localTime - 0.36f + 0.5f, 1) - 0.5f, half = Math.Clamp(0.3f + (latitude - home) * season / 12000, 0, 0.62f);
         float late = 0.5f - Math.Abs(off), smooth = 0.5f - (MathF.Sqrt(late * late + 0.0036f) - 0.06f * (1 - late * 2)); // um Mitternacht rund statt spitz
-        float x = half < 0.004f ? 9 : smooth / half, w = Math.Clamp((x - 0.8f) / 0.567f, 0, 1);
+        float x = half < 0.004f ? 9 : smooth / half, lat = Mathf.DegToRad(latitude), tilt = Mathf.DegToRad(season);
+        float high = MathF.Sin(lat) * MathF.Sin(tilt) + MathF.Cos(lat) * MathF.Cos(tilt) * MathF.Cos(off * Mathf.Tau);
+        x = Mathf.Lerp(x, 0.8f + 0.567f * (0.12f - high) / 0.34f, round * RealmPaint.Smooth(50, 72, Math.Abs(latitude)));
         if (x < 0.8f) return (Colors.White, 0);
-        var (c, night) = At(off < 0 ? 1.10f - w * 0.15f : 0.58f + w * 0.19f);
-        return (c * Mathf.Lerp(1, 0.70f, night * depth), night);
+        float w = Math.Clamp((x - 0.8f) / 0.567f, 0, 1), early = Math.Clamp(0.5f - 1.6f * MathF.Sin(off * Mathf.Tau) * Math.Max(MathF.Cos(lat), 1 - round), 0, 1);
+        var (dusk, glowA) = At(0.58f + w * 0.19f); var (dawn, glowB) = At(1.10f - w * 0.15f);
+        var c = dusk.Lerp(dawn, early);
+        float night = Mathf.Lerp(glowA, glowB, early), dim = Mathf.Lerp(1, 0.70f, night * round);
+        return (new Color(c.R * dim, c.G * dim, c.B * dim), night); // nicht c * dim, das machte die Werke auch durchsichtig
     }
 
     /// <summary>Der ganze Tag als Streifen für die Shader, Alpha ist die Stärke der Lichter.</summary>

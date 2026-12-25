@@ -456,6 +456,7 @@ public sealed partial class World
         if (SuppliedKw < DemandKw) ShortSeconds++;
         Regions.Step();
         Realm.Step();
+        FreshOffers();
         History.Record(this);
     }
 

@@ -435,10 +435,10 @@ static class RegionTests
         // Städte wachsen und zahlen
         foreach (var c in w.Cities) { c.SetSteps(c.MaxSteps / 4); c.Revenue = 1; }
         Go(w, 400); int quarter = firm.Shares[l]![to];
-        Check("Mit den ersten Städten gehen die ersten Kunden", quarter is > RivalRules.All / 3 and < RivalRules.All * 2 / 3 && Math.Abs(w.Realm.Rivals.YourShareAt(b, p) + quarter / 1000 - 1000) <= 1, $"{quarter / 10_000} %, du {w.Realm.Rivals.YourShareAt(b, p) / 10} %");
+        Check("Mit den ersten Städten gehen die ersten Kunden", quarter is > RivalRules.All * 7 / 10 and < RivalRules.All * 8 / 10 && Math.Abs(w.Realm.Rivals.YourShareAt(b, p) + quarter / 1000 - 1000) <= 1, $"{quarter / 10_000} %, du {w.Realm.Rivals.YourShareAt(b, p) / 10} %");
         foreach (var c in w.Cities) c.SetSteps(c.MaxSteps * 3 / 4);
         Go(w, 400);
-        Check("Ist deine größer als der Ort vorher, hast du alle", firm.Shares[l]![to] == 0 && w.Realm.Rivals.YourShareAt(b, p) == 1000 && p.DayMw > mw);
+        Check("Ist sie größer als der Ort vorher, wächst auch er weiter", firm.Shares[l]![to] <= RivalRules.All * 3 / 10 && w.Realm.Rivals.YourShareAt(b, p) >= 700 && p.DayMw > mw, $"{firm.Shares[l]![to] / 10_000} %, {p.DayMw} statt {mw} MW");
         // Nur zu Besuch: Danach ist der Ort wieder wie vorher
         w = Open(); b = w.Realm[Layer.Country]!; Go(w, 400); to = FreePlace(w); p = b.Places[to]; p.Size = 400_000;
         w = Travel(w, to); w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East); Go(w, 400); w.Remove(w.StartX, w.StartY); w = Travel(w, 0);

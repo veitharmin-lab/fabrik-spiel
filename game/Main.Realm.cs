@@ -49,6 +49,7 @@ public partial class Main
         _realm!.UpdateOpened();
         if (!(_realm.Camera.Opened >= l)) return;
         (_flyTo, _building, _mining) = (null, false, false);
+        _realm.LetGo();
         if (InRealm) { _realm.Camera.Show(l); return; }
         (_outTo, _zoomAt, _trip, _zoomGoal) = (l, null, true, LowestZoom);
     }
@@ -101,7 +102,7 @@ public partial class Main
             if (_hud.Covers(_mouse)) return true;
             _flyTo = null;
         }
-        if (_realm!.Handle(ev)) { _flyTo = null; return true; }
-        return ev is InputEventMouse && OnMap; // Klicks auf die Karte gehen die Fabrik nichts an
+        if (_realm!.Handle(ev)) { if (ev is not InputEventMouseButton { ButtonIndex: MouseButton.Middle }) _flyTo = null; return true; }
+        return ev is InputEventMouseMotion || ev is InputEventMouse && OnMap; // was über den Karten geschieht, geht die Fabrik nichts an
     }
 }
