@@ -535,7 +535,7 @@ public sealed partial class Board
                 : !p.Firm ? jam ? PlaceLimit.FullLine : PlaceLimit.Evening
                 : average[_component[p.Index]] * 93 < need[_component[p.Index]] * 100 ? PlaceLimit.Average
                 : p.CleanMean < p.Type.CleanPercent * 100 ? PlaceLimit.Dirty
-                : LinesTo(p) < p.Type.Lines ? PlaceLimit.SecondLine : PlaceLimit.None;
+                : p.Type.Lines > 1 && LinesTo(p) < p.Type.Lines ? PlaceLimit.SecondLine : PlaceLimit.None;
         }
         foreach (var l in _lines) l.EveningFlow = l.Edge >= 0 ? Math.Abs(_net.Flow[l.Edge]) : 0;
         flows.CopyTo(_net.Flow, 0);

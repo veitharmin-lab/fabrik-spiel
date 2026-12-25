@@ -100,13 +100,15 @@ public partial class BoardForecast : BoardPart
 
     string _cause = ""; // woran es lag, nur wenn man zugesehen hat
     const string Cut = "Als eine Leitung ausfiel";
+    bool _anyway; // es war in dieser Prüfung auch dunkel, während alle Leitungen hielten
 
     /// <summary>Schaut während der Prüfung hin, warum es dunkel ist. Der Rechenkern merkt sich nur, wo und wie viel gefehlt hat.</summary>
     void Watch()
     {
-        if (Board.Exam == ExamState.Coming) _cause = "";
+        if (Board.Exam == ExamState.Coming) (_cause, _anyway) = ("", false);
         if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
-        if (Board.Broken != null) { _cause = Cut; return; }
+        if (Board.Broken != null) { if (!_anyway) _cause = Cut; return; }
+        _anyway = true;
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
         _cause = (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
@@ -146,7 +148,7 @@ public partial class BoardForecast : BoardPart
     {
         if (Board.Broken is not { } l) return "Gerade sind alle Leitungen da";
         string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? $"zwischen {a.Name} und {b.Name}" : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? $"nach {p.Name}"
-            : (Board.StationAt(l.A) ?? Board.StationAt(l.B)) is { } s ? $"am {s.Spec.Name}" : "";
+            : $"bei {Board.Places.MinBy(o => Math.Min(Board.Map.Distance(l.A, o.Cell), Board.Map.Distance(l.B, o.Cell)))!.Name}";
         return $"Leitung {where} ist ausgefallen, noch {Until(l.OutUntil, Board.Now)} s";
     }
 

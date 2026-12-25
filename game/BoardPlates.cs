@@ -57,7 +57,7 @@ public partial class BoardPlates : BoardPart
             PlaceLimit.FullLine => ("Leitung ist zu voll", false),
             PlaceLimit.Average => ("im Schnitt zu wenig Strom", false),
             PlaceLimit.Dirty => ("will saubereren Strom", false),
-            PlaceLimit.SecondLine => (HasDeadLine(p) ? "zweite Leitung führt ins Leere" : "braucht eine zweite Leitung", false),
+            PlaceLimit.SecondLine => (HasDeadLine(p) ? "zweite Leitung führt ins Leere" : FarLines(p) == 0 ? "braucht zwei Fernleitungen" : "braucht eine zweite Leitung", false),
             _ => null,
         },
     };
@@ -68,7 +68,8 @@ public partial class BoardPlates : BoardPart
     internal bool IsJammed(Place p) => p.Limit == PlaceLimit.FullLine || p.Built && Board.Lines.Any(l => (l.B == p.Cell ? l.Flow : l.A == p.Cell ? -l.Flow : 0) > 0 && BoardUi.IsFull(l));
 
     /// <summary>Genug Leitungen kommen an, aber eine hängt an keinem Kraftwerk.</summary>
-    internal bool HasDeadLine(Place p) => Board.Lines.Count(l => l.Kind == LineKind.Power && l.Length > Board.TownReach && (l.A == p.Cell || l.B == p.Cell)) >= p.Type.Lines;
+    internal bool HasDeadLine(Place p) => FarLines(p) >= p.Type.Lines;
+    internal int FarLines(Place p) => Board.Lines.Count(l => l.Kind == LineKind.Power && l.Length > Board.TownReach && (l.A == p.Cell || l.B == p.Cell));
 
     string SecondLine(Place p) => p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
 
