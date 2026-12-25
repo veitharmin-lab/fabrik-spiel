@@ -73,11 +73,15 @@ public partial class BoardHand : BoardPart
             _note.Write(first, "", more);
             return;
         }
-        var (cost, to) = b.Quote(k, cell);
+        int to = b.Quote(k, cell).To; var bill = Ui.Realm.PriceAfterParts(b, k, cell); long cost = bill.Cash;
         Ui.Map.PreviewStation(k, cell, to, true);
         var (hint, stops) = Hint(k, cell, cost, to);
+        if (hint == "") hint = FromDepot(bill);
         _note.Write(Yield(b, k, cell), BoardText.Money(cost) + (to >= 0 ? " mit Leitung" : ""), hint, stops);
     }
+
+    /// <summary>„30 % aus dem Lager“, wenn die Fabrik schon Teile dafür geliefert hat.</summary>
+    static string FromDepot(PartBill bill) => bill.Percent > 0 ? $"{bill.Percent} % aus dem Lager" : "";
 
     static BuildLimit Limit(Board b, StationKind k, int cell) => b.IsUnlocked(k) ? b.Why(k, cell) : BuildLimit.Locked;
 
@@ -172,7 +176,7 @@ public partial class BoardHand : BoardPart
         {
             case Station s:
                 Ui.Map.Select(s.Cell);
-                _note.Write($"+{BoardText.Money(Board.RefundOf(s))}", "", s.Spec.Name + GoesToo(s));
+                _note.Write($"+{BoardText.Money(Back(s))}", "", s.Spec.Name + GoesToo(s));
                 break;
             case Line l:
                 Ui.Map.Select(l);
@@ -181,6 +185,9 @@ public partial class BoardHand : BoardPart
             default: Ui.Map.Select(-1); _note.Visible = false; break;
         }
     }
+
+    /// <summary>So viel Geld bringt das Abreißen. Verbaute Teile kommen als Teile zurück.</summary>
+    long Back(Station s) => Ui.Realm.RefundAfterParts(Board, s).Cash;
 
     // ---- Klick ----
 
@@ -191,7 +198,7 @@ public partial class BoardHand : BoardPart
         {
             var k = Ui.Kind;
             if (Limit(Board, k, cell) != BuildLimit.None) return;
-            long cost = Board.Quote(k, cell).Cost;
+            long cost = Ui.Realm.PriceAfterParts(Board, k, cell).Cash;
             if (!Ui.Send(CommandType.BoardBuild, cell, (int)k)) return;
             _done = cell;
             Float(cell, -cost);
@@ -203,7 +210,7 @@ public partial class BoardHand : BoardPart
             bool gone = false;
             switch (Target(cell, at))
             {
-                case Station s: long back = Board.RefundOf(s); if (gone = Ui.Send(CommandType.BoardRemove, cell)) Float(cell, back); break;
+                case Station s: long back = Back(s); if (gone = Ui.Send(CommandType.BoardRemove, cell)) Float(cell, back); break;
                 case Line l: gone = Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind); break;
             }
             if (gone) (_removedAt, _removedMouse) = (Time.GetTicksMsec(), at);
