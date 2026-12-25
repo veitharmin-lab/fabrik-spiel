@@ -26,6 +26,7 @@ static class Scene
         var info = new List<string>();
         void Save(string name) { long keep = w.Money; w.Money = Purse(w); File.WriteAllText(Path.Combine(dir, $"{biome}-{seed}-{name}.json"), SaveGame.Write(w)); w.Money = keep; }
 
+        info.Add(Empty(dir, seed, biome));
         // Anfang: eine Fabrik mit Kraftwerk 1, Stadt klein
         Plants(site, w.Cities[0], EntityKind.Plant, 1, 6);
         Go(w, 240); Save("a-anfang");
@@ -33,6 +34,13 @@ static class Scene
         w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.PlantPower);
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 45 / 100);
         Go(w, 120); Save("b-stadt");
+
+        // Zeitraffer: Reserve für viele Baustellen, damit man die Stadt wachsen sieht
+        {
+            Plants(site, w.Cities[0], EntityKind.Plant, 2, 6); w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 30 / 100);
+            while (w.DayTick < World.DayTicks * 40 / 100 || w.DayTick > World.DayTicks * 45 / 100) Go(w, 5);
+            w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 30 / 100); w.HireForTest(1); Save("f-wachsen");
+        }
 
         // Mitte: Kraftwerke 2, mehrere Städte
         for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.BeltSpeed); }
@@ -52,6 +60,20 @@ static class Scene
         info.Add(hall == null ? "keine Halle" : $"Halle bei {hall.X},{hall.Y} Hof {hall.YardCount} Stahl {w.MadeOf(ItemType.Steel)} Kupfer {w.MadeOf(ItemType.CopperOre)}");
         info.Add($"Stadt 1 bei {w.City.X},{w.City.Y}, {w.SuppliedKw / 1000} von {w.Cities.Sum(c => c.Connected ? c.DemandKw : 0) / 1000} MW, {w.IncomePerMinute} $/min");
         return string.Join("; ", info);
+    }
+
+    /// <summary>Zwei Stände für die Bauszene: "0-leer" ganz am Anfang mit der Figur am Kohlefeld und "0-ziel" mit der fertigen ersten Fabrik.</summary>
+    static string Empty(string dir, int seed, string biome)
+    {
+        var goal = new Site(seed, Biomes.Find(biome)!); var w = goal.World; w.Money = 5_000;
+        if (goal.Find(EntityKind.Plant, 4, Site.Middle(w.City, true), Site.Middle(w.City, false), 60, 12) is not { } line || goal.Build(line) is not { } p) return "keine Bauszene";
+        int wires = goal.Connect(p, w.City);
+        File.WriteAllText(Path.Combine(dir, $"{biome}-{seed}-0-ziel.json"), SaveGame.Write(w));
+        var start = new Site(seed, Biomes.Find(biome)!).World; start.Money = 640;
+        start.Player.X = start.Player.PrevX = (line.X + p.X) / 2.0 + 1; start.Player.Y = start.Player.PrevY = line.Y + 4.5;
+        start.HireForTest(3);
+        File.WriteAllText(Path.Combine(dir, $"{biome}-{seed}-0-leer.json"), SaveGame.Write(start));
+        return $"Bauszene bei {line.X},{line.Y} {(line.East ? "nach Osten" : "nach Westen")}, {wires} Felder Kabel";
     }
 
     /// <summary>So viel hat man in dieser Phase ungefähr auf dem Konto: Einnahmen von zwei bis drei Minuten.</summary>
