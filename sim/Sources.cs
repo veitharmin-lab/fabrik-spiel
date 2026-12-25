@@ -28,7 +28,7 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     internal int OfferKw;
     internal bool ReachesCity;
     /// <summary>Führt es zu einer Stadt oder wenigstens zu einem Mast?</summary>
-    public bool HasUse { get; internal set; }
+    public bool HasUse { get; internal set; } = true; // bis zum ersten Rechnen, in der Pause Gebautes ist noch nicht dran
     /// <summary>Leitung, zu der es gehört. Nur bei Quellen, durch die Strom hindurchdarf.</summary>
     internal CableLine? Line;
 
@@ -164,14 +164,20 @@ public sealed partial class World
     /// <summary>Vorschau beim Hinstellen, auch Geplantes zählt: Ertrag hier in Prozent, und ob ein anderes dadurch weniger Wind bekäme.</summary>
     public (int yield, bool steals) WindPreview(EntityKind k, int x, int y)
     {
-        double best = double.MaxValue, half = SizeOf(k) / 2.0; bool steals = false;
-        void Look(EntityKind other, int ox, int oy)
+        var all = new List<(double x, double y, int full)>();
+        void Add(EntityKind kind, int ox, int oy) => all.Add((ox + SizeOf(kind) / 2.0, oy + SizeOf(kind) / 2.0, Turbine.FullSpacing(kind)));
+        foreach (var t in _turbines) Add(t.Kind, t.X, t.Y);
+        foreach (var o in _orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Turbine or EntityKind.Turbine2 }) Add(o.Kind, o.X, o.Y);
+        static double Far((double x, double y, int) a, double x, double y) => Math.Sqrt((a.x - x) * (a.x - x) + (a.y - y) * (a.y - y));
+        double best = double.MaxValue, cx = x + SizeOf(k) / 2.0, cy = y + SizeOf(k) / 2.0; bool steals = false;
+        for (int i = 0; i < all.Count; i++)
         {
-            double h = SizeOf(other) / 2.0, far = Math.Sqrt((ox + h - x - half) * (ox + h - x - half) + (oy + h - y - half) * (oy + h - y - half));
-            best = Math.Min(best, far); steals |= far < Turbine.FullSpacing(other);
+            double far = Far(all[i], cx, cy); best = Math.Min(best, far);
+            if (steals || far >= all[i].full) continue;
+            double near = double.MaxValue; // steht schon eins näher, ändert dieses nichts
+            for (int j = 0; j < all.Count; j++) if (j != i) near = Math.Min(near, Far(all[j], all[i].x, all[i].y));
+            steals = WindRules.YieldAt(far, all[i].full) < WindRules.YieldAt(near, all[i].full);
         }
-        foreach (var t in _turbines) Look(t.Kind, t.X, t.Y);
-        foreach (var o in _orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Turbine or EntityKind.Turbine2 }) Look(o.Kind, o.X, o.Y);
         return (WindRules.YieldAt(best, Turbine.FullSpacing(k)), steals);
     }
 
