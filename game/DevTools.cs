@@ -105,6 +105,7 @@ public partial class DevTools : Node
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
+            if (a.StartsWith("--sichern=")) { System.IO.File.WriteAllText(a["--sichern=".Length..], SaveGame.Write(Sim)); GetTree().Quit(); return; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }
         await Frames(5);
