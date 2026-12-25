@@ -408,13 +408,13 @@ Nächster Tag
 Eine Leitung ist ausgefallen, noch {0} s
 = A line is down for another {0} s
 abends bei dir
-= evening at home
+= Evening at home
 nachts bei dir
-= night at home
+= Night at home
 am Abend
-= in the evening
+= In the evening
 nachts
-= at night
+= At night
 noch keiner gebaut
 = none built yet
 {0} gebaut, {1} % voll
@@ -478,7 +478,7 @@ Abends
 Nachts
 = At night
 Leitungen zu voll
-= lines overloaded
+= Lines overloaded
 aus Speichern
 = From storage
 jederzeit

@@ -145,7 +145,7 @@ public static partial class Catalog
             EntityKind.Crossing => new() { ("kreuzt", "zwei Bänder"), ("trägt", $"je {Units.Rate(w.BeltMaxRate)}") },
             EntityKind.Cable => new() { ("trägt", Units.Power(w.CableMaxKw)), ($"verliert ab {Units.Length(PowerRules.CableFreeCells)}", Units.LossPerKm(w.CableLossPpm)) },
             EntityKind.Pole => new() { ("reicht", $"{Units.Length(w.PoleReach)} rundum"), ("bis zum nächsten", Units.Length(w.PoleLink)) },
-            EntityKind.GridStation => new() { ("Strom", "in andere Regionen"), ("dazu", "Kabel, Fernmasten") },
+            EntityKind.GridStation => new() { (T("Strom", "Umspannwerk"), "in andere Regionen"), ("dazu", "Kabel, Fernmasten") },
             EntityKind.GridTower => new() { ("bis zum nächsten", Units.Length(ExportRules.Span)), ("bis zum Kartenrand", Units.Length(ExportRules.EdgeReach)) },
             _ => new(),
         };
