@@ -82,7 +82,7 @@ static class WildRealmTests
             }
             if (r.Next(200) == 0) w.Money += (long)r.Next(1, 1000) * 1_000_000 * w.Realm.Boards.Count();
             if (r.Next(400) == 0) w.Money = r.Next(5) * 100; // plötzlich fast pleite
-            if (r.Next(40) == 0 && Looking(w, r) is { } touched) return touched; else Interlocked.Increment(ref tally.Looks);
+            if (r.Next(40) == 0) { if (Looking(w, r) is { } touched) return touched; Interlocked.Increment(ref tally.Looks); }
             if (second % 150 == 149) { if (Reload(w) is { } apart) return apart; Interlocked.Increment(ref tally.Loads); if (r.Next(3) == 0) { var again = SaveGame.Read(SaveGame.Write(w)); w = again; } } // manchmal mit dem geladenen weiter
             if (r.Next(250) == 0)
             {
