@@ -103,6 +103,8 @@ Neues Gebäude, neue Stromquelle, neues Feld im Spielstand, neue Handlung des Sp
 | `tests robust`, `tests zufall 12`, `tests gross`, `tests perf` | Unsinn und beschädigte Stände, wilde Spieler, riesige Fabriken, Tempo | `ThoroughTests`, `perf` in `Program` |
 | `tests ganzes 1`, `tests ganzes 1 kaputt`, `tests ganzes 1 dateien` | Ganze Spiele über alle Ebenen, jedes Feld im Spielstand beschädigt, alle Bilddateien da | `WholeGameTests` |
 | `tests wildebenen 24`, dahinter erster Seed und Ordner mit Spielständen | Wilde Spieler auf Land, Kontinent und Planet, alle Schwierigkeiten, Stände 0.8 bis 0.11 (24 Spiele dauern etwa 45 s) | `WildRealmTests` |
+| `tests abend 60`, `tests bandwerk 60` | Drei Tage mit vielen Städten und Ausfällen, Splitter und Brücken in laufenden Fabriken (je etwa 75 s) | `EveningTests` |
+| `tests vergleich STAND ...` | Spielt Stände einen Tag weiter, zum Vergleich zweier Fassungen | `EveningTests.Compare` |
 | `tests balance`, `tests region`, `tests einstieg` | Prüft nichts, druckt nur das ausgerechnete Spieltempo für Zahlen und Preise | `Balance` `RegionBalance` `StartTests` |
 
 **Dauer** auf einem freien Rechner mit 4 Kernen, je Teil allein: die meisten unter 40 s, `ganzes 1 spiel` 1 min, `oel` 80 s, `regionen` 4 min, `ganzes 1 kaputt` 5 bis 9 min, `netzoel 200` 6 bis 7 min (`netzoel 80` 2,5 min). `ganzes 1` ohne Zusatz enthält alle seine Abschnitte. Auf einem vollen Rechner dauert alles ein Mehrfaches. Was länger als eine Minute braucht, nur starten, wenn die Zeile es nennt, im Hintergrund laufen lassen und währenddessen weiterarbeiten.
