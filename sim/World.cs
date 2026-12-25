@@ -37,7 +37,7 @@ public sealed partial class World
         _ => PriceOf(k, Owned(k) - 1),
     };
     /// <summary>Gebaut oder geplant.</summary>
-    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, _ => _works.Count(m => m.Kind == k) });
+    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, EntityKind.Freight => _yards.Count, _ => _works.Count(m => m.Kind == k) });
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
     internal static long PriceOf(EntityKind k, int n) => WorksSpec.Of(k) is { } s ? Scaled(s.Price, s.Growth, n, s.Calm) : k switch
     {
@@ -48,6 +48,7 @@ public sealed partial class World
         EntityKind.Lab => Scaled(Prices.Lab, Prices.LabGrowth, n, Prices.LabCalm),
         EntityKind.GridStation => ExportRules.StationPrice,
         EntityKind.GridTower => ExportRules.TowerPrice,
+        EntityKind.Freight => Scaled(FreightRules.Price, FreightRules.Growth, n, FreightRules.Calm),
         _ => Scaled(Prices.Plant, Prices.PlantGrowth, n, Prices.PlantCalm),
     };
     public static int CoalIn(Entity e) => e switch { Belt b => CoalOn(b), Miner m => m.Ore == ItemType.Coal ? m.Output : 0, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, Works m => m.StockOf(ItemType.Coal), _ => 0 };
@@ -171,7 +172,7 @@ public sealed partial class World
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole => 1,
         EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine or EntityKind.GridTower => 2,
         EntityKind.Plant2 => 4,
-        EntityKind.GridStation => 5,
+        EntityKind.GridStation or EntityKind.Freight => 5,
         EntityKind.City => City.Cells, // nur die alte quadratische, sonst gilt der Grundriss
         _ => WorksSpec.Of(k)?.Size ?? 3,
     };
@@ -260,6 +261,7 @@ public sealed partial class World
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         for (int i = 0; i < Owned(EntityKind.Lab); i++) worth += PriceOf(EntityKind.Lab, i);
         foreach (var s in WorksSpec.All) for (int i = 0; i < Owned(s.Kind); i++) worth += PriceOf(s.Kind, i);
+        for (int i = 0; i < Owned(EntityKind.Freight); i++) worth += PriceOf(EntityKind.Freight, i);
         worth += Owned(EntityKind.GridStation) * ExportRules.StationPrice + Owned(EntityKind.GridTower) * ExportRules.TowerPrice;
         Money += Math.Max(0, PlantReserve - worth);
     }
@@ -344,6 +346,7 @@ public sealed partial class World
             case EntityKind.Battery: return new Battery(x, y);
             case EntityKind.GridStation: return new GridStation(x, y, dir);
             case EntityKind.GridTower: return new GridTower(x, y);
+            case EntityKind.Freight: return new FreightYard(x, y, dir);
             case var _ when WorksSpec.Of(k) != null: return new Works(k, x, y, dir);
             default: throw new ArgumentException($"{k} kann man nicht bauen");
         }
@@ -365,6 +368,7 @@ public sealed partial class World
             case Battery b: _batteries.Add(b); break;
             case GridStation g: Station = g; break;
             case GridTower t: _towers.Add(t); break;
+            case FreightYard f: AddYard(f); break;
         }
         Occupy(e, e);
         _dirty = true;
@@ -406,6 +410,7 @@ public sealed partial class World
             case Battery b: _batteries.Remove(b); GivePieces(b.Kind, 1); break;
             case GridStation: Station = null; break;
             case GridTower t: _towers.Remove(t); break;
+            case FreightYard f: RemoveYard(f); break;
         }
         if (e is not Cable) Occupy(e, null);
         Money += CostOf(e.Kind);
@@ -443,6 +448,7 @@ public sealed partial class World
         foreach (var m in _miners) m.Step(this);
         foreach (var m in _mills) m.Step(this);
         foreach (var m in _works) m.Step(this);
+        StepFreight();
         StepCrew();
         if (Tick % TicksPerSecond != 0) return;
         if (!BlueprintsFree) NoteBlueprints();
