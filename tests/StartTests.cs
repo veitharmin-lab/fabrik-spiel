@@ -4,6 +4,7 @@ using Fabrik.Sim;
 /// <summary>
 /// Misst, wie sich eine Ebene für jemanden anfühlt, der gerade erst seine Region geschafft hat. Aufruf: "einstieg gut|neu SEEDS [EBENEN] [KLIMA] [SCHWIERIGKEIT] [log]",
 /// Seeds wie 1-8 oder 3,5. Klima wiese, wueste, berge oder reihum. "einstiegwerke [SEEDS]" vergleicht die Stromarten.
+/// Umgebung: BIS=Minuten (nur der Anfang), MEHR=1 (Forschung und Stromarten), ANFANG=Geld,Einnahmen,MW, STAND=Ordner (Spielstände schreiben).
 /// </summary>
 static class StartTests
 {
@@ -132,6 +133,7 @@ static class StartTests
                 var watch = Stopwatch.StartNew();
                 var r = Play(w, l.Layer, good, from[1], seed, hours, log: log ? t => Console.WriteLine(t) : null);
                 Console.WriteLine(Line(r, $"{seed,2} {biome.Id,-6} {difficulty,-6} {l.Id,-9}") + $" [{watch.ElapsedMilliseconds / 1000} s]");
+                if (Environment.GetEnvironmentVariable("STAND") is { } folder) File.WriteAllText(Path.Combine(folder, $"{(good ? "gut" : "neu")}-{seed}-{l.Id}.json"), SaveGame.Write(w)); // zum Ansehen im Spiel
                 if (hours < 9) { Console.WriteLine("     alle 5 min Tausend $ und $/min: " + string.Join("  ", r.Course.Select(c => $"{c.Money / 1000}/{c.Income / 1000.0:0.0}")) + "\n     " + string.Join(", ", r.News.Select(x => $"{x.Second / 60} {x.What}")) + $"\n     {w.Realm[l.Layer]!.Places[1].Type.Name}, bis zum ersten Aufstieg: " + string.Join(", ", Enum.GetValues<PlaceLimit>().Where(x => r.Held[(int)x] >= 30).Select(x => $"{x} {r.Held[(int)x] / 60.0:0}"))); break; }
                 if (!r.Passed) { var b = w.Realm[l.Layer]!; Console.WriteLine($"   hängt: {b.Exam}, {string.Join(" ", b.Places.Skip(1).Select(p => $"{p.Name} {p.Level} {p.Limit} {(p.Held ? "gehalten" : "")}"))}; Markt {w.Realm.Rivals.AlliedPercent(b)} %"); break; }
             }
