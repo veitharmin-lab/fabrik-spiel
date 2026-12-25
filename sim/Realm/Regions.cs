@@ -155,11 +155,11 @@ public sealed class Regions(World world)
         if (Here is { Own: false } here && _w.HasBuildings) Country!.TakeOver(here);
     }
 
-    /// <summary>So groß ist sie auf der Landkarte: der gebaute Anteil aller Städte. Ganz voll ist sie erst mit der Abschlussaufgabe.</summary>
+    /// <summary>So groß ist sie auf der Landkarte: der gebaute Anteil aller Städte, die schon Strom von dir bekamen. Ganz voll ist sie erst mit der Abschlussaufgabe.</summary>
     int SizeNow()
     {
         long built = 0, all = 0;
-        foreach (var c in _w.Cities) { built += (long)c.GoalKw * c.Steps / c.MaxSteps; all += c.GoalKw; }
+        foreach (var c in _w.Cities) { if (c.Revenue > 0) built += (long)c.GoalKw * c.Steps / c.MaxSteps; all += c.GoalKw; }
         return _w.FinaleDone ? Place.Full : (int)Math.Min(Place.Full - 1, built * Place.Full / all);
     }
 
@@ -216,6 +216,7 @@ public sealed class Regions(World world)
         _home ??= new(old.Seed, old.BiomeId, HomeGoalMw, old.Difficulty);
         old.Settle(); // vielleicht wurde eben noch umgebaut
         old.BreakFinale();
+        old.Realm.Depot.Limit(Active, old.MakesPerMinute());
         Claim();
         PutOffer((int)(Math.Min(_offer, old.ExportOfferKw) / 1000));
         if (Here is { IsHome: false, Own: true } here) here.Size = SizeNow();
@@ -356,14 +357,14 @@ public sealed partial class Board
     /// <summary>Hier entsteht eine eigene Fabrik, ab jetzt kümmert sich die Landkarte nicht mehr um diesen Ort.</summary>
     internal void TakeOver(Place p)
     {
-        (p.Own, p.Size, p.OfferMw) = (true, 0, 0);
+        (p.Own, p.Before, p.Size, p.OfferMw) = (true, p.Size, 0, 0);
         Touch();
     }
-    /// <summary>Dort steht nichts mehr von dir. Der Ort gehört wieder zur Landkarte wie jeder andere.</summary>
+    /// <summary>Dort steht nichts mehr von dir. Der Ort gehört wieder zur Landkarte wie jeder andere, so groß wie vorher.</summary>
     internal void Release(Place p)
     {
         if (!p.Own) return;
-        (p.Own, p.Size, p.OfferMw, p.Connected) = (false, 0, 0, _lines.Exists(l => l.A == p.Cell || l.B == p.Cell));
+        (p.Own, p.Size, p.Before, p.OfferMw, p.Connected) = (false, p.Before, 0, 0, _lines.Exists(l => l.A == p.Cell || l.B == p.Cell));
         Touch();
     }
 }

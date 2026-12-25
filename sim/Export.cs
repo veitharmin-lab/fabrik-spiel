@@ -248,12 +248,17 @@ public sealed partial class World
     }
 
     /// <summary>So viel Strom ergibt die Kohle, die die Minen auf Dauer fördern.</summary>
-    long MinedKw()
+    /// <param name="best">wie viel es höchstens sein kann: jede Mine am Netz mit vollem Strom, und wo es Mühlen gibt, alles als Staub</param>
+    long MinedKw(bool best = false)
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
-        foreach (var p in _plants) { energy += (long)MaxKwOf(p) * EnergyOf(p.Kind, p.Fuel); size += MaxKwOf(p); }
-        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += MinerStep(m);
+        foreach (var p in _plants)
+        {
+            int one = !best ? EnergyOf(p.Kind, p.Fuel) : Math.Max(EnergyOf(p.Kind, ItemType.Coal), _mills.Count > 0 ? EnergyOf(p.Kind, ItemType.Dust) : 0);
+            energy += (long)MaxKwOf(p) * one; size += MaxKwOf(p);
+        }
+        foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += best ? Powered(m) ? m.Cells * MinerSpeedPercent : 0 : MinerStep(m);
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
         foreach (var m in _works)
             foreach (var part in m.Recipe.In)

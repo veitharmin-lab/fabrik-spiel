@@ -118,12 +118,15 @@ public sealed class Rivals
     /// <summary>Dein Anteil der Kunden an einem Ort in Millionsteln, auch wenn er noch kein Kabel hat.</summary>
     int YoursAt(Layer l, int place) { int left = RivalRules.All; foreach (var r in All) left -= r.Shares[(int)l]?[place] ?? 0; return left; }
     /// <summary>Dein Anteil in Tausendsteln, ohne Leitung 0.</summary>
-    public int YourShareAt(Board b, Place p) => p.Own ? 1000 : p.Connected ? YoursAt(b.Spec.Layer, p.Index) / 1000 : 0;
+    public int YourShareAt(Board b, Place p) => Yours(b, p) / 1000;
+    /// <summary>Wo du selbst baust, gehören dir die Kunden, deren Städte schon Strom von dir haben. Den Rest behalten so lange die anderen.</summary>
+    static int OwnShare(Place p) => p.IsHome ? RivalRules.All : p.Size == 0 ? 0 : (int)((long)RivalRules.All * p.Size / Math.Max(p.Size, p.Before));
 
-    /// <summary>Wer an einem Ort die meisten Kunden hat. Null heißt du, solange es dort Strom gibt.</summary>
+    /// <summary>Wer an einem Ort die meisten Kunden hat. Null heißt du, solange es dort Strom gibt. Wo du selbst baust, hält dich niemand auf.</summary>
     public Rival? LeaderAt(Board b, Place p)
     {
-        int most = p.Connected || p.Own ? YoursAt(b.Spec.Layer, p.Index) : 0; Rival? best = null;
+        if (p.Own) return null;
+        int most = p.Connected ? YoursAt(b.Spec.Layer, p.Index) : 0; Rival? best = null;
         foreach (var r in All) if (r.Shares[(int)b.Spec.Layer] is { } s && s[p.Index] > most) (most, best) = (s[p.Index], r);
         return best;
     }
@@ -141,7 +144,7 @@ public sealed class Rivals
         foreach (var p in b.Places) if (!p.IsHome) { all += p.DayMw; mine += MwAt(p, share(p)); }
         return all == 0 ? 0 : (int)(mine * 100 / all);
     }
-    int Yours(Board b, Place p) => p.Own ? RivalRules.All : p.Connected ? YoursAt(b.Spec.Layer, p.Index) : 0;
+    int Yours(Board b, Place p) => p.Own ? OwnShare(p) : p.Connected ? YoursAt(b.Spec.Layer, p.Index) : 0;
     public int YourPercent(Board b) => Percent(b, p => Yours(b, p));
     public int PercentOf(Rival r, Board b) => r.Shares[(int)b.Spec.Layer] is { } s ? Percent(b, p => s[p.Index]) : 0;
     /// <summary>Du, deine Partner und deine Firmen zusammen.</summary>
@@ -290,7 +293,13 @@ public sealed class Rivals
     void Compete(Board b, Place p)
     {
         int l = (int)b.Spec.Layer, i = p.Index;
-        if (p.Own) { foreach (var r in All) if (r.Shares[l] is { } gone) gone[i] = 0; return; }
+        if (p.Own)
+        {
+            // Mit jeder Stadt, die du dort versorgst, bleibt für die anderen weniger
+            long others = All.Sum(r => (long)(r.Shares[l]?[i] ?? 0)), left = RivalRules.All - OwnShare(p);
+            if (others > left) foreach (var r in All) if (r.Shares[l] is { } s) s[i] = (int)(s[i] * left / others);
+            return;
+        }
         // Neue Kunden bekommst du nur, wenn du sie auch versorgen kannst
         bool serve = p.Connected && p.FullyLit && p.Firm && p.BoughtMw == 0;
         long all = p.Connected ? Weight(YourBid(b, p).Sum) : 0, free = RivalRules.All, taken = 0;
@@ -371,7 +380,7 @@ public sealed class Rivals
         foreach (var p in b.Places)
         {
             long revenue = MwAt(p, s[p.Index]) * p.Site.Price / 60, cost = revenue * RivalRules.FightCost / 100;
-            bool here = p.Connected && s[p.Index] >= RivalRules.Least && YoursAt(b.Spec.Layer, p.Index) >= RivalRules.All / 4;
+            bool here = !p.Own && p.Connected && s[p.Index] >= RivalRules.Least && YoursAt(b.Spec.Layer, p.Index) >= RivalRules.All / 4;
             if (r.FightsAt(p.Index))
             {
                 r.Purse -= cost * StepSeconds / 60;
