@@ -48,7 +48,7 @@ public partial class RealmThings : Node2D
     {
         (_board, _zoom) = (board, zoom);
         ulong now = Time.GetTicksMsec();
-        if (now - _drawnAt < Every && !(moved && _globe) && Ghost == null) return;
+        if (now - _drawnAt < Every && !(moved && _globe) && Ghost == null && GhostLine == null) return;
         _drawnAt = now;
         QueueRedraw(); _shine.QueueRedraw();
     }
@@ -71,8 +71,28 @@ public partial class RealmThings : Node2D
     {
         float t = _view.MiddayOf(_layer);
         if (!_globe) return RealmSky.At(t + (float)((cx / Map.Width - 0.5) * Map.Spec.ZoneTicks / World.DayTicks));
-        return RealmSky.OnGlobe(t + (float)(cx / Map.Width - 0.5), (float)Map.LatOf(cy - 0.5), _view.Season, _view.Camera.Round);
+        return RealmSky.OnGlobe(t + (float)(cx / Map.Width - 0.5), (float)Map.LatOf(cy - 0.5), _view.Season, _view.Camera.Round, (float)_view.Camera.Map(Layer.Continent).Lat);
     }
+
+    const float GlobeHome = 0.78f; // auf der Kugel ist die eigene Fabrik etwas kleiner, damit sie auf ihre Insel passt
+    readonly Dictionary<int, Vector2> _ashore = new();
+
+    /// <summary>Mitte eines Orts in Feldern. Auf der Kugel rückt die eigene Fabrik von der Küste weg: Sie ist drei Felder breit, trocken ist aber nur ihr mittleres sicher.</summary>
+    Vector2 SpotOf(int cell, bool own)
+    {
+        var at = new Vector2(Map.X(cell) + 0.5f, Map.Y(cell) + 0.5f);
+        if (!_globe || !own) return at;
+        if (!_ashore.TryGetValue(cell, out var by))
+        {
+            int land = 0;
+            for (int y = -1; y <= 1; y++)
+                for (int x = -1; x <= 1; x++)
+                    if (Map.Cell(Map.X(cell) + x, Map.Y(cell) + y) is >= 0 and var c && !Map.IsWater(c)) { by += new Vector2(x, y); land++; }
+            _ashore[cell] = by = land == 0 ? Vector2.Zero : (by / land * 1.2f).LimitLength(0.5f);
+        }
+        return at + by;
+    }
+    static bool IsOwn(Place? p) => p != null && (p.IsHome || p.Own);
 
     // ---- Zeichnen ----
 
@@ -95,6 +115,7 @@ public partial class RealmThings : Node2D
         if (_board is not { } b) return;
         _items.Clear();
         double time = Time.GetTicksMsec() / 1000.0;
+        (_passed, _lastDraw) = (Math.Min(time - _lastDraw, 0.5), time);
         foreach (var l in b.Lines) if (l.Kind == LineKind.Pipe) Pipe(l);
         foreach (var f in Map.Fields) if (f.Kind == Deposit.Coal && f.Left < f.Max) Pit(b, f);
         foreach (var p in b.Places) Town(p, time);
@@ -122,10 +143,12 @@ public partial class RealmThings : Node2D
 
     void Town(Place p, double time)
     {
-        double cx = p.Site.X + 0.5, cy = p.Site.Y + 0.5;
+        bool own = IsOwn(p);
+        var spot = SpotOf(p.Cell, own);
+        double cx = spot.X, cy = spot.Y;
         if (!Place(cx, cy, out var at, out var size)) return;
+        if (own && _globe) size *= GlobeHome;
         var (color, glow) = Light(cx, cy);
-        bool own = p.IsHome || p.Own;
         var look = own ? RealmArt.Home : RealmArt.Place(p.Site.Climate, p.Level);
         float share = own ? 1 : p.DemandMw == 0 ? 0 : Math.Min(1, (float)p.SuppliedMw / p.DemandMw);
         if (look.Shadow is { } s) Pic(s, at, size, Block, Colors.White);
@@ -155,6 +178,8 @@ public partial class RealmThings : Node2D
         return dy > 0 && dy >= Math.Abs(dx) || dx == 0 ? (RealmArt.Station(StationKind.Hydro, level), false) : (RealmArt.SideDam(level), dx < 0);
     }
 
+    readonly Dictionary<int, double> _turned = new(); // so viele Bilder hat sich jedes Werk schon weitergedreht, nach Feld
+    double _passed, _lastDraw;                        // Sekunden seit dem letzten Zeichnen
     static readonly HashSet<StationKind> Turning = [StationKind.Wind, StationKind.Kite];
 
     void Works(Board b, Station s, double time)
@@ -169,7 +194,10 @@ public partial class RealmThings : Node2D
         if (look.Body.Length > 1)
         {
             float wind = Turning.Contains(s.Kind) ? Math.Clamp(s.Can / Math.Max(1f, b.PeakMw(s)), 0, 1) : 0.5f;
-            frame = (int)(time * (wind < 0.02f ? 0 : 2 + 7 * wind) + c * 1.7) % look.Body.Length;
+            // Aufsummiert, sonst spränge das Rad bei jeder Änderung des Winds in eine andere Stellung
+            double turned = _turned.GetValueOrDefault(c) + _passed * (wind < 0.02f ? 0 : 2 + 7 * wind);
+            _turned[c] = turned;
+            frame = (int)(turned + c * 1.7) % look.Body.Length;
         }
         if (look.Shadow is { } sh) Pic(sh, at, size, OneCell, Colors.White, mirror);
         _items.Add(new Item(FootOf(at, H / 2 * size.Y), () =>
@@ -233,7 +261,7 @@ public partial class RealmThings : Node2D
 
     (Vector2 a, Vector2 b) Ends(int a, int b)
     {
-        var from = new Vector2(Map.X(a) + 0.5f, Map.Y(a) + 0.5f); var to = new Vector2(Map.X(b) + 0.5f, Map.Y(b) + 0.5f);
+        Vector2 from = SpotOf(a, _globe && IsOwn(_board?.PlaceAt(a))), to = SpotOf(b, _globe && IsOwn(_board?.PlaceAt(b)));
         if (Map.Spec.Wraps && Math.Abs(to.X - from.X) > Map.Width / 2f) to.X -= Math.Sign(to.X - from.X) * Map.Width;
         return (from, to);
     }
@@ -249,6 +277,14 @@ public partial class RealmThings : Node2D
         Vector2 At(int i) { var p = from.Lerp(to, Mathf.Lerp(t0, t1, (float)i / spans)); return new Vector2(MathF.Round(p.X * W), MathF.Round(p.Y * H)); }
         bool Wet(int i) { var p = from.Lerp(to, Mathf.Lerp(t0, t1, (float)i / spans)); return Map.Cell((int)p.X, (int)p.Y) is >= 0 and var c && Map.IsWater(c); }
         bool station = b.PlaceAt(l.A) == null, stationEnd = b.PlaceAt(l.B) == null;
+        if (spans == 1 && station && stationEnd)
+        {
+            // Nachbarn sind im Boden verbunden, ein freies Seil ohne Masten sähe aus wie eine Markierung
+            Vector2 p = from * new Vector2(W, H), q = to * new Vector2(W, H);
+            var ground = PipeEdge.Lerp(color, 0.18f) * Light(from.X, from.Y).color;
+            if (marked) _items.Add(new Item(1e10f, () => DrawLine(p, q, Bright, Math.Max(1.5f, 2 / _zoom)))); else DrawLine(p, q, ground, 2.5f);
+            return;
+        }
         for (int i = 0; i <= spans; i++)
         {
             bool bare = i == 0 && station || i == spans && stationEnd; // am Werk geht es ohne Mast hinein
@@ -421,9 +457,10 @@ public partial class RealmThings : Node2D
             if (Things._board is not { } b) return;
             foreach (var p in b.Places)
             {
-                bool own = p.IsHome || p.Own;
+                bool own = IsOwn(p);
                 float share = own ? 1 : p.DemandMw == 0 ? 0 : Math.Min(1, (float)p.SuppliedMw / p.DemandMw);
-                double cx = p.Site.X + 0.5, cy = p.Site.Y + 0.5;
+                var spot = Things.SpotOf(p.Cell, own);
+                double cx = spot.X, cy = spot.Y;
                 float glow = Things.Light(cx, cy).glow * share;
                 if (glow < 0.02f || !Things.Place(cx, cy, out var at, out var size)) continue;
                 var half = new Vector2(W, H) * size * (own ? 2.0f : 1.1f + 0.09f * p.Level);
