@@ -24,6 +24,7 @@ long OnBelts(World w, ItemType t) { long n = 0; foreach (var b in w.Belts) forea
 // Kraftwerk, das endlos schluckt, als Ziel für Bänder
 Plant Sink(World w, int x, int y) { w.TryPlace(EntityKind.Plant, x, y, Dir.East); return w.Plants[^1]; }
 
+if (part == "szene") { int from = args.Length > 2 ? int.Parse(args[2]) : 1; Scene.Run(args[1], from, args.Length > 3 ? int.Parse(args[3]) : from, args.Length > 4 ? args[4] : "wiese"); return 0; } // Spielstände für Bilder und Filme
 if (part is "netz" or "netzwind")
 {
     GridTests.Run(args.Length > 1 ? int.Parse(args[1]) : 2000, Check, args.Length > 2 ? args[2] : null, part == "netzwind");
