@@ -243,7 +243,7 @@ static class FreightTests
         var w = new World(16, 16, seed) { Money = money };
         w.Realm.RegionDone = true;
         foreach (var l in Layers.All) { if (!w.Realm.Open(l.Layer)) throw new Exception("Ebene geht nicht auf"); w.Realm[l.Layer]!.Exam = ExamState.Passed; foreach (var p in w.Realm[l.Layer]!.Places) p.Size = Place.Full; }
-        foreach (var t in RealmTree.All) w.Realm.Research.Learn(t.Tech); // Ausbau und Werke hängen sonst an der Forschung
+        foreach (var t in Enum.GetValues<RealmTech>()) w.Realm.Research.Learn(t); // sonst fehlen Werke und höhere Stufen
         return w;
     }
 
@@ -427,6 +427,15 @@ static class FreightTests
     static void Travels(Checker Check)
     {
         var w = RegionTests.Open(); var f = Yard(w, 100, 60); Put<Plant>(w, EntityKind.Plant, 92, 58); Put<Pole>(w, EntityKind.Pole, 96, 59); Fuel(w); w.Step();
+        // Öfen und Generatorwerk mit genug Erz stehen da, nur die Bänder zum Bahnhof ersetzt Work. Ohne sie käme nach dem Wegziehen nichts mehr
+        void Works(World at)
+        {
+            at.Learn(Tech.Wind); for (int i = 0; i < 12; i++) at.CountBuilt(EntityKind.Turbine);
+            for (int i = 0; i < 4; i++) { Put<Works>(at, i < 3 ? EntityKind.Furnace : EntityKind.GeneratorWorks, 90 + 4 * i, 40); Put<Pole>(at, EntityKind.Pole, 91 + 4 * i, 39); }
+            Put<Plant>(at, EntityKind.Plant, 106, 37); Put<Pole>(at, EntityKind.Pole, 105, 40); Fuel(at); // auch ohne Strom liefe nichts weiter
+            for (int i = 0; i < 11; i++) { int x = 88 + 3 * (i % 8), y = 46 + i / 8 * 3; at.PutOre(i < 8 ? ItemType.IronOre : ItemType.CopperOre, x, y, 2); Put<Miner>(at, EntityKind.Miner, x, y).OwnPower = true; }
+        }
+        Works(w);
         void Work(World at, FreightYard y, int minutes, int every) { for (int i = 0; i < minutes * 1200; i++) { if (i % every == 0) Give(at, y, ItemType.Steel, 1); if (i % 1200 == 0) { Give(at, y, ItemType.Generator, 1); Fuel(at); } at.Step(); } }
         Work(w, f, 24, 10); // zwei Stahl je Sekunde, ein Generator je Minute
         var d = w.Realm.Depot; double steel = d.PerMinute(0, ItemType.Steel), gens = d.PerMinute(0, ItemType.Generator);
@@ -446,7 +455,7 @@ static class FreightTests
         Check("Hier zählt wieder nur, was wirklich fährt", d.CameOf(ItemType.Steel) - before == load, $"{d.CameOf(ItemType.Steel) - before} von {load}");
 
         // Ein volles Lager heißt nicht, dass die Fabrik nichts schafft
-        w = RegionTests.Open(); f = Yard(w, 100, 60); Put<Plant>(w, EntityKind.Plant, 92, 58); Put<Pole>(w, EntityKind.Pole, 96, 59); Fuel(w); w.Step(); Work(w, f, 12, 10); d = w.Realm.Depot; double was = d.PerMinute(0, ItemType.Steel);
+        w = RegionTests.Open(); f = Yard(w, 100, 60); Put<Plant>(w, EntityKind.Plant, 92, 58); Put<Pole>(w, EntityKind.Pole, 96, 59); Works(w); Fuel(w); w.Step(); Work(w, f, 12, 10); d = w.Realm.Depot; double was = d.PerMinute(0, ItemType.Steel);
         Stock(w, ItemType.Steel, w.DepotRoomFor(ItemType.Steel)); Work(w, f, 30, 10);
         Check("Ein volles Lager verdirbt den Schnitt nicht", d.CountOf(ItemType.Steel) == 6_000 && Math.Abs(d.PerMinute(0, ItemType.Steel) - was) < was / 5 + 1, $"{was:0}, nach dreißig vollen Minuten {d.PerMinute(0, ItemType.Steel):0}");
         n = RegionTests.Travel(w, RegionTests.FreePlace(w)); Go(n, 1200);

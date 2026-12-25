@@ -69,7 +69,7 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public readonly int Index = index;
     public readonly PlaceSite Site = site;
     public readonly int Cell = cell;
-    public string Name => Site.Name;
+    public string Name => Site.Title;
     public PlaceType Type => Site.Type;
     public const int Full = 1_000_000, MaxLevel = 10;
     /// <summary>Wie weit er gewachsen ist, in Millionsteln.</summary>
@@ -83,7 +83,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
     internal int PaidLevel = 1;
 
     /// <summary>Bedarf am Tag bei der jetzigen Größe.</summary>
-    public int DayMw => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * Size / Full);
+    public int DayMw => MwAt(Size);
+    internal int MwAt(int size) => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * size / Full);
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }
     public int CleanMw { get; internal set; }
@@ -342,9 +343,22 @@ public sealed partial class Board
         void Try(int c) { int d = Map.Distance(cell, c); if (c != cell && d <= LineRules.MaxCells * 100 && d < least) (best, least) = (c, d); }
         foreach (var s in _stations)
             if (pipe ? s.Kind is StationKind.Gas or StationKind.GasWell : s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)) Try(s.Cell);
-        if (!pipe) foreach (var p in _places) Try(p.Cell);
+        if (!pipe) foreach (var p in _places) if (!IsVisited(p)) Try(p.Cell);
         return best;
     }
+
+    /// <summary>In diesem Ort ist man gerade selbst. Setzt Realm.</summary>
+    internal Func<int>? Visiting;
+    /// <summary>
+    /// Hier sieht man sich gerade um und könnte jeden Augenblick eine Fabrik anfangen. So lange endet hier keine Leitung, und es kommt kein Bauplan
+    /// her, sonst wüchse der Ort auf zwei Arten zugleich.
+    /// </summary>
+    public bool IsVisited(Place p) => !p.Own && Visiting?.Invoke() == p.Index;
+
+    /// <summary>So groß war ein Ort, bevor man dort selbst gebaut hat. Setzt Realm.</summary>
+    internal Func<Place, int>? SizeBefore;
+    /// <summary>So viel brauchen alle zusammen, die dort wohnen. Auch die, die deine eigene Fabrik dort noch nicht versorgt, werfen Müll weg.</summary>
+    int PeopleMw(Place p) => p.Own ? p.MwAt(Math.Max(p.Size, SizeBefore?.Invoke(p) ?? 0)) : p.DayMw;
 
     static bool HasPower(StationKind k) => k is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort);
 
@@ -382,7 +396,7 @@ public sealed partial class Board
     }
     /// <summary>Darf hier so eine Leitung enden?</summary>
     public bool Ends(LineKind kind, int cell) => kind == LineKind.Pipe ? _at[cell]?.Kind is StationKind.Gas or StationKind.GasWell
-        : _at[cell] is { } s ? HasPower(s.Kind) : PlaceAt(cell)?.Cell == cell;
+        : _at[cell] is { } s ? HasPower(s.Kind) : PlaceAt(cell) is { } p && p.Cell == cell && !IsVisited(p);
     internal bool Join(LineKind kind, int a, int b)
     {
         if (!CanJoin(kind, a, b)) return false;

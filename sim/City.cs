@@ -40,7 +40,9 @@ public sealed partial class City : Entity
     public const int Cells = 7; // Kantenlänge der alten quadratischen Stadt
     public const int MaxFloors = 4;
 
-    public string Name { get; internal set; } = "";
+    public string Name => Number == 1 ? Type.Name : $"{Type.Name} {Number}";
+    /// <summary>Die wievielte Stadt dieser Art.</summary>
+    public int Number { get; internal set; } = 1;
 
     /// <summary>Ein Haus, das gerade ein Stockwerk bekommt.</summary>
     internal sealed class Site(int lot, int growth = 0) { public readonly int Lot = lot; public int Growth = growth; }
@@ -56,6 +58,8 @@ public sealed partial class City : Entity
     public int LotCount => _floors.Length;
     public int MaxSteps { get; }
     public int Steps { get; private set; }
+    /// <summary>So groß ist sie, bevor sie je Strom bekam.</summary>
+    internal int FirstSteps => Math.Max(1, (int)((long)Plan.StartKw * MaxSteps / Plan.GoalKw));
     /// <summary>Bedarf nach der Uhrzeit, 100 = wie am Tag.</summary>
     public int LoadPercent { get; private set; } = 100;
     public int SuppliedKw { get; internal set; }
@@ -165,7 +169,7 @@ public sealed partial class City : Entity
         _growthPerCell = Math.Max(1, (int)((long)CityRules.GrowthNeeded / 100 * plan.MinutesToGoal / MaxSteps));
         // Von der Mitte nach außen. Was viel größer ist als der Rest, etwa das Rathaus, kommt eine Runde später, sonst stünde der Anfang lange still. Innen kommt schon das nächste Stockwerk, bevor außen das erste Haus steht
         _sequence = Enumerable.Range(0, n * MaxFloors).OrderBy(i => (i % MaxFloors + (AreaOf(i / MaxFloors) * n > 2 * layout.BuiltCells ? 1 : 0)) * 1000 + i / MaxFloors * 2400 / n).ThenBy(i => i).Select(i => i / MaxFloors).ToArray();
-        SetSteps(Math.Max(1, (int)((long)plan.StartKw * MaxSteps / plan.GoalKw)));
+        SetSteps(FirstSteps);
     }
 
     /// <summary>Quadratische Stadt mit 25 Häusern, wie bis Version 0.4. Für alte Spielstände und die Tests, dort bleibt der Bedarf auch abends gleich.</summary>

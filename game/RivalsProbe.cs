@@ -25,8 +25,8 @@ public partial class RivalsProbe : Node
 
     public override void _Ready()
     {
-        CultureInfo.CurrentCulture = new("de-DE");
         var args = OS.GetCmdlineUserArgs().Select(a => a.TrimStart('-').Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "");
+        Languages.Use(Languages.Parse(args.GetValueOrDefault("sprache")) ?? Fabrik.Sim.Language.German);
         _world = SaveGame.Read(System.IO.File.ReadAllText(args["stand"]));
         for (int i = 0; i < 2 * World.TicksPerSecond; i++) _world.Step();
         var layer = new CanvasLayer(); AddChild(layer);
@@ -41,6 +41,7 @@ public partial class RivalsProbe : Node
     async Task Guard(Task t)
     {
         try { await t; } catch (Exception e) { GD.PrintErr(e.ToString()); GetTree().Quit(1); return; }
+        DevTools.TellMissing();
         GetTree().Quit();
     }
     async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
@@ -50,6 +51,7 @@ public partial class RivalsProbe : Node
     Control Find(string text)
     {
         var p = text.Split('#');
+        p[0] = T(p[0]);
         var all = Texts.Where(c => TextOf(c) == p[0]).ToList();
         if (all.Count == 0) all = Texts.Where(c => TextOf(c).Contains(p[0])).ToList();
         int n = p.Length > 1 ? int.Parse(p[1]) - 1 : 0;

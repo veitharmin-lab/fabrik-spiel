@@ -42,7 +42,7 @@ public partial class BoardOpening : BoardPart
     public BoardOpening() { AddChild(_title); AddChild(_text); }
 
     /// <summary>Wo alles anfing, für den Schluss.</summary>
-    internal static string Beginning(Realm r) => $"Angefangen hat alles in {r.MapOf(Layer.Country).Places[0].Name}.";
+    internal static string Beginning(Realm r) => $"Angefangen hat alles in {r.MapOf(Layer.Country).Places[0].Title}.";
 
     /// <summary>Läuft in _Process, denn während der Nebel zieht, gibt es keine Ebene, die man vor sich hat.</summary>
     public override void Refresh(double delta) { }
@@ -54,7 +54,7 @@ public partial class BoardOpening : BoardPart
         var exam = realm[Layer.Planet]?.Exam ?? ExamState.Locked;
         if (realm == _realm && !Busy)
         {
-            if (top > _top) Start((Layer)(top - 1), top == 1 ? realm.MapOf(Layer.Continent).Places[0].Name : $"{realm.Top!.Places[0].Name} ist versorgt", Waiting(realm.Top!)); // dass die Region versorgt ist, stand schon in der Fabrik
+            if (top > _top) Start((Layer)(top - 1), top == 1 ? realm.MapOf(Layer.Continent).Places[0].Title : $"{realm.Top!.Places[0].Name} ist versorgt", Waiting(realm.Top!)); // dass die Region versorgt ist, stand schon in der Fabrik
             else if (_exam == ExamState.Running && exam == ExamState.Passed && Ui.Layer == Layer.Planet) Start(Layer.Planet, "Die ganze Welt hat Strom", Beginning(realm));
         }
         (_realm, _top, _exam) = (realm, top, exam);

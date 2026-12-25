@@ -25,6 +25,9 @@ public enum Merit : byte { Constant, Weather, Cheap, Fuel, Dear, Reserve, None }
 /// <param name="Tip">Woran man denken muss, ein kurzer Satz</param>
 public sealed record StationSpec(StationKind Kind, string Id, string Name, StationGroup Group, int Mw, int Cost, int Run, Merit Merit, string Tip)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Tip { get => T(field); init; } = Tip;
     /// <summary>Auf diesen Ebenen gibt es das.</summary>
     public Layer[] On { get; init; } = [Layer.Country, Layer.Continent, Layer.Planet];
     public bool Clean { get; init; } = true;

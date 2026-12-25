@@ -284,10 +284,10 @@ public partial class Hud : CanvasLayer
     bool Covered(Vector2 at) => _catalogOpen && _catalog.GetGlobalRect().HasPoint(at);
 
     /// <summary>Name, Preis und Werte zu einem Platz der Leiste.</summary>
-    string SlotTip(EntityKind k)
+    internal string SlotTip(EntityKind k)
     {
         string text = $"{Catalog.Of(k).Name}, {PriceOf(k)}";
-        foreach (var (word, value) in Catalog.Facts(Main.Sim, k)) text += $"\n{word} {value}";
+        foreach (var (word, value) in Catalog.Facts(Main.Sim, k)) text += $"\n{Up(word)} {value}";
         return text;
     }
 
@@ -343,9 +343,9 @@ public partial class Hud : CanvasLayer
     {
         var all = Main.Sim.InPoleReach(at.X, at.Y).ToList();
         var words = new List<string>();
-        void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {(n == 1 ? one : many)}"); }
+        void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {Low(n == 1 ? one : many)}"); }
         Add(e => e is Miner, "Mine", "Minen", true); Add(e => e is Mill, "Mühle", "Mühlen"); Add(e => e is Works, "Fabrik", "Fabriken"); Add(e => e is Lab, "Labor", "Labore"); Add(e => e is FreightYard, "Bahnhof", "Bahnhöfe");
-        Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Inverter, "Wechselrichter", "Wechselrichter"); Add(e => e is SandStore, "Sandspeicher", "Sandspeicher"); Add(e => e is SunTower, "Sonnenturm", "Sonnentürme"); Add(e => e is Pump, "Tiefpumpe", "Tiefpumpen"); Add(e => e is Refiner or Injector, "Ölanlage", "Ölanlagen"); Add(e => e is Plant or Burner, "Kraftwerk", "Kraftwerke", true);
+        Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Inverter, "Wechselrichter", T("Wechselrichter", "viele")); Add(e => e is SandStore, "Sandspeicher", T("Sandspeicher", "viele")); Add(e => e is SunTower, "Sonnenturm", "Sonnentürme"); Add(e => e is Pump, "Tiefpumpe", "Tiefpumpen"); Add(e => e is Refiner or Injector, "Ölanlage", "Ölanlagen"); Add(e => e is Plant or Burner, "Kraftwerk", "Kraftwerke", true);
         return $"{string.Join(", ", words)} im Umkreis";
     }
 }

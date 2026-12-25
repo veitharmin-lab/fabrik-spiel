@@ -1,0 +1,1053 @@
+# Zahlen, überall
+{0} %
+= {0}%
+{0:0} %
+= {0:0}%
+{0:0.#} %
+= {0:0.#}%
+{0}, {1:0.#} %
+= {0}, {1:0.#}%
++{0} %
+= +{0}%
+{0:N0} $
+= ${0:N0}
+{0:#,0} $
+= ${0:#,0}
++{0:N0} $
+= +${0:N0}
+−{0:N0} $
+= −${0:N0}
+0 $
+= $0
+{0} s
+= {0} s
+{0} min
+= {0} min
+{0:0} s
+= {0:0} s
+{0:0} min
+= {0:0} min
+{0:0.#} Std
+= {0:0.#} h
+{0} von {1}
+= {0} of {1}
+{0:0.#} % je km
+= {0:0.#}% per km
+{0:N0} $ pro Minute
+= ${0:N0} per minute
+{0:N0} $ pro min
+= ${0:N0} per min
+
+# Katalog: Gruppen und Gebäude
+Rohstoffe
+= Raw materials
+Kraftwerke
+= Power plants
+Fabriken
+= Factories
+Verbindungen
+= Connections
+Forschung
+= Research
+Baupläne
+= Blueprints
+Mine
+= Mine
+Kohlemühle
+= Coal mill
+Tiefpumpe
+= Pumpjack
+Einpresssonde
+= Gas injector
+Kraftwerk 1
+= Power plant 1
+Kraftwerk 2
+= Power plant 2
+Windrad
+= Wind turbine
+Großes Windrad
+= Large wind turbine
+Batterie
+= Battery
+Solarmodul
+= Solar panel
+Kristallmodul
+= Crystal panel
+Wechselrichter
+= Inverter
+Sandspeicher
+= Sand battery
+Spiegel
+= Mirror
+Sonnenturm
+= Solar tower
+Ölkraftwerk
+= Oil power plant
+Motorenhalle
+= Engine hall
+Schmelzofen
+= Smelter
+Montagehalle
+= Assembly hall
+Generatorwerk
+= Generator factory
+Rotorwerk
+= Rotor factory
+Elektro-Ofen
+= Electric furnace
+Zellenwerk
+= Cell factory
+Batteriewerk
+= Battery factory
+Glasofen
+= Glass furnace
+Modulwerk
+= Panel factory
+Spiegelwerk
+= Mirror factory
+Siliziumofen
+= Silicon furnace
+Kristallzieher
+= Crystal puller
+Kolonne
+= Refinery column
+Koker
+= Coker
+Förderband
+= Conveyor belt
+Kabel
+= Cable
+Strommast
+= Power pole
+Rohr
+= Pipe
+Tank
+= Tank
+Umspannwerk
+= Substation
+Fernmast
+= Transmission tower
+Güterbahnhof
+= Freight station
+Labor
+= Lab
+noch gesperrt
+= still locked
+Bauen
+= Build
+\nBauen
+= \nBuild
+
+# Waren
+Kohlenstaub
+= Coal dust
+kein Kohlenstaub
+= no coal dust
+Eisenerz
+= Iron ore
+kein Eisenerz
+= no iron ore
+Kupfererz
+= Copper ore
+kein Kupfererz
+= no copper ore
+Stahl
+= Steel
+kein Stahl
+= no steel
+Generatoren
+= Generators
+keine Generatoren
+= no generators
+Generator
+= Generator
+Rotorblätter
+= Rotor blades
+keine Rotorblätter
+= no rotor blades
+Rotorblatt
+= Rotor blade
+Lithium
+= Lithium
+kein Lithium
+= no lithium
+Zellen
+= Cells
+keine Zellen
+= no cells
+Quarzsand
+= Quartz sand
+kein Quarzsand
+= no quartz sand
+Glas
+= Glass
+kein Glas
+= no glass
+Silizium
+= Silicon
+kein Silizium
+= no silicon
+Kristalle
+= Crystals
+keine Kristalle
+= no crystals
+Kristall
+= Crystal
+Rohöl
+= Crude oil
+kein Rohöl
+= no crude oil
+Koks
+= Coke
+kein Koks
+= no coke
+Kohle
+= Coal
+keine Kohle
+= no coal
+Schweröl
+= Heavy oil
+kein Schweröl
+= no heavy oil
+Diesel
+= Diesel
+keinen Diesel
+= no diesel
+Gas
+= Gas
+kein Gas
+= no gas
+Öl
+= Oil
+Rohöl, Schweröl
+= Crude oil, heavy oil
+{0:0.#} {1}/min
+= {0:0.#} {1:low}/min
+{0} {1}/min
+= {0} {1:low}/min
+
+# Stücke in Listen, werden klein geschrieben: „3 mines, 2 labs“
+großes Windrad
+= large wind turbine
+große Windräder
+= large wind turbines
+Batterien
+= Batteries
+Solarmodule
+= Solar panels
+Kristallmodule
+= Crystal panels
+Windräder
+= Wind turbines
+Spiegel [viele]
+= Mirrors
+Wechselrichter [viele]
+= Inverters
+Sandspeicher [viele]
+= Sand batteries
+Koker [viele]
+= Cokers
+Kabel [viele]
+= Cables
+Kraftwerk
+= Power plant
+Fabrik
+= Factory
+Minen
+= Mines
+Mühle
+= Mill
+Mühlen
+= Mills
+Labore
+= Labs
+Bahnhof
+= Freight station
+Bahnhöfe
+= Freight stations
+Band
+= Belt
+Bänder
+= Belts
+Rohre
+= Pipes
+Mast
+= Pole
+Masten
+= Poles
+Mast [Fernleitung]
+= Tower
+Masten [Fernleitung]
+= Towers
+Tiefpumpen
+= Pumpjacks
+Kolonnen
+= Refinery columns
+Einpresssonden
+= Gas injectors
+Tanks
+= Tanks
+Sonnentürme
+= Solar towers
+Ölanlage
+= Oil facility
+Ölanlagen
+= Oil facilities
+eine
+= a
+ein
+= a
+nächste
+= next
+nächster
+= next
+nächstes
+= next
+keine
+= none
+keiner
+= none
+keins
+= none
+
+# Kennwerte im Katalog und beim Zeigen: ein Wort und ein Wert
+liefert
+= delivers
+braucht
+= needs
+und
+= and
+oder
+= or
+im Schnitt
+= on average
+steht auf
+= sits on
+speichert
+= stores
+lädt
+= charges on
+lädt [Zug]
+= loading
+trägt
+= carries
+reicht
+= reaches
+bringt
+= earns
+bringt [Zug]
+= sends
+fasst
+= holds
+darin
+= inside
+heizt
+= heats
+am besten
+= best placed
+voller Wind ab
+= full wind from
+bis zum nächsten
+= to the next one
+bis zum Kartenrand
+= to the edge of the map
+in andere Regionen
+= to other regions
+Strom
+= Power
+dazu
+= also needs
+Kabel, Fernmasten
+= cables, transmission towers
+Teile aufs Land
+= parts to the country map
+ein Zug fasst
+= one train holds
+verliert ab {0}
+= loses past {0}
+{0} rundum
+= {0} all around
+{0} Abstand
+= {0} spacing
+übrigen Wind
+= spare wind
+übrigen Strom
+= spare power
+zurück kommen
+= returns
+Licht
+= light
+nördlich davon
+= north of it
+Sandspeicher daneben
+= sand batteries next to it
+Spiegel bis {0} weit
+= mirrors up to {0} away
+{0} weit
+= {0}
+etwa {0:0} Solarmodule
+= about {0:0} solar panels
+am Mittag {0}
+= {0} at midday
+bis {0}
+= up to {0}
+bis·
+= up to·
+Kohle oder Erz
+= Coal or ore
+Kohle, Erz
+= Coal, ore
+{0}, {1:0} × {2:0} m
+= {0:low}, {1:0} × {2:0} m
+{0} Kohlenstaub
+= {0} coal dust
+{0} Kohle
+= {0} coal
+{0} Staub
+= {0} dust
+{0} Punkte pro Minute
+= {0} points per minute
+, nie weniger
+= , never less
+Hitze für Sandspeicher
+= Heat for sand batteries
+Speicher
+= Storage
+
+# Was im Baukatalog noch fehlt
+Städte am Netz: {0} von {1}
+= Towns on the grid: {0} of {1}
+Windräder gebaut: {0} von {1}
+= Wind turbines built: {0} of {1}
+Städte fertig gebaut: {0} von {1}
+= Towns fully built: {0} of {1}
+Kommt mit der Landkarte
+= Comes with the country map
+Rohöl verbrannt:
+= Crude oil burned:
+Kohle abgebaut:
+= Coal mined:
+Erst erforschen: {0}
+= Research first: {0}
+
+# Leiste, Baupläne, Hauptanzeige
+[{0}] Bereich aufnehmen, [{1}] drehen. Was nicht passt, bleibt weg
+= [{0}] capture an area, [{1}] rotate. Anything that doesn't fit is left out
+In die Leiste ziehen, oder anklicken und gleich bauen
+= Drag into the bar, or click to build right away
+Bereich aufnehmen
+= Capture area
+{0} von {1} fertig
+= {0} of {1} ready
+Löschen?
+= Delete?
+Pfeiltasten
+= Arrow keys
+{0} laufen  |  {1} weglegen  |  {2} drehen  |  {3} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {4} Bauen  |  {5} Stadt  |  {6} Pause  |  Esc Menü
+= {0} Move  |  {1} Put away  |  {2} Rotate  |  {3} Send bots  |  Right-click Demolish  |  Mouse wheel Zoom  |  {4} Build  |  {5} Town  |  {6} Pause  |  Esc Menu
+[{0}] Upgrades
+= [{0}] Upgrades
+[{0}] Verträge
+= [{0}] Contracts
+[{0}] Forschung
+= [{0}] Research
+Rucksack: {0} Kohle
+= Backpack: {0} coal
+Alle Quellen
+= All sources
+{0} liefern {1}
+= {0} deliver {1}
+Flaute, Windräder: {0}
+= No wind, turbines: {0}
+Windräder: {0} bei {1} % Wind
+= Wind turbines: {0} at {1}% wind
+Solarmodule: Nacht
+= Solar panels: night
+Solarmodule: {0} bei {1} % Sonne
+= Solar panels: {0} at {1}% sun
+Ölkraftwerke
+= Oil power plants
+Öl und Diesel
+= Oil and diesel
+Eigene Fabrik: {0}
+= Your factory: {0}
+Labore: {0}
+= Labs: {0}
+Verlust in Kabeln: {0}
+= Lost in cables: {0}
+Noch frei: {0}
+= Still free: {0}
+Übriger Strom: +{0:N0} $ pro Minute
+= Spare power: +${0:N0} per minute
+Städte
+= Towns
+Stadt
+= Town
+Eine Stadt ist fertig gebaut und hell
+= One town is fully built and lit
+{0} Städte sind fertig gebaut und hell
+= {0} towns are fully built and lit
+Vertrag {0}: es fehlen {1}
+= Contract {0}: {1} short
+Noch zu bauen: {0:N0}{1}
+= Still to build: {0:N0}{1}
+, wartet auf Geld
+= , waiting for money
+, wartet auf {0}
+= , waiting for {0}
+Vorgemerkter Abriss: {0:N0}
+= Marked for demolition: {0:N0}
+PAUSE
+= PAUSED
+noch nicht zu gebrauchen
+= no use for it yet
+{0:N0} fertig
+= {0:N0} ready
+{0} fertig
+= {0} ready
+noch {0:N0} fertig
+= {0:N0} ready
+noch {0} fertig
+= {0} ready
+noch {0} fertig, nur geplant
+= {0} ready, only planned
+noch keine fertig, nur geplant
+= none ready, only planned
+aber keins fertig
+= but none ready
+Maximum
+= Maximum
+Upgrades
+= Upgrades
+Schnellere Minen
+= Faster mines
+Schnellere Bänder
+= Faster belts
+Stärkere Kraftwerke
+= Stronger power plants
+Mehr Strom
+= More power
+erst ein Kraftwerk bauen
+= build a power plant first
+{0}, {1} Verlust
+= {0}, {1} loss
+{0} auf {1}, Verlust {2} auf {3}
+= {0} to {1}, loss {2} to {3}
+{0} auf {1}
+= {0} to {1}
+{0} Stück, Reichweite {1}
+= {0} {0:?unit|units}, range {1}
+Standardkabel. Jede Stufe gilt sofort für alle verlegten Kabel ({0}).
+= Standard cable. Each level applies to every cable you've laid ({0}) right away.
+
+# Hinweise an der Maus
+ganzen Bauplan zurücknehmen
+= cancel the whole blueprint
+Planung zurücknehmen
+= cancel this plan
+{0} zurück ins Lager
+= {0} back into storage
+\n{0} Kohle gehen verloren
+= \n{0} of coal will be lost
+\nkein Strommast in der Nähe
+= \nno power pole nearby
+bis {0}{1}
+= up to {0}{1}
+bis {0} Kohlenstaub{1}
+= up to {0} coal dust{1}
+nimmt Teile von hinten{0}
+= takes parts from behind{0}
+bis {0} Kohle
+= up to {0} coal
+bis {0} Punkte pro Minute{1}
+= up to {0} points per minute{1}
+im Schnitt {0}, {1}
+= {0} on average, {1}
+\nzu nah am nächsten, nur {0} % vom Wind
+= \ntoo close to the next one, only {0}% of the wind
+\nnimmt dem großen daneben Wind weg
+= \ntakes wind from the large one beside it
+{0} im Umkreis
+= {0} in range
+zu weit weg
+= too far away
+, {0} {1} hier nicht
+= , {0} {1} here
+Mine passt
+= mine doesn't fit
+Minen passen
+= mines don't fit
+Teil passt
+= part doesn't fit
+Teile passen
+= parts don't fit
+Bauplan gemerkt
+= blueprint saved
+Speicher für Baupläne ist voll
+= blueprint storage is full
+mit der Maus einen Bereich aufziehen
+= drag the mouse over an area
+hier steht nichts
+= nothing here
+hier gibt es nichts zu bauen
+= nothing to build here
+gespeichert
+= saved
+Speichern ging nicht
+= Saving failed
+alter Spielstand ist gesperrt
+= old save is locked
+Rucksack voll
+= backpack full
+{0} im Weg
+= {0} in the way
+folgt mir
+= follow me
+hierher
+= over here
+noch kein Gehilfe
+= no helper yet
+außer Sicht
+= out of sight
+, {0} Kohle weg
+= , {0} coal gone
+Level {0}, +{1:N0} $
+= Level {0}, +${1:N0}
+es fehlen {0:N0} $
+= ${0:N0} short
+Kabel an drei Seiten, Fernleitung an der vierten
+= cables on three sides, transmission line on the fourth
+zuerst das Umspannwerk
+= substation first
+zu weit weg, höchstens {0} bis zum nächsten
+= too far away, at most {0} to the next one
+von hier geht sie hinaus
+= from here it leaves the region
+noch {0} bis zum Rand
+= {0} to the edge
+
+# Warum etwas nicht geht, ganz kurz
+kein Kabel
+= no cable
+keine Stadt am Kabel
+= no town on the cable
+zu wenig Kohle
+= not enough coal
+Kabel voll
+= cable full
+es fehlen {0}
+= {0} short
+noch kein Kabel
+= no cable yet
+zu wenig Reserve
+= not enough reserve
+nachts reicht es nicht
+= not enough at night
+Kraftwerk zu nah
+= power plant too close
+Kohlekraftwerk zu nah
+= coal plant too close
+kein Mast in der Nähe
+= no pole nearby
+kein Strom
+= no power
+zu wenig Strom
+= not enough power
+zu wenig Strom, der Kristall reißt
+= not enough power, the crystal cracks
+zu wenig {0}
+= not enough {0:low}
+kein Solarmodul daneben
+= no solar panel next to it
+zu wenig Wind im Schnitt
+= not enough wind on average
+auf Dauer zu wenig Öl
+= not enough oil in the long run
+auf Dauer zu wenig Strom
+= not enough power in the long run
+
+# Beim Zeigen auf ein Gebäude
+Hof ist voll
+= Yard is full
+{0} zu {1:0} % fertig
+= {0} {1:0}% done
+{0} fertig auf dem Hof
+= {0} ready in the yard
+Wind {0} %
+= Wind {0}%
+, steht zu eng
+= , too close together
+unter Strom
+= powered
+{0:0.#} % Verlust
+= {0:0.#}% loss
+höchstens
+= at most
+liefert {0}
+= delivers {0}
+lädt mit {0}
+= charging at {0}
+voll
+= full
+leer
+= empty
+leer, wartet auf {0}
+= empty, waiting for {0:low}
+Wind
+= Wind
+Sonne
+= Sun
+wartet auf übrigen Strom
+= waiting for spare power
+wartet auf übrigen Wind
+= waiting for spare wind
+alles erforscht
+= everything researched
+ausgeschaltet
+= switched off
+Level {0} von {1}
+= Level {0} of {1}
+
+# Detailansicht: Stadt
+bekommt Strom
+= receives power
+fertig gebaut
+= fully built
+{0:0} % bis Level {1}
+= {0:0}% to level {1}
+bekommt
+= receives
+abends braucht sie
+= needs in the evening
+höchstens, fertig gebaut
+= at most, when fully built
+Reserve
+= Reserve
+Kohle höchstens
+= Coal at most
+zahlt
+= pays
+{0} $/MWh
+= ${0}/MWh
+bringt dir gerade
+= earns you right now
+Vertrag
+= Contract
+Verlauf
+= History
+Es fehlen {0}.
+= It is {0} short.
+Es kommt noch kein Kabel an.
+= No cable reaches it yet.
+Es fehlen {0} Reserve.
+= It needs {0} more in reserve.
+Über Flauten hinweg reicht der Wind nicht für mehr.
+= Across calm spells the wind can't support any more growth.
+Es kommt nicht genug Öl nach, um noch mehr zu versorgen.
+= Not enough oil keeps coming to supply any more.
+Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.
+= In the long run there isn't enough power for more, neither from wind nor from oil.
+Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.
+= There isn't enough power to get through the night with more. Storage is missing, or the sun doesn't fill it during the day.
+Es fehlt Kohle, sie kommt per Band.
+= It needs coal, delivered by belt.
+Ein {0} steht näher als {1}.
+= A {0} is closer than {1}.
+Kraftwerk mit Schornstein
+= power plant with a chimney
+Kohlekraftwerk
+= Coal power plant
+Zu wenig Strom
+= Not enough power
+Der Bau ruht
+= Construction is on hold
+Baut an {0} {1}
+= Building {0} {1}
+Haus
+= house
+Häusern
+= houses
+Mit {0} mehr Reserve baut sie schneller.
+= With {0} more in reserve it builds faster.
+
+# Detailansicht: Kraftwerk, Mine, Fabrik
+fährt hoch
+= starting up
+Rest reicht für kein Stockwerk
+= the rest isn't enough for another floor
+Übriges geht billig ins Netz
+= surplus is sold cheaply to the grid
+Stadt braucht nicht mehr
+= the town needs no more
+läuft voll
+= running at full power
+an die Städte
+= to the towns
+an die eigene Fabrik
+= to your factory
+übrig, ins Netz
+= spare, to the grid
+nächste Stadt
+= next town
+verbrennt Kohlenstaub
+= burns coal dust
+verbrennt Kohle
+= burns coal
+Bunker
+= Bunker
+fördert
+= running
+wartet, das Band ist voll
+= waiting, the belt is full
+fördert {0}
+= produces {0:low}
+{0} unter der Mine
+= {0} under the mine
+mahlt
+= grinding
+mahlt Kohlenstaub
+= grinds coal dust
+Kohle im Trog
+= Coal in the hopper
+wartet, der Hof ist voll
+= waiting, the yard is full
+baut {0} {1}
+= building {0} {1}
+arbeitet
+= working
+wartet auf Teile
+= waiting for parts
+{0} auf dem Hof
+= {0} in the yard
+auf dem Hof
+= in the yard
+der Hof fasst
+= the yard holds
+macht {0}
+= makes {0:low}
+{0}/min
+= {0}/min
+Im Lager
+= In stock
+gerissene Kristalle
+= cracked crystals
+Ein Kristall wächst an einem Stück. Fällt der Strom unter {0} %, reißt er, und das Silizium ist weg.
+= A crystal grows in one piece. If power drops below {0}%, it cracks and the silicon is lost.
+Fertiges holst du dir über den Katalog: {0} wählen und hinstellen.
+= Take finished pieces from the catalog: pick {0:low} and place it.
+
+# Detailansicht: Wind, Batterie, Labor, Kabel, Mast
+Flaute
+= no wind
+läuft
+= running
+niemand braucht gerade Strom
+= nobody needs power right now
+möglich bei diesem Wind
+= possible in this wind
+im Schnitt möglich
+= possible on average
+davon kommt hier an
+= of that, reaches this one
+Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {0} Abstand.
+= The next wind turbine is too close. Full wind needs {0} of spacing.
+Vorrat
+= Stored
+kommt wieder heraus
+= comes back out
+alle {0} Batterien
+= all {0} batteries
+Sie lädt nur mit Strom, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.
+= It only charges with power nobody needs right now. Because there is sun here too, it only helps once coal is no longer enough.
+Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.
+= It only charges with wind power nobody needs right now, and helps before any coal is burned.
+forscht
+= researching
+alle {0} Labore
+= all {0} labs
+Strom für alle Labore
+= Power for all labs
+Übriger
+= Spare
+Vorrang
+= Priority
+Aus
+= Off
+Sie nehmen nur, was die Städte nicht brauchen.
+= They only take what the towns don't need.
+Nur Verträge gehen noch vor. Den Städten kann Strom fehlen.
+= Only contracts come first. Towns may run short of power.
+Alle Labore stehen still.
+= All labs are idle.
+Strom fließt
+= power is flowing
+kein Strom fließt
+= no power is flowing
+Länge der Leitung
+= Length of the line
+Verlust
+= Loss
+alle verbundenen Masten
+= all connected poles
+Minen im Umkreis
+= Mines in range
+Mühlen im Umkreis
+= Mills in range
+Fabriken im Umkreis
+= Factories in range
+Labore im Umkreis
+= Labs in range
+Windräder im Umkreis
+= Wind turbines in range
+Batterien im Umkreis
+= Batteries in range
+Wechselrichter im Umkreis
+= Inverters in range
+Sandspeicher im Umkreis
+= Sand batteries in range
+Sonnentürme im Umkreis
+= Solar towers in range
+Tiefpumpen im Umkreis
+= Pumpjacks in range
+Ölanlagen im Umkreis
+= Oil facilities in range
+Kraftwerke im Umkreis
+= Power plants in range
+
+# Abschluss der Region und Fernleitung
+an der Fernleitung
+= on the transmission line
+in {0}
+= in {0}
+Jetzt fehlt noch die Fernleitung hinaus
+= All that's missing is the transmission line out
+Die Fernleitung reicht noch nicht hinaus
+= The transmission line doesn't reach out yet
+Stromausfall {0}
+= Blackout {0}
+Der Tag beginnt von vorn
+= The day starts over
+Fernleitung: {0}
+= Transmission line: {0}
+Es fehlt noch Strom {0}
+= Still not enough power {0}
+Strom fehlt {0}
+= Not enough power {0}
+Noch {0} ohne Ausfall
+= {0} more without an outage
+Die Region ist versorgt
+= The region is powered
+Weiter ins Land
+= On to the country
+Andere Regionen ansehen
+= See other regions
+{0}: +{1:N0} $ pro Minute
+= {0}: +${1:N0} per minute
+Die andere Region
+= The other region
+Andere Regionen
+= Other regions
+Die andere Region ruht
+= The other region is idle
+Andere Regionen ruhen
+= Other regions are idle
+zu weit weg vom nächsten
+= too far from the next one
+die Leitung reicht noch nicht hinaus
+= the line doesn't reach out yet
+noch {0} ohne Ausfall
+= {0} more without an outage
+versorgt das Land
+= powers the country
+bereit fürs Land
+= ready for the country
+schickt Strom hinaus
+= sends power out
+geht ins Land
+= goes to the country
+möglich wären
+= possible
+Möglich ist, was hier auf Dauer übrig bleibt. Verträge und Städte gehen vor.
+= What's possible is what stays spare here in the long run. Contracts and towns come first.
+Regionen
+= Regions
+geht hinaus
+= goes out
+Fernleitung
+= Transmission line
+reicht bis zum Rand
+= reaches the edge
+noch kein Mast
+= no tower yet
+{0} {1}, noch nicht am Rand
+= {0} {1:low}, not at the edge yet
+Städte fertig gebaut
+= Towns fully built
+Ein Tag und eine Nacht ohne Ausfall
+= One day and one night without an outage
+geschafft
+= done
+{0} von {1} min
+= {0} of {1} min
+zuletzt fehlte Strom
+= last short of power
+In allen Städten und an der Fernleitung darf nie länger als 5 Sekunden Strom fehlen.
+= No town and not even the transmission line may be short of power for more than 5 seconds.
+bis zum Umspannwerk
+= to the substation
+bis zum Mast davor
+= to the tower before it
+{0} ist versorgt
+= {0} is powered
+Eine Region wartet noch auf Strom
+= One region is still waiting for power
+{0} weitere Regionen warten auf Strom
+= {0} more regions are waiting for power
+
+# Güterbahnhof und Lager der Firma
+Zug ist unterwegs
+= Train is on its way
+Zug ist leer
+= Train is empty
+Zug zu {0:0} % voll
+= Train {0:0}% full
+Lager voll: {0}
+= Storage full: {0:low}
+im Lager Teile für {0:N0} $
+= parts worth ${0:N0} in storage
+der Zug ist unterwegs
+= the train is on its way
+wartet auf mehr
+= waiting for more
+Zug
+= Train
+{0:0} % voll
+= {0:0}% full
+fährt spätestens in
+= leaves within
+Lager der Firma
+= Company storage
+Der Bahnhof nimmt Teile aus Fabriken, zum Beispiel Stahl.
+= The station takes parts from factories, steel for example.
+zusammen wert
+= worth in total
+von hier kommt im Schnitt
+= from here, on average
+aus anderen Regionen
+= from other regions
+Baust du auf der Landkarte, bezahlt das Lager von selbst einen Teil des Preises.
+= When you build on the country map, the storage automatically covers part of the price.
+Teile im Lager in $
+= Parts in storage, in $
+im Lager
+= in storage
+geliefert
+= delivered
+verbaut
+= used
+ein Stück ersetzt
+= one piece replaces
+Zusammen wert
+= Worth in total
++{0:N0} $ pro Minute
+= +${0:N0} per minute

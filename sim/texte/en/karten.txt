@@ -1,0 +1,797 @@
+# Bauleiste
+Noch nicht erforscht
+= Not researched yet
+Fossil
+= Fossil
+Grün
+= Green
+Technik
+= Tech
+Netz
+= Grid
+Abreißen
+= Demolish
+gesperrt
+= locked
+{0:#,0} $ je km
+= ${0:#,0} per km
+Verbindet Werke und Orte. Je länger, desto mehr geht verloren.
+= Connects plants and places. The longer it is, the more is lost.
+Bringt das Gas von der Bohrung zum Kraftwerk.
+= Brings gas from the well to the power plant.
+Leitung
+= Power line
+Gasrohr
+= Gas pipe
+{0}höchstens {1:#,0} km weit
+= {0}at most {1:#,0} km long
+bis {0},·
+= up to {0},·
+{0} für {1:0.#} Minuten
+= {0} for {1:0.#} minutes
+Gas für {0}
+= gas for {0}
+Öl für {0}
+= oil for {0}
+nimmt bis zu {0}
+= uses up to {0}
+, Tag und Nacht
+= , day and night
+
+# Orte
+selbst gebaut
+= built by you
+fertig ausgebaut
+= fully grown
+davon zugekauft
+= of that, bought in
+davon aus dem Bauplan
+= of that, from the blueprint
+braucht abends
+= needs in the evening
+höchstens, auf Level 10
+= at most, at level 10
+sauberer Strom
+= clean power
+mindestens {0} %
+= at least {0}%
+{0} von {1} %
+= {0} of {1}%
+{0:N0} $/MWh
+= ${0:N0}/MWh
+Kunden bei dir
+= customers with you
+Bauplan aus {0}
+= Blueprint from {0}
+Bauplan von hier
+= Blueprint from here
+Gleiches Klima, versorgt {0}{1} % des Orts
+= Same climate, supplies {0}{1}% of the place
+weitere·
+= another·
+{0} liefert hier
+= {0} supplies this place
+Noch ohne Leitung
+= No power line yet
+Eine Leitung hierher ist ausgefallen
+= A line to this place is down
+Eine Leitung hierher ist zu voll
+= A line to this place is overloaded
+Es fehlt Strom
+= Not enough power
+Wächst erst weiter mit eigenem Strom
+= Only grows further with power of your own
+Wächst erst weiter, wenn der Strom auch abends reicht
+= Only grows further once there is enough power in the evening, too
+Wächst erst weiter, wenn die Leitung hierher mehr trägt
+= Only grows further once the line here carries more
+Wächst erst weiter mit mehr Strom im Schnitt
+= Only grows further with more power on average
+Wächst erst weiter mit saubererem Strom
+= Only grows further with cleaner power
+Die zweite Leitung führt noch zu keinem Kraftwerk
+= The second line doesn't lead to a power plant yet
+Wächst erst weiter mit einer zweiten Leitung
+= Only grows further with a second line
+Wächst erst weiter, wenn die meisten Kunden bei dir sind
+= Only grows further once most customers are with you
+Hat gerade nichts übrig
+= Has nothing to spare right now
+gibt gerade ab
+= gives right now
+könnte abgeben
+= could give
+Bleibt bis zum Ende der Prüfung
+= Stays until the test is over
+{0} % billiger, wächst schneller, holt Kunden
+= {0}% cheaper, grows faster, wins customers
+{0} % teurer, wächst langsamer, verliert Kunden
+= {0}% more expensive, grows slower, loses customers
+Der übliche Preis
+= The usual price
+Hinfahren
+= Go there
+Selbst bauen
+= Build it yourself
+mit eigener Fabrik
+= with your own factory
+Leitung ausgefallen
+= line down
+Leitung ist zu voll
+= line overloaded
+andere helfen aus
+= others are helping out
+abends zu wenig Strom
+= short in the evening
+im Schnitt zu wenig Strom
+= not enough power on average
+will saubereren Strom
+= wants cleaner power
+zweite Leitung führt ins Leere
+= second line leads nowhere
+braucht eine zweite Leitung
+= needs a second line
+
+# Werke
+gibt {0} ab
+= delivering {0}
+{0} gefüllt
+= {0} full
+ein Satellit
+= one satellite
+{0} Satelliten
+= {0} satellites
+verbraucht {0}
+= uses {0}
+die Tanks sind voll
+= the tanks are full
+zündet, {0} %
+= igniting, {0}%
+nicht gezündet
+= not ignited
+ausgefallen
+= down
+Stufe {0} von {1}
+= Level {0} of {1}
+liefert gerade
+= delivering now
+Das Feld ist leer
+= The field is empty
+Das alte Werk kann Wärme speichern.
+= The old plant can store heat.
+Zum Wärmespeicher umbauen
+= Convert to heat storage
+Ausbauen auf Stufe {0}
+= Upgrade to level {0}
+Ausbauen
+= Upgrade
+noch nicht erforscht
+= not researched yet
+bringt {0}{1}
+= returns {0}{1}
+·und Teile
+= ·and parts
+{0}, hält gleich lang
+= {0}, lasts just as long
+bis {0}, aber nicht mehr Wasser
+= up to {0}, but no more water
+nutzt bis {0}, bis {1:0.#} Punkte pro Minute
+= uses up to {0}, up to {1:0.#} points per minute
+bis {0}, im Schnitt {1}
+= up to {0}, {1} on average
+Steht noch still für {0}
+= Shut down for another {0}
+Zu wenig Abnehmer, steht in {0} s still
+= Not enough demand, shuts down in {0} s
+Zu wenig Abnehmer, geht in {0} s aus
+= Not enough demand, goes out in {0} s
+Das Kohlefeld ist leer
+= The coal field is empty
+Noch ohne Rohr vom Gasfeld
+= No pipe from the gas field yet
+Das Gasfeld ist leer
+= The gas field is empty
+Kein Öl in den Tanks
+= No oil in the tanks
+Noch kein Satellit am Himmel
+= No satellite in the sky yet
+Ohne Weltraumbahnhof steuert niemand die Satelliten
+= Without a spaceport nobody controls the satellites
+Sonnensturm, die Satelliten schützen sich
+= Solar storm, the satellites are protecting themselves
+Nachbarn im Wind
+= neighbors in the wind
+nehmen {0} %
+= take {0}%
+Bonus durch Nachbarn
+= bonus from neighbors
+gewachsen
+= grown
+Bonus durch Abgase
+= bonus from exhaust gas
+freie Fläche rundum
+= open space around it
+alles frei
+= all open
+Gas im Rohr
+= gas in the pipe
+Noch ohne Rohr zu einem Gaskraftwerk
+= No pipe to a gas plant yet
+geht durch das Rohr
+= flowing through the pipe
+Das Ölfeld ist leer
+= The oil field is empty
+fördert höchstens
+= produces at most
+fördert gerade
+= producing now
+alle Tanks zusammen
+= all tanks together
+{0} voll
+= {0} full
+Wärme im Boden
+= heat in the ground
+Müll aus
+= waste from
+im Stausee
+= in the reservoir
+der Fluss bringt
+= the river brings
+alle Satelliten zusammen
+= all satellites together
+Leitungen
+= power lines
+es fließt hindurch
+= flowing through
+Hier ist alles erforscht
+= Everything here is researched
+verbraucht
+= uses
+Punkte pro Minute
+= points per minute
+noch im Feld
+= left in the field
+reicht noch
+= lasts another
+gefüllt
+= full
+lädt gerade mit
+= charging at
+gibt höchstens ab
+= delivers at most
+reicht voll für
+= when full, lasts
+zum Zünden nötig
+= needed to ignite
+bekommt gerade
+= receiving now
+dafür gerade frei
+= free for it right now
+Zünden abbrechen
+= Stop ignition
+Zünden
+= Ignite
+{0} s lang
+= for {0} s
+eine Minute lang
+= for one minute
+Satelliten
+= Satellites
+alle zusammen
+= all together
+Empfang reicht für
+= reception is enough for
+noch {0}
+= {0} left
+kein Platz mehr
+= no room left
+Nächster Satellit
+= Next satellite
+bringt {0}
+= adds {0}
+Satellit starten
+= Launch satellite
+Strom für alle Institute
+= Power for all institutes
+Sie nehmen nur, was sonst keiner braucht.
+= They only take what nobody else needs.
+Sie gehen vor. Den Orten kann Strom fehlen.
+= They come first. Places may run short of power.
+Alle Institute stehen still.
+= All institutes are idle.
+{0} und {1}
+= {0} and {1}
+Länge
+= length
+Ausgefallen, noch {0}
+= Down for another {0}
+Die Leitung ist voll
+= The line is full
+trägt gerade
+= carrying now
+bräuchte abends
+= would need in the evening
+geht verloren
+= is lost
+, verliert nur {0}
+= , loses only {0}
+bringt nichts
+= returns nothing
+{0} % aus dem Lager
+= {0}% from storage
+kostet nichts
+= free
+unter 1 %
+= under 1%
+sehr lange
+= very long
+
+# Prüfung und Vorschau
+1 Sekunde
+= 1 second
+{0} Sekunde{1}
+= {0} {0:?second|seconds}
+1 Minute
+= 1 minute
+Prüfung starten
+= Start the test
+{0}{1} in {2}
+= {0}{1} in {2}
+Keine Region darf dunkel werden
+= No region may go dark
+Dann fallen Leitungen aus
+= Then power lines will fail
+Mitten im Sonnensturm
+= In the middle of a solar storm
+{0}, noch {1}
+= {0}, {1} left
+Es war zu lange dunkel
+= It was dark for too long
+{0} war zu lange dunkel
+= {0} was dark for too long
+Es war zu oft dunkel
+= It was dark too often
+Noch einmal
+= Try again
+Eine Leitung war zu voll
+= A line was overloaded
+Die Speicher waren leer
+= The storage was empty
+Mehr als {0} Sekunden waren es zusammen.
+= It was more than {0} seconds in total.
+Es fehlten bis zu {0}.
+= Up to {0} were missing.
+Am längsten in {0}. {1}
+= Longest in {0}. {1}
+Deine Region {0} ist noch nicht fertig.
+= Your region {0} isn't finished yet.
+{0} wächst noch.
+= {0} is still growing.
+{0} und {1} wachsen noch.
+= {0} and {1} are still growing.
+{0} Orte wachsen noch.
+= {0} places are still growing.
+Du und deine Partner versorgen {0} %. Nötig sind {1} % der Kunden.
+= You and your partners supply {0}%. It takes {1}% of the customers.
+Du versorgst {0} % der Kunden. Nötig sind {1} %.
+= You supply {0}% of the customers. It takes {1}%.
+Gerade sind alle Leitungen da
+= All lines are up right now
+zwischen {0} und {1}
+= between {0} and {1}
+nach {0} [Ort]
+= to {0}
+am {0}
+= at the {0:low}
+Leitung {0} ist ausgefallen, noch {1} s
+= Line {0} is down for another {1} s
+{0} geschafft
+= {0} passed
+Das ganze Land hat Strom.
+= The whole country has power.
+Der ganze Kontinent hat Strom.
+= The whole continent has power.
+Zum Kontinent
+= To the continent
+Zum Planeten
+= To the planet
+Die ganze Welt hat Strom
+= The whole world has power
+dunkel {0} von {1} s
+= dark {0} of {1} s
+Bedarf
+= Demand
+Jederzeit
+= Anytime
+Wind und Sonne
+= Wind and sun
+So sähe es aus
+= How it would look
+Nächster Tag
+= Next day
+Eine Leitung ist ausgefallen, noch {0} s
+= A line is down for another {0} s
+abends bei dir
+= evening at home
+nachts bei dir
+= night at home
+am Abend
+= in the evening
+nachts
+= at night
+noch keiner gebaut
+= none built yet
+{0} gebaut, {1} % voll
+= {0} built, {1}% full
+Atom
+= Nuclear
+Fusion
+= Fusion
+Erdwärme
+= Geothermal
+Müll
+= Waste
+Algen
+= Algae
+Meereswärme
+= Ocean heat
+Gezeiten
+= Tides
+Aufwind
+= Updraft
+Drachen
+= Kites
+Blitze
+= Lightning
+Polarlicht
+= Aurora
+wie das Wetter wird
+= depends on the weather
+auch·
+= also·
+·und mehr
+= ·and more
+Morgen
+= Morning
+Mittag
+= Midday
+Abend
+= Evening
+{0} stecken fest
+= {0} stuck
+Volle Leitungen halten gerade {0} auf
+= Full lines are holding back {0} right now
+Der Strom reicht den ganzen Tag
+= There's enough power all day
+stecken bis zu {0} in vollen Leitungen fest
+= up to {0} stuck in full lines
+fehlen bis zu {0}
+= up to {0} short
+Fast den ganzen Tag {0}
+= {0:cap} almost all day
+Gerade {0}
+= Right now {0}
+In {0} {1}
+= In {0} {1}
+Morgens
+= In the morning
+Mittags
+= At midday
+Abends
+= In the evening
+Nachts
+= At night
+Leitungen zu voll
+= lines overloaded
+aus Speichern
+= from storage
+jederzeit
+= anytime
+fehlt
+= short
+übrig
+= spare
+
+# Bauen auf der Karte
+·mit Leitung
+= ·with line
+im Schnitt {0}
+= {0} on average
+kein Netz in der Nähe
+= no grid nearby
+nur noch zu {0} % voll
+= only {0}% full
+braucht noch ein Rohr
+= still needs a pipe
+braucht noch eine Ölförderung
+= still needs an oil rig
+braucht noch Satelliten
+= still needs satellites
+Hier steht schon etwas
+= Something is already here
+Der Boden passt nicht
+= Wrong kind of ground
+Hier fließt ein Fluss
+= A river runs here
+Neben das Revier, nicht darauf
+= Next to the coal field, not on it
+Hier verboten
+= Not allowed here
+Keine Kohle in der Nähe
+= No coal nearby
+Höchstens zwei Felder vom Revier
+= At most two tiles from the coal field
+Kein Gasfeld
+= No gas field
+Kein Ölfeld
+= No oil field
+Keine heiße Quelle
+= No hot spring
+Kein Fluss
+= No river
+Der Staudamm muss am Fluss stehen.
+= The dam has to be on a river.
+Zu flach für einen Staudamm
+= Too flat for a dam
+Kein Wasser daneben
+= No water next to it
+Algen wachsen nur im Wasser
+= Algae only grow in water
+Nur am Berg
+= Only by a mountain
+Nur an der Küste
+= Only on the coast
+Im Wasser, gleich neben dem Land
+= In the water, right next to land
+Im Wasser, nicht an Land
+= In the water, not on land
+Zu weit draußen
+= Too far out
+Zu nah am nächsten
+= Too close to the next one
+Ein Ort hat nur Müll für eines
+= A place only has waste for one
+Mindestens {0:#,0} km Abstand
+= At least {0:#,0} km apart
+Kein Ort daneben
+= No place next to it
+Das Meer ist hier zu kalt
+= The sea is too cold here
+Nur im Eis
+= Only in the ice
+Nur nahe am Äquator
+= Only near the equator
+Hier ist noch Gas drin
+= There's still gas in here
+Erst leer fördern
+= Empty it first
+Noch gesperrt
+= Still locked
+Zu teuer
+= Too expensive
+einer Leitung
+= one line
+{0} Leitungen
+= {0} lines
+einem Rohr
+= one pipe
+{0} Rohren
+= {0} pipes
+·mit {0}{1}{2}
+= ·with {0}{1}{2}
+·und·
+= ·and·
+bringt nichts zurück
+= returns nothing
+Hier kann kein Rohr enden
+= A pipe can't end here
+Hier kann keine Leitung enden
+= A line can't end here
+{0}: hängt nicht am Stromnetz
+= {0}: not on the grid
+Noch keine Gasbohrung
+= No gas well yet
+Zu weit
+= Too far
+{0}, höchstens {1:#,0} km
+= {0}, at most {1:#,0} km
+hier kann keins enden
+= can't end here
+hier kann keine enden
+= can't end here
+Gibt es schon
+= Already there
+
+# Geld und Ebenen
+{0:#,0.##} Mrd. $
+= ${0:#,0.##}B
+{0:#,0.#} Mio. $
+= ${0:#,0.#}M
+{0} min {1} s
+= {0} min {1} s
+{0:#,0} km
+= {0:#,0} km
+deine Region
+= your region
+dein Land
+= your country
+dein Kontinent
+= your continent
+noch {0} offen
+= {0} still owed
+{0} gibt ab
+= {0} gives
+{0} hat nichts übrig
+= {0} has nothing to spare
+Angefangen hat alles in {0}.
+= It all began in {0}.
+{0} weitere {1} warten auf Strom
+= {0} more {1:low} are waiting for power
+Land
+= Country
+Länder
+= Countries
+Kontinent
+= Continent
+Kontinente
+= Continents
+Planet
+= Planet
+Dunkelflaute
+= Dark doldrums
+Ein Tag fast ohne Wind und Sonne. Keine Region darf dunkel werden.
+= A day with almost no wind or sun. No region may go dark.
+Belastungsprobe
+= Stress test
+Einen Tag lang fällt eine Leitung nach der anderen aus. Jedes Land braucht einen zweiten Weg.
+= For one day, one line after another fails. Every country needs a second way in.
+Ein Tag für alle
+= A day for everyone
+Einen Tag lang Strom für die ganze Welt. Mittendrin kommt ein Sonnensturm.
+= Power for the whole world for one day. A solar storm hits in the middle of it.
+Wiesen
+= Grassland
+Wüste
+= Desert
+Bergland
+= Highlands
+Küste
+= Coast
+Eis
+= Ice
+Wohngebiet
+= Residential area
+Industriegebiet
+= Industrial area
+Wächst nur mit einer zweiten Leitung
+= Only grows with a second power line
+Feriengebiet
+= Holiday area
+Will vor allem sauberen Strom
+= Mainly wants clean power
+Rechengebiet
+= Computing area
+Wächst nur mit viel Strom in Reserve
+= Only grows with plenty of power in reserve
+Kohle ist hier verboten
+= Coal is banned here
+Atomkraft ist hier verboten
+= Nuclear power is banned here
+Kohle, Öl und Gas sind hier verboten
+= Coal, oil and gas are banned here
+Günstig
+= Low
+Normal
+= Normal
+Teuer
+= High
+
+# Werke: Name und ein Satz
+Heimat
+= Home
+Was du zu Hause übrig hast, geht von hier hinaus.
+= Whatever you have to spare at home leaves from here.
+Bauplan
+= Blueprint
+Versorgt einen Ort mit gleichem Klima so, wie du es schon einmal gebaut hast.
+= Supplies a place with the same climate the way you've already built it once.
+Knoten für Leitungen, wo sonst nichts steht.
+= A hub for power lines where nothing else stands.
+Institut
+= Institute
+Macht aus übrigem Strom Forschungspunkte.
+= Turns spare power into research points.
+Steht am Revier und baut es leer. Regelt langsam.
+= Sits by a coal field and empties it. Slow to adjust.
+Gaskraftwerk
+= Gas power plant
+Braucht ein Rohr vom Gasfeld. Springt sofort an.
+= Needs a pipe from a gas field. Starts instantly.
+Gasbohrung
+= Gas well
+Holt Gas aus dem Feld. Mit einem Rohr geht es zum Kraftwerk.
+= Brings up gas from the field. A pipe takes it to the power plant.
+Windpark
+= Wind farm
+Mit Abstand bauen, sonst nehmen sie sich den Wind.
+= Keep them apart, or they take each other's wind.
+Solarfeld
+= Solar farm
+Nebeneinander bauen, dann wird jedes besser. Nachts nichts.
+= Build them side by side and each one gets better. Nothing at night.
+Staudamm
+= Dam
+Nur am Fluss. Der Stausee ist ein Speicher.
+= Only on a river. The reservoir stores power.
+Wer zu viel holt, kühlt den Boden aus.
+= Take too much and the ground cools down.
+Müllkraftwerk
+= Waste power plant
+Neben einem Ort. Der liefert den Müll.
+= Next to a place, which supplies the waste.
+Atomkraftwerk
+= Nuclear power plant
+Läuft immer voll und braucht Wasser. Nimmt keiner den Strom, schaltet es ab.
+= Always runs at full power and needs water. If nobody takes the power, it shuts down.
+An jeder Küste. Schiffe bringen das Öl von deiner Ölförderung.
+= On any coast. Ships bring the oil from your rigs.
+Ölförderung
+= Oil rig
+Je leerer das Feld, desto weniger kommt heraus.
+= The emptier the field, the less comes out.
+Algenfarm
+= Algae farm
+Wächst langsam heran. Neben Schornsteinen doppelt so gut.
+= Grows slowly. Twice as good next to chimneys.
+Gezeitenwerk
+= Tidal plant
+Kommt pünktlich, aber in Schüben. An jeder Küste zu einer anderen Zeit.
+= On time, but in bursts. At a different hour on every coast.
+Aufwindturm
+= Updraft tower
+Liefert auch nachts. Braucht rundum freie Fläche in der Sonne.
+= Delivers at night, too. Needs open, sunny space all around.
+Höhendrachen
+= High-altitude kite
+Fliegt im Starkwind weit oben. Der wandert nach Norden und Süden.
+= Flies in the strong wind high above, which drifts north and south.
+Blitzfänger
+= Lightning catcher
+Liefert nur bei Gewitter, dann gewaltig. Genau dann fehlt die Sonne.
+= Only delivers in thunderstorms, but then enormously. Exactly when the sun is missing.
+Nur in warmen Meeren, Tag und Nacht gleich. Mit viel Abstand bauen, sonst kühlt das Wasser aus.
+= Only in warm seas, the same day and night. Keep them far apart, or the water cools down.
+Polarlichtnetz
+= Aurora net
+Nur im Eis. Im Sonnensturm wird es richtig stark.
+= Only in the ice. Gets really strong in a solar storm.
+Fusionskraftwerk
+= Fusion power plant
+Braucht zum Zünden sehr viel Strom auf einmal. Danach fast endlos.
+= Needs a huge amount of power at once to ignite. After that, almost endless.
+Weltraumbahnhof
+= Spaceport
+Nahe am Äquator. Startet Solarsatelliten.
+= Near the equator. Launches solar satellites.
+Empfangsstation
+= Receiver station
+Fängt den Strahl der Satelliten. Im Sonnensturm schalten die sich fast ganz ab.
+= Catches the satellites' beam. In a solar storm they shut down almost completely.
+Batteriepark
+= Battery park
+Passt überall hin, hält aber nur kurz.
+= Fits anywhere, but doesn't last long.
+Pumpspeicher
+= Pumped storage
+Am Hang mit Wasser daneben. Groß und günstig.
+= On a slope next to water. Big and cheap.
+Wasserstoffspeicher
+= Hydrogen storage
+Im leeren Gasfeld. Hält sehr lange, verliert aber viel.
+= In an empty gas field. Lasts very long, but loses a lot.
+Wärmespeicher
+= Heat storage
+Aus einem alten Kohlekraftwerk.
+= Made from an old coal power plant.
+Hier siehst du dich gerade selbst um
+= You are looking around here yourself right now

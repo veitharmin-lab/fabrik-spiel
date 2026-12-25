@@ -54,6 +54,9 @@ public enum ResearchLimit : byte { None, NoLayer, Done, EarlierFirst, Points, Pr
 /// <param name="Apply">Ihre Wirkung auf ein Brett. Läuft bei jedem Equip neu, nach der Tabelle von oben nach unten</param>
 public sealed record RealmTechInfo(RealmTech Tech, Layer Layer, RealmBranch Branch, int Step, string Id, string Name, string Text, Action<Board>? Apply = null)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Text { get => T(field); init; } = Text;
     /// <summary>Diese Werke gibt es erst damit.</summary>
     public StationKind[] Frees { get; init; } = [];
     /// <summary>Werke dieser Gruppen dürfen damit bis zu dieser Stufe wachsen.</summary>
@@ -141,7 +144,7 @@ public static class RealmTree
     public static IReadOnlyList<RealmTechInfo> In(Layer l, RealmBranch b) => Rows[(int)l * 4 + (int)b];
     static readonly RealmTechInfo[][] Rows = Enumerable.Range(0, Layers.All.Count * 4).Select(i => All.Where(t => (int)t.Layer * 4 + (int)t.Branch == i).OrderBy(t => t.Step).ToArray()).ToArray();
 
-    static readonly string[] BranchNames = ["Industrie", "Grün", "Technik", "Netz"];
+    static readonly TextList BranchNames = ["Industrie", "Grün", "Technik", "Netz"];
     public static string Name(this RealmBranch b) => BranchNames[(int)b];
     public static Probe ProbeOf(RealmBranch b) => (Probe)b;
     /// <summary>Welche Proben ein Ort liefert.</summary>

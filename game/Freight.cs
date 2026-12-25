@@ -153,7 +153,7 @@ public partial class Hud
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
         void Line() => rows.Add(new(DetailPanel.Kind.Line));
         string? wrong = FreightProblem(f);
-        rows.Add(new(DetailPanel.Kind.Head, Catalog.Of(f.Kind).Name, wrong ?? (f.Away ? "der Zug ist unterwegs" : f.Working ? "lädt" : f.Loaded > 0 ? "wartet auf mehr" : "wartet auf Teile"), wrong != null, Icon: Catalog.Of(f.Kind).Icon));
+        rows.Add(new(DetailPanel.Kind.Head, Catalog.Of(f.Kind).Name, wrong ?? (f.Away ? "der Zug ist unterwegs" : f.Working ? T("lädt", "Zug") : f.Loaded > 0 ? "wartet auf mehr" : "wartet auf Teile"), wrong != null, Icon: Catalog.Of(f.Kind).Icon));
         Line();
         rows.Add(new(DetailPanel.Kind.Bar, "", "", false, f.Filled));
         Pair("Zug", $"{f.Filled * 100:0} % voll");

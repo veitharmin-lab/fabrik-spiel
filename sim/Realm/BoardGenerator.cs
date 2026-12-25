@@ -397,4 +397,14 @@ internal static class PlaceNames
             _ => Pick(ContinentFront) + Pick(ContinentBack),
         };
     }
+
+    /// <summary>„Lindental“ heißt auf Englisch „Lindendale“: Beide Teile stehen einzeln in sim/texte/en/ortsnamen.txt, fehlt einer, bleibt er.</summary>
+    public static string Shown(string name)
+    {
+        if (Languages.Current == Language.German) return name;
+        foreach (var (front, back) in Regions.Values.Append((CountryFront, CountryBack)).Append((ContinentFront, ContinentBack)))
+            foreach (string f in front)
+                if (name.StartsWith(f, StringComparison.Ordinal) && Array.IndexOf(back, name[f.Length..]) >= 0) return (Languages.Look(f + "-") ?? f) + (Languages.Look("-" + name[f.Length..]) ?? name[f.Length..]);
+        return name;
+    }
 }

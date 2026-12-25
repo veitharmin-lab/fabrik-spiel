@@ -52,21 +52,27 @@ public partial class Main : Node2D
         Leave = () => GetTree().Quit();
         GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
         KeepReadable();
-        System.Globalization.CultureInfo.CurrentCulture = new("de-DE"); // 1.840 $ und 7,5 MW
+        Languages.Use(Fabrik.Sim.Language.German); // auch die Zahlen: 1.840 $ und 7,5 MW
         bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
+        foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--sprache=") && Languages.Parse(a["--sprache=".Length..]) is { } wanted) Settings.SetLanguage(wanted); // sonst auf Deutsch
         if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
         Settings.ApplyAll();
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {
             SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); // noch gibt es keine Welt
-            AddChild(new StartScreen { Chosen = w => Begin(w, start, testing) });
+            Welcome(start, testing);
             if (testing) AddChild(new DevTools { Main = this });
             return;
         }
         Begin(start.World ?? NewWorld(), start, testing);
         if (testing) AddChild(new DevTools { Main = this });
     }
+
+    void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing) });
+
+    /// <summary>Nach dem Wechsel der Sprache: Alles, was Texte zeigt, entsteht neu, die Welt bleibt dieselbe.</summary>
+    internal void Retell() => Callable.From(() => { Enter(Sim); _hud.OpenMenu(); }).CallDeferred();
 
     void Begin(World world, SaveFile.Result start, bool testing)
     {

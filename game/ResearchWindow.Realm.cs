@@ -13,7 +13,7 @@ public partial class ResearchWindow
     const float Trunk = 206;
     static Vector2 PlaceOf(RealmTechInfo t) => new(346 + 206 * t.Step, 98 + 188 * (int)t.Branch);
 
-    static readonly string[] From = ["Industriegebieten", "Feriengebieten", "Rechengebieten", "Wohngebieten"];
+    static readonly TextList From = ["Industriegebieten", "Feriengebieten", "Rechengebieten", "Wohngebieten"];
 
     static string PictureOf(RealmTechInfo t) => t.Frees.Length > 0 ? $"ebene_{t.Frees[0].Spec().Id}" : t.Tech switch
     {
@@ -139,12 +139,12 @@ public partial class ResearchWindow
         var why = research.WhyNot(_step); bool done = why == ResearchLimit.Done;
         Head(t.Name, t.Text, PictureOf(t));
         _pointCost.Show("forschungspunkte", "Forschungspunkte", research.Points(l), done ? 0 : points);
-        _probeCost.Show(kind.picture, kind.name, research.ProbesOf(l, t.Kind), done ? 0 : probes);
+        _probeCost.Show(kind.picture, T(kind.name), research.ProbesOf(l, t.Kind), done ? 0 : probes);
         _note.Text = done ? "" : why == ResearchLimit.EarlierFirst ? $"Vorher kommt {RealmTree.In(l, t.Branch)[t.Step - 1].Name}."
             : !Sim.Realm[l]!.Stations.Any(s => s.Kind == StationKind.Institute) ? "Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz."
             : points < t.Points ? "Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte."
             : probes == 0 ? "Die erste Stufe braucht keine Proben."
-            : $"{kind.name} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.";
+            : $"{T(kind.name)} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.";
         _note.Visible = _note.Text != "";
         _do.Text = done ? "Erforscht" : "Erforschen";
         _do.Disabled = why != ResearchLimit.None;

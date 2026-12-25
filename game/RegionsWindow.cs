@@ -43,6 +43,7 @@ public partial class RegionsWindow : Control
     readonly DetailPanel.Gauge[] _oreBar = new DetailPanel.Gauge[RegionSurvey.Kinds.Length];
     Button _do = null!;
     RegionPicture? _picture;
+    Control _side = null!;
     Preview? _shown;
 
     public override void _Ready()
@@ -90,9 +91,9 @@ public partial class RegionsWindow : Control
         _field.AddChild(_names = new Names { MouseFilter = MouseFilterEnum.Ignore, Size = Field });
 
         body.AddChild(new ColorRect { Color = Line, CustomMinimumSize = new Vector2(2, 0), MouseFilter = MouseFilterEnum.Ignore });
-        var side = Pad(24, 24, 24, 24);
+        var side = Pad(24, 20, 24, 20);
         side.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        body.AddChild(side);
+        body.AddChild(_side = side);
         var right = Box<VBoxContainer>(5);
         side.AddChild(right);
         right.AddChild(_map = new LandMap { Of = this, CustomMinimumSize = new Vector2(Side, Mathf.Round(Side * 28 * RealmArt.CellH / (44 * RealmArt.CellW))) });
@@ -102,6 +103,8 @@ public partial class RegionsWindow : Control
         right.AddChild(Pair(_cities = Text("", 20, UiTheme.Text), _power = Text("", 20, UiTheme.Text)));
         right.AddChild(new HSeparator());
         right.AddChild(Pair(Text("Im Boden", 20, UiTheme.Text), _mark = Text("heller Strich: so viel wie hier", 18, UiTheme.Muted, false)));
+        var ores = Box<VBoxContainer>(0);
+        right.AddChild(ores);
         for (int i = 0; i < _ore.Length; i++)
         {
             var row = Box<HBoxContainer>(12);
@@ -111,13 +114,13 @@ public partial class RegionsWindow : Control
             row.AddChild(_oreBar[i] = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(0, 20), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
             row.AddChild(_ore[i] = Text("", 20, UiTheme.Text));
             (_ore[i].CustomMinimumSize, _ore[i].HorizontalAlignment) = (new Vector2(84, 0), HorizontalAlignment.Right);
-            right.AddChild(row);
+            ores.AddChild(row);
         }
         right.AddChild(new HSeparator());
         right.AddChild(_copy = Wrap(Text("", 18, UiTheme.Muted, false)));
         right.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         right.AddChild(_note = Wrap(Text("", 18, UiTheme.Muted, false)));
-        right.AddChild(_do = Hud.MakeButton(new Vector2(0, 60)));
+        right.AddChild(_do = Hud.MakeButton(new Vector2(0, 52)));
         _do.Text = "Hinreisen";
         _do.Pressed += () => { Closed(); Main.Travel(_picked); };
         VisibilityChanged += () => { if (!Visible) Forget(); };
@@ -184,6 +187,8 @@ public partial class RegionsWindow : Control
     /// <summary>Fertig gemalt, und die gewählte Region ist zu sehen. Für Prüfläufe.</summary>
     internal bool Settled => Visible && _land != null && _painting == null && _shown != null && _shown == _known.GetValueOrDefault(_picked);
     internal int Picked => _picked;
+    /// <summary>Passt alles hinein? Sonst wächst das Fenster unten aus dem Bild.</summary>
+    internal bool Fits => _side.GetCombinedMinimumSize() is var least && least.X <= Window.X - Field.X && least.Y <= Field.Y;
 
     public override void _Process(double delta)
     {
@@ -260,7 +265,16 @@ public partial class RegionsWindow : Control
     BoardMap Land => Sim.Realm.MapOf(Layer.Country);
     Place? PlaceOf(int i) => Sim.Realm[Layer.Country] is { } b && i < b.Places.Count ? b.Places[i] : null;
     static string Hectares(int cells) => $"{cells * Units.MetersPerCell * Units.MetersPerCell / 10_000:0.0} ha";
-    static readonly string[] Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
+    static readonly TextList Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
+
+    long _left, _leftAt = -1;
+    /// <summary>Rechnet einen ganzen Tag durch, deshalb nur einmal je Sekunde.</summary>
+    long IncomeIfLeft()
+    {
+        long second = Sim.Tick / World.TicksPerSecond;
+        if (second != _leftAt) (_leftAt, _left) = (second, Sim.Regions.IncomeIfLeft);
+        return _left;
+    }
 
     void Refresh()
     {
@@ -275,11 +289,11 @@ public partial class RegionsWindow : Control
         _wait.Text = seen != null ? "" : _failed == _picked ? "Davon gibt es kein Bild" : "Die Karte entsteht";
         _map.QueueRedraw();
 
-        _name.Text = site.Name;
+        _name.Text = site.Title;
         var from = land.Places[regions.Active];
         var way = new Vector2(site.X - from.X, site.Y - from.Y);
         _where.Text = $"{site.Climate.Name()}, " + (here ? "hier bist du gerade" : $"{Math.Round(way.Length() * land.Spec.KmPerCell / 10) * 10:N0} km im {Winds[Mathf.PosMod(Mathf.RoundToInt(way.Angle() / (Mathf.Pi / 4)), 8)]}");
-        _about.Text = here ? Sim.Finale == FinaleStage.Running ? "Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn." : regions.IncomeIfLeft is > 0 and var left ? $"Gehst du weg, bringt sie etwa {left:N0} $ pro Minute." : "Gehst du weg, bringt sie nichts."  : idle != null ? idle.IncomePerMinute > 0 ? $"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute." : "Sie ruht und bringt nichts." : plan!.Biome.Description;
+        _about.Text = here ? Sim.Finale == FinaleStage.Running ? "Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn." : IncomeIfLeft() is > 0 and var left ? $"Gehst du weg, bringt sie etwa {left:N0} $ pro Minute." : "Gehst du weg, bringt sie nichts."  : idle != null ? idle.IncomePerMinute > 0 ? $"Sie ruht und bringt {idle.IncomePerMinute:N0} $ pro Minute." : "Sie ruht und bringt nichts." : plan!.Biome.Description;
 
         int count = here ? Sim.Cities.Count : idle?.Cities ?? plan!.CityCount, built = here ? Sim.Cities.Count(c => c.Built) : idle?.Built ?? 0;
         _cities.Text = plan != null ? $"{count} Städte" : $"{built} von {count} Städten fertig";
@@ -378,7 +392,7 @@ public partial class RegionsWindow : Control
                 if (!mine && !wired) DrawRect(box.Grow(-1), Steel, false, 2);
                 if (i == Of._picked) DrawRect(box.Grow(5), UiTheme.Text, false, 2);
                 else if (i == _over) DrawRect(box.Grow(5), Steel, false, 2);
-                string name = places[i].Name;
+                string name = places[i].Title;
                 var size = new Vector2(UiTheme.SemiBold.GetStringSize(name, HorizontalAlignment.Left, -1, 16).X, 17);
                 foreach (var side in new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(1, 0), new Vector2(-1, 0) })
                 {

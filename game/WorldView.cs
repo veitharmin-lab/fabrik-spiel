@@ -28,7 +28,7 @@ public partial class WorldView : Node2D
 
     public static Vector2I ToCell(Vector2 p) => new(Mathf.FloorToInt(p.X / TileW), Mathf.FloorToInt(p.Y / TileH));
     public static Vector2 CellCenter(float x, float y) => new((x + 0.5f) * TileW, (y + 0.5f) * TileH);
-    public void Popup(string text, Vector2 pos) { _popups.Add((text, pos, _time)); LastPopup = text; }
+    public void Popup(string text, Vector2 pos) { _popups.Add((Up(text), pos, _time)); LastPopup = text; }
     internal string LastPopup { get; private set; } = ""; // nur für Prüfläufe
 
     float LifeOf(string popup) => popup == _levelText ? 4 : popup == _refundText ? 1.4f : 0.8f; // Beträge liest man etwas länger

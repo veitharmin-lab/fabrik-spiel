@@ -59,7 +59,7 @@ public partial class BoardBar : BoardPart
             if (picture.StartsWith("ebene_")) { icon.Size = icon.Texture.GetSize() / 2; icon.StretchMode = TextureRect.StretchModeEnum.Scale; icon.Position = (new Vector2(38, 29) - icon.Size / 2).Round(); } // so groß wie auf der Karte
             b.AddChild(icon);
             b.MoveChild(icon, 0);
-            var label = new Label { Text = name, ThemeTypeVariation = UiTheme.Name, MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Position = new Vector2(62, 0), Size = new Vector2(82, 56) };
+            var label = new Label { Text = T(name), ThemeTypeVariation = UiTheme.Name, MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Position = new Vector2(62, 0), Size = new Vector2(82, 56) };
             label.AddThemeFontSizeOverride("font_size", 18);
             b.AddChild(label);
             _groupButtons.Add((group, b, key));

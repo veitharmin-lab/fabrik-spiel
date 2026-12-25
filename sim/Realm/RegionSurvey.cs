@@ -6,7 +6,7 @@ namespace Fabrik.Sim;
 public sealed record RegionSurvey(int Cells, int[] Ore, int FreePercent, int WoodPercent, int WaterPercent, int RockPercent)
 {
     /// <summary>Alles, was Minen aus dem Boden holen.</summary>
-    public static readonly ItemType[] Kinds = [ItemType.Coal, ItemType.IronOre, ItemType.CopperOre, ItemType.Lithium];
+    public static readonly ItemType[] Kinds = [ItemType.Coal, .. OreRules.All.Select(o => o.Item)];
 
     /// <summary>Liest nur, was sich nie ändert, darf also nebenher laufen.</summary>
     public static RegionSurvey Of(World w)
