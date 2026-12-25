@@ -39,7 +39,7 @@ public partial class DevTools
         await Shot("land");
 
         // Forschung für das Land
-        realm.Research.Give(Layer.Country, 50_000, 100);
+        realm.Research.Give(Layer.Country, 50_000, 500);
         await Press(Key.T); await Frames(4);
         Check("Taste T öffnet die Forschung, gleich beim Land", FindLabel("Forschung") != null && FindLabel("Industrie") != null && FindLabel("Erdgas") != null && ResearchWindow.StepsFit);
         await Shot("forschung");
@@ -65,10 +65,14 @@ public partial class DevTools
         int cell = Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => land.MeanPercent(kind, c)).First();
         Move(Maps.PointOf(cell)); await Frames(4);
         await Shot("bauen");
-        long money = Sim.Money, price = realm.PriceAfterParts(land, kind, cell).Cash; long income = Sim.Earned;
+        await Press(Key.Space); await Frames(3);
+        Check("Pause steht auch auf der Karte", Main.Paused && FindLabel("PAUSE") is { } word && word.IsVisibleInTree());
+        await Shot("pause");
+        long money = Sim.Money, price = realm.PriceAfterParts(land, kind, cell).Cash;
         await Click(Maps.PointOf(cell)); await Frames(2);
         Check("Klick baut es", land.StationAt(cell)?.Kind == kind);
-        Check("Bezahlt ist genau der Preis", money + (Sim.Earned - income) - price == Sim.Money);
+        Check("Bezahlt ist genau der Preis", money - price == Sim.Money);
+        await Press(Key.Space); await Frames(2);
         await Click(Maps.PointOf(cell), MouseButton.Right); await Frames(3);
         Check("Rechtsklick legt es weg", Desk.Tool == BoardTool.None);
         await Click(Maps.PointOf(cell)); await Frames(4);

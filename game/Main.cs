@@ -178,15 +178,18 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (show || !ok) _view.Popup(ok ? "gespeichert" : "Speichern ging nicht", MouseWorld);
+        if (show || !ok) Tell(ok ? "gespeichert" : "Speichern ging nicht");
         return ok;
     }
+
+    /// <summary>In der Fabrik steht es an der Maus, auf den Karten oben in der Mitte.</summary>
+    void Tell(string text) { if (IsFar) _hud.Say(text); else _view.Popup(text, MouseWorld); }
 
     /// <summary>Von vorn anfangen. Der alte Spielstand bleibt als Datei daneben liegen.</summary>
     public void NewGame()
     {
         if (!_saving) return;
-        if (!Save() || !SaveFile.SetAside("alt")) { _view.Popup("alter Spielstand ist gesperrt", MouseWorld); return; }
+        if (!Save() || !SaveFile.SetAside("alt")) { Tell("alter Spielstand ist gesperrt"); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }
