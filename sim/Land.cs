@@ -44,14 +44,14 @@ public sealed partial class World
                 if (l.Occupies(x, y)) { _grid[y * Width + x] = c; _coal[y * Width + x] = false; _ore[y * Width + x] = ItemType.None; }
     }
 
-    public Terrain TerrainAt(int x, int y) => !InBounds(x, y) ? Terrain.Rock : _land?[y * Width + x] ?? OreAt(x, y) switch { ItemType.Coal => Terrain.Coal, ItemType.IronOre => Terrain.Iron, ItemType.CopperOre => Terrain.Copper, ItemType.Lithium => Terrain.Lithium, _ => Terrain.Meadow };
+    public Terrain TerrainAt(int x, int y) => !InBounds(x, y) ? Terrain.Rock : _land?[y * Width + x] ?? OreAt(x, y) switch { ItemType.Coal => Terrain.Coal, ItemType.IronOre => Terrain.Iron, ItemType.CopperOre => Terrain.Copper, ItemType.Lithium => Terrain.Lithium, ItemType.Quartz => Terrain.Quartz, ItemType.Oil => Terrain.Oil, _ => Terrain.Meadow };
 
     /// <summary>Lässt der Boden das hier zu? Was sonst dort steht, zählt nicht.</summary>
     public bool GroundFits(EntityKind k, int x, int y)
     {
         if (_land == null) return true;
         var t = _land[y * Width + x];
-        return k is EntityKind.Belt or EntityKind.Cable ? MapData.Connectable(t) : MapData.Buildable(t);
+        return k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pipe ? MapData.Connectable(t) : MapData.Buildable(t);
     }
 
     bool Walkable(int x, int y) => _land == null || !InBounds(x, y) || MapData.Walkable(_land[y * Width + x]);
@@ -75,7 +75,7 @@ public sealed partial class World
         foreach (char c in text)
         {
             if (c is >= '0' and <= '9') { n = n * 10 + c - '0'; continue; }
-            if (c < 'a' || c > 'a' + (int)Terrain.Lithium) throw new InvalidDataException($"Gelände „{c}“ ist unbekannt");
+            if (c < 'a' || c > 'a' + (int)Terrain.Oil) throw new InvalidDataException($"Gelände „{c}“ ist unbekannt");
             Array.Fill(land, (Terrain)(c - 'a'), at, Math.Max(n, 1));
             at += Math.Max(n, 1); n = 0;
         }

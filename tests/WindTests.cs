@@ -5,8 +5,8 @@ using Fabrik.Sim;
 
 static class WindTests
 {
-    static void Go(World w, int ticks, Action? each = null) { for (int i = 0; i < ticks; i++) { each?.Invoke(); w.Step(); } }
-    static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+    internal static void Go(World w, int ticks, Action? each = null) { for (int i = 0; i < ticks; i++) { each?.Invoke(); w.Step(); } }
+    internal static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
     internal static void Learn(World w, params Tech[] all) { foreach (var t in all) w.Learn(t); }
 
     /// <summary>Kleine Wiese mit allem Freigeschalteten. Die Stadt steht rechts.</summary>
@@ -18,13 +18,13 @@ static class WindTests
         Learn(w, Tech.SmokeFilters, Tech.Wind);
         return w;
     }
-    static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity
+    internal static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity
     {
         if (World.NeedsPiece(k)) w.GivePieces(k, 1);
         if (!w.TryPlace(k, x, y, d)) throw new Exception($"{k} passt nicht auf {x},{y}");
         return (T)w.At(x, y)!;
     }
-    static void Wire(World w, int x0, int y0, int x1, int y1)
+    internal static void Wire(World w, int x0, int y0, int x1, int y1)
     {
         for (int x = x0; x != x1; x += Math.Sign(x1 - x0)) w.TryPlace(EntityKind.Cable, x, y0, Dir.East);
         for (int y = y0; y != y1; y += Math.Sign(y1 - y0)) w.TryPlace(EntityKind.Cable, x1, y, Dir.East);
@@ -88,7 +88,7 @@ static class WindTests
         Check("Rezepte: Die Schritte verbrauchen zusammen genau die Teile", sums);
         Check("Rezepte: Ohne ein Teil jeder Sorte beginnt nichts", first);
         Check("Rezepte: Was ein Schritt braucht, passt hinein", room);
-        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 4 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
+        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 5 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.GridStation or EntityKind.GridTower || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
     }
 
     // ---- Erze ----
@@ -115,7 +115,7 @@ static class WindTests
                 if (!cells.TryGetValue(ore, out var list)) cells[ore] = list = [];
                 list.Add((x, y));
             }
-            foreach (var ore in OreRules.All)
+            foreach (var ore in OreRules.All.Where(o => o.FromCity <= 2)) // Öl prüft OilTests
             {
                 if (!cells.TryGetValue(ore.Item, out var list)) { bad.Add($"{seed}: kein {ore.Item}"); return; }
                 foreach (var c in w.Cities.Skip(1))
@@ -128,7 +128,7 @@ static class WindTests
             }
             if (cells.Values.Any(l => l.Any(p => w.Cities.Any(c => Away(c, p.x, p.y) < 12)))) bad.Add($"{seed}: Erz zu nah an einer Stadt");
         });
-        Check("Jede Stadt ab der zweiten hat Eisen, Kupfer und Lithium in der Gegend", bad.IsEmpty, $"{maps} Karten, mindestens {least} Minen, höchstens {farthest * 5} m weit, {(System.Diagnostics.Stopwatch.GetTimestamp() - ticks) / (double)System.Diagnostics.Stopwatch.Frequency:0} s. {string.Join(" | ", bad.Take(5))}");
+        Check("Jede Stadt ab der zweiten hat Eisen, Kupfer, Lithium und Quarzsand in der Gegend", bad.IsEmpty, $"{maps} Karten, mindestens {least} Minen, höchstens {farthest * 5} m weit, {(System.Diagnostics.Stopwatch.GetTimestamp() - ticks) / (double)System.Diagnostics.Stopwatch.Frequency:0} s. {string.Join(" | ", bad.Take(5))}");
 
         static int Away(City c, int x, int y) => Math.Max(0, Math.Max(c.X - x, x - c.X - c.Layout.Width + 1)) + Math.Max(0, Math.Max(c.Y - y, y - c.Y - c.Layout.Height + 1));
         static int Plots(List<(int x, int y)> cells)
@@ -246,7 +246,8 @@ static class WindTests
         foreach (var b in w.Belts) foreach (var i in b.Items) if (i.Type == t) n++;
         foreach (var m in w.Factories) n += m.StockOf(t) + (m.Recipe.Out == t ? m.Output : 0);
         foreach (var m in w.Miners) if (m.Ore == t) n += m.Output;
-        return n;
+        foreach (var f in w.FreightYards) n += f.TroughOf(t) + f.WagonOf(t);
+        return n + w.Realm.Depot.CameOf(t);
     }
 
     /// <summary>Jedes Teil muss irgendwo sein: auf einem Band, in einem Gebäude oder verbraucht. Kohle zählt nicht mit.</summary>
@@ -534,7 +535,7 @@ static class WindTests
     }
 
     static string Grid(World w) => $"Wind {w.WindPercent} {string.Join("/", w.Turbines.Select(t => t.LoadKw))}, Batterie {string.Join("/", w.Batteries.Select(b => $"{b.LoadKw} {b.ChargeKw} {b.Stored} {b.Ready} {b.Room}"))}, Kohle {string.Join("/", w.Plants.Select(p => $"{p.LoadKw} {p.AvailableKw} {p.Saving} {p.Selling}"))}, Stadt {w.City.SuppliedKw} von {w.City.DemandKw} {w.City.Limit} {w.City.ReserveKw}, Verlust {w.LossKw}";
-    internal static string? Balance(World w) => w.PlantsKw == w.FactoryKw + w.SuppliedKw + w.LabKw + w.ChargeKw + w.LossKw && w.LossKw >= 0 && w.FreeKw <= w.SpareKw && w.PossibleKw >= w.PlantsKw ? null : $"liefern {w.PlantsKw} von {w.PossibleKw}, frei {w.FreeKw} und {w.SpareKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, laden {w.ChargeKw}, Verlust {w.LossKw}";
+    internal static string? Balance(World w) => w.PlantsKw == w.FactoryKw + w.SuppliedKw + w.LabKw + w.ChargeKw + w.ExportKw + w.LossKw && w.LossKw >= 0 && w.FreeKw <= w.SpareKw && w.PossibleKw >= w.PlantsKw ? null : $"liefern {w.PlantsKw} von {w.PossibleKw}, frei {w.FreeKw} und {w.SpareKw}, Fabrik {w.FactoryKw}, Städte {w.SuppliedKw}, Labore {w.LabKw}, laden {w.ChargeKw}, hinaus {w.ExportKw}, Verlust {w.LossKw}";
 
     // ---- Spielstand ----
 
@@ -580,9 +581,9 @@ static class WindTests
         {
             string path = Path.Combine(AppContext.BaseDirectory, "../../../spielstaende", file + ".json");
             var old = SaveGame.Read(File.ReadAllText(path));
-            var found = new int[(int)ItemType.Cell + 1]; int under = 0;
+            var found = new int[PartRules.ItemTypes]; int under = 0;
             for (int y = 0; y < old.Height; y++) for (int x = 0; x < old.Width; x++) { var t = old.OreAt(x, y); found[(int)t]++; if (t is not (ItemType.None or ItemType.Coal) && (old.At(x, y) != null || old.CableAt(x, y) != null)) under++; }
-            Check($"Spielstand aus {file} bekommt Erz, nichts Gebautes ändert sich", OreRules.All.All(o => found[(int)o.Item] > 45 * (old.Cities.Count - 2)) && under == 0, $"{found[(int)ItemType.IronOre]} Eisen, {found[(int)ItemType.CopperOre]} Kupfer, {found[(int)ItemType.Lithium]} Lithium");
+            Check($"Spielstand aus {file} bekommt Erz, nichts Gebautes ändert sich", OreRules.All.All(o => found[(int)o.Item] > 45 * (old.Cities.Count - 2)) && under == 0, $"{found[(int)ItemType.IronOre]} Eisen, {found[(int)ItemType.CopperOre]} Kupfer, {found[(int)ItemType.Lithium]} Lithium, {found[(int)ItemType.Quartz]} Quarzsand");
             var once = SaveGame.Write(old);
             Check($"Beim zweiten Laden bleibt es, wo es ist ({file})", SaveGame.Write(SaveGame.Read(once)) == once);
         }

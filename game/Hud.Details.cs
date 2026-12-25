@@ -24,10 +24,10 @@ public partial class Hud
     void UpdateDetail()
     {
         var sim = Main.Sim;
-        if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
+        if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : gone is Pipe ? sim.PipeAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
         if (_upgradesOpen) Detail = null;
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
-        _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible;
+        _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;
         _detail.Show(RowsFor(e));
         _detail.Size = _detail.GetCombinedMinimumSize();
@@ -46,14 +46,15 @@ public partial class Hud
         _ => null,
     };
 
-    internal static string? Problem(City c) => c.Limit switch
+    internal static string? Problem(City c, World w) => c.Limit switch
     {
         _ when c.Connected && !c.FullyLit => $"es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}",
         CityLimit.NoCable => "noch kein Kabel",
         CityLimit.NoReserve => "zu wenig Reserve",
-        CityLimit.NoWind => "zu wenig Wind im Schnitt",
+        CityLimit.NoWind => LastingLack(w),
+        CityLimit.NoNight => "nachts reicht es nicht",
         CityLimit.NoCoal => "keine Kohle",
-        CityLimit.Soot => "Kohlekraftwerk zu nah",
+        CityLimit.Soot => w.Burners.Count > 0 ? "Kraftwerk zu nah" : "Kohlekraftwerk zu nah",
         _ => null,
     };
 
@@ -62,20 +63,25 @@ public partial class Hud
     string OwnPower(Entity e, int percent) => Main.Sim.NeedKw(e) is > 0 and var need ? Units.Power(need * percent / 100, need) : "";
 
     /// <summary>„kein Stahl“, wenn gar nichts mehr geht, sonst „zu wenig Stahl“.</summary>
-    static string? PartsProblem(Works m) => m.Lacks == ItemType.None ? null : m.BusyPercent == 0 ? Catalog.Of(m.Lacks).None : $"zu wenig {Catalog.Of(m.Lacks).Name}";
+    static string? PartsProblem(Works m) => m.Power < m.Spec.LeastPower && m.Done > 0 ? "zu wenig Strom, der Kristall reißt" : m.Lacks == ItemType.None ? null : m.BusyPercent == 0 ? Catalog.Of(m.Lacks).None : $"zu wenig {Catalog.Of(m.Lacks).Name}";
 
     string? Problem(Entity e) => e switch
     {
         Miner m => PowerProblem(m, m.Power),
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
-        Turbine or Battery when !Main.View.Connected((Source)e) => "kein Kabel",
-        Turbine or Battery when !((Source)e).HasUse => "keine Stadt am Kabel",
+        Inverter { Fields.Count: 0 } => "kein Solarmodul daneben",
+        Source { IsHub: true } s when !Main.View.Connected(s) => "kein Kabel",
+        Source { IsHub: true, HasUse: false } => "keine Stadt am Kabel",
+        SunModule or Mirror or SunTower => SunProblem(e),
+        IPiped => OilProblem(e),
+        FreightYard f => FreightProblem(f),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
+        GridStation or GridTower => LineProblem(e),
         Cable { State: CableState.Strained } => "Kabel voll",
         Pole { Live: false } => "kein Strom",
-        City c => Problem(c),
+        City c => Problem(c, Main.Sim),
         _ => null,
     };
 
@@ -90,22 +96,27 @@ public partial class Hud
             Miner m => Two(Catalog.Flow(m.Ore, sim.RateOf(m), sim.MinerRate(m.Cells)), OwnPower(m, m.Power)),
             Works { Spec.HasChute: true } m => Two(Catalog.Flow(m.Recipe.Out, sim.RateOf(m), World.MaxRateOf(m.Recipe)), OwnPower(m, m.Power)),
             Works m => Two(m.Full ? "Hof ist voll" : m.Part > 0 ? $"{Catalog.Of(m.Recipe.Builds!.Value).Name} zu {m.Part * 100:0} % fertig" : Catalog.Of(m.Kind).Name, m.YardCount > 0 ? $"{m.YardCount} fertig auf dem Hof" : OwnPower(m, m.Power)),
+            FreightYard f => FreightTip(f),
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), $"Wind {sim.WindPercent} %" + (t.YieldPercent < 100 ? ", steht zu eng" : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
+            SunModule or Inverter or SandStore or Mirror or SunTower => SunTip(e) is var (first, second) ? Two(first, second) : default,
+            IPiped or Pipe or OilTank => OilTip(e) is var (one, more) ? Two(one, more) : default,
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
+            GridStation or GridTower => LineTip(e),
             Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
             Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? $"{c.Line.LossPercent:0.#} % Verlust" : ""),
-            City c => new(c.Name, "", Problem(c), LevelOf(c), c.Built ? null : c,
+            City c => new(c.Name, "", Problem(c, sim), LevelOf(c), c.Built ? null : c,
                 [("braucht", Units.Power(c.DemandKw)), c.Built ? ("", $"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute") : ("höchstens", Units.Power(c.PeakKw))]),
             _ => default,
         };
     }
 
-    static string Stored(Battery b) => Units.Energy(b.Stored / KwhTicks, BatteryRules.Capacity / KwhTicks);
+    static string Stored(Store b) => Units.Energy(b.Stored / KwhTicks, b.Capacity / KwhTicks);
+    static string AllStored(IReadOnlyList<Store> all) => Units.Energy(all.Sum(b => b.Stored) / KwhTicks, all.Sum(b => b.Capacity) / KwhTicks);
     const double KwhTicks = 3600.0 * World.TicksPerSecond;
-    static string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? "leer, wartet auf Wind" : "wartet auf übrigen Wind";
+    string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? $"leer, wartet auf {(Main.Sim.Turbines.Count > 0 ? "Wind" : "Sonne")}" : Main.Sim.Inverters.Count > 0 ? "wartet auf übrigen Strom" : "wartet auf übrigen Wind";
 
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? "alles erforscht" : Main.Sim.LabMode == LabMode.Off ? "ausgeschaltet" : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? "Labor" : "wartet auf übrigen Strom";
@@ -116,6 +127,7 @@ public partial class Hud
 
     List<DetailPanel.Row> RowsFor(Entity e)
     {
+        if (e is FreightYard yard) return FreightRows(yard);
         var sim = Main.Sim;
         var rows = new List<DetailPanel.Row>();
         void Head(string icon, string name, string sub, bool warn = false) => rows.Add(new(DetailPanel.Kind.Head, name, sub, warn, Icon: icon));
@@ -192,13 +204,13 @@ public partial class Hud
                 break;
             case Works m:
                 bool big = !m.Spec.HasChute;
-                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut {(m.Recipe.Builds == EntityKind.Battery ? "eine" : "ein")} {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
+                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut {Catalog.Words(m.Recipe.Builds!.Value).one} {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
                 if (big)
                 {
                     Bar(m.Part, 1);
-                    Pair($"{(m.Recipe.Builds == EntityKind.Battery ? "nächste" : "nächstes")} {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
+                    Pair($"{Catalog.Words(m.Recipe.Builds!.Value).next} {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
                     for (int i = m.Spec.Recipes.Length - 1; i >= 0; i--) if (i == m.Spec.Recipes.Length - 1 || m.Yard[i] > 0) Pair(m.Spec.Recipes.Length > 1 ? $"{Catalog.Piece(m.Spec.Recipes[i].Builds!.Value, 2)} auf dem Hof" : "auf dem Hof", $"{m.Yard[i]}");
-                    Pair("der Hof fasst", $"{WorksSpec.YardRoom}");
+                    Pair("der Hof fasst", $"{m.Spec.Yard}");
                 }
                 else
                 {
@@ -210,8 +222,10 @@ public partial class Hud
                 Title("Im Lager");
                 foreach (var part in m.Spec.Inputs)
                     if (part is not (ItemType.Generator or ItemType.Blade) || m.StockOf(part) > 0 || sim.StateOf(EntityKind.GeneratorWorks) == BuildState.Free)
+                    if (part != ItemType.Crystal || m.StockOf(part) > 0 || sim.StateOf(EntityKind.CrystalPuller) == BuildState.Free)
                         Pair(Catalog.Of(part).Name, m.StockOf(part) == 0 ? "leer" : Catalog.Of(part).Pieces ? $"{m.StockOf(part)} von {m.Spec.RoomFor(part)}" : Units.Filled(m.StockOf(part), m.Spec.RoomFor(part)));
                 OwnUse(m, m.Power);
+                if (m.Spec.LeastPower > 0) { if (m.Lost > 0) Pair("gerissene Kristalle", $"{m.Lost}"); Text($"Ein Kristall wächst an einem Stück. Fällt der Strom unter {m.Spec.LeastPower} %, reißt er, und das Silizium ist weg."); }
                 if (big) { Line(); Text($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen."); }
                 Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
                 break;
@@ -234,9 +248,17 @@ public partial class Hud
                 Pair("Vorrat", Stored(b));
                 if (b.ChargeKw > 0) Pair("lädt mit", Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair("liefert", Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
                 Pair("kommt wieder heraus", $"{BatteryRules.EfficiencyPercent} %");
-                if (sim.Batteries.Count > 1) Pair($"alle {sim.Batteries.Count} Batterien", Units.Energy(sim.Stored / KwhTicks, sim.Batteries.Count * (BatteryRules.Capacity / KwhTicks)));
-                Text("Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
+                if (sim.Batteries.Count > 1) Pair($"alle {sim.Batteries.Count} Batterien", AllStored(sim.Batteries));
+                Text(b.Late ? "Sie lädt nur mit Strom, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht." : "Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+            case SunModule or Inverter or SandStore or Mirror or SunTower:
+                SunRows(e, rows, icon, name, about);
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+            case IPiped or Pipe or OilTank:
+                OilRows(e, rows, icon, name, about);
+                Button("Verlauf", () => OpenOverview(e is Burner ? Overview.Page.Power : Overview.Page.Resources));
                 break;
             case Lab l:
                 Head(icon, name, about != "" ? about : l.Power > 0 ? "forscht" : LabRests(l), about != ""); Line();
@@ -271,9 +293,16 @@ public partial class Hud
                 if (around.Exists(o => o is Lab)) Pair("Labore im Umkreis", $"{around.Count(o => o is Lab)}");
                 if (around.Exists(o => o is Turbine)) Pair("Windräder im Umkreis", $"{around.Count(o => o is Turbine)}");
                 if (around.Exists(o => o is Battery)) Pair("Batterien im Umkreis", $"{around.Count(o => o is Battery)}");
-                Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant)}");
+                if (around.Exists(o => o is Inverter)) Pair("Wechselrichter im Umkreis", $"{around.Count(o => o is Inverter)}");
+                if (around.Exists(o => o is SandStore)) Pair("Sandspeicher im Umkreis", $"{around.Count(o => o is SandStore)}");
+                if (around.Exists(o => o is SunTower)) Pair("Sonnentürme im Umkreis", $"{around.Count(o => o is SunTower)}");
+                if (around.Exists(o => o is Pump)) Pair("Tiefpumpen im Umkreis", $"{around.Count(o => o is Pump)}");
+                if (around.Exists(o => o is Refiner or Injector)) Pair("Ölanlagen im Umkreis", $"{around.Count(o => o is Refiner or Injector)}");
+                Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant or Burner)}");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
+            case GridStation: StationRows(rows, icon, name, about); break;
+            case GridTower t: TowerRows(rows, t, icon, name, about); break;
         }
         return rows;
 
@@ -289,9 +318,10 @@ public partial class Hud
                 _ when c.Connected && !c.FullyLit => $"Es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}.",
                 CityLimit.NoCable => "Es kommt noch kein Kabel an.",
                 CityLimit.NoReserve => $"Es fehlen {Units.Power(c.NeededReserveKw - c.ReserveKw)} Reserve.",
-                CityLimit.NoWind => "Über Flauten hinweg reicht der Wind nicht für mehr.",
+                CityLimit.NoWind => sim.Burners.Count == 0 ? "Über Flauten hinweg reicht der Wind nicht für mehr." : sim.Turbines.Count == 0 ? "Es kommt nicht genug Öl nach, um noch mehr zu versorgen." : "Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.",
+                CityLimit.NoNight => "Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.",
                 CityLimit.NoCoal => "Es fehlt Kohle, sie kommt per Band.",
-                CityLimit.Soot => $"Ein Kohlekraftwerk steht näher als {Units.Length(c.SmokeRadius)}.",
+                CityLimit.Soot => $"Ein {(sim.Burners.Count > 0 ? "Kraftwerk mit Schornstein" : "Kohlekraftwerk")} steht näher als {Units.Length(c.SmokeRadius)}.",
                 _ => null,
             };
             if (stopped != null) { Title(c.Built ? "Zu wenig Strom" : "Der Bau ruht", warn: true); Text(stopped); return; }
@@ -362,13 +392,19 @@ public partial class TipCard : PanelContainer
 /// <summary>Fenster rechts mit allen Werten. Es bekommt nur eine Liste von Zeilen und baut sich nur um, wenn andere Zeilen kommen, damit Knöpfe beim Drücken nicht verschwinden.</summary>
 public partial class DetailPanel : PanelContainer
 {
-    public enum Kind { Head, Line, Pair, Title, Text, Bar, Levels, Button }
-    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null);
+    /// <summary>Note: heller Satz über mehrere Zeilen. Offer: Überschrift, rechts steht, was noch fehlt. Price: Knopf mit Preis rechts, ohne Press ist er aus, Icon ist hier sein fester Name.</summary>
+    public enum Kind { Head, Line, Pair, Title, Text, Bar, Levels, Button, Note, Offer, Price }
+    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null);
 
     public required Action Closed;
     readonly VBoxContainer _box = new() { CustomMinimumSize = new Vector2(392, 0) };
     readonly List<Action<Row>> _updates = new();
     string _shape = "";
+    /// <summary>Enger setzen, wenn der Platz nicht reicht: 0 = normal, 1 = eng, 2 = so eng es geht.</summary>
+    public int Tight;
+    /// <summary>Ein Knopf ist gerade gedrückt. Dann besser nichts umbauen, sonst geht der Klick verloren.</summary>
+    public bool Held { get; private set; }
+    void Watch(Button b) { b.ButtonDown += () => Held = true; b.ButtonUp += () => Held = false; }
 
     public override void _Ready()
     {
@@ -381,10 +417,11 @@ public partial class DetailPanel : PanelContainer
 
     public void Show(List<Row> rows)
     {
-        string shape = string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
+        string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
         {
-            _shape = shape; _updates.Clear();
+            _shape = shape; _updates.Clear(); Held = false;
+            _box.AddThemeConstantOverride("separation", 5 - 2 * Tight);
             foreach (var old in _box.GetChildren()) { _box.RemoveChild(old); old.QueueFree(); }
             HBoxContainer? buttons = null;
             foreach (var r in rows) _updates.Add(Make(r, ref buttons));
@@ -401,11 +438,12 @@ public partial class DetailPanel : PanelContainer
             {
                 var head = new HBoxContainer();
                 head.AddThemeConstantOverride("separation", 12);
-                head.AddChild(new TextureRect { Texture = UiTheme.Picture(r.Icon), CustomMinimumSize = new Vector2(72, 72), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize });
+                var picture = new TextureRect { Texture = r.Picture ?? UiTheme.Picture(r.Icon), CustomMinimumSize = r.Picture != null && Tight == 0 ? new Vector2(80, 84) : new Vector2(72, 72 - 8 * Tight), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize };
+                head.AddChild(picture);
                 var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
                 words.AddThemeConstantOverride("separation", 0);
                 var name = new Label { ThemeTypeVariation = UiTheme.Title };
-                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(230, 0) }; // die ungefähre Breite gleich mitgeben, dann stimmt die Höhe sofort
                 words.AddChild(name); words.AddChild(sub);
                 head.AddChild(words);
                 var close = Hud.MakeButton(new Vector2(44, 40));
@@ -415,7 +453,7 @@ public partial class DetailPanel : PanelContainer
                 close.Pressed += () => Closed();
                 head.AddChild(close);
                 _box.AddChild(head);
-                return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); };
+                return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
             }
             case Kind.Pair:
             {
@@ -440,9 +478,40 @@ public partial class DetailPanel : PanelContainer
             }
             case Kind.Text:
             {
-                var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(_box.CustomMinimumSize.X, 0) };
                 _box.AddChild(l);
                 return n => l.Text = n.Value;
+            }
+            case Kind.Note:
+            {
+                var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(_box.CustomMinimumSize.X, 0) };
+                l.AddThemeFontOverride("font", UiTheme.SemiBold);
+                _box.AddChild(l);
+                return n => { l.Text = n.Value; l.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Text); };
+            }
+            case Kind.Offer:
+            {
+                var left = new Label { ThemeTypeVariation = UiTheme.Name };
+                var (row, right) = Pair(left, new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, ClipText = true }); // lange Gründe machen das Fenster nicht breiter
+                left.SizeFlagsHorizontal = SizeFlags.Fill;
+                row.AddThemeConstantOverride("separation", 12);
+                _box.AddChild(row);
+                return n => { left.Text = n.Name; right.Text = n.Value; };
+            }
+            case Kind.Price:
+            {
+                buttons = null;
+                var b = Hud.MakeButton(new Vector2(0, 52 - 6 * Tight));
+                (b.Name, b.Alignment) = (r.Icon, HorizontalAlignment.Left);
+                var price = new Label { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore, OffsetRight = -14, OffsetBottom = -4 };
+                price.AddThemeFontOverride("font", UiTheme.SemiBold);
+                price.SetAnchorsPreset(LayoutPreset.FullRect, true);
+                b.AddChild(price);
+                Action? press = null;
+                b.Pressed += () => press?.Invoke();
+                Watch(b);
+                _box.AddChild(b);
+                return n => { press = n.Press; b.Text = n.Name; price.Text = n.Value; b.Disabled = press == null; price.AddThemeColorOverride("font_color", press == null ? new Color("949b9b") : UiTheme.Text); };
             }
             case Kind.Bar:
             {
@@ -464,6 +533,7 @@ public partial class DetailPanel : PanelContainer
                 if (r.At > 0) (b.ToggleMode, b.ThemeTypeVariation) = (true, UiTheme.ToolButton); // einer von mehreren, der gewählte ist hell umrandet
                 Action? press = null;
                 b.Pressed += () => press?.Invoke();
+                Watch(b);
                 buttons.AddChild(b);
                 return n => { press = n.Press; if (n.At > 0) b.SetPressedNoSignal(n.At > 1); };
             }

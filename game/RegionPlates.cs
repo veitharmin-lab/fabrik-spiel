@@ -50,9 +50,9 @@ public partial class RegionPlates : Control
     }
 
     static string LevelOf(City c) => $"Level {c.Level} von {c.MaxLevel}";
-    static string? Trouble(City c) => c.Connected ? Hud.Problem(c) : null;
+    string? Trouble(City c) => c.Connected ? Hud.Problem(c, Main.Sim) : null;
 
-    static Vector2 SizeOf(City c)
+    Vector2 SizeOf(City c)
     {
         float Wide(string text, Font font, int size) => font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
         float w = Math.Max(Wide(c.Name, UiTheme.SemiBold, NameSize), Wide(LevelOf(c), UiTheme.Medium, TextSize));

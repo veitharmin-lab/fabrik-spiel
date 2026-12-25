@@ -88,7 +88,7 @@ public sealed partial class World
     public Player Player { get; } = new();
     readonly List<Helper> _helpers = new();
     readonly List<Order> _orders = new();
-    readonly Dictionary<(int, int), Order> _orderAt = new(), _cableOrderAt = new(); // Kabel liegen unter Bändern, auch geplant
+    readonly Dictionary<(int, int), Order>[] _orderAt = [new(), new(), new()]; // je Ebene: oben, Kabel, Rohre
     readonly int[] _planned = new int[Enum.GetValues<EntityKind>().Length];
 
     public IReadOnlyList<Helper> Helpers => _helpers;
@@ -96,11 +96,10 @@ public sealed partial class World
     /// <summary>0 = noch kein Gehilfe.</summary>
     public int HelperLevel { get; private set; }
     public HelperStage? NextHelper => HelperLevel < CrewRules.Helpers.Length ? CrewRules.Helpers[HelperLevel] : null;
-    /// <summary>Was oben geplant ist, sonst das Kabel.</summary>
-    public Order? OrderAt(int x, int y) => _orderAt.GetValueOrDefault((x, y)) ?? _cableOrderAt.GetValueOrDefault((x, y));
+    /// <summary>Was oben geplant ist, sonst das Kabel, sonst das Rohr.</summary>
+    public Order? OrderAt(int x, int y) { foreach (var layer in _orderAt) if (layer.TryGetValue((x, y), out var o)) return o; return null; }
     /// <summary>Auftrag auf der Ebene dieser Art.</summary>
-    public Order? OrderOn(EntityKind k, int x, int y) => LayerOf(k).GetValueOrDefault((x, y));
-    Dictionary<(int, int), Order> LayerOf(EntityKind k) => k == EntityKind.Cable ? _cableOrderAt : _orderAt;
+    public Order? OrderOn(EntityKind k, int x, int y) => _orderAt[LayerOf(k)].GetValueOrDefault((x, y));
     /// <summary>Hierhin sind die Bots geschickt. Ohne Posten folgen sie der Figur.</summary>
     public (double x, double y)? Post { get; private set; }
     public double HelperReach => HelperLevel == 0 ? 0 : CrewRules.Helpers[HelperLevel - 1].Reach + (Knows(Tech.LongArms) ? ResearchRules.HelperReach : 0);
@@ -149,7 +148,7 @@ public sealed partial class World
     /// <summary>So viel Geld fehlt noch. Was schon da ist, zum Beispiel ein Band zum Umdrehen, kostet nichts.</summary>
     public long MissingFor(EntityKind k, int x, int y)
     {
-        bool there = k == EntityKind.Belt && (At(x, y) is Belt || OrderOn(k, x, y) is { Kind: EntityKind.Belt }) || k == EntityKind.Cable && CableAt(x, y) != null;
+        bool there = k == EntityKind.Belt && (At(x, y) is Belt || OrderOn(k, x, y) is { Kind: EntityKind.Belt }) || k == EntityKind.Cable && CableAt(x, y) != null || k == EntityKind.Pipe && (PipeAt(x, y) ?? (object?)OrderOn(k, x, y)) != null;
         return there ? 0 : Math.Max(0, CostOf(k) - Money);
     }
 
@@ -163,18 +162,20 @@ public sealed partial class World
             if (At(x, y) is Belt) return true;
         }
         if (k == EntityKind.Cable && CableAt(x, y) != null) return true; // liegt schon
+        if (k == EntityKind.Pipe && (OrderOn(k, x, y) is { Type: not OrderType.Remove } || PipeAt(x, y) != null && OrderOn(k, x, y) == null)) return true;
         return NoOrders(k, x, y) && Fits(k, x, y);
     }
 
-    /// <summary>Ist hier noch nichts anderes geplant? Nur Band und Kabel vertragen sich auf einem Feld.</summary>
+    /// <summary>Ist hier noch nichts anderes geplant? Nur was in verschiedenen Ebenen liegt, verträgt sich auf einem Feld.</summary>
     bool NoOrders(EntityKind k, int x, int y)
     {
-        int size = SizeOf(k);
+        int size = SizeOf(k), layer = LayerOf(k);
         for (int cy = y; cy < y + size; cy++)
             for (int cx = x; cx < x + size; cx++)
             {
-                if (_orderAt.TryGetValue((cx, cy), out var top) && !(k == EntityKind.Cable && top.Kind == EntityKind.Belt)) return false;
-                if (k != EntityKind.Belt && _cableOrderAt.ContainsKey((cx, cy))) return false;
+                if (layer > 0 && _orderAt[layer].ContainsKey((cx, cy))) return false;
+                if (_orderAt[0].TryGetValue((cx, cy), out var top) && !(layer > 0 && OverCables(top.Kind))) return false;
+                if (layer == 0 && !OverCables(k) && (_orderAt[1].ContainsKey((cx, cy)) || _orderAt[2].ContainsKey((cx, cy)))) return false;
             }
         return true;
     }
@@ -183,9 +184,11 @@ public sealed partial class World
     /// In Reichweite der Figur oder eines Bots steht das Gebäude sofort, sonst bleibt ein Bauplan liegen.
     /// Bezahlt wird gleich, ein Abbruch erstattet alles.
     /// </summary>
-    public bool TryPlan(EntityKind k, int x, int y, Dir dir)
+    /// <param name="how">nur bei Rohren, siehe PipeRules.Single</param>
+    public bool TryPlan(EntityKind k, int x, int y, Dir dir, int how = 0)
     {
-        if (!CanPlan(k, x, y)) return false;
+        if (k == EntityKind.Pipe) return TryPlanPipe(x, y, dir, how);
+        if (!CanPlan(k, x, y) || Clash(k, x, y, dir) != null) return false;
         if (k == EntityKind.Cable && CableAt(x, y) != null) return true;
         if (NeedsPiece(k) && (PiecesOf(k) == 0 || !InReach(x, y, SizeOf(k))))
         {   // Nichts wird vorher zurückgelegt: Wer zuerst dran ist, bekommt das nächste fertige Stück. Bots bauen es auch allein, deshalb eine eigene Baustelle
@@ -261,7 +264,7 @@ public sealed partial class World
     {
         _orders.Add(o);
         OrderVersion++;
-        var layer = LayerOf(o.Kind);
+        var layer = _orderAt[LayerOf(o.Kind)];
         for (int cy = o.Y; cy < o.Y + o.Size; cy++)
             for (int cx = o.X; cx < o.X + o.Size; cx++) layer[(cx, cy)] = o;
     }
@@ -271,7 +274,7 @@ public sealed partial class World
         o.Closed = true;
         _orders.Remove(o);
         OrderVersion++;
-        var layer = LayerOf(o.Kind);
+        var layer = _orderAt[LayerOf(o.Kind)];
         for (int cy = o.Y; cy < o.Y + o.Size; cy++)
             for (int cx = o.X; cx < o.X + o.Size; cx++) layer.Remove((cx, cy));
     }
@@ -279,7 +282,9 @@ public sealed partial class World
     void Refund(EntityKind k) { _planned[(int)k]--; Money += CostOf(k); }
 
     /// <summary>Reicht das Geld dafür, und gibt es ein fertiges Stück, wenn es eins braucht? Einzeln Geplantes ist schon bezahlt.</summary>
-    bool Payable(Order o) => !TooDear(o) && (!NeedsPiece(o.Kind) || PiecesOf(o.Kind) > 0);
+    bool Payable(Order o) => o.Type != OrderType.Build || !TooDear(o) && (!NeedsPiece(o.Kind) || PiecesOf(o.Kind) > 0) && !Mixes(o);
+    /// <summary>Hier kämen gerade zwei Stoffe zusammen. Solange wartet das Teil.</summary>
+    public bool Mixes(Order o) => o.Type == OrderType.Build && IsPiped(o.Kind) && Clash(o.Kind, o.X, o.Y, o.Dir) != null;
     bool TooDear(Order o) => o.Unpaid && Money < CostOf(o.Kind);
 
     void Carry(Order o)
@@ -296,7 +301,7 @@ public sealed partial class World
                 TryPlace(o.Kind, o.X, o.Y, o.Dir);
                 break;
             case OrderType.Remove:
-                if ((o.Kind == EntityKind.Cable ? CableAt(o.X, o.Y) : At(o.X, o.Y)) is { } e && e.Kind == o.Kind) Remove(e);
+                if (EntityOn(o.Kind, o.X, o.Y) is { } e && e.Kind == o.Kind) Remove(e);
                 break;
         }
     }
@@ -370,7 +375,7 @@ public sealed partial class World
         for (int i = 0; i < 4; i++)
         {
             int cx = (int)(x + (i % 2 == 0 ? -0.22 : 0.22)), cy = (int)(y + (i < 2 ? -0.15 : 0.15));
-            if (At(cx, cy) is { } e and not (Belt or Pole) && !(e is City c && !c.Layout.Blocks(cx, cy)) || !Walkable(cx, cy)) return true;
+            if (At(cx, cy) is { } e && !CanWalkOver(e.Kind) && !(e is City c && !c.Layout.Blocks(cx, cy)) || !Walkable(cx, cy)) return true;
         }
         return false;
     }
@@ -387,11 +392,16 @@ public sealed partial class World
         if (h.Job == null)
         {
             double bestDist = double.MaxValue;
+            Span<sbyte> pays = stackalloc sbyte[2 * _planned.Length + 1]; // gleiche Teile kosten gleich viel: je Art einmal nachsehen, bei großen Flächen sind es Hunderte
             foreach (var o in _orders)
             {
                 if (o.Claim != null || !(o.Site > 0 || InSight(o))) continue;
                 double d = o.DistanceTo(h.X, h.Y) + (o.Site > 0 ? Width + Height : 0); // Einzelnes will man meistens gleich haben
-                if (d < bestDist && Payable(o)) { h.Job = o; bestDist = d; }
+                if (d >= bestDist) continue;
+                if (IsPiped(o.Kind) && Mixes(o)) continue;
+                ref sbyte pay = ref pays[o.Type == OrderType.Build ? 2 * (int)o.Kind + (o.Unpaid ? 1 : 0) : ^1];
+                if (pay == 0) pay = Payable(o) ? (sbyte)1 : (sbyte)-1;
+                if (pay > 0) { h.Job = o; bestDist = d; }
             }
             if (h.Job != null) h.Job.Claim = h;
         }

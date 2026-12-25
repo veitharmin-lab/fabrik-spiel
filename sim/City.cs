@@ -14,21 +14,22 @@ public static class CityRules
     const int Dusk = 580, Peak = 680, Late = 800, Night = 900, Morning = 50;
 
     /// <summary>Bedarf in Prozent des Tagesbedarfs. Abends steigt er, nachts gilt der Nachtwert, bis es hell ist.</summary>
-    public static int LoadPercent(CityType type, int dayTick)
+    public static int LoadPercent(CityType type, int dayTick) => LoadPercent(type.EveningPercent, type.NightPercent, dayTick);
+    public static int LoadPercent(int evening, int night, int dayTick)
     {
         int t = (int)((long)(dayTick / DemandStep * DemandStep) * 1000 / World.DayTicks);
         static int Between(int from, int to, int a, int b, int t) => from + (to - from) * (t - a) / (b - a);
-        return t < Morning ? Between(type.NightPercent, 100, 0, Morning, t)
+        return t < Morning ? Between(night, 100, 0, Morning, t)
             : t < Dusk ? 100
-            : t < Peak ? Between(100, type.EveningPercent, Dusk, Peak, t)
-            : t < Late ? type.EveningPercent
-            : t < Night ? Between(type.EveningPercent, type.NightPercent, Late, Night, t)
-            : type.NightPercent;
+            : t < Peak ? Between(100, evening, Dusk, Peak, t)
+            : t < Late ? evening
+            : t < Night ? Between(evening, night, Late, Night, t)
+            : night;
     }
 }
 
 /// <summary>Warum eine Stadt gerade nicht wächst.</summary>
-public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done, NoWind }
+public enum CityLimit : byte { None, NoCable, NoPower, NoReserve, NoCoal, Soot, Done, NoWind, NoNight }
 
 /// <summary>
 /// Stadt auf ihrem Grundriss. Sie wächst Stockwerk für Stockwerk, solange alle Lichter an sind und ihr Sonderwunsch erfüllt ist.
@@ -104,6 +105,8 @@ public sealed partial class City : Entity
     }
 
     internal int KwAt(int steps) => KwOf(steps, LoadPercent);
+    /// <summary>Bedarf zu dieser Tageszeit, wie sie jetzt dasteht.</summary>
+    internal int KwAtTime(int dayTick) => KwOf(Steps, CityRules.LoadPercent(Type, dayTick));
     /// <summary>Aufgerundet, damit aus der Leistung wieder genau die Schritte werden.</summary>
     int KwOf(int steps, int percent) => (int)(((long)Plan.GoalKw * steps * percent + MaxSteps * 100L - 1) / (MaxSteps * 100L));
     static int AreaOf(CityLot l) => l.W * l.H;
@@ -133,14 +136,14 @@ public sealed partial class City : Entity
     public int CoalCapacity => Math.Max(40, Plan.GoalKw / 1000 * Type.CoalGramsPerMw * 20 / 1000);
 
     /// <summary>Steht dieses Kraftwerk näher am Grundriss, als sie es duldet?</summary>
-    internal bool IsNear(Plant p)
+    internal bool IsNear(Source p)
     {
         int r = SmokeRadius;
         return r > 0 && p.X < Layout.X + Layout.Width + r && p.X + p.Size > Layout.X - r && p.Y < Layout.Y + Layout.Height + r && p.Y + p.Size > Layout.Y - r;
     }
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !FullyLit ? CityLimit.NoPower
-        : Windy ? CityLimit.NoWind : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
+        : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot : CityLimit.None;
 
     /// <summary>So viele Häuser wachsen gerade.</summary>
     public int ActiveSites => Limit == CityLimit.None ? _sites.Count : 0;
@@ -270,7 +273,8 @@ public sealed partial class City : Entity
         while (_sites.Count < wanted && NextLot() is >= 0 and var lot) _sites.Add(new Site(lot));
         // Je größer die Stadt, desto schneller: Am Ende dauert ein Stockwerk weniger als halb so lange. Reserve zählt deshalb viel
         int perTick = 84 + 100 * Steps / MaxSteps;
-        foreach (var s in _sites) s.Growth += perTick;
+        int room = NightRoomKw;
+        foreach (var s in _sites) { if ((room -= KwFor(s.Lot)) < 0) break; s.Growth += perTick; }
         foreach (var s in _sites) if (s.Growth >= NeededFor(s.Lot)) { _floors[s.Lot]++; Steps += AreaOf(s.Lot); }
         return _sites.RemoveAll(s => s.Growth >= NeededFor(s.Lot)) > 0;
     }
@@ -278,7 +282,7 @@ public sealed partial class City : Entity
     /// <summary>Nur die Industriestadt nimmt Kohle, und zwar von jedem Band, das auf sie zuläuft.</summary>
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
-        if (!WantsCoal || Built || type != ItemType.Coal || Coal >= CoalCapacity) return false;
+        if (!WantsCoal || Built || type is not (ItemType.Coal or ItemType.Coke) || Coal >= CoalCapacity) return false;
         Coal++; CoalGot++; Meter.Mark(w.Tick);
         return true;
     }

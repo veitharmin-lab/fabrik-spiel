@@ -72,7 +72,7 @@ public partial class SettingsPanel : ColorRect
         VBoxContainer? list = null;
         for (int i = 0; i < Settings.Defaults.Length; i++)
         {
-            if (i % 12 == 0) { grid.AddChild(list = new VBoxContainer()); list.AddThemeConstantOverride("separation", 1); }
+            if (i % 13 == 0) { grid.AddChild(list = new VBoxContainer()); list.AddThemeConstantOverride("separation", 1); }
             var (act, name, _) = Settings.Defaults[i];
             var b = Hud.MakeButton(new Vector2(130, 36));
             b.Pressed += () => { _waiting = act; _version = -1; };

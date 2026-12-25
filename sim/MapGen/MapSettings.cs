@@ -21,7 +21,13 @@ public sealed record MapSettings
         int[] chances = difficulty switch { Difficulty.Easy => [40, 28, 18, 10, 4], Difficulty.Hard => [4, 10, 18, 28, 40], _ => [20, 20, 20, 20, 20] };
         int roll = (int)(Rng.Mix(Rng.Mix((uint)seed) ^ 0x524547494F4E) % 100), more = 0;
         while (roll >= chances[more]) roll -= chances[more++];
-        int cities = MinRegionCities + more, side = 496 + more * 28; // etwa 31000 Felder je Stadt
+        return WithCities(MinRegionCities + more);
+    }
+
+    /// <summary>Region mit genau so vielen Städten.</summary>
+    public static MapSettings WithCities(int cities)
+    {
+        int side = 496 + (cities - MinRegionCities) * 28; // etwa 31000 Felder je Stadt
         return new MapSettings { Cities = cities, Width = side, Height = side };
     }
 

@@ -29,7 +29,7 @@ public static class ResearchRules
 public enum Probe : byte { Red, Green, Blue, White }
 
 /// <summary>Richtungen im Baum. Kohle steht in der Mitte.</summary>
-public enum Branch : byte { Coal, Bots, Tech, Dirty, Green }
+public enum Branch : byte { Coal, Bots, Tech, Dirty, Green, Sun }
 
 public enum Tech : byte
 {
@@ -38,6 +38,7 @@ public enum Tech : byte
     Instruments, HighVoltage, WidePoles, Nuclear,
     Blasting, Oil, Gas,
     SmokeFilters, Wind, Batteries, ElectricFurnace,
+    Solar, SunTower, Crystals,
 }
 
 /// <summary>Was man von einer Stufe sieht: die nächste ganz, die danach grau, die übernächste schwarz, weiter nichts.</summary>
@@ -78,14 +79,19 @@ public static class ResearchTree
         new(Tech.Nuclear, Branch.Tech, "atom", "Atomkraft", "Sehr viel Strom aus sehr wenig Brennstoff.", false),
 
         new(Tech.Blasting, Branch.Dirty, "sprengen", "Sprengtrupp", "Minen fördern 15 % mehr und brauchen dafür mehr Strom."),
-        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe.", false),
-        new(Tech.Gas, Branch.Dirty, "erdgas", "Erdgas", "Kraftwerke, die schnell hochfahren.", false),
+        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk."),
+        new(Tech.Gas, Branch.Dirty, "erdgas", "Gas nutzen", "Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.", Cost: (9_000, 90)),
 
         // Wer auf Wind setzt, soll Batterien und Elektro-Ofen schon mit der vierten und fünften Stadt haben
         new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Kohlekraftwerke schon ab 105 m Abstand."),
         new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle."),
         new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", Cost: (4_000, 50)),
         new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", Cost: (9_000, 90)),
+
+        // Der andere grüne Weg: kostet gleich viel wie Wind, ist aber unabhängig davon
+        new(Tech.Solar, Branch.Sun, "solar", "Solarmodule", "Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.", Cost: (1_500, 30)),
+        new(Tech.SunTower, Branch.Sun, "sonnenturm", "Sonnenturm", "Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.", Cost: (4_000, 50)),
+        new(Tech.Crystals, Branch.Sun, "kristalle", "Kristallmodule", "Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.", Cost: (9_000, 90)),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)
@@ -100,7 +106,7 @@ public static class ResearchTree
     public static IEnumerable<TechInfo> In(Branch b) => All.Where(t => t.Branch == b);
 
     /// <summary>Kohle und Schmutziges teilen sich die roten.</summary>
-    public static Probe ProbeOf(Branch b) => b switch { Branch.Bots => Probe.White, Branch.Tech => Probe.Blue, Branch.Green => Probe.Green, _ => Probe.Red };
+    public static Probe ProbeOf(Branch b) => b switch { Branch.Bots => Probe.White, Branch.Tech => Probe.Blue, Branch.Green or Branch.Sun => Probe.Green, _ => Probe.Red };
     /// <summary>Welche Proben eine Stadt liefert. Jede Art kommt in jeder Region vor.</summary>
     public static Probe ProbeOf(CityType type) => type.Id switch { "industriestadt" => Probe.Red, "kurort" => Probe.Green, "rechenstadt" => Probe.Blue, _ => Probe.White };
 }
@@ -249,7 +255,7 @@ public sealed partial class World
         foreach (var c in _cities)
         {
             int p = (int)ResearchTree.ProbeOf(c.Type);
-            if (_probeTicks[p] < room[p]) _probeTicks[p] = Math.Min(room[p], _probeTicks[p] + (long)ProbeSpeed(c) * TicksPerSecond);
+            AddProbes(p, (long)ProbeSpeed(c) * TicksPerSecond, room[p]);
         }
     }
 
@@ -267,7 +273,7 @@ public sealed partial class World
         if (LabNeedKw > 0 && LabMode == LabMode.Rest)
         {
             foreach (var p in _sources) p.OfferKw = p.FeedsLabs ? Math.Max(p.LoadKw, p.AvailableKw) : p.LoadKw;
-            var before = LossByGroup(); var came = new int[_groups + 1]; int[] closed = [.. _sinks, ChargeNode];
+            var before = LossByGroup(); var came = new int[_groups + 1]; int[] closed = [.. _sinks, ChargeNode, ExportNode];
             for (int g = 1; g <= _groups; g++) if (_groupLabs[g] > 0) came[g] = Distribute(_groupLabs[g], LabNode, closed, seen, g);
             if (came.Any(kw => kw > 0)) { CountLoss(new int[_cities.Count]); ShareLabs(came, before); return; }
         }

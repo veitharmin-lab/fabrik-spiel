@@ -1,0 +1,274 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+/// <summary>Was man in der Hand hat: Karte einfärben, Vorschau, Text an der Maus, bauen und abreißen. Aufbau nach ui/ebenen, Punkt 3. Leitungen: BoardHandLine.cs.</summary>
+public partial class BoardHand : BoardPart
+{
+    readonly BoardNote _note = new();
+
+    /// <summary>Wofür die Karte gerade eingefärbt ist. Der letzte Wert zählt, wie weit die Vorkommen leer sind, denn auch das ändert, wo etwas passt.</summary>
+    (StationKind kind, int changes, int fields)? _painted;
+    /// <summary>Wofür Text und Vorschau zuletzt gerechnet wurden.</summary>
+    object? _asked;
+    Layer? _layer;
+    int _done = -1; // hier wurde gerade gebaut, bis die Maus weiterzieht, sagt der Text nichts
+    ulong _removedAt;
+    Vector2 _removedMouse;
+
+    public override void _Ready() => AddChild(_note);
+    public override IEnumerable<Rect2> Panels => [];
+    /// <summary>Text an der Maus, für die Prüfung.</summary>
+    internal Rect2? NoteRect => _note.Visible ? _note.GetRect() : null;
+
+    public override void PutAway()
+    {
+        (_painted, _asked, _done, _from, _held) = (null, null, -1, -1, -1);
+        _note.Visible = false;
+        Ui.Map.Tint(null);
+        Ui.Map.PreviewStation(default, -1, -1, false);
+        Ui.Map.PreviewLine(default, -1, -1, false);
+        if (Ui.Selected == null) Ui.Map.Select(-1);
+    }
+
+    public override void Refresh(double delta)
+    {
+        if (_layer != Ui.Layer) { _layer = Ui.Layer; _floats.Clear(); QueueRedraw(); }
+        Rise(delta);
+        if (Ui.Hover != _done) _done = -1;
+        switch (Ui.Tool)
+        {
+            case BoardTool.Station: Station(Ui.Kind, Ui.Hover); break;
+            case BoardTool.Line: Line(Ui.LineKind, Ui.Hover); break;
+            case BoardTool.Demolish: Demolish(Ui.Hover); break;
+            default: return;
+        }
+        if (_note.Visible) Place();
+    }
+
+    /// <summary>Wahr, wenn sich seit dem letzten Mal etwas geändert hat, was in Text oder Vorschau steht.</summary>
+    bool Asks(object what)
+    {
+        if (!Ui.Fresh && what.Equals(_asked)) return false;
+        _asked = what;
+        return true;
+    }
+
+    // ---- Werk ----
+
+    void Station(StationKind k, int cell)
+    {
+        var b = Board;
+        var paint = (k, b.Changes, Ui.Fresh || _painted == null ? b.Map.Fields.Sum(f => f.Dug + (f.Empty ? 1_000 : 0) + (f.Percent > 5 ? 0 : 1_000)) : _painted.Value.fields);
+        if (_painted != paint) { _painted = paint; Ui.Map.Tint(Steps(b, k)); }
+        if (!Asks((k, cell, _done))) return;
+        if (cell < 0 || cell == _done) { _note.Visible = false; Ui.Map.PreviewStation(k, -1, -1, false); return; }
+        var why = Limit(b, k, cell);
+        if (why != BuildLimit.None)
+        {
+            Ui.Map.PreviewStation(k, why == BuildLimit.Occupied ? -1 : cell, -1, false); // sonst verdeckt es, was dort steht
+            var (first, more) = Reason(b, k, cell, why);
+            _note.Write(first, "", more);
+            return;
+        }
+        int to = b.Quote(k, cell).To; var bill = Ui.Realm.PriceAfterParts(b, k, cell); long cost = bill.Cash;
+        Ui.Map.PreviewStation(k, cell, to, true);
+        var (hint, stops) = Hint(k, cell, cost, to);
+        if (hint == "") hint = FromDepot(bill);
+        _note.Write(Yield(b, k, cell), BoardText.Money(cost) + (to >= 0 ? " mit Leitung" : ""), hint, stops);
+    }
+
+    /// <summary>„30 % aus dem Lager“, wenn die Fabrik schon Teile dafür geliefert hat.</summary>
+    static string FromDepot(PartBill bill) => bill.Percent > 0 ? $"{bill.Percent} % aus dem Lager" : "";
+
+    static BuildLimit Limit(Board b, StationKind k, int cell) => b.IsUnlocked(k) ? b.Why(k, cell) : BuildLimit.Locked;
+
+    /// <summary>Vier Stufen zwischen dem schlechtesten und dem besten Feld, auf dem es geht. Ist alles gleich gut, gilt die beste.</summary>
+    static sbyte[] Steps(Board b, StationKind k)
+    {
+        var steps = new sbyte[b.Map.Count]; var mean = new int[steps.Length];
+        int least = int.MaxValue, most = int.MinValue;
+        for (int c = 0; c < steps.Length; c++)
+        {
+            if (Limit(b, k, c) != BuildLimit.None) { steps[c] = -1; continue; }
+            mean[c] = b.MeanPercent(k, c);
+            (least, most) = (Math.Min(least, mean[c]), Math.Max(most, mean[c]));
+        }
+        for (int c = 0; c < steps.Length; c++) if (steps[c] == 0) steps[c] = (sbyte)(most == least ? 3 : (mean[c] - least) * 4 / (most - least + 1));
+        return steps;
+    }
+
+    /// <summary>Hängt der Ertrag vom Feld ab?</summary>
+    static bool Varies(StationKind k) => k is StationKind.Wind or StationKind.Solar or StationKind.Hydro or StationKind.Tide or StationKind.Updraft or StationKind.Kite or StationKind.Lightning or StationKind.Aurora or StationKind.Algae;
+
+    static string Yield(Board b, StationKind k, int cell) =>
+        Varies(k) ? $"im Schnitt {BoardText.Mw((double)b.PeakMw(k) * b.MeanPercent(k, cell) / 100)}" : BoardBar.PowerOf(b, k) is { Length: > 0 } text ? text : k.Spec().Name;
+
+    static bool OnGrid(StationKind k) => k is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort);
+
+    /// <summary>Dritte Zeile, nur wenn es etwas zu bedenken gibt. stops = daran liegt es, dass man nicht bauen kann.</summary>
+    (string text, bool stops) Hint(StationKind k, int cell, long cost, int to)
+    {
+        var b = Board;
+        if (cost > Ui.Sim.Money) return ($"es fehlen {BoardText.Money(cost - Ui.Sim.Money)}", true);
+        if (to < 0 && OnGrid(k)) return ("kein Netz in der Nähe", true);
+        var field = k == StationKind.Coal ? b.CoalNear(cell) : k is StationKind.GasWell or StationKind.OilRig ? b.Map.FieldOn(cell) : null;
+        if (field is { Percent: < 50 }) return ($"nur noch zu {field.Percent} % voll", false);
+        return k switch
+        {
+            StationKind.Gas => ("braucht noch ein Rohr", false),
+            StationKind.Oil when b.Stations.All(s => s.Kind != StationKind.OilRig) => ("braucht noch eine Ölförderung", false),
+            StationKind.Receiver when b.Satellites == 0 => ("braucht noch Satelliten", false),
+            _ => ("", false),
+        };
+    }
+
+    /// <summary>Warum es hier nicht geht: ein kurzer Satz und, wenn es hilft, ein zweiter.</summary>
+    static (string first, string more) Reason(Board b, StationKind k, int cell, BuildLimit why)
+    {
+        int km = b.Spec.KmPerCell;
+        return why switch
+        {
+            BuildLimit.Occupied => ("Hier steht schon etwas", ""),
+            BuildLimit.Ground => ("Der Boden passt nicht", b.Map.River[cell] > 0 ? "Hier fließt ein Fluss" : k == StationKind.Coal && b.Map.FieldOn(cell) != null ? "Neben das Revier, nicht darauf" : ""),
+            BuildLimit.Law => ("Hier verboten", b.OwnerOf(cell)?.Site.Law.Text() ?? ""),
+            BuildLimit.NoCoal => ("Keine Kohle in der Nähe", "Höchstens zwei Felder vom Revier"),
+            BuildLimit.NoGas => ("Kein Gasfeld", ""),
+            BuildLimit.NoOil => ("Kein Ölfeld", ""),
+            BuildLimit.NoHeat => ("Keine heiße Quelle", ""),
+            BuildLimit.NoRiver => ("Kein Fluss", "Der Staudamm muss am Fluss stehen."),
+            BuildLimit.NoDrop => ("Zu flach für einen Staudamm", ""),
+            BuildLimit.NoWater => ("Kein Wasser daneben", k == StationKind.Algae ? "Algen wachsen nur im Wasser" : ""),
+            BuildLimit.NoHill => ("Nur am Berg", ""),
+            BuildLimit.NoCoast => ("Nur an der Küste", k == StationKind.Tide ? "Im Wasser, gleich neben dem Land" : k == StationKind.Ocean ? "Im Wasser, nicht an Land" : ""),
+            BuildLimit.TooFarOut => ("Zu weit draußen", ""),
+            BuildLimit.TooClose => ("Zu nah am nächsten", k == StationKind.Waste ? "Ein Ort hat nur Müll für eines" : $"Mindestens {k.Spec().Apart * km:#,0} km Abstand"),
+            BuildLimit.NoTown => ("Kein Ort daneben", ""),
+            BuildLimit.TooCold => ("Das Meer ist hier zu kalt", ""),
+            BuildLimit.NotIce => ("Nur im Eis", ""),
+            BuildLimit.NotEquator => ("Nur nahe am Äquator", ""),
+            BuildLimit.NeedsEmptyField => ("Hier ist noch Gas drin", "Erst leer fördern"),
+            BuildLimit.Locked => ("Noch gesperrt", BoardBar.LockedText(b, k)),
+            _ => ("Zu teuer", ""),
+        };
+    }
+
+    // ---- Abreißen ----
+
+    /// <summary>Was die Spitzhacke hier treffen würde: ein Werk, sonst eine Leitung. Orte bleiben stehen, mitten im Ort sieht man auch keine Leitung.</summary>
+    object? Target(int cell, Vector2 at) => cell < 0 || Board.PlaceAt(cell)?.Cell == cell ? null : (object?)Board.StationAt(cell) ?? Ui.Map.LineAt(at);
+
+    /// <summary>„ mit 2 Leitungen“: Was an einem Werk hängt, geht mit ihm weg und bringt nichts zurück.</summary>
+    string GoesToo(Station s)
+    {
+        int Count(LineKind k) => Board.Lines.Count(l => l.Kind == k && (l.A == s.Cell || l.B == s.Cell));
+        int lines = Count(LineKind.Power), pipes = Count(LineKind.Pipe);
+        string wires = lines == 0 ? "" : lines == 1 ? "einer Leitung" : $"{lines} Leitungen", tubes = pipes == 0 ? "" : pipes == 1 ? "einem Rohr" : $"{pipes} Rohren";
+        return wires == "" && tubes == "" ? "" : $" mit {wires}{(wires != "" && tubes != "" ? " und " : "")}{tubes}";
+    }
+
+    void Demolish(int cell)
+    {
+        if (!Asks((cell, Ui.Mouse))) return;
+        switch (Target(cell, Ui.Mouse))
+        {
+            case Station s:
+                Ui.Map.Select(s.Cell);
+                _note.Write($"+{BoardText.Money(Back(s))}", "", s.Spec.Name + GoesToo(s));
+                break;
+            case Line l:
+                Ui.Map.Select(l);
+                _note.Write(l.Kind == LineKind.Pipe ? "Gasrohr" : "Leitung", "", "bringt nichts zurück");
+                break;
+            default: Ui.Map.Select(-1); _note.Visible = false; break;
+        }
+    }
+
+    /// <summary>So viel Geld bringt das Abreißen. Verbaute Teile kommen als Teile zurück.</summary>
+    long Back(Station s) => Ui.Realm.RefundAfterParts(Board, s).Cash;
+
+    // ---- Klick ----
+
+    public void Use(int cell, Vector2 at)
+    {
+        if (cell < 0) return;
+        if (Ui.Tool == BoardTool.Station)
+        {
+            var k = Ui.Kind;
+            if (Limit(Board, k, cell) != BuildLimit.None) return;
+            long cost = Ui.Realm.PriceAfterParts(Board, k, cell).Cash;
+            if (!Ui.Send(CommandType.BoardBuild, cell, (int)k)) return;
+            _done = cell;
+            Float(cell, -cost);
+        }
+        else if (Ui.Tool == BoardTool.Demolish)
+        {
+            // Ein Doppelklick auf ein Werk soll nicht auch noch die Leitung dahinter treffen
+            if (Time.GetTicksMsec() - _removedAt < 350 && at.DistanceTo(_removedMouse) < 8) return;
+            bool gone = false;
+            switch (Target(cell, at))
+            {
+                case Station s: long back = Back(s); if (gone = Ui.Send(CommandType.BoardRemove, cell)) Float(cell, back); break;
+                case Line l: gone = Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind); break;
+            }
+            if (gone) (_removedAt, _removedMouse) = (Time.GetTicksMsec(), at);
+        }
+    }
+
+    // ---- Text an der Maus ----
+
+    /// <summary>Rechts neben die Maus, am Rand oder vor einem Kasten auf die andere Seite, notfalls darunter.</summary>
+    void Place()
+    {
+        var mouse = Ui.Mouse / BoardUi.Unit; var size = _note.Size; var boxes = Ui.Panels.ToList();
+        var best = Vector2.Zero; float least = float.MaxValue;
+        bool Try(Vector2 at)
+        {
+            var rect = new Rect2(at, size);
+            float cost = rect.Area - rect.Intersection(new Rect2(Vector2.Zero, Size)).Area + boxes.Sum(p => p.Intersection(rect).Area) + (rect.Grow(6).HasPoint(mouse) ? size.X * size.Y : 0);
+            if (cost < least - 1) (least, best) = (cost, at);
+            return cost <= 0;
+        }
+        IEnumerable<Vector2> Spots()
+        {
+            var spots = new Vector2[] { new(20, -28), new(-20 - size.X, -28), new(20, -size.Y - 20), new(-20 - size.X, -size.Y - 20), new(20, 24), new(-20 - size.X, 24) };
+            foreach (var s in spots) yield return mouse + s;
+            // Überall liegt etwas im Weg: gleich daneben, wo die Kästen aufhören, das Nächste zuerst
+            var xs = spots.Select(s => mouse.X + s.X).Concat(boxes.SelectMany(b => new[] { b.Position.X - size.X - 6, b.End.X + 6 })).Distinct().ToList();
+            var ys = spots.Select(s => mouse.Y + s.Y).Concat(boxes.SelectMany(b => new[] { b.Position.Y - size.Y - 6, b.End.Y + 6 })).Distinct().ToList();
+            foreach (var at in xs.SelectMany(x => ys.Select(y => new Vector2(x, y))).OrderBy(at => (at + size / 2).DistanceSquaredTo(mouse))) yield return at;
+        }
+        Spots().Any(Try);
+        _note.Position = best.Clamp(Vector2.Zero, (Size - size).Max(Vector2.Zero)).Round();
+    }
+
+    // ---- Geld, das kurz aufsteigt ----
+
+    const float Lasts = 1.5f;
+    readonly List<(int cell, string text, float age)> _floats = new();
+
+    void Float(int cell, long money) { if (money != 0) _floats.Add((cell, (money > 0 ? "+" : "−") + BoardText.Money(Math.Abs(money)), 0)); }
+
+    void Rise(double delta)
+    {
+        if (_floats.Count == 0) return;
+        for (int i = _floats.Count - 1; i >= 0; i--) { var f = _floats[i]; f.age += (float)delta; if (f.age > Lasts) _floats.RemoveAt(i); else _floats[i] = f; }
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        foreach (var (cell, text, age) in _floats)
+        {
+            if (Ui.Layer == null || cell >= Board.Map.Count || !Ui.Map.InView(cell)) continue;
+            float part = age / Lasts, wide = UiTheme.SemiBold.GetStringSize(text, HorizontalAlignment.Left, -1, 18).X, ink = Math.Min(1, (1 - part) * 2.2f);
+            var at = (Ui.Map.PointOf(cell) / BoardUi.Unit + new Vector2(-wide / 2, -Ui.Map.CellSize / BoardUi.Unit * 0.5f - 6 - 26 * (1 - (1 - part) * (1 - part)))).Round();
+            DrawStringOutline(UiTheme.SemiBold, at, text, HorizontalAlignment.Left, -1, 18, 6, new Color(0.08f, 0.09f, 0.11f, ink * 0.8f));
+            DrawString(UiTheme.SemiBold, at, text, HorizontalAlignment.Left, -1, 18, new Color(UiTheme.Text, ink));
+        }
+    }
+}

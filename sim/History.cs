@@ -52,7 +52,7 @@ public sealed class History
         new("kohle.verbrannt", Measure.Count, w => w.CoalBurned - w.DustBurned),
         new("kohle.gemahlen", Measure.Count, w => w.CoalMilled),
         new("staub.verbrannt", Measure.Count, w => w.DustBurned),
-        new("kohle.staedte", Measure.Count, w => w.Cities.Sum(c => c.CoalGot)),
+        new("kohle.staedte", Measure.Count, w => w.CoalToCities),
         new("kohle.bunker", Measure.Mean, w => w.Plants.Sum(p => (long)p.Coal)),
         new("staub.bunker", Measure.Mean, w => w.Plants.Sum(p => (long)p.Dust)),
         new("geld.stand", Measure.Last, w => w.Money),
@@ -69,7 +69,7 @@ public sealed class History
         .. Power("batterie", w => w.BatteryKw),
         new("strom.kohle.hoch", Measure.Peak, w => w.Plants.Sum(p => (long)p.LoadKw)), // im Durchschnitt die Summe beider Kraftwerke
         .. Power("laden", w => w.ChargeKw),
-        new("batterie.vorrat", Measure.Mean, w => w.Stored / (3600L * World.TicksPerSecond)), // kWh
+        new("batterie.vorrat", Measure.Mean, w => w.Batteries.Sum(b => b.Stored) / (3600L * World.TicksPerSecond)), // kWh
         new("wind.staerke", Measure.Mean, w => w.WindPercent),
         new("wind.staerke.hoch", Measure.Peak, w => w.WindPercent),
         new("eisen.abgebaut", Measure.Count, w => w.MadeOf(ItemType.IronOre)),
@@ -77,7 +77,25 @@ public sealed class History
         new("lithium.abgebaut", Measure.Count, w => w.MadeOf(ItemType.Lithium)),
         new("stahl.gemacht", Measure.Count, w => w.MadeOf(ItemType.Steel)),
         new("kohle.stahl", Measure.Count, w => w.UsedOf(ItemType.Coal)),
+        .. Power("fernleitung", w => w.ExportKw),
+        new("geld.regionen", Measure.Count, w => w.Regions.Earned), // steckt nicht in geld.verdient
+        .. Power("sonne", w => w.SunKw),
+        .. Power("sand", w => w.SandKw),
+        .. Power("turm", w => w.HeatKw), // Hitze vom Sonnenturm, gezählt als Strom, der daraus wird
+        new("sand.vorrat", Measure.Mean, w => w.SandStores.Sum(b => b.Stored) / (3600L * World.TicksPerSecond)), // kWh
+        new("quarz.abgebaut", Measure.Count, w => w.MadeOf(ItemType.Quartz)),
+        new("glas.gemacht", Measure.Count, w => w.MadeOf(ItemType.Glass)),
+        new("silizium.gemacht", Measure.Count, w => w.MadeOf(ItemType.Silicon)),
+        new("module.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Module) + w.BuiltOf(EntityKind.CrystalModule)),
+        .. Power("oel", w => w.OilKw),
+        .. Power("diesel", w => w.DieselKw),
+        new("oel.gefoerdert", Measure.Count, w => w.MadeOf(ItemType.Oil)), // kg
+        new("oel.verbrannt", Measure.Count, w => w.OilBurned),
+        new("koks.gemacht", Measure.Count, w => w.MadeOf(ItemType.Coke)),
         new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
+        new("teile.geliefert", Measure.Count, w => w.Realm.Depot.CameValue), // alles in Dollar
+        new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),
+        new("teile.lager", Measure.Last, w => w.Realm.Depot.Value),
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>
@@ -191,13 +209,37 @@ public sealed class History
     public long TotalOf(string id) => _byId[id].Total;
     public long Value(string id, Span s) => _byId[id].Values[s.Level][s.Index % Levels[s.Level].Capacity];
 
+    /// <summary>
+    /// Beim Wechsel der Region läuft alles, was die ganze Firma betrifft, aus der alten Welt weiter. Die Kurven der Städte gehören zu dieser hier,
+    /// solange niemand da war, steht dort null.
+    /// </summary>
+    internal void Follow(History before)
+    {
+        var known = Levels.Select((_, l) => (From: FirstOf(l), To: EndOf(l))).ToArray();
+        (Since, Seconds) = (before.Since, before.Seconds);
+        foreach (var s in _series)
+        {
+            bool shared = Array.IndexOf(Fixed, s.Type) >= 0;
+            if (shared) s.Total = before._byId[s.Type.Id].Total;
+            for (int l = 0; l < Levels.Length; l++)
+            {
+                if (shared) { before._byId[s.Type.Id].Values[l].CopyTo(s.Values[l], 0); continue; }
+                int n = Levels[l].Capacity; var (from, to) = known[l];
+                long rest = s.Type.Measure == Measure.Last && to > from ? s.Values[l][(to - 1) % n] : 0; // gebaut bleibt gebaut
+                for (long i = FirstOf(l); i < EndOf(l); i++) if (i < from) s.Values[l][i % n] = 0; else if (i >= to) s.Values[l][i % n] = rest;
+            }
+        }
+    }
+
     // ---- Spielstand: je Kurve alle Punkte als Abstände zum vorigen, zusammen gepackt ----
 
-    internal SaveGame.HistoryData Save()
+    /// <param name="cities">nur die Kurven der Städte</param>
+    internal SaveGame.HistoryData Save(bool cities = false)
     {
+        var series = cities ? _series.Where(s => Array.IndexOf(Fixed, s.Type) < 0).ToArray() : _series;
         using var plain = new MemoryStream(); // erst sammeln, dann packen: Byte für Byte in den Packer ist viel langsamer
         using (var to = new BinaryWriter(plain, System.Text.Encoding.UTF8, true))
-            foreach (var s in _series)
+            foreach (var s in series)
             {
                 to.Write7BitEncodedInt64(s.Total);
                 for (int l = 0; l < Levels.Length; l++)
@@ -208,7 +250,7 @@ public sealed class History
             }
         using var packed = new MemoryStream();
         using (var zip = new DeflateStream(packed, CompressionLevel.Fastest, true)) zip.Write(plain.GetBuffer(), 0, (int)plain.Length);
-        return new(Since, Seconds, Levels.Select(l => l.Seconds).ToArray(), Levels.Select(l => l.Capacity).ToArray(), _series.Select(s => s.Type.Id).ToArray(), Convert.ToBase64String(packed.ToArray()));
+        return new(Since, Seconds, Levels.Select(l => l.Seconds).ToArray(), Levels.Select(l => l.Capacity).ToArray(), series.Select(s => s.Type.Id).ToArray(), Convert.ToBase64String(packed.ToArray()));
     }
 
     /// <summary>Kleine Zahlen beider Vorzeichen brauchen so nur ein Byte.</summary>
@@ -220,6 +262,17 @@ public sealed class History
         Start(w);
         // Andere Auflösung als früher: Die Kurven fangen neu an, das Spiel geht normal weiter
         if (d == null || !d.Steps.SequenceEqual(Levels.Select(l => l.Seconds)) || !d.Sizes.SequenceEqual(Levels.Select(l => l.Capacity))) return;
+        try { Unpack(d); }
+        catch (Exception e) when (e is not OutOfMemoryException) // Kurven sind nur Anzeige, daran soll kein Spiel scheitern
+        {
+            foreach (var s in _series) foreach (var v in s.Values) Array.Clear(v);
+            Start(w);
+        }
+    }
+
+    void Unpack(SaveGame.HistoryData d)
+    {
+        if (d.Since < 0 || d.Seconds < d.Since || d.Seconds > long.MaxValue / 1000) throw new InvalidDataException("Verlauf");
         (Since, Seconds) = (d.Since, d.Seconds);
         using var from = new BinaryReader(new DeflateStream(new MemoryStream(Convert.FromBase64String(d.Values)), CompressionMode.Decompress));
         foreach (string id in d.Ids)

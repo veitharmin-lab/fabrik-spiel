@@ -19,8 +19,10 @@ public partial class WorldView
     static Vector2 Roof(EntityKind kind, Dir dir) => kind == EntityKind.Lab ? LabRoof : Roofs.TryGetValue(kind, out var roof) ? roof[(int)dir] : default;
     /// <summary>Isolatoren an Windrad und Batterie, überall gleich.</summary>
     static readonly Dictionary<EntityKind, Vector2[]> HubTips = new();
-    /// <summary>Spitzen der Isolatoren am Kraftwerk, dort geht der Strom hinaus, auch zum Mast.</summary>
-    static readonly Vector2[][] PlantTips = new Vector2[4][], Plant2Tips = new Vector2[4][];
+    /// <summary>[Richtung] Spitzen der Isolatoren an allem, was nur vorn Strom hinausgibt, auch zum Mast.</summary>
+    static readonly Dictionary<EntityKind, Vector2[][]> FrontTips = new();
+    /// <summary>Öffnungen von Schornstein, Auspuff und Fackel.</summary>
+    static readonly Dictionary<(EntityKind, Dir), Vector2[]> Mouths = new();
 
     static WorldView()
     {
@@ -32,16 +34,17 @@ public partial class WorldView
         RoofTip = Point(points.RootElement.GetProperty("isolator_spitze"));
         var roof = points.RootElement.GetProperty("dach");
         LabRoof = Point(roof.GetProperty("labor"));
-        var plant = points.RootElement.GetProperty("kraftwerk_isolatoren");
-        var plant2 = points.RootElement.GetProperty("kraftwerk2_isolatoren");
+        (EntityKind, string)[] fronts = [(EntityKind.Plant, "kraftwerk"), (EntityKind.Plant2, "kraftwerk2"), (EntityKind.OilPlant, "oelkraftwerk"), (EntityKind.MotorHall, "motorenhalle")];
+        (EntityKind, string)[] mouths = [(EntityKind.OilPlant, "oelkraftwerk_rauch"), (EntityKind.MotorHall, "motorenhalle_rauch"), (EntityKind.Column, "kolonne_fackel")];
+        foreach (var (kind, _) in fronts) FrontTips[kind] = new Vector2[4][];
         foreach (var (side, dir) in new[] { ("E", Dir.East), ("S", Dir.South), ("W", Dir.West), ("N", Dir.North) })
         {
             foreach (var (kind, name) in Atlas.Names)
                 if (roof.TryGetProperty($"{name}_{side}", out var at)) { if (!Roofs.TryGetValue(kind, out var all)) Roofs[kind] = all = new Vector2[4]; all[(int)dir] = Point(at); }
-            PlantTips[(int)dir] = Points(plant.GetProperty(side));
-            Plant2Tips[(int)dir] = Points(plant2.GetProperty(side));
+            foreach (var (kind, name) in fronts) FrontTips[kind][(int)dir] = Points(points.RootElement.GetProperty(name + "_isolatoren").GetProperty(side));
+            foreach (var (kind, name) in mouths) { var at = points.RootElement.GetProperty(name).GetProperty(side); Mouths[(kind, dir)] = at[0].ValueKind == JsonValueKind.Array ? Points(at) : [Point(at)]; }
         }
-        foreach (var (kind, name) in Atlas.Names) if (points.RootElement.TryGetProperty(name + "_isolatoren", out var list)) HubTips[kind] = Points(list);
+        foreach (var (kind, name) in Atlas.Names) if (!FrontTips.ContainsKey(kind) && points.RootElement.TryGetProperty(name + "_isolatoren", out var list)) HubTips[kind] = Points(list);
         var colors = points.RootElement.GetProperty("farben");
         Color Paint(string name) => new(colors.GetProperty(name).GetString()!);
         (WireLive, WireDead, WireShade, ReachColor) = (Paint("strom"), Paint("tot"), Paint("schatten"), Paint("umkreis"));
@@ -67,7 +70,7 @@ public partial class WorldView
     static Vector2 WireEnd(EntityKind kind, int x, int y, Dir dir, Vector2 pole)
     {
         var o = Corner(x, y);
-        var tips = kind switch { EntityKind.Plant => PlantTips[(int)dir], EntityKind.Plant2 => Plant2Tips[(int)dir], _ => HubTips.GetValueOrDefault(kind) };
+        var tips = FrontTips.TryGetValue(kind, out var front) ? front[(int)dir] : HubTips.GetValueOrDefault(kind);
         if (tips == null) return o + Roof(kind, dir) + RoofTip;
         var best = o + tips[0];
         foreach (var tip in tips)
@@ -104,10 +107,17 @@ public partial class WorldView
         foreach (var m in Sim.Miners) DrawFeed(m);
         foreach (var m in Sim.Mills) DrawFeed(m);
         foreach (var m in Sim.Factories) DrawFeed(m);
+        foreach (var f in Sim.FreightYards) DrawFeed(f);
         foreach (var l in Sim.Labs) DrawFeed(l);
         foreach (var p in Sim.Plants) DrawFeed(p);
         foreach (var t in Sim.Turbines) DrawFeed(t);
-        foreach (var b in Sim.Batteries) DrawFeed(b);
+        foreach (var b in Sim.Stores) DrawFeed(b);
+        foreach (var i in Sim.Inverters) DrawFeed(i);
+        foreach (var t in Sim.SunTowers) DrawFeed(t);
+        foreach (var p in Sim.Pumps) DrawFeed(p);
+        foreach (var b in Sim.Burners) DrawFeed(b);
+        foreach (var r in Sim.Refiners) DrawFeed(r);
+        foreach (var i in Sim.Injectors) DrawFeed(i);
 
         void DrawFeed(Entity e)
         {
@@ -126,7 +136,7 @@ public partial class WorldView
     /// </summary>
     void DrawPolePlan(EntityKind kind, int x, int y, Dir dir)
     {
-        if (kind is EntityKind.Belt or EntityKind.Cable) return;
+        if (kind is EntityKind.Belt or EntityKind.Cable or EntityKind.Pipe or EntityKind.Tank or EntityKind.GridStation or EntityKind.GridTower || World.IsArea(kind)) return;
         foreach (var p in Sim.Poles) PoleRing(p.X, p.Y, 0.05f, 0.22f);
         foreach (var o in Sim.Orders) if (o is { Type: OrderType.Build, Kind: EntityKind.Pole }) PoleRing(o.X, o.Y, 0.05f, 0.22f);
         if (!Sim.FitsPlan(kind, x, y)) return;

@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung und --playtest=wind.
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar und --playtest=oel.
 /// </summary>
 public partial class DevTools : Node
 {
@@ -38,7 +38,15 @@ public partial class DevTools : Node
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
             if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
             if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
+            if (a == "--region-sun") BuildRegionSun();
+            if (a == "--region-oil") BuildRegionOil();
+            if (a.StartsWith("--oel-plan=")) await OilPlans(a["--oel-plan=".Length..]);
+            if (a.StartsWith("--rohre=")) { GetWindow().MousePassthrough = true; await Frames(3); Main.Select(Tool.Pipe); await DragPipes([.. a["--rohre=".Length..].Split(',').Select(c => c.Split('x')).Select(c => (int.Parse(c[0]), int.Parse(c[1])))]); }
+            if (a.StartsWith("--finale=")) await BuildFinale(a["--finale=".Length..]);
+            if (a.StartsWith("--linepictures=")) { await LinePictures(a["--linepictures=".Length..]); GetTree().Quit(); return; }
             if (a == "--regiontest") { await PlaytestRegion(); play = true; }
+            if (a.StartsWith("--realmtest")) { await PlaytestRealm(a.Contains('=') ? int.Parse(a["--realmtest=".Length..]) : 3); play = true; }
+            if (a.StartsWith("--realmfilm=")) { await FilmRealm(a["--realmfilm=".Length..]); GetTree().Quit(); return; }
             if (a == "--regionplates") { await Frames(3); await RegionReady(); Main.JumpTo(0); await Frames(10); CheckPlates("Karte"); play = true; }
             if (a == "--regionfilm") { await FilmRegion(); GetTree().Quit(); return; }
             if (a == "--regionpace") { await PaceRegion(); play = true; }
@@ -75,6 +83,11 @@ public partial class DevTools : Node
             if (a == "--poles") BuildPoles();
             if (a == "--mills") BuildMills();
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
+            if (a.StartsWith("--solar=")) { BuildSolar(a["--solar=".Length..]); await Frames(3); }
+            if (a.StartsWith("--oel=")) { BuildOil(a["--oel=".Length..]); await Frames(3); }
+            if (a.StartsWith("--drag=")) await DragSolar(a["--drag=".Length..]);
+            if (a.StartsWith("--freight-plans=")) await FreightPlans(a["--freight-plans=".Length..]);
+            if (a.StartsWith("--freight=")) BuildFreight(a["--freight=".Length..]);
             if (a.StartsWith("--wind-plans=")) await WindPlans(a["--wind-plans=".Length..]);
             if (a.StartsWith("--wind-deal=")) await WindDeal(a["--wind-deal=".Length..]);
             if (a.StartsWith("--cell=")) { GetWindow().MousePassthrough = true; await Frames(8); var c = a["--cell=".Length..].Split('x'); Move(Screen(int.Parse(c[0]), int.Parse(c[1]))); await Frames(3); } // auf dieses Feld zeigen
@@ -83,6 +96,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--time=")) Main.View.TimeOfDay = float.Parse(a["--time=".Length..], System.Globalization.CultureInfo.InvariantCulture);
             if (a == "--loss") BuildLongLine();
             if (a.StartsWith("--catalog=")) { Main.ToggleCatalog(); await Frames(3); await Click(FindExact(Catalog.Groups[int.Parse(a["--catalog=".Length..])]).GetGlobalRect().GetCenter()); Move(new Vector2(1500, 60)); }
+            if (a.StartsWith("--reveal=")) await Reveal(a["--reveal=".Length..]);
             if (a.StartsWith("--mined=")) { Sim.SecondStageSeen = true; Sim.CoalMined = long.Parse(a["--mined=".Length..]); }
             if (a == "--close-problem") Main.ShowCloseProblem();
             if (a.StartsWith("--at-city")) for (int i = a.Contains('=') ? int.Parse(a["--at-city=".Length..]) : 1; i > 0; i--) { Main.ToggleCityView(); await Frames(2); }
@@ -93,10 +107,16 @@ public partial class DevTools : Node
             if (a is "--playtest" or "--playtest=team") play = team = true;
             if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=solar") { try { await Frames(3); await PlaytestSolar(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=land")) { await Frames(3); await PlaytestBoard(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); play = true; }
+            if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
+            if (a.StartsWith("--sichern=")) { System.IO.File.WriteAllText(a["--sichern=".Length..], SaveGame.Write(Sim)); GetTree().Quit(); return; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }
         await Frames(5);
@@ -114,9 +134,15 @@ public partial class DevTools : Node
     Vector2 Screen(int x, int y) => Main.GetCanvasTransform() * WorldView.CellCenter(x, y);
     void Push(InputEvent e) => GetViewport().PushInput(e, true);
 
-    void Move(Vector2 p) => Push(new InputEventMouseMotion { Position = p, GlobalPosition = p });
-    void Mouse(Vector2 p, MouseButton b, bool down) =>
-        Push(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = b, Pressed = down });
+    MouseButtonMask _held; // gedrückte Tasten der Maus, wie sie ein echtes Ereignis auch mitbringt
+    Vector2 _movedTo;
+    void Move(Vector2 p) { Push(new InputEventMouseMotion { Position = p, GlobalPosition = p, Relative = p - _movedTo, ButtonMask = _held }); _movedTo = p; }
+    void Mouse(Vector2 p, MouseButton b, bool down)
+    {
+        var bit = b switch { MouseButton.Left => MouseButtonMask.Left, MouseButton.Right => MouseButtonMask.Right, MouseButton.Middle => MouseButtonMask.Middle, _ => (MouseButtonMask)0 };
+        _held = down ? _held | bit : _held & ~bit;
+        Push(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = b, Pressed = down, ButtonMask = _held });
+    }
     async Task Click(Vector2 p, MouseButton b = MouseButton.Left)
     {
         Move(p); Mouse(p, b, true); await Frames(2); Mouse(p, b, false); await Frames(1);
@@ -606,7 +632,9 @@ public partial class DevTools : Node
     /// <summary>Preisknopf in der Zeile eines Upgrades.</summary>
     Button BuyButton(string name) => FindLabel(name)!.GetParent().GetParent().GetChild<Button>(-1);
     /// <summary>Karte im Baukatalog.</summary>
-    Vector2 CardAt(string name) => FindLabel(name)!.GetParent<Button>().GetGlobalRect().GetCenter();
+    Vector2 CardAt(string name) => CardOf(name)!.GetGlobalRect().GetCenter();
+    /// <summary>Der Name kann auch in den Werten einer anderen Karte stehen, nur die Überschrift hängt direkt am Knopf.</summary>
+    Button? CardOf(string name) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text == name && l.GetParent() is Button)?.GetParent<Button>();
 
     async Task DragTo(Vector2 from, Vector2 to)
     {
@@ -847,7 +875,7 @@ public partial class DevTools : Node
                 if (!Sim.Fits(kind, x, y) || Main.HudCovers(Screen(x, y)) || !Sim.Player.CanReach(x + size / 2, y + size / 2)) continue;
                 // Der Mauszeiger sitzt in der Mitte des Gebäudes
                 await Click(Screen(x + (size - 1) / 2, y + (size - 1) / 2)); await Built();
-                foreach (var e in new Entity?[] { Sim.At(x, y), Sim.At(x + 1, y + 1) })
+                foreach (var e in new Entity?[] { Sim.At(x, y), Sim.At(x + 1, y + 1), Sim.At(x + (size - 1) / 2, y + (size - 1) / 2) })
                     if (e?.Kind == kind) { Check($"{Catalog.Of(kind).Name} per Klick gebaut", true); Sim.Remove(e.X, e.Y); return; }
                 Check($"{Catalog.Of(kind).Name} per Klick gebaut", false); return;
             }
