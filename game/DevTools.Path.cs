@@ -70,6 +70,8 @@ public partial class DevTools
         await Picture("1-start"); await Shops("1-start");
         Main.Take(EntityKind.Miner); Move(Screen((int)Sim.Player.X + 2, (int)Sim.Player.Y + 1)); await Frames(4);
         Check("Neben der Kohle passt die Mine nicht, und es steht da, warum", !Sim.Fits(EntityKind.Miner, Main.Spot.X, Main.Spot.Y) && FindLabel("hier gibt es nichts zu fördern") != null);
+        var spot = Main.Spot; Sim.PutOre(ItemType.IronOre, spot.X, spot.Y, 2); await Frames(4);
+        Check("Auf Eisenerz geht sie noch nicht, mit dem Grund", FindLabel("Eisenerz, noch nicht zu gebrauchen") != null);
         Main.Select(Tool.None);
         Sim.Money = 1000;
         Feed(0, 25); Run(200); await Picture("2-licht"); await Shops("2-licht"); await Windows("2-licht");
@@ -97,6 +99,9 @@ public partial class DevTools
         bool gray = TryButton("Groß") is { Disabled: true }; // sonst steht der Preis dabei
         Check($"Graue Knöpfe der Kampagne sagen, warum (gerade {(gray ? "grau" : "frei")})", gray == (FindLabelWith("Eine größere hebt es") != null || FindLabel("Hier brauchst du gerade keine.") != null));
         await Press(Key.Escape); await Frames(2);
+        Main.Take(EntityKind.Miner); Move(Screen((int)Sim.Player.X + 2, (int)Sim.Player.Y - 3)); await Frames(4);
+        spot = Main.Spot; Sim.PutOre(ItemType.Oil, spot.X, spot.Y, 2); await Frames(4);
+        Check("Auf dem Ölfeld verweist sie auf die Tiefpumpe", FindLabel("Rohöl holt nur die Tiefpumpe") != null);
         // Das Umspannwerk ist erst geplant, ein zweites geht trotzdem nicht
         Sim.Money = 1_000_000; int size = World.SizeOf(EntityKind.GridStation);
         var (sx, sy) = Enumerable.Range(0, 30 * 16).Select(i => ((int)Sim.Player.X - 15 + i % 30, (int)Sim.Player.Y - 8 + i / 30)).First(c => Sim.FitsPlan(EntityKind.GridStation, c.Item1, c.Item2) && !Sim.Player.CanReach(c.Item1, c.Item2, size));
