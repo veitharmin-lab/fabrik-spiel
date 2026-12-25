@@ -239,7 +239,9 @@ public sealed class Rivals
                 Earn(r, b);
                 if (b != _realm.Top) continue;
                 Feel(r, b);
-                if (r.Competes && b.Exam != ExamState.Passed) { Fight(r, b); Move(r, b); } else { r.Fights = 0; r.Target = -1; }
+                if (r.Competes && b.Exam != ExamState.Passed) { Fight(r, b); Move(r, b); continue; }
+                if (r.Competes && r.Target >= 0 && r.Target < b.Places.Count) Note(NewsKind.StaysAway, r.Index, l, r.Target); // die Ebene ist entschieden, der angekündigte Besuch fällt aus
+                (r.Fights, r.Target) = (0, -1);
             }
         }
         foreach (var p in b.Places) Set(b, p);

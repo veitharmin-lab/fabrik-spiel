@@ -103,11 +103,18 @@ public partial class BoardForecast : BoardPart
         return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {gap}" : _cause != "" ? $"{gap} {_cause}." : gap;
     }
 
-    /// <summary>Was der Prüfung noch im Weg steht. Ein Ort, den eine andere Firma nicht mehr hält, muss erst selbst fertig werden.</summary>
+    /// <summary>Was der Prüfung noch fehlt, null = sie kann beginnen. Orte eines neuen Partners und neue eigene Regionen wachsen erst noch fertig.</summary>
     string? Missing()
     {
+        if (!Board.MarketReady) return Market();
         var left = Board.Places.Where(p => !p.Built && !p.Held).ToList();
-        return left.Count > 1 ? $"{left.Count} Orte sind noch nicht fertig, zum Beispiel {left[0].Name}." : left.Count == 1 ? $"{left[0].Name} ist noch nicht fertig." : Board.MarketReady ? null : Market();
+        return left.Count switch
+        {
+            0 => null,
+            1 => left[0].Own ? $"Deine Region {left[0].Name} ist noch nicht fertig." : $"{left[0].Name} wächst noch.",
+            2 => $"{left[0].Name} und {left[1].Name} wachsen noch.",
+            _ => $"{left.Count} Orte wachsen noch.",
+        };
     }
 
     string Market()

@@ -37,8 +37,10 @@ public partial class Main
             _below.AddChild(_realm = new RealmView(regions.HomeSeed, Climates.Of(regions.HomeBiomeId), l => Sim.Realm.MapOf(l), l => Sim.Realm[l]) { Pilot = FlyTo });
         }
         _below.Visible = false;
-        _realm.Camera.Region = regions.Active;
-        _realm.Camera.JumpTo(0); // gereist wird aus der Karte heraus, danach steht man in der Fabrik
+        var cam = _realm.Camera;
+        cam.Region = regions.Active;
+        _realm.LetGo();
+        if (cam.Screen.X > 0) cam.Follow(cam.RegionKm, cam.Screen / 2); // wer von der Karte aus losgereist ist, steht jetzt wieder unten
     }
     CanvasLayer _below = null!;
 
@@ -92,6 +94,14 @@ public partial class Main
         }
         _camera.Position = _region!.MapSize / 2 - (cam.RegionRect.GetCenter() - ScreenSize / 2) / zoom;
         _region.Show(zoom, 0, _realm.RegionShare);
+    }
+
+    /// <summary>Zwischen Region und Land geben sich die Anzeigen der Fabrik und der Karte weich die Hand, im Takt der Bilder darunter.</summary>
+    void FadeDesks()
+    {
+        float haze = InRealm && _realm!.Camera.Opened != null ? _realm.Camera.Haze(Layer.Country) : 1;
+        _hud.FactoryShare = Mathf.SmoothStep(0.5f, 0.95f, haze);
+        if (_board != null) _board.Modulate = new Color(1, 1, 1, !InRealm || _board.Part<BoardOpening>().Busy ? 1 : Mathf.SmoothStep(0.5f, 0.1f, haze)); // der Vorspann einer neuen Ebene blendet selbst
     }
 
     /// <summary>Eingaben über den Karten. Falsch = Main macht weiter wie sonst.</summary>

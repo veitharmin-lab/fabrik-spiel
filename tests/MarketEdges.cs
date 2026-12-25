@@ -318,6 +318,18 @@ static partial class MarketTests
         c.TakeOver(c.Places[last]); // war man schon dort und baut erst jetzt
         Check("Und wer es doch tut, muss die Prüfung neu anfangen", c.Exam == ExamState.Locked);
 
+        // Ein angekündigter Besuch wartet die Prüfung ab. Ist sie bestanden, fällt er aus, und das steht in den Meldungen
+        foreach (bool passed in new[] { true, false })
+        {
+            var (z, e) = Land(connect: 7); z.Realm.FactoryMw = 400_000; var h = Firm(z, "luftikus"); Seconds(z, 3);
+            var goal = e.Places.First(q => !q.Own && h.ShareAt(Layer.Country, q.Index) == 0);
+            (h.Target, h.EnterAt, e.Exam, e.ExamStart) = (goal.Index, z.Tick + 5 * World.TicksPerSecond, ExamState.Coming, e.Now + 1_000 * World.TicksPerSecond);
+            Seconds(z, 60); bool waits = h.Target == goal.Index && h.ShareAt(Layer.Country, goal.Index) == 0;
+            e.Exam = passed ? ExamState.Passed : ExamState.Failed;
+            Seconds(z, 60); int away = z.Realm.Rivals.News.Count(n => n.Kind == NewsKind.StaysAway && n.Place == goal.Index), came = z.Realm.Rivals.News.Count(n => n.Kind == NewsKind.Entered && n.Place == goal.Index);
+            Check(passed ? "Nach bestandener Prüfung wird der Besuch abgesagt" : "Nach verpatzter Prüfung kommt eine Antwort auf die Ankündigung", waits && h.Target < 0 && (passed ? (away, came) == (1, 0) : away + came == 1), $"wartet {waits}, abgesagt {away}, gekommen {came}");
+        }
+
         // „Du musst doppelt so groß sein“ steht nur da, wenn es stimmt
         var (y, d) = Land(connect: 0); m = y.Realm.Rivals; r = Firm(y, "luftikus");
         foreach (var q in d.Places) if (!q.Own) Share(y, q);

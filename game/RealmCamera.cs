@@ -18,7 +18,7 @@ public sealed class RealmCamera
     /// <summary>So nah darf man auf einer Karte heran, 1 = die ganze Karte passt genau auf den Schirm.</summary>
     public const double FlatNear = 3, GlobeNear = 2.7;
     /// <summary>So groß ist eine Karte, die genau passt: Oben, unten und an den Seiten bleibt Platz für die Leisten.</summary>
-    const double WideShare = 0.88, HighShare = 0.80, GlobeShare = 0.376;
+    const double WideShare = 0.88, HighShare = 0.80, GlobeShare = 0.35; // die Kugel passt genau zwischen die Leisten oben und unten
     /// <summary>Schneller fährt sie nie hinaus oder hinein: So oft das e-fache in der Sekunde.</summary>
     public const double Speed = 3.2;
     const double Earth = PlanetShape.Radius, PerDegree = PlanetShape.KmPerDegree;
