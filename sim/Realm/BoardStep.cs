@@ -96,11 +96,10 @@ public sealed partial class Board
             if (s.Kind == StationKind.Receiver) s.Edge = _net.Add(_skyNode, s.Node, 0, true);
         }
         (_give, _want, _spare, _spareFuel) = (new int[nodes], new int[nodes], new int[nodes], new int[nodes]);
-        // Zusammenhängende Netze, damit jeder Ort weiß, ob er überhaupt an etwas hängt
+        // Was über Stromleitungen zusammenhängt, damit jeder Ort weiß, ob er überhaupt an etwas hängt. Ein gemeinsames Rohr oder derselbe Satellit verbindet nichts
         _component = Enumerable.Range(0, nodes).ToArray();
         int Root(int x) { while (_component[x] != x) x = _component[x] = _component[_component[x]]; return x; }
         foreach (var l in _lines) if (l.Edge >= 0) _component[Root(NodeAt(l.A))] = Root(NodeAt(l.B));
-        foreach (var s in _stations) if (s.Edge >= 0) _component[Root(s.Node)] = Root(s.Kind == StationKind.Gas ? _realNodes + pipeOf[s.Cell] : _skyNode);
         for (int i = 0; i < nodes; i++) _component[i] = Root(i);
         foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower) foreach (var p in _places) if (_component[p.Index] == _component[s.Node]) p.Connected = true;
         foreach (var p in _places) if (p.Copy > 0 || p.Own) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
@@ -396,7 +395,7 @@ public sealed partial class Board
     {
         for (int i = 0; i < _pipes.Count; i++)
         {
-            if (_pipes[i].Length == 0 || _component[_realNodes + i] != _component[s.Node] || !SharesPipe(s, i)) continue;
+            if (!SharesPipe(s, i)) continue;
             long wells = _pipes[i].Sum(w => (long)WellMw(_stations[w]));
             if (wells == 0) return;
             foreach (int w in _pipes[i]) if (Map.FieldOn(_stations[w].Cell) is { } f) f.Left = Math.Max(0, f.Left - (s.Load * (long)WellMw(_stations[w]) + wells - 1) / wells);
@@ -484,7 +483,7 @@ public sealed partial class Board
         // Was in jedem Netz am schlimmsten Abend übrig bliebe. Fehlt trotzdem etwas, liegt es an einer vollen Leitung
         var left = new long[_give.Length];
         for (int i = 0; i < _realNodes; i++) left[_component[i]] += _give[i];
-        foreach (var s in _stations) if (s.Edge >= 0) left[_component[s.Node]] += Math.Min(_net.Cap[s.Edge] - _net.Flow[s.Edge], s.Kind == StationKind.Receiver ? _give[_skyNode] : int.MaxValue);
+        foreach (var s in _stations) if (s.Edge >= 0) left[_component[s.Node]] += Math.Min(_net.Cap[s.Edge] - _net.Flow[s.Edge], _give[s.Kind == StationKind.Receiver ? _skyNode : _realNodes + _pipeOf[s.Cell]]);
         foreach (var p in _places)
         {
             bool jam = _want[p.Index] > 0 && left[_component[p.Index]] >= _want[p.Index];

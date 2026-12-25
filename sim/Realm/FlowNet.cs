@@ -48,39 +48,43 @@ internal sealed class FlowNet
     /// </summary>
     public void Run(int[] give, int[] want, Action<int, int, int, int>? sent = null)
     {
-        while (true)
+        int sources = 0, goals = 0;
+        for (int n = 0; n < _nodes; n++) { if (give[n] > 0) sources++; if (want[n] > 0) goals++; }
+        while (sources > 0 && goals > 0)
         {
-            // Von allen Quellen zugleich nach außen suchen, der erste offene Bedarf gewinnt
+            // Von allen Quellen zugleich nach außen suchen, der erste offene Bedarf gewinnt. Gibt es mehr Quellen als Bedarf, dasselbe von hinten
+            bool back = goals <= sources;
+            int[] from = back ? want : give, to = back ? give : want;
             _size = 0;
             Array.Fill(_dist, int.MaxValue); Array.Fill(_pos, -1);
-            for (int n = 0; n < _nodes; n++) if (give[n] > 0) { _dist[n] = 0; _via[n] = -1; Push(n); }
-            int goal = -1;
+            for (int n = 0; n < _nodes; n++) if (from[n] > 0) { _dist[n] = 0; _via[n] = -1; Push(n); }
+            int end = -1;
             while (_size > 0)
             {
                 int n = Pop();
-                if (want[n] > 0) { goal = n; break; }
+                if (to[n] > 0) { end = n; break; }
                 for (int h = _first[n]; h >= 0; h = _next[h])
                 {
-                    int e = h >> 1, m = _to[h];
-                    int step = Loss[e];
+                    int m = _to[h], way = back ? h ^ 1 : h, e = h >> 1; // way führt so herum, wie der Strom fließen soll
                     // Wer gegen den Strom läuft, spart ihn: dann zählt der Weg nichts
-                    if ((h & 1) == 0 ? Flow[e] < 0 : Flow[e] > 0) step = 0;
-                    if (_dist[n] + step >= _dist[m] || Room(h) <= 0) continue;
-                    _dist[m] = _dist[n] + step; _via[m] = h;
+                    int d = _dist[n] + (((way & 1) == 0 ? Flow[e] < 0 : Flow[e] > 0) ? 0 : Loss[e]);
+                    if (d >= _dist[m] || Room(way) <= 0) continue;
+                    _dist[m] = d; _via[m] = way;
                     Push(m);
                 }
             }
-            if (goal < 0) return;
-            int loss = 0, room = int.MaxValue, at = goal;
-            for (; _via[at] >= 0; at = _to[_via[at] ^ 1]) { room = Math.Min(room, Room(_via[at])); loss += Loss[_via[at] >> 1]; }
+            if (end < 0) return;
+            int loss = 0, room = int.MaxValue, start = end;
+            for (; _via[start] >= 0; start = _to[back ? _via[start] : _via[start] ^ 1]) { room = Math.Min(room, Room(_via[start])); loss += Loss[_via[start] >> 1]; }
             loss = Math.Min(loss, Million * 9 / 10);
+            var (source, goal) = back ? (end, start) : (start, end);
             int need = (int)Math.Min(int.MaxValue, ((long)want[goal] * Million + Million - loss - 1) / (Million - loss));
-            int amount = Math.Min(Math.Min(give[at], room), need);
+            int amount = Math.Min(Math.Min(give[source], room), need);
             int got = Math.Min(want[goal], (int)((long)amount * (Million - loss) / Million));
-            for (int n = goal; _via[n] >= 0; n = _to[_via[n] ^ 1]) Flow[_via[n] >> 1] += (_via[n] & 1) == 0 ? amount : -amount;
-            give[at] -= amount;
-            want[goal] -= got;
-            sent?.Invoke(at, goal, amount, got);
+            for (int n = end; _via[n] >= 0; n = _to[back ? _via[n] : _via[n] ^ 1]) Flow[_via[n] >> 1] += (_via[n] & 1) == 0 ? amount : -amount;
+            if ((give[source] -= amount) == 0) sources--;
+            if ((want[goal] -= got) == 0) goals--;
+            sent?.Invoke(source, goal, amount, got);
         }
     }
 

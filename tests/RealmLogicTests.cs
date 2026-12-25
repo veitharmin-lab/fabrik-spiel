@@ -471,7 +471,7 @@ static class RealmLogicTests
             Run(b, seconds, dayTick: dayTick); var was = p.Limit; int size = p.Size;
             Run(b, 20, dayTick: dayTick); bool still = p.Size == size || want == PlaceLimit.None;
             fix(); Run(b, seconds + 10, dayTick: dayTick); var then = p.Limit; size = p.Size; Run(b, 20, dayTick: dayTick);
-            Check($"{name}: hält ihn auf, bis man das Richtige baut", was == want && still && then == PlaceLimit.None && p.Size > size, $"{was}, danach {then}, {b.Places[1].SuppliedMw} von {b.Places[1].DemandMw} MW");
+            Check($"{name}: hält ihn auf, bis man das Richtige baut", was == want && still && then == PlaceLimit.None && p.Size > size, $"{was}, danach {then}, {p.SuppliedMw} von {p.DemandMw} MW");
         }
         Board Fed(PlaceType type, int offer, int start = 1_000, int level = 3)
         {
@@ -497,6 +497,18 @@ static class RealmLogicTests
         Case("Nur eine Leitung", b, PlaceLimit.SecondLine, () => { Put(b, StationKind.Hub, 9, 20, join: false); Link(b, b.Places[0].Cell, b.Map.Cell(9, 20)); Link(b, b.Map.Cell(9, 20), b.Places[1].Cell); });
         b = Fed(PlaceTypes.Computing, 30_000, 2_900, 1);
         Case("Leitung zu voll", b, PlaceLimit.FullLine, () => b.Upgrade(b.Lines[0]));
+        // Fehlt das Gas, ist nicht die Leitung schuld
+        b = Flat(Layer.Country, [PlaceTypes.Computing], startMw: 2_500, more: m => m.AddField(new Field(Deposit.Gas, [m.Cell(20, 8), m.Cell(21, 8)], 900_000_000)));
+        for (int i = 0; i < 3; i++) { var s = Put(b, StationKind.Gas, 14 + 2 * i, 10); Link(b, s.Cell, b.Places[1].Cell); b.AddLine(new Line(LineKind.Pipe, s.Cell, b.Map.Cell(20, 8), 500)); }
+        Put(b, StationKind.GasWell, 20, 8);
+        Case("Zu wenig Gas", b, PlaceLimit.NoPower, () => { Put(b, StationKind.GasWell, 21, 8); b.Join(LineKind.Pipe, b.Map.Cell(20, 8), b.Map.Cell(21, 8)); b.Join(LineKind.Pipe, b.Map.Cell(21, 8), b.Map.Cell(14, 10)); Link(b, Put(b, StationKind.Gas, 14, 9).Cell, b.Places[1].Cell); b.Join(LineKind.Pipe, b.Map.Cell(14, 9), b.Map.Cell(21, 8)); });
+        // Zwei Netze, die nur ein Rohr oder derselbe Satellit verbindet, helfen einander nicht
+        b = Flat(Layer.Planet, [PlaceTypes.Computing, PlaceTypes.Computing], startMw: 400_000, goalMw: 900_000);
+        b.Satellites = 1; int near = b.Map.Cell(12, 10), far = b.Map.Cell(23, 10);
+        foreach (int c in new[] { near, far }) b.Add(new Station(StationKind.Receiver, c));
+        Link(b, near, b.Places[1].Cell); Link(b, far, b.Places[2].Cell); Link(b, b.Places[0].Cell, b.Places[1].Cell); b.Places[0].OfferMw = 5_000_000;
+        var poor = b.Places[2]; for (int i = 0; i < 12; i++) { var s = new Station(StationKind.Battery, b.Map.Cell(18 + i, 17)) { Level = 3 }; b.Add(s); s.Stock = b.StoreRoom(s); Link(b, s.Cell, poor.Cell); }
+        Case("Der Überfluss liegt im falschen Netz", b, PlaceLimit.Average, () => Link(b, b.Places[1].Cell, poor.Cell), at: poor);
         b = Fed(PlaceTypes.Homes, 30_000); b.Places[1].Size = Place.Full; Run(b, 10);
         Check("Fertig ist fertig", b.Places[1].Limit == PlaceLimit.Done && b.Places[0].Limit == PlaceLimit.Done && b.Places[1].Level == Place.MaxLevel);
         // Zugekaufter Strom zählt nicht als eigener
@@ -760,6 +772,18 @@ static class RealmLogicTests
 
     static void Speed(Checker Check)
     {
+        const string save = "/mnt/project-files/ebenen/staende/wiese-1-planet-fertig.json";
+        if (File.Exists(save))
+        {
+            var w = SaveGame.Read(File.ReadAllText(save)); Go(w, 30); var one = new double[3];
+            foreach (var b in w.Realm.Boards)
+            {
+                double best = double.MaxValue;
+                for (int round = 0; round < 8; round++) { var clock = Stopwatch.StartNew(); Run(b, 100, dayTick: null); best = Math.Min(best, clock.Elapsed.TotalMilliseconds / 100); }
+                one[(int)b.Spec.Layer] = best;
+            }
+            Check("Ein fertig gespielter Planet rechnet schnell genug", one.Sum() < 1.5, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke, {string.Join(" + ", one.Select(x => $"{x:0.00}"))} ms je Sekunde");
+        }
         foreach (var l in Layers.All)
         {
             var w = Open(9, l.Layer); Alone(w); var b = w.Realm.Top!; var r = new Random(9);
