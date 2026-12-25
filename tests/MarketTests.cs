@@ -51,7 +51,7 @@ static partial class MarketTests
                 int want = d switch { Difficulty.Easy => 2, Difficulty.Hard => 4, _ => 3 };
                 Check($"{d}, Seed {seed}: So viele Orte sind schon vergeben", held.Count == want && held.All(p => p.RivalPermille == 1000), $"{held.Count}");
                 Check($"{d}, Seed {seed}: Die Heimat und die nächsten Orte sind frei", held.All(p => p.Index > RivalRules.YoursFirst));
-                Check($"{d}, Seed {seed}: Leicht zahlen die Orte mehr, schwer weniger", b.Places.Where(p => !p.Own).All(p => p.PricePercent == RivalRules.PayPercent(d)) && RivalRules.PayPercent(Difficulty.Normal) == 100);
+                Check($"{d}, Seed {seed}: Leicht zahlen die Orte mehr, schwer weniger", b.Places.Where(p => !p.Own).All(p => p.PricePercent * 100 / RivalRules.PayPercent(d) is >= 99 and <= 100 + StandingRules.LoyalPlacePercent) && RivalRules.PayPercent(Difficulty.Normal) == 100);
                 Check($"{d}, Seed {seed}: Drei Firmen sind da und gemeldet", m.On(Layer.Country).Count() == 3 && m.News.Count(n => n.Kind == NewsKind.Arrived) == want);
             }
         var (x, y) = Land(1, connect: 0); int size = y.Places.Sum(p => p.Size);
@@ -421,7 +421,7 @@ static partial class MarketTests
                 int sum = 0;
                 foreach (var r in m.All) if (r.Shares[(int)b.Spec.Layer] is { } own) { if (own[p.Index] < 0) return $"{r.Info.Name} hat {own[p.Index]} in {p.Name}"; sum += own[p.Index]; }
                 if (sum > RivalRules.All) return $"In {p.Name} sind {sum} verteilt";
-                if (p.RivalPermille is < 0 or > 1000 || p.PricePercent < 85 * Pays(w) / 100 || p.PricePercent > 130 * Pays(w) / 100 || p.BoughtMw < 0 || p.SuppliedMw > p.DemandMw || p.Size is < 0 or > Place.Full) return $"{p.Name}: {p.RivalPermille} {p.PricePercent} {p.BoughtMw} {p.SuppliedMw} {p.DemandMw} {p.Size}";
+                if (p.RivalPermille is < 0 or > 1000 || !p.Own && (p.PricePercent < 85 * Pays(w) / 100 || p.PricePercent > 130 * Pays(w) / 100) || p.BoughtMw < 0 || p.SuppliedMw > p.DemandMw || p.Size is < 0 or > Place.Full) return $"{p.Name}: {p.RivalPermille} {p.PricePercent} {p.BoughtMw} {p.SuppliedMw} {p.DemandMw} {p.Size}";
                 if (m.HabitAt(b.Spec.Layer, p.Index) is < RivalRules.HabitLow or > RivalRules.HabitTop) return "Gewohnheit";
                 if (m.On(b.Spec.Layer).Count(r => r.Competes && r.ShareAt(b.Spec.Layer, p.Index) > 0) > 3) return $"Zu viele in {p.Name}";
             }

@@ -53,7 +53,7 @@ public static class RivalRules
     public const int TradeTop = 25, TradeCost = 200, TradeCostPartner = 125, BridgeSeconds = 300;
 
     /// <summary>So viel Prozent der Ebene müssen vor der Prüfung du, deine Partner und deine Firmen versorgen.</summary>
-    public static int ExamPercent(Difficulty d) => d switch { Difficulty.Easy => 50, Difficulty.Hard => 70, _ => 60 };
+    public static int ExamPercent(Difficulty d) => d switch { Difficulty.Easy => 50, Difficulty.Hard => 65, _ => 60 }; // mit 70 reichten günstige Preise allein auf dem Planeten oft knapp nicht
     public static int PacePercent(Difficulty d) => d switch { Difficulty.Easy => 160, Difficulty.Hard => 65, _ => 100 };
     /// <summary>So viel zahlen die Orte für Strom.</summary>
     public static int PayPercent(Difficulty d) => d switch { Difficulty.Easy => 135, Difficulty.Hard => 85, _ => 100 };
