@@ -45,7 +45,7 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 
 | Aufgabe oder Symptom | Einstieg | Hängt zusammen mit | Test |
 | --- | --- | --- | --- |
-| Ort bekommt keinen Strom, wächst nicht, Leitungen | [BoardStep.cs](sim/Realm/BoardStep.cs) `Distribute` `SetLimits` `LinesTo` `Grow`, Gründe [Board.cs](sim/Realm/Board.cs) `PlaceLimit` | [BoardPlates.cs](game/BoardPlates.cs), [BoardDetails.Place.cs](game/BoardDetails.Place.cs) `Reason` | `tests ebenen 60` |
+| Ort bekommt keinen Strom, wächst nicht, Leitungen | [BoardStep.cs](sim/Realm/BoardStep.cs) `Distribute` `SetLimits` `Grow`, Gründe [Board.cs](sim/Realm/Board.cs) `PlaceLimit` | [BoardPlates.cs](game/BoardPlates.cs), [BoardDetails.Place.cs](game/BoardDetails.Place.cs) `Reason` | `tests ebenen 60` |
 | Werke: Bauplatz, Preis, Ertrag, Umbau | [Board.cs](sim/Realm/Board.cs) `Why` `Quote` `MeanPercent` `Upgrade` `Convert`, Werte [StationSpec.cs](sim/Realm/StationSpec.cs) | [BoardHand.cs](game/BoardHand.cs), [BoardBar.cs](game/BoardBar.cs), [BoardDetails.Station.cs](game/BoardDetails.Station.cs) | `tests ebenen 60` |
 | Prüfung einer Ebene, Leitungsausfall | [BoardExam.cs](sim/Realm/BoardExam.cs) `StartExam` `StepExam` `NextOutage` | [BoardForecast.cs](game/BoardForecast.cs) `ExamButton` | `tests ebenen 60` |
 | Vorschau auf den nächsten Tag | [BoardOutlook.cs](sim/Realm/BoardOutlook.cs) `Outlook` | [BoardForecast.cs](game/BoardForecast.cs), [BoardForecastDay.cs](game/BoardForecastDay.cs) | `tests ebenen 60` |
