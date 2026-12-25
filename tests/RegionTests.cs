@@ -147,7 +147,7 @@ static class RegionTests
     /// <summary>Jedes Feld im Spielstand muss bewusst der Region oder der Firma gehören. Kommt eins dazu, erinnert dieser Test daran.</summary>
     static void Fields(Checker Check)
     {
-        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions"],
+        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
             both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
@@ -427,20 +427,20 @@ static class RegionTests
         var w = Open(); var b = w.Realm[Layer.Country]!; int l = (int)Layer.Country; Go(w, 400);
         var firm = w.Realm.Rivals.All.First(r => r.IsOn(Layer.Country)); int to = FreePlace(w); var p = b.Places[to];
         foreach (var r in w.Realm.Rivals.All) if (r.Shares[l] is { } s) s[to] = 0;
-        firm.Shares[l]![to] = RivalRules.All; p.Size = 500_000; int mw = p.DayMw, percent = w.Realm.Rivals.YourPercent(b), theirs = w.Realm.Rivals.PercentOf(firm, b);
+        firm.Shares[l]![to] = RivalRules.All; p.Size = 500_000; Go(w, 20); int percent = w.Realm.Rivals.YourPercent(b), theirs = w.Realm.Rivals.PercentOf(firm, b);
         w = Travel(w, to); w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East); Go(w, 1_200);
         Check("Ein Mast nimmt niemandem Kunden weg", p.Own && firm.Shares[l]![to] == RivalRules.All && w.Realm.Rivals.YourPercent(b) == percent && w.Realm.Rivals.PercentOf(firm, b) >= theirs - 1 && w.Realm.Rivals.YourShareAt(b, p) == 0, $"{firm.Shares[l]![to]}, du {percent} dann {w.Realm.Rivals.YourPercent(b)} %");
         var twin = SaveGame.Read(SaveGame.Write(w)); Go(w, 200); Go(twin, 200);
-        Check("Laden ändert daran nichts", w.Checksum() == twin.Checksum() && twin.Realm[Layer.Country]!.Places[to].DayMw == p.DayMw && p.DayMw == mw);
+        Check("Laden ändert daran nichts", w.Checksum() == twin.Checksum() && twin.Realm.Rivals.YourPercent(twin.Realm[Layer.Country]!) == w.Realm.Rivals.YourPercent(b));
         // Städte wachsen und zahlen
         foreach (var c in w.Cities) { c.SetSteps(c.MaxSteps / 4); c.Revenue = 1; }
         Go(w, 400); int quarter = firm.Shares[l]![to];
-        Check("Mit den ersten Städten gehen die ersten Kunden", quarter is > RivalRules.All * 7 / 10 and < RivalRules.All * 8 / 10 && Math.Abs(w.Realm.Rivals.YourShareAt(b, p) + quarter / 1000 - 1000) <= 1, $"{quarter / 10_000} %, du {w.Realm.Rivals.YourShareAt(b, p) / 10} %");
+        Check("Mit den ersten Städten gehen die ersten Kunden", quarter is > RivalRules.All * 4 / 10 and < RivalRules.All * 6 / 10 && Math.Abs(w.Realm.Rivals.YourShareAt(b, p) + quarter / 1000 - 1000) <= 1, $"{quarter / 10_000} %, du {w.Realm.Rivals.YourShareAt(b, p) / 10} %");
         foreach (var c in w.Cities) c.SetSteps(c.MaxSteps * 3 / 4);
         Go(w, 400);
-        Check("Ist sie größer als der Ort vorher, wächst auch er weiter", firm.Shares[l]![to] <= RivalRules.All * 3 / 10 && w.Realm.Rivals.YourShareAt(b, p) >= 700 && p.DayMw > mw, $"{firm.Shares[l]![to] / 10_000} %, {p.DayMw} statt {mw} MW");
+        Check("Ist sie größer als der Ort vorher, gehört er fast ganz dir", firm.Shares[l]![to] <= RivalRules.All / 10 && w.Realm.Rivals.YourShareAt(b, p) >= 900 && p.Size > 500_000, $"{firm.Shares[l]![to] / 10_000} %, {p.Size / 10_000} % groß");
         // Nur zu Besuch: Danach ist der Ort wieder wie vorher
-        w = Open(); b = w.Realm[Layer.Country]!; Go(w, 400); to = FreePlace(w); p = b.Places[to]; p.Size = 400_000;
+        w = Open(); b = w.Realm[Layer.Country]!; Go(w, 400); to = FreePlace(w); p = b.Places[to]; p.Size = 400_000; Go(w, 20);
         w = Travel(w, to); w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East); Go(w, 400); w.Remove(w.StartX, w.StartY); w = Travel(w, 0);
         Check("Alles abgerissen: Der Ort ist so groß wie vorher", !p.Own && p.Size >= 400_000, $"{p.Size}");
         // Solange man sich dort umsieht, endet dort keine Leitung

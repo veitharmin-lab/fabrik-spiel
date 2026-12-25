@@ -54,7 +54,7 @@ public partial class WorldView
             Dir.South => (new Vector2(32, 35), new Vector2(32, 90)),
             _ => (new Vector2(32, 24), new Vector2(32, -14)),
         };
-        int most = type is ItemType.Generator or ItemType.Blade ? 3 : 4; // mehr passt nicht darauf
+        int most = type is ItemType.Generator or ItemType.Blade or ItemType.Crystal ? 3 : 4; // mehr passt nicht darauf
         float gap = 0.96f / most;
         waiting = Math.Min(waiting, most);
         float end = 1 - gap * waiting;
@@ -92,22 +92,31 @@ public partial class WorldView
             int full = m.Recipe.StepTicks * 100;
             step = Mathf.Max(0, m.Progress - (m.Working ? m.Power * (1 - Main.Alpha) : 0)) / full;
             part = (m.Done + step) / m.Recipe.Steps;
-            if (art.Ore[d].Length > 0) { Level(art.Ore[d], m.StockOf(ItemType.IronOre), m.Spec.RoomFor(ItemType.IronOre)); Level(art.Fuel[d], m.StockOf(ItemType.Coal), m.Spec.RoomFor(ItemType.Coal)); }
+            var ore = kind == EntityKind.SiliconFurnace ? ItemType.Quartz : ItemType.IronOre;
+            if (art.Ore[d].Length > 0) { Level(art.Ore[d], m.StockOf(ore), m.Spec.RoomFor(ore)); Level(art.Fuel[d], m.StockOf(ItemType.Coal), m.Spec.RoomFor(ItemType.Coal)); }
             else { int have = 0, room = 0; foreach (var p in m.Recipe.In) { have += m.StockOf(p.Item); room += p.Room; } Level(art.Stock[d], have, room); }
         }
         // Bewegung heißt: Es arbeitet. Steht es, bleibt alles, wo es war
         float ticks = m == null ? 0 : (m.Done + step) * m.Recipe.StepTicks;
-        if (art.Run[d].Length > 0) Pic(art.Run[d][(int)(ticks / (kind == EntityKind.RotorWorks ? 5 : 2)) % art.Run[d].Length], o); // Pressen langsam, Spulen schneller
-        bool behind = kind == EntityKind.BatteryWorks && dir == Dir.North; // dort liegt der Hof hinter dem Bauplatz
+        if (art.Run[d].Length > 0) Pic(art.Run[d][(int)(ticks / (kind == EntityKind.RotorWorks ? 5 : kind == EntityKind.CrystalPuller ? 6 : 2)) % art.Run[d].Length], o); // Pressen und Seilwinde langsam, Spulen schneller
+        bool behind = kind is EntityKind.BatteryWorks or EntityKind.ModuleWorks && dir == Dir.North; // dort liegt der Hof hinter dem Bauplatz
         if (behind) Yard();
-        if (art.Making[d].Length > 0) Pic(art.Making[d][part <= 0 ? 0 : Math.Min(art.Making[d].Length - 1, 1 + (int)(part * (art.Making[d].Length - 1)))], o);
+        if (kind == EntityKind.ModuleWorks) { if (part > 0) Pic(art.Making[d][Math.Min(4, (int)(part * 5))], o); } // ohne Auftrag ist der Tisch leer
+        else if (art.Making[d].Length > 0) Pic(art.Making[d][part <= 0 ? 0 : Math.Min(art.Making[d].Length - 1, 1 + (int)(part * (art.Making[d].Length - 1)))], o);
+        if (art.Arm[d].Length > 0) Pic(art.Arm[d][ArmWay[(int)(ticks / 8) % ArmWay.Length]], o);
+        if (art.Rod[d].Length > 0 && m != null)
+        {
+            // Der Kristall wächst im hellen Fenster. Reißt er, hängt oben der leere Hals, bis ein neuer beginnt
+            if (part > 0) Pic(art.Rod[d][Math.Min(5, (int)(part * 6))], o, m.Power >= m.Spec.LeastPower ? _daylight.Bright : Colors.White);
+            else if (m.Lost > 0 && !m.Working && art.TornRod[d] is { } torn) Pic(torn, o);
+        }
         if (!behind) Yard();
         void Yard()
         {
             if (m is not { YardCount: > 0 }) return;
             // Liegt Großes und Kleines da, zeigt der Hof, wovon mehr da ist
             var pics = kind == EntityKind.Hall && m.Yard[0] * 2 > m.YardCount && art.Yard2[d].Length > 0 ? art.Yard2[d] : art.Yard[d];
-            if (pics.Length > 0) Pic(pics[Math.Min(m.YardCount, pics.Length) - 1], o);
+            if (pics.Length > 0) Pic(pics[m.Spec.Yard > WorksSpec.YardRoom ? Math.Min(pics.Length - 1, (m.YardCount * pics.Length - 1) / m.Spec.Yard) : Math.Min(m.YardCount, pics.Length) - 1], o);
         }
         if (art.Crane[d].Length > 0)
         {
@@ -120,6 +129,8 @@ public partial class WorldView
         if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(kind, dir));
         if (m.Spec.HasChute) DrawChute(o, dir, m.Recipe.Out, m.Output, 1 - (1 - part) * (float)m.Recipe.Seconds / 2, m.Size); // erst fast fertig rutscht es heraus
     }
+
+    static readonly int[] ArmWay = [0, 1, 2, 3, 2, 1];
 
     // ---- Windrad: Turm, darauf der Rotor. Er dreht so schnell, wie der Wind weht, aber nur, wenn Strom wegkann ----
 
@@ -154,7 +165,8 @@ public partial class WorldView
     {
         if (!Atlas.Hubs.TryGetValue(kind, out var art)) return;
         Pic(art.Body, o);
-        if (s is Battery b && b.Level > 0.02 && art.Level.Length > 0) Pic(art.Level[Math.Min(art.Level.Length - 1, (int)(b.Level * art.Level.Length))], o);
+        if (s is Store b && b.Level > 0.02 && art.Level.Length > 0) Pic(art.Level[Math.Min(art.Level.Length - 1, (int)(b.Level * art.Level.Length))], o, s is SandStore ? _daylight.Bright : Colors.White); // glühender Sand leuchtet
+        if (s is Inverter or SandStore) DrawSunHub(o, s);
         if (s == null) { DrawRotor(kind, o, null); return; }
         for (int d = 0; d < 4; d++)
             for (int i = 0; i < Math.Min(s.Size, art.Lead[d].Length); i++)

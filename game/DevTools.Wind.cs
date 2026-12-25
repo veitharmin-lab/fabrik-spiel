@@ -24,14 +24,15 @@ public partial class DevTools
         foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind, Tech.Batteries, Tech.ElectricFurnace }) Sim.Learn(t);
         foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery }) Sim.GivePieces(k, 20);
         for (int i = 0; i < PartRules.TurbinesToUnlock; i++) Sim.CountBuilt(EntityKind.Turbine);
-        if (what == "alle") BuildAllWorks(); else BuildChain();
+        if (what == "alle") BuildAllWorks(SunWorks, Atlas.Hubs.Keys.Except(SunHubs)); else BuildChain();
     }
 
-    void BuildAllWorks()
+    /// <param name="without">Fabriken, die nicht dabei sind</param>
+    void BuildAllWorks(EntityKind[] without, IEnumerable<EntityKind> hubs)
     {
         int x0 = 3, y0 = 3, row = 0;
         Clear(0, 0, 50, 39);
-        foreach (var spec in WorksSpec.All.Where(s => Atlas.Works.ContainsKey(s.Kind)))
+        foreach (var spec in WorksSpec.All.Where(s => Atlas.Works.ContainsKey(s.Kind) && !without.Contains(s.Kind)))
         {
             foreach (Dir d in Enum.GetValues<Dir>())
             {
@@ -49,7 +50,7 @@ public partial class DevTools
             row++;
         }
         int ty = y0 + (row + 1) / 2 * 7 + 3, tx = x0 + 2;
-        foreach (var k in Atlas.Hubs.Keys)
+        foreach (var k in hubs)
         {
             int size = World.SizeOf(k);
             Sim.TryPlace(k, tx, ty, Dir.East);
@@ -67,7 +68,7 @@ public partial class DevTools
                 if (m.Dir != Dir.North) foreach (var part in m.Spec.Inputs) m.Stock[(int)part] = Math.Max(m.Stock[(int)part], m.Spec.RoomFor(part) / (m.Dir == Dir.West ? 3 : 1));
                 if (!m.Spec.HasChute) m.Yard[^1] = (int)m.Dir;
             }
-            foreach (var b in Sim.Batteries) b.Stored = BatteryRules.Capacity * 2 / 3;
+            foreach (var b in Sim.Stores) b.Stored = b.Capacity * 2 / 3;
             Sim.Step();
         }
     }
@@ -136,7 +137,8 @@ public partial class DevTools
         Clear(0, 0, w.City.X - 2, w.Height - 1);
         async Task Group(string name) { if (FindLabel("Bauen") == null) { await Press(Key.B); await Frames(3); } await Click(FindExact(name).GetGlobalRect().GetCenter()); await Frames(3); }
         await Frames(3); await Press(Key.B); await Frames(3);
-        Check("Vor der Forschung ist von Fabriken nichts zu sehen", FindLabel("Bauen") != null && TryButton("Fabriken") == null);
+        await Group("Fabriken");
+        Check("Vor der Forschung ist von den Windfabriken nichts zu sehen", CardOf("Glasofen") != null && CardOf("Schmelzofen") == null && CardOf("Montagehalle") == null);
         w.Learn(Tech.SmokeFilters); await Frames(3); await Group("Fabriken");
         Check("Dann stehen sie gesperrt da, mit dem Grund", FindLabel("Schmelzofen") != null && FindLabel("Erst erforschen: Windrad") != null && FindLabel("Generatorwerk") == null);
         await Group("Kraftwerke");
@@ -194,7 +196,7 @@ public partial class DevTools
 
         Main.Sim = w = Fresh(); await Frames(3);
         BuildWind("alle"); await Frames(5);
-        Check($"Jede Fabrik in vier Richtungen steht ({w.Factories.Count})", w.Factories.Count >= WorksSpec.All.Length * 4 - 1 && Atlas.Works.Count == WorksSpec.All.Length && Atlas.Hubs.Count == 3);
+        Check($"Jede Fabrik in vier Richtungen steht ({w.Factories.Count})", w.Factories.Count >= (WorksSpec.All.Length - SunWorks.Length) * 4 - 1 && Atlas.Works.Count == WorksSpec.All.Length && Atlas.Hubs.Count == 5);
         foreach (var e in w.Factories.Concat<Entity>(w.Turbines).Concat(w.Batteries).ToArray()) await Look(e);
         foreach (string group in new[] { "Kraftwerke", "Fabriken" })
         {

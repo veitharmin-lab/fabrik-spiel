@@ -69,7 +69,7 @@ public sealed class History
         .. Power("batterie", w => w.BatteryKw),
         new("strom.kohle.hoch", Measure.Peak, w => w.Plants.Sum(p => (long)p.LoadKw)), // im Durchschnitt die Summe beider Kraftwerke
         .. Power("laden", w => w.ChargeKw),
-        new("batterie.vorrat", Measure.Mean, w => w.Stored / (3600L * World.TicksPerSecond)), // kWh
+        new("batterie.vorrat", Measure.Mean, w => w.Batteries.Sum(b => b.Stored) / (3600L * World.TicksPerSecond)), // kWh
         new("wind.staerke", Measure.Mean, w => w.WindPercent),
         new("wind.staerke.hoch", Measure.Peak, w => w.WindPercent),
         new("eisen.abgebaut", Measure.Count, w => w.MadeOf(ItemType.IronOre)),
@@ -79,6 +79,14 @@ public sealed class History
         new("kohle.stahl", Measure.Count, w => w.UsedOf(ItemType.Coal)),
         .. Power("fernleitung", w => w.ExportKw),
         new("geld.regionen", Measure.Count, w => w.Regions.Earned), // steckt nicht in geld.verdient
+        .. Power("sonne", w => w.SunKw),
+        .. Power("sand", w => w.SandKw),
+        .. Power("turm", w => w.HeatKw), // Hitze vom Sonnenturm, gezählt als Strom, der daraus wird
+        new("sand.vorrat", Measure.Mean, w => w.SandStores.Sum(b => b.Stored) / (3600L * World.TicksPerSecond)), // kWh
+        new("quarz.abgebaut", Measure.Count, w => w.MadeOf(ItemType.Quartz)),
+        new("glas.gemacht", Measure.Count, w => w.MadeOf(ItemType.Glass)),
+        new("silizium.gemacht", Measure.Count, w => w.MadeOf(ItemType.Silicon)),
+        new("module.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Module) + w.BuiltOf(EntityKind.CrystalModule)),
         new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
         new("teile.geliefert", Measure.Count, w => w.Realm.Depot.CameValue), // alles in Dollar
         new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),

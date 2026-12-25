@@ -139,7 +139,7 @@ public sealed partial class Realm(World world)
     internal sealed record BoardData(string[] Map, double Lon, double Lat, FieldData[] Fields, PlaceData[] Places, long[][] Stations, int[][] Lines, Climate[] Learned, long Earned, long Study, long ShortSeconds, long OilStock, int Satellites, long LaunchDone, long[] Exam, int Version = BoardGenerator.Version, long[]? Last = null, int[]? MwOf = null);
     internal sealed record FieldData(Deposit Kind, int[] Cells, long Max, long Left);
     /// <param name="Last">Was in der letzten Sekunde war, damit es nach dem Laden genauso weitergeht: Bedarf, bekommen, sauber, zugekauft, Grund, reicht es abends, Rest unter einem Dollar, dunkle Sekunden der Prüfung, Anteil der Konkurrenten, Preis, Preis des Zukaufs</param>
-    internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean, bool Own, int OfferMw, int TakenMw, int[]? Last = null, int Before = 0);
+    internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean, bool Own, int OfferMw, int TakenMw, int[]? Last = null);
 
     internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance, Research.Save());
 
@@ -177,7 +177,7 @@ public sealed partial class Board
 
     internal Realm.BoardData Save() => new(Map.Pack(), Map.Lon, Map.Lat, Map.Fields.Select(f => new Realm.FieldData(f.Kind, f.Cells, f.Max, f.Left)).ToArray(),
         _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw,
-            [p.DemandMw, p.SuppliedMw, p.CleanMw, p.BoughtMw, (int)p.Limit, p.Firm ? 1 : 0, (int)_paid[p.Index], _examDark.Length > p.Index ? _examDark[p.Index] : 0, p.RivalPermille, p.PricePercent, p.TradeCost], p.Before)).ToArray(),
+            [p.DemandMw, p.SuppliedMw, p.CleanMw, p.BoughtMw, (int)p.Limit, p.Firm ? 1 : 0, (int)_paid[p.Index], _examDark.Length > p.Index ? _examDark[p.Index] : 0, p.RivalPermille, p.PricePercent, p.TradeCost])).ToArray(),
         _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat }).ToArray(),
         _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now) }).ToArray(),
         Learned.Order().ToArray(), Earned, Study, ShortSeconds, OilStock, Satellites, LaunchDone, [(long)Exam, ExamStart, ExamDark, Now, ExportMw, ExportOffer, _cents, ExamGapMw],
@@ -190,7 +190,7 @@ public sealed partial class Board
         foreach (var p in d.Places) map.Places.Add(new PlaceSite(p.X, p.Y, p.Name, PlaceTypes.Find(p.Type), p.Climate, p.StartMw, p.GoalMw, p.Price, p.Law));
         foreach (var f in d.Fields) map.AddField(new Field(f.Kind, f.Cells, f.Max) { Left = f.Left });
         var b = new Board(seed, map) { Earned = d.Earned, Study = d.Study, ShortSeconds = d.ShortSeconds, OilStock = d.OilStock, Satellites = d.Satellites, LaunchDone = d.LaunchDone };
-        for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw, p.Before) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean, q.Own, q.OfferMw, q.TakenMw, q.Before); }
+        for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean, q.Own, q.OfferMw, q.TakenMw); }
         b._examDark = new int[d.Places.Length];
         for (int i = 0; i < d.Places.Length; i++)
         {

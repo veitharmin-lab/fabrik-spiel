@@ -75,7 +75,7 @@ public sealed class Place(int index, PlaceSite site, int cell)
     internal int PaidLevel = 1;
 
     /// <summary>Bedarf am Tag bei der jetzigen Größe.</summary>
-    public int DayMw => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * Math.Max(Size, Before) / Full);
+    public int DayMw => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * Size / Full);
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }
     public int CleanMw { get; internal set; }
@@ -95,8 +95,6 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public bool IsHome => Index == 0;
     /// <summary>Hier steht eine eigene Fabrik oder die Ebene darunter. Er versorgt sich selbst und gibt ab, was übrig ist.</summary>
     public bool Own { get; internal set; } = index == 0;
-    /// <summary>So groß war er schon, bevor hier deine Fabrik entstand. Deren Städte holen das erst auf.</summary>
-    internal int Before;
     /// <summary>So viel könnte er gerade abgeben, in MW. Kommt von unten.</summary>
     public int OfferMw { get; internal set; }
     /// <summary>So viel davon wurde in der letzten Sekunde genommen.</summary>

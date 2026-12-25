@@ -158,7 +158,7 @@ public sealed class RegionGround
     }
 
     /// <summary>Boden und Brocken zusammen.</summary>
-    static Vector3 OreColor(ItemType ore) => ore switch { ItemType.IronOre => new(0.355f, 0.285f, 0.25f), ItemType.CopperOre => new(0.29f, 0.345f, 0.315f), ItemType.Lithium => new(0.50f, 0.49f, 0.49f), _ => new(0.235f, 0.24f, 0.25f) };
+    static Vector3 OreColor(ItemType ore) => ore switch { ItemType.IronOre => new(0.355f, 0.285f, 0.25f), ItemType.CopperOre => new(0.29f, 0.345f, 0.315f), ItemType.Lithium => new(0.50f, 0.49f, 0.49f), ItemType.Quartz => new(0.57f, 0.545f, 0.485f), _ => new(0.235f, 0.24f, 0.25f) };
 
     float Ore(float x, float y)
     {

@@ -59,9 +59,12 @@ public partial class DevTools
 
         // Ins Land
         await RealmReady(); await ClickOn("Weiter ins Land"); await Frames(3);
-        Check("Der Klick öffnet das Land", Sim.Realm[Layer.Country] != null);
-        await OnMap(); await Wait(0.5f);
-        Check("Die Kamera fliegt hinaus, bis man es vor sich hat", Main.OnMap && Desk.Visible && Desk.Layer == Layer.Country);
+        for (int i = 0; i < 4000 && !(Main.OnMap && Desk.Visible && Desk.Layer == Layer.Country); i++) await Frames(1);
+        Check("Der Klick fliegt hinaus aufs Land, der Nebel weicht", Sim.Realm[Layer.Country] != null && Main.OnMap && Desk.Visible);
+        Check("Dazu steht da, was wartet", Shows("warten auf Strom"));
+        await Wait(1.5f); await Picture("6b-land-geht-auf");
+        await Press(Key.Escape); await OnMap();
+        Check("Danach ist seine Bedienung da", Desk.Part<BoardBar>().Modulate.A > 0.9f && !Desk.Part<BoardOpening>().Busy);
         await Picture("7-land");
         var window = GetTree().Root.FindChildren("*", "", true, false).OfType<RegionsWindow>().First();
         await PanelOf(2, "Selbst bauen");
@@ -146,7 +149,6 @@ public partial class DevTools
         async Task PanelOf(int place, string button)
         {
             await Click(Maps.PointOf(Sim.Realm[Layer.Country]!.Places[place].Cell)); await Frames(5);
-            await Picture($"tafel-{place}");
             await Click(TryPrice(button).GetGlobalRect().GetCenter()); await Frames(4);
         }
         async Task Arrived() { for (double t = 0; t < 40 && Main.Traveling; t += 0.1) await Wait(0.1f); await Frames(5); }

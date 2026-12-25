@@ -52,6 +52,7 @@ public partial class Hud
         CityLimit.NoCable => "noch kein Kabel",
         CityLimit.NoReserve => "zu wenig Reserve",
         CityLimit.NoWind => "zu wenig Wind im Schnitt",
+        CityLimit.NoNight => "nachts reicht es nicht",
         CityLimit.NoCoal => "keine Kohle",
         CityLimit.Soot => "Kohlekraftwerk zu nah",
         _ => null,
@@ -62,14 +63,16 @@ public partial class Hud
     string OwnPower(Entity e, int percent) => Main.Sim.NeedKw(e) is > 0 and var need ? Units.Power(need * percent / 100, need) : "";
 
     /// <summary>„kein Stahl“, wenn gar nichts mehr geht, sonst „zu wenig Stahl“.</summary>
-    static string? PartsProblem(Works m) => m.Lacks == ItemType.None ? null : m.BusyPercent == 0 ? Catalog.Of(m.Lacks).None : $"zu wenig {Catalog.Of(m.Lacks).Name}";
+    static string? PartsProblem(Works m) => m.Power < m.Spec.LeastPower && m.Done > 0 ? "zu wenig Strom, der Kristall reißt" : m.Lacks == ItemType.None ? null : m.BusyPercent == 0 ? Catalog.Of(m.Lacks).None : $"zu wenig {Catalog.Of(m.Lacks).Name}";
 
     string? Problem(Entity e) => e switch
     {
         Miner m => PowerProblem(m, m.Power),
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
-        Turbine or Battery when !Main.View.Connected((Source)e) => "kein Kabel",
-        Turbine or Battery when !((Source)e).HasUse => "keine Stadt am Kabel",
+        Inverter { Fields.Count: 0 } => "kein Solarmodul daneben",
+        Source { IsHub: true } s when !Main.View.Connected(s) => "kein Kabel",
+        Source { IsHub: true, HasUse: false } => "keine Stadt am Kabel",
+        SunModule or Mirror or SunTower => SunProblem(e),
         FreightYard f => FreightProblem(f),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
@@ -95,6 +98,7 @@ public partial class Hud
             FreightYard f => FreightTip(f),
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), $"Wind {sim.WindPercent} %" + (t.YieldPercent < 100 ? ", steht zu eng" : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
+            SunModule or Inverter or SandStore or Mirror or SunTower => SunTip(e) is var (first, second) ? Two(first, second) : default,
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
@@ -107,9 +111,10 @@ public partial class Hud
         };
     }
 
-    static string Stored(Battery b) => Units.Energy(b.Stored / KwhTicks, BatteryRules.Capacity / KwhTicks);
+    static string Stored(Store b) => Units.Energy(b.Stored / KwhTicks, b.Capacity / KwhTicks);
+    static string AllStored(IReadOnlyList<Store> all) => Units.Energy(all.Sum(b => b.Stored) / KwhTicks, all.Sum(b => b.Capacity) / KwhTicks);
     const double KwhTicks = 3600.0 * World.TicksPerSecond;
-    static string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? "leer, wartet auf Wind" : "wartet auf übrigen Wind";
+    string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? $"leer, wartet auf {(Main.Sim.Turbines.Count > 0 ? "Wind" : "Sonne")}" : Main.Sim.Inverters.Count > 0 ? "wartet auf übrigen Strom" : "wartet auf übrigen Wind";
 
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? "alles erforscht" : Main.Sim.LabMode == LabMode.Off ? "ausgeschaltet" : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? "Labor" : "wartet auf übrigen Strom";
@@ -197,13 +202,13 @@ public partial class Hud
                 break;
             case Works m:
                 bool big = !m.Spec.HasChute;
-                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut {(m.Recipe.Builds == EntityKind.Battery ? "eine" : "ein")} {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
+                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut {Catalog.Words(m.Recipe.Builds!.Value).one} {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
                 if (big)
                 {
                     Bar(m.Part, 1);
-                    Pair($"{(m.Recipe.Builds == EntityKind.Battery ? "nächste" : "nächstes")} {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
+                    Pair($"{Catalog.Words(m.Recipe.Builds!.Value).next} {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
                     for (int i = m.Spec.Recipes.Length - 1; i >= 0; i--) if (i == m.Spec.Recipes.Length - 1 || m.Yard[i] > 0) Pair(m.Spec.Recipes.Length > 1 ? $"{Catalog.Piece(m.Spec.Recipes[i].Builds!.Value, 2)} auf dem Hof" : "auf dem Hof", $"{m.Yard[i]}");
-                    Pair("der Hof fasst", $"{WorksSpec.YardRoom}");
+                    Pair("der Hof fasst", $"{m.Spec.Yard}");
                 }
                 else
                 {
@@ -215,8 +220,10 @@ public partial class Hud
                 Title("Im Lager");
                 foreach (var part in m.Spec.Inputs)
                     if (part is not (ItemType.Generator or ItemType.Blade) || m.StockOf(part) > 0 || sim.StateOf(EntityKind.GeneratorWorks) == BuildState.Free)
+                    if (part != ItemType.Crystal || m.StockOf(part) > 0 || sim.StateOf(EntityKind.CrystalPuller) == BuildState.Free)
                         Pair(Catalog.Of(part).Name, m.StockOf(part) == 0 ? "leer" : Catalog.Of(part).Pieces ? $"{m.StockOf(part)} von {m.Spec.RoomFor(part)}" : Units.Filled(m.StockOf(part), m.Spec.RoomFor(part)));
                 OwnUse(m, m.Power);
+                if (m.Spec.LeastPower > 0) { if (m.Lost > 0) Pair("gerissene Kristalle", $"{m.Lost}"); Text($"Ein Kristall wächst an einem Stück. Fällt der Strom unter {m.Spec.LeastPower} %, reißt er, und das Silizium ist weg."); }
                 if (big) { Line(); Text($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen."); }
                 Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
                 break;
@@ -239,8 +246,12 @@ public partial class Hud
                 Pair("Vorrat", Stored(b));
                 if (b.ChargeKw > 0) Pair("lädt mit", Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair("liefert", Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
                 Pair("kommt wieder heraus", $"{BatteryRules.EfficiencyPercent} %");
-                if (sim.Batteries.Count > 1) Pair($"alle {sim.Batteries.Count} Batterien", Units.Energy(sim.Stored / KwhTicks, sim.Batteries.Count * (BatteryRules.Capacity / KwhTicks)));
-                Text("Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
+                if (sim.Batteries.Count > 1) Pair($"alle {sim.Batteries.Count} Batterien", AllStored(sim.Batteries));
+                Text(b.Late ? "Sie lädt nur mit Strom, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht." : "Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
+                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+            case SunModule or Inverter or SandStore or Mirror or SunTower:
+                SunRows(e, rows, icon, name, about);
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
             case Lab l:
@@ -276,6 +287,9 @@ public partial class Hud
                 if (around.Exists(o => o is Lab)) Pair("Labore im Umkreis", $"{around.Count(o => o is Lab)}");
                 if (around.Exists(o => o is Turbine)) Pair("Windräder im Umkreis", $"{around.Count(o => o is Turbine)}");
                 if (around.Exists(o => o is Battery)) Pair("Batterien im Umkreis", $"{around.Count(o => o is Battery)}");
+                if (around.Exists(o => o is Inverter)) Pair("Wechselrichter im Umkreis", $"{around.Count(o => o is Inverter)}");
+                if (around.Exists(o => o is SandStore)) Pair("Sandspeicher im Umkreis", $"{around.Count(o => o is SandStore)}");
+                if (around.Exists(o => o is SunTower)) Pair("Sonnentürme im Umkreis", $"{around.Count(o => o is SunTower)}");
                 Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant)}");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
@@ -297,6 +311,7 @@ public partial class Hud
                 CityLimit.NoCable => "Es kommt noch kein Kabel an.",
                 CityLimit.NoReserve => $"Es fehlen {Units.Power(c.NeededReserveKw - c.ReserveKw)} Reserve.",
                 CityLimit.NoWind => "Über Flauten hinweg reicht der Wind nicht für mehr.",
+                CityLimit.NoNight => "Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.",
                 CityLimit.NoCoal => "Es fehlt Kohle, sie kommt per Band.",
                 CityLimit.Soot => $"Ein Kohlekraftwerk steht näher als {Units.Length(c.SmokeRadius)}.",
                 _ => null,

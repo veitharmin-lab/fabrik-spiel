@@ -24,7 +24,7 @@ public sealed partial class World
         Rebuild();
         foreach (var p in _plants) p.Guess(this);
         foreach (var c in _cities) c.SetTime(DayTick);
-        RefreshBatteries();
+        RefreshStores();
         SolveGrid();
     }
 

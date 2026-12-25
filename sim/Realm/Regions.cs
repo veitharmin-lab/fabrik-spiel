@@ -195,8 +195,11 @@ public sealed class Regions(World world)
 
     public bool IsIdle(int place) => _idle.Exists(r => r.Place == place);
 
-    /// <summary>Darf man hier eine neue Region selbst aufbauen? Nur wo weder eine Leitung noch ein Bauplan liegt, sonst gehört sie schon zur Landkarte.</summary>
-    public bool CanFound(int place) => Country is { } b && place > 0 && place < b.Places.Count && b.Places[place] is { Own: false, Copy: 0 } p && !p.Connected
+    /// <summary>
+    /// Darf man hier eine neue Region selbst aufbauen? Nur wo weder eine Leitung noch ein Bauplan liegt, sonst gehört sie schon zur Landkarte. In der Prüfung
+    /// auch nicht, sonst wäre man dort jeden Ort los, den man nicht versorgen kann.
+    /// </summary>
+    public bool CanFound(int place) => Country is { Exam: not (ExamState.Coming or ExamState.Running) } b && place > 0 && place < b.Places.Count && b.Places[place] is { Own: false, Copy: 0 } p && !p.Connected
         && !b.Lines.Any(l => l.A == p.Cell || l.B == p.Cell);
     public bool CanTravel(int place) => place != Active && (IsIdle(place) || CanFound(place));
 
@@ -224,7 +227,7 @@ public sealed class Regions(World world)
         var probes = new int[Enum.GetValues<Probe>().Length];
         foreach (var c in old.Cities) probes[(int)ResearchTree.ProbeOf(c.Type)] += old.ProbeSpeed(c);
         if (idle != null) _idle.Remove(idle);
-        if (Active > 0 && old.Untouched) Country!.Release(Here!); // dort war man nur zu Besuch
+        if (Active > 0 && old.Untouched) Country!.Release(Here!, _w.Realm.Rivals.SizeBefore(Here!)); // dort war man nur zu Besuch
         else _idle.Add(new(new(Active, old.BiomeId, old.Cities.Count, old.Cities.Count(c => c.Built), old.FinaleDone, money, study, probes, 0, 0,
             Pack(now with { History = old.History.Save(cities: true), Blueprints = null, Realm = null, Rivals = null, Freight = now.Freight?.OfRegion(), Regions = SaveOwn() }),
             surplus, old.Cities.Sum(c => c.CoalGot))));
@@ -357,14 +360,16 @@ public sealed partial class Board
     /// <summary>Hier entsteht eine eigene Fabrik, ab jetzt kümmert sich die Landkarte nicht mehr um diesen Ort.</summary>
     internal void TakeOver(Place p)
     {
-        (p.Own, p.Before, p.Size, p.OfferMw) = (true, p.Size, 0, 0);
+        (p.Own, p.Size, p.OfferMw) = (true, 0, 0);
+        if (Exam is ExamState.Coming or ExamState.Running) Exam = ExamState.Locked; // sonst wäre man in der Prüfung jeden Ort los, den man nicht versorgen kann
         Touch();
     }
-    /// <summary>Dort steht nichts mehr von dir. Der Ort gehört wieder zur Landkarte wie jeder andere, so groß wie vorher.</summary>
-    internal void Release(Place p)
+    /// <summary>Dort steht nichts mehr von dir. Der Ort gehört wieder zur Landkarte wie jeder andere.</summary>
+    /// <param name="size">So groß war er, bevor du gekommen bist</param>
+    internal void Release(Place p, int size)
     {
         if (!p.Own) return;
-        (p.Own, p.Size, p.Before, p.OfferMw, p.Connected) = (false, p.Before, 0, 0, _lines.Exists(l => l.A == p.Cell || l.B == p.Cell));
+        (p.Own, p.Size, p.OfferMw, p.Connected) = (false, size, 0, _lines.Exists(l => l.A == p.Cell || l.B == p.Cell));
         Touch();
     }
 }
