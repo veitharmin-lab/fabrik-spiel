@@ -561,9 +561,15 @@ public sealed class Rivals
     /// </summary>
     internal bool StartExam(Board b)
     {
+        var (ready, held) = (b.MarketReady, b.Places.Select(p => p.Held).ToArray());
         foreach (var p in b.Places) p.Held = IsHeld(p, LeaderAt(b, p));
         b.MarketReady = AlliedPercent(b) >= ExamPercent;
-        if (!b.StartExam()) return false;
+        if (!b.StartExam())
+        {
+            b.MarketReady = ready; // ein Nein ändert gar nichts, gezeigt wird weiter der Stand der letzten Sekunde
+            foreach (var p in b.Places) p.Held = held[p.Index];
+            return false;
+        }
         foreach (var p in b.Places)
         {
             if (p.Own || p.Connected || LeaderAt(b, p) is not { } leader) continue;
