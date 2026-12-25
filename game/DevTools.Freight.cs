@@ -44,6 +44,16 @@ public partial class DevTools
         GD.Print($"Bahnhöfe {Sim.FreightYards.Count}: {string.Join(", ", Sim.FreightYards.Select(f => $"{f.Dir} {f.Filled * 100:0} % Strom {f.Power}, Züge {f.Trains}, Weg {f.Trip}"))}, Lager {Sim.Realm.Depot.Value} $");
     }
 
+    /// <summary>Baupläne mit einem Bahnhof je Richtung, danach der Katalog. Mit „gesperrt“ steht dort der Bahnhof, bevor es das Land gibt.</summary>
+    async Task FreightPlans(string what)
+    {
+        int w = Sim.Width;
+        if (what == "gesperrt") { Sim.Realm.RegionDone = true; Sim.SecondStageSeen = true; Main.ToggleCatalog(); await Frames(3); await Click(FindExact("Verbindungen").GetGlobalRect().GetCenter()); return; }
+        BuildFreight("laden,20"); Sim.BlueprintsFree = true;
+        foreach (var f in Sim.FreightYards) Sim.Do(CommandType.SaveBlueprint, (f.Y - 3) * w + f.X - 3, (f.Y + 7) * w + f.X + 7);
+        await Frames(3); Main.ToggleCatalog(); await Frames(3); await Click(FindExact("Baupläne").GetGlobalRect().GetCenter()); Move(new Vector2(700, 60)); await Frames(5);
+    }
+
     /// <summary>Legt Teile auf die äußeren Bandstücke, die auf einen Bahnhof zulaufen.</summary>
     void FeedBelts(ItemType[] kinds, int turn)
     {

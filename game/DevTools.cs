@@ -74,6 +74,7 @@ public partial class DevTools : Node
             if (a == "--poles") BuildPoles();
             if (a == "--mills") BuildMills();
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
+            if (a.StartsWith("--freight-plans=")) await FreightPlans(a["--freight-plans=".Length..]);
             if (a.StartsWith("--freight=")) BuildFreight(a["--freight=".Length..]);
             if (a.StartsWith("--wind-plans=")) await WindPlans(a["--wind-plans=".Length..]);
             if (a.StartsWith("--wind-deal=")) await WindDeal(a["--wind-deal=".Length..]);
