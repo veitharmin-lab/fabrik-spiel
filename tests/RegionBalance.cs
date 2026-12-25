@@ -7,8 +7,9 @@ using Fabrik.Sim;
 /// </summary>
 static class RegionBalance
 {
-    struct Fleet { public int Mines, Mills, First, Second; }
-    enum Buy { Mine, Mill, First, Second, Speed, Power }
+    struct Fleet { public int Mines, Mills, First, Second, Fields, Refined; }
+    /// <summary>Field: ein Ölfeld mit Pumpen, Tank und Ölkraftwerken. Refine: dieselbe Menge Öl geht durch Kolonne, Koker und Motorenhallen, das Gas zurück ins Feld.</summary>
+    enum Buy { Mine, Mill, First, Second, Speed, Power, Field, Refine }
 
     const int BuildStep = World.TicksPerSecond; // einmal je Sekunde entscheidet der Spieler
     const double NextCityAt = 0.6;              // so weit ist eine Stadt gebaut, wenn er die nächste anschließt
@@ -22,6 +23,22 @@ static class RegionBalance
         foreach (var t in texts) Console.WriteLine(t + "\n");
     }
 
+    /// <summary>Dieselben Regionen mit Öl. Dazu, was herauskäme, wenn alles aus Öl das Eineinhalbfache kostete.</summary>
+    public static void RunOil(double[] factors)
+    {
+        var runs = (from seed in new[] { 77, 3 } from plans in new[] { false, true } from factor in factors.Prepend(0) select (seed, plans, factor)).ToArray();
+        var texts = new string[runs.Length];
+        Parallel.For(0, runs.Length, i => texts[i] = Play(runs[i].seed, 25, runs[i].plans, runs[i].factor));
+        for (int i = 0; i < runs.Length; i++) Console.WriteLine($"{(runs[i].factor == 0 ? "OHNE ÖL" : $"MIT ÖL, Preise mal {runs[i].factor}")}: {texts[i]}\n");
+    }
+
+    /// <summary>So viele Pumpen stellt ein Spieler auf ein Feld: ein Drittel mehr, als am sparsamsten wäre.</summary>
+    static int PumpsOn(long strength) => (int)Math.Max(2, Math.Round(strength * 4 / 3 / 3_000.0));
+    static double CrudeFrom(long strength) => OilRules.Settle(strength, PumpsOn(strength) * 3_000).Flow; // Gramm je Sekunde
+    /// <summary>Was ein Feld gibt, in kW. Verfeinert gemessen in OilTests: 89,2 statt 60 MW aus 6 kg/s.</summary>
+    /// <param name="power">Das Upgrade holt aus jedem Kilo mehr Strom, es braucht also nie mehr Kraftwerke je Pumpe.</param>
+    static double OilKw(long strength, bool refined, int power) => CrudeFrom(strength) * 10 * (refined ? 1.49 : 1) * (4 + power) / 4 - PumpsOn(strength) * OilRules.PumpKw;
+
     /// <summary>Leistung nach Abzug des Eigenverbrauchs, wenn alles eingeschwungen ist, in kW.</summary>
     static double Net(Fleet f, int speed, int power)
     {
@@ -34,10 +51,29 @@ static class RegionBalance
         return made + Math.Min(room1, coal * energy) - f.Mines * PowerRules.MinerKw * (4 + speed) / 4.0 - f.Mills * MillRules.Kw;
     }
 
-    static string Play(int seed, double seconds, bool plans)
+    /// <param name="oil">0: niemand baut Öl, sonst so oft sein Preis</param>
+    static string Play(int seed, double seconds, bool plans, double oil = 0)
     {
         var w = World.NewRegion(seed, Biomes.Meadow, Difficulty.Normal);
         var cities = w.Cities;
+        // Zu jeder Stadt ab der dritten gehört ein Ölfeld, draußen sind sie größer
+        long[] fields = [.. w.OilFields.Select(o => o.Strength).Order()]; int hands = 0;
+        double Net(Fleet g, int speed, int power) { double kw = RegionBalance.Net(g, speed, power); for (int i = 0; i < g.Fields; i++) kw += OilKw(fields[i], i < g.Refined, power); return kw; }
+        int Halls(long strength, bool refined) => (int)Math.Ceiling(OilKw(strength, refined, 0) / 30_000.0);
+        double Many(EntityKind k, double had, double more) { double sum = 0; for (int i = 0; i < Math.Ceiling(more); i++) sum += World.PriceOf(k, (int)had + i); return sum * oil; }
+        double FieldPrice(Fleet g)
+        {
+            long at = fields[g.Fields]; double pumps = 0, plants = 0;
+            for (int i = 0; i < g.Fields; i++) { pumps += PumpsOn(fields[i]); if (i >= g.Refined) plants += Halls(fields[i], false); }
+            return Many(EntityKind.Pump, pumps, PumpsOn(at)) + Many(EntityKind.Tank, g.Fields, 1) + Many(EntityKind.OilPlant, plants, Halls(at, false)) + 80 * World.PriceOf(EntityKind.Pipe, 0) * oil;
+        }
+        double RefinePrice(Fleet g)
+        {
+            double Columns(int i) => Math.Ceiling(CrudeFrom(fields[i]) / 6_000); double had = 0, halls = 0;
+            for (int i = 0; i < g.Refined; i++) { had += Columns(i); halls += Halls(fields[i], true); }
+            double n = Columns(g.Refined);
+            return Many(EntityKind.Column, had, n) + Many(EntityKind.Coker, had, n) + Many(EntityKind.Injector, had, n) + Many(EntityKind.MotorHall, halls, Halls(fields[g.Refined], true)) + Many(EntityKind.Tank, g.Fields + 2 * g.Refined, 2) + 200 * World.PriceOf(EntityKind.Pipe, 0) * oil;
+        }
         var f = new Fleet { Mines = 1, First = 1 };
         double money = 30, mined = 0, until = 0;
         double earned = 0, surplus = 0, bonuses = 0, spareKw = 0;
@@ -56,13 +92,17 @@ static class RegionBalance
             Buy.Second => free ? World.PriceOf(EntityKind.Plant2, g.Second) + 30 : double.MaxValue,
             Buy.Mill => free ? World.PriceOf(EntityKind.Mill, g.Mills) + 15 : double.MaxValue,
             Buy.Speed => speed < World.MaxUpgradeLevel ? World.CostOf(Upgrade.MinerSpeed, speed) : double.MaxValue,
-            _ => power < World.MaxUpgradeLevel ? World.CostOf(Upgrade.PlantPower, power) : double.MaxValue,
+            Buy.Power => power < World.MaxUpgradeLevel ? World.CostOf(Upgrade.PlantPower, power) : double.MaxValue,
+            Buy.Field => oil > 0 && w.Knows(Tech.Oil) && g.Fields < Math.Min(fields.Length, open - 2) ? FieldPrice(g) : double.MaxValue,
+            _ => oil > 0 && w.Knows(Tech.Gas) && g.Refined < g.Fields ? RefinePrice(g) : double.MaxValue,
         };
-        static Fleet With(Fleet g, Buy b) { switch (b) { case Buy.Mine: g.Mines++; break; case Buy.Mill: g.Mills++; break; case Buy.First: g.First++; break; case Buy.Second: g.Second++; break; } return g; }
+        // Je Pumpe, Tank und Kraftwerk ein Handgriff, zwei für die Leitung. Die Raffinerie ist mehr Arbeit, weil drei Stoffe auseinander müssen
+        int HandsFor(Buy b) => b == Buy.Field ? PumpsOn(fields[f.Fields]) + 1 + Halls(fields[f.Fields], false) + 2 : 3 * (int)Math.Ceiling(CrudeFrom(fields[f.Refined]) / 6_000) + 2 + Halls(fields[f.Refined], true) + 6;
+        static Fleet With(Fleet g, Buy b) { switch (b) { case Buy.Mine: g.Mines++; break; case Buy.Mill: g.Mills++; break; case Buy.First: g.First++; break; case Buy.Second: g.Second++; break; case Buy.Field: g.Fields++; break; case Buy.Refine: g.Refined++; break; } return g; }
 
         while (ready < cities.Count && tick < (long)MaxHours * 3600 * World.TicksPerSecond)
         {
-            double net = Net(f, speed, power);
+            double net = Net(f, speed, power), before = earned;
             for (int i = 0; i < BuildStep; i++, tick++)
             {
                 double left = net;
@@ -114,36 +154,42 @@ static class RegionBalance
             double need = 0; for (int k = 0; k < open; k++) need += cities[k].DemandKw;
             if (net >= need + Math.Max(16_000, need / 4)) { idle++; longest = Math.Max(longest, ++wait); continue; }
             bool unlocked = mined >= MillRules.CoalToUnlock;
-            Buy best = Buy.Mine; double score = 0;
+            Buy best = Buy.Mine; double score = 0, coalPrice = 0, coalGain = 0; int coalHands = 1;
             // Jeder Kauf zählt zusammen mit den Minen, die er danach braucht
             foreach (var b in Enum.GetValues<Buy>())
             {
                 double cost = PriceFor(b, f, unlocked);
-                if (cost == double.MaxValue) continue;
+                if (cost == double.MaxValue || b is Buy.Field or Buy.Refine) continue;
                 var g = With(f, b);
                 int s = speed + (b == Buy.Speed ? 1 : 0), p = power + (b == Buy.Power ? 1 : 0);
                 for (int extra = 0; extra < 12; extra++)
                 {
                     double gain = (Net(g, s, p) - net) / cost;
-                    if (gain > score * 1.001) (score, best) = (gain, b);
+                    if (gain > score * 1.001) (score, best, coalPrice, coalGain, coalHands) = (gain, b, cost, Net(g, s, p) - net, b is Buy.Speed or Buy.Power ? extra : extra + (b == Buy.Second ? 2 : 1));
                     cost += PriceFor(Buy.Mine, g, true); g = With(g, Buy.Mine);
                 }
             }
+            // Auf Öl spart er höchstens zehn Minuten, und nur wenn es ihn je Sekunde Sparen und Bauen weiter bringt als Kohle
+            double income = Math.Max(1, (earned - before) / BuildStep * World.TicksPerSecond), hand = plans && open >= BlueprintRules.FromCity ? seconds * 0.54 : seconds;
+            double coal = coalGain / Math.Max(coalPrice / income, Math.Max(1, coalHands) * hand);
+            foreach (var b in new[] { Buy.Field, Buy.Refine })
+                if (PriceFor(b, f, unlocked) is var ask && ask < double.MaxValue && Math.Max(0, ask - money) / income is var save && save < 600 && (Net(With(f, b), speed, power) - net) / (save + HandsFor(b) * hand) is var worth && worth > coal) { best = b; coal = worth; }
             double price = PriceFor(best, f, unlocked);
             if (money < price) { poor++; longest = Math.Max(longest, ++wait); continue; }
-            money -= price; wait = 0;
+            money -= price; wait = 0; hands++; double oilTime = best is Buy.Field or Buy.Refine ? HandsFor(best) * hand : 0;
             if (best == Buy.Speed) speed++; else if (best == Buy.Power) power++; else f = With(f, best);
             // Mit Bauplan ab der dritten Stadt: Hinlegen ist ein Handgriff für bis zu 16 Gebäude, solange Geld da ist. Die Hälfte passt
             // nicht zur Kohle und wird von Hand gesetzt
-            if (plans && open >= BlueprintRules.FromCity && best is not (Buy.Speed or Buy.Power) && planned < 16)
+            if (plans && open >= BlueprintRules.FromCity && best is not (Buy.Speed or Buy.Power or Buy.Field or Buy.Refine) && planned < 16)
             {
                 planned++;
                 until = now + (planned % 2 == 0 ? seconds : 2);
                 continue;
             }
             planned = 0;
-            until = now + (best is Buy.Speed or Buy.Power ? 5 : best == Buy.Second ? 2 * seconds : seconds);
+            until = now + (best is Buy.Speed or Buy.Power ? 5 : best == Buy.Second ? 2 * seconds : oilTime > 0 ? oilTime : seconds);
+            if (best is Buy.Field or Buy.Refine) lines.Add($"     {now / 3600,5:F1} h: {(best == Buy.Field ? $"Ölfeld {f.Fields} mit {PumpsOn(fields[f.Fields - 1])} Pumpen" : $"Raffinerie an Feld {f.Refined}")} für {price:N0} $, gibt {Net(f, speed, power) / 1e3 - net / 1e3:N0} MW, {price / Math.Max(1, (Net(f, speed, power) - net) / 1e3):N0} $ je MW");
         }
-        return $"Region {seed}, {cities.Count} Städte, {seconds} s je Handgriff{(plans ? ", mit Bauplänen" : "")}{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}\n  Forschung: {string.Join(", ", known)}. Am Ende {labs} Labore, im Schnitt {labShare / Math.Max(1, labSeconds):P0} des Stroms, {points:F0} Punkte übrig";
+        return $"Region {seed}, {cities.Count} Städte in {tick / 3600.0 / World.TicksPerSecond:F1} h, {hands} Käufe, {seconds} s je Handgriff{(plans ? ", mit Bauplänen" : "")}{(ready < cities.Count ? $", nach {MaxHours} h noch nicht fertig" : "")}\n{string.Join("\n", lines)}\n  Forschung: {string.Join(", ", known)}. Am Ende {labs} Labore, im Schnitt {labShare / Math.Max(1, labSeconds):P0} des Stroms, {points:F0} Punkte übrig";
     }
 }

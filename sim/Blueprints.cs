@@ -10,7 +10,7 @@ public static class BlueprintRules
     public const int MaxCount = 60;
 }
 
-/// <summary>Ein Teil darin, X und Y ab der linken oberen Ecke.</summary>
+/// <summary>Ein Teil darin, X und Y ab der linken oberen Ecke. Bei Rohren stehen in Dir die Seiten.</summary>
 public readonly record struct BlueprintPart(EntityKind Kind, int X, int Y, Dir Dir)
 {
     public int Size => World.SizeOf(Kind);
@@ -53,7 +53,7 @@ public sealed class Blueprint
         Dir Around(Dir d) => (Dir)(((int)d + times) & 3);
 
         var before = Cells(Parts);
-        var turned = Parts.Select(p => { var (x, y) = Move(p.X, p.Y, p.Size); return new BlueprintPart(p.Kind, x, y, World.Turns(p.Kind) ? Around(p.Dir) : Dir.East); }).ToList();
+        var turned = Parts.Select(p => { var (x, y) = Move(p.X, p.Y, p.Size); return new BlueprintPart(p.Kind, x, y, p.Kind == EntityKind.Pipe ? (Dir)Pipe.Turn((int)p.Dir, times) : World.Turns(p.Kind) ? Around(p.Dir) : Dir.East); }).ToList();
         var after = Cells(turned);
         for (int i = 0; i < Parts.Length; i++)
         {
@@ -68,12 +68,12 @@ public sealed class Blueprint
         }
         return new Blueprint(turned);
 
-        // Kabel liegen darunter und halten niemanden auf
+        // Kabel und Rohre liegen darunter und halten niemanden auf
         static Dictionary<(int, int), BlueprintPart> Cells(IEnumerable<BlueprintPart> parts)
         {
             var at = new Dictionary<(int, int), BlueprintPart>();
             foreach (var p in parts)
-                if (p.Kind != EntityKind.Cable)
+                if (World.LayerOf(p.Kind) == 0)
                     for (int i = 0; i < p.Size * p.Size; i++) at[(p.X + i % p.Size, p.Y + i / p.Size)] = p;
             return at;
         }
@@ -102,8 +102,9 @@ public sealed partial class World
             {
                 if (At(x, y) is { Kind: not EntityKind.City } e && !IsExport(e.Kind) && !(e is SunModule && OrderOn(e.Kind, x, y) is { Type: OrderType.Build })) parts.Add(new(e.Kind, e.X, e.Y, e.Dir));
                 if (CableAt(x, y) != null) parts.Add(new(EntityKind.Cable, x, y, Dir.East));
-                foreach (var o in new[] { OrderOn(EntityKind.Belt, x, y), OrderOn(EntityKind.Cable, x, y) })
-                    if (o is { Type: OrderType.Build } && !IsExport(o.Kind)) parts.Add(new(o.Kind, o.X, o.Y, Turns(o.Kind) ? o.Dir : Dir.East));
+                if (PipeAt(x, y) is { } pipe && OrderOn(EntityKind.Pipe, x, y) == null) parts.Add(new(EntityKind.Pipe, x, y, pipe.Dir));
+                foreach (var o in new[] { OrderOn(EntityKind.Belt, x, y), OrderOn(EntityKind.Cable, x, y), OrderOn(EntityKind.Pipe, x, y) })
+                    if (o is { Type: OrderType.Build } && !IsExport(o.Kind)) parts.Add(new(o.Kind, o.X, o.Y, Turns(o.Kind) || o.Kind == EntityKind.Pipe ? o.Dir : Dir.East));
             }
         if (parts.Count == 0) return null;
         var plan = new Blueprint(parts);
@@ -128,16 +129,19 @@ public sealed partial class World
         return true;
     }
 
-    /// <summary>Steht es dort schon, ist Platz, oder ist etwas im Weg? Einer Mine kann auch die Kohle fehlen.</summary>
+    /// <summary>Steht es dort schon, ist Platz, oder ist etwas im Weg? Einer Mine kann auch die Kohle fehlen, und ein Rohr kann den falschen Stoff führen.</summary>
     public PartFit FitOf(in BlueprintPart p, int left, int top)
     {
         int x = left + p.X, y = top + p.Y;
+        if (p.Kind == EntityKind.Pipe && PipeLinks(x, y) is >= 0 and var links) return Holds(links, (int)p.Dir) ? PartFit.There : PartFit.Blocked;
         bool turns = Turns(p.Kind);
-        Entity? e = p.Kind == EntityKind.Cable ? CableAt(x, y) : At(x, y);
+        Entity? e = EntityOn(p.Kind, x, y);
         if (e != null && e.Kind == p.Kind && e.X == x && e.Y == y && (!turns || e.Dir == p.Dir) && OrderOn(p.Kind, x, y) == null) return PartFit.There;
         if (p.Kind == EntityKind.Module && e is SunModule { Kind: EntityKind.CrystalModule } && e.X == x && e.Y == y) return PartFit.There; // liegt schon in besser da
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
-        return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) ? PartFit.Free : PartFit.Blocked;
+        return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) && !(IsPiped(p.Kind) && Clash(p.Kind, x, y, p.Dir) != null) ? PartFit.Free : PartFit.Blocked;
+        // Eine Brücke verbindet nur, was gerade hindurchläuft
+        static bool Holds(int there, int wanted) => (there & wanted) == wanted && (there != PipeRules.Bridge || wanted == PipeRules.Bridge || (wanted & 5) == 0 || (wanted & 10) == 0);
     }
 
     /// <summary>Was die noch fehlenden Teile an dieser Stelle zusammen kosten.</summary>
@@ -150,7 +154,7 @@ public sealed partial class World
         {
             if (n[k] == 0) continue;
             var kind = (EntityKind)k;
-            if (kind is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole) sum += n[k] * CostOf(kind);
+            if (IsFlat(kind)) sum += n[k] * CostOf(kind);
             else for (int i = 0, owned = Owned(kind); i < n[k]; i++) sum += PriceOf(kind, owned + i);
         }
         return sum;
@@ -161,7 +165,7 @@ public sealed partial class World
     {
         long sum = 0;
         foreach (var kinds in plan.Parts.GroupBy(p => p.Kind))
-            if (kinds.Key is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole) sum += kinds.Count() * CostOf(kinds.Key);
+            if (IsFlat(kinds.Key)) sum += kinds.Count() * CostOf(kinds.Key);
             else for (int i = 0, owned = Owned(kinds.Key); i < kinds.Count(); i++) sum += PriceOf(kinds.Key, owned + i);
         return sum;
     }

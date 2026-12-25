@@ -111,6 +111,7 @@ public sealed class Works(EntityKind kind, int x, int y, Dir dir) : Entity(kind,
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
+        if (type == ItemType.Coke) type = ItemType.Coal; // brennt genauso
         if (from != Dir.Opposite() || Stock[(int)type] >= Spec.RoomFor(type)) return false;
         Stock[(int)type]++;
         return true;

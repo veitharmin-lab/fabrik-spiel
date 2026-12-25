@@ -275,12 +275,16 @@ public sealed partial class World
         }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += best ? Powered(m) ? m.Cells * MinerSpeedPercent : 0 : MinerStep(m);
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
-        if (best) return mined; // ob die Öfen wirklich etwas davon verbrauchen, weiß niemand, sie können auch stehen
+        if (best) return mined + CokePower(energy / size); // ob die Öfen wirklich etwas davon verbrauchen, weiß niemand, sie können auch stehen
         foreach (var m in _works)
             foreach (var part in m.Recipe.In)
                 if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
-        return Math.Max(0, mined);
+        return Math.Max(0, mined + CokePower(energy / size));
     }
+
+    /// <summary>So viel Strom ergibt der Koks, den die Koker auf Dauer machen.</summary>
+    /// <param name="energy">aus einem Stück</param>
+    long CokePower(long energy) { long sum = 0; foreach (var r in _refiners) sum += r.Runs * r.Spec.Coke * energy / ((long)OilRules.CokeGrams * OilRules.Hold); return sum; }
 
     // ---- Abschlussaufgabe ----
 

@@ -24,7 +24,7 @@ public partial class Hud
     void UpdateDetail()
     {
         var sim = Main.Sim;
-        if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
+        if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : gone is Pipe ? sim.PipeAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
         if (_upgradesOpen) Detail = null;
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
         _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
@@ -46,15 +46,15 @@ public partial class Hud
         _ => null,
     };
 
-    internal static string? Problem(City c) => c.Limit switch
+    internal static string? Problem(City c, World w) => c.Limit switch
     {
         _ when c.Connected && !c.FullyLit => $"es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}",
         CityLimit.NoCable => "noch kein Kabel",
         CityLimit.NoReserve => "zu wenig Reserve",
-        CityLimit.NoWind => "zu wenig Wind im Schnitt",
+        CityLimit.NoWind => LastingLack(w),
         CityLimit.NoNight => "nachts reicht es nicht",
         CityLimit.NoCoal => "keine Kohle",
-        CityLimit.Soot => "Kohlekraftwerk zu nah",
+        CityLimit.Soot => w.Burners.Count > 0 ? "Kraftwerk zu nah" : "Kohlekraftwerk zu nah",
         _ => null,
     };
 
@@ -73,6 +73,7 @@ public partial class Hud
         Source { IsHub: true } s when !Main.View.Connected(s) => "kein Kabel",
         Source { IsHub: true, HasUse: false } => "keine Stadt am Kabel",
         SunModule or Mirror or SunTower => SunProblem(e),
+        IPiped => OilProblem(e),
         FreightYard f => FreightProblem(f),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
         Plant p => Problem(p.LimitNow),
@@ -80,7 +81,7 @@ public partial class Hud
         GridStation or GridTower => LineProblem(e),
         Cable { State: CableState.Strained } => "Kabel voll",
         Pole { Live: false } => "kein Strom",
-        City c => Problem(c),
+        City c => Problem(c, Main.Sim),
         _ => null,
     };
 
@@ -99,13 +100,14 @@ public partial class Hud
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), $"Wind {sim.WindPercent} %" + (t.YieldPercent < 100 ? ", steht zu eng" : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
             SunModule or Inverter or SandStore or Mirror or SunTower => SunTip(e) is var (first, second) ? Two(first, second) : default,
+            IPiped or Pipe or OilTank => OilTip(e) is var (one, more) ? Two(one, more) : default,
             Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
             GridStation or GridTower => LineTip(e),
             Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
             Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? $"{c.Line.LossPercent:0.#} % Verlust" : ""),
-            City c => new(c.Name, "", Problem(c), LevelOf(c), c.Built ? null : c,
+            City c => new(c.Name, "", Problem(c, sim), LevelOf(c), c.Built ? null : c,
                 [("braucht", Units.Power(c.DemandKw)), c.Built ? ("", $"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute") : ("höchstens", Units.Power(c.PeakKw))]),
             _ => default,
         };
@@ -254,6 +256,10 @@ public partial class Hud
                 SunRows(e, rows, icon, name, about);
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
+            case IPiped or Pipe or OilTank:
+                OilRows(e, rows, icon, name, about);
+                Button("Verlauf", () => OpenOverview(e is Burner ? Overview.Page.Power : Overview.Page.Resources));
+                break;
             case Lab l:
                 Head(icon, name, about != "" ? about : l.Power > 0 ? "forscht" : LabRests(l), about != ""); Line();
                 Bar(l.Power, 100, power: true);
@@ -290,7 +296,9 @@ public partial class Hud
                 if (around.Exists(o => o is Inverter)) Pair("Wechselrichter im Umkreis", $"{around.Count(o => o is Inverter)}");
                 if (around.Exists(o => o is SandStore)) Pair("Sandspeicher im Umkreis", $"{around.Count(o => o is SandStore)}");
                 if (around.Exists(o => o is SunTower)) Pair("Sonnentürme im Umkreis", $"{around.Count(o => o is SunTower)}");
-                Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant)}");
+                if (around.Exists(o => o is Pump)) Pair("Tiefpumpen im Umkreis", $"{around.Count(o => o is Pump)}");
+                if (around.Exists(o => o is Refiner or Injector)) Pair("Ölanlagen im Umkreis", $"{around.Count(o => o is Refiner or Injector)}");
+                Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant or Burner)}");
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
                 break;
             case GridStation: StationRows(rows, icon, name, about); break;
@@ -310,10 +318,10 @@ public partial class Hud
                 _ when c.Connected && !c.FullyLit => $"Es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}.",
                 CityLimit.NoCable => "Es kommt noch kein Kabel an.",
                 CityLimit.NoReserve => $"Es fehlen {Units.Power(c.NeededReserveKw - c.ReserveKw)} Reserve.",
-                CityLimit.NoWind => "Über Flauten hinweg reicht der Wind nicht für mehr.",
+                CityLimit.NoWind => sim.Burners.Count == 0 ? "Über Flauten hinweg reicht der Wind nicht für mehr." : sim.Turbines.Count == 0 ? "Es kommt nicht genug Öl nach, um noch mehr zu versorgen." : "Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.",
                 CityLimit.NoNight => "Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.",
                 CityLimit.NoCoal => "Es fehlt Kohle, sie kommt per Band.",
-                CityLimit.Soot => $"Ein Kohlekraftwerk steht näher als {Units.Length(c.SmokeRadius)}.",
+                CityLimit.Soot => $"Ein {(sim.Burners.Count > 0 ? "Kraftwerk mit Schornstein" : "Kohlekraftwerk")} steht näher als {Units.Length(c.SmokeRadius)}.",
                 _ => null,
             };
             if (stopped != null) { Title(c.Built ? "Zu wenig Strom" : "Der Bau ruht", warn: true); Text(stopped); return; }

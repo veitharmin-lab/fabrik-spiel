@@ -143,6 +143,7 @@ public partial class Hud : CanvasLayer
     Vector2 Mouse => Main.MouseScreen / Scale;
 
     internal Rect2 TipRect => _tip.Visible ? _tip.GetGlobalRect() : default;
+    internal string TipText => string.Join(", ", _tip.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text)); // nur für Prüfläufe
 
     internal Rect2 SlotRect(int slot) => _slots[slot].GetGlobalRect();
     internal bool BarFits => _toolBar.GetGlobalRect() is var r && r.Position.X >= 0 && r.End.X <= _root.Size.X;
@@ -209,10 +210,12 @@ public partial class Hud : CanvasLayer
         // Wohin der Strom geht: Kraftwerke = eigene Fabrik + Stadt
         _income.Text = $"{sim.IncomePerMinute:N0} $ pro Minute";
         _pocket.Text = $"Rucksack: {Units.Filled(sim.Player.Pocket, CrewRules.PocketSize)} Kohle";
+        bool others = sim.Plants.Count + sim.Turbines.Count + sim.Inverters.Count + sim.Stores.Count > 0; // ist Öl die einzige Quelle, steht die Summe schon bei ihm
         Lines(_power,
-            sim.PlantsKw > 0 && sim.FactoryKw > 0 ? $"{(sim.Turbines.Count + sim.Inverters.Count + sim.SandStores.Count > 0 ? "Alle Quellen" : "Kraftwerke")} liefern {Units.Power(sim.PlantsKw)}" : null,
+            sim.PlantsKw > 0 && sim.FactoryKw > 0 && (others || sim.Burners.Count == 0) ? $"{(sim.Turbines.Count + sim.Inverters.Count + sim.SandStores.Count + sim.Burners.Count > 0 ? "Alle Quellen" : "Kraftwerke")} liefern {Units.Power(sim.PlantsKw)}" : null,
             sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? $"Flaute, Windräder: {Units.Power(sim.WindKw)}" : $"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind" : null,
             sim.Inverters.Count > 0 ? sim.SunArc == 0 ? "Solarmodule: Nacht" : $"Solarmodule: {Units.Power(sim.SunKw)} bei {SunNow(sim)} % Sonne" : null,
+            sim.Burners.Count > 0 ? $"{(sim.Burners.All(b => b.Kind == EntityKind.OilPlant) ? "Ölkraftwerke" : "Öl und Diesel")}: {Units.Power(sim.OilKw + sim.DieselKw)}" : null,
             sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? "Batterien" : sim.Batteries.Count == 0 ? "Sandspeicher" : "Speicher")}: {AllStored(sim.Stores)}" : null,
             sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
             sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
@@ -239,14 +242,14 @@ public partial class Hud : CanvasLayer
         _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(MenuOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
+        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);
         var room = _root.Size - _tip.Size;
         if (shown != null) at = new Vector2(_slots[slot].GlobalPosition.X, _toolBar.GlobalPosition.Y - _tip.Size.Y - 8);
         else if (!Main.IsFar && Main.KindOf(Main.Tool) != null) at.Y = Mouse.Y - _tip.Size.Y - 60; // über der Bauvorschau
-        else if (Main.Tool == Tool.None && Main.Pointed is Miner or Mill or Plant or Works { Spec.HasChute: true } && Main.Pointed!.Dir != Dir.North) at.Y = Mouse.Y - _tip.Size.Y - 14; // der Pfeil am Ausgang bleibt frei
+        else if (Main.Tool == Tool.None && Main.Pointed is Miner or Mill or Plant or Works { Spec.HasChute: true } or IPiped && Main.Pointed!.Dir != Dir.North) at.Y = Mouse.Y - _tip.Size.Y - 14; // der Pfeil am Ausgang bleibt frei
         if (at.X > room.X) at.X = Mouse.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
         _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));
 
@@ -262,7 +265,7 @@ public partial class Hud : CanvasLayer
     TipCard.Content GroundTip()
     {
         var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
-        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, Main.Sim.Digs(ore) ? "" : "noch nicht zu gebrauchen");
+        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, ore == ItemType.Oil && Main.Sim.Knows(Tech.Oil) ? OilHere(Main.Hover) : Main.Sim.Digs(ore) ? "" : "noch nicht zu gebrauchen");
     }
 
     /// <summary>Sind Windräder oder Batterien geplant, aber keine mehr fertig?</summary>
@@ -306,8 +309,9 @@ public partial class Hud : CanvasLayer
             int coal = World.CoalIn(e);
             return $"+{sim.RefundOf(e.Kind):N0} $" + (coal > 0 ? $"\n{Units.Mass(coal)} Kohle gehen verloren" : "");
         }
-        if (Main.KindOf(Main.Tool) is not { } kind || !sim.FitsPlan(kind, at.X, at.Y)) return "";
-        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Freight or EntityKind.SunTower || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
+        if (Main.KindOf(Main.Tool) is not { } kind) return "";
+        if (!sim.FitsPlan(kind, at.X, at.Y)) return WhyNot(kind, at);
+        string pole = (kind is EntityKind.Miner or EntityKind.Mill or EntityKind.Lab or EntityKind.Freight or EntityKind.SunTower or EntityKind.Pump or EntityKind.Column or EntityKind.Coker or EntityKind.Injector || WorksSpec.Of(kind) != null) && sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? "\nkein Strommast in der Nähe" : "";
         if (WorksSpec.Of(kind) != null) return $"bis {Catalog.Facts(sim, kind)[0].value}{pole}";
         return kind switch
         {
@@ -315,6 +319,7 @@ public partial class Hud : CanvasLayer
             EntityKind.Turbine or EntityKind.Turbine2 => TurbinePreview(kind, at),
             EntityKind.Battery => sim.PiecesOf(kind) == 0 ? "noch keine fertig, nur geplant" : $"noch {sim.PiecesOf(kind)} fertig",
             EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunPreview(kind, at) + pole,
+            EntityKind.Pipe or EntityKind.Tank or EntityKind.Pump or EntityKind.OilPlant or EntityKind.MotorHall or EntityKind.Column or EntityKind.Coker or EntityKind.Injector => OilPreview(kind, at) + pole,
             EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
             EntityKind.Freight => $"nimmt Teile von hinten{pole}",
             EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
@@ -340,7 +345,7 @@ public partial class Hud : CanvasLayer
         var words = new List<string>();
         void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {(n == 1 ? one : many)}"); }
         Add(e => e is Miner, "Mine", "Minen", true); Add(e => e is Mill, "Mühle", "Mühlen"); Add(e => e is Works, "Fabrik", "Fabriken"); Add(e => e is Lab, "Labor", "Labore"); Add(e => e is FreightYard, "Bahnhof", "Bahnhöfe");
-        Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Inverter, "Wechselrichter", "Wechselrichter"); Add(e => e is SandStore, "Sandspeicher", "Sandspeicher"); Add(e => e is SunTower, "Sonnenturm", "Sonnentürme"); Add(e => e is Plant, "Kraftwerk", "Kraftwerke", true);
+        Add(e => e is Turbine, "Windrad", "Windräder"); Add(e => e is Battery, "Batterie", "Batterien"); Add(e => e is Inverter, "Wechselrichter", "Wechselrichter"); Add(e => e is SandStore, "Sandspeicher", "Sandspeicher"); Add(e => e is SunTower, "Sonnenturm", "Sonnentürme"); Add(e => e is Pump, "Tiefpumpe", "Tiefpumpen"); Add(e => e is Refiner or Injector, "Ölanlage", "Ölanlagen"); Add(e => e is Plant or Burner, "Kraftwerk", "Kraftwerke", true);
         return $"{string.Join(", ", words)} im Umkreis";
     }
 }

@@ -113,7 +113,7 @@ public sealed class RegionGround
         if (Cover(_road, x, y) + ragged > 0.5f) g = _way * (0.95f + 0.10f * m);
 
         float near = Ore(x, y), edge = near + (m - 0.5f) * 0.5f;
-        if (near >= 0.02f && edge >= 0.42f) g = OreColor(_byOre[CellOf(x, y)]) * (0.86f + 0.28f * m);
+        if (near >= 0.02f && edge >= 0.42f) g = OreColor(_byOre[CellOf(x, y)]) * (0.86f + 0.28f * m) * (_byOre[CellOf(x, y)] == ItemType.Oil && Noise(x * 0.55f, y * 1.1f) > 0.56f ? 0.38f : 1); // schwarze Lachen, wie von nahem
         else if (near >= 0.02f && edge >= 0.20f) g = _earth * (0.9f + 0.2f * m);
 
         float wetRaw = Cover(_water, x, y), wet = wetRaw + ragged;
@@ -158,7 +158,7 @@ public sealed class RegionGround
     }
 
     /// <summary>Boden und Brocken zusammen.</summary>
-    static Vector3 OreColor(ItemType ore) => ore switch { ItemType.IronOre => new(0.355f, 0.285f, 0.25f), ItemType.CopperOre => new(0.29f, 0.345f, 0.315f), ItemType.Lithium => new(0.50f, 0.49f, 0.49f), ItemType.Quartz => new(0.57f, 0.545f, 0.485f), _ => new(0.235f, 0.24f, 0.25f) };
+    static Vector3 OreColor(ItemType ore) => ore switch { ItemType.IronOre => new(0.355f, 0.285f, 0.25f), ItemType.CopperOre => new(0.29f, 0.345f, 0.315f), ItemType.Lithium => new(0.50f, 0.49f, 0.49f), ItemType.Quartz => new(0.57f, 0.545f, 0.485f), ItemType.Oil => new(0.265f, 0.225f, 0.18f), _ => new(0.235f, 0.24f, 0.25f) };
 
     float Ore(float x, float y)
     {

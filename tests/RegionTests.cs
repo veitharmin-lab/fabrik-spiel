@@ -6,7 +6,7 @@ using static ExportTests;
 /// <summary>Teil "regionen": in eine andere Region ziehen und zurück, was mitreist, was dort bleibt und was ruhende Regionen weiter bringen.</summary>
 static partial class RegionTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Evening, Line, Country, Given, Exams, Rubbish, Towers, Nets, Cut, Drawn, Reload);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Evening, Line, Country, Given, Exams, Rubbish, Towers, Nets, Cut, Drawn, Reload, Oil);
 
     /// <summary>Fertige Heimat mit laufender Fabrik, das Land ist offen.</summary>
     internal static World Open()
@@ -416,6 +416,8 @@ static partial class RegionTests
             ("Solar mit zu wenig Speicher", () => Sun(SunTests.Park(8, 1, 60_000, start: 20)), 10), ("Sonnenturm", Tower, 10),
             ("fünf Minen, acht volle Öfen", () => Furnaces(Coal(5)), 6), ("Solar mit Kohle in Reserve, zweites Netz mit Kohle", () => Sun(TwoNets()), 10),
             ("Turm für zwei Netze", () => { var w = Sun(TowerFor(2, pole: true)); Go(w, 6 * World.DayTicks); return w; }, 10), ("Turm ohne Mast", () => Sun(TowerFor(1, pole: false)), 10),
+            ("Öl, vier Pumpen", () => Sun(OilTests.Stage1(4, 2, 2, 25_000)), 6), ("Öl reicht nicht", () => Sun(OilTests.Stage1(3, 3, 1, 90_000)), 10), ("Öl, am Abend mehr Bedarf", () => Sun(OilTests.Stage1(4, 2, 6, 50_000, steady: false)), 10),
+            ("Öl, eine Leitung für zwei Netze", () => Sun(OilNets()), 10), ("Raffinerie mit Koker und Sonde", () => Sun(OilTests.Works(true, true)), 10),
         };
         TestParts.Run((name, ok, info) => Check(name, ok, info), ways.Where(way => Environment.GetEnvironmentVariable("WEG") is not { } only || way.name.Contains(only)).Select(way => (Action<Checker>)(check => One(check, way.name, way.make, way.near))).ToArray());
 

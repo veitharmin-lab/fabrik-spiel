@@ -87,6 +87,11 @@ public sealed class History
         new("glas.gemacht", Measure.Count, w => w.MadeOf(ItemType.Glass)),
         new("silizium.gemacht", Measure.Count, w => w.MadeOf(ItemType.Silicon)),
         new("module.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Module) + w.BuiltOf(EntityKind.CrystalModule)),
+        .. Power("oel", w => w.OilKw),
+        .. Power("diesel", w => w.DieselKw),
+        new("oel.gefoerdert", Measure.Count, w => w.MadeOf(ItemType.Oil)), // kg
+        new("oel.verbrannt", Measure.Count, w => w.OilBurned),
+        new("koks.gemacht", Measure.Count, w => w.MadeOf(ItemType.Coke)),
         new("windrad.gebaut", Measure.Count, w => w.BuiltOf(EntityKind.Turbine) + w.BuiltOf(EntityKind.Turbine2)),
         new("teile.geliefert", Measure.Count, w => w.Realm.Depot.CameValue), // alles in Dollar
         new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),

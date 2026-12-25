@@ -52,7 +52,7 @@ public static partial class Atlas
 
     static readonly (ItemType Item, string Name, int Pick)[] ItemNames = [(ItemType.Coal, "kohle", 3), (ItemType.Dust, "kohlenstaub", 3), (ItemType.IronOre, "eisenerz", 3), (ItemType.CopperOre, "kupfererz", 3), (ItemType.Steel, "stahl", 1),
         (ItemType.Generator, "generator", 0), (ItemType.Blade, "blatt", 0), (ItemType.Lithium, "lithium", 3), (ItemType.Cell, "zelle", 0),
-        (ItemType.Quartz, "quarz", 3), (ItemType.Glass, "glas", 0), (ItemType.Silicon, "silizium", 3), (ItemType.Crystal, "kristall", 0)];
+        (ItemType.Quartz, "quarz", 3), (ItemType.Glass, "glas", 0), (ItemType.Silicon, "silizium", 3), (ItemType.Crystal, "kristall", 0), (ItemType.Coke, "koks", 3)];
     /// <summary>Index ist (int)ItemType. Was noch kein Bild hat, sieht aus wie Kohle.</summary>
     public static readonly Sprite[] Item = PerItem(""), ItemShadow = PerItem("_schatten");
     static Sprite[] PerItem(string end)
@@ -73,7 +73,7 @@ public static partial class Atlas
 
     // ---- Was im Boden liegt, und die Mine dazu ----
 
-    static readonly (ItemType Item, string Name)[] Ores = [(ItemType.Coal, "kohle"), (ItemType.IronOre, "eisen"), (ItemType.CopperOre, "kupfer"), (ItemType.Lithium, "lithium"), (ItemType.Quartz, "quarz")];
+    static readonly (ItemType Item, string Name)[] Ores = [(ItemType.Coal, "kohle"), (ItemType.IronOre, "eisen"), (ItemType.CopperOre, "kupfer"), (ItemType.Lithium, "lithium"), (ItemType.Quartz, "quarz"), (ItemType.Oil, "oel")];
     /// <summary>Brocken auf dem Boden, acht Bilder je Rohstoff.</summary>
     public static readonly Dictionary<ItemType, (Sprite[] Lumps, Sprite[] Shadows)> Fields = MakeFields();
     static Dictionary<ItemType, (Sprite[], Sprite[])> MakeFields()
@@ -116,6 +116,7 @@ public static partial class Atlas
         [EntityKind.GlassFurnace] = "glasofen", [EntityKind.ModuleWorks] = "modulwerk", [EntityKind.Module] = "modul", [EntityKind.Inverter] = "wechselrichter", [EntityKind.SandStore] = "sandspeicher", [EntityKind.MirrorWorks] = "spiegelwerk",
         [EntityKind.Mirror] = "spiegel", [EntityKind.SunTower] = "sonnenturm", [EntityKind.SiliconFurnace] = "siliziumofen", [EntityKind.CrystalPuller] = "kristallzieher", [EntityKind.CrystalModule] = "kristallmodul",
         [EntityKind.GridStation] = "umspannwerk", [EntityKind.GridTower] = "fernmast", [EntityKind.Freight] = "gueterbahnhof",
+        [EntityKind.Pipe] = "rohr", [EntityKind.Pump] = "tiefpumpe", [EntityKind.Tank] = "tank", [EntityKind.OilPlant] = "oelkraftwerk", [EntityKind.Column] = "kolonne", [EntityKind.MotorHall] = "motorenhalle", [EntityKind.Coker] = "koker", [EntityKind.Injector] = "einpresssonde",
     };
 
     /// <summary>Eine Fabrik mit allen Lagen, die es für sie gibt. Was fehlt, ist leer.</summary>

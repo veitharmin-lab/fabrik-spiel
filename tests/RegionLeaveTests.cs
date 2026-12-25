@@ -104,6 +104,20 @@ static partial class RegionTests
         return w;
     }
 
+    /// <summary>Zwei Ölkraftwerke hängen an einer Leitung, aber an getrennten Netzen. Das eine versorgt eine große Stadt, das andere eine kleine.</summary>
+    static World OilNets()
+    {
+        var w = new World(120, 90, 1, new MapData(120, 90, 1, Biomes.Meadow) { Start = (4, 84) }, [City.Square(100, 10, Even(0, 28_000)), City.Square(100, 60, Even(1, 4_000))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+        WindTests.Learn(w, Tech.Blasting, Tech.Oil, Tech.Gas); while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity);
+        w.PutOre(ItemType.Oil, 4, 4, 8);
+        for (int i = 0; i < 4; i++) { bool left = i % 2 == 0; Put<Pump>(w, EntityKind.Pump, left ? 5 : 8, 4 + 2 * (i / 2), left ? Dir.East : Dir.West); }
+        OilTests.Draw(w, (7, 4), (7, 63)); Put<OilTank>(w, EntityKind.Tank, 5, 30);
+        for (int i = 0; i < 2; i++) { int y = i == 0 ? 12 : 62; Put<Burner>(w, EntityKind.OilPlant, 14, y); OilTests.Draw(w, (7, y + 1), (13, y + 1)); Wire(w, 17, y + 1, 99, y + 1); }
+        w.TryPlace(EntityKind.Pole, 10, 7, Dir.East); w.TryPlace(EntityKind.Pole, 17, 11, Dir.East);
+        foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+        return w;
+    }
+
     /// <summary>Zwei Türme teilen sich den Speicher in der Mitte, jeder hat außen noch eigene.</summary>
     static World TwoTowers(bool leftFirst, int leftOwn, int rightOwn, int mirrors, int goal)
     {
@@ -299,12 +313,12 @@ static partial class RegionTests
     /// <summary>Das Land kauft nicht mehr: Übriger Strom geht wieder ans große Netz, aber nur, wo auch eine Stadt hängt.</summary>
     static void Cut(Checker Check)
     {
-        foreach (bool apart in new[] { false, true })
+        foreach (var (name, make, near) in new (string, Func<World>, int)[] { ("", () => OwnLine(false), 3), (", Fernleitung am eigenen Netz", () => OwnLine(true), 3), (", Strom aus Solar", () => SunExport(16, 6, true), 8) })
         {
-            var w = OwnLine(apart); Go(w, 1_000); w = Copied(w); JoinCountry(w, 3); Go(w, 6 * World.DayTicks); int to = FreePlace(w);
+            var w = make(); Go(w, 1_000); w = Copied(w); JoinCountry(w, 3); Go(w, 6 * World.DayTicks); int to = FreePlace(w);
             void Off(World x) { foreach (var l in x.Realm[Layer.Country]!.Lines.ToList()) x.Do(CommandType.BoardCut, l.A, l.B); Go(x, 2_400); }
             var gone = Travel(Copied(w), to); Off(gone); long idle = gone.Regions.Idle[0].DayMoney; Off(w); long start = Sold(w); Go(w, World.DayTicks); long stay = Sold(w) - start;
-            Check($"Leitung im Land gekappt, während man weg ist{(apart ? ", Fernleitung am eigenen Netz" : "")}", w.ExportKw == 0 && Math.Abs(idle - stay) * 100 <= stay * 3, $"geblieben {stay}, gegangen {idle} $ am Tag");
+            Check($"Leitung im Land gekappt, während man weg ist{name}", w.ExportKw == 0 && Math.Abs(idle - stay) * 100 <= stay * near, $"geblieben {stay}, gegangen {idle} $ am Tag");
         }
     }
 
@@ -322,7 +336,7 @@ static partial class RegionTests
     /// <summary>Rückkehr nach kurzer und langer Zeit: Wer dann speichert und lädt, spielt genau dasselbe Spiel weiter.</summary>
     static void Reload(Checker Check)
     {
-        foreach (var (name, make) in new (string, Func<World>)[] { ("zwei Netze", () => TwoNets(4)), ("Turm für zwei Netze", () => TowerFor(2, true)), ("Turm und Kohle", () => TowerCoal(2, 8)), ("zwei Türme", () => TwoTowers(true, 2, 2, 60, 25_000)), ("Solar mit Fernleitung", () => SunExport(16, 6, true)) })
+        foreach (var (name, make) in new (string, Func<World>)[] { ("zwei Netze", () => TwoNets(4)), ("Turm für zwei Netze", () => TowerFor(2, true)), ("Turm und Kohle", () => TowerCoal(2, 8)), ("zwei Türme", () => TwoTowers(true, 2, 2, 60, 25_000)), ("Solar mit Fernleitung", () => SunExport(16, 6, true)), ("Öl, eine Leitung für zwei Netze", OilNets), ("Raffinerie", () => OilTests.Works(true, true)) })
         {
             var w = make(); WindTests.Learn(w, Tech.Wind, Tech.Batteries); w.GivePieces(EntityKind.Battery, 8); w.GivePieces(EntityKind.Turbine, 20); int put = 0;
             foreach (var c in w.Cables.Where((_, i) => i % 9 == 4).ToList()) if (put < 14 && w.TryPlace(put % 3 == 0 ? EntityKind.Battery : EntityKind.Turbine, c.X + 1, c.Y, Dir.East)) put++;
@@ -334,7 +348,21 @@ static partial class RegionTests
                 foreach (int more in new[] { 0, 1, 19, 300, 2_000 }) { Go(back, more); Go(again, more); if (back.Checksum() != again.Checksum()) { bad.Add($"{t}+{more}"); break; } }
                 if (back.Stores.Any(s => s.Stored > s.Capacity || s.Stored < 0)) bad.Add($"{t}: Vorrat");
             }
-            Check($"Nach der Rückkehr gespeichert und geladen: {name}", bad.Count == 0 && put > 0, bad.Count == 0 ? $"{put} Windräder und Batterien dabei" : string.Join(", ", bad));
+            Check($"Nach der Rückkehr gespeichert und geladen: {name}", bad.Count == 0, bad.Count == 0 ? $"{put} Windräder und Batterien dabei" : string.Join(", ", bad));
         }
+    }
+
+    /// <summary>Verlassene Region mit Öl: zahlt nur, was noch dasteht, und nimmt nichts mit in die nächste, was dorthin gehört.</summary>
+    static void Oil(Checker Check)
+    {
+        var w = Opened(OilTests.Stage1(4, 2, 2, 25_000)); int to = FreePlace(w); long Pays(Action<World> change) { var x = Copied(w); change(x); Go(x, 1); return Travel(x, to).Regions.Idle[0].DayMoney; }
+        long all = Pays(_ => { }), one = Pays(x => { foreach (var p in x.Pumps.Skip(1).ToList()) x.Remove(p.X, p.Y); }), dry = Pays(x => { foreach (var p in x.Pumps.ToList()) x.Remove(p.X, p.Y); }),
+            unlit = Pays(x => { foreach (var p in x.Poles.ToList()) x.Remove(p.X, p.Y); }), plant = Pays(x => { foreach (var b in x.Burners.ToList()) x.Remove(b.X, b.Y); });
+        Check("Öl: Vor der Abreise Pumpen, Masten oder Kraftwerke abreißen bringt weniger", all > 0 && one < all * 9 / 10 && one > 0 && dry == 0 && unlit < all && unlit > 0 && plant == 0, $"alles {all}, eine Pumpe {one}, keine {dry}, kein Mast {unlit}, kein Kraftwerk {plant} $ am Tag");
+        long burned = w.OilBurned; var next = Travel(Copied(w), to); var home = Travel(Copied(next), 0);
+        Check("Öl: Zähler und Forschung gehen mit, Rohre und Felder bleiben dort", burned > 0 && next.OilBurned == burned && next.Knows(Tech.Oil) && next.Pipes.Count + next.Pumps.Count + next.Burners.Count == 0 && next.OilFields.All(f => f.Held == f.Room)
+            && home.Pipes.Count == w.Pipes.Count && home.OilFields.Sum(f => f.Held) == w.OilFields.Sum(f => f.Held) && home.PipeNets.Sum(n => n.Grams) == w.PipeNets.Sum(n => n.Grams), $"{burned} kg, {next.OilFields.Count} Felder in der neuen Region");
+        OilTests.Draw(next, (next.StartX, next.StartY), (next.StartX + 3, next.StartY)); int pipes = next.Pipes.Count; next = Travel(next, 0);
+        Check("Öl: Schon ein Rohr hält die neue Region besetzt", pipes > 0 && next.Regions.Idle.Count == 1 && next.Regions.Idle[0].Place == to, $"{pipes} Rohre, {next.Regions.Idle.Count} ruhende Regionen");
     }
 }

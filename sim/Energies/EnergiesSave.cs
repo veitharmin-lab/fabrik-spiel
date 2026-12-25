@@ -6,16 +6,16 @@ public sealed partial class World
     /// <param name="Modules">x, y, 1 = Kristallmodul</param>
     /// <param name="Towers">x, y</param>
     /// <param name="Coal">siehe _coalPermille</param>
-    internal sealed record EnergiesData(int[][] Modules, int[][] Inverters, StoreData[] Sand, int[][] Mirrors, int[][] Towers, int Coal);
+    internal sealed record EnergiesData(int[][] Modules, int[][] Inverters, StoreData[] Sand, int[][] Mirrors, int[][] Towers, int Coal, OilData? Oil = null);
     internal sealed record StoreData(int X, int Y, long Stored, bool Ready, bool Room, bool Over, long Planned);
 
     /// <summary>Null, solange es nichts davon geben kann. So bleiben Spielstände ohne neue Energien, wie sie waren.</summary>
-    EnergiesData? SaveEnergies() => _modules.Count + _inverters.Count + _sandStores.Count + _mirrors.Count + _sunTowers.Count == 0 && !Knows(Tech.Solar) ? null : new(
+    EnergiesData? SaveEnergies() => _modules.Count + _inverters.Count + _sandStores.Count + _mirrors.Count + _sunTowers.Count == 0 && !Knows(Tech.Solar) && SaveOil() == null ? null : new(
         _modules.Select(m => new[] { m.X, m.Y, m.Kind == EntityKind.CrystalModule ? 1 : 0 }).ToArray(),
         _inverters.Select(i => new[] { i.X, i.Y }).ToArray(),
         _sandStores.Select(s => new StoreData(s.X, s.Y, s.Stored, s.Ready, s.Room, s.Over, s.Planned)).ToArray(),
         _mirrors.Select(m => new[] { m.X, m.Y }).ToArray(),
-        _sunTowers.Select(t => new[] { t.X, t.Y }).ToArray(), _coalPermille);
+        _sunTowers.Select(t => new[] { t.X, t.Y }).ToArray(), _coalPermille, SaveOil());
 
     void LoadEnergies(EnergiesData? d)
     {
@@ -26,5 +26,6 @@ public sealed partial class World
         foreach (var s in d.Sand) Add(new SandStore(s.X, s.Y) { Stored = s.Stored, Ready = s.Ready, Room = s.Room, Over = s.Over, Planned = s.Planned });
         foreach (var m in d.Mirrors) Add(new Mirror(m[0], m[1]));
         foreach (var t in d.Towers) Add(new SunTower(t[0], t[1]));
+        LoadOil(d.Oil);
     }
 }

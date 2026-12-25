@@ -138,7 +138,7 @@ public sealed partial class City : Entity
     public int CoalCapacity => Math.Max(40, Plan.GoalKw / 1000 * Type.CoalGramsPerMw * 20 / 1000);
 
     /// <summary>Steht dieses Kraftwerk näher am Grundriss, als sie es duldet?</summary>
-    internal bool IsNear(Plant p)
+    internal bool IsNear(Source p)
     {
         int r = SmokeRadius;
         return r > 0 && p.X < Layout.X + Layout.Width + r && p.X + p.Size > Layout.X - r && p.Y < Layout.Y + Layout.Height + r && p.Y + p.Size > Layout.Y - r;
@@ -284,7 +284,7 @@ public sealed partial class City : Entity
     /// <summary>Nur die Industriestadt nimmt Kohle, und zwar von jedem Band, das auf sie zuläuft.</summary>
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
     {
-        if (!WantsCoal || Built || type != ItemType.Coal || Coal >= CoalCapacity) return false;
+        if (!WantsCoal || Built || type is not (ItemType.Coal or ItemType.Coke) || Coal >= CoalCapacity) return false;
         Coal++; CoalGot++; Meter.Mark(w.Tick);
         return true;
     }
