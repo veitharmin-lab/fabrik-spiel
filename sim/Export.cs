@@ -201,7 +201,7 @@ public sealed partial class World
     /// <summary>
     /// Ohne Sonne sind die Speicher für die Flaute da: Dem Land geben sie nur ihre obere Hälfte, und was der Wind übrig hat, füllt sie erst bis dorthin.
     /// Sonst stünden die eigenen Städte in der nächsten Flaute im Dunkeln, weil das Land die Speicher geleert hat. Mit Sonne teilt HoldForNight ein, und
-    /// in der Abschlussaufgabe darf alles helfen.
+    /// in der Abschlussaufgabe darf alles helfen. Ein Netz nur für die Fernleitung muss nichts aufheben.
     /// </summary>
     void KeepForCalm()
     {
@@ -209,7 +209,7 @@ public sealed partial class World
         if (!FinaleDone || _stores.Count == 0) return;
         foreach (int net in _exportNets)
         {
-            if (PlanAt(net) != null) continue;
+            if (PlanAt(net) != null || !_poleIslands.Any(nets => nets.Contains(net)) && !_cities.Exists(c => c.Connected && IslandOf(_cities.IndexOf(c)) == net)) continue;
             long want = 0, wind = 0;
             for (int i = 0; i < _sources.Count; i++)
                 if (_islandOf[i] != net) continue;
