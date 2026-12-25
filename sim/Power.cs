@@ -536,7 +536,7 @@ public sealed partial class World
                 int came = Math.Max(0, sent[i] - loss[i]);
                 arrived[i] = Math.Min(came, wanted[i]);
                 // Mehr war nicht da. Kam deshalb nicht einmal an, was ihr vor der Reserve der anderen zusteht, geht es mit Aufschlag für den Verlust noch einmal los
-                bool again = second != null && round < 2 && loss[i] > 0 && came < second[i];
+                bool again = second != null && loss[i] > 0 && came < second[i];
                 if (came >= wanted[i] || sent[i] < send[i] && !again || round == 6) continue;
                 done = false;
                 send[i] = came == 0 ? wanted[i] + loss[i] + 1 : (int)Math.Min((long)wanted[i] * sent[i] / came + 2, int.MaxValue / 8); // der Verlust wächst mit dem Strom

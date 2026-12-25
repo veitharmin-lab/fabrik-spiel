@@ -152,6 +152,21 @@ static class CityTests
             Check("Auch die Stadt am Ende einer langen Leitung wächst mit", b.Steps > 9 && a.FullyLit && b.FullyLit && !b.CableShort, $"{a.Steps} und {b.Steps} Stufen, {b.Limit}, Verlust {w.LossKw} kW");
         }
         {
+            // Der Verlust muss auf das Kilowatt genau ausgeglichen sein, sonst steht die hintere Stadt still, obwohl noch viel frei ist
+            int tried = 0; var still = new List<string>();
+            foreach (int gap in new[] { 90, 130, 170 }) foreach (int near in new[] { 5, 9 }) for (int far = 5; far <= 16; far++)
+            {
+                var w = new World(gap + 80, 60, 1, null, [City.Square(30, 25, Plan("kleinstadt", 100)), City.Square(30 + gap, 25, Plan("kleinstadt", 100))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+                while (w.LevelOf(Upgrade.CableCapacity) < 4) w.TryBuy(Upgrade.CableCapacity);
+                w.Cities[0].SetSteps(near); w.Cities[1].SetSteps(far);
+                for (int x = 30 + City.Cells; x < 30 + gap; x++) w.TryPlace(EntityKind.Cable, x, 28, Dir.East);
+                w.TryPlace(EntityKind.Plant2, 39, 29, Dir.North);
+                Run(w, 3); tried++;
+                if (w.Cities.Any(c => c.Limit == CityLimit.NoSpare)) still.Add($"{gap}/{near}/{far}");
+            }
+            Check("Auf langen Leitungen fehlt am nächsten Stockwerk kein einzelnes Kilowatt", still.Count == 0, $"{still.Count} von {tried} still {string.Join(' ', still.Take(5))}");
+        }
+        {
             // Ein großes Haus steht an und braucht mehr, als frei ist: Dann muss dastehen, wie viel fehlt
             var region = World.NewRegion(12, Biomes.Meadow, Difficulty.Normal);
             int silent = 0;
