@@ -1,0 +1,1 @@
+# Englische Texte. Je Text zwei Zeilen: deutsch, darunter "= " und englisch. Näheres in sim/Texts.cs.
