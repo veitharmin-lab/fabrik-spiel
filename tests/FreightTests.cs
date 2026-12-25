@@ -432,6 +432,7 @@ static class FreightTests
         {
             at.Learn(Tech.Wind); for (int i = 0; i < 12; i++) at.CountBuilt(EntityKind.Turbine);
             for (int i = 0; i < 4; i++) { Put<Works>(at, i < 3 ? EntityKind.Furnace : EntityKind.GeneratorWorks, 90 + 4 * i, 40); Put<Pole>(at, EntityKind.Pole, 91 + 4 * i, 39); }
+            Put<Plant>(at, EntityKind.Plant, 106, 37); Put<Pole>(at, EntityKind.Pole, 105, 40); Fuel(at); // auch ohne Strom liefe nichts weiter
             for (int i = 0; i < 11; i++) { int x = 88 + 3 * (i % 8), y = 46 + i / 8 * 3; at.PutOre(i < 8 ? ItemType.IronOre : ItemType.CopperOre, x, y, 2); Put<Miner>(at, EntityKind.Miner, x, y).OwnPower = true; }
         }
         Works(w);
