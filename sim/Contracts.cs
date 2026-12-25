@@ -100,7 +100,7 @@ public sealed partial class World
     public long Fines { get; internal set; }
     internal long _contractRevenue;
 
-    bool MayOffer(City c) => c.Offered && Tick >= c.NoOfferUntil && (c.Contract == null || c.OfferKw > c.Contract.Kw);
+    bool MayOffer(City c) => c.Offered && Tick >= c.NoOfferUntil && Welcome(c) && (c.Contract == null || c.OfferKw > c.Contract.Kw);
 
     /// <summary>Welche Stadt meldet sich neu? Die nächste kommt erst, wenn die vorige Vertrauen gefasst hat.</summary>
     void FindOffers()
@@ -109,6 +109,7 @@ public sealed partial class World
         for (int turn = 0; turn < _cities.Count; turn++)
         {
             var c = _cities[ContractRules.CityAt(turn, _cities.Count)];
+            if (!Welcome(c)) continue; // ihre Leute wollen gerade nichts mit dir zu tun haben
             if (!c.Offered) { c.Offered = true; _gridDirty = true; return; }
             if (c.Trust == 0) return;
         }
@@ -128,7 +129,7 @@ public sealed partial class World
             int[] wanted = [.. demand], ahead = [.. first];
             wanted[i] += extra; ahead[i] += extra;
             bool calm = true;
-            if (_turbines.Count > 0) // Auf Wind darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute Strafe
+            if (_cities[i].OnWind) // Auf Wind darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute Strafe
             {
                 _calm = true;
                 var alone = Deliver(ahead, ahead, seen, out _);
@@ -143,8 +144,6 @@ public sealed partial class World
 
     void SetOffers((int needKw, int[] arrived, int lossPermille, bool calm)?[] tried, int[] demand, int[] supplied, int plantsKw, int[] free)
     {
-        var windy = new bool[free.Length]; // Netze mit Wind oder Batterien
-        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Battery;
         for (int i = 0; i < tried.Length; i++)
         {
             var c = _cities[i];
@@ -160,16 +159,16 @@ public sealed partial class World
                 else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
                     need = extra + (int)((long)extra * t.lossPermille / 1000);
                 calm = t.calm;
-                if (windy[IslandOf(i)]) fits &= free[IslandOf(i)] >= need; // guter Wind oder eine volle Batterie helfen eine Weile, der Vertrag läuft länger
+                if (c.OnWind) fits &= free[IslandOf(i)] >= need; // guter Wind oder eine volle Batterie helfen eine Weile, der Vertrag läuft länger
             }
-            c.Offer = new(c.OfferKw, c.OfferPrice, need, fits && calm, calm);
+            c.Offer = new(c.OfferKw, LoyalPrice(c), need, fits && calm, calm);
         }
     }
 
     /// <summary>So viel fehlt in diesem Netz bei Flaute, um mit dem Angebot alle Verträge zu halten. Null auch, wenn es an den Kabeln liegt.</summary>
     public int CalmShortKw(City city, Offer o)
     {
-        if (o.Calm || _islandOf.Length != _sources.Count + _cities.Count) return 0;
+        if (o.Calm || !city.OnWind || _islandOf.Length != _sources.Count + _cities.Count) return 0;
         int at = IslandOf(_cities.IndexOf(city)), kw = o.NeedKw;
         for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == at) kw += _cities[i].Contract?.Kw ?? 0;
         for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == at) kw += _sources[i].FactoryKw - _sources[i].CalmKw;

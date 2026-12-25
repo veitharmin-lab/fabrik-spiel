@@ -574,5 +574,6 @@ public sealed partial class Board
         return bonus;
     }
     public int GrowthPercent = 100;
-    public bool AllBuilt => _places.All(p => p.Built);
+    /// <summary>Alles ist gewachsen. Orte, die eine fremde Firma führt, zählen, sobald sie von dir nichts mehr brauchen.</summary>
+    public bool AllBuilt => _places.All(p => p.Built || p.Held);
 }

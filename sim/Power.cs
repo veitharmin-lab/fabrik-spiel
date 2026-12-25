@@ -384,6 +384,9 @@ public sealed partial class World
     int[] _exportNets = []; // Nummern der Netze, die bis zum Umspannwerk reichen
     int IslandOf(int city) => _islandOf[_sources.Count + city];
 
+    /// <summary>Hängen beide Städte am selben Kabelnetz? Direkt nach einem Umbau noch nicht, bis neu gerechnet ist.</summary>
+    public bool SameNet(City a, City b) => a == b || a.Connected && b.Connected && _islandOf.Length == _sources.Count + _cities.Count && IslandOf(_cities.IndexOf(a)) == IslandOf(_cities.IndexOf(b));
+
     void FindIslands(int cables, int factory)
     {
         var seen = new int[factory]; var queue = new Queue<int>(); int islands = 0;
@@ -397,6 +400,9 @@ public sealed partial class World
         }
         _islandOf = seen[cables..];
         _exportNets = [.. _net[^1].Select(e => seen[e.To]).Distinct()];
+        var windy = new bool[_net.Length + 1];
+        for (int i = 0; i < _sources.Count; i++) windy[_islandOf[i]] |= _sources[i] is Turbine or Battery;
+        for (int i = 0; i < _cities.Count; i++) _cities[i].OnWind = windy[IslandOf(i)];
     }
 
     /// <summary>Verlust je Feld in Millionsteln. Dickere Kabel verlieren etwas weniger.</summary>
@@ -651,6 +657,7 @@ public sealed partial class World
             SpareKw += Math.Max(0, free[i]);
             FreeKw += Math.Clamp(now[i], 0, Math.Max(0, free[i])); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
         }
+        for (int i = 0; i < _cities.Count; i++) { var c = _cities[i]; int lasting = Math.Max(0, free[IslandOf(i)]); (c.NetFreeKw, c.NetSpareKw) = c.Connected ? (Math.Clamp(now[IslandOf(i)], 0, lasting), lasting) : (FreeKw, SpareKw); }
         return free;
     }
 
