@@ -170,7 +170,7 @@ public partial class Hud
                 if (!c.Built) Pair("noch frei für sie", c.SpareKw > 0 && c.Lit ? Units.Power(Math.Min(c.SpareKw, c.PeakKw - c.DayKw)) : "nichts");
                 if (c.NeededReserveKw > 0 && !c.Built) Pair("will als Reserve", Units.Power(c.NeededReserveKw));
                 if (c.LoadPercent != 100) Pair("tagsüber braucht sie", Units.Power(c.DayKw)); // daran hängt das Level
-                if (c.EveningKw > c.DemandKw) Pair("abends braucht sie", Units.Power(c.EveningKw));
+                if (c.EveningKw > c.DemandKw && !c.Built) Pair("abends braucht sie", Units.Power(c.EveningKw));
                 Pair(c.Built ? "höchstens" : "voll ausgebaut", Units.Power(c.PeakKw));
                 if (c.WantsCoal)
                 {
