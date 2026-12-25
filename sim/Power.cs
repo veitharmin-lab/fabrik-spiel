@@ -787,6 +787,13 @@ public sealed partial class World
         if (_calm) _fedCalm = true; else _fed = true;
     }
 
+    // Zettel für Distribute, immer dieselben: In einer großen Fabrik fiele sonst je Rechnung über 1 MB Müll an, und das Aufräumen ruckelt
+    Edge?[] _via = [];
+    int[] _way = [], _limit = [];
+    readonly Queue<int> _queue = new();
+    readonly PriorityQueue<int, (int, int)> _near = new(); // nach Länge, bei Gleichstand nach Nummer
+    readonly List<(int rank, int way, int source)> _ranked = [];
+
     /// <summary>
     /// Größtmöglicher Fluss zum Ziel, zusätzlich zu dem, was schon fließt. Durch die Knoten in closed geht nichts, sie behalten ihren Anteil.
     /// Immer wieder den kürzesten Weg mit freiem Platz füllen. Dadurch ist erst
@@ -803,12 +810,9 @@ public sealed partial class World
         bool Mine(int source) => goal == ExportNode ? _exportGroup[_groupOf[n + source]] : group == 0 || _groupOf[n + source] == group;
         bool Foreign(int at, Edge e) => island == 0 && at == goal && group > 0 && _groupOf[e.To] != group;
         int Island(int node) => node < n ? _joints[node].Line.Island : node < n + _sources.Count ? _islandOf[node - n] : 0;
-        var via = new Edge?[_net.Length];
-        var queue = new Queue<int>();
-        var near = new PriorityQueue<int, (int, int)>(); // nach Länge, bei Gleichstand nach Nummer
-        var way = new int[_net.Length];
-        var limit = new int[_sources.Count];
-        var sources = new List<(int rank, int way, int source)>();
+        if (_via.Length != _net.Length) (_via, _way) = (new Edge?[_net.Length], new int[_net.Length]);
+        if (_limit.Length < _sources.Count) _limit = new int[_sources.Count];
+        var (via, way, limit, queue, near, sources) = (_via, _way, _limit, _queue, _near, _ranked);
         int rounds = 0;
         Share();
 

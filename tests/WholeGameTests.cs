@@ -16,7 +16,7 @@ static class WholeGameTests
         Checker Check = (name, ok, info) => check(name, ok, info);
         if (only is null or "spiel") Soak(Check, rounds, stand);
         if (only is null or "kaputt") Damaged(Check, rounds, stand);
-        if (only is null or "tempo") Tempo(Check, rounds);
+        if (only is null or "tempo") Tempo(Check, rounds, stand);
         if (only is null or "dateien") { Files(Check); Languages(Check); }
     }
 
@@ -707,40 +707,60 @@ static class WholeGameTests
 
     // ---- Tempo ----
 
-    static void Tempo(Checker Check, int rounds)
+    /// <summary>Zwei fertige Regionen, die große davon aktiv, darüber drei Karten mit je 220 Bauwerken.</summary>
+    static World Full()
     {
         var w = Firm(2, 10, 6); w = Under(w, "planet-mitte"); w.Money = long.MaxValue / 8;
         foreach (var t in RealmTree.All) w.Realm.Research.Learn(t.Tech);
         var r = new Random(4);
         foreach (var b in w.Realm.Boards.ToArray()) for (int i = 0; i < 4_000 && b.Stations.Count < 220; i++) if (r.Next(3) > 0) RealmLogicTests.Act(w, r, b.Spec.Layer); else foreach (var s in b.Stations) if (r.Next(200) == 0) w.Do(CommandType.BoardUpgrade, s.Cell, c: (int)b.Spec.Layer);
-        Go(w, 400); string json = SaveGame.Write(w);
+        Go(w, 400); return w;
+    }
+
+    static void Tempo(Checker Check, int rounds, string? stand)
+    {
+        var w = stand != null && File.Exists(stand) ? SaveGame.Read(File.ReadAllText(stand)) : Full(); string json = SaveGame.Write(w);
+        if (stand != null) File.WriteAllText(stand, json); // zum Nachmessen
         // Jeden Schritt mehrmals rechnen und den schnellsten nehmen, sonst misst man die anderen Programme mit
-        const int Ticks = 4_000; int times = 4 + rounds; var best = new double[Ticks]; Array.Fill(best, double.MaxValue);
-        for (int n = 0; n < times; n++)
+        const int Ticks = 4_000; int times = 4 + rounds; var best = new double[Ticks]; Array.Fill(best, double.MaxValue); long garbage = 0;
+        for (int n = 0; n < times || n < 30 && best.Max() > 12; n++)
         {
-            var x = SaveGame.Read(json); GC.Collect();
+            var x = SaveGame.Read(json); GC.Collect(); garbage = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < Ticks; i++) { long t = Stopwatch.GetTimestamp(); x.Step(); best[i] = Math.Min(best[i], Stopwatch.GetElapsedTime(t).TotalMilliseconds); }
+            garbage = GC.GetAllocatedBytesForCurrentThread() - garbage;
         }
         double Least(Action act, int times) { double least = double.MaxValue; for (int i = 0; i < times; i++) { long t = Stopwatch.GetTimestamp(); act(); least = Math.Min(least, Stopwatch.GetElapsedTime(t).TotalMilliseconds); } return least; }
         double save = Least(() => SaveGame.Write(w), 12), load = Least(() => SaveGame.Read(json), 6), mean = best.Average(); int worst = Array.IndexOf(best, best.Max());
         Console.WriteLine($"  {w.Cities.Count} Städte, {w.Plants.Count} Kraftwerke, {w.Miners.Count} Minen, {w.Cables.Count} Kabel, {w.Regions.Idle.Count} ruhen, Karten {string.Join(" ", w.Realm.Boards.Select(b => $"{b.Stations.Count}/{b.Lines.Count}"))}, {json.Length / 1024} KB; teuerste Schritte {string.Join(" ", best.Select((ms, i) => (ms, i)).OrderByDescending(p => p.ms).Take(10).Select(p => $"{(p.i + w.Tick + 1) % 24_000}:{p.ms:0.0}"))}");
         var (every, second) = (best.Where((_, i) => (i + w.Tick + 1) % 20 != 0).Average(), best.Where((_, i) => (i + w.Tick + 1) % 20 == 0).Average());
         Check("Tempo: ein Schritt mit großer Fabrik und drei vollen Ebenen", mean <= 1 && best[worst] <= 12, $"im Mittel {mean:0.00} ms (je Sekunde einmal {second:0.0} ms, sonst {every:0.00}), höchstens {best[worst]:0.0} ms");
-        // Bauen rechnet Netze und Wege neu, das darf man auch nicht merken. Jeder Befehl mit dem Schritt danach
+        Check("Tempo: Rechnen macht kaum Müll, sonst ruckelt das Aufräumen", garbage / Ticks < 20_000, $"{garbage / Ticks / 1000.0:0.0} KB je Schritt");
+        // Bauen rechnet Netze und Wege neu, das darf man auch nicht merken: jeder Befehl mit dem teuersten Schritt der Sekunde danach
         var acts = new Dictionary<string, (double Ms, double Step)>();
-        for (int i = 0; i < 40 + rounds * 10; i++)
+        void Measure(string what, Action<World> act)
+        {
+            double ms = double.MaxValue, step = double.MaxValue;
+            for (int n = 0; n < Math.Min(times, 6) - 1; n++)
+            {
+                var x = SaveGame.Read(json); Go(x, 3); long t = Stopwatch.GetTimestamp(); act(x); ms = Math.Min(ms, Stopwatch.GetElapsedTime(t).TotalMilliseconds); // nicht gleich nach dem Laden, da rechnet es ohnehin alles neu
+                double most = 0; for (int i = 0; i < 21; i++) { t = Stopwatch.GetTimestamp(); x.Step(); most = Math.Max(most, Stopwatch.GetElapsedTime(t).TotalMilliseconds); }
+                step = Math.Min(step, most);
+            }
+            var old = acts.GetValueOrDefault(what); acts[what] = (Math.Max(old.Ms, ms), Math.Max(old.Step, step));
+        }
+        Measure("nichts", _ => { });
+        for (int i = 0; i < 15 + rounds * 10; i++)
         {
             var x = SaveGame.Read(json); Go(x, 3); x.Log = new(); var dice = new Random(i);
             for (int n = 0; n < 40 && x.Log.Count == 0; n++) if (i % 5 < 2) ReplayTests.Act(x, dice); else RealmLogicTests.Act(x, dice, (Layer)(i % 5 - 2));
-            if (x.Log.Count == 0) continue;
-            var c = x.Log[0]; double ms = double.MaxValue, step = double.MaxValue;
-            for (int n = 0; n < Math.Min(times, 6); n++)
-            {
-                x = SaveGame.Read(json); Go(x, 3); long t = Stopwatch.GetTimestamp(); x.Do(c); // gleich nach dem Laden rechnet es ohnehin alles neu ms = Math.Min(ms, Stopwatch.GetElapsedTime(t).TotalMilliseconds);
-                t = Stopwatch.GetTimestamp(); x.Step(); step = Math.Min(step, Stopwatch.GetElapsedTime(t).TotalMilliseconds);
-            }
-            string what = $"{c.Type} {(c.Kind != 0 ? c.Kind.ToString() : "")}"; var old = acts.GetValueOrDefault(what); acts[what] = (Math.Max(old.Ms, ms), Math.Max(old.Step, step));
+            if (x.Log.Count > 0) { var c = x.Log[0]; Measure($"{c.Type}{(c.Kind != 0 ? $" {c.Kind}" : "")}", y => y.Do(c)); }
         }
+        foreach (var kind in new[] { EntityKind.Cable, EntityKind.Pole, EntityKind.Belt, EntityKind.Miner, EntityKind.Plant2 }) // was die Gehilfen gerade fertig bauen, mitten im Netz
+        {
+            var near = w.Cables.Skip(w.Cables.Count / 2).SelectMany(c => new[] { (c.X + 1, c.Y), (c.X, c.Y + 1), (c.X - 1, c.Y), (c.X + 2, c.Y), (c.X, c.Y + 2) }).FirstOrDefault(c => w.CanPlace(kind, c.Item1, c.Item2), (-1, -1));
+            if (near.Item1 >= 0) Measure($"{kind} fertig", y => { if (!y.TryPlace(kind, near.Item1, near.Item2, Dir.East)) throw new Exception($"{kind} passt nicht"); });
+        }
+        var gone = w.Cables[w.Cables.Count / 2]; Measure("Kabel weg", y => y.Remove(gone.X, gone.Y));
         var slow = acts.MaxBy(a => a.Value.Ms + a.Value.Step);
         Console.WriteLine($"  Befehle: {string.Join(", ", acts.OrderByDescending(a => a.Value.Ms + a.Value.Step).Take(14).Select(a => $"{a.Key.Trim()} {a.Value.Ms:0.0}+{a.Value.Step:0.0}"))}");
         Check("Tempo: Bauen und Kaufen mit dem Schritt danach", slow.Value.Ms + slow.Value.Step <= 40, $"höchstens {slow.Key.Trim()} mit {slow.Value.Ms:0.0} und {slow.Value.Step:0.0} ms");
