@@ -32,6 +32,7 @@ Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. D
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
 dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
 Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
+Mit dem ersten Vertrag kommt der Reiter "Ansehen" dazu. Er zeigt, was die Leute von deiner Firma halten und warum.
 
 Baupläne
 Sobald drei Städte an deinem Netz hängen, gibt es im Baukatalog die Kategorie "Baupläne". Mit C (oder dem Feld
@@ -85,10 +86,9 @@ genug Strom (20 Minuten), ist die Region geschafft. Die Zeile oben links sagt, w
 Land, Kontinent, Planet
 Danach zoomst du weiter hinaus auf die Landkarte. Dort baust du ganze Kraftwerke und Leitungen von Ort zu Ort. Deine Fabrik
 läuft weiter und liefert, was sie übrig hat. In einer Region im Land kannst du auch selbst eine neue Fabrik bauen, oder du
-kopierst eine Region, die du schon fertig hast. Mit der Landkarte kommen im Fenster "Verträge" zwei neue Reiter dazu:
-"Konkurrenten" sind andere Stromfirmen, die dieselben Kunden wollen, "Ansehen" zeigt, was die Leute von dir halten. Im
-Forschungsfenster hat jede Ebene ihren eigenen Baum, die Punkte kommen dort aus Instituten. Und in der Fabrik gibt es den
-Güterbahnhof: Er bringt Stahl, Rotorblätter und andere Teile hinaus und macht das Bauen auf der Karte billiger.
+kopierst eine Region, die du schon fertig hast. Im Fenster "Verträge" kommt der Reiter "Konkurrenten" dazu, das sind andere
+Stromfirmen, die dieselben Kunden wollen. Im Forschungsfenster hat jede Ebene ihren eigenen Baum, die Punkte kommen dort
+aus Instituten. Und in der Fabrik gibt es den Güterbahnhof: Er bringt Stahl, Rotorblätter und andere Teile hinaus und macht das Bauen auf der Karte billiger.
 Zum Abschluss wartet auf jeder Ebene eine Prüfung, danach geht die nächste auf.
 
 Übriger Strom

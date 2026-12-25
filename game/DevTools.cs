@@ -720,7 +720,7 @@ public partial class DevTools : Node
         Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
         Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
         Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
-        Check("Vor dem Land verspricht das Fenster nichts, was es dort nicht gibt", TryButton("Region") == null && TryButton("Ansehen") == null && TryButton("Konkurrenten") == null);
+        Check("Mit dem ersten Vertrag kommt das Ansehen dazu, von Regionen und Konkurrenten ist vor dem Land nichts zu sehen", TryButton("Ansehen") != null && TryButton("Region") == null && TryButton("Konkurrenten") == null);
         await Click(FindExact("Kündigen").GetGlobalRect().GetCenter()); await Frames(2);
         Check("Kündigen fragt nach", city.Contract != null);
         await Click(FindExact("Wirklich kündigen").GetGlobalRect().GetCenter()); await Frames(3);

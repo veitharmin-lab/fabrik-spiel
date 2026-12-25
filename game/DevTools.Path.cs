@@ -76,6 +76,10 @@ public partial class DevTools
         Sim.Credit(20_000); Sim.CoalMined = MillRules.CoalToUnlock;
         Feed(0, 70); await Picture("3-angebot"); await Windows("3-angebot"); await Shops("3-angebot");
         Feed(1, 20); await Picture("4-stadt2"); await Windows("4-stadt2"); await Shops("4-stadt2");
+        Sim.Do(CommandType.SignContract, 1); Run(20 * World.TicksPerSecond);
+        await Press(Key.V); await Frames(4); await Picture("4b-vertrag");
+        Check("Mit dem ersten Vertrag kommt der Reiter Ansehen", TryButton("Ansehen") != null && TryButton("Konkurrenten") == null);
+        await Click(TryButton("Ansehen")!.GetGlobalRect().GetCenter()); await Frames(4); await Picture("4c-ansehen"); await Press(Key.Escape); await Frames(2);
         int Shown() => Catalog.Items.Count(i => Sim.StateOf(i.Kind) != BuildState.Hidden);
         int two = Shown();
         Feed(2, 20); await Picture("5-stadt3"); await Windows("5-stadt3"); await Shops("5-stadt3");
