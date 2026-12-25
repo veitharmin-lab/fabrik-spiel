@@ -66,7 +66,8 @@ static class RivalTests
         {
             if (!w.Realm.Open(l.Layer)) { Console.WriteLine($"{l.Name} geht nicht auf"); return; }
             var b = w.Realm[l.Layer]!;
-            long purse = w.Money; bool alles = Environment.GetEnvironmentVariable("ALLES") == "1";
+            long purse = w.Money;
+            bool alles = Environment.GetEnvironmentVariable("ALLES") == "1"; // zeigt im Protokoll jeden Bau
             var bot = new RealmBot(w, l.Layer); var trader = new Trader(w, style);
             long start = w.Tick; int seconds = 0, seen = m.NewsCount; long spent = fame.Spent, bought = 0, crowd = 0;
             if (log) trader.Log = t => Console.WriteLine($"  {(w.Tick - start) / 1200,4} min  {t}");
