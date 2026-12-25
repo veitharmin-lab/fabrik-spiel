@@ -361,7 +361,7 @@ static class RealmLogicTests
             Check("Vorher wird nichts umgebaut", !b.CanConvert(coal) && !b.Convert(coal) && !b.IsPitLake(b.Map.Cell(12, 8)));
             long made = 0; int first = 0; bool slow = true; int last = 0;
             Run(b, 100, () => { made += coal.Load; if (first == 0) first = coal.Load; slow &= coal.Load - last <= b.PeakMw(coal) / 150 + 1; last = coal.Load; });
-            Check("Kohle fährt langsam hoch", first is > 0 and < 100 && slow && coal.Load is > 4_500 and < 6_000, $"{first} bis {coal.Load} MW");
+            Check("Kohle fährt langsam hoch", first is > 0 and < 100 && slow && coal.Load * 100L / b.PeakMw(coal) is > 56 and < 75, $"{first} bis {coal.Load} MW");
             Run(b, 1_200, () => made += coal.Load);
             Check("Aus der Kohle wird genau so viel Strom, wie da war", f.Empty && coal.Can == 0 && made - f.Max is >= 0 and <= 8_000, $"{made} aus {f.Max}");
             Check("Die Grube ist ein See", b.IsPitLake(b.Map.Cell(12, 8)) && b.Why(StationKind.Algae, b.Map.Cell(12, 8)) == BuildLimit.None && b.Why(StationKind.Pumped, b.Map.Cell(34, 12)) == BuildLimit.None && b.Why(StationKind.Pumped, b.Map.Cell(34, 20)) == BuildLimit.NoWater);
@@ -418,7 +418,7 @@ static class RealmLogicTests
         var s = Put(b, StationKind.Fusion, 13, 3, join: false); Link(b, s.Cell, b.Places[1].Cell); Link(b, b.Places[0].Cell, b.Places[1].Cell);
         int need = b.IgnitionMw(s);
         b.Places[0].OfferMw = 900_000 + need / 2; Run(b, 100);
-        Check("Kalt gibt die Fusion nichts", !s.Lit && s.Load == 0 && s.Taken == 0 && need == 240_000);
+        Check("Kalt gibt die Fusion nichts", !s.Lit && s.Load == 0 && s.Taken == 0 && need == b.PeakMw(s) * 40 / 100);
         b.Ignite(s); Run(b, 100);
         Check("Mit zu wenig Strom zündet sie nie", !s.Lit && s.Heat == 0 && s.Taken > 0 && b.Places[1].FullyLit, $"{s.Heat}, {s.Taken} von {need}");
         b.Places[0].OfferMw = 1_500_000; Run(b, 30); int half = s.Heat;
@@ -427,7 +427,7 @@ static class RealmLogicTests
         b.Ignite(s); Run(b, 5);
         Check("Noch einmal drücken bricht ab", s.Heat == -1 && s.Taken == 0);
         b.Places[0].OfferMw = 1_500_000; b.Ignite(s); Run(b, 59); bool before = s.Lit; Run(b, 2);
-        Check("Nach einer Minute mit vollem Strom brennt sie", !before && s.Lit && s.Heat == -1 && s.Load == 600_000 && !b.Ignite(s), $"{s.Load} MW");
+        Check("Nach einer Minute mit vollem Strom brennt sie", !before && s.Lit && s.Heat == -1 && s.Load == b.PeakMw(s) && !b.Ignite(s), $"{s.Load} MW");
         Run(b, 300); bool on = s.Lit;
         b.RemoveLine(LineKind.Power, s.Cell, b.Places[1].Cell); Run(b, 59); bool still = s.Lit; Run(b, 2);
         Check("Ohne Abnehmer geht sie nach einer Minute wieder aus", on && still && !s.Lit && s.Heat == -1);

@@ -12,6 +12,8 @@ sealed class RealmBot(World w, Layer layer)
     public string? Trouble;
     /// <summary>Diese Energien rührt er nicht an, um zu sehen, ob es auch ohne geht.</summary>
     public HashSet<StationKind> Avoid = new();
+    /// <summary>Was die Ebenen darunter je Minute einbringen. Damit spart er nicht ewig auf etwas Großes, 0 = unbekannt.</summary>
+    public long Pocket;
     string _last = "";
     public Action<string>? Log;
 
@@ -58,16 +60,18 @@ sealed class RealmBot(World w, Layer layer)
         for (var l = Layer.Country; l <= layer; l++)
         {
             long saved = 0;
-            // Fehlen nur Proben, geht solange etwas anderes, aber nicht vom Ersparten
+            // Fehlen nur Proben, geht solange etwas anderes. Vom Ersparten nur, was im Vergleich wenig kostet
             foreach (var t in Wishes(l).Where(t => Lab.StateOf(t.Tech) >= RealmTechState.Open))
             {
-                var (points, _) = Lab.Cost(t.Tech);
-                if (Lab.Points(l) >= saved + points && w.Do(CommandType.BoardResearch, (int)t.Tech, c: (int)l) > 0)
+                var (points, probes) = Lab.Cost(t.Tech);
+                if (Lab.Points(l) >= points && (Lab.Points(l) >= saved + points || points * 3 <= saved) && w.Do(CommandType.BoardResearch, (int)t.Tech, c: (int)l) > 0)
                 {
                     Learned.Add(((int)((w.Tick - _start) / World.TicksPerSecond / 60), t));
                     return Note($"erforscht: {t.Name}");
                 }
-                saved += points;
+                // Fehlen vor allem Proben, kommen die Punkte bis dahin von selbst wieder zusammen
+                double wait = Math.Max(0, probes - Lab.ProbesOf(l, t.Kind)) / Math.Max(0.1, Lab.ProbesPerMinute(l, t.Kind));
+                saved += Math.Max(0, points - (long)(wait * Lab.PointsPerMinute(l) / 2));
             }
         }
         // Vorrang, solange nirgends das Licht ausgeht
@@ -148,8 +152,8 @@ sealed class RealmBot(World w, Layer layer)
     /// <summary>Leitung zum nächsten Netz, notfalls über Umspannwerke. null = Geld fehlt.</summary>
     bool? Connect(Place p)
     {
-        // Mit Bauplan braucht es am Anfang keine Leitung
-        if (_b.CanCopy(p)) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
+        // Mit Bauplan braucht es am Anfang keine Leitung. Auf den ersten spart er aber nicht eine Viertelstunde lang
+        if (_b.CanCopy(p) && (w.Money >= _b.CopyCost(p) || _b.Places.Any(o => !o.Own && o.Connected))) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
         var mine = Around(p.Cell);
         var net = _b.Places.Where(o => o != p && (o.Connected || o.IsHome)).Select(o => o.Cell).Concat(Plants).Where(c => !mine.Contains(c)).ToList();
         return Reach(p.Cell, net, "Leitung zu " + p.Name);
@@ -254,7 +258,8 @@ sealed class RealmBot(World w, Layer layer)
             Trouble = $"nichts hilft {p.Name} ({p.Limit}, {need})"; Log?.Invoke(Trouble);
             return false;
         }
-        var pick = best.MaxBy(x => x.Score);
+        double Patience(long cost) => Pocket == 0 ? 1 : 1 / (1 + Math.Max(0, cost - w.Money) / (10.0 * (Pocket + Math.Max(0, _b.IncomePerMinute)))); // zehn Minuten warten zählt wie doppelt so teuer
+        var pick = best.MaxBy(x => x.Score * Patience(x.Cost));
         if (w.Money < pick.Cost) { (_saveFor, _saveUntil) = (pick.Cost, w.Tick + 40 * World.TicksPerSecond); return null; }
         if (!pick.Go()) { Trouble = $"{pick.Name} ging nicht"; Log?.Invoke(Trouble); return false; }
         _tired[(p.Index, Bare(pick.Name))] = (p.Size, Tired(p, pick.Name) + 1);
@@ -336,6 +341,7 @@ sealed class RealmBot(World w, Layer layer)
             {
                 bool? more = null;
                 if (layer == Layer.Continent) foreach (var p in _b.Places.Where(p => !p.IsHome && _b.LinesTo(p) < 2 + _tries / 2)) if ((more = SecondLine(p)) != null) break;
+                if (layer == Layer.Country && _tries > 1 && _repair == 1 && _b.ExamWorst is { } far && _b.Lines.Any(l => l.Kind == LineKind.Power && (l.A == far.Cell || l.B == far.Cell) && l.EveningFlow >= l.Limit * 97L / 100)) more = SecondLine(far); // die Leitung dorthin ist voll
                 more ??= _repair % 2 == 0 && _b.ExamWorst is { } worst ? Power(worst, Need.Firm, near: true) : Power(_b.Places[1 + _repair % (_b.Places.Count - 1)], Lacking(true));
                 if (more != true) return Wait();
                 _repair++;
@@ -352,6 +358,7 @@ sealed class RealmBot(World w, Layer layer)
                 if (_steady % Math.Min(8, 1 + _steady / 7) == 0) _filling = 0;
                 return Power(_b.Places[1 + _steady++ % (_b.Places.Count - 1)], Filled < 0.7 && Spare() < 0 ? Need.Mean : Lacking(true)) == true || Wait();
             }
+            if (_b.ExamWorst is { } was) Log?.Invoke($"Zuletzt fehlte es in {was.Name} {_b.ExamWorstSeconds} s, höchstens {_b.ExamGapMw:N0} MW; Leitungen dort " + string.Join(", ", _b.Lines.Where(l => l.Kind == LineKind.Power && (l.A == was.Cell || l.B == was.Cell)).Select(l => $"Stufe {l.Level} {l.EveningFlow}/{l.Limit}")));
             _tries++; _repair = 0; _filling = 0;
             return Do(CommandType.BoardExam, 0) && Note($"Prüfung, Versuch {_tries}");
         }

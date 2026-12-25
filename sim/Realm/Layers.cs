@@ -13,14 +13,18 @@ public sealed record LayerSpec(Layer Layer, string Id, string Name, string Place
 {
     /// <summary>Rechts geht es links weiter.</summary>
     public bool Wraps => Layer == Layer.Planet;
+    /// <summary>So klein fangen die Orte an, in Prozent von ihrem Ziel, die nächsten zuerst. Der letzte Wert gilt für alle weiteren.</summary>
+    public int[] StartPercent { get; init; } = [12];
+    public int StartOf(int place) => StartPercent[Math.Clamp(place - 1, 0, StartPercent.Length - 1)];
     public string Exam { get; init; } = "";
     public string ExamText { get; init; } = "";
 }
 
 public static class Layers
 {
-    public static readonly LayerSpec Country = new(Layer.Country, "land", "Land", "Region", "Regionen", 44, 28, 10, 1, 8, 0, 70)
+    public static readonly LayerSpec Country = new(Layer.Country, "land", "Land", "Region", "Regionen", 44, 28, 10, 1, 8, 0, 60)
     {
+        StartPercent = [5, 9, 12],
         Exam = "Dunkelflaute", ExamText = "Ein Tag fast ohne Wind und Sonne. Keine Region darf dunkel werden.",
     };
     public static readonly LayerSpec Continent = new(Layer.Continent, "kontinent", "Kontinent", "Land", "Länder", 44, 28, 100, 8, 8, World.DayTicks / 6, 125)
@@ -29,7 +33,7 @@ public static class Layers
     };
     public static readonly LayerSpec Planet = new(Layer.Planet, "planet", "Planet", "Kontinent", "Kontinente", 56, 28, 714, 100, 7, World.DayTicks, 145)
     {
-        Exam = "Ein Tag für alle", ExamText = "Einen Tag lang Strom für die ganze Welt, mitten im Sonnensturm.",
+        Exam = "Ein Tag für alle", ExamText = "Einen Tag lang Strom für die ganze Welt. Mittendrin kommt ein Sonnensturm.",
     };
     public static readonly IReadOnlyList<LayerSpec> All = [Country, Continent, Planet];
     public static LayerSpec Of(Layer l) => All[(int)l];
@@ -71,7 +75,7 @@ public static class PlaceTypes
 {
     public static readonly PlaceType Homes = new("wohnen", "Wohngebiet", "Braucht abends viel mehr Strom") { EveningPercent = 145, NightPercent = 55, PricePercent = 105 };
     public static readonly PlaceType Industry = new("industrie", "Industriegebiet", "Wächst nur mit einer zweiten Leitung") { EveningPercent = 100, NightPercent = 85, PricePercent = 110, Lines = 2 };
-    public static readonly PlaceType Holiday = new("ferien", "Feriengebiet", "Will vor allem sauberen Strom") { EveningPercent = 125, NightPercent = 65, PricePercent = 130, CleanPercent = 60 };
+    public static readonly PlaceType Holiday = new("ferien", "Feriengebiet", "Will vor allem sauberen Strom") { EveningPercent = 125, NightPercent = 65, PricePercent = 130, CleanPercent = 50 };
     public static readonly PlaceType Computing = new("rechnen", "Rechengebiet", "Wächst nur mit viel Strom in Reserve") { EveningPercent = 100, NightPercent = 100, PricePercent = 120, ReservePercent = 25 };
     public static readonly IReadOnlyList<PlaceType> All = [Homes, Industry, Holiday, Computing];
     public static PlaceType Find(string id) => All.FirstOrDefault(t => t.Id == id) ?? throw new InvalidDataException($"Art „{id}“ ist unbekannt");

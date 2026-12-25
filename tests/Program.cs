@@ -30,6 +30,8 @@ if (part is "netz" or "netzwind" or "netzexport" or "netzsonne")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "einstiegwerke") { StartTests.Compare(args); return 0; }
+if (part == "einstieg") { StartTests.Run(args); return 0; }
 if (part == "ebenenspiel") { RealmTests.Play(args.Length > 1 ? int.Parse(args[1]) : 1, args.Length > 2, args.Length > 3 ? int.Parse(args[3]) : 3); return 0; }
 if (part == "bahnhofspiel") { FreightTests.Compare(args.Length > 1 ? int.Parse(args[1]) : 3, args.Length > 2 ? int.Parse(args[2]) : 60); return 0; }
 if (part == "ebenenmessen") { RealmTests.Measure(args.Length > 1 ? int.Parse(args[1]) : 4); return 0; }

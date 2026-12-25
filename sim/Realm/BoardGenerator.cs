@@ -243,7 +243,7 @@ internal sealed class BoardGenerator
             int price = CityPlans.BaseDollarsPerMwh * type.PricePercent * _rng.Int(95, 105) / 10_000 / 5 * 5;
             string name;
             do name = PlaceNames.Of(_spec.Layer, climates[i], _rng); while (!names.Add(name));
-            _map.Places.Add(new PlaceSite(_map.X(spots[i]), _map.Y(spots[i]), name, type, climates[i], goal * 12 / 100, goal, price, law));
+            _map.Places.Add(new PlaceSite(_map.X(spots[i]), _map.Y(spots[i]), name, type, climates[i], goal * _spec.StartOf(i) / 100, goal, price, law));
         }
         int CellOf(double lon, double lat)
         {
