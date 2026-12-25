@@ -79,12 +79,12 @@ public partial class DevTools
         Check("Am Anfang ist vom Güterbahnhof nichts zu sehen", FindLabel("Strommast") != null && FindLabel("Güterbahnhof") == null);
         w.Realm.RegionDone = true; await Frames(3); await Group("Verbindungen");
         Check("Mit der fertigen Region steht er gesperrt da, mit dem Grund", FindLabel("Güterbahnhof") != null && FindLabel("Kommt mit der Landkarte") != null);
-        await Click(CardAt("Güterbahnhof")); await Frames(2);
+        await Reveal("Güterbahnhof"); await Click(CardAt("Güterbahnhof")); await Frames(2);
         Check("Gesperrt nimmt man ihn nicht in die Hand", Main.KindOf(Main.Tool) != EntityKind.Freight);
         w.Do(CommandType.RealmOpen, 0); await Frames(3); await Group("Verbindungen");
         var cards = Cards();
         Check($"Mit der Landkarte ist er frei, alle Werte stehen auf ihrer Karte ({cards.Count} Zeilen{string.Join("", cards.Where(c => !c.card.Encloses(c.text)).Select(c => $", {c.text} in {c.card}"))})", FindLabel("Kommt mit der Landkarte") == null && cards.Count > 4 && cards.All(c => c.card.Encloses(c.text)));
-        await Click(CardAt("Güterbahnhof")); await Frames(3);
+        await Reveal("Güterbahnhof"); await Click(CardAt("Güterbahnhof")); await Frames(3);
         Check("Er liegt in der Hand", Main.KindOf(Main.Tool) == EntityKind.Freight);
         long money = w.Money; await Place(EntityKind.Freight);
         Check("Er kostet 25.000 $, gleich wieder abgerissen gibt es alles zurück", w.CostOf(EntityKind.Freight) == 25_000 && w.Money == money && w.FreightYards.Count == 0);
