@@ -2,7 +2,7 @@
 Neues Spiel
 = New game
 Die Karte entsteht, das dauert ein paar Sekunden.
-= The map is being made, this takes a few seconds.
+= Creating the map. This takes a few seconds.
 Zufällig
 = Random
 Die Karte entscheidet.
@@ -44,7 +44,7 @@ Neues Spiel anfangen
 Weiterspielen
 = Keep playing
 Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht benutzt gerade ein anderes Programm den Spielstand.
-= Your progress since the last save isn't stored yet.\nAnother program may be using the saved game right now.
+= Your latest progress hasn't been saved yet.\nAnother program may be using the saved game right now.
 Ohne Speichern beenden
 = Quit without saving
 
@@ -56,7 +56,7 @@ Bild
 Anzeige
 = Mode
 Fenster
-= Window
+= Windowed
 Vollbild
 = Full screen
 Auflösung
@@ -110,7 +110,7 @@ Drehen
 Weglegen
 = Put away
 Bots schicken
-= Send bots
+= Send helpers
 Zur Stadt schauen
 = Look at the town
 Pause

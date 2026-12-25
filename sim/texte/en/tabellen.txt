@@ -64,7 +64,7 @@ Gehilfen fliegen 40 % schneller.
 Lange Arme
 = Long arms
 Gehilfen bauen 10 m weiter um sich herum.
-= Helpers build 10 m farther around them.
+= Helpers reach 10 m farther when building.
 Großer Schwarm
 = Big swarm
 Vier Gehilfen mehr.
@@ -74,7 +74,7 @@ Eigenes Depot
 Gehilfen mit einem festen Zuhause.
 = Helpers with a permanent home.
 Messtechnik
-= Measuring tech
+= Lab instruments
 Labore machen aus demselben Strom 50 % mehr Forschungspunkte.
 = Labs get 50% more research points out of the same power.
 Hochspannung
@@ -142,21 +142,21 @@ Staudämme am Fluss und Erdwärme aus der Tiefe.
 Größere Rotoren
 = Bigger rotors
 Grüne Werke lassen sich bis Stufe 2 ausbauen.
-= Green plants can be upgraded to level 2.
+= Green power plants can be upgraded to level 2.
 Feinschliff
 = Fine-tuning
 Grüne Werke leisten 15 % mehr.
-= Green plants deliver 15% more.
+= Green power plants deliver 15% more.
 Große Parks
-= Big parks
+= Big wind farms
 Grüne Werke lassen sich bis Stufe 3 ausbauen.
-= Green plants can be upgraded to level 3.
+= Green power plants can be upgraded to level 3.
 Bessere Institute
 = Better institutes
 Institute machen aus demselben Strom 50 % mehr Punkte und lassen sich bis Stufe 2 ausbauen.
 = Institutes get 50% more points out of the same power and can be upgraded to level 2.
 Atomkraftwerke. Sehr viel Strom, Tag und Nacht gleich.
-= Nuclear power plants. A lot of power, the same day and night.
+= Nuclear power plants. A lot of power, steady day and night.
 Schneller Neustart
 = Quick restart
 Abgeschaltete Atomkraftwerke ruhen nur halb so lange. Atomkraft geht bis Stufe 2, Institute bis Stufe 3.
@@ -184,7 +184,7 @@ Speicher lassen sich bis Stufe 3 ausbauen. Bauen kostet 10 % weniger.
 Abgasleitung
 = Exhaust pipes
 Algen wachsen an Schornsteinen dreimal statt doppelt so gut. Ein Viertel vom Strom aus Kohle, Öl und Gas zählt als sauber.
-= Algae grow three times instead of twice as well next to chimneys. A quarter of the power from coal, oil and gas counts as clean.
+= Next to chimneys, algae grow three times as well instead of twice. A quarter of the power from coal, oil and gas counts as clean.
 Heißdampf
 = Superheated steam
 Kohle, Öl und Gas leisten 20 % mehr.
@@ -204,7 +204,7 @@ Türme, die auch nachts Strom aus der Sonne machen.
 Grüner Kontinent
 = Green continent
 Grüne Werke leisten 20 % mehr.
-= Green plants deliver 20% more.
+= Green power plants deliver 20% more.
 Strom aus Gewittern, wenn die Sonne fehlt.
 = Power from thunderstorms when the sun is missing.
 Austausch
@@ -236,7 +236,7 @@ Baukasten
 Bauen kostet 12 % weniger.
 = Building costs 12% less.
 Kraftwerke in warmen Meeren. Tag und Nacht gleich.
-= Power plants in warm seas. The same day and night.
+= Power plants in warm seas. Steady day and night.
 Fertigteile
 = Prefab parts
 Aufschwung
@@ -258,7 +258,7 @@ Höhendrachen und Aufwindtürme leisten 40 % mehr.
 Grüner Planet
 = Green planet
 Grüne Werke leisten noch einmal 25 % mehr.
-= Green plants deliver another 25% more.
+= Green power plants deliver another 25% more.
 Weltraum
 = Space
 Weltraumbahnhof und Empfang. Satelliten kennen keine Nacht.
@@ -300,7 +300,7 @@ allen Städten
 Orte wachsen 10 % schneller
 = Places grow 10% faster
 Die Industrie
-= The industry
+= Industry
 Mag Kraftwerke, die immer laufen. Kohle stört sie nicht.
 = Likes power plants that always run. Doesn't mind coal.
 Bauen kostet 6 % weniger
@@ -318,7 +318,7 @@ Militär
 Das Militär
 = The military
 Will Strom, der auch im Ernstfall da ist, und niemanden, der bei anderen kaufen muss.
-= Wants power that's there in an emergency, and nobody who has to buy it from others.
+= Wants power that's there in an emergency, and a supplier who never buys it from others.
 Speicher fassen 15 % mehr
 = Storage holds 15% more
 Forscher
@@ -334,7 +334,7 @@ Landleute
 Die Landleute
 = The country folk
 Wollen Strom in jedem Dorf, aber keine Masten vor dem Fenster.
-= Want power in every village, but no pylons outside their windows.
+= Want power in every village, but no power lines outside their windows.
 Leitungen tragen 12 % mehr
 = Power lines carry 12% more
 Regierungen
@@ -352,9 +352,9 @@ Wollen Gewinn sehen und finden billigen Strom schade.
 Firmen kosten beim Kauf 20 % weniger
 = Companies cost 20% less to buy
 Küstenleute
-= Coast folk
+= Coastal folk
 Die Küstenleute
-= The coast folk
+= The coastal folk
 Leben vom Meer und fürchten Öl.
 = Live off the sea and fear oil.
 Grüne Kraftwerke leisten 5 % mehr
@@ -364,7 +364,7 @@ Raumfahrer
 Die Raumfahrer
 = The astronauts
 Wollen hoch hinaus. Satelliten begeistern sie.
-= Want to go up high. They're thrilled by satellites.
+= Aim high and love satellites.
 Technik-Kraftwerke leisten 10 % mehr
 = Tech power plants deliver 10% more
 Inselvölker
@@ -408,7 +408,7 @@ Hohe Preise
 Du versorgst fast alles allein
 = You supply almost everyone alone
 Du versorgst die meisten allein
-= You supply most of them alone
+= You supply most people alone
 Du versorgst schon sehr viele
 = You already supply a great many
 Viele verschiedene Energien
@@ -416,7 +416,7 @@ Viele verschiedene Energien
 Die Landschaft ist zugebaut
 = The landscape is built up
 Masten und Werke in der Landschaft
-= Pylons and plants in the landscape
+= Power lines and plants in view
 Du kaufst Strom bei anderen
 = You buy power from others
 Guter Gewinn
@@ -444,9 +444,9 @@ reden mit dir
 redet mit dir
 = talks to you
 warten ab
-= wait and see
+= are undecided
 wartet ab
-= waits and sees
+= is undecided
 misstrauen dir
 = distrust you
 misstraut dir
@@ -520,12 +520,12 @@ War vor allen anderen da und will auch als Letzte gehen.
 Sonnenhof
 = Sunny Acres
 Felder bis zum Horizont. Abends wird es dünn.
-= Fields to the horizon. Things get thin in the evening.
+= Fields to the horizon. Power runs thin in the evening.
 Grüne Kraftwerke leisten 8 % mehr
 = Green power plants deliver 8% more
 Konsortium Sieben
 = Consortium Seven
 Das Konsortium Sieben
-= The Consortium Seven
+= Consortium Seven
 Sieben Firmen, ein Schreibtisch, keine Namen.
 = Seven companies, one desk, no names.

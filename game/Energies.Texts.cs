@@ -135,7 +135,7 @@ public partial class Hud
                 Head(night ? "Nacht" : "macht Strom aus Licht");
                 Bar(now, sim.ModuleKwOf(m.Kind));
                 Pair("bei dieser Sonne", Units.Power(now)); Pair("am Mittag", Units.Power(noon)); Pair("Ertrag", $"{m.YieldPercent} %");
-                if (m.Field is { } f) { Line(); Title("Ganze Fläche"); Pair("Module", $"{f.Modules.Count}"); Pair("Wechselrichter", $"{f.Inverters.Count}"); Pair("zusammen am Mittag", Units.Power(NoonOf(f))); }
+                if (m.Field is { } f) { Line(); Title("Ganze Fläche"); Pair("Module", $"{f.Modules.Count}"); Pair(T("Wechselrichter", "viele"), $"{f.Inverters.Count}"); Pair("zusammen am Mittag", Units.Power(NoonOf(f))); }
                 if (m.Sooty) Text($"Der Ruß eines Schornsteins macht es grau. Ab {Units.Length(SunRules.SootReach)} Abstand bleibt es sauber.");
                 else if (m.Covered < 4) Text("An freien Seiten setzt sich Staub ab. Jedes Modul daneben hält ihn fern.");
                 break;
@@ -175,7 +175,7 @@ public partial class Hud
                 Head(t.Wasting ? "die Speicher sind voll" : night ? "Nacht" : "bringt Sand zum Glühen");
                 Bar(t.HeatKw, t.NoonKw);
                 Pair("füllt die Speicher mit", Units.Filled(t.HeatKw, t.NoonKw, power: true));
-                Pair("Spiegel", $"{t.Mirrors.Count}"); Pair("Sandspeicher", $"{t.Stores.Count}");
+                Pair(T("Spiegel", "viele"), $"{t.Mirrors.Count}"); Pair(T("Sandspeicher", "viele"), $"{t.Stores.Count}");
                 if (sim.NeedKw(t) is > 0 and var need) { Line(); Pair("bekommt Strom", Units.Filled(need * t.Power / 100, need, power: true)); }
                 Text("Gezählt ist der Strom, der später aus dem heißen Sand wird. Ohne Strom für das Hebewerk schafft er nur ein Viertel.");
                 break;

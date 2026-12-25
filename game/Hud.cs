@@ -216,7 +216,7 @@ public partial class Hud : CanvasLayer
             sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? $"Flaute, Windräder: {Units.Power(sim.WindKw)}" : $"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind" : null,
             sim.Inverters.Count > 0 ? sim.SunArc == 0 ? "Solarmodule: Nacht" : $"Solarmodule: {Units.Power(sim.SunKw)} bei {SunNow(sim)} % Sonne" : null,
             sim.Burners.Count > 0 ? $"{(sim.Burners.All(b => b.Kind == EntityKind.OilPlant) ? "Ölkraftwerke" : "Öl und Diesel")}: {Units.Power(sim.OilKw + sim.DieselKw)}" : null,
-            sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? "Batterien" : sim.Batteries.Count == 0 ? "Sandspeicher" : "Speicher")}: {AllStored(sim.Stores)}" : null,
+            sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? "Batterien" : sim.Batteries.Count == 0 ? T("Sandspeicher", "viele") : "Speicher")}: {AllStored(sim.Stores)}" : null,
             sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
             sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig

@@ -135,7 +135,7 @@ public partial class Hud
     internal static string PartCount(ItemType t, long n) => Catalog.Of(t).Pieces ? $"{n:N0}" : Units.Mass(n);
     /// <summary>Teile, die man schon machen kann oder schon hat. Von anderen verrät der Bahnhof nichts.</summary>
     internal static IEnumerable<FreightPart> KnownParts(World w) => FreightRules.Parts.Where(p => w.Realm.Depot.CameOf(p.Item) > 0 || w.FreightYards.Any(f => f.TroughOf(p.Item) + f.WagonOf(p.Item) > 0) || WorksSpec.All.Any(s => s.Recipes.Any(r => r.Out == p.Item) && w.StateOf(s.Kind) == BuildState.Free));
-    static string FullParts(World w) => string.Join(", ", FreightRules.Parts.Where(p => w.DepotRoomFor(p.Item) <= 0).Select(p => PartName(p.Item)));
+    static string FullParts(World w) => string.Join(", ", FreightRules.Parts.Where(p => w.DepotRoomFor(p.Item) <= 0).Select(p => Low(PartName(p.Item))));
 
     string? FreightProblem(FreightYard f) => PowerProblem(f, f.Power);
 

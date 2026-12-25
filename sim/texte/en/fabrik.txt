@@ -354,13 +354,13 @@ bis zum Kartenrand
 in andere Regionen
 = to other regions
 Strom
-= Power
+= power
 dazu
 = also needs
 Kabel, Fernmasten
 = cables, transmission towers
 Teile aufs Land
-= parts to the country map
+= parts to the country
 ein Zug fasst
 = one train holds
 verliert ab {0}
@@ -444,7 +444,7 @@ Löschen?
 Pfeiltasten
 = Arrow keys
 {0} laufen  |  {1} weglegen  |  {2} drehen  |  {3} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {4} Bauen  |  {5} Stadt  |  {6} Pause  |  Esc Menü
-= {0} Move  |  {1} Put away  |  {2} Rotate  |  {3} Send bots  |  Right-click Demolish  |  Mouse wheel Zoom  |  {4} Build  |  {5} Town  |  {6} Pause  |  Esc Menu
+= {0} Move  |  {1} Put away  |  {2} Rotate  |  {3} Send helpers  |  Right-click Demolish  |  Mouse wheel Zoom  |  {4} Build  |  {5} Town  |  {6} Pause  |  Esc Menu
 [{0}] Upgrades
 = [{0}] Upgrades
 [{0}] Verträge
@@ -458,7 +458,7 @@ Alle Quellen
 {0} liefern {1}
 = {0} deliver {1}
 Flaute, Windräder: {0}
-= No wind, turbines: {0}
+= Calm spell, wind turbines: {0}
 Windräder: {0} bei {1} % Wind
 = Wind turbines: {0} at {1}% wind
 Solarmodule: Nacht
@@ -676,7 +676,7 @@ Hof ist voll
 Wind {0} %
 = Wind {0}%
 , steht zu eng
-= , too close together
+= , too close to the next one
 unter Strom
 = powered
 {0:0.#} % Verlust
@@ -724,7 +724,7 @@ höchstens, fertig gebaut
 Reserve
 = Reserve
 Kohle höchstens
-= Coal at most
+= peak coal need
 zahlt
 = pays
 {0} $/MWh
@@ -742,17 +742,17 @@ Es kommt noch kein Kabel an.
 Es fehlen {0} Reserve.
 = It needs {0} more in reserve.
 Über Flauten hinweg reicht der Wind nicht für mehr.
-= Across calm spells the wind can't support any more growth.
+= Allowing for calm spells, the wind can't support more growth.
 Es kommt nicht genug Öl nach, um noch mehr zu versorgen.
-= Not enough oil keeps coming to supply any more.
+= Not enough oil is coming in to support more growth.
 Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.
-= In the long run there isn't enough power for more, neither from wind nor from oil.
+= In the long run, wind and oil together can't support more growth.
 Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.
-= There isn't enough power to get through the night with more. Storage is missing, or the sun doesn't fill it during the day.
+= There isn't enough power at night for more growth. There's too little storage, or the sun doesn't fill it during the day.
 Es fehlt Kohle, sie kommt per Band.
 = It needs coal, delivered by belt.
 Ein {0} steht näher als {1}.
-= A {0} is closer than {1}.
+= A {0:low} is closer than {1}.
 Kraftwerk mit Schornstein
 = power plant with a chimney
 Kohlekraftwerk
@@ -776,7 +776,7 @@ fährt hoch
 Rest reicht für kein Stockwerk
 = the rest isn't enough for another floor
 Übriges geht billig ins Netz
-= surplus is sold cheaply to the grid
+= spare power is sold cheaply to the grid
 Stadt braucht nicht mehr
 = the town needs no more
 läuft voll
@@ -788,7 +788,7 @@ an die eigene Fabrik
 übrig, ins Netz
 = spare, to the grid
 nächste Stadt
-= next town
+= nearest town
 verbrennt Kohlenstaub
 = burns coal dust
 verbrennt Kohle
@@ -834,11 +834,11 @@ gerissene Kristalle
 Ein Kristall wächst an einem Stück. Fällt der Strom unter {0} %, reißt er, und das Silizium ist weg.
 = A crystal grows in one piece. If power drops below {0}%, it cracks and the silicon is lost.
 Fertiges holst du dir über den Katalog: {0} wählen und hinstellen.
-= Take finished pieces from the catalog: pick {0:low} and place it.
+= Take finished pieces from the catalog: pick the {0:low} and place it.
 
 # Detailansicht: Wind, Batterie, Labor, Kabel, Mast
 Flaute
-= no wind
+= calm spell
 läuft
 = running
 niemand braucht gerade Strom
@@ -848,7 +848,7 @@ möglich bei diesem Wind
 im Schnitt möglich
 = possible on average
 davon kommt hier an
-= of that, reaches this one
+= share reaching this turbine
 Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {0} Abstand.
 = The next wind turbine is too close. Full wind needs {0} of spacing.
 Vorrat
@@ -922,7 +922,7 @@ in {0}
 Jetzt fehlt noch die Fernleitung hinaus
 = All that's missing is the transmission line out
 Die Fernleitung reicht noch nicht hinaus
-= The transmission line doesn't reach out yet
+= The transmission line doesn't reach the edge yet
 Stromausfall {0}
 = Blackout {0}
 Der Tag beginnt von vorn
@@ -934,7 +934,7 @@ Es fehlt noch Strom {0}
 Strom fehlt {0}
 = Not enough power {0}
 Noch {0} ohne Ausfall
-= {0} more without an outage
+= {0} to go without an outage
 Die Region ist versorgt
 = The region is powered
 Weiter ins Land
@@ -954,9 +954,9 @@ Andere Regionen ruhen
 zu weit weg vom nächsten
 = too far from the next one
 die Leitung reicht noch nicht hinaus
-= the line doesn't reach out yet
+= the line doesn't reach the edge yet
 noch {0} ohne Ausfall
-= {0} more without an outage
+= {0} to go without an outage
 versorgt das Land
 = powers the country
 bereit fürs Land
@@ -968,7 +968,7 @@ geht ins Land
 möglich wären
 = possible
 Möglich ist, was hier auf Dauer übrig bleibt. Verträge und Städte gehen vor.
-= What's possible is what stays spare here in the long run. Contracts and towns come first.
+= “Possible” is what this region can spare in the long run. Contracts and towns come first.
 Regionen
 = Regions
 geht hinaus
@@ -990,9 +990,9 @@ geschafft
 {0} von {1} min
 = {0} of {1} min
 zuletzt fehlte Strom
-= last short of power
+= last outage
 In allen Städten und an der Fernleitung darf nie länger als 5 Sekunden Strom fehlen.
-= No town and not even the transmission line may be short of power for more than 5 seconds.
+= Neither the towns nor the transmission line may be short of power for more than 5 seconds.
 bis zum Umspannwerk
 = to the substation
 bis zum Mast davor
@@ -1012,7 +1012,7 @@ Zug ist leer
 Zug zu {0:0} % voll
 = Train {0:0}% full
 Lager voll: {0}
-= Storage full: {0:low}
+= Storage full: {0}
 im Lager Teile für {0:N0} $
 = parts worth ${0:N0} in storage
 der Zug ist unterwegs

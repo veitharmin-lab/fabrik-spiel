@@ -30,12 +30,12 @@ a town takes you there, Esc takes you back to your character. You can only build
 
 Contracts
 Once the first town is 60% developed, the second one offers you a contract. A "Contracts" button (V key) then appears in
-the top right corner. You supply a fixed amount of power day and night, on top of your normal sales, and get more per MWh
+the top right corner. You supply a fixed amount of power day and night, on top of your regular sales, and get more per MWh
 for it. A whole day without an outage earns a bonus and trust, an outage costs a penalty. Contracts run until you cancel.
 You can do that at any time, but it costs one level of trust and a day without an offer.
 
 Blueprints
-As soon as three towns are on your grid, the build catalog has a "Blueprints" category. Press C (or the "Capture an area"
+As soon as three towns are on your grid, the build catalog has a "Blueprints" category. Press C (or the "Capture area"
 field) and hold the mouse button to frame a piece of your factory. It is then in your hand: R rotates it, a click places
 it, as often as you like. Your helpers build it, even if you walk on. Anything red doesn't fit there and is left out.
 Every part is paid for when it is built. If you run out of money, the helpers wait. Right-click parts that aren't built
@@ -49,7 +49,7 @@ tree. From the second level on you also need samples. The towns deliver them on 
 twice as fast with a contract. Three more branches appear with the third town.
 
 Wind turbines
-After the smoke filter you can research the wind turbine, then the build catalog has a "Factories" category. You don't
+After the smoke filters you can research the wind turbine, then the build catalog has a "Factories" category. You don't
 buy wind turbines, you make them: a mine on iron (rust red) and one on coal feed the smelter, which makes steel. Steel
 and copper ore (greenish) go into the back of the assembly hall, and finished wind turbines stand in the yard in front.
 You can place each of them once, wherever you like. If you demolish it, you get it back.
