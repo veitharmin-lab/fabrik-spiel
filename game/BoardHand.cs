@@ -22,6 +22,8 @@ public partial class BoardHand : BoardPart
 
     public override void _Ready() => AddChild(_note);
     public override IEnumerable<Rect2> Panels => [];
+    /// <summary>Text an der Maus, für die Prüfung.</summary>
+    internal Rect2? NoteRect => _note.Visible ? _note.GetRect() : null;
 
     public override void PutAway()
     {
@@ -219,12 +221,12 @@ public partial class BoardHand : BoardPart
 
     // ---- Text an der Maus ----
 
-    /// <summary>Rechts neben die Maus, am Rand oder vor einem Kasten auf die andere Seite.</summary>
+    /// <summary>Rechts neben die Maus, am Rand oder vor einem Kasten auf die andere Seite, notfalls darunter.</summary>
     void Place()
     {
         var mouse = Ui.Mouse / BoardUi.Unit; var size = _note.Size;
         var best = Vector2.Zero; float least = float.MaxValue;
-        foreach (var at in new Vector2[] { new(20, -28), new(-20 - size.X, -28), new(20, -size.Y - 20), new(-20 - size.X, -size.Y - 20) })
+        foreach (var at in new Vector2[] { new(20, -28), new(-20 - size.X, -28), new(20, -size.Y - 20), new(-20 - size.X, -size.Y - 20), new(20, 24), new(-20 - size.X, 24) })
         {
             var rect = new Rect2(mouse + at, size);
             float cost = rect.Area - rect.Intersection(new Rect2(Vector2.Zero, Size)).Area + Ui.Panels.Sum(p => p.Intersection(rect).Area);

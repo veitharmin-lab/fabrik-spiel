@@ -194,6 +194,16 @@ public partial class DevTools
         if (land.Spec.Layer != Layer.Planet)
         {
             await Press(Key.Key2); await Frames(3); await Press(Key.Key1); await Frames(3);
+            // Die Maus über das ganze Bild: Was sie zu sagen hat, liegt nie unter einem Kasten
+            var view = GetViewport().GetVisibleRect().Size; int hidden = 0, seen = 0;
+            for (int y = 1; y < 18; y++) for (int x = 1; x < 24; x += 2)
+            {
+                Move(new Vector2(view.X * x / 24, view.Y * y / 18)); await Frames(1);
+                if (Desk.Part<BoardHand>().NoteRect is not { } note) continue;
+                seen++;
+                if (!new Rect2(Vector2.Zero, Desk.Size).Encloses(note) || Desk.Panels.Any(r => r.Grow(-2).Intersects(note))) { hidden++; GD.Print($"       verdeckt bei {x}, {y}: {note}"); }
+            }
+            Check($"Der Text an der Maus liegt immer frei ({seen} Stellen)", seen > 10 && hidden == 0);
             var map = land.Map; bool all = true;
             foreach (var (x, y) in new[] { (0, 0), (map.Width - 1, 0), (0, map.Height - 1), (map.Width - 1, map.Height - 1), (map.Width / 2, map.Height - 1), (map.Width / 3, 0) })
             {
@@ -224,7 +234,7 @@ public partial class DevTools
         System.Collections.Generic.List<Vector2> Bare(int a, int b) => Enumerable.Range(3, 15).Select(i => Maps.PointOf(a).Lerp(Maps.PointOf(b), i / 20f)).Where(p => !Desk.Covers(p) && Desk.Part<BoardPlates>().At(p / BoardUi.Unit) == null && Maps.CellAt(p) is >= 0 and var c && land.StationAt(c) == null && land.PlaceAt(c) == null).ToList();
         bool Open(int c) => IsFree(c, 20) && Maps.InView(c) && land.Ends(LineKind.Power, c);
         var nodes = land.Places.Select(p => p.Cell).Concat(land.Stations.Select(s => s.Cell)).Where(Open).ToList();
-        var pair = nodes.SelectMany(a => nodes.Where(b => a < b && land.CanJoin(LineKind.Power, a, b) && land.Map.Distance(a, b) > 250 && Bare(a, b).Count(p => Maps.LineAt(p) == null) > 2).Select(b => (a, b))).OrderBy(p => land.Map.Distance(p.a, p.b)).Cast<(int a, int b)?>().FirstOrDefault();
+        var pair = nodes.SelectMany(a => nodes.Where(b => a < b && land.CanJoin(LineKind.Power, a, b) && land.Map.Distance(a, b) > 250 && Bare(a, b).Count(p => Maps.LineAt(p) == null) > 2).Select(b => (a, b))).OrderByDescending(p => Bare(p.a, p.b).Count(q => Maps.LineAt(q) == null)).ThenBy(p => land.Map.Distance(p.a, p.b)).Cast<(int a, int b)?>().FirstOrDefault();
         if (pair is not { } line) { GD.Print("--     hier passt keine Leitung mehr hin"); await Press(Key.Space); await Press(Key.Q); await Press(Key.Escape); return; }
         var (from, to) = (Maps.PointOf(line.a), Maps.PointOf(line.b));
         int had = land.Lines.Count; long money = Sim.Money, price = Sim.Realm.PriceAfterParts(LineKind.Power, land.LineCost(LineKind.Power, line.a, line.b)).Cash;
@@ -242,7 +252,7 @@ public partial class DevTools
         await Press(Key.Q); await Press(Key.Escape); await Frames(2);
         Check("Danach ist die Hand leer", Desk.Tool == BoardTool.None && !Maps.Camera.Moving);
         if (made == null) { await Press(Key.Space); return; }
-        var on = Bare(line.a, line.b).Where(p => Maps.LineAt(p) == made).ToList();
+        var on = Bare(line.a, line.b).SelectMany(p => Enumerable.Range(-5, 11).Select(i => p + new Vector2(0, i * 5))).Where(p => !Desk.Covers(p) && Maps.LineAt(p) == made && land.StationAt(Maps.CellAt(p)) == null && land.PlaceAt(Maps.CellAt(p)) == null && Desk.Part<BoardPlates>().At(p / BoardUi.Unit) == null).ToList(); // sie hängt durch
         Check("Die neue Leitung lässt sich treffen", on.Count > 0);
         if (on.Count == 0) { await Press(Key.Space); Sim.Do(CommandType.BoardCut, line.a, line.b, c: (int)land.Spec.Layer); return; }
         await Click(on[on.Count / 2]); await Calm();
