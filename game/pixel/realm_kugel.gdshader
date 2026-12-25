@@ -29,6 +29,8 @@ uniform float gezeigt = -1.0;
 uniform float raster = 0.0;
 uniform float licht[8];           // je Kontinent, wie hell er bei Nacht ist
 vec3 punkt(vec2 g) { return vec3(cos(g.y) * sin(g.x), sin(g.y), cos(g.y) * cos(g.x)); }
+float art_von(ivec2 q) { ivec2 n = textureSize(besitz, 0); return texelFetch(besitz, ivec2((q.x + n.x) % n.x, clamp(q.y, 0, n.y - 1)), 0).r < 0.502 ? 0.0 : 1.0; }
+#include "res://game/pixel/realm_umriss.gdshaderinc"
 const float KAPPE = 36.0; // Grad vom Pol bis zum Rand des Bildes, wie in RealmGlobePaint
 /// Farbe der Oberfläche. Um die Pole herum aus dem Bild von oben, dort wäre das aufgeklappte zu Strahlen verzerrt.
 vec4 oberflaeche(vec2 uv, vec2 dx, vec2 dy, float grad) {
@@ -102,6 +104,7 @@ void fragment() {
 	}
 	if (klar < 1.0) {
 		float linie = bild ? 1.0 - smoothstep(1.0 * schritt, 1.8 * schritt, abs(kueste)) : 0.0;
+		if (bild && schritt < 0.7) linie = mix(linie, 1.0 - smoothstep(0.5 * schritt, 0.85 * schritt, umriss(uv)), smoothstep(0.7, 0.5, schritt)); // angaben ist halb so groß
 		vec3 d = mix(n.rgb * (kueste > 0.0 && bild ? 1.05 : 1.0), UMRISS, linie * 0.75 * (0.30 + 0.70 * n.w) * umrisse);
 		d *= mix(1.0, 0.72 + 0.36 * z, rund * umrisse);
 		c = mix(d, c, klar);
