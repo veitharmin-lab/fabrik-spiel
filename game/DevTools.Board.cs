@@ -28,37 +28,44 @@ public partial class DevTools
         }
         GetWindow().Size = new Vector2I(1600, 900); await Frames(3);
         var middle = GetViewport().GetVisibleRect().Size / 2;
-        var realm = Sim.Realm; var land = realm[Layer.Country]!;
+        // Gespielt wird auf der obersten offenen Ebene
+        var realm = Sim.Realm; var land = realm.Top!; var layer = land.Spec.Layer; string here = land.Spec.Name, first = RealmTree.In(layer).First().Name;
         await RealmReady(); Maps.SkipLift(); await Frames(5);
         Check("In der Fabrik ist von der Landkarte nichts zu sehen", !Desk.Visible && !Main.OnMap && Main.BarFits);
 
-        // Hinaus aufs Land
-        Main.FlyTo(Layer.Country); await Speed(); await Frames(10);
-        Check("Auf dem Land übernimmt seine Bedienung", Main.OnMap && Desk.Visible && Desk.Layer == Layer.Country && Desk.Part<BoardBar>().Panels.Any());
+        // Hinaus
+        Main.FlyTo(layer); await Speed(); await Frames(10);
+        Check($"{here}: Dort übernimmt seine Bedienung", Main.OnMap && Desk.Visible && Desk.Layer == layer && Desk.Part<BoardBar>().Panels.Any());
         Check("Von der Fabrik bleiben nur die Knöpfe oben rechts", !Main.HudPanels.Any(r => r.HasPoint(new Vector2(60, 60))) && Main.Hud.OverMap.Count() == 1);
-        await Shot("land");
+        await Shot("karte");
 
-        // Forschung für das Land
-        realm.Research.Give(Layer.Country, 50_000, 500);
+        // Forschung dieser Ebene
+        realm.Research.Give(layer, 100_000, 5_000);
         await Press(Key.T); await Frames(4);
-        Check("Taste T öffnet die Forschung, gleich beim Land", FindLabel("Forschung") != null && FindLabel("Industrie") != null && FindLabel("Erdgas") != null && ResearchWindow.StepsFit);
+        Check("Taste T öffnet die Forschung, gleich bei dieser Ebene", FindLabel("Forschung") != null && FindLabel("Industrie") != null && FindLabel(first) != null && ResearchWindow.StepsFit);
         await Shot("forschung");
-        var open = RealmTree.In(Layer.Country).First(t => realm.Research.WhyNot(t.Tech) == ResearchLimit.None && t.Step > 0 || realm.Research.WhyNot(t.Tech) == ResearchLimit.None);
-        await Click(FindExactLabel(open.Name) - new Vector2(0, 58)); await Frames(3);
-        await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Frames(3);
-        Check($"Erforscht: {open.Name}", realm.Research.Knows(open.Tech) && FindExact("Erforscht").Disabled);
+        if (RealmTree.In(layer).FirstOrDefault(t => realm.Research.WhyNot(t.Tech) == ResearchLimit.None) is { } open)
+        {
+            await Click(FindExactLabel(open.Name) - new Vector2(0, 58)); await Frames(3);
+            await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Frames(3);
+            Check($"Erforscht: {open.Name}", realm.Research.Knows(open.Tech) && FindExact("Erforscht").Disabled);
+        }
         if (Sim.LabsFree)
         {
             await Click(FindExact("Region").GetGlobalRect().GetCenter()); await Frames(3);
-            Check("Knopf „Region“ zeigt die Forschung der Fabrik", FindLabel("Erdgas") == null && FindLabel("Schnelle Mühlen") != null);
-            await Click(FindExact("Land").GetGlobalRect().GetCenter()); await Frames(3);
-            Check("Knopf „Land“ geht wieder zurück", FindLabel("Erdgas") != null);
+            Check("Knopf „Region“ zeigt die Forschung der Fabrik", FindLabel(first) == null && FindLabel("Schnelle Mühlen") != null);
+            foreach (var b in realm.Boards)
+            {
+                await Click(FindExact(b.Spec.Name).GetGlobalRect().GetCenter()); await Frames(3);
+                Check($"Knopf „{b.Spec.Name}“ zeigt seine Stufen", RealmTree.In(b.Spec.Layer).All(t => realm.Research.StateOf(t.Tech) <= RealmTechState.Dark || FindLabel(t.Name) != null) && ResearchWindow.StepsFit);
+                if (b != land) await Shot($"forschung-{b.Spec.Id}");
+            }
         }
         await Press(Key.Escape); await Frames(3);
-        Check("Esc schließt nur das Fenster, man bleibt auf dem Land", FindLabel("Erdgas") == null && Main.OnMap);
+        Check("Esc schließt nur das Fenster, man bleibt auf der Karte", FindLabel(first) == null && Main.OnMap);
 
         // Bauen
-        Sim.Credit(50_000_000); await Frames(2);
+        Sim.Credit(1_000_000_000); await Frames(2);
         await Press(Key.Key2); await Frames(3); await Press(Key.Key1); await Frames(3);
         Check("Taste 2 und dann 1 nimmt ein grünes Werk in die Hand", Desk.Tool == BoardTool.Station && Desk.Kind.Spec().Group == StationGroup.Green);
         var kind = Desk.Kind;
@@ -90,7 +97,7 @@ public partial class DevTools
         await Press(Key.Escape); await Frames(3);
 
         // Reise in eine andere Region
-        var goal = land.Places.FirstOrDefault(p => Sim.Regions.CanTravel(p.Index));
+        var goal = layer == Layer.Country ? land.Places.FirstOrDefault(p => Sim.Regions.CanTravel(p.Index)) : null;
         if (goal != null)
         {
             Desk.Select(goal); await Frames(4);
@@ -108,6 +115,15 @@ public partial class DevTools
             await Shot("danach");
         }
         else GD.Print("--     kein Ort zum Hinreisen in diesem Stand");
+
+        // Eine Ebene hinunter und wieder hinauf
+        if (layer > Layer.Country)
+        {
+            await Click(((Button)Desk.Part<BoardLayers>().FindChild(Layers.Of(layer - 1).Name, true, false)).GetGlobalRect().GetCenter()); await Speed(); await Frames(10);
+            Check("Die Leiste links führt eine Ebene tiefer", Desk.Layer == layer - 1);
+            await Shot("darunter");
+            Main.FlyTo(layer); await Speed(); await Frames(10);
+        }
 
         // Zurück zur Figur
         await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? back.GetGlobalRect().GetCenter() : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
