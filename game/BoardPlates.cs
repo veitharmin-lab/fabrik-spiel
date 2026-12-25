@@ -113,11 +113,14 @@ public partial class BoardPlates : BoardPart
     {
         var town = _towns[index]; var middle = town.GetCenter();
         float front = Ui.Map.FrontOf(p.Place.Cell);
-        bool was = p.Shown, behind = front < Edge;
+        bool was = p.Shown;
         p.Shown = false;
-        if (behind) { if (p.Place.Connected && !p.Place.FullyLit) SetAtEdge(p, index); p.Behind = true; return; }
+        if (front < Edge) { if (p.Place.Connected && !p.Place.FullyLit) SetAtEdge(p, index); p.Behind = true; return; }
         if (!_screen.Intersects(town) || _boxes.Any(b => b.HasPoint(middle))) return;
+        if (p.Behind) p.Ink = 0;
         p.Behind = false;
+        p.Ink = Math.Clamp(p.Ink + (front < Edge + 0.05f ? -8 : 8) * delta, 0, 1);
+        if (p.Ink == 0) return;
         if (free) Choose(p, index, town);
         else if (p.Side < 0) p.Side = 0;
         var size = SizeOf(p.Place, free ? p.Look : Look.Name);
@@ -127,7 +130,6 @@ public partial class BoardPlates : BoardPart
         p.Offset = was && p.Offset.DistanceTo(goal) > 0.5f ? p.Offset.Lerp(goal, 1 - Mathf.Exp(-delta * 16)) : goal;
         p.Rect = new Rect2((middle + p.Offset - size / 2).Round(), size);
         p.Foot = middle + Sides[p.Side] * town.Size / 2;
-        p.Ink = Math.Clamp((front - Edge) / 0.05f, 0, 1);
         p.Shown = true;
     }
 
