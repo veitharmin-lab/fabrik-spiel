@@ -196,7 +196,7 @@ public partial class ContractsWindow
         readonly Art _sign = new(96, 96, most: 3), _house = new(160, 132, down: true, most: 1);
         readonly Label _name = Text("", 34, UiTheme.Text), _motto = Wrap(Text("", 18, UiTheme.Muted, false)), _power = Wrap(Text("", 18, UiTheme.Text, false));
         readonly VBoxContainer _bond = Column(0), _placeBox = Column(0);
-        readonly Label _bondWord = Text("", 20, UiTheme.Text), _advice = Text("", 18, UiTheme.Muted, false), _pact = Text("Bündnis möglich", 18, UiTheme.Muted, false), _pricesHead = Text("dein Preis", 18, UiTheme.Muted, false);
+        readonly Label _bondWord = Text("", 20, UiTheme.Text), _advice = Text("", 18, UiTheme.Muted, false), _pact = Text("Bündnis möglich", 18, UiTheme.Muted, false), _placesHead = Text("Orte", 18, UiTheme.Muted, false), _pricesHead = Text("dein Preis", 18, UiTheme.Muted, false);
         readonly MarkBar _bondBar = new(24, 5);
         readonly List<PlaceRow> _firmPlaces = new();
         readonly HBoxContainer _deals = Flat(28);
@@ -229,7 +229,7 @@ public partial class ContractsWindow
             _bond.AddChild(under);
 
             var titles = Flat();
-            titles.AddChild(Wide(Text("Orte", 18, UiTheme.Muted, false)));
+            titles.AddChild(Wide(_placesHead));
             _pricesHead.CustomMinimumSize = new Vector2(318, 0);
             _pricesHead.HorizontalAlignment = HorizontalAlignment.Center;
             titles.AddChild(_pricesHead);
@@ -285,7 +285,8 @@ public partial class ContractsWindow
 
             var places = new List<(Place, string)>();
             foreach (var p in b.Places.Where(p => r.ShareAt(l, p.Index) > 0).OrderByDescending(p => r.ShareAt(l, p.Index))) places.Add((p, owned ? "" : Why(m, b, p, r)));
-            if (r.Target >= 0 && r.Target < b.Places.Count && l == b.Spec.Layer && w.Realm.Top == b && places.All(p => p.Item1.Index != r.Target)) places.Add((b.Places[r.Target], $"Will in {BoardText.Time(Math.Max(1, (r.EnterAt - w.Tick) / World.TicksPerSecond))} hierher"));
+            if (r.Target >= 0 && r.Target < b.Places.Count && l == b.Spec.Layer && w.Realm.Top == b && places.All(p => p.Item1.Index != r.Target)) places.Add((b.Places[r.Target], Coming((r.EnterAt - w.Tick) / World.TicksPerSecond)));
+            Say(_placesHead, places.Count > 0 ? "Orte" : "Zurzeit keine Orte"); _pricesHead.Visible = places.Count > 0;
             Fill(_firmPlaces, _placeBox, _world, b, places);
 
             _owned.Visible = owned; _deals.Visible = !owned;
@@ -302,6 +303,9 @@ public partial class ContractsWindow
             _join.Disabled = no != DealLimit.None || partner && b.Exam is ExamState.Coming or ExamState.Running;
             _join.Text = partner ? _sure == 2 ? "Wirklich beenden?" : "Bündnis beenden" : no == DealLimit.None ? "Bündnis schließen" : Reason(no, r);
         }
+
+        /// <summary>Volle Minuten, damit die Zeile nicht jede Sekunde zappelt.</summary>
+        static string Coming(long seconds) => seconds > 60 ? $"Will in {(seconds + 59) / 60} min hierher" : "Kommt gleich hierher";
 
         static string Reason(DealLimit no, Rival r) => no switch
         {

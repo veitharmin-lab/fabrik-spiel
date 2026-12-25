@@ -82,4 +82,47 @@ static class RivalTests
             if (b.Exam != ExamState.Passed) return;
         }
     }
+
+    /// <summary>
+    /// Spielstände einer Region mit Verträgen für game/rivals_probe.tscn: "angebot" (das erste liegt da), "erster" (gerade
+    /// unterschrieben) und "kohle" (nach einer Stunde Kohle: Der Kurort will nicht mehr). Dazu ein Land voller Kohle kurz vor dem Skandal.
+    /// </summary>
+    public static void RegionStands(string folder)
+    {
+        for (int seed = 1; seed < 80; seed++)
+        {
+            var w = World.NewRegion(seed, null, Difficulty.Normal);
+            if (!w.Cities.Skip(2).Take(3).Any(c => c.Type.Id == "kurort")) continue;
+            w.Money = 1_000_000_000; w.SecondStageSeen = true; w.CoalMined = MillRules.CoalToUnlock;
+            for (int i = 0; i < World.MaxUpgradeLevel; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+            void Build(City c, int percent)
+            {
+                c.SetSteps(c.MaxSteps * percent / 100);
+                foreach (var s in c.Layout.Sockets)
+                {
+                    int x = c.X + s.X, y = c.Y + s.Y;
+                    var (px, py) = s.Dir switch { Dir.East => (x + 1, y - 1), Dir.West => (x - 4, y - 1), Dir.South => (x - 1, y + 1), _ => (x - 1, y - 4) };
+                    w.TryPlace(EntityKind.Plant2, px, py, s.Dir.Opposite());
+                }
+            }
+            void Wait(int seconds) { for (int i = 0; i < seconds * World.TicksPerSecond; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); } }
+            void Save(string name) { w.Money = 250_000; File.WriteAllText($"{folder}/region-{name}.json", SaveGame.Write(w)); w.Money = 1_000_000_000; Console.WriteLine($"{name}: Seed {seed}, " + string.Join(", ", w.Cities.Take(6).Select(c => $"{c.Name} ({c.Type.Id}) {(c.Contract != null ? "Vertrag" : c.Offer != null ? "Angebot" : !c.Offered ? "still" : w.Welcome(c) ? "wartet" : "will nicht")}"))); }
+            Build(w.Cities[0], 100); Build(w.Cities[1], 5); Wait(5);
+            Save("angebot");
+            if (!w.TrySign(1)) throw new Exception("Der erste Vertrag geht nicht");
+            Wait(20);
+            Save("erster");
+            foreach (var c in w.Cities.Skip(1).Take(4)) Build(c, 70);
+            for (int minute = 0; minute < 60; minute++) { Wait(60); for (int c = 0; c < w.Cities.Count; c++) if (w.Cities[c].Offer is { Fits: true }) w.TrySign(c); }
+            Save("kohle");
+            // Ein Land voller Kohle, in dem gleich eine Zeitung nach der Werbung fragt
+            var (dirty, b) = MarketTests.Land(connect: 2);
+            for (int c = 0, n = 0; c < b.Map.Count && n < 6; c++) if (dirty.Do(CommandType.BoardBuild, c, (int)StationKind.Coal) > 0) n++;
+            for (int i = 0; i < 1200; i++) Second(dirty);
+            dirty.Do(CommandType.Campaign, (int)Faction.Greens, 3);
+            for (int i = 0; i < StandingRules.HotSeconds - 5; i++) Second(dirty);
+            File.WriteAllText($"{folder}/land-kohle.json", SaveGame.Write(dirty));
+            return;
+        }
+    }
 }

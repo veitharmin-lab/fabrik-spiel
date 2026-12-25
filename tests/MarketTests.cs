@@ -9,7 +9,7 @@ static class MarketTests
     const int Minute = 60;
 
     /// <summary>Land mit viel Geld und viel Strom aus der Heimat. Die ersten Orte hängen daran, ohne dass die Karte eine Rolle spielt.</summary>
-    static (World w, Board b) Land(int seed = 1, Difficulty difficulty = Difficulty.Normal, int connect = 7)
+    internal static (World w, Board b) Land(int seed = 1, Difficulty difficulty = Difficulty.Normal, int connect = 7)
     {
         var w = RivalTests.Ready(seed, 2_000_000_000, difficulty, 60_000);
         w.Do(CommandType.RealmOpen, 0);
