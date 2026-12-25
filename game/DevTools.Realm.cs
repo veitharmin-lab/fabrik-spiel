@@ -19,7 +19,7 @@ public partial class DevTools
         Sim.Realm.RegionDone = true;
         foreach (var l in Layers.All.Take(count))
         {
-            Sim.Realm.Open(l.Layer);
+            if (Sim.Realm[l.Layer] == null) Sim.Realm.Open(l.Layer);
             foreach (var p in Sim.Realm[l.Layer]!.Places) p.Size = Fabrik.Sim.Place.Full;
             Sim.Realm[l.Layer]!.Exam = ExamState.Passed;
         }
@@ -33,16 +33,21 @@ public partial class DevTools
         if (!Maps.Settled) throw new Exception("Die Landkarten werden nicht fertig");
     }
 
-    /// <summary>Bilder im Vorbeifahren: --realmfilm=ORDNER,EBENEN. Jedes Bild ist eine sechzigstel Sekunde Spielzeit weiter, gespeichert wird jedes vierte.</summary>
+    /// <summary>Bilder im Vorbeifahren: --realmfilm=ORDNER,EBENEN. Mit einem dritten Wert zeigt es, wie sich der Nebel lichtet. Jedes Bild ist eine sechzigstel Sekunde Spielzeit weiter, gespeichert wird jedes vierte.</summary>
     async Task FilmRealm(string args)
     {
-        var p = args.Split(','); int n = 0;
+        var p = args.Split(','); int shot = 0;
         await RealmReady();
         OpenLayers(int.Parse(p[1]));
         await RealmReady(); Maps.SkipLift();
-        async Task Roll(int frames) { for (int i = 0; i < frames; i++) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (i % 4 == 0) GetViewport().GetTexture().GetImage().SavePng($"{p[0]}/{n++:0000}.png"); } }
+        async Task Roll(int frames) { for (int i = 0; i < frames; i++) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (i % 4 == 0) GetViewport().GetTexture().GetImage().SavePng($"{p[0]}/{shot++:0000}.png"); } }
         async Task Slowly(int notches, Vector2 at) { for (int i = Math.Abs(notches); i > 0; i--) { await Wheel(Math.Sign(notches), at); await Roll(5); } }
         var middle = new Vector2(800, 450);
+        if (p.Length > 2) // eine Ebene nach der anderen geht auf, während man hinsieht
+        {
+            for (int n = 1; n <= 3; n++) { OpenLayers(n - 1); await RealmReady(); Maps.SkipLift(); if (n == 1) await Slowly(-46, middle); else Main.FlyTo((Layer)(n - 2)); await Speed(); OpenLayers(n); await RealmReady(); Main.FlyTo((Layer)(n - 1)); await Roll(330); }
+            return;
+        }
         await Roll(12);
         await Slowly(-46, middle); await Roll(60);
         Main.FlyTo((Layer?)null); await Roll(260);
