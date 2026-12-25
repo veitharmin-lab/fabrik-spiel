@@ -715,3 +715,19 @@ Treue Kunden zahlen mehr
 = Loyal customers pay more
 Ganzer Vorteil
 = Full benefit
+Strom aus {0}, {1}
+= Power from {0}, {1}
+Preis wie üblich
+= at the usual price
+{0} % billiger als üblich
+= {0}% cheaper than usual
+{0} % teurer als üblich
+= {0}% more expensive than usual
+neuer Technik
+= new technology
+Öl und Gas
+= oil and gas
+Atomkraft [Quelle]
+= nuclear
+Öl, Gas und {0}
+= oil, gas and {0}

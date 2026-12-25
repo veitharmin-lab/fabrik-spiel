@@ -464,11 +464,11 @@ Volle Leitungen halten gerade {0} auf
 Der Strom reicht den ganzen Tag
 = There's enough power all day
 stecken bis zu {0} in vollen Leitungen fest
-= up to {0} are stuck in full lines
+= up to {0} stuck in full lines
 fehlen bis zu {0}
-= up to {0} are missing
+= up to {0} short
 Fast den ganzen Tag {0}
-= Almost all day {0}
+= {0:cap} almost all day
 Gerade {0}
 = Right now {0}
 In {0} {1}
@@ -488,7 +488,7 @@ aus Speichern
 jederzeit
 = anytime
 fehlt
-= missing
+= short
 übrig
 = spare
 

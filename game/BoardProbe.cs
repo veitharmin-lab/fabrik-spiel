@@ -152,8 +152,8 @@ public partial class BoardProbe : Node
                 case "groesse": GetWindow().Size = new Vector2I((int)N(1), (int)N(2)); await Frames(5); break;
                 case "klickknopf":
                 {
-                    string text = T(step[(p[0].Length + 1)..]);
-                    var b = _ui.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && (b.Text.Contains(text) || b.Name == text)) ?? throw new Exception($"Kein Knopf „{text}“");
+                    string german = step[(p[0].Length + 1)..], text = T(german);
+                    var b = _ui.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && (b.Text.Contains(text) || b.Name == text || b.Name == german)) ?? throw new Exception($"Kein Knopf „{text}“");
                     if (b.Disabled) throw new Exception($"Knopf „{text}“ ist aus");
                     Move(b.GetGlobalRect().GetCenter()); await Frames(2); Button(MouseButton.Left, true); await Frames(2); Button(MouseButton.Left, false);
                     break;
