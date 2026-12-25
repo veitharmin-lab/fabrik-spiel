@@ -32,8 +32,8 @@ public partial class BoardProbe : Node
 
     public override void _Ready()
     {
-        CultureInfo.CurrentCulture = new("de-DE");
         foreach (var a in OS.GetCmdlineUserArgs()) { var p = a.TrimStart('-').Split('=', 2); _args[p[0]] = p.Length > 1 ? p[1] : ""; }
+        Languages.Use(Languages.Parse(_args.GetValueOrDefault("sprache")) ?? Fabrik.Sim.Language.German);
         _world = SaveGame.Read(System.IO.File.ReadAllText(_args["stand"]));
         for (int i = 0; i < 2 * World.TicksPerSecond; i++) _world.Step(); // damit wieder Strom fließt
         var home = Climates.Of(_world.Regions.HomeBiomeId);
@@ -66,6 +66,7 @@ public partial class BoardProbe : Node
     async Task Guard(Task t)
     {
         try { await t; } catch (Exception e) { GD.PrintErr(e.ToString()); GetTree().Quit(1); return; }
+        DevTools.TellMissing();
         GetTree().Quit();
     }
 
@@ -162,8 +163,8 @@ public partial class BoardProbe : Node
                 case "groesse": GetWindow().Size = new Vector2I((int)N(1), (int)N(2)); await Frames(5); break;
                 case "klickknopf":
                 {
-                    string text = step[(p[0].Length + 1)..];
-                    var b = _ui.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && (b.Text.Contains(text) || b.Name == text)) ?? throw new Exception($"Kein Knopf „{text}“");
+                    string german = step[(p[0].Length + 1)..], text = T(german);
+                    var b = _ui.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && (b.Text.Contains(text) || b.Name == text || b.Name == german)) ?? throw new Exception($"Kein Knopf „{text}“");
                     if (b.Disabled) throw new Exception($"Knopf „{text}“ ist aus");
                     Move(b.GetGlobalRect().GetCenter()); await Frames(2); Button(MouseButton.Left, true); await Frames(2); Button(MouseButton.Left, false);
                     break;

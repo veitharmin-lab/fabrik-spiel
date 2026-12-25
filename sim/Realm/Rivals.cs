@@ -9,7 +9,7 @@ public static class RivalRules
 {
     /// <summary>Deine Preise: günstig, normal, teuer.</summary>
     public const int PriceStep = 15, PointsPerPercent = 2;
-    public static readonly string[] PriceNames = ["Günstig", "Normal", "Teuer"];
+    public static readonly TextList PriceNames = ["Günstig", "Normal", "Teuer"];
     /// <summary>Billiger Strom lässt Orte schneller wachsen, teurer langsamer.</summary>
     public const int CheapGrowth = 20, DearGrowth = -30;
 

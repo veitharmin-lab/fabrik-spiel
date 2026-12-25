@@ -135,7 +135,7 @@ public partial class Hud
     internal static string PartCount(ItemType t, long n) => Catalog.Of(t).Pieces ? $"{n:N0}" : Units.Mass(n);
     /// <summary>Teile, die man schon machen kann oder schon hat. Von anderen verrät der Bahnhof nichts.</summary>
     internal static IEnumerable<FreightPart> KnownParts(World w) => FreightRules.Parts.Where(p => w.Realm.Depot.CameOf(p.Item) > 0 || w.FreightYards.Any(f => f.TroughOf(p.Item) + f.WagonOf(p.Item) > 0) || WorksSpec.All.Any(s => s.Recipes.Any(r => r.Out == p.Item) && w.StateOf(s.Kind) == BuildState.Free));
-    static string FullParts(World w) => string.Join(", ", FreightRules.Parts.Where(p => w.DepotRoomFor(p.Item) <= 0).Select(p => PartName(p.Item)));
+    static string FullParts(World w) => string.Join(", ", FreightRules.Parts.Where(p => w.DepotRoomFor(p.Item) <= 0).Select(p => Low(PartName(p.Item))));
 
     string? FreightProblem(FreightYard f) => PowerProblem(f, f.Power);
 
@@ -153,7 +153,7 @@ public partial class Hud
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
         void Line() => rows.Add(new(DetailPanel.Kind.Line));
         string? wrong = FreightProblem(f);
-        rows.Add(new(DetailPanel.Kind.Head, Catalog.Of(f.Kind).Name, wrong ?? (f.Away ? "der Zug ist unterwegs" : f.Working ? "lädt" : f.Loaded > 0 ? "wartet auf mehr" : "wartet auf Teile"), wrong != null, Icon: Catalog.Of(f.Kind).Icon));
+        rows.Add(new(DetailPanel.Kind.Head, Catalog.Of(f.Kind).Name, wrong ?? (f.Away ? "der Zug ist unterwegs" : f.Working ? T("lädt", "Zug") : f.Loaded > 0 ? "wartet auf mehr" : "wartet auf Teile"), wrong != null, Icon: Catalog.Of(f.Kind).Icon));
         Line();
         rows.Add(new(DetailPanel.Kind.Bar, "", "", false, f.Filled));
         Pair("Zug", $"{f.Filled * 100:0} % voll");

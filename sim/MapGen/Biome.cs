@@ -19,6 +19,9 @@ public readonly record struct CoalRule(int Count, Span Distance, Span Radius);
 /// <param name="Name">Anzeigename</param>
 public sealed record Biome(string Id, string Name, string Description)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Description { get => T(field); init; } = Description;
     // Wasser
     public double RiverChance { get; init; }
     /// <summary>So nah fließt der Fluss an der Stadt vorbei.</summary>

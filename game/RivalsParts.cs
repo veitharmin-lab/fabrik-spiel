@@ -228,7 +228,7 @@ public partial class ContractsWindow
     sealed partial class Choice : HBoxContainer
     {
         readonly Button[] _buttons;
-        public Choice(string[] texts, Vector2 size, int gap, Action<int> click)
+        public Choice(IEnumerable<string> texts, Vector2 size, int gap, Action<int> click)
         {
             MouseFilter = MouseFilterEnum.Ignore;
             SizeFlagsVertical = SizeFlags.ShrinkCenter;

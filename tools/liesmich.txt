@@ -1,15 +1,16 @@
-Fabrik, Version {version}
+Kilowatt County, Version {version}
 
 Starten
 1. Den ganzen Ordner aus der Zip-Datei entpacken (Rechtsklick, "Alle extrahieren").
-2. Im entpackten Ordner "Fabrik.exe" doppelklicken. Installieren muss man nichts.
+2. Im entpackten Ordner "Kilowatt County.exe" doppelklicken. Installieren muss man nichts.
 3. Windows warnt beim ersten Start vielleicht vor einer unbekannten App, weil das
    Programm noch nicht signiert ist. Dann "Weitere Informationen" und "Trotzdem ausführen".
 
-Die Dateien im Ordner gehören zusammen, die Fabrik.exe läuft nicht allein.
+Die Dateien im Ordner gehören zusammen, die exe läuft nicht allein.
 
 Einstellungen
-Esc oder der Knopf oben rechts öffnet das Menü mit Bild und Tastenbelegung.
+Esc oder der Knopf oben rechts öffnet das Menü mit Bild, Sprache und Tastenbelegung.
+Das Spiel gibt es auf Deutsch und Englisch.
 
 Bauen
 Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden und ihren Werten.

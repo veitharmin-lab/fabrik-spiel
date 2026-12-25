@@ -198,7 +198,7 @@ public sealed partial class Board
     }
 
     internal Realm.BoardData Save() => new(Map.Pack(), Map.Lon, Map.Lat, Map.Fields.Select(f => new Realm.FieldData(f.Kind, f.Cells, f.Max, f.Left)).ToArray(),
-        _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw,
+        _places.Select(p => new Realm.PlaceData(p.Site.X, p.Site.Y, p.Site.Name, p.Type.Id, p.Site.Climate, p.Site.StartMw, p.Site.GoalMw, p.Site.Price, p.Site.Law, p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw,
             [p.DemandMw, p.SuppliedMw, p.CleanMw, p.BoughtMw, (int)p.Limit, p.Firm ? 1 : 0, (int)_paid[p.Index], _examDark.Length > p.Index ? _examDark[p.Index] : 0, p.RivalPermille, p.PricePercent, p.TradeCost])).ToArray(),
         _stations.Select(s => new long[] { (long)s.Kind, s.Cell, s.Level, s.Stock, s.Last, s.Rest, s.Unsold, s.Lit ? 1 : 0, s.Heat, s.Smoke }).ToArray(),
         _lines.Select(l => new[] { (int)l.Kind, l.A, l.B, l.Level, (int)Math.Max(0, l.OutUntil - Now), l.Flow, l.Busy }).ToArray(),

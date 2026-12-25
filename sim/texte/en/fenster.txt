@@ -1,0 +1,733 @@
+# Verträge
+Region
+= Region
+Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.
+= New customers with wishes of their own. You place whole towns at once.
+Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version.
+= The region isn't in the game yet. It's coming in a later version.
+Freie Leistung
+= Free capacity
+{0} {1} hier keinen Vertrag mit dir. Woran es liegt, steht unter „Ansehen“.
+= {0} {1} want a contract with you here. See “Reputation” for the reason.
+will
+= doesn't
+wollen
+= don't
+Mit dieser Stadt hast du noch keinen Vertrag. Sie meldet sich, wenn andere Städte dir vertrauen.
+= You have no contract with this town yet. It will get in touch once other towns trust you.
+Du hast hier gekündigt. In {0} macht sie dir ein neues Angebot.
+= You canceled the contract here. In {0} the town will make you a new offer.
+einer Minute
+= one minute
+{0} Minuten
+= {0} minutes
+{0} für Verträge, {1} normaler Verkauf, {2} Fabrik und Kabelverlust
+= {0} for contracts, {1} regular sales, {2} factory and cable loss
+Kein Kabel zur Stadt
+= No cable to the town
+Zu wenig Strom in der Nacht
+= Not enough power at night
+Zu wenig Strom in der Flaute
+= Not enough power during a calm
+Zu wenig Kabel
+= Not enough cables
+Vertrag läuft, bietet mehr an
+= Contract active, offers more
+Vertrag läuft
+= Contract active
+Neues Angebot
+= New offer
+Noch ohne Kabel
+= No cable yet
+Will keinen Vertrag
+= Wants no contract
+Normaler Verkauf
+= Regular sales
+Du lieferst
+= You deliver
+Du bekommst
+= You receive
+Bonus
+= Bonus
+Bei Ausfall
+= During an outage
+Vertrauen
+= Trust
+Vertrag: {0}
+= Contract: {0}
+{0:N0} $ je MWh
+= ${0:N0} per MWh
+für jeden Tag ohne Ausfall (20 Minuten)
+= for every day without an outage (20 minutes)
+{0:N0} $ Strafe
+= ${0:N0} penalty
+je angefangene Minute, und das Vertrauen sinkt
+= per minute or part of one, and trust drops
+Dein erster Vertrag
+= Your first contract
+Tag und Nacht, zusätzlich zum normalen Verkauf
+= day and night, on top of regular sales
+{0:N0} $ pro Minute, {1} % über dem normalen Preis
+= ${0:N0} per minute, {1}% above the regular price
+Deine freie Leistung
+= Your free capacity
+Nötig sind {0}, davon gehen {1} im Kabel verloren.
+= It takes {0}, of which {1} is lost in the cable.
+Nötig sind {0}.
+= It takes {0}.
+·Der Vertrag geht immer vor.
+= ·The contract always comes first.
+Unterschreiben
+= Sign
+Später
+= Later
+·Abends brauchen die Häuser {0} mehr als jetzt, dann wird es knapp.
+= ·In the evening the houses need {0} more than now, so it will be tight.
+Reicht, {0} bleiben übrig
+= Enough, {0} to spare
+Zu dieser Stadt führt noch kein Kabel
+= No cable leads to this town yet
+Nachts fehlen {0}, dafür braucht es mehr Speicher, Module oder Kohle
+= {0} short at night, so you need more storage, panels or coal
+Bei Flaute fehlen {0}, dafür braucht es Kohle oder volle Batterien
+= {0} short during a calm, so you need coal or full batteries
+{0} {1} [Mangel]
+= {1} {0}
+Auf Dauer fehlen
+= short in the long run
+Es fehlen
+= short
+Für eine Nacht ohne Wind sind die Speicher noch zu leer
+= The storage is still too empty for a night without wind
+Die Speicher sind noch zu leer für diese Nacht
+= The storage is still too empty for tonight
+Gerade ist dafür zu wenig Strom übrig
+= Not enough spare power for it right now
+Gerade weht dafür zu wenig Wind
+= Not enough wind for it right now
+Hier kommt davon zu wenig an, es fehlen Kabel
+= Too little of it arrives here, more cables are needed
+{0}, der Vertrag fällt gerade aus
+= {0}, the contract is failing right now
+Läuft seit heute
+= Signed today
+Läuft seit {0} {1}
+= Active for {0} {1}
+Tag
+= day
+Tagen
+= days
+Heute ohne Ausfall
+= Today without an outage
+Ein Tag ohne Ausfall
+= One day without an outage
+{0} Tage ohne Ausfall
+= {0} days without an outage
+Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot.
+= If you cancel, trust drops by one level, and there won't be a new offer here for a day.
+·Weil gerade Strom fehlt, kostet es auch die Strafe.
+= ·Because power is short right now, you also pay the penalty.
+Angebot: {0} statt {1} für {2:N0} $ je MWh. Dafür sind {3} mehr nötig, frei sind {4}.
+= Offer: {0} instead of {1} for ${2:N0} per MWh. That takes {3} more, and you have {4} free.
+Mehr Vertrauen geht nicht.
+= Trust can't go any higher.
+Danach steigt das Vertrauen, und die Stadt bietet dir einen größeren Vertrag an.
+= After that trust rises, and the town offers you a bigger contract.
+Wirklich kündigen
+= Really cancel
+Kündigen
+= Cancel contract
+Auf {0} erweitern
+= Expand to {0}
+
+# Übersicht
+Übersicht
+= Overview
+Geld
+= Money
+Lager
+= Parts
+1 min
+= 1 min
+10 min
+= 10 min
+1 Std
+= 1 h
+Alles
+= All
+in {0} [Zeitraum]
+= last {0}
+Start
+= Start
+ab hier aufgezeichnet
+= recorded from here
+vor {0} {1}
+= {0} {1} ago
+s
+= s
+min
+= min
+jetzt
+= now
+{0} Std
+= {0} h
+{0} Std {1}
+= {0} h {1}
+nach {0}
+= after {0}
+vor {0}
+= {0} ago
+·{0} s
+= ·{0} s
+·{0} min
+= ·{0} min
+Eigene Fabrik
+= Your factory
+Möglich
+= Possible
+{0} lang zu wenig Strom
+= Not enough power for {0}
+Durchschnitt
+= average
+Höchstwert
+= peak
+Alle Quellen könnten liefern
+= All sources could deliver
+Kraftwerke könnten liefern
+= Power plants could deliver
+Verlust in Kabeln
+= Lost in cables
+Noch frei
+= Still free
+Strom aus Wind
+= Power from wind
+Strom aus Sonne
+= Power from sun
+Strom aus Öl
+= Power from oil
+Strom aus Diesel
+= Power from diesel
+Strom aus Kohle
+= Power from coal
+Strom aus Batterien
+= Power from batteries
+Strom aus Sandspeichern
+= Power from sand batteries
+In Batterien geladen
+= Charged into batteries
+In Sandspeicher geladen
+= Charged into sand batteries
+In Speicher geladen
+= Charged into storage
+Hitze vom Sonnenturm, als Strom
+= Heat from the solar tower, as power
+Windstärke
+= Wind strength
+Kohle abgebaut
+= Coal mined
+Kohle und Koks verbrannt
+= Coal and coke burned
+Kohle verbrannt
+= Coal burned
+Kohlenstaub verbrannt
+= Coal dust burned
+Kohle an Städte
+= Coal to towns
+Eisenerz abgebaut
+= Iron ore mined
+Kupfererz abgebaut
+= Copper ore mined
+Lithium abgebaut
+= Lithium mined
+Stahl gemacht
+= Steel made
+Quarzsand abgebaut
+= Quartz sand mined
+Glas gemacht
+= Glass made
+Silizium gemacht
+= Silicon made
+Rohöl gefördert
+= Crude oil pumped
+Koks gemacht
+= Coke made
+Kohle für Stahl und Silizium
+= Coal for steel and silicon
+Kohle für Stahl
+= Coal for steel
+Kohle für Fabriken
+= Coal for factories
+ganzes Spiel
+= whole game
+5 Sekunden
+= 5 seconds
+20 Sekunden
+= 20 seconds
+Minute
+= minute
+5 Minuten
+= 5 minutes
+10 Minuten
+= 10 minutes
+halbe Stunde
+= half hour
+Stunde
+= hour
+6 Stunden
+= 6 hours
+24 Stunden
+= 24 hours
+Kontostand in $
+= Balance in $
+Verträge
+= Contracts
+Übriger Strom
+= Spare power
+Neue Stadt-Level
+= New town levels
+Mio.
+= M
+Kontostand
+= Balance
+Gebäude
+= Buildings
+Gehilfen
+= Helpers
+Strafen
+= Penalties
+Je {0} in $
+= Per {0}, in $
+Ausgaben
+= Spending
+Einnahmen
+= Income
+Strom verkauft
+= Power sold
+Verträge, abzüglich Strafen
+= Contracts, minus penalties
+wächst bis
+= grows to
+, noch ohne Kabel
+= , no cable yet
+Die Aufzeichnung beginnt gerade
+= Recording is just starting
+
+# Regionen
+Im Boden
+= In the ground
+heller Strich: so viel wie hier
+= bright line: as much as here
+Hinreisen
+= Travel there
+{0:0.0} ha
+= {0:0.0} ha
+Osten
+= east
+Südosten
+= southeast
+Süden
+= south
+Südwesten
+= southwest
+Westen
+= west
+Nordwesten
+= northwest
+Norden
+= north
+Nordosten
+= northeast
+Davon gibt es kein Bild
+= There's no picture of this one
+Die Karte entsteht
+= Creating the map
+hier bist du gerade
+= you are here
+{0:N0} km im {1}
+= {0:N0} km to the {1}
+Gehst du jetzt, beginnt der Tag ohne Ausfall später von vorn.
+= If you leave now, the day without an outage starts over later.
+Gehst du weg, bringt sie etwa {0:N0} $ pro Minute.
+= While you're away it earns about ${0:N0} per minute.
+Gehst du weg, bringt sie nichts.
+= While you're away it earns nothing.
+Sie ruht und bringt {0:N0} $ pro Minute.
+= It is idle and earns ${0:N0} per minute.
+Sie ruht und bringt nichts.
+= It is idle and earns nothing.
+{0} Städte
+= {0} towns
+{0} von {1} Städten fertig
+= {0} of {1} towns fully built
+So eine hast du schon fertig gebaut. Auf der Landkarte kannst du sie hierher kopieren.
+= You've already finished one like this. On the country map you can copy it here.
+Hier ist vieles anders. Eine fertige Region zum Kopieren hast du dafür noch nicht.
+= A lot is different here. You don't have a finished region like this to copy yet.
+Die Reise dorthin ging gerade nicht. Hier ist alles, wie es war.
+= The trip didn't work out just now. Everything here is as it was.
+Während der Prüfung geht das nicht.
+= Not possible during the test.
+Sie hängt schon an deinem Netz im Land.
+= It's already on your grid in the country.
+Alles steht noch so da, wie du es verlassen hast.
+= Everything is still the way you left it.
+Dort fängst du neu an, mit deinem Geld, deinen Upgrades und Bauplänen. Nur umsehen geht auch.
+= You start fresh there, with your money, your upgrades and your blueprints. You can also just look around.
+
+# Forschung
+Industriegebieten
+= industrial areas
+Feriengebieten
+= vacation areas
+Rechengebieten
+= computing areas
+Wohngebieten
+= residential areas
+Forschungspunkte
+= Research points
+Vorher kommt {0}.
+= {0} comes first.
+Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz.
+= Research points come from institutes. You'll find them in the build bar under Grid.
+Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.
+= Your factory already knows this field, so it only costs half as much.
+Die erste Stufe braucht keine Proben.
+= The first level needs no samples.
+{0} kommen aus {1}. Je mehr Kunden dort bei dir sind, desto schneller.
+= {0} come from {1}. The more customers you have there, the faster.
+Erforscht
+= Researched
+Erforschen
+= Research
+{0:N0} von {1:N0}
+= {0:N0} of {1:N0}
++{0:N0} pro Minute
+= +{0:N0} per minute
+Rote Proben
+= Red samples
+Industriestädten
+= industrial towns
+Grüne Proben
+= Green samples
+Kurorten
+= spa towns
+Blaue Proben
+= Blue samples
+Rechenstädten
+= computing towns
+Weiße Proben
+= White samples
+Klein- und Wohnstädten
+= small and residential towns
+Das gibt es noch nicht im Spiel, es kommt in einer späteren Version.
+= This isn't in the game yet. It's coming in a later version.
+Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.
+= Research points come from labs. You'll find them in the build catalog.
+{0} kommen aus {1}, mit Vertrag doppelt so schnell.
+= {0} come from {1}, twice as fast with a contract.
+
+# Konkurrenten
+Ansehen
+= Reputation
+Konkurrenten
+= Competitors
+Du und deine Partner
+= You and your partners
+Diese Ebene hast du geschafft
+= You've completed this map
+Genug Kunden für die Prüfung, dafür braucht es {0} %
+= Enough customers for the test ({0}% needed)
+Ab {0} % darf die Prüfung starten
+= The test can start at {0}%
+Partner
+= Partner
+gehört dir
+= yours
+noch nicht da
+= not here yet
+Rivale
+= Competitor
+Du
+= You
+Meldungen
+= News
+In der Prüfung bleibt dein Preis
+= Your price is locked during the test
+deine eigene Region
+= your own region
+noch ohne deine Leitung
+= no line of yours yet
+Bündnis möglich
+= Alliance possible
+Orte
+= Places
+dein Preis
+= your price
+Verhältnis zu dir
+= Relations with you
+Kaufen
+= Buy
+Bündnis
+= Alliance
+gut
+= good
+freundlich
+= friendly
+neutral
+= neutral
+angespannt
+= tense
+feindlich
+= hostile
+Günstige Preise verderben es
+= Low prices hurt relations
+Teure Preise verbessern es
+= High prices improve relations
+Wartet deine Prüfung ab
+= Waiting for your test to end
+Zurzeit keine Orte
+= No places at the moment
+Diese Firma gehört dir. {0}, und ihre Orte zählen für dich.
+= This company is yours. {0}, and its places count for you.
+{0}, für immer. Ihre Orte gehören dann dir.
+= {0}, forever. Its places will then be yours.
+Diese Firma kann niemand kaufen.
+= Nobody can buy this company.
+Wirklich kaufen?
+= Really buy?
+Kaufen für {0}
+= Buy for {0}
+{0}, dir fehlen {1}
+= {0}, you're {1} short
+{0}. Ihr Anteil zählt für die Prüfung mit.
+= {0}. Its share counts toward the test.
+Wirklich beenden?
+= Really end it?
+Bündnis beenden
+= End alliance
+Bündnis schließen
+= Form alliance
+Will in {0} min hierher
+= Coming here in {0} min
+Kommt gleich hierher
+= Coming here any moment
+Verkauft nie
+= Never sells
+Erst ab {0} % {1}
+= You need {0}% {1}
+Erst ein paar Minuten beliefern
+= Supply customers for a few minutes first
+Du musst doppelt so groß sein
+= You have to be twice as big
+Erst doppelt so groß {0}
+= You must be twice as big {0}
+Erst wenn sie {0}unter {1} % fällt
+= Only when it falls below {1}% {0}
+{0} {1} dir vertrauen
+= {0} {1} trust you
+muss
+= must
+müssen
+= must
+Erst bei besserem Verhältnis
+= Only with better relations
+Du hast schon einen Partner
+= You already have a partner
+Nicht während der Prüfung
+= Not during the test
+Nur auf der neuesten Ebene
+= Only on the newest map
+auf dieser Ebene
+= on this map
+im Land
+= in the country
+auf dem Kontinent
+= on the continent
+auf dem Planeten
+= on the planet
+Weicht deiner Region
+= Making way for your region
+Zählt für die Prüfung mit
+= Counts toward the test
+macht Kampfpreise
+= in a price war
+billiger als du
+= cheaper than you
+beliebter als du
+= more popular than you
+bei dir war es dunkel
+= you had blackouts
+gilt als verlässlich
+= seen as reliable
+dort zu Hause
+= on home turf
+Noch vorn
+= Still ahead
+Noch vorn: {0}
+= Still ahead: {0}
+Noch vorn. Für neue Kunden ist deine Leitung zu voll
+= Still ahead. Your line is too full for new customers
+Noch vorn. Neue Kunden kommen erst mit mehr Strom am Abend
+= Still ahead. You need more power in the evening for new customers
+Noch vorn. Neue Kunden kommen erst, wenn dein Strom reicht
+= Still ahead. New customers only come once you have enough power
+Noch vorn, aber du holst auf
+= Still ahead, but you're catching up
+Noch vorn: {0}. Du holst auf
+= Still ahead: {0}. You're catching up
+War zuerst da
+= Was here first
+Führt hier: {0}
+= Leads here: {0}
+Deine Preise
+= Your prices
+Günstig bringt Kunden und lässt Orte schneller wachsen. Teuer bringt mehr Geld.
+= Low prices win customers and make places grow faster. High prices earn more money.
+Bei Ausfall Strom von anderen kaufen
+= Buy power from others during outages
+An
+= On
+Höchstens {0} Minuten je Ort, zum doppelten Preis{1}
+= At most {0} minutes per place, at twice the price{1}
+, beim Partner ein Viertel teurer
+= , only 25% extra from a partner
+gerade eben
+= just now
+vor {0} min
+= {0} min ago
+
+# Meldungen
+{0} versorgt {1}.
+= {0} supplies {1}.
+{0} ist mit dir gewachsen und versorgt jetzt {1}.
+= {0} has grown along with you and now supplies {1}.
+{0} will nach {1}.
+= {0} has its eye on {1}.
+{0} wirbt jetzt um Kunden in {1}.
+= {0} is now after customers in {1}.
+{0} kommt doch nicht nach {1}. Gegen dich lohnt es sich nicht.
+= {0} won't come to {1} after all. It isn't worth it against you.
+{0} gibt {1} auf.
+= {0} gives up {1}.
+In {0} hast du jetzt die meisten Kunden.
+= You now have the most customers in {0}.
+{0} hat dich in {1} überholt.
+= {0} has overtaken you in {1}.
+{0} macht Kampfpreise in {1}.
+= {0} is starting a price war in {1}.
+{0} hat kein Geld mehr für Kampfpreise in {1}.
+= {0} can no longer afford the price war in {1}.
+{0} macht in {1} wieder normale Preise.
+= {0} is back to normal prices in {1}.
+{0} gehört jetzt dir.
+= {0} is now yours.
+{0} und du seid Partner.
+= {0} is now your partner.
+Das Bündnis mit {0} ist vorbei.
+= The alliance with {0} is over.
+{0} {1} sich auf dich. {2}.
+= {0} {1} on you. {2}.
+verlässt
+= relies
+verlassen
+= rely
+{0} {1} sich nicht mehr auf dich.
+= {0} no longer {1} on you.
+Eine Zeitung stellt Fragen zu deiner Werbung. {0} {1} misstrauisch.
+= A newspaper is asking questions about your ads. {0} {1} suspicious.
+wird
+= is getting
+werden
+= are getting
+Skandal: Deine Werbung war zu schön. {0} {1} dir erst einmal nichts mehr.
+= Scandal: your ads were too good to be true. {0} {1} believe a word you say for now.
+glaubt
+= won't
+glauben
+= won't
+
+# Ansehen
+Image-Kampagne
+= Image campaign
+Von Haus aus freundlich
+= Friendly by nature
+Von Haus aus misstrauisch
+= Wary by nature
+Eine Zeitung stellt Fragen zu deiner Werbung. Mit einer kleineren Kampagne beruhigt es sich wieder.
+= A newspaper is asking questions about your ads. A smaller campaign will calm things down.
+Du bist hier noch niemandem aufgefallen.
+= Nobody here has noticed you yet.
+Dein Ansehen steigt langsam.
+= Your reputation is slowly rising.
+Dein Ansehen sinkt langsam.
+= Your reputation is slowly falling.
+Dein Ansehen hält sich.
+= Your reputation is holding steady.
+{0} pro Minute
+= {0} per minute
+Nach dem Skandal glaubt dir hier niemand mehr. In {0} kannst du es wieder versuchen.
+= After the scandal nobody here believes you anymore. You can try again in {0}.
+Dafür reicht dein Geld gerade nicht, die Kampagne ruht.
+= You can't afford it right now, the campaign is on hold.
+Hier brauchst du gerade keine.
+= You don't need one here right now.
+Hebt das Ansehen, solange sie läuft. Danach sinkt es wieder.
+= Raises your reputation while it runs. Afterward it falls again.
+Das sind {0} % deiner Einnahmen.
+= That's {0}% of your income.
+Das fällt kaum auf.
+= You'll barely notice the cost.
+·Mit mehr Kohle wird es teurer.
+= ·More coal makes it more expensive.
+Zeitung fragt nach
+= Press has questions
+Skandal
+= Scandal
+Kampagne ruht
+= Campaign on hold
+Kampagne läuft
+= Campaign running
+stark
+= a lot
+leicht
+= a little
+hebt {0}
+= helps {0}
+zieht runter
+= hurts
+zieht {0} runter
+= hurts {0}
+Punkt
+= point
+Punkte
+= points
+Halber Vorteil
+= Half benefit
+mit {0}
+= with {0}
+Treue Kunden
+= Loyal customers
+zahlen etwas mehr
+= pay a little more
+zahlen bis {0} % mehr
+= pay up to {0}% more
+Treue Kunden zahlen mehr
+= Loyal customers pay more
+Ganzer Vorteil
+= Full benefit
+Strom aus {0}, {1}
+= Power from {0}, {1}
+Preis wie üblich
+= at the usual price
+{0} % billiger als üblich
+= {0}% cheaper than usual
+{0} % teurer als üblich
+= {0}% more expensive than usual
+neuer Technik
+= new technology
+Öl und Gas
+= oil and gas
+Atomkraft [Quelle]
+= nuclear
+Öl, Gas und {0}
+= oil, gas and {0}

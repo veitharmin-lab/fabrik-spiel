@@ -141,7 +141,7 @@ public partial class Hud
         }
         Bar(sim.ExportKw, sim.FinaleKw, power: true);
         Pair("geht hinaus", Units.Filled(sim.ExportKw, sim.FinaleKw, power: true));
-        Pair("Fernleitung", sim.LineComplete ? "reicht bis zum Rand" : sim.Towers.Count(t => t.From != null) is var n && n == 0 ? "noch kein Mast" : $"{n} {(n == 1 ? "Mast" : "Masten")}, noch nicht am Rand");
+        Pair("Fernleitung", sim.LineComplete ? "reicht bis zum Rand" : sim.Towers.Count(t => t.From != null) is var n && n == 0 ? "noch kein Mast" : $"{n} {(n == 1 ? T("Mast", "Fernleitung") : T("Masten", "Fernleitung"))}, noch nicht am Rand");
         Pair("Städte fertig gebaut", $"{sim.Cities.Count(c => c.Built)} von {sim.Cities.Count}");
         Line();
         rows.Add(new(DetailPanel.Kind.Title, "Ein Tag und eine Nacht ohne Ausfall"));
@@ -184,7 +184,7 @@ public partial class Hud
                 l.AddThemeColorOverride("font_color", UiTheme.Text); l.AddThemeColorOverride("font_outline_color", new Color("14181d")); l.AddThemeConstantOverride("outline_size", 8);
                 AddChild(l);
             }
-            Add($"{places[w.Regions.Active].Name} ist versorgt", 44, UiTheme.SemiBold);
+            Add($"{places[w.Regions.Active].Title} ist versorgt", 44, UiTheme.SemiBold);
             if (waiting > 0) Add(waiting == 1 ? "Eine Region wartet noch auf Strom" : $"{waiting} weitere Regionen warten auf Strom", 24, UiTheme.Medium);
             AddChild(new Control { CustomMinimumSize = new Vector2(0, 170), MouseFilter = MouseFilterEnum.Ignore });
         }

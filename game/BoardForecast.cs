@@ -99,16 +99,16 @@ public partial class BoardForecast : BoardPart
     }
 
     string _cause = ""; // woran es lag, nur wenn man zugesehen hat
-    const string Cut = "Als eine Leitung ausfiel";
+    bool _cut;    // es fehlte erst, als eine Leitung ausfiel
     bool _anyway; // es war in dieser Prüfung auch dunkel, während alle Leitungen hielten
 
     /// <summary>Schaut während der Prüfung hin, warum es dunkel ist. Der Rechenkern merkt sich nur, wo und wie viel gefehlt hat.</summary>
     void Watch()
     {
-        if (Board.Exam == ExamState.Coming) (_cause, _anyway) = ("", false);
+        if (Board.Exam == ExamState.Coming) (_cause, _cut, _anyway) = ("", false, false);
         if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
-        if (Board.Broken != null) { if (!_anyway) _cause = Cut; return; }
-        _anyway = true;
+        if (Board.Broken != null) { _cut = !_anyway; return; }
+        (_cut, _anyway) = (false, true);
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
         _cause = (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
@@ -118,7 +118,7 @@ public partial class BoardForecast : BoardPart
     {
         if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
         string gap = $"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.";
-        if (_cause == Cut) return $"{Cut}, fehlten {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.";
+        if (_cut) return $"Als eine Leitung ausfiel, fehlten {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.";
         return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {(_cause != "" ? $"{_cause}." : gap)}" : _cause != "" ? $"{gap} {_cause}." : gap;
     }
 
@@ -147,7 +147,7 @@ public partial class BoardForecast : BoardPart
     string Outage()
     {
         if (Board.Broken is not { } l) return "Gerade sind alle Leitungen da";
-        string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? $"zwischen {a.Name} und {b.Name}" : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? $"nach {p.Name}"
+        string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? $"zwischen {a.Name} und {b.Name}" : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? T($"nach {p.Name}", "Ort")
             : $"bei {Board.Places.MinBy(o => Math.Min(Board.Map.Distance(l.A, o.Cell), Board.Map.Distance(l.B, o.Cell)))!.Name}";
         return $"Leitung {where} ist ausgefallen, noch {Until(l.OutUntil, Board.Now)} s";
     }
@@ -317,7 +317,7 @@ public partial class BoardForecast : BoardPart
     readonly Control _table = new() { MouseFilter = MouseFilterEnum.Ignore };
     readonly Label[] _columns = new Label[3], _notes = new Label[4], _cells = new Label[12];
     readonly ColorRect[] _lines = new ColorRect[4];
-    static readonly string[] RowNames = ["Bedarf", "Jederzeit", "Wind und Sonne", "Speicher"];
+    static readonly TextList RowNames = ["Bedarf", "Jederzeit", "Wind und Sonne", "Speicher"];
     Button _bigGo = null!, _close = null!;
 
     void BuildBig()
@@ -417,7 +417,7 @@ public partial class BoardForecast : BoardPart
     static string Names(Board b, bool weather)
     {
         const int most = 4;
-        var all = Short.Where(s => s.kind.Spec().Merit == Merit.Weather == weather).Select(s => (s.name, mw: b.Stations.Where(o => o.Kind == s.kind).Sum(o => (long)b.MeanMw(o)), any: b.Stations.Any(o => o.Kind == s.kind))).Where(s => s.any).Select(s => (s.name, s.mw)).ToList();
+        var all = Short.Where(s => s.kind.Spec().Merit == Merit.Weather == weather).Select(s => (name: T(s.name), mw: b.Stations.Where(o => o.Kind == s.kind).Sum(o => (long)b.MeanMw(o)), any: b.Stations.Any(o => o.Kind == s.kind))).Where(s => s.any).Select(s => (s.name, s.mw)).ToList();
         if (weather) return all.Count == 0 ? "wie das Wetter wird" : "auch " + List(all.OrderByDescending(s => s.mw).Select(s => s.name).ToArray());
         if (b.Places.Sum(p => (long)b.CopyMw(p)) is > 0 and var copies) all.Add(("Baupläne", copies));
         if (b.Places.Where(p => p.Own).Sum(p => (long)p.OfferMw) is > 0 and var own) all.Add((BoardText.Home(b.Spec.Layer), own));

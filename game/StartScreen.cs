@@ -11,11 +11,14 @@ public partial class StartScreen : CanvasLayer
     public required Action<World> Chosen;
     /// <summary>Das Spiel, das man mit „Neues Spiel“ gerade weggelegt hat. Wer sich nur verklickt hat, kommt so zurück.</summary>
     public (string Path, DateTime When)? Before;
+    /// <summary>Zeigt diesen Bildschirm noch einmal neu, nach dem Wechsel der Sprache.</summary>
+    public required Action Again;
     const float Wide = 558;
-    const string Waiting = "Die Karte entsteht, das dauert ein paar Sekunden.";
+    static string Waiting => "Die Karte entsteht, das dauert ein paar Sekunden.";
     StartPicture _picture = null!;
     VBoxContainer _choice = null!;
     Label _wait = null!;
+    Button _language = null!;
     LineEdit _word = null!;
     Difficulty _difficulty = Difficulty.Normal;
 
@@ -34,7 +37,14 @@ public partial class StartScreen : CanvasLayer
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(Wide, 0) };
         box.AddThemeConstantOverride("separation", 10);
         margin.AddChild(box);
-        box.AddChild(new Label { Text = "Neues Spiel", ThemeTypeVariation = UiTheme.Title });
+        var head = new HBoxContainer();
+        head.AddChild(new Label { Text = "Neues Spiel", ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        var other = Languages.All[Languages.Current == Fabrik.Sim.Language.German ? 1 : 0];
+        var speak = Hud.MakeButton(new Vector2(110, 40));
+        speak.Text = other.Name;
+        speak.Pressed += () => { Settings.SetLanguage(other.Language); QueueFree(); Again(); };
+        head.AddChild(_language = speak);
+        box.AddChild(head);
         box.AddChild(_wait = new Label { Text = Waiting, CustomMinimumSize = new Vector2(0, 120), VerticalAlignment = VerticalAlignment.Center, Visible = false });
         box.AddChild(_choice = new VBoxContainer());
         _choice.AddThemeConstantOverride("separation", 8);
@@ -90,13 +100,13 @@ public partial class StartScreen : CanvasLayer
     {
         if (biome != null) _picture.Show(biome);
         int seed = _word.Text.Trim() == "" ? Random.Shared.Next(1, int.MaxValue) : MapGenerator.SeedFromText(_word.Text);
-        (_choice.Visible, _wait.Visible, _wait.Text) = (false, true, Waiting);
+        (_choice.Visible, _language.Visible, _wait.Visible, _wait.Text) = (false, false, true, Waiting);
         World world;
         try { world = await Task.Run(() => World.NewRegion(seed, biome, _difficulty)); } // nebenher, damit das Fenster nicht einfriert
         catch (Exception e)
         {
             GD.PrintErr(e.ToString());
-            _choice.Visible = true; _wait.Text = "Diese Karte ist nicht gelungen. Versuch einen anderen Namen oder eine andere Landschaft.";
+            _choice.Visible = _language.Visible = true; _wait.Text = "Diese Karte ist nicht gelungen. Versuch einen anderen Namen oder eine andere Landschaft.";
             return;
         }
         QueueFree();

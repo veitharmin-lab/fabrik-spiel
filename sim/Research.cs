@@ -50,6 +50,9 @@ public enum TechState : byte { Hidden, Dark, Next, Open, Done }
 /// <param name="Ready">Falsch, solange es im Spiel noch keine Wirkung gibt. Dann sieht man sie, kann sie aber nicht erforschen</param>
 public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, string Effect, bool Ready = true, (int Points, int Probes)? Cost = null)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Effect { get => T(field); init; } = Effect;
     /// <summary>Platz im Zweig, ab 0.</summary>
     public int Step { get; internal init; }
     (int Points, int Probes) Price => Cost ?? ResearchRules.Costs[Math.Min(Step, ResearchRules.Costs.Length - 1)];

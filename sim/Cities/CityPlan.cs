@@ -10,6 +10,9 @@ namespace Fabrik.Sim;
 /// <param name="Wish">Was sie Besonderes will, ein kurzer Satz für den Spieler</param>
 public sealed record CityType(string Id, string Name, string Wish)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Wish { get => T(field); init; } = Wish;
     /// <summary>Bezahlung im Vergleich zum Festpreis.</summary>
     public int PricePercent { get; init; } = 100;
     /// <summary>Bedarf am Abend und in der Nacht, 100 = wie am Tag.</summary>

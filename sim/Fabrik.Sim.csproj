@@ -6,6 +6,10 @@
     <RootNamespace>Fabrik.Sim</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Übersetzungen, siehe Texts.cs -->
+    <EmbeddedResource Include="texte/**/*.txt" LogicalName="texte/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Fabrik.Tests" />
     <InternalsVisibleTo Include="Fabrik" />
   </ItemGroup>

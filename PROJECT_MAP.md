@@ -73,12 +73,13 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 | Bilder der Gebäude, Schatten, Animation | [Buildings.cs](game/Buildings.cs), laden [Atlas.cs](game/Atlas.cs) | [WorldView.cs](game/WorldView.cs) `BoxOf` `Pick` | `--shot=`, fehlende Bilddateien `tests ganzes 1 dateien` |
 | Boden, Bäume, Brücken, Tag und Nacht | [Ground.cs](game/Ground.cs), [LandStyle.cs](game/LandStyle.cs), [Daylight.cs](game/Daylight.cs) | | `--shot=` |
 | Malen im Hintergrund, Absturz beim Schließen | [Background.cs](game/Background.cs) `Run` `End` | [RegionView.cs](game/RegionView.cs), [RealmView.cs](game/RealmView.cs), [RegionsWindow.cs](game/RegionsWindow.cs) | mit `--steps=3000 --sichern=DATEI` oft beenden |
+| Texte, Übersetzung, Sprache wählen | [docs/texte.md](docs/texte.md), [Texts.cs](sim/Texts.cs) `T` `TextList` `Languages`, Englisch in `sim/texte/en` | Wahl [Settings.cs](game/Settings.cs) `SetLanguage`, [Main.cs](game/Main.cs) `Retell`, Werkzeug [Program.cs](tools/texte/Program.cs) | `tests texte`, `dotnet run --project tools/texte -- pruefen`, am Bildschirm `--sprachwechsel` und `--sprache=en --texte` |
 | Einheiten, Zahlenformat | [Units.cs](game/Units.cs) | auf den Karten [BoardText.cs](game/BoardText.cs) | |
 | Farben, Rahmen, Schrift der Fenster | [UiTheme.cs](game/UiTheme.cs) | | `--shot=` |
 | Fenster liegen aufeinander, etwas ist abgeschnitten, Esc, Mausrad geht durch | [Hud.cs](game/Hud.cs) `Behind` `Covers`, auf der Karte [Hud.Realm.cs](game/Hud.Realm.cs) `HideForMap` | Prüfung [DevTools.Windows.cs](game/DevTools.Windows.cs) `Flaws` `WindowManners` | `--playtest=fenster` |
 | Spiel wird mit der Zeit langsamer, Bilder oder Knoten sammeln sich | [DevTools.Endurance.cs](game/DevTools.Endurance.cs) `PlaytestCosts` `PlaytestEndurance` | [Main.Travel.cs](game/Main.Travel.cs) `Enter`, [RealmView.cs](game/RealmView.cs) | `--playtest=ansammeln` |
 | Startbildschirm, neue Welt, Einstellungen | [StartScreen.cs](game/StartScreen.cs), [SettingsPanel.cs](game/SettingsPanel.cs) | [Main.cs](game/Main.cs) `NewGame` | `--start`, Fenster und Vollbild `--windowtest`, Einstellungen `--playtest=fabrik` |
-| Windows-Fassung, Versionsnummer | [windows-bauen.sh](tools/windows-bauen.sh), [windows.yml](.github/workflows/windows.yml) | Spieleranleitung [liesmich.txt](tools/liesmich.txt), Lizenztexte [lizenzen.gd](tools/lizenzen.gd) | |
+| Windows-Fassung, Versionsnummer | [windows-bauen.sh](tools/windows-bauen.sh), [windows.yml](.github/workflows/windows.yml) | Spieleranleitung [liesmich.txt](tools/liesmich.txt), englisch [readme.txt](tools/readme.txt), Lizenzen [lizenzen.txt](tools/lizenzen.txt) | |
 
 ## Änderungen, die viele Stellen treffen
 

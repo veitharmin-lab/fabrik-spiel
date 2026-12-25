@@ -300,7 +300,7 @@ public partial class BoardPlates : BoardPart
         float x = rect.Position.X + Pad, y = rect.Position.Y + 5;
         void Write(string text, Font font, int size, Color color, float height)
         {
-            DrawString(font, new Vector2(x, y + height - 6), text, HorizontalAlignment.Left, -1, size, new Color(color, ink));
+            DrawString(font, new Vector2(x, y + height - 6), Up(text), HorizontalAlignment.Left, -1, size, new Color(color, ink));
             y += height;
         }
         Write(p.Name, UiTheme.SemiBold, NameSize, UiTheme.Text, NameLine);

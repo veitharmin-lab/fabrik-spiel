@@ -45,7 +45,7 @@ public partial class Hud
             card.Visible = open;
             if (!open) continue;
             long cost = sim.CostOf(plan);
-            gives.Text = Catalog.About(sim, plan).gives;
+            gives.Text = Up(Catalog.About(sim, plan).gives);
             int pieces = 0, have = 0; // Windräder und Batterien kosten nichts, müssen aber fertig dastehen
             foreach (var k in Catalog.Pieces) { int n = plan.Count(k); pieces += n; if (n > 0) have += System.Math.Min(n, sim.PiecesOf(k)); }
             price.Text = have < pieces || cost == 0 && pieces > 0 ? $"{have} von {pieces} fertig" : $"{cost:N0} $"; // was noch fehlt, geht vor

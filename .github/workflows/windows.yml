@@ -49,7 +49,7 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive *.zip -DestinationPath spiel
-          $exe = (Get-ChildItem spiel -Recurse -Filter Fabrik.exe).FullName
+          $exe = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
           # Das Spiel bringt sein eigenes .NET mit, ein vorhandenes darf nicht aushelfen
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
@@ -66,7 +66,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem spiel -Recurse -Filter Fabrik.exe).FullName
+          $exe = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
           $p = Start-Process $exe -ArgumentList "--log-file $pwd\bild.log -- --demo --shot=$pwd\bild.png" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); 'Zeit abgelaufen' }
           Get-Content bild.log -Encoding utf8
@@ -75,7 +75,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem spiel -Recurse -Filter Fabrik.exe).FullName
+          $exe = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
           $p = Start-Process $exe -ArgumentList "--log-file $pwd\fenster.log -- --windowtest" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); 'Zeit abgelaufen' }
           Get-Content fenster.log -Encoding utf8
@@ -100,5 +100,5 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { merge-multiple: true }
       - run: |
-          version=$(ls Fabrik-*-Windows.zip | sed 's/^Fabrik-//; s/-Windows.zip$//')
-          gh release create "v$version" Fabrik-*-Windows.zip $(ls *.log bild.png 2>/dev/null) --prerelease --target "$GITHUB_SHA" --title "Version $version" --notes "Windows-Programm, automatisch gebaut und auf Windows durchgespielt."
+          version=$(ls Kilowatt-County-*-Windows.zip | sed 's/^Kilowatt-County-//; s/-Windows.zip$//')
+          gh release create "v$version" Kilowatt-County-*-Windows.zip $(ls *.log bild.png 2>/dev/null) --prerelease --target "$GITHUB_SHA" --title "Version $version" --notes "Windows-Programm, automatisch gebaut und auf Windows durchgespielt."

@@ -5,7 +5,10 @@ namespace Fabrik.Sim;
 /// <param name="Count">Anzahl gleichzeitig</param>
 /// <param name="Speed">Flugtempo in Feldern pro Sekunde</param>
 /// <param name="Reach">Baubereich um jeden einzelnen Bot in Feldern</param>
-public sealed record HelperStage(string Name, long Cost, int Count, double Speed, double Reach);
+public sealed record HelperStage(string Name, long Cost, int Count, double Speed, double Reach)
+{
+    public string Name { get => T(field); init; } = Name;
+}
 
 public static class CrewRules
 {

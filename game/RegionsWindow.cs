@@ -265,7 +265,7 @@ public partial class RegionsWindow : Control
     BoardMap Land => Sim.Realm.MapOf(Layer.Country);
     Place? PlaceOf(int i) => Sim.Realm[Layer.Country] is { } b && i < b.Places.Count ? b.Places[i] : null;
     static string Hectares(int cells) => $"{cells * Units.MetersPerCell * Units.MetersPerCell / 10_000:0.0} ha";
-    static readonly string[] Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
+    static readonly TextList Winds = ["Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten", "Norden", "Nordosten"];
 
     long _left, _leftAt = -1;
     /// <summary>Rechnet einen ganzen Tag durch, deshalb nur einmal je Sekunde.</summary>
@@ -289,7 +289,7 @@ public partial class RegionsWindow : Control
         _wait.Text = seen != null ? "" : _failed == _picked ? "Davon gibt es kein Bild" : "Die Karte entsteht";
         _map.QueueRedraw();
 
-        _name.Text = site.Name;
+        _name.Text = site.Title;
         var from = land.Places[regions.Active];
         var way = new Vector2(site.X - from.X, site.Y - from.Y);
         _where.Text = $"{site.Climate.Name()}, " + (here ? "hier bist du gerade" : $"{Math.Round(way.Length() * land.Spec.KmPerCell / 10) * 10:N0} km im {Winds[Mathf.PosMod(Mathf.RoundToInt(way.Angle() / (Mathf.Pi / 4)), 8)]}");
@@ -392,7 +392,7 @@ public partial class RegionsWindow : Control
                 if (!mine && !wired) DrawRect(box.Grow(-1), Steel, false, 2);
                 if (i == Of._picked) DrawRect(box.Grow(5), UiTheme.Text, false, 2);
                 else if (i == _over) DrawRect(box.Grow(5), Steel, false, 2);
-                string name = places[i].Name;
+                string name = places[i].Title;
                 var size = new Vector2(UiTheme.SemiBold.GetStringSize(name, HorizontalAlignment.Left, -1, 16).X, 17);
                 foreach (var side in new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(1, 0), new Vector2(-1, 0) })
                 {

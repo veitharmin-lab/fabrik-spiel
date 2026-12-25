@@ -348,11 +348,11 @@ public partial class ResearchWindow : Control
         Head(t.Name, t.Effect, PictureOf(_picked));
         bool open = state == TechState.Open && t.Ready;
         _pointCost.Show("forschungspunkte", "Forschungspunkte", Sim.Points, state == TechState.Done ? 0 : t.Points);
-        _probeCost.Show(kind.picture, kind.name, Sim.ProbesOf(t.Kind), state == TechState.Done ? 0 : t.Probes);
+        _probeCost.Show(kind.picture, T(kind.name), Sim.ProbesOf(t.Kind), state == TechState.Done ? 0 : t.Probes);
         _note.Text = state == TechState.Done ? "" : !t.Ready ? "In der Region gibt es das noch nicht, es kommt in einer späteren Version."
             : state != TechState.Open ? $"Vorher kommt {ResearchTree.All[(int)_picked - 1].Name}."
             : t.Probes == 0 ? Sim.Labs.Count == 0 ? "Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog." : "Die erste Stufe braucht keine Proben."
-            : $"{kind.name} kommen aus {kind.from}, mit Vertrag doppelt so schnell.";
+            : $"{T(kind.name)} kommen aus {T(kind.from)}, mit Vertrag doppelt so schnell.";
         _note.Visible = _note.Text != "";
         _do.Text = state == TechState.Done ? "Erforscht" : "Erforschen";
         _do.Disabled = !open || !Sim.CanResearch(_picked);

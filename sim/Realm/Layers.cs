@@ -11,13 +11,17 @@ public enum Layer : byte { Country, Continent, Planet }
 /// <param name="Minutes">So lange wächst ein Ort mindestens, wenn immer genug Strom da ist</param>
 public sealed record LayerSpec(Layer Layer, string Id, string Name, string PlaceName, string PlacesName, int Width, int Height, int KmPerCell, int Scale, int Places, int ZoneTicks, int Minutes)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string PlaceName { get => T(field); init; } = PlaceName;
+    public string PlacesName { get => T(field); init; } = PlacesName;
     /// <summary>Rechts geht es links weiter.</summary>
     public bool Wraps => Layer == Layer.Planet;
     /// <summary>So klein fangen die Orte an, in Prozent von ihrem Ziel, die nächsten zuerst. Der letzte Wert gilt für alle weiteren.</summary>
     public int[] StartPercent { get; init; } = [12];
     public int StartOf(int place) => StartPercent[Math.Clamp(place - 1, 0, StartPercent.Length - 1)];
-    public string Exam { get; init; } = "";
-    public string ExamText { get; init; } = "";
+    public string Exam { get => T(field); init; } = "";
+    public string ExamText { get => T(field); init; } = "";
 }
 
 public static class Layers
@@ -48,7 +52,7 @@ public enum Climate : byte { Meadow, Desert, Mountains, Coast, Forest, Cold }
 
 public static class Climates
 {
-    static readonly string[] Names = ["Wiesen", "Wüste", "Bergland", "Küste", "Wald", "Eis"];
+    static readonly TextList Names = ["Wiesen", "Wüste", "Bergland", "Küste", "Wald", "Eis"];
     public static string Name(this Climate c) => Names[(int)c];
     /// <summary>Biom einer Fabrikregion in diesem Klima. Küste, Wald und Eis haben noch keine eigenen Karten.</summary>
     public static Biome BiomeOf(Climate c) => c switch { Climate.Desert => Biomes.Desert, Climate.Mountains => Biomes.Mountains, _ => Biomes.Meadow };
@@ -60,6 +64,9 @@ public static class Climates
 /// <param name="Id">Steht im Spielstand, nie ändern</param>
 public sealed record PlaceType(string Id, string Name, string Wish)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Wish { get => T(field); init; } = Wish;
     public int PricePercent { get; init; } = 100;
     public int EveningPercent { get; init; } = 110;
     public int NightPercent { get; init; } = 70;
@@ -86,7 +93,7 @@ public enum Law : byte { None, NoCoal, NoNuclear, NoFossil }
 
 public static class Laws
 {
-    static readonly string[] Texts = ["", "Kohle ist hier verboten", "Atomkraft ist hier verboten", "Kohle, Öl und Gas sind hier verboten"];
+    static readonly TextList Texts = ["", "Kohle ist hier verboten", "Atomkraft ist hier verboten", "Kohle, Öl und Gas sind hier verboten"];
     public static string Text(this Law l) => Texts[(int)l];
     public static bool Forbids(this Law l, StationKind k) => l switch
     {
