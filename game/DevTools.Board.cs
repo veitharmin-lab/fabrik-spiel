@@ -307,6 +307,7 @@ public partial class DevTools
         for (int i = 0; i < 10 * World.TicksPerSecond; i++) Sim.Step();
         await Frames(5);
         Check("Während der Prüfung steht da, wie lange es schon dunkel war", land.Exam == ExamState.Running && FindLabelWith($"dunkel {land.ExamDark} von") != null);
+        Check("Die Überschrift läuft nicht in die Dunkelzeit", part.Tidy);
         await shot("pruefung-laeuft");
         land.Exam = ExamState.Failed; await Frames(5);
         Check("Nach dem Scheitern kann man es noch einmal versuchen", !FindExact("Noch einmal").Disabled);

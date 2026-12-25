@@ -38,6 +38,9 @@ public partial class BoardForecast : BoardPart
         _big.Visible = any && _open;
         if (any) { if (_open) PlaceBig(); else PlaceSmall(); }
     }
+    /// <summary>Für die Prüfung: Überschrift und Dunkelzeit kommen sich nicht in die Quere.</summary>
+    internal bool Tidy => !_dark.Visible || _title.Position.X + WideOf(_title.Text, 20, true) + 8 <= _dark.Position.X;
+
     int _keys = -1;
     bool _stale; // Zahlen sind neu, der sichtbare Kasten muss sie noch zeigen
 
@@ -154,11 +157,19 @@ public partial class BoardForecast : BoardPart
     /// <summary>Wie lange es schon dunkel war, mit Balken bis zu dem, was erlaubt ist.</summary>
     sealed partial class Darkness : Control
     {
-        public const float Long = 200;
+        const float Most = 200;
+        /// <summary>Wird bei großer Schrift kürzer, wenn die Überschrift daneben sonst hineinliefe.</summary>
+        public float Long { get; private set; } = Most;
         readonly Label _text = BoardMoney.Word(18, true);
         int _dark = -1;
         public Darkness() { MouseFilter = MouseFilterEnum.Ignore; Size = new Vector2(Long, 36); _text.Size = new Vector2(Long, 0); _text.HorizontalAlignment = HorizontalAlignment.Right; AddChild(_text); }
         public void Set(int dark) { Visible = dark >= 0; if (dark == _dark) return; _dark = dark; _text.Text = $"dunkel {dark} von {Board.ExamSlack} s"; QueueRedraw(); }
+        public void Fit(float room)
+        {
+            float wide = MathF.Ceiling(Math.Clamp(room, WideOf(_text.Text, 18, true), Most) / 2) * 2;
+            if (wide == Long) return;
+            Long = wide; _text.Size = new Vector2(wide, 0); QueueRedraw();
+        }
         public override void _Draw()
         {
             DrawRect(new Rect2(0, 26, Long, 10), Groove);
@@ -237,7 +248,7 @@ public partial class BoardForecast : BoardPart
                 _go.Size = new Vector2(WideOf(e.Button, 18, true) + 54, 50);
                 side = _go.Size.X + 20;
             }
-            if (e.Dark >= 0) side = Darkness.Long + 20;
+            if (e.Dark >= 0) { _dark.Fit(wide - WideOf(e.Title, 20, true) - 24); side = _dark.Long + 20; }
             _title.Position = new Vector2(6, top);
             float high;
             if (beside) { _text.AutowrapMode = TextServer.AutowrapMode.Off; _text.Size = Vector2.Zero; _text.Position = new Vector2(wide + 2 - WideOf(e.Text, 18, false), top + 2); high = 28; }
@@ -245,7 +256,7 @@ public partial class BoardForecast : BoardPart
             else high = 26 + (e.Text == "" ? 12 : Lay(Apart(e.Text, wide - 4 - side), wide - 4 - side, top + 25));
             high = Math.Max(high, button ? 58 : 0);
             _go.Position = new Vector2(4 + wide - 2 - _go.Size.X, MathF.Round(top + (high - 50) / 2) - 2);
-            _dark.Position = new Vector2(4 + wide - 2 - Darkness.Long, top - 4);
+            _dark.Position = new Vector2(4 + wide - 2 - _dark.Long, top - 4);
             y = top + high;
         }
         _page.CustomMinimumSize = new Vector2(wide + 8, y);
@@ -324,7 +335,7 @@ public partial class BoardForecast : BoardPart
         _bigGo.Visible = button;
         if (button) { (_bigGo.Text, _bigGo.Disabled) = (e.Button, !e.Ready); _bigGo.Size = new Vector2(WideOf(e.Button, 18, true) + 40, 44); right -= _bigGo.Size.X; _bigGo.Position = new Vector2(right, 0); right -= 20; }
         _bigDark.Set(e.Dark);
-        if (e.Dark >= 0) { right -= Darkness.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
+        if (e.Dark >= 0) { right -= _bigDark.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
         _head.Text = _try ? "So sähe es aus" : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : "Nächster Tag";
         bool outage = b.Broken != null, short_ = _day.Worst >= 0 || _day.Stuck > 0;
         _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : _day.Sentence;
