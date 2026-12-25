@@ -4,9 +4,9 @@ using Fabrik.Sim;
 using static ExportTests;
 
 /// <summary>Teil "regionen": in eine andere Region ziehen und zurück, was mitreist, was dort bleibt und was ruhende Regionen weiter bringen.</summary>
-static class RegionTests
+static partial class RegionTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Evening, Line, Country, Given, Exams, Rubbish);
 
     /// <summary>Fertige Heimat mit laufender Fabrik, das Land ist offen.</summary>
     internal static World Open()
@@ -414,6 +414,8 @@ static class RegionTests
             ("Wind", () => Wind(6, 0), 15), ("Wind mit Batterien", () => Wind(5, 4), 15),
             ("Solar ohne Speicher", () => Sun(SunTests.Park(5, 0, 60_000, start: 4)), 10), ("Solar mit Sandspeichern", () => Sun(SunTests.Park(10, 8, 60_000, start: 6)), 10),
             ("Solar mit zu wenig Speicher", () => Sun(SunTests.Park(8, 1, 60_000, start: 20)), 10), ("Sonnenturm", Tower, 10),
+            ("fünf Minen, acht volle Öfen", () => Furnaces(Coal(5)), 6), ("Solar mit Kohle in Reserve, zweites Netz mit Kohle", () => Sun(TwoNets()), 10),
+            ("Turm für zwei Netze", () => Sun(TowerFor(2, pole: true)), 10), ("Turm ohne Mast", () => Sun(TowerFor(1, pole: false)), 10),
         };
         TestParts.Run((name, ok, info) => Check(name, ok, info), ways.Where(way => Environment.GetEnvironmentVariable("WEG") is not { } only || way.name.Contains(only)).Select(way => (Action<Checker>)(check => One(check, way.name, way.make, way.near))).ToArray());
 
@@ -483,6 +485,7 @@ static class RegionTests
         for (int i = 0; i < 2; i++) { Put<Works>(w, EntityKind.Furnace, x, y + 8 * i); Put<Pole>(w, EntityKind.Pole, x + 1, y + 8 * i - 1); }
         var yard = Put<FreightYard>(w, EntityKind.Freight, x + 8, y); Put<Pole>(w, EntityKind.Pole, x + 7, y + 3); Put<Plant>(w, EntityKind.Plant, x + 8, y + 10); Put<Pole>(w, EntityKind.Pole, x + 7, y + 8);
         for (int i = 0; i < 6; i++) { w.PutOre(ItemType.IronOre, x - 12 + 3 * i, 50, 2); Put<Miner>(w, EntityKind.Miner, x - 12 + 3 * i, 50).OwnPower = true; }
+        foreach (var p in w.Plants) p.Coal = 20;
         Go(w, 20); var makes = w.MakesPerMinute();
         Check("Was die Fabrik höchstens macht, folgt aus Minen und Öfen", makes[(int)ItemType.Steel] is > 5 and <= 121 && makes[(int)ItemType.Blade] == 0 && makes[(int)ItemType.IronOre] > 0, $"{makes[(int)ItemType.Steel]:0.0} Stahl, {makes[(int)ItemType.IronOre]:0.0} Erz je Minute");
         int perMinute = (int)makes[(int)ItemType.Steel];
@@ -501,6 +504,8 @@ static class RegionTests
         a = Again(); foreach (var m in a.Factories.ToList()) a.Remove(m.X, m.Y); a = Travel(a, to);
         int had = a.Realm.Depot.CountOf(ItemType.Steel); Go(a, 4_000);
         Check("Alle Öfen abgerissen, nur der Bahnhof steht: Es kommt nichts", Steel(a) == 0 && a.Realm.Depot.CountOf(ItemType.Steel) == had, $"{Steel(a):0.0} je Minute");
+        a = Again(); foreach (var p in a.Plants.ToList()) a.Remove(p.X, p.Y); a = Travel(a, to); had = a.Realm.Depot.CountOf(ItemType.Steel); Go(a, 4_000);
+        Check("Alle Kraftwerke abgerissen: Ohne Strom kommt auch nichts", Steel(a) == 0 && a.Realm.Depot.CountOf(ItemType.Steel) == had, $"{Steel(a):0.0} je Minute");
         a = Again(); foreach (var m in a.Miners.Where(m => m.Ore == ItemType.IronOre).Skip(1).ToList()) a.Remove(m.X, m.Y); Go(a, 1); double one = a.MakesPerMinute()[(int)ItemType.Steel]; a = Travel(a, to);
         Check("Mit einer Erzmine noch so viel, wie sie hergibt", Steel(a) <= one + 0.1 && Steel(a) > Math.Min(one, now) * 0.9, $"{Steel(a):0.0}, möglich {one:0.0}, vorher {now:0.0}");
     }
