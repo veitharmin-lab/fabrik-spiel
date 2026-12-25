@@ -212,8 +212,8 @@ public sealed class Standing(Realm realm)
         {
             var mw = new long[below.Length];
             for (int k = 0; k < b.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) is { } c) mw[(int)c] += b.MwOf[k];
-            long copied = b.MwOf[(int)StationKind.Copy];
-            for (int c = 0; c < mw.Length; c++) mw[c] += copied * below[c] / 1000;
+            long copied = b.MwOf[(int)StationKind.Copy]; var plans = CopyMix(b, below);
+            for (int c = 0; c < mw.Length; c++) mw[c] += copied * plans[c] / 1000;
             // Was andere eigene Regionen abgeben. Die, in der man gerade ist, zählt nicht noch einmal, ihr Strom steht schon oben
             int active = b.Spec.Layer == Layer.Country ? w.Regions.Active : 0;
             foreach (var p in b.Places) if (p.Own && p.Index != active && p.TakenMw > 0) { var mix = MixOf(p.Index); for (int c = 0; c < mw.Length; c++) mw[c] += (long)p.TakenMw * mix[c] / 1000; }
@@ -269,6 +269,20 @@ public sealed class Standing(Realm realm)
     readonly Dictionary<int, int[]> _mix = new(); // je Region, womit sie Strom macht, in Tausendsteln
     static readonly int[] OnlyCoal = [1000, 0, 0, 0, 0];
     int[] MixOf(int region) => _mix.GetValueOrDefault(region, OnlyCoal);
+    /// <summary>Womit alle Baupläne dieser Ebene Strom machen, in Tausendsteln: jeder wie die eigene Region im selben Klima, ohne eine solche wie die Ebene darunter.</summary>
+    int[] CopyMix(Board b, int[] below)
+    {
+        long all = b.Places.Sum(p => (long)b.CopyMw(p));
+        if (all == 0 || b.Spec.Layer != Layer.Country) return below;
+        var sum = new long[below.Length];
+        foreach (var p in b.Places)
+        {
+            if (p.Copy == 0) continue;
+            var mix = b.Places.FirstOrDefault(o => o.Own && o.Built && o.Site.Climate == p.Site.Climate) is { } like ? MixOf(like.Index) : below;
+            for (int c = 0; c < sum.Length; c++) sum[c] += (long)b.CopyMw(p) * mix[c];
+        }
+        return sum.Select(n => (int)(n / all)).ToArray();
+    }
 
     // ---- Spielstand ----
 

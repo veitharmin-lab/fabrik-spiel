@@ -4,7 +4,7 @@ using static ExportTests;
 // Teil "naehte": was zwischen zwei Bereichen passiert, die jeder für sich schon geprüft sind.
 static partial class RegionTests
 {
-    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad, OilAbroad);
+    public static void Seams(Action<string, bool, string> check) => TestParts.Run(check, MixAway, CalmAbroad, OilAbroad, CopyClean);
 
     /// <summary>Tags läuft sie mit Sonne, nachts mit Kohle. Wann man weggeht, darf für das Ansehen keinen Unterschied machen.</summary>
     static void MixAway(Checker Check)
@@ -58,5 +58,23 @@ static partial class RegionTests
         w = Opened(w); w.Do(CommandType.Trade, 0); JoinCountry(w, 2); int before = DarkIn(w, World.DayTicks), dark = 0; long sent = 0;
         for (int i = 0; i < 4 * World.DayTicks; i++) { w.Step(); if (!w.Cities[1].FullyLit) dark++; sent += w.ExportKw; }
         Check("Öl fürs Land fehlt nicht der Stadt, die an derselben Leitung hängt", dark == 0, $"{dark} Ticks dunkel, davor {before}, ans Land {sent / (4 * World.DayTicks)} kW, auf Dauer {string.Join(" und ", w.Burners.Select(b => b.SteadyKw))} kW");
+    }
+
+    /// <summary>Ein Bauplan macht Strom wie die eigene Region im selben Klima. Wer dort nur Windräder hat, kopiert Windräder und nicht die Kohle von zu Hause.</summary>
+    static void CopyClean(Checker Check)
+    {
+        var w = Mined(10); w.Money = 1_000_000_000; WindTests.Learn(w, Tech.SmokeFilters, Tech.Wind); w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0); Go(w, 1_200);
+        var b = w.Realm[Layer.Country]!; var home = b.Places[0].Site.Climate;
+        int to = b.Places.First(p => p.Site.Climate != home && w.Regions.CanFound(p.Index) && b.Places.Count(q => q.Site.Climate == p.Site.Climate && !q.Own) > 1).Index;
+        var plan = w.Regions.PlanOf(to)!; var land = new MapData(420, 120, plan.Seed, plan.Biome) { Start = (4, 114) };
+        w.Regions.Supply(plan, new World(420, 120, plan.Seed, land, Enumerable.Range(0, plan.CityCount).Select(i => City.Square(20 + 32 * i, 60, Even(i, 2_000))).ToList()));
+        w = Travel(w, to); w.GivePieces(EntityKind.Turbine, 20); Wire(w, 5, 40, 410, 40);
+        for (int i = 0; i < 20; i++) Put<Turbine>(w, EntityKind.Turbine, 6 + 13 * i, 38);
+        for (int i = 0; i < w.Cities.Count; i++) Wire(w, 23 + 32 * i, 41, 23 + 32 * i, 59);
+        w.FinaleDone = true; Go(w, 2_400); w = Travel(w, 0); Go(w, 40); b = w.Realm[Layer.Country]!;
+        long[] Now() { Go(w, 1_200); return (long[])w.Realm.Standing.Deeds.Worth.Clone(); }
+        var before = Now(); var like = b.Places.First(p => !p.Own && p.Site.Climate == b.Places[to].Site.Climate); w.Do(CommandType.BoardCopy, like.Index); var after = Now();
+        Check("Der Bauplan einer Windregion macht Windstrom, auch wenn zu Hause Kohle brennt", b.MwOf[(int)StationKind.Copy] > 0 && after[(int)PowerClass.Green] > before[(int)PowerClass.Green] + 20 && after[(int)PowerClass.Coal] <= before[(int)PowerClass.Coal] + 5,
+            $"{string.Join("/", before)}, danach {string.Join("/", after)}, Bauplan {b.MwOf[(int)StationKind.Copy]} MW");
     }
 }
