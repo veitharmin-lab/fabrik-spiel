@@ -107,7 +107,7 @@ public partial class DevTools
             Check("Die Tafel eines Orts führt zum Fenster mit der Region", Main.Hud.WindowOpen);
             await Shot("region");
             var old = Sim; Main.Travel(goal.Index);
-            for (int i = 0; i < 3000 && (Main.Traveling || Sim == old); i++) await Frames(1);
+            for (ulong since = Time.GetTicksMsec(); Time.GetTicksMsec() - since < 90_000 && (Main.Traveling || Sim == old);) { OS.DelayMsec(5); await Frames(1); } // echte Zeit, die neue Region entsteht nebenher
             Check($"Reise nach {goal.Name}", Sim != old && Sim.Regions.Active == goal.Index);
             await RealmReady(); await Frames(5);
             Check("Man steht in der neuen Fabrik, die Karte ist zu", !Main.OnMap && !Desk.Visible);

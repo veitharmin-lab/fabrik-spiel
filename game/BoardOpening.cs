@@ -70,8 +70,13 @@ public partial class BoardOpening : BoardPart
         // Die Leisten kommen erst wieder, wenn die neue Karte frei ist
         float goal = Busy ? 0 : 1;
         if (_hud == goal || goal == 1 && Ui.Layer == null) return;
-        _hud = Mathf.MoveToward(_hud, goal, (float)delta / 0.6f);
-        foreach (var p in Ui.GetChildren().OfType<BoardPart>()) if (p != this) p.Modulate = new Color(1, 1, 1, _hud);
+        Dim(Mathf.MoveToward(_hud, goal, (float)delta / 0.6f));
+    }
+
+    void Dim(float share)
+    {
+        _hud = share;
+        foreach (var p in Ui.GetChildren().OfType<BoardPart>()) if (p != this) p.Modulate = new Color(1, 1, 1, share);
     }
 
     static string Waiting(Board b) => $"{b.Places.Count(p => !p.Own)} weitere {b.Spec.PlacesName} warten auf Strom";
@@ -80,6 +85,7 @@ public partial class BoardOpening : BoardPart
     {
         (_to, _time, _gone, _calls) = (to, 0, 0, 3);
         (_title.Text, _text.Text) = (title, text);
+        if (Ui.Layer == null) Dim(0); // aus der Fabrik heraus waren die Leisten noch gar nicht da
         MouseFilter = MouseFilterEnum.Stop; // auch unsichtbare Knöpfe sollen jetzt nichts abbekommen
     }
 
