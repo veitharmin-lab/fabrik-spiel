@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reflection;
 using Fabrik.Sim;
 
@@ -12,7 +11,7 @@ static class RealmLogicTests
     public static void Run(Action<string, bool, string> check, int maps, string? only = null)
     {
         _maps = maps;
-        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Maps, Nonsense, Money];
+        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Maps, Edges, Nonsense, Money];
         TestParts.Run(check, parts.Where(p => only == null || p.Method.Name == only).ToArray());
         if (only is null or nameof(Speed)) TestParts.Run(check, Speed); // misst Zeiten, deshalb allein
     }
@@ -631,7 +630,7 @@ static class RealmLogicTests
 
     static void Maps(Checker Check)
     {
-        var missing = new SortedDictionary<string, int>(); var wrong = new SortedDictionary<string, int>(); string first = ""; int maps = 0; long ticks = 0, worst = 0;
+        var missing = new SortedDictionary<string, int>(); var wrong = new SortedDictionary<string, int>(); string first = ""; int maps = 0;
         var gate = new object();
         Climate[] homes = [Climate.Meadow, Climate.Desert, Climate.Mountains];
         Parallel.For(0, _maps * homes.Length, n =>
@@ -639,9 +638,7 @@ static class RealmLogicTests
             int seed = n / homes.Length + 1; var home = homes[n % homes.Length]; int mw = 60_000 / 7;
             foreach (var l in Layers.All)
             {
-                long t0 = Stopwatch.GetTimestamp();
                 var m = BoardGenerator.Generate(seed, l.Layer, home, mw);
-                long took = Stopwatch.GetTimestamp() - t0;
                 var b = new Board(seed, m); mw = m.Places.Sum(p => p.GoalMw);
                 var bad = new List<string>();
                 if (m.Places.Count != l.Places) bad.Add($"{m.Places.Count} Orte");
@@ -660,7 +657,7 @@ static class RealmLogicTests
                 foreach (var s in Stations.All) if (s.Buildable && s.On.Contains(l.Layer) && !Enumerable.Range(0, m.Count).Any(c => b.Why(s.Kind, c) == BuildLimit.None)) none.Add($"{l.Name}: {s.Name}");
                 lock (gate)
                 {
-                    maps++; ticks += took; worst = Math.Max(worst, took);
+                    maps++;
                     foreach (string x in none) missing[x] = missing.GetValueOrDefault(x) + 1;
                     foreach (string x in bad) { wrong[$"{l.Name}: {x}"] = wrong.GetValueOrDefault($"{l.Name}: {x}") + 1; if (first == "") first = $"zuerst Karte {seed} {home}"; }
                 }
@@ -668,8 +665,6 @@ static class RealmLogicTests
         });
         Check("Jede Karte hat alle Orte, erreichbar und mit bezahlbarem Anfang", wrong.Count == 0, wrong.Count == 0 ? $"{maps} Karten" : $"{maps} Karten, {first}: {string.Join("; ", wrong.Select(x => $"{x.Value} mal {x.Key}"))}");
         Check("Fast jedes Werk passt irgendwo hin", missing.Values.All(n => n <= maps / 3 / 10), missing.Count == 0 ? "überall alle" : string.Join("; ", missing.Select(x => $"{x.Key} fehlt auf {x.Value} von {maps / 3}")));
-        double ms = ticks * 1000.0 / Stopwatch.Frequency / maps;
-        Check("Karten entstehen schnell", ms < 150, $"im Schnitt {ms:0} ms, längste {worst * 1000 / Stopwatch.Frequency} ms");
         bool same = true;
         foreach (var l in Layers.All) for (int seed = 1; seed <= 5; seed++) { var (a, c) = (BoardGenerator.Generate(seed, l.Layer, Climate.Desert, 9_000), BoardGenerator.Generate(seed, l.Layer, Climate.Desert, 9_000)); same &= a.Pack().SequenceEqual(c.Pack()) && a.Places.SequenceEqual(c.Places) && a.Fields.Select(f => f.Max).SequenceEqual(c.Fields.Select(f => f.Max)); }
         Check("Dieselbe Welt, dieselbe Karte", same);
@@ -770,19 +765,20 @@ static class RealmLogicTests
 
     // ---- Zeit ----
 
+    /// <summary>Rechenzeit dieses Programms in ms. Andere Programme auf dem Rechner zählen nicht mit, anders als bei der Uhr.</summary>
+    static double Cpu() => Environment.CpuUsage.TotalTime.TotalMilliseconds;
+
     static void Speed(Checker Check)
     {
-        const string save = "/mnt/project-files/ebenen/staende/wiese-1-planet-fertig.json";
-        if (File.Exists(save))
         {
-            var w = SaveGame.Read(File.ReadAllText(save)); Go(w, 30); var one = new double[3];
+            var w = SaveGame.Read(Embedded()); Go(w, 30); var one = new double[3];
             foreach (var b in w.Realm.Boards)
             {
                 double best = double.MaxValue;
-                for (int round = 0; round < 8; round++) { var clock = Stopwatch.StartNew(); Run(b, 100, dayTick: null); best = Math.Min(best, clock.Elapsed.TotalMilliseconds / 100); }
+                for (int round = 0; round < 8; round++) { double t = Cpu(); Run(b, 100, dayTick: null); best = Math.Min(best, (Cpu() - t) / 100); }
                 one[(int)b.Spec.Layer] = best;
             }
-            Check("Ein fertig gespielter Planet rechnet schnell genug", one.Sum() < 1.5, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke, {string.Join(" + ", one.Select(x => $"{x:0.00}"))} ms je Sekunde");
+            Check("Ein gespielter Spielstand mit drei Ebenen rechnet schnell genug", one.Sum() < 1.5, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke, {string.Join(" + ", one.Select(x => $"{x:0.00}"))} ms je Sekunde");
         }
         foreach (var l in Layers.All)
         {
@@ -791,9 +787,60 @@ static class RealmLogicTests
             for (int i = 0; i < 6_000 && b.Stations.Count < 300; i++) if (Act(w, r, l.Layer) && b.Stations.Count % 7 == 0) Act(w, r, l.Layer);
             Run(b, 100, dayTick: null);
             double best = double.MaxValue;
-            for (int round = 0; round < 8; round++) { var clock = Stopwatch.StartNew(); Run(b, 50, dayTick: null); best = Math.Min(best, clock.Elapsed.TotalMilliseconds / 50); }
-            var day = Stopwatch.StartNew(); b.Outlook(); double ahead = day.Elapsed.TotalMilliseconds;
+            for (int round = 0; round < 8; round++) { double t = Cpu(); Run(b, 50, dayTick: null); best = Math.Min(best, (Cpu() - t) / 50); }
+            double t0 = Cpu(); b.Outlook(); double ahead = Cpu() - t0;
             Check($"{l.Name}: ein volles Brett rechnet schnell genug", best < 1 && ahead < 100, $"{b.Stations.Count} Werke, {b.Lines.Count} Leitungen, {best:0.00} ms je Sekunde, Vorschau {ahead:0} ms");
+        }
+        double start = Cpu(), worst = 0;
+        for (int n = 0; n < 30; n++) { double t = Cpu(); BoardGenerator.Generate(n / 3 + 1, (Layer)(n % 3), Climate.Meadow, 9_000); worst = Math.Max(worst, Cpu() - t); }
+        double mean = (Cpu() - start) / 30;
+        Check("Karten entstehen schnell", mean < 150, $"im Schnitt {mean:0} ms, längste {worst:0} ms");
+    }
+
+    // ---- Rand der Karte und Datumsgrenze ----
+
+    static void Edges(Checker Check)
+    {
+        foreach (var l in Layers.All)
+        {
+            var m = new BoardMap(l); string wrong = "";
+            for (int c = 0; c < m.Count && wrong == ""; c++)
+            {
+                var near = m.Around(c, 2).ToList();
+                if (near.Contains(c) || near.Distinct().Count() != near.Count || near.Any(o => !m.Around(o, 2).Contains(c))) wrong = $"Nachbarn von {m.X(c)},{m.Y(c)}";
+                foreach (int o in near) if (m.Distance(c, o) is var d && (d <= 0 || d != m.Distance(o, c) || d > 283)) wrong = $"{m.X(c)},{m.Y(c)} bis {m.X(o)},{m.Y(o)} sind {d}";
+                if (m.Cell(m.X(c) + 1, m.Y(c)) is >= 0 and var right && m.Cell(m.X(c) + 2, m.Y(c)) is >= 0 and var far && Math.Abs(m.Distance(c, far) - 2 * m.Distance(c, right)) > 2) wrong = $"zwei Felder ab {m.X(c)},{m.Y(c)} sind {m.Distance(c, far)}, eines {m.Distance(c, right)}";
+            }
+            Check($"{l.Name}: Nachbarn und Abstände passen auch am Rand", wrong == "" && m.Cell(-1, 0) >= 0 == l.Wraps && m.Cell(0, -1) < 0 && m.Cell(0, m.Height) < 0, wrong);
+
+            // In jede Ecke ein Werk, dazu eine Leitung am Rand entlang. Nichts davon darf den Rechenkern stören.
+            var b = Flat(l.Layer, [PlaceTypes.Homes], more: x => { Array.Fill(x.Ground, Ground.Plain); Array.Clear(x.River); });
+            int built = 0;
+            foreach (int x in new[] { 0, m.Width - 1 }) foreach (int y in new[] { 0, m.Height - 1 }) foreach (var k in new[] { StationKind.Wind, StationKind.Hub }) if (b.Build(k, b.Map.Cell(k == StationKind.Hub ? x == 0 ? 2 : m.Width - 3 : x, y), true)) built++;
+            Run(b, 20); b.Outlook();
+            Check($"{l.Name}: in den Ecken lässt sich bauen", built == 8 && b.Stations.Where(s => s.Kind == StationKind.Wind).All(s => b.Lines.Any(x => x.A == s.Cell || x.B == s.Cell)), $"{built} Werke, {b.Lines.Count} Leitungen");
+        }
+
+        // Über die Datumsgrenze geht alles genauso wie mitten auf dem Planeten.
+        (long Cost, int Length, int Out, int Town) Across(int shift)
+        {
+            var b = Flat(Layer.Planet, [PlaceTypes.Homes], 5_000_000, 5_000_000, x => { Array.Fill(x.Ground, Ground.Plain); Array.Clear(x.River); x.Places[0] = x.Places[0] with { X = shift + 20 }; x.Places[1] = x.Places[1] with { X = shift + 4 }; x.River[x.Cell(shift - 5, 15)] = 3; });
+            int from = b.Map.Cell(shift - 5, 14); if (!b.Build(StationKind.Nuclear, from, false)) return default;
+            long cost = b.LineCost(LineKind.Power, from, b.Places[1].Cell); Link(b, from, b.Places[1].Cell); Run(b, 30);
+            return (cost, b.Lines[0].Length, b.StationAt(from)!.Load, b.Places[1].SuppliedMw);
+        }
+        var (seam, middle) = (Across(0), Across(25));
+        Check("Eine Leitung über die Datumsgrenze ist eine Leitung wie jede andere", seam == middle && seam.Cost > 0 && seam.Town > 0, $"{seam} statt {middle}");
+        var g = new Weather(5, new BoardMap(Layers.Of(Layer.Planet))); int w = Layers.Of(Layer.Planet).Width;
+        foreach (var (name, at) in new (string, Func<int, int, long, int>)[] { ("Wind", g.Wind), ("Wolken", g.Cloud), ("Sonne", (x, y, t) => g.Sun(x, y, t, (int)(t % World.DayTicks))), ("Flut", g.Tide) })
+        {
+            int jump = 0, usual = 0;
+            for (long t = 0; t < 10 * World.DayTicks; t += 997) for (int y = 2; y < 28; y += 6)
+            {
+                jump = Math.Max(jump, Math.Abs(at(0, y, t) - at(w - 1, y, t)));
+                for (int x = 5; x < w - 1; x += 9) usual = Math.Max(usual, Math.Abs(at(x, y, t) - at(x + 1, y, t)));
+            }
+            Check($"{name} hat an der Datumsgrenze keinen Sprung", jump <= usual * 5 / 4, $"{jump}, sonst höchstens {usual}");
         }
     }
 
@@ -870,6 +917,8 @@ static class RealmLogicTests
         }
     }
 
+    static string Embedded() { using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ebenen.json")!; return new StreamReader(stream).ReadToEnd(); }
+
     static void Old(Checker Check)
     {
         void Load(string name, string json)
@@ -879,7 +928,7 @@ static class RealmLogicTests
             bool kept = w.Realm.Boards.SelectMany(b => b.Places).Select(p => p.Size).Zip(sizes).All(x => x.First >= x.Second);
             Check($"Älterer Spielstand {name} läuft weiter", wrong == "" && kept && w.Money >= 0, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke {wrong}");
         }
-        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ebenen.json")!) Load("mit Planet", new StreamReader(stream).ReadToEnd());
+        Load("mit Planet", Embedded());
         const string folder = "/mnt/project-files/ebenen/staende";
         if (Directory.Exists(folder)) foreach (string file in Directory.GetFiles(folder, "*.json").Order()) Load(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
     }

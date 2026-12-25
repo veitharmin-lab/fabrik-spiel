@@ -85,13 +85,13 @@ public sealed class BoardMap
     /// <summary>Entfernung zweier Felder in Hundertsteln eines Felds. Auf der Kugel werden die Wege zu den Polen hin kürzer.</summary>
     public int Distance(int a, int b)
     {
-        long dx = Math.Abs(X(a) - X(b)), dy = Math.Abs(Y(a) - Y(b));
+        long dx = Math.Abs(X(a) - X(b)) * 100, dy = Math.Abs(Y(a) - Y(b)) * 100;
         if (Spec.Wraps)
         {
-            dx = Math.Min(dx, Width - dx);
+            dx = Math.Min(dx, Width * 100 - dx);
             dx = dx * Fixed.Cos((int)(((long)Y(a) + Y(b) + 1 - Height) * 250 / Height)) / Fixed.One;
         }
-        return (int)Math.Sqrt((dx * dx + dy * dy) * 10_000.0);
+        return (int)Math.Sqrt(dx * dx + dy * dy);
     }
 
     /// <summary>

@@ -12,8 +12,8 @@ internal sealed class FlowNet
     int[] _first = [], _next = [], _to = []; // je Leitung zwei Einträge: 2 * e läuft von A nach B, 2 * e + 1 zurück
     public int[] Cap = [], Flow = [], Loss = [];
     bool[] _oneWay = [];
-    int[] _dist = [], _via = [], _heap = [], _pos = [], _order = [];
-    long[] _gross = [], _net = [];
+    int[] _dist = [], _via = [], _order = [];
+    long[] _heap = [], _gross = [], _net = [];
     int _size;
 
     public void Reset(int nodes, int edges)
@@ -22,7 +22,7 @@ internal sealed class FlowNet
         _first = new int[nodes]; Array.Fill(_first, -1);
         _next = new int[edges * 2]; _to = new int[edges * 2];
         Cap = new int[edges]; Flow = new int[edges]; Loss = new int[edges]; _oneWay = new bool[edges];
-        _dist = new int[nodes]; _via = new int[nodes]; _heap = new int[nodes]; _pos = new int[nodes];
+        _dist = new int[nodes]; _via = new int[nodes]; _heap = new long[nodes + edges * 2];
         _order = new int[nodes]; _gross = new long[nodes]; _net = new long[nodes];
     }
 
@@ -56,12 +56,11 @@ internal sealed class FlowNet
             bool back = goals <= sources;
             int[] from = back ? want : give, to = back ? give : want;
             _size = 0;
-            Array.Fill(_dist, int.MaxValue); Array.Fill(_pos, -1);
+            Array.Fill(_dist, int.MaxValue);
             for (int n = 0; n < _nodes; n++) if (from[n] > 0) { _dist[n] = 0; _via[n] = -1; Push(n); }
             int end = -1;
-            while (_size > 0)
+            for (int n; (n = Pop()) >= 0;)
             {
-                int n = Pop();
                 if (to[n] > 0) { end = n; break; }
                 for (int h = _first[n]; h >= 0; h = _next[h])
                 {
@@ -95,11 +94,10 @@ internal sealed class FlowNet
     public long Reach(int[] give, int goal)
     {
         _size = 0; int seen = 0;
-        Array.Fill(_dist, int.MaxValue); Array.Fill(_pos, -1);
+        Array.Fill(_dist, int.MaxValue);
         _dist[goal] = 0; _via[goal] = -1; Push(goal);
-        while (_size > 0)
+        for (int n; (n = Pop()) >= 0;)
         {
-            int n = Pop();
             _order[seen++] = n;
             for (int h = _first[n]; h >= 0; h = _next[h])
             {
@@ -121,36 +119,29 @@ internal sealed class FlowNet
         return _net[goal] + give[goal];
     }
 
-    // ---- Kleiner Haufen nach Entfernung ----
+    // ---- Kleiner Haufen: oben die Entfernung, unten der Knoten. Bei Gleichstand gilt immer dieselbe Reihenfolge ----
 
     void Push(int n)
     {
-        int i = _pos[n];
-        if (i < 0) { i = _size++; _pos[n] = i; _heap[i] = n; }
-        while (i > 0)
-        {
-            int up = (i - 1) / 2;
-            if (!Before(_heap[i], _heap[up])) break;
-            Swap(i, up); i = up;
-        }
+        long key = (long)_dist[n] << 32 | (uint)n; int i = _size++;
+        for (int up; i > 0 && _heap[up = (i - 1) / 2] > key; i = up) _heap[i] = _heap[up];
+        _heap[i] = key;
     }
+    /// <summary>Nächster Knoten oder -1. Wer inzwischen einen kürzeren Weg hat, liegt doppelt darin und wird übergangen.</summary>
     int Pop()
     {
-        int top = _heap[0]; _pos[top] = -1;
-        if (--_size > 0)
+        while (_size > 0)
         {
-            _heap[0] = _heap[_size]; _pos[_heap[0]] = 0;
-            for (int i = 0; ;)
+            long top = _heap[0], last = _heap[--_size]; int i = 0;
+            for (int a; (a = 2 * i + 1) < _size; i = a)
             {
-                int a = 2 * i + 1, best = i;
-                if (a < _size && Before(_heap[a], _heap[best])) best = a;
-                if (a + 1 < _size && Before(_heap[a + 1], _heap[best])) best = a + 1;
-                if (best == i) break;
-                Swap(i, best); i = best;
+                if (a + 1 < _size && _heap[a + 1] < _heap[a]) a++;
+                if (_heap[a] >= last) break;
+                _heap[i] = _heap[a];
             }
+            _heap[i] = last;
+            if (top >> 32 == _dist[(int)top]) return (int)top;
         }
-        return top;
+        return -1;
     }
-    bool Before(int a, int b) => _dist[a] < _dist[b] || _dist[a] == _dist[b] && a < b; // bei Gleichstand immer dieselbe Reihenfolge
-    void Swap(int i, int j) { (_heap[i], _heap[j]) = (_heap[j], _heap[i]); _pos[_heap[i]] = i; _pos[_heap[j]] = j; }
 }

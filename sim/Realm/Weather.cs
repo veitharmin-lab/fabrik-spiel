@@ -68,7 +68,7 @@ public sealed class Weather(int seed, BoardMap map)
     public int Tide(int x, int y, long tick)
     {
         const int period = World.DayTicks * 517 / 1000;
-        int phase = (int)(tick % period * 1000 / period) + x * 1000 / (_spec.Width * 2 / 3) + y * 1000 / _spec.Height;
+        int phase = (int)(tick % period * 1000 / period) + x * 1000 / (_spec.Wraps ? _spec.Width : _spec.Width * 2 / 3) + y * 1000 / _spec.Height;
         return Math.Max(0, Fixed.Sin(phase)) * 1000 / Fixed.One;
     }
 
