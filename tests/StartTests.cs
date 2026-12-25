@@ -92,6 +92,25 @@ static class StartTests
         return r;
     }
 
+    /// <summary>Teil von „ebenenforschung“: Mit dem Geld aus der Region kommt jeder ins Land hinein und hindurch, auch wer sich ungeschickt anstellt.</summary>
+    public static void Check(Action<string, bool, string> check)
+    {
+        World Map(int seed) { var w = Ready(seed, Biomes.All[seed % Biomes.All.Count], (Difficulty)(seed / 3 % 3)); w.Realm.Open(Layer.Country); return w; }
+        // Leitung, Institut und ein Kohlekraftwerk samt Leitung gehen gleich am Anfang, dann muss niemand warten, bevor etwas passiert
+        var first = Enumerable.Range(1, 9).Select(seed =>
+        {
+            var b = Map(seed).Realm[Layer.Country]!; int home = b.Places[0].Cell, to = b.Places[1].Cell;
+            long coal = Enumerable.Range(0, b.Map.Count).Where(c => b.Why(StationKind.Coal, c) == BuildLimit.None && b.Quote(StationKind.Coal, c).To >= 0).Min(c => b.Quote(StationKind.Coal, c).Cost);
+            return (Seed: seed, Cost: coal + b.CostOf(StationKind.Institute) + (b.Map.Distance(home, to) <= LineRules.MaxCells * 100 ? b.LineCost(LineKind.Power, home, to) : 0));
+        }).ToList();
+        check("Leitung, Institut und Kohlekraftwerk kann man sich fast überall sofort leisten", first.Count(x => x.Cost <= Money) >= 7 && first.Max(x => x.Cost) <= Money + 3 * PerMinute, string.Join(" ", first.Select(x => $"{x.Cost / 1000}")) + " Tausend $");
+
+        var good = new[] { 2, 4, 9 }.Select(seed => Play(Map(seed), Layer.Country, true, PerMinute, seed, 1)).ToList();
+        check("Guter Spieler: der erste Ort wächst in gut einer halben Stunde, bis dahin ist schon etwas passiert", good.All(r => r.FirstUp is > 0 and < 45 * 60) && good.Average(r => r.News.Count(x => x.Second < 1800)) >= 4, string.Join(", ", good.Select(r => $"{At(r.FirstUp)} min, {r.News.Count(x => x.Second < 1800)} Ereignisse")));
+        var clumsy = new[] { 3, 7 }.Select(seed => Play(Map(seed), Layer.Country, false, PerMinute, seed, 8)).ToList();
+        check("Ungeschickter Spieler: das Land ist nie eine Sackgasse", clumsy.All(r => r.Passed && r.Poor < 15 * 60), string.Join(", ", clumsy.Select(r => $"{r.Seconds / 60} min, höchstens {r.Poor / 60.0:0.0} min ohne Geld")));
+    }
+
     static string At(int seconds) => seconds < 0 ? "nie" : $"{seconds / 60}";
     static IEnumerable<int> Seeds(string text) => text.Split(',').SelectMany(t => t.Split('-') is [var a, var z] ? Enumerable.Range(int.Parse(a), int.Parse(z) - int.Parse(a) + 1) : [int.Parse(t)]);
 
