@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Fabrik.Sim;
 using Godot;
 
@@ -6,7 +7,7 @@ namespace Fabrik;
 
 public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
     GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule,
-    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Demolish, Mark, Blueprint }
+    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Splitter, Crossing, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -101,6 +102,7 @@ public partial class Main : Node2D
         foreach (var a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
             else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
+            else if (a.StartsWith("--baender=") || a.StartsWith("--playtest=baender")) return DevTools.BeltWorld();
             else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
             else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
         return new(64, 40, 7);
@@ -253,6 +255,7 @@ public partial class Main : Node2D
         FadeDesks();
 
         Hover = WorldView.ToCell(MouseWorld);
+        FitDir();
         if (!IsFar && !_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut
         {
             if (_building) DragBuild();
@@ -296,7 +299,7 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && Tool == Tool.Pipe && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
@@ -324,6 +327,7 @@ public partial class Main : Node2D
         if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _hud.Covers(_mouse)) return; // Fenster und Leisten halten das Mausrad auf
         if (IsFar) { OnFarButton(mb); return; }
         Hover = WorldView.ToCell(MouseWorld);
+        FitDir();
         switch (mb.ButtonIndex)
         {
             case MouseButton.WheelUp when mb.Pressed: ZoomBy(1.1f); break;
@@ -338,7 +342,7 @@ public partial class Main : Node2D
                 else if (KindOf(Tool) is { } many && World.IsArea(many)) _areaFrom = Spot;
                 else if (Tool == Tool.None)
                 {
-                    if (Pointed is { } on and not Belt)
+                    if (Pointed is { } on and not (Belt or Crossing))
                     {
                         // Kohle im Rucksack kommt ins Kraftwerk, sonst zeigt der Klick die Werte
                         if (on is Plant p && Sim.Player.Pocket > 0 && Sim.Player.CanReach(p.X, p.Y, p.Size) && p.Coal < p.Spec.Capacity) Use(p);
@@ -355,7 +359,7 @@ public partial class Main : Node2D
                 {
                     _lastCell = Hover;
                     _building = Tool is Tool.Belt or Tool.Cable or Tool.Pipe;
-                    _across = null; _loose = false;
+                    _across = null; _loose = false; _laid.Clear();
                     Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir);
                 }
                 break;
@@ -407,7 +411,7 @@ public partial class Main : Node2D
     void DragBuild()
     {
         if (Tool == Tool.Pipe) { DragPipe(); return; }
-        while (_lastCell != Hover)
+        while (_building && _lastCell != Hover)
         {
             var d = Hover - _lastCell;
             Dir dir = Math.Abs(d.X) >= Math.Abs(d.Y) ? (d.X > 0 ? Dir.East : Dir.West) : (d.Y > 0 ? Dir.South : Dir.North);
@@ -417,17 +421,86 @@ public partial class Main : Node2D
                 if (!BehindBar(_lastCell)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Cable, dir);
                 continue;
             }
+            if (_laid.TryPeek(out var laid) && _lastCell == laid.At + new Vector2I(laid.Way.Dx(), laid.Way.Dy()) && dir == laid.Way.Opposite() && TakeBack(laid))
+            {
+                _laid.Pop(); (_lastCell, _across) = (laid.At, laid.Way); // wieder auf dem Band, und noch ist nichts entschieden
+                continue;
+            }
+            if (_across is { } way)
+            {
+                _across = null;
+                if (d.X * way.Dx() + d.Y * way.Dy() > 0) dir = way; // das Ziel liegt dahinter, auch schräg: erst einmal hinüber
+                if (dir == way.Opposite()) { _lastCell += new Vector2I(dir.Dx(), dir.Dy()); continue; } // zurückgezogen heißt: doch nicht
+                if (dir == way && !GoesOn(_lastCell, way)) { _lastCell += new Vector2I(way.Dx(), way.Dy()); continue; } // dahinter ist Schluss, dann mündet es ein
+                if (dir == way) { if (!LayBridge(_lastCell, way)) return; BuildDir = way; _lastCell += new Vector2I(way.Dx(), way.Dy()); LayBelt(_lastCell, way); continue; }
+            }
             BuildDir = dir;
             if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) != null)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());
-            // Bestehende Bänder nur anschließen, nicht umdrehen
-            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) == null) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
+            LayBelt(_lastCell, dir);
         }
     }
 
-    /// <summary>In dieser Richtung auf ein querliegendes Rohr gezogen. Erst der nächste Schritt entscheidet: geradeaus wird es eine Brücke, sonst verbindet es sich.</summary>
+    /// <summary>Ein Band beim Ziehen. Bestehende nur anschließen, nicht umdrehen: Läuft hier eins quer hindurch, entscheidet der nächste Schritt.</summary>
+    void LayBelt(Vector2I at, Dir dir)
+    {
+        if (BehindBar(at)) return;
+        if (Sim.BridgeFor(at.X, at.Y, dir) != null) _across = dir;
+        else if (Sim.At(at.X, at.Y) == null && Sim.OrderOn(EntityKind.Belt, at.X, at.Y) == null) Sim.Do(CommandType.Plan, at.X, at.Y, EntityKind.Belt, dir);
+    }
+
+    /// <summary>Quer über ein Band hinweggezogen: Aus dem Feld wird eine Brücke.</summary>
+    /// <returns>Falsch, wenn das Geld nicht reicht. Dann hört das Band davor auf, statt das andere zu durchtrennen</returns>
+    bool LayBridge(Vector2I at, Dir way)
+    {
+        if (Sim.BridgeFor(at.X, at.Y, way) is not { } lies) return true;
+        long missing = Sim.MissingFor(EntityKind.Crossing, at.X, at.Y);
+        if (missing > 0) { _view.Popup($"Brücke, es fehlen {missing:N0} $", WorldView.CellCenter(at.X, at.Y)); _building = false; return false; }
+        var behind = at + new Vector2I(way.Dx(), way.Dy()); var (over, under) = Crossing.WaysOf(lies);
+        _laid.Push(new(at, way, way.Dy() == 0 ? under : over, Sim.At(behind.X, behind.Y) == null && Sim.OrderOn(EntityKind.Belt, behind.X, behind.Y) == null));
+        Sim.Do(CommandType.Plan, at.X, at.Y, EntityKind.Crossing, lies);
+        return true;
+    }
+
+    /// <summary>Eine Brücke aus diesem Zug. Fresh: Das Feld dahinter war leer, dort liegt also nur das eben gezogene Band.</summary>
+    readonly record struct Laid(Vector2I At, Dir Way, Dir Lies, bool Fresh);
+    readonly Stack<Laid> _laid = new();
+
+    /// <summary>Ein Feld zu weit gezogen und wieder zurück: Aus der Brücke wird wieder das Band, das vorher dort lag.</summary>
+    bool TakeBack(Laid b)
+    {
+        bool planned = Sim.OrderOn(EntityKind.Crossing, b.At.X, b.At.Y) is { Kind: EntityKind.Crossing };
+        if (!planned && !(Sim.At(b.At.X, b.At.Y) is Crossing && Sim.Player.CanReach(b.At.X, b.At.Y))) return false;
+        if (b.Fresh) Away(b.At + new Vector2I(b.Way.Dx(), b.Way.Dy()), EntityKind.Belt);
+        Away(b.At, EntityKind.Crossing);
+        if (Sim.At(b.At.X, b.At.Y) == null) Sim.Do(CommandType.Plan, b.At.X, b.At.Y, EntityKind.Belt, b.Lies);
+        return true;
+
+        void Away(Vector2I at, EntityKind k)
+        {
+            if (Sim.OrderOn(k, at.X, at.Y) is { } o && o.Kind == k) Sim.Do(CommandType.Cancel, at.X, at.Y);
+            else if (Sim.At(at.X, at.Y)?.Kind == k) Sim.Do(CommandType.Remove, at.X, at.Y);
+        }
+    }
+
+    /// <summary>Kommt ein Band in dieser Richtung hinter dem Feld weiter? Sonst führte die Brücke gegen eine Wand.</summary>
+    bool GoesOn(Vector2I at, Dir way) => Sim.GoesOn(at.X + way.Dx(), at.Y + way.Dy(), way);
+    /// <summary>Man zieht gerade quer auf ein Band, und weiterziehen gäbe eine Brücke.</summary>
+    internal bool Bridging => Across is { } way && GoesOn(Hover, way);
+
+    (Vector2I, EntityKind)? _fitted;
+    /// <summary>Ein Splitter oder eine Brücke in der Hand dreht sich auf jedem Feld so, wie die Bänder dort laufen. Mit R dreht man sie danach anders.</summary>
+    void FitDir()
+    {
+        if (KindOf(Tool) is not { } k || !World.IsJunction(k)) { _fitted = null; return; }
+        if (_fitted == (Spot, k)) return;
+        _fitted = (Spot, k);
+        if (Sim.FittingDir(k, Spot.X, Spot.Y) is { } dir) BuildDir = dir;
+    }
+
+    /// <summary>In dieser Richtung auf ein querliegendes Rohr oder Band gezogen. Erst der nächste Schritt entscheidet: geradeaus wird es eine Brücke, sonst verbindet es sich.</summary>
     Dir? _across;
-    /// <summary>Man zieht gerade quer auf ein liegendes Rohr und hat noch nicht gesagt, ob es hinein oder darüber geht.</summary>
+    /// <summary>Man zieht gerade quer auf ein liegendes Rohr oder Band und hat noch nicht gesagt, ob es hinein oder darüber geht.</summary>
     internal Dir? Across => _building ? _across : null;
     internal bool Laying => _building; // nur für Prüfläufe
     /// <summary>Die Maus war gerade hinter einer Leiste oder außer Sicht, dort ist nichts entstanden. Danach fängt die Leitung neu an, statt sich an etwas zu hängen, das man nicht sah.</summary>

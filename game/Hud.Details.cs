@@ -17,7 +17,7 @@ public partial class Hud
 
     public void ShowDetail(Entity? e)
     {
-        Detail = e is Belt ? null : e;
+        Detail = e is Belt or Crossing ? null : e;
         if (Detail != null) _upgradesOpen = _catalogOpen = false;
     }
 
@@ -68,6 +68,7 @@ public partial class Hud
     string? Problem(Entity e) => e switch
     {
         Miner m => PowerProblem(m, m.Power),
+        Splitter s => Enumerable.Range(0, Splitter.Ways).Any(i => Main.Sim.LeadsOut(s, i)) ? null : "kein Band am Ausgang",
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
         Inverter { Fields.Count: 0 } => "kein Solarmodul daneben",
         Source { IsHub: true } s when !Main.View.Connected(s) => "kein Kabel",
@@ -93,6 +94,8 @@ public partial class Hud
         return e switch
         {
             Belt b => Two(Units.Rate(sim.RateOf(b), sim.BeltMaxRate)),
+            Splitter s => Two(Units.Rate(sim.RateOf(s.In), sim.BeltMaxRate)),
+            Crossing x => Two($"oben {Units.Rate(sim.RateOf(x.Over), sim.BeltMaxRate)}", $"unten {Units.Rate(sim.RateOf(x.Under), sim.BeltMaxRate)}"),
             Miner m => Two(Catalog.Flow(m.Ore, sim.RateOf(m), sim.MinerRate(m.Cells)), OwnPower(m, m.Power)),
             Works { Spec.HasChute: true } m => Two(Catalog.Flow(m.Recipe.Out, sim.RateOf(m), World.MaxRateOf(m.Recipe)), OwnPower(m, m.Power)),
             Works m => Two(m.Full ? "Hof ist voll" : m.Part > 0 ? $"{Catalog.Of(m.Recipe.Builds!.Value).Name} zu {m.Part * 100:0} % fertig" : Catalog.Of(m.Kind).Name, m.YardCount > 0 ? $"{m.YardCount} fertig auf dem Hof" : OwnPower(m, m.Power)),
@@ -185,6 +188,14 @@ public partial class Hud
                 Pair("Kohle", p.Coal == 0 ? "leer" : Units.Filled(p.Coal, p.Spec.Capacity)); Bar(p.Coal, p.Spec.Capacity);
                 if (p.Spec.DustPercent > 0) { Pair("Kohlenstaub", p.Dust == 0 ? "leer" : Units.Filled(p.Dust, p.Spec.Capacity)); Bar(p.Dust, p.Spec.Capacity); }
                 Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                break;
+            case Splitter s:
+                Head(icon, name, about != "" ? about : "verteilt der Reihe nach", about != ""); Line();
+                Bar(sim.RateOf(s.In), sim.BeltMaxRate);
+                Pair("kommt an", Units.Rate(sim.RateOf(s.In), sim.BeltMaxRate));
+                Line();
+                foreach (int i in Enumerable.Range(0, Splitter.Ways).OrderBy(i => ((int)s.WayOf(i) + 1) % 4)) // im Uhrzeigersinn ab oben, damit die Zeilen beim Drehen stehen bleiben
+                    Pair(s.WayOf(i) switch { Dir.East => "nach rechts", Dir.South => "nach unten", Dir.West => "nach links", _ => "nach oben" }, sim.LeadsOut(s, i) ? Units.Rate(sim.RateOf(s.Out(i))) : "nichts angeschlossen");
                 break;
             case Miner m:
                 Head(icon, name, about != "" ? about : m.Working ? "fördert" : "wartet, das Band ist voll", about != ""); Line();

@@ -30,6 +30,21 @@ static class SaveCheck
             Known(b.Dir, "Richtung"); At(b.X, b.Y, EntityKind.Belt);
             foreach (var i in b.Items) { Known(i.Type, "Teil"); Known(i.From, "Richtung"); In(i.Pos, 0, Belt.Length, "Teil liegt bei"); }
         }
+        void Items(SaveGame.ItemData[] items, int most, int from, int to)
+        {
+            In(items.Length, 0, most, "Teile auf einem Feld:");
+            foreach (var i in items) { Known(i.Type, "Teil"); Known(i.From, "Richtung"); In(i.Pos, from, to, "Teil liegt bei"); to = i.Pos; } // das vorderste zuerst
+        }
+        foreach (var s in d.Junctions?.Splitters ?? [])
+        {
+            Known(s.Dir, "Richtung"); At(s.X, s.Y, EntityKind.Splitter); In(s.Turns.Length, 0, PartRules.ItemTypes, "Waren:"); foreach (int t in s.Turns) In(t, 0, Splitter.Ways - 1, "Ausgang"); In(s.Out.Length, Splitter.Ways, Splitter.Ways, "Ausgänge:"); In(s.Rates.Length, Splitter.Ways + 1, Splitter.Ways + 1, "Messwerte:");
+            Items(s.In, SplitterLane.Capacity, 0, Splitter.Middle - 1); foreach (var lane in s.Out) Items(lane, SplitterLane.Capacity, Splitter.Middle, Belt.Length - 1);
+        }
+        foreach (var c in d.Junctions?.Crossings ?? [])
+        {
+            Known(c.Dir, "Richtung"); At(c.X, c.Y, EntityKind.Crossing); In(c.Rates.Length, 2, 2, "Messwerte:");
+            Items(c.Over, Belt.Capacity, 0, Belt.Length); Items(c.Under, Belt.Capacity, 0, Belt.Length);
+        }
         foreach (var m in d.Miners) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Miner); }
         foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); }
         foreach (var m in d.Mills ?? []) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Mill); }

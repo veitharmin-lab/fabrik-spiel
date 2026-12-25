@@ -72,7 +72,7 @@ public partial class Hud
         var gives = Text(new Vector2(14, 134), "", UiTheme.Name);
         var price = Text(new Vector2(14, 136), "", null, HorizontalAlignment.Right);
         var holds = Text(new Vector2(14, 164), Catalog.About(Main.Sim, plan).holds);
-        holds.ClipText = true;
+        (holds.ClipText, holds.TextOverrunBehavior, holds.Size) = (true, TextServer.OverrunBehavior.TrimEllipsis, new Vector2(258, 0)); // erst danach gilt die Breite
         var delete = MakeButton(new Vector2(36, 34));
         delete.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         delete.GrowHorizontal = Control.GrowDirection.Begin;

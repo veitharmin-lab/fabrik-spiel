@@ -45,7 +45,7 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt => BeltHeight,
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt or EntityKind.Splitter => BeltHeight, EntityKind.Crossing => 26,
         EntityKind.Module or EntityKind.CrystalModule => 0, EntityKind.Inverter => 12, EntityKind.Mirror => 24, EntityKind.SandStore => 72, EntityKind.SunTower => 60,
         EntityKind.Pipe => 0, EntityKind.Pump => 24, EntityKind.Tank or EntityKind.Injector => 14, EntityKind.MotorHall => 62, EntityKind.Coker => 90, _ => 40 };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
@@ -71,8 +71,8 @@ public partial class WorldView : Node2D
             else if (Sim.At(c.X, c.Y + dy) is Refiner { Kind: EntityKind.Column } r && TowerOf(r).HasPoint(p)) return r;
             else if (Sim.At(c.X, c.Y + dy) is GridTower g && TowerCovers(g, p)) return g;
         for (int dy = 2; dy >= 0; dy--)
-            if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
-                if (BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e;
+            if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or Splitter or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
+                if (e is Crossing ? dy == 0 || p.Y > e.Y * TileH - 12 : BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e; // das Deck ragt hoch, aber die Mitte des Feldes dahinter gehört dem Band dort
         return Sim.Top(c.X, c.Y);
     }
 
@@ -159,6 +159,8 @@ public partial class WorldView : Node2D
                 switch (Sim.At(x, y))
                 {
                     case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir); break;
+                    case Splitter s: DrawSplitter(Corner(x, y), x, y, s.Dir, s); break;
+                    case Crossing c: DrawUnder(x, y, c.Dir); _standing.Add(new(y + 0.03f, c, -1, default)); break; // das Deck nach dem Gebäude dahinter, auch nach dem Sonnenturm, aber vor der Figur, die darauf steht
                     case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
                     case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
@@ -183,16 +185,16 @@ public partial class WorldView : Node2D
         StandCities(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
-                if (Sim.At(x, y) is Belt belt) DrawItems(belt);
+                if (Sim.At(x, y) is { } e && World.IsBelting(e.Kind)) DrawCargo(CargoOn(e));
 
         if (Main.Tool is Tool.Cable or Tool.Demolish) // beim Verlegen scheinen Kabel durch Bänder
             foreach (var cable in Sim.Cables)
-                if (Sim.At(cable.X, cable.Y) is Belt or SunModule or Mirror) DrawCable(cable.X, cable.Y, cable, 0.55f);
+                if (Sim.At(cable.X, cable.Y) is { } on && (on is Belt or Splitter or SunModule or Mirror)) DrawCable(cable.X, cable.Y, cable, 0.55f);
 
         if (Main.Tool is Tool.Pipe or Tool.Demolish)
         {
             _alpha = 0.55f;
-            foreach (var p in _pipesInView) if (Sim.At(p.X, p.Y) != null || Sim.CableAt(p.X, p.Y) != null) DrawPipe(p);
+            foreach (var p in _pipesInView) if (Sim.At(p.X, p.Y) is not (null or Crossing) || Sim.CableAt(p.X, p.Y) != null) DrawPipe(p);
             _alpha = 1;
         }
 
@@ -253,23 +255,18 @@ public partial class WorldView : Node2D
 
     void DrawBelt(int x, int y, Dir dir)
     {
-        var o = new Vector2(x * TileW, y * TileH);
-        int frame = (int)(_beltWay * 32) % 8;
+        var o = Corner(x, y);
         var from = EntrySide(x, y, dir);
-        if (from != dir.Opposite()) Pic(Atlas.Curve[(int)from][(int)dir][frame], o);
+        if (from != dir.Opposite()) Pic(Atlas.Curve[(int)from][(int)dir][BeltFrame], o);
         else
         {
             // Wo von der Seite etwas zuläuft, fehlt das Geländer
             int open = (FeedsFrom(x, y, dir.Next().Opposite()) ? 1 : 0) + (FeedsFrom(x, y, dir.Next()) ? 2 : 0);
-            Pic(Atlas.Belt[(int)dir][open][frame], o);
+            Pic(Atlas.Belt[(int)dir][open][BeltFrame], o);
             if (!FeedsFrom(x, y, dir.Opposite())) Pic(Atlas.BeltStart[(int)dir], o);
         }
-        var next = Sim.At(x + dir.Dx(), y + dir.Dy());
-        if (!(next is Belt b && b.Dir != dir.Opposite() || TakesFrom(next, dir))) Pic(Atlas.BeltEnd[(int)dir], o); // freies Ende: Umlenkrolle
+        if (!World.Takes(Sim.At(x + dir.Dx(), y + dir.Dy()), dir)) Pic(Atlas.BeltEnd[(int)dir], o); // freies Ende: Umlenkrolle
     }
-
-    /// <summary>Nimmt dieses Gebäude Ware an, die in diese Richtung läuft?</summary>
-    static bool TakesFrom(Entity? e, Dir dir) => e is (Plant or Mill or Works or FreightYard) && e.Dir == dir || e is City { WantsCoal: true };
 
     /// <summary>
     /// Weg über ein Feld in Feldbreiten ab der Mitte: gerade durch, in Kurven als Viertelkreis.
@@ -292,7 +289,8 @@ public partial class WorldView : Node2D
     Dir EntrySide(int x, int y, Dir dir)
     {
         Dir a = dir.Next(), b = a.Opposite();
-        bool fa = FeedsFrom(x, y, a) && Sim.At(x + a.Dx(), y + a.Dy()) is Belt, fb = FeedsFrom(x, y, b) && Sim.At(x + b.Dx(), y + b.Dy()) is Belt;
+        bool Turns(Dir side) => FeedsFrom(x, y, side) && Sim.At(x + side.Dx(), y + side.Dy()) is { } e && World.IsBelting(e.Kind); // eine Rutsche liegt quer auf dem Band
+        bool fa = Turns(a), fb = Turns(b);
         if (FeedsFrom(x, y, dir.Opposite()) || fa == fb) return dir.Opposite();
         return fa ? a : b;
     }
@@ -308,18 +306,7 @@ public partial class WorldView : Node2D
         return ToWorld(belt.X, belt.Y, PathPoint(it.From, belt.Dir, t));
     }
 
-    bool FeedsFrom(int x, int y, Dir side)
-    {
-        var n = Sim.At(x + side.Dx(), y + side.Dy());
-        if (n is Belt b) return b.Dir == side.Opposite();
-        return n != null && World.HasChute(n.Kind) && n.Dir == side.Opposite() && World.OutputCell(n.X, n.Y, n.Size, n.Dir) == (x, y);
-    }
-
-    void DrawItems(Belt belt)
-    {
-        float reach = TakesFrom(Sim.At(belt.X + belt.Dir.Dx(), belt.Y + belt.Dir.Dy()), belt.Dir) ? 0.3f : 0; // bis in den Trichter
-        foreach (var it in belt.Items) DrawItem(it.Type, ItemPosition(belt, it, Main.Alpha, reach));
-    }
+    bool FeedsFrom(int x, int y, Dir side) => Sim.Hands(x, y, side.Opposite());
 
     /// <summary>alpha unter 1 zeichnet durchscheinend, etwa für die Bauvorschau.</summary>
     void DrawBuilding(EntityKind kind, int x, int y, Dir dir, Entity? m, float alpha)
@@ -340,6 +327,8 @@ public partial class WorldView : Node2D
         switch (kind)
         {
             case EntityKind.Belt: DrawBelt(x, y, dir); break;
+            case EntityKind.Splitter: DrawSplitter(o, x, y, dir, m as Splitter); break;
+            case EntityKind.Crossing: if (m == null) DrawUnder(x, y, dir); DrawDeck(o, x, y, dir, m as Crossing); break;
             case EntityKind.Miner: DrawMiner(o, dir, m as Miner); break;
             case EntityKind.Mill: DrawMill(o, dir, m as Mill); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
@@ -382,6 +371,14 @@ public partial class WorldView : Node2D
     {
         int size = World.SizeOf(kind);
         DrawPorts(kind, x, y, dir, plan);
+        if (World.IsJunction(kind))
+        {
+            void Out(Dir way) => DrawArrow(CellCenter(x + way.Dx(), y + way.Dy()), way);
+            if (kind == EntityKind.Crossing) { var (over, under) = Crossing.WaysOf(dir); Out(over); Out(under); return; }
+            var s = Sim.At(x, y) as Splitter is { } there && !plan ? there : new Splitter(x, y, dir);
+            for (int i = 0; i < Splitter.Ways; i++) if (plan || Sim.LeadsOut(s, i)) Out(s.WayOf(i));
+            return;
+        }
         Vector2 at;
         if (World.HasChute(kind)) { var (ox, oy) = World.OutputCell(x, y, size, dir); at = CellCenter(ox, oy); }
         else if (kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.GridStation or EntityKind.OilPlant or EntityKind.MotorHall) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
