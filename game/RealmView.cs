@@ -130,6 +130,7 @@ public partial class RealmView : Node2D, IBoardMap
     /// <summary>Mitte eines Felds auf dem Schirm. front unter etwa 0,1 heißt: auf der Rückseite der Kugel.</summary>
     public (Vector2 at, float front) ScreenOf(Layer l, int cell) => Camera.ScreenOf(l, cell);
     public Vector2 PointOf(int cell) => Active is { } l && cell >= 0 ? Camera.ScreenOf(l, cell).at : new Vector2(-1e4f, -1e4f);
+    public float FrontOf(int cell) => Active is { } l && cell >= 0 ? Camera.ScreenOf(l, cell).depth : 1;
     public bool InView(int cell)
     {
         if (Active is not { } l || cell < 0) return false;
