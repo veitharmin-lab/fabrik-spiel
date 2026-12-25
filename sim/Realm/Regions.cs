@@ -51,6 +51,8 @@ public sealed class Regions(World world)
     public int Active { get; private set; }
     /// <summary>Alles, was ruhende Regionen verdient haben.</summary>
     public long Earned { get; private set; }
+    /// <summary>So viel bringen sie alle zusammen, in $ pro Minute.</summary>
+    public long IncomePerMinute => _idle.Sum(r => r.IncomePerMinute);
 
     // ---- Heimat: danach richten sich alle Karten darüber ----
 

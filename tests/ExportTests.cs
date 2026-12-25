@@ -161,7 +161,7 @@ static class ExportTests
     }
 
     /// <summary>Echte Minen statt Schaufeln, damit das Angebot auf Dauer hält.</summary>
-    static World Mined(int mines)
+    internal static World Mined(int mines)
     {
         var w = Ready();
         w.FinaleDone = true; w.Realm.RegionDone = true;

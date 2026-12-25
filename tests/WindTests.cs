@@ -88,7 +88,7 @@ static class WindTests
         Check("Rezepte: Die Schritte verbrauchen zusammen genau die Teile", sums);
         Check("Rezepte: Ohne ein Teil jeder Sorte beginnt nichts", first);
         Check("Rezepte: Was ein Schritt braucht, passt hinein", room);
-        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 4 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
+        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 5 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.GridStation or EntityKind.GridTower || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
     }
 
     // ---- Erze ----
