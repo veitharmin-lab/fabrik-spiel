@@ -109,15 +109,21 @@ public partial class Main : Node2D
     /// <summary>Solange ein Problem mit dem Spielstand offen ist, läuft nichts und es wird nichts gespeichert.</summary>
     bool _blocked;
 
+    /// <summary>Das Rechnen blieb schon einmal stehen. Beim zweiten Mal liegt es am Stand selbst, dann hilft nur ein älterer.</summary>
+    static bool _brokeBefore;
+
     void ShowSaveProblem(SaveFile.State state)
     {
         _blocked = true;
+        bool broken = state == SaveFile.State.Broken, again = broken && _brokeBefore;
+        _brokeBefore |= broken;
         var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = "Spielstand", CancelButtonText = "Beenden", Exclusive = true, DialogCloseOnEscape = false };
-        var copy = state == SaveFile.State.Unreadable ? SaveFile.Backup() : null;
+        var copy = state == SaveFile.State.Unreadable ? SaveFile.Backup() : again ? SaveFile.Backup(Sim.Tick - 5 * 60 * World.TicksPerSecond) : null;
         (ask.DialogText, ask.OkButtonText) = state switch
         {
             SaveFile.State.OtherWindow => ("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.", "Nochmal versuchen"),
             SaveFile.State.Busy => ("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert.", "Nochmal versuchen"),
+            SaveFile.State.Broken when copy is var (_, when) => ($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen.", "Sicherung laden"),
             SaveFile.State.Broken => ("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde.", "Spielstand neu laden"),
             _ when copy is var (_, when) => ($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen.", "Sicherung laden"),
             _ => ("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.", "Neues Spiel anfangen"),
@@ -125,11 +131,11 @@ public partial class Main : Node2D
         void Again(string? path)
         {
             // Geht das nicht, kommt die Frage noch einmal
-            if (state == SaveFile.State.Unreadable && SaveFile.SetAside("defekt") && path != null) SaveFile.BringBack(path, true);
+            if (path != null) SaveFile.UseBackup(path); else if (state == SaveFile.State.Unreadable) SaveFile.SetAside("defekt");
             GetTree().ReloadCurrentScene();
         }
         ask.Confirmed += () => Again(copy?.Path);
-        if (copy != null) { ask.AddButton("Neues Spiel anfangen", true, "neu"); ask.CustomAction += _ => Again(null); }
+        if (copy != null) { ask.AddButton(broken ? "Spielstand neu laden" : "Neues Spiel anfangen", true, "ohne"); ask.CustomAction += _ => Again(null); }
         ask.Canceled += () => GetTree().Quit();
         AddChild(ask);
         ask.PopupCentered();
@@ -187,7 +193,7 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (!ok) _hud.Say("Speichern ging nicht", 8_000); // muss man merken, auch wenn man gerade woanders hinschaut
+        if (!ok) _hud.Say("Speichern ging nicht", true); // muss man merken, auch wenn man gerade woanders hinschaut
         else if (show) Tell("gespeichert");
         return ok;
     }
@@ -199,7 +205,8 @@ public partial class Main : Node2D
     public void NewGame()
     {
         if (!_saving) return;
-        if (!Save() || !SaveFile.SetAside("alt")) { Tell("alter Spielstand ist gesperrt"); return; }
+        if (!Save()) return; // steht schon da
+        if (!SaveFile.SetAside("alt")) { _hud.Say("alter Spielstand ist gesperrt", true); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }

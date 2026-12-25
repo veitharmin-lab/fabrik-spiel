@@ -555,15 +555,24 @@ public partial class DevTools : Node
                 Check("Zweites Fenster darf weder laden noch speichern", SaveFile.Open().State == SaveFile.State.OtherWindow && !SaveFile.Write(Sim));
             System.IO.File.WriteAllText(SaveFile.FilePath, "{ kaputt");
             Check("Kaputte Datei wird gemeldet und bleibt liegen", SaveFile.Open().State == SaveFile.State.Unreadable && System.IO.File.ReadAllText(SaveFile.FilePath) == "{ kaputt");
-            Check("Beiseitelegen", SaveFile.SetAside("defekt") && System.IO.Directory.GetFiles(dir, "*defekt*").Length == 1);
             string Named(string kind) => System.IO.Path.Combine(dir, $"spielstand.{kind}.json");
-            Check("Vom Laden vorhin liegt eine Sicherung da, sie ist der ganze Stand", SaveFile.Backup() is var (copy, _) && System.IO.File.ReadAllText(copy) == saved && SaveFile.BringBack(copy, true) && System.IO.File.Exists(copy) && SaveFile.Open().World is { } same && SaveGame.Write(same) == saved);
+            Check("Vom Laden vorhin liegt eine Sicherung da, sie ist der ganze Stand", SaveFile.Backup() is var (copy, _) && System.IO.File.ReadAllText(copy) == saved && SaveFile.UseBackup(copy) && System.IO.File.Exists(copy) && SaveFile.Open().World is { } same && SaveGame.Write(same) == saved);
+            Check("Der kaputte Stand liegt daneben", System.IO.Directory.GetFiles(dir, "*defekt*") is [var broken] && System.IO.File.ReadAllText(broken) == "{ kaputt");
+            System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu");
+            Check("Kein Platz für die Sicherung: der jetzige Stand bleibt, wo er ist", SaveFile.Backup() is var (much, _) && !SaveFile.UseBackup(much) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
+            System.IO.Directory.Delete(SaveFile.FilePath + ".neu");
+            var later = SaveGame.Read(saved); for (int i = 0; i < 10; i++) later.Step();
+            System.IO.File.WriteAllText(Named("sicherung-20990101"), SaveGame.Write(later));
+            Check("Auf Wunsch eine ältere Sicherung", SaveFile.Backup() is var (last, _) && last.EndsWith("20990101.json") && SaveFile.Backup(later.Tick) is var (older, _) && System.IO.File.ReadAllText(older) == saved && SaveFile.Backup(0) == null);
+            string today = Named($"sicherung-{DateTime.Now:yyyyMMdd}"); System.IO.File.WriteAllText(today, "vom alten Spiel");
+            Check("Ein neues Spiel bekommt am selben Tag seine eigene Sicherung", SaveFile.SetAside("alt") && SaveFile.Write(later) && SaveFile.Open().World != null && System.IO.File.ReadAllText(today) == SaveGame.Write(later));
+            Check("  zurück zum alten", SaveFile.SetAside("neu") && SaveFile.LastGame() is var (first, _) && SaveFile.BringBack(first) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
             for (int day = 1; day <= 7; day++) System.IO.File.WriteAllText(Named($"sicherung-2099010{day}"), day == 7 ? "{ kaputt" : saved);
             Check("Eine kaputte Sicherung wird übersprungen, fünf bleiben", SaveFile.Open().World != null && System.IO.Directory.GetFiles(dir, "*sicherung*").Length == 5 && SaveFile.Backup() is var (second, _) && second.EndsWith("20990106.json"));
-            Check("Nach „Neues Spiel“ kommt man zurück", SaveFile.LastGame() == null && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.LastGame() is var (old, _) && SaveFile.BringBack(old, false)
+            Check("Nach „Neues Spiel“ kommt man zurück", SaveFile.LastGame() == null && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.LastGame() is var (old, _) && SaveFile.BringBack(old)
                 && SaveFile.LastGame() == null && SaveFile.Open().World is { } again && SaveGame.Write(again) == saved);
             System.IO.File.WriteAllText(Named("alt-1"), saved);
-            Check("Ein vorhandener Spielstand wird dabei nie ersetzt", !SaveFile.BringBack(Named("alt-1"), false) && !SaveFile.BringBack(Named("alt-1"), true) && System.IO.File.Exists(Named("alt-1")));
+            Check("Ein vorhandener Spielstand wird dabei nie ersetzt", !SaveFile.BringBack(Named("alt-1")) && System.IO.File.Exists(Named("alt-1")));
             System.IO.File.Delete(SaveFile.FilePath + ".neu"); System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu"); // so geht das Schreiben auf jedem System schief
             Check("Schreibfehler: der alte Stand bleibt ganz", !SaveFile.Write(Sim) && SaveFile.Open().World is { } kept && SaveGame.Write(kept) == saved);
         }

@@ -31,15 +31,17 @@ public partial class Hud
     PanelContainer? _wordBox;
     Label _word = null!;
     string _said = "";
+    bool _vital; // steht länger da und auch über offenen Fenstern
     ulong _saidUntil;
 
     /// <summary>Kurze Meldung oben in der Mitte, etwa nach dem Speichern auf der Karte. In der Fabrik steht so etwas an der Maus, nur Wichtiges auch hier.</summary>
-    internal void Say(string text, uint ms = 2_000) => (_said, _saidUntil) = (text, Time.GetTicksMsec() + ms);
+    internal void Say(string text, bool vital = false) => (_said, _vital, _saidUntil) = (text, vital, Time.GetTicksMsec() + (vital ? 8_000u : 2_000u));
 
     void ShowWord()
     {
-        string text = Time.GetTicksMsec() < _saidUntil ? _said : OnMap && Main.Paused ? "PAUSE" : "";
-        bool shown = text != "" && !WindowOpen;
+        bool said = Time.GetTicksMsec() < _saidUntil;
+        string text = said ? _said : OnMap && Main.Paused ? "PAUSE" : "";
+        bool shown = text != "" && (!WindowOpen || said && _vital);
         if (_wordBox == null)
         {
             if (!shown) return;
