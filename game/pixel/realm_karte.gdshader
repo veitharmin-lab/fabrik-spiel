@@ -6,7 +6,7 @@ uniform sampler2D angaben : filter_linear, repeat_disable;     // Rot: Abstand z
 uniform sampler2D besitz : filter_nearest, repeat_disable;     // dasselbe Bild, für die Nummer des Orts in Blau
 uniform sampler2D wolken : filter_linear, repeat_disable;      // ein Texel je Feld: wie bewölkt
 uniform sampler2D verlauf : filter_linear, repeat_enable;      // Farbe des Lichts über den Tag, Alpha: Stärke der Lichter
-uniform sampler2D farbfelder : filter_nearest, repeat_disable; // ein Texel je Feld: Einfärbung beim Bauen
+uniform sampler2D farbfelder : filter_nearest, repeat_disable; // ein Texel je Feld: wie gut es passt, siehe feldfarbe()
 uniform vec2 felder = vec2(44.0, 28.0);
 uniform float zoom = 1.0;       // Bildschirmpunkte je Bildpunkt der Karte
 uniform float tag = 0.3;        // Uhrzeit in der Mitte der Karte
@@ -39,9 +39,8 @@ void fragment() {
 		if (kueste > 0.0) c = mix(c, c * 0.60, strich * 0.62);
 		if (gezeigt >= 0.0 && abs(o - gezeigt) < 0.5 && kueste > 0.0) { c = mix(c, vec3(0.89, 0.87, 0.82), 0.75 * (1.0 - smoothstep(1.0 * weit, 2.2 * weit, min(grenze, kueste)))); c *= 1.05; }
 		// Einfärbung und Feldlinien beim Bauen
-		vec4 g = texture(farbfelder, UV);
 		vec2 im = abs(fract(f) - 0.5);
-		if (g.a > 0.0) c = mix(c, g.rgb, g.a * (max(im.x, im.y) > 0.46 ? 0.45 : 1.0));
+		c = feldfarbe(c, floor(texture(farbfelder, UV).r * 255.0 + 0.5), im);
 		if (raster > 0.0) { vec2 l = (0.5 - im) * vec2(32.0, 25.0); c = mix(c, c * 0.72, raster * 0.5 * (1.0 - smoothstep(0.3 * weit, 1.0 * weit, min(l.x, l.y)))); }
 		// Schatten der Wolken, Licht kommt von links vorn
 		vec2 q = (b + 0.5) / vec2(32.0, 25.0) + vec2(-0.7, 0.7);

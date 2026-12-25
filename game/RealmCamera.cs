@@ -16,7 +16,9 @@ public sealed class RealmCamera
     /// <summary>So viele Felder breit liegt die Heimatregion auf der Landkarte.</summary>
     public const int HomeCells = 3;
     /// <summary>So nah darf man auf einer Karte heran, 1 = die ganze Karte passt genau auf den Schirm.</summary>
-    public const double FlatNear = 2.4, GlobeNear = 1.7;
+    public const double FlatNear = 3, GlobeNear = 2.7;
+    /// <summary>So groß ist eine Karte, die genau passt: Oben, unten und an den Seiten bleibt Platz für die Leisten.</summary>
+    const double WideShare = 0.88, HighShare = 0.80, GlobeShare = 0.376;
     const double Earth = PlanetShape.Radius, PerDegree = PlanetShape.KmPerDegree;
 
     readonly BoardMap[] _maps;
@@ -25,14 +27,13 @@ public sealed class RealmCamera
     public double Lon, Lat, Km;
     public double GoalKm { get; private set; }
     public Vector2 Screen { get; private set; } = new(1600, 900);
-    /// <summary>Weiter hinaus als bis zu dieser Ebene geht es noch nicht.</summary>
-    public Layer Farthest = Layer.Country;
     /// <summary>Die höchste Ebene, die schon offen ist. null = noch in der Region.</summary>
     public Layer? Opened;
+    /// <summary>Weiter hinaus geht es nicht: eine Ebene über der offenen, die liegt noch im Nebel.</summary>
+    public Layer Farthest => Opened is { } o ? (Layer)Math.Min((int)o + 1, (int)Layer.Planet) : Layer.Country;
 
     (Vector2 mouse, double lon, double lat)? _hold; // dieser Ort bleibt beim Hineinzoomen unter der Maus
     (double lon, double lat)? _fly;
-    Vector2 _spin; // Schwung der Kugel in Bildschirmpunkten je Sekunde
 
     public RealmCamera(BoardMap country, BoardMap continent, BoardMap planet)
     {
@@ -48,9 +49,9 @@ public sealed class RealmCamera
     /// <summary>km je Bildschirmpunkt, bei denen die Ebene genau auf den Schirm passt.</summary>
     public double Fit(Layer l)
     {
-        if (l == Layer.Planet) return Earth / (0.415 * Math.Min(Screen.X, Screen.Y));
+        if (l == Layer.Planet) return Earth / (GlobeShare * Math.Min(Screen.X * 0.8, Screen.Y));
         var s = Map(l).Spec;
-        return Math.Max(s.Width * s.KmPerCell / (double)Screen.X, s.Height * s.KmPerCell * Tilt / Screen.Y);
+        return Math.Max(s.Width * s.KmPerCell / (Screen.X * WideShare), s.Height * s.KmPerCell * Tilt / (Screen.Y * HighShare));
     }
     /// <summary>Hier übernimmt die Regionsansicht: Die Region füllt den Schirm wie bei RegionView.FarthestZoom.</summary>
     public double RegionKm => HomeCells * Map(Layer.Country).Spec.KmPerCell * Math.Max(1 / (double)Screen.X, Tilt / Screen.Y) / 0.82;
@@ -60,21 +61,31 @@ public sealed class RealmCamera
     /// <summary>Wie sehr eine Ebene von zu nah gesehen im Nebel liegt: 0 = klar, 1 = nur noch Nebel. So weit ist dann die Ebene darunter zu sehen.</summary>
     public float Haze(Layer l)
     {
-        var (from, to) = l == Layer.Planet ? (2.8, 4.4) : (2.5, 4.4);
+        var (from, to) = l == Layer.Planet ? (2.8, 4.5) : (3.1, 4.9);
         return Ease(Math.Log(Near(l) / from) / Math.Log(to / from));
     }
-    /// <summary>0 = die Kugel ist noch flach.</summary>
-    public float Round => 1 - Ease(Math.Log(Near(Layer.Planet) / 1.55) / Math.Log(2.9 / 1.55));
+    /// <summary>0 = die Kugel ist noch flach. Das gibt es nur über dem eigenen Kontinent, damit dessen Karte genau daraufpasst.</summary>
+    public float Round
+    {
+        get
+        {
+            var home = Map(Layer.Continent);
+            double away = Math.Sqrt(Math.Pow(Wrap(Lon - home.Lon) * FlatCos, 2) + Math.Pow(Lat - home.Lat, 2));
+            return Math.Max(1 - Ease(Math.Log(Near(Layer.Planet) / 1.5) / Math.Log(2.8 / 1.5)), Ease((away - 14) / 22));
+        }
+    }
+    /// <summary>Mitte des Bilds. Auf den Karten liegt sie etwas tiefer als die Mitte des Schirms, oben sind die Leisten höher.</summary>
+    public Vector2 Middle => Screen * new Vector2(0.5f, 0.5f + 0.026f * (1 - Ease(Math.Log(Near(Layer.Country) / 3) / Math.Log(3.4))));
 
     static float Ease(double t) { t = Math.Clamp(t, 0, 1); return (float)(t * t * (3 - 2 * t)); }
 
-    /// <summary>Die Ebene, die man gerade vor sich hat. null = man ist noch oder wieder in der Region.</summary>
+    /// <summary>Die offene Ebene, die man gerade vor sich hat. null = man ist noch oder wieder in der Region.</summary>
     public Layer? Active
     {
         get
         {
             Layer? best = null;
-            foreach (var l in Layers.All) if (Farthest >= l.Layer && Haze(l.Layer) < 0.5f) best = l.Layer;
+            foreach (var l in Layers.All) if (Opened >= l.Layer && Haze(l.Layer) < 0.5f) best = l.Layer;
             return best;
         }
     }
@@ -107,9 +118,9 @@ public sealed class RealmCamera
     public (Vector2 at, float depth) Project(double lon, double lat, bool globe)
     {
         float k = globe ? Round : 0;
-        if (k <= 0) return (Screen / 2 + FlatOf(lon, lat), 1);
+        if (k <= 0) return (Middle + FlatOf(lon, lat), 1);
         var (at, depth) = RoundOf(lon, lat);
-        if (k >= 1 || depth <= 0.02f) return (Screen / 2 + at, depth);
+        if (k >= 1 || depth <= 0.02f) return (Middle + at, depth);
         // Dazwischen mischt der Shader die beiden Umkehrungen, also hier Schritt für Schritt dieselbe Stelle suchen
         at = FlatOf(lon, lat).Lerp(at, k);
         for (int i = 0; i < 5; i++)
@@ -121,7 +132,7 @@ public sealed class RealmCamera
             at += step.LimitLength(400);
             if (step.LengthSquared() < 0.01f) break;
         }
-        return (Screen / 2 + at, depth);
+        return (Middle + at, depth);
     }
 
     (double lon, double lat) Locate(Vector2 p, float round)
@@ -138,7 +149,7 @@ public sealed class RealmCamera
     /// <summary>Ort der Welt unter einem Punkt des Schirms, null neben der Kugel.</summary>
     public (double lon, double lat)? At(Vector2 screen, bool globe)
     {
-        var p = screen - Screen / 2;
+        var p = screen - Middle;
         float k = globe ? Round : 0;
         if (k > 0.5f && p.Length() > Earth / Km) return null;
         return Locate(p, k);
@@ -182,21 +193,24 @@ public sealed class RealmCamera
     /// <summary>f über 1 geht heran. Näher als auf eine Karte passt, geht es nur dort, wo darunter eine eigene Ebene liegt.</summary>
     public void ZoomBy(double f, Vector2 mouse)
     {
-        _fly = null; _spin = Vector2.Zero;
-        double goal = Math.Clamp(GoalKm / f, RegionKm * 0.98, FarthestKm);
+        _fly = null;
+        double goal = Math.Clamp(GoalKm / f, NearestKm, FarthestKm);
         if (f > 1)
         {
+            // Auf einer offenen Karte ist irgendwann Schluss, außer dort, wo die Ebene darunter liegt
             foreach (var l in Layers.All)
             {
-                if (l.Layer > Farthest || Haze(l.Layer) > 0.5f && l.Layer != Active) continue;
-                double least = Fit(l.Layer) / (l.Layer == Layer.Planet ? GlobeNear : FlatNear);
-                if (goal < least && l.Layer == Active && !OverInner(l.Layer, mouse)) goal = Math.Max(goal, Math.Min(least, GoalKm));
+                if (Opened is not { } o || l.Layer > o) break;
+                double stop = StopKm(l.Layer);
+                if (goal < stop && GoalKm >= stop * 0.999 && !OverInner(l.Layer, mouse)) goal = stop;
             }
-            if (At(mouse, true) is { } p) _hold = (mouse, p.lon, p.lat);
+            if (Opened != null && At(mouse, true) is { } p) _hold = (mouse, p.lon, p.lat);
         }
         else _hold = null;
         GoalKm = goal;
     }
+    double StopKm(Layer l) => Fit(l) / (l == Layer.Planet ? GlobeNear : FlatNear);
+    double NearestKm => RegionKm * 0.98;
 
     /// <summary>Zeigt die Maus auf die Karte, die auf dieser Ebene liegt? Etwas Rand zählt mit, sie ist von weit weg klein.</summary>
     bool OverInner(Layer l, Vector2 mouse)
@@ -205,18 +219,10 @@ public sealed class RealmCamera
         return r.Grow(Math.Max(12, r.Size.X * 0.15f)).HasPoint(mouse);
     }
 
-    /// <summary>Zieht die Karte mit der Maus. Auf der Kugel dreht sie sich und läuft etwas nach.</summary>
-    public void DragBy(Vector2 by, double delta = 0)
+    /// <summary>Zieht die Karte um so viele Bildschirmpunkte. Auf der Kugel dreht sie sich.</summary>
+    public void DragBy(Vector2 by)
     {
         (_fly, _hold) = (null, null);
-        Turn(by);
-        if (Round > 0.5f && delta > 0) _spin = _spin.Lerp(by / (float)delta, 0.35f);
-    }
-    public void Release() { if (_spin.Length() < 60) _spin = Vector2.Zero; }
-    public void Hold() => _spin = Vector2.Zero;
-
-    void Turn(Vector2 by)
-    {
         float k = Round;
         double flat = Km / PerDegree, turn = double.RadiansToDegrees(Km / Earth);
         Lon = Wrap(Lon - by.X * (flat / FlatCos * (1 - k) + turn / Math.Max(0.35, Math.Cos(double.DegreesToRadians(Lat))) * k));
@@ -226,28 +232,32 @@ public sealed class RealmCamera
     /// <summary>Fährt zu einem Feld und so nah heran, dass near mal so viel zu sehen ist wie die ganze Karte. 1 = alles.</summary>
     public void FlyTo(Layer l, double x, double y, double near)
     {
-        _spin = Vector2.Zero; _hold = null;
+        _hold = null;
         _fly = (Map(l).LonOf(x - 0.5), Map(l).LatOf(y - 0.5));
-        GoalKm = Math.Clamp(Fit(l) / near, RegionKm * 0.98, FarthestKm);
+        GoalKm = Math.Clamp(Fit(l) / near, NearestKm, FarthestKm);
     }
-    /// <summary>Fährt so weit hinaus, bis diese Ebene ganz zu sehen ist.</summary>
-    public void Show(Layer l) => FlyTo(l, Map(l).Places[0].X + 0.5, Map(l).Places[0].Y + 0.5, 1);
+    /// <summary>Fährt so weit hinaus, bis diese Ebene ganz zu sehen ist. Die Kugel dreht sich dabei zur Heimat.</summary>
+    public void Show(Layer l)
+    {
+        var m = Map(l);
+        if (l == Layer.Planet) FlyTo(l, m.Places[0].X + 0.5, m.Places[0].Y + 0.5, 1); else FlyTo(l, m.Width / 2.0, m.Height / 2.0, 1);
+    }
 
     /// <summary>Ohne Fahrt, für Bilder und den Wechsel aus der Region.</summary>
     public void JumpTo(double km, double? lon = null, double? lat = null)
     {
-        (_fly, _hold, _spin) = (null, null, Vector2.Zero);
-        Km = GoalKm = Math.Clamp(km, RegionKm * 0.98, FarthestKm);
+        (_fly, _hold) = (null, null);
+        Km = GoalKm = Math.Clamp(km, NearestKm, FarthestKm);
         if (lon is { } x) Lon = x;
         if (lat is { } y) Lat = y;
         Bound();
     }
 
-    public bool Moving => Km != GoalKm || _fly != null || _spin != Vector2.Zero;
+    public bool Moving => Km != GoalKm || _fly != null;
 
     public void Step(double delta)
     {
-        GoalKm = Math.Clamp(GoalKm, RegionKm * 0.98, FarthestKm);
+        GoalKm = Math.Clamp(GoalKm, NearestKm, FarthestKm);
         double old = Km;
         // Große Sprünge gehen gleichmäßig, das letzte Stück läuft weich aus
         double left = Math.Log(GoalKm / Km), step = left * (1 - Math.Exp(-9 * delta)), most = 3.2 * delta;
@@ -256,33 +266,34 @@ public sealed class RealmCamera
         {
             double part = Km == GoalKm ? 1 - Math.Exp(-8 * delta) : 1 - Math.Exp(-8 * delta * Math.Max(1, 1.2 / (Math.Abs(left) + 0.4)));
             Lon = Wrap(Lon + Wrap(to.lon - Lon) * part); Lat += (to.lat - Lat) * part;
-            if (Km == GoalKm && (Project(to.lon, to.lat, true).at - Screen / 2).Length() < 0.5f) _fly = null;
+            if (Km == GoalKm && (Project(to.lon, to.lat, true).at - Middle).Length() < 0.5f) _fly = null;
         }
         else if (_hold is { } h && Km != old)
         {
             for (int i = 0; i < 2; i++) if (At(h.mouse, true) is { } now) { Lon = Wrap(Lon + Wrap(h.lon - now.lon)); Lat += h.lat - now.lat; }
         }
         if (Km == GoalKm && _hold != null) _hold = null;
-        if (_spin != Vector2.Zero) { Turn(_spin * (float)delta); _spin *= MathF.Exp(-2.6f * (float)delta); if (_spin.Length() < 4) _spin = Vector2.Zero; }
         Bound();
     }
 
-    /// <summary>Hält die Karten im Bild: Wer nah dran ist, kommt nicht über den Rand, und weit draußen rückt die Karte in die Mitte.</summary>
+    /// <summary>
+    /// Hält die Karten im Bild. Am Rand bleibt etwas Spielraum, damit nichts unter den Leisten festhängt. Beim Hineinzoomen in die eigene Karte
+    /// rückt sie rechtzeitig in die Mitte, beim Rauszoomen wird man nach und nach frei.
+    /// </summary>
     void Bound()
     {
-        Lat = Math.Clamp(Lat, -78, 78);
+        Lat = Math.Clamp(Lat, -62, 62);
         double halfX = Screen.X / 2 * Km, halfY = Screen.Y / 2 * Km / Tilt; // was auf den Schirm passt, in km
         // Von außen nach innen, die innerste Karte hat das letzte Wort
         for (int i = (int)Layer.Continent; i >= -1; i--)
         {
-            double lon, lat, w, h;
+            var outer = (Layer)(i + 1);
+            double tight = Ease((Near(outer) / (outer == Layer.Planet ? GlobeNear : FlatNear) - 1) / 0.6);
+            if (tight <= 0) continue;
+            double lon, lat, w, h, margin = i < 0 ? 0 : 0.15 * halfX * 2;
             if (i >= 0) { var m = Map((Layer)i); (lon, lat, w, h) = (m.Lon, m.Lat, m.Width * m.Spec.KmPerCell / 2.0, m.Height * m.Spec.KmPerCell / 2.0); }
             else { (lon, lat) = HomeOf(Layer.Country); w = h = HomeCells * Map(Layer.Country).Spec.KmPerCell / 2.0; }
-            // Sobald die Karte kleiner ist als der Schirm, muss sie nur noch ganz zu sehen sein, und das lässt bald nach
-            double smaller = Math.Max(halfX / w, halfY / h), loose = i == -1 ? Math.Max(0, smaller - 1.35) : Math.Max(0, smaller - 1.15);
-            if (loose > (i == (int)Layer.Continent ? 1.6 : 2.4) || i < (int)Layer.Planet && Opened is { } o && (int)o > i && loose > 1.2) continue;
-            double roomX = Math.Abs(w - halfX) * (halfX > w ? Math.Min(1, loose * 0.8) : 1) + halfX * Math.Max(0, loose - 0.8) * 1.6;
-            double roomY = Math.Abs(h - halfY) * (halfY > h ? Math.Min(1, loose * 0.8) : 1) + halfY * Math.Max(0, loose - 0.8) * 1.6;
+            double roomX = Math.Max(0, w - halfX) + margin + (halfX + w) * (1 - tight), roomY = Math.Max(0, h - halfY) + margin + (halfY + h) * (1 - tight);
             double x = Wrap(Lon - lon) * PerDegree * FlatCos, y = (Lat - lat) * PerDegree;
             Lon = Wrap(lon + Math.Clamp(x, -roomX, roomX) / (PerDegree * FlatCos)); Lat = lat + Math.Clamp(y, -roomY, roomY) / PerDegree;
         }

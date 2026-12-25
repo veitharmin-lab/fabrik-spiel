@@ -8,6 +8,7 @@ uniform sampler2D wolken : filter_linear, repeat_enable;
 uniform sampler2D verlauf : filter_linear, repeat_enable;
 uniform sampler2D farbfelder : filter_nearest, repeat_enable;
 uniform vec2 schirm = vec2(1600.0, 900.0);
+uniform vec2 zentrum = vec2(800.0, 472.0); // dort steht die Kugel auf dem Schirm
 uniform vec2 mitte = vec2(0.0);   // Länge und Breite in der Mitte des Schirms, im Bogenmaß
 uniform float laenge = 0.0;       // Länge in der Mitte des aufgeklappten Bildes
 uniform float radius = 370.0;     // der Kugel in Bildschirmpunkten
@@ -34,7 +35,7 @@ vec3 weltall(vec2 s) {
 	return c;
 }
 void fragment() {
-	vec2 s = (UV - 0.5) * schirm, p = s / radius;
+	vec2 s = UV * schirm - zentrum, p = s / radius;
 	float r = length(p), z = sqrt(max(0.0, 1.0 - r * r));
 	vec4 n = nebel(UV * schirm, TIME);
 	vec3 hinten = mix(weltall(UV * schirm), n.rgb * mix(1.0, 0.72, rund * umrisse), dunst);
@@ -62,9 +63,8 @@ void fragment() {
 		if (b.a < 0.5 && schritt < 2.5) { float w = vn(floor(vec2(feld.x * 0.4 + floor(TIME * 1.4), feld.y * 1.3)) * 0.37); c *= w > 0.72 ? 1.07 : w < 0.24 ? 0.96 : 1.0; }
 		float o = floor(texture(besitz, uv).b * 255.0 + 0.5);
 		if (gezeigt >= 0.0 && abs(o - gezeigt) < 0.5 && kueste > 0.0) { c = mix(c, vec3(0.89, 0.87, 0.82), 0.75 * (1.0 - smoothstep(1.0 * schritt, 2.4 * schritt, kueste))); c *= 1.05; }
-		vec4 farbe = texture(farbfelder, uv);
 		vec2 im = abs(fract(uv * vec2(56.0, 28.0)) - 0.5);
-		if (farbe.a > 0.0) c = mix(c, farbe.rgb, farbe.a * (max(im.x, im.y) > 0.46 ? 0.45 : 1.0));
+		c = feldfarbe(c, floor(texture(farbfelder, uv).r * 255.0 + 0.5), im);
 		if (raster > 0.0) { vec2 l = (0.5 - im) * 56.0 * vec2(cos(g.y), 1.0); c = mix(c, c * 0.74, raster * 0.45 * (1.0 - smoothstep(0.3 * schritt, 1.1 * schritt, min(l.x, l.y)))); }
 		// Wolken mit Schatten, geformt auf der Kugel, damit es an den Polen keine Naht gibt
 		vec2 wg = (floor(vec2(mitte.x + g.x, g.y) * 499.0) + 0.5) / 499.0;
