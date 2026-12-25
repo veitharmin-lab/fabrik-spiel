@@ -24,12 +24,14 @@ public partial class BoardPlates : BoardPart
     sealed class Plate(Place place)
     {
         public readonly Place Place = place;
-        public int Side = -1, Turn;        // Turn: so weit ist es am Rand der Kugel zur Seite gerückt
+        public int Side = -1; public (int turn, int pull) Turn; // so weit ist es am Rand der Kugel zur Seite und nach innen gerückt
         public Look Look;
         public Vector2 Offset, Foot;       // Offset: Mitte des Schilds von der Mitte des Orts aus
         public Rect2 Rect;
-        public bool Shown, Behind;
+        public bool Shown, Behind, Cut;    // Cut: eine offene Tafel oder Reihe schneidet es an
         public float Ink = 1;
+        public (string text, bool warn)? Hint;      // nur einmal je Sekunde neu, ebenso die Größe in jeder Ausführung
+        public readonly Vector2[] Sizes = new Vector2[3];
     }
 
     Plate[] _plates = [];
@@ -47,7 +49,7 @@ public partial class BoardPlates : BoardPart
     (string text, bool warn)? HintOf(Place p) => p switch
     {
         { Own: true } or { Connected: false } => null,
-        { FullyLit: false } => (p.Limit == PlaceLimit.FullLine ? IsCut(p) ? "Leitung ausgefallen" : "Leitung ist zu voll" : $"es fehlen {BoardText.Mw(p.DemandMw - p.SuppliedMw)}", true),
+        { FullyLit: false } => (IsJammed(p) ? IsCut(p) ? "Leitung ausgefallen" : "Leitung ist zu voll" : $"es fehlen {BoardText.Mw(p.DemandMw - p.SuppliedMw)}", true),
         { BoughtMw: > 0 } => ("andere helfen aus", false),
         _ => p.Limit switch
         {
@@ -62,20 +64,33 @@ public partial class BoardPlates : BoardPart
     /// <summary>Ist gerade eine Leitung an diesem Ort ausgefallen?</summary>
     internal bool IsCut(Place p) => Board.Lines.Any(l => l.OutUntil > Board.Now && (l.A == p.Cell || l.B == p.Cell));
 
+    /// <summary>Kommt der Strom wegen einer vollen Leitung nicht an? Bei fertigen Orten sagt der Rechenkern es nicht mehr, dort zählt, was gerade hineinfließt.</summary>
+    internal bool IsJammed(Place p) => p.Limit == PlaceLimit.FullLine || p.Built && Board.Lines.Any(l => (l.B == p.Cell ? l.Flow : l.A == p.Cell ? -l.Flow : 0) > 0 && BoardUi.IsFull(l));
+
     string SecondLine(Place p) => p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
 
-    Vector2 SizeOf(Place p, Look look)
+    void Measure(Plate plate)
     {
+        plate.Hint = HintOf(plate.Place);
+        for (var look = Look.Full; look <= Look.Name; look++) plate.Sizes[(int)look] = SizeOf(plate, look);
+    }
+
+    Vector2 SizeOf(Plate plate, Look look)
+    {
+        var p = plate.Place;
         float Wide(string text, Font font, int size) => font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
         float w = Wide(p.Name, UiTheme.SemiBold, NameSize), h = NameLine;
         if (look == Look.Full) { w = Math.Max(w, Wide(SecondLine(p), UiTheme.Medium, TextSize)); h += TextLine + (p.Connected && !p.Own ? BarLine : 0); }
-        if (look != Look.Name && HintOf(p) is { } hint) { w = Math.Max(w, Wide(hint.text, UiTheme.SemiBold, TextSize)); h += TextLine; }
+        if (look != Look.Name && plate.Hint is { } hint) { w = Math.Max(w, Wide(hint.text, UiTheme.SemiBold, TextSize)); h += TextLine; }
         return new Vector2(Mathf.Ceil(w) + 2 * Pad, h + 11);
     }
 
+    /// <summary>Wo die Schilder gerade neben ihren Orten stehen, für Prüfungen.</summary>
+    internal IReadOnlyDictionary<Place, (Vector2 Offset, Rect2 Rect)> Standing => _plates.Where(p => p.Shown && !p.Behind).ToDictionary(p => p.Place, p => (p.Offset, p.Rect));
+
     // ---- Platz suchen ----
 
-    readonly List<Rect2> _towns = new(), _boxes = new(), _works = new();
+    readonly List<Rect2> _towns = new(), _boxes = new(), _over = new(), _works = new(); // _over: was nur kurz offen ist, etwa die Tafel rechts
     Rect2 _screen;
 
     public override void Refresh(double delta)
@@ -84,11 +99,18 @@ public partial class BoardPlates : BoardPart
         {
             _board = Board; _changes = Board.Changes; _fade = 0; _selected = null;
             _plates = Board.Places.Select(p => new Plate(p)).ToArray();
+            foreach (var p in _plates) Measure(p);
         }
+        else if (Ui.Fresh) foreach (var p in _plates) Measure(p);
         _fade = Math.Min(1, _fade + (float)delta * 5);
         Modulate = new Color(1, 1, 1, _fade);
         _screen = new Rect2(Vector2.Zero, Size).Grow(-4);
-        _boxes.Clear(); _boxes.AddRange(Ui.Panels.Select(r => r.Grow(4)));
+        _boxes.Clear(); _over.Clear();
+        Ui.Part<BoardDetails>().AddTo(_over); Ui.Part<BoardBar>().AddTo(_boxes, _over); Ui.Part<BoardForecast>().AddTo(_boxes, _over);
+        foreach (var part in new BoardPart[] { Ui.Part<BoardMoney>(), Ui.Part<BoardLayers>() }) _boxes.AddRange(part.Panels);
+        if (Ui.Part<BoardLayers>().NameRect is { } name) _boxes.Add(name);
+        _boxes.AddRange(Ui.Others());
+        for (int i = 0; i < _boxes.Count; i++) _boxes[i] = _boxes[i].Grow(4);
         _towns.Clear(); _towns.AddRange(_plates.Select(p => TownRect(p.Place)));
         bool built = _changes != Board.Changes, free = Ui.Tool == BoardTool.None;
         _changes = Board.Changes;
@@ -109,6 +131,12 @@ public partial class BoardPlates : BoardPart
     }
     Rect2 TownRect(Place p) => Around(Ui.Map.PointOf(p.Cell) / BoardUi.Unit, p.Own ? 1.35f : 0.62f + 0.14f * ((p.Level + 1) / 2), Ui.Map.FrontOf(p.Cell));
 
+    /// <summary>Ein Ort mit seinem Schild, in Einheiten der Oberfläche.</summary>
+    public Rect2 RectOf(Place p) { var town = TownRect(p); return p.Index < _plates.Length && _plates[p.Index] is { Shown: true, Behind: false } plate && plate.Place == p ? town.Merge(plate.Rect) : town; }
+
+    /// <summary>Für die Prüfung: Schilder, von denen Kästen ein gutes Stück abschneiden.</summary>
+    internal IEnumerable<string> Clipped => _plates.Where(p => p.Shown && p.Ink == 1 && p.Place != Ui.Selected && _boxes.Concat(_over).Any(b => b.Grow(-4).Intersection(p.Rect).Area > p.Rect.Area * 0.2f)).Select(p => p.Place.Name);
+
     static Vector2 Beside(Rect2 town, Vector2 size, int side) => Sides[side] * (town.Size / 2 + size / 2 + new Vector2(Gap, Gap));
 
     void Set(Plate p, int index, bool free, float delta)
@@ -118,46 +146,72 @@ public partial class BoardPlates : BoardPart
         bool was = p.Shown;
         p.Shown = false;
         if (front < Edge) { if (p.Place.Connected && !p.Place.FullyLit) SetAtEdge(p, index); p.Behind = true; return; }
-        if (!_screen.Intersects(town) || _boxes.Any(b => b.HasPoint(middle))) return;
+        if (!_screen.Intersects(town)) { p.Ink = 0; return; }
         if (p.Behind) p.Ink = 0;
         p.Behind = false;
-        p.Ink = Math.Clamp(p.Ink + (front < Edge + 0.05f ? -8 : 8) * delta, 0, 1);
-        if (p.Ink == 0) return;
-        if (free) Choose(p, index, town);
-        else if (p.Side < 0) p.Side = 0;
-        var size = SizeOf(p.Place, free ? p.Look : Look.Name);
-        if (free && p.Look == Look.Name && Cost(new Rect2(middle + Beside(town, size, p.Side) - size / 2, size), index) > size.X * size.Y / 3) return; // selbst der Name passt nicht mehr
+        // Am Rand der Kugel, und wo eine Leiste auf dem Ort oder halb auf dem Schild liegt, blendet es weich aus
+        bool hidden = front < Edge + 0.05f || _boxes.Any(b => b.HasPoint(middle)) || p.Cut;
+        p.Ink = p.Side < 0 && !hidden ? 1 : Mathf.MoveToward(p.Ink, hidden ? 0 : 1, 7 * delta);
+        if (p.Ink == 0 && !p.Cut) return;
+        if (p.Side < 0 || free && (!hidden || p.Cut)) Choose(p, index, town);
+        var size = p.Sizes[(int)(free ? p.Look : Look.Name)];
+        if (free && p.Look == Look.Name && Cost(new Rect2(middle + Beside(town, size, p.Side) - size / 2, size), index, false) > size.X * size.Y / 3) return; // selbst der Name passt nicht mehr
         var goal = Beside(town, size, p.Side);
+        goal += Aside(new Rect2(middle + goal - size / 2, size), middle, p.Side, index);
+        p.Cut = p.Place != Ui.Selected && _over.Any(o => o.Intersection(new Rect2(middle + goal - size / 2, size)).Area > size.X * 3);
         // Auf eine andere Seite gleitet es, sonst bleibt es am Ort
-        p.Offset = was && p.Offset.DistanceTo(goal) > 0.5f ? p.Offset.Lerp(goal, 1 - Mathf.Exp(-delta * 16)) : goal;
+        p.Offset = was && p.Offset.DistanceTo(goal) > 0.5f ? p.Offset.Lerp(goal, 1 - Mathf.Exp(-delta * 7)) : goal;
         p.Rect = new Rect2((middle + p.Offset - size / 2).Round(), size);
-        p.Foot = middle + Sides[p.Side] * town.Size / 2;
-        p.Shown = true;
+        p.Foot = middle + p.Offset.Clamp(town.Size / -2, town.Size / 2);
+        p.Shown = p.Ink > 0;
     }
 
-    /// <summary>Seite und Größe. Beides bleibt, solange es geht, damit beim Zoomen und Drehen nichts springt.</summary>
+    /// <summary>Ragt eine Tafel nur ein Stück über das Schild, rutscht es am Ort entlang zur Seite, bis es wieder ganz zu lesen ist.</summary>
+    Vector2 Aside(Rect2 r, Vector2 town, int side, int index)
+    {
+        foreach (var o in _over)
+        {
+            if (!o.Intersects(r) || o.HasPoint(town)) continue;
+            bool flat = Sides[side].Y != 0; // über oder unter dem Ort geht es nach links und rechts, daneben hoch und runter
+            float back = flat ? o.Position.X - r.End.X : o.Position.Y - r.End.Y, on = flat ? o.End.X - r.Position.X : o.End.Y - r.Position.Y, by = -back < on ? back - 5 : on + 5;
+            if (Math.Abs(by) > (flat ? r.Size.X : r.Size.Y) * 0.7f) continue;
+            var step = flat ? new Vector2(by, 0) : new Vector2(0, by);
+            if (Cost(new Rect2(r.Position + step, r.Size), index, true) < 0.02f * r.Area) return step;
+        }
+        return Vector2.Zero;
+    }
+
+    /// <summary>
+    /// Seite und Größe. Beides bleibt, solange es geht, damit beim Zoomen und Drehen nichts springt. Geht eine Tafel oder Reihe auf, bleiben die Schilder
+    /// auch stehen, die Tafel liegt dann eben darüber. Erst wenn kaum noch etwas zu lesen wäre, rückt eines auf die andere Seite.
+    /// </summary>
     void Choose(Plate p, int index, Rect2 town)
     {
         var middle = town.GetCenter();
-        Rect2 On(int side, Look look) { var size = SizeOf(p.Place, look); return new Rect2(middle + Beside(town, size, side) - size / 2, size); }
+        Rect2 On(int side, Look look) { var size = p.Sizes[(int)look]; return new Rect2(middle + Beside(town, size, side) - size / 2, size); }
         (int side, float cost) Best(Look look, float room)
         {
             int best = 0; float least = float.MaxValue;
             for (int side = 0; side < Sides.Length; side++)
             {
                 var r = On(side, look);
-                float cost = Cost(r.Grow(room), index) * 20 + _works.Sum(w => w.Intersection(r).Area) + (side == p.Side ? 0 : r.Area * 0.03f * (side + 1));
+                float cost = Cost(r.Grow(room), index, true) * 20 + _works.Sum(w => w.Intersection(r).Area) + (side == p.Side ? 0 : r.Area * 0.03f * (side + 1));
                 if (cost < least) (least, best) = (cost, side);
             }
-            return (best, Cost(On(best, look).Grow(room), index));
+            return (best, Cost(On(best, look).Grow(room), index, true));
         }
         bool Fits(float cost, Look look) => cost < 0.02f * On(0, look).Area;
 
         if (p.Side >= 0)
         {
+            var now = On(p.Side, p.Look);
+            bool stays = Fits(Cost(now, index, false), p.Look);
+            float under = _over.Count == 0 ? 0 : _over.Max(o => o.Intersection(now).Area) / now.Area;
+            if (stays && under > 0 && (under < 0.6f || _over.Any(o => o.HasPoint(middle)))) return;
             // Wieder größer erst, wenn rundum etwas Luft ist
             for (var look = Look.Full; look < p.Look; look++) if (Best(look, 10) is var (s, c) && c <= 0) { (p.Look, p.Side) = (look, s); return; }
-            if (Fits(Cost(On(p.Side, p.Look), index), p.Look)) return;
+            if (stays && under > 0 && Best(p.Look, 0) is var (free, cost) && Fits(cost, p.Look)) p.Side = free;
+            if (stays) return;
         }
         for (var look = p.Look; ; look++)
         {
@@ -169,11 +223,13 @@ public partial class BoardPlates : BoardPart
     }
 
     /// <summary>Wie viel von diesem Kasten nicht frei ist: neben dem Schirm, unter Leisten, auf anderen Schildern oder Orten.</summary>
-    float Cost(Rect2 r, int index)
+    /// <param name="over">auch zählen, was nur kurz offen ist</param>
+    float Cost(Rect2 r, int index, bool over)
     {
         float cost = r.Area - r.Intersection(_screen).Area;
         for (int i = 0; i < _plates.Length; i++) if (i != index && _plates[i].Shown && (i < index || _plates[i].Behind)) cost += 3 * _plates[i].Rect.Grow(4).Intersection(r).Area;
         foreach (var b in _boxes) cost += 3 * b.Intersection(r).Area;
+        if (over) foreach (var b in _over) cost += 3 * b.Intersection(r).Area;
         for (int i = 0; i < _towns.Count; i++) if (i != index && !_plates[i].Behind) cost += _towns[i].Intersection(r).Area;
         return cost;
     }
@@ -189,18 +245,18 @@ public partial class BoardPlates : BoardPart
         var middle = (at + across) / 2;
         float radius = Ui.Map.CellSize / BoardUi.Unit * map.Width / Mathf.Tau;
         var way = at.DistanceTo(middle) < 1 ? Vector2.Right : (at - middle).Normalized();
-        var size = SizeOf(p.Place, Look.Short);
-        (Rect2 rect, Vector2 foot) On(int turn)
+        var size = p.Sizes[(int)Look.Short];
+        (Rect2 rect, Vector2 foot) On((int turn, int pull) spot)
         {
-            var d = way.Rotated(turn * 0.12f);
-            float half = Math.Abs(d.X) * size.X / 2 + Math.Abs(d.Y) * size.Y / 2, far = radius + Gap + half;
+            var d = way.Rotated(spot.turn * 0.12f);
+            float half = Math.Abs(d.X) * size.X / 2 + Math.Abs(d.Y) * size.Y / 2, far = radius + Gap + half - spot.pull * 40;
             // Nah herangezoomt liegt der Rand der Kugel neben dem Schirm, dann eben am Rand des Schirms
             var room = _screen.Grow(-4);
             if (d.X != 0) far = Math.Min(far, Math.Abs((d.X > 0 ? room.End.X - size.X / 2 : room.Position.X + size.X / 2) - middle.X) / Math.Abs(d.X));
             if (d.Y != 0) far = Math.Min(far, Math.Abs((d.Y > 0 ? room.End.Y - size.Y / 2 : room.Position.Y + size.Y / 2) - middle.Y) / Math.Abs(d.Y));
             return (new Rect2((middle + d * far - size / 2).Round(), size), middle + d * radius);
         }
-        if (!p.Behind || Cost(On(p.Turn).rect, index) > 0) p.Turn = Enumerable.Range(0, 27).Select(i => (i + 1) / 2 * (i % 2 == 0 ? 1 : -1)).OrderBy(t => Cost(On(t).rect, index)).First();
+        if (!p.Behind || p.Turn.pull > 0 || Cost(On(p.Turn).rect, index, true) > 0) p.Turn = Enumerable.Range(0, 27 * 4).Select(i => (turn: (i % 27 + 1) / 2 * (i % 27 % 2 == 0 ? 1 : -1), pull: i / 27)).MinBy(t => Cost(On(t).rect, index, true)); // rundum voll: ein Stück auf die Kugel herein
         (p.Rect, p.Foot) = On(p.Turn);
         (p.Shown, p.Ink, p.Look) = (true, 1, Look.Short);
     }
@@ -211,7 +267,7 @@ public partial class BoardPlates : BoardPart
         var was = _selected; _selected = Ui.Selected;
         if (was == _selected) return;
         if (_selected == null && was is Place old && _plates[old.Index] is { Behind: true, Shown: true } && At(Ui.Mouse / BoardUi.Unit) == old) Ui.Select(_selected = old);
-        if (_selected is Place p && _plates[p.Index].Behind) Ui.Map.LookAt(p.Cell);
+        if (_selected is Place p && _plates[p.Index].Behind) Ui.Map.LookAt(p.Cell, Ui.Free.GetCenter() * BoardUi.Unit);
     }
 
     // ---- Zeichnen ----
@@ -227,10 +283,10 @@ public partial class BoardPlates : BoardPart
         var (p, rect) = (plate.Place, plate.Rect);
         var look = plate.Behind ? Look.Short : Ui.Tool != BoardTool.None ? Look.Name : plate.Look;
         bool bright = p == _pointed || p == Ui.Selected, off = !p.Connected && !p.Own && !bright;
-        float ink = (off ? 0.72f : 1) * plate.Ink;
+        float ink = (off ? 0.85f : 1) * plate.Ink;
         var line = bright ? UiTheme.Text : Border;
         DrawLine(plate.Foot, plate.Foot.Clamp(rect.Position, rect.End), new Color(line, ink), 2);
-        DrawRect(rect, new Color(UiTheme.Surface, (off ? 0.66f : 0.94f) * plate.Ink));
+        DrawRect(rect, new Color(UiTheme.Surface, (off ? 0.8f : 0.94f) * plate.Ink));
         DrawRect(rect.Grow(-1), new Color(line, ink * (off ? 0.7f : 1)), false, 2);
         float x = rect.Position.X + Pad, y = rect.Position.Y + 5;
         void Write(string text, Font font, int size, Color color, float height)
@@ -251,6 +307,6 @@ public partial class BoardPlates : BoardPart
                 y += BarLine;
             }
         }
-        if (look != Look.Name && HintOf(p) is { } hint) Write(hint.text, UiTheme.SemiBold, TextSize, hint.warn ? Chart.Warning : UiTheme.Text, TextLine);
+        if (look != Look.Name && plate.Hint is { } hint) Write(hint.text, UiTheme.SemiBold, TextSize, hint.warn ? Chart.Warning : UiTheme.Text, TextLine);
     }
 }

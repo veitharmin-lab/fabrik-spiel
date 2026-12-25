@@ -678,6 +678,16 @@ static class WholeGameTests
             if (Harm(there, path, what) is not { } text) return null;
             var all = JsonNode.Parse(json)!; all["Regions"]!["Idle"]![0]!["Packed"] = Zip(text); return all.ToJsonString();
         }, true, 5);
+        {   // Rohre, Pumpen, Raffinerie und Einpresssonde stehen auf ihrer eigenen kleinen Karte, dazu ein Auftrag und ein Bauplan mit Rohren
+            var w = OilTests.Works(coker: true, inject: true); w.HireForTest(1);
+            var pipe = w.Pipes[w.Pipes.Count / 2]; w.Do(CommandType.SaveBlueprint, (pipe.Y - 4) * w.Width + pipe.X - 4, (pipe.Y + 4) * w.Width + pipe.X + 4);
+            w.Player.X = pipe.X; w.Player.Y = pipe.Y; w.Do(CommandType.Plan, pipe.X + 1, pipe.Y + 1, EntityKind.Pipe);
+            string text = SaveGame.Write(w); var fields = Fields(JsonNode.Parse(text)!);
+            foreach (string k in fields.Keys.Where(k => !k.StartsWith(".Energies.Oil") && !k.StartsWith(".Orders") && !k.StartsWith(".Blueprints")).ToArray()) fields.Remove(k);
+            Console.WriteLine($"  Ölfirma mit {w.Pipes.Count} Rohren, {w.Orders.Count} Aufträgen, {w.Blueprints.Count} Bauplänen, unbeschädigt: {Survives(text, false)}");
+            Check("Eine Ölfirma lädt", Survives(text, false) == "gut");
+            All("Öl", fields, (path, what) => Harm(text, path, what), false, 6);
+        }
         foreach (string old in new[] { "0.8", "0.9", "0.10" })
         {
             string text = OldSave(old); var fields = Fields(JsonNode.Parse(text)!);

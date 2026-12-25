@@ -30,14 +30,18 @@ public partial class BoardDetails : BoardPart
     public override void _Ready() { AddChild(_panel); AddChild(_tip); }
 
     public override IEnumerable<Rect2> Panels => _panel.Visible ? [_panel.GetRect()] : [];
+    /// <summary>Für die Schilder: Die Tafel ist nur kurz offen.</summary>
+    internal void AddTo(List<Rect2> over) { if (_panel.Visible) over.Add(_panel.GetRect()); }
 
     public override void Refresh(double delta)
     {
         ShowTip();
         var what = Ui.Selected;
+        if (what != _shown) Crowded = false;
         var room = Room();
+        if (what != null && room.Y <= 0 && !Crowded) { Crowded = true; room = Room(); }
         _panel.Visible = what != null && room.Y > 0;
-        if (!_panel.Visible) { _shown = null; return; }
+        if (!_panel.Visible) { (_shown, Crowded) = (null, false); return; }
         bool other = what != _shown || room != _room;
         if (!other && !_again && !Ui.Fresh || !other && _panel.Held) return;
         if (other) Tight = 0;
@@ -48,19 +52,31 @@ public partial class BoardDetails : BoardPart
             Fill(what!);
             _panel.Show(_rows);
             _panel.Size = _panel.GetCombinedMinimumSize();
-            if (_panel.Size.Y <= room.Y || Tight == 2) break;
+            if (_panel.Size.Y <= room.Y) break;
+            if (Tight < 2) continue;
+            if (Crowded) break;
+            // Bei großer Schrift reicht der Platz sonst nicht: Dann macht die kleine Vorschau solange Platz
+            Crowded = true;
+            _room = room = Room();
+            Tight = -1;
         }
-        _panel.Position = new Vector2(Size.X - _panel.Size.X - Right, room.X);
+        // Reicht auch das nicht (150 % auf einem niedrigen Fenster), wird sie im Ganzen etwas kleiner, statt auf der Leiste zu liegen
+        _panel.Scale = Vector2.One * Math.Clamp(room.Y / _panel.Size.Y, 0.65f, 1);
+        _panel.Position = new Vector2(Size.X - _panel.Size.X * _panel.Scale.X - Right, room.X);
     }
+
+    /// <summary>Die Tafel braucht den Platz der kleinen Vorschau.</summary>
+    internal bool Crowded { get; private set; }
 
     /// <summary>Oberkante und Höhe des freien Streifens am rechten Rand. Ein großes Fenster darüber lässt keinen Platz.</summary>
     Vector2 Room()
     {
         float top = Top, end = Size.Y - Low, left = Size.X - Right - 440;
-        foreach (var r in Ui.Panels)
+        var ahead = Ui.Part<BoardForecast>().Panels.ToList(); // liegt bei großer Schrift unter den Knöpfen rechts oben, also tiefer als die anderen
+        foreach (var r in Crowded ? Ui.Panels.Except(ahead) : Ui.Panels)
         {
             if (r.End.X <= left || _panel.Visible && r == _panel.GetRect()) continue;
-            if (r.Position.Y < 60) top = Math.Max(top, r.End.Y + 8);
+            if (r.Position.Y < 60 || ahead.Contains(r)) top = Math.Max(top, r.End.Y + 8);
             else if (r.End.Y > Size.Y - 60) end = Math.Min(end, r.Position.Y - 8);
             else return Vector2.Zero;
         }
@@ -112,7 +128,7 @@ public partial class BoardDetails : BoardPart
         why ??= bill.Cash > Ui.Sim.Money ? $"es fehlen {BoardText.Money(bill.Cash - Ui.Sim.Money)}" : null;
         _rows.Add(new(DetailPanel.Kind.Offer, title, why ?? (bill.Percent > 0 ? $"{bill.Percent} % aus dem Lager" : "")));
         if (effect != "" && Tight < 2) Text(effect);
-        Price(id, action, BoardText.Money(bill.Cash), why == null ? press : null);
+        Price(id, action, bill.Cash > 0 ? BoardText.Money(bill.Cash) : "kostet nichts", why == null ? press : null);
     }
     void Price(string id, string action, string price, Action? press) => _rows.Add(new(DetailPanel.Kind.Price, action, price, Icon: id, Press: press == null ? null : () => { press(); _again = true; }));
 

@@ -301,7 +301,7 @@ static class OilTests
     }
 
     /// <summary>Alles zusammen: Feld, Kolonne, Koker, Sonde, Kraftwerke. Ohne Tanks außer je einem.</summary>
-    static World Works(bool coker, bool inject, int pumps = 4, int side = 6, int halls = -1, int plants = -1, bool belt = true, bool tanks = true)
+    internal static World Works(bool coker, bool inject, int pumps = 4, int side = 6, int halls = -1, int plants = -1, bool belt = true, bool tanks = true)
     {
         var w = Oily(200_000, 120, 90, side);
         // Pumpen in zwei Spalten, dazwischen die Sammelleitung

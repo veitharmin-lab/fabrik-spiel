@@ -11,7 +11,6 @@ namespace Fabrik;
 /// </summary>
 public partial class BoardForecast : BoardPart
 {
-    const Key Hotkey = Godot.Key.N;
     const float Wide = 560, High = 84, Frame = 16, Gap = 14, BarRoom = 126; // so viel braucht die Bauleiste unten
     static readonly Color Rule = new("3f4954"), Groove = new("14181d");
 
@@ -31,26 +30,37 @@ public partial class BoardForecast : BoardPart
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
         bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
         foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && Board.Exam is ExamState.Ready or ExamState.Failed;
-        _wait -= delta; _due |= Ui.Fresh;
-        if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
+        _wait -= delta; if (Ui.Fresh) _due = true;
+        if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0 && !Ui.Fresh)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
         (_of, _try) = (Board, exam);
         if (Ui.Fresh || _exam.State != Board.Exam) { Watch(); _exam = Look(); _stale = true; }
-        _small.Visible = any && !_open;
+        _small.Visible = any && !_open && !Ui.Part<BoardDetails>().Crowded;
         _big.Visible = any && _open;
         if (any) { if (_open) PlaceBig(); else PlaceSmall(); }
     }
+    /// <summary>Für die Prüfung: Überschrift und Dunkelzeit kommen sich nicht in die Quere.</summary>
+    internal bool Tidy => !_dark.Visible || _title.Position.X + WideOf(_title.Text, 20, true) + 8 <= _dark.Position.X || _title.Position.Y + 24 <= _dark.Position.Y;
+
+    int _keys = -1;
     bool _stale; // Zahlen sind neu, der sichtbare Kasten muss sie noch zeigen
 
     /// <summary>Hat sich etwas anderes über die große Vorschau gelegt, etwa eine Reihe der Bauleiste?</summary>
     bool Overlapped => _big.Visible && Ui.GetChildren().OfType<BoardPart>().Any(p => p != this && p is not BoardMoney and not BoardPlates && p.Visible && p.Panels.Any(r => r.Intersects(_big.GetRect().Grow(-4))));
 
+    /// <summary>Für die Schilder: Die große Vorschau ist nur kurz offen, die kleine immer.</summary>
+    internal void AddTo(System.Collections.Generic.List<Rect2> boxes, System.Collections.Generic.List<Rect2> over)
+    {
+        if (_big.Visible) over.Add(_big.GetRect()); else if (_small.Visible) boxes.Add(_small.GetRect());
+    }
+
+    bool Usable => _small.Visible || _big.Visible || Ui.Part<BoardDetails>().Crowded;
     void Toggle()
     {
-        if (!_small.Visible && !_big.Visible) return;
+        if (!Usable) return;
         if (!_open) { Ui.PutAway(); Ui.Select(null); for (int i = 0; i < 4 && Ui.Back(); i++) { } } // was sonst offen ist, geht zu
         _open = !_open; _stale = true;
     }
-    public override bool Key(Key key) { if (key != Hotkey || Settings.ActOf(key) != null || !_small.Visible && !_big.Visible) return false; Toggle(); return true; }
+    public override bool Key(Key key) { if (Settings.ActOf(key) != Act.Forecast || !Usable) return false; Toggle(); return true; }
     public override bool Back() { if (!_open) return false; _open = false; _stale = true; return true; }
 
     // ---- Prüfung in Worten ----
@@ -161,11 +171,21 @@ public partial class BoardForecast : BoardPart
     /// <summary>Wie lange es schon dunkel war, mit Balken bis zu dem, was erlaubt ist.</summary>
     sealed partial class Darkness : Control
     {
-        public const float Long = 200;
+        const float Most = 200;
+        /// <summary>Wird bei großer Schrift kürzer, wenn die Überschrift daneben sonst hineinliefe.</summary>
+        public float Long { get; private set; } = Most;
         readonly Label _text = BoardMoney.Word(18, true);
         int _dark = -1;
+        public bool AtLeft { set => _text.HorizontalAlignment = value ? HorizontalAlignment.Left : HorizontalAlignment.Right; }
         public Darkness() { MouseFilter = MouseFilterEnum.Ignore; Size = new Vector2(Long, 36); _text.Size = new Vector2(Long, 0); _text.HorizontalAlignment = HorizontalAlignment.Right; AddChild(_text); }
         public void Set(int dark) { Visible = dark >= 0; if (dark == _dark) return; _dark = dark; _text.Text = $"dunkel {dark} von {Board.ExamSlack} s"; QueueRedraw(); }
+        /// <summary>Falsch, wenn nicht einmal die Wörter hinpassen.</summary>
+        public bool Fit(float room)
+        {
+            float words = WideOf(_text.Text, 18, true), wide = MathF.Ceiling(Math.Clamp(room, words, Most) / 2) * 2;
+            if (wide != Long) { Long = wide; _text.Size = new Vector2(wide, 0); QueueRedraw(); }
+            return room >= words;
+        }
         public override void _Draw()
         {
             DrawRect(new Rect2(0, 26, Long, 10), Groove);
@@ -190,7 +210,6 @@ public partial class BoardForecast : BoardPart
         AddChild(_small);
         _small.AddChild(_page);
         _go = ExamButton(50);
-        _key.Text = $"[{Hotkey}]";
         foreach (var c in new Control[] { _light, _graph, _rule, _title, _text, _key, _dark, _go }) _page.AddChild(c);
         _graph.Position = new Vector2(4, 0);
         _small.MouseExited += () => _light.Color = Colors.Transparent;
@@ -220,10 +239,12 @@ public partial class BoardForecast : BoardPart
     {
         var room = Room();
         _key.Visible = _light.Color.A > 0;
+        if (_keys != Settings.Version) (_keys, _stale) = (Settings.Version, true);
         if (!_stale && _small.Position == room.Position && _small.Size.X == room.Size.X) return;
         _stale = false;
         float wide = room.Size.X - 2 * Frame - 8, y = High + 22;
         if (_day != null) _graph.Show(_day, wide, High);
+        _key.Text = $"[{Settings.Label(Act.Forecast)}]";
         _key.Position = new Vector2(4 + wide - WideOf(_key.Text, 16, false), High + 1);
         (_light.Position, _light.Size) = (new Vector2(-4, -4), new Vector2(wide + 16, High + 29));
         var e = _exam;
@@ -235,7 +256,7 @@ public partial class BoardForecast : BoardPart
         if (on)
         {
             (_rule.Position, _rule.Size) = (new Vector2(4, y + 5), new Vector2(wide, 2));
-            float top = y + 14, side = 0;
+            float top = y + 14, side = 0, below = 0; // below: so weit rutscht die Dunkelzeit unter eine lange Überschrift
             _title.Text = e.Title; _text.Text = e.Text;
             if (button)
             {
@@ -243,15 +264,19 @@ public partial class BoardForecast : BoardPart
                 _go.Size = new Vector2(WideOf(e.Button, 18, true) + 54, 50);
                 side = _go.Size.X + 20;
             }
-            if (e.Dark >= 0) side = Darkness.Long + 20;
+            if (e.Dark >= 0)
+            {
+                if (!_dark.Fit(wide - WideOf(e.Title, 20, true) - 24)) { below = 32; _dark.Fit(wide); _dark.AtLeft = true; } else _dark.AtLeft = false;
+                side = _dark.Long + 20;
+            }
             _title.Position = new Vector2(6, top);
             float high;
             if (beside) { _text.AutowrapMode = TextServer.AutowrapMode.Off; _text.Size = Vector2.Zero; _text.Position = new Vector2(wide + 2 - WideOf(e.Text, 18, false), top + 2); high = 28; }
-            else if (e.Dark >= 0 && e.Text != "") { high = Lay(e.Text, wide - 4, top + 34) + 36; } // was ausgefallen ist, braucht die ganze Breite
+            else if (e.Dark >= 0 && e.Text != "") { high = Lay(e.Text, wide - 4, top + 34 + below) + 36 + below; } // was ausgefallen ist, braucht die ganze Breite
             else high = 26 + (e.Text == "" ? 12 : Lay(Apart(e.Text, wide - 4 - side), wide - 4 - side, top + 25));
-            high = Math.Max(high, button ? 58 : 0);
+            high = Math.Max(high, button ? 58 : below > 0 ? 38 + below : 0);
             _go.Position = new Vector2(4 + wide - 2 - _go.Size.X, MathF.Round(top + (high - 50) / 2) - 2);
-            _dark.Position = new Vector2(4 + wide - 2 - Darkness.Long, top - 4);
+            _dark.Position = new Vector2(below > 0 ? 6 : 4 + wide - 2 - _dark.Long, top - 4 + below);
             y = top + high;
         }
         _page.CustomMinimumSize = new Vector2(wide + 8, y);
@@ -330,9 +355,9 @@ public partial class BoardForecast : BoardPart
         _bigGo.Visible = button;
         if (button) { (_bigGo.Text, _bigGo.Disabled) = (e.Button, !e.Ready); _bigGo.Size = new Vector2(WideOf(e.Button, 18, true) + 40, 44); right -= _bigGo.Size.X; _bigGo.Position = new Vector2(right, 0); right -= 20; }
         _bigDark.Set(e.Dark);
-        if (e.Dark >= 0) { right -= Darkness.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
+        if (e.Dark >= 0) { right -= _bigDark.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
         _head.Text = _try ? "So sähe es aus" : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : "Nächster Tag";
-        bool outage = b.Broken != null, short_ = _day.Worst >= 0;
+        bool outage = b.Broken != null, short_ = _day.Worst >= 0 || _day.Stuck > 0;
         _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : _day.Sentence;
         _says.AddThemeColorOverride("font_color", short_ && !outage ? Chart.Warning : UiTheme.Text);
         _says.Position = new Vector2(_head.Position.X + WideOf(_head.Text, 24, true) + 24, 11);

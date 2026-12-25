@@ -58,6 +58,8 @@ Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien]` (`tests/Who
 - Im Spiel hängt alles an `game/Main.Board.cs`: `BoardUi` liegt in einer eigenen Schicht über den Karten und unter dem `Hud`. Sie bleibt beim Reisen dieselbe und fragt die Welt jedes Mal neu ab. Liegt ein großes Fenster darüber (`Hud.WindowOpen`), bekommt sie keine Eingaben.
 - `Hud.Realm.cs` blendet auf den Karten alles aus, was zur Fabrik gehört. `Hud.Say(text)` zeigt dort kurze Meldungen und PAUSE oben in der Mitte.
 - Preise immer über `Realm.PriceAfterParts(...).Cash` zeigen, das zieht die Teile aus dem Firmenlager ab.
+- Freie Sicht: `BoardUi.KeepInSight` sagt der Karte mit `Cover`, was die Leisten verdecken, und rückt Angeklicktes einmal mit `LookAt(feld, punkt)` heraus. Beim Schließen bleibt die Karte liegen. Schilder weichen festen Kästen aus, unter kurz Offenem (Tafel, Reihe, große Vorschau) blenden sie nur aus.
+- Fehlt Strom nur wegen voller Leitungen (`Ahead.Jam`), sagt die Vorschau „stecken fest“ statt „es fehlen“ (`ForecastDay.Jammed`). Meint sie, es reicht, und kommt gerade trotzdem weniger an, sagt sie das auch (`ForecastDay.Stuck`).
 - Ausprobieren ohne Fabrik: `game/board_probe.tscn` mit einem Spielstand aus `/mnt/project-files/ebenen/staende/`, Schritte stehen oben in `game/BoardProbe.cs`.
 - Prüfen im echten Spiel: `--laden=STAND --playtest=land,ORDNER` spielt die oberste offene Ebene mit Maus und Tastatur durch und macht Bilder. Dafür braucht es Stände mit echter Fabrik, sie liegen in `/mnt/project-files/ebenen/staende/echt/`. `--sichern=DATEI` schreibt den Stand eines Prüflaufs.
 

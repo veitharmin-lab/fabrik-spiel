@@ -40,13 +40,13 @@ public partial class BoardHand
         if (cell < 0 || cell == _done) { _note.Visible = false; return; }
         if (from < 0)
         {
-            if (node >= 0) _note.Write(NameOf(node));
-            else if (b.StationAt(cell) is { } s) _note.Write(kind == LineKind.Pipe ? "Hier kann kein Rohr enden" : "Hier kann keine Leitung enden", "", kind == LineKind.Pipe ? "" : $"{s.Spec.Name}: hängt nicht am Stromnetz");
-            else if (kind == LineKind.Pipe && !b.Stations.Any(o => b.Ends(kind, o.Cell))) _note.Write("Noch keine Gasbohrung");
+            if (node >= 0 && b.StationAt(node) != null) _note.Write(NameOf(node)); // am Ort steht schon sein Schild
+            else if (node < 0 && b.StationAt(cell) is { } s) _note.Write(kind == LineKind.Pipe ? "Hier kann kein Rohr enden" : "Hier kann keine Leitung enden", "", kind == LineKind.Pipe ? "" : $"{s.Spec.Name}: hängt nicht am Stromnetz");
+            else if (node < 0 && kind == LineKind.Pipe && !b.Stations.Any(o => b.Ends(kind, o.Cell))) _note.Write("Noch keine Gasbohrung");
             else _note.Visible = false;
             return;
         }
-        if (node == from) { _note.Write(NameOf(node)); return; }
+        if (node == from) { if (b.StationAt(node) != null) _note.Write(NameOf(node)); else _note.Visible = false; return; }
         int to = node >= 0 ? node : cell, length = b.Map.Distance(from, to);
         bool far = length > LineRules.MaxCells * 100, ok = node >= 0 && b.CanJoin(kind, from, node);
         Ui.Map.PreviewLine(kind, from, to, ok);

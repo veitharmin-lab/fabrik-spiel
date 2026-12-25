@@ -39,7 +39,7 @@ public partial class BoardBar : BoardPart
     Label _demolishKey = null!;
     StationGroup? _open;
     (Layer layer, StationGroup? group)? _built; // wofür die Reihe gerade gebaut ist
-    int _keys = -1;
+    int _keys = -1, _gap = 6;
     (Tool? tool, bool demolish) _noted; // wovon der Kurztext gerade spricht
 
     public override void _Ready()
@@ -122,8 +122,8 @@ public partial class BoardBar : BoardPart
         if (t.Line is { } line) Ui.Take(line); else Ui.Take(t.Kind);
     }
 
-    static int NumberOf(Key key) => Settings.ActOf(key) is >= Act.Slot1 and <= Act.Slot8 and var act ? act - Act.Slot1 : key == Godot.Key.Key9 && Settings.ActOf(key) == null ? 8 : -1;
-    static string KeyName(int slot) => slot < 8 ? Settings.Label(Act.Slot1 + slot) : slot == 8 ? "9" : "";
+    static int NumberOf(Key key) => Settings.ActOf(key) is >= Act.Slot1 and <= Act.Slot8 and var act ? act - Act.Slot1 : -1;
+    static string KeyName(int slot) => slot < 8 ? Settings.Label(Act.Slot1 + slot) : ""; // mehr als acht hat keine Reihe
 
     public override bool Key(Key key)
     {
@@ -146,6 +146,13 @@ public partial class BoardBar : BoardPart
     // ---- Jedes Bild ----
 
     public override IEnumerable<Rect2> Panels => _panel.Visible ? [_panel.GetRect()] : [];
+    /// <summary>Für die Schilder: Unten liegt die Leiste immer, die offene Reihe nur kurz.</summary>
+    internal void AddTo(List<Rect2> boxes, List<Rect2> over)
+    {
+        var all = _panel.GetRect(); const float rest = 96;
+        if (!_row.Visible) { boxes.Add(all); return; }
+        boxes.Add(new Rect2(all.Position.X, all.End.Y - rest, all.Size.X, rest)); over.Add(all);
+    }
 
     public override void Refresh(double delta)
     {
@@ -161,8 +168,13 @@ public partial class BoardBar : BoardPart
         foreach (var (group, button, _) in _groupButtons) button.SetPressedNoSignal(group == _open);
         _demolish.SetPressedNoSignal(Ui.Tool == BoardTool.Demolish);
         foreach (var s in _slots) s.Button.SetPressedNoSignal(Ui.Tool == BoardTool.Station && s.Tool == new Tool(Ui.Kind) || Ui.Tool == BoardTool.Line && s.Tool.Line == Ui.LineKind);
+        int gap = Size.X < 1100 ? 3 : 6;
+        if (gap != _gap) _row.AddThemeConstantOverride("separation", _gap = gap); // acht Plätze passen sonst bei großer Schrift nicht neben die Ebenen
         _panel.Size = _panel.GetCombinedMinimumSize();
-        _panel.Position = new Vector2((Size.X - _panel.Size.X) / 2, Size.Y - 12 - _panel.Size.Y).Round();
+        // In der Mitte, bei großer Schrift aber nicht über den Knöpfen der Ebenen
+        float x = (Size.X - _panel.Size.X) / 2, y = Size.Y - 12 - _panel.Size.Y;
+        foreach (var r in Ui.Part<BoardLayers>().Panels) if (r.End.Y + 8 > y) x = Math.Max(x, Math.Min(r.End.X + 8, Size.X - 12 - _panel.Size.X));
+        _panel.Position = new Vector2(x, y).Round();
         Note();
     }
 
@@ -199,13 +211,14 @@ public partial class BoardBar : BoardPart
         {
             bool open = IsOpen(s.Tool);
             if (s.Open != open) { s.Open = open; s.Button.Disabled = !open; s.Picture.Texture = Picture(PictureOf(s.Tool), !open); }
-            long cost = s.Tool.Line is { } line ? PerKm(line) : Board.CostOf(s.Tool.Kind);
+            long cost = s.Tool.Line is { } line ? PerKm(Board, line) : Board.CostOf(s.Tool.Kind);
             s.Price.Text = !open ? "gesperrt" : s.Tool.Line != null ? $"{cost:#,0} $ je km" : BoardText.Money(cost);
             s.Price.AddThemeColorOverride("font_color", open && cost <= Ui.Sim.Money ? UiTheme.Text : TooExpensive);
         }
     }
 
-    long PerKm(LineKind line) => (long)(line == LineKind.Pipe ? LineRules.PipeCostPerCell : LineRules.CostPerCell) * Board.Spec.Scale * Board.CostPercent / 100 / Board.Spec.KmPerCell;
+    /// <summary>Preis über Land, durchs Meer kostet es mehr.</summary>
+    internal static long PerKm(Board b, LineKind line) => (long)(line == LineKind.Pipe ? LineRules.PipeCostPerCell : LineRules.CostPerCell) * b.LineCostPercent / 100 * b.Spec.Scale * b.CostPercent / 100 / b.Spec.KmPerCell;
 
     // ---- Kurztext ----
 
@@ -231,7 +244,7 @@ public partial class BoardBar : BoardPart
 
     string DoesOf(Tool t)
     {
-        if (t.Line is { } line) return $"{(line == LineKind.Power ? $"bis {BoardText.Mw(LineRules.MwOf(1, Board.Spec))}, " : "")}höchstens {LineRules.MaxCells * Board.Spec.KmPerCell:#,0} km weit";
+        if (t.Line is { } line) return $"{(line == LineKind.Power ? $"bis {BoardText.Mw(BoardUi.MostOf(Board, 1))}, " : "")}höchstens {LineRules.MaxCells * Board.Spec.KmPerCell:#,0} km weit";
         return PowerOf(Board, t.Kind);
     }
 
