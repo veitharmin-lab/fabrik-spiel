@@ -159,8 +159,9 @@ public partial class DevTools
         }
 
         OpenLayers(1); Main.JumpTo(0); await RealmReady(); await Frames(3);
+        bool fog = Maps.Lifting; // das Rad überspringt die Schrift, dann zieht der Nebel gleich schneller weg
         await Wheel(-6, middle); await Speed();
-        Check("Der Nebel über dem Land lichtet sich erst, wenn man hinsieht", Maps.Lifting && Main.InRealm);
+        Check("Der Nebel über dem Land lichtet sich erst, wenn man hinsieht", fog && Main.InRealm);
         for (double t = 0; t < 12 && Maps.Lifting; t += 0.1) await Wait(0.1);
         Main.FlyTo(Layer.Country); await Speed(); await Frames(5);
         Check("Danach liegt das Land offen da", !Maps.Lifting && Maps.Active == Layer.Country && Main.OnMap);
@@ -176,6 +177,7 @@ public partial class DevTools
         Check($"Ein verschobenes Land ({pulled:0}) rückt beim Hinausschauen in die Mitte", pulled > 100 && Land().DistanceTo(Maps.Camera.Middle) < 1);
         await Interrupt(middle, layers);
         if (layers > 1) { OpenLayers(layers); await RealmReady(); Maps.SkipLift(); }
+        while (Desk.Part<BoardOpening>() is { Busy: true } or { Settling: true }) await Frames(1); // sie zieht sonst jede Fahrt zu sich
 
         foreach (var spec in Layers.All.Take(layers))
         {

@@ -70,12 +70,14 @@ public partial class DevTools
         await Press(group); await Frames(3); await Press(Key.Key1); await Frames(3);
         Check($"Taste {group.ToString()[3..]} und dann 1 nimmt ein grünes Werk in die Hand", Desk.Tool == BoardTool.Station && Desk.Kind.Spec().Group == StationGroup.Green);
         var kind = Desk.Kind;
-        int cell = Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && land.Places.All(p => land.Map.Distance(p.Cell, c) > 250) && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => land.MeanPercent(kind, c)).First();
+        int Pick() => Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && land.Places.All(p => land.Map.Distance(p.Cell, c) > 250) && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => land.MeanPercent(kind, c)).First();
+        int cell = Pick();
         Move(Maps.PointOf(cell)); await Frames(4);
         await Shot("bauen");
         await Press(Key.Space); await Frames(3);
         Check("Pause steht auch auf der Karte", Main.Paused && FindLabel("PAUSE") is { } word && word.IsVisibleInTree());
         await Shot("pause");
+        if (Desk.Covers(Maps.PointOf(cell))) { cell = Pick(); Move(Maps.PointOf(cell)); await Frames(4); } // liegt jetzt unter dem Schild der Pause
         long money = Sim.Money, price = realm.PriceAfterParts(land, kind, cell).Cash;
         await Click(Maps.PointOf(cell)); await Frames(2);
         Check("Klick baut es", land.StationAt(cell)?.Kind == kind);
