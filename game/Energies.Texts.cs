@@ -27,11 +27,11 @@ public static partial class Catalog
 
     static List<(string word, string value)> SunFacts(World w, EntityKind k) => k switch
     {
-        EntityKind.Module or EntityKind.CrystalModule => new() { ("liefert", $"am Mittag {Units.Power(w.ModuleKwOf(k))}"), ("im Schnitt", Units.Power(w.ModuleKwOf(k) * SunRules.MeanPercent / 100)), ("braucht", "einen Wechselrichter am Rand der Fläche") },
-        EntityKind.Inverter => new() { ("liefert", $"bis {Units.Power(w.InverterMaxKw)}"), ("braucht", $"etwa {Math.Ceiling(w.InverterMaxKw / (0.95 * w.ModuleKwOf(EntityKind.Module))):0} Solarmodule an einer Seite") },
-        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), ("lädt", "übrigen Strom, vier Zehntel kommen zurück") },
-        EntityKind.Mirror => new() { ("liefert", "Licht für einen Sonnenturm"), ("reicht", $"{Units.Length(SunRules.TowerReach)} weit"), ("am besten", "nördlich vom Turm") },
-        _ => new() { ("heizt", "Sandspeicher, die an ihm stehen"), ("braucht", $"Spiegel im Umkreis von {Units.Length(SunRules.TowerReach)}"), ("und", Units.Power(TowerRules.Kw)) },
+        EntityKind.Module or EntityKind.CrystalModule => new() { ("liefert", $"am Mittag {Units.Power(w.ModuleKwOf(k))}"), ("im Schnitt", Units.Power(w.ModuleKwOf(k) * SunRules.MeanPercent / 100)), ("braucht", "Wechselrichter") },
+        EntityKind.Inverter => new() { ("liefert", $"bis {Units.Power(w.InverterMaxKw)}"), ("braucht", $"etwa {Math.Ceiling(w.InverterMaxKw / (0.95 * w.ModuleKwOf(EntityKind.Module))):0} Solarmodule") },
+        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), ("lädt", "übrigen Strom"), ("zurück kommen", $"{SandRules.EfficiencyPercent} %") },
+        EntityKind.Mirror => new() { ("liefert", "Licht"), ("braucht", "Sonnenturm"), ("reicht", $"{Units.Length(SunRules.TowerReach)} weit"), ("am besten", "nördlich davon") },
+        _ => new() { ("heizt", "Sandspeicher daneben"), ("braucht", $"Spiegel bis {Units.Length(SunRules.TowerReach)} weit"), ("und", Units.Power(TowerRules.Kw)) },
     };
 }
 
@@ -41,7 +41,7 @@ public partial class Hud
 
     // ---- Beim Hinstellen ----
 
-    string Left(EntityKind k) => Main.Sim.PiecesOf(k) is > 0 and var n ? $"noch {n} fertig" : $"noch {Catalog.Words(k).none} fertig, nur geplant";
+    string Left(EntityKind k) => Main.Sim.PiecesOf(k) is > 0 and var n ? $"noch {n:N0} fertig" : $"noch {Catalog.Words(k).none} fertig, nur geplant";
 
     string SunPreview(EntityKind kind, Vector2I at)
     {

@@ -142,7 +142,7 @@ public static partial class Catalog
     {
         var facts = new List<(string, string)> { ("liefert", r.Builds is { } big ? $"{60 / r.Seconds:0.#} {Piece(big)}/min" : Flow(r.Out, World.MaxRateOf(r))) };
         foreach (var p in r.In) facts.Add((facts.Count == 1 ? "braucht" : "und", Flow(p.Item, p.Count / r.Seconds)));
-        facts.Add(("und", Units.Power(spec.Kw) + (spec.LeastPower > 0 ? " ohne Schwankung" : "")));
+        facts.Add(("und", Units.Power(spec.Kw) + (spec.LeastPower > 0 ? ", nie weniger" : "")));
         return facts;
     }
 }

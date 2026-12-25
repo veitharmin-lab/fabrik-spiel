@@ -137,7 +137,8 @@ public partial class DevTools
         Clear(0, 0, w.City.X - 2, w.Height - 1);
         async Task Group(string name) { if (FindLabel("Bauen") == null) { await Press(Key.B); await Frames(3); } await Click(FindExact(name).GetGlobalRect().GetCenter()); await Frames(3); }
         await Frames(3); await Press(Key.B); await Frames(3);
-        Check("Vor der Forschung ist von Fabriken nichts zu sehen", FindLabel("Bauen") != null && TryButton("Fabriken") == null);
+        await Group("Fabriken");
+        Check("Vor der Forschung ist von den Windfabriken nichts zu sehen", CardOf("Glasofen") != null && CardOf("Schmelzofen") == null && CardOf("Montagehalle") == null);
         w.Learn(Tech.SmokeFilters); await Frames(3); await Group("Fabriken");
         Check("Dann stehen sie gesperrt da, mit dem Grund", FindLabel("Schmelzofen") != null && FindLabel("Erst erforschen: Windrad") != null && FindLabel("Generatorwerk") == null);
         await Group("Kraftwerke");

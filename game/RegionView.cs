@@ -272,6 +272,8 @@ public partial class RegionNetwork : Node2D
 
     public override void _Draw()
     {
+        // Der Boden der Karte zeigt noch die Bäume, die für die Module gefällt wurden. Zwischen den Reihen liegt deshalb Schotter
+        foreach (var m in Sim.Modules) DrawRect(new Rect2(m.X * WorldView.TileW, m.Y * WorldView.TileH, m.Size * WorldView.TileW, m.Size * WorldView.TileH), new Color(0.33f, 0.35f, 0.30f));
         foreach (var m in Sim.Modules) Pic(Atlas.Sun.ModuleOf(m.Kind).Body[0], m.X, m.Y); // liegen am Boden, unter allen Leitungen
         var belts = new List<Vector2>();
         foreach (var b in Sim.Belts)

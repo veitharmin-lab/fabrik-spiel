@@ -315,7 +315,7 @@ public partial class ContractsWindow : Control
     }
 
     /// <summary>Warum kommt der Strom für einen Vertrag nicht an?</summary>
-    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : c.OnWind && WindRules.IsCalm(w.WindPercent) ? "Zu wenig Strom in der Flaute" : c.NetFreeKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
+    public static string WhyShort(World w, City c) => !c.Connected ? "Kein Kabel zur Stadt" : w.HasSun(c) && w.SunArc == 0 ? "Zu wenig Strom in der Nacht" : c.OnWind && w.Turbines.Count > 0 && WindRules.IsCalm(w.WindPercent) ? "Zu wenig Strom in der Flaute" : c.NetFreeKw >= PowerRules.HouseKw ? "Zu wenig Kabel" : "Zu wenig Strom";
 
     sealed partial class CityRow : PanelContainer
     {
@@ -487,10 +487,12 @@ public partial class ContractsWindow : Control
         {
             if (o.Fits) return $"Reicht, {Units.Power(Math.Max(0, c.NetFreeKw - o.NeedKw))} bleiben übrig";
             if (!c.Connected) return "Zu dieser Stadt führt noch kein Kabel";
-            int calm = w.CalmShortKw(c, o), always = Math.Max(0, o.NeedKw - c.NetSpareKw);
+            bool sun = w.HasSun(c); // dort zählt der ganze Tag, nicht Flaute und Schnitt
+            if (sun && w.NightShortKw(c, o) is > 0 and var night) return $"Nachts fehlen {Units.Power(night)}, dafür braucht es mehr Speicher, Module oder Kohle";
+            int calm = sun ? 0 : w.CalmShortKw(c, o), always = sun ? 0 : Math.Max(0, o.NeedKw - c.NetSpareKw);
             return calm > 0 && calm >= always ? $"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien"
                 : always > 0 ? $"{(c.OnWind ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(always)}"
-                : c.NetFreeKw < o.NeedKw ? "Gerade weht dafür zu wenig Wind" : "Hier kommt davon zu wenig an, es fehlen Kabel";
+                : sun && !o.Calm ? w.Turbines.Count > 0 ? "Für eine Nacht ohne Wind sind die Speicher noch zu leer" : "Die Speicher sind noch zu leer für diese Nacht" : c.NetFreeKw < o.NeedKw ? sun ? "Gerade ist dafür zu wenig Strom übrig" : "Gerade weht dafür zu wenig Wind" : "Hier kommt davon zu wenig an, es fehlen Kabel";
         }
 
         void ShowRunning(World w, City c, Contract v, bool sure)

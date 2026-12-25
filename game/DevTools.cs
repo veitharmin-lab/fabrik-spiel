@@ -38,6 +38,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
             if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
             if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
+            if (a == "--region-sun") BuildRegionSun();
             if (a == "--regiontest") { await PlaytestRegion(); play = true; }
             if (a == "--regionplates") { await Frames(3); await RegionReady(); Main.JumpTo(0); await Frames(10); CheckPlates("Karte"); play = true; }
             if (a == "--regionfilm") { await FilmRegion(); GetTree().Quit(); return; }
@@ -84,6 +85,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--time=")) Main.View.TimeOfDay = float.Parse(a["--time=".Length..], System.Globalization.CultureInfo.InvariantCulture);
             if (a == "--loss") BuildLongLine();
             if (a.StartsWith("--catalog=")) { Main.ToggleCatalog(); await Frames(3); await Click(FindExact(Catalog.Groups[int.Parse(a["--catalog=".Length..])]).GetGlobalRect().GetCenter()); Move(new Vector2(1500, 60)); }
+            if (a.StartsWith("--reveal=")) await Reveal(a["--reveal=".Length..]);
             if (a.StartsWith("--mined=")) { Sim.SecondStageSeen = true; Sim.CoalMined = long.Parse(a["--mined=".Length..]); }
             if (a == "--close-problem") Main.ShowCloseProblem();
             if (a.StartsWith("--at-city")) for (int i = a.Contains('=') ? int.Parse(a["--at-city=".Length..]) : 1; i > 0; i--) { Main.ToggleCityView(); await Frames(2); }
@@ -608,7 +610,9 @@ public partial class DevTools : Node
     /// <summary>Preisknopf in der Zeile eines Upgrades.</summary>
     Button BuyButton(string name) => FindLabel(name)!.GetParent().GetParent().GetChild<Button>(-1);
     /// <summary>Karte im Baukatalog.</summary>
-    Vector2 CardAt(string name) => FindLabel(name)!.GetParent<Button>().GetGlobalRect().GetCenter();
+    Vector2 CardAt(string name) => CardOf(name)!.GetGlobalRect().GetCenter();
+    /// <summary>Der Name kann auch in den Werten einer anderen Karte stehen, nur die Überschrift hängt direkt am Knopf.</summary>
+    Button? CardOf(string name) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text == name && l.GetParent() is Button)?.GetParent<Button>();
 
     async Task DragTo(Vector2 from, Vector2 to)
     {

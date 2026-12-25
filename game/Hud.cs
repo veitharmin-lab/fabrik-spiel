@@ -283,7 +283,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
-    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? $"{n} fertig" : $"{Catalog.Words(k).none} fertig" : $"{Main.Sim.CostOf(k):N0} $";
+    string PriceOf(EntityKind k) => World.NeedsPiece(k) ? Main.Sim.PiecesOf(k) is > 0 and var n ? $"{n:N0} fertig" : $"{Catalog.Words(k).none} fertig" : $"{Main.Sim.CostOf(k):N0} $";
 
     /// <summary>Beim Platzieren: was das Gebäude hier schaffen würde.</summary>
     string PreviewTip()

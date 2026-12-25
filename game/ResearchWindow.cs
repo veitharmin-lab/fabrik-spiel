@@ -213,6 +213,7 @@ public partial class ResearchWindow : Control
             _name = Text(below ? t.Name.Replace(' ', '\n') : t.Name, 18, UiTheme.Text); // nebeneinander ist nur Platz für ein Wort
             (_name.Size, _name.Position, _name.HorizontalAlignment) = below ? (new Vector2(130, 26), At + new Vector2(-65, Node / 2 + 5), HorizontalAlignment.Center)
                 : left ? (new Vector2(150, 48), At + new Vector2(-Node / 2 - 162, -24), HorizontalAlignment.Right) : (new Vector2(130, 48), At + new Vector2(Node / 2 + 12, -24), HorizontalAlignment.Left);
+            if (_name.Position.X < 4) (_name.Position, _name.HorizontalAlignment) = (new Vector2(4, _name.Position.Y), HorizontalAlignment.Left); // am linken Rand wäre der Anfang abgeschnitten
             _name.VerticalAlignment = below ? VerticalAlignment.Top : VerticalAlignment.Center;
             _name.AddThemeConstantOverride("line_spacing", -2);
             _name.AddThemeColorOverride("font_outline_color", Ground); // eine Linie, die dem Namen zu nah kommt, hört davor auf
@@ -319,7 +320,7 @@ public partial class ResearchWindow : Control
             var state = Sim.StateOf(n.Info.Tech);
             n.Show(state, n.Info.Tech == _picked);
             if (state == TechState.Hidden) continue;
-            var from = n.Info.Step == 0 || n.Info.Branch == Branch.Coal ? Middle : _nodes[(int)n.Info.Tech - 1].At;
+            var from = n.Info is { Step: 0, Branch: Branch.Sun } ? Middle - new Vector2(52, 52) : n.Info.Step == 0 || n.Info.Branch == Branch.Coal ? Middle : _nodes[(int)n.Info.Tech - 1].At;
             lines.Add((from, n.At, state == TechState.Done));
         }
         _tree.Set(lines);
