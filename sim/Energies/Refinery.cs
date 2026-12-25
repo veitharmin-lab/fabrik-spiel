@@ -37,7 +37,7 @@ public sealed class Refiner(int x, int y, Dir dir, EntityKind kind) : Entity(kin
 
     /// <summary>Stücke in hundert Ticks bei vollem Strom.</summary>
     internal long Most => Feeder == null ? 0 : Spec.Halves * OilRules.Hold / 2;
-    internal long Plan; // davon wird es auf Dauer los, siehe World.PlanOil
+    internal long Plan, Runs; // davon wird es auf Dauer los, und so viele werden es, siehe World.PlanOil
 
     /// <summary>
     /// So viel darf sie sich in den nächsten hundert Ticks vor den Kraftwerken nehmen. Hängt nur an dem, was im Spielstand steht, nicht am Strom,

@@ -16,6 +16,16 @@ static class ReplayTests
             kinds = [.. kinds, EntityKind.Module, EntityKind.Module, EntityKind.CrystalModule, EntityKind.Inverter, EntityKind.Inverter, EntityKind.SandStore, EntityKind.Mirror, EntityKind.SunTower];
             if (r.Next(12) == 0) { var k = r.Next(4) switch { 0 => EntityKind.Mirror, 1 => EntityKind.CrystalModule, _ => EntityKind.Module }; w.Do(CommandType.PlanArea, x, y, k, c: Math.Clamp(y + r.Next(-8, 9), 0, w.Height - 1) * w.Width + Math.Clamp(x + r.Next(-10, 11), 0, w.Width - 1)); return; }
         }
+        if (w.Knows(Tech.Oil))
+        {
+            kinds = [.. kinds, .. OilRules.Machines, EntityKind.Pump, EntityKind.OilPlant, EntityKind.Pipe];
+            if (r.Next(5) == 0) // ein Rohr ziehen
+            {
+                var d = (Dir)r.Next(4); bool go = w.Do(CommandType.Plan, x, y, EntityKind.Pipe, d) == 1;
+                for (int i = r.Next(2, 12); i > 0 && go; i--) { if (r.Next(5) == 0) d = (Dir)r.Next(4); x += d.Dx(); y += d.Dy(); go = w.Do(CommandType.Plan, x, y, EntityKind.Pipe, d, r.Next(3) == 0 ? 1 : 2) == 1; }
+                return;
+            }
+        }
         if (w.Realm.Top != null) kinds = [.. kinds, EntityKind.Freight, EntityKind.Freight];
         switch (r.Next(14))
         {
@@ -47,10 +57,10 @@ static class ReplayTests
         for (int cy = y; cy <= w.City.Y + 2; cy++) w.TryPlace(EntityKind.Cable, w.City.X - 1, cy, Dir.South);
         w.Plants[0].Coal = 6;
         if (seed % 4 != 0) return w;
-        for (var t = Tech.SmokeFilters; t <= Tech.Crystals; t++) w.Learn(t); // jede vierte mit Wind, Sonne und allem, was dazugehört
-        for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine);
+        for (var t = Tech.Blasting; t <= Tech.Crystals; t++) w.Learn(t); // jede vierte mit Öl, Wind, Sonne und allem, was dazugehört
+        for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine); w.Used[(int)ItemType.Oil] = OilRules.BurnedToUnlock;
         foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery, EntityKind.Module, EntityKind.Module, EntityKind.CrystalModule, EntityKind.Mirror }) w.GivePieces(k, 5);
-        w.PutOre(ItemType.IronOre, x - 8, y - 7, 5); w.PutOre(ItemType.CopperOre, x + 2, y + 5, 3); w.PutOre(ItemType.Lithium, x + 10, y - 6, 4); w.PutOre(ItemType.Quartz, x - 14, y + 3, 4);
+        w.PutOre(ItemType.IronOre, x - 8, y - 7, 5); w.PutOre(ItemType.CopperOre, x + 2, y + 5, 3); w.PutOre(ItemType.Lithium, x + 10, y - 6, 4); w.PutOre(ItemType.Quartz, x - 14, y + 3, 4); w.PutOre(ItemType.Oil, x + 7, y + 4, 5);
         return w;
     }
 

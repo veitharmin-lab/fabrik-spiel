@@ -368,6 +368,7 @@ public sealed partial class World
                 }
             }
             foreach (var net in _pipeNets) net.Column = 0;
+            foreach (var r in _refiners) r.Runs = 0;
             foreach (var f in OilFields) (f.SteadyPressure, f.SteadyGrams) = OilRules.Settle(f.Strength * hold / TicksPerSecond, f.Pumps, f.Gas);
             foreach (var p in _pumps) if (p.Field is { Pumps: > 0 } f) p.Ports[0].Net.Comes += f.SteadyGrams * PumpMost(p) / f.Pumps;
             foreach (var column in new[] { true, false })
@@ -379,11 +380,14 @@ public sealed partial class World
                     long got = Math.Min(all, net.Comes); net.Comes -= got; // Kolonnen und Koker gehen vor, die Kraftwerke bekommen den Rest
                     foreach (var r in net.Refiners)
                         if (r.Kind == EntityKind.Column == column)
+                        {
+                            r.Runs = got * r.Plan / all;
                             for (int i = 1; i < r.Ports.Length; i++)
                             {
-                                long grams = got * r.Plan / all * r.Spec.Out[i - 1].Grams; r.Ports[i].Net.Comes += grams;
+                                long grams = r.Runs * r.Spec.Out[i - 1].Grams; r.Ports[i].Net.Comes += grams;
                                 if (column) r.Ports[i].Net.Column += grams;
                             }
+                        }
                 }
             foreach (var f in OilFields) f.Gas = 0;
             foreach (var i in _injectors)

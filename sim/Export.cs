@@ -272,6 +272,7 @@ public sealed partial class World
         foreach (var m in _works)
             foreach (var part in m.Recipe.In)
                 if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
+        foreach (var r in _refiners) mined += r.Runs * r.Spec.Coke * (energy / size) / ((long)OilRules.CokeGrams * OilRules.Hold);
         return Math.Max(0, mined);
     }
 
