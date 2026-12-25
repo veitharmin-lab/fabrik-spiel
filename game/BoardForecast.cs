@@ -118,8 +118,8 @@ public partial class BoardForecast : BoardPart
     {
         if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
         string gap = $"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.";
-        if (_cause == Cut) return $"{Cut}, fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.";
-        return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {gap}" : _cause != "" ? $"{gap} {_cause}." : gap;
+        if (_cause == Cut) return $"{Cut}, fehlten {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.";
+        return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {(_cause != "" ? $"{_cause}." : gap)}" : _cause != "" ? $"{gap} {_cause}." : gap;
     }
 
     /// <summary>Was der Prüfung noch fehlt, null = sie kann beginnen. Orte eines neuen Partners und neue eigene Regionen wachsen erst noch fertig.</summary>
