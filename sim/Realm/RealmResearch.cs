@@ -14,7 +14,7 @@ public static class RealmResearchRules
     /// <summary>Für so viele Stufen eines Zweigs passen Proben ins Lager.</summary>
     public const int StepsAhead = 2;
     /// <summary>Preis je Stufe. Die erste braucht keine Proben, sonst käme niemand hinein. Weiter oben sind die Institute von Anfang an größer.</summary>
-    static readonly (int Points, int Probes)[] OnCountry = [(200, 0), (1_200, 20), (4_000, 60), (9_000, 120)], Above = [(300, 0), (2_000, 20), (6_000, 60), (14_000, 120)];
+    static readonly (int Points, int Probes)[] OnCountry = [(200, 0), (1_200, 20), (4_000, 60), (9_000, 120)], Above = [(800, 0), (2_000, 20), (6_000, 60), (14_000, 120)];
     public static (int Points, int Probes)[] Costs(Layer l) => l == Layer.Country ? OnCountry : Above;
     /// <summary>Wer in der Fabrik so viele Stufen einer Richtung kennt, zahlt auf dem Land für die ersten Stufen des passenden Zweigs weniger.</summary>
     public const int FactorySteps = 3, HeadStartSteps = 2, HeadStartPercent = 50;

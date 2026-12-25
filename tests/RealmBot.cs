@@ -151,10 +151,12 @@ sealed class RealmBot(World w, Layer layer)
         // Mit Bauplan braucht es am Anfang keine Leitung
         if (_b.CanCopy(p)) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
         var mine = Around(p.Cell);
-        var net = _b.Places.Where(o => o != p && (o.Connected || o.IsHome)).Select(o => o.Cell).Concat(_b.Stations.Where(s => s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)).Select(s => s.Cell)).Where(c => !mine.Contains(c)).ToList();
+        var net = _b.Places.Where(o => o != p && (o.Connected || o.IsHome)).Select(o => o.Cell).Concat(Plants).Where(c => !mine.Contains(c)).ToList();
         return Reach(p.Cell, net, "Leitung zu " + p.Name);
     }
 
+    /// <summary>Werke, an die eine Stromleitung passt.</summary>
+    IEnumerable<int> Plants => _b.Stations.Where(s => s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)).Select(s => s.Cell);
     /// <summary>Alles, was schon mit diesem Feld verbunden ist.</summary>
     HashSet<int> Around(int cell)
     {
@@ -166,7 +168,7 @@ sealed class RealmBot(World w, Layer layer)
     bool? SecondLine(Place p)
     {
         var have = _b.Lines.Where(l => l.A == p.Cell || l.B == p.Cell).Select(l => l.A == p.Cell ? l.B : l.A).ToHashSet();
-        var net = _b.Places.Where(o => o != p).Select(o => o.Cell).Concat(_b.Stations.Where(s => s.Kind is not (StationKind.GasWell or StationKind.OilRig or StationKind.SpacePort)).Select(s => s.Cell))
+        var net = _b.Places.Where(o => o != p).Select(o => o.Cell).Concat(Plants)
             .Where(c => !have.Contains(c) && _b.Map.Distance(c, p.Cell) > LineRules.FreeCells * 150).ToList();
         return Reach(p.Cell, net, "Zweite Leitung zu " + p.Name);
     }
@@ -244,7 +246,14 @@ sealed class RealmBot(World w, Layer layer)
             if (top.cell >= 0) Add(top.mw, top.cost, () => Place(k, top.cell), spec.Name);
         }
         if (best.Count == 0 && firm) return Power(p, Need.Mean);
-        if (best.Count == 0) { Trouble = $"nichts hilft {p.Name} ({p.Limit}, {need})"; Log?.Invoke(Trouble); return false; }
+        if (best.Count == 0)
+        {
+            // Auf dieser Insel ist kein Platz mehr, dann muss eine Leitung zum nächsten Netz her
+            var away = _b.Places.Where(o => o.Connected || o.IsHome).Select(o => o.Cell).Concat(Plants).Where(c => !mine.Contains(c)).ToList();
+            if (away.Count > 0) return Reach(p.Cell, away, "Netze verbinden bei " + p.Name);
+            Trouble = $"nichts hilft {p.Name} ({p.Limit}, {need})"; Log?.Invoke(Trouble);
+            return false;
+        }
         var pick = best.MaxBy(x => x.Score);
         if (w.Money < pick.Cost) { (_saveFor, _saveUntil) = (pick.Cost, w.Tick + 40 * World.TicksPerSecond); return null; }
         if (!pick.Go()) { Trouble = $"{pick.Name} ging nicht"; Log?.Invoke(Trouble); return false; }
