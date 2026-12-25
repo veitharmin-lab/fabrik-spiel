@@ -87,6 +87,12 @@ static class ExportTests
         Check("Masten hängen sich aneinander", a.From == w.Station && b.From == a && c.From == b && lost.From == null && !w.LineComplete);
         var d = Tower(195, 40);
         Check("Eine Lücke schließen verbindet alles dahinter", d.From == c && lost.From == d);
+        w.TryPlan(EntityKind.GridTower, 230, 70);
+        w.TryPlan(EntityKind.GridTower, 262, 70);
+        var plan = w.PlanLine();
+        Check("Der Plan rechnet mit, was noch nicht steht", plan.From(290, 70) is GridTower { X: 262, Y: 70, From: GridTower { X: 230, Y: 70, From: GridTower { X: 230, Y: 40 } } } && w.LineFrom(290, 70) == null && plan.Station is { X: 80, Dir: Dir.South } && w.Towers.All(t => t.From != null));
+        w.Do(CommandType.Cancel, 230, 70); w.Do(CommandType.Cancel, 262, 70);
+        Check("Ohne die Planung wieder nicht", w.PlanLine().From(290, 70) == null && w.Orders.Count == 0);
         var end = Tower(262, 41);
         Check("20 Felder vor dem Rand reichen noch nicht ganz", !w.LineComplete && w.EdgeAt(262, 41) == null && w.EdgeAt(279, 41) == Dir.East, $"{w.EdgeAt(262, 41)}");
         var exit = Tower(279, 41);
