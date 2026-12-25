@@ -37,7 +37,7 @@ Stimmt eine Zeile nicht, wird sie in derselben Änderung berichtigt. Prüfen: `p
 | Region abschließen, Fernleitung, letzte Prüfung | [Export.cs](sim/Export.cs) `StepFinale` `PlanLine` `DarkSpot` | [Hud.Regions.cs](game/Hud.Regions.cs), [WorldView.Line.cs](game/WorldView.Line.cs) | `tests abschluss` |
 | Reise, ruhende Region, was mitkommt | [Regions.cs](sim/Realm/Regions.cs) `Travel` `Merge` `Later` | [Main.Travel.cs](game/Main.Travel.cs), [RegionsWindow.cs](game/RegionsWindow.cs) | `tests regionen` |
 | Karte aus Seed, Biome, Schwierigkeit | [MapGenerator.cs](sim/MapGen/MapGenerator.cs) `Generate`, [Biome.cs](sim/MapGen/Biome.cs), [MapSettings.cs](sim/MapGen/MapSettings.cs) | [Land.cs](sim/Land.cs) `NewRegion` | maptool `pruefen` |
-| Spielstand lädt nicht, alte oder beschädigte Stände | [Save.cs](sim/Save.cs) `ToData` `FromData`, [SaveCheck.cs](sim/SaveCheck.cs) `Check` | Datei, Sicherungen [SaveFile.cs](game/SaveFile.cs) `Open` `Write` `Backup`, Fragen dazu [Main.cs](game/Main.cs) `ShowSaveProblem`, Reise [Regions.cs](sim/Realm/Regions.cs) `Merge` | `tests logic`, `tests robust`, `tests ganzes 1 kaputt`, `--playtest=team` |
+| Spielstand lädt nicht, alte oder beschädigte Stände | [Save.cs](sim/Save.cs) `ToData` `FromData`, [SaveCheck.cs](sim/SaveCheck.cs) `Check` | Datei, Sicherungen [SaveFile.cs](game/SaveFile.cs) `Open` `Write` `Backup`, Fragen dazu [Main.cs](game/Main.cs) `ShowSaveProblem`, Reise [Regions.cs](sim/Realm/Regions.cs) `Merge` | `tests logic`, `tests robust`, `tests ganzes 1 kaputt`, `--playtest=team`, `--playtest=speichern` |
 
 ## Land, Kontinent, Planet
 
@@ -98,4 +98,4 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 
 Dieselbe Prüfung mehrmals gleichzeitig: erst bauen, dann `dotnet run --project tests -c Release --no-build -- TEIL`. Die gebauten Dateien nicht woanders hinkopieren, einige Teile lesen `tests/spielstaende/` relativ dazu.
 
-Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). `land` braucht einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.
+Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss` `speichern`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). `land` und `speichern` brauchen einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.
