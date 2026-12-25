@@ -29,6 +29,10 @@ public interface IBoardMap
     void PreviewLine(LineKind kind, int from, int to, bool ok);
     /// <summary>Hebt etwas Angeklicktes hervor, -1 = nichts.</summary>
     void Select(int cell);
+    /// <summary>Leitung oder Rohr unter diesem Punkt, die nächste zuerst.</summary>
+    Line? LineAt(Vector2 point);
+    /// <summary>Hebt eine angeklickte Leitung hervor, null = keine.</summary>
+    void Select(Line? line);
 
     /// <summary>Fliegt zu einer Ebene, null = zurück in die Fabrik.</summary>
     void FlyTo(Layer? layer);

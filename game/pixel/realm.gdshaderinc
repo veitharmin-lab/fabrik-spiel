@@ -32,3 +32,13 @@ float wolkenart(float menge, float fein) {
 	return d > 1.02 ? 3.0 : d > 0.80 ? 2.0 : d > 0.62 ? 1.0 : 0.0;
 }
 vec3 wolkenton(float art) { return art > 2.5 ? vec3(0.610, 0.635, 0.660) : art > 1.5 ? vec3(0.735, 0.752, 0.765) : vec3(0.800, 0.812, 0.815); }
+
+/// Beim Bauen: 1 = geht hier nicht, 2 bis 5 = geht, je heller, desto besser, 6 = unter der Maus. im ist der Abstand zur Feldmitte.
+vec3 feldfarbe(vec3 c, float art, vec2 im) {
+	if (art < 0.5) return c;
+	float g = dot(c, vec3(0.30, 0.55, 0.15)), rand = step(0.47, max(im.x, im.y));
+	if (art > 5.5) return mix(vec3(0.290, 0.361, 0.412), vec3(0.89, 0.87, 0.82), rand);
+	if (art < 1.5) return mix(c, vec3(g), 0.65) * 0.50;
+	float hell = art < 2.5 ? 0.0 : art < 3.5 ? 0.20 : art < 4.5 ? 0.42 : 0.66;
+	return mix(mix(c, vec3(g), 0.40) * 0.80, vec3(0.949, 0.875, 0.643), hell) * (1.0 - 0.10 * rand);
+}
