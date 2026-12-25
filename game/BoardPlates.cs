@@ -12,7 +12,7 @@ namespace Fabrik;
 /// </summary>
 public partial class BoardPlates : BoardPart
 {
-    static readonly Color Border = new("5d6a75"), Copper = new("c47c50"), Groove = new("14181d");
+    static readonly Color Border = new("5d6a75");
     const int NameSize = 18, TextSize = 16;
     const float Pad = 9, NameLine = 23, TextLine = 20, BarLine = 9, Gap = 8;
     /// <summary>So weit muss ein Ort auf der Kugel nach vorn zeigen, sonst klebt sein Schild am Rand.</summary>
@@ -36,7 +36,7 @@ public partial class BoardPlates : BoardPart
 
     Plate[] _plates = [];
     Board? _board;
-    int _changes;
+    int _changes; bool _built; // _built: seit die Hand zuletzt leer war, ist etwas gebaut worden
     float _fade;
     object? _selected;
     Place? _pointed;
@@ -57,7 +57,7 @@ public partial class BoardPlates : BoardPart
             PlaceLimit.FullLine => ("Leitung ist zu voll", false),
             PlaceLimit.Average => ("im Schnitt zu wenig Strom", false),
             PlaceLimit.Dirty => ("will saubereren Strom", false),
-            PlaceLimit.SecondLine => (HasDeadLine(p) ? "zweite Leitung führt ins Leere" : "braucht eine zweite Leitung", false),
+            PlaceLimit.SecondLine => (HasDeadLine(p) ? "zweite Leitung führt ins Leere" : FarLines(p) == 0 ? "braucht zwei Fernleitungen" : "braucht eine zweite Leitung", false),
             _ => null,
         },
     };
@@ -68,7 +68,8 @@ public partial class BoardPlates : BoardPart
     internal bool IsJammed(Place p) => p.Limit == PlaceLimit.FullLine || p.Built && Board.Lines.Any(l => (l.B == p.Cell ? l.Flow : l.A == p.Cell ? -l.Flow : 0) > 0 && BoardUi.IsFull(l));
 
     /// <summary>Genug Leitungen kommen an, aber eine hängt an keinem Kraftwerk.</summary>
-    internal bool HasDeadLine(Place p) => Board.Lines.Count(l => l.Kind == LineKind.Power && l.Length > Board.TownReach && (l.A == p.Cell || l.B == p.Cell)) >= p.Type.Lines;
+    internal bool HasDeadLine(Place p) => FarLines(p) >= p.Type.Lines;
+    internal int FarLines(Place p) => Board.Lines.Count(l => l.Kind == LineKind.Power && l.Length > Board.TownReach && (l.A == p.Cell || l.B == p.Cell));
 
     string SecondLine(Place p) => Board.Spec.Layer == Layer.Country && Ui.Sim.Regions.Active is > 0 and var at && at == p.Index ? "hier bist du gerade" : p.IsHome ? BoardText.Home(Board.Spec.Layer) : p.Own ? "selbst gebaut" : $"Level {p.Level} von {Place.MaxLevel}";
 
@@ -106,7 +107,7 @@ public partial class BoardPlates : BoardPart
         }
         else if (Ui.Fresh) foreach (var p in _plates) Measure(p);
         _fade = Math.Min(1, _fade + (float)delta * 5);
-        Modulate = new Color(1, 1, 1, _fade);
+        Modulate = new Color(1, 1, 1, _fade * Ui.Part<BoardOpening>().Bars); // sonst stünde ein Schild mitten in der Schrift
         _screen = new Rect2(Vector2.Zero, Size).Grow(-4);
         _boxes.Clear(); _over.Clear();
         Ui.Part<BoardDetails>().AddTo(_over); Ui.Part<BoardBar>().AddTo(_boxes, _over); Ui.Part<BoardForecast>().AddTo(_boxes, _over);
@@ -115,11 +116,13 @@ public partial class BoardPlates : BoardPart
         _boxes.AddRange(Ui.Others());
         for (int i = 0; i < _boxes.Count; i++) _boxes[i] = _boxes[i].Grow(4);
         _towns.Clear(); _towns.AddRange(_plates.Select(p => TownRect(p.Place)));
-        bool built = _changes != Board.Changes, free = Ui.Tool == BoardTool.None;
+        bool free = Ui.Tool == BoardTool.None;
+        _built |= _changes != Board.Changes;
         _changes = Board.Changes;
         _works.Clear();
-        if (built || _plates.Any(p => p.Side < 0)) foreach (var s in Board.Stations) if (Ui.Map.InView(s.Cell)) _works.Add(Around(Ui.Map.PointOf(s.Cell) / BoardUi.Unit, 0.5f, 1));
+        if (_built && free || _plates.Any(p => p.Side < 0)) foreach (var s in Board.Stations) if (Ui.Map.InView(s.Cell)) _works.Add(Around(Ui.Map.PointOf(s.Cell) / BoardUi.Unit, 0.5f, 1));
         for (int i = 0; i < _plates.Length; i++) Set(_plates[i], i, free, (float)delta);
+        if (free) _built = false;
         TurnToSelected();
         _pointed = free && !Ui.Covers(Ui.Mouse) ? At(Ui.Mouse / BoardUi.Unit) ?? Board.PlaceAt(Ui.Hover) : null;
         QueueRedraw();
@@ -204,6 +207,7 @@ public partial class BoardPlates : BoardPart
             return (best, Cost(On(best, look).Grow(room), index, true));
         }
         bool Fits(float cost, Look look) => cost < 0.02f * On(0, look).Area;
+        float Hides(Rect2 r) => _works.Sum(w => w.Intersection(r).Area);
 
         if (p.Side >= 0)
         {
@@ -214,6 +218,8 @@ public partial class BoardPlates : BoardPart
             // Wieder größer erst, wenn rundum etwas Luft ist
             for (var look = Look.Full; look < p.Look; look++) if (Best(look, 10) is var (s, c) && c <= 0) { (p.Look, p.Side) = (look, s); return; }
             if (stays && under > 0 && Best(p.Look, 0) is var (free, cost) && Fits(cost, p.Look)) p.Side = free;
+            // Was man gerade gebaut hat, soll man auch sehen und anklicken können
+            else if (stays && _built && Hides(now) is > 0 and var hides && hides > 0.3f * _works.Max(w => w.Area) && Best(p.Look, 0) is var (clear, much) && Fits(much, p.Look) && Hides(On(clear, p.Look)) < hides / 2) p.Side = clear;
             if (stays) return;
         }
         for (var look = p.Look; ; look++)
@@ -281,7 +287,7 @@ public partial class BoardPlates : BoardPart
         foreach (var p in _plates) if (p.Shown && p.Place == _pointed) Draw(p);
     }
 
-    void Draw(Plate plate)
+    new void Draw(Plate plate)
     {
         var (p, rect) = (plate.Place, plate.Rect);
         var look = plate.Behind ? Look.Short : Ui.Tool != BoardTool.None ? Look.Name : plate.Look;
@@ -304,9 +310,7 @@ public partial class BoardPlates : BoardPart
             if (p.Connected && !p.Own)
             {
                 var bar = new Rect2(x, y + 1, rect.Size.X - 2 * Pad, 6);
-                DrawRect(bar, new Color(Groove, ink));
-                float share = p.DemandMw == 0 ? 1 : Math.Clamp((float)p.SuppliedMw / p.DemandMw, 0, 1);
-                DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * share, bar.Size.Y)), new Color(Copper, ink));
+                LevelBar.Paint(this, bar, LevelBar.Reading.Of(p), notch: 2, mark: 0, UiTheme.Surface, ink);
                 y += BarLine;
             }
         }

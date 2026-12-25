@@ -88,8 +88,11 @@ public sealed partial class World
         EntityKind.Column or EntityKind.MotorHall => BuildState.Hidden,
         EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 =>
             BuiltOf(EntityKind.Turbine) >= PartRules.TurbinesToUnlock ? BuildState.Free : BuiltOf(EntityKind.Turbine) > 0 ? BuildState.Locked : BuildState.Hidden,
-        _ => NeededFor(k) is not { } tech || Knows(tech) ? BuildState.Free : StateOf(tech) == TechState.Open && ResearchTree.Of(tech).Ready ? BuildState.Locked : BuildState.Hidden,
+        _ => NeededFor(k) is not { } tech || Knows(tech) ? BuildState.Free : IsFaceOf(k) && StateOf(tech) == TechState.Open && ResearchTree.Of(tech).Ready ? BuildState.Locked : BuildState.Hidden,
     };
+
+    /// <summary>Vor der Forschung steht nur das Wichtigste grau im Katalog, sonst kämen ein Dutzend Gebäude auf einmal. Der Rest folgt mit der Forschung.</summary>
+    static bool IsFaceOf(EntityKind k) => k is EntityKind.Turbine or EntityKind.Battery or EntityKind.ElectricFurnace or EntityKind.Module or EntityKind.SunTower or EntityKind.CrystalModule or EntityKind.OilPlant or EntityKind.Coker;
 
     /// <summary>Diese Forschung schaltet das Gebäude frei.</summary>
     public static Tech? NeededFor(EntityKind k) => k switch

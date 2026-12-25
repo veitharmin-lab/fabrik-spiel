@@ -1,10 +1,10 @@
 # Verträge
 Region
 = Region
-Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.
-= New customers with wishes of their own. You place whole towns at once.
-Die Region ist noch nicht im Spiel, sie kommt in einer späteren Version.
-= The region isn't in the game yet. It comes in a later version.
+Ganze Regionen als Kunden, jede mit eigenen Wünschen. Den Preis bestimmst du dort selbst.
+= Whole regions as customers, each with its own wishes. You set the price there yourself.
+Kommt, wenn deine Region fertig ist und dein Strom hinaus ins Land geht.
+= Opens once your region is finished and your power goes out into the country.
 Freie Leistung
 = Free capacity
 {0} {1} hier keinen Vertrag mit dir. Woran es liegt, steht unter „Ansehen“.
@@ -28,13 +28,13 @@ Kein Kabel zur Stadt
 Zu wenig Strom in der Nacht
 = Not enough power at night
 Zu wenig Strom in der Flaute
-= Not enough power without wind
+= Not enough power during a calm
 Zu wenig Kabel
 = Not enough cables
 Vertrag läuft, bietet mehr an
-= Contract running, offers more
+= Contract active, offers more
 Vertrag läuft
-= Contract running
+= Contract active
 Neues Angebot
 = New offer
 Noch ohne Kabel
@@ -50,7 +50,7 @@ Du bekommst
 Bonus
 = Bonus
 Bei Ausfall
-= On an outage
+= During an outage
 Vertrauen
 = Trust
 Vertrag: {0}
@@ -62,7 +62,7 @@ für jeden Tag ohne Ausfall (20 Minuten)
 {0:N0} $ Strafe
 = ${0:N0} penalty
 je angefangene Minute, und das Vertrauen sinkt
-= for every minute started, and trust drops
+= per minute or part of one, and trust drops
 Dein erster Vertrag
 = Your first contract
 Tag und Nacht, zusätzlich zum normalen Verkauf
@@ -72,7 +72,7 @@ Tag und Nacht, zusätzlich zum normalen Verkauf
 Deine freie Leistung
 = Your free capacity
 Nötig sind {0}, davon gehen {1} im Kabel verloren.
-= It takes {0}, of which {1} are lost in the cable.
+= It takes {0}, of which {1} is lost in the cable.
 Nötig sind {0}.
 = It takes {0}.
 ·Der Vertrag geht immer vor.
@@ -88,9 +88,9 @@ Reicht, {0} bleiben übrig
 Zu dieser Stadt führt noch kein Kabel
 = No cable leads to this town yet
 Nachts fehlen {0}, dafür braucht es mehr Speicher, Module oder Kohle
-= {0} short at night, which takes more storage, panels or coal
+= {0} short at night, so you need more storage, panels or coal
 Bei Flaute fehlen {0}, dafür braucht es Kohle oder volle Batterien
-= {0} short without wind, which takes coal or full batteries
+= {0} short during a calm, so you need coal or full batteries
 {0} {1} [Mangel]
 = {1} {0}
 Auf Dauer fehlen
@@ -110,9 +110,9 @@ Hier kommt davon zu wenig an, es fehlen Kabel
 {0}, der Vertrag fällt gerade aus
 = {0}, the contract is failing right now
 Läuft seit heute
-= Running since today
+= Signed today
 Läuft seit {0} {1}
-= Running for {0} {1}
+= Active for {0} {1}
 Tag
 = day
 Tagen
@@ -128,7 +128,7 @@ Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier
 ·Weil gerade Strom fehlt, kostet es auch die Strafe.
 = ·Because power is short right now, you also pay the penalty.
 Angebot: {0} statt {1} für {2:N0} $ je MWh. Dafür sind {3} mehr nötig, frei sind {4}.
-= Offer: {0} instead of {1} for ${2:N0} per MWh. That takes {3} more, and {4} are free.
+= Offer: {0} instead of {1} for ${2:N0} per MWh. That takes {3} more, and you have {4} free.
 Mehr Vertrauen geht nicht.
 = Trust can't go any higher.
 Danach steigt das Vertrauen, und die Stadt bietet dir einen größeren Vertrag an.
@@ -146,7 +146,7 @@ Auf {0} erweitern
 Geld
 = Money
 Lager
-= Storage
+= Parts
 1 min
 = 1 min
 10 min
@@ -186,7 +186,7 @@ Eigene Fabrik
 Möglich
 = Possible
 {0} lang zu wenig Strom
-= not enough power for {0}
+= Not enough power for {0}
 Durchschnitt
 = average
 Höchstwert
@@ -340,7 +340,7 @@ Nordosten
 Davon gibt es kein Bild
 = There's no picture of this one
 Die Karte entsteht
-= The map is being made
+= Creating the map
 hier bist du gerade
 = you are here
 {0:N0} km im {1}
@@ -358,11 +358,11 @@ Sie ruht und bringt nichts.
 {0} Städte
 = {0} towns
 {0} von {1} Städten fertig
-= {0} of {1} towns finished
+= {0} of {1} towns fully built
 So eine hast du schon fertig gebaut. Auf der Landkarte kannst du sie hierher kopieren.
 = You've already finished one like this. On the country map you can copy it here.
 Hier ist vieles anders. Eine fertige Region zum Kopieren hast du dafür noch nicht.
-= Much is different here. You don't have a finished region to copy for it yet.
+= A lot is different here. You don't have a finished region like this to copy yet.
 Die Reise dorthin ging gerade nicht. Hier ist alles, wie es war.
 = The trip didn't work out just now. Everything here is as it was.
 Während der Prüfung geht das nicht.
@@ -378,7 +378,7 @@ Dort fängst du neu an, mit deinem Geld, deinen Upgrades und Bauplänen. Nur ums
 Industriegebieten
 = industrial areas
 Feriengebieten
-= holiday areas
+= vacation areas
 Rechengebieten
 = computing areas
 Wohngebieten
@@ -390,9 +390,9 @@ Vorher kommt {0}.
 Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz.
 = Research points come from institutes. You'll find them in the build bar under Grid.
 Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.
-= Your factory already knows its way around here, so it only costs half.
+= Your factory already knows this field, so it only costs half as much.
 Die erste Stufe braucht keine Proben.
-= The first step needs no samples.
+= The first level needs no samples.
 {0} kommen aus {1}. Je mehr Kunden dort bei dir sind, desto schneller.
 = {0} come from {1}. The more customers you have there, the faster.
 Erforscht
@@ -419,8 +419,8 @@ Weiße Proben
 = White samples
 Klein- und Wohnstädten
 = small and residential towns
-Das gibt es noch nicht im Spiel, es kommt in einer späteren Version.
-= This isn't in the game yet. It comes in a later version.
+In der Region gibt es das noch nicht, es kommt in einer späteren Version.
+= This isn't in the region yet. It's coming in a later version.
 Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.
 = Research points come from labs. You'll find them in the build catalog.
 {0} kommen aus {1}, mit Vertrag doppelt so schnell.
@@ -434,9 +434,9 @@ Konkurrenten
 Du und deine Partner
 = You and your partners
 Diese Ebene hast du geschafft
-= You've completed this level
+= You've completed this map
 Genug Kunden für die Prüfung, dafür braucht es {0} %
-= Enough customers for the test, which takes {0}%
+= Enough customers for the test ({0}% needed)
 Ab {0} % darf die Prüfung starten
 = The test can start at {0}%
 Partner
@@ -445,14 +445,14 @@ gehört dir
 = yours
 noch nicht da
 = not here yet
-Rivale
-= Rival
+Konkurrent
+= Competitor
 Du
 = You
 Meldungen
 = News
 In der Prüfung bleibt dein Preis
-= Your price stays during the test
+= Your price is locked during the test
 deine eigene Region
 = your own region
 noch ohne deine Leitung
@@ -480,9 +480,9 @@ angespannt
 feindlich
 = hostile
 Günstige Preise verderben es
-= Low prices hurt them
+= Low prices hurt relations
 Teure Preise verbessern es
-= High prices improve them
+= High prices improve relations
 Wartet deine Prüfung ab
 = Waiting for your test to end
 Zurzeit keine Orte
@@ -514,13 +514,13 @@ Kommt gleich hierher
 Verkauft nie
 = Never sells
 Erst ab {0} % {1}
-= Only from {0}% {1}
+= You need {0}% {1}
 Erst ein paar Minuten beliefern
 = Supply customers for a few minutes first
 Du musst doppelt so groß sein
 = You have to be twice as big
 Erst doppelt so groß {0}
-= Only when twice as big {0}
+= You must be twice as big {0}
 Erst wenn sie {0}unter {1} % fällt
 = Only when it falls below {1}% {0}
 {0} {1} dir vertrauen
@@ -536,9 +536,9 @@ Du hast schon einen Partner
 Nicht während der Prüfung
 = Not during the test
 Nur auf der neuesten Ebene
-= Only on the newest level
+= Only on the newest map
 auf dieser Ebene
-= on this level
+= on this map
 im Land
 = in the country
 auf dem Kontinent
@@ -560,7 +560,7 @@ bei dir war es dunkel
 gilt als verlässlich
 = seen as reliable
 dort zu Hause
-= at home there
+= on home turf
 Noch vorn
 = Still ahead
 Noch vorn: {0}
@@ -568,7 +568,7 @@ Noch vorn: {0}
 Noch vorn. Für neue Kunden ist deine Leitung zu voll
 = Still ahead. Your line is too full for new customers
 Noch vorn. Neue Kunden kommen erst mit mehr Strom am Abend
-= Still ahead. New customers need more power in the evening
+= Still ahead. You need more power in the evening for new customers
 Noch vorn. Neue Kunden kommen erst, wenn dein Strom reicht
 = Still ahead. New customers only come once you have enough power
 Noch vorn, aber du holst auf
@@ -590,7 +590,7 @@ An
 Höchstens {0} Minuten je Ort, zum doppelten Preis{1}
 = At most {0} minutes per place, at twice the price{1}
 , beim Partner ein Viertel teurer
-= , from a partner a quarter more
+= , only 25% extra from a partner
 gerade eben
 = just now
 vor {0} min
@@ -622,7 +622,7 @@ In {0} hast du jetzt die meisten Kunden.
 {0} gehört jetzt dir.
 = {0} is now yours.
 {0} und du seid Partner.
-= {0} and you are now partners.
+= {0} is now your partner.
 Das Bündnis mit {0} ist vorbei.
 = The alliance with {0} is over.
 {0} {1} sich auf dich. {2}.
@@ -676,11 +676,11 @@ Hebt das Ansehen, solange sie läuft. Danach sinkt es wieder.
 Das sind {0} % deiner Einnahmen.
 = That's {0}% of your income.
 Das fällt kaum auf.
-= That's barely noticeable.
+= You'll barely notice the cost.
 ·Mit mehr Kohle wird es teurer.
 = ·More coal makes it more expensive.
 Zeitung fragt nach
-= Press is asking
+= Press has questions
 Skandal
 = Scandal
 Kampagne ruht
@@ -688,9 +688,9 @@ Kampagne ruht
 Kampagne läuft
 = Campaign running
 stark
-= strongly
+= a lot
 leicht
-= slightly
+= a little
 hebt {0}
 = helps {0}
 zieht runter
@@ -731,3 +731,7 @@ Atomkraft [Quelle]
 = nuclear
 Öl, Gas und {0}
 = oil, gas and {0}
+·Eine größere hebt es gerade nicht weiter.
+= ·A bigger campaign won't help more right now.
+Mrd.
+= B

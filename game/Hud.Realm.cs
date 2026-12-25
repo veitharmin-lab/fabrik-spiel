@@ -17,12 +17,14 @@ public partial class Hud
     bool HideForMap()
     {
         _openUpgrades.Visible = !OnMap;
+        bool full = _contracts.Visible || _research.Visible || _regions.Visible;
+        Main.BoardShown = !full && !_overview.Visible;
         ShowWord();
         if (!OnMap) return false;
         foreach (var c in new Control[] { _infoPanel, _toolBar, _tip, _detail, _upgradePanel, _catalog }) c.Visible = false;
         (_upgradesOpen, _catalogOpen) = (false, false);
         Detail = null;
-        _corner.Modulate = _contracts.Visible || _research.Visible || _regions.Visible ? Colors.Transparent : Colors.White;
+        _corner.Visible = !full && !Behind(_overview, _corner);
         return true;
     }
 
@@ -31,15 +33,17 @@ public partial class Hud
     PanelContainer? _wordBox;
     Label _word = null!;
     string _said = "";
+    bool _vital; // steht länger da und auch über offenen Fenstern
     ulong _saidUntil;
 
-    /// <summary>Kurze Meldung in der Mitte der Karte, etwa nach dem Speichern. In der Fabrik steht so etwas an der Figur.</summary>
-    internal void Say(string text) => (_said, _saidUntil) = (text, Time.GetTicksMsec() + 2_000);
+    /// <summary>Kurze Meldung oben in der Mitte, etwa nach dem Speichern auf der Karte. In der Fabrik steht so etwas an der Maus, nur Wichtiges auch hier.</summary>
+    internal void Say(string text, bool vital = false) => (_said, _vital, _saidUntil) = (text, vital, Time.GetTicksMsec() + (vital ? 8_000u : 2_000u));
 
     void ShowWord()
     {
-        string text = Time.GetTicksMsec() < _saidUntil ? _said : OnMap && Main.Paused ? "PAUSE" : "";
-        bool shown = Main.IsFar && text != "" && !WindowOpen;
+        bool said = Time.GetTicksMsec() < _saidUntil;
+        string text = said ? _said : OnMap && Main.Paused ? "PAUSE" : "";
+        bool shown = text != "" && (!WindowOpen || said && _vital);
         if (_wordBox == null)
         {
             if (!shown) return;
@@ -54,7 +58,19 @@ public partial class Hud
     }
 
     /// <summary>Kästen, die über der Karte liegen, für BoardUi.Others.</summary>
-    internal IEnumerable<Rect2> OverMap => _root.GetChildren().OfType<PanelContainer>().Where(p => p.Visible && p.Modulate.A > 0).Select(p => p.GetRect());
+    internal IEnumerable<Rect2> OverMap => _root.GetChildren().OfType<PanelContainer>().Where(p => p.Visible).Select(p => p.GetRect());
     /// <summary>Verdeckt ein großes Fenster die ganze Karte?</summary>
     internal bool WindowOpen => _menu.Visible || _contracts.Visible || _research.Visible || _overview.Visible || _regions.Visible;
+
+    // ---- Nur für Prüfläufe ----
+
+    IEnumerable<(string name, Control window)> Windows => [("Baukatalog", _catalog), ("Upgrades", _upgradePanel), ("Verträge", _contracts), ("Forschung", _research), ("Übersicht", _overview), ("Regionen", _regions), ("Werte", _detail), ("Einstellungen", _menu)];
+    internal IEnumerable<string> OpenWindows => Windows.Where(w => w.window.Visible).Select(w => w.name);
+    internal IEnumerable<Rect2> OpenRects => Windows.Where(w => w.window.Visible).Select(w => w.window.GetGlobalRect());
+    internal bool RegionsSettled => _regions.Settled;
+    internal bool CornerShown => _corner.IsVisibleInTree();
+    internal Rect2 CornerRect => _corner.GetRect();
+    internal Rect2 InfoRect => _infoPanel.GetRect();
+    internal Rect2 BarRect => _toolBar.GetRect();
+    internal bool BarShown => _toolBar.IsVisibleInTree();
 }

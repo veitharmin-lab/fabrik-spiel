@@ -76,7 +76,6 @@ public sealed class Place(int index, PlaceSite site, int cell)
     public int Size { get; internal set; }
     public bool Built => Size >= Full;
     public int Level => 1 + (int)((long)(MaxLevel - 1) * Size / Full);
-    public double LevelProgress => Built ? 1 : (double)((long)(MaxLevel - 1) * Size % Full) / Full;
     /// <summary>Stufe des Bauplans, 0 = keiner.</summary>
     public int Copy { get; internal set; }
     public int CopyLoad { get; internal set; }
@@ -84,6 +83,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
 
     /// <summary>Bedarf am Tag bei der jetzigen Größe.</summary>
     public int DayMw => MwAt(Size);
+    /// <summary>Bedarf am Tag, wenn er dieses Level erreicht.</summary>
+    public int MwAtLevel(int level) => MwAt((int)(((long)Full * (level - 1) + MaxLevel - 2) / (MaxLevel - 1)));
     internal int MwAt(int size) => Site.StartMw + (int)((long)(Site.GoalMw - Site.StartMw) * size / Full);
     public int DemandMw { get; internal set; }
     public int SuppliedMw { get; internal set; }
@@ -111,6 +112,8 @@ public sealed class Place(int index, PlaceSite site, int cell)
     /// <summary>So viel davon wurde in der letzten Sekunde genommen.</summary>
     public int TakenMw { get; internal set; }
     internal int Exported; // davon ging so viel nach oben
+    /// <summary>So viel Prozent sind sauber: vom Strom, den er abgibt, und vom Strom seines Bauplans. Setzt das Ansehen jede Sekunde vor dem Rechnen.</summary>
+    internal int OfferClean = 100, CopyClean;
     internal bool Firm;
 
     // ---- Von außen gesetzt, jede Sekunde vor dem Rechnen ----

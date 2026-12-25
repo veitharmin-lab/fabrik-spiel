@@ -9,7 +9,7 @@ namespace Fabrik;
 public enum Act { Up, Left, Down, Right, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Demolish, Catalog, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save, Contracts, Blueprint, Research, Forecast }
 
 /// <summary>
-/// Bild und Tastenbelegung. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
+/// Bild, Ton und Tastenbelegung. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
 /// Esc ist fest: Es schließt Fenster und öffnet das Menü, sonst käme man nach einem Vertun nicht mehr heraus.
 /// </summary>
 public static class Settings
@@ -17,7 +17,7 @@ public static class Settings
     public static readonly (Act act, string name, Key key)[] Defaults =
     {
         (Act.Up, "Nach oben", Key.W), (Act.Left, "Nach links", Key.A), (Act.Down, "Nach unten", Key.S), (Act.Right, "Nach rechts", Key.D),
-        (Act.Rotate, "Drehen", Key.R), (Act.PutAway, "Weglegen", Key.Q), (Act.Helpers, "Bots schicken", Key.F), (Act.City, "Zur Stadt schauen", Key.M),
+        (Act.Rotate, "Drehen", Key.R), (Act.PutAway, "Weglegen", Key.Q), (Act.Helpers, "Gehilfen schicken", Key.F), (Act.City, "Zur Stadt schauen", Key.M),
         (Act.Pause, "Pause", Key.Space), (Act.Upgrades, "Upgrades", Key.U), (Act.Save, "Speichern", Key.F5),
         (Act.Slot1, "Leiste Platz 1", Key.Key1), (Act.Slot2, "Leiste Platz 2", Key.Key2), (Act.Slot3, "Leiste Platz 3", Key.Key3), (Act.Slot4, "Leiste Platz 4", Key.Key4),
         (Act.Slot5, "Leiste Platz 5", Key.Key5), (Act.Slot6, "Leiste Platz 6", Key.Key6), (Act.Slot7, "Leiste Platz 7", Key.Key7), (Act.Slot8, "Leiste Platz 8", Key.Key8),
@@ -35,6 +35,12 @@ public static class Settings
     public static int UiScale { get; private set; } = 100;
     /// <summary>Solange niemand eine wählt, die des Systems: Deutsch, wenn es deutsch ist, sonst Englisch.</summary>
     public static Fabrik.Sim.Language Language { get; private set; }
+    /// <summary>Lautstärken in Prozent: alles zusammen, die Fabrik, Natur und Stadt. 70 ist so laut wie gemischt.</summary>
+    public static readonly int[] Volumes = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
+    const int Mixed = 70;
+    public static int Volume { get; private set; } = Mixed;
+    public static int VolumeFactory { get; private set; } = Mixed;
+    public static int VolumeNature { get; private set; } = Mixed;
     /// <summary>Fenstergröße, null = nie geändert.</summary>
     public static Vector2I? WindowSize { get; private set; }
 
@@ -86,6 +92,9 @@ public static class Settings
         Languages.Use(Language = language);
         foreach (var (act, key) in Keys) Labels[act] = LabelOf(key); // „Leertaste“ oder „Space“
     }
+    public static void SetVolume(int percent) { Volume = percent; Changed(); Sounds.ApplyVolume(); }
+    public static void SetVolumeFactory(int percent) { VolumeFactory = percent; Changed(); Sounds.ApplyVolume(); }
+    public static void SetVolumeNature(int percent) { VolumeNature = percent; Changed(); Sounds.ApplyVolume(); }
 
     static void Changed() { Version++; Write(); }
 
@@ -102,7 +111,7 @@ public static class Settings
         return all;
     }
 
-    public static void ApplyAll() { ApplyRate(); if (Fullscreen || WindowSize != null) ApplyWindow(); }
+    public static void ApplyAll() { ApplyRate(); Sounds.ApplyVolume(); if (Fullscreen || WindowSize != null) ApplyWindow(); }
 
     static void ApplyWindow()
     {
@@ -133,12 +142,13 @@ public static class Settings
         if (file.Load(path) == Error.Ok) // fehlt sie oder ist sie kaputt, gelten die Grundeinstellungen
         {
             // Jeder Wert einzeln geprüft, damit ein falscher nicht alles verstellt
-            int Number(string key, int[] allowed, int otherwise) =>
-                file.GetValue("bild", key, otherwise) is { VariantType: Variant.Type.Int } v && Array.IndexOf(allowed, v.AsInt32()) >= 0 ? v.AsInt32() : otherwise;
+            int Number(string key, int[] allowed, int otherwise, string section = "bild") =>
+                file.GetValue(section, key, otherwise) is { VariantType: Variant.Type.Int } v && Array.IndexOf(allowed, v.AsInt32()) >= 0 ? v.AsInt32() : otherwise;
             Fullscreen = file.GetValue("bild", "vollbild", false).AsBool();
             VSync = file.GetValue("bild", "vsync", true).AsBool();
             Rate = Number("bilder", Rates, 0);
             UiScale = Number("oberflaeche", Scales, 100);
+            (Volume, VolumeFactory, VolumeNature) = (Number("alles", Volumes, Mixed, "ton"), Number("fabrik", Volumes, Mixed, "ton"), Number("natur", Volumes, Mixed, "ton"));
             WindowSize = file.GetValue("bild", "fenster", Vector2I.Zero) is { VariantType: Variant.Type.Vector2I } w && Array.IndexOf(Sizes, w.AsVector2I()) >= 0 ? w.AsVector2I() : null;
             foreach (var (act, _, key) in Defaults)
                 Set(act, Enum.TryParse(file.GetValue("tasten", act.ToString(), file.GetValue("tasten", OldName(act), "")).AsString(), out Key k) && k is not (Key.None or Key.Escape) ? k : key);
@@ -159,6 +169,9 @@ public static class Settings
         file.SetValue("bild", "vsync", VSync);
         file.SetValue("bild", "bilder", Rate);
         file.SetValue("bild", "oberflaeche", UiScale);
+        file.SetValue("ton", "alles", Volume);
+        file.SetValue("ton", "fabrik", VolumeFactory);
+        file.SetValue("ton", "natur", VolumeNature);
         if (WindowSize is { } size) file.SetValue("bild", "fenster", size);
         file.SetValue("spiel", "sprache", Languages.All[(int)Language].Id);
         foreach (var (act, key) in Keys) file.SetValue("tasten", act.ToString(), key.ToString());

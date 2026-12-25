@@ -70,7 +70,7 @@ Frost-
 Schnee-
 = Snow
 Eis-
-= Ice
+= Winter
 -tal
 = dale
 -feld
@@ -120,7 +120,7 @@ Eis-
 -bucht
 = bay
 -deich
-= bank
+= cove
 -sund
 = sound
 -haven

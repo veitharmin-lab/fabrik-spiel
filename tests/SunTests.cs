@@ -6,7 +6,7 @@ static class SunTests
 {
     public static void Run(Action<string, bool, string> check)
     {
-        TestParts.Run(check, c => Arc((n, ok, i) => c(n, ok, i)), c => Plan((n, ok, i) => c(n, ok, i)), Fields, Sand, Nights, Deals, Towers, Growing, Factories, Areas, Swap, Saves, Export, Fast);
+        TestParts.Run(check, c => Arc((n, ok, i) => c(n, ok, i)), c => Plan((n, ok, i) => c(n, ok, i)), Fields, Sand, Nights, Deals, Towers, Growing, Shared, Factories, Areas, Swap, Saves, Export, Fast);
     }
 
     // ---- Kleine Welten zum Ausprobieren ----
@@ -259,6 +259,39 @@ static class SunTests
             lock (all) { grown += more > 0 ? 1 : 0; if (dark > still + 40) { worse++; if (dark - still > most) (most, where) = (dark - still, $", {c}"); } }
         });
         Check("Wachsen macht die Nacht nicht dunkel", worse <= cases / 50 && grown > cases / 5, $"{cases} zufällige Parks, in {grown} ist die Stadt gewachsen, in {worse} wurde es dadurch dunkler, höchstens {most} Ticks{where}");
+    }
+
+    /// <summary>Wohnstädte an einem Solarpark, alle an derselben Leitung.</summary>
+    static World Homes(int tiles, int sand, int cable, params int[] goals)
+    {
+        int k = goals.Length, width = 110 + 40 * k;
+        var w = new World(width, 90, 1, new MapData(width, 90, 1, Biomes.Meadow) { Start = (4, 84) }, goals.Select((goal, i) => City.Square(98 + 40 * i, 42, new(2, CityTypes.Find("wohnstadt")!, goal * 60, goal, 40, 360))).ToList()) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+        Learn(w, Tech.SmokeFilters, Tech.Solar, Tech.SunTower, Tech.Crystals);
+        while (w.LevelOf(Upgrade.CableCapacity) < cable) w.TryBuy(Upgrade.CableCapacity);
+        for (int i = 0; i < tiles; i++) { int x = 4 + 9 * (i % 6), y = 3 + 9 * (i / 6); Tile(w, x, y); for (int j = 0; j < 3; j++) w.TryPlace(EntityKind.Cable, x + j, y + 4, Dir.East); }
+        for (int r = 0; r * 6 < tiles; r++) Wire(w, 4 + 9 * Math.Min(6, tiles - r * 6), 7 + 9 * r, 60, 7 + 9 * r);
+        Wire(w, 60, 1, 60, 86); Wire(w, 60, 40, 101 + 40 * (k - 1), 40); for (int i = 0; i < k; i++) Wire(w, 101 + 40 * i, 40, 101 + 40 * i, 41);
+        for (int i = 0; i < sand; i++) Put<SandStore>(w, EntityKind.SandStore, i % 2 == 0 ? 61 : 57, 60 + 4 * (i / 2) - 4 * 12 * (i / 12));
+        return w;
+    }
+
+    static void Shared(Checker Check)
+    {
+        {   // Der Tagesplan kennt keine Kabel: Ist die gemeinsame Leitung voll, darf trotzdem keine auf Kosten der anderen wachsen
+            var w = Homes(24, 12, 0, 200_000, 200_000); var (a, b) = (w.Cities[0], w.Cities[1]);
+            for (int t = 0; t < 2 * World.DayTicks; t++) { if (t % 20 == 0) { a.SetSteps(3); b.SetSteps(3); } w.Step(); }
+            int dark = 0, day = 0; int from = a.Steps + b.Steps;
+            for (int t = 0; t < 2 * World.DayTicks; t++) { w.Step(); if (a.LoadPercent != 100 || w.DayTick is < 9_000 or > 13_000) continue; day++; if (!a.Lit || !b.Lit) dark++; }
+            Check("Sonne: Ist die Leitung voll, wächst keine Stadt auf Kosten der anderen", dark < day / 20 && a.Steps + b.Steps > from, $"{dark} von {day} Ticks am Tag dunkel, {a.DayKw} und {b.DayKw} kW durch {w.CableMaxKw} kW");
+        }
+        {   // Der Tagesplan rechnet den Abend schon mit, dort ruht der Bau also nicht
+            var w = Homes(10, 10, 8, 100_000); var c = w.City; int start = 0;
+            for (int n = 1; c.DayKw < 40_000; n++) c.SetSteps(start = n);
+            for (int t = 0; t < 2 * World.DayTicks || w.DayTick != 9_000; t++) { if (t % 20 == 0) c.SetSteps(start); w.Step(); }
+            int said = c.TicksToLevel() ?? -1, level = c.Level, took = 0;
+            while (c.Level == level && took < World.DayTicks) { w.Step(); took++; }
+            Check("Sonne: Die angesagte Zeit bis zum nächsten Level stimmt etwa", said > 0 && Math.Abs(said - took) <= took / 5, $"gesagt {said / 20} s, gebraucht {took / 20} s, {c.DayKw} kW, {c.Limit}");
+        }
     }
 
     static void Factories(Checker Check)

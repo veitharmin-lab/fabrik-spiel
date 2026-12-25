@@ -108,6 +108,9 @@ public partial class Hud : CanvasLayer
     /// <summary>Solange es noch kein Angebot gab, passiert nichts.</summary>
     public void ToggleContracts() { _contracts.Toggle(); if (_contracts.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _research.Visible = _regions.Visible = false; }
 
+    /// <summary>Gleich bei den Konkurrenten, egal was zuletzt offen war.</summary>
+    public void OpenRivals() { if (!_contracts.Visible) ToggleContracts(); _contracts.ShowRivals(); }
+
     /// <summary>Solange man kein Labor bauen kann, passiert nichts.</summary>
     public void ToggleResearch() { _research.Toggle(); if (_research.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _contracts.Visible = _regions.Visible = false; }
 
@@ -118,7 +121,7 @@ public partial class Hud : CanvasLayer
         var walk = new[] { K(Act.Up), K(Act.Left), K(Act.Down), K(Act.Right) };
         string keys = string.Join(Array.TrueForAll(walk, k => k.Length == 1) ? "" : ", ", walk);
         if (Array.TrueForAll(walk, k => k.StartsWith("Pfeil"))) keys = "Pfeiltasten";
-        _hints.Text = $"{keys} laufen  |  {K(Act.PutAway)} weglegen  |  {K(Act.Rotate)} drehen  |  {K(Act.Helpers)} Bots schicken  |  Rechtsklick abreißen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.City)} Stadt  |  {K(Act.Pause)} Pause  |  Esc Menü";
+        _hints.Text = $"{keys} laufen  |  Linksklick Kohle schaufeln  |  Rechtsklick abreißen  |  {K(Act.Rotate)} drehen  |  {K(Act.PutAway)} weglegen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.Pause)} Pause  |  Esc Menü";
         _openUpgrades.Text = $"[{K(Act.Upgrades)}] Upgrades";
         _openContracts.Text = $"[{K(Act.Contracts)}] Verträge";
         _openResearch.Text = $"[{K(Act.Research)}] Forschung";
@@ -216,7 +219,7 @@ public partial class Hud : CanvasLayer
             sim.Turbines.Count > 0 ? WindRules.IsCalm(sim.WindPercent) ? $"Flaute, Windräder: {Units.Power(sim.WindKw)}" : $"Windräder: {Units.Power(sim.WindKw)} bei {sim.WindPercent} % Wind" : null,
             sim.Inverters.Count > 0 ? sim.SunArc == 0 ? "Solarmodule: Nacht" : $"Solarmodule: {Units.Power(sim.SunKw)} bei {SunNow(sim)} % Sonne" : null,
             sim.Burners.Count > 0 ? $"{(sim.Burners.All(b => b.Kind == EntityKind.OilPlant) ? "Ölkraftwerke" : "Öl und Diesel")}: {Units.Power(sim.OilKw + sim.DieselKw)}" : null,
-            sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? "Batterien" : sim.Batteries.Count == 0 ? "Sandspeicher" : "Speicher")}: {AllStored(sim.Stores)}" : null,
+            sim.Stores.Count > 0 ? $"{(sim.SandStores.Count == 0 ? "Batterien" : sim.Batteries.Count == 0 ? T("Sandspeicher", "viele") : "Speicher")}: {AllStored(sim.Stores)}" : null,
             sim.FactoryNeedKw > 0 ? $"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}" : null,
             sim.LabKw > 0 ? $"Labore: {Units.Power(sim.LabKw)}" : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? $"Verlust in Kabeln: {Units.Power(sim.LossKw)}" : null, // erst ab 5 %, vorher ist er unwichtig
@@ -227,7 +230,9 @@ public partial class Hud : CanvasLayer
             sim.EnergySold > 0 ? $"{(sim.Cities.Count(c => c.Connected) > 1 ? "Städte" : "Stadt")}: {Units.Power(sim.SuppliedKw, sim.DemandKw)}" : null,
             done == 0 ? null : done == 1 ? "Eine Stadt ist fertig gebaut und hell" : $"{done} Städte sind fertig gebaut und hell");
         // Nur wenn wirklich etwas ausfällt
-        Lines(_alarm, sim.Cities.Where(c => c.Contract is { Lacking: true }).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}").ToArray());
+        var lacking = sim.Cities.Where(c => c.Contract is { Lacking: true }).ToList();
+        int more = lacking.Count > 3 ? lacking.Count - 2 : 0; // fällt alles auf einmal aus, wäre die Liste länger als das Bild
+        Lines(_alarm, [.. lacking.Take(lacking.Count - more).Select(c => $"Vertrag {c.Name}: es fehlen {Units.Power(c.Contract!.Kw - c.Contract.SuppliedKw)}"), more > 0 ? $"und bei {more} weiteren Verträgen" : null]);
         _openContracts.Visible = _contracts.Available;
         PlaceDot(_contractNews, _contracts.AnyNews);
         _contractNews.Color = _contracts.Urgent ? Chart.Warning : UiTheme.Text;
@@ -237,9 +242,11 @@ public partial class Hud : CanvasLayer
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? $"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? ", wartet auf Geld" : Waits(sim) is { } big ? $", wartet auf {Catalog.Piece(big, 2)}" : "")}" : null, removals > 0 ? $"Vorgemerkter Abriss: {removals:N0}" : null, Main.Paused ? "PAUSE" : null);
         if (HideForMap()) return;
-        _infoPanel.Visible = true;
+        // Spät im Spiel reichte die Liste bei großer Schrift bis unter die Bauleiste. Dann rücken die Zeilen zusammen
+        int gaps = new[] { _power, _cities, _alarm, _stats }.Sum(l => l.Text.Count(c => c == '\n'));
+        float whole = _infoPanel.GetCombinedMinimumSize().Y + (_infoPanel.Theme != null ? gaps * Saved : 0);
+        _infoPanel.Theme = _infoPanel.Position.Y + whole > _toolBar.Position.Y - 8 ? Dense : null;
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
-        _toolBar.Visible = !Main.IsFar; // gebaut wird nur nah dran
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
         _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
@@ -256,10 +263,20 @@ public partial class Hud : CanvasLayer
         UpdateUpgrades();
         UpdateDetail();
         UpdateBar();
-        // Was halb hinter der Übersicht läge, verschwindet so lange ganz
-        foreach (var c in new[] { _infoPanel, _corner, _toolBar }) c.Modulate = _contracts.Visible || _research.Visible || _regions.Visible || _overview.Visible && _overview.GetRect().Intersects(c.GetRect()) || c == _toolBar && _detail.Visible && _detail.GetRect().Intersects(c.GetRect()) ? Colors.Transparent : Colors.White;
-        _infoPanel.Modulate *= new Color(1, 1, 1, FactoryShare);
+        // Was halb hinter einem Fenster läge, verschwindet so lange ganz und nimmt dann auch keinen Klick mehr
+        bool full = _contracts.Visible || _research.Visible || _regions.Visible;
+        bool Free(Control c) => !full && !Behind(_overview, c);
+        _infoPanel.Visible = Free(_infoPanel);
+        _corner.Visible = Free(_corner) && !_upgradePanel.Visible && !Behind(_catalog, _corner);
+        _toolBar.Visible = Free(_toolBar) && !Main.IsFar && !Behind(_detail, _toolBar); // gebaut wird nur nah dran
+        _infoPanel.Modulate = new Color(1, 1, 1, FactoryShare);
     }
+
+    const int Saved = 5; // so viel wird jede Zeile niedriger
+    static readonly Theme Dense = DenseLines();
+    static Theme DenseLines() { var t = new Theme(); t.SetConstant("line_spacing", "Label", ThemeDB.GetDefaultTheme().GetConstant("line_spacing", "Label") - Saved); return t; }
+
+    static bool Behind(Control window, Control c) => window.Visible && window.GetRect().Intersects(c.GetRect());
 
     /// <summary>Erz im Boden, solange nichts darauf steht. Kohle kennt jeder.</summary>
     TipCard.Content GroundTip()
@@ -323,12 +340,24 @@ public partial class Hud : CanvasLayer
             EntityKind.Mill => $"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}",
             EntityKind.Freight => $"nimmt Teile von hinten{pole}",
             EntityKind.Plant or EntityKind.Plant2 => $"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle",
+            EntityKind.Belt when Main.Across != null && !Main.Bridging => "mündet ein",
+            EntityKind.Belt when Main.Across != null => $"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $",
             EntityKind.Belt => $"bis {Units.Rate(sim.BeltMaxRate)}",
+            EntityKind.Splitter => SplitterPreview(at),
+            EntityKind.Crossing => "zwei Bänder kreuzen sich",
             EntityKind.Lab => $"bis {Catalog.Points(sim, 100)} Punkte pro Minute{pole}",
             EntityKind.Pole => PolePreview(at),
             EntityKind.GridStation or EntityKind.GridTower => Main.View.LineTip(kind, at.X, at.Y),
             _ => "",
         };
+    }
+
+    string SplitterPreview(Vector2I at)
+    {
+        var s = new Splitter(at.X, at.Y, Main.BuildDir);
+        int n = 0;
+        for (int i = 0; i < Splitter.Ways; i++) if (Main.Sim.LeadsOut(s, i)) n++;
+        return n > 1 ? $"verteilt auf {n} Bänder" : "verteilt auf bis zu 3 Bänder";
     }
 
     /// <summary>Wie viel es hier im Schnitt bringt, und ob ein Nachbar Wind wegnimmt.</summary>

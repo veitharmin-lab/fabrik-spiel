@@ -83,7 +83,7 @@ public partial class DevTools
             await Click(window.PointOf(i)); await Frames(2);
             var plan = Sim.Regions.PlanOf(i)!;
             Check($"{land.Places[i].Name}: Name, Städte und Reise stehen da", window.Picked == i && Shows(land.Places[i].Name) && Shows($"{plan.CityCount} Städte") && window.Go is { Visible: true, Disabled: false });
-            await Frames(2); Check("  und alles passt ins Fenster", window.Fits);
+            await Frames(2); Check("  auch Quarzsand und Rohöl, und alles passt ins Fenster", Shows("Quarzsand") && Shows("Rohöl") && window.Fits);
             if (i > 2) continue;
             await Settled(); Check("  und ihr Bild", window.Settled); await Picture($"8-region-{i}");
         }

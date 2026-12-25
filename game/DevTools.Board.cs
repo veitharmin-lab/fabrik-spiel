@@ -70,7 +70,7 @@ public partial class DevTools
         await Press(group); await Frames(3); await Press(Key.Key1); await Frames(3);
         Check($"Taste {group.ToString()[3..]} und dann 1 nimmt ein grünes Werk in die Hand", Desk.Tool == BoardTool.Station && Desk.Kind.Spec().Group == StationGroup.Green);
         var kind = Desk.Kind;
-        int Pick() => Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && land.Places.All(p => land.Map.Distance(p.Cell, c) > 250) && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => land.MeanPercent(kind, c)).First();
+        int Pick() => Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && land.Places.All(p => land.Map.Distance(p.Cell, c) > 250) && !Desk.Covers(Maps.PointOf(c)) && !Desk.Covers(Maps.PointOf(c) + new Vector2(0, 120)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => (land.Places.All(p => Maps.PointOf(p.Cell).DistanceTo(Maps.PointOf(c)) > 280), land.MeanPercent(kind, c))).First(); // möglichst weit weg von allen Schildern
         int cell = Pick();
         Move(Maps.PointOf(cell)); await Frames(4);
         await Shot("bauen");
@@ -298,7 +298,12 @@ public partial class DevTools
         land.Exam = ExamState.Ready; Sim.Step(); await Frames(5);
         if (!land.MarketReady)
         {
-            Check("Ohne genug Kunden ist der Knopf der Prüfung aus, und es steht da, wie viele fehlen", FindExact("Prüfung starten").Disabled && FindLabelWith("Nötig sind") != null);
+            Check("Ohne genug Kunden steht da, wie viele fehlen", FindLabelWith("Nötig sind") != null && TryButton("Prüfung starten") == null);
+            await shot("pruefung-kunden");
+            await Click(Mid(FindExact("Konkurrenten"))); await Frames(5);
+            Check("Der Knopf führt dann zu den Konkurrenten", Main.Hud.WindowOpen && FindLabelWith("darf die Prüfung starten") != null);
+            await shot("pruefung-konkurrenten");
+            await Press(Key.Escape); await Frames(3);
             (land.Exam, land.ExamStart, land.ExamDark) = kept; await Frames(3);
             return;
         }

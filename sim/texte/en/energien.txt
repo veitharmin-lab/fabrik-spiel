@@ -6,7 +6,7 @@ am Mittag {0}, {1}
 bis {0}\nnoch kein Solarmodul daneben
 = up to {0}\nno solar panel next to it yet
 am Mittag {0} von {1} Modulen
-= {0} at midday from {1} panels
+= {0} at midday from {1} {1:?panel|panels}
 speichert {0}
 = stores {0}
 \nder Turm füllt ihn
@@ -68,7 +68,7 @@ zusammen am Mittag
 Der Ruß eines Schornsteins macht es grau. Ab {0} Abstand bleibt es sauber.
 = Soot from a chimney turns it gray. At {0} or more it stays clean.
 An freien Seiten setzt sich Staub ab. Jedes Modul daneben hält ihn fern.
-= Dust settles on open sides. Every panel next to it keeps it away.
+= Dust settles on open sides. Every neighboring panel keeps it off.
 macht Netzstrom aus Sonne
 = turns sun into grid power
 möglich bei dieser Sonne
@@ -88,13 +88,13 @@ Am Mittag kommt mehr an, als hindurchpasst. Dafür läuft er morgens und abends 
 Er kann noch mehr Module vertragen.
 = It can handle more panels.
 vom Strom kommt zurück
-= of the power comes back
+= power that comes back
 alle {0} Sandspeicher
 = all {0} sand batteries
-Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom, den gerade niemand braucht.
-= The tower fills it with glowing sand. It also charges with power nobody needs right now.
-Er lädt nur mit Strom, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.
-= It only charges with power nobody needs right now. Hot sand keeps the heat into the night.
+Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.
+= The tower fills it with glowing sand. It also charges with wind and solar power nobody needs right now.
+Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.
+= It only charges with wind and solar power nobody needs right now. Hot sand keeps the heat into the night.
 wirft Licht auf den Turm
 = throws light onto the tower
 Licht, das ankommt
@@ -268,11 +268,11 @@ zerlegt {0}
 Daraus wird
 = It becomes
 davon verbrennt oben
-= of that, burned off on top
+= of that, burned off at the top
 Im Koker wird aus dem zähen Rest noch einmal Diesel. Übrig bleibt Koks, der in Kraftwerken so gut brennt wie Kohle.
-= The coker turns the thick residue into more diesel. What's left is coke, which burns in power plants as well as coal.
+= The coker turns the thick residue into more diesel. What's left is coke, which burns just as well as coal in power plants.
 Diesel und Schweröl müssen beide abfließen, sonst steht sie still. Nur das Gas kann als Flamme in die Luft.
-= Diesel and heavy oil both have to flow off, or it stops. Only the gas can be burned off into the air.
+= Diesel and heavy oil both need somewhere to go, or it stops. Only the gas can be burned off into the air.
 wartet, das Feld ist voll
 = waiting, the field is full
 hält den Druck im Feld

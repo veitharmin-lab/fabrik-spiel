@@ -49,8 +49,6 @@ davon aus dem Bauplan
 = of that, from the blueprint
 braucht abends
 = needs in the evening
-höchstens, auf Level 10
-= at most, at level 10
 sauberer Strom
 = clean power
 mindestens {0} %
@@ -60,13 +58,13 @@ mindestens {0} %
 {0:N0} $/MWh
 = ${0:N0}/MWh
 Kunden bei dir
-= customers with you
+= your share of customers
 Bauplan aus {0}
-= Blueprint from {0}
+= {0} blueprint
 Bauplan von hier
 = Blueprint from here
 Gleiches Klima, versorgt {0}{1} % des Orts
-= Same climate, supplies {0}{1}% of the place
+= Same climate, covers {0}{1}% of its demand
 weitere·
 = another·
 {0} liefert hier
@@ -94,13 +92,13 @@ Die zweite Leitung führt noch zu keinem Kraftwerk
 Wächst erst weiter mit einer zweiten Leitung
 = Only grows further with a second line
 Wächst erst weiter, wenn die meisten Kunden bei dir sind
-= Only grows further once most customers are with you
+= Only grows further once you have the most customers
 Hat gerade nichts übrig
 = Has nothing to spare right now
 gibt gerade ab
-= gives right now
+= delivering now
 könnte abgeben
-= could give
+= could deliver
 Bleibt bis zum Ende der Prüfung
 = Stays until the test is over
 {0} % billiger, wächst schneller, holt Kunden
@@ -110,7 +108,7 @@ Bleibt bis zum Ende der Prüfung
 Der übliche Preis
 = The usual price
 Hinfahren
-= Go there
+= Travel there
 Selbst bauen
 = Build it yourself
 mit eigener Fabrik
@@ -254,7 +252,7 @@ noch im Feld
 reicht noch
 = lasts another
 gefüllt
-= full
+= filled
 lädt gerade mit
 = charging at
 gibt höchstens ab
@@ -266,7 +264,7 @@ zum Zünden nötig
 bekommt gerade
 = receiving now
 dafür gerade frei
-= free for it right now
+= available now
 Zünden abbrechen
 = Stop ignition
 Zünden
@@ -280,7 +278,7 @@ Satelliten
 alle zusammen
 = all together
 Empfang reicht für
-= reception is enough for
+= receivers can handle
 noch {0}
 = {0} left
 kein Platz mehr
@@ -318,13 +316,13 @@ geht verloren
 bringt nichts
 = returns nothing
 {0} % aus dem Lager
-= {0}% from storage
+= {0}% paid in parts
 kostet nichts
 = free
 unter 1 %
 = under 1%
 sehr lange
-= very long
+= many hours
 
 # Prüfung und Vorschau
 1 Sekunde
@@ -360,7 +358,7 @@ Die Speicher waren leer
 Mehr als {0} Sekunden waren es zusammen.
 = It was more than {0} seconds in total.
 Es fehlten bis zu {0}.
-= Up to {0} were missing.
+= Up to {0} short.
 Am längsten in {0}. {1}
 = Longest in {0}. {1}
 Deine Region {0} ist noch nicht fertig.
@@ -381,8 +379,6 @@ zwischen {0} und {1}
 = between {0} and {1}
 nach {0} [Ort]
 = to {0}
-am {0}
-= at the {0:low}
 Leitung {0} ist ausgefallen, noch {1} s
 = Line {0} is down for another {1} s
 {0} geschafft
@@ -484,13 +480,13 @@ Nachts
 Leitungen zu voll
 = lines overloaded
 aus Speichern
-= from storage
+= From storage
 jederzeit
-= anytime
+= Anytime
 fehlt
-= short
+= Short
 übrig
-= spare
+= Spare
 
 # Bauen auf der Karte
 ·mit Leitung
@@ -513,14 +509,14 @@ Der Boden passt nicht
 = Wrong kind of ground
 Hier fließt ein Fluss
 = A river runs here
-Neben das Revier, nicht darauf
+Neben das Kohlefeld, nicht darauf
 = Next to the coal field, not on it
 Hier verboten
 = Not allowed here
 Keine Kohle in der Nähe
 = No coal nearby
-Höchstens zwei Felder vom Revier
-= At most two tiles from the coal field
+Höchstens {0:#,0} km bis zum Kohlefeld
+= At most {0:#,0} km from the coal field
 Kein Gasfeld
 = No gas field
 Kein Ölfeld
@@ -529,8 +525,8 @@ Keine heiße Quelle
 = No hot spring
 Kein Fluss
 = No river
-Der Staudamm muss am Fluss stehen.
-= The dam has to be on a river.
+Der Staudamm muss am Fluss stehen
+= The dam has to be on a river
 Zu flach für einen Staudamm
 = Too flat for a dam
 Kein Wasser daneben
@@ -620,9 +616,9 @@ dein Kontinent
 noch {0} offen
 = {0} still owed
 {0} gibt ab
-= {0} gives
+= {0:cap} can spare
 {0} hat nichts übrig
-= {0} has nothing to spare
+= {0:cap} has nothing to spare
 Angefangen hat alles in {0}.
 = It all began in {0}.
 {0} weitere {1} warten auf Strom
@@ -650,7 +646,7 @@ Ein Tag für alle
 Einen Tag lang Strom für die ganze Welt. Mittendrin kommt ein Sonnensturm.
 = Power for the whole world for one day. A solar storm hits in the middle of it.
 Wiesen
-= Grassland
+= Meadows
 Wüste
 = Desert
 Bergland
@@ -666,7 +662,7 @@ Industriegebiet
 Wächst nur mit einer zweiten Leitung
 = Only grows with a second power line
 Feriengebiet
-= Holiday area
+= Vacation area
 Will vor allem sauberen Strom
 = Mainly wants clean power
 Rechengebiet
@@ -701,7 +697,7 @@ Institut
 = Institute
 Macht aus übrigem Strom Forschungspunkte.
 = Turns spare power into research points.
-Steht am Revier und baut es leer. Regelt langsam.
+Steht am Kohlefeld und baut es leer. Regelt langsam.
 = Sits by a coal field and empties it. Slow to adjust.
 Gaskraftwerk
 = Gas power plant
@@ -758,7 +754,7 @@ Fliegt im Starkwind weit oben. Der wandert nach Norden und Süden.
 Blitzfänger
 = Lightning catcher
 Liefert nur bei Gewitter, dann gewaltig. Genau dann fehlt die Sonne.
-= Only delivers in thunderstorms, but then enormously. Exactly when the sun is missing.
+= Only delivers in thunderstorms, but then a huge amount. Right when there's no sun.
 Nur in warmen Meeren, Tag und Nacht gleich. Mit viel Abstand bauen, sonst kühlt das Wasser aus.
 = Only in warm seas, the same day and night. Keep them far apart, or the water cools down.
 Polarlichtnetz
@@ -768,7 +764,7 @@ Nur im Eis. Im Sonnensturm wird es richtig stark.
 Fusionskraftwerk
 = Fusion power plant
 Braucht zum Zünden sehr viel Strom auf einmal. Danach fast endlos.
-= Needs a huge amount of power at once to ignite. After that, almost endless.
+= Needs a huge amount of power at once to ignite, then burns almost endlessly.
 Weltraumbahnhof
 = Spaceport
 Nahe am Äquator. Startet Solarsatelliten.
@@ -788,10 +784,30 @@ Am Hang mit Wasser daneben. Groß und günstig.
 Wasserstoffspeicher
 = Hydrogen storage
 Im leeren Gasfeld. Hält sehr lange, verliert aber viel.
-= In an empty gas field. Lasts very long, but loses a lot.
+= In an empty gas field. Lasts a very long time, but loses a lot.
 Wärmespeicher
 = Heat storage
 Aus einem alten Kohlekraftwerk.
 = Made from an old coal power plant.
 Hier siehst du dich gerade selbst um
-= You are looking around here yourself right now
+= You're looking around here right now
+\nErst erforschen: {0}
+= \nResearch first: {0}
+Als eine Leitung ausfiel, fehlten {0}. Eine zweite Leitung hilft.
+= When a line went down, you were {0} short. A second line would help.
+Der Strom reicht
+= There's enough power
+Es fehlen bis zu {0}
+= Up to {0} short
+Im Wasser an der Küste. Wächst langsam heran.
+= In the water along the coast. Grows slowly.
+Wächst erst weiter mit zwei Fernleitungen
+= Only grows further with two long-distance lines
+braucht zwei Fernleitungen
+= needs two long-distance lines
+bei {0}
+= near {0}
+bis {0}{1}{2}
+= up to {0}{1}{2}
+voll ausgebaut, abends
+= when fully built, evening

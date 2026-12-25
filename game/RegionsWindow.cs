@@ -108,11 +108,11 @@ public partial class RegionsWindow : Control
         for (int i = 0; i < _ore.Length; i++)
         {
             var row = Box<HBoxContainer>(12);
-            var what = Text(Catalog.Of(RegionSurvey.Kinds[i]).Name, 20, UiTheme.Muted, false);
+            var what = Text(Catalog.Of(RegionSurvey.Kinds[i]).Name, 18, UiTheme.Muted, false);
             what.CustomMinimumSize = new Vector2(104, 0);
             row.AddChild(what);
-            row.AddChild(_oreBar[i] = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(0, 20), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
-            row.AddChild(_ore[i] = Text("", 20, UiTheme.Text));
+            row.AddChild(_oreBar[i] = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(0, 18), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+            row.AddChild(_ore[i] = Text("", 18, UiTheme.Text));
             (_ore[i].CustomMinimumSize, _ore[i].HorizontalAlignment) = (new Vector2(84, 0), HorizontalAlignment.Right);
             ores.AddChild(row);
         }
@@ -167,7 +167,7 @@ public partial class RegionsWindow : Control
     {
         if (_land != null || _landPainting != null || _landFailed) return;
         var (seed, climate, map) = (Sim.Regions.HomeSeed, Climates.Of(Sim.Regions.HomeBiomeId), Sim.Realm.MapOf(Layer.Country));
-        _landPainting = Task.Run(() =>
+        _landPainting = Background.Run(() =>
         {
             var img = RealmPaint.Paint(new PlanetShape(seed, climate), map, seed, new RegionCanvas.Shrinker()).Ground;
             img.GenerateMipmaps();
@@ -236,7 +236,7 @@ public partial class RegionsWindow : Control
         CityLook.Of(here ? sim.BiomeId : idle ? sim.Regions.Idle.First(r => r.Place == place).BiomeId : plan!.Biome.Id); // merkt sich seine Listen, das muss hier passieren
         var shrink = _shrinkThere ??= new();
         _paintingFor = place;
-        _painting = Task.Run(() =>
+        _painting = Background.Run(() =>
         {
             var w = here ? sim : idle ? sim.Regions.Look(place)! : plan!.Build();
             if (idle) w.Step(); // sonst wären alle Kabel noch tot

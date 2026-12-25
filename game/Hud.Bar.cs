@@ -17,6 +17,7 @@ public partial class Hud
     ColorRect _catalogNews = null!;
 
     Control _catalog = null!;
+    ScrollContainer _catalogScroll = null!;
     readonly Button[] _groups = new Button[Catalog.Groups.Length];
     readonly ColorRect[] _groupNews = new ColorRect[Catalog.Groups.Length];
     readonly List<Card> _cards = new();
@@ -126,11 +127,11 @@ public partial class Hud
             b.ThemeTypeVariation = UiTheme.ToolButton;
             b.Alignment = HorizontalAlignment.Left;
             b.Text = Catalog.Groups[g];
-            b.Pressed += () => _group = mine;
+            b.Pressed += () => { if (_group != mine) _catalogScroll.ScrollVertical = 0; _group = mine; }; // jede Gruppe fängt oben an
             _groupNews[g] = Dot(b);
             left.AddChild(b);
         }
-        var scroll = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = _catalogScroll = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         body.AddChild(scroll);
         var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 14);
@@ -171,8 +172,20 @@ public partial class Hud
     {
         _catalogOpen = !_catalogOpen;
         if (!_catalogOpen) return;
-        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = false; // beide zusammen verdecken zu viel
+        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = _regions.Visible = false; // beide zusammen verdecken zu viel
         Detail = null;
+    }
+
+    /// <summary>Öffnet den Katalog bei diesen Gebäuden, auch wenn sie weiter unten stehen.</summary>
+    async void ShowInCatalog(params EntityKind[] kinds)
+    {
+        (_upgradesOpen, _catalogOpen, _group) = (false, true, Array.Find(Catalog.Items, i => i.Kind == kinds[0])!.Group);
+        foreach (var k in kinds.Reverse()) // das erste zuletzt, ganz zu sehen sein muss nur das
+        {
+            for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // erst dann stehen die Karten an ihrem Platz
+            if (!IsInstanceValid(this)) return;
+            _catalogScroll.EnsureControlVisible(_cards.First(c => c.Item.Kind == k).Button);
+        }
     }
 
     /// <summary>Etwas in der Leiste, das man noch nicht oder nicht mehr bauen darf, gibt es nicht. Nur Freies lässt sich ziehen.</summary>

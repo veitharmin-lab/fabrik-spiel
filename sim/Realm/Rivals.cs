@@ -53,8 +53,10 @@ public static class RivalRules
     public const int TradeTop = 25, TradeCost = 200, TradeCostPartner = 125, BridgeSeconds = 300;
 
     /// <summary>So viel Prozent der Ebene müssen vor der Prüfung du, deine Partner und deine Firmen versorgen.</summary>
-    public static int ExamPercent(Difficulty d) => d switch { Difficulty.Easy => 50, Difficulty.Hard => 70, _ => 60 };
+    public static int ExamPercent(Difficulty d) => d switch { Difficulty.Easy => 50, Difficulty.Hard => 65, _ => 60 }; // mit 70 reichten günstige Preise allein auf dem Planeten oft knapp nicht
     public static int PacePercent(Difficulty d) => d switch { Difficulty.Easy => 160, Difficulty.Hard => 65, _ => 100 };
+    /// <summary>So viel zahlen die Orte für Strom.</summary>
+    public static int PayPercent(Difficulty d) => d switch { Difficulty.Easy => 135, Difficulty.Hard => 85, _ => 100 };
 }
 
 /// <summary>Die Nummern stehen im Spielstand.</summary>
@@ -262,7 +264,7 @@ public sealed class Rivals
         if (p.Own) { (p.RivalPermille, p.PricePercent, p.GrowthPercent, p.TradePercent) = (0, 100, 100, 0); return; }
         int l = (int)b.Spec.Layer, step = _price[l]![p.Index];
         p.RivalPermille = 1000 - YoursAt(b.Spec.Layer, p.Index) / 1000;
-        p.PricePercent = 100 + step * RivalRules.PriceStep + StandingRules.LoyalPlacePercent * _realm.Standing.Loyalty(Factions.Of(p.Type)) / 100;
+        p.PricePercent = (100 + step * RivalRules.PriceStep + StandingRules.LoyalPlacePercent * _realm.Standing.Loyalty(Factions.Of(p.Type)) / 100) * RivalRules.PayPercent(Difficulty) / 100;
         var leader = LeaderAt(b, p);
         p.GrowthPercent = leader != null ? 0 : 100 + (step < 0 ? RivalRules.CheapGrowth : step > 0 ? RivalRules.DearGrowth : 0);
         if (leader != null && !IsFrozen(b)) b.GrowBy(p, RivalRules.GrowthPercent, leader.Competes ? RivalRules.GrowthTop : Place.Full, leader.State == RivalState.Owned);

@@ -21,15 +21,18 @@ public partial class BoardForecast : BoardPart
     bool _due;         // seit dem letzten Mal ist etwas passiert
     Exam _exam = new("");
     bool _open;
+    /// <summary>Fehlen der Prüfung Kunden, führt der Knopf zu den Konkurrenten, denn dort holt man sie.</summary>
+    public Action? Rivals;
+    bool Few => !Board.MarketReady && Board.Exam is ExamState.Ready or ExamState.Failed;
 
     public BoardForecast() { BuildSmall(); BuildBig(); }
 
     public override void Refresh(double delta)
     {
-        if (_of != Board) (_open, _try, _cause) = (false, false, "");
+        if (_of != Board) (_open, _try, _cause, _cut, _anyway) = (false, false, "", false, false);
         if (_open && (Ui.Tool != BoardTool.None || Ui.Selected != null || Overlapped)) _open = false; // man macht etwas anderes
         bool any = Board.Places.Any(p => p.Connected && !p.Own), exam = false;
-        foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && Board.Exam is ExamState.Ready or ExamState.Failed;
+        foreach (var b in _buttons) exam |= b.IsVisibleInTree() && !b.Disabled && b.IsHovered() && !Few && Board.Exam is ExamState.Ready or ExamState.Failed;
         _wait -= delta; if (Ui.Fresh) _due = true;
         if (any && (_of != Board || _try != exam || _exam.State != Board.Exam || _due && _wait <= 0 && !Ui.Fresh)) { _day = new ForecastDay(Board, exam); (_wait, _due, _stale) = (2, false, true); }
         (_of, _try) = (Board, exam);
@@ -91,16 +94,21 @@ public partial class BoardForecast : BoardPart
             ExamState.Passed => Done(),
             _ => new Exam(""),
         };
+        if (Few) e = e with { Button = "Konkurrenten", Ready = true };
         return e with { State = b.Exam };
     }
 
     string _cause = ""; // woran es lag, nur wenn man zugesehen hat
+    bool _cut;    // es fehlte erst, als eine Leitung ausfiel
+    bool _anyway; // es war in dieser Prüfung auch dunkel, während alle Leitungen hielten
 
     /// <summary>Schaut während der Prüfung hin, warum es dunkel ist. Der Rechenkern merkt sich nur, wo und wie viel gefehlt hat.</summary>
     void Watch()
     {
-        if (Board.Exam == ExamState.Coming) _cause = "";
+        if (Board.Exam == ExamState.Coming) (_cause, _cut, _anyway) = ("", false, false);
         if (Board.Exam != ExamState.Running || _day == null || Board.Places.All(p => p.Own || p.SuppliedMw * 100L >= p.DemandMw * 99L)) return;
+        if (Board.Broken != null) { _cut = !_anyway; return; }
+        (_cut, _anyway) = (false, true);
         var stores = Board.Stations.Where(s => s.Spec.IsStore).ToList();
         // Gäbe es genug Strom und es fehlt trotzdem etwas, kommt er nicht durch
         _cause = (_day.At[0].Missing - _day.At[0].Jam) * 100L <= _day.At[0].Demand ? "Eine Leitung war zu voll" : stores.Count > 0 && stores.Sum(s => s.Stock) * 20 < stores.Sum(Board.StoreRoom) ? "Die Speicher waren leer" : "";
@@ -110,7 +118,8 @@ public partial class BoardForecast : BoardPart
     {
         if (Board.ExamWorst is not { } w || Board.ExamGapMw == 0) return $"Mehr als {Board.ExamSlack} Sekunden waren es zusammen.";
         string gap = $"Es fehlten bis zu {BoardText.Mw(Board.ExamGapMw)}.";
-        return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {gap}" : _cause != "" ? $"{gap} {_cause}." : gap;
+        if (_cut) return $"Als eine Leitung ausfiel, fehlten {BoardText.Mw(Board.ExamGapMw)}. Eine zweite Leitung hilft.";
+        return Board.ExamWorstSeconds <= Board.ExamSlack ? $"Am längsten in {w.Name}. {(_cause != "" ? $"{_cause}." : gap)}" : _cause != "" ? $"{gap} {_cause}." : gap;
     }
 
     /// <summary>Was der Prüfung noch fehlt, null = sie kann beginnen. Orte eines neuen Partners und neue eigene Regionen wachsen erst noch fertig.</summary>
@@ -139,7 +148,7 @@ public partial class BoardForecast : BoardPart
     {
         if (Board.Broken is not { } l) return "Gerade sind alle Leitungen da";
         string where = Board.PlaceAt(l.A) is { } a && Board.PlaceAt(l.B) is { } b ? $"zwischen {a.Name} und {b.Name}" : (Board.PlaceAt(l.A) ?? Board.PlaceAt(l.B)) is { } p ? T($"nach {p.Name}", "Ort")
-            : (Board.StationAt(l.A) ?? Board.StationAt(l.B)) is { } s ? $"am {s.Spec.Name}" : "";
+            : $"bei {Board.Places.MinBy(o => Math.Min(Board.Map.Distance(l.A, o.Cell), Board.Map.Distance(l.B, o.Cell)))!.Name}";
         return $"Leitung {where} ist ausgefallen, noch {Until(l.OutUntil, Board.Now)} s";
     }
 
@@ -152,6 +161,7 @@ public partial class BoardForecast : BoardPart
 
     void Press()
     {
+        if (Few) { Rivals?.Invoke(); return; }
         if (Board.Exam == ExamState.Passed) { if (Next is { } up) Ui.Sim.Do(CommandType.RealmOpen, (int)up); }
         else Ui.Send(CommandType.BoardExam, 0);
         _exam = Look(); _wait = 0; _stale = true;
@@ -349,7 +359,7 @@ public partial class BoardForecast : BoardPart
         float rest = 36 + 58 + 30 + (table ? 32 + 4 * row : 4), high = MathF.Floor(Math.Clamp(room - rest, 120, 300) / 2) * 2;
 
         var e = _exam; var b = Board;
-        bool button = e.Button != "" && e.Ready && b.Exam != ExamState.Passed; // warum er aus ist, sagt nur der Streifen
+        bool button = e.Button != "" && e.Ready && !Few && b.Exam != ExamState.Passed; // warum er aus ist, sagt nur der Streifen
         float right = inner + 32 - 4;
         _close.Position = new Vector2(right - 44, 0); right -= 60;
         _bigGo.Visible = button;
@@ -358,11 +368,12 @@ public partial class BoardForecast : BoardPart
         if (e.Dark >= 0) { right -= _bigDark.Long; _bigDark.Position = new Vector2(right, 2); right -= 20; }
         _head.Text = _try ? "So sähe es aus" : e.State is ExamState.Coming or ExamState.Running or ExamState.Failed ? e.Title : "Nächster Tag";
         bool outage = b.Broken != null, short_ = _day.Worst >= 0 || _day.Stuck > 0;
-        _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : _day.Sentence;
         _says.AddThemeColorOverride("font_color", short_ && !outage ? Chart.Warning : UiTheme.Text);
         _says.Position = new Vector2(_head.Position.X + WideOf(_head.Text, 24, true) + 24, 11);
+        float left = Math.Max(0, right - _says.Position.X);
+        _says.Text = outage ? $"Eine Leitung ist ausgefallen, noch {Until(b.Broken!.OutUntil, b.Now)} s" : WideOf(_day.Sentence, 20, true) <= left ? _day.Sentence : _day.Brief;
         _says.ClipText = true; _says.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        _says.Size = new Vector2(Math.Max(0, right - _says.Position.X), 0);
+        _says.Size = new Vector2(left, 0);
 
         _wideGraph.Show(_day, inner, high);
         _table.Visible = table;

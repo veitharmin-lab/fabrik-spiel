@@ -50,7 +50,7 @@ public sealed partial class World
     {
         if (_land == null) return true;
         var t = _land[y * Width + x];
-        return k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pipe ? MapData.Connectable(t) : MapData.Buildable(t);
+        return k is EntityKind.Cable or EntityKind.Pipe || IsBelting(k) ? MapData.Connectable(t) : MapData.Buildable(t);
     }
 
     bool Walkable(int x, int y) => _land == null || !InBounds(x, y) || MapData.Walkable(_land[y * Width + x]);

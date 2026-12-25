@@ -29,7 +29,7 @@ public static partial class Catalog
     {
         EntityKind.Module or EntityKind.CrystalModule => new() { ("liefert", $"am Mittag {Units.Power(w.ModuleKwOf(k))}"), ("im Schnitt", Units.Power(w.ModuleKwOf(k) * SunRules.MeanPercent / 100)), ("braucht", Low(T("Wechselrichter", "viele"))) },
         EntityKind.Inverter => new() { ("liefert", $"bis {Units.Power(w.InverterMaxKw)}"), ("braucht", $"etwa {Math.Ceiling(w.InverterMaxKw / (0.95 * w.ModuleKwOf(EntityKind.Module))):0} Solarmodule") },
-        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), ("lädt", "übrigen Strom"), ("zurück kommen", $"{SandRules.EfficiencyPercent} %") },
+        EntityKind.SandStore => new() { ("speichert", Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), ("liefert", $"bis {Units.Power(w.SandMaxKw)}"), (T("lädt mit", "Quelle"), w.Turbines.Count > 0 ? "Sonne oder Wind" : "übriger Sonne"), ("zurück kommen", $"{SandRules.EfficiencyPercent} %") },
         EntityKind.Mirror => new() { ("liefert", "Licht"), ("braucht", Low("Sonnenturm")), ("reicht", $"{Units.Length(SunRules.TowerReach)} weit"), ("am besten", "nördlich davon") },
         _ => new() { ("heizt", "Sandspeicher daneben"), ("braucht", $"Spiegel bis {Units.Length(SunRules.TowerReach)} weit"), ("und", Units.Power(TowerRules.Kw)) },
     };
@@ -135,7 +135,7 @@ public partial class Hud
                 Head(night ? "Nacht" : "macht Strom aus Licht");
                 Bar(now, sim.ModuleKwOf(m.Kind));
                 Pair("bei dieser Sonne", Units.Power(now)); Pair("am Mittag", Units.Power(noon)); Pair("Ertrag", $"{m.YieldPercent} %");
-                if (m.Field is { } f) { Line(); Title("Ganze Fläche"); Pair("Module", $"{f.Modules.Count}"); Pair("Wechselrichter", $"{f.Inverters.Count}"); Pair("zusammen am Mittag", Units.Power(NoonOf(f))); }
+                if (m.Field is { } f) { Line(); Title("Ganze Fläche"); Pair("Module", $"{f.Modules.Count}"); Pair(T("Wechselrichter", "viele"), $"{f.Inverters.Count}"); Pair("zusammen am Mittag", Units.Power(NoonOf(f))); }
                 if (m.Sooty) Text($"Der Ruß eines Schornsteins macht es grau. Ab {Units.Length(SunRules.SootReach)} Abstand bleibt es sauber.");
                 else if (m.Covered < 4) Text("An freien Seiten setzt sich Staub ab. Jedes Modul daneben hält ihn fern.");
                 break;
@@ -162,7 +162,7 @@ public partial class Hud
                 if (s.ChargeKw > 0) Pair("lädt mit", Units.Filled(s.ChargeKw, s.TakeKw, power: true)); else Pair("liefert", Units.Filled(s.LoadKw, s.MaxKw, power: true));
                 Pair("vom Strom kommt zurück", $"{s.EfficiencyPercent} %");
                 if (sim.SandStores.Count > 1) Pair($"alle {sim.SandStores.Count} Sandspeicher", AllStored(sim.SandStores));
-                Text(s.Heated ? "Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom, den gerade niemand braucht." : "Er lädt nur mit Strom, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.");
+                Text(s.Heated ? "Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht." : "Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.");
                 break;
             case Mirror m:
                 Head(night ? "Nacht" : "wirft Licht auf den Turm");
@@ -175,7 +175,7 @@ public partial class Hud
                 Head(t.Wasting ? "die Speicher sind voll" : night ? "Nacht" : "bringt Sand zum Glühen");
                 Bar(t.HeatKw, t.NoonKw);
                 Pair("füllt die Speicher mit", Units.Filled(t.HeatKw, t.NoonKw, power: true));
-                Pair("Spiegel", $"{t.Mirrors.Count}"); Pair("Sandspeicher", $"{t.Stores.Count}");
+                Pair(T("Spiegel", "viele"), $"{t.Mirrors.Count}"); Pair(T("Sandspeicher", "viele"), $"{t.Stores.Count}");
                 if (sim.NeedKw(t) is > 0 and var need) { Line(); Pair("bekommt Strom", Units.Filled(need * t.Power / 100, need, power: true)); }
                 Text("Gezählt ist der Strom, der später aus dem heißen Sand wird. Ohne Strom für das Hebewerk schafft er nur ein Viertel.");
                 break;

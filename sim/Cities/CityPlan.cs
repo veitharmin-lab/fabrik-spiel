@@ -20,7 +20,7 @@ public sealed record CityType(string Id, string Name, string Wish)
     public int NightPercent { get; init; } = 100;
     /// <summary>Zusätzlich zum Strom: Gramm Kohle pro Sekunde je MW Bedarf, geliefert per Band.</summary>
     public int CoalGramsPerMw { get; init; }
-    /// <summary>So viele Felder um die Stadt darf kein Kohlekraftwerk stehen.</summary>
+    /// <summary>So viele Felder um die Stadt darf kein Kraftwerk mit Schornstein stehen, also keins mit Kohle oder Öl.</summary>
     public int CleanAirRadius { get; init; }
     /// <summary>So viel Strom muss über den Bedarf hinaus bereitstehen, damit sie wächst.</summary>
     public int ReservePercent { get; init; }
@@ -38,7 +38,7 @@ public static class CityTypes
     [
         new("wohnstadt", "Wohnstadt", "Braucht abends viel mehr Strom") { EveningPercent = 150, NightPercent = 50, PricePercent = 110 },
         new("industriestadt", "Industriestadt", "Will auch Kohle für ihre Öfen") { CoalGramsPerMw = 35, PricePercent = 120 },
-        new("kurort", "Kurort", "Duldet kein Kohlekraftwerk in der Nähe") { ExtraLevels = -1, CleanAirRadius = 35, PricePercent = 150 },
+        new("kurort", "Kurort", "Duldet keinen Schornstein in der Nähe") { ExtraLevels = -1, CleanAirRadius = 35, PricePercent = 150 },
         new("rechenstadt", "Rechenstadt", "Wächst nur mit Strom in Reserve") { ExtraLevels = 1, ReservePercent = 25, PricePercent = 130 },
     ];
 

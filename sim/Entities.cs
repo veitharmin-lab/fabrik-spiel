@@ -6,7 +6,8 @@ public enum EntityKind : byte { Belt, Miner, Plant, Cable, City, Pole, Mill, Pla
     GridStation = 19, GridTower = 20,
     Freight = 21,
     GlassFurnace = 22, ModuleWorks = 23, Module = 24, Inverter = 25, SandStore = 26, MirrorWorks = 27, Mirror = 28, SunTower = 29, SiliconFurnace = 30, CrystalPuller = 31, CrystalModule = 32,
-    Pipe = 33, Pump = 34, Tank = 35, OilPlant = 36, Column = 37, MotorHall = 38, Coker = 39, Injector = 40 } // Zahlen stehen in Spielständen, Neues nur anhängen, ohne Lücken
+    Pipe = 33, Pump = 34, Tank = 35, OilPlant = 36, Column = 37, MotorHall = 38, Coker = 39, Injector = 40,
+    Splitter = 41, Crossing = 42 } // Zahlen stehen in Spielständen, Neues nur anhängen, ohne Lücken
 
 public static class DirExt
 {
@@ -101,13 +102,12 @@ public struct BeltItem
     internal long Tick;
 }
 
-public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, dir)
+public sealed class Belt(int x, int y, Dir dir) : Conveyor(EntityKind.Belt, x, y, dir)
 {
     public const int Length = 256, Spacing = 64, Capacity = 4;
     internal readonly BeltItem[] Slots = new BeltItem[Capacity]; // [0] ist das vorderste Item
     public int Count { get; internal set; }
     public ReadOnlySpan<BeltItem> Items => Slots.AsSpan(0, Count);
-    internal bool Visited;
     internal RateMeter Meter;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)
@@ -119,7 +119,7 @@ public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, 
         return true;
     }
 
-    internal void Step(World w, int speed)
+    internal override void Step(World w, int speed)
     {
         int i = 0;
         if (Count > 0 && Slots[0].Tick != w.Tick)
@@ -134,10 +134,7 @@ public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, 
             }
             else
             {
-                int limit = Length - 1;
-                if (Target is Belt b && b != this && b.Count > 0 && b.Dir != Dir.Opposite())
-                    limit = Math.Min(limit, b.Slots[b.Count - 1].Pos + Length - Spacing);
-                Advance(w, ref front, next, limit);
+                Advance(w, ref front, next, LimitBefore(Target, Dir));
                 i = 1;
             }
         }
@@ -149,12 +146,22 @@ public sealed class Belt(int x, int y, Dir dir) : Entity(EntityKind.Belt, x, y, 
         }
     }
 
-    static void Advance(World w, ref BeltItem it, int next, int limit)
+    /// <summary>Die Ware vom vordersten Teil an, auf Wunsch so, als liefe das Band andersherum.</summary>
+    internal static BeltItem[] Along(Belt b, bool turned)
     {
-        int p = Math.Max(it.Pos, Math.Min(next, limit));
-        it.Moved = p - it.Pos;
-        it.Pos = p;
-        it.Tick = w.Tick;
+        var items = b.Items.ToArray();
+        for (int i = 0; i < items.Length; i++) { items[i].Moved = 0; if (turned) items[i].Pos = Math.Max(0, Length - 1 - items[i].Pos); }
+        if (turned) Array.Reverse(items);
+        return items;
+    }
+
+    /// <summary>Nur für die Bahn einer Brücke: Was darauf liegt, läuft dorthin zurück, wo es herkam.</summary>
+    internal void Reverse(Dir dir)
+    {
+        if (dir == Dir) return;
+        Dir = dir;
+        Along(this, true).CopyTo(Slots, 0);
+        for (int i = 0; i < Count; i++) Slots[i].From = dir.Opposite();
     }
 }
 

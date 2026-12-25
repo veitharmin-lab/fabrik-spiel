@@ -125,6 +125,9 @@ public partial class DevTools
         // Erforschen
         w.LabsFree = true; w.Points = 5_000; w.GiveProbes(Probe.Green, 100); await Frames(3);
         await Group("Kraftwerke");
+        Check("Vor dem Rauchfilter ist von der Sonne noch nichts zu sehen", FindLabel("Kraftwerk 1") != null && FindLabel("Solarmodul") == null);
+        await Press(Key.Escape); w.Learn(Tech.SmokeFilters); await Frames(3);
+        await Group("Kraftwerke");
         Check("Vorher steht das Solarmodul gesperrt da, mit dem Grund, vom Sonnenturm weiß man nichts", FindLabel("Solarmodul") != null && FindLabel("Erst erforschen: Solarmodule") != null && FindLabel("Sonnenturm") == null);
         await Press(Key.Escape); await Press(Key.T); await Frames(3);
         await Click(FindExactLabel("Solarmodule") - new Vector2(0, 58)); await Frames(3);

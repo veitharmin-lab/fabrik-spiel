@@ -215,6 +215,8 @@ public partial class Overview : PanelContainer
     float Strength(int row, float full = 1) => _picked < 0 || _picked == row ? full : Faded;
 
     static void PowerScale(Chart c, double most) => (c.Unit, c.UnitSize) = most >= 999_999.5 ? ("GW", 1e6) : most >= 999.5 ? ("MW", 1000) : ("kW", 1);
+    /// <summary>Ab 5 Millionen kürzer, sonst passen die Zahlen nicht mehr neben das Bild.</summary>
+    static void MoneyScale(Chart c, double most) => (c.Unit, c.UnitSize) = most > 5e8 ? ("Mrd.", 1e9) : most > 5e6 ? ("Mio.", 1e6) : ("", 1);
 
     // ---- Tabelle ----
 
@@ -336,7 +338,7 @@ public partial class Overview : PanelContainer
         if (Sim.LevelBonus > 0) extra.Add(("geld.level", "Neue Stadt-Level", Sim.LevelBonus));
         int cost = 1 + extra.Count, last = cost + 3; // erste Zeile der Ausgaben und Zeile des Kontostands
         _chart.Lines = [new("", Ochre, balance, Strength(last))];
-        (_chart.Unit, _chart.UnitSize) = balance.DefaultIfEmpty().Max() >= 10_000_000 ? ("Mio.", 1e6) : ("", 1);
+        MoneyScale(_chart, balance.DefaultIfEmpty().Max());
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new("Kontostand", $"{balance[i]:N0} $", Ochre, Swatch.Fill)], null);
 
         string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen"], names = ["Gebäude", "Upgrades", "Gehilfen", "Strafen"];
@@ -352,6 +354,7 @@ public partial class Overview : PanelContainer
         var bars = Enumerable.Range(0, (int)bins).Select(i => _picked >= cost && _picked < last ? Math.Max(0, costs[_picked - cost][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
         bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
         _second.Title = $"Je {T(word)} in $";
+        MoneyScale(_second, Math.Max(bars.DefaultIfEmpty().Max(), income.DefaultIfEmpty().Max()));
         _second.Bars = [new("Ausgaben", Rose, bars, _picked >= 0 && (_picked < cost || _picked == last) ? Faded : 1)];
         _second.Lines = [new("Einnahmen", Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked < cost ? 1 : Faded)];
         var times = _second.Times;

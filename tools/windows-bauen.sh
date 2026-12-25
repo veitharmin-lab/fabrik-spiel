@@ -12,5 +12,6 @@ godot --headless --path . --export-release Windows "$out/$name/$exe.exe"
 test -s "$out/$name/$exe.exe" && test -s "$out/$name/$exe.pck" # Godot meldet Fehler nicht immer
 legebei() { sed "s/{version}/$version/" "tools/$1" | sed 's/$/\r/' > "$out/$name/$2"; }
 legebei readme.txt "Read me.txt"; legebei liesmich.txt "Lies mich.txt"; legebei lizenzen.txt "Lizenzen (Licences).txt"
+test "$(wc -c < "$out/$name/Lizenzen (Licences).txt")" -gt 50000 # Schrift, .NET und Godot dürfen nur mit ihren Lizenztexten weitergegeben werden
 (cd "$out" && zip -qr9 "$name-Windows.zip" "$name")
 ls -lh "$out/$name-Windows.zip"

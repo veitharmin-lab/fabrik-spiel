@@ -81,7 +81,7 @@ static class Balance
             else
             {
                 double net = Net(have, speed, power);
-                bool stuck = !w.City.FullyLit && net > w.City.DemandKw + 2000 && w.City.ReserveKw == 0 && w.Cables.Any(c => c.State == CableState.Strained);
+                bool stuck = (!w.City.FullyLit || w.City.Limit == CityLimit.NoSpare) && net > w.City.DemandKw + 2000 && w.City.ReserveKw == 0 && w.Cables.Any(c => c.State == CableState.Strained);
                 double PriceOf(string what, Fleet f) => what switch
                 {
                     "Mine" => Prices.Mine * Math.Pow(Prices.MineGrowth, f.Mines) + 10,

@@ -11,7 +11,7 @@ public static class SaveGame
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
         int CitySteps, int CityGrowth, PlayerData Player, int HelperLevel, double[][] Helpers, double[]? Post, OrderData[] Orders,
-        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null, bool BlueprintsFree = false, int[][][]? Blueprints = null, int Placed = 0, long SurplusRevenue = 0, long LevelBonus = 0, ResearchData? Research = null, PartsData? Parts = null, Realm.Data? Realm = null, Regions.Data? Regions = null, Rivals.Data? Rivals = null, World.EnergiesData? Energies = null, World.FreightData? Freight = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
+        long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null, bool BlueprintsFree = false, int[][][]? Blueprints = null, int Placed = 0, long SurplusRevenue = 0, long LevelBonus = 0, ResearchData? Research = null, PartsData? Parts = null, Realm.Data? Realm = null, Regions.Data? Regions = null, Rivals.Data? Rivals = null, World.EnergiesData? Energies = null, World.FreightData? Freight = null, World.JunctionData? Junctions = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record LandData(string Biome, string Cells, int StartX, int StartY, int[][] Cities, int MapVersion, int CityVersion, Difficulty Difficulty = Difficulty.Normal, int Ore = 0);
     internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout, long Revenue = 0, long CoalGot = 0, DealData? Deal = null, int? PaidLevel = null);
     /// <summary>Vertrauen und Vertrag einer Stadt, fehlt vor dem ersten Angebot. Contract: Leistung, Preis, unterschrieben, Ausfall, ohne Ausfall, Bonus minus Strafen, dann seit 0.8 Strom seit der letzten Lücke und Korrektur am Bonus.</summary>
@@ -30,7 +30,7 @@ public static class SaveGame
     /// <summary>Fabriken, Windräder (Art, x, y), Batterien, abgebaute Stücke und Zähler je Gebäudeart und Teil. Seit Wind.</summary>
     internal sealed record PartsData(WorksData[] Works, int[][] Turbines, BatteryData[] Batteries, int[] Spare, long[] Built, long[] Made, long[] Used);
     internal sealed record WorksData(EntityKind Kind, int X, int Y, Dir Dir, int[] Stock, int Output, int[] Yard, int Making, int Done, int Progress, long[]? Rate = null);
-    internal sealed record BatteryData(int X, int Y, long Stored, bool Ready, bool Room, long Planned = 0);
+    internal sealed record BatteryData(int X, int Y, long Stored, bool Ready, bool Room, long Planned = 0, bool Half = false);
     internal sealed record PlayerData(double X, double Y, int Pocket, long CoalByHand);
     internal sealed record OrderData(OrderType Type, EntityKind Kind, int X, int Y, Dir Dir, int Site = 0, bool Unpaid = false);
 
@@ -63,7 +63,7 @@ public sealed partial class World
         null, null, _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
         _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone(), land ? SaveLand() : null,
         _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue, DustBurned, ShortSeconds, _contractRevenue, ContractBonus, Fines, land ? History.Save() : null,
-        BlueprintsFree, _blueprints.Select(b => b.Save()).ToArray(), _placed, _surplusRevenue, LevelBonus, SaveResearch(), SaveParts(), Realm.Save(), Regions.Save(land), Realm.SaveMarket(), SaveEnergies(), SaveFreight());
+        BlueprintsFree, _blueprints.Select(b => b.Save()).ToArray(), _placed, _surplusRevenue, LevelBonus, SaveResearch(), SaveParts(), Realm.Save(), Regions.Save(land), Realm.SaveMarket(), SaveEnergies(), SaveFreight(), SaveJunctions());
 
     internal static World FromData(SaveGame.Data d)
     {
@@ -85,6 +85,7 @@ public sealed partial class World
             belt.Meter.Load(b.Rate);
             w.Add(belt);
         }
+        w.LoadJunctions(d.Junctions);
         foreach (var m in d.Miners)
         {
             if (m.Ore is not (ItemType.None or ItemType.Coal) && !OreRules.All.Any(o => o.Item == m.Ore) || m.Cells is < 0 or > 4) throw new InvalidDataException($"Mine fördert {m.Ore} auf {m.Cells} Feldern");
@@ -140,7 +141,7 @@ public sealed partial class World
     SaveGame.PartsData SaveParts() => new(
         _works.Select(m => new SaveGame.WorksData(m.Kind, m.X, m.Y, m.Dir, (int[])m.Stock.Clone(), m.Output, (int[])m.Yard.Clone(), m.Making, m.Done, m.Progress, m.Meter.Save())).ToArray(),
         _turbines.Select(t => new[] { (int)t.Kind, t.X, t.Y }).ToArray(),
-        _batteries.Select(b => new SaveGame.BatteryData(b.X, b.Y, b.Stored, b.Ready, b.Room, b.Planned)).ToArray(),
+        _batteries.Select(b => new SaveGame.BatteryData(b.X, b.Y, b.Stored, b.Ready, b.Room, b.Planned, b.Half)).ToArray(),
         (int[])_spare.Clone(), (long[])_built.Clone(), (long[])Made.Clone(), (long[])Used.Clone());
 
     static void LoadParts(World w, SaveGame.PartsData? d)
@@ -155,7 +156,7 @@ public sealed partial class World
             w.Add(m);
         }
         foreach (var t in d.Turbines) w.Add(new Turbine(t[1], t[2], (EntityKind)t[0]));
-        foreach (var b in d.Batteries) w.Add(new Battery(b.X, b.Y) { Stored = b.Stored, Ready = b.Ready, Room = b.Room, Planned = b.Planned });
+        foreach (var b in d.Batteries) w.Add(new Battery(b.X, b.Y) { Stored = b.Stored, Ready = b.Ready, Room = b.Room, Planned = b.Planned, Half = b.Half });
         Fill(d.Spare, w._spare); Fill(d.Built, w._built); Fill(d.Made, w.Made); Fill(d.Used, w.Used);
         // Später kommen Arten dazu, dann sind die Listen im Spielstand kürzer
         static void Fill<T>(T[] from, T[] to) => Array.Copy(from, to, Math.Min(from.Length, to.Length));

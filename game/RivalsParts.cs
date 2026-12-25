@@ -54,6 +54,8 @@ public partial class ContractsWindow
     /// <summary>Beim Öffnen: ein neues Angebot zuerst, sonst der Reiter vom letzten Mal.</summary>
     void OpenMain(bool deals) { if (deals) _main = Part.Deals; }
 
+    public void ShowRivals() { _main = Part.Rivals; Refresh(); }
+
     static bool HasStanding(World w) => w.Realm.Standing.Known;
     static bool HasRivals(World w) => w.Realm.Boards.Any(b => w.Realm.Rivals.On(b.Spec.Layer).Any());
 

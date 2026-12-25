@@ -23,6 +23,8 @@ public partial class BoardOpening : BoardPart
     double _time, _gone;     // Sekunden seit dem Anfang, davon seit die Schrift geht
     int _calls;              // die Karte merkt erst beim nächsten Rechnen, dass die Ebene offen ist
     float _hud = 1;
+    /// <summary>Wie weit die Leisten und Schilder gerade da sind, 0 bis 1.</summary>
+    public float Bars => _hud;
 
     /// <summary>Solange die Schrift läuft, gehören ihr alle Eingaben.</summary>
     public bool Busy => _to != null;

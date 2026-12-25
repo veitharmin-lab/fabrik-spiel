@@ -115,7 +115,7 @@ public static partial class Atlas
         [EntityKind.ElectricFurnace] = "elektroofen", [EntityKind.CellWorks] = "zellenwerk", [EntityKind.BatteryWorks] = "batteriewerk", [EntityKind.Turbine] = "windrad", [EntityKind.Turbine2] = "windrad2", [EntityKind.Battery] = "batterie",
         [EntityKind.GlassFurnace] = "glasofen", [EntityKind.ModuleWorks] = "modulwerk", [EntityKind.Module] = "modul", [EntityKind.Inverter] = "wechselrichter", [EntityKind.SandStore] = "sandspeicher", [EntityKind.MirrorWorks] = "spiegelwerk",
         [EntityKind.Mirror] = "spiegel", [EntityKind.SunTower] = "sonnenturm", [EntityKind.SiliconFurnace] = "siliziumofen", [EntityKind.CrystalPuller] = "kristallzieher", [EntityKind.CrystalModule] = "kristallmodul",
-        [EntityKind.GridStation] = "umspannwerk", [EntityKind.GridTower] = "fernmast", [EntityKind.Freight] = "gueterbahnhof",
+        [EntityKind.GridStation] = "umspannwerk", [EntityKind.GridTower] = "fernmast", [EntityKind.Freight] = "gueterbahnhof", [EntityKind.Splitter] = "splitter", [EntityKind.Crossing] = "bandbruecke",
         [EntityKind.Pipe] = "rohr", [EntityKind.Pump] = "tiefpumpe", [EntityKind.Tank] = "tank", [EntityKind.OilPlant] = "oelkraftwerk", [EntityKind.Column] = "kolonne", [EntityKind.MotorHall] = "motorenhalle", [EntityKind.Coker] = "koker", [EntityKind.Injector] = "einpresssonde",
     };
 

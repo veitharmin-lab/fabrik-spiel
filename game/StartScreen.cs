@@ -9,9 +9,12 @@ namespace Fabrik;
 public partial class StartScreen : CanvasLayer
 {
     public required Action<World> Chosen;
+    /// <summary>Das Spiel, das man mit „Neues Spiel“ gerade weggelegt hat. Wer sich nur verklickt hat, kommt so zurück.</summary>
+    public (string Path, DateTime When)? Before;
     /// <summary>Zeigt diesen Bildschirm noch einmal neu, nach dem Wechsel der Sprache.</summary>
     public required Action Again;
     const float Wide = 558;
+    static string Waiting => "Die Karte entsteht, das dauert ein paar Sekunden.";
     StartPicture _picture = null!;
     VBoxContainer _choice = null!;
     Label _wait = null!;
@@ -42,7 +45,7 @@ public partial class StartScreen : CanvasLayer
         speak.Pressed += () => { Settings.SetLanguage(other.Language); QueueFree(); Again(); };
         head.AddChild(_language = speak);
         box.AddChild(head);
-        box.AddChild(_wait = new Label { Text = "Die Karte entsteht, das dauert ein paar Sekunden.", CustomMinimumSize = new Vector2(0, 120), VerticalAlignment = VerticalAlignment.Center, Visible = false });
+        box.AddChild(_wait = new Label { Text = Waiting, CustomMinimumSize = new Vector2(0, 120), VerticalAlignment = VerticalAlignment.Center, Visible = false });
         box.AddChild(_choice = new VBoxContainer());
         _choice.AddThemeConstantOverride("separation", 8);
         foreach (var b in Biomes.All) Choice(b.Name, b.Description, b);
@@ -67,7 +70,12 @@ public partial class StartScreen : CanvasLayer
             level.AddChild(b);
         }
         _choice.AddChild(level);
-        _choice.AddChild(new Label { Text = "Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr." });
+        _choice.AddChild(new Label { Text = "Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr. Später wird auch das Geld knapper." });
+        if (Before is not var (path, when)) return;
+        var back = Hud.MakeButton(new Vector2(0, 44));
+        back.Text = $"Zurück zum alten Spiel vom {Units.Day(when)}";
+        back.Pressed += () => { if (SaveFile.BringBack(path)) GetTree().ReloadCurrentScene(); };
+        _choice.AddChild(back);
     }
 
     static Label Lines(string text, float width) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -92,7 +100,7 @@ public partial class StartScreen : CanvasLayer
     {
         if (biome != null) _picture.Show(biome);
         int seed = _word.Text.Trim() == "" ? Random.Shared.Next(1, int.MaxValue) : MapGenerator.SeedFromText(_word.Text);
-        _choice.Visible = _language.Visible = false; _wait.Visible = true;
+        (_choice.Visible, _language.Visible, _wait.Visible, _wait.Text) = (false, false, true, Waiting);
         World world;
         try { world = await Task.Run(() => World.NewRegion(seed, biome, _difficulty)); } // nebenher, damit das Fenster nicht einfriert
         catch (Exception e)

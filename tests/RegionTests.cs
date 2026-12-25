@@ -17,6 +17,7 @@ static partial class RegionTests
         w.BlueprintsFree = true;
         w.LabsFree = true; w.Learn(Tech.SmokeFilters); w.Learn(Tech.Blasting);
         w.Do(CommandType.SaveBlueprint, 30 * w.Width + 9, 40 * w.Width + 13);
+        JunctionTests.Knot(w);
         Go(w, 1_200);
         if (w.Do(CommandType.RealmOpen, 0) != 1) throw new Exception("Das Land geht nicht auf");
         return w;
@@ -109,7 +110,7 @@ static partial class RegionTests
     {
         var d = w.ToData(true);
         d = Regions.Later(d, -d.Tick); // Messwerte zählen von jetzt an rückwärts
-        return JsonSerializer.Serialize(new { d.Width, d.Seed, d.Land, d.Belts, d.Miners, d.Plants, d.Mills, d.Cables, d.Poles, d.Orders, d.Cities, d.Parts!.Works, d.Parts.Turbines, d.Parts.Batteries, d.Research!.Labs, d.Player.X, d.Player.Y, d.Regions!.Export });
+        return JsonSerializer.Serialize(new { d.Width, d.Seed, d.Land, d.Belts, d.Junctions, d.Miners, d.Plants, d.Mills, d.Cables, d.Poles, d.Orders, d.Cities, d.Parts!.Works, d.Parts.Turbines, d.Parts.Batteries, d.Research!.Labs, d.Player.X, d.Player.Y, d.Regions!.Export });
     }
     static string Firm(World w)
     {
@@ -147,7 +148,7 @@ static partial class RegionTests
     /// <summary>Jedes Feld im Spielstand muss bewusst der Region oder der Firma gehören. Kommt eins dazu, erinnert dieser Test daran.</summary>
     static void Fields(Checker Check)
     {
-        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies"],
+        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies", "Junctions"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
             both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
@@ -190,7 +191,7 @@ static partial class RegionTests
         {
             if (t % 900 == 450) { w.Do(CommandType.Travel, w.Regions.Active == 0 ? goals[0] : 0); if (w.Successor != null) { w = w.Successor; trips++; } }
             if (r.Next(6) == 0) w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2));
-            if (r.Next(9) == 0) w.Do(CommandType.Plan, (int)w.Player.X + r.Next(-6, 7), (int)w.Player.Y + r.Next(-6, 7), new[] { EntityKind.Belt, EntityKind.Pole, EntityKind.Plant2, EntityKind.Cable, EntityKind.Miner }[r.Next(5)], (Dir)r.Next(4));
+            if (r.Next(9) == 0) w.Do(CommandType.Plan, (int)w.Player.X + r.Next(-6, 7), (int)w.Player.Y + r.Next(-6, 7), new[] { EntityKind.Belt, EntityKind.Pole, EntityKind.Plant2, EntityKind.Cable, EntityKind.Miner, EntityKind.Splitter, EntityKind.Crossing }[r.Next(7)], (Dir)r.Next(4));
             w.Step();
             if (t % 100 == 0) sums.Add(w.Checksum());
             if (t % 1_000 == 999)

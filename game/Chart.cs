@@ -80,7 +80,7 @@ public partial class Chart : Control
     double _step = 1;
 
     /// <summary>Runde Skala mit drei bis fünf Linien. Sie springt nur in Stufen und zittert deshalb nicht.</summary>
-    static (double top, double step) Scale(double most)
+    static new (double top, double step) Scale(double most)
     {
         if (most <= 0) return (1, 1);
         double unit = Math.Pow(10, Math.Floor(Math.Log10(most)) - 1);

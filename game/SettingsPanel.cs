@@ -5,7 +5,7 @@ using Godot;
 
 namespace Fabrik;
 
-/// <summary>Menü über dem Spiel: Bild, Spielstand und Tasten. Solange es offen ist, steht das Spiel.</summary>
+/// <summary>Menü über dem Spiel: Bild, Ton, Spielstand und Tasten. Solange es offen ist, steht das Spiel.</summary>
 public partial class SettingsPanel : ColorRect
 {
     public required Main Main;
@@ -59,6 +59,12 @@ public partial class SettingsPanel : ColorRect
             () => Array.IndexOf(Settings.Rates, Settings.Rate), i => Settings.SetRate(Settings.Rates[i]), () => null);
         Choice(left, "Größe der Oberfläche", Array.ConvertAll(Settings.Scales, s => $"{s} %"), () => Array.IndexOf(Settings.Scales, Settings.UiScale), i => Settings.SetUiScale(Settings.Scales[i]));
 
+        left.AddChild(new Label { Text = "Ton" });
+        void Loud(string name, Func<int> now, Action<int> set) => Stepper(left, name, () => new List<int>(Settings.Volumes).ConvertAll(v => v == 0 ? "aus" : $"{v} %"), () => Array.IndexOf(Settings.Volumes, now()), i => set(Settings.Volumes[i]), () => null);
+        Loud("Lautstärke", () => Settings.Volume, Settings.SetVolume);
+        Loud("Fabrik", () => Settings.VolumeFactory, Settings.SetVolumeFactory);
+        Loud("Natur und Stadt", () => Settings.VolumeNature, Settings.SetVolumeNature);
+
         left.AddChild(new Label { Text = "Spiel" });
         Choice(left, "Sprache", Array.ConvertAll(Languages.All, l => l.Name), () => (int)Settings.Language, i => { if (i != (int)Settings.Language) { Settings.SetLanguage((Fabrik.Sim.Language)i); Main.Retell(); } });
         var game = new HBoxContainer();
@@ -79,7 +85,7 @@ public partial class SettingsPanel : ColorRect
             var b = Hud.MakeButton(new Vector2(130, 36));
             b.Pressed += () => { _waiting = act; _version = -1; };
             _keys[act] = b;
-            Row(list!, T(name), 150).AddChild(b);
+            Row(list!, T(name), 160).AddChild(b);
         }
         var foot = new HBoxContainer();
         right.AddChild(foot);
@@ -192,7 +198,7 @@ public partial class SettingsPanel : ColorRect
         }
         var lines = new List<string>();
         foreach (var (key, names) in twice) lines.Add($"{key} liegt doppelt: {string.Join(", ", names)}");
-        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen";
+        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen, gedrückt zum Verschieben";
         if (_waiting == null && lines.Count > 0) _note.AddThemeColorOverride("font_color", Double); else _note.RemoveThemeColorOverride("font_color");
     }
 

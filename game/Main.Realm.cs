@@ -15,6 +15,8 @@ public partial class Main
     internal bool InRealm { get; private set; }
     /// <summary>Man hat eine offene Landkarte vor sich. Bauen und Laufen in der Fabrik geht dann nicht.</summary>
     internal bool OnMap => InRealm && _realm!.Camera.OverMaps;
+    /// <summary>0 = Karte oder Fabrik, 1 = die ganze Weltkugel. Dort oben ist es fast still.</summary>
+    internal float Roundness => InRealm ? _realm!.Camera.Round : 0;
     /// <summary>Die Bedienung der Karten bekommt jede Eingabe zuerst. Wahr = verbraucht.</summary>
     internal Func<InputEvent, bool>? BoardInput;
 
@@ -110,7 +112,7 @@ public partial class Main
         if (BoardInput?.Invoke(ev) == true) return true;
         if (ev is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown })
         {
-            if (_hud.Covers(_mouse)) return true;
+            if (_hud.Covers(_mouse) || _board?.Covers(_mouse) == true) return true; // wie in der Fabrik: Leisten und Tafeln halten das Mausrad auf
             _flyTo = null;
         }
         if (_realm!.Handle(ev)) { if (ev is not InputEventMouseButton { ButtonIndex: MouseButton.Middle }) _flyTo = null; return true; }
