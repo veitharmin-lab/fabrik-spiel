@@ -28,7 +28,8 @@ public partial class DevTools
     async Task RealmReady()
     {
         await RegionReady();
-        for (double t = 0; t < 90 && !Maps.Settled; t += 0.1) await Wait(0.1);
+        ulong since = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - since < 90_000 && !Maps.Settled) { OS.DelayMsec(5); await Frames(1); }
         if (!Maps.Settled) throw new Exception("Die Landkarten werden nicht fertig");
     }
 
@@ -50,16 +51,28 @@ public partial class DevTools
     /// <summary>Wartet, bis die Kamera steht. Gibt zurück, wie schnell sie höchstens war: so oft das e-fache in der Sekunde.</summary>
     async Task<float> Speed()
     {
-        float top = 0, last = Main.CameraZoom; double run = 0;
+        float top = 0, last = Main.CameraZoom; double run = 0, before = 0; var place = Main.ToScreen.Origin;
         for (int i = 0, calm = 0; i < 2000 && calm < 12; i++)
         {
             await Frames(1);
             double time = GetProcessDeltaTime();
             float now = Main.CameraZoom, step = Math.Abs(MathF.Log(now / last));
-            if ((run += time) > 0.1) top = Math.Max(top, step / (float)Math.Max(time, 1 / 60.0));
-            calm = step < 1e-4f ? calm + 1 : 0; last = now;
+            if ((run += time) > 0.1) top = Math.Max(top, step / (float)Math.Max(Math.Max(time, before), 1 / 60.0)); // die Bewegung kann noch zum Bild davor gehören
+            before = time;
+            var to = Main.ToScreen.Origin;
+            calm = step < 1e-4f && to.DistanceTo(place) < 0.5f ? calm + 1 : 0; (last, place) = (now, to);
         }
         return top;
+    }
+
+    /// <summary>Rechenzeit je Bild. Nur mit --headless --fixed-fps 60 aussagekräftig, dann wartet nichts auf den Bildschirm.</summary>
+    async Task Work(string where)
+    {
+        await Frames(30);
+        var (each, last) = (new List<double>(), Time.GetTicksUsec());
+        for (int i = 0; i < 300; i++) { await Frames(1); ulong now = Time.GetTicksUsec(); each.Add((now - last) / 1000.0); last = now; }
+        each.Sort();
+        GD.Print($"--     {where}: rechnet {each.Average():0.0} ms je Bild, 95 % unter {each[284]:0.0}, größtes {each[^1]:0.0}");
     }
 
     async Task PlaytestRealm(int layers)
@@ -70,27 +83,30 @@ public partial class DevTools
 
     async Task PlaytestRealmSteps(int layers)
     {
-        var middle = new Vector2(800, 450);
+        GetWindow().Size = new Vector2I(1600, 900); await Frames(3);
+        var middle = GetViewport().GetVisibleRect().Size / 2;
         BuildRegionGame(5);
         await RealmReady(); await Frames(5);
         Check("In der Fabrik ist von den Karten nichts zu sehen", !Main.InRealm && !Main.IsFar && Maps.Active == null);
 
+        await Work("Fabrik"); Main.JumpTo(0); await Work("Region"); Main.JumpTo(0.7f); await Frames(3);
+
         // Vor dem Land: Man sieht nur Umrisse im Nebel und kann nichts anklicken
-        await Wheel(-60, middle); await Still(); await Frames(5);
+        await Wheel(-60, middle); await Speed(); await Frames(5);
         Check($"Ohne Land endet der Weg beim Land im Nebel (Zoom {Main.CameraZoom:0.0000})", Main.InRealm && !Main.OnMap && Maps.Active == null && Math.Abs(Maps.Camera.Near(Layer.Country) - 1) < 0.02);
         Move(middle + new Vector2(300, 100)); await Frames(3);
         Check("Dort lässt sich nichts anzeigen und nichts anklicken", Main.Pointed == null && Maps.CellAt(middle) == -1);
         var rect = Main.ToScreen * new Rect2(Vector2.Zero, Main.Region!.MapSize);
         await DragTo(middle, middle + new Vector2(200, 100)); await Frames(3);
         Check("Ziehen bewegt den Nebel nicht", (Main.ToScreen * new Rect2(Vector2.Zero, Main.Region!.MapSize)).Position.DistanceTo(rect.Position) < 1);
-        await Press(Key.Escape); await Still(); await Frames(5);
-        Check("Esc führt zurück zur Figur", !Main.InRealm && !Main.IsFar && (Main.ToScreen * Main.View.PositionOf(Sim.Player)).DistanceTo(middle) < 40);
+        await Press(Key.Escape); await Speed(); await Frames(5);
+        Check($"Esc führt zurück zur Figur", !Main.InRealm && !Main.IsFar && (Main.ToScreen * Main.View.PositionOf(Sim.Player)).DistanceTo(middle) < 40);
 
         // Übergang: Die Region bleibt an ihrem Platz, während die Kameras wechseln
         foreach (int way in new[] { -1, 1 })
         {
             Main.JumpTo(way < 0 ? 0.05f : 0); await Frames(5);
-            if (way > 0) { await Wheel(-4, middle); await Still(); }
+            if (way > 0) { await Wheel(-4, middle); await Speed(); }
             float worst = 0; Rect2? last = null; bool crossed = false, was = Main.InRealm;
             for (int i = 0; i < 90; i++)
             {
@@ -108,12 +124,12 @@ public partial class DevTools
         }
 
         OpenLayers(1); Main.JumpTo(0); await RealmReady(); await Frames(3);
-        await Wheel(-6, middle); await Still();
+        await Wheel(-6, middle); await Speed();
         Check("Der Nebel über dem Land lichtet sich erst, wenn man hinsieht", Maps.Lifting && Main.InRealm);
         for (double t = 0; t < 12 && Maps.Lifting; t += 0.1) await Wait(0.1);
-        Main.FlyTo(Layer.Country); await Still(); await Frames(5);
+        Main.FlyTo(Layer.Country); await Speed(); await Frames(5);
         Check("Danach liegt das Land offen da", !Maps.Lifting && Maps.Active == Layer.Country && Main.OnMap);
-        await Wheel(-60, middle); await Still();
+        await Wheel(-60, middle); await Speed();
         Check("Weiter als bis zum Kontinent im Nebel geht es nicht", Maps.Active == null && Math.Abs(Maps.Camera.Near(Layer.Continent) - 1) < 0.02);
         if (layers > 1) { OpenLayers(layers); await RealmReady(); Maps.SkipLift(); }
 
@@ -132,11 +148,11 @@ public partial class DevTools
             int wrong = 0;
             for (int cell = 0; cell < Maps.Camera.Map(spec.Layer).Count; cell += 7) if (Maps.InView(cell) && Maps.CellAt(Maps.PointOf(cell)) != cell) wrong++;
             Check($"{spec.Name}: Jedes sichtbare Feld liegt unter seinem Bild ({wrong} falsch)", wrong == 0);
-            await Measure(spec.Name);
+            await Work(spec.Name);
         }
-        Main.FlyHome(); await Still(); await Frames(5);
+        Main.FlyHome(); await Speed(); await Frames(5);
         Check("Von ganz oben zurück zur Figur", !Main.InRealm && !Main.IsFar && (Main.ToScreen * Main.View.PositionOf(Sim.Player)).DistanceTo(middle) < 40);
-        await Press(Key.Key1); Maps.FlyTo(Layer.Country); await Still(); await Press(Key.Key1); await Press(Key.Key1); await Still(); await Frames(3);
+        await Press(Key.Key1); Maps.FlyTo(Layer.Country); await Speed(); await Press(Key.Key1); await Press(Key.Key1); await Speed(); await Frames(3);
         Check("Ein Bauteil in die Hand nehmen bringt auch von der Karte zurück", !Main.InRealm && !Main.IsFar);
         Main.Select(Tool.None);
 
@@ -145,10 +161,10 @@ public partial class DevTools
             GetWindow().Size = new Vector2I(w, h); await Frames(5);
             Main.JumpTo(0); await Frames(5);
             var before = MapOnScreen;
-            Maps.FlyTo(Layer.Country); await Still(); await Frames(3);
+            Maps.FlyTo(Layer.Country); await Speed(); await Frames(3);
             var r = Maps.Camera.RectOf(Layer.Country); var screen = new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size);
             Check($"{w} x {h}: Das Land passt auf den Schirm", screen.Encloses(r) && screen.Encloses(before));
-            Main.FlyHome(); await Still();
+            Main.FlyHome(); await Speed();
             Check($"{w} x {h}: und zurück", !Main.InRealm && !Main.IsFar);
         }
         GetWindow().Size = new Vector2I(1600, 900); await Frames(5);

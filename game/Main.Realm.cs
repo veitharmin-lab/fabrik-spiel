@@ -40,7 +40,7 @@ public partial class Main
     {
         if (layer is not { } l) { FlyHome(); return; }
         if (!RealmReady || !(_realm!.Camera.Opened >= l)) return;
-        _flyTo = null;
+        (_flyTo, _building, _mining) = (null, false, false);
         if (InRealm) { _realm.Camera.Show(l); return; }
         (_outTo, _zoomAt, _trip, _zoomGoal) = (l, null, true, LowestZoom);
     }
@@ -75,7 +75,7 @@ public partial class Main
         {
             // Drin: Ab hier fährt wieder die Kamera der Fabrik, im selben Tempo
             InRealm = false; _trip = true;
-            if (_flyTo == null) { _zoomGoal = Mathf.Max(farthest, (float)(farthest * cam.RegionKm / cam.GoalKm)); _look = _region!.MapSize / 2 - _view.PositionOf(Sim.Player); }
+            if (_flyTo == null) _zoomGoal = Mathf.Max(farthest, (float)(farthest * cam.RegionKm / cam.GoalKm)); // ohne Ziel denselben Weg zurück, den man gekommen ist
             MoveCamera(Vector2.Zero);
             ShowBelow(zoom);
             return;
