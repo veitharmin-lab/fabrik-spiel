@@ -3,7 +3,7 @@ using Fabrik.Sim;
 /// <summary>Zweiter Teil von "konkurrenz": Stellen, an denen sich schon einmal ein Fehler versteckt hat. Jede Prüfung hier gehört zu einem davon.</summary>
 static partial class MarketTests
 {
-    static readonly Action<Checker>[] Edges = [Earned, Cutting, Reloaded, Crowded, OwnRegion, Proof, ExamDay, Fighting, Rebuilt, Offers, NextLayer, Travelling, SmallThings];
+    static readonly Action<Checker>[] Edges = [Earned, Cutting, Reloaded, Crowded, OwnRegion, Proof, ExamDay, Fighting, Rebuilt, Offers, NextLayer, Travelling, SmallThings, Twice, Shortcuts];
 
     static void Mind(World w, int points, int extra = 0, bool? loyal = null)
     {
@@ -52,7 +52,7 @@ static partial class MarketTests
             w.Realm.FactoryMw = 0;
             Seconds(w, 5);
             if (cut) for (int i = 1; i <= 7; i++) if (w.Do(CommandType.BoardCut, b.Places[0].Cell, b.Places[i].Cell) != 1) throw new Exception("kappen geht nicht");
-            Seconds(w, 4 * Minute);
+            Seconds(w, 15 * Minute);
             return (w.Realm.Standing.Deeds[Reason.Steady], w.Realm.Rivals.HabitAt(Layer.Country, p.Index));
         }
         var (dark, gone) = (Try(false), Try(true));
@@ -103,13 +103,22 @@ static partial class MarketTests
     {
         var (w, b) = Land(connect: 0); var m = w.Realm.Rivals; Seconds(w, 11);
         var p = b.Places.First(p => p.RivalPermille == 1000); var r = m.LeaderAt(b, p)!;
-        int before = m.YourPercent(b);
-        (p.Own, p.Size) = (true, 0); Seconds(w, 11);
-        Check("Eine leere eigene Region nimmt niemandem etwas weg", r.ShareAt(Layer.Country, p.Index) == 1000 && m.YourShareAt(b, p) == 0 && m.YourPercent(b) == before);
-        p.Size = Place.Full / 2; Seconds(w, 11);
-        Check("Halb ausgebaut gehört sie zur Hälfte dir", r.ShareAt(Layer.Country, p.Index) == 500 && m.YourShareAt(b, p) == 500 && m.YourPercent(b) > before, $"{r.ShareAt(Layer.Country, p.Index)}");
+        p.Size = RivalRules.GrowthTop; Seconds(w, 11);
+        (int yours, int theirs, int mw, long price) Now() => (m.YourPercent(b), m.PercentOf(r, b), m.MwOf(r, Layer.Country), m.PriceOf(r));
+        var before = Now(); int town = p.DayMw;
+        b.TakeOver(p); Seconds(w, 11);
+        var after = Now();
+        Check("Eine leere eigene Region nimmt niemandem etwas weg", r.ShareAt(Layer.Country, p.Index) == 1000 && m.YourShareAt(b, p) == 0 && after.yours == before.yours && Math.Abs(after.theirs - before.theirs) <= 1);
+        Check("Und macht auch keine Firma billiger", after.mw >= before.mw && after.price >= before.price * 98 / 100, $"{before} {after}");
+        var y = SaveGame.Read(SaveGame.Write(w)); var there = y.Realm[Layer.Country]!;
+        Check("Das bleibt nach dem Laden so", y.Realm.Rivals.PriceOf(Firm(y, r.Info.Id)) == after.price && y.Realm.Rivals.YourPercent(there) == after.yours);
+        p.Size = (int)(town / 2L * Place.Full / p.Site.GoalMw); Seconds(w, 11);
+        Check("Versorgt sie halb so viel, wie der Ort braucht, gehört sie zur Hälfte dir", r.ShareAt(Layer.Country, p.Index) is >= 498 and <= 502 && m.YourShareAt(b, p) is >= 498 and <= 502 && m.YourPercent(b) > before.yours, $"{r.ShareAt(Layer.Country, p.Index)}");
         Check("Du musst sie dafür nicht mit Kabeln beliefern", p.RivalPermille == 0 && !m.HeldPlaces(b).Contains(p) && w.Do(CommandType.PlacePrice, p.Index, -1, c: 0) == 0);
         p.Size = Place.Full; Seconds(w, 11);
+        var z = SaveGame.Read(SaveGame.Write(w)); var gone = z.Realm[Layer.Country]!.Places[p.Index];
+        z.Realm[Layer.Country]!.Release(gone, z.Realm.Rivals.SizeBefore(gone)); Seconds(z, 2);
+        Check("Reißt man dort wieder alles ab, ist der Ort so groß wie vorher", !gone.Own && gone.Size == RivalRules.GrowthTop, $"{gone.Size}");
         Check("Fertig ausgebaut ist die andere Firma weg und sagt das", r.ShareAt(Layer.Country, p.Index) == 0 && m.LeaderAt(b, p) == null && m.News.Any(n => n.Kind == NewsKind.Left && n.Firm == r.Index && n.Place == p.Index));
     }
 
@@ -134,21 +143,23 @@ static partial class MarketTests
         foreach (var q in b.Places) { if (!q.Own) { Share(w, q); if (!q.Connected) Join(b, q); } q.Size = Place.Full; }
         Seconds(w, 5);
         // Der letzte Ort: die Firma führt, der Rest kannte dich, aber die Leitung ist ab
-        var p = b.Places[^1]; Share(w, p, ("luftikus", 600));
+        var p = b.Places[^1]; Share(w, p, ("luftikus", 920));
         w.Do(CommandType.BoardCut, b.Places[0].Cell, p.Cell); Seconds(w, 1);
         Check("Für die Prüfung reicht es", !p.Connected && w.Do(CommandType.BoardExam, 0) == 1, $"{m.AlliedPercent(b)} %");
         Check("Wo andere führen und dein Kabel fehlt, versorgen sie alle", p.RivalPermille == 1000 && Wrong(w) == "");
         Check("Während der Prüfung endet kein Bündnis", new[] { Firm(w, "luftikus") }.All(r => { r.State = RivalState.Partner; bool stays = m.WhyNotEnd(r) == DealLimit.Exam && w.Do(CommandType.Partner, r.Index, 0) == 0; r.State = RivalState.Active; return stays; }));
         for (int i = 0; i < 40 && b.Exam is ExamState.Coming or ExamState.Running; i++) Seconds(w, Minute);
         Check("Die Prüfung scheitert nicht an einem Ort, der dir gar nicht gehört", b.Exam == ExamState.Passed, $"{b.Exam}, {b.Broken?.Kind}");
-        // Umgekehrt: Wo die meisten zu dir gehören, zählt das fehlende Kabel
+        // Umgekehrt: Wer viele Kunden hat und kurz vor der Prüfung die Leitung kappt, ist sie nicht los
         var (x, c) = Land(connect: 7); x.Realm.FactoryMw = 400_000;
         foreach (var q in c.Places) { if (!q.Own) { Share(x, q); if (!q.Connected) Join(c, q); } q.Size = Place.Full; }
         Seconds(x, 5);
-        p = c.Places[^1]; Share(x, p, ("luftikus", 400));
+        p = c.Places[^1]; Share(x, p, ("luftikus", 510));
         x.Do(CommandType.BoardCut, c.Places[0].Cell, p.Cell); Seconds(x, 1);
         x.Do(CommandType.BoardExam, 0);
-        Check("Deine eigenen Kunden nimmt dir niemand ab", p.RivalPermille < 1000, $"{p.RivalPermille}, {c.Exam}");
+        Check("Deine eigenen Kunden nimmt dir niemand ab", p.RivalPermille < 600, $"{p.RivalPermille}, {c.Exam}");
+        for (int i = 0; i < 40 && c.Exam is ExamState.Coming or ExamState.Running; i++) Seconds(x, Minute);
+        Check("Und ohne Leitung scheitert man an ihnen", c.Exam == ExamState.Failed && c.ExamWorst == p, $"{c.Exam}, {c.ExamWorst?.Name}");
     }
 
     static void Fighting(Checker Check)
@@ -259,5 +270,66 @@ static partial class MarketTests
         var (w, b) = Land(connect: 1); var m = w.Realm.Rivals; var r = Firm(w, "luftikus");
         b.Exam = ExamState.Passed; w.Do(CommandType.RealmOpen, 1); Seconds(w, 1);
         Check("Man weiß, auf welcher Ebene mit einer Firma verhandelt wird", m.All.All(r => m.HighestOf(r) is { } l ? r.IsOn(l) && !Layers.All.Any(x => x.Layer > l && r.IsOn(x.Layer)) : r.State == RivalState.Waiting));
+    }
+
+    /// <summary>Auch beim zweiten Ausfall, wenn die Leute schon verärgert sind, hilft es nichts, sie abzuklemmen.</summary>
+    static void Twice(Checker Check)
+    {
+        int Try(bool cut)
+        {
+            var (w, b) = Land(connect: 7);
+            w.Do(CommandType.Trade, 0);
+            Seconds(w, 5 * Minute); w.Realm.FactoryMw = 0; Seconds(w, 5 * Minute); w.Realm.FactoryMw = 60_000; Seconds(w, 5 * Minute);
+            w.Realm.FactoryMw = b.Places[1].DemandMw * 11 / 10; Seconds(w, 5);
+            if (cut) for (int i = 2; i <= 7; i++) w.Do(CommandType.BoardCut, b.Places[0].Cell, b.Places[i].Cell);
+            Seconds(w, 15 * Minute);
+            return w.Realm.Standing.Deeds[Reason.Steady];
+        }
+        var (dark, gone) = (Try(false), Try(true));
+        Check("Beim zweiten Ausfall hilft Kappen auch nicht", gone <= dark + 25 && gone < 0, $"{dark} dunkel, {gone} gekappt");
+        // Nach einem Ausfall ist man schnell wieder im Geschäft, auch wenn die Leute noch verärgert sind
+        var (x, c) = Land(connect: 0); var m = x.Realm.Rivals; var r = Firm(x, "luftikus");
+        foreach (var p in c.Places) { if (p.Own) continue; Share(x, p); Join(c, p); }
+        Share(x, c.Places[^1], ("luftikus", 1000));
+        x.Realm.FactoryMw = 0; x.Do(CommandType.Trade, 0); Seconds(x, 6 * Minute); x.Realm.FactoryMw = 400_000; Seconds(x, 5 * Minute + 20);
+        Check("Fünf Minuten Licht reichen zum Kaufen, auch nach einem langen Ausfall", m.HabitAt(Layer.Country, 1) < 0 && m.WhyNotBuy(r) is not (DealLimit.Unproven or DealLimit.TooSmall or DealLimit.NotTwice), $"{m.WhyNotBuy(r)}, Gewohnheit {m.HabitAt(Layer.Country, 1)}");
+    }
+
+    static void Shortcuts(Checker Check)
+    {
+        // Verbünden und in derselben Sekunde antreten: Die Orte des Partners sind noch gar nicht fertig
+        var (w, b) = Land(connect: 7); var m = w.Realm.Rivals; var r = Firm(w, "luftikus");
+        w.Realm.FactoryMw = 400_000;
+        foreach (var q in b.Places) { if (q.Own) continue; Share(w, q); if (!q.Connected) Join(b, q); q.Size = Place.Full; }
+        foreach (var q in b.Places.TakeLast(5)) { Share(w, q, ("luftikus", 1000)); q.Size = RivalRules.GrowthTop; }
+        Seconds(w, 3);
+        Check("Vorher reicht es nicht", b.Exam == ExamState.Ready && !b.MarketReady && w.Do(CommandType.BoardExam, 0) == 0, $"{m.AlliedPercent(b)} %");
+        r.Mood = 90_000;
+        Check("Ein Bündnis macht aus halb fertigen Orten keine fertigen", w.Do(CommandType.Partner, r.Index, 1) == 1 && w.Do(CommandType.BoardExam, 0) == 0 && b.Exam == ExamState.Ready);
+
+        // In der Prüfung darf man keinen Ort loswerden, indem man dort selbst baut
+        var (x, c) = Land(connect: 7); x.Realm.FactoryMw = 400_000;
+        foreach (var q in c.Places) { if (!q.Own) { Share(x, q); if (!q.Connected) Join(c, q); } q.Size = Place.Full; }
+        Seconds(x, 5); int last = c.Places[^1].Index;
+        x.Do(CommandType.BoardCut, c.Places[0].Cell, c.Places[last].Cell);
+        bool before = x.Regions.CanFound(last); int started = x.Do(CommandType.BoardExam, 0);
+        Check("In der Prüfung baut man nirgends neu", before && started == 1 && !x.Regions.CanFound(last) && x.Do(CommandType.Travel, last) == 0 && x.Successor == null);
+
+        c.TakeOver(c.Places[last]); // war man schon dort und baut erst jetzt
+        Check("Und wer es doch tut, muss die Prüfung neu anfangen", c.Exam == ExamState.Locked);
+
+        // „Du musst doppelt so groß sein“ steht nur da, wenn es stimmt
+        var (y, d) = Land(connect: 0); m = y.Realm.Rivals; r = Firm(y, "luftikus");
+        foreach (var q in d.Places) if (!q.Own) Share(y, q);
+        var order = d.Places.Where(q => !q.Own).ToList(); y.Realm.FactoryMw = 400_000;
+        Share(y, order[^1], ("luftikus", 1000)); Share(y, order[^2], ("luftikus", 1000));
+        foreach (var q in order) q.Size = Place.Full / 2;
+        string seen = "";
+        foreach (var q in order.Take(order.Count - 2))
+        {
+            Join(d, q); Seconds(y, 1); var no = m.WhyNotBuy(r); seen += $"{m.YourPercent(d)}/{m.PercentOf(r, d)} {no}, ";
+            Check($"Mit {order.IndexOf(q) + 1} Orten passt die Begründung", no switch { DealLimit.NotTwice => m.YourPercent(d) < m.PercentOf(r, d) * RivalRules.BuyTimes, DealLimit.TooSmall => m.YourPercent(d) < RivalRules.BuyFrom, DealLimit.Unproven => m.YourPercent(d) >= RivalRules.BuyFrom, _ => true }, $"{m.YourPercent(d)}/{m.PercentOf(r, d)} {no}");
+            Seconds(y, 2 * Minute);
+        }
     }
 }
