@@ -310,7 +310,21 @@ static class WholeGameTests
                 if (r.Next(12) == 0) Market(w);
                 if (r.Next(12) == 0) RealmLogicTests.Act(w, r, (Layer)r.Next(3));
                 if (r.Next(60) == 0) w.Do(CommandType.RealmOpen, r.Next(3));
-                if (top.Exam == ExamState.Ready && r.Next(200) == 0) Exams += w.Do(CommandType.BoardExam, c: (int)top.Spec.Layer);
+                if (r.Next(2_500) == 0 && top.Exam is ExamState.Locked) { var l = top.Spec.Layer; g.Poke(x => Call(x, l)); Exams++; }
+                if (top.Exam is ExamState.Ready or ExamState.Failed && r.Next(100) == 0) Exams += w.Do(CommandType.BoardExam, c: (int)top.Spec.Layer);
+                if (top.Exam is ExamState.Coming or ExamState.Running && r.Next(600) == 0) { var l = top.Spec.Layer; int on = 20 * r.Next(200, 900); g.Poke(x => x.Realm[l]!.ExamStart -= on); } // sonst dauert sie einen ganzen Tag
+                if (r.Next(2_000) == 0)
+                {
+                    int l = (int)top.Spec.Layer, place = r.Next(top.Places.Count), rival = r.Next(8);
+                    g.Poke(x => // jemand kämpft um diesen Ort
+                    {
+                        var (firm, p) = (x.Realm.Rivals.All[rival], x.Realm.Boards.Last().Places[place]);
+                        if (!firm.Competes || firm.Info.Fight == 0 || p.Own || !p.Connected || firm.Shares[l] is not { } share) return;
+                        foreach (var other in x.Realm.Rivals.All) if (other.Shares[l] is { } o) o[place] = 0;
+                        share[place] = 500_000; firm.Purse = 1_000_000_000; firm.Fights |= 1 << place;
+                    });
+                }
+                if (r.Next(3_000) == 0) { int minutes = r.Next(1, 6); g.Poke(x => { foreach (var b in x.Realm.Boards) foreach (var s in b.Stations) if (s.Spec.IsStore) s.Stock = b.StoreRoom(s) * minutes / 6; }); }
             }
         }
 
@@ -352,12 +366,13 @@ static class WholeGameTests
         return x;
     }
 
-    /// <summary>Alle Orte dieser Ebene fertig, die Prüfung wartet oder ist geschafft.</summary>
-    static void Fulfil(World w, Layer l, ExamState exam)
+    /// <summary>Alle Orte dieser Ebene sind auf einmal fertig, und die Prüfung kommt.</summary>
+    static void Call(World w, Layer l)
     {
         var b = w.Realm[l]!;
-        foreach (var p in b.Places) if (!p.Own || p.IsHome) p.Size = Place.Full;
-        b.Exam = exam;
+        foreach (var p in b.Places) p.Size = Place.Full;
+        (b.Exam, b.MarketReady) = (ExamState.Ready, true);
+        b.StartExam();
     }
 
     /// <summary>Eine Firma mit fertiger Heimat und zwei weiteren Regionen, das Land ist eben erst offen.</summary>
@@ -419,7 +434,8 @@ static class WholeGameTests
         var r = new Random(seed); string name = $"Spiel {seed}";
         var g = new Game(start); g.Give(5_000_000);
         string first = SaveGame.Write(g.W); var whole = new Echo(Copy(first, g.W), g, g.Log.Count, g.Pokes.Count);
-        var driver = new Driver(g, r) { Style = new[] { "preis", "alles", "bund", "kauf" }[seed % 4], Mess = seed % 3 * 3 + 1 };
+        var driver = new Driver(g, r) { Style = new[] { "preis", "alles", "bund", "kauf" }[(seed + seed / 4) % 4], Mess = seed % 3 * 3 + 1 };
+        var seen = new SortedSet<string>(); // was alles vorkam
         string? bad = null, apart = null; long sent = 0, got = 0; int sections = 0, away = 0;
         for (int part = 0; part < parts && bad == null && apart == null; part++)
         {
@@ -433,6 +449,8 @@ static class WholeGameTests
                 driver.Act(); g.W.Step();
                 if (g.W.Tick % 100 == 10) bad ??= g.Broken();
                 if (g.W.Tick % 20 != 0) continue;
+                foreach (var b in g.W.Realm.Boards) if (b.Exam > ExamState.Ready) seen.Add($"{b.Spec.Name} {b.Exam}");
+                foreach (var x in g.W.Realm.Rivals.All) { if (x.Fights != 0) seen.Add("Preiskampf"); if (x.State > RivalState.Active) seen.Add(x.State.ToString()); }
                 if (g.W.Realm[Layer.Country] is { } c) { sent += g.W.ExportKw; got += g.W.Regions.TakenMw * 1000L; }
                 if (i % 200 == 199 || i == length - 1)
                 {
@@ -448,7 +466,7 @@ static class WholeGameTests
             }
         }
         var e = g.W;
-        string info = $"{e.Tick} Schritte, {g.Log.Count} Befehle, {g.Trips} Reisen ({g.Founded} neu, {g.Visits} nur Besuch), {e.Regions.Idle.Count} ruhen, {away} Abschnitte weg, Prüfungen {driver.Exams}, Preise {driver.Prices}, Verträge {driver.Deals}, Karten {string.Join(" ", e.Realm.Boards.Select(b => $"{b.Stations.Count}/{b.Lines.Count}/{b.Exam}"))}, Lager {e.Realm.Depot.Value}, Geld {e.Money}, Ausfuhr {sent / 1000} von {got / 1000} MWs";
+        string info = $"{e.Tick} Schritte, {g.Log.Count} Befehle, {g.Trips} Reisen ({g.Founded} neu, {g.Visits} nur Besuch), {e.Regions.Idle.Count} ruhen, {away} Abschnitte weg, Prüfungen {driver.Exams}, Preise {driver.Prices}, Verträge {driver.Deals}, Karten {string.Join(" ", e.Realm.Boards.Select(b => $"{b.Stations.Count}/{b.Lines.Count}/{b.Exam}"))}, Lager {e.Realm.Depot.Value}, Geld {e.Money}, Ausfuhr {sent / 1000} von {got / 1000} MWs, {string.Join(", ", seen)}";
         Console.WriteLine($"    {info}");
         Check($"{name}: geladen und nachgespielt bleibt alles gleich ({sections} Abschnitte)", apart == null, apart ?? "");
         Check($"{name}: Geld, Teile und Strom stimmen immer", bad == null, $"{bad} (Schritt {e.Tick}, Region {e.Regions.Active})");
@@ -461,7 +479,7 @@ static class WholeGameTests
                 var goals = g.W.Realm.MapOf(Layer.Country).Places.Select((_, i) => i).Where(g.W.Regions.CanTravel).ToList();
                 if (goals.Count == 0) return;
                 var old = goals.Where(g.W.Regions.IsIdle).ToList(); // öfter dorthin, wo schon etwas steht
-                g.Travel(old.Count > 0 && r.Next(3) > 0 ? old[r.Next(old.Count)] : goals[r.Next(Math.Min(goals.Count, 3))]);
+                g.Travel(old.Count > 0 && r.Next(5) > 1 ? old[r.Next(old.Count)] : goals[r.Next(goals.Count)]);
             }
         }
     }
