@@ -540,7 +540,7 @@ static class RealmLogicTests
         var c = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes, PlaceTypes.Homes]); c.Places[0].OfferMw = 20_000;
         foreach (var p in c.Places.Skip(1)) Link(c, c.Places[0].Cell, p.Cell);
         (c.Places[1].GrowthPercent, c.Places[2].GrowthPercent, c.Places[2].RivalPermille) = (0, 50, 400); c.Places[3].RivalPermille = 1000; Run(c, 600);
-        Check("Tempo und Anteil gelten je Ort", c.Places[1].Size == 0 && c.Places[2].Size is > 80_000 and < 85_000 && Math.Abs(c.Places[2].DemandMw - c.Places[2].DayMw * 6 / 10) <= 3 && c.Places[3] is { DemandMw: 0, SuppliedMw: 0 }, $"{c.Places[2].Size}, {c.Places[2].DemandMw} von {c.Places[2].DayMw}");
+        Check("Tempo und Anteil gelten je Ort", c.Places[1].Size == 0 && Math.Abs(c.Places[2].Size - (long)Place.Full * 300 / (c.Spec.Minutes * 60)) <= 1500 && Math.Abs(c.Places[2].DemandMw - c.Places[2].DayMw * 6 / 10) <= 3 && c.Places[3] is { DemandMw: 0, SuppliedMw: 0 }, $"{c.Places[2].Size}, {c.Places[2].DemandMw} von {c.Places[2].DayMw}");
     }
 
     static void Rules(Checker Check)
