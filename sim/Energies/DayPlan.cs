@@ -10,10 +10,10 @@ internal struct Tank
     public int GiveKw, TakeKw;
     /// <summary>So viel vom Geladenen kommt wieder heraus.</summary>
     public int Percent;
-    /// <summary>Wärme vom Turm zur Mittagszeit, schon als Strom gerechnet.</summary>
-    public int HeatKw;
     /// <summary>Was gerade darin ist.</summary>
     public long Now;
+    /// <summary>Aus Store.Pot: Diese Türme heizen ihn. 0 = keiner.</summary>
+    public int Pot;
 }
 
 internal sealed class DayPlan
@@ -24,6 +24,10 @@ internal sealed class DayPlan
 
     /// <summary>So viel Prozent lässt die Fernleitung den Städten bis zum Morgen übrig. Innerhalb eines Schritts geht die Sonne erst auf, ganz auf Kante wäre es dann kurz dunkel.</summary>
     public const int ExportKeep = 2;
+    /// <summary>Und so viel müsste bis zum Morgen übrig bleiben, damit eine Stadt noch wächst oder einen Vertrag bekommt.</summary>
+    public const int GrowKeep = 4;
+    /// <summary>In so vielen Portionen fällt die Hitze eines Schritts, jede in den leersten Topf.</summary>
+    const int Pours = 6;
 
     static readonly int[] Arc = Enumerable.Range(0, Steps).Select(i => SunRules.ArcAt(TickOf(i))).ToArray();
     /// <summary>Uhrzeit in der Mitte des Schritts.</summary>
@@ -42,7 +46,8 @@ internal sealed class DayPlan
     public readonly List<Tank> Tanks = new();
 
     readonly List<long> _level = new();
-    readonly List<SunTower?> _towers = new();
+    long[] _gave = [];
+    readonly List<(int NoonKw, int[] Tanks)> _heat = new();
     /// <summary>Ergebnis von Spare, einmal gerechnet.</summary>
     public long Free { get; private set; }
 
@@ -58,29 +63,29 @@ internal sealed class DayPlan
 
     public void AddLoad(int kw) { for (int i = 0; i < Steps; i++) LoadKw[i] += kw; }
 
-    /// <summary>Gleiche kommen in denselben Topf: alle Batterien, alle Sandspeicher ohne Turm, sonst je Turm ein Block. Nur der bekommt seine Hitze.</summary>
-    public void AddStore(Store s, SunTower? tower)
+    /// <summary>Gleiche kommen in denselben Topf: alle Batterien, alle Sandspeicher ohne Turm und immer die, denen dieselben Türme einheizen.</summary>
+    public void AddStore(Store s)
     {
-        int at = -1;
-        for (int i = 0; i < Tanks.Count && at < 0; i++) if (Tanks[i].Percent == s.EfficiencyPercent && _towers[i] == tower) at = i;
-        if (at < 0)
-        {
-            at = Tanks.Count;
-            Tanks.Add(new Tank { Percent = s.EfficiencyPercent });
-            _towers.Add(tower);
-        }
+        int at = TankOf(s);
+        if (at < 0) { at = Tanks.Count; Tanks.Add(new Tank { Percent = s.EfficiencyPercent, Pot = s.Pot }); }
         var t = Tanks[at];
         t.Room += s.Capacity; t.GiveKw += s.MaxKw; t.TakeKw += s.TakeKw; t.Now += s.Planned;
         Tanks[at] = t;
     }
 
-    /// <param name="block">Turm, unter dem der Block eingetragen ist</param>
-    public void AddHeat(SunTower block, int kw)
+    int TankOf(Store s)
     {
-        int at = _towers.IndexOf(block);
-        if (at < 0) return;
-        var t = Tanks[at]; t.HeatKw += kw; Tanks[at] = t;
+        for (int i = 0; i < Tanks.Count; i++) if (Tanks[i].Percent == s.EfficiencyPercent && Tanks[i].Pot == s.Pot) return i;
+        return -1;
     }
+
+    /// <summary>Hitze eines Turms. Sie fällt immer dorthin, wo am wenigsten drin ist, genau wie in World.HeatStores.</summary>
+    /// <param name="noonKw">zur Mittagszeit, schon als Strom gerechnet</param>
+    /// <param name="tanks">in diese Töpfe</param>
+    public void AddHeat(int noonKw, params int[] tanks) { if (noonKw > 0 && tanks.Length > 0) _heat.Add((noonKw, tanks)); }
+    public void AddHeat(int noonKw, IEnumerable<Store> stores) => AddHeat(noonKw, [.. stores.Select(TankOf).Where(t => t >= 0).Distinct()]);
+    /// <summary>So viel Hitze am Mittag bräuchte es, damit es ohne jeden Überschuss durch den Tag reicht, mit etwas Luft.</summary>
+    public long HeatNeedKw => Math.Max(0, MeanLoadKw - SteadyKw - WindKw - SunKw.Sum() / Steps) * 110 / SunRules.MeanPercent;
 
     /// <summary>Alles ist eingetragen.</summary>
     public void Close()
@@ -97,14 +102,31 @@ internal sealed class DayPlan
     bool Run(long grow, long flat, int from, int steps, bool dark = false, int gone = 0)
     {
         int ticks = StepTicks - gone;
+        if (_gave.Length != Tanks.Count) _gave = new long[Tanks.Count];
         for (int n = 0; n < steps; n++, ticks = StepTicks)
         {
             int i = (from + n) % Steps;
             long open = LoadKw[i] + grow * Shape[i] / 100 + flat - SunKw[i] - WindKw;
-            for (int t = 0; t < Tanks.Count; t++) if (Tanks[t].HeatKw > 0) _level[t] = Math.Max(_level[t], Math.Min(RoomOf(t), _level[t] + (long)Tanks[t].HeatKw * Arc[i] / SunRules.Full * ticks));
+            foreach (var (noon, tanks) in _heat)
+            {
+                int pours = tanks.Length > 1 ? Pours : 1;
+                for (int k = 0; k < pours; k++)
+                {
+                    int t = tanks[0];
+                    foreach (int o in tanks) if ((Int128)_level[o] * Tanks[t].Room < (Int128)_level[t] * Tanks[o].Room) t = o;
+                    _level[t] = Math.Max(_level[t], Math.Min(RoomOf(t), _level[t] + (long)noon * Arc[i] / SunRules.Full * ticks / pours));
+                }
+            }
             if (open > 0)
             {
                 open -= Math.Min(open, SteadyKw);
+                for (int t = 0; t < Tanks.Count; t++) // volle mit Turm geben zuerst ab, siehe Store.Over
+                {
+                    _gave[t] = 0;
+                    if (Tanks[t].Pot == 0 || _level[t] < RoomOf(t) / 100 * 97) continue;
+                    long first = Math.Min(open, Could(t));
+                    _level[t] -= first * ticks; open -= first; _gave[t] = first;
+                }
                 if (open == 0) continue;
                 long could = 0;
                 for (int t = 0; t < Tanks.Count; t++) could += Could(t);
@@ -128,24 +150,24 @@ internal sealed class DayPlan
             }
         }
         return true;
-        long Could(int t) => Math.Min(Tanks[t].GiveKw, _level[t] / ticks);
+        long Could(int t) => Math.Min(Tanks[t].GiveKw - _gave[t], _level[t] / ticks);
     }
 
     /// <summary>Lässt so viele Schritte vergehen, vom jetzigen Vorrat an. Danach sagt FillOf, wie voll alles ist.</summary>
-    public void Pass(int from, int steps)
+    /// <param name="flat">zusätzlicher Bedarf rund um die Uhr</param>
+    public void Pass(int from, int steps, long flat)
     {
         _level.Clear();
         foreach (var t in Tanks) _level.Add(t.Now);
-        Run(0, 0, from, steps, dark: true);
+        _trust = 99; // hier geht es nicht um Vorsicht, sondern darum, was wirklich darin wäre
+        Run(0, flat, from, steps, dark: true);
+        _trust = TrustPercent;
     }
+    int _trust = TrustPercent;
     /// <summary>Vorrat eines Speichers nach Pass. In einem Topf sind alle gleich voll.</summary>
-    public long FillOf(Store s, SunTower? tower)
-    {
-        for (int t = 0; t < Tanks.Count; t++) if (Tanks[t].Percent == s.EfficiencyPercent && _towers[t] == tower) return Math.Min(s.Capacity, (long)((Int128)_level[t] * s.Capacity / Tanks[t].Room));
-        return s.Stored;
-    }
+    public long FillOf(Store s) => TankOf(s) is >= 0 and var t ? Math.Min(s.Capacity, (long)((Int128)_level[t] * s.Capacity / Tanks[t].Room)) : s.Stored;
 
-    long RoomOf(int t) => Tanks[t].Room * TrustPercent / 100;
+    long RoomOf(int t) => Tanks[t].Room * _trust / 100;
 
     /// <summary>
     /// Trägt das Netz das auf Dauer? Es beginnt mit vollen Speichern und rechnet zwei Tage. Sind sie nach dem zweiten Tag leerer als

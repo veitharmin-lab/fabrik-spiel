@@ -23,8 +23,9 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     public long Capacity { get; internal set; }
     /// <summary>So viel vom Geladenen kommt wieder heraus.</summary>
     public abstract int EfficiencyPercent { get; }
-    /// <summary>Ihn heizt ein Turm.</summary>
-    internal bool Heated;
+    /// <summary>Alle mit derselben Nummer heizen dieselben Türme. 0 = ihn heizt keiner.</summary>
+    internal int Pot;
+    internal bool Heated => Pot > 0;
     /// <summary>Sein Netz lebt auch von der Sonne, dann hält er sich zurück, bis die Kohle nicht mehr reicht.</summary>
     internal bool Late;
 

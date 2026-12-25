@@ -65,22 +65,28 @@ public sealed partial class World
         return (int)Math.Clamp(mined / size, 0, 1000);
     }
 
-    /// <summary>Mehrere Türme am selben Block: Der erste steht für alle.</summary>
-    SunTower? BlockOf(SandStore s) => _sunTowers.Find(t => t.NoonKw > 0 && t.Stores.Contains(s));
-
     /// <summary>
     /// Zurück nach so langer Zeit: Die Speicher sind so voll, wie sie es um diese Uhrzeit wären, wenn alles weitergelaufen ist. Sonst stünde man am Abend
     /// mit dem Vorrat vom Morgen da, und die Nacht wäre dunkel, obwohl dort nichts fehlt. Nur in Netzen mit Sonne, die anderen kennen keinen Tag.
     /// </summary>
-    internal void CatchUp(long ticks)
+    /// <param name="landKw">so viel ging die ganze Zeit über die Fernleitung hinaus</param>
+    internal void CatchUp(long ticks, int landKw)
     {
         int steps = (int)Math.Min(ticks / DayPlan.StepTicks, 2 * DayPlan.Steps);
         if (steps == 0 || _stores.Count == 0 || !Knows(Tech.Solar)) return;
         Settle();
-        int now = DayTick / DayPlan.StepTicks;
-        foreach (var plan in _plans) plan?.Pass((now - steps + 2 * DayPlan.Steps) % DayPlan.Steps, steps);
+        int from = (DayTick / DayPlan.StepTicks - steps + 2 * DayPlan.Steps) % DayPlan.Steps;
+        var spare = _plans.Select((p, net) => p != null && _exportNets.Contains(net) ? p.SpareFlatNow(from * DayPlan.StepTicks) : 0).ToArray(); long all = spare.Sum();
+        for (int net = 0; net < _plans.Length; net++) _plans[net]?.Pass(from, steps, all == 0 ? 0 : Math.Min(landKw, all) * spare[net] / all);
         foreach (var s in _stores)
-            if (PlanAt(_islandOf[_sources.IndexOf(s)]) is { } plan) s.Stored = s.Planned = plan.FillOf(s, s is SandStore { Heated: true } h ? BlockOf(h) : null);
+            if (PlanAt(_islandOf[_sources.IndexOf(s)]) is { } plan)
+                s.Planned = s.Stored = plan.Free >= 0 ? plan.FillOf(s) : Math.Max(s.Stored, plan.FillOf(s)); // trägt es sich nicht selbst, ist die Rechnung zu grob, um etwas wegzunehmen
+        foreach (var t in _sunTowers) // was an keinem Kabel hängt, hat der Turm längst mit gefüllt. Sonst fiele ab jetzt alle Hitze erst dort hinein
+        {
+            if (t.NoonKw == 0 || !t.Stores.Exists(s => s.ReachesCity)) continue;
+            long level = t.Stores.Where(s => s.ReachesCity).Max(s => s.Stored);
+            foreach (var s in t.Stores) if (!s.ReachesCity) s.Planned = s.Stored = Math.Max(s.Stored, Math.Min(s.Capacity, level));
+        }
         _dirty = true; // ab hier rechnet alles neu, genau wie nach dem Laden
     }
 
@@ -105,10 +111,8 @@ public sealed partial class World
             for (int i = 0; i < _sources.Count; i++)
             {
                 if (_sources[i] is not Store s || s is Battery != (pass == 0) || _plans[_islandOf[i]] is not { } plan) continue;
-                plan.AddStore(s, s is SandStore { Heated: true } h ? BlockOf(h) : null);
+                plan.AddStore(s);
             }
-        foreach (var t in _sunTowers)
-            if (t is { NoonKw: > 0, Stores.Count: > 0 }) foreach (var (s, kw) in HeatOf(t)) _plans[_islandOf[_sources.IndexOf(s)]]?.AddHeat(BlockOf(s)!, kw);
         for (int i = 0; i < _cities.Count; i++)
         {
             var c = _cities[i];
@@ -126,6 +130,7 @@ public sealed partial class World
             int kw = _poleNets[i].NeedKw + (LabMode == LabMode.First ? _poleNets[i].LabNeedKw : 0);
             foreach (int net in _poleIslands[i]) _plans[net]?.AddLoad(kw / _poleIslands[i].Length);
         }
+        foreach (var t in _sunTowers) if (t is { NoonKw: > 0, Stores.Count: > 0 }) ShareHeat(t); // erst hier, dafür muss der Bedarf schon feststehen
         foreach (var plan in _plans) plan?.Close(); // die Fernleitung fehlt hier mit Absicht: Sie bekommt nur, was übrig ist
     }
 
@@ -170,14 +175,14 @@ public sealed partial class World
                 var c = _cities[i];
                 if (!c.Connected || c.Built || IslandOf(i) != net) continue;
                 c.NightRoomKw = Math.Max(0, free[net] - used - plan.MeanLoadKw / 50); // etwas Luft, der Verlust in den Kabeln ist nachts ein anderer
-                c.NightShort = free[net] < 0 || c.NextKw > c.NightRoomKw || !plan.LastsFromNow(DayTick, used + c.NextKw, 0);
+                c.NightShort = free[net] < 0 || c.NextKw > c.NightRoomKw || !plan.LastsFromNow(DayTick, used + c.NextKw, 0, keep: DayPlan.GrowKeep);
                 if (!c.NightShort) used += Math.Min(c.NightRoomKw, Math.Max(c.NextKw, c.GrowingKw));
             }
         }
     }
 
     /// <summary>Trägt das Netz dieser Stadt einen Vertrag, auf Dauer und auch schon in dieser Nacht, selbst wenn kein Wind weht? Ohne Sonne immer wahr.</summary>
-    bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Lasts(0, needKw) && plan.LastsFromNow(DayTick, 0, needKw, calm: true);
+    bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Lasts(0, needKw) && plan.LastsFromNow(DayTick, 0, needKw, calm: true, keep: DayPlan.GrowKeep);
 
     /// <summary>Tagesplan des Netzes dieser Stadt, null ohne Sonne. Gilt bis zur nächsten Verteilung.</summary>
     internal DayPlan? PlanOf(City c) => HasSun(c) && IslandOf(_cities.IndexOf(c)) is var i && i < _plans.Length ? _plans[i] : null;

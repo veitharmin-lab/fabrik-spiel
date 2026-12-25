@@ -127,25 +127,34 @@ public sealed partial class World
     void RebuildTowers()
     {
         int quarters = 4 + LevelOf(Upgrade.PlantPower);
-        foreach (var s in _sandStores) s.Heated = false;
+        int pots = 0;
+        foreach (var s in _sandStores) s.Pot = 0;
         foreach (var t in _sunTowers)
         {
             long percent = 0;
             foreach (var m in t.Mirrors) percent += m.YieldPercent;
             t.NoonKw = (int)(percent * SunRules.MirrorKw / 100 * quarters / 4 * SunPercent / 100 * SandRules.EfficiencyPercent / 100);
-            if (t.NoonKw > 0) foreach (var s in t.Stores) s.Heated = true;
+            if (t.NoonKw == 0) continue;
+            var next = new Dictionary<int, int>(); // jeder weitere Turm teilt einen Topf in den Teil, den er mitheizt, und den Rest
+            foreach (var s in t.Stores) s.Pot = next.TryGetValue(s.Pot, out int pot) ? pot : next[s.Pot] = ++pots;
         }
     }
 
     /// <summary>
-    /// Wie sich die Hitze eines Turms auf die Kabelnetze seiner Speicher verteilt, nach deren Größe. Was an keiner Stadt hängt, ist bald voll und nimmt nichts mehr.
+    /// Verteilt die Hitze eines Turms auf die Tagespläne seiner Speicher. Hängen sie an mehreren Kabelnetzen, bekommt erst jedes, was es braucht, denn wo mehr
+    /// verbraucht wird, ist es am leersten. Den Rest teilen sie sich nach der Größe. Was an keiner Stadt hängt, ist bald voll und nimmt nichts mehr.
     /// </summary>
-    IEnumerable<(SandStore First, int NoonKw)> HeatOf(SunTower t)
+    void ShareHeat(SunTower t)
     {
         var used = t.Stores.FindAll(s => s.ReachesCity);
         if (used.Count == 0) used = t.Stores;
-        long room = used.Sum(s => s.Capacity);
-        foreach (var net in used.GroupBy(s => _islandOf[_sources.IndexOf(s)])) yield return (net.First(), (int)(t.SteadyNoonKw * net.Sum(s => s.Capacity) / room));
+        var nets = used.GroupBy(s => _islandOf[_sources.IndexOf(s)]).Where(n => PlanAt(n.Key) != null).ToList();
+        long kw = t.SteadyNoonKw, need = nets.Sum(n => PlanAt(n.Key)!.HeatNeedKw), first = Math.Min(kw, need), size = nets.Sum(n => n.Sum(s => s.Capacity));
+        foreach (var net in nets)
+        {
+            var plan = PlanAt(net.Key)!;
+            plan.AddHeat((int)((need == 0 ? 0 : first * plan.HeatNeedKw / need) + (Int128)(kw - first) * net.Sum(s => s.Capacity) / size), net);
+        }
     }
 
     /// <summary>Glühender Sand fällt in den leersten Speicher.</summary>
