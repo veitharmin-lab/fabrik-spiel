@@ -694,5 +694,5 @@ public sealed partial class Board
 public sealed partial class World
 {
     /// <summary>Womit die Fabrik gerade Strom macht, in kW je Art. Ohne Batterien, die geben nur zurück.</summary>
-    internal void AddMix(long[] into) { foreach (var s in AllSources) if (s is not Battery) into[(int)Factions.ClassOf(s.Kind)] += s.LoadKw + s.SurplusKw; }
+    internal void AddMix(long[] into) { foreach (var s in AllSources) if (s is not Battery) into[(int)Factions.ClassOf(s.Kind)] += s.LoadKw + (s.Selling ? s.OutletKw : 0); } // SurplusKw ist geglättet und steht nicht im Spielstand
 }

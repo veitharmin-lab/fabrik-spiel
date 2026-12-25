@@ -61,6 +61,11 @@ public sealed partial class City : Entity
     public int SuppliedKw { get; internal set; }
     /// <summary>So viel mehr könnte ankommen, höchstens so viel, wie ihr etwas nützt.</summary>
     public int ReserveKw { get; internal set; }
+    /// <summary>In ihrem Kabelnetz frei: gerade jetzt, und auf Dauer. Ohne Kabel zählt, was es überhaupt gibt.</summary>
+    public int NetFreeKw { get; internal set; }
+    public int NetSpareKw { get; internal set; }
+    /// <summary>Hängen Windräder oder Batterien an ihrem Netz?</summary>
+    public bool OnWind { get; internal set; }
     /// <summary>Ihr Netz braucht schon mehr, als Wind auf Dauer und Kohle zusammen hergeben. Dann wächst sie nicht weiter, sonst säße sie nach der nächsten Flaute im Dunkeln.</summary>
     internal bool Windy;
     /// <summary>Alles, was sie je gezahlt hat, in kW mal Tick mal Preis.</summary>
