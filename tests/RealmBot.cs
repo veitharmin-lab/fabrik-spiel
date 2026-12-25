@@ -347,6 +347,10 @@ sealed class RealmBot(World w, Layer layer)
             // Erst antreten, wenn die Vorschau für den Prüfungstag hält
             if (!Holds(true))
             {
+                // Fällt eine Leitung aus und es reicht nur deshalb nicht, hilft kein Kraftwerk, sondern ein zweiter Weg
+                if (layer == Layer.Continent && _b.Outlook(60, true).Any(a => a.Jam > 0))
+                    foreach (var p in _b.Places.Where(p => !p.IsHome && _b.LinesTo(p) < 2 + Math.Min(2, _steady / 7)))
+                        if (SecondLine(p) is var more && more != false) return more == true || Wait();
                 if (_filling == 0) _filling = w.Tick;
                 if (w.Tick < _filling + World.DayTicks / 12) return false;
                 // Reicht es nach mehreren Tagen noch immer nicht, baut er mehr auf einmal
