@@ -11,11 +11,11 @@ using static ExportTests;
 /// </summary>
 static class WholeGameTests
 {
-    public static void Run(Action<string, bool, string> check, int rounds, string? only, string? stands)
+    public static void Run(Action<string, bool, string> check, int rounds, string? only, string? stand)
     {
         Checker Check = (name, ok, info) => check(name, ok, info);
-        if (only is null or "spiel") Soak(Check, rounds, stands);
-        if (only is null or "kaputt") Damaged(Check, rounds);
+        if (only is null or "spiel") Soak(Check, rounds, stand);
+        if (only is null or "kaputt") Damaged(Check, rounds, stand);
         if (only is null or "tempo") Tempo(Check, rounds);
         if (only is null or "dateien") { Files(Check); Languages(Check); }
     }
@@ -398,9 +398,10 @@ static class WholeGameTests
         return w;
     }
 
-    static void Soak(Checker Check, int rounds, string? stands)
+    static void Soak(Checker Check, int rounds, string? stand)
     {
         var clock = Stopwatch.StartNew();
+        if (stand != null) { for (int round = 0; round < Math.Max(1, rounds); round++) Play(Check, SaveGame.Read(File.ReadAllText(stand)), 100 + round, 30); return; }
         string? home = null; World land = null!;
         for (int round = 0; round < Math.Max(3, rounds); round++)
         {
@@ -510,7 +511,7 @@ static class WholeGameTests
         return w;
     }
 
-    static readonly string[] Bad = ["null", "-1", "7", "2000000000", "-9000000000000000", "9000000000000000000", "\"x\"", "[]", "kurz", "lang", "weg"];
+    static readonly string[] Bad = ["null", "-1", "7", "2000000000", "-9000000000000000", "9000000000000000000", "\"x\"", "[]", "kurz", "lang", "weg", "tausch"];
 
     /// <summary>Alle Stellen eines Spielstands, gleichartige zusammengefasst. Von Karten nur der Text als Ganzes.</summary>
     static SortedDictionary<string, List<string[]>> Fields(JsonNode all)
@@ -538,6 +539,10 @@ static class WholeGameTests
             case "kurz": if (old is JsonArray { Count: > 0 } list) list.RemoveAt(list.Count - 1); else if (old is JsonValue t && t.TryGetValue(out string? text) && text.Length > 1) Put(text[..(text.Length / 2)]); else return null; break;
             case "lang": if (old is JsonArray { Count: > 0 } more) more.Add(more[^1]?.DeepClone()); else if (old is JsonValue v && v.TryGetValue(out string? word)) Put(word + word); else return null; break;
             case "weg": if (at is JsonObject o) o.Remove(last); else return null; break;
+            case "tausch": // mit dem Nachbarn vertauscht
+                if (at is JsonArray row) { int i = int.Parse(last), n = (i + 1) % row.Count; if (n == i) return null; var next = row[n]?.DeepClone(); row[n] = old?.DeepClone(); row[i] = next; }
+                else { var keys = ((JsonObject)at).Select(e => e.Key).ToArray(); string other = keys[(Array.IndexOf(keys, last) + 1) % keys.Length]; if (other == last) return null; var next = at[other]?.DeepClone(); at[other] = old?.DeepClone(); at[last] = next; }
+                break;
             default: if (old is JsonArray or JsonObject && what is not ("null" or "[]")) return null; Put(JsonNode.Parse(what)); break;
         }
         put?.Invoke(all, root);
@@ -578,10 +583,23 @@ static class WholeGameTests
     }
     static int Hanging;
 
-    static void Damaged(Checker Check, int rounds)
+    static void Damaged(Checker Check, int rounds, string? stand)
     {
         var clock = Stopwatch.StartNew(); string json = SaveGame.Write(Small()); var r = new Random(rounds);
         Console.WriteLine($"  Kleine Firma in {clock.Elapsed.TotalSeconds:0.0} s, {json.Length / 1024} KB, unbeschädigt: {Survives(json, true)}");
+        {   // Gehilfen fliegen auch über den Rand der Karte hinaus, das ist kein Schaden
+            var w = SaveGame.Read(json); bool sent = true; string message = "";
+            try
+            {
+                foreach (var (x, y) in new[] { (0.3, 0.3), (w.Width - 0.3, w.Height - 0.3) })
+                {
+                    (w.Player.X, w.Player.Y) = (x, y); Go(w, 200); SaveGame.Read(SaveGame.Write(w)); // sie schweben um die Figur
+                    sent &= w.Do(CommandType.SendHelpers, (int)(x < 1 ? -8_000 : (w.Width + 8) * 1000), (int)(y * 1000)) == 1; Go(w, 400); SaveGame.Read(SaveGame.Write(w));
+                }
+            }
+            catch (InvalidDataException e) { message = e.Message; }
+            Check("Gehilfen neben der Karte stören das Laden nicht", sent && message == "" && w.Helpers.Any(h => h.X > w.Width + 5), message);
+        }
         {   // Kurven sind nur Anzeige. Sind sie kaputt, fangen sie neu an, das Spiel geht weiter
             var all = JsonNode.Parse(json)!; string values = (string)all["History"]!["Values"]!; all["History"]!["Values"] = values[..(values.Length / 2)] + "AAAA";
             World? w = null; try { w = SaveGame.Read(all.ToJsonString()); } catch { }
@@ -608,6 +626,7 @@ static class WholeGameTests
             });
             Console.WriteLine($"  {name}: {fields.Count} verschiedene Stellen, {done} Versuche in {until.Elapsed.TotalSeconds:0} s");
         }
+        if (stand != null) json = File.ReadAllText(stand); // ein echter Spielstand statt der kleinen Firma
         var home = JsonNode.Parse(json)!; var top = Fields(home);
         foreach (string k in top.Keys.Where(k => k.StartsWith(".Realm.Boards") || k.StartsWith(".Rivals")).ToArray()) top.Remove(k); // die prüft "robust"
         All("Firma", top, (path, what) => Harm(json, path, what), true, 8);
@@ -707,6 +726,24 @@ static class WholeGameTests
         Console.WriteLine($"  {w.Cities.Count} Städte, {w.Plants.Count} Kraftwerke, {w.Miners.Count} Minen, {w.Cables.Count} Kabel, {w.Regions.Idle.Count} ruhen, Karten {string.Join(" ", w.Realm.Boards.Select(b => $"{b.Stations.Count}/{b.Lines.Count}"))}, {json.Length / 1024} KB; teuerste Schritte {string.Join(" ", best.Select((ms, i) => (ms, i)).OrderByDescending(p => p.ms).Take(10).Select(p => $"{(p.i + w.Tick + 1) % 24_000}:{p.ms:0.0}"))}");
         var (every, second) = (best.Where((_, i) => (i + w.Tick + 1) % 20 != 0).Average(), best.Where((_, i) => (i + w.Tick + 1) % 20 == 0).Average());
         Check("Tempo: ein Schritt mit großer Fabrik und drei vollen Ebenen", mean <= 1 && best[worst] <= 12, $"im Mittel {mean:0.00} ms (je Sekunde einmal {second:0.0} ms, sonst {every:0.00}), höchstens {best[worst]:0.0} ms");
+        // Bauen rechnet Netze und Wege neu, das darf man auch nicht merken. Jeder Befehl mit dem Schritt danach
+        var acts = new Dictionary<string, (double Ms, double Step)>();
+        for (int i = 0; i < 40 + rounds * 10; i++)
+        {
+            var x = SaveGame.Read(json); Go(x, 3); x.Log = new(); var dice = new Random(i);
+            for (int n = 0; n < 40 && x.Log.Count == 0; n++) if (i % 5 < 2) ReplayTests.Act(x, dice); else RealmLogicTests.Act(x, dice, (Layer)(i % 5 - 2));
+            if (x.Log.Count == 0) continue;
+            var c = x.Log[0]; double ms = double.MaxValue, step = double.MaxValue;
+            for (int n = 0; n < Math.Min(times, 6); n++)
+            {
+                x = SaveGame.Read(json); Go(x, 3); long t = Stopwatch.GetTimestamp(); x.Do(c); // gleich nach dem Laden rechnet es ohnehin alles neu ms = Math.Min(ms, Stopwatch.GetElapsedTime(t).TotalMilliseconds);
+                t = Stopwatch.GetTimestamp(); x.Step(); step = Math.Min(step, Stopwatch.GetElapsedTime(t).TotalMilliseconds);
+            }
+            string what = $"{c.Type} {(c.Kind != 0 ? c.Kind.ToString() : "")}"; var old = acts.GetValueOrDefault(what); acts[what] = (Math.Max(old.Ms, ms), Math.Max(old.Step, step));
+        }
+        var slow = acts.MaxBy(a => a.Value.Ms + a.Value.Step);
+        Console.WriteLine($"  Befehle: {string.Join(", ", acts.OrderByDescending(a => a.Value.Ms + a.Value.Step).Take(14).Select(a => $"{a.Key.Trim()} {a.Value.Ms:0.0}+{a.Value.Step:0.0}"))}");
+        Check("Tempo: Bauen und Kaufen mit dem Schritt danach", slow.Value.Ms + slow.Value.Step <= 40, $"höchstens {slow.Key.Trim()} mit {slow.Value.Ms:0.0} und {slow.Value.Step:0.0} ms");
         Check("Tempo: Speichern bleibt unter 60 ms", save <= 60, $"{save:0} ms, laden {load:0} ms");
     }
 }

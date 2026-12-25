@@ -14,12 +14,12 @@ static class SaveCheck
     {
         In(d.Width, 1, 4096, "Breite"); In(d.Height, 1, 4096, "Höhe"); In(d.Tick, 0, long.MaxValue / 1000, "Zeit");
         void At(int x, int y, EntityKind kind) { int size = World.SizeOf(kind); if (x < 0 || y < 0 || x > d.Width - size || y > d.Height - size) throw new InvalidDataException($"Der Spielstand ist beschädigt: {kind} auf {x}, {y}"); }
-        void Stand(double x, double y, string who) => Need(x > -1 && y > -1 && x < d.Width + 1 && y < d.Height + 1, $"{who} steht bei {x}, {y}");
+        void Stand(double x, double y, string who, int off) => Need(x >= -off && y >= -off && x <= d.Width + off && y <= d.Height + off, $"{who} steht bei {x}, {y}");
 
         Need(d.Levels.Length <= World.UpgradeCount, "Upgrades"); foreach (int level in d.Levels) In(level, 0, World.MaxUpgradeLevel, "Upgrade der Stufe");
         In(d.HelperLevel, 0, CrewRules.Helpers.Length, "Gehilfen der Stufe"); Need(d.Helpers.Length <= (d.HelperLevel == 0 ? 0 : 1000), "zu viele Gehilfen");
-        foreach (var h in d.Helpers) Stand(h[0], h[1], "Gehilfe");
-        Stand(d.Player.X, d.Player.Y, "Figur"); if (d.Post is { } post) Stand(post[0], post[1], "Post");
+        foreach (var h in d.Helpers) Stand(h[0], h[1], "Gehilfe", 1000);
+        Stand(d.Player.X, d.Player.Y, "Figur", 1); if (d.Post is { } post) Stand(post[0], post[1], "Post", 1000); // Gehilfen fliegen, auch ein Stück neben der Karte
         foreach (var o in d.Orders) { Known(o.Type, "Auftrag"); Known(o.Kind, "Gebäude"); Known(o.Dir, "Richtung"); At(o.X, o.Y, o.Kind); }
 
         foreach (var b in d.Belts)
