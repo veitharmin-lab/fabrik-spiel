@@ -9,7 +9,7 @@
   "klaenge": {
     "klick":        { "gruppe": "zeichen", "laut": -12, "streuung": 0.03, "abstand": 0.05, "stimmen": 2, "wann": "Knopf gedrückt, Werkzeug genommen" },
     "fenster":      { "gruppe": "zeichen", "laut": -6, "arten": 2, "streuung": 0.04, "abstand": 0.15, "stimmen": 2, "wann": "Fenster geht auf oder zu" },
-    "bauen":        { "gruppe": "zeichen", "laut": -6, "arten": 3, "streuung": 0.04, "abstand": 0.12, "stimmen": 3, "wann": "Gebäude steht" },
+    "bauen":        { "gruppe": "zeichen", "laut": -7, "arten": 3, "streuung": 0.04, "abstand": 0.12, "stimmen": 3, "wann": "Gebäude steht" },
     "legen":        { "gruppe": "zeichen", "laut": -9, "arten": 3, "streuung": 0.06, "abstand": 0.07, "stimmen": 4, "wann": "Band, Kabel, Mast oder Rohr liegt, leiser auch für vorgemerkte Teile" },
     "abreissen":    { "gruppe": "zeichen", "laut": -7, "streuung": 0.05, "abstand": 0.15, "stimmen": 2, "wann": "etwas abgerissen" },
     "geht_nicht":   { "gruppe": "zeichen", "laut": -8, "streuung": 0.02, "abstand": 0.25, "stimmen": 1, "wann": "hier geht es nicht" },

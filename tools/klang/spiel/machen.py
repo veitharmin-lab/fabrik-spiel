@@ -184,11 +184,15 @@ def schaufeln():
     schab = w.kruemel(.28, lambda x: np.sin(PI * x / .28), 260, 700, 5000, 3800, .4, 3.5)[0]; blatt = w.platte(.4, .3, .003, (.3, .4), .12, 1200, fmin=250, seed=98)
     return w.aus(w.ort(mix(P(schab, -5), P(w.stoss(blatt, [(0, .5, .8), (.05, .3, .6)]), -10), P(w.ladung(9, .55, .8), 0, .30)), .4), 1.3, .35)
 
+def weich(x):
+    """nimmt einem Schlag die Wucht: weniger ganz tiefe Töne, der Anfang fasst sanfter an. Sonst klingt schnelles Bauen nach Böllern"""
+    x = np.array(x, float); k = n(.004); x[:k] *= .5 - .5 * np.cos(PI * np.arange(k) / k); return x - .55 * lp(x, 95) - .25 * hp(x, 3000)
+
 ALLE = dict(wind=(wind, -27, 1), voegel=(voegel, -36, 1), nachttiere=(nachttiere, -40, 1), stadt=(w.stadt, -27, 1),
     mine_motor=(mine_motor, -30, 1), band=(band, -30, 1), kraftwerk=(kraftwerk, -23, 1), turbine=(turbine, -26, 1), windrad=(windrad, -30, 1), umspannwerk=(umspannwerk, -31, 1), muehle=(muehle, -25, 1), ofen=(ofen, -25, 1), fabrik=(fabrik, -25, 1),
     labor=(labor, -30, 1), pumpe=(pumpe, -26, 1), diesel=(diesel, -24, 1), raffinerie=(raffinerie, -26, 1), zug=(zug, -23, 1),
     abreissen=(w.abreissen, -20, 0), geht_nicht=(w.geht_nicht, -23, 0), klick=(w.klick, -26, 0), vertrag=(w.vertrag, -19, 0), stufe=(w.stufe, -18, 0), forschung=(w.forschung, -19, 0), strom_weg=(w.strom_weg, -18, 0), strom_da=(w.strom_da, -18, 0), schaufeln=(schaufeln, -21, 0))
-for name, f, anz, ziel in (('bauen', lambda i: w.bauen(i + 1), 3, -19), ('mine_rad', rad, 8, -24), ('mine_kohle', kohle, 4, -23), ('fluegel', fluegel, 4, -25), ('hacke_leicht', lambda i: hieb(i, False), 4, -24), ('hacke_fest', lambda i: hieb(i, True), 4, -19.5), ('fenster', fenster, 2, -30), ('schritt', schritt, 6, -33), ('legen', legen, 3, -24)):
+for name, f, anz, ziel in (('bauen', lambda i: weich(w.bauen(i + 1)), 3, -19), ('mine_rad', rad, 8, -24), ('mine_kohle', kohle, 4, -23), ('fluegel', fluegel, 4, -25), ('hacke_leicht', lambda i: hieb(i, False), 4, -24), ('hacke_fest', lambda i: hieb(i, True), 4, -19.5), ('fenster', fenster, 2, -30), ('schritt', schritt, 6, -33), ('legen', legen, 3, -24)):
     for i in range(anz): ALLE[f'{name}_{i + 1}'] = ((lambda f=f, i=i: f(i)), ziel, 0)
 ZIEL = os.environ.get('KLANG_ZIEL', f'{HIER}/klang')
 def ogg(pfad, x):

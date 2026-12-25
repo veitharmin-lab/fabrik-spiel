@@ -224,18 +224,18 @@ public partial class Soundscape : Node2D
         }
         (_deals, _known, _passed) = (deals, known, done);
         bool starting = Sim.Tick - _from < World.TicksPerSecond; // der Strom verteilt sich erst mit den ersten Schritten
-        for (int i = 0; i < _levels.Length; i++)
+        for (int i = 0; i < _levels.Length; i++) // über den Landkarten schweigen die Städte, dort oben ist es sonst fast still
         {
             var c = Sim.Cities[i];
             float near = Db(Reach(c.Layout.X + c.Layout.Width / 2.0, c.Layout.Y + c.Layout.Height / 2.0, (c.Layout.Width + c.Layout.Height) / 4.0)) * 0.7f; // eine ferne Stadt stört weniger
-            if (c.Level > _levels[i] && !fresh) Sounds.Play(this, "stufe", Mathf.Max(-8, near));
+            if (c.Level > _levels[i] && !fresh && !Main.OnMap) Sounds.Play(this, "stufe", Mathf.Max(-8, near));
             _levels[i] = c.Level;
             if (starting) { _lit[i] = Lit(c) > 0.5f; continue; }
             // Erst wenn es eine Sekunde so bleibt, sonst flackert auch der Ton
             if (_lit[i] ? Lit(c) > 0.4f : Lit(c) < 0.6f) { _turning[i] = 0; continue; }
             if ((_turning[i] += passed) < 1) continue;
             (_lit[i], _turning[i]) = (!_lit[i], 0);
-            Sounds.Play(this, _lit[i] ? "strom_da" : "strom_weg", Mathf.Max(-12, near));
+            if (!Main.OnMap) Sounds.Play(this, _lit[i] ? "strom_da" : "strom_weg", Mathf.Max(-12, near));
         }
     }
 
