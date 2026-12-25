@@ -48,7 +48,7 @@ sealed class Newcomer(World w, Layer layer, int nature = 0)
         // Erst, was schon Strom von ihm bekommt und klemmt, dann der nächste Ort
         var stuck = _b.Places.Where(p => !p.Own && !p.Built && !p.Held && p.Connected && p.Limit != PlaceLimit.None).ToList();
         var next = _b.Places.FirstOrDefault(p => !p.Own && !p.Connected);
-        if (next != null && (stuck.Count == 0 || Luck(12))) { Join(next); return; } // manchmal zu früh weiter
+        if (next != null && (stuck.Count == 0 || Luck(5))) { Join(next); return; } // manchmal zu früh weiter
         if (stuck.Count > 0) Help(Any(stuck));
     }
 
@@ -106,7 +106,7 @@ sealed class Newcomer(World w, Layer layer, int nature = 0)
 
     void Join(Place p)
     {
-        if (_b.CanCopy(p) && nature % 3 != 0 && w.Money * 3 > _b.CopyCost(p)) { Save(_b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name); return; }
+        if (_b.CanCopy(p) && nature % 3 != 0 && w.Money * 5 > _b.CopyCost(p) * 3) { Save(_b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name); return; }
         var mine = Around(p.Cell);
         Line(p, _b.Places.Where(o => o != p && (o.Connected || o.Own)).Select(o => o.Cell).Where(c => !mine.Contains(c)).ToList(), "Leitung zu " + p.Name);
     }
@@ -145,7 +145,7 @@ sealed class Newcomer(World w, Layer layer, int nature = 0)
     {
         var mine = Around(p.Cell);
         int fails = Enum.GetValues<StationKind>().Sum(k => Times(p, k));
-        if (_b.CanCopy(p) && !clean && nature % 3 != 0 && w.Money * 3 > _b.CopyCost(p)) { Save(_b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name); return; }
+        if (_b.CanCopy(p) && !clean && nature % 3 != 0 && w.Money * 5 > _b.CopyCost(p) * 3) { Save(_b.CopyCost(p), () => Do(CommandType.BoardCopy, p.Index), "Bauplan " + p.Name); return; }
         if (Luck(40))
         {
             var up = _b.Stations.Where(s => s.Level < _b.LevelCap(s.Kind) && mine.Contains(s.Cell) && !(calm && s.Kind is StationKind.Wind or StationKind.Solar) && (s.Spec.MakesPower || fails > 3 && s.Spec.IsStore) && (!clean || s.Spec.Clean) && Times(p, s.Kind) < 3).ToList();

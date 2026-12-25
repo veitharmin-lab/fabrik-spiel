@@ -12,6 +12,8 @@ sealed class RealmBot(World w, Layer layer)
     public string? Trouble;
     /// <summary>Diese Energien rührt er nicht an, um zu sehen, ob es auch ohne geht.</summary>
     public HashSet<StationKind> Avoid = new();
+    /// <summary>Was die Ebenen darunter je Minute einbringen. Damit spart er nicht ewig auf etwas Großes, 0 = unbekannt.</summary>
+    public long Pocket;
     string _last = "";
     public Action<string>? Log;
 
@@ -149,7 +151,7 @@ sealed class RealmBot(World w, Layer layer)
     bool? Connect(Place p)
     {
         // Mit Bauplan braucht es am Anfang keine Leitung. Auf den ersten spart er aber nicht eine Viertelstunde lang
-        if (_b.CanCopy(p) && w.Money * 2 >= _b.CopyCost(p)) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
+        if (_b.CanCopy(p) && (w.Money >= _b.CopyCost(p) || _b.Places.Any(o => !o.Own && o.Connected))) return w.Money >= _b.CopyCost(p) ? Do(CommandType.BoardCopy, p.Index) && Note("Bauplan für " + p.Name) : null;
         var mine = Around(p.Cell);
         var net = _b.Places.Where(o => o != p && (o.Connected || o.IsHome)).Select(o => o.Cell).Concat(Plants).Where(c => !mine.Contains(c)).ToList();
         return Reach(p.Cell, net, "Leitung zu " + p.Name);
@@ -254,7 +256,8 @@ sealed class RealmBot(World w, Layer layer)
             Trouble = $"nichts hilft {p.Name} ({p.Limit}, {need})"; Log?.Invoke(Trouble);
             return false;
         }
-        var pick = best.MaxBy(x => x.Score);
+        double Patience(long cost) => Pocket == 0 ? 1 : 1 / (1 + Math.Max(0, cost - w.Money) / (10.0 * (Pocket + Math.Max(0, _b.IncomePerMinute)))); // zehn Minuten warten zählt wie doppelt so teuer
+        var pick = best.MaxBy(x => x.Score * Patience(x.Cost));
         if (w.Money < pick.Cost) { (_saveFor, _saveUntil) = (pick.Cost, w.Tick + 40 * World.TicksPerSecond); return null; }
         if (!pick.Go()) { Trouble = $"{pick.Name} ging nicht"; Log?.Invoke(Trouble); return false; }
         _tired[(p.Index, Bare(pick.Name))] = (p.Size, Tired(p, pick.Name) + 1);

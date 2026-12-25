@@ -22,12 +22,14 @@ static class StartTests
     public sealed class Record
     {
         public int Seed; public string Where = ""; public Layer Layer; public bool Passed;
-        public int Seconds, FirstPlant = -1, FirstLit = -1, More = -1, Double = -1, SecondLit = -1, Dark, Idle, IdleFrom, Tries, Shops, Poor, PoorFrom;
+        public int Seconds, FirstPlant = -1, FirstLit = -1, FirstUp = -1, More = -1, Double = -1, SecondLit = -1, Dark, Idle, IdleFrom, Tries, Shops, Poor, PoorFrom;
         public long MoneyStart, MoneyEnd, Income, IncomeStart;
         public readonly List<(int Second, string What)> News = new();
         public readonly List<(int Second, string What)> Learned = new();
         public readonly double[] Mix = new double[Enum.GetValues<StationKind>().Length];
         public string Mw = "";
+        /// <summary>Alle fünf Minuten Geld und was die Ebene je Minute einbringt.</summary>
+        public readonly List<(long Money, long Income)> Course = new();
         /// <summary>Längste Zeit ohne Aufstieg, neuen Ort oder Forschung.</summary>
         public (int From, int Length) Gap(IEnumerable<int> at, int from = 0)
         {
@@ -38,11 +40,11 @@ static class StartTests
     }
 
     /// <summary>Spielt eine Ebene zu Ende. factory ist, was die Region je Minute einbringt.</summary>
-    public static Record Play(World w, Layer layer, bool good, long factory, int nature = 0, int hours = 9, Action<string>? log = null)
+    public static Record Play(World w, Layer layer, bool good, long factory, int nature = 0, double hours = 9, Action<string>? log = null)
     {
         var b = w.Realm[layer]!;
         var r = new Record { Seed = w.Seed, Layer = layer, MoneyStart = w.Money, IncomeStart = factory + w.Realm.Boards.Where(o => o != b).Sum(o => o.IncomePerMinute) };
-        var bot = good ? new RealmBot(w, layer) : null; var trader = good ? new RivalTests.Trader(w, "preis") : null; var fresh = good ? null : new Newcomer(w, layer, nature);
+        var bot = good ? new RealmBot(w, layer) { Pocket = r.IncomeStart } : null; var trader = good ? new RivalTests.Trader(w, "preis") : null; var fresh = good ? null : new Newcomer(w, layer, nature);
         if (bot != null) bot.Log = t => { log?.Invoke($"{r.Seconds / 60,4}:{r.Seconds % 60:00}  {t}"); };
         var lit = new int[b.Places.Count]; var level = b.Places.Select(p => p.Level).ToArray(); var knew = RealmTree.In(layer).Where(t => w.Realm.Research.Knows(t.Tech)).Select(t => t.Tech).ToHashSet();
         long pocket = 0, cheapest = b.CostOf(StationKind.Solar); double income = 0; int changed = 0, seen = 0, poor = 0; long earned = b.Earned;
@@ -70,12 +72,13 @@ static class StartTests
                 // Versorgt heißt: zwei Minuten am Stück hell, mit dem Strom des Spielers
                 lit[p.Index] = p.Connected && p.FullyLit && p.BoughtMw == 0 && p.DemandMw > 0 ? lit[p.Index] < 0 ? lit[p.Index] : lit[p.Index] + 1 : lit[p.Index] < 0 ? lit[p.Index] : 0;
                 if (lit[p.Index] == 120) { lit[p.Index] = -1; r.News.Add((now, "hell " + p.Name)); if (r.FirstLit < 0) r.FirstLit = now; else if (r.SecondLit < 0) r.SecondLit = now; }
-                if (p.Level > level[p.Index]) { level[p.Index] = p.Level; if (p.Connected && p.RivalPermille < 500) r.News.Add((now, $"{p.Name} {p.Level}")); }
+                if (p.Level > level[p.Index]) { level[p.Index] = p.Level; if (p.Connected && p.RivalPermille < 500) { r.News.Add((now, $"{p.Name} {p.Level}")); if (r.FirstUp < 0) r.FirstUp = now; } }
             }
             foreach (var t in RealmTree.In(layer)) if (!knew.Contains(t.Tech) && w.Realm.Research.Knows(t.Tech)) { knew.Add(t.Tech); r.News.Add((now, t.Name)); r.Learned.Add((now, t.Name)); }
             income += ((b.Earned - earned) * 60 - income) / 120; earned = b.Earned; // geglättet über zwei Minuten
             if (r.More < 0 && income >= r.IncomeStart / 4) r.More = now;
             if (r.Double < 0 && income >= r.IncomeStart) r.Double = now;
+            if (now % 300 == 299) r.Course.Add((w.Money, (long)income));
             poor = w.Money < cheapest && !b.AllBuilt ? poor + 1 : 0;
             if (poor > r.Poor) (r.Poor, r.PoorFrom) = (poor, now - poor);
             for (int i = 0; i < r.Mix.Length; i++) r.Mix[i] = r.Mix[i] * 0.9985 + b.MwOf[i];
@@ -92,6 +95,7 @@ static class StartTests
     public static void Run(string[] args)
     {
         bool good = args.ElementAtOrDefault(1) != "neu", log = args.Contains("log");
+        double hours = Environment.GetEnvironmentVariable("BIS") is { } until ? int.Parse(until) / 60.0 : 9; // Minuten, für den Anfang allein
         int layers = int.TryParse(args.ElementAtOrDefault(3), out int n) ? n : 1;
         string climate = args.ElementAtOrDefault(4) ?? "wiese"; string hard = args.ElementAtOrDefault(5) ?? "Normal";
         int[] from = Environment.GetEnvironmentVariable("ANFANG") is { } own ? own.Split(',').Select(int.Parse).ToArray() : [(int)Money, (int)PerMinute, Mw];
@@ -104,8 +108,9 @@ static class StartTests
             {
                 if (!w.Realm.Open(l.Layer)) { Console.WriteLine($"{l.Name} geht nicht auf"); break; }
                 var watch = Stopwatch.StartNew();
-                var r = Play(w, l.Layer, good, from[1], seed, log: log ? t => Console.WriteLine(t) : null);
+                var r = Play(w, l.Layer, good, from[1], seed, hours, log: log ? t => Console.WriteLine(t) : null);
                 Console.WriteLine(Line(r, $"{seed,2} {biome.Id,-6} {difficulty,-6} {l.Id,-9}") + $" [{watch.ElapsedMilliseconds / 1000} s]");
+                if (hours < 9) { Console.WriteLine("     alle 5 min Tausend $ und $/min: " + string.Join("  ", r.Course.Select(c => $"{c.Money / 1000}/{c.Income / 1000.0:0.0}")) + "\n     " + string.Join(", ", r.News.Select(x => $"{x.Second / 60} {x.What}"))); break; }
                 if (!r.Passed) { var b = w.Realm[l.Layer]!; Console.WriteLine($"   hängt: {b.Exam}, {string.Join(" ", b.Places.Skip(1).Select(p => $"{p.Name} {p.Level} {p.Limit} {(p.Held ? "gehalten" : "")}"))}; Markt {w.Realm.Rivals.AlliedPercent(b)} %"); break; }
             }
         }
@@ -114,7 +119,72 @@ static class StartTests
     static string Line(Record r, string head)
     {
         var all = r.Gap(r.News.Select(x => x.Second)); var study = r.Gap(r.Learned.Select(x => x.Second)); double sum = Math.Max(1, r.Mix.Sum());
-        return $"{head} {(r.Passed ? "fertig" : "OFFEN ")} {r.Seconds / 60,3} min | Werk {At(r.FirstPlant),3} hell {At(r.FirstLit),3} zweiter {At(r.SecondLit),3} | +25% {At(r.More),3} +100% {At(r.Double),3} | Pause {r.Idle / 60.0,4:0.0} ab {r.IdleFrom / 60,3}, pleite {r.Poor / 60.0,4:0.0} ab {r.PoorFrom / 60,3} | Lücke {all.Length / 60,3} ab {all.From / 60,3}, Forschung {study.Length / 60,3} ab {study.From / 60,3} ({r.Learned.Count}) | bis 30: {r.News.Count(x => x.Second < 1800),2} bis 60: {r.News.Count(x => x.Second is >= 1800 and < 3600),2} | dunkel {r.Dark / 60,3} | Prüfung {r.Tries} | Geld {r.MoneyStart / 1000.0:N0} T auf {r.MoneyEnd / 1000.0:N0} T, {r.IncomeStart / 1000.0:N0} auf {r.Income / 1000.0:N0} T/min"
+        return $"{head} {(r.Passed ? "fertig" : "OFFEN ")} {r.Seconds / 60,3} min | Werk {At(r.FirstPlant),3} hell {At(r.FirstLit),3} zweiter {At(r.SecondLit),3} Aufstieg {At(r.FirstUp),3} | +25% {At(r.More),3} +100% {At(r.Double),3} | Pause {r.Idle / 60.0,4:0.0} ab {r.IdleFrom / 60,3}, pleite {r.Poor / 60.0,4:0.0} ab {r.PoorFrom / 60,3} | Lücke {all.Length / 60,3} ab {all.From / 60,3}, Forschung {study.Length / 60,3} ab {study.From / 60,3} ({r.Learned.Count}) | bis 30: {r.News.Count(x => x.Second < 1800),2} bis 60: {r.News.Count(x => x.Second is >= 1800 and < 3600),2} | dunkel {r.Dark / 60,3} | Prüfung {r.Tries} | Geld {r.MoneyStart / 1000.0:N0} T auf {r.MoneyEnd / 1000.0:N0} T, {r.IncomeStart / 1000.0:N0} auf {r.Income / 1000.0:N0} T/min"
             + (Environment.GetEnvironmentVariable("MEHR") == null ? "" : "\n     " + string.Join(", ", r.Learned.Select(x => $"{x.Second / 60} {x.What}")) + "\n     Mix " + string.Join(", ", Stations.All.Where(s => r.Mix[(int)s.Kind] / sum > 0.005).OrderByDescending(s => r.Mix[(int)s.Kind]).Select(s => $"{s.Name} {r.Mix[(int)s.Kind] * 100 / sum:0}")) + "\n     " + r.Mw);
+    }
+
+    /// <summary>
+    /// Was jede Stromart auf einer echten Karte kostet: mittlerer der zwölf besten freien Plätze, mit Leitung, je MW im Schnitt und je MW am Abend,
+    /// dazu, wie viel davon auf eine Karte passt. Aufruf: "einstiegwerke [SEEDS]".
+    /// </summary>
+    public static void Compare(string[] args)
+    {
+        var seeds = Seeds(args.ElementAtOrDefault(1) ?? "1-12").ToList();
+        foreach (var l in Layers.All)
+        {
+            Console.WriteLine($"{l.Name}: Kosten je MW im Schnitt / am Abend in $, laufend $/MWh, je Feld MW, Plätze, größter Anteil am Bedarf ({seeds.Count} Karten, Stufe 1 und höchste)");
+            foreach (var s in Stations.All.Where(s => s.MakesPower && s.On.Contains(l.Layer) && s.Kind != StationKind.Home))
+            {
+                var mean = new List<double>(); var firm = new List<double>(); var top = new List<double>(); var spots = new List<double>(); var share = new List<double>();
+                foreach (int seed in seeds)
+                {
+                    var b = Board.New(seed, l.Layer, Climates.Of(Biomes.All[seed % 3].Id), 8_000 * l.Scale);
+                    double all = b.Places.Where(p => !p.IsHome).Sum(p => (double)p.Site.GoalMw);
+                    long line = b.CostOf(StationKind.Hub) * 0 + (long)LineRules.CostPerCell * 4 * l.Scale; // meist vier Felder bis zum Netz
+                    double per = 0, evening = 0, count = 0, sum = 0;
+                    if (s.Kind == StationKind.Copy)
+                    {
+                        var p = b.Places[1]; per = evening = b.CopyCost(p) / ((double)p.Site.GoalMw * Board.CopyPercent / 100); count = 7; sum = all * 0.6;
+                        mean.Add(per); firm.Add(evening); top.Add(per); spots.Add(count); share.Add(sum * 100 / all); continue;
+                    }
+                    var free = Enumerable.Range(0, b.Map.Count).Where(c => b.Why(s.Kind, c) == BuildLimit.None).OrderByDescending(c => b.MeanPercent(s.Kind, c)).ToList();
+                    if (free.Count == 0) { spots.Add(0); share.Add(0); continue; }
+                    // Nacheinander setzen, mit allem, was sich die Nachbarn nehmen
+                    var put = new List<Station>();
+                    foreach (int c in free) { if (put.Count >= 150 || b.Why(s.Kind, c) != BuildLimit.None || b.NeighbourPercent(s.Kind, c) < 85) continue; var o = new Station(s.Kind, c) { Stock = s.Kind == StationKind.Algae ? 1_000_000 : 0 }; b.Add(o); put.Add(o); }
+                    b.Settle();
+                    double Extra(int level) => s.Kind switch
+                    {
+                        StationKind.Gas => (b.CostOf(StationKind.GasWell) * b.PeakMw(s.Kind, level) / (double)b.PeakMw(StationKind.GasWell)) + 3.0 * LineRules.PipeCostPerCell * l.Scale,
+                        StationKind.Oil => b.CostOf(StationKind.OilRig) * b.PeakMw(s.Kind, level) / (0.7 * b.PeakMw(StationKind.OilRig)),
+                        StationKind.Receiver => b.PeakMw(s.Kind, level) / ((double)Board.SatelliteMw * l.Scale) * (b.LaunchCost + b.CostOf(StationKind.SpacePort) / Board.SatellitesPerPort),
+                        _ => 0,
+                    };
+                    double Mean(Station o, int level) => s.Kind switch
+                    {
+                        StationKind.Hydro => b.Inflow(o), StationKind.Waste => Math.Min(b.PeakMw(s.Kind, level), (b.TownNear(o.Cell)?.Site.GoalMw ?? 0) * (2 + 2 * level) / 100.0),
+                        StationKind.Geo => Math.Min(b.PeakMw(s.Kind, level), b.Map.FieldOn(o.Cell)!.Max / 1200.0),
+                        _ => b.PeakMw(s.Kind, level) * b.MeanPercent(s.Kind, o.Cell) / 100.0,
+                    };
+                    double Firm(Station o, int level) => s.Kind switch
+                    {
+                        StationKind.Wind => b.PeakMw(s.Kind, level) * o.Site / 1000.0 * b.NeighbourPercent(s.Kind, o.Cell) / 100 * 0.15,
+                        StationKind.Solar or StationKind.Tide or StationKind.Lightning => 0,
+                        StationKind.Updraft => b.PeakMw(s.Kind, level) * o.Site / 1000.0 * 0.6, StationKind.Kite => b.PeakMw(s.Kind, level) * 0.1, StationKind.Aurora => b.PeakMw(s.Kind, level) * 0.09,
+                        StationKind.Receiver => b.PeakMw(s.Kind, level) * 0.1, StationKind.Hydro => Math.Min(b.PeakMw(s.Kind, level), b.Inflow(o) * 3.0), _ => Mean(o, level),
+                    };
+                    double Cost(int level) => Enumerable.Range(1, level).Sum(i => (double)b.CostOf(s.Kind, i)) + line + Extra(level);
+                    var best = put.OrderByDescending(o => Mean(o, 1)).Take(12).ToList();
+                    int high = s.Levels;
+                    mean.Add(Cost(1) / Math.Max(1, best.Average(o => Mean(o, 1)))); firm.Add(Cost(1) / Math.Max(1, best.Average(o => Firm(o, 1)))); top.Add(Cost(high) / Math.Max(1, best.Average(o => Mean(o, high))));
+                    double fields = s.Kind switch { StationKind.Gas => 0, _ => put.Sum(o => Mean(o, high)) };
+                    if (s.Kind == StationKind.Geo) fields = b.Map.Fields.Where(f => f.Kind == Deposit.Heat).Sum(f => f.Max / 1200.0);
+                    if (s.Kind == StationKind.Gas) fields = b.Map.Fields.Where(f => f.Kind == Deposit.Gas).Sum(f => f.Cells.Length) * (double)b.PeakMw(StationKind.GasWell);
+                    spots.Add(put.Count); share.Add(fields * 100 / all);
+                }
+                string M(List<double> v) => v.Count == 0 ? "   -" : v.Average() > 5000 ? "   -" : $"{v.Average(),4:0}";
+                Console.WriteLine($"  {s.Name,-16} {M(mean)} / {M(firm)}, Stufe {s.Levels}: {M(top)} | läuft {s.Run,3} | {s.Mw * StationSpec.LevelPercent[s.Levels] / 100 * l.Scale,8:N0} MW je Feld | Plätze {spots.Average(),4:0} ({spots.Min():0} bis {spots.Max():0}), schafft {share.Average(),4:0} % ({share.Min():0} bis {share.Max():0})");
+            }
+        }
     }
 }
