@@ -59,6 +59,8 @@ public sealed partial class World
     /// <summary>Über diese Seite der Karte geht sie hinaus.</summary>
     public Dir ExitSide { get; private set; }
     public bool LineComplete => ExitTower != null;
+    /// <summary>Hängt das Umspannwerk an einem Kabel?</summary>
+    public bool StationWired => Station != null && _exportNets.Length > 0;
     /// <summary>Alle Masten vom Umspannwerk bis zum Kartenrand.</summary>
     public List<GridTower> LineWay()
     {

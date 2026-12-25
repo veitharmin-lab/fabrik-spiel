@@ -43,7 +43,7 @@ public partial class RegionView : Node2D
     public RegionView(Main main, WorldView world)
     {
         (Main, World, _sim) = (main, world, main.Sim);
-        _network = new RegionNetwork { Region = this, Sim = _sim };
+        _network = new RegionNetwork { Shrink = () => _shrink, Sim = _sim };
         _figure = new RegionFigure { Region = this };
         Visible = false;
     }
@@ -222,7 +222,8 @@ public partial class CityTile : Node2D
     static readonly Color Clearing = new("cfc3a0");
 
     /// <summary>Von ganz weit oben hebt sich die Stadt durch einen hellen Hof vom Gelände ab, nachts durch ihren Lichtschein.</summary>
-    public void Light(Daylight day, float zoom)
+    public void Light(Daylight day, float zoom) => Light(day.Bright, day.Pool, zoom);
+    internal void Light(Color bright, Color pool, float zoom)
     {
         void Around(TextureRect r, float times, float pixels)
         {
@@ -231,17 +232,17 @@ public partial class CityTile : Node2D
         }
         Around(_clearing, 1.7f, 44); Around(_glow, 2.1f, 64);
         _clearing.Modulate = new Color(Clearing, 0.62f * Mathf.Clamp((0.13f - zoom) / 0.09f, 0, 1));
-        _lampPic.Modulate = day.Bright;
+        _lampPic.Modulate = bright;
         float share = _city.DemandKw == 0 ? 0 : Math.Min(1, (float)_city.SuppliedKw / _city.DemandKw);
-        _glow.Visible = day.Pool.A > 0.01f && share > 0;
-        _glow.Modulate = new Color(day.Pool, Math.Min(1, day.Pool.A * (zoom < 0.08f ? 2.4f : 1.5f)) * share);
+        _glow.Visible = pool.A > 0.01f && share > 0;
+        _glow.Modulate = new Color(pool, Math.Min(1, pool.A * (zoom < 0.08f ? 2.4f : 1.5f)) * share);
     }
 }
 
 /// <summary>Kraftwerke, Minen, Bänder und Leitungen. Leitungen behalten auf dem Schirm eine Mindestbreite, sonst sähe man sie nicht mehr.</summary>
 public partial class RegionNetwork : Node2D
 {
-    public required RegionView Region;
+    public required Func<RegionCanvas.Shrinker> Shrink;
     public required World Sim;
     static readonly Color Dead = new("565c5f"), Idle = new("a07a60"), Flowing = new("d08a58"), Full = new("dc6a48"), BeltColor = new("3c4146"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
     readonly Dictionary<Sprite, ImageTexture> _pictures = new();
@@ -266,7 +267,7 @@ public partial class RegionNetwork : Node2D
 
     void Pic(in Sprite s, int x, int y)
     {
-        if (!_pictures.TryGetValue(s, out var t)) _pictures[s] = t = Region.Shrink.Texture(s);
+        if (!_pictures.TryGetValue(s, out var t)) _pictures[s] = t = Shrink().Texture(s);
         DrawTextureRect(t, new Rect2(new Vector2(x * WorldView.TileW, y * WorldView.TileH) + s.Offset, t.GetSize() * RegionCanvas.Dot), false);
     }
 
@@ -313,7 +314,7 @@ public partial class RegionNetwork : Node2D
         foreach (var e in buildings) // Schatten zuerst
             Pic(e.Kind switch
             {
-                EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[Region.World.TurnOf((GridTower)e)],
+                EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[WorldView.TurnOf(Sim, (GridTower)e)],
                 EntityKind.Miner => Atlas.MineShadow[(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.PlantShadow[(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
                 var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, _ => Atlas.LabShadow,
             }, e.X, e.Y);
@@ -323,7 +324,7 @@ public partial class RegionNetwork : Node2D
             switch (e)
             {
                 case GridStation: Pic(LineArt.Station[d], e.X, e.Y); break;
-                case GridTower t: Pic(LineArt.Tower[Region.World.TurnOf(t)], e.X, e.Y); break;
+                case GridTower t: Pic(LineArt.Tower[WorldView.TurnOf(Sim, t)], e.X, e.Y); break;
                 case Miner m: Pic(Atlas.MineOf(m.Ore)[d][0], e.X, e.Y); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;

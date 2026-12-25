@@ -11,11 +11,7 @@ public partial class RegionNetwork
     /// <summary>So weit reicht sie in den Nebel, in Feldern.</summary>
     const float IntoFog = 46;
 
-    IEnumerable<Entity> LineParts()
-    {
-        Region.World.FollowLine(); // die Fabrik wird von hier oben nicht gezeichnet, die Masten sollen trotzdem richtig stehen
-        return Sim.Station is { } s ? Sim.Towers.Prepend<Entity>(s) : Sim.Towers;
-    }
+    IEnumerable<Entity> LineParts() => Sim.Station is { } s ? Sim.Towers.Prepend<Entity>(s) : Sim.Towers;
 
     void DrawLongLine()
     {

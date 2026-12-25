@@ -165,6 +165,9 @@ public sealed class Regions(World world)
         if (empty.Tick == 0 && empty.Seed == plan.Seed && empty.BiomeId == plan.Biome.Id && empty.Cities.Count == plan.CityCount) _ready = (plan.Place, empty);
     }
 
+    /// <summary>Steht diese Region schon fertig bereit?</summary>
+    public bool HasReady(int place) => _ready is { } r && r.Place == place;
+
     public bool IsIdle(int place) => _idle.Exists(r => r.Place == place);
 
     /// <summary>Darf man hier eine neue Region selbst aufbauen? Nur wo weder eine Leitung noch ein Bauplan liegt, sonst gehört sie schon zur Landkarte.</summary>

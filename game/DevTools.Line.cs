@@ -86,6 +86,13 @@ public partial class DevTools
         return SaveGame.Read(save.ToJsonString());
     }
 
+    /// <summary>Drei Kraftwerke direkt an die drei Seiten mit Isolatoren.</summary>
+    void PowerExportStation()
+    {
+        var (x, y) = (Sim.Station!.X, Sim.Station.Y); const int s = 5, p = 4;
+        foreach (var (px, py, dir) in new[] { (x + s, y, Dir.West), (x, y - p, Dir.South), (x, y + s, Dir.North) }) Sim.TryPlace(EntityKind.Plant2, px, py, dir);
+    }
+
     /// <summary>Sucht einen Platz, an dem Umspannwerk, drei Kraftwerke und alle Masten bis zum Rand passen, und baut sie dorthin.</summary>
     void PlaceExport(bool powered)
     {
@@ -106,7 +113,7 @@ public partial class DevTools
                 }
                 if (towers.Count == 0 || towers[^1].x + 1 > ExportRules.EdgeReach) continue;
                 Sim.TryPlace(EntityKind.GridStation, x, y, Dir.West);
-                if (powered) foreach (var q in plants) Sim.TryPlace(EntityKind.Plant2, q.x, q.y, q.dir);
+                if (powered) PowerExportStation();
                 foreach (var t in towers) Sim.TryPlace(EntityKind.GridTower, t.x, t.y, Dir.East);
                 return;
             }

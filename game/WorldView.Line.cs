@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Fabrik.Sim;
 using Godot;
@@ -65,6 +66,8 @@ public partial class WorldView
     /// <summary>Drehung eines Masts zwischen dem Stück davor und dem danach. Fehlt eines, zählt nur das andere.</summary>
     static int TurnOf(Vector2 at, Entity? from, Vector2? to) => LineArt.TurnFor((from == null ? Vector2.Zero : MidOf(from).DirectionTo(at)) + (to is { } t ? at.DirectionTo(t) : Vector2.Zero));
 
+    /// <summary>Dasselbe ohne die Fabrikansicht, etwa von weit oben.</summary>
+    internal static int TurnOf(World w, GridTower t) => TurnOf(MidOf(t), t.From, w.ExitTower == t ? MidOf(t) + Way(w.ExitSide) : w.Towers.FirstOrDefault(n => n.From == t) is { } next ? MidOf(next) : null);
     internal int TurnOf(GridTower t) => TurnOf(MidOf(t), t.From, Sim.ExitTower == t ? MidOf(t) + Way(Sim.ExitSide) : _lineNext.TryGetValue(t, out var next) ? MidOf(next) : null);
 
     static LineEnd EndAt(int x, int y, int turn) => new(Corner(x, y), LineArt.TowerTips[turn], LineArt.ArmOf(turn));
