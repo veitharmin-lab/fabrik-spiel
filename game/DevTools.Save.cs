@@ -66,4 +66,54 @@ public partial class DevTools
         catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; }
         finally { Main.Saving = false; Main.Leave = leave; SaveFile.Unlock(); SaveFile.FilePath = real; Directory.Delete(dir, true); }
     }
+
+    /// <summary>
+    /// Stunden am Stück im Schnelllauf, dabei wechselt der Blick durch alle Ebenen und Fenster, es wird gebaut, abgerissen und gespeichert, und dreimal wird die Welt neu aufgebaut
+    /// wie nach einer Reise. Speicher und Knoten dürfen dabei nicht immer weiter wachsen. Aufruf: --laden=STAND.json --playtest=dauer,120[,SCHRITTE JE BILD], Minuten Spielzeit.
+    /// </summary>
+    async Task PlaytestLong(int minutes, int speed)
+    {
+        string real = SaveFile.FilePath, dir = Directory.CreateTempSubdirectory("fabrik-test").FullName;
+        SaveFile.FilePath = Path.Combine(dir, "spielstand.json"); SaveFile.Open(); Main.Saving = true;
+        GetWindow().MousePassthrough = true;
+        Engine.MaxFps = 0; await Frames(3);
+        long start = Sim.Tick, end = start + minutes * 60L * World.TicksPerSecond; ulong since = Time.GetTicksMsec(), frames = Engine.GetProcessFrames(); int round = 0, saved = 0, built = 0, entered = 0;
+        var marks = new System.Collections.Generic.List<(double Heap, double Nodes, double Objects, double Orphans)>();
+        void Mark()
+        {
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            double heap = GC.GetTotalMemory(true) / 1e6, nodes = Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), objects = Performance.GetMonitor(Performance.Monitor.ObjectCount), orphans = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
+            marks.Add((heap, nodes, objects, orphans));
+            GD.Print($"       {(Sim.Tick - start) / 1200,4} min, Bild {Engine.GetProcessFrames() - frames,6}: Programm {System.Environment.WorkingSet / 1e6:0} MB, Spiel {heap:0.0} MB, Godot {OS.GetStaticMemoryUsage() / 1e6:0} MB, Bilder {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB, {objects} Objekte, {nodes} Knoten, {orphans} lose, Stand {SaveGame.Write(Sim).Length / 1024} KB");
+        }
+        async Task Play(int n) { for (int i = 0; i < n && Sim.Tick < end; i++) { for (int k = 0; k < speed && !Main.Stopped; k++) Sim.Step(); await Frames(1); } }
+        async Task Window(Action toggle) { toggle(); await Frames(6); Move(new Vector2(700, 400)); await Frames(4); await Press(Key.Escape); await Frames(3); if (Main.Hud.WindowOpen || Main.Stopped) await Press(Key.Escape); }
+        try
+        {
+            await RegionReady(); if (Sim.Realm.Top != null) { await MapsReady(); Maps.SkipLift(); }
+            while (Sim.Tick < end)
+            {
+                if (round % 12 == 0) { Main.JumpTo(0.7f); await Frames(5); Mark(); }
+                int step = round++ % 12;
+                if (step == 1) for (int i = 0; i < 6; i++) { Main.ToggleCityView(); await Play(4); }
+                if (step == 2) { Main.JumpTo(0); await Play(5); }
+                if (step is >= 3 and <= 5 && Sim.Realm[(Layer)(step - 3)] != null) Main.FlyTo((Layer)(step - 3));
+                if (step == 6) { Main.JumpTo(0.7f); await Frames(3); await Window(Main.ToggleResearch); await Window(Main.ToggleContracts); }
+                if (step == 7) foreach (var page in Enum.GetValues<Overview.Page>()) await Window(() => Main.OpenOverview(page));
+                if (step == 8) { await Window(Main.ToggleCatalog); await Press(Key.U); await Play(3); await Press(Key.U); }
+                if (step == 9) for (int i = 0; i < 200; i++) { int x = Sim.StartX + i % 20 - 10, y = Sim.StartY + i / 20 - 5; if (Sim.TryPlace(EntityKind.Belt, x, y, Dir.East)) { built++; await Play(1); Sim.Remove(x, y); } }
+                if (step == 10 && Main.Save()) saved++;
+                if (step == 11 && entered < 3 && Sim.Tick - start > (end - start) * (entered + 1) / 4) { entered++; Main.Enter(SaveGame.Read(File.ReadAllText(SaveFile.FilePath))); await RegionReady(); if (Sim.Realm.Top != null) { await MapsReady(); Maps.SkipLift(); } }
+                await Play(40);
+            }
+            Main.JumpTo(0.7f); await Frames(5); Mark();
+            GD.Print($"       {minutes} Minuten Spielzeit in {(Time.GetTicksMsec() - since) / 1000} s, {round} Runden, {saved} mal gespeichert, {built} mal gebaut, {entered} mal neu aufgebaut");
+            // Der erste Umlauf lädt noch nach, danach zählt nur, was von Umlauf zu Umlauf liegen bleibt
+            var (first, last) = (marks[Math.Min(2, marks.Count - 1)], marks[^1]);
+            Check($"Knoten und Objekte wachsen nicht weiter ({first.Nodes} zu {last.Nodes}, {first.Objects} zu {last.Objects}, lose {first.Orphans} zu {last.Orphans})", last.Nodes < first.Nodes * 1.1 + 50 && last.Objects < first.Objects * 1.1 + 500 && last.Orphans <= first.Orphans + 20);
+            Check($"Der Speicher des Spiels auch nicht ({first.Heap:0} zu {last.Heap:0} MB)", last.Heap < first.Heap * 1.3 + 20);
+        }
+        catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; }
+        finally { Main.Saving = false; SaveFile.Unlock(); SaveFile.FilePath = real; Directory.Delete(dir, true); }
+    }
 }

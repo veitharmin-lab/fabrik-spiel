@@ -69,6 +69,7 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 | Regionsansicht, Herauszoomen aus der Fabrik | [RegionView.cs](game/RegionView.cs) `RegionNetwork`, [Main.Region.cs](game/Main.Region.cs) | [RegionGround.cs](game/RegionGround.cs), [RegionPlates.cs](game/RegionPlates.cs) | `--regiontest` |
 | Bilder der Gebäude, Schatten, Animation | [Buildings.cs](game/Buildings.cs), laden [Atlas.cs](game/Atlas.cs) | [WorldView.cs](game/WorldView.cs) `BoxOf` `Pick` | `--shot=` |
 | Boden, Bäume, Brücken, Tag und Nacht | [Ground.cs](game/Ground.cs), [LandStyle.cs](game/LandStyle.cs), [Daylight.cs](game/Daylight.cs) | | `--shot=` |
+| Malen im Hintergrund, Absturz beim Schließen | [Background.cs](game/Background.cs) `Run` `End` | [RegionView.cs](game/RegionView.cs), [RealmView.cs](game/RealmView.cs), [RegionsWindow.cs](game/RegionsWindow.cs) | mit `--steps=3000 --sichern=DATEI` oft beenden |
 | Einheiten, Zahlenformat | [Units.cs](game/Units.cs) | auf den Karten [BoardText.cs](game/BoardText.cs) | |
 | Farben, Rahmen, Schrift der Fenster | [UiTheme.cs](game/UiTheme.cs) | | `--windowtest` |
 | Startbildschirm, neue Welt, Einstellungen | [StartScreen.cs](game/StartScreen.cs), [SettingsPanel.cs](game/SettingsPanel.cs) | [Main.cs](game/Main.cs) `NewGame` | `--start` |
@@ -98,4 +99,4 @@ Schnittstellen und Zuständigkeiten stehen in [docs/ebenen.md](docs/ebenen.md).
 
 Dieselbe Prüfung mehrmals gleichzeitig: erst bauen, dann `dotnet run --project tests -c Release --no-build -- TEIL`. Die gebauten Dateien nicht woanders hinkopieren, einige Teile lesen `tests/spielstaende/` relativ dazu.
 
-Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss` `speichern`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). `land` und `speichern` brauchen einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.
+Am Bildschirm: `dotnet build Fabrik.csproj`, dann `xvfb-run -a godot --path . -- --playtest=fabrik` (weitere: `team` `wind` `solar` `oel` `bahnhof` `forschung` `land` `abschluss` `speichern` `dauer`). Welt wählen mit `--karte=3,wiese`, Stand laden mit `--laden=DATEI`, ein Bild machen mit `--shot=DATEI`. Alles in [DevTools.cs](game/DevTools.cs). `land`, `speichern` und `dauer` (Stunden im Schnelllauf, misst den Speicher) brauchen einen Stand aus `/mnt/project-files/ebenen/staende/echt/`.

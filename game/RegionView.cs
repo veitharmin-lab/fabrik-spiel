@@ -61,7 +61,7 @@ public partial class RegionView : Node2D
         var style = World.Style;
         var sim = _sim;
         // Der Atlas entsteht beim ersten Zugriff und gehört in den Hauptthread, das ist hier längst geschehen
-        _painting = Task.Run(() =>
+        _painting = Background.Run(() =>
         {
             var shrink = new RegionCanvas.Shrinker();
             return (shrink, RegionGround.Paint(sim, style, shrink).ToImage());
