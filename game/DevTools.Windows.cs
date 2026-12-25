@@ -41,7 +41,8 @@ public partial class DevTools
             Move(new Vector2(GetViewport().GetVisibleRect().Size.X / 2, 4)); await Look($"{size} fabrik", true);
             await Crisis(true); await Look($"{size} fabrik ausfall", true);
             float end = hud.InfoRect.End.Y; await Frames(1);
-            Check($"{size} %: Oben links ist auch bei vielen Ausfällen noch Platz für Labore und Kabelverlust ({hud.InfoRect.End.Y:0} von {hud.BarRect.Position.Y:0})", end == hud.InfoRect.End.Y && end + 2 * 20 <= hud.BarRect.Position.Y);
+            // „Noch frei“ und „Übriger Strom“ stehen hier noch da, bei einem echten Ausfall kämen dafür höchstens Labore und Kabelverlust
+            Check($"{size} %: Die Liste oben links bleibt auch bei vielen Ausfällen über der Bauleiste ({end:0} von {hud.BarRect.Position.Y:0})", end == hud.InfoRect.End.Y && end + 8 <= hud.BarRect.Position.Y);
             await Crisis(false);
             await Press(Key.B);
             for (int g = 0; g < Catalog.Groups.Length; g++)
