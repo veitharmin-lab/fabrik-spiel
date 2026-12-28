@@ -444,6 +444,22 @@ static class OilTests
         Watch("Raffinerie", Abroad(Works(false, false), 48, 3), 15_000);
         Watch("Raffinerie ohne Tanks", Abroad(Works(false, false, tanks: false), 48, 3), 15_000);
         Watch("Koker", Abroad(Works(true, true), 48, 3), 25_000);
+        {
+            var w = Works(false, false, halls: 1, tanks: false);
+            var hall = w.Burners.Single(b => b.Kind == EntityKind.MotorHall);
+            w.City.SetSteps(w.City.MaxSteps);
+            int y = hall.Y + 1;
+            w.Remove(47, y);
+            w.Step();
+            Check("Motorenhalle ohne Kabel", !hall.HasUse && hall.SteadyKw == 0 && hall.LoadKw == 0);
+            Check("Kabel anschließen", w.TryPlace(EntityKind.Cable, 47, y, Dir.East));
+            Go(w, 20000);
+            Check("Motorenhalle unter Last", hall.HasUse && hall.SteadyKw > 0 && hall.LoadKw > 0,
+                $"Dauer {hall.SteadyKw}, Last {hall.LoadKw}");
+            w.Remove(47, y);
+            w.Step();
+            Check("Motorenhalle wieder getrennt", !hall.HasUse && hall.SteadyKw == 0 && hall.LoadKw == 0);
+        }
         {   // Hallen ohne Kabel verbrennen nichts. Dann läuft der Diesel voll, die Kolonne steht, und auch das Schweröl bleibt aus
             var w = Works(false, false); foreach (var h in w.Burners.Where(b => b.Kind == EntityKind.MotorHall)) w.Remove(47, h.Y + 1);
             w.City.SetSteps(3); w.Step(); var heavy = w.Burners.Where(b => b.Kind == EntityKind.OilPlant).ToList();
