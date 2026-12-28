@@ -59,18 +59,12 @@ jobs:
         run: bash tools/windows-bauen.sh
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: bin/windows/*.zip, compression-level: 0 }
-  pruefen:
-    needs: bauen
-    runs-on: windows-latest
-    timeout-minutes: 25
-    steps:
       - uses: actions/checkout@v4
         with:
           ref: v0.10
+          persist-credentials: false
           sparse-checkout: sim
           path: vorher
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 10.0.x }
       - name: Spielstand mit Version 0.10 erzeugen
         shell: pwsh
         run: |
@@ -84,8 +78,17 @@ jobs:
           '@ | Set-Content generator/Program.cs
           dotnet run --project generator -c Release
           if (!(Test-Path alt.json)) { throw 'Stand 0.10 fehlt' }
+      - uses: actions/upload-artifact@v4
+        with: { name: teststand, path: alt.json, if-no-files-found: error }
+  pruefen:
+    needs: bauen
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
       - uses: actions/download-artifact@v4
         with: { name: windows }
+      - uses: actions/download-artifact@v4
+        with: { name: teststand }
       - name: Entpacken und ohne installiertes .NET durchspielen
         shell: pwsh
         run: |
