@@ -1,0 +1,35 @@
+name: Fabrik-Prüfung
+on:
+  push:
+    branches: [codex/fabrik-pruefung-011]
+  pull_request:
+    paths: ['sim/**', 'tests/**', '.github/workflows/fabrik-tests.yml']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build tests -c Release
+      - name: Tippfehler vor erstem Test ablehnen
+        shell: bash
+        run: |
+          rc=0
+          dotnet run --project tests -c Release --no-build -- oellnad >out.txt 2>err.txt || rc=$?
+          test "$rc" = 2
+          grep -F "Unbekannter Testmodus 'oellnad'" err.txt
+          test ! -s out.txt
+      - run: dotnet run --project tests -c Release --no-build -- oelland
+      - if: success() || failure()
+        run: dotnet run --project tests -c Release --no-build -- oel
+      - if: success() || failure()
+        run: dotnet run --project tests -c Release --no-build -- logic
+      - if: success() || failure()
+        run: dotnet run --project tests -c Release --no-build
+      - if: success() || failure()
+        run: dotnet run --project tests -c Release --no-build -- ganzes 10 spiel
