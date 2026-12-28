@@ -1,0 +1,26 @@
+name: Testnamen prüfen
+on:
+  push:
+    branches: [codex/testnamen-pruefen]
+permissions:
+  contents: read
+jobs:
+  testnamen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build tests -c Release
+      - name: Tippfehler ablehnen und echten Öltest ausführen
+        run: |
+          rc=0
+          dotnet run --project tests -c Release --no-build -- oellnad > "$RUNNER_TEMP/ausgabe" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/ausgabe"
+          echo "Exitcode $rc"
+          test "$rc" = 2
+          grep -F "Unbekannter Testmodus 'oellnad'" "$RUNNER_TEMP/ausgabe"
+          ! grep -F "Alle Tests bestanden" "$RUNNER_TEMP/ausgabe" || exit 1
+          dotnet run --project tests -c Release --no-build -- oelland
