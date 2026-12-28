@@ -66,7 +66,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tests/spielstaende
+          ref: v0.10
+          sparse-checkout: sim
+          path: vorher
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Spielstand mit Version 0.10 erzeugen
+        shell: pwsh
+        run: |
+          dotnet new console -o generator --no-restore
+          dotnet add generator/generator.csproj reference vorher/sim/Fabrik.Sim.csproj
+          @'
+          using Fabrik.Sim;
+          var world = new World(64, 40, 7);
+          for (int i = 0; i < 1234; i++) world.Step();
+          File.WriteAllText("alt.json", SaveGame.Write(world));
+          '@ | Set-Content generator/Program.cs
+          dotnet run --project generator -c Release
+          if (!(Test-Path alt.json)) { throw 'Stand 0.10 fehlt' }
       - uses: actions/download-artifact@v4
         with: { name: windows }
       - name: Entpacken und ohne installiertes .NET durchspielen
@@ -78,7 +95,7 @@ jobs:
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0
-          $runs = [ordered]@{ oel = '--playtest=oel'; sichern = '--oel=werk --sichern=werk.json'; laden = '--laden=werk.json --sichern=neu.json'; fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; region = '--karte=3,wiese --regiontest' }
+          $runs = [ordered]@{ oel = '--playtest=oel'; sichern = "--oel=werk --sichern=$pwd\werk.json"; laden = "--laden=$pwd\werk.json --sichern=$pwd\neu.json"; migration = "--laden=$pwd\alt.json --sichern=$pwd\migriert.json"; fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; region = '--karte=3,wiese --regiontest' }
           foreach ($part in $runs.Keys) {
             $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $($runs[$part])" -PassThru
             if (-not $p.WaitForExit(180000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
@@ -86,13 +103,11 @@ jobs:
           }
           if (!(Test-Path werk.json) -or !(Test-Path neu.json)) { throw 'Speicherdatei fehlt' }
           if ((Get-FileHash werk.json).Hash -ne (Get-FileHash neu.json).Hash) { throw 'Abweichung nach Neustart' }
-          foreach ($old in (Get-ChildItem tests/spielstaende -Recurse -Filter *.json | Select-Object -First 1)) {
-            Copy-Item $old.FullName alt.json
-            Write-Host "Lade Teststand $($old.Name)"
-            $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\alt.log -- --laden=alt.json --sichern=migriert.json" -PassThru
-            if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Zeitlimit beim Laden' }
-            if ($p.ExitCode -ne 0 -or !(Test-Path migriert.json)) { throw 'Alter Teststand nicht geladen' }
-          }
+          Write-Host "Werk nach Neustart bytegleich"
+          $old = Get-Content alt.json -Raw | ConvertFrom-Json
+          $new = Get-Content migriert.json -Raw | ConvertFrom-Json
+          if ($old.Tick -ne 1234 -or $new.Tick -ne $old.Tick -or $new.Money -ne $old.Money) { throw 'Fortschritt nach Migration abweichend' }
+          Write-Host "0.10 geladen: Tick $($new.Tick), Geld $($new.Money)"
           exit $bad
       - name: Bild aus dem echten Fenster
         if: always()
