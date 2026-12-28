@@ -270,6 +270,31 @@ public partial class DevTools
         Check($"Bauplan: {gives}, {holds}, {Catalog.PriceOf([.. plan.Parts.Select(q => q.Kind)], w.CostOf(plan))}", gives.Contains("Diesel") && holds.Contains("Kolonne"));
         await Group("Baupläne"); Check("Er steht im Katalog", FindLabel(gives) != null); await Press(Key.Escape);
 
+        // Kabelwechsel an derselben Halle. Die beiden anderen Hallen bleiben getrennt.
+        var halls = w.Burners.Where(b => b.Kind == EntityKind.MotorHall).ToArray();
+        var motor = halls[0];
+        async Task CheckMotor(bool connected)
+        {
+            for (int i = 0; i < 80; i++) w.Step();
+            await Frames(3);
+            if (connected) await Look(motor); else await Look(motor, "kein Kabel");
+            var offset = WorldView.CellCenter(motor.X + 1, motor.Y + 1) - Main.View.PositionOf(w.Player);
+            Main.LookBy(offset); await Frames(2);
+            Move(Screen(motor.X + 1, motor.Y + 1)); await Frames(3);
+            string output = Units.Power(motor.LoadKw, motor.MaxKw);
+            Check($"Motorenhalle Kabel={connected}, Leistung {output}, Hinweis {Main.TipText}",
+                motor.HasUse == connected && (connected ? motor.LoadKw > 0 : motor.LoadKw == 0)
+                && Main.Pointed == motor && (connected ? !Main.TipText.Contains("kein Kabel") : Main.TipText.Contains("kein Kabel"))
+                && (Main.TipText.Contains(output) || FindLabel(output) != null));
+            Main.LookBy(-offset); await Frames(2);
+        }
+        foreach (var h in halls) w.Remove(h.X + 3, h.Y + 1);
+        await CheckMotor(false);
+        Put(EntityKind.Cable, motor.X + 3, motor.Y + 1);
+        await CheckMotor(true);
+        w.Remove(motor.X + 3, motor.Y + 1);
+        await CheckMotor(false);
+
         // Jede Maschine in vier Richtungen
         w = Fresh("alle"); await Frames(3); BuildOil("alle"); await Frames(5);
         Check($"Jede Maschine in vier Richtungen steht ({w.Refiners.Count + w.Burners.Count + w.Pumps.Count + w.Injectors.Count})", w.Refiners.Count == 8 && w.Burners.Count == 8 && w.Pumps.Count == 4 && w.Injectors.Count == 4);
