@@ -4,6 +4,21 @@ using Fabrik.Sim;
 // Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "konkurrenz" oder "ebenen" [Karten].
 // Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
+string[] modes = [
+    "netz", "netzwind", "netzexport", "netzsonne", "einstiegwerke", "einstieg",
+    "ebenenspiel", "bahnhofspiel", "ebenenmessen", "ebenenexport", "ebenenbild", "konkurrenz",
+    "konkurrenzstand", "konkurrenzspiel", "ebenenforschung", "wind", "oelland", "oel",
+    "netzoel", "sonne", "abschluss", "regionen", "bahnhof", "ebenen",
+    "windmix", "ganzes", "zufall", "robust", "gross", "park",
+    "warten", "perf", "balance", "region", "research", "regionoel",
+    "logic", "all",
+];
+if (!modes.Contains(part))
+{
+    Console.Error.WriteLine($"Unbekannter Testmodus '{part}'. Gültig sind {string.Join(", ", modes)}.");
+    return 2;
+}
+Console.Error.WriteLine($"Testmodus: {part}");
 int failed = 0;
 void Check(string name, bool ok, string info = "")
 {

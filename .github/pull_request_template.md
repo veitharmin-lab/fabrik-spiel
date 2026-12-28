@@ -1,0 +1,3 @@
+- Änderung für Spieler:
+- Geprüfter Commit und bestandene Tests:
+- Offenes Risiko und ausgelassene Prüfungen:
