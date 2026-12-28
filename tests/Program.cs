@@ -101,6 +101,14 @@ if (part is "zufall" or "robust" or "gross" or "park" or "warten")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+
+// Nur diese Modi teilen sich den restlichen Ablauf. Alle anderen gültigen Modi enden oben.
+if (part is not ("all" or "logic" or "perf" or "balance" or "region" or "regionoel" or "research"))
+{
+    Console.Error.WriteLine($"Unbekannter Testmodus '{part}'. Bitte die Schreibweise prüfen.");
+    return 2;
+}
+
 if (part is not ("perf" or "balance" or "region" or "research"))
 {   // Mine -> Band -> Kraftwerk
     var w = new World(64, 40, 1) { Money = 1000 };
