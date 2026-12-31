@@ -106,7 +106,7 @@ static class RealmFixTests
 
     /// <summary>
     /// Der dunkle Streifen der Vorschau kommt aus NightAhead. Ein Solarfeld am Heimatort muss genau dann nichts mehr geben, auf jeder Breite und zu jeder
-    /// Jahreszeit. Wolken und Runden schlucken am Rand höchstens die ersten Sekunden Sonne.
+    /// Jahreszeit. Wolken und Runden schlucken am Rand höchstens die ersten Sekunden Sonne. Dass die Vorschau NightAhead auch benutzt, prüft --playtest=land.
     /// </summary>
     static void Nights(Checker Check)
     {
