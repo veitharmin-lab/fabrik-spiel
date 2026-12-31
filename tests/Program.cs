@@ -5,7 +5,7 @@ using Fabrik.Sim;
 // Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 string[] modes = [
-    "durchspiel",
+    "durchspiel", "ebenenwerke", "ebenendurch",
     "netz", "netzwind", "netzexport", "netzsonne", "einstiegwerke", "einstieg",
     "ebenenspiel", "bahnhofspiel", "ebenenmessen", "ebenenexport", "ebenenbild", "konkurrenz",
     "konkurrenzstand", "konkurrenzspiel", "ebenenforschung", "wind", "oelland", "oel",
@@ -119,6 +119,13 @@ if (part is "abend" or "bandwerk")
 {
     int maps = args.Length > 1 ? int.Parse(args[1]) : 12;
     if (part == "abend") EveningTests.Run(maps, Check); else EveningTests.Belts(maps, Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part is "ebenenwerke" or "ebenendurch")
+{
+    int maps = args.Length > 1 ? int.Parse(args[1]) : part == "ebenenwerke" ? 3 : 9;
+    if (part == "ebenenwerke") LayerTests.Stands(maps, Check); else LayerTests.Through(maps, Check);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
