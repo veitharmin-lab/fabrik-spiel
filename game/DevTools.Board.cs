@@ -146,6 +146,7 @@ public partial class DevTools
         }
 
         if (layer < Layer.Planet && realm.CanOpen(layer + 1)) { await PlaytestOpening(land, Shot); }
+        if (Sim.LabsFree) await PlaytestNamesakes(Shot);
 
         // Zurück zur Figur
         await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? Mid(back) : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
