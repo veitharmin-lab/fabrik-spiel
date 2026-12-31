@@ -26,6 +26,9 @@ public partial class BoardOpening : BoardPart
     /// <summary>Wie weit die Leisten und Schilder gerade da sind, 0 bis 1.</summary>
     public float Bars => _hud;
 
+    /// <summary>Kurze Meldung über der Fabrik oder einer anderen Karte.</summary>
+    public Action<string>? Tell;
+
     /// <summary>Solange die Schrift läuft, gehören ihr alle Eingaben.</summary>
     public bool Busy => _to != null;
     /// <summary>Die Schrift ist weg, die Bedienung aber noch nicht da. Noch einmal Esc soll dann nicht in die Fabrik zurückführen.</summary>
@@ -57,7 +60,12 @@ public partial class BoardOpening : BoardPart
         if (realm == _realm && !Busy)
         {
             if (top > _top) Start((Layer)(top - 1), top == 1 ? realm.MapOf(Layer.Continent).Places[0].Title : T($"{realm.Top!.Places[0].Name} ist versorgt"), Waiting(realm.Top!)); // dass die Region versorgt ist, stand schon in der Fabrik
-            else if (_exam == ExamState.Running && exam == ExamState.Passed && Ui.Layer == Layer.Planet) Start(Layer.Planet, T("Die ganze Welt hat Strom"), Beginning(realm));
+            else if (realm.EndingDue)
+            {
+                // Wer gerade woanders ist, bekommt nur eine kurze Meldung und die Schrift, sobald er den Planeten das nächste Mal vor sich hat
+                if (Ui.Layer == Layer.Planet && Ui.IsVisibleInTree()) { Ui.Sim.Do(CommandType.BoardExam, b: 1, c: (int)Layer.Planet); Start(Layer.Planet, T("Die ganze Welt hat Strom"), Beginning(realm)); }
+                else if (_exam == ExamState.Running) Tell?.Invoke(T("Die ganze Welt hat Strom"));
+            }
         }
         (_realm, _top, _exam) = (realm, top, exam);
         if (_to is { } to)

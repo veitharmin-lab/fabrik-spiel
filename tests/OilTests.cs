@@ -460,6 +460,18 @@ static class OilTests
             w.Step();
             Check("Motorenhalle wieder getrennt", !hall.HasUse && hall.SteadyKw == 0 && hall.LoadKw == 0);
         }
+        for (int cut = 0; cut < 2; cut++)
+        {   // Zwei Hallen am selben Rohr, nur eine hat ein Kabel: Die andere nimmt ihr nichts weg, auch nicht in der Rechnung
+            var w = Works(false, false, halls: 2, tanks: false); var halls = w.Burners.Where(b => b.Kind == EntityKind.MotorHall).ToList(); var (off, on) = (halls[cut], halls[1 - cut]); string which = cut == 0 ? "die erste" : "die zweite"; w.Step();
+            Check($"Zwei Motorenhallen an einem Rohr teilen sich den Diesel ({which} kommt gleich ab)", off.Net == on.Net && off.HasUse && on.HasUse && off.SteadyKw == on.SteadyKw && on.SteadyKw is > 20_000 and < 29_000, $"{off.SteadyKw} und {on.SteadyKw} kW");
+            w.Remove(47, off.Y + 1); w.Step();
+            Check("Ist eine getrennt, rechnet nur noch die andere, und die ganz", off.Net == on.Net && !off.HasUse && off.SteadyKw == 0 && on.HasUse && on.SteadyKw == on.MaxKw, $"getrennt {off.SteadyKw}, angeschlossen {on.SteadyKw} von {on.MaxKw} kW");
+            Go(w, 20_000); long idle = 0, energy = 0, burnt = w.Burnt, needed = 0; for (int t = 0; t < 10_000; t++) { w.Step(); idle += off.LoadKw; energy += on.LoadKw; foreach (var b in w.Burners) if (b != off) needed += b.LoadKw * 1000L / b.PerGram; } // in Milligramm
+            burnt = w.Burnt - burnt; needed /= 1000;
+            Check("Die getrennte Halle verbrennt nichts, die andere läuft auf Dauer wie gerechnet", idle == 0 && !off.HasUse && Math.Abs(burnt - needed) < 500 && Math.Abs(energy / 10_000 - on.SteadyKw) < on.SteadyKw / 50, $"getrennt {idle} kW, angeschlossen {energy / 10_000} von {on.SteadyKw} kW, {burnt} g verbrannt, ohne die getrennte nötig {needed}");
+            Check("Mit Kabel teilen sie wieder", w.TryPlace(EntityKind.Cable, 47, off.Y + 1, Dir.East) && Stepped(w) && off.HasUse && off.SteadyKw == on.SteadyKw && on.SteadyKw is > 20_000 and < 29_000, $"{off.SteadyKw} und {on.SteadyKw} kW");
+            static bool Stepped(World w) { w.Step(); return true; }
+        }
         {   // Hallen ohne Kabel verbrennen nichts. Dann läuft der Diesel voll, die Kolonne steht, und auch das Schweröl bleibt aus
             var w = Works(false, false); foreach (var h in w.Burners.Where(b => b.Kind == EntityKind.MotorHall)) w.Remove(47, h.Y + 1);
             w.City.SetSteps(3); w.Step(); var heavy = w.Burners.Where(b => b.Kind == EntityKind.OilPlant).ToList();

@@ -238,7 +238,7 @@ public sealed partial class World
         _ => Prices.CableCapacity,
     }, Prices.UpgradeGrowth, level);
 
-    const long StartMoney = 120;
+    internal const long StartMoney = 120;
     /// <summary>Bisher ausgegeben. Aus dem Stand gerechnet, damit es auch für ältere Spielstände stimmt.</summary>
     public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
     public long SpentOnHelpers => CrewRules.Helpers.Take(HelperLevel).Sum(h => h.Cost);

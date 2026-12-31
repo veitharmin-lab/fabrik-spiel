@@ -114,6 +114,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=weg")) { try { await Frames(3); await PlaytestPath(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=land")) { await Frames(3); await PlaytestBoard(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); play = true; }
+            if (a.StartsWith("--playtest=anzeige")) { try { await Frames(3); await PlaytestDisplay(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=speichern") { await Frames(3); await PlaytestSaving(); play = true; }
             if (a.StartsWith("--playtest=dauer")) { var p = a.Split(','); await Frames(3); await PlaytestLong(p.Length > 1 ? int.Parse(p[1]) : 120, p.Length > 2 ? int.Parse(p[2]) : 40); play = true; }
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
@@ -176,6 +177,8 @@ public partial class DevTools : Node
         await Frames(3);
         CheckSmooth();
         PlaytestSave();
+        PlaytestTakeOver();
+        await PlaytestBefore();
         if (OperatingSystem.IsWindows()) await PlaytestClose(); // nur dort sperrt eine offene Datei auch das Ersetzen
         else GD.Print("--     Schließen bei gesperrter Datei: nur unter Windows prüfbar");
         await PlaytestHelper();
@@ -183,6 +186,7 @@ public partial class DevTools : Node
         await Measure("Normale Ansicht");
         for (int i = 0; i < 15; i++) Mouse(Screen((int)Sim.Player.X, (int)Sim.Player.Y), MouseButton.WheelDown, true);
         await Measure("Ganz herausgezoomt");
+        await PlaytestSaveProblems(); // zuletzt, danach steht das Spiel
     }
 
     /// <summary>In alle acht Richtungen laufen: Die Figur schaut dorthin und behält die Richtung beim Stehen.</summary>
@@ -521,7 +525,7 @@ public partial class DevTools : Node
         string real = SaveFile.FilePath, dir = System.IO.Directory.CreateTempSubdirectory("fabrik-test").FullName;
         var leave = Main.Leave;
         int left = 0;
-        SaveFile.FilePath = System.IO.Path.Combine(dir, "spielstand.json");
+        SaveFile.FilePath = System.IO.Path.Combine(dir, SaveFile.Name);
         Main.Leave = () => left++;
         try
         {
@@ -556,7 +560,7 @@ public partial class DevTools : Node
     void PlaytestSave()
     {
         string real = SaveFile.FilePath, dir = System.IO.Directory.CreateTempSubdirectory("fabrik-test").FullName;
-        SaveFile.FilePath = System.IO.Path.Combine(dir, "spielstand.json");
+        SaveFile.FilePath = System.IO.Path.Combine(dir, SaveFile.Name);
         try
         {
             Check("Ohne Datei beginnt ein neues Spiel", SaveFile.Open().State == SaveFile.State.None);
@@ -571,30 +575,30 @@ public partial class DevTools : Node
                 Check("Zweites Fenster darf weder laden noch speichern", SaveFile.Open().State == SaveFile.State.OtherWindow && !SaveFile.Write(Sim));
             System.IO.File.WriteAllText(SaveFile.FilePath, "{ kaputt");
             Check("Kaputte Datei wird gemeldet und bleibt liegen", SaveFile.Open().State == SaveFile.State.Unreadable && System.IO.File.ReadAllText(SaveFile.FilePath) == "{ kaputt");
-            string Named(string kind) => System.IO.Path.Combine(dir, $"spielstand.{kind}.json");
-            Check("Vom Laden vorhin liegt eine Sicherung da, sie ist der ganze Stand", SaveFile.Backup() is var (copy, _) && System.IO.File.ReadAllText(copy) == saved && SaveFile.UseBackup(copy) && System.IO.File.Exists(copy) && SaveFile.Open().World is { } same && SaveGame.Write(same) == saved);
+            string Named(string kind) => System.IO.Path.Combine(dir, $"{SaveStem}.{kind}.json");
+            Check("Vom Laden vorhin liegt eine Sicherung da, sie ist der ganze Stand", SaveFile.Backup() is var (copy, _, _) && System.IO.File.ReadAllText(copy) == saved && SaveFile.UseBackup(copy) && System.IO.File.Exists(copy) && SaveFile.Open().World is { } same && SaveGame.Write(same) == saved);
             Check("Der kaputte Stand liegt daneben", System.IO.Directory.GetFiles(dir, "*defekt*") is [var broken] && System.IO.File.ReadAllText(broken) == "{ kaputt");
             System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu");
-            Check("Kein Platz für die Sicherung: der jetzige Stand bleibt, wo er ist", SaveFile.Backup() is var (much, _) && !SaveFile.UseBackup(much) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
+            Check("Kein Platz für die Sicherung: der jetzige Stand bleibt, wo er ist", SaveFile.Backup() is var (much, _, _) && !SaveFile.UseBackup(much) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
             System.IO.Directory.Delete(SaveFile.FilePath + ".neu");
             var later = SaveGame.Read(saved); for (int i = 0; i < 10; i++) later.Step();
             System.IO.File.WriteAllText(Named("sicherung-20990101"), SaveGame.Write(later));
-            Check("Auf Wunsch eine ältere Sicherung", SaveFile.Backup() is var (last, _) && last.EndsWith("20990101.json") && SaveFile.Backup(later.Tick) is var (older, _) && System.IO.File.ReadAllText(older) == saved && SaveFile.Backup(0) == null);
-            string[] All(string kind) => System.IO.Directory.GetFiles(dir, $"spielstand.{kind}-*.json");
+            Check("Auf Wunsch eine ältere Sicherung", SaveFile.Backup() is var (last, _, _) && last.EndsWith("20990101.json") && SaveFile.Backup(later.Tick) is var (older, _, _) && System.IO.File.ReadAllText(older) == saved && SaveFile.Backup(0) == null);
+            string[] All(string kind) => System.IO.Directory.GetFiles(dir, $"{SaveStem}.{kind}-*.json");
             int mine = All("sicherung").Length;
             Check("Ein neues Spiel bekommt keine Sicherung vom alten angeboten", mine >= 2 && SaveFile.SetAside("alt") && SaveFile.Backup() == null && All("sicherung").Length == 0 && All("altsicherung").Length == mine);
-            Check("  und am selben Tag seine eigene", SaveFile.Write(later) && SaveFile.Open().World != null && SaveFile.Backup() is var (own, _) && System.IO.File.ReadAllText(own) == SaveGame.Write(later));
+            Check("  und am selben Tag seine eigene", SaveFile.Write(later) && SaveFile.Open().World != null && SaveFile.Backup() is var (own, _, _) && System.IO.File.ReadAllText(own) == SaveGame.Write(later));
             string update = Named($"sicherung-{DateTime.Now:yyyyMMdd}-000000-andere"); System.IO.File.Move(All("sicherung").Single(), update); SaveFile.Write(Sim);
-            Check("Nach einem Update gibt es am selben Tag eine neue Sicherung", SaveFile.Open().World != null && All("sicherung").Length == 2 && SaveFile.Backup() is var (fresh, _) && System.IO.File.ReadAllText(fresh) == saved);
+            Check("Nach einem Update gibt es am selben Tag eine neue Sicherung", SaveFile.Open().World != null && All("sicherung").Length == 2 && SaveFile.Backup() is var (fresh, _, _) && System.IO.File.ReadAllText(fresh) == saved);
             Check("  aber nur eine", SaveFile.Open().World != null && All("sicherung").Length == 2);
             string stuck = update.Replace(".sicherung-", ".altsicherung-"); System.IO.Directory.CreateDirectory(stuck); System.IO.File.WriteAllText(System.IO.Path.Combine(stuck, "x"), "");
             Check("Lässt sich eine Sicherung nicht umbenennen, geht das neue Spiel trotzdem los", SaveFile.SetAside("neu") && !System.IO.File.Exists(SaveFile.FilePath));
             System.IO.Directory.Delete(stuck, true); foreach (string rest in All("*sicherung")) System.IO.File.Delete(rest);
-            Check("  zurück zum alten", SaveFile.LastGame() is var (first, _) && SaveFile.BringBack(first) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
+            Check("  zurück zum alten", SaveFile.LastGames() is [var (first, _, _)] && SaveFile.BringBack(first) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
             for (int day = 1; day <= 7; day++) System.IO.File.WriteAllText(Named($"sicherung-2099010{day}"), day == 7 ? "{ kaputt" : saved);
-            Check("Eine kaputte Sicherung wird übersprungen, fünf bleiben", SaveFile.Open().World != null && All("sicherung").Length == 5 && SaveFile.Backup() is var (second, _) && second.EndsWith("20990106.json"));
-            Check("Nach „Neues Spiel“ kommt man zurück", SaveFile.LastGame() == null && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.LastGame() is var (old, _) && SaveFile.BringBack(old)
-                && SaveFile.LastGame() == null && SaveFile.Open().World is { } again && SaveGame.Write(again) == saved);
+            Check("Eine kaputte Sicherung wird übersprungen, fünf bleiben", SaveFile.Open().World != null && All("sicherung").Length == 5 && SaveFile.Backup() is var (second, _, _) && second.EndsWith("20990106.json"));
+            Check("Nach „Neues Spiel“ kommt man zurück", SaveFile.LastGames().Length == 0 && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.LastGames() is [var (old, _, _)] && SaveFile.BringBack(old)
+                && SaveFile.LastGames().Length == 0 && SaveFile.Open().World is { } again && SaveGame.Write(again) == saved);
             System.IO.File.WriteAllText(Named("alt-1"), saved);
             Check("Ein vorhandener Spielstand wird dabei nie ersetzt", !SaveFile.BringBack(Named("alt-1")) && System.IO.File.Exists(Named("alt-1")));
             System.IO.File.Delete(SaveFile.FilePath + ".neu"); System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu"); // so geht das Schreiben auf jedem System schief
@@ -860,6 +864,7 @@ public partial class DevTools : Node
         w.GiveProbes(Probe.Blue, 999);
         await Click(FindExactLabel("Atomkraft") - new Vector2(0, 58)); await Frames(3);
         Check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", FindLabel("Sehr viel Strom aus sehr wenig Brennstoff.") != null && FindExact("Erforschen").Disabled);
+        Check("Atomkraft: Der Hinweis sagt, dass es sie ab dem Land gibt", FindLabel("In der Region gibt es das noch nicht, es kommt in einer späteren Version. Ab dem Land kannst du Atomkraft erforschen.") != null);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Fenster, die Werte des Labors sind wieder da", FindLabel("Messtechnik") == null && FindLabel("Strom für alle Labore") != null);
         await Press(Key.T); await Frames(2); await Press(Key.V); await Press(Key.B); await Frames(3);

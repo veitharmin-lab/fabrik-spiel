@@ -23,6 +23,7 @@ public partial class DevTools
             foreach (var p in Sim.Realm[l.Layer]!.Places) p.Size = Fabrik.Sim.Place.Full;
             Sim.Realm[l.Layer]!.Exam = ExamState.Passed;
         }
+        Sim.Realm.EndingSeen = true; // sonst käme die Schrift vom Ende dazwischen
     }
 
     async Task RealmReady()

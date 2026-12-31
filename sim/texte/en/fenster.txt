@@ -307,6 +307,10 @@ Strom verkauft
 = Power sold
 Verträge, abzüglich Strafen
 = Contracts, minus penalties
+Landkarten
+= Maps
+Landkarten, abzüglich aller Kosten
+= Maps, minus all costs
 wächst bis
 = grows to
 , noch ohne Kabel

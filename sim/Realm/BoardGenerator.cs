@@ -259,6 +259,9 @@ internal sealed class BoardGenerator
         }
         var types = Shuffled(PlaceTypes.All.Concat(PlaceTypes.All).ToList());
         types.Insert(0, PlaceTypes.Homes);
+        types.RemoveRange(spots.Count, types.Count - spots.Count);
+        // Auf dem Planeten bleiben zwei der acht übrig. Sind sie gleich, bekommt der letzte Ort, dessen Art es zweimal gibt, die fehlende: Sonst kämen ihre Proben nie, und ein Zweig der Forschung bliebe zu
+        foreach (var t in PlaceTypes.All) if (types.IndexOf(t, 1) < 0) types[types.FindLastIndex(x => types.Skip(1).Count(o => o == x) > 1)] = t;
         var climates = spots.Select(ClimateAt).ToList();
         if (_spec.Layer != Layer.Planet) climates[0] = _home;
         var names = new HashSet<string>();

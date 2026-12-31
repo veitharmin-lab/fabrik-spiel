@@ -96,6 +96,7 @@ public sealed class History
         new("teile.geliefert", Measure.Count, w => w.Realm.Depot.CameValue), // alles in Dollar
         new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),
         new("teile.lager", Measure.Last, w => w.Realm.Depot.Value),
+        new("geld.landkarten", Measure.Count, w => w.Realm.Balance), // was dort gebaut und gekauft wurde, ist schon abgezogen
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>
@@ -209,6 +210,58 @@ public sealed class History
     public long TotalOf(string id) => _byId[id].Total;
     public long Value(string id, Span s) => _byId[id].Values[s.Level][s.Index % Levels[s.Level].Capacity];
 
+    // ---- Geld ----
+
+    /// <summary>Eine Zeile aus dem Reiter Geld, im Zeitraum und seit Spielbeginn. Ausgaben sind negativ.</summary>
+    public readonly record struct MoneyLine(string Id, bool Cost, long InRange, long Total);
+
+    /// <summary>
+    /// Woher das Geld kam und wohin es ging, alle Zeilen zusammen ergeben MoneyChange. Was es noch nie gab, steht nicht da.
+    /// Strafen gehen von den Verträgen ab. Geld der Landkarten kann auch negativ sein: Bauen, Betrieb und Käufe dort sind schon abgezogen.
+    /// </summary>
+    public List<MoneyLine> MoneyLines(World w, List<Span> spans)
+    {
+        long Sum(string id) => spans.Sum(s => Value(id, s));
+        var all = new List<MoneyLine>();
+        if (w.ContractsKnown) all.Add(new("geld.vertraege", false, Sum("geld.vertraege") - Sum("geld.strafen"), w.ContractIncome - w.Fines));
+        if (w.SurplusIncome > 0) all.Add(new("geld.netz", false, Sum("geld.netz"), w.SurplusIncome));
+        if (w.LevelBonus > 0) all.Add(new("geld.level", false, Sum("geld.level"), w.LevelBonus));
+        // geld.verdient ist alles aus den eigenen Städten zusammen, der Rest davon ist der normale Verkauf
+        all.Insert(0, new("geld.verdient", false, Sum("geld.verdient") - Sum("geld.strafen") - all.Sum(l => l.InRange), w.Earned - w.Fines - all.Sum(l => l.Total)));
+        if (w.Realm.Balance != 0) all.Add(new("geld.landkarten", false, Sum("geld.landkarten"), w.Realm.Balance));
+        if (w.Regions.Earned != 0) all.Add(new("geld.regionen", false, Sum("geld.regionen"), w.Regions.Earned));
+        all.Add(new("geld.gebaeude", true, -Sum("geld.gebaeude"), -w.SpentOnBuildings));
+        all.Add(new("geld.upgrades", true, -Sum("geld.upgrades"), -w.SpentOnUpgrades));
+        all.Add(new("geld.gehilfen", true, -Sum("geld.gehilfen"), -w.SpentOnHelpers));
+        return all;
+    }
+
+    /// <summary>So viel hat sich der Kontostand in diesen Abschnitten geändert, abgelesen am Stand selbst.</summary>
+    public long MoneyChange(List<Span> spans)
+    {
+        if (spans.Count == 0) return 0;
+        // Der Stand gilt am Ende eines Abschnitts. Was im ersten geschah, steht nur in den Mengen.
+        long In(string id) => Value(id, spans[0]);
+        return Value("geld.stand", spans[^1]) - In("geld.stand") + ButMaps(In) + In("geld.landkarten");
+    }
+
+    /// <summary>Was die Firma eingenommen und ausgegeben hat, alles außer dem Geld der Landkarten.</summary>
+    static long ButMaps(Func<string, long> of) => of("geld.verdient") + of("geld.regionen") - of("geld.gebaeude") - of("geld.upgrades") - of("geld.gehilfen") - of("geld.strafen");
+
+    /// <summary>
+    /// Stände bis Version 0.12 kennen geld.landkarten nicht, aber alles andere ist aufgezeichnet, und der Rest vom Kontostand kam von dort.
+    /// Nur der älteste Punkt jeder Auflösung bleibt null, denn wie viel Geld davor da war, steht nirgends.
+    /// </summary>
+    void FillMaps()
+    {
+        long[][] maps = _byId["geld.landkarten"].Values, stand = _byId["geld.stand"].Values;
+        for (int l = 0; l < Levels.Length; l++)
+            for (long i = FirstOf(l) + 1, n = Levels[l].Capacity; i < EndOf(l); i++)
+                maps[l][i % n] = stand[l][i % n] - stand[l][(i - 1) % n] - ButMaps(id => _byId[id].Values[l][i % n]);
+        // Der Zähler steht beim letzten Messen. Was danach in der Pause gebaut wurde, zählt erst in der nächsten Sekunde
+        if (Seconds > Since) _byId["geld.landkarten"].Total = stand[0][(Seconds - 1) % Levels[0].Capacity] - World.StartMoney - ButMaps(TotalOf);
+    }
+
     /// <summary>
     /// Beim Wechsel der Region läuft alles, was die ganze Firma betrifft, aus der alten Welt weiter. Die Kurven der Städte gehören zu dieser hier,
     /// solange niemand da war, steht dort null.
@@ -290,5 +343,6 @@ public sealed class History
                 }
             }
         }
+        if (d.Ids.Contains("geld.gebaeude") && !d.Ids.Contains("geld.landkarten")) FillMaps(); // ruhende Regionen haben nur die Kurven ihrer Städte
     }
 }

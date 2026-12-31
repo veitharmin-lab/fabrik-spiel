@@ -9,8 +9,8 @@ namespace Fabrik;
 public partial class StartScreen : CanvasLayer
 {
     public required Action<World> Chosen;
-    /// <summary>Das Spiel, das man mit „Neues Spiel“ gerade weggelegt hat. Wer sich nur verklickt hat, kommt so zurück.</summary>
-    public (string Path, DateTime When)? Before;
+    /// <summary>Die Spiele, die man mit „Neues Spiel“ zuletzt weggelegt hat. Wer sich nur verklickt hat, kommt so zurück, auch nach einem kurzen Zwischenspiel.</summary>
+    public SaveFile.Found[] Before = [];
     /// <summary>Zeigt diesen Bildschirm noch einmal neu, nach dem Wechsel der Sprache.</summary>
     public required Action Again;
     const float Wide = 558;
@@ -71,11 +71,13 @@ public partial class StartScreen : CanvasLayer
         }
         _choice.AddChild(level);
         _choice.AddChild(new Label { Text = T("Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr. Später wird auch das Geld knapper.") });
-        if (Before is not var (path, when)) return;
-        var back = Hud.MakeButton(new Vector2(0, 44));
-        back.Text = T($"Zurück zum alten Spiel vom {Units.Day(when)}");
-        back.Pressed += () => { if (SaveFile.BringBack(path)) GetTree().ReloadCurrentScene(); };
-        _choice.AddChild(back);
+        foreach (var old in Before)
+        {
+            var back = Hud.MakeButton(new Vector2(0, 44));
+            back.Text = T($"Zurück zum alten Spiel vom {Units.Day(old.When)}, Spieltag {old.Tick / World.DayTicks + 1:N0}");
+            back.Pressed += () => { if (SaveFile.BringBack(old.Path)) GetTree().ReloadCurrentScene(); };
+            _choice.AddChild(back);
+        }
     }
 
     static Label Lines(string text, float width) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
