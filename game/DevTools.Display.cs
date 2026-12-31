@@ -26,28 +26,66 @@ public partial class DevTools
         await PlaytestEnding(Shot);
     }
 
-    /// <summary>Reiter Geld: Die Zeile Kontostand zeigt, was sich wirklich getan hat, und die anderen Zeilen ergeben zusammen dasselbe.</summary>
+    /// <summary>
+    /// Reiter Geld: Die Zeile Kontostand zeigt, was sich wirklich getan hat, und die anderen Zeilen ergeben zusammen dasselbe, ebenso die Kurve daneben.
+    /// Darin steckt auch Geld von den Landkarten, einmal mehr Kosten als Einnahmen, und von einer ruhenden Region. Beides steht nicht in geld.verdient.
+    /// </summary>
     async Task PlaytestMoneyPage(Func<string, Task> shot)
     {
-        for (int i = 0; i < 601 * World.TicksPerSecond; i++) Sim.Step(); // zehn Minuten, von denen auch ein älterer Stand alles weiß
-        Main.OpenOverview(Overview.Page.Money); await Frames(3);
-        foreach (var (name, seconds) in new[] { ("1 min", 60), ("10 min", 600) })
+        // Kein mitgelieferter Stand hat eine ruhende Region. Diese hier bringt nur Geld, hinreisen kann man nicht
+        Sim.Regions.Load(Sim.Regions.Save(true) with { Idle = [new(1, Sim.BiomeId, 4, 4, true, 10_000_000, 0, [], 0, 0, "")] });
+        long before = Sim.Realm.Balance;
+        for (int i = 0; i < 601 * World.TicksPerSecond; i++) // zehn Minuten, von denen auch ein älterer Stand alles weiß
         {
-            await Click(Mid(FindExact(name))); await Frames(3);
-            var stand = Sim.History.Read("geld.stand", 0); long real = stand[^1] - stand[^(seconds + 1)];
-            var rows = MoneyRows(); long shown = rows[^1].Value, sum = rows.SkipLast(1).Sum(r => r.Value);
-            Check($"Geld, {name}: Zeile „{rows[^1].Name}“ {shown:N0}, wirklich {real:N0}, die anderen Zeilen zusammen {sum:N0}", shown == real && sum == real);
-            await shot($"geld-{seconds / 60}");
+            if (i == 590 * World.TicksPerSecond) Sim.Realm.Book(-Math.Max(0, Sim.Realm.Balance - before)); // ein großer Kauf auf der Karte
+            Sim.Step();
         }
+        async Task Look(string when)
+        {
+            Main.OpenOverview(Overview.Page.Money); await Frames(3);
+            foreach (var (name, seconds) in new[] { ("1 min", 60), ("10 min", 600) })
+            {
+                await Click(Mid(FindExact(name))); await Frames(3);
+                var stand = Sim.History.Read("geld.stand", 0); long real = stand[^1] - stand[^(seconds + 1)];
+                var rows = MoneyRows(); long shown = rows[^1].Value, sum = rows.SkipLast(1).Sum(r => r.Value);
+                Check($"Geld{when}, {name}: Zeile „{rows[^1].Name}“ {shown:N0}, wirklich {real:N0}, die anderen Zeilen zusammen {sum:N0}", shown == real && sum == real);
+                CheckMoneyChart($"Kurve{when}, {name}", shown);
+                await shot($"geld-{seconds / 60}{when.Replace(' ', '-')}");
+            }
+        }
+        await Look("");
         Check("Geld der Landkarten hat seine eigene Zeile", FindLabel("Landkarten, abzüglich aller Kosten") != null == (Sim.Realm.Balance != 0));
+        Main.OpenOverview(Overview.Page.Money); await Frames(2);
+        Main.Enter(SaveGame.Read(SaveGame.Write(Sim))); await MapsReady(); Maps.SkipLift(); await Frames(5);
+        await Look(" nach dem Laden");
         Main.OpenOverview(Overview.Page.Money); await Frames(2);
     }
     /// <summary>Name und erste Zahl jeder Zeile, wie sie dastehen. Auch die, zu denen man erst rollen muss.</summary>
     List<(string Name, long Value)> MoneyRows() => FindLabel("Kontostand")!.GetParent().GetParent().GetParent().GetParent().GetChildren().OfType<Control>().Where(r => r.Visible).Select(r =>
     {
-        var all = r.FindChildren("*", "Label", true, false).OfType<Label>().ToList(); string digits = string.Concat(all[1].Text.Where(char.IsDigit));
-        return (all[0].Text, long.Parse(digits) * (all[1].Text.StartsWith('−') ? -1 : 1));
+        var all = r.FindChildren("*", "Label", true, false).OfType<Label>().ToList();
+        return (all[0].Text, Dollars(all[1].Text));
     }).ToList();
+    static long Dollars(string text) => long.Parse(string.Concat(text.Where(char.IsDigit))) * (text.StartsWith('−') ? -1 : 1);
+
+    /// <summary>
+    /// Einnahmen und Ausgaben: Linie minus Säulen ergibt über alle Abschnitte die Zeile Kontostand. Vor dem angebrochenen letzten Abschnitt endet die Linie,
+    /// was er schon gebracht hat, steht nur im Kasten am Mauszeiger. Überall sonst sagt der Kasten dasselbe wie Linie und Säule.
+    /// Hier wird nichts abgerissen: Kommt in einem Abschnitt dadurch mehr zurück, als er kostet, endet die Säule trotzdem bei null, und es fehlt der Rest.
+    /// </summary>
+    void CheckMoneyChart(string name, long change)
+    {
+        var chart = GetTree().Root.FindChildren("*", "Control", true, false).OfType<Chart>().Single(c => c.IsVisibleInTree() && c.Bars.Count > 0);
+        double[] line = chart.Lines[0].Values, bars = chart.Bars[0].Values; int last = bars.Length - 1;
+        var tips = bars.Select((_, i) => chart.Tip!(i).lines).ToList();
+        long In(int i, Swatch kind) => tips[i].Where(l => l.Kind == kind).Sum(l => Dollars(l.Value));
+        double came = line[..last].Sum() + In(last, Swatch.Line), went = bars.Sum();
+        Check($"{name}: Linie {came:N0} minus Säulen {went:N0} sind {came - went:N0}, Zeile Kontostand {change:N0}", came - went == change);
+        var off = Enumerable.Range(0, bars.Length).Where(i => In(i, Swatch.Fill) != -bars[i] || i < last && In(i, Swatch.Line) != line[i]).ToList();
+        Check($"{name}: Der Kasten am Mauszeiger sagt in allen {bars.Length} Abschnitten dasselbe{(off.Count > 0 ? $", außer in {string.Join(", ", off)}" : "")}", off.Count == 0);
+        bool Has(string what, Swatch kind) => tips.Any(t => t.Any(l => l.Name == T(what) && l.Kind == kind));
+        Check($"{name}: Landkarten auf beiden Seiten und andere Regionen kommen vor", Has("Landkarten", Swatch.Line) && Has("Landkarten", Swatch.Fill) && Has("Andere Regionen", Swatch.Line));
+    }
 
     /// <summary>Hochspannung, Öl und Atomkraft gibt es zweimal. Nach einem Blick in den anderen Baum steht trotzdem die eigene Beschreibung da.</summary>
     async Task PlaytestNamesakes(Func<string, Task> shot)
