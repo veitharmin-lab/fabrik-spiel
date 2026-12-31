@@ -1221,8 +1221,7 @@ static partial class RealmLogicTests
             Check($"Älterer Spielstand {name} läuft weiter", wrong == "" && kept && w.Money >= 0, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke {wrong}");
         }
         Load("mit Planet", Embedded());
-        const string folder = "/mnt/project-files/ebenen/staende";
-        if (Directory.Exists(folder)) foreach (string file in Directory.GetFiles(folder, "*.json").Order()) Load(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
+        foreach (var (name, text) in StandTests.Late()) Load(name, text);
     }
 
     static void Replays(Checker Check)
