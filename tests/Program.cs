@@ -12,7 +12,7 @@ string[] modes = [
     "windmix", "ganzes", "zufall", "robust", "gross", "park",
     "warten", "perf", "balance", "region", "research", "regionoel",
     "logic", "all", "texte", "baender", "naehte", "wildebenen",
-    "abend", "bandwerk", "vergleich", "szene",
+    "abend", "bandwerk", "vergleich", "szene", "drehen",
 ];
 if (!modes.Contains(part))
 {
@@ -69,9 +69,11 @@ if (part == "ebenenforschung")
     return failed == 0 ? 0 : 1;
 }
 if (part == "texte") { TextTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
+if (part == "drehen") { TurnTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "baender")
 {
     JunctionTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 60);
+    TurnTests.Run(Check);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
@@ -214,7 +216,7 @@ if (part is not ("logic" or "balance" or "region" or "regionoel" or "research"))
     double ms = sw.Elapsed.TotalMilliseconds / 500;
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
-if (part is not ("perf" or "balance" or "region" or "research")) TestParts.Run(Check, c => CrewTests.Run((a, b, i) => c(a, b, i)), c => PowerTests.Run((a, b, i) => c(a, b, i)), c => PoleTests.Run((a, b, i) => c(a, b, i)), c => MillTests.Run((a, b, i) => c(a, b, i)), c => ReplayTests.Run((a, b, i) => c(a, b, i)), c => CityTests.Run((a, b, i) => c(a, b, i)), c => HistoryTests.Run((a, b, i) => c(a, b, i)), c => ContractTests.Run((a, b, i) => c(a, b, i)), c => SurplusTests.Run((a, b, i) => c(a, b, i))); if (part is "all" or "logic") BlueprintTests.Run(Check); // misst auch Zeiten, deshalb allein
+if (part is not ("perf" or "balance" or "region" or "research")) TestParts.Run(Check, c => CrewTests.Run((a, b, i) => c(a, b, i)), c => PowerTests.Run((a, b, i) => c(a, b, i)), c => PoleTests.Run((a, b, i) => c(a, b, i)), c => MillTests.Run((a, b, i) => c(a, b, i)), c => ReplayTests.Run((a, b, i) => c(a, b, i)), c => CityTests.Run((a, b, i) => c(a, b, i)), c => HistoryTests.Run((a, b, i) => c(a, b, i)), c => ContractTests.Run((a, b, i) => c(a, b, i)), c => SurplusTests.Run((a, b, i) => c(a, b, i))); if (part is "all" or "logic") { BlueprintTests.Run(Check); TurnTests.Run(Check); } // messen auch Zeiten, deshalb allein
 if (part == "all") { TextTests.Run(Check); RealmResearchTests.Run(Check); WindTests.Run(Check); ExportTests.Run(Check); RegionTests.Run(Check); FreightTests.Run(Check); MarketTests.Run(Check); RealmLogicTests.Run(Check, 60); }
 if (part is "all" or "research") TestParts.Run(Check, c => ResearchTests.Run((a, b, i) => c(a, b, i)), c => LabMixTests.Run((a, b, i) => c(a, b, i)));
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");

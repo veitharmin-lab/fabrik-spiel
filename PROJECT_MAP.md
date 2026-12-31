@@ -32,7 +32,7 @@ Stimmt eine Zeile nicht, wird sie in derselben Änderung berichtigt. Prüfen: `p
 | Aussehen und Grundriss der Städte | [CityShapes.cs](sim/Cities/CityShapes.cs), [CityLayout.cs](sim/Cities/CityLayout.cs) `Build` | [WorldView.City.cs](game/WorldView.City.cs), [CityLook.cs](game/CityLook.cs) | maptool `staedte` |
 | Verträge, Bonus, Strafe, Vertrauen | [Contracts.cs](sim/Contracts.cs) `StepContracts` `SetOffers` `TrySign` `FindOffers` | [ContractsWindow.cs](game/ContractsWindow.cs), Meinung [Standing.cs](sim/Realm/Standing.cs) `LoyalPrice` | `tests logic`, Meinung `tests konkurrenz 3` |
 | Labor, Forschung, Proben | [Research.cs](sim/Research.cs) `ResearchTree` `StepResearch` `TryResearch` | [ResearchWindow.cs](game/ResearchWindow.cs) | `tests research` |
-| Baupläne | [Blueprints.cs](sim/Blueprints.cs) `Capture` `FitOf` `PlaceBlueprint` | [Main.Blueprints.cs](game/Main.Blueprints.cs), [PlanArt.cs](game/PlanArt.cs), [Hud.Blueprints.cs](game/Hud.Blueprints.cs) | `tests logic` |
+| Baupläne | [Blueprints.cs](sim/Blueprints.cs) `Capture` `FitOf` `PlaceBlueprint` | [Main.Blueprints.cs](game/Main.Blueprints.cs), [PlanArt.cs](game/PlanArt.cs), [Hud.Blueprints.cs](game/Hud.Blueprints.cs) | `tests logic`, Drehen `tests drehen` |
 | Figur, Gehilfen, Bauaufträge | [Crew.cs](sim/Crew.cs) `TryPlan` `StepCrew` `StepHelper` | [WorldView.Crew.cs](game/WorldView.Crew.cs), Aufträge auf der Karte [WorldView.Blueprints.cs](game/WorldView.Blueprints.cs) | `tests logic` |
 | Verlauf, Statistik, Kurven | [History.cs](sim/History.cs) `Record` `Follow` | [Overview.cs](game/Overview.cs), [Chart.cs](game/Chart.cs) | `tests logic` |
 | Güterbahnhof, Firmenlager | [Freight.cs](sim/Freight.cs) `FreightYard` `StepFreight`, [FreightDepot.cs](sim/FreightDepot.cs) `Depot` `PriceAfterParts` | [Freight.cs](game/Freight.cs) `FreightRows` | `tests bahnhof` |
@@ -95,9 +95,9 @@ Neues Gebäude, neue Stromquelle, neues Feld im Spielstand, neue Handlung des Sp
 
 | Teil | Prüft | Datei in `tests/` |
 | --- | --- | --- |
-| `tests logic` | Kern der Fabrik: Strom, Masten, Stadt, Verträge, Baupläne, Mühle, Gehilfen, Verlauf, Wiederholung | `PowerTests` `CityTests` `ContractTests` `BlueprintTests` `ReplayTests` und weitere |
+| `tests logic` | Kern der Fabrik: Strom, Masten, Stadt, Verträge, Baupläne, Mühle, Gehilfen, Verlauf, Wiederholung | `PowerTests` `CityTests` `ContractTests` `BlueprintTests` `TurnTests` `ReplayTests` und weitere |
 | `tests research`, `tests wind 12`, `tests sonne`, `tests oel`, `tests oelland` | Forschung, Wind mit Fabriken und Batterien, Solar, Öl, Öl nach der Reise | `ResearchTests` `WindTests` `SunTests` `OilTests` |
-| `tests baender 60` | Splitter und Bandbrücken: teilen, kreuzen, umbauen, ziehen, speichern, zufällige Knäuel | `JunctionTests` |
+| `tests baender 60`, davon allein `tests drehen` | Splitter und Bandbrücken: teilen, kreuzen, umbauen, ziehen, speichern, zufällige Knäuel, gedrehte Baupläne | `JunctionTests` `TurnTests` |
 | `tests netz 500`, `tests netzwind 300`, `tests netzsonne 300`, `tests netzexport 300`, `tests netzoel 200`, `tests windmix 100` | Zufällige Netze, jedes Feld nachgerechnet (Zahl ist die Menge, mehr dauert länger) | `GridTests` `OilTests` `WindMixTests` |
 | `tests abschluss`, `tests regionen`, `tests bahnhof`, `tests naehte` | Fernleitung und Prüfung, Reise, Güterbahnhof, was zwischen zwei Bereichen passiert | `ExportTests` `RegionTests` `RegionLeaveTests` `FreightTests` `SeamTests` |
 | `tests ebenen 60`, `tests ebenenforschung`, `tests konkurrenz 3` | Land bis Planet, Forschung je Ebene, Konkurrenten und Ansehen | `RealmLogicTests` (ein Abschnitt allein: `tests ebenen 60 Outages`) `RealmPreviewTests` `RealmResearchTests` `MarketTests` `MarketEdges` |
