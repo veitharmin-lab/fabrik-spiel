@@ -160,6 +160,7 @@ static class RealmFixTests
         var stands = new List<(string Name, string Json)> { ("ebenen", Stand("ebenen")), ("ebenen-ohne-forschung", Stand("ebenen-ohne-forschung")), ("planet-mitte", Stand("planet-mitte")) };
         const string folder = "/mnt/project-files/ebenen/staende/echt";
         if (Directory.Exists(folder)) foreach (string file in Directory.GetFiles(folder, "wiese-1-planet-*.json").Order()) stands.Add((Path.GetFileNameWithoutExtension(file), File.ReadAllText(file)));
+        else Console.WriteLine($"       {folder} fehlt, geprüft werden nur die Stände aus dem Repository");
         foreach (var (name, json) in stands)
         {
             var w = SaveGame.Read(json); var types = TypesIn(json); var now = w.Realm[Layer.Planet]!.Places.Select(p => p.Type).ToList(); bool full = Lacking(types.Select(PlaceTypes.Find)).Count == 0;
