@@ -330,26 +330,26 @@ public partial class Overview : PanelContainer
         var balance = Values("geld.stand");
         _chart.Title = T("Kontostand in $");
         _chart.Areas = [new("", Ochre, balance, 0.16f)];
-        bool deals = Sim.ContractsKnown;
-        // Einnahmen neben dem normalen Verkauf, jede erst, wenn es sie gibt
-        var extra = new List<(string id, string name, long total)>();
-        if (deals) extra.Add(("geld.vertraege", T("Verträge"), Sim.ContractIncome));
-        if (Sim.SurplusIncome > 0) extra.Add(("geld.netz", T("Übriger Strom"), Sim.SurplusIncome));
-        if (Sim.LevelBonus > 0) extra.Add(("geld.level", T("Neue Stadt-Level"), Sim.LevelBonus));
-        int cost = 1 + extra.Count, last = cost + 3; // erste Zeile der Ausgaben und Zeile des Kontostands
+        // Einnahmen neben dem normalen Verkauf und Ausgaben. Jede Zeile erscheint erst, wenn es sie gibt
+        var lines = Log.MoneyLines(Sim, _spans);
+        var extra = lines.Where(l => !l.Cost).Skip(1).ToArray();
+        int cost = 1 + extra.Length, last = lines.Count; // erste Zeile der Ausgaben und Zeile des Kontostands
         _chart.Lines = [new("", Ochre, balance, Strength(last))];
         MoneyScale(_chart, balance.DefaultIfEmpty().Max());
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("Kontostand"), T($"{balance[i]:N0} $"), Ochre, Swatch.Fill)], null);
 
-        string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen"], names = [T("Gebäude"), T("Upgrades"), T("Gehilfen"), T("Strafen")];
+        string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen", "geld.landkarten"];
         long span = Log.Seconds - From;
         var (bin, word) = Bins.FirstOrDefault(b => span <= b.seconds * 60L, Bins[^1]);
         long first = From / bin, bins = Math.Max(0, (Log.Seconds + bin - 1) / bin - first);
         Reset(_second, Enumerable.Range(0, (int)bins).Select(i => (Math.Max(From, (first + i) * bin), Math.Min(Log.Seconds, (first + i + 1) * bin))));
         double[] Binned(string id) { var sum = new double[bins]; foreach (var s in _spans) sum[Math.Clamp(s.From / bin - first, 0, bins - 1)] += Log.Value(id, s); return sum; }
-        var income = Binned("geld.verdient");
-        var extras = extra.Select(e => Binned(e.id)).ToArray();
+        var extras = extra.Select(e => Binned(e.Id)).ToArray();
         var costs = spent.Select(Binned).ToArray();
+        var income = Binned("geld.verdient");
+        // Dieses Geld steckt nicht in geld.verdient. Kosten die Landkarten in einem Abschnitt mehr, als sie bringen, sind es Ausgaben
+        for (int k = 0; k < extras.Length; k++) if (extra[k].Id is "geld.landkarten" or "geld.regionen") for (int i = 0; i < bins; i++) income[i] += extras[k][i] = Math.Max(0, extras[k][i]);
+        for (int i = 0; i < bins; i++) costs[^1][i] = Math.Max(0, -costs[^1][i]);
         // Angeklickt bleibt nur diese Art Ausgaben stehen
         var bars = Enumerable.Range(0, (int)bins).Select(i => _picked >= cost && _picked < last ? Math.Max(0, costs[_picked - cost][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
         bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
@@ -360,23 +360,23 @@ public partial class Overview : PanelContainer
         var times = _second.Times;
         _second.Tip = i =>
         {
-            var lines = new List<Chart.TipLine> { new(T("Strom verkauft"), Plus(income[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
-            for (int k = 0; k < extras.Length; k++) if (extras[k][i] > 0) lines.Add(new(extra[k].name, Plus(extras[k][i]), Blue, Swatch.Line));
-            for (int k = 0; k < costs.Length; k++) if (costs[k][i] != 0) lines.Add(new(names[k], Minus(costs[k][i]), Rose, Swatch.Fill));
-            return (Ago(times[i].Item1, times[i].Item2), lines, null);
+            var tips = new List<Chart.TipLine> { new(T("Strom verkauft"), Plus(income[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
+            for (int k = 0; k < extras.Length; k++) if (extras[k][i] > 0) tips.Add(new(Short(extra[k].Id), Plus(extras[k][i]), Blue, Swatch.Line));
+            for (int k = 0; k < costs.Length; k++) if (costs[k][i] != 0) tips.Add(new(Short(spent[k]), Minus(costs[k][i]), Rose, Swatch.Fill));
+            return (Ago(times[i].Item1, times[i].Item2), tips, null);
         };
 
         Heads(All ? [T("ganzes Spiel")] : [InRange, T("ganzes Spiel")]);
         void Line(string name, Color c, string inRange, string total) { if (All) AddRow(name, c, Swatch.Fill, total); else AddRow(name, c, Swatch.Fill, inRange, total); }
-        Line(T("Strom verkauft"), Blue, Plus(Sum("geld.verdient") - extra.Sum(e => Sum(e.id))), Plus(Sim.Earned - extra.Sum(e => e.total)));
-        foreach (var (id, title, total) in extra)
-            if (id == "geld.vertraege") Line(T("Verträge, abzüglich Strafen"), Blue, Plus(Sum(id) - Sum("geld.strafen")), Plus(total - Sim.Fines));
-            else Line(title, Blue, Plus(Sum(id)), Plus(total));
-        long[] totals = [Sim.SpentOnBuildings, Sim.SpentOnUpgrades, Sim.SpentOnHelpers];
-        for (int k = 0; k < totals.Length; k++) Line(names[k], Rose, Minus(Sum(spent[k])), Minus(totals[k]));
-        long change = Sum("geld.verdient") - spent.Sum(Sum);
-        Line(T("Kontostand"), Ochre, Plus(change), T($"{Sim.Money:N0} $"));
+        string Full(string id) => id == "geld.vertraege" ? T("Verträge, abzüglich Strafen") : id == "geld.landkarten" ? T("Landkarten, abzüglich aller Kosten") : Short(id);
+        foreach (var l in lines) Line(Full(l.Id), l.Cost ? Rose : Blue, Plus(l.InRange), Plus(l.Total));
+        Line(T("Kontostand"), Ochre, Plus(Log.MoneyChange(_spans)), T($"{Sim.Money:N0} $"));
     }
+    static string Short(string id) => id switch
+    {
+        "geld.vertraege" => T("Verträge"), "geld.netz" => T("Übriger Strom"), "geld.level" => T("Neue Stadt-Level"), "geld.landkarten" => T("Landkarten"), "geld.regionen" => T("Andere Regionen"),
+        "geld.gebaeude" => T("Gebäude"), "geld.upgrades" => T("Upgrades"), "geld.gehilfen" => T("Gehilfen"), "geld.strafen" => T("Strafen"), _ => T("Strom verkauft"),
+    };
     static string Plus(double v) => Minus(-v);
     static string Minus(double v) => v == 0 ? T("0 $") : v < 0 ? T($"+{-v:N0} $") : T($"−{v:N0} $");
 
