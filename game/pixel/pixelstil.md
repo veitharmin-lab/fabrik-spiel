@@ -17,7 +17,7 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 | `staedte.md`, `stadt/` | Fünf Stadttypen mit Boden, Straßen und Anschlüssen |
 | `tag-und-nacht.md` | Farbstimmung für Abend und Nacht |
 | `beispiel_probe.gd` | Zeichnet die Vorschau, zeigt Reihenfolge und Aufrufe |
-| `quelle/` | Code, der alle Bilder erzeugt. Änderungen dort machen, nicht im Bild malen |
+| `tools/bilder/` | Code, der alle Bilder erzeugt, je Satz ein Ordner. Änderungen dort machen, nicht im Bild malen |
 
 ## Grundregeln
 
@@ -44,7 +44,7 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 - `bandbruecke_{E|W}_{frei|l|r|lr}_{0-7}`: Deck mit Rampen für das Band nach Osten oder Westen, 9 Bildpunkte höher als ein Band. `l` und `r`: links oder rechts (im Bild) steht noch eine Brücke, dort geht das Deck gerade weiter. `bandbruecke_innen_{frei|l|r|lr}` ist der Schatten darunter und kommt vor dem Deck. Unten hindurch läuft das gewöhnliche `band_N` oder `band_S`.
 - `last_splitter`, `last_bandbruecke`: getragene Bauteile.
 
-Quelle: `/mnt/project-files/baender/quelle/` (`los.sh` zeichnet, `einbau.py` setzt die Bilder unten an den Atlas und schreibt die Symbole).
+Quelle: `tools/bilder/baender/` (`los.sh` zeichnet, `einbau.py` setzt die Bilder unten an den Atlas und schreibt die Symbole).
 
 ### Mine (2 × 2)
 - `mine_{Richtung}_{0-5}`, dazu `mine_{Richtung}_schatten`. Die sechs Bilder drehen das Förderrad. Steht die Mine, bleibt das Bild stehen.
@@ -105,14 +105,14 @@ Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemm
 - (Alte Fassung, heute `gelaende.gdshader` mit `erze`: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium.) `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
 
 ### Wind, Erze, Fabriken
-Die Bilder und ihre Beschreibung liegen in `ui/wind/` (`anleitung.md`), eingesetzt mit `quelle/einbau_wind.py`. Namen und Reihenfolge der Lagen:
+Gezeichnet von `tools/bilder/wind/`, eingesetzt mit `einbau_wind.py` dort. Namen und Reihenfolge der Lagen:
 - Fabriken: `{name}_{Richtung}_schatten`, `{name}_{Richtung}`, dann je nach Gebäude `_erz_`, `_kohle_`, `_vorrat_` (Füllstand), `_lauf_` (dreht sich), `_bau_` (Werkstück), `_hof_`, `_hofgross_` (Fertiges), `_kran_`, `_glut_`. `Atlas.WorksArt` lädt, was es gibt.
 - Windrad, großes Windrad, Batterie: `{name}_schatten`, `{name}`, `{name}_anschluss_{Seite}_{Feld}`, dazu `_rotor_{0-11}` mit Schatten oder `_stand_{1-6}`. Rotoren erst nach allen Gebäuden derselben Reihe.
 - Erze: `{eisen|kupfer|lithium}feld_{0-7}`, `mine_{eisen|kupfer|lithium}_{Richtung}_{0-5}`, Stücke auf dem Band `eisenerz_`, `kupfererz_`, `lithium_`, `stahl_`, `zelle_`, `generator_`, `blatt_`.
 - Punkte für Leitungen stehen in `leitungen.json`, in Bildpixeln.
 
 ### Umspannwerk und Fernleitung
-Quelle und Bilder liegen in `/mnt/project-files/pixelstil/fernleitung/`, eingesetzt mit `quelle/einbau_wind.py`. Gezeichnet werden sie in `WorldView.Line.cs`.
+Quelle: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Gezeichnet werden sie in `WorldView.Line.cs`.
 - `umspannwerk_{Richtung}` mit `_schatten`: Das Portal steht auf der Seite, zu der die Leitung hinausgeht. `umspannwerk_anschluss_{Seite}_{Feld 0-4}`: kurzes Stück vom Isolator zu einem Kabel daneben.
 - `fernmast_{0-7}` mit `_schatten`: Mast in acht Drehungen, Bild i trägt die Arme im Winkel i · 22,5° zur Ost-Achse.
 - `fernleitung.json`: wo die sechs Seile hängen, in Einheiten ab der linken oberen Ecke der Grundfläche. Beim Mast ist der siebte Punkt die Spitze mit dem Erdseil.
@@ -149,4 +149,4 @@ Im Stilbild hingen die Kabel an Masten. Im Spiel liegen sie Feld für Feld am Bo
 
 ## Bilder neu erzeugen
 
-In `quelle/`: `npm i three esbuild`, Ordner `out` anlegen, dann `bash kit.sh`. Braucht Node, Playwright mit Chrome und Python mit Pillow und NumPy. Dauert etwa 30 Sekunden. Formen stehen in `kit.js`, `kit2.js` und `kit3.js`, Farben in `styles.js` (Block C), Licht und Umriss in `comp.glsl.js`.
+In `tools/bilder/gebaeude/`: `npm i`, Ordner `out` anlegen, dann `bash kit.sh`. Die übrigen Sätze stehen in `tools/bilder/LIESMICH.md`. Braucht Node, Playwright mit Chrome und Python mit Pillow und NumPy. Dauert etwa 30 Sekunden. Formen stehen in `kit.js`, `kit2.js` und `kit3.js`, Farben in `styles.js` (Block C), Licht und Umriss in `comp.glsl.js`.

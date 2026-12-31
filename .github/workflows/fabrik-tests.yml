@@ -1,10 +1,13 @@
+# Die ganze Prüfung: Regeln auf Windows und Linux, Programm bauen, auf einem echten Windows durchspielen, alte Versionen dagegenhalten.
+# Läuft bei Pull Requests, von Hand und als erster Schritt jeder Veröffentlichung (windows.yml). Sie selbst veröffentlicht nichts.
 name: Fabrik-Prüfung
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
-    paths: ['game/**', 'tools/windows-bauen.sh', 'Fabrik.csproj', 'sim/**', 'tests/**', '.github/workflows/fabrik-tests.yml']
+    paths: ['game/**', 'tools/windows-bauen.sh', 'Fabrik.csproj', 'project.godot', 'export_presets.cfg', 'sim/**', 'tests/**', '.github/workflows/**']
 concurrency:
-  group: fabrik-pr-${{ github.ref }}
+  group: fabrik-pruefung-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -37,6 +40,37 @@ jobs:
         run: dotnet run --project tests -c Release --no-build
       - if: success() || failure()
         run: dotnet run --project tests -c Release --no-build -- ganzes 10 spiel
+
+  # Was der Gesamtlauf nicht enthält, in Gruppen nebeneinander
+  regeln:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { gruppe: Netze, teile: 'netz 500|netzwind 300|netzsonne 300|netzexport 300|windmix 400' }
+          - { gruppe: Öl und Sonne, teile: 'sonne|netzoel 80|baender 60|bandwerk 20' }
+          - { gruppe: Region und Reise, teile: 'naehte|regionen|abschluss|bahnhof' }
+          - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24' }
+          - { gruppe: Spielstände, teile: 'staende|robust|zufall 12|ganzes 1 kaputt' }
+    name: regeln (${{ matrix.gruppe }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build tests -c Release
+      - name: ${{ matrix.gruppe }}
+        env: { TEILE: '${{ matrix.teile }}' }
+        run: |
+          bad=0
+          IFS='|' read -ra teile <<< "$TEILE"
+          for teil in "${teile[@]}"; do
+            echo "::group::$teil"
+            dotnet run --project tests -c Release --no-build -- $teil || { bad=1; echo "::error::Testteil $teil fehlgeschlagen"; }
+            echo "::endgroup::"
+          done
+          exit $bad
 
   bauen:
     runs-on: ubuntu-24.04
@@ -78,12 +112,14 @@ jobs:
           '@ | Set-Content generator/Program.cs
           dotnet run --project generator -c Release
           if (!(Test-Path alt.json)) { throw 'Stand 0.10 fehlt' }
+      - name: Mitgelieferte Stände und das Prüfskript dazulegen
+        run: mkdir teststand && mv alt.json teststand/ && cp tests/spielstaende/0.11.json tests/spielstaende/ebenen/*.json tools/alte-version-pruefen.ps1 teststand/
       - uses: actions/upload-artifact@v4
-        with: { name: teststand, path: alt.json, if-no-files-found: error }
+        with: { name: teststand, path: teststand/, if-no-files-found: error }
   pruefen:
     needs: bauen
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/download-artifact@v4
         with: { name: windows }
@@ -94,14 +130,18 @@ jobs:
         run: |
           Expand-Archive *.zip -DestinationPath spiel
           $exe = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
+          if (-not $exe) { throw 'Das Programm fehlt in der Zip oder heißt anders' }
           # Das Spiel bringt sein eigenes .NET mit, ein vorhandenes darf nicht aushelfen
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0
-          $runs = [ordered]@{ oel = '--playtest=oel'; sichern = "--oel=werk --sichern=$pwd\werk.json"; laden = "--laden=$pwd\werk.json --sichern=$pwd\neu.json"; migration = "--laden=$pwd\alt.json --sichern=$pwd\migriert.json"; fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; region = '--karte=3,wiese --regiontest' }
+          $runs = [ordered]@{ oel = '--playtest=oel'; sichern = "--oel=werk --sichern=$pwd\werk.json"; laden = "--laden=$pwd\werk.json --sichern=$pwd\neu.json"; migration = "--laden=$pwd\alt.json --sichern=$pwd\migriert.json"
+            fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; solar = '--playtest=solar'; baender = '--playtest=baender'; bahnhof = '--playtest=bahnhof'; klang = '--playtest=klang'
+            region = '--karte=3,wiese --regiontest'; abschluss = '--karte=3,wiese --playtest=abschluss'; karten = '--karte=3,wiese --realmtest'
+            land = "--laden=$pwd\wueste-2-land-mitte.json --playtest=land"; kontinent = "--laden=$pwd\berge-5-kontinent-mitte.json --playtest=land"; planet = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=land"; speichern = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=speichern" }
           foreach ($part in $runs.Keys) {
             $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $($runs[$part])" -PassThru
-            if (-not $p.WaitForExit(180000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
+            if (-not $p.WaitForExit(360000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
             Get-Content "$part.log" -Encoding utf8
           }
           if (!(Test-Path werk.json) -or !(Test-Path neu.json)) { throw 'Speicherdatei fehlt' }
@@ -112,6 +152,15 @@ jobs:
           if ($old.Tick -ne 1234 -or $new.Tick -ne $old.Tick -or $new.Money -ne $old.Money) { throw 'Fortschritt nach Migration abweichend' }
           Write-Host "0.10 geladen: Tick $($new.Tick), Geld $($new.Money)"
           exit $bad
+      - name: Alte Versionen lassen neue Spielstände in Ruhe
+        if: success() || failure()
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          $alt = foreach ($v in '0.11', '0.12') { gh release download "v$v" --pattern '*-Windows.zip' --output "alt-$v.zip"; Expand-Archive "alt-$v.zip" -DestinationPath "alt-$v"; (Get-ChildItem "alt-$v" -Recurse -Filter *.exe | Where-Object Name -NotLike '*createdump*' | Select-Object -First 1).FullName }
+          $neu = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
+          & .\alte-version-pruefen.ps1 -Neu $neu -Alt $alt -Frueh "$pwd\0.11.json" -Spaet "$pwd\wueste-2-planet-fertig.json"
+          exit $LASTEXITCODE
       - name: Bild aus dem echten Fenster
         if: always()
         continue-on-error: true

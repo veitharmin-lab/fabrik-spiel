@@ -1,0 +1,4 @@
+import {createRequire} from 'module';import fs from 'fs';const {chromium}=createRequire('/opt/node22/lib/node_modules/')('playwright');
+const [,,bio='0,1,2',teile='mlv']=process.argv;const N=['wiese','wueste','bergland'],F=JSON.parse(fs.readFileSync('start/farben.json'));
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('console',m=>m.type()=='error'&&console.log(m.text().slice(0,1500)));p.on('pageerror',e=>console.log('ERR',e.stack));await p.setContent('<body></body>');await p.addScriptTag({path:'startb.js'});
+for(const i of bio.split(',')){const t=Date.now();const r=await p.evaluate(([i,f,t])=>window.start(+i,f,t),[i,F[N[i]],teile]);for(const k in r)fs.writeFileSync(`start/${N[i]}_${k}.raw`,Buffer.from(r[k],'base64'));console.log(N[i],Date.now()-t)}await b.close();
