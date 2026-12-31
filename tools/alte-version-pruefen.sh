@@ -61,7 +61,8 @@ number() { grep -o '^{"Version":[0-9]*' "$1" | grep -o '[0-9]*$'; }
 there() { for _ in $(seq 200); do compgen -G "$user/$1" >/dev/null && return 0; [ -z "${2:-}" ] || "$2"; sleep 1; done; picture haengt; return 1; }
 # Bei vollem Rechner braucht das Menü mal länger. An dieser Stelle hat es nur Hintergrund, in beiden Versionen denselben
 menu() { [ "$(import -window root -crop 1x1+730+500 -depth 8 txt:- | grep -o '#[0-9A-F]\{6\}' | head -n 1)" = "#262D35" ]; }
-restart() { if menu; then click $fresh; else xdotool key Escape; fi; sleep 3; }
+# Der Knopf will innerhalb von vier Sekunden ein zweites Mal gedrückt sein („Wirklich? Nochmal“)
+restart() { if menu; then click $fresh; sleep 0.7; click $fresh; else xdotool key Escape; fi; sleep 3; }
 # Wartet auf das Speichern alle 30 Sekunden. Mit „wiese“ wählt es auf dem Startbildschirm die oberste Landschaft, noch einmal zu klicken schadet nicht
 saves()
 {
