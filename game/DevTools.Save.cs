@@ -111,6 +111,39 @@ public partial class DevTools
         screen.QueueFree(); await Frames(2);
     }
 
+    /// <summary>Die Fragen, wenn das Rechnen stehen bleibt oder die Datei klemmt: Immer führt ein Weg weiter, und keiner legt aus Versehen etwas beiseite.</summary>
+    async Task PlaytestSaveProblems()
+    {
+        while (Sim.Tick < 5 * 60 * World.TicksPerSecond + 100) Sim.Step(); // sonst kann keine Sicherung alt genug sein
+        string real = SaveFile.FilePath, dir = Directory.CreateTempSubdirectory("fabrik-test").FullName;
+        SaveFile.Unlock(); SaveFile.FilePath = Path.Combine(dir, SaveFile.Name);
+        var restart = Main.Restart; int restarts = 0; Main.Restart = () => restarts++;
+        string[] Aside() => Directory.GetFiles(dir, "*.defekt-*");
+        async Task<string> Ask(SaveFile.State state, string? press = null)
+        {
+            var ask = Main.ShowSaveProblem(state); await Frames(3);
+            var buttons = ask.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => b.Visible && b.Text != "").ToArray();
+            string all = string.Join(" / ", buttons.Select(b => b.Text).Order());
+            if (press != null) { buttons.FirstOrDefault(b => b.Text == press)?.EmitSignal(BaseButton.SignalName.Pressed); await Frames(2); }
+            ask.QueueFree(); await Frames(2);
+            return all;
+        }
+        try
+        {
+            SaveFile.Open(); SaveFile.Write(Sim); SaveFile.Open(); string saved = File.ReadAllText(SaveFile.FilePath);
+            foreach (var state in new[] { SaveFile.State.OtherWindow, SaveFile.State.Busy })
+                Check($"{state}: noch einmal versuchen verändert nichts", await Ask(state, "Nochmal versuchen") == "Beenden / Nochmal versuchen" && restarts-- == 1 && Aside().Length == 0 && File.ReadAllText(SaveFile.FilePath) == saved);
+            Check("Erster Stillstand: neu laden", await Ask(SaveFile.State.Broken, "Spielstand neu laden") == "Beenden / Spielstand neu laden" && restarts-- == 1 && Aside().Length == 0 && File.ReadAllText(SaveFile.FilePath) == saved);
+            string again = await Ask(SaveFile.State.Broken, "Neues Spiel anfangen");
+            Check($"Zweiter Stillstand ohne ältere Sicherung: Es gibt auch ein neues Spiel ({again})", again == "Beenden / Neues Spiel anfangen / Spielstand neu laden" && restarts-- == 1);
+            Check("  der Stand liegt als defekt daneben, der Startbildschirm kommt", Aside() is [var aside] && File.ReadAllText(aside) == saved && SaveFile.Open().State == SaveFile.State.None);
+            SaveFile.Write(Sim); File.WriteAllText(Path.Combine(dir, $"{SaveStem}.sicherung-20261220-101500-abcdef12.json"), SaveGame.Write(new World(64, 40, 7)));
+            Check("Das neue Spiel beginnt dabei wieder beim ersten", await Ask(SaveFile.State.Broken) == "Beenden / Spielstand neu laden");
+            Check("Mit älterer Sicherung bleibt es bei ihr und beim letzten Stand", await Ask(SaveFile.State.Broken, "Spielstand neu laden") == "Beenden / Sicherung laden / Spielstand neu laden" && restarts == 1 && Aside().Length == 1 && File.Exists(SaveFile.FilePath));
+        }
+        finally { Main.Restart = restart; SaveFile.Unlock(); SaveFile.FilePath = real; Directory.Delete(dir, true); }
+    }
+
     async Task PlaytestSaving()
     {
         string real = SaveFile.FilePath, dir = Directory.CreateTempSubdirectory("fabrik-test").FullName;

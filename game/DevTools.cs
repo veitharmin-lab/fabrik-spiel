@@ -185,6 +185,7 @@ public partial class DevTools : Node
         await Measure("Normale Ansicht");
         for (int i = 0; i < 15; i++) Mouse(Screen((int)Sim.Player.X, (int)Sim.Player.Y), MouseButton.WheelDown, true);
         await Measure("Ganz herausgezoomt");
+        await PlaytestSaveProblems(); // zuletzt, danach steht das Spiel
     }
 
     /// <summary>In alle acht Richtungen laufen: Die Figur schaut dorthin und behält die Richtung beim Stehen.</summary>
