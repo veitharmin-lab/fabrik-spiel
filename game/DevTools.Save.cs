@@ -10,7 +10,7 @@ namespace Fabrik;
 
 // Speichern im laufenden Spiel zu ungünstigen Zeiten: auf jeder Ebene, im Flug, in der Prüfung, auf Reisen, beim Schließen und nach einem Fehler beim Rechnen.
 // Aufruf: --laden=STAND.json --playtest=speichern. Schreibt in einen eigenen Ordner, der echte Spielstand bleibt unberührt.
-// Was mit Dateien früherer Versionen geschieht, prüft --playtest=team.
+// Was mit Dateien früherer Versionen geschieht, prüft --playtest=team. Mit der echten alten Version: tools/alte-version-pruefen.sh
 public partial class DevTools
 {
     /// <summary>So beginnen alle Dateien dieser Version.</summary>
