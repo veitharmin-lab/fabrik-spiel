@@ -124,13 +124,13 @@ public partial class Main : Node2D
     bool _blocked;
 
     /// <summary>Das Rechnen blieb schon einmal stehen. Beim zweiten Mal liegt es am Stand selbst, dann hilft nur ein älterer.</summary>
-    static bool _brokeBefore;
+    internal static bool BrokeBefore;
 
     internal ConfirmationDialog ShowSaveProblem(SaveFile.State state)
     {
         _blocked = true;
-        bool broken = state == SaveFile.State.Broken, again = broken && _brokeBefore;
-        _brokeBefore |= broken;
+        bool broken = state == SaveFile.State.Broken, again = broken && BrokeBefore;
+        BrokeBefore |= broken;
         var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = T("Spielstand"), CancelButtonText = T("Beenden"), Exclusive = true, DialogCloseOnEscape = false };
         var copy = state == SaveFile.State.Unreadable ? SaveFile.Backup() : again ? SaveFile.Backup(Sim.Tick - 5 * 60 * World.TicksPerSecond) : null;
         (ask.DialogText, ask.OkButtonText) = state switch
@@ -146,7 +146,7 @@ public partial class Main : Node2D
         void Again(string? path, bool fresh)
         {
             // Geht das nicht, kommt die Frage noch einmal
-            if (path != null) SaveFile.UseBackup(path); else if (fresh && SaveFile.SetAside("defekt")) _brokeBefore = false;
+            if (path != null) SaveFile.UseBackup(path); else if (fresh && SaveFile.SetAside("defekt")) BrokeBefore = false;
             Restart();
         }
         ask.Confirmed += () => Again(copy?.Path, state == SaveFile.State.Unreadable);
@@ -228,7 +228,7 @@ public partial class Main : Node2D
         if (!_saving) return;
         if (!Save()) return; // steht schon da
         if (!SaveFile.SetAside("alt")) { _hud.Say(T("alter Spielstand ist gesperrt"), true); return; }
-        _saving = false;
+        _saving = BrokeBefore = false; // im neuen Spiel zählt ein Stillstand wieder als der erste
         Restart();
     }
 

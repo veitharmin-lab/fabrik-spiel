@@ -29,6 +29,7 @@ public partial class DevTools
         GetWindow().Size = new Vector2I(1600, 900); await Frames(3);
         var middle = GetViewport().GetVisibleRect().Size / 2;
         // Gespielt wird auf der obersten offenen Ebene
+        Sim.Realm.EndingSeen = true; // sonst käme die Schrift vom Ende dazwischen, die prüft --playtest=anzeige
         var realm = Sim.Realm; var land = realm.Top!; var layer = land.Spec.Layer; string here = land.Spec.Name, first = RealmTree.In(layer).First().Name;
         await MapsReady(); Maps.SkipLift(); await Frames(5);
         Check("In der Fabrik ist von der Landkarte nichts zu sehen", !Desk.Visible && !Main.OnMap && Main.BarFits);

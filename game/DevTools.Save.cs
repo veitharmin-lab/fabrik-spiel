@@ -140,6 +140,8 @@ public partial class DevTools
             Check("  der Stand liegt als defekt daneben, der Startbildschirm kommt", Aside() is [var aside] && File.ReadAllText(aside) == saved && SaveFile.Open().State == SaveFile.State.None);
             SaveFile.Write(Sim); File.WriteAllText(Path.Combine(dir, $"{SaveStem}.sicherung-20261220-101500-abcdef12.json"), SaveGame.Write(new World(64, 40, 7)));
             Check("Das neue Spiel beginnt dabei wieder beim ersten", await Ask(SaveFile.State.Broken) == "Beenden / Spielstand neu laden");
+            Main.Saving = true; Main.NewGame(); SaveFile.Write(Sim); // Restart ist hier abgeklemmt, die Welt bleibt also
+            Check("Auch nach „Neues Spiel“ im Menü", await Ask(SaveFile.State.Broken) == "Beenden / Spielstand neu laden" && restarts-- == 1);
             Check("Mit älterer Sicherung bleibt es bei ihr und beim letzten Stand", await Ask(SaveFile.State.Broken, "Spielstand neu laden") == "Beenden / Sicherung laden / Spielstand neu laden" && restarts == 1 && Aside().Length == 1 && File.Exists(SaveFile.FilePath));
         }
         finally { Main.Restart = restart; SaveFile.Unlock(); SaveFile.FilePath = real; Directory.Delete(dir, true); }
@@ -151,6 +153,7 @@ public partial class DevTools
         var leave = Main.Leave; int left = 0;
         SaveFile.FilePath = Path.Combine(dir, SaveFile.Name); SaveFile.Open();
         (Main.Saving, Main.Leave) = (true, () => left++);
+        Sim.Realm.EndingSeen = true; // sonst käme die Schrift vom Ende dazwischen
         World Saved() => SaveGame.Read(File.ReadAllText(SaveFile.FilePath));
         // Was in der Datei steht, rechnet genau so weiter wie das laufende Spiel
         async Task Keeps(string when)
