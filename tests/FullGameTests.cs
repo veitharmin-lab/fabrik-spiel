@@ -49,6 +49,14 @@ static class FullGameTests
             return;
         }
         if (args.Length > 2 && args[1] == "laden") { Reload(SaveGame.Read(File.ReadAllText(args[2])), Path.GetFileNameWithoutExtension(args[2]), check); return; }
+        if (args.Length > 2 && args[1] == "tempo")
+        {   // Wie lange rechnet ein Schritt in diesem Stand? Zwanzig davon kommen je Sekunde, ein Bild dauert 16 ms
+            var p = SaveGame.Read(File.ReadAllText(args[2])); var times = new List<double>();
+            for (int i = 0; i < 12_000; i++) { long t = Stopwatch.GetTimestamp(); p.Step(); times.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); }
+            times.RemoveRange(0, 1000); times.Sort();
+            Console.WriteLine($"{Path.GetFileNameWithoutExtension(args[2])}: {p.Plants.Count} Kraftwerke, {p.Cables.Count} Kabel; im Schnitt {times.Average():0.00} ms, die Hälfte unter {times[times.Count / 2]:0.00}, 95 % unter {times[times.Count * 95 / 100]:0.00}, 99 % unter {times[times.Count * 99 / 100]:0.0}, höchstens {times[^1]:0.0}; über 16 ms: {times.Count(t => t > 16)} von {times.Count}");
+            return;
+        }
         int seed = args.Length > 1 ? int.Parse(args[1]) : 1;
         var difficulty = args.Length > 2 ? Enum.Parse<Difficulty>(args[2], true) : Difficulty.Easy;
         var biome = args.Length > 3 ? Biomes.All.First(b => b.Id == args[3]) : Biomes.Meadow;
@@ -80,7 +88,7 @@ static class FullGameTests
             string? broken = null; long seconds = 0, start = w.Tick;
             player.EachSecond = () =>
             {
-                if (++seconds % 600 == 0) { broken ??= ThoroughTests.Broken(w, false); Say(w, player.Summary() + "; " + string.Join(" ", w.Cities.Select(c => $"{c.Name[..4]} {c.Steps * 100 / c.MaxSteps}%{(c.Built ? "" : " " + c.Limit)}"))); }
+                if (++seconds % 600 == 0) { broken ??= ThoroughTests.Broken(w, false); if (folder != null && seconds % 3600 == 0) File.WriteAllText(FileOf($"stunde{w.Tick / 72000}"), SaveGame.Write(w)); Say(w, player.Summary() + "; " + string.Join(" ", w.Cities.Select(c => $"{c.Name[..4]} {c.Steps * 100 / c.MaxSteps}%{(c.Built ? "" : " " + c.Limit)}"))); }
                 if (w.Tick - start > RegionHours * 72000) throw new RegionPlayer.Stuck($"nach {RegionHours} Stunden nicht fertig");
             };
             try
