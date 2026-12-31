@@ -120,7 +120,7 @@ public partial class Hud : CanvasLayer
         static string K(Act a) => Settings.Label(a);
         var walk = new[] { K(Act.Up), K(Act.Left), K(Act.Down), K(Act.Right) };
         string keys = string.Join(Array.TrueForAll(walk, k => k.Length == 1) ? "" : ", ", walk);
-        if (Array.TrueForAll(walk, k => k.StartsWith("Pfeil"))) keys = T("Pfeiltasten");
+        if (new[] { Act.Up, Act.Left, Act.Down, Act.Right }.All(a => Settings.KeyOf(a) is Key.Up or Key.Left or Key.Down or Key.Right)) keys = T("Pfeiltasten");
         _hints.Text = T($"{keys} laufen  |  Linksklick Kohle schaufeln  |  Rechtsklick abreißen  |  {K(Act.Rotate)} drehen  |  {K(Act.PutAway)} weglegen  |  Mausrad Zoom  |  {K(Act.Catalog)} Bauen  |  {K(Act.Pause)} Pause  |  Esc Menü");
         _openUpgrades.Text = T($"[{K(Act.Upgrades)}] Upgrades");
         _openContracts.Text = T($"[{K(Act.Contracts)}] Verträge");
