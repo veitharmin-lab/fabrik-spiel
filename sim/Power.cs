@@ -922,7 +922,8 @@ public sealed partial class World
         public int GetHashCode(Ways w) => w.Hash;
     }
 
-    const int WaysMemory = 32 << 20; // Byte
+    /// <summary>So viel Byte dürfen gemerkte Wege belegen, danach fängt der Zettel von vorn an. Nur Tests setzen etwas anderes.</summary>
+    internal int WaysMemory = 32 << 20;
     readonly Dictionary<Ways, Ways> _ways = new(new SameWays());
     readonly Stack<Ways> _waysLeft = new();
     readonly Ways _asked = new();
