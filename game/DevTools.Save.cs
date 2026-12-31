@@ -140,9 +140,9 @@ public partial class DevTools
             Check("  der Stand liegt als defekt daneben, der Startbildschirm kommt", Aside() is [var aside] && File.ReadAllText(aside) == saved && SaveFile.Open().State == SaveFile.State.None);
             SaveFile.Write(Sim); File.WriteAllText(Path.Combine(dir, $"{SaveStem}.sicherung-20261220-101500-abcdef12.json"), SaveGame.Write(new World(64, 40, 7)));
             Check("Das neue Spiel beginnt dabei wieder beim ersten", await Ask(SaveFile.State.Broken) == "Beenden / Spielstand neu laden");
+            Check("Mit älterer Sicherung bleibt es bei ihr und beim letzten Stand", await Ask(SaveFile.State.Broken, "Spielstand neu laden") == "Beenden / Sicherung laden / Spielstand neu laden" && restarts-- == 1 && Aside().Length == 1 && File.Exists(SaveFile.FilePath));
             Main.Saving = true; Main.NewGame(); SaveFile.Write(Sim); // Restart ist hier abgeklemmt, die Welt bleibt also
-            Check("Auch nach „Neues Spiel“ im Menü", await Ask(SaveFile.State.Broken) == "Beenden / Spielstand neu laden" && restarts-- == 1);
-            Check("Mit älterer Sicherung bleibt es bei ihr und beim letzten Stand", await Ask(SaveFile.State.Broken, "Spielstand neu laden") == "Beenden / Sicherung laden / Spielstand neu laden" && restarts == 1 && Aside().Length == 1 && File.Exists(SaveFile.FilePath));
+            Check("Nach „Neues Spiel“ im Menü auch", await Ask(SaveFile.State.Broken) == "Beenden / Spielstand neu laden" && restarts == 1);
         }
         finally { Main.Restart = restart; SaveFile.Unlock(); SaveFile.FilePath = real; Directory.Delete(dir, true); }
     }
