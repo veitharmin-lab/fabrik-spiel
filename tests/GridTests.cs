@@ -103,7 +103,7 @@ static class GridTests
                 if (Cities(some) != Cities(none)) { bad($"Export nimmt anderen Strom weg: Schritt {turn}, mit {Cities(some)}, ohne {Cities(none)}"); return; }
             }
             World? twin = null;
-            if (turn % 6 == 5) { for (int i = r.Next(60); i >= 0; i--) w.Step(); twin = SaveGame.Read(SaveGame.Write(w)); twin.Step(); Interlocked.Increment(ref loaded); }
+            if (turn % 6 == 5) { for (int i = r.Next(60); i >= 0; i--) w.Step(); twin = SaveGame.Read(SaveGame.Write(w)); twin.ForgetWays = true; twin.Step(); Interlocked.Increment(ref loaded); }
             w.Step(); Interlocked.Increment(ref solved);
             if (twin != null)
             {
@@ -194,6 +194,44 @@ static class GridTests
             if (w.Poles.Count > 0 && r.Next(2) == 0) { var p = w.Poles[r.Next(w.Poles.Count)]; return (p.X + 1, p.Y); }
             return (r.Next(56), r.Next(40));
         }
+    }
+
+    /// <summary>
+    /// Ein dichtes Gitter aus Kabeln, in dem jedes Feld eine Kreuzung ist, wie bei jemandem, der alles mit allem verbindet. Früher dauerte eine Rechnung dort
+    /// eine halbe Sekunde, weil jeder Weg jedes Mal neu gesucht wurde. Gemerkte Wege dürfen nichts am Ergebnis ändern, auch nicht nach einem Umbau.
+    /// </summary>
+    public static void Dense(Action<string, bool, string> check)
+    {
+        World Build()
+        {
+            var map = new MapData(64, 48, 1, Biomes.Meadow) { Start = (32, 44) };
+            for (int i = 0; i < map.Cells.Length; i++) map.Cells[i] = Terrain.Meadow;
+            var plan = CityPlans.Of(0, 1) with { GoalKw = 100_000 };
+            var w = new World(64, 48, 1, map, [.. Enumerable.Range(0, 3).Select(i => City.Square(8 + i * 18, 20, plan))]) { Money = long.MaxValue / 4, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+            for (int i = 0; i < 12; i++) w.TryPlace(EntityKind.Plant, 3 + i % 6 * 10, i < 6 ? 4 : 38, i < 6 ? Dir.South : Dir.North);
+            for (int y = 0; y < 48; y++) for (int x = 0; x < 64; x++) if (x % 3 == 0 || y % 3 == 0) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+            foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+            return w;
+        }
+        World w = Build(), plain = Build(); plain.ForgetWays = true;
+        string? odd = null; int steps = 0;
+        for (int day = 0; day < 6 && odd == null; day++)
+        {
+            foreach (var one in new[] { w, plain })
+            {
+                foreach (var p in one.Plants) { p.Coal = p.Spec.Capacity * (1 + (p.X + day) % 3) / 3; p.Fire = 200_000; p.Steam = 10; }
+                foreach (var c in one.Cities) c.SetSteps(Math.Max(1, c.MaxSteps - (c.X + day) % 4));
+                one.JumpTo(day * World.DayTicks + day * 700); // jedes Mal eine andere Uhrzeit
+                if (day % 2 == 1 && one.Cables.Count > 40) { var cut = one.Cables[(day * 397) % one.Cables.Count]; one.Remove(cut.X, cut.Y); }
+            }
+            for (int i = 0; i < 25 && odd == null; i++, steps++)
+            {
+                w.Step(); plain.Step();
+                if (w.Checksum() != plain.Checksum() || !w.Cables.Select(c => (c.LoadKw, c.State)).SequenceEqual(plain.Cables.Select(c => (c.LoadKw, c.State)))) odd = $"Tag {day}, Schritt {i}: {Sum(w)} statt {Sum(plain)} {Apart(w, plain)}";
+            }
+        }
+        check("Dichtes Kabelgitter: Gemerkte Wege ändern nichts am Strom", odd == null && w.SuppliedKw > 0, odd ?? $"{steps} Schritte, {w.Cables.Count} Kabel, {w.SuppliedKw} kW");
+        check("Dichtes Kabelgitter: Die meisten Wege sind schon bekannt", w.WaysSearched * 5 < w.WaysAsked, $"{w.WaysSearched} von {w.WaysAsked} gesucht");
     }
 
     static string Apart(World a, World b)
