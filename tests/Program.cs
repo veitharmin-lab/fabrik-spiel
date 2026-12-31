@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte" oder "ebenen" [Karten].
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "ebenen" [Karten] oder "ebenenfunde".
 // Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 string[] modes = [
@@ -12,7 +12,7 @@ string[] modes = [
     "windmix", "ganzes", "zufall", "robust", "gross", "park",
     "warten", "perf", "balance", "region", "research", "regionoel",
     "logic", "all", "texte", "baender", "naehte", "wildebenen",
-    "abend", "bandwerk", "vergleich", "szene",
+    "abend", "bandwerk", "vergleich", "szene", "ebenenfunde",
 ];
 if (!modes.Contains(part))
 {
@@ -107,6 +107,7 @@ if (part == "ebenen")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "ebenenfunde") { RealmFixTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "vergleich") { foreach (string f in args.Skip(1)) EveningTests.Compare(f); return 0; }
 if (part is "abend" or "bandwerk")
 {
@@ -215,6 +216,7 @@ if (part is not ("logic" or "balance" or "region" or "regionoel" or "research"))
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
 if (part is not ("perf" or "balance" or "region" or "research")) TestParts.Run(Check, c => CrewTests.Run((a, b, i) => c(a, b, i)), c => PowerTests.Run((a, b, i) => c(a, b, i)), c => PoleTests.Run((a, b, i) => c(a, b, i)), c => MillTests.Run((a, b, i) => c(a, b, i)), c => ReplayTests.Run((a, b, i) => c(a, b, i)), c => CityTests.Run((a, b, i) => c(a, b, i)), c => HistoryTests.Run((a, b, i) => c(a, b, i)), c => ContractTests.Run((a, b, i) => c(a, b, i)), c => SurplusTests.Run((a, b, i) => c(a, b, i))); if (part is "all" or "logic") BlueprintTests.Run(Check); // misst auch Zeiten, deshalb allein
+if (part is "all" or "logic") RealmFixTests.Run(Check);
 if (part == "all") { TextTests.Run(Check); RealmResearchTests.Run(Check); WindTests.Run(Check); ExportTests.Run(Check); RegionTests.Run(Check); FreightTests.Run(Check); MarketTests.Run(Check); RealmLogicTests.Run(Check, 60); }
 if (part is "all" or "research") TestParts.Run(Check, c => ResearchTests.Run((a, b, i) => c(a, b, i)), c => LabMixTests.Run((a, b, i) => c(a, b, i)));
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
