@@ -5,8 +5,16 @@ namespace Fabrik.Sim;
 /// <summary>Spielstand als JSON-Text. Wohin er geschrieben wird, entscheidet die Oberfläche.</summary>
 public static class SaveGame
 {
-    public const int Version = 1;
+    /// <summary>
+    /// Nummer des Formats. Sie muss steigen, sobald ein Feld dazukommt, dessen Fehlen Fortschritt kostet: Eine alte Version überginge es sonst still und schriebe
+    /// den Stand ohne es zurück. Der Dateiname in game/SaveFile.cs hängt daran, damit alte Versionen den neuen Stand gar nicht erst finden.
+    /// 1 bis Spielversion 0.12, 2 seit 0.13.
+    /// </summary>
+    public const int Version = 2;
+    /// <summary>Ältestes Format, das noch gelesen wird.</summary>
+    public const int OldestVersion = 1;
 
+    sealed record Stamp(int Version);
     internal sealed record Data(int Version, int Width, int Height, int Seed, long Tick, long Money, long Earned,
         long CoalMined, long CoalBurned, long EnergySold, int[] Levels, string Coal,
         BeltData[] Belts, MinerData[] Miners, PlantData[] Plants, int[][] Cables,
@@ -40,9 +48,11 @@ public static class SaveGame
     /// <summary>Wirft eine Ausnahme, wenn der Text kein passender Spielstand ist.</summary>
     public static World Read(string json)
     {
-        var d = JsonSerializer.Deserialize<Data>(json) ?? throw new InvalidDataException("leerer Spielstand");
-        if (d.Version != Version) throw new InvalidDataException($"Spielstand hat Version {d.Version}, erwartet {Version}");
-        return World.FromData(d);
+        // Die Nummer zuerst: In einem neueren Format können Felder auch anders gebaut sein, dann wäre die Meldung sonst unverständlich
+        int version = (JsonSerializer.Deserialize<Stamp>(json) ?? throw new InvalidDataException("leerer Spielstand")).Version;
+        if (version > Version) throw new InvalidDataException($"Spielstand stammt aus einer neueren Version des Spiels: Format {version}, diese hier kennt nur bis {Version}");
+        if (version < OldestVersion) throw new InvalidDataException($"Spielstand hat Format {version}, lesbar sind {OldestVersion} bis {Version}");
+        return World.FromData(JsonSerializer.Deserialize<Data>(json)!);
     }
 }
 
