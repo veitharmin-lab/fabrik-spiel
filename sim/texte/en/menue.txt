@@ -197,6 +197,8 @@ Sicherung laden
 = Load backup
 Spielstand neu laden
 = Reload last save
+Kilowatt County, Prüfmodus: Es wird nicht gespeichert
+= Kilowatt County, test mode: nothing is saved
 Zurück zum alten Spiel vom {0}, Spieltag {1:N0}
 = Back to the old game from {0}, day {1:N0}
 Ton

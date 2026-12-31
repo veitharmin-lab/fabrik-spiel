@@ -57,7 +57,8 @@ public partial class Main : Node2D
         Languages.Use(Fabrik.Sim.Language.German); // auch die Zahlen: 1.840 $ und 7,5 MW
         bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
         foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--sprache=") && Languages.Parse(a["--sprache=".Length..]) is { } wanted) Settings.SetLanguage(wanted); // sonst auf Deutsch
-        if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
+        if (testing) GetWindow().Title = T("Kilowatt County, Prüfmodus: Es wird nicht gespeichert");
+        else Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
         Settings.ApplyAll();
         AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();

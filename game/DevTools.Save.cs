@@ -90,7 +90,7 @@ public partial class DevTools
         });
     }
 
-    /// <summary>Zweimal „Neues Spiel“: Der Startbildschirm bietet auch das lange Spiel davor noch an.</summary>
+    /// <summary>Zweimal „Neues Spiel“: Der Startbildschirm bietet auch das lange Spiel davor noch an. Und im Fenstertitel steht, dass ein Prüflauf nicht speichert.</summary>
     async Task PlaytestBefore()
     {
         SaveFile.Found[] games = [];
@@ -109,6 +109,7 @@ public partial class DevTools
         var room = GetViewport().GetVisibleRect(); var panel = screen.FindChildren("*", "PanelContainer", true, false).OfType<PanelContainer>().First().GetGlobalRect();
         Check($"  und alles passt ins Bild ({panel.Position.Y:0} bis {panel.End.Y:0} von {room.Size.Y:0})", panel.Position.Y >= 0 && panel.End.Y <= room.End.Y);
         screen.QueueFree(); await Frames(2);
+        Check("Im Fenstertitel steht, dass ein Prüflauf nicht speichert", GetWindow().Title.Contains("Es wird nicht gespeichert"));
     }
 
     /// <summary>Die Fragen, wenn das Rechnen stehen bleibt oder die Datei klemmt: Immer führt ein Weg weiter, und keiner legt aus Versehen etwas beiseite.</summary>
