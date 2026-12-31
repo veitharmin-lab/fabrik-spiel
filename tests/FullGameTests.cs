@@ -85,9 +85,10 @@ static class FullGameTests
             var map = MapGenerator.Generate(seed, biome, MapSettings.Region(seed, difficulty));
             w ??= World.NewRegion(seed, biome, difficulty);
             var player = new RegionPlayer(w, map); if (log) player.Log = t => Say(w, t);
-            string? broken = null; long seconds = 0, start = w.Tick;
+            string? broken = null; long seconds = 0, start = w.Tick; double slow = 0;
             player.EachSecond = () =>
             {
+                if (folder != null && player.Slowest.TotalMilliseconds > Math.Max(60, slow * 1.2)) { slow = player.Slowest.TotalMilliseconds; File.WriteAllText(FileOf("langsam"), SaveGame.Write(w)); Say(w, $"ein Schritt brauchte {slow:0} ms"); }
                 if (++seconds % 600 == 0) { broken ??= ThoroughTests.Broken(w, false); if (folder != null && seconds % 3600 == 0) File.WriteAllText(FileOf($"stunde{w.Tick / 72000}"), SaveGame.Write(w)); Say(w, player.Summary() + "; " + string.Join(" ", w.Cities.Select(c => $"{c.Name[..4]} {c.Steps * 100 / c.MaxSteps}%{(c.Built ? "" : " " + c.Limit)}"))); }
                 if (w.Tick - start > RegionHours * 72000) throw new RegionPlayer.Stuck($"nach {RegionHours} Stunden nicht fertig");
             };
