@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using Fabrik.Sim;
 
 /// <summary>
@@ -9,6 +10,36 @@ static class FullGameTests
 {
     const double RegionHours = 40, LayerHours = 12;
 
+    /// <summary>Die ersten Stellen, an denen sich zwei Spielstände unterscheiden.</summary>
+    static string Difference(World a, World b)
+    {
+        var all = new List<string>();
+        void Walk(JsonNode? x, JsonNode? y, string path)
+        {
+            if (all.Count >= 6 || (x?.ToJsonString() ?? "") == (y?.ToJsonString() ?? "")) return;
+            if (x is JsonObject p && y is JsonObject q) foreach (string key in p.Select(e => e.Key).Union(q.Select(e => e.Key)).ToList()) Walk(p[key], q[key], $"{path}.{key}");
+            else if (x is JsonArray c && y is JsonArray d && c.Count == d.Count) for (int i = 0; i < c.Count; i++) Walk(c[i], d[i], $"{path}[{i}]");
+            else { string s = x?.ToJsonString() ?? "nichts", t = y?.ToJsonString() ?? "nichts"; all.Add($"{path} weiter {s[..Math.Min(60, s.Length)]}, geladen {t[..Math.Min(60, t.Length)]}"); }
+        }
+        Walk(JsonNode.Parse(SaveGame.Write(a)), JsonNode.Parse(SaveGame.Write(b)), "");
+        return all.Count == 0 ? "gleicher Spielstand, nur die Figur steht anders" : string.Join("; ", all);
+    }
+
+    /// <summary>Einen Tag lang immer wieder speichern und laden: Geht es jedes Mal genauso weiter wie ohne?</summary>
+    static void Reload(World w, string name, Action<string, bool, string> check, int times = 60)
+    {
+        int bad = 0; string first = "";
+        for (int n = 0; n < times; n++)
+        {
+            for (int i = 0; i < 397; i++) w.Step(); // nie zweimal im selben Takt
+            var again = SaveGame.Read(SaveGame.Write(w));
+            for (int i = 0; i < 20; i++) { w.Step(); again.Step(); }
+            if (w.Checksum() == again.Checksum()) continue;
+            if (bad++ == 0) first = $"zuerst bei Schritt {w.Tick - 20}: {Difference(w, again)}";
+        }
+        check($"{name}: Laden ändert zu keiner Tageszeit etwas", bad == 0, bad == 0 ? $"{times} Mal geprüft" : $"{bad} von {times} Mal anders, {first}");
+    }
+
     public static void Run(string[] args, Action<string, bool, string> check)
     {
         if (args.Length > 1 && args[1] == "suche")
@@ -17,6 +48,7 @@ static class FullGameTests
                 Console.WriteLine($"{d} {s}: {plans.Sum(c => c.GoalKw) / 1000} MW, " + string.Join(" ", plans.Select(c => $"{c.Type.Id[..4]} {c.GoalKw / 1000}")));
             return;
         }
+        if (args.Length > 2 && args[1] == "laden") { Reload(SaveGame.Read(File.ReadAllText(args[2])), Path.GetFileNameWithoutExtension(args[2]), check); return; }
         int seed = args.Length > 1 ? int.Parse(args[1]) : 1;
         var difficulty = args.Length > 2 ? Enum.Parse<Difficulty>(args[2], true) : Difficulty.Easy;
         var biome = args.Length > 3 ? Biomes.All.First(b => b.Id == args[3]) : Biomes.Meadow;
@@ -31,7 +63,7 @@ static class FullGameTests
             string text = SaveGame.Write(w); if (folder != null) File.WriteAllText(FileOf(stage), text);
             var again = SaveGame.Read(text);
             bool same = w.Checksum() == again.Checksum(); string odd = "";
-            for (int i = 0; i < 1200 && same; i++) { w.Step(); again.Step(); if (i % 60 == 59 && w.Checksum() != again.Checksum()) { same = false; odd = $"nach {i + 1} Schritten"; } }
+            for (int i = 0; i < 1200 && same; i++) { w.Step(); again.Step(); if (i % 20 == 19 && w.Checksum() != again.Checksum()) { same = false; odd = $"nach {i + 1} Schritten: {Difference(w, again)}"; } }
             check($"{name}: Spielstand nach „{stage}“ geht gleich weiter", same, odd);
             check($"{name}: Bücher nach „{stage}“ stimmen", ThoroughTests.Broken(again, false) is null, ThoroughTests.Broken(again, false) ?? "");
             return again;
@@ -72,7 +104,7 @@ static class FullGameTests
 
         foreach (var l in Layers.All.Skip(from - 2))
         {
-            check($"{name}: {l.Name} geht auf", w!.Do(CommandType.RealmOpen, c: (int)l.Layer) > 0, "");
+            check($"{name}: {l.Name} geht auf", w!.Do(CommandType.RealmOpen, (int)l.Layer) > 0, "");
             if (w.Realm[l.Layer] is not { } b) return;
             var bot = new RealmBot(w, l.Layer) { JoinsNets = true }; var trader = new RivalTests.Trader(w, "preis"); if (log) bot.Log = t => { if (t.StartsWith("Prüfung") || t.StartsWith("erforscht")) Say(w, t); };
             int seconds = 0; string? broken = null;
@@ -88,6 +120,9 @@ static class FullGameTests
             if (b.Exam != ExamState.Passed) return;
             w = Pause(w, l.Id);
         }
+        // Danach darf man weiterspielen
+        string? late = null; for (int i = 0; i < 2 * World.DayTicks; i++) { w!.Step(); if (i % 6000 == 5999) late ??= ThoroughTests.Broken(w, false); }
+        check($"{name}: Zwei Tage danach stimmt noch alles", late == null, late ?? $"Geld {w!.Money:N0}");
         check($"{name}: Das ganze Spiel ist durchgespielt", w!.Realm[Layer.Planet] is { Exam: ExamState.Passed, AllBuilt: true }, $"{w.Tick / 72000.0:0.0} Stunden Spielzeit, gerechnet in {watch.ElapsedMilliseconds / 1000} s");
     }
 }

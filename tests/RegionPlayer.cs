@@ -160,7 +160,7 @@ sealed class RegionPlayer
         && !Enumerable.Range(0, 4).Any(d => _w.CableAt(x + ((Dir)d).Dx(), y + ((Dir)d).Dy()) != null || _w.At(x + ((Dir)d).Dx(), y + ((Dir)d).Dy()) is Plant q && !(own != null && q.X == own.X && q.Y == own.Y) && q.Dir == ((Dir)d).Opposite());
 
     int[] _before = [];
-    List<(int x, int y)>? Search(IEnumerable<(int x, int y)> from, Func<int, int, bool> open, Func<int, int, bool> there, int limit = 60_000)
+    List<(int x, int y)>? Search(IEnumerable<(int x, int y)> from, Func<int, int, bool> open, Func<int, int, bool> there, int limit = 200_000)
     {
         int width = _w.Width, seen = 0; var queue = new Queue<int>();
         if (_before.Length != width * _w.Height) _before = new int[width * _w.Height];
@@ -227,9 +227,9 @@ sealed class RegionPlayer
     {
         double x = city >= 0 ? Site.Middle(_w.Cities[city], true) : _w.Station!.X, y = city >= 0 ? Site.Middle(_w.Cities[city], false) : _w.Station!.Y;
         (Site.Line Line, List<(int x, int y)> Way)? best = null; int tried = 0;
-        foreach (var l in Places(plant, mines, x, y, 400, mines * 3))
+        foreach (var l in Places(plant, mines, x, y, 1000, mines * 3))
         {
-            if (++tried > 30 || best != null && tried > 5) break;
+            if (++tried > 80 || best != null && tried > 5) break;
             var taken = Site.Parts(l).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.x + i % World.SizeOf(q.kind), q.y + i / World.SizeOf(q.kind)))).ToHashSet();
             if (Cable(Oven(l), city, NetKw(l), taken) is not { } way || CostOf(l, way.Count) - (poor ? 11 : 0) > budget) continue;
             if (best == null || way.Count < best.Value.Way.Count) best = (l, way);
