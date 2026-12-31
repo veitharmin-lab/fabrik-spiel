@@ -142,9 +142,9 @@ public sealed partial class World
         w._contractRevenue = d.ContractRevenue; w.ContractBonus = d.ContractBonus; w.Fines = d.Fines;
         w.Regions.Load(d.Regions); // erst, wenn alles Geld stimmt
         w.HelpIfStuck();
-        w.History.Load(w, d.History);
         w.Realm.Load(d.Realm);
         w.Realm.LoadMarket(d.Rivals);
+        w.History.Load(w, d.History); // erst, wenn auch das Geld der Landkarten stimmt
         return w;
     }
 

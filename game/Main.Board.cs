@@ -25,6 +25,7 @@ public partial class Main
         _board.Part<BoardForecast>().Rivals = () => _hud.OpenRivals();
         _board.Part<BoardDetails>().Travel = place => _hud.OpenRegions(place);
         _board.Part<BoardDetails>().Research = () => _hud.ToggleResearch(); // das Hud ist nach jeder Reise ein anderes
+        _board.Part<BoardOpening>().Tell = text => _hud.Say(text, true);
         // Liegt ein großes Fenster darüber, gehören ihm die Tasten
         BoardInput = ev => !_hud.WindowOpen && _board.Handle(ev) || ev is InputEventKey { Pressed: true } key && OnlyFactory(key.PhysicalKeycode);
     }

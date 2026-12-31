@@ -60,6 +60,11 @@ public sealed partial class Realm(World world)
     /// <summary>Konkurrenten und Ansehen setzen hier ihre Werte an den Orten.</summary>
     partial void BeforeStep(Board b);
 
+    /// <summary>Die ganze Welt hat Strom, aber die Schrift dazu hat noch niemand gesehen.</summary>
+    public bool EndingDue => !EndingSeen && this[Layer.Planet] is { Exam: ExamState.Passed };
+    internal bool EndingSeen;
+    bool SeeEnding() => EndingDue && (EndingSeen = true);
+
     /// <summary>Einmal je Sekunde.</summary>
     internal void Step()
     {
@@ -147,7 +152,7 @@ public sealed partial class Realm(World world)
                     Act.Launch => at.Kind == StationKind.SpacePort && b.CanLaunch && Pay(LaunchAfterParts(b)) && b.Launch(),
                     _ => false,
                 };
-            case CommandType.BoardExam: return Rivals.StartExam(b);
+            case CommandType.BoardExam: return c.B switch { 0 => Rivals.StartExam(b), 1 => layer == Layer.Planet && SeeEnding(), _ => false };
             case CommandType.BoardResearch: return c.B switch { 0 => Research.Research(layer, c.A), 1 => Research.SetMode(layer, c.A), _ => false };
             default: return false;
         }
@@ -155,7 +160,7 @@ public sealed partial class Realm(World world)
 
     // ---- Spielstand ----
 
-    internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0, RealmResearch.Data? Research = null, long Owed = 0);
+    internal sealed record Data(bool RegionDone, int FactoryMw, BoardData?[] Boards, long Balance = 0, RealmResearch.Data? Research = null, long Owed = 0, bool EndingSeen = false);
     /// <param name="Outages">Belastungsprobe: von Feld, zu Feld, noch so viele Ticks weg, war schon dran</param>
     /// <param name="Last">Einnahmen je Minute, die laufenden zehn Sekunden (Geld und Sekunde), ob der Markt eine Prüfung erlaubt, Uhrzeit. Fehlt wie MwOf in älteren Spielständen</param>
     internal sealed record BoardData(string[] Map, double Lon, double Lat, FieldData[] Fields, PlaceData[] Places, long[][] Stations, int[][] Lines, Climate[] Learned, long Earned, long Study, long ShortSeconds, long OilStock, int Satellites, long LaunchDone, long[] Exam, int Version = BoardGenerator.Version, long[]? Last = null, int[]? MwOf = null, long[][]? Outages = null);
@@ -163,12 +168,12 @@ public sealed partial class Realm(World world)
     /// <param name="Last">Was in der letzten Sekunde war, damit es nach dem Laden genauso weitergeht: Bedarf, bekommen, sauber, zugekauft, Grund, reicht es abends, Rest unter einem Dollar, dunkle Sekunden der Prüfung, Anteil der Konkurrenten, Preis, Preis des Zukaufs</param>
     internal sealed record PlaceData(int X, int Y, string Name, string Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law, int Size, int Copy, int PaidLevel, long Earned, int Clean, bool Own, int OfferMw, int TakenMw, int[]? Last = null);
 
-    internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance, Research.Save(), Owed);
+    internal Data? Save() => Top == null && !RegionDone && FactoryMw == 0 ? null : new(RegionDone, FactoryMw, _boards.Select(b => b?.Save()).ToArray(), Balance, Research.Save(), Owed, EndingSeen);
 
     internal void Load(Data? d)
     {
         if (d == null) return;
-        (RegionDone, FactoryMw, Balance, Owed) = (d.RegionDone, d.FactoryMw, d.Balance, Math.Max(0, d.Owed));
+        (RegionDone, FactoryMw, Balance, Owed, EndingSeen) = (d.RegionDone, d.FactoryMw, d.Balance, Math.Max(0, d.Owed), d.EndingSeen);
         for (int i = 0; i < Math.Min(d.Boards.Length, _boards.Length); i++)
         {
             if (d.Boards[i] is not { } q) continue;

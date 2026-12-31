@@ -89,6 +89,8 @@ Atomkraft
 = Nuclear power
 Sehr viel Strom aus sehr wenig Brennstoff.
 = A lot of power from very little fuel.
+Ab dem Land kannst du Atomkraft erforschen.
+= You can research nuclear power once you reach the country.
 Sprengtrupp
 = Blasting crew
 Minen fördern 15 % mehr und brauchen dafür mehr Strom.

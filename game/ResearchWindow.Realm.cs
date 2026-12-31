@@ -137,7 +137,7 @@ public partial class ResearchWindow
         var kind = Kinds[(int)t.Kind];
         var (points, probes) = research.Cost(_step);
         var why = research.WhyNot(_step); bool done = why == ResearchLimit.Done;
-        Head(t.Name, t.Text, PictureOf(t));
+        Head(l, (int)_step, t.Name, t.Text, PictureOf(t));
         _pointCost.Show("forschungspunkte", T("Forschungspunkte"), research.Points(l), done ? 0 : points);
         _probeCost.Show(kind.picture, T(kind.name), research.ProbesOf(l, t.Kind), done ? 0 : probes);
         _note.Text = done ? "" : why == ResearchLimit.EarlierFirst ? T($"Vorher kommt {RealmTree.In(l, t.Branch)[t.Step - 1].Name}.")
