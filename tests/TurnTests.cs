@@ -2,8 +2,9 @@ using System.Collections.Concurrent;
 using Fabrik.Sim;
 
 /// <summary>
-/// Gedrehte Baupläne: Gebäude, die ohne Band ineinander liefern, davor Brücken, Splitter und Bänder. Nichts darf abreißen, sich überdecken
-/// oder eine Ausnahme werfen.
+/// Gedrehte Baupläne: Gebäude, die ohne Band ineinander liefern, davor Brücken, Splitter und Bänder. Nichts darf sich überdecken oder eine
+/// Ausnahme werfen, und an einer Brücke darf nichts abreißen, wofür Platz ist. Vor einem Band oder einem freien Splitter bleibt ein Gebäude
+/// stehen und bekommt selbst ein Band. Was es direkt beliefert, kann dabei abreißen, wie in 0.12.
 /// </summary>
 static class TurnTests
 {
@@ -137,7 +138,7 @@ static class TurnTests
     /// <summary>Der gemeldete Fall über dieselben Handlungen wie im Spiel: Mine, Mühle oder Ofen direkt in Mühle oder Ofen, davor eine Brücke oder ein Splitter.</summary>
     static void Commands(Checker Check)
     {
-        int laid = 0; var bad = new List<string>();
+        int laid = 0, torn = 0; var bad = new List<string>();
         foreach (var front in new[] { EntityKind.Crossing, EntityKind.Splitter }) foreach (var feeder in new[] { EntityKind.Miner, EntityKind.Mill, EntityKind.Furnace }) foreach (var mid in new[] { EntityKind.Mill, EntityKind.Furnace }) for (var d = Dir.East; d <= Dir.North; d++)
             for (int i = 0; i < World.SizeOf(mid); i++)
             {
@@ -153,13 +154,17 @@ static class TurnTests
                         foreach (var p in plan.Turned(turn).Parts) if (p.Kind == EntityKind.Miner) w.PutCoal(70 + p.X, 35 + p.Y, 2);
                         int added = w.Do(CommandType.PlaceBlueprint, 70, 35, dir: turn, c: n - 1); laid++;
                         if (added != plan.Turned(turn).Parts.Length) bad.Add($"{at}: {added} von {plan.Turned(turn).Parts.Length} Teilen");
-                        else if (front == EntityKind.Crossing && Routes(plan.Turned(turn).Parts) != Routes(plan.Parts)) bad.Add($"{at}: {Routes(plan.Turned(turn).Parts)}");
+                        else if (Routes(plan.Turned(turn).Parts) != Routes(plan.Parts))
+                        {
+                            if (front == EntityKind.Splitter && plan.Turned(turn).Count(EntityKind.Belt) > plan.Count(EntityKind.Belt)) torn++; // blieb stehen und bekam ein Band
+                            else bad.Add($"{at}: {Routes(plan.Turned(turn).Parts)}");
+                        }
                         foreach (var o in w.Orders.ToArray()) w.CancelOrder(o.X, o.Y);
                     }
                     catch (KeyNotFoundException e) { bad.Add($"{at}: {e.Message}"); }
                 }
             }
-        Check("Ein Zubringer direkt vor einem Gebäude an Brücke oder Splitter: Jede Drehung lässt sich hinlegen", bad.Count == 0 && laid == 360, $"{laid} hingelegt, {bad.Count} Fehler. {string.Join(" | ", bad.Take(3))}");
+        Check("Ein Zubringer direkt vor einem Gebäude: Jede Drehung lässt sich hinlegen, und an der Brücke trifft er immer noch", bad.Count == 0 && laid == 360, $"{laid} hingelegt, {bad.Count} Fehler. Am Splitter reißen {torn} von 180 ab, weil das Gebäude stehen bleibt. {string.Join(" | ", bad.Take(3))}");
     }
 
     /// <summary>Wo nichts im Weg steht, geht jede Kette vor einer Brücke auf. Viermal gedreht liegt alles wieder wie am Anfang.</summary>
