@@ -51,12 +51,14 @@ public partial class Main : Node2D
     public override void _Ready()
     {
         Leave = () => GetTree().Quit();
+        Restart = () => GetTree().ReloadCurrentScene();
         GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
         KeepReadable();
         Languages.Use(Fabrik.Sim.Language.German); // auch die Zahlen: 1.840 $ und 7,5 MW
         bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
         foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--sprache=") && Languages.Parse(a["--sprache=".Length..]) is { } wanted) Settings.SetLanguage(wanted); // sonst auf Deutsch
-        if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
+        if (testing) GetWindow().Title = T("Kilowatt County, Prüfmodus: Es wird nicht gespeichert");
+        else Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
         Settings.ApplyAll();
         AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
@@ -71,7 +73,7 @@ public partial class Main : Node2D
         if (testing) AddChild(new DevTools { Main = this });
     }
 
-    void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = testing ? null : SaveFile.LastGame() });
+    void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = testing ? [] : SaveFile.LastGames() });
 
     /// <summary>Nach dem Wechsel der Sprache: Alles, was Texte zeigt, entsteht neu, die Welt bleibt dieselbe.</summary>
     internal void Retell() => Callable.From(() => { DropBoard(); Enter(Sim); _hud.OpenMenu(); }).CallDeferred();
@@ -115,7 +117,7 @@ public partial class Main : Node2D
     const double SaveEvery = 30; // Sekunden
     bool _saving;
     internal bool Saving { set => _saving = value; } // nur für Prüfläufe
-    internal Action Leave = null!;
+    internal Action Leave = null!, Restart = null!; // Prüfläufe setzen eigene ein
     double _sinceSave;
     Hud _hud = null!;
     /// <summary>Solange ein Problem mit dem Spielstand offen ist, läuft nichts und es wird nichts gespeichert.</summary>
@@ -124,7 +126,7 @@ public partial class Main : Node2D
     /// <summary>Das Rechnen blieb schon einmal stehen. Beim zweiten Mal liegt es am Stand selbst, dann hilft nur ein älterer.</summary>
     static bool _brokeBefore;
 
-    void ShowSaveProblem(SaveFile.State state)
+    internal ConfirmationDialog ShowSaveProblem(SaveFile.State state)
     {
         _blocked = true;
         bool broken = state == SaveFile.State.Broken, again = broken && _brokeBefore;
@@ -135,22 +137,29 @@ public partial class Main : Node2D
         {
             SaveFile.State.OtherWindow => (T("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben."), T("Nochmal versuchen")),
             SaveFile.State.Busy => (T("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert."), T("Nochmal versuchen")),
-            SaveFile.State.Broken when copy is var (_, when) => (T($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen."), T("Sicherung laden")),
+            SaveFile.State.Broken when copy is { When: var when } => (T($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen."), T("Sicherung laden")),
+            SaveFile.State.Broken when again => (T("Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEine ältere Sicherung gibt es nicht. Fängst du neu an, bleibt der letzte Spielstand daneben liegen."), T("Spielstand neu laden")),
             SaveFile.State.Broken => (T("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde."), T("Spielstand neu laden")),
-            _ when copy is var (_, when) => (T($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen."), T("Sicherung laden")),
+            _ when copy is { When: var when } => (T($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen."), T("Sicherung laden")),
             _ => (T("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen."), T("Neues Spiel anfangen")),
         };
-        void Again(string? path)
+        void Again(string? path, bool fresh)
         {
             // Geht das nicht, kommt die Frage noch einmal
-            if (path != null) SaveFile.UseBackup(path); else if (state == SaveFile.State.Unreadable) SaveFile.SetAside("defekt");
-            GetTree().ReloadCurrentScene();
+            if (path != null) SaveFile.UseBackup(path); else if (fresh && SaveFile.SetAside("defekt")) _brokeBefore = false;
+            Restart();
         }
-        ask.Confirmed += () => Again(copy?.Path);
-        if (copy != null) { ask.AddButton(broken ? T("Spielstand neu laden") : T("Neues Spiel anfangen"), true, "ohne"); ask.CustomAction += _ => Again(null); }
+        ask.Confirmed += () => Again(copy?.Path, state == SaveFile.State.Unreadable);
+        if (copy != null || again)
+        {
+            bool fresh = !broken || copy == null; // gibt es eine Sicherung, reicht als zweiter Weg der letzte Stand
+            ask.AddButton(fresh ? T("Neues Spiel anfangen") : T("Spielstand neu laden"), true, "ohne");
+            ask.CustomAction += _ => Again(null, fresh);
+        }
         ask.Canceled += () => GetTree().Quit();
         AddChild(ask);
         ask.PopupCentered();
+        return ask;
     }
 
     /// <summary>Die Oberfläche schrumpft mit dem Fenster. Kleiner als so wäre die Schrift nicht mehr zu lesen.</summary>
@@ -220,7 +229,7 @@ public partial class Main : Node2D
         if (!Save()) return; // steht schon da
         if (!SaveFile.SetAside("alt")) { _hud.Say(T("alter Spielstand ist gesperrt"), true); return; }
         _saving = false;
-        GetTree().ReloadCurrentScene();
+        Restart();
     }
 
     public override void _Notification(int what)

@@ -191,12 +191,16 @@ Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht e
 = The game ran into an error and can't keep running.\nYou'll continue from the last save.
 Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {0}. Der letzte Spielstand bleibt daneben liegen.
 = The game ran into an error again and can't keep running.\nThere's a backup from {0}. The latest save stays next to it.
+Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEine ältere Sicherung gibt es nicht. Fängst du neu an, bleibt der letzte Spielstand daneben liegen.
+= The game ran into an error again and can't keep running.\nThere's no older backup. If you start over, the latest save stays next to it.
 Sicherung laden
 = Load backup
 Spielstand neu laden
 = Reload last save
-Zurück zum alten Spiel vom {0}
-= Back to the old game from {0}
+Kilowatt County, Prüfmodus: Es wird nicht gespeichert
+= Kilowatt County, test mode: nothing is saved
+Zurück zum alten Spiel vom {0}, Spieltag {1:N0}
+= Back to the old game from {0}, day {1:N0}
 Ton
 = Sound
 Lautstärke
