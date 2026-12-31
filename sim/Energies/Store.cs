@@ -77,7 +77,7 @@ public sealed class SandStore : Store
 {
     public SandStore(int x, int y) : base(EntityKind.SandStore, x, y) => (MaxKw, TakeKw, Capacity) = (SandRules.Kw, SandRules.HeatKw, SandRules.Capacity);
     public override int EfficiencyPercent => SandRules.EfficiencyPercent;
-    internal override int Rank => Over ? 0 : Late ? 6 : 1;
+    internal override int Rank => Over ? 0 : Late || !Half ? 6 : 1;
 }
 
 public sealed partial class World
@@ -116,6 +116,40 @@ public sealed partial class World
         bool changed = false;
         foreach (var b in _stores) changed |= b.Refresh();
         return changed;
+    }
+
+    /// <summary>
+    /// Neben Kohle laden Speicher nur, wenn der Wind allein mehr bringt, als das ganze Netz braucht. Trägt die Kohle fast alles, kommt das kaum vor: Dann hülfe
+    /// ein halb voller Speicher einem neuen Vertrag durch die erste Flaute und wäre danach fast immer leer. Batterien geben sogar schon ab, wenn die Kohle noch
+    /// Platz hätte. Zählt nach, wie oft welcher Wind weht, und gibt zurück, um wie viel zu groß der Vertrag dafür ist. Gilt nach einer Verteilung für die
+    /// Flaute, in Netzen ohne Sonne.
+    /// </summary>
+    /// <param name="room">so viel hätten Kohle und Speicher in der Flaute noch übrig</param>
+    int DrainKw(int net, long room)
+    {
+        long wind = 0, load = 0, first = 0, last = 0, takes = 0, kept = 0, calm = 0;
+        for (int i = 0; i < _sources.Count; i++)
+        {
+            if (_islandOf[i] != net) continue;
+            var p = _sources[i]; load += p.LoadKw;
+            if (p is Turbine t) wind += t.MaxKw; else if (p is Store s) { calm += s.CalmKw; if (s is SandStore) last += s.MaxKw; else first += s.MaxKw; takes += s.TakeKw; kept += (long)s.TakeKw * s.EfficiencyPercent; }
+        }
+        long coal = room + load - calm; if (takes == 0 || coal >= load) return 0; // ginge auch ganz ohne Speicher
+        for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) load += _cities[i].DayKw; // auch die Städte leben davon
+        bool Refills(long load)
+        {
+            long into = 0, from = 0;
+            for (int p = 0; p <= 100; p++)
+            {
+                long now = wind * p / 100;
+                into += WindRules.Often[p] * Math.Clamp(now - load, 0, takes); from += WindRules.Often[p] * (Math.Clamp(load - now, 0, first) + Math.Clamp(load - now - first - coal, 0, last));
+            }
+            return from <= into / takes * kept / 100;
+        }
+        if (Refills(load)) return 0;
+        long low = 0, high = load; // so viel weniger, und es ginge auf
+        while (high - low > 100) { long half = (low + high) / 2; if (Refills(load - half)) high = half; else low = half; }
+        return (int)Math.Min(high, int.MaxValue);
     }
 
     /// <summary>

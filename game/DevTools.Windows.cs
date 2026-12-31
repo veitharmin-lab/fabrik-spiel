@@ -225,7 +225,7 @@ public partial class DevTools
         (town.Contract, town.Offer) = (null, new Offer(40_000, 400, 41_000, true)); window.Pick(town);
         Check($"Ein neues Angebot steht nicht in der Warnfarbe vom letzten Ausfall ({line.Text})", line.IsVisibleInTree() && !line.Text.EndsWith("fällt gerade aus") && line.GetThemeColor("font_color") != warn);
         (town.Contract, town.Offer) = was; window.Pick(town);
-        Check("Ein leerer Sandspeicher wartet auf das, was ihn füllt", Sim.Turbines.Count > 0 && hud.SandDoes(new SandStore(0, 0)) == "leer, wartet auf Wind" && hud.SandDoes(new SandStore(0, 0) { Pot = 1 }) == "leer, wartet auf Sonne");
+        Check("Ein leerer Sandspeicher wartet auf das, was ihn füllt", Sim.Turbines.Count > 0 && hud.SandDoes(new SandStore(0, 0)) == "leer, wartet auf Wind" && hud.SandDoes(new SandStore(0, 0) { Pot = 1 }) == "leer, wartet auf Sonne" && hud.SandDoes(new SandStore(0, 0) { Late = true }) == "leer, wartet auf Sonne");
     }
 
     /// <summary>So viel wie möglich zugleich oben links: Überall fällt der Vertrag aus, es ist noch viel zu bauen und abzureißen, und das Spiel steht.</summary>

@@ -111,6 +111,6 @@ static class SaveCheck
         if (line.Station is { } g) { Known((Dir)g[2], "Richtung"); At(g[0], g[1], EntityKind.GridStation); }
         foreach (var t in line.Towers) At(t[0], t[1], EntityKind.GridTower);
         In(line.WantKw, 0, int.MaxValue / 8, "Fernleitung mit"); In(line.Finale.Length, 5, 5, "Abschlussaufgabe");
-        if (line.Offered is { } offered) { In(offered.Length, 2, 2, "Angebot ans Land:"); foreach (int n in offered) In(n, 0, int.MaxValue / 8, "Angebot ans Land mit"); }
+        if (line.Offered is { } offered) { In(offered.Length, 3, 3, "Angebot ans Land:"); In(offered[0], 0, int.MaxValue / 8, "Angebot ans Land mit"); In(offered[1], 0, int.MaxValue / 8, "Angebot ans Land mit"); In(offered[2], 0, d.Tick, "Angebot ans Land bei Schritt"); }
     }
 }

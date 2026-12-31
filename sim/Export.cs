@@ -174,7 +174,7 @@ public sealed partial class World
     {
         ExportKw = 0; _sunExport = new int[_plans.Length]; KeepForCalm();
         if (ExportWantKw == 0 || Station == null) return;
-        for (int i = 0; i < _sources.Count; i++) { var p = _sources[i]; p.OfferKw = p.Saving || p.Holding ? p.LoadKw : p.AvailableKw - _forCalm[i]; }
+        for (int i = 0; i < _sources.Count; i++) { var p = _sources[i]; p.OfferKw = p.LoadKw + (p.Saving || p.Holding ? 0 : p.RestKw - _forCalm[i]); }
         int want = ExportWantKw; HoldForNight();
         for (int i = 0; i < _sources.Count; i++) if (PlanAt(_islandOf[i]) != null) _sunExport[_islandOf[i]] -= _sources[i].LoadKw;
         int[] closed = [.. _sinks, LabNode, ChargeNode];
@@ -293,7 +293,7 @@ public sealed partial class World
             if (_cities[i] is { Connected: true } c && IslandOf(i) == net) lack += Math.Max(c.EveningKw, c.DemandKw) - c.SuppliedKw + (c.Contract is { } v ? v.Kw - v.SuppliedKw : 0);
         return Math.Max(0, lack);
     }
-    int NowKw(int source) => _sources[source] is var p && p is Plant ? SteadyKw(p) : p.AvailableKw - p.LoadKw - _forCalm[source];
+    int NowKw(int source) => _sources[source] is var p && p is Plant ? SteadyKw(p) : p.RestKw - _forCalm[source];
 
     /// <summary>So viel käme zusätzlich am Umspannwerk an, wenn jede Quelle so viel mehr anbietet, jedes Netz mit Sonne aber höchstens left. Danach steht alles wieder wie vorher.</summary>
     long PassKw(bool[] seen, Func<int, int> more, long[] left)
@@ -342,7 +342,7 @@ public sealed partial class World
     /// <summary>Was eine Quelle zu ihrer besten Zeit gibt. In Netzen mit Sonne misst das, was die Kabel durchlassen: am Tag von den Modulen, nachts von den Speichern.</summary>
     static int MostKw(Source p) => p switch { Inverter i => i.NoonKw, Store s => s.MaxKw, _ => p.AvailableKw };
     /// <summary>Freie Leistung auf Dauer. Anders als bei den Städten darf der Bunker abends etwas leerer werden, denn was die Minen schaffen, wird eigens nachgerechnet.</summary>
-    static int SteadyKw(Source p) => p is Plant q ? q.Stock * 4 >= q.Spec.Capacity ? q.AvailableKw - q.LoadKw : 0 : p.ReserveKw;
+    static int SteadyKw(Source p) => p is Plant q ? q.Stock * 4 >= q.Spec.Capacity ? q.RestKw : 0 : p.ReserveKw;
 
     /// <summary>So viel mehr verbrauchten alle Kohlekraftwerke bei voller Reserve, als die Minen auf Dauer fördern. Ein voller Bunker sähe sonst nach mehr aus, als dahintersteckt.</summary>
     long MissingCoalKw()
@@ -414,8 +414,8 @@ public sealed partial class World
     /// Laden sofort. Gälte einfach der letzte Wert, ginge es nach dem Laden anders weiter als ohne.
     /// </summary>
     bool OfferDue => Tick % WindRules.Hold == 0;
-    /// <summary>Was dem Land zuletzt gesagt wurde.</summary>
-    (int Steady, int Now)? _offered;
+    /// <summary>Was dem Land zuletzt gesagt wurde, und wann. Wer aus einer anderen Region zurückkommt, rechnet gleich neu.</summary>
+    (int Steady, int Now, long At)? _offered;
 
     void StepExport()
     {
@@ -423,7 +423,7 @@ public sealed partial class World
         if (FinaleDone)
         {
             want = !LineComplete ? 0 : Tick % CityRules.DemandStep == 0 ? Regions.TakenMw * 1000 : ExportWantKw; // im selben Takt wie die Städte, sonst rechnete das Netz dauernd neu
-            if (OfferDue || _offered == null || !LineComplete) _offered = (ExportOfferKw, ExportNowKw);
+            if (OfferDue || _offered == null || !LineComplete) _offered = (ExportOfferKw, ExportNowKw, Tick);
             if (Tick % TicksPerSecond == 0) Regions.SetOffer(_offered.Value.Steady, _offered.Value.Now);
         }
         else if (LineComplete && CitiesBuilt) { want = FinaleKw; StepFinale(want); if (FinaleDone) want = 0; }
@@ -452,12 +452,12 @@ public sealed partial class World
 
     /// <param name="Station">x, y, Richtung</param>
     /// <param name="Finale">ohne Ausfall, Ausfall, wieder da, Zahl der Abbrüche, wo zuletzt</param>
-    /// <param name="Offered">was dem Land zuletzt gesagt wurde: auf Dauer, gerade jetzt</param>
-    internal sealed record ExportData(int[]? Station, int[][] Towers, int WantKw, bool Done, long[] Finale, int[]? Offered = null);
+    /// <param name="Offered">was dem Land zuletzt gesagt wurde: auf Dauer, gerade jetzt, wann</param>
+    internal sealed record ExportData(int[]? Station, int[][] Towers, int WantKw, bool Done, long[] Finale, long[]? Offered = null);
 
     internal ExportData? SaveExport() => Station == null && _towers.Count == 0 && !FinaleDone ? null
         : new(Station is { } s ? [s.X, s.Y, (int)s.Dir] : null, _towers.Select(t => new[] { t.X, t.Y }).ToArray(), ExportWantKw, FinaleDone,
-            [FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage ?? -2], _offered is { } o ? [o.Steady, o.Now] : null);
+            [FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage ?? -2], _offered is { } o ? [o.Steady, o.Now, o.At] : null);
 
     internal void LoadExport(ExportData? d)
     {
@@ -465,7 +465,7 @@ public sealed partial class World
         if (d.Station is { } s) Add(new GridStation(s[0], s[1], (Dir)s[2]));
         foreach (var t in d.Towers) Add(new GridTower(t[0], t[1]));
         (ExportWantKw, FinaleDone) = (d.WantKw, d.Done);
-        _offered = d.Offered is [var steady, var now] ? (steady, now) : null;
+        _offered = d.Offered is [var steady, var now, var at] && Tick - at <= WindRules.Hold ? ((int)steady, (int)now, at) : null;
         (FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage) = (d.Finale[0], (int)d.Finale[1], (int)d.Finale[2], (int)d.Finale[3], d.Finale[4] == -2 ? null : (int)d.Finale[4]);
     }
 }

@@ -61,9 +61,10 @@ public sealed class Contract
 /// <param name="NeedKw">So viel müssten die Kraftwerke dafür zusätzlich liefern, mit Verlust im Kabel</param>
 /// <param name="Fits">Es käme ganz an, ohne dass irgendwo etwas fehlt</param>
 /// <param name="Calm">Auch in einer Flaute wären alle Verträge in diesem Netz versorgt. Ohne das passt es nicht</param>
+/// <param name="CalmShortKw">Und wenn nicht: So viel fehlt dafür. Null, wenn es an den Kabeln liegt</param>
 /// <param name="FreeKw">So viel könnte das Netz dieser Stadt gerade mehr geben. Verträge gehen der Fernleitung und dem Verkauf vor</param>
 /// <param name="LastsKw">Und so viel auf Dauer, mit der Kohle, die die Minen nachliefern. Unter null, wenn sie schon jetzt nicht reicht</param>
-public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits, bool Calm = true, int FreeKw = 0, int LastsKw = 0)
+public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits, bool Calm = true, int FreeKw = 0, int LastsKw = 0, int CalmShortKw = 0)
 {
     public long Bonus => Contract.BonusFor(Kw, Price);
     public long Fine => Contract.FineFor(Kw, Price);
@@ -120,10 +121,15 @@ public sealed partial class World
     /// <summary>Zusätzliche Leistung je Stadt, die sie gern hätte. Null, wo es kein Angebot gibt oder kein Kabel.</summary>
     int ExtraOf(City c) => MayOffer(c) && c.Connected ? c.OfferKw - (c.Contract?.Kw ?? 0) : 0;
 
+    /// <summary>So ginge es dem Netz mit einem Vertrag mehr.</summary>
+    /// <param name="CalmShortKw">so viel fehlt in einer Flaute dafür</param>
+    /// <param name="DrainKw">und um so viel ist es zu groß, damit die Speicher auf Dauer wieder voll werden</param>
+    sealed record Trial(int NeedKw, int[] Arrived, int LossPermille, bool Calm = true, int CalmShortKw = 0, int DrainKw = 0);
+
     /// <summary>Rechnet jedes Angebot einmal durch das Netz. Danach muss das echte Netz neu gerechnet werden.</summary>
-    (int needKw, int[] arrived, int lossPermille, bool calm)?[] TryOffers(int[] demand, int[] first, int[]? day, bool[] seen)
+    Trial?[] TryOffers(int[] demand, int[] first, int[]? day, bool[] seen)
     {
-        var tried = new (int, int[], int, bool)?[_cities.Count];
+        var tried = new Trial?[_cities.Count];
         for (int i = 0; i < tried.Length; i++)
         {
             int extra = ExtraOf(_cities[i]);
@@ -131,22 +137,27 @@ public sealed partial class World
             int[] wanted = [.. demand], ahead = [.. first];
             int[]? then = day == null ? null : [.. day];
             wanted[i] += extra; ahead[i] += extra; if (then != null) then[i] += extra;
-            bool calm = true;
+            bool calm = true; long lacks = 0; int drain = 0, net = IslandOf(i);
             if (_cities[i].OnWind) // Auf Wind und Sonne darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute und jede Nacht Strafe
             {
                 _calm = true;
                 var alone = Deliver(ahead, ahead, seen, out _);
                 _calm = false;
-                for (int k = 0; k < alone.Length; k++) calm &= IslandOf(k) != IslandOf(i) || alone[k] >= ahead[k]; // was in einem anderen Netz fehlt, geht dieses nichts an
-                if (calm && !_sunny[IslandOf(i)]) calm = LastingRoom(IslandOf(i), GroupOf(i), calm: true) >= 0; // der Bunker ist leer, bevor die Flaute vorbei ist
+                for (int k = 0; k < alone.Length; k++) if (IslandOf(k) == net) lacks += Math.Max(0, ahead[k] - alone[k]); // was in einem anderen Netz fehlt, geht dieses nichts an
+                calm = lacks == 0;
+                if (!_sunny[net])
+                {
+                    long room = LastingRoom(net, GroupOf(i), calm: true); calm &= room >= 0; lacks = Math.Max(0, lacks - room); // unter null ist der Bunker leer, bevor die Flaute vorbei ist
+                    if (calm) drain = DrainKw(net, room);
+                }
             }
             var arrived = Deliver(wanted, ahead, seen, out _, then);
-            tried[i] = (PlantsKw, arrived, (int)Math.Min(500, 1000L * _lastLoss[i] / Math.Max(1, arrived[i])), calm);
+            tried[i] = new(PlantsKw, arrived, (int)Math.Min(500, 1000L * _lastLoss[i] / Math.Max(1, arrived[i])), calm, calm ? 0 : (int)Math.Min(lacks, int.MaxValue), drain);
         }
         return tried;
     }
 
-    void SetOffers((int needKw, int[] arrived, int lossPermille, bool calm)?[] tried, int[] demand, int[] supplied, int plantsKw, int[] free, int[] now)
+    void SetOffers(Trial?[] tried, int[] demand, int[] supplied, int plantsKw, int[] free, int[] now)
     {
         for (int i = 0; i < tried.Length; i++)
         {
@@ -157,43 +168,27 @@ public sealed partial class World
             int need = extra, has = 0, lasts = 0;
             if (tried[i] is { } t)
             {
-                fits = supplied[i] >= demand[i] && t.arrived[i] >= demand[i] + extra;
-                for (int k = 0; k < tried.Length && fits; k++) fits = k == i || t.arrived[k] >= supplied[k];
-                if (fits) need = t.needKw - plantsKw;
+                fits = supplied[i] >= demand[i] && t.Arrived[i] >= demand[i] + extra;
+                for (int k = 0; k < tried.Length && fits; k++) fits = k == i || t.Arrived[k] >= supplied[k];
+                if (fits) need = t.NeedKw - plantsKw;
                 else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
-                    need = extra + (int)((long)extra * t.lossPermille / 1000);
-                calm = t.calm;
+                    need = extra + (int)((long)extra * t.LossPermille / 1000);
+                calm = t.Calm;
                 int net = IslandOf(i);
                 if (_sunny[net]) { calm &= !fits || NightHolds(i, need); (has, lasts) = (now[net], Math.Max(0, free[net])); }
                 else
                 {
                     lasts = (int)Math.Clamp(LastingRoom(net, GroupOf(i), calm: false, free), int.MinValue, int.MaxValue);
+                    if (t.DrainKw > 0) lasts = Math.Min(lasts, need - t.DrainKw);
                     int steady = 0; // Sturm zählt nicht als frei, ein halb leerer Bunker schon
-                    for (int k = 0; k < _sources.Count; k++) if (_islandOf[k] == net && _sources[k] is { ReachesCity: true } p) { int more = p.AvailableKw - p.LoadKw; has += more; steady += p is Plant ? more : p.ReserveKw; }
+                    for (int k = 0; k < _sources.Count; k++) if (_islandOf[k] == net && _sources[k] is { ReachesCity: true } p) { int more = p.RestKw; has += more; steady += p is Plant ? more : p.ReserveKw; }
                     has = Math.Clamp(has, 0, Math.Max(0, steady));
                     if (fits && lasts >= need) has = Math.Max(has, need); // ein Teil kommt über die Masten aus einem anderen Netz
                     fits &= lasts >= need; // guter Wind, eine volle Batterie oder ein voller Bunker helfen eine Weile, der Vertrag läuft länger
                 }
             }
-            c.Offer = new(c.OfferKw, LoyalPrice(c), need, fits && calm, calm, has, lasts);
+            c.Offer = new(c.OfferKw, LoyalPrice(c), need, fits && calm, calm, has, lasts, tried[i]?.CalmShortKw ?? 0);
         }
-    }
-
-    /// <summary>So viel fehlt in diesem Netz bei Flaute, um mit dem Angebot alle Verträge zu halten. Null auch, wenn es an den Kabeln liegt.</summary>
-    public int CalmShortKw(City city, Offer o)
-    {
-        if (o.Calm || !city.OnWind || _islandOf.Length != _sources.Count + _cities.Count) return 0;
-        int at = IslandOf(_cities.IndexOf(city)); long kw = o.NeedKw;
-        for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == at) kw += _cities[i].Contract?.Kw ?? 0;
-        var can = new Dictionary<int, long>(); // je Kohlenweg, mehr als die Minen dort fördern, kommt nicht
-        for (int i = 0; i < _sources.Count; i++)
-        {
-            if (_islandOf[i] != at) continue;
-            kw += _sources[i].FactoryKw;
-            if (_sources[i] is Plant { Endless: false }) can[_coalWay[i]] = can.GetValueOrDefault(_coalWay[i]) + _sources[i].CalmKw; else kw -= _sources[i].CalmKw;
-        }
-        foreach (var (way, most) in can) kw -= Math.Min(most, _coalWayKw[way]);
-        return (int)Math.Clamp(kw, 0, int.MaxValue);
     }
 
     void StepContracts()
@@ -204,8 +199,9 @@ public sealed partial class World
             var city = _cities[i];
             if ((city.Offer != null) != MayOffer(city)) _gridDirty = true; // Wartezeit vorbei
             if (city.Contract is not { } c) continue;
-            bool full = c.SuppliedKw >= c.Kw;
+            bool full = c.SuppliedKw >= c.Kw, failing = c.Failing;
             if (full && c.ShortTicks > 0 && ++c.Steady >= ContractRules.SteadyTicks) c.ShortTicks = c.Steady = 0;
+            _gridDirty |= failing && !c.Failing;
             if (c.ShortTicks == 0 && full)
             {
                 if (++c.CleanTicks % DayTicks != 0) continue;
@@ -235,13 +231,13 @@ public sealed partial class World
     /// <summary>Nimmt das Angebot der Stadt an, neu oder statt des laufenden Vertrags. Nur, wenn der Strom dafür reicht.</summary>
     public bool TrySign(int city)
     {
+        if (_dirty) { Rebuild(); SolveGrid(); _gridDirty = true; } // in der Pause umgebaut: Das Angebot von eben gilt nicht mehr
         if (city < 0 || city >= _cities.Count || _cities[city] is not { Offer: { Fits: true } o } c) return false;
         if (c.Contract == null) c.Contract = new Contract { SignedAt = Tick };
         c.Contract.BonusShift -= (o.Bonus - c.Contract.Bonus) * (c.Contract.CleanTicks % DayTicks) / DayTicks;
         (c.Contract.Kw, c.Contract.Price) = (o.Kw, o.Price);
         c.Offer = null;
         c.Contract.SuppliedKw = o.Kw; // genau so kommt es ab dem nächsten Tick an
-        if (_dirty) Rebuild();
         SolveGrid(); // gleich jetzt: In der Pause vergeht kein Tick, und eine zweite Stadt darf nicht denselben Strom versprochen bekommen
         _gridDirty = true;
         return true;
@@ -255,7 +251,7 @@ public sealed partial class World
         c.Trust = Math.Max(0, c.Trust - 1); c.TrustDays = 0;
         c.NoOfferUntil = Tick + ContractRules.CancelWaitDays * DayTicks;
         c.Offer = null;
-        _gridDirty = true;
+        CountDeals(); _gridDirty = true;
         return true;
     }
 }

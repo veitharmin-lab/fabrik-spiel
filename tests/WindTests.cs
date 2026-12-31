@@ -443,8 +443,8 @@ static class WindTests
             {
                 Fuel(w); w.Step(); bool ok = w.FreeKw == a.NetFreeKw + c.NetFreeKw && w.SpareKw == a.NetSpareKw + c.NetSpareKw && a.OnWind && !c.OnWind && a.NetFreeKw <= a.NetSpareKw;
                 if (a.NetFreeKw != c.NetFreeKw) apart++;
-                if (a.Offer is { } x && w.CalmShortKw(a, x) > 0) calmHere++;
-                if (c.Offer is { } y) { if (w.CalmShortKw(c, y) > 0 || !y.Calm) calmThere++; if (!y.Fits && c.NetFreeKw >= y.NeedKw) ok = false; }
+                if (a.Offer is { } x && x.CalmShortKw > 0) calmHere++;
+                if (c.Offer is { } y) { if (y.CalmShortKw > 0 || !y.Calm) calmThere++; if (!y.Fits && c.NetFreeKw >= y.NeedKw) ok = false; }
                 if (!ok) { wrong++; if (first == "") first = $"Tick {i}: frei {w.FreeKw} = {a.NetFreeKw} + {c.NetFreeKw}, Dauer {w.SpareKw} = {a.NetSpareKw} + {c.NetSpareKw}, {a.Offer} {c.Offer}"; }
             }
             Check("Jede Stadt rechnet mit ihrem eigenen Netz", none && wrong == 0 && apart > 1000 && calmHere > 1000 && calmThere == 0, $"{wrong} falsch, {calmHere} Ticks Mangel bei Flaute im Windnetz, {calmThere} im Kohlenetz {first}");

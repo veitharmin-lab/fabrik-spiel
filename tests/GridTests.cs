@@ -246,7 +246,8 @@ static class GridTests
             strained |= c.State == CableState.Strained;
         }
         foreach (var p in w.Plants) if (fed.GetValueOrDefault(p) > p.LoadKw) return $"Aus dem Kraftwerk kommt mehr als seine Last: {p.X},{p.Y}";
-        foreach (var p in sources) if (p.LoadKw < 0 || p.LoadKw > p.AvailableKw || p.LoadKw + p.OutletKw > p.AvailableKw) return $"Quelle überlastet: {p.Kind} {p.X},{p.Y} gibt {p.LoadKw} und {p.OutletKw} von {p.AvailableKw}";
+        int MostOf(Source p) => p is Plant { Pushed: true } q ? Math.Max(q.AvailableKw, q.DealKw) : p.AvailableKw; // für einen Vertrag zählt der Druck nicht
+        foreach (var p in sources) if (p.LoadKw < 0 || p.LoadKw > MostOf(p) || p.LoadKw + p.OutletKw > MostOf(p)) return $"Quelle überlastet: {p.Kind} {p.X},{p.Y} gibt {p.LoadKw} und {p.OutletKw} von {p.AvailableKw}";
         foreach (var b in w.Stores) if (b.ChargeKw < 0 || b.ChargeKw > b.TakeKw || b.ChargeKw > 0 && b.LoadKw > 0 || b.OutletKw > 0 || b.Stored < 0 || b.Stored > b.Capacity) return $"Speicher falsch: {b.X},{b.Y} lädt {b.ChargeKw}, gibt {b.LoadKw}, Vorrat {b.Stored}";
         if (w.Station is { } st && fed.GetValueOrDefault(st) is var into && (into > 0 && w.ExportKw == 0 || into < w.ExportKw && !Enumerable.Range(0, 25).Any(i => Enumerable.Range(0, 4).Any(d => w.At(st.X + i % 5 + ((Dir)d).Dx(), st.Y + i / 5 + ((Dir)d).Dy()) is Source)))) return $"Am Umspannwerk kommt etwas anderes an: {into}, {Sum(w)}";
         if (w.ChargeKw != w.Stores.Sum(b => b.ChargeKw)) return "Ladeleistung passt nicht zur Summe: " + Sum(w);

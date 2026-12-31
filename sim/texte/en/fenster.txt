@@ -69,8 +69,8 @@ Tag und Nacht, zusätzlich zum normalen Verkauf
 = day and night, on top of regular sales
 {0:N0} $ pro Minute, {1} % über dem normalen Preis
 = ${0:N0} per minute, {1}% above the regular price
-Deine freie Leistung
-= Your free capacity
+Für diesen Vertrag frei
+= Free for this contract
 Nötig sind {0}, davon gehen {1} im Kabel verloren.
 = It takes {0}, of which {1} is lost in the cable.
 Nötig sind {0}.

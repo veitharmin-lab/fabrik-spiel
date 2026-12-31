@@ -285,11 +285,17 @@ static class ExportTests
             if (w.Checksum() != l.Checksum() && apart++ == 0) first = $"zuerst bei Schritt {w.Tick}: angeboten {w.Realm.FactoryMw} MW, geladen {l.Realm.FactoryMw} MW";
         }
         Check("Nach dem Laden bietet sie dem Land dasselbe an wie ohne", apart == 0 && most > least, $"{apart} von 40 Mal anders {first}, dabei {least} bis {most} MW");
-        foreach (int[] odd in new int[][] { [], [1], [-5, 1], [1, int.MaxValue], [1, 2, 3] })
+        foreach (long[] odd in new long[][] { [], [1], [1, 2], [-5, 1, 0], [1, int.MaxValue, 0], [1, 2, -3], [1, 2, w.Tick + 1], [1, 2, 3, 4] })
         {
             bool refused = false; string text = SaveGame.Write(w), bad = System.Text.RegularExpressions.Regex.Replace(text, "\"Offered\":\\[[-\\d,]*\\]", $"\"Offered\":[{string.Join(",", odd)}]");
             try { SaveGame.Read(bad); } catch (InvalidDataException) { refused = true; }
             Check($"Ein unsinniges Angebot [{string.Join(", ", odd)}] im Spielstand wird abgelehnt", refused && bad != text);
+        }
+        {   // Unterwegs vergeht Zeit, bei der Rückkehr sind Wind und Sonne andere
+            var trip = RegionTests.Open(); while (trip.Tick % WindRules.Hold != 30) trip.Step(); long told = trip.SaveExport()!.Offered![2];
+            trip = RegionTests.Travel(trip, RegionTests.FreePlace(trip)); do trip.Step(); while (trip.Tick < told + 1_000 || trip.Tick % WindRules.Hold != 30);
+            trip = RegionTests.Travel(trip, 0); long home = trip.Tick; Go(trip, 20); long again = trip.SaveExport()!.Offered![2];
+            Check("Wer aus einer anderen Region zurückkommt, sagt dem Land gleich den neuen Stand", told < home && again >= home, $"gegangen mit {told}, zurück bei {home}, gerechnet bei {again}");
         }
         l = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(SaveGame.Write(w), ",\"Offered\":\\[[-\\d,]*\\]", "")); Go(l, 1_200);
         Check("Ein Stand aus 0.12 kennt das nicht und läuft trotzdem", l.Realm.FactoryMw == l.ExportNowKw / 1000 && l.ExportNowKw > 0, $"{l.Realm.FactoryMw} MW, {l.ExportNowKw} kW");

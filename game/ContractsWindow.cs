@@ -469,7 +469,7 @@ public partial class ContractsWindow : Control
             Terms(Units.Power(o.Kw), T("Tag und Nacht, zusätzlich zum normalen Verkauf"), o.Price,
                 T($"{World.IncomeAt(o.Kw, o.Price):N0} $ pro Minute, {o.Price * 100 / c.Plan.DollarsPerMwh - 100} % über dem normalen Preis"), o.Bonus, o.Fine);
             _trustRow.Visible = !first;
-            _barName.Text = T("Deine freie Leistung");
+            _barName.Text = T("Für diesen Vertrag frei");
             int free = c.Connected ? o.FreeKw : c.NetFreeKw, lasts = Lasts(c, o); // dunkler, was es nur gibt, bis die Bunker leer sind
             _barValue.Text = Units.Power(free);
             _barValue.Visible = true;
@@ -502,10 +502,11 @@ public partial class ContractsWindow : Control
             if (!c.Connected) return T("Zu dieser Stadt führt noch kein Kabel");
             bool sun = w.HasSun(c); // dort zählt der ganze Tag, nicht Flaute und Schnitt
             if (sun && w.NightShortKw(c, o) is > 0 and var night) return T($"Nachts fehlen {Units.Power(night)}, dafür braucht es mehr Speicher, Module oder Kohle");
-            int calm = sun ? 0 : w.CalmShortKw(c, o), always = sun ? 0 : Math.Max(0, o.NeedKw - o.LastsKw);
+            int calm = sun ? 0 : o.CalmShortKw, always = sun ? 0 : Math.Max(0, o.NeedKw - o.LastsKw), now = o.NeedKw - o.FreeKw;
             return calm > 0 && calm >= always ? T($"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien")
-                : always > 0 && o.FreeKw >= o.NeedKw && !c.OnWind ? T($"Auf Dauer fehlen {Units.Power(always)}, die Minen bringen zu wenig Kohle")
-                : always > 0 ? T($"{(c.OnWind ? T("Auf Dauer fehlen") : T("Es fehlen"))} {Units.Power(always)}", "Mangel")
+                : always > 0 && !c.OnWind && o.FreeKw - o.LastsKw > now ? T($"Auf Dauer fehlen {Units.Power(always)}, die Minen bringen zu wenig Kohle")
+                : !sun && !c.OnWind && now > 0 ? T($"{T("Es fehlen")} {Units.Power(now)}", "Mangel")
+                : always > 0 ? T($"{T("Auf Dauer fehlen")} {Units.Power(always)}", "Mangel")
                 : sun && !o.Calm ? w.Turbines.Count > 0 ? T("Für eine Nacht ohne Wind sind die Speicher noch zu leer") : T("Die Speicher sind noch zu leer für diese Nacht") : o.FreeKw < o.NeedKw ? sun ? T("Gerade ist dafür zu wenig Strom übrig") : T("Gerade weht dafür zu wenig Wind") : T("Hier kommt davon zu wenig an, es fehlen Kabel");
         }
 

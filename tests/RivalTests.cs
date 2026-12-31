@@ -112,10 +112,10 @@ static class RivalTests
     {
         for (int seed = 1; seed < 80; seed++)
         {
-            var w = World.NewRegion(seed, null, Difficulty.Normal);
+            var map = MapGenerator.Generate(seed, null, MapSettings.Region(seed, Difficulty.Normal)); var w = new World(map); var site = new Site(w, map);
             if (!w.Cities.Skip(2).Take(3).Any(c => c.Type.Id == "kurort")) continue;
             w.Money = 1_000_000_000; w.SecondStageSeen = true; w.CoalMined = MillRules.CoalToUnlock;
-            for (int i = 0; i < World.MaxUpgradeLevel; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+            for (int i = 0; i < World.MaxUpgradeLevel; i++) foreach (var u in new[] { Upgrade.PlantPower, Upgrade.CableCapacity, Upgrade.MinerSpeed, Upgrade.BeltSpeed }) w.TryBuy(u);
             void Build(City c, int percent)
             {
                 c.SetSteps(c.MaxSteps * percent / 100);
@@ -126,9 +126,13 @@ static class RivalTests
                     w.TryPlace(EntityKind.Plant2, px, py, s.Dir.Opposite());
                 }
             }
-            void Wait(int seconds) { for (int i = 0; i < seconds * World.TicksPerSecond; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); } }
+            void Wait(int seconds) { for (int i = 0; i < seconds * World.TicksPerSecond; i++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } w.Step(); } }
             void Save(string name) { w.Money = 250_000; File.WriteAllText($"{folder}/region-{name}.json", SaveGame.Write(w)); w.Money = 1_000_000_000; Console.WriteLine($"{name}: Seed {seed}, " + string.Join(", ", w.Cities.Take(6).Select(c => $"{c.Name} ({c.Type.Id}) {(c.Contract != null ? "Vertrag" : c.Offer != null ? "Angebot" : !c.Offered ? "still" : w.Welcome(c) ? "wartet" : "will nicht")}"))); }
-            Build(w.Cities[0], 100); Build(w.Cities[1], 5); Wait(5);
+            // Der erste Vertrag hängt an echten Minen. Ohne sie nähme ihn das Spiel nach dem Laden zurück, weil die Kohle nicht reicht
+            var b = w.Cities[1]; b.SetSteps(b.MaxSteps * 5 / 100); bool fed = false;
+            for (int mines = 14; mines >= 8 && !fed; mines -= 2) fed = site.Find(EntityKind.Plant2, mines, Site.Middle(b, true), Site.Middle(b, false), 110, 6) is { } line && site.Build(line) is { } p && site.Connect(p, b) > 0;
+            if (!fed) continue;
+            Build(w.Cities[0], 100); Wait(120);
             Save("angebot");
             if (!w.TrySign(1)) throw new Exception("Der erste Vertrag geht nicht");
             Wait(20);
@@ -137,8 +141,8 @@ static class RivalTests
             for (int minute = 0; minute < 60; minute++) { Wait(60); for (int c = 0; c < w.Cities.Count; c++) if (w.Cities[c].Offer is { Fits: true }) w.TrySign(c); }
             Save("kohle");
             // Ein Land voller Kohle, in dem gleich eine Zeitung nach der Werbung fragt
-            var (dirty, b) = MarketTests.Land(connect: 2);
-            for (int c = 0, n = 0; c < b.Map.Count && n < 6; c++) if (dirty.Do(CommandType.BoardBuild, c, (int)StationKind.Coal) > 0) n++;
+            var (dirty, land) = MarketTests.Land(connect: 2);
+            for (int c = 0, n = 0; c < land.Map.Count && n < 6; c++) if (dirty.Do(CommandType.BoardBuild, c, (int)StationKind.Coal) > 0) n++;
             for (int i = 0; i < 1200; i++) Second(dirty);
             dirty.Do(CommandType.Campaign, (int)Faction.Greens, 3);
             for (int i = 0; i < StandingRules.HotSeconds - 5; i++) Second(dirty);

@@ -121,7 +121,7 @@ public partial class DevTools
         var p = Sim.Plants[^1]; void Fuel() { p.Endless = what.Contains("kohle"); p.Coal = p.Endless ? p.Spec.Capacity : 0; }
         for (int i = 0; i < 40_000; i++) { int now = Sim.WindPercent; if (i > 400 && (what.StartsWith("flaute") ? now < 4 : what.StartsWith("schwach") ? now is > 10 and < 20 : now > 70)) break; Fuel(); Sim.Step(); }
         for (int i = 0; i < 40; i++) { Fuel(); Sim.Step(); }
-        GD.Print($"Wind {Sim.WindPercent}, frei {Sim.FreeKw} und {Sim.SpareKw}, {c.Offer}, Flaute {(c.Offer is { } o ? Sim.CalmShortKw(c, o) : 0)}");
+        GD.Print($"Wind {Sim.WindPercent}, frei {Sim.FreeKw} und {Sim.SpareKw}, {c.Offer}, Flaute {c.Offer?.CalmShortKw ?? 0}");
         await Frames(3); Main.ToggleContracts(); await Frames(3);
     }
 

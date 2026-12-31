@@ -51,8 +51,8 @@ internal sealed class DayPlan
     /// <summary>Ergebnis von Spare, einmal gerechnet.</summary>
     public long Free { get; private set; }
     /// <summary>
-    /// Dasselbe, wenn es auch in jeder Flaute hell bleiben soll. So weit wachsen Städte. Ohne Wind ist beides gleich, und ohne Speicher auch:
-    /// Dann gibt es nichts, was eine Flaute überbrückt.
+    /// So weit wachsen Städte: Was auf die Speicher baut, soll auch in jeder Flaute hell bleiben. Nie aber weniger als ganz ohne Speicher, dort zählt der
+    /// Wind einfach mit. Sonst hielte der erste Speicher eine Stadt an, die ohne ihn weiterwüchse.
     /// </summary>
     public long FreeInCalm { get; private set; }
     /// <summary>
@@ -104,9 +104,9 @@ internal sealed class DayPlan
         for (int i = 0; i < Steps; i++) if (Shape[i] == 0) Shape[i] = 100;
         Free = FreeInCalm = Spare();
         if (WindKw == 0 || Tanks.Count == 0) return;
-        _calm = true;
-        FreeInCalm = Math.Min(Free, Spare());
-        _calm = false;
+        _calm = true; long most = Spare(), bare = long.MaxValue; _calm = false;
+        for (int i = 0; i < Steps; i++) bare = Math.Min(bare, (SunKw[i] + WindKw + SteadyKw - LoadKw[i]) * 100 / Shape[i]);
+        FreeInCalm = Math.Min(Free, Math.Max(most, bare));
     }
 
     /// <summary>Rechnet so viele Schritte weiter. Falsch, sobald etwas fehlt.</summary>
