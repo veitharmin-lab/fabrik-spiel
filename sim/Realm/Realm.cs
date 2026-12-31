@@ -210,6 +210,7 @@ public sealed partial class Board
         var map = new BoardMap(Layers.Of(layer)) { Lon = d.Lon, Lat = d.Lat };
         map.Unpack(d.Map);
         foreach (var p in d.Places) map.Places.Add(new PlaceSite(p.X, p.Y, p.Name, PlaceTypes.Find(p.Type), p.Climate, p.StartMw, p.GoalMw, p.Price, p.Law));
+        if (layer == Layer.Planet) AddMissingType(map.Places, d.Places);
         foreach (var f in d.Fields) map.AddField(new Field(f.Kind, f.Cells, f.Max) { Left = f.Left });
         var b = new Board(seed, map) { Earned = d.Earned, Study = d.Study, ShortSeconds = d.ShortSeconds, OilStock = d.OilStock, Satellites = d.Satellites, LaunchDone = d.LaunchDone };
         for (int i = 0; i < d.Places.Length; i++) { var (p, q) = (b._places[i], d.Places[i]); (p.Size, p.Copy, p.PaidLevel, p.Earned, p.Clean, p.Own, p.OfferMw, p.TakenMw) = (q.Size, q.Copy, q.PaidLevel, q.Earned, q.Clean, q.Own, q.OfferMw, q.TakenMw); }
@@ -232,6 +233,19 @@ public sealed partial class Board
         foreach (var l in d.Lines) b.AddLine(new Line((LineKind)l[0], l[1], l[2], map.Distance(l[1], l[2])) { Level = l[3], OutUntil = l[4] == 0 ? 0 : b.Now + l[4], Flow = l.Length > 5 ? l[5] : 0, Busy = l.Length > 6 ? l[6] : 0 });
         b.Settle();
         return b;
+    }
+    /// <summary>
+    /// Früher konnte auf dem Planeten eine Ortsart fehlen, ein Zweig der Forschung bliebe dann für immer zu. Die fehlende bekommt der Ort, der am wenigsten
+    /// gewachsen ist und dessen Art es zweimal gibt, bei Gleichstand der letzte wie im BoardGenerator. Sonst ändert sich nichts, auch sein Preis bleibt.
+    /// </summary>
+    static void AddMissingType(List<PlaceSite> sites, Realm.PlaceData[] saved)
+    {
+        foreach (var t in PlaceTypes.All)
+        {
+            if (sites.Skip(1).Any(s => s.Type == t)) continue;
+            int at = Enumerable.Range(0, sites.Count).Where(i => i > 0 && sites.Skip(1).Count(s => s.Type == sites[i].Type) > 1).OrderBy(i => saved[i].Size).ThenByDescending(i => i).FirstOrDefault();
+            if (at > 0) sites[at] = sites[at] with { Type = t };
+        }
     }
     /// <summary>Früher rauchte jeder Schornstein immer, auch in einem älteren Spielstand fängt er so an. Bei Kohle weiß man es besser.</summary>
     static int SmokeOf(Board b, long[] s)
