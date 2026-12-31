@@ -39,13 +39,16 @@ public sealed class Blueprint
     /// <summary>So oft im Uhrzeigersinn gedreht, wie die Richtung von Osten weg ist.</summary>
     public Blueprint Turned(Dir dir) => dir == Dir.East ? this : _turned[(int)dir] ??= Turn((int)dir);
 
+    /// <summary>So viele Lagen probiert der zweite Durchgang für den ganzen Bauplan, sonst stünde das Spiel beim Drehen eines großen, vollen Bauplans still.</summary>
+    const int MaxTries = 200_000;
+
     /// <summary>
     /// Die Rutsche von Mine, Mühle und Fabriken sitzt nicht in der Mitte und nicht in jeder Richtung an derselben Ecke. Endet sie nach dem
     /// Drehen neben ihrem Band, bei kleinen Gebäuden ein Feld, bei großen zwei, kommen dort Bänder dazu, damit nichts abreißt. Ist dafür kein
     /// Platz, weil sie direkt an einem Splitter oder einer Brücke sitzt, rückt das Gebäude zur Seite, wenn es dort hinpasst. Was ohne Band
     /// dazwischen in dieses Gebäude liefert, rückt mit, und was dabei im Weg steht und selbst zur Seite muss, rückt gleichzeitig. Bekommt ein
-    /// Gebäude dagegen ein Band und bleibt stehen, rückt nur dahinter nach, was sonst nicht mehr hineinträfe. Reißt dadurch nicht weniger ab,
-    /// bleibt auch das stehen.
+    /// Gebäude dagegen ein Band und bleibt stehen, rückt nur dahinter nach, was sonst nicht mehr hineinträfe, und nur dorthin, wo es niemandem
+    /// etwas verdirbt. Reißt dadurch nicht weniger ab, bleibt auch das stehen.
     /// </summary>
     Blueprint Turn(int times)
     {
@@ -53,10 +56,12 @@ public sealed class Blueprint
         return torn > 0 && Turn(times, true, out int left) is var moved && left < torn ? moved : stay;
     }
 
-    /// <param name="follow">Zubringer rücken auch hinter ein Gebäude nach, das stehen bleibt</param>
+    /// <param name="twice">in einem zweiten Durchgang rücken Zubringer auch hinter ein Gebäude nach, das stehen bleibt</param>
     /// <param name="torn">so viele treffen das Gebäude nicht mehr, in das sie ohne Band lieferten</param>
-    Blueprint Turn(int times, bool follow, out int torn)
+    Blueprint Turn(int times, bool twice, out int torn)
     {
+        bool follow = false; int budget = MaxTries; // follow heißt, der zweite Durchgang läuft
+        List<(int I, (int x, int y) At)>? ways = null; // was vor welcher Rutsche frei bleiben soll, neu gerechnet, sobald etwas gerückt ist
         (int x, int y) Move(int x, int y, int size)
         {
             for (int i = 0, h = Height, w = Width; i < times; i++, (w, h) = (h, w)) (x, y) = (h - y - size, x);
@@ -72,9 +77,9 @@ public sealed class Blueprint
         // Was ohne Band dazwischen hinten in ein Kraftwerk, eine Mühle oder Fabrik liefert
         var fronts = chutes.Where(i => before[Out(Parts[i])] is var to && to.Dir == Parts[i].Dir && (to.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill || WorksSpec.Of(to.Kind) != null)).ToDictionary(i => i, i => Array.IndexOf(Parts, before[Out(Parts[i])]));
         var feeders = fronts.ToLookup(f => f.Value, f => f.Key);
+        var others = Enumerable.Range(0, Parts.Length).Where(i => World.HasChute(Parts[i].Kind) && !fronts.ContainsKey(i)).ToArray(); // brauchen Platz vor der Rutsche
         var open = chutes.ToHashSet(); // noch nicht nachgerückt und noch ohne neue Bänder
-        // Erst rückt alles nach, sonst lägen dort schon Bänder. Wo nicht alle hinpassen, zählt am meisten, was Zubringer mitnimmt
-        foreach (int i in chutes.OrderBy(i => feeders[i].Any() ? 0 : 1)) if (Open(i) && Tight(i)) Shift(i);
+        Settle(); if (twice) { follow = true; Settle(); }
         foreach (int i in chutes)
         {
             if (!Open(i) || Tight(i) && Shift(i)) continue; // ein neues Band kann einer Rutsche am Splitter den Weg verbaut haben
@@ -89,6 +94,9 @@ public sealed class Blueprint
 
         static (int x, int y) Out(BlueprintPart p) => World.OutputCell(p.X, p.Y, p.Size, p.Dir);
         (int x, int y) Goal(int i) { var (x, y) = Out(Parts[i]); return Move(x, y, 1); }
+
+        // Erst rückt alles nach, sonst lägen dort schon Bänder. Wo nicht alle hinpassen, zählt am meisten, was Zubringer mitnimmt
+        void Settle() { foreach (int i in chutes.OrderBy(i => feeders[i].Any() ? 0 : 1)) if (Open(i) && Tight(i)) Shift(i); }
 
         // Noch zu tun, und das Ziel liegt noch da. Rückte das Gebäude davor weg, dann nahm es von hier nie etwas an
         bool Open(int i) => open.Contains(i) && after.ContainsKey(Goal(i));
@@ -108,16 +116,19 @@ public sealed class Blueprint
         // vielleicht zusammen mit dem Gebäude davor, wenn das selbst einer ist
         bool Shift(int i)
         {
-            var heads = new List<int> { i }; var chain = new List<(int I, int To, int Head)>(); var rest = new List<int>(); var then = new List<BlueprintPart>();
+            var heads = new List<int> { i }; var chain = new List<(int I, int To, int Head)>(); var then = new List<BlueprintPart>();
+            List<int> rest = [], belts = []; HashSet<int> mine = []; // alles andere, davon die Bänder, und was hier nachrückt
             int tries = 200; // sonst dauert es bei langen Ketten ohne Platz ewig
             do
             {
                 if (chain.Count(c => c.To < 0) == heads.Count) return follow && fronts.ContainsKey(Next(i)) && Shift(Next(i)); // nichts mehr dazugekommen
+                if (follow && (budget -= 25) < 0) { follow = false; return false; } // jede Runde kostet so viel wie 25 Lagen. Ab hier bleibt stehen, was noch steht
                 chain = heads.ConvertAll(h => (h, -1, h));
                 for (int n = 0; n < chain.Count; n++) foreach (int j in feeders[chain[n].I]) chain.Add((j, n, chain[n].Head));
-                rest = Enumerable.Range(0, turned.Count).Except(chain.Select(c => c.I)).ToList();
+                mine = chain.Select(c => c.I).ToHashSet(); rest = Enumerable.Range(0, turned.Count).Where(k => !mine.Contains(k)).ToList();
+                belts = rest.FindAll(k => World.IsBelting(turned[k].Kind));
             } while (!Place(0));
-            foreach (var cell in after.Where(c => chain.Exists(m => turned[m.I] == c.Value)).Select(c => c.Key).ToArray()) after.Remove(cell);
+            ways = null; foreach (var cell in after.Where(c => chain.Exists(m => turned[m.I] == c.Value)).Select(c => c.Key).ToArray()) after.Remove(cell);
             for (int n = 0; n < then.Count; n++) { open.Remove(chain[n].I); turned[chain[n].I] = then[n]; foreach (var (cell, p) in Cells([then[n]])) after[cell] = p; }
             return true;
 
@@ -133,13 +144,16 @@ public sealed class Blueprint
                 else if (follow && fronts.TryGetValue(j, out int f)) spots = Enumerable.Range(Start(turned[f]), turned[f].Size).OrderBy(c => Math.Abs(c - Along(axis))); // davor steht alles still
                 foreach (int spot in spots)
                 {
-                    int by = spot - Along(Out(old)); var p = across ? old with { X = old.X + by } : old with { Y = old.Y + by };
-                    if (--tries < 0 || then.Exists(q => Touches(p, q)) || rest.Exists(k => World.IsBelting(turned[k].Kind) && Leads(turned[k], turned[j]) && !Leads(turned[k], p))) continue;
+                    budget--; int by = spot - Along(Out(old)); var p = across ? old with { X = old.X + by } : old with { Y = old.Y + by };
+                    if (--tries < 0 || then.Exists(q => Touches(p, q)) || belts.Exists(k => Leads(turned[k], turned[j]) && !Leads(turned[k], p))) continue;
                     var block = rest.FindAll(k => Touches(p, turned[k])); foreach (int k in block) if (Head(k, i) is >= 0 and var h && !heads.Contains(h)) heads.Add(h);
-                    if (block.Count > 0) continue;
+                    if (block.Count > 0 || follow && p != turned[j] && Spoils(turned[j], p)) continue;
                     then.Add(p); if (Place(n + 1)) return true; then.RemoveAt(n);
                 }
                 return false;
+                // Stünde das Gebäude dort statt hier, verlöre es seine Rohre oder träfe fremde, nähme einer Rutsche den Platz für ihr Band, oder ein Band liefe neu hinein
+                bool Spoils(BlueprintPart here, BlueprintPart there) => Piped(here) || Piped(there) || (ways ??= others.SelectMany(k => Way(k).Select(c => (k, c))).ToList()).Exists(w => Covers(there, w.At) && !Covers(here, w.At) && !mine.Contains(w.I)) || belts.Exists(k => Into(turned[k], there) && !Into(turned[k], here));
+                bool Piped(BlueprintPart p) => Ports(p).Any(q => rest.Exists(k => turned[k].Kind is EntityKind.Pipe or EntityKind.Tank ? Covers(turned[k], q.To) : Ports(turned[k]).Contains((q.To, q.At))));
                 int Along((int x, int y) at) => across ? at.x : at.y;
                 int Start(BlueprintPart p) => across ? p.X : p.Y;
             }
@@ -153,6 +167,16 @@ public sealed class Blueprint
             for (; k >= 0 && !Before(k, i); k = Next(k)) if (turned[k] != fresh[k] || Open(k) && (Tight(k) || follow && fronts.ContainsKey(k) && Out(turned[k]) != Goal(k))) head = k;
             return head;
         }
+        // Hier kommen noch Bänder von dieser Rutsche zu ihrem Ziel hin. Hat sie im Bauplan keins, zählt das Feld davor
+        IEnumerable<(int x, int y)> Way(int k)
+        {
+            var (end, goal) = (Out(turned[k]), Goal(k)); if (!before.ContainsKey(Out(Parts[k]))) { yield return end; yield break; }
+            for (; end != goal; end = (end.x + Math.Sign(goal.x - end.x), end.y + Math.Sign(goal.y - end.y))) yield return end;
+        }
+        // Anschlüsse für Rohre und das Feld davor. Von allem mit einer Rutsche hat nur der Koker welche
+        static IEnumerable<((int x, int y) At, (int x, int y) To)> Ports(BlueprintPart p) => OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir).Select(q => ((q.X, q.Y), (q.X + q.Side.Dx(), q.Y + q.Side.Dy())));
+        // Gibt dieses Band, dieser Splitter oder diese Brücke etwas in das Gebäude?
+        static bool Into(BlueprintPart p, BlueprintPart to) => Leads(p, to) && (p.Kind == EntityKind.Crossing ? Crossing.WaysOf(p.Dir) is var (over, under) && (over == to.Dir || under == to.Dir) : p.Kind == EntityKind.Splitter ? p.Dir != to.Dir.Opposite() : p.Dir == to.Dir);
         int Next(int i) => fronts.GetValueOrDefault(i, -1); // worin i ohne Band dazwischen liefert
         bool Before(int k, int i) { while (i >= 0 && i != k) i = Next(i); return i == k; }
         static bool Touches(BlueprintPart a, BlueprintPart b) => a.X < b.X + b.Size && b.X < a.X + a.Size && a.Y < b.Y + b.Size && b.Y < a.Y + a.Size;
