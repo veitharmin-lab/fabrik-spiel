@@ -7,7 +7,7 @@ using Fabrik.Sim;
 /// </summary>
 static class TurnTests
 {
-    public static void Run(Action<string, bool, string> check) { TestParts.Run(check, Commands, Chains, Crowded, Before, Goods); TestParts.Run(check, Large); } // misst Rechenzeit, deshalb allein
+    public static void Run(Action<string, bool, string> check) { TestParts.Run(check, Commands, Chains, Crowded, Shared, Before, Goods, Lanes); TestParts.Run(check, Large); } // misst Rechenzeit, deshalb allein
 
     // ---- Werkzeug ----
 
@@ -117,6 +117,21 @@ static class TurnTests
         return new Blueprint(all);
     }
 
+    /// <summary>Gebäude an beiden Bahnen derselben Brücke, auch mit Zubringern, oft gleich daneben noch eine solche Brücke, manchmal ein Mast im Weg.</summary>
+    static Blueprint Both(Random r)
+    {
+        var all = new List<BlueprintPart>(); var d = (Dir)r.Next(4); int n = r.Next(1, 5);
+        for (int i = 0, x = 0, y = 0; i < n; i++)
+        {
+            var across = r.Next(2) == 0 ? d.Next() : d.Next().Opposite(); if (!Put(all, EntityKind.Crossing, x, y, d.Dy() == 0 ? Crossing.DirOf(d, across) : Crossing.DirOf(across, d))) break;
+            foreach (var way in new[] { d, across }) if (PutBehind(all, r.Next(4) == 0 ? EntityKind.Miner : Mids[r.Next(Mids.Length)], (x, y), way) && all[^1].Kind != EntityKind.Miner) Feed(all, all[^1], r, r.Next(3));
+            int far = r.Next(1, 7); Line(all, x + across.Dx(), y + across.Dy(), across, r.Next(3)); Line(all, x + d.Dx(), y + d.Dy(), d, far - 1); (x, y) = (x + far * d.Dx(), y + far * d.Dy());
+            if (r.Next(3) == 0) d = across; // die nächste Brücke liegt um die Ecke
+        }
+        for (int i = r.Next(2) == 0 ? r.Next(1, 5) : 0; i > 0; i--) { var b = all[r.Next(all.Count)]; Put(all, EntityKind.Pole, b.X + r.Next(-1, b.Size + 1), b.Y + r.Next(-1, b.Size + 1), Dir.East); }
+        return new Blueprint(all);
+    }
+
     // ---- Was geprüft wird ----
 
     /// <summary>Der gemeldete Fall über dieselben Handlungen wie im Spiel: Mine, Mühle oder Ofen direkt in Mühle oder Ofen, davor eine Brücke oder ein Splitter.</summary>
@@ -198,8 +213,8 @@ static class TurnTests
         Check("Auch im Durcheinander reißt beim Drehen nichts ab, wofür noch Platz ist", bad.IsEmpty && turned == 36_000 && over == 6000 && chains > 5000, $"{turned} gedreht, {chains} Ketten, davon {tight} ohne Platz, {bad.Count} Fehler. {string.Join(" | ", bad.Order().Take(3))}");
     }
 
-    /// <summary>Alle Ketten, deren vorderstes Gebäude nach dem Drehen nicht mit einem Band auskommt: an einer Brücke immer, an einem Splitter, wenn neben ihm etwas liegt.</summary>
-    static IEnumerable<int[]> ChainsOf(Blueprint plan, Dir turn)
+    /// <summary>Alle Ketten ab dieser Länge, deren vorderstes Gebäude nach dem Drehen nicht mit einem Band auskommt: an einer Brücke immer, an einem Splitter, wenn neben ihm etwas liegt.</summary>
+    static IEnumerable<int[]> ChainsOf(Blueprint plan, Dir turn, int least = 2)
     {
         var parts = plan.Parts; var spun = Spun(plan, turn);
         for (int h = 0; h < parts.Length; h++)
@@ -208,7 +223,7 @@ static class TurnTests
             var (x, y) = Out(spun[h]); if (parts[front].Kind == EntityKind.Splitter && (At(spun, x, y) is null || Covers(spun[front], x, y))) continue;
             var chain = new List<int> { h };
             for (int n = 0; n < chain.Count; n++) for (int k = 0; k < parts.Length; k++) if (To(parts, k) == chain[n] && Takes(parts[chain[n]], parts[k].Dir)) chain.Add(k);
-            if (chain.Count > 1) yield return [.. chain];
+            if (chain.Count >= least) yield return [.. chain];
         }
     }
     static int To(BlueprintPart[] parts, int i) { if (!World.HasChute(parts[i].Kind)) return -1; var (x, y) = Out(parts[i]); return Array.FindIndex(parts, p => Covers(p, x, y)); }
@@ -224,22 +239,53 @@ static class TurnTests
         static IEnumerable<string> Links(BlueprintPart[] parts, IEnumerable<int> which) => which.Where(i => To(parts, i) is >= 0 and var t && Takes(parts[t], parts[i].Dir)).Select(i => $"{parts[i].Kind} in {parts[To(parts, i)].Kind}");
         var have = Links(now.Parts, Enumerable.Range(0, now.Parts.Length)).ToList(); return Links(plan.Parts, chain).All(have.Remove);
     }
-    /// <summary>Probiert für die Kette jede Lage quer zu ihrer Richtung durch, alles andere bleibt liegen.</summary>
+    /// <summary>Probiert für alle diese Gebäude zusammen jede Lage quer zu ihrer Richtung durch, alles andere bleibt liegen. Was vorn steht, kommt in der Liste zuerst.</summary>
     static bool HasRoom(Blueprint plan, Dir turn, int[] chain)
     {
-        var spun = Spun(plan, turn); var now = (BlueprintPart[])spun.Clone(); bool flat = spun[chain[0]].Dir.Dy() == 0; var side = spun[chain[0]].Dir;
+        var spun = Spun(plan, turn); var now = (BlueprintPart[])spun.Clone(); int tries = 1_000_000;
         return Try(0);
         bool Try(int n)
         {
             if (n == chain.Length) return true;
-            int i = chain[n], front = To(plan.Parts, i);
+            int i = chain[n], front = To(plan.Parts, i); var side = spun[i].Dir;
             for (int by = -14; by <= 14; by++)
             {
-                var p = now[i] = flat ? spun[i] with { Y = spun[i].Y + by } : spun[i] with { X = spun[i].X + by }; var (x, y) = Out(p);
+                var p = now[i] = side.Dy() == 0 ? spun[i] with { Y = spun[i].Y + by } : spun[i] with { X = spun[i].X + by }; var (x, y) = Out(p); if (!Covers(now[front], x, y)) continue;
+                if (--tries < 0) throw new Exception("zu viele Lagen");
                 bool Led(BlueprintPart b, BlueprintPart to) => Covers(to, b.X + side.Dx(), b.Y + side.Dy());
-                if (Covers(now[front], x, y) && !now.Where((q, k) => k != i && Array.IndexOf(chain, k) <= n && Touch(p, q)).Any() && !spun.Any(b => World.IsBelting(b.Kind) && Led(b, spun[i]) && !Led(b, p)) && Try(n + 1)) return true;
+                if (!now.Where((q, k) => k != i && Array.IndexOf(chain, k) <= n && Touch(p, q)).Any() && !spun.Any(b => World.IsBelting(b.Kind) && Led(b, spun[i]) && !Led(b, p)) && Try(n + 1)) return true;
             }
             return false;
+        }
+    }
+
+    /// <summary>Mehrere Gebäude an derselben Brücke oder dicht daneben stehen sich beim Nachrücken im Weg. Keines bleibt zurück, das zusammen mit den nachgerückten Platz hätte.</summary>
+    static void Shared(Checker Check)
+    {
+        var bad = new ConcurrentBag<string>(); int turned = 0, chains = 0, tight = 0;
+        Parallel.For(1, 5001, seed =>
+        {
+            var plan = Both(new Random(seed));
+            foreach (var turn in Turns)
+            {
+                Blueprint now; try { now = plan.Turned(turn); } catch (Exception e) { bad.Add($"{seed} nach {turn}: {e.GetType().Name}, {Show(plan)}"); continue; }
+                Interlocked.Increment(ref turned); if (Flaw(plan, now) is { } flaw) bad.Add($"{seed} nach {turn}: {flaw}, {Show(plan)}");
+                var spun = Spun(plan, turn); var all = ChainsOf(plan, turn, 1).ToList(); var have = Links(now.Parts, now.Parts, Enumerable.Range(0, now.Parts.Length)).ToList();
+                var torn = all.Where(c => !Links(plan.Parts, spun, c).ToList().TrueForAll(have.Remove)).ToList();
+                // Wer nach dem Drehen von selbst trifft, bleibt stehen
+                var moved = all.Except(torn).Where(c => To(spun, c[0]) != To(plan.Parts, c[0])).SelectMany(c => c).ToArray();
+                Interlocked.Add(ref chains, all.Count); Interlocked.Add(ref tight, torn.Count);
+                foreach (var c in torn) if (HasRoom(plan, turn, [.. c, .. moved])) bad.Add($"{seed} nach {turn}: {plan.Parts[c[0]].Kind} reißt ab, obwohl Platz wäre, {Show(plan)}");
+            }
+        });
+        Check("Zwei Gebäude an beiden Bahnen einer Brücke machen einander beim Drehen Platz", bad.IsEmpty && turned == 15_000 && chains > 40_000, $"{turned} gedreht, {chains} Ketten, davon {tight} ohne Platz, {bad.Count} Fehler. {string.Join(" | ", bad.OrderBy(b => b.Length).Take(3))}");
+
+        // Wer liefert ohne Band wohin. Nur quer zur eigenen Richtung rückt etwas, und die Brücken liegen fest, so sagt die Lage, welches Gebäude es ist
+        static IEnumerable<string> Links(BlueprintPart[] plan, BlueprintPart[] at, IEnumerable<int> which)
+        {
+            var (zx, zy) = at.Where(p => p.Kind == EntityKind.Crossing).Select(p => (p.Y, p.X)).Min() is var (top, left) ? (left, top) : default;
+            string Spot(BlueprintPart p, Dir way) => p.Kind == EntityKind.Crossing ? $"Brücke {p.X - zx}/{p.Y - zy}" : $"{p.Kind} {(way.Dy() == 0 ? p.X - zx : p.Y - zy)}";
+            foreach (int i in which) if (To(plan, i) is >= 0 and var t && Takes(plan[t], plan[i].Dir)) yield return $"{Spot(at[i], at[i].Dir)} nach {at[i].Dir} in {Spot(at[t], at[i].Dir)}";
         }
     }
 
@@ -261,14 +307,47 @@ static class TurnTests
         }
     }
 
-    /// <summary>Der größte Bauplan mit Ketten über die ganze Breite. Nur das hinterste Gebäude hat keinen Platz, da gäbe es Millionen Lagen zum Probieren.</summary>
+    /// <summary>
+    /// Der größte Bauplan mit Ketten über die ganze Breite. Nur das hinterste Gebäude hat keinen Platz, da gäbe es Millionen Lagen zum Probieren.
+    /// Dazu einer, der voller Brücken steckt, an denen sich alle gegenseitig im Weg stehen.
+    /// </summary>
     static void Large(Checker Check)
     {
         var all = new List<BlueprintPart>();
         for (int y = 0; y < BlueprintRules.MaxSide; y++) if (y % 8 == 3) { for (int x = 0; x < 62; x += 2) Put(all, EntityKind.Mill, x, y, Dir.East); Put(all, EntityKind.Crossing, 62, y + 1, Dir.East); Line(all, 63, y + 1, Dir.East, 1); }
         for (int y = 0; y < BlueprintRules.MaxSide; y++) Put(all, EntityKind.Pole, 0, y, Dir.East);
-        var plan = new Blueprint(all); var self = System.Diagnostics.Process.GetCurrentProcess(); var before = self.TotalProcessorTime; bool ok = Turns.All(d => Flaw(plan, plan.Turned(d)) == null); self.Refresh(); double ms = (self.TotalProcessorTime - before).TotalMilliseconds / 3;
-        Check("Ein großer Bauplan mit langen Ketten dreht sich schnell genug (Budget 1 s Rechenzeit)", ok && ms < 1000, $"{all.Count} Teile, {ms:F0} ms je Drehung");
+        Time("Ein großer Bauplan mit langen Ketten dreht sich", new Blueprint(all)); all.Clear(); var r = new Random(1);
+        for (int i = 0; i < 1500; i++)
+        {
+            var (x, y, d) = (r.Next(BlueprintRules.MaxSide), r.Next(BlueprintRules.MaxSide), (Dir)r.Next(4)); if (!Put(all, EntityKind.Crossing, x, y, d.Dy() == 0 ? Crossing.DirOf(d, d.Next()) : Crossing.DirOf(d.Next(), d))) continue;
+            foreach (var way in new[] { d, d.Next() }) { int from = all.Count; if (PutBehind(all, Mids[r.Next(3)], (x, y), way)) Feed(all, all[from], r, 3); for (int k = all.Count - 1; k >= from; k--) if (all[k].X < 0 || all[k].Y < 0 || Math.Max(all[k].X, all[k].Y) + all[k].Size > BlueprintRules.MaxSide) all.RemoveAt(k); }
+        }
+        Time("Ein großer Bauplan voller Brücken, an denen sich alles im Weg steht, dreht sich", new Blueprint(all));
+
+        void Time(string what, Blueprint plan)
+        {
+            var self = System.Diagnostics.Process.GetCurrentProcess(); var before = self.TotalProcessorTime; bool ok = Turns.All(d => Flaw(plan, plan.Turned(d)) == null); self.Refresh(); double ms = (self.TotalProcessorTime - before).TotalMilliseconds / 3;
+            Check($"{what} schnell genug (Budget 1 s Rechenzeit)", ok && ms < 1000, $"{plan.Width} mal {plan.Height}, {plan.Parts.Length} Teile, {plan.Count(EntityKind.Crossing)} Brücken, {ms:F0} ms je Drehung");
+        }
+    }
+
+    static Dir Spin(Dir d, Dir turn) => (Dir)(((int)d + (int)turn) & 3);
+    static Belt End(World w, Crossing c, Dir way, int far) => w.At(c.X + far * way.Dx(), c.Y + far * way.Dy()) as Belt ?? throw new Exception($"kein Band {far} Felder nach {way}");
+
+    /// <summary>Baut das in einer echten Welt, merkt es sich, legt es gedreht daneben und lässt die Gehilfen bauen. Zurück kommt auch die Brücke der Kopie, nur dort wird gefördert.</summary>
+    /// <param name="ore">was eine Mine fördert, die in der Vorlage dorthin zeigt</param>
+    static (World W, Blueprint Plan, Crossing C) Copy(List<BlueprintPart> all, Dir turn, Func<Dir, ItemType> ore)
+    {
+        var w = Empty(); Ground(all, 0, 0, Dir.East); foreach (var p in all) if (!w.TryPlace(p.Kind, p.X, p.Y, p.Dir)) throw new Exception($"{p.Kind} passt nicht auf {p.X}, {p.Y}");
+        w.Step(); int n = w.Do(CommandType.SaveBlueprint, 25 * w.Width + 25, 60 * w.Width + 60); var plan = w.Blueprints[n - 1].Turned(turn);
+        w.HireForTest(4); (w.Player.X, w.Player.Y) = (80, 40); Ground(plan.Parts, 72, 34, turn); w.Do(CommandType.PlaceBlueprint, 72, 34, dir: turn, c: n - 1);
+        for (int t = 0; t < 4000 && w.Orders.Count > 0; t++) w.Step();
+        // Strom überall: Masten, wo noch Platz ist, und zwei Kraftwerke, die nie leer werden
+        w.TryPlace(EntityKind.Plant2, 98, 30, Dir.East); w.TryPlace(EntityKind.Plant2, 98, 46, Dir.East); for (int py = 28; py < 60; py += 3) for (int px = 66; px < 98; px += 3) w.TryPlace(EntityKind.Pole, px, py, Dir.East);
+        if (w.Orders.Count > 0 || w.Crossings.FirstOrDefault(q => q.X >= 65) is not { } c) throw new Exception($"{w.Orders.Count} Aufträge offen");
+        foreach (var m in w.Miners) m.OwnPower = m.X >= 65;
+        return (w, plan, c);
+        void Ground(IEnumerable<BlueprintPart> parts, int left, int top, Dir by) { foreach (var p in parts) if (p.Kind == EntityKind.Miner) { var o = ore((Dir)(((int)p.Dir - (int)by) & 3)); if (o == ItemType.Coal) w.PutCoal(left + p.X, top + p.Y, 2); else w.PutOre(o, left + p.X, top + p.Y, 2); } }
     }
 
     /// <summary>In einer echten Welt gemerkt, gedreht hingelegt, von Gehilfen gebaut: Am Ende der richtigen Bahn kommt dieselbe Ware an wie vorher, auf der anderen nichts.</summary>
@@ -291,25 +370,49 @@ static class TurnTests
                 Put(all, EntityKind.Crossing, x, y, Dir.East); Line(all, x + d.Dx(), y + d.Dy(), d, 3); Line(all, x - 2 * side.Dx(), y - 2 * side.Dy(), side, 2); Line(all, x + side.Dx(), y + side.Dy(), side, 2);
                 if (line.Length > 1) PutBehind(all, line[1], Back(all[0], at[0]), d);
                 var last = all[line.Length > 1 ? ^1 : 0]; for (int i = 0; i < ores.Length; i++) if (!PutBehind(all, EntityKind.Miner, Back(last, at[line.Length > 1 ? 1 : i]), d)) throw new Exception("Mine passt nicht");
-                var w = Empty(); Ground(all, 0, 0); foreach (var p in all) if (!w.TryPlace(p.Kind, p.X, p.Y, p.Dir)) throw new Exception($"{p.Kind} passt nicht auf {p.X}, {p.Y}");
-                w.Step(); int n = w.Do(CommandType.SaveBlueprint, 25 * w.Width + 25, 60 * w.Width + 60); var plan = w.Blueprints[n - 1].Turned(turn);
-                w.HireForTest(4); (w.Player.X, w.Player.Y) = (80, 40); Ground(plan.Parts, 72, 34); w.Do(CommandType.PlaceBlueprint, 72, 34, dir: turn, c: n - 1);
-                for (int t = 0; t < 4000 && w.Orders.Count > 0; t++) w.Step();
-                // Strom überall: Masten, wo noch Platz ist, und zwei Kraftwerke, die nie leer werden
-                w.TryPlace(EntityKind.Plant2, 98, 30, Dir.East); w.TryPlace(EntityKind.Plant2, 98, 46, Dir.East); for (int py = 28; py < 60; py += 3) for (int px = 66; px < 98; px += 3) w.TryPlace(EntityKind.Pole, px, py, Dir.East);
-                var c = w.Crossings.FirstOrDefault(q => q.X >= 65); if (c == null || w.Orders.Count > 0) { bad.Add($"{what}: {w.Orders.Count} Aufträge offen"); return; }
-                Dir Way(Dir q) => (Dir)(((int)q + (int)turn) & 3); Belt End(Dir way, int far) => w.At(c.X + far * way.Dx(), c.Y + far * way.Dy()) as Belt ?? throw new Exception($"kein Band {far} Felder nach {way}");
-                Belt straight = End(Way(d), 3), aside = End(Way(side), 2); foreach (var m in w.Miners) m.OwnPower = m.X >= 65;
+                int k = 0; var (w, plan, c) = Copy(all, turn, _ => ores[k++ % ores.Length]);
+                Belt straight = End(w, c, Spin(d, turn), 3), aside = End(w, c, Spin(side, turn), 2);
                 int good = 0, wrong = 0; for (int t = 0; t < 4000 && good < 3; t++)
                 {
                     foreach (var p in w.Plants) p.Coal = 20; w.Step(); wrong += aside.Count;
                     if (straight.Count > 0) { if (straight.Items[0].Type == made) good++; else wrong++; straight.Count = 0; }
                 }
                 Interlocked.Increment(ref runs); if (good < 3 || wrong > 0) bad.Add($"{what}: {good} richtig, {wrong} falsch, {string.Join(" ", w.Factories.Where(f => f.X >= 65).Select(f => $"{f.Kind} {f.Power} %"))}, {Show(plan)}");
-                void Ground(IEnumerable<BlueprintPart> parts, int left, int top) { int k = 0; foreach (var p in parts) if (p.Kind == EntityKind.Miner && ores[k++ % ores.Length] is var ore) { if (ore == ItemType.Coal) w.PutCoal(left + p.X, top + p.Y, 2); else w.PutOre(ore, left + p.X, top + p.Y, 2); } }
             }
             catch (KeyNotFoundException e) { bad.Add($"{what}: {e.Message}"); }
         });
         Check("Gemerkt, gedreht, von Gehilfen gebaut: Vor der Brücke kommt dieselbe Ware an", bad.IsEmpty && runs == jobs.Count, $"{runs} von {jobs.Count} Welten, {bad.Count} Fehler. {string.Join(" | ", bad.Order().Take(3))}");
+    }
+
+    /// <summary>An jeder Bahn einer Brücke eine Mine, auch mit Mühle oder Ofen davor: Wo nach dem Drehen für beide Platz ist, kommt jede Ware am Ende ihrer Bahn an und nur dort.</summary>
+    static void Lanes(Checker Check)
+    {
+        var bad = new ConcurrentBag<string>(); int runs = 0, tight = 0; var jobs = new List<(bool Mill, bool Furnace, Dir D, Dir Side, Dir Turn)>();
+        for (var d = Dir.East; d <= Dir.North; d++) foreach (var side in new[] { d.Next(), d.Next().Opposite() }) foreach (var turn in Turns) for (int i = 0; i < 4; i++) jobs.Add((i % 2 == 1, i > 1, d, side, turn));
+        Parallel.ForEach(jobs, job =>
+        {
+            var (mill, furnace, d, side, turn) = job; string what = $"{(mill ? "Mühle" : "Kohle")} nach {d}, {(furnace ? "Ofen" : "Quarz")} nach {side}, gedreht nach {turn}";
+            try
+            {
+                var all = new List<BlueprintPart>(); Put(all, EntityKind.Crossing, 42, 42, d.Dy() == 0 ? Crossing.DirOf(d, side) : Crossing.DirOf(side, d));
+                foreach (var (way, first) in new[] { (d, mill ? EntityKind.Mill : EntityKind.Miner), (side, furnace ? EntityKind.GlassFurnace : EntityKind.Miner) })
+                {
+                    if (!PutBehind(all, first, (42, 42), way)) return; // die passen schon ungedreht nicht nebeneinander
+                    if (first != EntityKind.Miner) { var to = all[^1]; if (!Enumerable.Range(0, to.Size).Any(i => PutBehind(all, EntityKind.Miner, Back(to, i), way))) return; }
+                    Line(all, 42 + way.Dx(), 42 + way.Dy(), way, 3);
+                }
+                var plan = new Blueprint(all); if (!HasRoom(plan, turn, [.. ChainsOf(plan, turn, 1).SelectMany(c => c)])) { Interlocked.Increment(ref tight); return; }
+                var (w, now, bridge) = Copy(all, turn, way => way == d ? ItemType.Coal : ItemType.Quartz); var ends = new[] { End(w, bridge, Spin(d, turn), 3), End(w, bridge, Spin(side, turn), 3) };
+                var want = new[] { mill ? ItemType.Dust : ItemType.Coal, furnace ? ItemType.Glass : ItemType.Quartz }; var good = new int[2]; int wrong = 0;
+                for (int t = 0; t < 4000 && good.Min() < 3; t++)
+                {
+                    foreach (var q in w.Plants) q.Coal = 20; w.Step();
+                    for (int i = 0; i < 2; i++) if (ends[i].Count > 0) { if (ends[i].Items[0].Type == want[i]) good[i]++; else wrong++; ends[i].Count = 0; }
+                }
+                Interlocked.Increment(ref runs); if (good.Min() < 3 || wrong > 0) bad.Add($"{what}: {good[0]} und {good[1]} richtig, {wrong} falsch, {Show(now)}");
+            }
+            catch (KeyNotFoundException e) { bad.Add($"{what}: {e.Message}"); }
+        });
+        Check("Gemerkt, gedreht, von Gehilfen gebaut: Beide Bahnen einer Brücke führen die Ware, die sie vorher führten", bad.IsEmpty && runs > 40, $"{runs} Welten, {tight} ohne Platz, {bad.Count} Fehler. {string.Join(" | ", bad.Order().Take(3))}");
     }
 }
