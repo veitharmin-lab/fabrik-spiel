@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar und --playtest=oel.
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel, --playtest=speichern, --playtest=klang und --playtest=baender[,ORDNER für Bilder].
 /// </summary>
 public partial class DevTools : Node
 {
@@ -50,6 +50,7 @@ public partial class DevTools : Node
             if (a == "--regionplates") { await Frames(3); await RegionReady(); Main.JumpTo(0); await Frames(10); CheckPlates("Karte"); play = true; }
             if (a == "--regionfilm") { await FilmRegion(); GetTree().Quit(); return; }
             if (a == "--regionpace") { await PaceRegion(); play = true; }
+            if (a.StartsWith("--clip=")) { await Clip(a["--clip=".Length..]); return; }
             if (a == "--wide") { await Frames(2); Main.JumpTo(0.4f); }
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
@@ -66,7 +67,7 @@ public partial class DevTools : Node
             }
             if (a == "--contracts") { await Frames(3); Main.ToggleContracts(); await Frames(3); }
             if (a == "--sign") Sim.Do(CommandType.SignContract, 1);
-            if (a == "--region") await Click(FindExact("Region").GetGlobalRect().GetCenter());
+            if (a == "--region") await Click(FindExact("Regionen").GetGlobalRect().GetCenter());
             if (a == "--menu") { await Frames(3); await Press(Key.Escape); }
             if (a.StartsWith("--labs=")) PlaceLabs(Sim, int.Parse(a["--labs=".Length..]));
             if (a.StartsWith("--known=")) foreach (var id in a["--known=".Length..].Split(',')) Sim.Learn(ResearchTree.All.First(t => t.Id == id).Tech);
@@ -84,6 +85,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
             if (a.StartsWith("--solar=")) { BuildSolar(a["--solar=".Length..]); await Frames(3); }
             if (a.StartsWith("--oel=")) { BuildOil(a["--oel=".Length..]); await Frames(3); }
+            if (a.StartsWith("--baender=")) { BuildBelts(a["--baender=".Length..]); await Frames(3); }
             if (a.StartsWith("--drag=")) await DragSolar(a["--drag=".Length..]);
             if (a.StartsWith("--freight-plans=")) await FreightPlans(a["--freight-plans=".Length..]);
             if (a.StartsWith("--freight=")) BuildFreight(a["--freight=".Length..]);
@@ -108,14 +110,25 @@ public partial class DevTools : Node
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=solar") { try { await Frames(3); await PlaytestSolar(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=baender")) { try { await Frames(3); await PlaytestBelts(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=weg")) { try { await Frames(3); await PlaytestPath(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=land")) { await Frames(3); await PlaytestBoard(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); play = true; }
+            if (a == "--playtest=speichern") { await Frames(3); await PlaytestSaving(); play = true; }
+            if (a.StartsWith("--playtest=dauer")) { var p = a.Split(','); await Frames(3); await PlaytestLong(p.Length > 1 ? int.Parse(p[1]) : 120, p.Length > 2 ? int.Parse(p[2]) : 40); play = true; }
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=fenster")) { try { await Frames(3); await PlaytestWindows(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : ""); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=ansammeln")) { try { await Frames(3); await PlaytestEndurance(a.Split(',')[1..]); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=klang") { try { await Frames(3); await PlaytestSound(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--klangfilm") { await FilmSound(); GetTree().Quit(); return; }
+            if (a.StartsWith("--klangreise=")) { await TourSound(a["--klangreise=".Length..]); GetTree().Quit(); return; }
             if (a == "--start") { await PlaytestStart(); play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
             if (a.StartsWith("--sichern=")) { System.IO.File.WriteAllText(a["--sichern=".Length..], SaveGame.Write(Sim)); GetTree().Quit(); return; }
+            if (a == "--sprachwechsel") { await SwitchLanguage(); play = true; }
+            if (a.StartsWith("--texte")) { try { await ReadTexts(a.Contains('=') ? a["--texte=".Length..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }
         await Frames(5);
@@ -125,8 +138,12 @@ public partial class DevTools : Node
         await ToSignal(GetTree().CreateTimer(1.0), SceneTreeTimer.SignalName.Timeout);
         if (shot != null) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); // kommt ohne Fenster nie
         if (shot != null) GD.Print($"Bild: {GetViewport().GetTexture().GetImage().SavePng(shot)}");
+        TellMissing();
         GetTree().Quit(_failed == 0 ? 0 : 1);
     }
+
+    /// <summary>Was mit --sprache=en deutsch geblieben ist.</summary>
+    internal static void TellMissing() { foreach (string text in Languages.Missing) GD.Print($"OHNE ÜBERSETZUNG {text}"); }
 
     async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     void Check(string name, bool ok) { GD.Print($"{(ok ? "OK    " : "FEHLER")} {name}"); if (!ok) _failed++; }
@@ -464,6 +481,7 @@ public partial class DevTools : Node
         Main.ToggleCityView(); await Frames(3);
         await Click(Screen(Sim.City.X + 3, Sim.City.Y + 3)); await Frames(3);
         Check("Klick auf die Stadt zeigt Level und Bedarf", Main.Detail == Sim.City && FindLabel($"Level {Sim.City.Level} von 5") != null && FindLabel("bekommt") != null);
+        Check("Daneben steht, ab wie viel Strom das nächste Level kommt", Sim.City.Built || FindLabelWith($"Level {Sim.City.Level + 1} ab {Units.AtLeast(Sim.City.NextLevelKw)}") != null);
         await Press(Key.Escape); Main.ToggleCityView(); await Frames(2);
     }
 
@@ -553,7 +571,34 @@ public partial class DevTools : Node
                 Check("Zweites Fenster darf weder laden noch speichern", SaveFile.Open().State == SaveFile.State.OtherWindow && !SaveFile.Write(Sim));
             System.IO.File.WriteAllText(SaveFile.FilePath, "{ kaputt");
             Check("Kaputte Datei wird gemeldet und bleibt liegen", SaveFile.Open().State == SaveFile.State.Unreadable && System.IO.File.ReadAllText(SaveFile.FilePath) == "{ kaputt");
-            Check("Beiseitelegen", SaveFile.SetAside("defekt") && System.IO.Directory.GetFiles(dir, "*defekt*").Length == 1);
+            string Named(string kind) => System.IO.Path.Combine(dir, $"spielstand.{kind}.json");
+            Check("Vom Laden vorhin liegt eine Sicherung da, sie ist der ganze Stand", SaveFile.Backup() is var (copy, _) && System.IO.File.ReadAllText(copy) == saved && SaveFile.UseBackup(copy) && System.IO.File.Exists(copy) && SaveFile.Open().World is { } same && SaveGame.Write(same) == saved);
+            Check("Der kaputte Stand liegt daneben", System.IO.Directory.GetFiles(dir, "*defekt*") is [var broken] && System.IO.File.ReadAllText(broken) == "{ kaputt");
+            System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu");
+            Check("Kein Platz für die Sicherung: der jetzige Stand bleibt, wo er ist", SaveFile.Backup() is var (much, _) && !SaveFile.UseBackup(much) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
+            System.IO.Directory.Delete(SaveFile.FilePath + ".neu");
+            var later = SaveGame.Read(saved); for (int i = 0; i < 10; i++) later.Step();
+            System.IO.File.WriteAllText(Named("sicherung-20990101"), SaveGame.Write(later));
+            Check("Auf Wunsch eine ältere Sicherung", SaveFile.Backup() is var (last, _) && last.EndsWith("20990101.json") && SaveFile.Backup(later.Tick) is var (older, _) && System.IO.File.ReadAllText(older) == saved && SaveFile.Backup(0) == null);
+            string[] All(string kind) => System.IO.Directory.GetFiles(dir, $"spielstand.{kind}-*.json");
+            int mine = All("sicherung").Length;
+            Check("Ein neues Spiel bekommt keine Sicherung vom alten angeboten", mine >= 2 && SaveFile.SetAside("alt") && SaveFile.Backup() == null && All("sicherung").Length == 0 && All("altsicherung").Length == mine);
+            Check("  und am selben Tag seine eigene", SaveFile.Write(later) && SaveFile.Open().World != null && SaveFile.Backup() is var (own, _) && System.IO.File.ReadAllText(own) == SaveGame.Write(later));
+            string update = Named($"sicherung-{DateTime.Now:yyyyMMdd}-000000-andere"); System.IO.File.Move(All("sicherung").Single(), update); SaveFile.Write(Sim);
+            Check("Nach einem Update gibt es am selben Tag eine neue Sicherung", SaveFile.Open().World != null && All("sicherung").Length == 2 && SaveFile.Backup() is var (fresh, _) && System.IO.File.ReadAllText(fresh) == saved);
+            Check("  aber nur eine", SaveFile.Open().World != null && All("sicherung").Length == 2);
+            string stuck = update.Replace(".sicherung-", ".altsicherung-"); System.IO.Directory.CreateDirectory(stuck); System.IO.File.WriteAllText(System.IO.Path.Combine(stuck, "x"), "");
+            Check("Lässt sich eine Sicherung nicht umbenennen, geht das neue Spiel trotzdem los", SaveFile.SetAside("neu") && !System.IO.File.Exists(SaveFile.FilePath));
+            System.IO.Directory.Delete(stuck, true); foreach (string rest in All("*sicherung")) System.IO.File.Delete(rest);
+            Check("  zurück zum alten", SaveFile.LastGame() is var (first, _) && SaveFile.BringBack(first) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
+            for (int day = 1; day <= 7; day++) System.IO.File.WriteAllText(Named($"sicherung-2099010{day}"), day == 7 ? "{ kaputt" : saved);
+            Check("Eine kaputte Sicherung wird übersprungen, fünf bleiben", SaveFile.Open().World != null && All("sicherung").Length == 5 && SaveFile.Backup() is var (second, _) && second.EndsWith("20990106.json"));
+            Check("Nach „Neues Spiel“ kommt man zurück", SaveFile.LastGame() == null && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.LastGame() is var (old, _) && SaveFile.BringBack(old)
+                && SaveFile.LastGame() == null && SaveFile.Open().World is { } again && SaveGame.Write(again) == saved);
+            System.IO.File.WriteAllText(Named("alt-1"), saved);
+            Check("Ein vorhandener Spielstand wird dabei nie ersetzt", !SaveFile.BringBack(Named("alt-1")) && System.IO.File.Exists(Named("alt-1")));
+            System.IO.File.Delete(SaveFile.FilePath + ".neu"); System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu"); // so geht das Schreiben auf jedem System schief
+            Check("Schreibfehler: der alte Stand bleibt ganz", !SaveFile.Write(Sim) && SaveFile.Open().World is { } kept && SaveGame.Write(kept) == saved);
         }
         finally { SaveFile.Unlock(); SaveFile.FilePath = real; System.IO.Directory.Delete(dir, true); }
     }
@@ -624,6 +669,7 @@ public partial class DevTools : Node
 
     Label? FindLabel(string text)
     {
+        text = T(text); // Prüfläufe nennen die Texte auf Deutsch, auch mit --sprache=en
         foreach (var n in GetTree().Root.FindChildren("*", "Label", true, false))
             if (n is Label l && l.IsVisibleInTree() && l.Text == text) return l;
         return null;
@@ -633,7 +679,7 @@ public partial class DevTools : Node
     /// <summary>Karte im Baukatalog.</summary>
     Vector2 CardAt(string name) => CardOf(name)!.GetGlobalRect().GetCenter();
     /// <summary>Der Name kann auch in den Werten einer anderen Karte stehen, nur die Überschrift hängt direkt am Knopf.</summary>
-    Button? CardOf(string name) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text == name && l.GetParent() is Button)?.GetParent<Button>();
+    Button? CardOf(string name) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text == T(name) && l.GetParent() is Button)?.GetParent<Button>();
 
     async Task DragTo(Vector2 from, Vector2 to)
     {
@@ -720,8 +766,11 @@ public partial class DevTools : Node
         Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
         Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
         Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
-        await Click(FindExact("Region").GetGlobalRect().GetCenter()); await Frames(2);
-        Check("Reiter Region zeigt nur den Ausblick", FindLabel("Läuft seit heute") == null && FindLabel("Neue Kunden mit eigenen Wünschen. Du setzt ganze Städte auf einmal.") != null);
+        for (int i = 0; i < World.TicksPerSecond; i++) w.Step(); // das Ansehen rechnet einmal je Sekunde
+        Fuel(); await Frames(6);
+        Check("Mit dem ersten Vertrag kommt das Ansehen dazu, die Konkurrenten erst im Land", TryButton("Ansehen") != null && TryButton("Konkurrenten") == null);
+        await Click(FindExact("Regionen").GetGlobalRect().GetCenter()); await Frames(2);
+        Check("Reiter Regionen zeigt nur den Ausblick", FindLabel("Läuft seit heute") == null && FindLabelWith("Ganze Regionen als Kunden") != null);
         await Click(FindExact("Städte").GetGlobalRect().GetCenter()); await Frames(2);
         await Click(FindExact("Kündigen").GetGlobalRect().GetCenter()); await Frames(2);
         Check("Kündigen fragt nach", city.Contract != null);
@@ -883,6 +932,7 @@ public partial class DevTools : Node
 
     Button FindExact(string text)
     {
+        text = T(text);
         foreach (var n in GetTree().Root.FindChildren("*", "Button", true, false))
             if (n is Button b && b.IsVisibleInTree() && b.Text == text) return b;
         throw new Exception($"Knopf fehlt: {text}");

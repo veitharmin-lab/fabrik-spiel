@@ -81,12 +81,14 @@ static partial class PowerTests
             for (int i = 0; i < 300; i++) { Fuel(w); Steps(w, 20); }
             Check("Versorgte Stadt wächst", w.City.Steps is >= 5 and <= 8, $"{w.City.Steps}");
             for (int i = 0; i < 800; i++) { Fuel(w); Steps(w, 20); }
+            Check("Ist der Strom verteilt, wächst die Stadt nicht weiter und bleibt hell", w.City.Steps == 10 && w.City.FullyLit && w.City.Limit == CityLimit.NoSpare && p.Limit == PlantLimit.None, $"{w.City.Steps} Stufen, {w.City.Limit}, Kraftwerk {p.Limit}");
+            w.City.SetSteps(12); Steps(w, 20);
             int lit = Enumerable.Range(0, w.City.LotCount).Count(w.City.IsLit), built = Enumerable.Range(0, w.City.LotCount).Count(l => w.City.Floors(l) > 0);
-            Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Steps is >= 11 and <= 13 && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built && Enumerable.Range(0, w.City.LotCount).Sum(w.City.LitFloors) == 10, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
+            Check("Zu wenig Strom: ein Teil wird dunkel, Wachstum hält an", w.City.Limit == CityLimit.NoPower && w.City.SuppliedKw == 10_000 && lit > 0 && lit < built && Enumerable.Range(0, w.City.LotCount).Sum(w.City.LitFloors) == 10, $"{w.City.Steps} Stufen, {lit} von {built} Häusern hell");
             w.TryPlace(EntityKind.Plant, p.X, p.Y + 4, Dir.East);
             for (int y = p.Y + 4; y > p.Y + 1; y--) w.TryPlace(EntityKind.Cable, p.X + 3, y, Dir.East);
             for (int i = 0; i < 180; i++) { Fuel(w); Steps(w, 20); }
-            Check("Zweites Kraftwerk hilft", w.City.Steps > 13, $"{w.City.Steps}");
+            Check("Zweites Kraftwerk hilft", w.City.Steps > 12, $"{w.City.Steps}");
         }
         {   // Grenze eines Kabels, zweite Leitung
             var w = New();
@@ -98,6 +100,9 @@ static partial class PowerTests
             Fuel(w); Steps(w, 1);
             Check("Drei Kraftwerke am Netz", w.Plants.Count == 3 && w.Plants.All(p => p.AvailableKw == 10_000));
             Check("Ein Kabel hat eine Grenze", w.City.SuppliedKw == w.CableMaxKw && w.CableAt(x, y)!.State == CableState.Strained, $"{w.City.SuppliedKw}");
+            w.City.SetSteps(w.CableMaxKw / 1000); Fuel(w); Steps(w, 1);
+            Check("Volles Kabel: Die Stadt ist hell, wächst aber nicht, und man sieht, woran es liegt", w.City.FullyLit && w.City.Limit == CityLimit.NoSpare && w.City.CableShort && w.CableAt(x, y)!.State == CableState.Strained && w.Plants.All(p => p.Limit == PlantLimit.CableFull), $"{w.City.Limit}, {string.Join(" ", w.Plants.Select(p => p.Limit))}");
+            w.City.SetSteps(50);
             w.TryPlace(EntityKind.Cable, x, y + 1, Dir.East);
             Fuel(w); Steps(w, 1);
             Check("Engpass bleibt im einzelnen Stück davor", w.City.SuppliedKw == w.CableMaxKw);

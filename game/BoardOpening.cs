@@ -23,6 +23,8 @@ public partial class BoardOpening : BoardPart
     double _time, _gone;     // Sekunden seit dem Anfang, davon seit die Schrift geht
     int _calls;              // die Karte merkt erst beim nächsten Rechnen, dass die Ebene offen ist
     float _hud = 1;
+    /// <summary>Wie weit die Leisten und Schilder gerade da sind, 0 bis 1.</summary>
+    public float Bars => _hud;
 
     /// <summary>Solange die Schrift läuft, gehören ihr alle Eingaben.</summary>
     public bool Busy => _to != null;
@@ -42,7 +44,7 @@ public partial class BoardOpening : BoardPart
     public BoardOpening() { AddChild(_title); AddChild(_text); }
 
     /// <summary>Wo alles anfing, für den Schluss.</summary>
-    internal static string Beginning(Realm r) => $"Angefangen hat alles in {r.MapOf(Layer.Country).Places[0].Name}.";
+    internal static string Beginning(Realm r) => T($"Angefangen hat alles in {r.MapOf(Layer.Country).Places[0].Title}.");
 
     /// <summary>Läuft in _Process, denn während der Nebel zieht, gibt es keine Ebene, die man vor sich hat.</summary>
     public override void Refresh(double delta) { }
@@ -54,8 +56,8 @@ public partial class BoardOpening : BoardPart
         var exam = realm[Layer.Planet]?.Exam ?? ExamState.Locked;
         if (realm == _realm && !Busy)
         {
-            if (top > _top) Start((Layer)(top - 1), top == 1 ? realm.MapOf(Layer.Continent).Places[0].Name : $"{realm.Top!.Places[0].Name} ist versorgt", Waiting(realm.Top!)); // dass die Region versorgt ist, stand schon in der Fabrik
-            else if (_exam == ExamState.Running && exam == ExamState.Passed && Ui.Layer == Layer.Planet) Start(Layer.Planet, "Die ganze Welt hat Strom", Beginning(realm));
+            if (top > _top) Start((Layer)(top - 1), top == 1 ? realm.MapOf(Layer.Continent).Places[0].Title : T($"{realm.Top!.Places[0].Name} ist versorgt"), Waiting(realm.Top!)); // dass die Region versorgt ist, stand schon in der Fabrik
+            else if (_exam == ExamState.Running && exam == ExamState.Passed && Ui.Layer == Layer.Planet) Start(Layer.Planet, T("Die ganze Welt hat Strom"), Beginning(realm));
         }
         (_realm, _top, _exam) = (realm, top, exam);
         if (_to is { } to)
@@ -91,7 +93,7 @@ public partial class BoardOpening : BoardPart
         if (_calls-- > 0 || Ui.Map.Active != to && (int)_time != (int)(_time - delta)) Ui.Map.FlyTo(to); // ist die Karte noch nicht gemalt, geht es erst etwas später
     }
 
-    static string Waiting(Board b) => $"{b.Places.Count(p => !p.Own)} weitere {b.Spec.PlacesName} warten auf Strom";
+    static string Waiting(Board b) => T($"{b.Places.Count(p => !p.Own)} weitere {b.Spec.PlacesName} warten auf Strom");
 
     void Start(Layer to, string title, string text)
     {

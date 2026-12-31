@@ -50,6 +50,9 @@ public enum TechState : byte { Hidden, Dark, Next, Open, Done }
 /// <param name="Ready">Falsch, solange es im Spiel noch keine Wirkung gibt. Dann sieht man sie, kann sie aber nicht erforschen</param>
 public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, string Effect, bool Ready = true, (int Points, int Probes)? Cost = null)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Effect { get => T(field); init; } = Effect;
     /// <summary>Platz im Zweig, ab 0.</summary>
     public int Step { get; internal init; }
     (int Points, int Probes) Price => Cost ?? ResearchRules.Costs[Math.Min(Step, ResearchRules.Costs.Length - 1)];
@@ -83,7 +86,7 @@ public static class ResearchTree
         new(Tech.Gas, Branch.Dirty, "erdgas", "Gas nutzen", "Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.", Cost: (9_000, 90)),
 
         // Wer auf Wind setzt, soll Batterien und Elektro-Ofen schon mit der vierten und fünften Stadt haben
-        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Kohlekraftwerke schon ab 105 m Abstand."),
+        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Schornsteine schon ab 105 m Abstand."),
         new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle."),
         new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", Cost: (4_000, 50)),
         new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", Cost: (9_000, 90)),
@@ -129,7 +132,7 @@ public enum LabMode : byte
 
 public sealed partial class City
 {
-    /// <summary>So weit weg muss ein Kohlekraftwerk stehen, in Feldern.</summary>
+    /// <summary>So weit weg muss ein Kraftwerk mit Schornstein stehen, in Feldern.</summary>
     public int SmokeRadius { get; internal set; }
 }
 
@@ -156,8 +159,9 @@ public sealed partial class World
     public LabMode LabMode { get; private set; }
     /// <summary>Einmal freigeschaltet bleibt es dabei.</summary>
     public bool LabsFree { get; internal set; }
-    /// <summary>Technik, Schmutzig und Grün zeigen sich mit der dritten Stadt, genau wie die Baupläne.</summary>
-    public bool IsVisible(Branch b) => b is Branch.Coal or Branch.Bots || BlueprintsFree;
+    /// <summary>Technik, Schmutzig und Grün zeigen sich mit der dritten Stadt, genau wie die Baupläne.
+    /// Die Sonne kommt erst mit dem Rauchfilter dazu, zugleich mit dem Windrad: Sonst steht der Katalog schon voller Solar, bevor man den ersten Schritt gemacht hat.</summary>
+    public bool IsVisible(Branch b) => b is Branch.Coal or Branch.Bots || BlueprintsFree && (b != Branch.Sun || Knows(Tech.SmokeFilters) || Knows(Tech.Solar));
 
     /// <summary>Bedarf aller Labore am Mast und was sie bekommen.</summary>
     public int LabNeedKw { get; private set; }

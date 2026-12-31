@@ -17,15 +17,15 @@ public partial class Hud
 
     public void ShowDetail(Entity? e)
     {
-        Detail = e is Belt ? null : e;
-        if (Detail != null) _upgradesOpen = false;
+        Detail = e is Belt or Crossing ? null : e;
+        if (Detail != null) _upgradesOpen = _catalogOpen = false;
     }
 
     void UpdateDetail()
     {
         var sim = Main.Sim;
         if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : gone is Pipe ? sim.PipeAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
-        if (_upgradesOpen) Detail = null;
+        if (_upgradesOpen || _catalogOpen) Detail = null;
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
         _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;
@@ -38,54 +38,66 @@ public partial class Hud
 
     static string? Problem(PlantLimit limit) => limit switch
     {
-        PlantLimit.NoCable => "kein Kabel",
-        PlantLimit.NoCity => "keine Stadt am Kabel",
-        PlantLimit.NoCoal => "keine Kohle",
-        PlantLimit.LittleCoal => "zu wenig Kohle",
-        PlantLimit.CableFull => "Kabel voll",
+        PlantLimit.NoCable => T("kein Kabel"),
+        PlantLimit.NoCity => T("keine Stadt am Kabel"),
+        PlantLimit.NoCoal => T("keine Kohle"),
+        PlantLimit.LittleCoal => T("zu wenig Kohle"),
+        PlantLimit.CableFull => T("Kabel voll"),
         _ => null,
     };
 
+    /// <summary>Was wirklich klemmt. Ist nur gerade kein Strom übrig, steht das ruhig bei NextLevel.</summary>
     internal static string? Problem(City c, World w) => c.Limit switch
     {
-        _ when c.Connected && !c.FullyLit => $"es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}",
-        CityLimit.NoCable => "noch kein Kabel",
-        CityLimit.NoReserve => "zu wenig Reserve",
-        CityLimit.NoWind => LastingLack(w),
-        CityLimit.NoNight => "nachts reicht es nicht",
-        CityLimit.NoCoal => "keine Kohle",
-        CityLimit.Soot => w.Burners.Count > 0 ? "Kraftwerk zu nah" : "Kohlekraftwerk zu nah",
+        _ when c.Connected && !c.Lit => Units.Power(c.DemandKw - c.SuppliedKw) is var lacks && c.ShortAtEvening ? T($"abends fehlen {lacks}") : T($"es fehlen {lacks}"),
+        CityLimit.NoCable => T("noch kein Kabel"),
+        CityLimit.NoCoal => T("braucht Kohle per Band"),
+        CityLimit.Soot => w.Burners.Count > 0 ? T("Kraftwerk zu nah") : T("Kohlekraftwerk zu nah"),
         _ => null,
     };
 
+    /// <summary>„Level 3 ab 50 MW“: Der Bedarf am Tag zählt, damit die Schwelle nicht mit der Uhrzeit wandert. Will sie Reserve, steht sie dabei.</summary>
+    static string NextLevel(City c, bool brief = false)
+    {
+        int next = c.Level + 1, kw = c.NextLevelKw, spare = Units.RoundUp(c.NextLevelNeedsKw) - Units.RoundUp(kw); // so gerundet, dass beides zusammen aufgeht
+        return spare > 0 && !brief ? T($"Level {next} ab {Units.AtLeast(kw)} und {Units.AtLeast(spare)} Reserve")
+            : c.LoadPercent == 100 ? T($"Level {next} ab {Units.AtLeast(kw)}") : T($"Level {next} ab {Units.AtLeast(kw)} tagsüber");
+    }
+
+    /// <summary>Wann sie dort ist, oder was dafür noch fehlt.</summary>
+    static string UntilLevel(City c, World w) => c.Limit == CityLimit.NoWind ? LastingLack(w) : c.Limit == CityLimit.NoNight ? T("nachts reicht es nicht")
+        : c.TicksToLevel() is { } ticks ? T($"in {Left(ticks)}") : c.LacksForLevelKw is var kw && kw == 0 ? T("gerade ist nichts frei")
+        : c.CableShort ? T("Kabel schafft nicht so viel") : T($"{Units.AtLeast(kw)} mehr nötig"); // „fehlen“ heißt, dass es jetzt schon dunkel ist
+
     string? PowerProblem(Entity e, int percent) => Main.Sim.NeedKw(e) == 0 ? null
-        : e.Feeder == null ? "kein Mast in der Nähe" : percent == 0 ? "kein Strom" : percent < 100 ? "zu wenig Strom" : null;
+        : e.Feeder == null ? T("kein Mast in der Nähe") : percent == 0 ? T("kein Strom") : percent < 100 ? T("zu wenig Strom") : null;
     string OwnPower(Entity e, int percent) => Main.Sim.NeedKw(e) is > 0 and var need ? Units.Power(need * percent / 100, need) : "";
 
     /// <summary>„kein Stahl“, wenn gar nichts mehr geht, sonst „zu wenig Stahl“.</summary>
-    static string? PartsProblem(Works m) => m.Power < m.Spec.LeastPower && m.Done > 0 ? "zu wenig Strom, der Kristall reißt" : m.Lacks == ItemType.None ? null : m.BusyPercent == 0 ? Catalog.Of(m.Lacks).None : $"zu wenig {Catalog.Of(m.Lacks).Name}";
+    static string? PartsProblem(Works m) => m.Power < m.Spec.LeastPower && m.Done > 0 ? T("zu wenig Strom, der Kristall reißt") : m.Lacks == ItemType.None ? null : m.BusyPercent == 0 ? Catalog.Of(m.Lacks).None : T($"zu wenig {Catalog.Of(m.Lacks).Name}");
 
     string? Problem(Entity e) => e switch
     {
         Miner m => PowerProblem(m, m.Power),
+        Splitter s => Enumerable.Range(0, Splitter.Ways).Any(i => Main.Sim.LeadsOut(s, i)) ? null : T("kein Band am Ausgang"),
         Works m => PowerProblem(m, m.Power) ?? PartsProblem(m),
-        Inverter { Fields.Count: 0 } => "kein Solarmodul daneben",
-        Source { IsHub: true } s when !Main.View.Connected(s) => "kein Kabel",
-        Source { IsHub: true, HasUse: false } => "keine Stadt am Kabel",
+        Inverter { Fields.Count: 0 } => T("kein Solarmodul daneben"),
+        Source { IsHub: true } s when !Main.View.Connected(s) => T("kein Kabel"),
+        Source { IsHub: true, HasUse: false } => T("keine Stadt am Kabel"),
         SunModule or Mirror or SunTower => SunProblem(e),
         IPiped => OilProblem(e),
         FreightYard f => FreightProblem(f),
-        Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? "keine Kohle" : null),
+        Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? T("keine Kohle") : null),
         Plant p => Problem(p.LimitNow),
-        Lab l => l.Feeder == null ? "kein Mast in der Nähe" : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
+        Lab l => l.Feeder == null ? T("kein Mast in der Nähe") : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
         GridStation or GridTower => LineProblem(e),
-        Cable { State: CableState.Strained } => "Kabel voll",
-        Pole { Live: false } => "kein Strom",
+        Cable { State: CableState.Strained } => T("Kabel voll"),
+        Pole { Live: false } => T("kein Strom"),
         City c => Problem(c, Main.Sim),
         _ => null,
     };
 
-    TipCard.Content TipFor(Entity? e)
+    internal TipCard.Content TipFor(Entity? e)
     {
         var sim = Main.Sim;
         if (e == null || e == Detail) return default;
@@ -93,22 +105,25 @@ public partial class Hud
         return e switch
         {
             Belt b => Two(Units.Rate(sim.RateOf(b), sim.BeltMaxRate)),
+            Splitter s => Two(Units.Rate(sim.RateOf(s.In), sim.BeltMaxRate)),
+            Crossing x => Two(T($"oben {Units.Rate(sim.RateOf(x.Over), sim.BeltMaxRate)}"), T($"unten {Units.Rate(sim.RateOf(x.Under), sim.BeltMaxRate)}")),
             Miner m => Two(Catalog.Flow(m.Ore, sim.RateOf(m), sim.MinerRate(m.Cells)), OwnPower(m, m.Power)),
             Works { Spec.HasChute: true } m => Two(Catalog.Flow(m.Recipe.Out, sim.RateOf(m), World.MaxRateOf(m.Recipe)), OwnPower(m, m.Power)),
-            Works m => Two(m.Full ? "Hof ist voll" : m.Part > 0 ? $"{Catalog.Of(m.Recipe.Builds!.Value).Name} zu {m.Part * 100:0} % fertig" : Catalog.Of(m.Kind).Name, m.YardCount > 0 ? $"{m.YardCount} fertig auf dem Hof" : OwnPower(m, m.Power)),
+            Works m => Two(m.Full ? T("Hof ist voll") : m.Part > 0 ? T($"{Catalog.Of(m.Recipe.Builds!.Value).Name} zu {m.Part * 100:0} % fertig") : Catalog.Of(m.Kind).Name, m.YardCount > 0 ? T($"{m.YardCount} fertig auf dem Hof") : OwnPower(m, m.Power)),
             FreightYard f => FreightTip(f),
-            Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), $"Wind {sim.WindPercent} %" + (t.YieldPercent < 100 ? ", steht zu eng" : "")),
+            Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), T($"Wind {sim.WindPercent} %") + (t.YieldPercent < 100 ? T(", steht zu eng") : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
             SunModule or Inverter or SandStore or Mirror or SunTower => SunTip(e) is var (first, second) ? Two(first, second) : default,
             IPiped or Pipe or OilTank => OilTip(e) is var (one, more) ? Two(one, more) : default,
-            Mill m => Two($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub", OwnPower(m, m.Power)),
-            Lab l => l.Power > 0 ? Two($"{Catalog.Points(sim, l.Power)} Punkte pro Minute", OwnPower(l, l.Power)) : Two(LabRests(l)),
-            Pole p => Two(p.NetNeedKw == 0 ? p.Live ? "unter Strom" : "Strommast" : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
+            Mill m => Two(T($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub"), OwnPower(m, m.Power)),
+            Lab l => l.Power > 0 ? Two(T($"{Catalog.Points(sim, l.Power)} Punkte pro Minute"), OwnPower(l, l.Power)) : Two(LabRests(l)),
+            Pole p => Two(p.NetNeedKw == 0 ? p.Live ? T("unter Strom") : T("Strommast") : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
             GridStation or GridTower => LineTip(e),
             Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
-            Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? $"{c.Line.LossPercent:0.#} % Verlust" : ""),
-            City c => new(c.Name, "", Problem(c, sim), LevelOf(c), c.Built ? null : c,
-                [("braucht", Units.Power(c.DemandKw)), c.Built ? ("", $"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute") : ("höchstens", Units.Power(c.PeakKw))]),
+            Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? T($"{c.Line.LossPercent:0.#} % Verlust") : ""),
+            City c => new(c.Name, "", Problem(c, sim), LevelOf(c), c.Built && c.Lit ? null : c,
+                [(c.LoadPercent > 100 ? T("braucht abends") : c.LoadPercent < 100 ? T("braucht nachts") : T("braucht"), Units.Power(c.DemandKw)), c.Built && c.Lit ? ("", T($"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute")) : (FullyBuilt(c), Units.Power(c.PeakKw))],
+                c.Built || Problem(c, sim) != null ? null : (NextLevel(c), UntilLevel(c, sim))),
             _ => default,
         };
     }
@@ -116,12 +131,14 @@ public partial class Hud
     static string Stored(Store b) => Units.Energy(b.Stored / KwhTicks, b.Capacity / KwhTicks);
     static string AllStored(IReadOnlyList<Store> all) => Units.Energy(all.Sum(b => b.Stored) / KwhTicks, all.Sum(b => b.Capacity) / KwhTicks);
     const double KwhTicks = 3600.0 * World.TicksPerSecond;
-    string BatteryDoes(Battery b) => b.LoadKw > 0 ? $"liefert {Units.Power(b.LoadKw)}" : b.ChargeKw > 0 ? $"lädt mit {Units.Power(b.ChargeKw)}" : b.Level > 0.96 ? "voll" : b.Level < 0.01 ? $"leer, wartet auf {(Main.Sim.Turbines.Count > 0 ? "Wind" : "Sonne")}" : Main.Sim.Inverters.Count > 0 ? "wartet auf übrigen Strom" : "wartet auf übrigen Wind";
+    string BatteryDoes(Battery b) => b.LoadKw > 0 ? T($"liefert {Units.Power(b.LoadKw)}") : b.ChargeKw > 0 ? T($"lädt mit {Units.Power(b.ChargeKw)}") : b.Level > 0.96 ? T("voll") : b.Level < 0.01 ? T($"leer, wartet auf {(Main.Sim.Turbines.Count > 0 ? T("Wind") : T("Sonne"))}") : Main.Sim.Inverters.Count == 0 ? T("wartet auf übrigen Wind") : Main.Sim.Turbines.Count == 0 ? T("wartet auf übrige Sonne") : T("wartet auf übrigen Wind oder Sonne");
 
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
-    string LabRests(Lab l) => !Main.Sim.ResearchLeft ? "alles erforscht" : Main.Sim.LabMode == LabMode.Off ? "ausgeschaltet" : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? "Labor" : "wartet auf übrigen Strom";
+    string LabRests(Lab l) => !Main.Sim.ResearchLeft ? T("alles erforscht") : Main.Sim.LabMode == LabMode.Off ? T("ausgeschaltet") : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? T("Labor") : T("wartet auf übrigen Strom");
 
-    static string LevelOf(City c) => $"Level {c.Level} von {c.MaxLevel}";
+    /// <summary>Das letzte Level steht mit dem Bedarf am Tag da. Braucht sie abends mehr, muss das hier dabeistehen.</summary>
+    static string FullyBuilt(City c) => c.Built ? T("höchstens") : c.PeakKw > c.GoalKw ? T("voll ausgebaut, abends") : T("voll ausgebaut");
+    static string LevelOf(City c) => T($"Level {c.Level} von {c.MaxLevel}");
 
     // ---- Ausführlich ----
 
@@ -141,7 +158,7 @@ public partial class Hud
         {
             if (sim.NeedKw(m) is not (> 0 and var need)) return;
             Line();
-            Pair("bekommt Strom", Units.Filled(need * percent / 100, need, power: true));
+            Pair(T("bekommt Strom"), Units.Filled(need * percent / 100, need, power: true));
         }
 
         string about = Problem(e) ?? "";
@@ -150,156 +167,164 @@ public partial class Hud
         {
             case City c:
                 Head(icon, name, c.Type.Wish); Line();
-                rows.Add(new(DetailPanel.Kind.Levels, LevelOf(c), c.Built ? "fertig gebaut" : $"{c.LevelProgress * 100:0} % bis Level {c.Level + 1}", false, c.Level - 1 + c.LevelProgress, c.MaxLevel, Icon: ""));
-                Line();
-                Bar(c.SuppliedKw, Math.Max(c.PeakKw, c.DemandKw), c.DemandKw, power: true);
-                Pair("bekommt", Units.Filled(c.SuppliedKw, c.DemandKw, power: true));
-                if (c.EveningKw > c.DemandKw) Pair("abends braucht sie", Units.Power(c.EveningKw));
-                Pair(c.Built ? "höchstens" : "höchstens, fertig gebaut", Units.Power(c.PeakKw));
-                if (c.NeededReserveKw > 0 && !c.Built) Pair("Reserve", Units.Filled(c.ReserveKw, c.NeededReserveKw, power: true));
+                rows.Add(new(DetailPanel.Kind.Town, LevelOf(c), c.Built ? T("fertig gebaut") : NextLevel(c, brief: true), Town: LevelBar.Reading.Of(c)));
+                Pair(T("bekommt"), Units.Filled(c.SuppliedKw, c.DemandKw, power: true));
+                if (!c.Built && !c.Held) Pair(T("noch frei für sie"), c.SpareKw > 0 && c.Lit ? Units.Power(Math.Min(c.SpareKw, c.PeakKw - c.DayKw)) : T("nichts"));
+                if (c.NeededReserveKw > 0 && !c.Built) Pair(T("will als Reserve"), Units.Power(c.NeededReserveKw));
+                if (c.LoadPercent != 100) Pair(T("tagsüber braucht sie"), Units.Power(c.DayKw)); // daran hängt das Level
+                if (c.EveningKw > c.DemandKw && !c.Built) Pair(T("abends braucht sie"), Units.Power(c.EveningKw));
+                Pair(FullyBuilt(c), Units.Power(c.PeakKw));
                 if (c.WantsCoal)
                 {
-                    Pair("Kohle", $"{Units.Rate(c.CoalRate(sim.Tick))} von {Units.Rate(c.CoalNeed)}");
-                    Pair("Kohle höchstens", Units.Rate(c.CoalNeedAtPeak));
+                    Pair(T("Kohle"), T($"{Units.Rate(c.CoalRate(sim.Tick))} von {Units.Rate(c.CoalNeed)}"));
+                    Pair(T("Kohle höchstens"), Units.Rate(c.CoalNeedAtPeak));
                 }
                 Growth(c);
                 Line();
-                Pair("zahlt", $"{c.Plan.DollarsPerMwh} $/MWh");
-                Pair("bringt dir gerade", $"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh):N0} $ pro Minute");
-                if (c.Contract is { } deal) { Pair("Vertrag", Units.Filled(deal.SuppliedKw, deal.Kw, power: true)); Button("Vertrag", () => OpenContract(c)); }
-                Button("Verlauf", () => OpenOverview(Overview.Page.Cities));
+                Pair(T("zahlt"), T($"{c.Plan.DollarsPerMwh} $/MWh"));
+                Pair(T("bringt dir gerade"), T($"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh):N0} $ pro Minute"));
+                if (c.Contract is { } deal) { Pair(T("Vertrag"), Units.Filled(deal.SuppliedKw, deal.Kw, power: true)); Button(T("Vertrag"), () => OpenContract(c)); }
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Cities));
                 break;
             case Plant p:
-                Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => "fährt hoch", PlantLimit.Remainder => "Rest reicht für kein Stockwerk", PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? "Übriges geht billig ins Netz" : "Stadt braucht nicht mehr", _ => "läuft voll" }, about != "");
+                Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => T("fährt hoch"), PlantLimit.Remainder => T("Rest reicht für kein Stockwerk"), PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? T("Übriges geht billig ins Netz") : T("Stadt braucht nicht mehr"), _ => T("läuft voll") }, about != "");
                 Line();
                 Bar(p.LoadKw, sim.MaxKwOf(p), power: true);
-                Pair("liefert", Units.Filled(p.LoadKw, sim.MaxKwOf(p), power: true));
-                if (p.FactoryKw > 0) { Pair("an die Städte", Units.Power(p.LoadKw - p.FactoryKw)); Pair("an die eigene Fabrik", Units.Power(p.FactoryKw)); }
-                if (p.SurplusKw >= PowerRules.HouseKw) { Pair("übrig, ins Netz", Units.Power(p.SurplusKw)); Pair("bringt", $"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute"); }
+                Pair(T("liefert"), Units.Filled(p.LoadKw, sim.MaxKwOf(p), power: true));
+                if (p.FactoryKw > 0) { Pair(T("an die Städte"), Units.Power(p.LoadKw - p.FactoryKw)); Pair(T("an die eigene Fabrik"), Units.Power(p.FactoryKw)); }
+                if (p.SurplusKw >= PowerRules.HouseKw) { Pair(T("übrig, ins Netz"), Units.Power(p.SurplusKw)); Pair(T("bringt"), T($"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute")); }
                 // Übriges lohnt sich in einer Stadt mehr: die nächste ohne Kabel nennen
-                if (p.SurplusKw >= PowerRules.HouseKw && sim.Cities.Where(c => !c.Connected).MinBy(c => Away(p, c)) is { } next) Pair("nächste Stadt", $"{next.Name}, {Units.Length(Away(p, next))}");
+                if (p.SurplusKw >= PowerRules.HouseKw && sim.Cities.Where(c => !c.Connected).MinBy(c => Away(p, c)) is { } next) Pair(T("nächste Stadt"), $"{next.Name}, {Units.Length(Away(p, next))}");
                 Line();
-                Pair(p.Fuel == ItemType.Dust ? "verbrennt Kohlenstaub" : "verbrennt Kohle", $"{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))}");
+                Pair(p.Fuel == ItemType.Dust ? T("verbrennt Kohlenstaub") : T("verbrennt Kohle"), $"{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))}");
                 Line();
-                Title("Bunker");
-                Pair("Kohle", p.Coal == 0 ? "leer" : Units.Filled(p.Coal, p.Spec.Capacity)); Bar(p.Coal, p.Spec.Capacity);
-                if (p.Spec.DustPercent > 0) { Pair("Kohlenstaub", p.Dust == 0 ? "leer" : Units.Filled(p.Dust, p.Spec.Capacity)); Bar(p.Dust, p.Spec.Capacity); }
-                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                Title(T("Bunker"));
+                Pair(T("Kohle"), p.Coal == 0 ? T("leer") : Units.Filled(p.Coal, p.Spec.Capacity)); Bar(p.Coal, p.Spec.Capacity);
+                if (p.Spec.DustPercent > 0) { Pair(T("Kohlenstaub"), p.Dust == 0 ? T("leer") : Units.Filled(p.Dust, p.Spec.Capacity)); Bar(p.Dust, p.Spec.Capacity); }
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
+                break;
+            case Splitter s:
+                Head(icon, name, about != "" ? about : T("verteilt der Reihe nach"), about != ""); Line();
+                Bar(sim.RateOf(s.In), sim.BeltMaxRate);
+                Pair(T("kommt an"), Units.Rate(sim.RateOf(s.In), sim.BeltMaxRate));
+                Line();
+                foreach (int i in Enumerable.Range(0, Splitter.Ways).OrderBy(i => ((int)s.WayOf(i) + 1) % 4)) // im Uhrzeigersinn ab oben, damit die Zeilen beim Drehen stehen bleiben
+                    Pair(s.WayOf(i) switch { Dir.East => T("nach rechts"), Dir.South => T("nach unten"), Dir.West => T("nach links"), _ => T("nach oben") }, sim.LeadsOut(s, i) ? Units.Rate(sim.RateOf(s.Out(i))) : T("nichts angeschlossen"));
                 break;
             case Miner m:
-                Head(icon, name, about != "" ? about : m.Working ? "fördert" : "wartet, das Band ist voll", about != ""); Line();
+                Head(icon, name, about != "" ? about : m.Working ? T("fördert") : T("wartet, das Band ist voll"), about != ""); Line();
                 Bar(sim.RateOf(m), sim.MinerRate(m.Cells));
-                Pair($"fördert {Catalog.Of(m.Ore).Name}", Units.Rate(sim.RateOf(m), sim.MinerRate(m.Cells)));
-                Pair($"{Catalog.Of(m.Ore).Name} unter der Mine", $"{m.Cells * 25} %");
+                Pair(T($"fördert {Catalog.Of(m.Ore).Name}"), Units.Rate(sim.RateOf(m), sim.MinerRate(m.Cells)));
+                Pair(T($"{Catalog.Of(m.Ore).Name} unter der Mine"), T($"{m.Cells * 25} %"));
                 OwnUse(m, m.Power);
-                Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Resources));
                 break;
             case Mill m:
-                Head(icon, name, about != "" ? about : m.Working ? "mahlt" : "wartet, das Band ist voll", about != ""); Line();
+                Head(icon, name, about != "" ? about : m.Working ? T("mahlt") : T("wartet, das Band ist voll"), about != ""); Line();
                 Bar(sim.RateOf(m), sim.MillRate);
-                Pair("mahlt Kohlenstaub", Units.Rate(sim.RateOf(m), sim.MillRate));
-                Pair("Kohle im Trog", m.Input == 0 ? "leer" : Units.Filled(m.Input, MillRules.Capacity));
+                Pair(T("mahlt Kohlenstaub"), Units.Rate(sim.RateOf(m), sim.MillRate));
+                Pair(T("Kohle im Trog"), m.Input == 0 ? T("leer") : Units.Filled(m.Input, MillRules.Capacity));
                 OwnUse(m, m.Power);
-                Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Resources));
                 break;
             case Works m:
                 bool big = !m.Spec.HasChute;
-                Head(icon, name, about != "" ? about : m.Full ? big ? "wartet, der Hof ist voll" : "wartet, das Band ist voll" : m.Working || m.BusyPercent > 0 ? big ? $"baut {Catalog.Words(m.Recipe.Builds!.Value).one} {Catalog.Piece(m.Recipe.Builds!.Value)}" : "arbeitet" : "wartet auf Teile", about != ""); Line();
+                Head(icon, name, about != "" ? about : m.Full ? big ? T("wartet, der Hof ist voll") : T("wartet, das Band ist voll") : m.Working || m.BusyPercent > 0 ? big ? T($"baut {Catalog.Words(m.Recipe.Builds!.Value).one} {Catalog.Piece(m.Recipe.Builds!.Value)}") : T("arbeitet") : T("wartet auf Teile"), about != ""); Line();
                 if (big)
                 {
                     Bar(m.Part, 1);
-                    Pair($"{Catalog.Words(m.Recipe.Builds!.Value).next} {Catalog.Piece(m.Recipe.Builds!.Value)}", $"{m.Part * 100:0} %");
-                    for (int i = m.Spec.Recipes.Length - 1; i >= 0; i--) if (i == m.Spec.Recipes.Length - 1 || m.Yard[i] > 0) Pair(m.Spec.Recipes.Length > 1 ? $"{Catalog.Piece(m.Spec.Recipes[i].Builds!.Value, 2)} auf dem Hof" : "auf dem Hof", $"{m.Yard[i]}");
-                    Pair("der Hof fasst", $"{m.Spec.Yard}");
+                    Pair($"{Catalog.Words(m.Recipe.Builds!.Value).next} {Catalog.Piece(m.Recipe.Builds!.Value)}", T($"{m.Part * 100:0} %"));
+                    for (int i = m.Spec.Recipes.Length - 1; i >= 0; i--) if (i == m.Spec.Recipes.Length - 1 || m.Yard[i] > 0) Pair(m.Spec.Recipes.Length > 1 ? T($"{Catalog.Piece(m.Spec.Recipes[i].Builds!.Value, 2)} auf dem Hof") : T("auf dem Hof"), $"{m.Yard[i]}");
+                    Pair(T("der Hof fasst"), $"{m.Spec.Yard}");
                 }
                 else
                 {
                     Bar(sim.RateOf(m), World.MaxRateOf(m.Recipe));
                     var made = Catalog.Of(m.Recipe.Out);
-                    Pair($"macht {made.Name}", made.Pieces ? $"{Units.PerMinute(sim.RateOf(m), World.MaxRateOf(m.Recipe))}/min" : Units.Rate(sim.RateOf(m), World.MaxRateOf(m.Recipe)));
+                    Pair(T($"macht {made.Name}"), made.Pieces ? T($"{Units.PerMinute(sim.RateOf(m), World.MaxRateOf(m.Recipe))}/min") : Units.Rate(sim.RateOf(m), World.MaxRateOf(m.Recipe)));
                 }
                 Line();
-                Title("Im Lager");
+                Title(T("Im Lager"));
                 foreach (var part in m.Spec.Inputs)
                     if (part is not (ItemType.Generator or ItemType.Blade) || m.StockOf(part) > 0 || sim.StateOf(EntityKind.GeneratorWorks) == BuildState.Free)
                     if (part != ItemType.Crystal || m.StockOf(part) > 0 || sim.StateOf(EntityKind.CrystalPuller) == BuildState.Free)
-                        Pair(Catalog.Of(part).Name, m.StockOf(part) == 0 ? "leer" : Catalog.Of(part).Pieces ? $"{m.StockOf(part)} von {m.Spec.RoomFor(part)}" : Units.Filled(m.StockOf(part), m.Spec.RoomFor(part)));
+                        Pair(Catalog.Of(part).Name, m.StockOf(part) == 0 ? T("leer") : Catalog.Of(part).Pieces ? T($"{m.StockOf(part)} von {m.Spec.RoomFor(part)}") : Units.Filled(m.StockOf(part), m.Spec.RoomFor(part)));
                 OwnUse(m, m.Power);
-                if (m.Spec.LeastPower > 0) { if (m.Lost > 0) Pair("gerissene Kristalle", $"{m.Lost}"); Text($"Ein Kristall wächst an einem Stück. Fällt der Strom unter {m.Spec.LeastPower} %, reißt er, und das Silizium ist weg."); }
-                if (big) { Line(); Text($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen."); }
-                Button("Verlauf", () => OpenOverview(Overview.Page.Resources));
+                if (m.Spec.LeastPower > 0) { if (m.Lost > 0) Pair(T("gerissene Kristalle"), $"{m.Lost}"); Text(T($"Ein Kristall wächst an einem Stück. Fällt der Strom unter {m.Spec.LeastPower} %, reißt er, und das Silizium ist weg.")); }
+                if (big) { Line(); Text(T($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen.")); }
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Resources));
                 break;
             case Turbine t:
-                Head(icon, name, about != "" ? about : WindRules.IsCalm(sim.WindPercent) ? "Flaute" : t.LoadKw > 0 ? "läuft" : "niemand braucht gerade Strom", about != ""); Line();
+                Head(icon, name, about != "" ? about : WindRules.IsCalm(sim.WindPercent) ? T("Flaute") : t.LoadKw > 0 ? T("läuft") : T("niemand braucht gerade Strom"), about != ""); Line();
                 Bar(t.LoadKw, t.MaxKw, t.AvailableKw, power: true);
-                Pair("liefert", Units.Filled(t.LoadKw, t.MaxKw, power: true));
-                Pair("möglich bei diesem Wind", Units.Power(t.AvailableKw));
-                Pair("im Schnitt möglich", Units.Power(t.MaxKw * WindRules.MeanPercent / 100));
-                if (t.FactoryKw > 0) Pair("an die eigene Fabrik", Units.Power(t.FactoryKw));
-                if (t.SurplusKw >= PowerRules.HouseKw) Pair("übrig, ins Netz", Units.Power(t.SurplusKw));
+                Pair(T("liefert"), Units.Filled(t.LoadKw, t.MaxKw, power: true));
+                Pair(T("möglich bei diesem Wind"), Units.Power(t.AvailableKw));
+                Pair(T("im Schnitt möglich"), Units.Power(t.MaxKw * WindRules.MeanPercent / 100));
+                if (t.FactoryKw > 0) Pair(T("an die eigene Fabrik"), Units.Power(t.FactoryKw));
+                if (t.SurplusKw >= PowerRules.HouseKw) Pair(T("übrig, ins Netz"), Units.Power(t.SurplusKw));
                 Line();
-                Pair("Wind", $"{sim.WindPercent} %");
-                if (t.YieldPercent < 100) { Pair("davon kommt hier an", $"{t.YieldPercent} %"); Text($"Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {Units.Length(t.Kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand."); }
-                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                Pair(T("Wind"), T($"{sim.WindPercent} %"));
+                if (t.YieldPercent < 100) { Pair(T("davon kommt hier an"), T($"{t.YieldPercent} %")); Text(T($"Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {Units.Length(t.Kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand.")); }
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case Battery b:
                 Head(icon, name, about != "" ? about : BatteryDoes(b), about != ""); Line();
                 Bar(b.Level, 1, power: true);
-                Pair("Vorrat", Stored(b));
-                if (b.ChargeKw > 0) Pair("lädt mit", Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair("liefert", Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
-                Pair("kommt wieder heraus", $"{BatteryRules.EfficiencyPercent} %");
-                if (sim.Batteries.Count > 1) Pair($"alle {sim.Batteries.Count} Batterien", AllStored(sim.Batteries));
-                Text(b.Late ? "Sie lädt nur mit Strom, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht." : "Sie lädt nur mit Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.");
-                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                Pair(T("Vorrat"), Stored(b));
+                if (b.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair(T("liefert"), Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
+                Pair(T("kommt wieder heraus"), T($"{BatteryRules.EfficiencyPercent} %"));
+                if (sim.Batteries.Count > 1) Pair(T($"alle {sim.Batteries.Count} Batterien"), AllStored(sim.Batteries));
+                Text(b.Late ? T("Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.") : T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird."));
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case SunModule or Inverter or SandStore or Mirror or SunTower:
                 SunRows(e, rows, icon, name, about);
-                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case IPiped or Pipe or OilTank:
                 OilRows(e, rows, icon, name, about);
-                Button("Verlauf", () => OpenOverview(e is Burner ? Overview.Page.Power : Overview.Page.Resources));
+                Button(T("Verlauf"), () => OpenOverview(e is Burner ? Overview.Page.Power : Overview.Page.Resources));
                 break;
             case Lab l:
-                Head(icon, name, about != "" ? about : l.Power > 0 ? "forscht" : LabRests(l), about != ""); Line();
+                Head(icon, name, about != "" ? about : l.Power > 0 ? T("forscht") : LabRests(l), about != ""); Line();
                 Bar(l.Power, 100, power: true);
-                Pair("bekommt Strom", Units.Filled(ResearchRules.LabKw * l.Power / 100, ResearchRules.LabKw, power: true));
-                Pair("forscht", $"{Catalog.Points(sim, l.Power)} Punkte pro Minute");
-                if (sim.Labs.Count > 1) Pair($"alle {sim.Labs.Count} Labore", Units.Filled(sim.LabKw, sim.Labs.Count * ResearchRules.LabKw, power: true));
+                Pair(T("bekommt Strom"), Units.Filled(ResearchRules.LabKw * l.Power / 100, ResearchRules.LabKw, power: true));
+                Pair(T("forscht"), T($"{Catalog.Points(sim, l.Power)} Punkte pro Minute"));
+                if (sim.Labs.Count > 1) Pair(T($"alle {sim.Labs.Count} Labore"), Units.Filled(sim.LabKw, sim.Labs.Count * ResearchRules.LabKw, power: true));
                 Line();
-                Title("Strom für alle Labore");
-                foreach (var (mode, word) in new[] { (LabMode.Rest, "Übriger"), (LabMode.First, "Vorrang"), (LabMode.Off, "Aus") })
+                Title(T("Strom für alle Labore"));
+                foreach (var (mode, word) in new[] { (LabMode.Rest, T("Übriger")), (LabMode.First, T("Vorrang")), (LabMode.Off, T("Aus")) })
                     Button(word, () => sim.Do(CommandType.SetLabs, (int)mode), sim.LabMode == mode);
-                Text(sim.LabMode switch { LabMode.Rest => "Sie nehmen nur, was die Städte nicht brauchen.", LabMode.First => "Nur Verträge gehen noch vor. Den Städten kann Strom fehlen.", _ => "Alle Labore stehen still." });
+                Text(sim.LabMode switch { LabMode.Rest => T("Sie nehmen nur, was die Städte nicht brauchen."), LabMode.First => T("Nur Verträge gehen noch vor. Den Städten kann Strom fehlen."), _ => T("Alle Labore stehen still.") });
                 Line();
-                Button("Forschung", ToggleResearch);
-                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                Button(T("Forschung"), ToggleResearch);
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case Cable c:
-                Head(icon, name, about != "" ? about : c.LoadKw > 0 ? "Strom fließt" : "kein Strom fließt", about != ""); Line();
+                Head(icon, name, about != "" ? about : c.LoadKw > 0 ? T("Strom fließt") : T("kein Strom fließt"), about != ""); Line();
                 Bar(c.LoadKw, sim.CableMaxKw, power: true);
-                Pair("trägt", Units.Filled(c.LoadKw, sim.CableMaxKw, power: true));
-                Pair("Länge der Leitung", Units.Length(c.Line.Cells));
-                if (c.Line.LossKw > 0) Pair("Verlust", $"{Units.Power(c.Line.LossKw)}, {c.Line.LossPercent:0.#} %");
-                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                Pair(T("trägt"), Units.Filled(c.LoadKw, sim.CableMaxKw, power: true));
+                Pair(T("Länge der Leitung"), Units.Length(c.Line.Cells));
+                if (c.Line.LossKw > 0) Pair(T("Verlust"), T($"{Units.Power(c.Line.LossKw)}, {c.Line.LossPercent:0.#} %"));
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case Pole p:
-                Head(icon, name, about != "" ? about : "unter Strom", about != ""); Line();
-                if (p.NetNeedKw > 0) { Bar(p.NetSuppliedKw, p.NetNeedKw, power: true); Pair("alle verbundenen Masten", Units.Filled(p.NetSuppliedKw, p.NetNeedKw, power: true)); }
+                Head(icon, name, about != "" ? about : T("unter Strom"), about != ""); Line();
+                if (p.NetNeedKw > 0) { Bar(p.NetSuppliedKw, p.NetNeedKw, power: true); Pair(T("alle verbundenen Masten"), Units.Filled(p.NetSuppliedKw, p.NetNeedKw, power: true)); }
                 var around = sim.InPoleReach(p.X, p.Y).ToList();
-                Pair("Minen im Umkreis", $"{around.Count(o => o is Miner)}");
-                if (around.Exists(o => o is Mill)) Pair("Mühlen im Umkreis", $"{around.Count(o => o is Mill)}");
-                if (around.Exists(o => o is Works)) Pair("Fabriken im Umkreis", $"{around.Count(o => o is Works)}");
-                if (around.Exists(o => o is Lab)) Pair("Labore im Umkreis", $"{around.Count(o => o is Lab)}");
-                if (around.Exists(o => o is Turbine)) Pair("Windräder im Umkreis", $"{around.Count(o => o is Turbine)}");
-                if (around.Exists(o => o is Battery)) Pair("Batterien im Umkreis", $"{around.Count(o => o is Battery)}");
-                if (around.Exists(o => o is Inverter)) Pair("Wechselrichter im Umkreis", $"{around.Count(o => o is Inverter)}");
-                if (around.Exists(o => o is SandStore)) Pair("Sandspeicher im Umkreis", $"{around.Count(o => o is SandStore)}");
-                if (around.Exists(o => o is SunTower)) Pair("Sonnentürme im Umkreis", $"{around.Count(o => o is SunTower)}");
-                if (around.Exists(o => o is Pump)) Pair("Tiefpumpen im Umkreis", $"{around.Count(o => o is Pump)}");
-                if (around.Exists(o => o is Refiner or Injector)) Pair("Ölanlagen im Umkreis", $"{around.Count(o => o is Refiner or Injector)}");
-                Pair("Kraftwerke im Umkreis", $"{around.Count(o => o is Plant or Burner)}");
-                Button("Verlauf", () => OpenOverview(Overview.Page.Power));
+                Pair(T("Minen im Umkreis"), $"{around.Count(o => o is Miner)}");
+                if (around.Exists(o => o is Mill)) Pair(T("Mühlen im Umkreis"), $"{around.Count(o => o is Mill)}");
+                if (around.Exists(o => o is Works)) Pair(T("Fabriken im Umkreis"), $"{around.Count(o => o is Works)}");
+                if (around.Exists(o => o is Lab)) Pair(T("Labore im Umkreis"), $"{around.Count(o => o is Lab)}");
+                if (around.Exists(o => o is Turbine)) Pair(T("Windräder im Umkreis"), $"{around.Count(o => o is Turbine)}");
+                if (around.Exists(o => o is Battery)) Pair(T("Batterien im Umkreis"), $"{around.Count(o => o is Battery)}");
+                if (around.Exists(o => o is Inverter)) Pair(T("Wechselrichter im Umkreis"), $"{around.Count(o => o is Inverter)}");
+                if (around.Exists(o => o is SandStore)) Pair(T("Sandspeicher im Umkreis"), $"{around.Count(o => o is SandStore)}");
+                if (around.Exists(o => o is SunTower)) Pair(T("Sonnentürme im Umkreis"), $"{around.Count(o => o is SunTower)}");
+                if (around.Exists(o => o is Pump)) Pair(T("Tiefpumpen im Umkreis"), $"{around.Count(o => o is Pump)}");
+                if (around.Exists(o => o is Refiner or Injector)) Pair(T("Ölanlagen im Umkreis"), $"{around.Count(o => o is Refiner or Injector)}");
+                Pair(T("Kraftwerke im Umkreis"), $"{around.Count(o => o is Plant or Burner)}");
+                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case GridStation: StationRows(rows, icon, name, about); break;
             case GridTower t: TowerRows(rows, t, icon, name, about); break;
@@ -308,26 +333,36 @@ public partial class Hud
 
         static int Away(Plant p, City c) => Math.Max(0, Math.Max(c.X - p.X, p.X - c.X - c.Layout.Width)) + Math.Max(0, Math.Max(c.Y - p.Y, p.Y - c.Y - c.Layout.Height)); // so viel Kabel braucht es etwa
 
-        // Genau ein Grund, warum sie ruht, oder was sie schneller macht
+        // Wie es weitergeht: orange nur, wenn etwas klemmt. Ist der Strom nur verteilt, steht da ruhig, wie viel zum nächsten Level fehlt
         void Growth(City c)
         {
-            if (c.Built && c.FullyLit) return;
+            if (c.Built && c.Lit) return;
             Line();
             string? stopped = c.Limit switch
             {
-                _ when c.Connected && !c.FullyLit => $"Es fehlen {Units.Power(c.DemandKw - c.SuppliedKw)}.",
-                CityLimit.NoCable => "Es kommt noch kein Kabel an.",
-                CityLimit.NoReserve => $"Es fehlen {Units.Power(c.NeededReserveKw - c.ReserveKw)} Reserve.",
-                CityLimit.NoWind => sim.Burners.Count == 0 ? "Über Flauten hinweg reicht der Wind nicht für mehr." : sim.Turbines.Count == 0 ? "Es kommt nicht genug Öl nach, um noch mehr zu versorgen." : "Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.",
-                CityLimit.NoNight => "Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.",
-                CityLimit.NoCoal => "Es fehlt Kohle, sie kommt per Band.",
-                CityLimit.Soot => $"Ein {(sim.Burners.Count > 0 ? "Kraftwerk mit Schornstein" : "Kohlekraftwerk")} steht näher als {Units.Length(c.SmokeRadius)}.",
+                _ when c.Connected && !c.Lit => Units.Power(c.DemandKw - c.SuppliedKw) is var dark && c.ShortAtEvening ? T($"Abends braucht sie mehr als tagsüber, es fehlen {dark}.") : T($"Es fehlen {dark}."),
+                CityLimit.NoCable => T("Es kommt noch kein Kabel an."),
+                CityLimit.NoCoal => T("Es fehlt Kohle, sie kommt per Band."),
+                CityLimit.Soot => T($"Ein {(sim.Burners.Count > 0 ? T("Kraftwerk mit Schornstein") : T("Kohlekraftwerk"))} steht näher als {Units.Length(c.SmokeRadius)}."),
                 _ => null,
             };
-            if (stopped != null) { Title(c.Built ? "Zu wenig Strom" : "Der Bau ruht", warn: true); Text(stopped); return; }
-            Title($"Baut an {c.ActiveSites} {(c.ActiveSites == 1 ? "Haus" : "Häusern")}");
-            int more = c.ActiveSites * c.ReservePerSite - c.ReserveKw;
-            if (c.ActiveSites < CityRules.MaxSites && c.HasFreeLot && more > 0) Text($"Mit {Units.Power(more)} mehr Reserve baut sie schneller.");
+            if (stopped != null) { Title(c.Built ? T("Zu wenig Strom") : T("Der Bau ruht"), warn: true); Text(stopped); return; }
+            int next = c.Level + 1, lacks = c.LacksForLevelKw;
+            string missing = lacks == 0 ? "" : c.Type.ReservePercent > 0 ? T($"Für Level {next} sind {Units.AtLeast(lacks)} mehr nötig, die Reserve mitgezählt.") : T($"Für Level {next} sind {Units.AtLeast(lacks)} mehr nötig.");
+            switch (c.Limit)
+            {
+                case CityLimit.NoWind: Title(T("Wächst nicht weiter")); Text(sim.Burners.Count == 0 ? T("Über Flauten hinweg reicht der Wind nicht für mehr.") : sim.Turbines.Count == 0 ? T("Es kommt nicht genug Öl nach, um noch mehr zu versorgen.") : T("Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.")); return;
+                case CityLimit.NoNight: Title(T("Wächst nicht weiter")); Text(T("Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.")); return;
+                case CityLimit.NoSpare when lacks == 0 && c.LoadPercent > 100: Title(T("Wächst nach dem Abend weiter")); Text(T("Abends ist für sie kein Strom mehr frei, tagsüber schon.")); return;
+                case CityLimit.NoSpare when lacks == 0: Title(T("Wächst gerade nicht")); Text(T("Gerade ist für sie kein Strom mehr frei, auf Dauer schon.")); return;
+                case CityLimit.NoReserve when c.SpareKw >= c.NeededReserveKw: Title(T("Wächst gerade nicht")); Text(T($"Sie will {Units.Power(c.NeededReserveKw)} Reserve. Gerade ist weniger frei, auf Dauer reicht es.")); return;
+                case CityLimit.NoReserve: Title(T("Wächst nicht weiter")); Text(T($"Sie will {Units.Power(c.NeededReserveKw)} Reserve, frei sind {Units.Power(c.SpareKw)}. {missing}")); return;
+                case not CityLimit.None: Title(T("Wächst nicht weiter")); Text((c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : T("Sie wächst nur, solange Strom für sie frei ist. ")) + missing); return;
+            }
+            bool lasts = c.GrowsToKw > c.DayKw; // sonst baut sie mit Strom, für den auf Dauer die Kohle fehlt
+            Title(c.TicksToLevel() is { } ticks ? T($"Wächst, Level {next} in {Left(ticks)}") : !lasts ? T("Wächst") : c.LoadPercent == 100 ? T($"Wächst noch bis {Units.Power(c.GrowsToKw)}") : T($"Wächst noch bis {Units.Power(c.GrowsToKw)} tagsüber"));
+            int more = Math.Max(1, c.ActiveSites) * c.ReservePerSite - c.ReserveKw;
+            Text(lacks > 0 ? (!lasts ? T("Auf Dauer ist für sie kein Strom mehr frei. ") : c.CableShort ? T("Mehr passt nicht durch die Kabel zu ihr. ") : "") + missing : c.ActiveSites < CityRules.MaxSites && c.HasFreeLot && more > 0 ? T($"Mit {Units.Power(more)} mehr freiem Strom wächst sie schneller.") : T("Sie wächst, solange Strom für sie frei ist."));
         }
     }
 
@@ -344,15 +379,17 @@ public partial class TipCard : PanelContainer
     /// <param name="Right">steht rechts neben der ersten Zeile</param>
     /// <param name="Growing">Balken der Stadt, solange sie wächst</param>
     /// <param name="Pairs">Wort und Wert, zwei nebeneinander</param>
-    public readonly record struct Content(string First, string Rest = "", string? Problem = null, string Right = "", City? Growing = null, (string word, string value)[]? Pairs = null)
+    /// <param name="Next">links, was als Nächstes kommt, rechts, wann oder was dafür fehlt</param>
+    public readonly record struct Content(string First, string Rest = "", string? Problem = null, string Right = "", City? Growing = null, (string word, string value)[]? Pairs = null, (string word, string value)? Next = null)
     {
         public bool Empty => string.IsNullOrEmpty(First);
     }
 
     readonly Label _first = Line(UiTheme.Name), _right = Line(UiTheme.Name), _rest = new(), _problem = Line(UiTheme.Name);
     readonly Label[] _pairs = { new(), Line(UiTheme.Name), new(), Line(UiTheme.Name) };
-    readonly HBoxContainer _row = new();
-    readonly DetailPanel.Gauge _bar = new() { CustomMinimumSize = new Vector2(288, 24), Power = true };
+    readonly Label _next = new(), _until = Line(UiTheme.Name);
+    readonly HBoxContainer _row = new(), _goal = new();
+    readonly LevelBar _bar = new() { CustomMinimumSize = new Vector2(288, 43), Numbers = true };
 
     static Label Line(string look) => new() { ThemeTypeVariation = look };
 
@@ -372,29 +409,35 @@ public partial class TipCard : PanelContainer
         _row.MouseFilter = MouseFilterEnum.Ignore;
         _row.AddThemeConstantOverride("separation", 6);
         for (int i = 0; i < 4; i++) { _pairs[i].AddThemeFontSizeOverride("font_size", 18); _row.AddChild(_pairs[i]); if (i == 1) _row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(18, 0), MouseFilter = MouseFilterEnum.Ignore }); }
+        _goal.MouseFilter = MouseFilterEnum.Ignore;
+        _goal.AddThemeConstantOverride("separation", 24);
+        _next.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        foreach (var l in new[] { _next, _until }) { l.AddThemeFontSizeOverride("font_size", 18); _goal.AddChild(l); }
         _problem.AddThemeColorOverride("font_color", Chart.Warning);
-        foreach (var c in new Control[] { head, _bar, _row, _rest, _problem }) box.AddChild(c);
+        foreach (var c in new Control[] { head, _bar, _row, _goal, _rest, _problem }) box.AddChild(c);
     }
 
     public void Show(in Content c)
     {
         Visible = !c.Empty;
         if (c.Empty) return;
-        void Set(Label l, string? text) { l.Text = text ?? ""; l.Visible = l.Text != ""; }
+        void Set(Label l, string? text) { l.Text = Up(text ?? ""); l.Visible = l.Text != ""; }
         Set(_first, c.First); Set(_right, c.Right); Set(_rest, c.Rest); Set(_problem, c.Problem);
         _bar.Visible = c.Growing != null;
-        if (c.Growing is { } city) _bar.Set((double)city.SuppliedKw / Math.Max(city.PeakKw, city.DemandKw), (double)city.DemandKw / Math.Max(city.PeakKw, city.DemandKw));
+        if (c.Growing is { } city) _bar.Set(city);
         _row.Visible = c.Pairs != null;
-        if (c.Pairs is { Length: 2 } p) (_pairs[0].Text, _pairs[1].Text, _pairs[2].Text, _pairs[3].Text) = (p[0].word, p[0].value, p[1].word, p[1].value);
+        if (c.Pairs is { Length: 2 } p) (_pairs[0].Text, _pairs[1].Text, _pairs[2].Text, _pairs[3].Text) = (Up(p[0].word), p[0].value, Up(p[1].word), p[1].value);
+        _goal.Visible = c.Next != null;
+        if (c.Next is var (word, value)) (_next.Text, _until.Text) = (Up(word), value);
     }
 }
 
 /// <summary>Fenster rechts mit allen Werten. Es bekommt nur eine Liste von Zeilen und baut sich nur um, wenn andere Zeilen kommen, damit Knöpfe beim Drücken nicht verschwinden.</summary>
 public partial class DetailPanel : PanelContainer
 {
-    /// <summary>Note: heller Satz über mehrere Zeilen. Offer: Überschrift, rechts steht, was noch fehlt. Price: Knopf mit Preis rechts, ohne Press ist er aus, Icon ist hier sein fester Name.</summary>
-    public enum Kind { Head, Line, Pair, Title, Text, Bar, Levels, Button, Note, Offer, Price }
-    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null);
+    /// <summary>Town: Level und Strom einer Stadt oder eines Orts in einem Balken. Note: heller Satz über mehrere Zeilen. Offer: Überschrift, rechts steht, was noch fehlt. Price: Knopf mit Preis rechts, ohne Press ist er aus, Icon ist hier sein fester Name.</summary>
+    public enum Kind { Head, Line, Pair, Title, Text, Bar, Town, Button, Note, Offer, Price }
+    public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null, LevelBar.Reading Town = default);
 
     public required Action Closed;
     readonly VBoxContainer _box = new() { CustomMinimumSize = new Vector2(392, 0) };
@@ -417,6 +460,7 @@ public partial class DetailPanel : PanelContainer
 
     public void Show(List<Row> rows)
     {
+        if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Offer or Kind.Price ? r.Value : Up(r.Value) });
         string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
         {
@@ -461,14 +505,14 @@ public partial class DetailPanel : PanelContainer
                 _box.AddChild(row);
                 return n => right.Text = n.Value;
             }
-            case Kind.Levels:
+            case Kind.Town:
             {
                 var left = new Label { ThemeTypeVariation = UiTheme.Name };
                 var (row, right) = Pair(left, new Label());
                 _box.AddChild(row);
-                var steps = new Steps { CustomMinimumSize = new Vector2(0, 16) };
-                _box.AddChild(steps);
-                return n => { left.Text = n.Name; right.Text = n.Value; steps.Set(n.At, (int)n.Most); };
+                var bar = new LevelBar { CustomMinimumSize = new Vector2(0, 47), Numbers = true };
+                _box.AddChild(bar);
+                return n => { left.Text = n.Name; right.Text = n.Value; bar.Set(n.Town); };
             }
             case Kind.Title:
             {
@@ -563,23 +607,6 @@ public partial class DetailPanel : PanelContainer
             float w = Size.X - 8;
             DrawRect(new Rect2(4, r.Position.Y + 4, w * (float)Math.Clamp(_value, 0, 1), r.Size.Y - 9), Power ? new Color("c47c50") : new Color("9aa9b2"));
             if (_mark >= 0) DrawRect(new Rect2(4 + w * (float)Math.Clamp(_mark, 0, 1) - 2, 0, 4, Size.Y), UiTheme.Text);
-        }
-    }
-
-    /// <summary>Ein Feld je Level, das nächste füllt sich.</summary>
-    sealed partial class Steps : Control
-    {
-        double _at = -1; int _most = 1;
-        public void Set(double at, int most) { if ((at, most) == (_at, _most)) return; (_at, _most) = (at, most); QueueRedraw(); }
-        public override void _Draw()
-        {
-            const float gap = 5;
-            float w = (Size.X - gap * (_most - 1)) / _most;
-            for (int i = 0; i < _most; i++)
-            {
-                DrawRect(new Rect2(i * (w + gap), 0, w, Size.Y), new Color("14181d"));
-                DrawRect(new Rect2(i * (w + gap), 0, w * (float)Math.Clamp(_at - i, 0, 1), Size.Y), new Color("9aa9b2"));
-            }
         }
     }
 }

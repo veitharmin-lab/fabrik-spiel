@@ -143,7 +143,7 @@ public partial class ForecastGraph : Control
         var day = _day!;
         _used = 0;
         float under = High + (Fine ? 4 : 1);
-        Put("jetzt", 2, under, 0);
+        Put(T("jetzt"), 2, under, 0);
         foreach (var (at, name) in day.Words) Put(name, at * Size.X, under, 0.5f);
         if (Fine)
         {
@@ -161,7 +161,7 @@ public partial class ForecastGraph : Control
             int spot = Array.FindIndex(spots, Free);
             Put(day.Missing, spot < 0 ? (Size.X - wide) / 2 : spots[spot], -1, 0, true);
         }
-        else if (day.Stuck > 0) Put("Leitungen zu voll", 8, -1, 0, true); // sonst sähe es hier so aus, als reichte der Strom
+        else if (day.Stuck > 0) Put(T("Leitungen zu voll"), 8, -1, 0, true); // sonst sähe es hier so aus, als reichte der Strom
         for (int i = _used; i < _words.Count; i++) _words[i].Visible = false;
     }
 
@@ -193,11 +193,11 @@ public partial class ForecastGraph : Control
         var a = _day.At[Math.Clamp((int)(mouse / Size.X * ForecastDay.Steps), 0, ForecastDay.Steps - 1)];
         var rows = new List<Chart.TipLine>
         {
-            new("Bedarf", BoardText.Mw(a.Demand), UiTheme.Text, Swatch.Line), new("aus Speichern", BoardText.Mw(a.Store), Store, Swatch.Fill),
-            new("Wind und Sonne", BoardText.Mw(a.Weather), Weather, Swatch.Fill), new("jederzeit", BoardText.Mw(a.Steady), Steady, Swatch.Fill),
+            new(T("Bedarf"), BoardText.Mw(a.Demand), UiTheme.Text, Swatch.Line), new(T("aus Speichern"), BoardText.Mw(a.Store), Store, Swatch.Fill),
+            new(T("Wind und Sonne"), BoardText.Mw(a.Weather), Weather, Swatch.Fill), new(T("jederzeit"), BoardText.Mw(a.Steady), Steady, Swatch.Fill),
         };
         bool gap = a.Missing * 100L > a.Demand;
-        if (gap) rows.Add(new("fehlt", BoardText.Mw(a.Missing), Chart.Warning, Swatch.Fill)); else rows.Add(new("übrig", BoardText.Mw(a.Spare), Spare, Swatch.Fill));
+        if (gap) rows.Add(new(T("fehlt"), BoardText.Mw(a.Missing), Chart.Warning, Swatch.Fill)); else rows.Add(new(T("übrig"), BoardText.Mw(a.Spare), Spare, Swatch.Fill));
         const float row = 26;
         var size = new Vector2(250, rows.Count * row + 16);
         var at = new Vector2(x > size.X + 40 ? x - 12 - size.X : x + 14, Math.Min(60, High - size.Y + 20));
@@ -206,7 +206,7 @@ public partial class ForecastGraph : Control
         float y = at.Y + 8;
         foreach (var r in rows)
         {
-            bool warn = gap && r.Name == "fehlt";
+            bool warn = r.Color == Chart.Warning;
             Chart.DrawSwatch(_over, new Vector2(at.X + 14, y + 7), r.Color, r.Kind);
             _over.DrawString(UiTheme.Medium, new Vector2(at.X + 34, y + 19), r.Name, HorizontalAlignment.Left, -1, 18, UiTheme.Muted);
             _over.DrawString(UiTheme.SemiBold, new Vector2(at.X + size.X - 14 - Wide(r.Value, UiTheme.SemiBold), y + 19), r.Value, HorizontalAlignment.Left, -1, 18, warn ? Chart.Warning : UiTheme.Text);

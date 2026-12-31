@@ -15,7 +15,7 @@ public partial class BoardBar : BoardPart
     /// <summary>
     /// Woran es liegt, dass etwas noch gesperrt ist, in einem kurzen Satz. Hier hängt sich die Forschung der Ebenen ein.
     /// </summary>
-    public static Func<Board, StationKind, string> LockedText = (b, k) => RealmTree.NeededFor(b.Spec.Layer, k) is { } tech ? $"Erst erforschen: {RealmTree.Of(tech).Name}" : "Noch nicht erforscht";
+    public static Func<Board, StationKind, string> LockedText = (b, k) => RealmTree.NeededFor(b.Spec.Layer, k) is { } tech ? T($"Erst erforschen: {RealmTree.Of(tech).Name}") : T("Noch nicht erforscht");
 
     static readonly Color TooExpensive = new("949b9b");
     static readonly (StationGroup group, string name, string picture)[] Groups =
@@ -59,7 +59,7 @@ public partial class BoardBar : BoardPart
             if (picture.StartsWith("ebene_")) { icon.Size = icon.Texture.GetSize() / 2; icon.StretchMode = TextureRect.StretchModeEnum.Scale; icon.Position = (new Vector2(38, 29) - icon.Size / 2).Round(); } // so groß wie auf der Karte
             b.AddChild(icon);
             b.MoveChild(icon, 0);
-            var label = new Label { Text = name, ThemeTypeVariation = UiTheme.Name, MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Position = new Vector2(62, 0), Size = new Vector2(82, 56) };
+            var label = new Label { Text = T(name), ThemeTypeVariation = UiTheme.Name, MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Position = new Vector2(62, 0), Size = new Vector2(82, 56) };
             label.AddThemeFontSizeOverride("font_size", 18);
             b.AddChild(label);
             _groupButtons.Add((group, b, key));
@@ -212,7 +212,7 @@ public partial class BoardBar : BoardPart
             bool open = IsOpen(s.Tool);
             if (s.Open != open) { s.Open = open; s.Button.Disabled = !open; s.Picture.Texture = Picture(PictureOf(s.Tool), !open); }
             long cost = s.Tool.Line is { } line ? PerKm(Board, line) : Board.CostOf(s.Tool.Kind);
-            s.Price.Text = !open ? "gesperrt" : s.Tool.Line != null ? $"{cost:#,0} $ je km" : BoardText.Money(cost);
+            s.Price.Text = !open ? T("gesperrt") : s.Tool.Line != null ? T($"{cost:#,0} $ je km") : BoardText.Money(cost);
             s.Price.AddThemeColorOverride("font_color", open && cost <= Ui.Sim.Money ? UiTheme.Text : TooExpensive);
         }
     }
@@ -232,19 +232,22 @@ public partial class BoardBar : BoardPart
         if (_noted != (on, pick) || Ui.Fresh)
         {
             _noted = (on, pick);
-            if (on is not { } tool) _note.Write("Abreißen");
+            if (on is not { } tool) _note.Write(T("Abreißen"));
             else if (!IsOpen(tool)) _note.Write(NameOf(tool), "", LockedText(Board, tool.Kind));
-            else _note.Write(NameOf(tool), DoesOf(tool), tool.Line switch { LineKind.Power => "Verbindet Werke und Orte. Je länger, desto mehr geht verloren.", LineKind.Pipe => "Bringt das Gas von der Bohrung zum Kraftwerk.", _ => tool.Kind.Spec().Tip });
+            else _note.Write(NameOf(tool), DoesOf(tool), tool.Line switch { LineKind.Power => T("Verbindet Werke und Orte. Je länger, desto mehr geht verloren."), LineKind.Pipe => T("Bringt das Gas von der Bohrung zum Kraftwerk."), _ => TipOf(Board, tool.Kind) });
         }
         float x = _panel.Position.X + at.GlobalPosition.X / BoardUi.Unit - _panel.GlobalPosition.X / BoardUi.Unit + at.Size.X / 2 - _note.Size.X / 2;
         _note.Position = new Vector2(Mathf.Clamp(x, 12, Math.Max(12, Size.X - _note.Size.X - 12)), _panel.Position.Y - _note.Size.Y - 4).Round();
     }
 
-    static string NameOf(Tool t) => t.Line switch { LineKind.Power => "Leitung", LineKind.Pipe => "Gasrohr", _ => t.Kind.Spec().Name };
+    static string NameOf(Tool t) => t.Line switch { LineKind.Power => T("Leitung"), LineKind.Pipe => T("Gasrohr"), _ => t.Kind.Spec().Name };
+
+    /// <summary>Auf dem Planeten gibt es keine Schornsteine mehr, neben denen Algen besser wachsen.</summary>
+    static string TipOf(Board b, StationKind k) => k == StationKind.Algae && b.Spec.Layer == Layer.Planet ? T("Im Wasser an der Küste. Wächst langsam heran.") : k.Spec().Tip;
 
     string DoesOf(Tool t)
     {
-        if (t.Line is { } line) return $"{(line == LineKind.Power ? $"bis {BoardText.Mw(BoardUi.MostOf(Board, 1))}, " : "")}höchstens {LineRules.MaxCells * Board.Spec.KmPerCell:#,0} km weit";
+        if (t.Line is { } line) return T($"{(line == LineKind.Power ? T($"bis {BoardText.Mw(BoardUi.MostOf(Board, 1))}, ") : "")}höchstens {LineRules.MaxCells * Board.Spec.KmPerCell:#,0} km weit");
         return PowerOf(Board, t.Kind);
     }
 
@@ -253,14 +256,14 @@ public partial class BoardBar : BoardPart
     {
         var s = k.Spec();
         string mw = BoardText.Mw(b.PeakMw(k));
-        if (s.IsStore) return $"{mw} für {s.StoreSeconds * b.StorePercent / 100 / 60.0:0.#} Minuten";
+        if (s.IsStore) return T($"{mw} für {s.StoreSeconds * b.StorePercent / 100 / 60.0:0.#} Minuten");
         return k switch
         {
-            StationKind.GasWell => $"Gas für {mw}",
-            StationKind.OilRig => $"Öl für {mw}",
-            StationKind.Institute => $"nimmt bis zu {mw}",
+            StationKind.GasWell => T($"Gas für {mw}"),
+            StationKind.OilRig => T($"Öl für {mw}"),
+            StationKind.Institute => T($"nimmt bis zu {mw}"),
             _ when s.Mw == 0 => "",
-            _ => $"bis {mw}{(s.Merit == Merit.Constant ? ", Tag und Nacht" : "")}",
+            _ => T($"bis {mw}{(s.Merit == Merit.Constant ? T(", Tag und Nacht") : "")}"),
         };
     }
 }

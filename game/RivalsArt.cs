@@ -67,8 +67,10 @@ public static class RivalsArt
     public static string PowerText(RivalInfo r)
     {
         var kinds = new List<string>();
-        foreach (var c in r.Power) kinds.Add(c switch { PowerClass.Coal => "Kohle", PowerClass.OilGas => "Öl und Gas", PowerClass.Green => "Wind und Sonne", PowerClass.Nuclear => "Atomkraft", _ => "neuer Technik" });
+        foreach (var c in r.Power) kinds.Add(Low(c switch { PowerClass.Coal => T("Kohle"), PowerClass.OilGas => T("Öl und Gas"), PowerClass.Green => T("Wind und Sonne"), PowerClass.Nuclear => T("Atomkraft", "Quelle"), _ => T("neuer Technik") }));
         int more = r.PricePercent - 100;
-        return $"Strom aus {string.Join(" und ", kinds).Replace("Öl und Gas und", "Öl, Gas und")}, {(more == 0 ? "Preis wie üblich" : $"{Math.Abs(more)} % {(more > 0 ? "teurer" : "billiger")} als üblich")}";
+        string price = more == 0 ? T("Preis wie üblich") : more > 0 ? T($"{more} % teurer als üblich") : T($"{-more} % billiger als üblich");
+        string all = kinds.Count == 2 && r.Power[0] == PowerClass.OilGas ? T($"Öl, Gas und {kinds[1]}") : string.Join(T(" und "), kinds);
+        return T($"Strom aus {all}, {price}");
     }
 }

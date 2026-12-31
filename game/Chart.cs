@@ -80,7 +80,7 @@ public partial class Chart : Control
     double _step = 1;
 
     /// <summary>Runde Skala mit drei bis fünf Linien. Sie springt nur in Stufen und zittert deshalb nicht.</summary>
-    static (double top, double step) Scale(double most)
+    static new (double top, double step) Scale(double most)
     {
         if (most <= 0) return (1, 1);
         double unit = Math.Pow(10, Math.Floor(Math.Log10(most)) - 1);
@@ -206,7 +206,7 @@ public partial class Chart : Control
             float x = plot.Position.X + Column(at) * 2, wide = Wide(text, UiTheme.Medium);
             Write(text, Math.Clamp(x - wide / 2, plot.Position.X, plot.End.X - wide), plot.End.Y + 20, UiTheme.Muted);
         }
-        if (Times.Length == 0) { Write("Die Aufzeichnung beginnt gerade", plot.GetCenter().X, plot.GetCenter().Y, UiTheme.Muted, 0.5f); return; }
+        if (Times.Length == 0) { Write(T("Die Aufzeichnung beginnt gerade"), plot.GetCenter().X, plot.GetCenter().Y, UiTheme.Muted, 0.5f); return; }
         if (NamesAtEnd) DrawNames(plot, Y);
         else
         {

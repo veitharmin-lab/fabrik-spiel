@@ -34,6 +34,8 @@ jobs:
         run: |
           dotnet run --project tests -c Release -- wind 12
           dotnet run --project tests -c Release -- windmix 400
+      - name: Texte in beiden Sprachen prüfen
+        run: dotnet run --project tests -c Release -- texte
       - name: Windows-Programm bauen
         run: tools/windows-bauen.sh
       - uses: actions/upload-artifact@v4
@@ -41,7 +43,7 @@ jobs:
   pruefen:
     needs: bauen
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/download-artifact@v4
         with: { name: windows }
@@ -49,15 +51,16 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive *.zip -DestinationPath spiel
-          $exe = (Get-ChildItem spiel -Recurse -Filter Fabrik.exe).FullName
+          $exe = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
           # Das Spiel bringt sein eigenes .NET mit, ein vorhandenes darf nicht aushelfen
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0
-          $runs = [ordered]@{ fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; region = '--karte=3,wiese --regiontest' }
+          $runs = [ordered]@{ fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; region = '--karte=3,wiese --regiontest'
+            solar = '--playtest=solar'; oel = '--playtest=oel'; baender = '--playtest=baender'; bahnhof = '--playtest=bahnhof'; klang = '--playtest=klang'; abschluss = '--karte=3,wiese --playtest=abschluss' }
           foreach ($part in $runs.Keys) {
             $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $($runs[$part])" -PassThru
-            if (-not $p.WaitForExit(180000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
+            if (-not $p.WaitForExit(360000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
             Get-Content "$part.log" -Encoding utf8
           }
           exit $bad
@@ -66,7 +69,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem spiel -Recurse -Filter Fabrik.exe).FullName
+          $exe = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
           $p = Start-Process $exe -ArgumentList "--log-file $pwd\bild.log -- --demo --shot=$pwd\bild.png" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); 'Zeit abgelaufen' }
           Get-Content bild.log -Encoding utf8
@@ -75,7 +78,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem spiel -Recurse -Filter Fabrik.exe).FullName
+          $exe = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
           $p = Start-Process $exe -ArgumentList "--log-file $pwd\fenster.log -- --windowtest" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); 'Zeit abgelaufen' }
           Get-Content fenster.log -Encoding utf8
@@ -100,5 +103,5 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { merge-multiple: true }
       - run: |
-          version=$(ls Fabrik-*-Windows.zip | sed 's/^Fabrik-//; s/-Windows.zip$//')
-          gh release create "v$version" Fabrik-*-Windows.zip $(ls *.log bild.png 2>/dev/null) --prerelease --target "$GITHUB_SHA" --title "Version $version" --notes "Windows-Programm, automatisch gebaut und auf Windows durchgespielt."
+          version=$(ls Kilowatt-County-*-Windows.zip | sed 's/^Kilowatt-County-//; s/-Windows.zip$//')
+          gh release create "v$version" Kilowatt-County-*-Windows.zip $(ls *.log bild.png 2>/dev/null) --prerelease --target "$GITHUB_SHA" --title "Version $version" --notes "Windows-Programm, automatisch gebaut und auf Windows durchgespielt."

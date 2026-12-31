@@ -101,7 +101,7 @@ public partial class BoardUi : Control
     // ---- Was die Leisten verdecken ----
 
     /// <summary>Rechteck, das keine Leiste verdeckt, in Einheiten der Oberfläche. Jede Leiste gehört zu dem Rand, an dem sie am wenigsten wegnimmt.</summary>
-    public Rect2 Free { get; private set; }
+    public new Rect2 Free { get; private set; }
 
     /// <summary>
     /// Die Karte darf so weit über ihren Rand, wie dort Leisten liegen. Und was gerade angeklickt wurde, rückt unter der Tafel hervor. Das nur einmal,
@@ -171,7 +171,12 @@ public partial class BoardUi : Control
     internal static int MostOf(Board b, int level) => (int)((long)LineRules.MwOf(level, b.Spec) * b.LinePercent / 100);
 
     /// <summary>Befehl an diese Ebene. Falsch, wenn es nicht ging.</summary>
-    public bool Send(CommandType type, int a, int b = 0, LineKind line = LineKind.Power) => Layer is { } l && Sim.Do(type, a, b, c: (int)l | (int)line << 3) > 0;
+    public bool Send(CommandType type, int a, int b = 0, LineKind line = LineKind.Power)
+    {
+        bool done = Layer is { } l && Sim.Do(type, a, b, c: (int)l | (int)line << 3) > 0;
+        Sounds.Play(this, !done ? "geht_nicht" : type switch { CommandType.BoardJoin => "legen", CommandType.BoardRemove or CommandType.BoardCut => "abreissen", CommandType.BoardExam or CommandType.BoardBuild => "bauen", _ => "klick" });
+        return done;
+    }
 
     // ---- Eingaben ----
 
@@ -190,7 +195,7 @@ public partial class BoardUi : Control
 
     /// <summary>
     /// Eingaben, die kein Knopf genommen hat. Wahr = verbraucht, dann darf die Karte nichts mehr damit tun. Ziehen und Mausrad gehen immer an die Karte,
-    /// außer man zieht gerade eine Leitung.
+    /// außer man zieht gerade eine Leitung oder die Maus steht mit dem Rad über einem Kasten.
     /// </summary>
     public bool Handle(InputEvent ev)
     {

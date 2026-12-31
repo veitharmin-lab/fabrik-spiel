@@ -1,0 +1,531 @@
+# Landschaften
+Wiese mit Fluss
+= Meadow with a river
+Viel Platz und Kohle in der Nähe. Der Fluss zwingt zu Umwegen.
+= Plenty of space and coal nearby. The river forces detours.
+Riesige freie Flächen, aber die Kohle liegt weit weg. Lange Bänder und Kabel zählen.
+= Huge open spaces, but the coal is far away. Long belts and cables matter.
+Viel Kohle, aber wenig Bauplatz zwischen den Felsen. Eng und clever bauen.
+= Lots of coal, but little room between the rocks. Build tight and clever.
+
+# Städte
+Kleinstadt
+= Small town
+Will nur Strom
+= Just wants power
+Wohnstadt
+= Residential town
+Braucht abends viel mehr Strom
+= Needs much more power in the evening
+Industriestadt
+= Industrial town
+Will auch Kohle für ihre Öfen
+= Also wants coal for its furnaces
+Kurort
+= Spa town
+Duldet keinen Schornstein in der Nähe
+= Won't put up with a chimney nearby
+Rechenstadt
+= Computing town
+Wächst nur mit Strom in Reserve
+= Only grows with power in reserve
+
+# Gehilfen
+Kleiner Gehilfe
+= Little helper
+Flinker Gehilfe
+= Nimble helper
+Baudrohnen
+= Construction drones
+Bauschwarm
+= Construction swarm
+
+# Forschung in der Fabrik
+Schnelle Mühlen
+= Fast mills
+Kohlemühlen mahlen 50 % schneller.
+= Coal mills grind 50% faster.
+Sparsame Motoren
+= Efficient motors
+Minen und Kohlemühlen brauchen 25 % weniger Strom.
+= Mines and coal mills need 25% less power.
+Heißer Kessel
+= Hotter boiler
+Kraftwerke machen aus jedem Stück Kohle 10 % mehr Strom.
+= Power plants get 10% more power out of every piece of coal.
+Dampf
+= Steam
+Kessel und Turbine als eigene Gebäude.
+= Boiler and turbine as separate buildings.
+Schnelle Rotoren
+= Fast rotors
+Gehilfen fliegen 40 % schneller.
+= Helpers fly 40% faster.
+Lange Arme
+= Long arms
+Gehilfen bauen 10 m weiter um sich herum.
+= Helpers reach 10 m farther when building.
+Großer Schwarm
+= Big swarm
+Vier Gehilfen mehr.
+= Four more helpers.
+Eigenes Depot
+= Depot of their own
+Gehilfen mit einem festen Zuhause.
+= Helpers with a permanent home.
+Messtechnik
+= Lab instruments
+Labore machen aus demselben Strom 50 % mehr Forschungspunkte.
+= Labs get 50% more research points out of the same power.
+Hochspannung
+= High voltage
+Kabel verlieren nur noch halb so viel Strom.
+= Cables lose only half as much power.
+Weite Masten
+= Long-range poles
+Strommasten versorgen und verbinden sich weiter.
+= Power poles supply and connect over a longer distance.
+Atomkraft
+= Nuclear power
+Sehr viel Strom aus sehr wenig Brennstoff.
+= A lot of power from very little fuel.
+Sprengtrupp
+= Blasting crew
+Minen fördern 15 % mehr und brauchen dafür mehr Strom.
+= Mines produce 15% more and need more power for it.
+Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk.
+= A new fuel from deep below. Comes with pumpjacks, pipes, tanks and the oil power plant.
+Gas nutzen
+= Use the gas
+Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.
+= Push gas back into the oil field and turn heavy oil into more diesel.
+Rauchfilter
+= Smoke filters
+Kurorte dulden Schornsteine schon ab 105 m Abstand.
+= Spa towns accept chimneys from 105 m away.
+Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle.
+= Power without any coal, as long as the wind blows. Comes with the smelter and the assembly hall.
+Speichern Strom für die Flaute.
+= Store power for calm spells.
+Stahl ohne Kohle.
+= Steel without coal.
+Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.
+= Power from light, as long as the sun shines. Comes with the glass furnace, the panel factory and sand batteries for the night.
+Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.
+= Mirrors heat sand until it glows. It makes power at night, too.
+Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.
+= Panels made of silicon. They yield twice as much in the same space.
+
+# Forschung auf den Ebenen
+Industrie
+= Industry
+Erdgas
+= Natural gas
+Gaskraftwerke und Bohrungen. Gas springt sofort an, wenn Strom fehlt.
+= Gas power plants and wells. Gas starts instantly when power is short.
+Größere Kessel
+= Bigger boilers
+Kohle und Gas lassen sich bis Stufe 2 ausbauen.
+= Coal and gas can be upgraded to level 2.
+Zweites Leben
+= Second life
+Leere Kohlekraftwerke werden Wärmespeicher, leere Gasfelder speichern Wasserstoff.
+= Empty coal plants become heat storage, empty gas fields store hydrogen.
+Großkraftwerke
+= Giant power plants
+Kohle und Gas lassen sich bis Stufe 3 ausbauen.
+= Coal and gas can be upgraded to level 3.
+Flüsse und Quellen
+= Rivers and springs
+Staudämme am Fluss und Erdwärme aus der Tiefe.
+= Dams on rivers and geothermal heat from deep below.
+Größere Rotoren
+= Bigger rotors
+Grüne Werke lassen sich bis Stufe 2 ausbauen.
+= Green power plants can be upgraded to level 2.
+Feinschliff
+= Fine-tuning
+Grüne Werke leisten 15 % mehr.
+= Green power plants deliver 15% more.
+Große Parks
+= Big wind farms
+Grüne Werke lassen sich bis Stufe 3 ausbauen.
+= Green power plants can be upgraded to level 3.
+Bessere Institute
+= Better institutes
+Institute machen aus demselben Strom 50 % mehr Punkte und lassen sich bis Stufe 2 ausbauen.
+= Institutes get 50% more points out of the same power and can be upgraded to level 2.
+Atomkraftwerke. Sehr viel Strom, Tag und Nacht gleich.
+= Nuclear power plants. A lot of power, steady day and night.
+Schneller Neustart
+= Quick restart
+Abgeschaltete Atomkraftwerke ruhen nur halb so lange. Atomkraft geht bis Stufe 2, Institute bis Stufe 3.
+= Nuclear plants that shut down rest only half as long. Nuclear goes up to level 2, institutes to level 3.
+Große Reaktoren
+= Big reactors
+Atomkraftwerke lassen sich bis Stufe 3 ausbauen.
+= Nuclear plants can be upgraded to level 3.
+Pumpspeicher am Hang. Leitungen lassen sich bis Stufe 2 ausbauen.
+= Pumped storage on slopes. Power lines can be upgraded to level 2.
+Größere Speicher
+= Bigger storage
+Speicher lassen sich bis Stufe 2 ausbauen.
+= Storage can be upgraded to level 2.
+Höchstspannung
+= Extra-high voltage
+Leitungen lassen sich bis Stufe 3 ausbauen und verlieren 25 % weniger.
+= Power lines can be upgraded to level 3 and lose 25% less.
+Landesnetz
+= National grid
+Speicher lassen sich bis Stufe 3 ausbauen. Bauen kostet 10 % weniger.
+= Storage can be upgraded to level 3. Building costs 10% less.
+Ölkraftwerke an der Küste und Ölförderung.
+= Oil power plants on the coast, and oil rigs.
+Abgasleitung
+= Exhaust pipes
+Algen wachsen an Schornsteinen dreimal statt doppelt so gut. Ein Viertel vom Strom aus Kohle, Öl und Gas zählt als sauber.
+= Next to chimneys, algae grow three times as well instead of twice. A quarter of the power from coal, oil and gas counts as clean.
+Heißdampf
+= Superheated steam
+Kohle, Öl und Gas leisten 20 % mehr.
+= Coal, oil and gas deliver 20% more.
+Tiefbau
+= Deep mining
+Kohle, Öl und Gas halten doppelt so lange, und ihre Werke leisten noch einmal 15 % mehr.
+= Coal, oil and gas last twice as long, and their plants deliver another 15% more.
+Küsten
+= Coasts
+Gezeitenwerke und Algenfarmen.
+= Tidal plants and algae farms.
+Drachen, die im Starkwind weit oben fliegen.
+= Kites that fly in the strong wind high above.
+Türme, die auch nachts Strom aus der Sonne machen.
+= Towers that make power from the sun even at night.
+Grüner Kontinent
+= Green continent
+Grüne Werke leisten 20 % mehr.
+= Green power plants deliver 20% more.
+Strom aus Gewittern, wenn die Sonne fehlt.
+= Power from thunderstorms when the sun is missing.
+Austausch
+= Exchange
+Institute und Orte bringen 50 % mehr Punkte und Proben.
+= Institutes and places yield 50% more points and samples.
+Starke Kerne
+= Strong cores
+Atomkraft und andere Technik leisten 20 % mehr.
+= Nuclear and other tech deliver 20% more.
+Supraleiter
+= Superconductors
+Leitungen verlieren 50 % weniger.
+= Power lines lose 50% less.
+Gerade Trassen
+= Straight routes
+Leitungen kosten 25 % weniger.
+= Power lines cost 25% less.
+Seekabel
+= Undersea cables
+Über Wasser kosten Leitungen kaum mehr als an Land.
+= Across water, lines cost barely more than on land.
+Tiefe Speicher
+= Deep storage
+Speicher fassen 40 % mehr.
+= Storage holds 40% more.
+Baukasten
+= Modular building
+Bauen kostet 12 % weniger.
+= Building costs 12% less.
+Kraftwerke in warmen Meeren. Tag und Nacht gleich.
+= Power plants in warm seas. Steady day and night.
+Fertigteile
+= Prefab parts
+Aufschwung
+= Boom
+Orte wachsen 25 % schneller.
+= Places grow 25% faster.
+Ganze Städte
+= Whole towns
+Baupläne haben eine dritte Stufe.
+= Blueprints have a third level.
+Netze im Eis. Im Sonnensturm werden sie richtig stark.
+= Nets in the ice. They get really strong in a solar storm.
+Grüne Welt
+= Green world
+Hoch hinaus
+= Aim high
+Höhendrachen und Aufwindtürme leisten 40 % mehr.
+= High-altitude kites and updraft towers deliver 40% more.
+Grüner Planet
+= Green planet
+Grüne Werke leisten noch einmal 25 % mehr.
+= Green power plants deliver another 25% more.
+Weltraum
+= Space
+Weltraumbahnhof und Empfang. Satelliten kennen keine Nacht.
+= Spaceport and receiver. Satellites know no night.
+Fusionskraftwerke. Das Zünden braucht sehr viel Strom, danach brennen sie fast endlos.
+= Fusion power plants. Igniting them takes a huge amount of power, then they burn almost endlessly.
+Abschirmung
+= Shielding
+Satelliten liefern auch im Sonnensturm. Technik leistet 15 % mehr.
+= Satellites deliver even in a solar storm. Tech delivers 15% more.
+Schnelle Zündung
+= Fast ignition
+Fusion zündet doppelt so schnell und braucht dafür nur halb so viel Strom. Technik leistet 10 % mehr.
+= Fusion ignites twice as fast and needs only half the power for it. Tech delivers 10% more.
+Dicke Kabel
+= Thick cables
+Leitungen verlieren 30 % weniger.
+= Power lines lose 30% less.
+Sturmfeste Leitungen
+= Stormproof lines
+Der Sonnensturm schadet langen Leitungen nicht mehr.
+= Solar storms no longer harm long lines.
+Riesige Speicher
+= Giant storage
+Speicher fassen 80 % mehr.
+= Storage holds 80% more.
+Weltnetz
+= World grid
+Leitungen tragen 50 % mehr, und Bauen kostet 10 % weniger.
+= Power lines carry 50% more, and building costs 10% less.
+
+# Gruppen, die eine Meinung haben
+Die Städte
+= The towns
+Wollen Strom, der nie ausfällt und wenig kostet.
+= Want power that never fails and costs little.
+allen Städten
+= all towns
+Orte wachsen 10 % schneller
+= Places grow 10% faster
+Die Industrie
+= Industry
+Mag Kraftwerke, die immer laufen. Kohle stört sie nicht.
+= Likes power plants that always run. Doesn't mind coal.
+Bauen kostet 6 % weniger
+= Building costs 6% less
+Grüne
+= Greens
+Die Grünen
+= The greens
+Wollen Strom aus Wind, Wasser und Sonne. Kohle nehmen sie dir übel.
+= Want power from wind, water and sun. They hold coal against you.
+Grüne Kraftwerke leisten 6 % mehr
+= Green power plants deliver 6% more
+Militär
+= Military
+Das Militär
+= The military
+Will Strom, der auch im Ernstfall da ist, und niemanden, der bei anderen kaufen muss.
+= Wants power that's there in an emergency, and a supplier who never buys it from others.
+Speicher fassen 15 % mehr
+= Storage holds 15% more
+Forscher
+= Scientists
+Die Forscher
+= The scientists
+Lieben neue Technik und viele verschiedene Energien.
+= Love new technology and many different kinds of energy.
+Technik-Kraftwerke leisten 8 % mehr
+= Tech power plants deliver 8% more
+Landleute
+= Country folk
+Die Landleute
+= The country folk
+Wollen Strom in jedem Dorf, aber keine Masten vor dem Fenster.
+= Want power in every village, but no power lines outside their windows.
+Leitungen tragen 12 % mehr
+= Power lines carry 12% more
+Regierungen
+= Governments
+Die Regierungen
+= The governments
+Mögen es nicht, wenn eine Firma alles allein versorgt.
+= Don't like it when one company supplies everything by itself.
+Anleger
+= Investors
+Die Anleger
+= The investors
+Wollen Gewinn sehen und finden billigen Strom schade.
+= Want to see profit and think cheap power is a shame.
+Firmen kosten beim Kauf 20 % weniger
+= Companies cost 20% less to buy
+Küstenleute
+= Coastal folk
+Die Küstenleute
+= The coastal folk
+Leben vom Meer und fürchten Öl.
+= Live off the sea and fear oil.
+Grüne Kraftwerke leisten 5 % mehr
+= Green power plants deliver 5% more
+Raumfahrer
+= Astronauts
+Die Raumfahrer
+= The astronauts
+Wollen hoch hinaus. Satelliten begeistern sie.
+= Aim high and love satellites.
+Technik-Kraftwerke leisten 10 % mehr
+= Tech power plants deliver 10% more
+Inselvölker
+= Islanders
+Die Inselvölker
+= The islanders
+Das Meer steigt bei ihnen zuerst. Sie zählen jeden Schornstein.
+= The sea reaches them first. They count every chimney.
+Weltrat
+= World Council
+Der Weltrat
+= The World Council
+Will Strom für alle, und dass niemand allein die Welt beliefert.
+= Wants power for all, and nobody supplying the world alone.
+Leitungen verlieren 15 % weniger
+= Power lines lose 15% less
+Viel Strom aus
+= A lot of power from
+Strom aus
+= Power from
+Etwas Strom aus
+= Some power from
+{0} Öl und Gas
+= {0} oil and gas
+{0} Wind, Wasser und Sonne
+= {0} wind, water and sun
+{0} Atomkraft
+= {0} nuclear
+{0} neuer Technik
+= {0} new technology
+Bei dir wird es nie dunkel
+= Your lights never go out
+Bei dir wird es selten dunkel
+= Your lights rarely go out
+Bei dir wird es oft dunkel
+= Your lights often go out
+Günstige Preise
+= Low prices
+Hohe Preise
+= High prices
+Du versorgst fast alles allein
+= You supply almost everyone alone
+Du versorgst die meisten allein
+= You supply most people alone
+Du versorgst schon sehr viele
+= You already supply a great many
+Viele verschiedene Energien
+= Many different kinds of energy
+Die Landschaft ist zugebaut
+= The landscape is built up
+Masten und Werke in der Landschaft
+= Power lines and plants in view
+Du kaufst Strom bei anderen
+= You buy power from others
+Guter Gewinn
+= Healthy profit
+Verluste
+= Losses
+Überall gibt es Strom
+= There's power everywhere
+{0} % haben verlässlich Strom
+= {0}% have reliable power
+Öl aus dem Meer
+= Oil from the sea
+Satelliten im All
+= Satellites in space
+stehen hinter dir
+= stand behind you
+steht hinter dir
+= stands behind you
+verlassen sich auf dich
+= rely on you
+verlässt sich auf dich
+= relies on you
+reden mit dir
+= talk to you
+redet mit dir
+= talks to you
+warten ab
+= are undecided
+wartet ab
+= is undecided
+misstrauen dir
+= distrust you
+misstraut dir
+= distrusts you
+meiden dich
+= avoid you
+meidet dich
+= avoids you
+Keine
+= None
+Klein
+= Small
+Groß
+= Large
+
+# Konkurrenten
+Haferkamp & Töchter
+= Haferkamp & Daughters
+Seit hundert Jahren Kohle. Kennt jeden Kunden mit Vornamen.
+= A hundred years of coal. Knows every customer by first name.
+Bauen kostet 5 % weniger
+= Building costs 5% less
+Luftikus
+= Windbag
+Tolle Werbung, wenig Strom.
+= Great ads, little power.
+Kampagnen kosten 25 % weniger
+= Campaigns cost 25% less
+Stromamt
+= Power Office
+Das Stromamt
+= The Power Office
+Gehört dem Staat. Kommt langsam, geht aber nie pleite.
+= Owned by the state. Slow to arrive, but never goes broke.
+Leitungen tragen 10 % mehr
+= Power lines carry 10% more
+Kolossal
+= Colossal
+Die größten Gruben des Kontinents. Wer ihr Kunden nimmt, bekommt es mit Kampfpreisen zu tun.
+= The biggest pits on the continent. Take its customers and you'll face a price war.
+Fossile Kraftwerke leisten 10 % mehr
+= Fossil power plants deliver 10% more
+Blitzblank
+= Squeaky Clean
+Schmutziger Strom, glänzende Plakate.
+= Dirty power, shiny posters.
+Kampagnen kosten 30 % weniger
+= Campaigns cost 30% less
+Nordlicht eG
+= Northern Lights Co-op
+Die Nordlicht eG
+= The Northern Lights Co-op
+Gehört allen, die dort Strom kaufen. Deshalb ist sie auch nicht zu haben.
+= Owned by everyone who buys power there. That's why it isn't for sale.
+Leitungen verlieren 12 % weniger
+= Power lines lose 12% less
+Tiefgang
+= Deepwater
+Holt Öl vom Meeresgrund und hat für jeden Notfall einen Tanker übrig.
+= Brings up oil from the seabed and has a spare tanker for every emergency.
+Speicher fassen 12 % mehr
+= Storage holds 12% more
+Sternwerk
+= Starworks
+Strom aus dem All, Rechnung von der Erde.
+= Power from space, bills from Earth.
+Urgestein
+= Bedrock
+War vor allen anderen da und will auch als Letzte gehen.
+= Was here before everyone else and plans to be the last to leave.
+Sonnenhof
+= Sunny Acres
+Felder bis zum Horizont. Abends wird es dünn.
+= Fields to the horizon. Power runs thin in the evening.
+Grüne Kraftwerke leisten 8 % mehr
+= Green power plants deliver 8% more
+Konsortium Sieben
+= Consortium Seven
+Das Konsortium Sieben
+= Consortium Seven
+Sieben Firmen, ein Schreibtisch, keine Namen.
+= Seven companies, one desk, no names.

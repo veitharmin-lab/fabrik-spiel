@@ -31,8 +31,8 @@ public partial class BoardLayers : BoardPart
         box.AddThemeConstantOverride("separation", 6);
         _panel.AddChild(box);
         for (int i = Layers.All.Count - 1; i >= 0; i--) { var l = Layers.All[i]; Add(box, l.Layer, l.Name, $"zeichen_{l.Id}", () => Ui.Map.FlyTo(l.Layer)); }
-        Add(box, null, "Region", "zeichen_region", () => Ui.Map.FlyTo(null));
-        Add(box, null, "Fabrik", "zeichen_fabrik", () => { if (ToFactory is { } go) go(); else Ui.Map.FlyTo(null); });
+        Add(box, null, T("Region"), "zeichen_region", () => Ui.Map.FlyTo(null));
+        Add(box, null, T("Fabrik"), "zeichen_fabrik", () => { if (ToFactory is { } go) go(); else Ui.Map.FlyTo(null); });
     }
 
     void Add(Container box, Layer? layer, string name, string picture, Action press)

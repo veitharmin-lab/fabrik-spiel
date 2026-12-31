@@ -9,7 +9,9 @@ public sealed partial class Board
     /// <summary>So viele Sekunden darf es zusammen irgendwo dunkel sein.</summary>
     public const int ExamSlack = 40;
 
-    public ExamState Exam { get; internal set; }
+    public ExamState Exam { get; internal set { field = value; ExamKnown |= value != ExamState.Locked; } }
+    /// <summary>War sie schon einmal bereit? Dann bleibt sie zu sehen und sagt, worauf sie wartet, wenn doch wieder ein Ort wächst.</summary>
+    public bool ExamKnown { get; private set; }
     /// <summary>Ab diesem Tick läuft die Prüfung.</summary>
     public long ExamStart { get; internal set; }
     /// <summary>So viele Sekunden war es während der Prüfung schon dunkel.</summary>

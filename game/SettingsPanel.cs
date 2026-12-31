@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Fabrik.Sim;
 using Godot;
 
 namespace Fabrik;
 
-/// <summary>Menü über dem Spiel: Bild, Spielstand und Tasten. Solange es offen ist, steht das Spiel.</summary>
+/// <summary>Menü über dem Spiel: Bild, Ton, Spielstand und Tasten. Solange es offen ist, steht das Spiel.</summary>
 public partial class SettingsPanel : ColorRect
 {
     public required Main Main;
@@ -37,7 +38,7 @@ public partial class SettingsPanel : ColorRect
         margin.AddChild(all);
 
         var head = new HBoxContainer();
-        head.AddChild(new Label { Text = "Einstellungen", ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        head.AddChild(new Label { Text = T("Einstellungen"), ThemeTypeVariation = UiTheme.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         var close = Hud.MakeButton(new Vector2(44, 40));
         close.Icon = UiTheme.Picture("zeichen_schliessen");
         close.IconAlignment = HorizontalAlignment.Center;
@@ -49,23 +50,30 @@ public partial class SettingsPanel : ColorRect
         columns.AddThemeConstantOverride("separation", 44);
         all.AddChild(columns);
 
-        var left = Column(columns, "Bild");
-        Choice(left, "Anzeige", new[] { "Fenster", "Vollbild" }, () => Settings.Fullscreen ? 1 : 0, i => Settings.SetFullscreen(i == 1));
-        Stepper(left, "Auflösung", () => Settings.FittingSizes().ConvertAll(s => $"{s.X} x {s.Y}"), CurrentSize,
-            i => Settings.SetWindowSize(Settings.FittingSizes()[i]), () => Settings.Fullscreen ? "wie Bildschirm" : null);
-        Choice(left, "VSync", new[] { "an", "aus" }, () => Settings.VSync ? 0 : 1, i => Settings.SetVSync(i == 0));
-        Stepper(left, "Bilder pro Sekunde", () => new List<int>(Settings.Rates).ConvertAll(r => r switch { 0 => "wie Bildschirm", < 0 => "ohne Grenze", _ => $"höchstens {r}" }),
+        var left = Column(columns, T("Bild"));
+        Choice(left, T("Anzeige"), new[] { T("Fenster"), T("Vollbild") }, () => Settings.Fullscreen ? 1 : 0, i => Settings.SetFullscreen(i == 1));
+        Stepper(left, T("Auflösung"), () => Settings.FittingSizes().ConvertAll(s => T($"{s.X} x {s.Y}")), CurrentSize,
+            i => Settings.SetWindowSize(Settings.FittingSizes()[i]), () => Settings.Fullscreen ? T("wie Bildschirm") : null);
+        Choice(left, T("VSync"), new[] { T("an"), T("aus") }, () => Settings.VSync ? 0 : 1, i => Settings.SetVSync(i == 0));
+        Stepper(left, T("Bilder pro Sekunde"), () => new List<int>(Settings.Rates).ConvertAll(r => r switch { 0 => T("wie Bildschirm"), < 0 => T("ohne Grenze"), _ => T($"höchstens {r}") }),
             () => Array.IndexOf(Settings.Rates, Settings.Rate), i => Settings.SetRate(Settings.Rates[i]), () => null);
-        Choice(left, "Größe der Oberfläche", Array.ConvertAll(Settings.Scales, s => $"{s} %"), () => Array.IndexOf(Settings.Scales, Settings.UiScale), i => Settings.SetUiScale(Settings.Scales[i]));
+        Choice(left, T("Größe der Oberfläche"), Array.ConvertAll(Settings.Scales, s => T($"{s} %")), () => Array.IndexOf(Settings.Scales, Settings.UiScale), i => Settings.SetUiScale(Settings.Scales[i]));
 
-        left.AddChild(new Label { Text = "Spiel" });
+        left.AddChild(new Label { Text = T("Ton") });
+        void Loud(string name, Func<int> now, Action<int> set) => Stepper(left, name, () => new List<int>(Settings.Volumes).ConvertAll(v => v == 0 ? T("aus") : T($"{v} %")), () => Array.IndexOf(Settings.Volumes, now()), i => set(Settings.Volumes[i]), () => null);
+        Loud(T("Lautstärke"), () => Settings.Volume, Settings.SetVolume);
+        Loud(T("Fabrik"), () => Settings.VolumeFactory, Settings.SetVolumeFactory);
+        Loud(T("Natur und Stadt"), () => Settings.VolumeNature, Settings.SetVolumeNature);
+
+        left.AddChild(new Label { Text = T("Spiel") });
+        Choice(left, T("Sprache"), Array.ConvertAll(Languages.All, l => l.Name), () => (int)Settings.Language, i => { if (i != (int)Settings.Language) { Settings.SetLanguage((Fabrik.Sim.Language)i); Main.Retell(); } });
         var game = new HBoxContainer();
         left.AddChild(game);
-        _newGame = Wide("Neues Spiel", OnNewGame);
+        _newGame = Wide(T("Neues Spiel"), OnNewGame);
         game.AddChild(_newGame);
-        game.AddChild(Wide("Spiel beenden", () => Main.Close()));
+        game.AddChild(Wide(T("Spiel beenden"), () => Main.Close()));
 
-        var right = Column(columns, "Tasten (anklicken, dann neue Taste drücken)");
+        var right = Column(columns, T("Tasten (anklicken, dann neue Taste drücken)"));
         var grid = new HBoxContainer();
         grid.AddThemeConstantOverride("separation", 28);
         right.AddChild(grid);
@@ -77,13 +85,13 @@ public partial class SettingsPanel : ColorRect
             var b = Hud.MakeButton(new Vector2(130, 36));
             b.Pressed += () => { _waiting = act; _version = -1; };
             _keys[act] = b;
-            Row(list!, name, 150).AddChild(b);
+            Row(list!, T(name), 160).AddChild(b);
         }
         var foot = new HBoxContainer();
         right.AddChild(foot);
         _note = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0, 48) };
         foot.AddChild(_note);
-        foot.AddChild(Wide("Grundbelegung", () => { _waiting = null; Settings.ResetKeys(); }));
+        foot.AddChild(Wide(T("Grundbelegung"), () => { _waiting = null; Settings.ResetKeys(); }));
     }
 
     static VBoxContainer Column(Control parent, string title)
@@ -174,7 +182,7 @@ public partial class SettingsPanel : ColorRect
     {
         if (!Visible) return;
         if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
-        _newGame.Text = _newGameArmed != 0 ? "Wirklich? Nochmal" : "Neues Spiel";
+        _newGame.Text = _newGameArmed != 0 ? T("Wirklich? Nochmal") : T("Neues Spiel");
         if (_version == Settings.Version) return;
         _version = Settings.Version;
         foreach (var r in _refresh) r();
@@ -186,11 +194,11 @@ public partial class SettingsPanel : ColorRect
             bool two = Settings.IsDouble(act);
             foreach (var state in new[] { "font_color", "font_hover_color" })
                 if (two) b.AddThemeColorOverride(state, Double); else b.RemoveThemeColorOverride(state);
-            if (two) { if (!twice.TryGetValue(Settings.Label(act), out var names)) twice[Settings.Label(act)] = names = new(); names.Add(name); }
+            if (two) { if (!twice.TryGetValue(Settings.Label(act), out var names)) twice[Settings.Label(act)] = names = new(); names.Add(T(name)); }
         }
         var lines = new List<string>();
-        foreach (var (key, names) in twice) lines.Add($"{key} liegt doppelt: {string.Join(", ", names)}");
-        _note.Text = _waiting != null ? "Neue Taste drücken, Esc bricht ab" : lines.Count > 0 ? string.Join("\n", lines) : "Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen";
+        foreach (var (key, names) in twice) lines.Add(T($"{key} liegt doppelt: {string.Join(", ", names)}"));
+        _note.Text = _waiting != null ? T("Neue Taste drücken, Esc bricht ab") : lines.Count > 0 ? string.Join("\n", lines) : T("Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen, gedrückt zum Verschieben");
         if (_waiting == null && lines.Count > 0) _note.AddThemeColorOverride("font_color", Double); else _note.RemoveThemeColorOverride("font_color");
     }
 

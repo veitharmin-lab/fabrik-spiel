@@ -102,8 +102,41 @@ public sealed partial class Board
         int Root(int x) { while (_component[x] != x) x = _component[x] = _component[_component[x]]; return x; }
         foreach (var l in _lines) if (l.Edge >= 0) _component[Root(NodeAt(l.A))] = Root(NodeAt(l.B));
         for (int i = 0; i < nodes; i++) _component[i] = Root(i);
+        _idle = new long[nodes]; // bis zur nächsten Sekunde weiß man es nicht
         foreach (var s in _stations) if (s.Node >= 0 && s.Spec.MakesPower) foreach (var p in _places) if (_component[p.Index] == _component[s.Node]) p.Connected = true;
         foreach (var p in _places) if (p.Copy > 0 || p.Own) foreach (var q in _places) if (_component[q.Index] == _component[p.Index]) q.Connected = true;
+    }
+
+    /// <summary>
+    /// Hier fehlt Strom, und Werke in einem einzigen anderen, nicht verbundenen Netz hätten genug davon übrig. Im eigenen springen höchstens noch Speicher ein,
+    /// sonst läge es an einer Leitung.
+    /// </summary>
+    public bool OtherNetHelps(Place p)
+    {
+        if (p.Own || !p.Connected) return false;
+        Settle();
+        int net = _component[p.Index]; long gap = p.DemandMw - p.SuppliedMw;
+        return gap > 0 && _idle[net] < gap && _places.Where(q => !q.Own || q.Connected).Select(q => _component[q.Index]).Any(n => n != net && _idle[n] >= gap);
+    }
+
+    /// <summary>So viel hatten die Werke jedes Stromnetzes übrig, als die Orte versorgt waren und bevor der Rest nach oben, in Speicher und in Institute ging. Ohne Speicher und Stauseen, die sind bald leer.</summary>
+    long[] _idle = [];
+    void CountIdle(int[] gas, int sky)
+    {
+        Array.Clear(_idle);
+        foreach (var s in _stations)
+        {
+            if (s.Node < 0 || !s.Spec.MakesPower || s.Spec.IsStore || s.Kind == StationKind.Hydro) continue;
+            int idle = s.Can - s.Load;
+            if (s.Edge >= 0)
+            {
+                // Hier begrenzt, was Bohrungen und Satelliten noch hergeben
+                ref int left = ref sky; if (s.Kind == StationKind.Gas) left = ref gas[_pipeOf[s.Cell]];
+                left -= idle = Math.Min(left, _net.Cap[s.Edge] - _net.Flow[s.Edge]);
+            }
+            _idle[_component[s.Node]] += idle;
+        }
+        foreach (var q in _places) _idle[_component[q.Index]] += (q.Own ? q.OfferMw - q.TakenMw : 0) + CopyMw(q) - q.CopyLoad;
     }
 
     int NodeAt(int cell) => _at[cell]?.Node ?? (PlaceAt(cell) is { } p && p.Cell == cell ? p.Index : -1);
@@ -194,7 +227,7 @@ public sealed partial class Board
                 case StationKind.Gas: s.Can = s.Edge >= 0 ? peak : 0; break;
                 case StationKind.Oil: s.Can = (int)(OilStock >= burners ? peak : OilStock * peak / burners); break;
                 case StationKind.Geo: s.Can = (int)(peak * (Map.FieldOn(s.Cell) is { } f ? Math.Min(1000, f.Left * 1000 / f.Max) : 0) / 1000); break;
-                case StationKind.Waste: s.Can = TownNear(s.Cell) is { } t ? (int)Math.Min(peak, (long)t.DayMw * (2 + 2 * s.Level) / 100) : 0; break;
+                case StationKind.Waste: s.Can = TownNear(s.Cell) is { } t ? (int)Math.Min(peak, (long)PeopleMw(t) * (2 + 2 * s.Level) / 100) : 0; break;
                 case StationKind.Nuclear: s.Can = s.Rest > 0 ? 0 : peak; if (s.Rest > 0) s.Rest--; break;
                 case StationKind.Ocean: s.Can = (int)((long)peak * s.Beside / 100); break;
                 case StationKind.Hydro:
@@ -298,8 +331,8 @@ public sealed partial class Board
             bool clean = true; int run = 0, partly = 0;
             if (from >= _realNodes) { bool sky = from == _skyNode; clean = sky; run = (sky ? StationKind.Receiver : StationKind.Gas).Spec().Run; partly = FossilClean; MwOf[(int)(sky ? StationKind.Receiver : StationKind.Gas)] += sent; }
             else if (_source[from] is { } s) { s.Load += sent; clean = s.Spec.Clean; run = s.Spec.Run; partly = FossilClean; MwOf[(int)s.Kind] += sent; }
-            else if (_phase == PhaseCopy) { _places[from].CopyLoad += sent; clean = false; run = StationKind.Copy.Spec().Run; MwOf[(int)StationKind.Copy] += sent; }
-            else { _places[from].TakenMw += sent; MwOf[(int)StationKind.Home] += sent; }
+            else if (_phase == PhaseCopy) { _places[from].CopyLoad += sent; clean = false; partly = _places[from].CopyClean; run = StationKind.Copy.Spec().Run; MwOf[(int)StationKind.Copy] += sent; }
+            else { _places[from].TakenMw += sent; clean = false; partly = _places[from].OfferClean; MwOf[(int)StationKind.Home] += sent; }
             cents -= (long)sent * run;
             if (_phase >= PhaseExport) { Received(to, got); return; }
             var p = _places[to];
@@ -340,11 +373,12 @@ public sealed partial class Board
 
         foreach (var s in _stations) if (s.Edge >= 0) _net.Cap[s.Edge] = s.Can;
         WishStudy();
-        _phase = PhasePlaces;
+        _phase = PhasePlaces; var gasLeft = new int[_pipes.Count]; int skyLeft = 0;
         foreach (var rank in Ranks)
         {
             Offer(rank);
             Serve(rank != Merit.Reserve);
+            if (rank == Merit.Weather) skyLeft = _give[_skyNode]; else if (rank == Merit.Dear) Array.Copy(_give, _realNodes, gasLeft, 0, gasLeft.Length);
             if (rank is Merit.Constant or Merit.Weather or Merit.Cheap) Keep(_spare);
             else if (rank == Merit.Fuel) Keep(_spareFuel);
             if (rank == Merit.Fuel)
@@ -361,6 +395,7 @@ public sealed partial class Board
                 _phase = PhasePlaces;
             }
         }
+        CountIdle(gasLeft, skyLeft);
         cents += Trade();
         // Von den Speichern selbst nicht noch einmal laden
         foreach (var s in _stations) if (s.Node >= 0 && (s.Spec.IsStore || s.Kind == StationKind.Hydro)) _spare[s.Node] = s.Kind == StationKind.Hydro && s.Stock >= LakeRoom(s) ? Math.Max(0, Math.Min(s.Can, Inflow(s)) - s.Load) : 0;
@@ -535,7 +570,7 @@ public sealed partial class Board
                 : !p.Firm ? jam ? PlaceLimit.FullLine : PlaceLimit.Evening
                 : average[_component[p.Index]] * 93 < need[_component[p.Index]] * 100 ? PlaceLimit.Average
                 : p.CleanMean < p.Type.CleanPercent * 100 ? PlaceLimit.Dirty
-                : LinesTo(p) < p.Type.Lines ? PlaceLimit.SecondLine : PlaceLimit.None;
+                : p.Type.Lines > 1 && LinesTo(p) < p.Type.Lines ? PlaceLimit.SecondLine : PlaceLimit.None;
         }
         foreach (var l in _lines) l.EveningFlow = l.Edge >= 0 ? Math.Abs(_net.Flow[l.Edge]) : 0;
         flows.CopyTo(_net.Flow, 0);

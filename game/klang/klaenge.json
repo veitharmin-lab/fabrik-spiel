@@ -1,0 +1,51 @@
+{
+  "_hilfe": [
+    "Ein Eintrag je Klang. Hier ändert man, wie laut und wie oft etwas klingt, ohne den Klang neu zu rechnen.",
+    "laut: Dezibel, 0 = wie gerechnet, -6 = halb so kräftig, -99 = aus. gruppe: Regler in den Einstellungen (zeichen hört nur auf die Gesamtlautstärke).",
+    "arten: so viele Fassungen gibt es (name_1.ogg, name_2.ogg ...), 0 = nur name.ogg. streuung: Tonhöhe zufällig um so viel, 0.05 = 5 %.",
+    "abstand: kürzeste Zeit in Sekunden zwischen zwei gleichen. stimmen: höchstens so viele gleichzeitig.",
+    "Eine Datei austauschen: gleicher Name, Ogg Vorbis, 48 kHz. Woher die Klänge kommen: tools/klang/spiel/machen.py."
+  ],
+  "klaenge": {
+    "klick":        { "gruppe": "zeichen", "laut": -12, "streuung": 0.03, "abstand": 0.05, "stimmen": 2, "wann": "Knopf gedrückt, Werkzeug genommen" },
+    "fenster":      { "gruppe": "zeichen", "laut": -6, "arten": 2, "streuung": 0.04, "abstand": 0.15, "stimmen": 2, "wann": "Fenster geht auf oder zu" },
+    "bauen":        { "gruppe": "zeichen", "laut": -7, "arten": 3, "streuung": 0.04, "abstand": 0.12, "stimmen": 3, "wann": "Gebäude steht" },
+    "legen":        { "gruppe": "zeichen", "laut": -9, "arten": 3, "streuung": 0.06, "abstand": 0.07, "stimmen": 4, "wann": "Band, Kabel, Mast oder Rohr liegt, leiser auch für vorgemerkte Teile" },
+    "abreissen":    { "gruppe": "zeichen", "laut": -7, "streuung": 0.05, "abstand": 0.15, "stimmen": 2, "wann": "etwas abgerissen" },
+    "geht_nicht":   { "gruppe": "zeichen", "laut": -8, "streuung": 0.02, "abstand": 0.25, "stimmen": 1, "wann": "hier geht es nicht" },
+    "vertrag":      { "gruppe": "zeichen", "laut": -5, "abstand": 0.5, "stimmen": 1, "wann": "Vertrag unterschrieben" },
+    "stufe":        { "gruppe": "zeichen", "laut": -6, "abstand": 4, "stimmen": 1, "wann": "Stadt steigt ein Level auf, Prüfung bestanden" },
+    "forschung":    { "gruppe": "zeichen", "laut": -5, "abstand": 1, "stimmen": 1, "wann": "Forschung fertig" },
+    "strom_weg":    { "gruppe": "zeichen", "laut": -6, "abstand": 45, "stimmen": 1, "wann": "in einer Stadt fällt der Strom aus" },
+    "strom_da":     { "gruppe": "zeichen", "laut": -6, "abstand": 20, "stimmen": 1, "wann": "eine Stadt hat (wieder) Strom" },
+
+    "hacke_leicht": { "gruppe": "fabrik", "laut": -8, "arten": 4, "streuung": 0.05, "abstand": 0.1, "stimmen": 3, "wann": "Kohle von Hand, jeder zweite Schlag" },
+    "hacke_fest":   { "gruppe": "fabrik", "laut": -10, "arten": 4, "streuung": 0.05, "abstand": 0.1, "stimmen": 3, "wann": "Kohle von Hand, kräftiger Schlag" },
+    "schritt":      { "gruppe": "fabrik", "laut": -6, "arten": 6, "streuung": 0.08, "abstand": 0.12, "stimmen": 3, "wann": "die Figur läuft" },
+    "schaufeln":    { "gruppe": "fabrik", "laut": -6, "streuung": 0.05, "abstand": 0.3, "stimmen": 2, "wann": "Kohle aus dem Rucksack ins Kraftwerk" },
+    "mine_rad":     { "gruppe": "fabrik", "laut": -9, "arten": 8, "abstand": 0.04, "stimmen": 6, "wann": "Förderrad rastet weiter, bei den nächsten Minen" },
+    "mine_kohle":   { "gruppe": "fabrik", "laut": -9, "arten": 4, "streuung": 0.06, "abstand": 0.25, "stimmen": 3, "wann": "Ladung rutscht auf die Rutsche, bei den nächsten Minen" },
+    "fluegel":      { "gruppe": "fabrik", "laut": -8, "arten": 4, "abstand": 0.15, "stimmen": 5, "wann": "Flügelblatt zieht am Turm vorbei, bei den nächsten Windrädern" },
+
+    "mine_motor":   { "gruppe": "fabrik", "laut": -9, "wann": "Motorhaus der Minen" },
+    "band":         { "gruppe": "fabrik", "laut": -7, "wann": "Förderbänder, auf denen etwas liegt" },
+    "kraftwerk":    { "gruppe": "fabrik", "laut": -11, "wann": "Kohle- und Ölkraftwerk" },
+    "turbine":      { "gruppe": "fabrik", "laut": -9, "wann": "Salzturm und Sandspeicher" },
+    "windrad":      { "gruppe": "fabrik", "laut": -8, "wann": "Generator und Wind am Turm" },
+    "umspannwerk":  { "gruppe": "fabrik", "laut": -9, "wann": "Masten, Batterien, Wechselrichter, Umspannwerk" },
+    "muehle":       { "gruppe": "fabrik", "laut": -10, "wann": "Kohlemühle" },
+    "ofen":         { "gruppe": "fabrik", "laut": -10, "wann": "alle Schmelzöfen" },
+    "fabrik":       { "gruppe": "fabrik", "laut": -10, "wann": "alle Werke, Kran am Güterbahnhof" },
+    "labor":        { "gruppe": "fabrik", "laut": -7, "wann": "Labor" },
+    "pumpe":        { "gruppe": "fabrik", "laut": -10, "wann": "Ölpumpe" },
+    "diesel":       { "gruppe": "fabrik", "laut": -11, "wann": "Motorenhalle" },
+    "raffinerie":   { "gruppe": "fabrik", "laut": -10, "wann": "Kolonne, Kokerei, Einspritzung" },
+    "zug":          { "gruppe": "fabrik", "laut": -9, "wann": "Güterzug fährt" },
+
+    "wind":         { "gruppe": "natur", "laut": -8, "stereo": true, "wann": "immer, stärker bei viel Wind" },
+    "voegel":       { "gruppe": "natur", "laut": 1, "stereo": true, "wann": "am Tag" },
+    "nachttiere":   { "gruppe": "natur", "laut": 3, "stereo": true, "wann": "nachts" },
+    "stadt":        { "gruppe": "natur", "laut": -5, "stereo": true, "wann": "nahe an einer Stadt mit Strom" }
+  },
+  "voegel_je_landschaft": { "wiese": 1, "bergland": 0.6, "wueste": 0.2 }
+}

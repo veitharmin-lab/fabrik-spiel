@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Fabrik.Sim;
 using Godot;
 
@@ -6,7 +7,7 @@ namespace Fabrik;
 
 public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
     GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule,
-    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Demolish, Mark, Blueprint }
+    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Splitter, Crossing, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -52,21 +53,28 @@ public partial class Main : Node2D
         Leave = () => GetTree().Quit();
         GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
         KeepReadable();
-        System.Globalization.CultureInfo.CurrentCulture = new("de-DE"); // 1.840 $ und 7,5 MW
-        bool testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
+        Languages.Use(Fabrik.Sim.Language.German); // auch die Zahlen: 1.840 $ und 7,5 MW
+        bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
+        foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--sprache=") && Languages.Parse(a["--sprache=".Length..]) is { } wanted) Settings.SetLanguage(wanted); // sonst auf Deutsch
         if (!testing) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
         Settings.ApplyAll();
+        AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {
             SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); // noch gibt es keine Welt
-            AddChild(new StartScreen { Chosen = w => Begin(w, start, testing) });
+            Welcome(start, testing);
             if (testing) AddChild(new DevTools { Main = this });
             return;
         }
         Begin(start.World ?? NewWorld(), start, testing);
         if (testing) AddChild(new DevTools { Main = this });
     }
+
+    void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = testing ? null : SaveFile.LastGame() });
+
+    /// <summary>Nach dem Wechsel der Sprache: Alles, was Texte zeigt, entsteht neu, die Welt bleibt dieselbe.</summary>
+    internal void Retell() => Callable.From(() => { DropBoard(); Enter(Sim); _hud.OpenMenu(); }).CallDeferred();
 
     void Begin(World world, SaveFile.Result start, bool testing)
     {
@@ -88,6 +96,9 @@ public partial class Main : Node2D
         _hud = new Hud { Main = this, Layer = 2 }; // über der Bedienung der Landkarten
         AddChild(_hud);
     }
+    internal Soundscape Sound { get; private set; } = null!;
+    /// <summary>Läuft gerade ein Prüflauf? Dann bleiben Einstellungen und Spielstand unberührt.</summary>
+    internal bool Testing { get; private set; }
 
     /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte, mit --laden=datei.json in einem Spielstand.</summary>
     static World NewWorld()
@@ -95,6 +106,7 @@ public partial class Main : Node2D
         foreach (var a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
             else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
+            else if (a.StartsWith("--baender=") || a.StartsWith("--playtest=baender")) return DevTools.BeltWorld();
             else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
             else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
         return new(64, 40, 7);
@@ -109,21 +121,33 @@ public partial class Main : Node2D
     /// <summary>Solange ein Problem mit dem Spielstand offen ist, läuft nichts und es wird nichts gespeichert.</summary>
     bool _blocked;
 
+    /// <summary>Das Rechnen blieb schon einmal stehen. Beim zweiten Mal liegt es am Stand selbst, dann hilft nur ein älterer.</summary>
+    static bool _brokeBefore;
+
     void ShowSaveProblem(SaveFile.State state)
     {
         _blocked = true;
-        var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = "Spielstand", CancelButtonText = "Beenden", Exclusive = true, DialogCloseOnEscape = false };
+        bool broken = state == SaveFile.State.Broken, again = broken && _brokeBefore;
+        _brokeBefore |= broken;
+        var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = T("Spielstand"), CancelButtonText = T("Beenden"), Exclusive = true, DialogCloseOnEscape = false };
+        var copy = state == SaveFile.State.Unreadable ? SaveFile.Backup() : again ? SaveFile.Backup(Sim.Tick - 5 * 60 * World.TicksPerSecond) : null;
         (ask.DialogText, ask.OkButtonText) = state switch
         {
-            SaveFile.State.OtherWindow => ("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.", "Nochmal versuchen"),
-            SaveFile.State.Busy => ("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert.", "Nochmal versuchen"),
-            _ => ("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.", "Neues Spiel anfangen"),
+            SaveFile.State.OtherWindow => (T("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben."), T("Nochmal versuchen")),
+            SaveFile.State.Busy => (T("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert."), T("Nochmal versuchen")),
+            SaveFile.State.Broken when copy is var (_, when) => (T($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen."), T("Sicherung laden")),
+            SaveFile.State.Broken => (T("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde."), T("Spielstand neu laden")),
+            _ when copy is var (_, when) => (T($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen."), T("Sicherung laden")),
+            _ => (T("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen."), T("Neues Spiel anfangen")),
         };
-        ask.Confirmed += () =>
+        void Again(string? path)
         {
-            if (state == SaveFile.State.Unreadable) SaveFile.SetAside("defekt"); // geht das nicht, kommt die Frage noch einmal
+            // Geht das nicht, kommt die Frage noch einmal
+            if (path != null) SaveFile.UseBackup(path); else if (state == SaveFile.State.Unreadable) SaveFile.SetAside("defekt");
             GetTree().ReloadCurrentScene();
-        };
+        }
+        ask.Confirmed += () => Again(copy?.Path);
+        if (copy != null) { ask.AddButton(broken ? T("Spielstand neu laden") : T("Neues Spiel anfangen"), true, "ohne"); ask.CustomAction += _ => Again(null); }
         ask.Canceled += () => GetTree().Quit();
         AddChild(ask);
         ask.PopupCentered();
@@ -163,10 +187,10 @@ public partial class Main : Node2D
         _blocked = true;
         var ask = _closing = new ConfirmationDialog
         {
-            Theme = UiTheme.Shared, Title = "Speichern ging nicht", OkButtonText = "Nochmal versuchen", CancelButtonText = "Weiterspielen", Exclusive = true,
-            DialogText = "Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht benutzt gerade ein anderes Programm den Spielstand.",
+            Theme = UiTheme.Shared, Title = T("Speichern ging nicht"), OkButtonText = T("Nochmal versuchen"), CancelButtonText = T("Weiterspielen"), Exclusive = true,
+            DialogText = T("Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht ist kein Platz mehr frei, oder ein anderes Programm benutzt gerade den Spielstand."),
         };
-        ask.AddButton("Ohne Speichern beenden", true, "beenden");
+        ask.AddButton(T("Ohne Speichern beenden"), true, "beenden");
         void Done() { _closing = null; _blocked = false; ask.QueueFree(); }
         ask.Confirmed += () => { Done(); Close(); };
         ask.Canceled += Done;
@@ -181,7 +205,8 @@ public partial class Main : Node2D
         if (!_saving) return false;
         _sinceSave = 0;
         bool ok = SaveFile.Write(Sim);
-        if (show || !ok) Tell(ok ? "gespeichert" : "Speichern ging nicht");
+        if (!ok) _hud.Say(T("Speichern ging nicht"), true); // muss man merken, auch wenn man gerade woanders hinschaut
+        else if (show) Tell(T("gespeichert"));
         return ok;
     }
 
@@ -192,7 +217,8 @@ public partial class Main : Node2D
     public void NewGame()
     {
         if (!_saving) return;
-        if (!Save() || !SaveFile.SetAside("alt")) { Tell("alter Spielstand ist gesperrt"); return; }
+        if (!Save()) return; // steht schon da
+        if (!SaveFile.SetAside("alt")) { _hud.Say(T("alter Spielstand ist gesperrt"), true); return; }
         _saving = false;
         GetTree().ReloadCurrentScene();
     }
@@ -223,7 +249,8 @@ public partial class Main : Node2D
         if (!Stopped)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
-            while (_accumulator >= step) { Sim.Step(); _accumulator -= step; }
+            try { while (_accumulator >= step) { Sim.Step(); _accumulator -= step; } }
+            catch (Exception e) { GD.PushError($"Rechnen: {e}"); _saving = false; ShowSaveProblem(SaveFile.State.Broken); } // halb Gerechnetes darf den guten Spielstand nicht ersetzen
         }
         Alpha = (float)(_accumulator / step);
 
@@ -232,6 +259,7 @@ public partial class Main : Node2D
         FadeDesks();
 
         Hover = WorldView.ToCell(MouseWorld);
+        FitDir();
         if (!IsFar && !_hud.Covers(_mouse)) // hinter den Leisten sieht man nicht, was man baut
         {
             if (_building) DragBuild();
@@ -275,7 +303,7 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && Tool == Tool.Pipe && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
@@ -303,6 +331,7 @@ public partial class Main : Node2D
         if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _hud.Covers(_mouse)) return; // Fenster und Leisten halten das Mausrad auf
         if (IsFar) { OnFarButton(mb); return; }
         Hover = WorldView.ToCell(MouseWorld);
+        FitDir();
         switch (mb.ButtonIndex)
         {
             case MouseButton.WheelUp when mb.Pressed: ZoomBy(1.1f); break;
@@ -317,7 +346,7 @@ public partial class Main : Node2D
                 else if (KindOf(Tool) is { } many && World.IsArea(many)) _areaFrom = Spot;
                 else if (Tool == Tool.None)
                 {
-                    if (Pointed is { } on and not Belt)
+                    if (Pointed is { } on and not (Belt or Crossing))
                     {
                         // Kohle im Rucksack kommt ins Kraftwerk, sonst zeigt der Klick die Werte
                         if (on is Plant p && Sim.Player.Pocket > 0 && Sim.Player.CanReach(p.X, p.Y, p.Size) && p.Coal < p.Spec.Capacity) Use(p);
@@ -327,15 +356,18 @@ public partial class Main : Node2D
                     _hud.ShowDetail(null);
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
-                    if (!Sim.Player.CanReach(Hover.X, Hover.Y)) _view.Popup("zu weit weg", MouseWorld);
-                    else if (Sim.Player.Pocket == CrewRules.PocketSize) _view.Popup("Rucksack voll", MouseWorld);
+                    bool near = Sim.Player.CanReach(Hover.X, Hover.Y);
+                    if (near && Sim.Player.Pocket < CrewRules.PocketSize) break;
+                    _view.Popup(near ? T("Rucksack voll") : T("zu weit weg"), MouseWorld);
+                    Sounds.Play(this, "geht_nicht");
                 }
                 else
                 {
                     _lastCell = Hover;
                     _building = Tool is Tool.Belt or Tool.Cable or Tool.Pipe;
-                    _across = null; _loose = false;
-                    Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir);
+                    _across = null; _loose = false; _laid.Clear();
+                    bool planned = Sim.Do(CommandType.Plan, Spot.X, Spot.Y, KindOf(Tool)!.Value, BuildDir) != 0;
+                    if (!planned && !(_building && Sim.At(Spot.X, Spot.Y) != null)) Sounds.Play(this, "geht_nicht"); // Kabel und Bänder darf man an einem Gebäude losziehen
                 }
                 break;
         }
@@ -344,7 +376,8 @@ public partial class Main : Node2D
     /// <summary>Klick mit leerer Hand aufs Kraftwerk: Kohle aus dem Rucksack hineinschaufeln.</summary>
     void Use(Plant p)
     {
-        _view.Popup($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle", MouseWorld);
+        _view.Popup(T($"{Units.Mass(Sim.Do(CommandType.Shovel, p.X, p.Y))} Kohle"), MouseWorld);
+        Sounds.PlayAt(this, "schaufeln", _view.PositionOf(Sim.Player));
     }
 
     /// <summary>Esc: erst das offene Fenster, dann aus der Region zurück zur Figur, dann das Werkzeug, dann das Menü.</summary>
@@ -386,7 +419,7 @@ public partial class Main : Node2D
     void DragBuild()
     {
         if (Tool == Tool.Pipe) { DragPipe(); return; }
-        while (_lastCell != Hover)
+        while (_building && _lastCell != Hover)
         {
             var d = Hover - _lastCell;
             Dir dir = Math.Abs(d.X) >= Math.Abs(d.Y) ? (d.X > 0 ? Dir.East : Dir.West) : (d.Y > 0 ? Dir.South : Dir.North);
@@ -396,17 +429,86 @@ public partial class Main : Node2D
                 if (!BehindBar(_lastCell)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Cable, dir);
                 continue;
             }
+            if (_laid.TryPeek(out var laid) && _lastCell == laid.At + new Vector2I(laid.Way.Dx(), laid.Way.Dy()) && dir == laid.Way.Opposite() && TakeBack(laid))
+            {
+                _laid.Pop(); (_lastCell, _across) = (laid.At, laid.Way); // wieder auf dem Band, und noch ist nichts entschieden
+                continue;
+            }
+            if (_across is { } way)
+            {
+                _across = null;
+                if (d.X * way.Dx() + d.Y * way.Dy() > 0) dir = way; // das Ziel liegt dahinter, auch schräg: erst einmal hinüber
+                if (dir == way.Opposite()) { _lastCell += new Vector2I(dir.Dx(), dir.Dy()); continue; } // zurückgezogen heißt: doch nicht
+                if (dir == way && !GoesOn(_lastCell, way)) { _lastCell += new Vector2I(way.Dx(), way.Dy()); continue; } // dahinter ist Schluss, dann mündet es ein
+                if (dir == way) { if (!LayBridge(_lastCell, way)) return; BuildDir = way; _lastCell += new Vector2I(way.Dx(), way.Dy()); LayBelt(_lastCell, way); continue; }
+            }
             BuildDir = dir;
             if (!BehindBar(_lastCell) && (Sim.At(_lastCell.X, _lastCell.Y) is Belt || Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) != null)) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
             _lastCell += new Vector2I(dir.Dx(), dir.Dy());
-            // Bestehende Bänder nur anschließen, nicht umdrehen
-            if (!BehindBar(_lastCell) && Sim.At(_lastCell.X, _lastCell.Y) == null && Sim.OrderOn(EntityKind.Belt, _lastCell.X, _lastCell.Y) == null) Sim.Do(CommandType.Plan, _lastCell.X, _lastCell.Y, EntityKind.Belt, dir);
+            LayBelt(_lastCell, dir);
         }
     }
 
-    /// <summary>In dieser Richtung auf ein querliegendes Rohr gezogen. Erst der nächste Schritt entscheidet: geradeaus wird es eine Brücke, sonst verbindet es sich.</summary>
+    /// <summary>Ein Band beim Ziehen. Bestehende nur anschließen, nicht umdrehen: Läuft hier eins quer hindurch, entscheidet der nächste Schritt.</summary>
+    void LayBelt(Vector2I at, Dir dir)
+    {
+        if (BehindBar(at)) return;
+        if (Sim.BridgeFor(at.X, at.Y, dir) != null) _across = dir;
+        else if (Sim.At(at.X, at.Y) == null && Sim.OrderOn(EntityKind.Belt, at.X, at.Y) == null) Sim.Do(CommandType.Plan, at.X, at.Y, EntityKind.Belt, dir);
+    }
+
+    /// <summary>Quer über ein Band hinweggezogen: Aus dem Feld wird eine Brücke.</summary>
+    /// <returns>Falsch, wenn das Geld nicht reicht. Dann hört das Band davor auf, statt das andere zu durchtrennen</returns>
+    bool LayBridge(Vector2I at, Dir way)
+    {
+        if (Sim.BridgeFor(at.X, at.Y, way) is not { } lies) return true;
+        long missing = Sim.MissingFor(EntityKind.Crossing, at.X, at.Y);
+        if (missing > 0) { _view.Popup(T($"Brücke, es fehlen {missing:N0} $"), WorldView.CellCenter(at.X, at.Y)); _building = false; return false; }
+        var behind = at + new Vector2I(way.Dx(), way.Dy()); var (over, under) = Crossing.WaysOf(lies);
+        _laid.Push(new(at, way, way.Dy() == 0 ? under : over, Sim.At(behind.X, behind.Y) == null && Sim.OrderOn(EntityKind.Belt, behind.X, behind.Y) == null));
+        Sim.Do(CommandType.Plan, at.X, at.Y, EntityKind.Crossing, lies);
+        return true;
+    }
+
+    /// <summary>Eine Brücke aus diesem Zug. Fresh: Das Feld dahinter war leer, dort liegt also nur das eben gezogene Band.</summary>
+    readonly record struct Laid(Vector2I At, Dir Way, Dir Lies, bool Fresh);
+    readonly Stack<Laid> _laid = new();
+
+    /// <summary>Ein Feld zu weit gezogen und wieder zurück: Aus der Brücke wird wieder das Band, das vorher dort lag.</summary>
+    bool TakeBack(Laid b)
+    {
+        bool planned = Sim.OrderOn(EntityKind.Crossing, b.At.X, b.At.Y) is { Kind: EntityKind.Crossing };
+        if (!planned && !(Sim.At(b.At.X, b.At.Y) is Crossing && Sim.Player.CanReach(b.At.X, b.At.Y))) return false;
+        if (b.Fresh) Away(b.At + new Vector2I(b.Way.Dx(), b.Way.Dy()), EntityKind.Belt);
+        Away(b.At, EntityKind.Crossing);
+        if (Sim.At(b.At.X, b.At.Y) == null) Sim.Do(CommandType.Plan, b.At.X, b.At.Y, EntityKind.Belt, b.Lies);
+        return true;
+
+        void Away(Vector2I at, EntityKind k)
+        {
+            if (Sim.OrderOn(k, at.X, at.Y) is { } o && o.Kind == k) Sim.Do(CommandType.Cancel, at.X, at.Y);
+            else if (Sim.At(at.X, at.Y)?.Kind == k) Sim.Do(CommandType.Remove, at.X, at.Y);
+        }
+    }
+
+    /// <summary>Kommt ein Band in dieser Richtung hinter dem Feld weiter? Sonst führte die Brücke gegen eine Wand.</summary>
+    bool GoesOn(Vector2I at, Dir way) => Sim.GoesOn(at.X + way.Dx(), at.Y + way.Dy(), way);
+    /// <summary>Man zieht gerade quer auf ein Band, und weiterziehen gäbe eine Brücke.</summary>
+    internal bool Bridging => Across is { } way && GoesOn(Hover, way);
+
+    (Vector2I, EntityKind)? _fitted;
+    /// <summary>Ein Splitter oder eine Brücke in der Hand dreht sich auf jedem Feld so, wie die Bänder dort laufen. Mit R dreht man sie danach anders.</summary>
+    void FitDir()
+    {
+        if (KindOf(Tool) is not { } k || !World.IsJunction(k)) { _fitted = null; return; }
+        if (_fitted == (Spot, k)) return;
+        _fitted = (Spot, k);
+        if (Sim.FittingDir(k, Spot.X, Spot.Y) is { } dir) BuildDir = dir;
+    }
+
+    /// <summary>In dieser Richtung auf ein querliegendes Rohr oder Band gezogen. Erst der nächste Schritt entscheidet: geradeaus wird es eine Brücke, sonst verbindet es sich.</summary>
     Dir? _across;
-    /// <summary>Man zieht gerade quer auf ein liegendes Rohr und hat noch nicht gesagt, ob es hinein oder darüber geht.</summary>
+    /// <summary>Man zieht gerade quer auf ein liegendes Rohr oder Band und hat noch nicht gesagt, ob es hinein oder darüber geht.</summary>
     internal Dir? Across => _building ? _across : null;
     internal bool Laying => _building; // nur für Prüfläufe
     /// <summary>Die Maus war gerade hinter einer Leiste oder außer Sicht, dort ist nichts entstanden. Danach fängt die Leitung neu an, statt sich an etwas zu hängen, das man nicht sah.</summary>
@@ -443,7 +545,7 @@ public partial class Main : Node2D
         }
         if (!Sim.FitsPlan(EntityKind.Pipe, at.X, at.Y)) // hier endet die Leitung, sonst bliebe hinter dem Hindernis eine Lücke, die man nicht sieht
         {
-            if (_view.Blocks(at.X, at.Y) is { } what) _view.Popup($"{what} im Weg", WorldView.CellCenter(at.X, at.Y));
+            if (_view.Blocks(at.X, at.Y) is { } what) _view.Popup(T($"{what} im Weg"), WorldView.CellCenter(at.X, at.Y));
             _building = false;
             return false;
         }
@@ -461,7 +563,7 @@ public partial class Main : Node2D
     {
         if (IsFar) return;
         bool sent = Sim.Do(CommandType.SendHelpers, (int)(MouseWorld.X / WorldView.TileW * Command.Fine), (int)(MouseWorld.Y / WorldView.TileH * Command.Fine)) != 0;
-        _view.Popup(sent ? (Sim.Post == null ? "folgt mir" : "hierher") : Sim.HelperLevel == 0 ? "noch kein Gehilfe" : "außer Sicht", MouseWorld);
+        _view.Popup(sent ? (Sim.Post == null ? T("folgt mir") : T("hierher")) : Sim.HelperLevel == 0 ? T("noch kein Gehilfe") : T("außer Sicht"), MouseWorld);
     }
 
     internal WorldView View => _view;

@@ -92,7 +92,7 @@ public partial class ResearchWindow : Control
         all.AddChild(edge);
         var head = Box<HBoxContainer>(26);
         edge.AddChild(head);
-        var title = Text("Forschung", 34, UiTheme.Text);
+        var title = Text(T("Forschung"), 34, UiTheme.Text);
         head.AddChild(title);
         head.AddChild(BuildLayers());
         for (int i = 0; i < Kinds.Length; i++) head.AddChild(With(Kinds[i].picture, _probes[i] = Text("", 24, UiTheme.Text)));
@@ -265,7 +265,7 @@ public partial class ResearchWindow : Control
             Visible = need > 0;
             if (_shown != picture) { _shown = picture; _icon.Texture = UiTheme.Picture(picture); }
             _what.Text = what;
-            _value.Text = $"{have:N0} von {need:N0}";
+            _value.Text = T($"{have:N0} von {need:N0}");
             _value.AddThemeColorOverride("font_color", have >= need ? UiTheme.Text : UiTheme.Muted);
             _bar.Set((double)have / Math.Max(1, need), -1);
         }
@@ -311,7 +311,7 @@ public partial class ResearchWindow : Control
         if (_on is { } layer) { ShowRealm(layer); return; }
         _points.Text = $"{Sim.Points:N0}";
         double rate = Sim.PointsPerMinute;
-        _rate.Text = rate >= 0.5 ? $"+{rate:N0} pro Minute" : "";
+        _rate.Text = rate >= 0.5 ? T($"+{rate:N0} pro Minute") : "";
         for (int i = 0; i < Kinds.Length; i++)
         {
             int have = Sim.ProbesOf((Probe)i);
@@ -347,14 +347,14 @@ public partial class ResearchWindow : Control
         var kind = Kinds[(int)t.Kind];
         Head(t.Name, t.Effect, PictureOf(_picked));
         bool open = state == TechState.Open && t.Ready;
-        _pointCost.Show("forschungspunkte", "Forschungspunkte", Sim.Points, state == TechState.Done ? 0 : t.Points);
-        _probeCost.Show(kind.picture, kind.name, Sim.ProbesOf(t.Kind), state == TechState.Done ? 0 : t.Probes);
-        _note.Text = state == TechState.Done ? "" : !t.Ready ? "Das gibt es noch nicht im Spiel, es kommt in einer späteren Version."
-            : state != TechState.Open ? $"Vorher kommt {ResearchTree.All[(int)_picked - 1].Name}."
-            : t.Probes == 0 ? Sim.Labs.Count == 0 ? "Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog." : "Die erste Stufe braucht keine Proben."
-            : $"{kind.name} kommen aus {kind.from}, mit Vertrag doppelt so schnell.";
+        _pointCost.Show("forschungspunkte", T("Forschungspunkte"), Sim.Points, state == TechState.Done ? 0 : t.Points);
+        _probeCost.Show(kind.picture, T(kind.name), Sim.ProbesOf(t.Kind), state == TechState.Done ? 0 : t.Probes);
+        _note.Text = state == TechState.Done ? "" : !t.Ready ? T("In der Region gibt es das noch nicht, es kommt in einer späteren Version.")
+            : state != TechState.Open ? T($"Vorher kommt {ResearchTree.All[(int)_picked - 1].Name}.")
+            : t.Probes == 0 ? Sim.Labs.Count == 0 ? T("Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.") : T("Die erste Stufe braucht keine Proben.")
+            : T($"{T(kind.name)} kommen aus {T(kind.from)}, mit Vertrag doppelt so schnell.");
         _note.Visible = _note.Text != "";
-        _do.Text = state == TechState.Done ? "Erforscht" : "Erforschen";
+        _do.Text = state == TechState.Done ? T("Erforscht") : T("Erforschen");
         _do.Disabled = !open || !Sim.CanResearch(_picked);
     }
 }

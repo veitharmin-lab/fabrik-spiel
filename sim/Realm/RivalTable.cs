@@ -9,6 +9,10 @@ namespace Fabrik.Sim;
 /// <param name="Power">Womit sie ihren Strom macht</param>
 public sealed record RivalInfo(string Id, string Name, string Said, Layer Layer, string Motto, PowerClass[] Power)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Said { get => T(field); init; } = Said;
+    public string Motto { get => T(field); init; } = Motto;
     /// <summary>Ihr Preis, 100 = so viel wie im Vertrag üblich.</summary>
     public int PricePercent { get; init; } = 100;
     /// <summary>So verlässlich gilt sie, in Punkten.</summary>
@@ -32,7 +36,7 @@ public sealed record RivalInfo(string Id, string Name, string Said, Layer Layer,
     /// <summary>Was man bekommt: ganz und für immer beim Kauf, zur Hälfte im Bündnis.</summary>
     public Perk Perk { get; init; }
     public int PerkSize { get; init; }
-    public string PerkText { get; init; } = "";
+    public string PerkText { get => T(field); init; } = "";
     /// <summary>Das bekommt ein Partner: die Hälfte, oder alles, wenn sie nie zu kaufen ist.</summary>
     public int PartnerPerk => Sells ? PerkSize / 2 : PerkSize;
     public string PartnerText => Factions.WithSize(PerkText, PerkSize, PartnerPerk);

@@ -205,9 +205,9 @@ static class OilTests
     // ---- Stufe 1 ----
 
     /// <summary>Pumpen in zwei Spalten, dazwischen die Sammelleitung nach unten, davon rechts Kraftwerke mit Kabel zur Stadt. Masten versorgen die Pumpen.</summary>
-    static World Stage1(int pumps, int plants, int tanks, int goal, int side = 8, int steps = 0)
+    internal static World Stage1(int pumps, int plants, int tanks, int goal, int side = 8, int steps = 0, bool steady = true)
     {
-        var w = Oily(goal, 110, 90, side); var c = w.City;
+        var w = Oily(goal, 110, 90, side, steady); var c = w.City;
         for (int i = 0; i < pumps; i++) { bool left = i % 2 == 0; Put<Pump>(w, EntityKind.Pump, left ? 5 : 8, 4 + 2 * (i / 2), left ? Dir.East : Dir.West); }
         Draw(w, (7, 4), (7, 40));
         for (int i = 0; i < tanks; i++) Put<OilTank>(w, EntityKind.Tank, 5, 30 + 2 * i);
@@ -246,7 +246,7 @@ static class OilTests
         }
         {   // Wachsende Stadt: hält an, wo der Zufluss endet, auch wenn der Tank noch voll ist
             var w = Stage1(2, 3, 3, 90_000, steps: 1); w.PipeNets[0].Put(Fluid.Crude, 10_000_000); Go(w, 60_000); long steady = w.Burners.Sum(b => (long)b.SteadyKw);
-            Check("Öl: die Stadt wächst nur, soweit der Zufluss reicht", w.City.DemandKw <= steady && w.City.DemandKw > steady * 6 / 10 && w.City.Limit is CityLimit.NoReserve or CityLimit.NoWind && w.City.FullyLit, $"{w.City.DemandKw} von {steady} kW, {w.City.Limit}");
+            Check("Öl: die Stadt wächst nur, soweit der Zufluss reicht", w.City.DemandKw <= steady && w.City.DemandKw > steady * 6 / 10 && w.City.Limit is CityLimit.NoReserve or CityLimit.NoWind or CityLimit.NoSpare && w.City.FullyLit, $"{w.City.DemandKw} von {steady} kW, {w.City.Limit}");
         }
         {   // Rangfolge
             var w = Stage1(4, 2, 0, 40_000); var coal = Put<Plant>(w, EntityKind.Plant, 40, 60); Wire(w, 43, 61, 43, 80); Wire(w, 18, 80, 42, 80); coal.Coal = 24;

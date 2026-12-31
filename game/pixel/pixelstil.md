@@ -38,6 +38,14 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 - Acht Bilder bewegen die Rillen um ein Viertelfeld. Bild = `floor(weg_in_feldern * 32) % 8`. Damit laufen sie so schnell wie die Kohle.
 - `kohle_{0-3}`: Kohlestück, Ursprung ist die linke obere Ecke eines Feldes, dessen Mitte die Kohle markiert. Auf dem Band 8 bis 9 Einheiten höher zeichnen.
 
+### Splitter und Bandbrücke (1 × 1)
+- `splitter_{Richtung}_{0-7}`: Gehäuse. Die Zahl sagt, welche Ausgänge offen sind: 1 geradeaus, 2 rechts, 4 links. Zu ist eine Klappe davor. Der Eingang hat Backen vor einer dunklen Öffnung wie jedes Bauwerk.
+- `splitter_teller_{0-7}`: Drehteller, wird darübergezeichnet. Acht Bilder sind eine Vierteldrehung.
+- `bandbruecke_{E|W}_{frei|l|r|lr}_{0-7}`: Deck mit Rampen für das Band nach Osten oder Westen, 9 Bildpunkte höher als ein Band. `l` und `r`: links oder rechts (im Bild) steht noch eine Brücke, dort geht das Deck gerade weiter. `bandbruecke_innen_{frei|l|r|lr}` ist der Schatten darunter und kommt vor dem Deck. Unten hindurch läuft das gewöhnliche `band_N` oder `band_S`.
+- `last_splitter`, `last_bandbruecke`: getragene Bauteile.
+
+Quelle: `/mnt/project-files/baender/quelle/` (`los.sh` zeichnet, `einbau.py` setzt die Bilder unten an den Atlas und schreibt die Symbole).
+
 ### Mine (2 × 2)
 - `mine_{Richtung}_{0-5}`, dazu `mine_{Richtung}_schatten`. Die sechs Bilder drehen das Förderrad. Steht die Mine, bleibt das Bild stehen.
 - Die Rutsche ist leer. Wartende Kohle zeichnet der Code darauf, von oben nach unten, in Einheiten ab Ursprung:

@@ -126,6 +126,21 @@ public sealed class Depot
     /// <summary>Dort steht kein Bahnhof mehr.</summary>
     internal void StopSupply(int place) => _supply.Remove(place);
 
+    /// <summary>Wer weggeht: Weiter kommt höchstens, was die Fabrik so, wie sie jetzt dasteht, noch machen kann.</summary>
+    /// <param name="most">je ItemType Stücke je Minute</param>
+    internal void Limit(int place, double[] most)
+    {
+        if (!_supply.TryGetValue(place, out var s)) return;
+        foreach (var p in FreightRules.Parts)
+        {
+            var day = s.Day[(int)p.Item];
+            long sum = s.Sum((int)p.Item), max = (long)Math.Ceiling(most[(int)p.Item] * day.Count);
+            if (sum <= max) continue;
+            long before = 0, given = 0; // gleichmäßig weniger, ohne dass beim Runden etwas verschwindet
+            for (int i = 0; i < day.Count; i++) { before += day[i]; int n = (int)(before * max / sum - given); given += n; day[i] = n; }
+        }
+    }
+
     /// <summary>So viele Stücke je Minute bringt eine Region im Schnitt.</summary>
     public double PerMinute(int place, ItemType t) => _supply.TryGetValue(place, out var s) && s.Day[(int)t].Count is > 0 and var n ? (double)s.Sum((int)t) / n : 0;
     /// <summary>Dasselbe in Dollar.</summary>

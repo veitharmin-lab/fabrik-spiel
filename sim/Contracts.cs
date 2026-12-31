@@ -119,7 +119,7 @@ public sealed partial class World
     int ExtraOf(City c) => MayOffer(c) && c.Connected ? c.OfferKw - (c.Contract?.Kw ?? 0) : 0;
 
     /// <summary>Rechnet jedes Angebot einmal durch das Netz. Danach muss das echte Netz neu gerechnet werden.</summary>
-    (int needKw, int[] arrived, int lossPermille, bool calm)?[] TryOffers(int[] demand, int[] first, bool[] seen)
+    (int needKw, int[] arrived, int lossPermille, bool calm)?[] TryOffers(int[] demand, int[] first, int[]? day, bool[] seen)
     {
         var tried = new (int, int[], int, bool)?[_cities.Count];
         for (int i = 0; i < tried.Length; i++)
@@ -127,7 +127,8 @@ public sealed partial class World
             int extra = ExtraOf(_cities[i]);
             if (extra == 0) continue;
             int[] wanted = [.. demand], ahead = [.. first];
-            wanted[i] += extra; ahead[i] += extra;
+            int[]? then = day == null ? null : [.. day];
+            wanted[i] += extra; ahead[i] += extra; if (then != null) then[i] += extra;
             bool calm = true;
             if (_cities[i].OnWind) // Auf Wind und Sonne darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute und jede Nacht Strafe
             {
@@ -136,7 +137,7 @@ public sealed partial class World
                 _calm = false;
                 for (int k = 0; k < alone.Length; k++) calm &= IslandOf(k) != IslandOf(i) || alone[k] >= ahead[k]; // was in einem anderen Netz fehlt, geht dieses nichts an
             }
-            var arrived = Deliver(wanted, ahead, seen, out _);
+            var arrived = Deliver(wanted, ahead, seen, out _, then);
             tried[i] = (PlantsKw, arrived, (int)Math.Min(500, 1000L * _lastLoss[i] / Math.Max(1, arrived[i])), calm);
         }
         return tried;

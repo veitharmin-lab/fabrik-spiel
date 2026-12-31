@@ -135,15 +135,15 @@ public partial class Hud
     internal static string PartCount(ItemType t, long n) => Catalog.Of(t).Pieces ? $"{n:N0}" : Units.Mass(n);
     /// <summary>Teile, die man schon machen kann oder schon hat. Von anderen verrät der Bahnhof nichts.</summary>
     internal static IEnumerable<FreightPart> KnownParts(World w) => FreightRules.Parts.Where(p => w.Realm.Depot.CameOf(p.Item) > 0 || w.FreightYards.Any(f => f.TroughOf(p.Item) + f.WagonOf(p.Item) > 0) || WorksSpec.All.Any(s => s.Recipes.Any(r => r.Out == p.Item) && w.StateOf(s.Kind) == BuildState.Free));
-    static string FullParts(World w) => string.Join(", ", FreightRules.Parts.Where(p => w.DepotRoomFor(p.Item) <= 0).Select(p => PartName(p.Item)));
+    static string FullParts(World w) => string.Join(", ", FreightRules.Parts.Where(p => w.DepotRoomFor(p.Item) <= 0).Select(p => Low(PartName(p.Item))));
 
     string? FreightProblem(FreightYard f) => PowerProblem(f, f.Power);
 
     TipCard.Content FreightTip(FreightYard f)
     {
         var sim = Main.Sim; long worth = sim.Realm.Depot.Value; string full = FullParts(sim);
-        return new(f.Away ? "Zug ist unterwegs" : f.Loaded == 0 ? "Zug ist leer" : $"Zug zu {Math.Max(1, f.Filled * 100):0} % voll",
-            full != "" ? $"Lager voll: {full}" : worth > 0 ? $"im Lager Teile für {worth:N0} $" : "", FreightProblem(f));
+        return new(f.Away ? T("Zug ist unterwegs") : f.Loaded == 0 ? T("Zug ist leer") : T($"Zug zu {Math.Max(1, f.Filled * 100):0} % voll"),
+            full != "" ? T($"Lager voll: {full}") : worth > 0 ? T($"im Lager Teile für {worth:N0} $") : "", FreightProblem(f));
     }
 
     List<DetailPanel.Row> FreightRows(FreightYard f)
@@ -153,25 +153,25 @@ public partial class Hud
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
         void Line() => rows.Add(new(DetailPanel.Kind.Line));
         string? wrong = FreightProblem(f);
-        rows.Add(new(DetailPanel.Kind.Head, Catalog.Of(f.Kind).Name, wrong ?? (f.Away ? "der Zug ist unterwegs" : f.Working ? "lädt" : f.Loaded > 0 ? "wartet auf mehr" : "wartet auf Teile"), wrong != null, Icon: Catalog.Of(f.Kind).Icon));
+        rows.Add(new(DetailPanel.Kind.Head, Catalog.Of(f.Kind).Name, wrong ?? (f.Away ? T("der Zug ist unterwegs") : f.Working ? T("lädt", "Zug") : f.Loaded > 0 ? T("wartet auf mehr") : T("wartet auf Teile")), wrong != null, Icon: Catalog.Of(f.Kind).Icon));
         Line();
         rows.Add(new(DetailPanel.Kind.Bar, "", "", false, f.Filled));
-        Pair("Zug", $"{f.Filled * 100:0} % voll");
-        Pair("fährt spätestens in", f.Away || f.Loaded == 0 ? "–" : $"{(FreightRules.WaitTicks - f.Waited) / World.TicksPerSecond} s");
+        Pair(T("Zug"), T($"{f.Filled * 100:0} % voll"));
+        Pair(T("fährt spätestens in"), f.Away || f.Loaded == 0 ? "–" : T($"{(FreightRules.WaitTicks - f.Waited) / World.TicksPerSecond} s"));
         Line();
-        rows.Add(new(DetailPanel.Kind.Title, "Lager der Firma"));
+        rows.Add(new(DetailPanel.Kind.Title, T("Lager der Firma")));
         var known = KnownParts(sim).ToList();
-        foreach (var p in known) Pair(PartName(p.Item), $"{PartCount(p.Item, depot.CountOf(p.Item))} von {PartCount(p.Item, p.Cap)}");
-        if (known.Count == 0) rows.Add(new(DetailPanel.Kind.Text, "", "Der Bahnhof nimmt Teile aus Fabriken, zum Beispiel Stahl."));
-        Pair("zusammen wert", $"{depot.Value:N0} $");
+        foreach (var p in known) Pair(PartName(p.Item), T($"{PartCount(p.Item, depot.CountOf(p.Item))} von {PartCount(p.Item, p.Cap)}"));
+        if (known.Count == 0) rows.Add(new(DetailPanel.Kind.Text, "", T("Der Bahnhof nimmt Teile aus Fabriken, zum Beispiel Stahl.")));
+        Pair(T("zusammen wert"), T($"{depot.Value:N0} $"));
         long mine = depot.ValuePerMinute(here), others = sim.Regions.Idle.Sum(r => depot.ValuePerMinute(r.Place));
-        Pair("von hier kommt im Schnitt", $"{mine:N0} $ pro Minute");
-        if (others > 0) Pair("aus anderen Regionen", $"{others:N0} $ pro Minute");
+        Pair(T("von hier kommt im Schnitt"), T($"{mine:N0} $ pro Minute"));
+        if (others > 0) Pair(T("aus anderen Regionen"), T($"{others:N0} $ pro Minute"));
         Line();
-        Pair("bekommt Strom", Units.Filled(FreightRules.Kw * f.Power / 100, FreightRules.Kw, power: true));
+        Pair(T("bekommt Strom"), Units.Filled(FreightRules.Kw * f.Power / 100, FreightRules.Kw, power: true));
         Line();
-        rows.Add(new(DetailPanel.Kind.Text, "", "Baust du auf der Landkarte, bezahlt das Lager von selbst einen Teil des Preises."));
-        rows.Add(new(DetailPanel.Kind.Button, "Verlauf", Press: () => OpenOverview(Overview.Page.Depot)));
+        rows.Add(new(DetailPanel.Kind.Text, "", T("Baust du auf der Landkarte, bezahlt das Lager von selbst einen Teil des Preises.")));
+        rows.Add(new(DetailPanel.Kind.Button, T("Verlauf"), Press: () => OpenOverview(Overview.Page.Depot)));
         return rows;
     }
 }
@@ -185,19 +185,19 @@ public partial class Overview
     {
         var depot = Sim.Realm.Depot;
         double[] stock = Values("teile.lager"), came = PerMinute("teile.geliefert"), used = PerMinute("teile.verbaut");
-        _chart.Title = "Teile im Lager in $";
+        _chart.Title = T("Teile im Lager in $");
         _chart.Areas = [new("", Ochre, stock, 0.16f)];
         _chart.Lines = [new("", Ochre, stock, 1)];
-        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new("im Lager", $"{stock[i]:N0} $", Ochre, Swatch.Fill), new("geliefert", $"{came[i]:N0} $ pro min", Blue, Swatch.None), new("verbaut", $"{used[i]:N0} $ pro min", Rose, Swatch.None)], null);
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("im Lager"), T($"{stock[i]:N0} $"), Ochre, Swatch.Fill), new(T("geliefert"), T($"{came[i]:N0} $ pro min"), Blue, Swatch.None), new(T("verbaut"), T($"{used[i]:N0} $ pro min"), Rose, Swatch.None)], null);
 
-        Heads("im Lager", "geliefert", "verbaut", "ein Stück ersetzt");
+        Heads(T("im Lager"), T("geliefert"), T("verbaut"), T("ein Stück ersetzt"));
         int k = 0;
         foreach (var p in Hud.KnownParts(Sim))
         {
-            var row = AddRow(Catalog.Of(p.Item).Name, PartColors[k++ % PartColors.Length], Swatch.None, $"{Hud.PartCount(p.Item, depot.CountOf(p.Item))}", Hud.PartCount(p.Item, depot.CameOf(p.Item)), Hud.PartCount(p.Item, depot.UsedOf(p.Item) - depot.BackOf(p.Item)), $"{p.Value:N0} $");
+            var row = AddRow(Catalog.Of(p.Item).Name, PartColors[k++ % PartColors.Length], Swatch.None, $"{Hud.PartCount(p.Item, depot.CountOf(p.Item))}", Hud.PartCount(p.Item, depot.CameOf(p.Item)), Hud.PartCount(p.Item, depot.UsedOf(p.Item) - depot.BackOf(p.Item)), T($"{p.Value:N0} $"));
             row.ShowBar(0, (float)depot.CountOf(p.Item) / p.Cap);
         }
-        AddRow("Zusammen wert", Ochre, Swatch.Fill, $"{depot.Value:N0} $", $"{depot.CameValue:N0} $", $"{depot.UsedValue - FreightRules.Parts.Sum(p => p.Value * depot.BackOf(p.Item)):N0} $", "");
+        AddRow(T("Zusammen wert"), Ochre, Swatch.Fill, T($"{depot.Value:N0} $"), T($"{depot.CameValue:N0} $"), T($"{depot.UsedValue - FreightRules.Parts.Sum(p => p.Value * depot.BackOf(p.Item)):N0} $"), "");
         double[] PerMinute(string id) => _spans.Select(s => Log.Value(id, s) * 60.0 / s.Seconds).ToArray();
     }
 }

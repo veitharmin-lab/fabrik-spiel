@@ -4,9 +4,9 @@ using Fabrik.Sim;
 using static ExportTests;
 
 /// <summary>Teil "regionen": in eine andere Region ziehen und zurück, was mitreist, was dort bleibt und was ruhende Regionen weiter bringen.</summary>
-static class RegionTests
+static partial class RegionTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Evening, Line, Country, Given, Exams, Rubbish, Towers, Nets, Cut, Drawn, Reload, Oil, Mixes);
 
     /// <summary>Fertige Heimat mit laufender Fabrik, das Land ist offen.</summary>
     internal static World Open()
@@ -17,6 +17,7 @@ static class RegionTests
         w.BlueprintsFree = true;
         w.LabsFree = true; w.Learn(Tech.SmokeFilters); w.Learn(Tech.Blasting);
         w.Do(CommandType.SaveBlueprint, 30 * w.Width + 9, 40 * w.Width + 13);
+        JunctionTests.Knot(w);
         Go(w, 1_200);
         if (w.Do(CommandType.RealmOpen, 0) != 1) throw new Exception("Das Land geht nicht auf");
         return w;
@@ -109,7 +110,7 @@ static class RegionTests
     {
         var d = w.ToData(true);
         d = Regions.Later(d, -d.Tick); // Messwerte zählen von jetzt an rückwärts
-        return JsonSerializer.Serialize(new { d.Width, d.Seed, d.Land, d.Belts, d.Miners, d.Plants, d.Mills, d.Cables, d.Poles, d.Orders, d.Cities, d.Parts!.Works, d.Parts.Turbines, d.Parts.Batteries, d.Research!.Labs, d.Player.X, d.Player.Y, d.Regions!.Export });
+        return JsonSerializer.Serialize(new { d.Width, d.Seed, d.Land, d.Belts, d.Junctions, d.Miners, d.Plants, d.Mills, d.Cables, d.Poles, d.Orders, d.Cities, d.Parts!.Works, d.Parts.Turbines, d.Parts.Batteries, d.Research!.Labs, d.Player.X, d.Player.Y, d.Regions!.Export });
     }
     static string Firm(World w)
     {
@@ -147,7 +148,7 @@ static class RegionTests
     /// <summary>Jedes Feld im Spielstand muss bewusst der Region oder der Firma gehören. Kommt eins dazu, erinnert dieser Test daran.</summary>
     static void Fields(Checker Check)
     {
-        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies"],
+        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies", "Junctions"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
             both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
@@ -168,6 +169,9 @@ static class RegionTests
         n.TryPlace(EntityKind.Pole, n.StartX, n.StartY, Dir.East);
         foreach (var c in n.Cities) c.SetSteps(c.MaxSteps / 2);
         Go(n, 20);
+        Check("Städte, die noch nie Strom hatten, zählen nicht", place.Size == 0);
+        foreach (var c in n.Cities) c.Revenue = 1;
+        Go(n, 20);
         Check("Auf der Landkarte wächst sie mit ihren Städten", place.Size is > 450_000 and < 520_000 && place.DemandMw == 0, $"{place.Size}");
         foreach (var c in n.Cities) c.SetSteps(c.MaxSteps);
         Go(n, 40);
@@ -187,7 +191,7 @@ static class RegionTests
         {
             if (t % 900 == 450) { w.Do(CommandType.Travel, w.Regions.Active == 0 ? goals[0] : 0); if (w.Successor != null) { w = w.Successor; trips++; } }
             if (r.Next(6) == 0) w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2));
-            if (r.Next(9) == 0) w.Do(CommandType.Plan, (int)w.Player.X + r.Next(-6, 7), (int)w.Player.Y + r.Next(-6, 7), new[] { EntityKind.Belt, EntityKind.Pole, EntityKind.Plant2, EntityKind.Cable, EntityKind.Miner }[r.Next(5)], (Dir)r.Next(4));
+            if (r.Next(9) == 0) w.Do(CommandType.Plan, (int)w.Player.X + r.Next(-6, 7), (int)w.Player.Y + r.Next(-6, 7), new[] { EntityKind.Belt, EntityKind.Pole, EntityKind.Plant2, EntityKind.Cable, EntityKind.Miner, EntityKind.Splitter, EntityKind.Crossing }[r.Next(7)], (Dir)r.Next(4));
             w.Step();
             if (t % 100 == 0) sums.Add(w.Checksum());
             if (t % 1_000 == 999)
@@ -355,5 +359,157 @@ static class RegionTests
         long paid = 0, gone = 0; int calm = 0, n = 0;
         for (int i = 0; i < World.DayTicks; i++) { w.Step(); if (i < 1_200) continue; n++; paid += home.TakenMw * 1000L; gone += w.ExportKw; if (home.TakenMw * 1000 > w.ExportKw + 2_000) calm++; }
         Check("Bezahlt wird nur Strom, der hinausgeht", gone > 0 && paid <= gone * 105 / 100 + n * 100L && calm < n / 20, $"bezahlt {paid / n} kW, hinaus {gone / n} kW, {calm / 20} s mit deutlich mehr");
+    }
+
+    /// <summary>Gehen oder bleiben bringt fast dasselbe, wie auch immer die Fabrik läuft: satt, knapp, mit Staub, mit Wind oder in zwei Netzen.</summary>
+    static void Stay(Checker Check)
+    {
+        World Coal(int mines, bool poles = false)
+        {
+            var w = Mined(mines); w.Money = 100_000_000; w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0);
+            if (poles) { foreach (var m in w.Miners) m.OwnPower = false; for (int i = 0; i < 3; i++) for (int y = 35; y < 37 + mines / 2 * 3; y += 6) Put<Pole>(w, EntityKind.Pole, 14 + 25 * i, y); }
+            return w;
+        }
+        World Dust(int mines)
+        {
+            var w = Coal(mines);
+            for (int i = 0; i < 3; i++)
+            {
+                int x = 11 + 25 * i; w.Remove(x, 34); w.Remove(x, 35);
+                Put<Mill>(w, EntityKind.Mill, x, 34, Dir.North); Put<Pole>(w, EntityKind.Pole, x - 1, 35);
+            }
+            return w;
+        }
+        World Split(int mines) { var w = Coal(mines); for (int x = 38; x < 60; x++) if (x != 61) w.Remove(x, 25); return w; }
+        World Deal(int mines)
+        {
+            var w = Coal(mines);
+            for (int i = 0; i < World.DayTicks && w.Cities.All(c => c.Contract == null); i++) { w.Step(); if (i % 40 == 0) for (int c = 0; c < 2; c++) w.Do(CommandType.SignContract, c); }
+            return w.Cities.Any(c => c.Contract != null) ? w : throw new Exception("kein Vertrag");
+        }
+        World Wind(int turbines, int batteries)
+        {
+            var w = Ready(plants: 0); w.FinaleDone = true; w.Realm.RegionDone = true; w.Money = 100_000_000; w.Learn(Tech.SmokeFilters); w.Learn(Tech.Wind); for (int i = 0; i < 12; i++) w.CountBuilt(EntityKind.Turbine);
+            foreach (var c in w.Cities) c.SetSteps(4);
+            for (int i = 0; i < turbines; i++) { w.GivePieces(EntityKind.Turbine2, 1); Put<Turbine>(w, EntityKind.Turbine2, 8 + 12 * i, 26); }
+            for (int i = 0; i < batteries; i++) { w.GivePieces(EntityKind.Battery, 1); w.TryPlace(EntityKind.Battery, 14 + 12 * i, 26, Dir.North); }
+            Go(w, 40); w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0);
+            return w;
+        }
+        World Sun(World w)
+        {
+            w.FinaleDone = true; w.Realm.RegionDone = true; Go(w, 40); w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0);
+            return w;
+        }
+        World Tower()
+        {
+            var w = SunTests.TowerWorld(out _, 6, 60_000); w.GivePieces(EntityKind.Mirror, 400);
+            foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 28, 24, 78, 48).Take(80)) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
+            w.City.SetSteps(3); return Sun(w);
+        }
+        var ways = new (string name, Func<World> make, int near)[]
+        {
+            ("zwei Minen je Kraftwerk", () => Coal(2), 10), ("vier Minen", () => Coal(4), 6), ("fünf Minen", () => Coal(5), 6), ("zehn Minen", () => Coal(10), 4),
+            ("vier Minen am Mast", () => Coal(4, true), 10), ("Staub, vier Minen", () => Dust(4), 8), ("Staub, acht Minen", () => Dust(8), 5),
+            ("zwei Netze, sechs Minen", () => Split(6), 6), ("Vertrag, zehn Minen", () => Deal(10), 6), ("Vertrag, fünf Minen", () => Deal(5), 10),
+            ("Wind", () => Wind(6, 0), 15), ("Wind mit Batterien", () => Wind(5, 4), 15),
+            ("Solar ohne Speicher", () => Sun(SunTests.Park(5, 0, 60_000, start: 4)), 10), ("Solar mit Sandspeichern", () => Sun(SunTests.Park(10, 8, 60_000, start: 6)), 10),
+            ("Solar mit zu wenig Speicher", () => Sun(SunTests.Park(8, 1, 60_000, start: 20)), 10), ("Sonnenturm", Tower, 10),
+            ("fünf Minen, acht volle Öfen", () => Furnaces(Coal(5)), 6), ("Solar mit Kohle in Reserve, zweites Netz mit Kohle", () => Sun(TwoNets()), 10),
+            ("Turm für zwei Netze", () => { var w = Sun(TowerFor(2, pole: true)); Go(w, 6 * World.DayTicks); return w; }, 10), ("Turm ohne Mast", () => Sun(TowerFor(1, pole: false)), 10),
+            ("Öl, vier Pumpen", () => Sun(OilTests.Stage1(4, 2, 2, 25_000)), 6), ("Öl reicht nicht", () => Sun(OilTests.Stage1(3, 3, 1, 90_000)), 10), ("Öl, am Abend mehr Bedarf", () => Sun(OilTests.Stage1(4, 2, 6, 50_000, steady: false)), 10),
+            ("Öl, eine Leitung für zwei Netze", () => Sun(OilNets()), 10), ("Raffinerie mit Koker und Sonde", () => Sun(OilTests.Works(true, true)), 10),
+        };
+        TestParts.Run((name, ok, info) => Check(name, ok, info), ways.Where(way => Environment.GetEnvironmentVariable("WEG") is not { } only || way.name.Contains(only)).Select(way => (Action<Checker>)(check => One(check, way.name, way.make, way.near))).ToArray());
+
+        static void One(Checker Check, string name, Func<World> make, int near)
+        {
+            var w = make(); w = SaveGame.Read(SaveGame.Write(w)); Go(w, 2 * World.DayTicks + 777);
+            long Money() => w.Earned - w.LevelBonus - w.Fines - w.Regions.Earned;
+            long start = Money(); var left = new List<long>(); int to = FreePlace(w); bool same = true;
+            for (int i = 0; i < 9; i++)
+            {
+                var gone = SaveGame.Read(SaveGame.Write(w)); long said = w.Regions.IncomeIfLeft;
+                gone = Travel(gone, to); left.Add(gone.Regions.Idle[0].DayMoney); same &= Math.Abs(gone.Regions.Idle[0].DayMoney / 20 - said) <= 1 + said / 100;
+                Go(w, World.DayTicks / 9 + i % 3 * 7);
+            }
+            long stay = Money() - start, least = left.Min(), most = left.Max();
+            Check($"Gehen bringt so viel wie Bleiben: {name}", stay > 0 && least * 100 >= stay * (100 - near) && most * 100 <= stay * (100 + near), $"geblieben {stay} $ am Tag, gegangen {least} bis {most}");
+            Check($"und die Anzeige sagt es vorher: {name}", same);
+        }
+    }
+
+    /// <summary>Wo du selbst baust, verlieren die anderen nur die Kunden, die du wirklich versorgst.</summary>
+    static void Rivals(Checker Check)
+    {
+        var w = Open(); var b = w.Realm[Layer.Country]!; int l = (int)Layer.Country; Go(w, 400);
+        var firm = w.Realm.Rivals.All.First(r => r.IsOn(Layer.Country)); int to = FreePlace(w); var p = b.Places[to];
+        foreach (var r in w.Realm.Rivals.All) if (r.Shares[l] is { } s) s[to] = 0;
+        firm.Shares[l]![to] = RivalRules.All; p.Size = 500_000; Go(w, 20); int percent = w.Realm.Rivals.YourPercent(b), theirs = w.Realm.Rivals.PercentOf(firm, b);
+        w = Travel(w, to); w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East); Go(w, 1_200);
+        Check("Ein Mast nimmt niemandem Kunden weg", p.Own && firm.Shares[l]![to] == RivalRules.All && w.Realm.Rivals.YourPercent(b) == percent && w.Realm.Rivals.PercentOf(firm, b) >= theirs - 1 && w.Realm.Rivals.YourShareAt(b, p) == 0, $"{firm.Shares[l]![to]}, du {percent} dann {w.Realm.Rivals.YourPercent(b)} %");
+        var twin = SaveGame.Read(SaveGame.Write(w)); Go(w, 200); Go(twin, 200);
+        Check("Laden ändert daran nichts", w.Checksum() == twin.Checksum() && twin.Realm.Rivals.YourPercent(twin.Realm[Layer.Country]!) == w.Realm.Rivals.YourPercent(b));
+        // Städte wachsen und zahlen
+        foreach (var c in w.Cities) { c.SetSteps(c.MaxSteps / 4); c.Revenue = 1; }
+        Go(w, 400); int quarter = firm.Shares[l]![to];
+        Check("Mit den ersten Städten gehen die ersten Kunden", quarter is > RivalRules.All * 4 / 10 and < RivalRules.All * 6 / 10 && Math.Abs(w.Realm.Rivals.YourShareAt(b, p) + quarter / 1000 - 1000) <= 1, $"{quarter / 10_000} %, du {w.Realm.Rivals.YourShareAt(b, p) / 10} %");
+        foreach (var c in w.Cities) c.SetSteps(c.MaxSteps * 3 / 4);
+        Go(w, 400);
+        Check("Ist sie größer als der Ort vorher, gehört er fast ganz dir", firm.Shares[l]![to] <= RivalRules.All / 10 && w.Realm.Rivals.YourShareAt(b, p) >= 900 && p.Size > 500_000, $"{firm.Shares[l]![to] / 10_000} %, {p.Size / 10_000} % groß");
+        // Nur zu Besuch: Danach ist der Ort wieder wie vorher
+        w = Open(); b = w.Realm[Layer.Country]!; Go(w, 400); to = FreePlace(w); p = b.Places[to]; p.Size = 400_000; Go(w, 20);
+        w = Travel(w, to); w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East); Go(w, 400); w.Remove(w.StartX, w.StartY); w = Travel(w, 0);
+        Check("Alles abgerissen: Der Ort ist so groß wie vorher", !p.Own && p.Size >= 400_000, $"{p.Size}");
+        // Solange man sich dort umsieht, endet dort keine Leitung
+        w = Travel(w, to); w.Money = 100_000_000;
+        bool Joined() => b.Lines.Any(x => x.A == p.Cell || x.B == p.Cell);
+        int spot = Enumerable.Range(0, b.Map.Count).Where(c => b.Why(StationKind.Hub, c) == BuildLimit.None).OrderBy(c => b.Map.Distance(c, p.Cell)).First();
+        Check("Umspannwerk der Landkarte hängt sich nicht an den Ort, in dem du dich umsiehst", w.Do(CommandType.BoardBuild, spot, (int)StationKind.Hub) == 1 && !Joined() && b.IsVisited(p), $"{b.Map.Distance(spot, p.Cell)}");
+        Check("und von Hand geht es auch nicht", w.Do(CommandType.BoardJoin, spot, p.Cell) == 0 && !Joined());
+        w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East); Go(w, 20);
+        Check("Steht dort deine Fabrik, geht es", w.Do(CommandType.BoardJoin, spot, p.Cell) == 1 && Joined() && !b.IsVisited(p));
+        w = Open(); b = w.Realm[Layer.Country]!; to = FreePlace(w); w = Travel(w, to); w = Travel(w, 0);
+        Check("Wer wieder weg ist, hält nichts mehr auf", !b.IsVisited(b.Places[to]) && w.Regions.CanFound(to));
+        // Kohle von Hand in eine Stadt zählt als Spur
+        City? eats = null;
+        foreach (var q in w.Realm[Layer.Country]!.Places.Skip(1).Where(q => w.Regions.CanFound(q.Index)).ToList()) { w = Travel(w, q.Index); if ((eats = w.Cities.FirstOrDefault(c => c.WantsCoal)) != null) break; }
+        eats!.TryInsert(w, ItemType.Coal, Dir.North, 0, 0);
+        long coal = w.CoalToCities; w = Travel(w, 0);
+        Check("Kohle an Städte geht beim Weggehen nicht verloren", coal > 0 && w.CoalToCities == coal, $"{coal} und {w.CoalToCities}");
+    }
+
+    /// <summary>Ruhende Regionen liefern nur Teile, die ihre Fabrik noch machen kann.</summary>
+    static void Parts(Checker Check)
+    {
+        var w = Open(); int to = FreePlace(w); w.Money = 1_000_000_000; w.Learn(Tech.Wind);
+        // Zwei Öfen mit Erz und Kohle, der Rest kommt für den Test von Hand
+        int x = 95, y = 30;
+        for (int i = 0; i < 2; i++) { Put<Works>(w, EntityKind.Furnace, x, y + 8 * i); Put<Pole>(w, EntityKind.Pole, x + 1, y + 8 * i - 1); }
+        var yard = Put<FreightYard>(w, EntityKind.Freight, x + 8, y); Put<Pole>(w, EntityKind.Pole, x + 7, y + 3); Put<Plant>(w, EntityKind.Plant, x + 8, y + 10); Put<Pole>(w, EntityKind.Pole, x + 7, y + 8);
+        for (int i = 0; i < 6; i++) { w.PutOre(ItemType.IronOre, x - 12 + 3 * i, 50, 2); Put<Miner>(w, EntityKind.Miner, x - 12 + 3 * i, 50).OwnPower = true; }
+        foreach (var p in w.Plants) p.Coal = 20;
+        Go(w, 20); var makes = w.MakesPerMinute();
+        Check("Was die Fabrik höchstens macht, folgt aus Minen und Öfen", makes[(int)ItemType.Steel] is > 5 and <= 121 && makes[(int)ItemType.Blade] == 0 && makes[(int)ItemType.IronOre] > 0, $"{makes[(int)ItemType.Steel]:0.0} Stahl, {makes[(int)ItemType.IronOre]:0.0} Erz je Minute");
+        int perMinute = (int)makes[(int)ItemType.Steel];
+        for (int m = 0; m < 20; m++) for (int s = 0; s < 1200; s++)
+        {
+            foreach (var p in w.Plants) p.Coal = Math.Max(p.Coal, 20);
+            if (s % (1200 / perMinute + 1) == 0) { yard.TryInsert(w, ItemType.Steel, yard.Dir.Opposite(), 0, 0); w.Made[(int)ItemType.Steel]++; }
+            if (s % 400 == 0 && yard.TryInsert(w, ItemType.Blade, yard.Dir.Opposite(), 0, 0)) w.Made[(int)ItemType.Blade]++;
+            w.Step();
+        }
+        double Steel(World q) => q.Realm.Depot.PerMinute(0, ItemType.Steel);
+        double now = Steel(w); string save = SaveGame.Write(w); World Again() => SaveGame.Read(save);
+        var a = Travel(Again(), to);
+        Check("Läuft alles noch, liefert sie weiter wie bisher", now > 1 && Math.Abs(Steel(a) - now) < 0.1, $"{Steel(a):0.0} von {now:0.0} je Minute");
+        Check("Rotorblätter, die hier keiner baut, kommen nicht mehr", w.Realm.Depot.PerMinute(0, ItemType.Blade) > 0 && a.Realm.Depot.PerMinute(0, ItemType.Blade) == 0);
+        a = Again(); foreach (var m in a.Factories.ToList()) a.Remove(m.X, m.Y); a = Travel(a, to);
+        int had = a.Realm.Depot.CountOf(ItemType.Steel); Go(a, 4_000);
+        Check("Alle Öfen abgerissen, nur der Bahnhof steht: Es kommt nichts", Steel(a) == 0 && a.Realm.Depot.CountOf(ItemType.Steel) == had, $"{Steel(a):0.0} je Minute");
+        a = Again(); foreach (var p in a.Plants.ToList()) a.Remove(p.X, p.Y); a = Travel(a, to); had = a.Realm.Depot.CountOf(ItemType.Steel); Go(a, 4_000);
+        Check("Alle Kraftwerke abgerissen: Ohne Strom kommt auch nichts", Steel(a) == 0 && a.Realm.Depot.CountOf(ItemType.Steel) == had, $"{Steel(a):0.0} je Minute");
+        a = Again(); foreach (var m in a.Miners.Where(m => m.Ore == ItemType.IronOre).Skip(1).ToList()) a.Remove(m.X, m.Y); Go(a, 1); double one = a.MakesPerMinute()[(int)ItemType.Steel]; a = Travel(a, to);
+        Check("Mit einer Erzmine noch so viel, wie sie hergibt", Steel(a) <= one + 0.1 && Steel(a) > Math.Min(one, now) * 0.9, $"{Steel(a):0.0}, möglich {one:0.0}, vorher {now:0.0}");
     }
 }

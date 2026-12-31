@@ -30,6 +30,21 @@ static class SaveCheck
             Known(b.Dir, "Richtung"); At(b.X, b.Y, EntityKind.Belt);
             foreach (var i in b.Items) { Known(i.Type, "Teil"); Known(i.From, "Richtung"); In(i.Pos, 0, Belt.Length, "Teil liegt bei"); }
         }
+        void Items(SaveGame.ItemData[] items, int most, int from, int to)
+        {
+            In(items.Length, 0, most, "Teile auf einem Feld:");
+            foreach (var i in items) { Known(i.Type, "Teil"); Known(i.From, "Richtung"); In(i.Pos, from, to, "Teil liegt bei"); to = i.Pos; } // das vorderste zuerst
+        }
+        foreach (var s in d.Junctions?.Splitters ?? [])
+        {
+            Known(s.Dir, "Richtung"); At(s.X, s.Y, EntityKind.Splitter); In(s.Turns.Length, 0, PartRules.ItemTypes, "Waren:"); foreach (int t in s.Turns) In(t, 0, Splitter.Ways - 1, "Ausgang"); In(s.Out.Length, Splitter.Ways, Splitter.Ways, "Ausgänge:"); In(s.Rates.Length, Splitter.Ways + 1, Splitter.Ways + 1, "Messwerte:");
+            Items(s.In, SplitterLane.Capacity, 0, Splitter.Middle - 1); foreach (var lane in s.Out) Items(lane, SplitterLane.Capacity, Splitter.Middle, Belt.Length - 1);
+        }
+        foreach (var c in d.Junctions?.Crossings ?? [])
+        {
+            Known(c.Dir, "Richtung"); At(c.X, c.Y, EntityKind.Crossing); In(c.Rates.Length, 2, 2, "Messwerte:");
+            Items(c.Over, Belt.Capacity, 0, Belt.Length); Items(c.Under, Belt.Capacity, 0, Belt.Length);
+        }
         foreach (var m in d.Miners) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Miner); }
         foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); }
         foreach (var m in d.Mills ?? []) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Mill); }
@@ -82,12 +97,15 @@ static class SaveCheck
         if (d.Regions is not { } firm) return;
         int places = d.Realm?.Boards is [{ } land, ..] ? land.Places.Length : int.MaxValue; // eine Region ohne Karte darüber bekommt ihren Platz erst nach der Reise
         In(firm.Active, 0, places - 1, "Region"); var seen = new HashSet<int> { firm.Active };
-        In(firm.Now.Length, 4, 5, "Region merkt sich");
-        foreach (var m in firm.DayMinutes ?? []) In(m[0], 0, World.DayTicks / World.TicksPerSecond / 60 - 1, "Minute des Tages");
+        const long Plenty = long.MaxValue / 1_000_000;
+        In(firm.Now.Length, 4, 6 + Enum.GetValues<PowerClass>().Length, "Region merkt sich"); In(firm.Now[3], 0, Plenty, "Fernleitung der Region mit"); if (firm.Now.Length > 5) In(firm.Now[5], 0, Plenty, "Fernleitung der Region mit");
+        foreach (var m in firm.DayMinutes ?? []) { In(m[0], 0, World.DayTicks / World.TicksPerSecond / 60 - 1, "Minute des Tages"); foreach (long n in m.Skip(5)) In(n, 0, Plenty, "Strom einer Minute mit"); }
+        foreach (long n in firm.Now.Skip(6)) In(n, 0, Plenty, "Strom der Region mit");
         foreach (var r in firm.Idle)
         {
             In(r.Place, 0, places - 1, "Region"); Need(seen.Add(r.Place), "eine Region gibt es zweimal"); In(r.Probes.Length, 0, Enum.GetValues<Probe>().Length, "Proben"); Need(r.Packed != null && r.Biome != null, "eine Region ist leer");
             foreach (int n in r.Probes) In(n, 0, 1_000_000, "Proben");
+            foreach (long n in new[] { r.DaySurplus, r.DaySent, r.DayRoom }) In(n, 0, Plenty, "Strom einer Region");
         }
         if (firm.Export is not { } line) return;
         if (line.Station is { } g) { Known((Dir)g[2], "Richtung"); At(g[0], g[1], EntityKind.GridStation); }

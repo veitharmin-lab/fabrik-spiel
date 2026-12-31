@@ -41,8 +41,8 @@ public partial class BoardHand
         if (from < 0)
         {
             if (node >= 0 && b.StationAt(node) != null) _note.Write(NameOf(node)); // am Ort steht schon sein Schild
-            else if (node < 0 && b.StationAt(cell) is { } s) _note.Write(kind == LineKind.Pipe ? "Hier kann kein Rohr enden" : "Hier kann keine Leitung enden", "", kind == LineKind.Pipe ? "" : $"{s.Spec.Name}: hängt nicht am Stromnetz");
-            else if (node < 0 && kind == LineKind.Pipe && !b.Stations.Any(o => b.Ends(kind, o.Cell))) _note.Write("Noch keine Gasbohrung");
+            else if (node < 0 && b.StationAt(cell) is { } s) _note.Write(kind == LineKind.Pipe ? T("Hier kann kein Rohr enden") : T("Hier kann keine Leitung enden"), "", kind == LineKind.Pipe ? "" : T($"{s.Spec.Name}: hängt nicht am Stromnetz"));
+            else if (node < 0 && kind == LineKind.Pipe && !b.Stations.Any(o => b.Ends(kind, o.Cell))) _note.Write(T("Noch keine Gasbohrung"));
             else _note.Visible = false;
             return;
         }
@@ -51,11 +51,11 @@ public partial class BoardHand
         bool far = length > LineRules.MaxCells * 100, ok = node >= 0 && b.CanJoin(kind, from, node);
         Ui.Map.PreviewLine(kind, from, to, ok);
         string km = BoardText.Km(b, length);
-        if (far) { _note.Write("Zu weit", "", $"{km}, höchstens {LineRules.MaxCells * b.Spec.KmPerCell:#,0} km"); return; }
-        if (node < 0) { _note.Write(km, "", kind == LineKind.Pipe ? "hier kann keins enden" : "hier kann keine enden"); return; }
-        if (!ok) { _note.Write("Gibt es schon"); return; }
+        if (far) { _note.Write(T("Zu weit"), "", T($"{km}, höchstens {LineRules.MaxCells * b.Spec.KmPerCell:#,0} km")); return; }
+        if (node < 0) { _note.Write(km, "", kind == LineKind.Pipe ? T("hier kann keins enden") : T("hier kann keine enden")); return; }
+        if (!ok) { _note.Write(T("Gibt es schon")); return; }
         var bill = Ui.Realm.PriceAfterParts(kind, b.LineCost(kind, from, node)); long cost = bill.Cash, missing = cost - Ui.Sim.Money;
-        _note.Write(km, cost == 0 ? "kostet nichts" : BoardText.Money(cost), missing > 0 ? $"es fehlen {BoardText.Money(missing)}" : FromDepot(bill), missing > 0);
+        _note.Write(km, cost == 0 ? T("kostet nichts") : BoardText.Money(cost), missing > 0 ? T($"es fehlen {BoardText.Money(missing)}") : FromDepot(bill), missing > 0);
     }
 
     /// <summary>Taste herunter. Wahr, wenn dort eine Leitung anfangen oder enden kann, sonst verschiebt man die Karte.</summary>

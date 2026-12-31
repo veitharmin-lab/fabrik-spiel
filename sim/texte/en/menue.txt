@@ -1,0 +1,205 @@
+# Startbildschirm
+Neues Spiel
+= New game
+Die Karte entsteht, das dauert ein paar Sekunden.
+= Creating the map. This takes a few seconds.
+Zufällig
+= Random
+Die Karte entscheidet.
+= Let the map decide.
+Name der Karte
+= Map name
+leer lassen = neue, zufällige Karte
+= leave empty = new random map
+Mit einem Namen, zum Beispiel „Kohletal“, kannst du dieselbe Karte später noch einmal spielen oder Freunden weitergeben. Dazu müssen auch Landschaft und Schwierigkeit gleich sein.
+= With a name, for example “Coal Valley”, you can play the same map again later or share it with friends. Landscape and difficulty have to match, too.
+Schwierigkeit
+= Difficulty
+Leicht
+= Easy
+Mittel
+= Medium
+Schwer
+= Hard
+Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr. Später wird auch das Geld knapper.
+= A map has 8 to 12 towns. Harder maps have more, and money gets tighter later on.
+Diese Karte ist nicht gelungen. Versuch einen anderen Namen oder eine andere Landschaft.
+= This map didn't work out. Try a different name or landscape.
+
+# Spielstand
+Spielstand
+= Saved game
+Beenden
+= Quit
+Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben.
+= The game is already open in another window.\nTwo windows would overwrite each other's saved game.
+Nochmal versuchen
+= Try again
+Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert.
+= Your saved game is there but can't be opened right now.\nAnother program may be using it. Nothing has been changed.
+Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.
+= Your saved game can't be read. It is damaged or comes from another version.\nIf you start over, the old file stays next to the new one.
+Neues Spiel anfangen
+= Start a new game
+Weiterspielen
+= Keep playing
+Dein Fortschritt seit dem letzten Speichern ist noch nicht gesichert.\nVielleicht ist kein Platz mehr frei, oder ein anderes Programm benutzt gerade den Spielstand.
+= Your latest progress hasn't been saved yet.\nThe disk may be full, or another program may be using the saved game right now.
+Ohne Speichern beenden
+= Quit without saving
+
+# Einstellungen
+Einstellungen
+= Settings
+Bild
+= Display
+Anzeige
+= Mode
+Fenster
+= Windowed
+Vollbild
+= Full screen
+Auflösung
+= Resolution
+{0} x {1}
+= {0} x {1}
+wie Bildschirm
+= same as screen
+VSync
+= VSync
+an
+= on
+aus
+= off
+Bilder pro Sekunde
+= Frames per second
+ohne Grenze
+= unlimited
+höchstens {0}
+= at most {0}
+Größe der Oberfläche
+= Interface size
+Spiel
+= Game
+Spiel beenden
+= Quit game
+Tasten (anklicken, dann neue Taste drücken)
+= Keys (click, then press a new key)
+Grundbelegung
+= Default keys
+Wirklich? Nochmal
+= Sure? Click again
+{0} liegt doppelt: {1}
+= {0} is used twice: {1}
+Neue Taste drücken, Esc bricht ab
+= Press a new key, Esc cancels
+Fest sind: Esc für dieses Menü, Rechtsklick zum Abreißen, Mausrad zum Zoomen, gedrückt zum Verschieben
+= Fixed: Esc for this menu, right-click to demolish, mouse wheel to zoom, hold it to pan
+
+# Tasten
+Nach oben
+= Up
+Nach links
+= Left
+Nach unten
+= Down
+Nach rechts
+= Right
+Drehen
+= Rotate
+Weglegen
+= Put away
+Gehilfen schicken
+= Send helpers
+Zur Stadt schauen
+= Look at the town
+Pause
+= Pause
+Speichern
+= Save
+Leiste Platz 1
+= Bar slot 1
+Leiste Platz 2
+= Bar slot 2
+Leiste Platz 3
+= Bar slot 3
+Leiste Platz 4
+= Bar slot 4
+Leiste Platz 5
+= Bar slot 5
+Leiste Platz 6
+= Bar slot 6
+Leiste Platz 7
+= Bar slot 7
+Leiste Platz 8
+= Bar slot 8
+Abriss
+= Demolish
+Baukatalog
+= Build catalog
+Bauplan aufnehmen
+= Capture blueprint
+Vorschau (Karte)
+= Forecast (map)
+Leertaste
+= Space
+Umschalt
+= Shift
+Strg
+= Ctrl
+Eingabe
+= Enter
+Num Eingabe
+= Num Enter
+Rücktaste
+= Backspace
+Tab
+= Tab
+Feststell
+= Caps Lock
+Pfeil hoch
+= Up arrow
+Pfeil runter
+= Down arrow
+Pfeil links
+= Left arrow
+Pfeil rechts
+= Right arrow
+Entf
+= Delete
+Einfg
+= Insert
+Pos1
+= Home
+Ende
+= End
+Bild hoch
+= Page Up
+Bild runter
+= Page Down
+Taste {0}
+= Key {0}
+Sprache
+= Language
+·Uhr
+= 
+d. MMMM, HH:mm
+= MMMM d, h:mm tt
+Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {0}. Die kaputte Datei bleibt daneben liegen.
+= Your saved game can't be read. It is damaged or comes from another version.\nThere's a backup from {0}. The broken file stays next to it.
+Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde.
+= The game ran into an error and can't keep running.\nYou'll continue from the last save.
+Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {0}. Der letzte Spielstand bleibt daneben liegen.
+= The game ran into an error again and can't keep running.\nThere's a backup from {0}. The latest save stays next to it.
+Sicherung laden
+= Load backup
+Spielstand neu laden
+= Reload last save
+Zurück zum alten Spiel vom {0}
+= Back to the old game from {0}
+Ton
+= Sound
+Lautstärke
+= Volume
+Natur und Stadt
+= Nature and towns

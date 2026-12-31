@@ -152,4 +152,8 @@ public sealed class BoardMap
 }
 
 /// <summary>Ein Ort, wie ihn der Generator festlegt.</summary>
-public sealed record PlaceSite(int X, int Y, string Name, PlaceType Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law);
+public sealed record PlaceSite(int X, int Y, string Name, PlaceType Type, Climate Climate, int StartMw, int GoalMw, int Price, Law Law)
+{
+    /// <summary>Der Name in der eingestellten Sprache. Name selbst bleibt deutsch, so steht er im Spielstand.</summary>
+    public string Title => PlaceNames.Shown(Name);
+}

@@ -19,7 +19,7 @@ Gemeinsame Dateien (Main, Hud, Save, World, Commands, Entities, Research, Atlas,
 ## Nummern (stehen im Spielstand oder in Befehlen, nie umnummerieren)
 | Liste | Wind | S4 | S7 |
 | --- | --- | --- | --- |
-| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | ab 22 (21 ist `Freight` von S8) |
+| `EntityKind` | bis 18 | 19 `GridStation`, 20 `GridTower` | 22 bis 40 (21 ist `Freight` von S8), vergeben sind schon 41 Splitter und 42 Bandbrücke |
 | `ItemType` | bis 9 | – | ab 10 |
 | `Terrain` | bis `Lithium` | – | dahinter |
 | `Tech` | bis Wind | – | dahinter |
@@ -31,7 +31,7 @@ Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdr�
 ## Spielstand
 `SaveGame.Data` bekommt je Bereich genau ein neues, freiwilliges Feld am Ende, Inhalt in einem eigenen `record` in der eigenen Datei: `Realm` (da), `Regions` (S4), `Rivals` (S6), `Energies` (S7), `Freight` (S8). Jedes neue Feld gehört in `Regions.Merge` zur Region oder zur Firma, der Test „regionen“ erinnert daran.
 
-Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen ruhen gepackt in `World.Regions.Idle` (Ort, Biom, Stand, Einnahmen am Tag, gepackter Spielstand). Eine ruhende Region wächst nicht, verdient und forscht aber wie im Schnitt ihres letzten Tages, höchstens so viel, wie dort noch steht (`World.DayLimit` in `sim/Realm/RegionWorth.cs`). Eine neue Stromquelle sagt dafür in `Source.DayKw`, was sie im Schnitt eines Tages allein schafft. `CommandType.Travel` mit dem Ort packt die jetzige ein und legt die neue Welt in `World.Successor`. Was reist und was bleibt, steht nur in `Regions.Merge`: Geld, Upgrades, Forschung, Gehilfen und Baupläne gehören der Firma, alles Gebaute der Region.
+Mehrere Regionen (S4): Es rechnet immer nur eine Region als `World`, die anderen ruhen gepackt in `World.Regions.Idle` (Ort, Biom, Stand, Einnahmen am Tag, gepackter Spielstand). Eine ruhende Region wächst nicht, verdient und forscht aber wie im Schnitt ihres letzten Tages, höchstens so viel, wie dort noch steht (`World.DayLimit` in `sim/Realm/RegionWorth.cs`). Dasselbe gilt für Teile aus dem Güterbahnhof (`World.MakesPerMinute`, `Depot.Limit`). Auch das Ansehen zählt den Strom ihres ganzen letzten Tages (`Regions.DayMix`), nicht den im Augenblick der Abreise, und ein Bauplan zählt dort wie die eigene Region im selben Klima (`Standing.CopyMix`). Eine neue Stromquelle sagt dafür in `Source.DayKw`, was sie im Schnitt eines Tages allein schafft (Speicher geben nur zurück, also 0). Vorräte, aus denen mehrere Netze schöpfen, wie Kohle, das Öl einer Leitung oder die Hitze eines Turms, kommen in `DayLimit` als gemeinsamer Topf dazu, gerechnet über den ganzen Tag. Speicher mit denselben Türmen haben dieselbe Nummer in `Store.Pot`, so rechnet der Tagesplan (`DayPlan`) sie zusammen. `CommandType.Travel` mit dem Ort packt die jetzige ein und legt die neue Welt in `World.Successor`. Was reist und was bleibt, steht nur in `Regions.Merge`: Geld, Upgrades, Forschung, Gehilfen und Baupläne gehören der Firma, alles Gebaute der Region.
 
 Beschädigte Spielstände: `sim/SaveCheck.cs` lehnt beim Laden ab, was das Spiel später abstürzen oder hängen ließe (Plätze, Stufen, Arten, Zahl der Städte). Es darf nie etwas ablehnen, was das Spiel selbst schreibt, Gehilfen dürfen zum Beispiel neben der Karte schweben. Neue Felder mit Plätzen, Nummern oder Stufen bekommen dort eine Zeile. `tests ganzes 1 kaputt [STAND]` macht jede Stelle eines Spielstands auf zwölf Arten kaputt.
 
@@ -46,20 +46,20 @@ Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien]` (`tests/Who
 - S6 setzt je Sekunde vor `Board.Step`: `Place.RivalPermille`, `Place.PricePercent`, `Place.GrowthPercent`. Aufruf aus `Realm.Step`, bitte als `partial void BeforeStep(Board b)`.
 - Karte und Bedienung treffen sich nur in `game/IBoardMap.cs`. `RealmView` (S2) setzt es um, `Board*.cs` (S3) benutzt es.
 - `Board.Outlook(schritte, exam)` ist die Vorschau auf den nächsten Tag (`sim/Realm/BoardOutlook.cs`). Sie rechnet Wetter, Speicher, Leitungen, Wachstum und Kundenwechsel in 40 groben Punkten durch, `Jam` ist der Teil von `Missing`, der nur an Leitungen scheitert. Auf dem Kontinent fehlt in der Prüfung an jedem Punkt die Fernleitung, deren Ausfall am meisten schadet. Wie oft sie recht hat, misst `ebenen 3 Preview` (`VORSCHAU=ordner` nimmt eigene Stände).
-- `PlaceLimit.FullLine` heißt „Leitung ist zu voll“, `ExamWorst` und `ExamGapMw` sagen, woran die letzte Prüfung lag. `Board.CanStartExam` sagt, ob sie sich starten lässt.
+- `PlaceLimit.FullLine` heißt „Leitung ist zu voll“, `ExamWorst` und `ExamGapMw` sagen, woran die letzte Prüfung lag. `Board.CanStartExam` sagt, ob sie sich starten lässt. War sie schon einmal bereit (`Board.ExamKnown`), bleibt sie in der Vorschau stehen und nennt den Grund, wenn wieder ein Ort offen ist. Ob man nur warten muss, sagt `Rivals.Grows`.
 - `Line.Far` ist eine Fernleitung: alles außer kurzen Kabeln im Gebiet eines Orts nah am Ort. Nur die fallen in der Belastungsprobe aus, immer die, die seit dem letzten Ausfall am meisten trug und noch nicht dran war. Der Ausfall hängt an den beiden Feldern, nicht am Objekt.
 - `Board.LinesTo` zählt für Industriegebiete nur Leitungen, die jede für sich zu einem Kraftwerk führen (`Fed`), tote Enden nicht.
 - `Realm.Owed` sind Kosten, für die kein Geld da war. Sie gehen von den nächsten Einnahmen ab, höchstens die Hälfte davon.
 
 ## Bedienung (S3)
 - `game/BoardUi.cs` ist ein Control über der Karte: gemeinsamer Zustand (Ebene, Werk in der Hand, Angeklicktes) und Eingaben. Die Teile sind `BoardPart`: Leiste, Hand, Ebenen-Knöpfe, Geld, Vorschau, Schilder, Tafel, Übergang. Sie kennen sich nur über `BoardUi`.
-- Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen.
+- Eingaben zuerst an `BoardUi.Handle(ev)`. Liefert es falsch, darf die Karte ziehen und zoomen, außer mit dem Mausrad über einem Kasten.
 - Fenster anderer Bereiche (Verträge, Ansehen, Forschung) liegen darüber und melden ihre Kästen über `BoardUi.Others`.
 - Im Spiel hängt alles an `game/Main.Board.cs`: `BoardUi` liegt in einer eigenen Schicht über den Karten und unter dem `Hud`. Sie bleibt beim Reisen dieselbe und fragt die Welt jedes Mal neu ab. Liegt ein großes Fenster darüber (`Hud.WindowOpen`), bekommt sie keine Eingaben.
 - `Hud.Realm.cs` blendet auf den Karten alles aus, was zur Fabrik gehört. `Hud.Say(text)` zeigt dort kurze Meldungen und PAUSE oben in der Mitte.
 - Preise immer über `Realm.PriceAfterParts(...).Cash` zeigen, das zieht die Teile aus dem Firmenlager ab.
 - Freie Sicht: `BoardUi.KeepInSight` sagt der Karte mit `Cover`, was die Leisten verdecken, und rückt Angeklicktes einmal mit `LookAt(feld, punkt)` heraus. Beim Schließen bleibt die Karte liegen. Schilder weichen festen Kästen aus, unter kurz Offenem (Tafel, Reihe, große Vorschau) blenden sie nur aus.
-- Fehlt Strom nur wegen voller Leitungen (`Ahead.Jam`), sagt die Vorschau „stecken fest“ statt „es fehlen“ (`ForecastDay.Jammed`). Meint sie, es reicht, und kommt gerade trotzdem weniger an, sagt sie das auch (`ForecastDay.Stuck`).
+- Fehlt Strom nur wegen voller Leitungen (`Ahead.Jam`), sagt die Vorschau „stecken fest“ statt „es fehlen“ (`ForecastDay.Jammed`). Meint sie, es reicht, und kommt gerade trotzdem weniger an, sagt sie das auch (`ForecastDay.Stuck`). Hätte ein anderes, nicht verbundenes Netz genug übrig (`Ahead.Apart`, am Ort `Board.OtherNetHelps`), sagt sie das zuerst, denn dickere Leitungen im eigenen Netz helfen dann kaum.
 - Ausprobieren ohne Fabrik: `game/board_probe.tscn` mit einem Spielstand aus `/mnt/project-files/ebenen/staende/`, Schritte stehen oben in `game/BoardProbe.cs`.
 - Prüfen im echten Spiel: `--laden=STAND --playtest=land,ORDNER` spielt die oberste offene Ebene mit Maus und Tastatur durch und macht Bilder. Dafür braucht es Stände mit echter Fabrik, sie liegen in `/mnt/project-files/ebenen/staende/echt/`. `--sichern=DATEI` schreibt den Stand eines Prüflaufs.
 
@@ -79,8 +79,12 @@ Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien]` (`tests/Who
 - `Hud.OpenRegions(ort)` öffnet das Fenster Regionen mit diesem Ort, ohne Nummer mit dem jetzigen. Die Tafel eines Orts im Land führt dorthin („Selbst bauen“, „Hinfahren“).
 - `Main.Travel(ort)` reist mit Vorhang. Vorher fragen: `World.Regions.CanTravel(ort)`. Ein Ort, an dem schon eine Leitung oder ein Bauplan hängt, lässt sich nicht mehr selbst gründen.
 - Nach einer Reise sind `Main.Sim`, `Main.View`, `Main.Region` und das `Hud` neu. Was sich die Welt merkt, muss jedes Mal neu fragen oder in `Main.SetUp` entstehen und in `Main.Enter` verschwinden.
-- Umsehen ändert nichts: `Place.Own` gilt erst ab dem ersten Gebäude oder Auftrag (`Regions.Claim`) und fällt weg, wenn beim Gehen nichts mehr steht (`Board.Release`). Wo man gerade ist, lässt sich kein Bauplan anlegen (`Realm.Do`).
+- Umsehen ändert nichts: `Place.Own` gilt erst ab dem ersten Gebäude oder Auftrag (`Regions.Claim`) und fällt weg, wenn beim Gehen nichts mehr steht und keine Stadt gewachsen ist (`World.Untouched`, `Board.Release`). Solange man sich nur umsieht (`Board.IsVisited`), endet dort keine Leitung, und es kommt kein Bauplan hin.
+- Kunden an einem selbst gebauten Ort: Dein Anteil wächst mit den Städten, die schon gezahlt haben (`Place.Size`, `Rivals.GiveWay`). Bis dahin behalten die Konkurrenten ihre, und `Rivals.SizeBefore` merkt sich, wie groß der Ort vorher war.
 - `Place.OfferMw` einer Region, in der man ist, folgt dem, was gerade hinausgehen kann (`World.ExportNowKw`), beim Weggehen zählt der Dauerwert (`ExportOfferKw`).
+- Übriger Strom ist immer genau einmal bezahlt: Was das Land von einer ruhenden Region mehr nimmt als am gemessenen Tag, zieht `Regions.WithLand` vom Verkauf an das große Netz ab.
+- Mit Sonne nimmt die Fernleitung nur, was die Speicher bis zum Morgen übrig haben (`DayPlan.SpareFlatNow`). Ohne Sonne sind die Speicher für die Flaute da: Das Land bekommt nur ihre obere Hälfte, und übriger Wind füllt sie erst bis dorthin (`World.KeepForCalm` in `sim/Export.cs`, erst nach der Abschlussaufgabe). Hängen Ölkraftwerke verschiedener Netze an einer Leitung, bleibt das Öl zuerst für die Städte im Netz ohne Fernleitung (`World.OilForOthers`). Nach der Rückkehr füllt `World.CatchUp` die Speicher so, als wäre der Tag dort weitergelaufen.
+- Wer im Land eine neue eigene Region anfängt, muss sie fertig bauen, bevor die Prüfung des Landes (wieder) beginnen kann (`Board.TakeOver`).
 - `RegionPicture` zeigt eine beliebige `World` als Bild von oben, auch eine ruhende (`Regions.Look`) oder eine, die es noch nicht gibt (`Regions.PlanOf(ort).Build()`, nebenher rufen).
 - Prüfen: `--karte=3,wiese --playtest=abschluss`, mit Bildern `--playtest=abschluss,ORDNER`. Einzelne Stände: `--finale=staedte|leitung|aus|fertig`.
 
@@ -89,6 +93,7 @@ Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien]` (`tests/Who
 - `sim/Realm/Rivals.cs` + `RivalTable.cs`: elf Firmen. Je Ort hat jede einen Anteil der Kunden in Millionsteln, der Rest gehört dem Spieler, sobald seine Leitung dort ankommt. Gerechnet wird einmal je Sekunde vor `Board.Step`. Preis je Ort: `PlacePrice` (A Ort, B -1/0/1, C Ebene). Kaufen `BuyRival`, Bündnis `Partner`, Zukauf bei Ausfall `Trade`. Verhandelt wird immer auf `HighestOf(firma)`, und beim Kaufen zählen nur Orte, die schon fünf Minuten wirklich Strom haben.
 - Baut man an einem Ort selbst eine Region (`Place.Own`), bleiben die Leute dort, die es schon gab (`MarketMw`). Andere Firmen geben nur so viel ab, wie die eigene Region schon versorgt (`OwnShare`, `GiveWay`). Während der Prüfung lässt sich keine Region gründen.
 - Prüfung: Orte, in denen eine Firma führt, wachsen nur bis 70 % und zählen dann als erledigt. Dafür braucht `Board.MarketReady` genug Kunden bei Spieler, Partner und gekauften Firmen: `Rivals.AlliedPercent` gegen `Rivals.ExamPercent`. Gestartet wird über `Rivals.StartExam(board)`, das im letzten Augenblick noch einmal nachrechnet.
+- Schwierigkeit oben: `RivalRules.PayPercent` ändert, was die Orte zahlen (Leicht 135 %, Schwer 85 %), `RivalRules.ExamPercent`, wie viele Kunden die Prüfung verlangt (50, 60, 65 %). Eigene Regionen zahlen überall gleich.
 - Fürs Schild am Ort: `Rivals.LeaderAt(board, place)` (null heißt Spieler), `RivalsArt.SmallSign(info)` in 16 x 16, `RivalsArt.ColorOf(info)`.
 - `BoardLive.cs` hält im Spielstand fest, was ein Brett sonst erst nach einer Sekunde wieder wüsste.
 - Fenster: `ContractsWindow` mit drei Hauptreitern. `game/StandingPage.cs`, `game/RivalsPage.cs`, gemeinsame Teile in `game/RivalsParts.cs`. `ContractsWindow.Game` liefert die Welt, deshalb läuft das Fenster auch ohne Fabrik: `game/rivals_probe.tscn`.

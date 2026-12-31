@@ -38,7 +38,7 @@ static class WindTests
 
     public static void Run(Action<string, bool, string> check, int maps = 12)
     {
-        TestParts.Run(check, Wind, Recipes, c => Ores(c, maps), Line, Grid, Shared, c => Deals(c, maps), Pieces, Storage, Saves);
+        TestParts.Run(check, Wind, Night, Recipes, c => Ores(c, maps), Line, Grid, Shared, c => Deals(c, maps), Pieces, Storage, Saves);
     }
 
     // ---- Wind ----
@@ -72,6 +72,38 @@ static class WindTests
         Check("Ertrag nach Abstand", WindRules.YieldAt(2, 12) == 40 && WindRules.YieldAt(7, 12) == 70 && WindRules.YieldAt(12, 12) == 100 && WindRules.YieldAt(double.MaxValue, 12) == 100);
     }
 
+    /// <summary>Wohnstadt an 42 Windrädern: Nachts braucht sie halb so viel und oft weht mehr als im Schnitt. Trotzdem wächst sie nur, so weit der Wind auf Dauer reicht.</summary>
+    static void Night(Checker Check)
+    {
+        var w = new World(120, 90, 1, null, [City.Square(100, 27, new(2, CityTypes.Find("wohnstadt")!, 12_000, 200_000, 40, 360))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 1_000_000 };
+        foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind, Tech.Batteries }) w.Learn(t);
+        while (w.LevelOf(Upgrade.CableCapacity) < 8 && w.TryBuy(Upgrade.CableCapacity)) { }
+        for (int i = 0; i < 42; i++) Put<Turbine>(w, EntityKind.Turbine, 4 + 12 * (i % 7), 4 + 12 * (i / 7));
+        for (int r = 0; r < 6; r++) Wire(w, 3, 6 + 12 * r, 90, 6 + 12 * r);
+        Wire(w, 90, 1, 90, 88); Wire(w, 90, 30, 99, 30);
+        w.Step(); var c = w.City; int steady = w.Turbines.Sum(t => t.MaxKw) * WindRules.CountPercent / 100, wrong = 0, low = int.MaxValue, high = 0;
+        for (int n = 1; c.DayKw < steady - 7_000; n++) c.SetSteps(n);
+        for (int t = 0; t < 4 * World.DayTicks; t++) { w.Step(); if (!c.FullyLit) continue; if (c.CableShort) wrong++; (low, high) = (Math.Min(low, c.ReachKw), Math.Max(high, c.ReachKw)); }
+        Check("Wohnstadt am Wind wächst auch nachts nicht über die Dauerleistung hinaus", c.DayKw <= steady && c.DayKw >= steady - 5_000, $"{c.DayKw} von {steady} kW");
+        Check("Schwacher Wind heißt nicht, dass ein Kabel voll ist, und die Anzeige springt nicht mit ihm", wrong == 0 && high - low < 3_000, $"{wrong} Ticks, reicht für {low} bis {high} kW");
+        // Zwei Städte an Wind und Kohle: In der Flaute darf die zweite nicht mitzählen, was die erste schon als Reserve hat
+        var flat = CityTypes.Find("kleinstadt")! with { EveningPercent = 100, NightPercent = 100 };
+        w = new World(160, 90, 1, null, [City.Square(100, 27, new(2, flat, 12_000, 200_000, 40, 360)), City.Square(130, 27, new(2, flat, 12_000, 200_000, 40, 360))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 1_000_000 };
+        foreach (var t in new[] { Tech.SmokeFilters, Tech.Wind, Tech.Batteries }) w.Learn(t);
+        while (w.LevelOf(Upgrade.CableCapacity) < 8 && w.TryBuy(Upgrade.CableCapacity)) { }
+        for (int i = 0; i < 14; i++) Put<Turbine>(w, EntityKind.Turbine, 4 + 12 * (i % 7), 4 + 12 * (i / 7));
+        for (int r = 0; r < 2; r++) Wire(w, 3, 6 + 12 * r, 90, 6 + 12 * r);
+        Wire(w, 90, 1, 90, 88); Wire(w, 90, 24, 133, 24); Wire(w, 103, 24, 103, 26); Wire(w, 133, 24, 133, 26);
+        for (int i = 0; i < 2; i++) { Put<Plant>(w, EntityKind.Plant2, 94, 50 + 6 * i, Dir.West); Wire(w, 91, 51 + 6 * i, 93, 51 + 6 * i); }
+        (low, high) = (int.MaxValue, 0); var b = w.Cities[1];
+        for (int t = 0; t < 2 * World.DayTicks; t++)
+        {
+            if (t % 20 == 0) foreach (var x in w.Cities) x.SetSteps(10);
+            Fuel(w); w.Step(); if (t > 5 && b.FullyLit) (low, high) = (Math.Min(low, b.ReachKw), Math.Max(high, b.ReachKw));
+        }
+        Check("Zwei Städte an Wind und Kohle: Auch für die zweite springt die Anzeige nicht", high > 0 && high - low < 3_000, $"reicht für {low} bis {high} kW");
+    }
+
     // ---- Tabellen ----
 
     static void Recipes(Checker Check)
@@ -88,7 +120,7 @@ static class WindTests
         Check("Rezepte: Die Schritte verbrauchen zusammen genau die Teile", sums);
         Check("Rezepte: Ohne ein Teil jeder Sorte beginnt nichts", first);
         Check("Rezepte: Was ein Schritt braucht, passt hinein", room);
-        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 5 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.GridStation or EntityKind.GridTower || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
+        Check("Jedes Gebäude hat einen Preis und eine Größe", Enum.GetValues<EntityKind>().Where(k => k != EntityKind.City).All(k => World.SizeOf(k) is >= 1 and <= 5 && (World.NeedsPiece(k) ? World.PriceOf(k, 3) == 0 : k is EntityKind.Belt or EntityKind.Splitter or EntityKind.Crossing or EntityKind.Cable or EntityKind.Pole or EntityKind.GridStation or EntityKind.GridTower || World.PriceOf(k, 3) > World.PriceOf(k, 0))));
     }
 
     // ---- Erze ----
@@ -243,7 +275,7 @@ static class WindTests
     internal static long Found(World w, ItemType t)
     {
         long n = w.UsedOf(t);
-        foreach (var b in w.Belts) foreach (var i in b.Items) if (i.Type == t) n++;
+        foreach (var b in w.Belts.Concat<Entity>(w.Splitters).Concat(w.Crossings)) foreach (var i in World.ItemsOn(b)) if (i.Type == t) n++;
         foreach (var m in w.Factories) n += m.StockOf(t) + (m.Recipe.Out == t ? m.Output : 0);
         foreach (var m in w.Miners) if (m.Ore == t) n += m.Output;
         foreach (var f in w.FreightYards) n += f.TroughOf(t) + f.WagonOf(t);
@@ -453,7 +485,7 @@ static class WindTests
         {   // Fällt der Vorrat unter die Hälfte, gilt das Angebot sofort nicht mehr, geladen oder nicht
             var w = Two(1, 25_000, 25_000); var a = w.Cities[0]; a.SetSteps(5); Park(w, 8); var b = Put<Battery>(w, EntityKind.Battery, 54, 31); a.Offered = true;
             int stale = 0, seen = 0;
-            for (int i = 0; i < 20 * 60 * 60; i++) { w.Step(); if (a.Offer is not { } o) continue; seen++; if (o.Calm != b.Level >= 0.5) stale++; }
+            for (int i = 0; i < 20 * 60 * 60; i++) { w.Step(); if (a.Offer is not { } o) continue; seen++; if (o.Calm ? b.Level < 0.5 : b.Level > 0.531) stale++; } // beim Füllen erst mit etwas Abstand, siehe Store.Half
             Check("Angebote folgen dem Vorrat ohne Verzug", seen > 1000 && stale < seen / 1000, $"{stale} von {seen} Ticks veraltet"); // ein Tick Unterschied, wenn sie ihn gerade überschreitet
         }
     }
@@ -596,6 +628,7 @@ static class TestParts
     /// <summary>Teile, die nicht voneinander abhängen, gleichzeitig. Ihre Zeilen stehen am Ende trotzdem der Reihe nach da.</summary>
     public static void Run(Action<string, bool, string> check, params Action<Checker>[] parts)
     {
+        if (Environment.GetEnvironmentVariable("NUR") is { Length: > 0 } only && parts.Any(p => only.Split(',').Contains(p.Method.Name))) parts = parts.Where(p => only.Split(',').Contains(p.Method.Name)).ToArray(); // etwa NUR=Stay
         var lines = parts.Select(_ => new List<(string, bool, string)>()).ToArray();
         Parallel.For(0, parts.Length, i =>
         {

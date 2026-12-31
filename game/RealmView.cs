@@ -291,7 +291,7 @@ public partial class RealmView : Node2D, IBoardMap
         {
             if (s.Painted || s.Layer > Camera.Farthest) continue;
             var (map, l) = (Camera.Map(s.Layer), s.Layer);
-            s.Painting = Task.Run(() =>
+            s.Painting = Background.Run(() =>
             {
                 if (l == Layer.Planet) { var g = RealmGlobePaint.Paint(_shape, map, _seed); return (g.Ground, g.Info, g.Caps); }
                 var p = RealmPaint.Paint(_shape, map, _seed, _shrink!);

@@ -173,7 +173,7 @@ public partial class DevTools
         Check("Öl ist erforscht", w.Knows(Tech.Oil));
         Move(Screen(5, 8)); await Frames(3);
         Check("Jetzt nennt das Feld, was es auf Dauer hergibt", FindLabelWith("auf Dauer bis ") != null && FindLabel("noch nicht zu gebrauchen") == null);
-        await Group("Fabriken"); Check("Die Kolonne kommt erst, wenn genug Öl verbrannt ist", FindLabel("Kolonne") != null && FindLabelWith("Rohöl verbrannt: 0 ") != null); await Press(Key.Escape);
+        await Group("Fabriken"); Check("Die Raffinerie kommt erst, wenn genug Öl verbrannt ist", FindLabel("Raffinerie") != null && FindLabelWith("Rohöl verbrannt: 0 ") != null); await Press(Key.Escape);
 
         // Die erste Pumpe
         await Take("Rohstoffe", "Tiefpumpe");
@@ -267,7 +267,7 @@ public partial class DevTools
         // Bauplan aus einem Stück
         w.Do(CommandType.SaveBlueprint, 17 * w.Width + 19, 24 * w.Width + 41); await Frames(2);
         var plan = w.Blueprints[^1]; var (gives, holds) = Catalog.About(w, plan);
-        Check($"Bauplan: {gives}, {holds}, {Catalog.PriceOf([.. plan.Parts.Select(q => q.Kind)], w.CostOf(plan))}", gives.Contains("Diesel") && holds.Contains("Kolonne"));
+        Check($"Bauplan: {gives}, {holds}, {Catalog.PriceOf([.. plan.Parts.Select(q => q.Kind)], w.CostOf(plan))}", gives.Contains("Diesel") && holds.Contains("Raffinerie"));
         await Group("Baupläne"); Check("Er steht im Katalog", FindLabel(gives) != null); await Press(Key.Escape);
 
         // Kabelwechsel an derselben Halle. Die beiden anderen Hallen bleiben getrennt.

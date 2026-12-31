@@ -26,8 +26,8 @@ public partial class Hud
         (_tries, _done) = (Main.Sim.FinaleTries, Main.Sim.FinaleDone);
     }
 
-    string SpotName(int spot) => spot < 0 ? "an der Fernleitung" : $"in {Main.Sim.Cities[spot].Name}";
-    static string Left(long ticks) => ticks > World.TicksPerSecond * 60 ? $"{(ticks + World.TicksPerSecond * 60 - 1) / (World.TicksPerSecond * 60)} min" : $"{(ticks + World.TicksPerSecond - 1) / World.TicksPerSecond} s";
+    string SpotName(int spot) => spot < 0 ? T("an der Fernleitung") : T($"in {Main.Sim.Cities[spot].Name}");
+    static string Left(long ticks) => ticks > World.TicksPerSecond * 60 ? T($"{(ticks + World.TicksPerSecond * 60 - 1) / (World.TicksPerSecond * 60)} min") : T($"{(ticks + World.TicksPerSecond - 1) / World.TicksPerSecond} s");
     static string LeftOf(World w) => Left(ExportRules.CleanTicks - w.FinaleClean);
 
     void UpdateFinale(float delta)
@@ -45,27 +45,27 @@ public partial class Hud
         switch (stage)
         {
             case FinaleStage.Line:
-                first = sim.Station == null ? "Jetzt fehlt noch die Fernleitung hinaus" : "Die Fernleitung reicht noch nicht hinaus";
+                first = sim.Station == null ? T("Jetzt fehlt noch die Fernleitung hinaus") : T("Die Fernleitung reicht noch nicht hinaus");
                 break;
             case FinaleStage.Power or FinaleStage.Running when _failed > 0 && sim.FinaleOutage is { } spot:
-                (first, second, warn) = ($"Stromausfall {SpotName(spot)}", "Der Tag beginnt von vorn", true);
+                (first, second, warn) = (T($"Stromausfall {SpotName(spot)}"), T("Der Tag beginnt von vorn"), true);
                 break;
             case FinaleStage.Power:
-                first = $"Fernleitung: {Units.Filled(sim.ExportKw, sim.FinaleKw, power: true)}";
-                if (dark is >= 0 and var city) second = $"Es fehlt noch Strom {SpotName(city)}";
+                first = T($"Fernleitung: {Units.Filled(sim.ExportKw, sim.FinaleKw, power: true)}");
+                if (dark is >= 0 and var city) second = T($"Es fehlt noch Strom {SpotName(city)}");
                 break;
             case FinaleStage.Running:
-                first = dark is { } now ? $"Strom fehlt {SpotName(now)}" : $"Noch {LeftOf(sim)} ohne Ausfall";
+                first = dark is { } now ? T($"Strom fehlt {SpotName(now)}") : T($"Noch {LeftOf(sim)} ohne Ausfall");
                 warn = dark != null;
                 break;
             case FinaleStage.Done when Country == null:
-                (first, second) = ("Die Region ist versorgt", "Weiter ins Land");
+                (first, second) = (T("Die Region ist versorgt"), T("Weiter ins Land"));
                 break;
         }
         Lines(_finale, first, second);
         bool one = sim.Regions.Idle.Count == 1;
-        Lines(_others, Country == null ? null : sim.Regions.Idle.Count == 0 ? "Andere Regionen ansehen"
-            : sim.Regions.IncomePerMinute > 0 ? $"{(one ? "Die andere Region" : "Andere Regionen")}: +{sim.Regions.IncomePerMinute:N0} $ pro Minute" : one ? "Die andere Region ruht" : "Andere Regionen ruhen");
+        Lines(_others, Country == null ? null : sim.Regions.Idle.Count == 0 ? T("Andere Regionen ansehen")
+            : sim.Regions.IncomePerMinute > 0 ? T($"{(one ? T("Die andere Region") : T("Andere Regionen"))}: +{sim.Regions.IncomePerMinute:N0} $ pro Minute") : one ? T("Die andere Region ruht") : T("Andere Regionen ruhen"));
         _others.AddThemeColorOverride("font_color", UiTheme.Muted);
         _finale.AddThemeColorOverride("font_color", warn ? Chart.Warning : UiTheme.Muted);
         _finaleBar.Visible = stage == FinaleStage.Running;
@@ -78,7 +78,7 @@ public partial class Hud
         var sim = Main.Sim;
         if (sim.FinaleDone && Country == null) Onward();
         else if (sim.Station is { } s) ShowDetail(s);
-        else { _upgradesOpen = false; _group = Array.Find(Catalog.Items, i => i.Kind == EntityKind.GridStation).Group; _catalogOpen = true; }
+        else ShowInCatalog(EntityKind.GridStation, EntityKind.GridTower);
     }
 
     /// <summary>Der Schritt ins Land.</summary>
@@ -105,17 +105,17 @@ public partial class Hud
     string? LineProblem(Entity e)
     {
         var sim = Main.Sim;
-        if (e is GridTower t) return t.From == null ? "zu weit weg vom nächsten" : null;
-        if (!sim.StationWired) return "kein Kabel";
-        if (!sim.LineComplete) return "die Leitung reicht noch nicht hinaus";
-        return sim.ExportKw < sim.ExportWantKw ? $"es fehlen {Units.Power(sim.ExportWantKw - sim.ExportKw)}" : null;
+        if (e is GridTower t) return t.From == null ? T("zu weit weg vom nächsten") : null;
+        if (!sim.StationWired) return T("kein Kabel");
+        if (!sim.LineComplete) return T("die Leitung reicht noch nicht hinaus");
+        return sim.ExportKw < sim.ExportWantKw ? T($"es fehlen {Units.Power(sim.ExportWantKw - sim.ExportKw)}") : null;
     }
 
     TipCard.Content LineTip(Entity e)
     {
         var sim = Main.Sim;
         string flows = sim.LineComplete && sim.ExportWantKw > 0 ? Units.Power(sim.ExportKw, sim.ExportWantKw) : Catalog.Of(e.Kind).Name;
-        return new(flows, e == sim.ExitTower ? "von hier geht sie hinaus" : e is GridStation && sim.Finale == FinaleStage.Running ? $"noch {LeftOf(sim)} ohne Ausfall" : "", LineProblem(e));
+        return new(flows, e == sim.ExitTower ? T("von hier geht sie hinaus") : e is GridStation && sim.Finale == FinaleStage.Running ? T($"noch {LeftOf(sim)} ohne Ausfall") : "", LineProblem(e));
     }
 
     void StationRows(List<DetailPanel.Row> rows, string icon, string name, string about)
@@ -127,40 +127,40 @@ public partial class Hud
         void Bar(double value, double most, bool power = false) => rows.Add(new(DetailPanel.Kind.Bar, "", "", power, value / Math.Max(1, most)));
         void Button(string text, Action press) => rows.Add(new(DetailPanel.Kind.Button, text, Press: press));
 
-        rows.Add(new(DetailPanel.Kind.Head, name, about != "" ? about : sim.FinaleDone ? sim.ExportKw > 0 ? "versorgt das Land" : "bereit fürs Land" : "schickt Strom hinaus", about != "", Icon: icon));
+        rows.Add(new(DetailPanel.Kind.Head, name, about != "" ? about : sim.FinaleDone ? sim.ExportKw > 0 ? T("versorgt das Land") : T("bereit fürs Land") : T("schickt Strom hinaus"), about != "", Icon: icon));
         Line();
         if (sim.FinaleDone)
         {
             Bar(sim.ExportKw, sim.ExportOfferKw, power: true);
-            Pair("geht ins Land", Units.Power(sim.ExportKw));
-            Pair("möglich wären", Units.Power(sim.ExportOfferKw));
-            Text("Möglich ist, was hier auf Dauer übrig bleibt. Verträge und Städte gehen vor.");
+            Pair(T("geht ins Land"), Units.Power(sim.ExportKw));
+            Pair(T("möglich wären"), Units.Power(sim.ExportOfferKw));
+            Text(T("Möglich ist, was hier auf Dauer übrig bleibt. Verträge und Städte gehen vor."));
             Line();
-            if (Country == null) Button("Weiter ins Land", Onward); else Button("Regionen", () => OpenRegions());
+            if (Country == null) Button(T("Weiter ins Land"), Onward); else Button(T("Regionen"), () => OpenRegions());
             return;
         }
         Bar(sim.ExportKw, sim.FinaleKw, power: true);
-        Pair("geht hinaus", Units.Filled(sim.ExportKw, sim.FinaleKw, power: true));
-        Pair("Fernleitung", sim.LineComplete ? "reicht bis zum Rand" : sim.Towers.Count(t => t.From != null) is var n && n == 0 ? "noch kein Mast" : $"{n} {(n == 1 ? "Mast" : "Masten")}, noch nicht am Rand");
-        Pair("Städte fertig gebaut", $"{sim.Cities.Count(c => c.Built)} von {sim.Cities.Count}");
+        Pair(T("geht hinaus"), Units.Filled(sim.ExportKw, sim.FinaleKw, power: true));
+        Pair(T("Fernleitung"), sim.LineComplete ? T("reicht bis zum Rand") : sim.Towers.Count(t => t.From != null) is var n && n == 0 ? T("noch kein Mast") : T($"{n} {(n == 1 ? T("Mast", "Fernleitung") : T("Masten", "Fernleitung"))}, noch nicht am Rand"));
+        Pair(T("Städte fertig gebaut"), T($"{sim.Cities.Count(c => c.Built)} von {sim.Cities.Count}"));
         Line();
-        rows.Add(new(DetailPanel.Kind.Title, "Ein Tag und eine Nacht ohne Ausfall"));
+        rows.Add(new(DetailPanel.Kind.Title, T("Ein Tag und eine Nacht ohne Ausfall")));
         Bar(sim.FinaleClean, ExportRules.CleanTicks);
-        Pair("geschafft", $"{sim.FinaleClean / (World.TicksPerSecond * 60)} von {ExportRules.CleanTicks / (World.TicksPerSecond * 60)} min");
-        if (sim.FinaleOutage is { } spot) Pair("zuletzt fehlte Strom", SpotName(spot));
-        Text("In allen Städten und an der Fernleitung darf nie länger als 5 Sekunden Strom fehlen.");
+        Pair(T("geschafft"), T($"{sim.FinaleClean / (World.TicksPerSecond * 60)} von {ExportRules.CleanTicks / (World.TicksPerSecond * 60)} min"));
+        if (sim.FinaleOutage is { } spot) Pair(T("zuletzt fehlte Strom"), SpotName(spot));
+        Text(T("In allen Städten und an der Fernleitung darf nie länger als 5 Sekunden Strom fehlen."));
     }
 
     void TowerRows(List<DetailPanel.Row> rows, GridTower t, string icon, string name, string about)
     {
         var sim = Main.Sim;
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
-        rows.Add(new(DetailPanel.Kind.Head, name, about != "" ? about : sim.ExportKw > 0 ? "Strom fließt" : "kein Strom fließt", about != "", Icon: icon));
+        rows.Add(new(DetailPanel.Kind.Head, name, about != "" ? about : sim.ExportKw > 0 ? T("Strom fließt") : T("kein Strom fließt"), about != "", Icon: icon));
         rows.Add(new(DetailPanel.Kind.Line));
-        if (sim.LineComplete) Pair("trägt", Units.Power(sim.ExportKw));
-        if (t.From is { } from) Pair(from is GridStation ? "bis zum Umspannwerk" : "bis zum Mast davor", Units.Length(Math.Sqrt(Math.Pow(from.X + from.Size / 2.0 - t.X - t.Size / 2.0, 2) + Math.Pow(from.Y + from.Size / 2.0 - t.Y - t.Size / 2.0, 2))));
-        if (sim.ExitTower == t) Pair("von hier geht sie hinaus", "");
-        else if (!sim.LineComplete) Pair("bis zum Kartenrand", Units.Length(sim.MapEdge(t.X, t.Y).far / 2.0));
+        if (sim.LineComplete) Pair(T("trägt"), Units.Power(sim.ExportKw));
+        if (t.From is { } from) Pair(from is GridStation ? T("bis zum Umspannwerk") : T("bis zum Mast davor"), Units.Length(Math.Sqrt(Math.Pow(from.X + from.Size / 2.0 - t.X - t.Size / 2.0, 2) + Math.Pow(from.Y + from.Size / 2.0 - t.Y - t.Size / 2.0, 2))));
+        if (sim.ExitTower == t) Pair(T("von hier geht sie hinaus"), "");
+        else if (!sim.LineComplete) Pair(T("bis zum Kartenrand"), Units.Length(sim.MapEdge(t.X, t.Y).far / 2.0));
     }
 
     /// <summary>„Auengau ist versorgt“, ohne Fenster. Es verschwindet von selbst.</summary>
@@ -184,8 +184,8 @@ public partial class Hud
                 l.AddThemeColorOverride("font_color", UiTheme.Text); l.AddThemeColorOverride("font_outline_color", new Color("14181d")); l.AddThemeConstantOverride("outline_size", 8);
                 AddChild(l);
             }
-            Add($"{places[w.Regions.Active].Name} ist versorgt", 44, UiTheme.SemiBold);
-            if (waiting > 0) Add(waiting == 1 ? "Eine Region wartet noch auf Strom" : $"{waiting} weitere Regionen warten auf Strom", 24, UiTheme.Medium);
+            Add(T($"{places[w.Regions.Active].Title} ist versorgt"), 44, UiTheme.SemiBold);
+            if (waiting > 0) Add(waiting == 1 ? T("Eine Region wartet noch auf Strom") : T($"{waiting} weitere Regionen warten auf Strom"), 24, UiTheme.Medium);
             AddChild(new Control { CustomMinimumSize = new Vector2(0, 170), MouseFilter = MouseFilterEnum.Ignore });
         }
 
