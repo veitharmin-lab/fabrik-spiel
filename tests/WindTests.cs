@@ -375,6 +375,13 @@ static class WindTests
             int counted = 12 * 5_000 * WindRules.CountPercent / 100;
             Check("Eine Stadt wächst auch nur mit Wind, aber nicht über das hinaus, was er auf Dauer trägt", c.DemandKw > c.KwAt(start) + 3_000 && c.DemandKw <= counted + 2 * c.StepKw + 1_500, $"{c.DemandKw} kW, dauerhaft zählen {counted} kW");
         }
+        foreach (var (name, sand, batteries) in new[] { ("Batterie", 0, 1), ("Sandspeicher", 1, 0) })
+        {   // So hat es Veith am 31.12.2026 entschieden, die Regel steht in docs/fabrik.md. Mit Sonne im Netz ist es anders, siehe LullTests
+            var w = LullTests.Build(new(1, 0, sand, batteries, 20, 0, 0, "", 2)); var c = w.City; int start = c.DayKw, dark = 0;
+            Go(w, World.DayTicks); int grown = c.DayKw, counted = w.Turbines.Sum(t => t.MaxKw) * 23 / 100;
+            for (int i = 0; i < World.DayTicks; i++) { w.Step(); if (WindRules.IsCalm(w.WindPercent) && !c.Lit) dark++; }
+            Check($"Nur Wind und ein Speicher ({name}): Die Stadt wächst bis zu 23 % der Windleistung, auch wenn sie dann in der Flaute dunkel wird", start < 5_000 && grown >= counted * 3 / 4 && c.DayKw <= counted && dark > 1_000, $"{start} auf {grown} kW, es zählen {counted} kW, {dark} dunkle Ticks in Flauten");
+        }
         {   // Übriger Wind wird verkauft und versorgt Labore
             var w = Small(); var c = w.City; var t = new[] { 10, 24, 38 }.Select(x => Put<Turbine>(w, EntityKind.Turbine, x, 29)).ToArray(); Wire(w, 12, 30, c.X - 1, 30); for (int x = 12; x < c.X; x++) w.TryPlace(EntityKind.Cable, x, 30, Dir.East);
             Until(w, x => x > 60); long before = w.SurplusIncome; Go(w, 20 * 40);
