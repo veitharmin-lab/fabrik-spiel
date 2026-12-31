@@ -332,9 +332,12 @@ public partial class ResearchWindow : Control
         ShowPicked();
     }
 
-    void Head(string name, string effect, string picture)
+    (Layer? On, int Step) _headOf = (null, -1);
+    /// <summary>Manche Stufen heißen auf zwei Ebenen gleich, etwa Hochspannung. Deshalb zählt die Stufe selbst und nicht ihr Name.</summary>
+    void Head(Layer? on, int step, string name, string effect, string picture)
     {
-        if (_name.Text == name) return;
+        if (_headOf == (on, step)) return;
+        _headOf = (on, step);
         (_name.Text, _effect.Text) = (name, effect);
         var p = UiTheme.Picture(picture);
         _picture.Texture = p; _picture.CustomMinimumSize = new Vector2(0, Math.Min(126, p.GetHeight() * (p.GetHeight() < 45 ? 2 : 1.5f)));
@@ -345,11 +348,11 @@ public partial class ResearchWindow : Control
         var t = ResearchTree.Of(_picked);
         var state = Sim.StateOf(_picked);
         var kind = Kinds[(int)t.Kind];
-        Head(t.Name, t.Effect, PictureOf(_picked));
+        Head(null, (int)_picked, t.Name, t.Effect, PictureOf(_picked));
         bool open = state == TechState.Open && t.Ready;
         _pointCost.Show("forschungspunkte", T("Forschungspunkte"), Sim.Points, state == TechState.Done ? 0 : t.Points);
         _probeCost.Show(kind.picture, T(kind.name), Sim.ProbesOf(t.Kind), state == TechState.Done ? 0 : t.Probes);
-        _note.Text = state == TechState.Done ? "" : !t.Ready ? T("In der Region gibt es das noch nicht, es kommt in einer späteren Version.")
+        _note.Text = state == TechState.Done ? "" : !t.Ready ? T("In der Region gibt es das noch nicht, es kommt in einer späteren Version.") + (t.Elsewhere != "" ? " " + t.Elsewhere : "")
             : state != TechState.Open ? T($"Vorher kommt {ResearchTree.All[(int)_picked - 1].Name}.")
             : t.Probes == 0 ? Sim.Labs.Count == 0 ? T("Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.") : T("Die erste Stufe braucht keine Proben.")
             : T($"{T(kind.name)} kommen aus {T(kind.from)}, mit Vertrag doppelt so schnell.");

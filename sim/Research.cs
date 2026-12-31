@@ -53,6 +53,8 @@ public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, 
     // Beim Lesen übersetzt, siehe Texts.cs
     public string Name { get => T(field); init; } = Name;
     public string Effect { get => T(field); init; } = Effect;
+    /// <summary>Wo es das schon gibt, solange es in der Region fehlt.</summary>
+    public string Elsewhere { get => T(field); init; } = "";
     /// <summary>Platz im Zweig, ab 0.</summary>
     public int Step { get; internal init; }
     (int Points, int Probes) Price => Cost ?? ResearchRules.Costs[Math.Min(Step, ResearchRules.Costs.Length - 1)];
@@ -79,7 +81,7 @@ public static class ResearchTree
         new(Tech.Instruments, Branch.Tech, "messtechnik", "Messtechnik", "Labore machen aus demselben Strom 50 % mehr Forschungspunkte."),
         new(Tech.HighVoltage, Branch.Tech, "hochspannung", "Hochspannung", "Kabel verlieren nur noch halb so viel Strom."),
         new(Tech.WidePoles, Branch.Tech, "masten", "Weite Masten", "Strommasten versorgen und verbinden sich weiter."),
-        new(Tech.Nuclear, Branch.Tech, "atom", "Atomkraft", "Sehr viel Strom aus sehr wenig Brennstoff.", false),
+        new(Tech.Nuclear, Branch.Tech, "atom", "Atomkraft", "Sehr viel Strom aus sehr wenig Brennstoff.", false) { Elsewhere = "Ab dem Land kannst du Atomkraft erforschen." }, // RealmTech.Nuclear
 
         new(Tech.Blasting, Branch.Dirty, "sprengen", "Sprengtrupp", "Minen fördern 15 % mehr und brauchen dafür mehr Strom."),
         new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk."),
