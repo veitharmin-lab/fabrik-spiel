@@ -44,9 +44,18 @@ public sealed class Blueprint
     /// Drehen neben ihrem Band, bei kleinen Gebäuden ein Feld, bei großen zwei, kommen dort Bänder dazu, damit nichts abreißt. Ist dafür kein
     /// Platz, weil sie direkt an einem Splitter oder einer Brücke sitzt, rückt das Gebäude zur Seite, wenn es dort hinpasst. Was ohne Band
     /// dazwischen in dieses Gebäude liefert, rückt mit, und was dabei im Weg steht und selbst zur Seite muss, rückt gleichzeitig. Bekommt ein
-    /// Gebäude dagegen ein Band und bleibt stehen, kann abreißen, was direkt hineinlieferte.
+    /// Gebäude dagegen ein Band und bleibt stehen, rückt nur dahinter nach, was sonst nicht mehr hineinträfe. Reißt dadurch nicht weniger ab,
+    /// bleibt auch das stehen.
     /// </summary>
     Blueprint Turn(int times)
+    {
+        var stay = Turn(times, false, out int torn);
+        return torn > 0 && Turn(times, true, out int left) is var moved && left < torn ? moved : stay;
+    }
+
+    /// <param name="follow">Zubringer rücken auch hinter ein Gebäude nach, das stehen bleibt</param>
+    /// <param name="torn">so viele treffen das Gebäude nicht mehr, in das sie ohne Band lieferten</param>
+    Blueprint Turn(int times, bool follow, out int torn)
     {
         (int x, int y) Move(int x, int y, int size)
         {
@@ -60,8 +69,8 @@ public sealed class Blueprint
         var after = Cells(turned);
         var fresh = turned.ToArray(); // so liegt alles, bevor etwas nachrückt
         var chutes = Enumerable.Range(0, Parts.Length).Where(i => World.HasChute(Parts[i].Kind) && before.ContainsKey(Out(Parts[i]))).ToArray();
-        // Was ohne Band dazwischen hinten in eine Mühle oder Fabrik liefert
-        var fronts = chutes.Where(i => before[Out(Parts[i])] is var to && to.Dir == Parts[i].Dir && (to.Kind == EntityKind.Mill || WorksSpec.Of(to.Kind) != null)).ToDictionary(i => i, i => Array.IndexOf(Parts, before[Out(Parts[i])]));
+        // Was ohne Band dazwischen hinten in ein Kraftwerk, eine Mühle oder Fabrik liefert
+        var fronts = chutes.Where(i => before[Out(Parts[i])] is var to && to.Dir == Parts[i].Dir && (to.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill || WorksSpec.Of(to.Kind) != null)).ToDictionary(i => i, i => Array.IndexOf(Parts, before[Out(Parts[i])]));
         var feeders = fronts.ToLookup(f => f.Value, f => f.Key);
         var open = chutes.ToHashSet(); // noch nicht nachgerückt und noch ohne neue Bänder
         // Erst rückt alles nach, sonst lägen dort schon Bänder. Wo nicht alle hinpassen, zählt am meisten, was Zubringer mitnimmt
@@ -75,6 +84,7 @@ public sealed class Blueprint
             // Ein Splitter nimmt nur hinten an. Auf dieser Seite war nichts, sonst käme das Band hier nicht heran, also verliert er keinen Ausgang
             if (end == wanted && after[end] is { Kind: EntityKind.Splitter } s && wanted != Out(now)) turned[turned.IndexOf(s)] = after[end] = s with { Dir = way };
         }
+        torn = fronts.Count(f => !Covers(turned[f.Value], Out(turned[f.Key])));
         return new Blueprint(turned);
 
         static (int x, int y) Out(BlueprintPart p) => World.OutputCell(p.X, p.Y, p.Size, p.Dir);
@@ -83,24 +93,26 @@ public sealed class Blueprint
         // Noch zu tun, und das Ziel liegt noch da. Rückte das Gebäude davor weg, dann nahm es von hier nie etwas an
         bool Open(int i) => open.Contains(i) && after.ContainsKey(Goal(i));
 
-        // Die Rutsche liegt daneben, und ein Band hilft nicht. Auf einem gewöhnlichen Band kommt die Ware überall an, da bleibt das Gebäude stehen
+        // Die Rutsche liegt daneben, und ein Band hilft nicht. Auf einem gewöhnlichen Band kommt die Ware überall an, da bleibt das Gebäude stehen.
+        // In ein anderes Gebäude käme sie über ein Band nur von der Seite, und dort nimmt es nichts an
         bool Tight(int i)
         {
             var (wanted, end) = (Goal(i), Out(turned[i]));
-            return end != wanted && (after[wanted].Kind == EntityKind.Crossing || after.TryGetValue(end, out var there) && (World.IsJunction(there.Kind) || after[wanted].Kind == EntityKind.Splitter));
+            return end != wanted && (after[wanted].Kind == EntityKind.Crossing || follow && fronts.TryGetValue(i, out int f) && !Covers(turned[f], end) || after.TryGetValue(end, out var there) && (World.IsJunction(there.Kind) || after[wanted].Kind == EntityKind.Splitter));
         }
 
         // Klappt das Gebäude um die Achse, auf der seine Rutsche liegen soll, und alle Zubringer mit. So trifft jede Rutsche dazwischen wieder. Ist für
         // einen Zubringer dort kein Platz, tut es auch ein Feld daneben, solange er noch trifft. Geht nur, wenn dabei keiner etwas anderes berührt und
         // jedes Band, das hineinführt, immer noch hineinführt. Steht eine andere Kette im Weg, die selbst nachrücken muss oder schon nachgerückt ist,
-        // dann klappen beide zusammen, sonst warteten zwei Gebäude an derselben Brücke aufeinander
+        // dann klappen beide zusammen, sonst warteten zwei Gebäude an derselben Brücke aufeinander. Findet ein Zubringer allein keinen Platz, geht es
+        // vielleicht zusammen mit dem Gebäude davor, wenn das selbst einer ist
         bool Shift(int i)
         {
             var heads = new List<int> { i }; var chain = new List<(int I, int To, int Head)>(); var rest = new List<int>(); var then = new List<BlueprintPart>();
             int tries = 200; // sonst dauert es bei langen Ketten ohne Platz ewig
             do
             {
-                if (chain.Count(c => c.To < 0) == heads.Count) return false; // nichts mehr dazugekommen
+                if (chain.Count(c => c.To < 0) == heads.Count) return follow && fronts.ContainsKey(Next(i)) && Shift(Next(i)); // nichts mehr dazugekommen
                 chain = heads.ConvertAll(h => (h, -1, h));
                 for (int n = 0; n < chain.Count; n++) foreach (int j in feeders[chain[n].I]) chain.Add((j, n, chain[n].Head));
                 rest = Enumerable.Range(0, turned.Count).Except(chain.Select(c => c.I)).ToList();
@@ -112,17 +124,18 @@ public sealed class Blueprint
             bool Place(int n)
             {
                 if (n == chain.Count) return true;
-                var (j, to, head) = chain[n]; var old = fresh[j]; var axis = Goal(head); bool across = Out(fresh[head]).x != axis.x; IEnumerable<int> spots = [Along(axis)]; // hierhin darf die Rutsche zeigen
+                var (j, to, head) = chain[n]; var old = fresh[j]; var axis = Goal(head); bool across = old.Dir.Dy() != 0; IEnumerable<int> spots = [Along(axis)]; // hierhin darf die Rutsche zeigen
                 if (to >= 0)
                 {
                     var (front, was) = (then[to], fresh[chain[to].I]); int same = Start(front) + front.Size - 1 - (Along(Goal(j)) - Start(was));
                     spots = Enumerable.Range(Start(front), front.Size).OrderBy(c => Math.Abs(c - same)); // gespiegelt zuerst
                 }
+                else if (follow && fronts.TryGetValue(j, out int f)) spots = Enumerable.Range(Start(turned[f]), turned[f].Size).OrderBy(c => Math.Abs(c - Along(axis))); // davor steht alles still
                 foreach (int spot in spots)
                 {
                     int by = spot - Along(Out(old)); var p = across ? old with { X = old.X + by } : old with { Y = old.Y + by };
                     if (--tries < 0 || then.Exists(q => Touches(p, q)) || rest.Exists(k => World.IsBelting(turned[k].Kind) && Leads(turned[k], turned[j]) && !Leads(turned[k], p))) continue;
-                    var block = rest.FindAll(k => Touches(p, turned[k])); foreach (int k in block) if (Head(k) is >= 0 and var h && h != Head(i) && !heads.Contains(h)) heads.Add(h);
+                    var block = rest.FindAll(k => Touches(p, turned[k])); foreach (int k in block) if (Head(k, i) is >= 0 and var h && !heads.Contains(h)) heads.Add(h);
                     if (block.Count > 0) continue;
                     then.Add(p); if (Place(n + 1)) return true; then.RemoveAt(n);
                 }
@@ -132,13 +145,16 @@ public sealed class Blueprint
             }
         }
 
-        // Das vorderste Gebäude in der Reihe vor diesem hier, das nachrücken muss oder schon nachgerückt ist, vielleicht es selbst. Sonst -1
-        int Head(int k)
+        // Das vorderste Gebäude in der Reihe vor k, das nachrücken muss oder schon nachgerückt ist, vielleicht k selbst. Sonst -1. Was auch vor i steht,
+        // zählt nicht, das rückt für i nicht zur Seite. Ein Zubringer, der sein Gebäude jetzt an anderer Stelle trifft als vorher, macht auch Platz
+        int Head(int k, int i)
         {
             int head = -1; if (!World.HasChute(turned[k].Kind)) return head;
-            for (; k >= 0; k = fronts.GetValueOrDefault(k, -1)) if (turned[k] != fresh[k] || Open(k) && Tight(k)) head = k;
+            for (; k >= 0 && !Before(k, i); k = Next(k)) if (turned[k] != fresh[k] || Open(k) && (Tight(k) || follow && fronts.ContainsKey(k) && Out(turned[k]) != Goal(k))) head = k;
             return head;
         }
+        int Next(int i) => fronts.GetValueOrDefault(i, -1); // worin i ohne Band dazwischen liefert
+        bool Before(int k, int i) { while (i >= 0 && i != k) i = Next(i); return i == k; }
         static bool Touches(BlueprintPart a, BlueprintPart b) => a.X < b.X + b.Size && b.X < a.X + a.Size && a.Y < b.Y + b.Size && b.Y < a.Y + a.Size;
         static bool Covers(BlueprintPart p, (int x, int y) at) => at.x >= p.X && at.x < p.X + p.Size && at.y >= p.Y && at.y < p.Y + p.Size;
         static bool Leads(BlueprintPart p, BlueprintPart to) => Covers(to, (p.X + to.Dir.Dx(), p.Y + to.Dir.Dy()));
