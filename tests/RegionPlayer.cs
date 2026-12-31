@@ -75,6 +75,27 @@ sealed class RegionPlayer
         return null;
     }
 
+    /// <summary>So viele Felder erreicht die Figur von hier aus.</summary>
+    int Reachable(bool bare)
+    {
+        int n = 0; var seen = new HashSet<(int, int)>(); var queue = new Queue<(int x, int y)>([((int)_w.Player.X, (int)_w.Player.Y)]);
+        while (queue.TryDequeue(out var c)) for (int d = 0; d < 4; d++) { int x = c.x + ((Dir)d).Dx(), y = c.y + ((Dir)d).Dy(); if ((bare ? _w.InBounds(x, y) && MapData.Walkable(_land[y * _w.Width + x]) : Open(x, y)) && seen.Add((x, y))) { n++; queue.Enqueue((x, y)); } }
+        return n;
+    }
+
+    /// <summary>Würde diese Anlage einen Teil der Karte absperren, etwa einen Pass im Gebirge?</summary>
+    bool Walls(Site.Line l)
+    {
+        var solid = Site.Parts(l).Where(q => World.SizeOf(q.kind) > 1).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.y + i / World.SizeOf(q.kind)) * _w.Width + q.x + i % World.SizeOf(q.kind))).ToHashSet();
+        int Flood(HashSet<int>? shut)
+        {
+            var seen = new bool[_w.Width * _w.Height]; var queue = new Queue<int>([(int)_w.Player.Y * _w.Width + (int)_w.Player.X]); int n = 0;
+            while (queue.TryDequeue(out int at)) for (int d = 0; d < 4; d++) { int x = at % _w.Width + ((Dir)d).Dx(), y = at / _w.Width + ((Dir)d).Dy(), k = y * _w.Width + x; if (!Open(x, y) || seen[k] || shut?.Contains(k) == true) continue; seen[k] = true; n++; queue.Enqueue(k); }
+            return n;
+        }
+        return Flood(solid) < Flood(null) - solid.Count - 60;
+    }
+
     // ---- Bauen ----
 
     bool Pay(long cost, int minutes = 60)
@@ -85,7 +106,7 @@ sealed class RegionPlayer
 
     bool Put(EntityKind k, int x, int y, Dir dir)
     {
-        if (!Pay(_w.CostOf(k)) || !Go(x, y, World.SizeOf(k))) return Fail($"{k} bei {x},{y}: kein Geld oder kein Weg");
+        if (!Pay(_w.CostOf(k)) || !Go(x, y, World.SizeOf(k))) return Fail($"{k} bei {x},{y}: {(_w.Money < _w.CostOf(k) ? "kein Geld" : $"kein Weg von {_w.Player.X:0.0},{_w.Player.Y:0.0}, zu Fuß erreichbar sind {Reachable(false)} Felder, ohne die eigenen Gebäude {Reachable(true)}")}");
         Orders++;
         if (_w.Do(CommandType.Plan, x, y, k, dir) == 0) return Fail($"{k} bei {x},{y} geht nicht, dort {_w.Top(x, y)?.Kind}, Gelände {_land[y * _w.Width + x]}, passt {_w.Fits(k, x, y)}, plan {_w.FitsPlan(k, x, y)}, Figur {_w.Player.X:0.0},{_w.Player.Y:0.0}");
         for (int i = 0; i < 100 && _w.EntityOn(k, x, y)?.Kind != k; i++) Tick(); // liegt es nur als Auftrag da, reicht die Figur gleich hin
@@ -215,6 +236,25 @@ sealed class RegionPlayer
         return Search(Enumerable.Range(0, p.Size).Select(i => (side, p.Y + i)), (x, y) => taken?.Contains((x, y)) != true && (Lonely(x, y, p) || Joins(x, y)), There);
     }
 
+    /// <summary>Kabelweg, der fremde Leitungen kreuzen darf, ihnen aber möglichst nicht folgt.</summary>
+    List<(int x, int y)>? Across(Site.Line l, int city)
+    {
+        var p = Oven(l); int width = _w.Width, side = p.Dir == Dir.East ? p.X + p.Size : p.X - 1;
+        var taken = Site.Parts(l).Where(q => q.kind != EntityKind.Belt).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.x + i % World.SizeOf(q.kind), q.y + i / World.SizeOf(q.kind)))).ToHashSet();
+        int Cost(int x, int y) => taken.Contains((x, y)) || !_w.InBounds(x, y) || _w.At(x, y) is not (null or Belt) ? -1 : _w.CableAt(x, y) != null ? 12 : !_w.Fits(EntityKind.Cable, x, y) ? -1 : Lonely(x, y, p) ? 1 : 8;
+        bool There(int x, int y) => _w.CableAt(x, y) == null && Enumerable.Range(0, 4).Any(d => _w.At(x + ((Dir)d).Dx(), y + ((Dir)d).Dy()) is var e && (city >= 0 ? e == _w.Cities[city] && _w.Cities[city].IsSocket(x + ((Dir)d).Dx(), y + ((Dir)d).Dy(), ((Dir)d).Opposite()) : e is GridStation g && g.TakesOn(((Dir)d).Opposite())));
+        var before = new Dictionary<int, int>(); var queue = new PriorityQueue<(int At, int From, int Far), int>();
+        for (int i = 0; i < p.Size; i++) if (Cost(side, p.Y + i) is > 0 and var c) queue.Enqueue(((p.Y + i) * width + side, -1, c), c);
+        while (queue.TryDequeue(out var now, out _))
+        {
+            if (!before.TryAdd(now.At, now.From)) continue;
+            int x = now.At % width, y = now.At / width;
+            if (There(x, y)) { var way = new List<(int, int)>(); for (int k = now.At; k >= 0; k = before[k]) way.Add((k % width, k / width)); way.Reverse(); return way; }
+            for (var d = Dir.East; d <= Dir.North; d++) if (Cost(x + d.Dx(), y + d.Dy()) is > 0 and var c && !before.ContainsKey((y + d.Dy()) * width + x + d.Dx())) queue.Enqueue(((y + d.Dy()) * width + x + d.Dx(), now.At, now.Far + c), now.Far + c);
+        }
+        return null;
+    }
+
     long CostOf(Site.Line l, int cable)
     {
         long sum = cable * _w.CostOf(EntityKind.Cable) + _w.CostOf(l.Plant); int mines = _w.Miners.Count;
@@ -232,8 +272,10 @@ sealed class RegionPlayer
             if (++tried > 80 || best != null && tried > 5) break;
             var taken = Site.Parts(l).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.x + i % World.SizeOf(q.kind), q.y + i / World.SizeOf(q.kind)))).ToHashSet();
             if (Cable(Oven(l), city, NetKw(l), taken) is not { } way || CostOf(l, way.Count) - (poor ? 11 : 0) > budget) continue;
-            if (best == null || way.Count < best.Value.Way.Count) best = (l, way);
+            if ((best == null || way.Count < best.Value.Way.Count) && !Walls(l)) best = (l, way);
         }
+        // Ist alles von den eigenen Kabeln umstellt, geht es quer durch sie hindurch. Dann hängen beide Netze zusammen
+        if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (!Walls(l) && Across(l, city) is { } way && CostOf(l, way.Count) <= budget) { best = (l, way); break; }
         if (best is not { } b) return Fail($"kein Platz für {plant} mit {mines} Minen zu {(city < 0 ? "Umspannwerk" : _w.Cities[city].Name)}, {tried} Plätze versucht, {(city < 0 ? 0 : FreeSockets(_w.Cities[city]))} freie Anschlüsse");
         if (!Pay(CostOf(b.Line, b.Way.Count) - (poor ? 11 : 0))) return Fail("zu wenig Geld");
         var parts = Site.Parts(b.Line).ToList();
@@ -242,9 +284,9 @@ sealed class RegionPlayer
         var p = (Plant)_w.At(Oven(b.Line).X, Oven(b.Line).Y)!;
         Lines.Add((b.Line, city));
         if (!Fuel(p)) return false;
-        var cable = Cable(p, city, NetKw(b.Line)) ?? b.Way;
+        var cable = Cable(p, city, NetKw(b.Line)) ?? Across(b.Line, city) ?? b.Way;
         var trunk = Beside(cable[^1].x, cable[^1].y) ?? new Trunk { City = city };
-        foreach (var (cx, cy) in cable) { if (!Put(EntityKind.Cable, cx, cy, Dir.East)) return false; _trunks[(cx, cy)] = trunk; }
+        foreach (var (cx, cy) in cable) { if (_w.CableAt(cx, cy) != null) { First("Kabelnetze gekreuzt"); continue; } if (!Put(EntityKind.Cable, cx, cy, Dir.East)) return false; _trunks[(cx, cy)] = trunk; }
         trunk.Lines.Add(b.Line);
         First(plant == EntityKind.Plant ? "Kraftwerk 1 am Netz" : "Kraftwerk 2 am Netz");
         return true;
