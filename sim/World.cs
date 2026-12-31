@@ -73,7 +73,7 @@ public sealed partial class World
     public City City => _cities[0];
     public long Tick { get; private set; }
     /// <summary>Für Prüfungen.</summary>
-    internal void JumpTo(long tick) { Tick = tick; WindPercent = SunArc = -1; _gridDirty = true; }
+    internal void JumpTo(long tick) { Tick = tick; WindPercent = SunArc = -1; _offered = null; _gridDirty = true; }
     /// <summary>Ein Tag dauert 20 Minuten, davon rund 6 Minuten Nacht. Das Spiel beginnt kurz nach Sonnenaufgang.</summary>
     public const int DayTicks = 20 * 60 * TicksPerSecond;
     const int FirstMorning = DayTicks / 20;
