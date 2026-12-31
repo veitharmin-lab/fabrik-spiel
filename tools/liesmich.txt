@@ -7,6 +7,7 @@ Starten
    Programm noch nicht signiert ist. Dann "Weitere Informationen" und "Trotzdem ausführen".
 
 Die Dateien im Ordner gehören zusammen, die exe läuft nicht allein.
+Das Spiel läuft nur auf Windows mit 64 Bit.
 
 Einstellungen
 Esc oder der Knopf oben rechts öffnet das Menü mit Bild, Ton, Sprache und Tastenbelegung.
@@ -15,8 +16,8 @@ Das Spiel gibt es auf Deutsch und Englisch.
 Bauen
 Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden und ihren Werten.
 Von dort zieht man sie auf einen Platz der Leiste, oder klickt sie an und baut sofort.
-Gehilfen gibt es bei den Upgrades. Die Taste F schickt sie dorthin, wo die Maus steht. Drückst du F über deiner Figur,
-folgen sie dir wieder.
+Gehilfen gibt es bei den Upgrades (Taste U). Die Taste F schickt sie dorthin, wo die Maus steht. Drückst du F über
+deiner Figur, folgen sie dir wieder.
 Ziehst du ein Förderband quer über ein anderes, entsteht eine Bandbrücke. Ein Splitter verteilt ein Band auf bis zu drei.
 
 Karte und Städte
@@ -53,8 +54,9 @@ Sobald zwei Städte an deinem Netz hängen, steht im Baukatalog unter "Forschung
 in der Nähe und 10 MW, so viel wie ein ganzes Kraftwerk, und macht daraus Forschungspunkte. Von selbst nimmt es nur
 Strom, den die Städte übrig lassen. Ein Klick auf das Labor zeigt die Werte, dort kann man ihm auch Vorrang geben.
 Die Taste T öffnet den Forschungsbaum. Für jede Richtung sieht man, was als Nächstes kommt. Ab der zweiten Stufe
-braucht man dazu Proben. Die liefern die Städte von selbst, jede Art ihre eigene Farbe, mit Vertrag doppelt so schnell.
-Drei weitere Richtungen zeigen sich mit der dritten Stadt, die Sonne kommt nach dem Rauchfilter dazu.
+braucht man dazu Proben, bei der Sonne schon für die erste. Die liefern die Städte von selbst, jede Art ihre eigene
+Farbe, mit Vertrag doppelt so schnell. Drei weitere Richtungen zeigen sich mit der dritten Stadt, die Sonne kommt nach
+dem Rauchfilter dazu.
 
 Windräder
 Nach dem Rauchfilter kannst du das Windrad erforschen, dann steht im Baukatalog die Kategorie "Fabriken". Windräder kauft

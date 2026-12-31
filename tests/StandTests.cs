@@ -21,7 +21,7 @@ static class StandTests
 
     public static void Run(Checker check)
     {
-        string[] versions = ["0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11"];
+        string[] versions = ["0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12"];
         foreach (string v in versions)
         {
             string old = Path.Combine(Folder, "alt", v + ".json");

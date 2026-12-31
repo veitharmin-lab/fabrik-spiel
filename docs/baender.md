@@ -1,7 +1,6 @@
 # Splitter und Bandbrücke
 
-Auftrag von Veith (25.12.): „splitter und eine möglichkeit förderbänder zu kreutzen.“
-Eingebaut am 25.12.: Simulation, Bilder, Bedienung, Hinweise und Tests.
+Ein Splitter verteilt ein Band auf bis zu drei. Auf einer Bandbrücke kreuzen sich zwei Bänder, ohne sich zu berühren. Beide gibt es von Anfang an.
 
 ## Regeln (`sim/Junctions.cs`)
 
@@ -11,12 +10,12 @@ Eingebaut am 25.12.: Simulation, Bilder, Bedienung, Hinweise und Tests.
 - Bauplan: Sitzt eine Rutsche direkt an einer Brücke und passt nach dem Drehen nicht mehr, rückt das Gebäude zur Seite, mit allem, was ohne Band dazwischen hineinliefert (`Blueprint.Turn`, `Tight`, `Shift`). Stehen sich dabei zwei im Weg, etwa an beiden Bahnen derselben Brücke, rücken sie zusammen. Ist kein Platz, bleibt das Gebäude stehen und bekommt ein Band, das auf der anderen Bahn landen kann. An einem Splitter rückt es nur, wenn das Feld neben ihm belegt ist. Sonst kommt dort wie an gewöhnlichen Bändern ein Band dazu, und was ohne Band in das stehen gebliebene Gebäude lieferte, kann abreißen. Geplante Bänder unter einem Bauplan zählen wie gebaute.
 - Spielstand: freiwilliges Feld `Junctions`, gehört zur Region. Bänder, Bahnen und Splitter sind `Conveyor`, die Reihenfolge baut `World.OrderBelts`.
 - Für die Grafik: `World.Hands` (gibt der Nachbar hier etwas hinein?), `World.Takes` (nimmt er es an?), `World.LeadsOut` (führt dieser Ausgang irgendwohin, stimmt auch in der Pause; `Splitter.IsOpen` erst nach dem nächsten Schritt), `Crossing.Lane`, `World.ItemsOn`, `World.RateOf(SplitterLane)`.
-- Tests: `Fabrik.Tests baender 60`, gedrehte Baupläne allein `drehen`. Dazu stehen beide in den Teilen zufall, logic, regionen und ganzes. Das Ausgabeverzeichnis muss im Repo liegen, sonst finden die Tests die alten Spielstände nicht.
+- Tests: `tests baender 60` (60 zufällige Karten, danach die gedrehten Baupläne), gedrehte Baupläne allein `tests drehen`. Der Lauf ohne Teil enthält `baender` nicht. Splitter und Brücken kommen auch in den Teilen zufall, logic, regionen und ganzes vor. Die gebauten Tests nicht woanders hinkopieren, sonst finden einige Teile `tests/spielstaende/` nicht.
 
 ## Bedienung (`game/Main.cs`)
 
-- **Band quer über ein durchlaufendes Band ziehen** (`DragBuild`, `LayBelt`, `LayBridge`): Auf dem Band steht am Mauszeiger, was geht. Loslassen oder abbiegen mündet ein wie bisher, weiterziehen macht aus dem Feld eine Brücke. Ob es eine wird und wie herum sie liegt, sagt `World.BridgeFor`, Geplantes zählt wie Gebautes. An Anfang, Ende und Kurve einer Linie und wo von drüben schon etwas einmündet, gibt es keine Brücke. Führte die Brücke gegen ein Hindernis, mündet das Band ein (`GoesOn`). Ein Feld zu weit gezogen: Zurückziehen nimmt die Brücke wieder weg (`TakeBack`). Reicht das Geld nicht, hört das Ziehen davor auf und nennt den Betrag.
-- **Splitter und Bandbrücke** stehen im Katalog unter Verbindungen, nicht in der Leiste. In der Hand drehen sie sich auf jedem Feld so, wie die Bänder dort laufen (`FitDir`, `World.FittingDir`), `R` dreht danach anders.
+- **Band quer über ein durchlaufendes Band ziehen** (`DragBuild`, `LayBelt`, `LayBridge`): Auf dem Band steht am Mauszeiger, was geht. Loslassen oder abbiegen mündet ein, weiterziehen macht aus dem Feld eine Brücke. Ob es eine wird und wie herum sie liegt, sagt `World.BridgeFor`, Geplantes zählt wie Gebautes. An Anfang, Ende und Kurve einer Linie und wo von drüben schon etwas einmündet, gibt es keine Brücke. Führte die Brücke gegen ein Hindernis, mündet das Band ein (`GoesOn`). Ein Feld zu weit gezogen: Zurückziehen nimmt die Brücke wieder weg (`TakeBack`). Reicht das Geld nicht, hört das Ziehen davor auf und nennt den Betrag.
+- **Splitter und Bandbrücke** stehen im Katalog unter Verbindungen. In der Leiste liegen sie am Anfang nicht, man kann sie wie alles andere hineinziehen. In der Hand drehen sie sich auf jedem Feld so, wie die Bänder dort laufen (`FitDir`, `World.FittingDir`), `R` dreht danach anders.
 - **Hinweise:** beim Draufzeigen Durchsatz in ein bis zwei Zeilen und Pfeile an den offenen Ausgängen, beim Platzieren an allen. Ein Klick auf den Splitter zeigt jeden Ausgang einzeln, die Brücke hat kein Fenster.
 
 ## Bild (`game/Junctions.cs`)

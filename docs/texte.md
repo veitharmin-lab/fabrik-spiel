@@ -9,7 +9,7 @@ label.Text = T("kein Kabel");
 label.Text = T($"es fehlen {Units.Power(kw)}");
 ```
 
-Dann in eine Datei in `sim/texte/en` (Fabrik und Region in `fabrik`, Solar und Öl in `energien`, große Fenster in `fenster`, Land bis Planet in `karten`, Menüs in `menue`, feste Tabellen in `tabellen`):
+Dann in eine Datei in `sim/texte/en` (Fabrik und Region in `fabrik`, Solar und Öl in `energien`, große Fenster in `fenster`, Land bis Planet in `karten`, Menüs in `menue`, feste Tabellen in `tabellen`, Splitter und Bandbrücke in `baender`, Ortsnamen in `ortsnamen`). Neue Dateien dort liest das Spiel von selbst mit. Je Text zwei Zeilen:
 
 ```
 kein Kabel
@@ -32,7 +32,8 @@ es fehlen {0}
 - `dotnet run --project tools/texte -- setzen` legt `T(...)` um jeden Text, für den es eine Übersetzung gibt. Man kann also schreiben wie bisher, übersetzen und setzen lassen.
 - `dotnet run --project tests -c Release -- texte`
 - Am Bildschirm wechselt `--sprachwechsel` in den Einstellungen auf Englisch und zurück, mit `--startbild --sprachwechsel` auf dem Startbildschirm.
-- Bilder auf Englisch: `--sprache=en` zusätzlich zu `--shot=…`. Prüfläufe (`--playtest=…`) suchen Knöpfe nach dem deutschen Text und laufen immer auf Deutsch.
+- Bilder auf Englisch: `--sprache=en` zusätzlich zu `--shot=…`. Prüfläufe (`--playtest=…`) laufen ohne `--sprache` auf Deutsch. Im Prüfcode steht immer der deutsche Text, `FindExact` und `FindLabel` übersetzen ihn selbst, `FindButton` nicht.
+- `--laden=STAND --sprache=en --texte=ORDNER` öffnet jedes Fenster, schreibt alle Texte auf, macht Bilder und meldet, was abgeschnitten oder nicht übersetzt ist.
 
 ## Einen Zweig von vor den Klammern einmischen
 

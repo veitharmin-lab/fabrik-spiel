@@ -7,6 +7,7 @@ Starting
    isn't signed yet. Then choose "More info" and "Run anyway".
 
 The files in the folder belong together, the exe doesn't run on its own.
+The game only runs on 64-bit Windows.
 
 Settings
 Esc or the button in the top right corner opens the menu with display, sound, language and keys.
@@ -51,9 +52,10 @@ Lab and research
 As soon as two towns are on your grid, the build catalog has the lab under "Research". It needs a power pole nearby and
 10 MW, as much as a whole power plant delivers, and turns it into research points. By default it only takes power the
 towns don't need. Click the lab to see its values, you can also give it priority there. The T key opens the research
-tree. For each branch you can see what comes next. From the second level on you also need samples. The towns deliver
-them on their own, and twice as fast with a contract. The color depends on the type of town. Three more branches appear
-with the third town, and the solar branch follows after the smoke filters.
+tree. For each branch you can see what comes next. From the second level on you also need samples, in the
+solar branch right from the first. The towns deliver them on their own, and twice as fast with a contract. The color
+depends on the type of town. Three more branches appear with the third town, and the solar branch follows after the
+smoke filters.
 
 Wind turbines
 After the smoke filters you can research the wind turbine, then the build catalog has a "Factories" category. You don't
