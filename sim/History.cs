@@ -242,8 +242,24 @@ public sealed class History
         if (spans.Count == 0) return 0;
         // Der Stand gilt am Ende eines Abschnitts. Was im ersten geschah, steht nur in den Mengen.
         long In(string id) => Value(id, spans[0]);
-        long first = In("geld.verdient") + In("geld.landkarten") + In("geld.regionen") - In("geld.gebaeude") - In("geld.upgrades") - In("geld.gehilfen") - In("geld.strafen");
-        return Value("geld.stand", spans[^1]) - In("geld.stand") + first;
+        return Value("geld.stand", spans[^1]) - In("geld.stand") + ButMaps(In) + In("geld.landkarten");
+    }
+
+    /// <summary>Was die Firma eingenommen und ausgegeben hat, alles außer dem Geld der Landkarten.</summary>
+    static long ButMaps(Func<string, long> of) => of("geld.verdient") + of("geld.regionen") - of("geld.gebaeude") - of("geld.upgrades") - of("geld.gehilfen") - of("geld.strafen");
+
+    /// <summary>
+    /// Stände bis Version 0.12 kennen geld.landkarten nicht, aber alles andere ist aufgezeichnet, und der Rest vom Kontostand kam von dort.
+    /// Nur der älteste Punkt jeder Auflösung bleibt null, denn wie viel Geld davor da war, steht nirgends.
+    /// </summary>
+    void FillMaps()
+    {
+        long[][] maps = _byId["geld.landkarten"].Values, stand = _byId["geld.stand"].Values;
+        for (int l = 0; l < Levels.Length; l++)
+            for (long i = FirstOf(l) + 1, n = Levels[l].Capacity; i < EndOf(l); i++)
+                maps[l][i % n] = stand[l][i % n] - stand[l][(i - 1) % n] - ButMaps(id => _byId[id].Values[l][i % n]);
+        // Der Zähler steht beim letzten Messen. Was danach in der Pause gebaut wurde, zählt erst in der nächsten Sekunde
+        if (Seconds > Since) _byId["geld.landkarten"].Total = stand[0][(Seconds - 1) % Levels[0].Capacity] - World.StartMoney - ButMaps(TotalOf);
     }
 
     /// <summary>
@@ -327,5 +343,6 @@ public sealed class History
                 }
             }
         }
+        if (d.Ids.Contains("geld.gebaeude") && !d.Ids.Contains("geld.landkarten")) FillMaps(); // ruhende Regionen haben nur die Kurven ihrer Städte
     }
 }
