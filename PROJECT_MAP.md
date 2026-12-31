@@ -107,6 +107,9 @@ Neues Gebäude, neue Stromquelle, neues Feld im Spielstand, neue Handlung des Sp
 | `tests ganzes 1`, `tests ganzes 1 kaputt`, `tests ganzes 1 dateien` | Ganze Spiele über alle Ebenen, jedes Feld im Spielstand beschädigt, alle Bilddateien da | `WholeGameTests` |
 | `tests wildebenen 24`, dahinter erster Seed und Ordner mit Spielständen | Wilde Spieler auf Land, Kontinent und Planet, alle Schwierigkeiten, Stände 0.8 bis 0.11 (24 Spiele dauern etwa 45 s) | `WildRealmTests` |
 | `tests abend 60`, `tests bandwerk 60` | Drei Tage mit vielen Städten und Ausfällen, Splitter und Brücken in laufenden Fabriken (je etwa 75 s) | `EveningTests` |
+| `tests durchspiel 24 easy wiese`, dahinter Ordner für Zwischenstände und `log` | Ein ganzes Spiel nur mit echten Befehlen, von der ersten Kohle von Hand bis zum versorgten Planeten, danach 60-mal speichern und laden | `FullGameTests`, der Spieler in `RegionPlayer` |
+| `tests durchspiel laden STAND`, `tests durchspiel tempo STAND` | Ein Stand allein: 60-mal laden und vergleichen, oder wie lange ein Rechenschritt dauert | `FullGameTests` |
+| `tests ebenenwerke 3`, `tests ebenendurch 9` | Jede Kraftwerksart auf Land, Kontinent und Planet bauen, ausbauen, laden, abreißen. Alle drei Ebenen in jedem Klima und jeder Schwierigkeit durchspielen | `LayerTests` |
 | `tests vergleich STAND ...` | Spielt Stände einen Tag weiter, zum Vergleich zweier Fassungen | `EveningTests.Compare` |
 | `tests balance`, `tests region`, `tests einstieg` | Prüft nichts, druckt nur das ausgerechnete Spieltempo für Zahlen und Preise | `Balance` `RegionBalance` `StartTests` |
 

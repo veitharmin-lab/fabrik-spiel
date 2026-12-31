@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Fabrik.Sim;
 
 // Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "staende", "ablauf" oder "ebenen" [Karten].
+// Ganzes Spiel von der ersten Kohle bis zum Planeten: "durchspiel" SEED SCHWIERIGKEIT KLIMA (FullGameTests.cs), je Ebene "ebenenwerke" und "ebenendurch" [Karten] (LayerTests.cs)
 // Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 string[] modes = [
