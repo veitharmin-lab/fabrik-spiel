@@ -6,7 +6,7 @@ using Fabrik.Sim;
 /// </summary>
 static class RealmFixTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Branches, Evenings);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Branches, Evenings, Nights);
 
     // ---- Werkzeug ----
 
@@ -100,5 +100,39 @@ static class RealmFixTests
             Check("Eine frisch gebaute Leitung weiß es erst nach dem nächsten Rechnen", fresh < 0 && line.EveningFlow == 0, $"{fresh}, danach {line.EveningFlow} MW");
         }
         static IEnumerable<Line> Lines(World w) => w.Realm.Boards.SelectMany(b => b.Lines);
+    }
+    // ---- Wann es Nacht ist ----
+
+    /// <summary>
+    /// Der dunkle Streifen der Vorschau kommt aus NightAhead. Ein Solarfeld am Heimatort muss genau dann nichts mehr geben, auf jeder Breite und zu jeder
+    /// Jahreszeit. Wolken und Runden schlucken am Rand höchstens die ersten Sekunden Sonne.
+    /// </summary>
+    static void Nights(Checker Check)
+    {
+        foreach (var layer in Layers.All)
+        {
+            int days = 0, wrong = 0; string first = ""; var (shortest, longest) = (int.MaxValue, 0);
+            foreach (int row in new[] { 2, 4, 7, 10, 14, 18, 21, 25 })
+                for (int day = 0; day < Weather.YearDays; day += layer.Wraps ? 1 : 6)
+                {
+                    var m = new BoardMap(layer); Array.Fill(m.Ground, Ground.Plain); Array.Clear(m.Owner);
+                    m.Places.Add(new PlaceSite(20, row, "Heimat", PlaceTypes.Homes, Climate.Meadow, 1_000, 10_000, 80, Law.None));
+                    var b = new Board(1, m); var park = new Station(StationKind.Solar, b.Places[0].Cell); b.Add(park);
+                    const int seconds = World.DayTicks / World.TicksPerSecond;
+                    long start = (long)day * World.DayTicks; int clock = day * 5_000 % World.DayTicks; // jeden Tag zu einer anderen Uhrzeit
+                    b.Step(start, clock);
+                    var night = Enumerable.Range(0, seconds).Select(i => b.NightAhead(i * World.TicksPerSecond)).ToArray(); int off = 0, dark = night.Count(n => n);
+                    for (int i = 0; i < seconds; i++)
+                    {
+                        if (i > 0) b.Step(start + i * World.TicksPerSecond, (clock + i * World.TicksPerSecond) % World.DayTicks);
+                        if (night[i] != (park.Can == 0)) off++;
+                    }
+                    days++; (shortest, longest) = (Math.Min(shortest, dark), Math.Max(longest, dark));
+                    if (off <= 8) continue;
+                    wrong++; if (first == "") first = $", zuerst Breite {m.LatOf(row):0}, Tag {day}: {off} s daneben";
+                }
+            bool usual = layer.Wraps || shortest is > 330 and < 342 && longest == shortest; // unten sind alle Nächte gleich lang, 28 Hundertstel des Tages
+            Check($"{layer.Name}: Der Nachtstreifen der Vorschau passt zu dem, was ein Solarfeld gibt", wrong == 0 && usual, $"{days} Tage, Nächte von {shortest} bis {longest} s, {wrong} falsch{first}");
+        }
     }
 }

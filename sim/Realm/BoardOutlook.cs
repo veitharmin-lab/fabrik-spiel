@@ -39,6 +39,9 @@ public sealed partial class Board
         return all;
     }
 
+    /// <summary>Ist es in so vielen Ticks bei der Heimat Nacht?</summary>
+    public bool NightAhead(int ticks) => Weather.IsNight(_places[0].Site.X, _places[0].Site.Y, Now + ticks, (DayTick + ticks) % World.DayTicks);
+
     /// <summary>Der Tag im Groben. Lebt nur für eine Vorschau.</summary>
     sealed class DaySketch
     {

@@ -34,13 +34,14 @@ public sealed class ForecastDay
     readonly bool _globe;
     readonly bool _alone; // keiner der fremden Orte hängt an einem Werk
 
-    const int Sunset = 720;
+    readonly bool[] _night = new bool[1000]; // je Tausendstel des Tages, ab jetzt. Auf dem Planeten sind die Nächte im Winter länger
     static readonly (int at, string name)[] Names = [(30, "Morgen"), (360, "Mittag"), (720, "Abend"), (900, "Nacht")];
 
     /// <param name="exam">So, als liefe ab sofort die Prüfung</param>
     public ForecastDay(Board b, bool exam)
     {
         _now = (int)(b.Weather.LocalDayTick(b.Places[0].Site.X, b.DayTick) * 1000L / World.DayTicks);
+        for (int i = 0; i < _night.Length; i++) _night[i] = b.NightAhead(i * World.DayTicks / _night.Length);
         _globe = b.Spec.Layer == Layer.Planet;
         _alone = b.Places.Any(p => !p.Own) && !b.Places.Any(p => !p.Own && p.Connected);
         if (exam) Exam = (0, 1);
@@ -72,7 +73,7 @@ public sealed class ForecastDay
 
     /// <summary>Uhrzeit der Heimat in Tausendsteln an dieser Stelle des Tages, 0 = jetzt, 1 = in einem Tag.</summary>
     int Clock(double share) => (int)(_now + share * 1000) % 1000;
-    public bool IsNight(double share) => Clock(share) >= Sunset;
+    public bool IsNight(double share) => _night[Math.Clamp((int)(share * _night.Length), 0, _night.Length - 1)];
 
     /// <summary>Wo Morgen, Mittag, Abend und Nacht liegen, von 0 bis 1. Nah am linken Rand steht schon „jetzt“.</summary>
     public IEnumerable<(float At, string Name)> Words => Names.Select(n => (At: (n.at - _now + 1000) % 1000 / 1000f, Name: T(n.name))).Where(w => w.At is > 0.12f and < 0.94f);

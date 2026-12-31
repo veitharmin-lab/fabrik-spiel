@@ -63,6 +63,9 @@ public sealed class Weather(int seed, BoardMap map)
         return strong * Fixed.Cos(off * 250 / half) / Fixed.One;
     }
 
+    /// <summary>Nacht ist, solange Sun nichts gibt. Eine zweite Rechnung für die Tageslänge gibt es nicht, danach malt auch die Vorschau.</summary>
+    public bool IsNight(int x, int y, long tick, int dayTick) => Sun(x, y, tick, dayTick) == 0;
+
     /// <summary>Mitte des Starkwinds weit oben, als Zeile mal 1000. Sie wandert langsam hin und her.</summary>
     public int Jet(long tick) => _spec.Height * (180 + 640 * Fixed.Noise(_seed + 9, tick * 1024 / (World.DayTicks * 3 / 4), 0, 0) / 1023);
 
