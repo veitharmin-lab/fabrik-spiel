@@ -3,6 +3,8 @@ config_version=5
 [application]
 
 config/name="Kilowatt County"
+config/icon="res://game/symbol.png"
+config/windows_native_icon="res://game/symbol.ico"
 ; Der Ordner für Spielstand und Einstellungen heißt weiter wie bis Version 0.11, sonst fände das Spiel sie nicht mehr
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Fabrik-Prototyp"

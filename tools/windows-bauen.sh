@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 version="$(cat VERSION)"
 out="$PWD/bin/windows"; name="Kilowatt-County-$version"; exe="Kilowatt County"
 rm -rf "$out"; mkdir -p "$out/$name"
+# Die Eigenschaften der .exe nennen die Version mit vier Zahlen. Nach dem Bau steht die Datei wieder da wie vorher.
+presets="$(cat export_presets.cfg)"; trap 'printf "%s\n" "$presets" > export_presets.cfg' EXIT
+sed -i -E "s/^(application\/(file|product)_version)=.*/\1=\"$(cut -d. -f1-4 <<< "$version.0.0.0")\"/" export_presets.cfg
 godot --headless --path . --import
 godot --headless --path . --export-release Windows "$out/$name/$exe.exe"
 test -s "$out/$name/$exe.exe" && test -s "$out/$name/$exe.pck" # Godot meldet Fehler nicht immer
