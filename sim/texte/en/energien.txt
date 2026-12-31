@@ -47,8 +47,6 @@ füllt mit {0}
 = {0} {0:?mirror|mirrors}
 der Turm füllt ihn
 = the tower is filling it
-leer, wartet auf Sonne
-= empty, waiting for sun
 hält die Hitze
 = holding the heat
 macht Strom aus Licht

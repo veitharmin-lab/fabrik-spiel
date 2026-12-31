@@ -23,7 +23,7 @@ public partial class DevTools
             await Snap($"{to}/{name}.png");
             File.WriteAllLines($"{to}/{name}.txt", ReadAll());
         }
-        void Run(int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); } }
+        void Run(int ticks) { for (int i = 0; i < ticks; i++) { Refuel(Sim); Sim.Step(); } }
         // Die Stadt ist so weit gebaut und hat Kraftwerke an ihren Anschlüssen: Kraftwerk 1, bis es das zweite gibt
         void Feed(int city, int percent)
         {

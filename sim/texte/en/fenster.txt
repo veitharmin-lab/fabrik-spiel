@@ -107,6 +107,8 @@ Gerade weht dafür zu wenig Wind
 = Not enough wind for it right now
 Hier kommt davon zu wenig an, es fehlen Kabel
 = Too little of it arrives here, more cables are needed
+Auf Dauer fehlen {0}, die Minen bringen zu wenig Kohle
+= {0} short in the long run, the mines bring too little coal
 {0}, der Vertrag fällt gerade aus
 = {0}, the contract is failing right now
 Läuft seit heute

@@ -114,8 +114,8 @@ public partial class Hud
         }
     }
 
-    string SandDoes(SandStore s) => s.LoadKw > 0 ? T($"liefert {Units.Power(s.LoadKw)}") : s.ChargeKw > 0 ? T($"lädt mit {Units.Power(s.ChargeKw)}")
-        : s.Level > 0.96 ? T("voll") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T("leer, wartet auf Sonne") : T("hält die Hitze");
+    internal string SandDoes(SandStore s) => s.LoadKw > 0 ? T($"liefert {Units.Power(s.LoadKw)}") : s.ChargeKw > 0 ? T($"lädt mit {Units.Power(s.ChargeKw)}")
+        : s.Level > 0.96 ? T("voll") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
 
     // ---- Ausführlich ----
 

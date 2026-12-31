@@ -13,6 +13,7 @@ public static class JunctionRules
 public abstract class Conveyor(EntityKind kind, int x, int y, Dir dir) : Entity(kind, x, y, dir)
 {
     internal bool Visited;
+    internal int Number; // in der Reihenfolge der Bänder, nur für World.FindCoalWays
     internal abstract void Step(World w, int speed);
     /// <summary>So viele Ausgänge hat es, und was am i-ten liegt.</summary>
     internal virtual int Ends => 1;

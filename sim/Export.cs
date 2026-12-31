@@ -174,7 +174,7 @@ public sealed partial class World
     {
         ExportKw = 0; _sunExport = new int[_plans.Length]; KeepForCalm();
         if (ExportWantKw == 0 || Station == null) return;
-        for (int i = 0; i < _sources.Count; i++) { var p = _sources[i]; p.OfferKw = p.Saving ? p.LoadKw : p.AvailableKw - _forCalm[i]; }
+        for (int i = 0; i < _sources.Count; i++) { var p = _sources[i]; p.OfferKw = p.Saving || p.Holding ? p.LoadKw : p.AvailableKw - _forCalm[i]; }
         int want = ExportWantKw; HoldForNight();
         for (int i = 0; i < _sources.Count; i++) if (PlanAt(_islandOf[i]) != null) _sunExport[_islandOf[i]] -= _sources[i].LoadKw;
         int[] closed = [.. _sinks, LabNode, ChargeNode];
@@ -409,13 +409,22 @@ public sealed partial class World
         return ExportFull ? null : -1;
     }
 
+    /// <summary>
+    /// Dem Land wird in festem Takt gesagt, was möglich ist, und genau dann wird auch gerechnet. Zwischendurch rechnet das Netz nur, wenn sich etwas tut, und nach dem
+    /// Laden sofort. Gälte einfach der letzte Wert, ginge es nach dem Laden anders weiter als ohne.
+    /// </summary>
+    bool OfferDue => Tick % WindRules.Hold == 0;
+    /// <summary>Was dem Land zuletzt gesagt wurde.</summary>
+    (int Steady, int Now)? _offered;
+
     void StepExport()
     {
         int want = 0;
         if (FinaleDone)
         {
             want = !LineComplete ? 0 : Tick % CityRules.DemandStep == 0 ? Regions.TakenMw * 1000 : ExportWantKw; // im selben Takt wie die Städte, sonst rechnete das Netz dauernd neu
-            if (Tick % TicksPerSecond == 0) Regions.SetOffer(ExportOfferKw, ExportNowKw);
+            if (OfferDue || _offered == null || !LineComplete) _offered = (ExportOfferKw, ExportNowKw);
+            if (Tick % TicksPerSecond == 0) Regions.SetOffer(_offered.Value.Steady, _offered.Value.Now);
         }
         else if (LineComplete && CitiesBuilt) { want = FinaleKw; StepFinale(want); if (FinaleDone) want = 0; }
         else { FinaleClean = 0; _finaleShort = ContractRules.GraceTicks; _finaleSteady = 0; if (Station == null) (FinaleTries, FinaleOutage) = (0, null); }
@@ -443,11 +452,12 @@ public sealed partial class World
 
     /// <param name="Station">x, y, Richtung</param>
     /// <param name="Finale">ohne Ausfall, Ausfall, wieder da, Zahl der Abbrüche, wo zuletzt</param>
-    internal sealed record ExportData(int[]? Station, int[][] Towers, int WantKw, bool Done, long[] Finale);
+    /// <param name="Offered">was dem Land zuletzt gesagt wurde: auf Dauer, gerade jetzt</param>
+    internal sealed record ExportData(int[]? Station, int[][] Towers, int WantKw, bool Done, long[] Finale, int[]? Offered = null);
 
     internal ExportData? SaveExport() => Station == null && _towers.Count == 0 && !FinaleDone ? null
         : new(Station is { } s ? [s.X, s.Y, (int)s.Dir] : null, _towers.Select(t => new[] { t.X, t.Y }).ToArray(), ExportWantKw, FinaleDone,
-            [FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage ?? -2]);
+            [FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage ?? -2], _offered is { } o ? [o.Steady, o.Now] : null);
 
     internal void LoadExport(ExportData? d)
     {
@@ -455,6 +465,7 @@ public sealed partial class World
         if (d.Station is { } s) Add(new GridStation(s[0], s[1], (Dir)s[2]));
         foreach (var t in d.Towers) Add(new GridTower(t[0], t[1]));
         (ExportWantKw, FinaleDone) = (d.WantKw, d.Done);
+        _offered = d.Offered is [var steady, var now] ? (steady, now) : null;
         (FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage) = (d.Finale[0], (int)d.Finale[1], (int)d.Finale[2], (int)d.Finale[3], d.Finale[4] == -2 ? null : (int)d.Finale[4]);
     }
 }

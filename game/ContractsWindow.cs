@@ -465,16 +465,18 @@ public partial class ContractsWindow : Control
         void ShowOffer(World w, City c, Offer o, bool first)
         {
             _sub.Text = first ? T("Dein erster Vertrag") : T("Neues Angebot");
+            _sub.AddThemeColorOverride("font_color", SoftInk); // dasselbe Feld zeigt sonst auch Ausfälle, in Warnfarbe
             Terms(Units.Power(o.Kw), T("Tag und Nacht, zusätzlich zum normalen Verkauf"), o.Price,
                 T($"{World.IncomeAt(o.Kw, o.Price):N0} $ pro Minute, {o.Price * 100 / c.Plan.DollarsPerMwh - 100} % über dem normalen Preis"), o.Bonus, o.Fine);
             _trustRow.Visible = !first;
             _barName.Text = T("Deine freie Leistung");
-            _barValue.Text = Units.Power(c.NetFreeKw);
+            int free = c.Connected ? o.FreeKw : c.NetFreeKw, lasts = Lasts(c, o); // dunkler, was es nur gibt, bis die Bunker leer sind
+            _barValue.Text = Units.Power(free);
             _barValue.Visible = true;
-            double most = Math.Max(c.NetFreeKw, o.NeedKw) * 1.15;
-            _bar.Set(o.NeedKw / most, ((double)c.NetFreeKw / most, Copper));
+            double most = Math.Max(free, o.NeedKw) * 1.15;
+            _bar.Set(o.NeedKw / most, (lasts / most, Copper), ((free - lasts) / most, Copper.Darkened(0.35f)));
             _note.Text = (o.NeedKw > o.Kw ? T($"Nötig sind {Units.Power(o.NeedKw)}, davon gehen {Units.Power(o.NeedKw - o.Kw)} im Kabel verloren.") : T($"Nötig sind {Units.Power(o.NeedKw)}.")) + T(" Der Vertrag geht immer vor.")
-                + Evening(w, c, o.NeedKw);
+                + Evening(w, c, o);
             _note.Visible = true;
             _verdict.Text = Verdict(w, c, o);
             _verdict.AddThemeColorOverride("font_color", o.Fits ? Ink : WarnInk);
@@ -482,24 +484,29 @@ public partial class ContractsWindow : Control
             Buttons(T("Unterschreiben"), o.Fits, _sign, T("Später"), true, _later);
         }
 
+        /// <summary>So viel ist frei und bleibt es auch, solange die Minen dafür Kohle bringen.</summary>
+        static int Lasts(City c, Offer o) => c.Connected ? Math.Clamp(o.LastsKw, 0, o.FreeKw) : c.NetFreeKw;
+
         /// <summary>Abends steigt der Bedarf der Häuser. Das sagt der Vertrag vorher.</summary>
-        static string Evening(World w, City city, int need)
+        static string Evening(World w, City city, Offer o)
         {
             int more = w.Cities.Sum(c => c.Connected && w.SameNet(c, city) ? Math.Max(0, c.EveningKw - c.DemandKw) : 0);
-            return more > 0 && city.NetFreeKw >= need && city.NetFreeKw - need < more ? T($" Abends brauchen die Häuser {Units.Power(more)} mehr als jetzt, dann wird es knapp.") : "";
+            int left = Lasts(city, o) - o.NeedKw;
+            return more > 0 && left >= 0 && left < more ? T($" Abends brauchen die Häuser {Units.Power(more)} mehr als jetzt, dann wird es knapp.") : "";
         }
 
         /// <summary>Es zählt nur das Netz dieser Stadt. Fehlt es auf Dauer und in der Flaute, steht der größere Mangel da.</summary>
         static string Verdict(World w, City c, Offer o)
         {
-            if (o.Fits) return T($"Reicht, {Units.Power(Math.Max(0, c.NetFreeKw - o.NeedKw))} bleiben übrig");
+            if (o.Fits) return T($"Reicht, {Units.Power(Math.Max(0, Lasts(c, o) - o.NeedKw))} bleiben übrig");
             if (!c.Connected) return T("Zu dieser Stadt führt noch kein Kabel");
             bool sun = w.HasSun(c); // dort zählt der ganze Tag, nicht Flaute und Schnitt
             if (sun && w.NightShortKw(c, o) is > 0 and var night) return T($"Nachts fehlen {Units.Power(night)}, dafür braucht es mehr Speicher, Module oder Kohle");
-            int calm = sun ? 0 : w.CalmShortKw(c, o), always = sun ? 0 : Math.Max(0, o.NeedKw - c.NetSpareKw);
+            int calm = sun ? 0 : w.CalmShortKw(c, o), always = sun ? 0 : Math.Max(0, o.NeedKw - o.LastsKw);
             return calm > 0 && calm >= always ? T($"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien")
+                : always > 0 && o.FreeKw >= o.NeedKw && !c.OnWind ? T($"Auf Dauer fehlen {Units.Power(always)}, die Minen bringen zu wenig Kohle")
                 : always > 0 ? T($"{(c.OnWind ? T("Auf Dauer fehlen") : T("Es fehlen"))} {Units.Power(always)}", "Mangel")
-                : sun && !o.Calm ? w.Turbines.Count > 0 ? T("Für eine Nacht ohne Wind sind die Speicher noch zu leer") : T("Die Speicher sind noch zu leer für diese Nacht") : c.NetFreeKw < o.NeedKw ? sun ? T("Gerade ist dafür zu wenig Strom übrig") : T("Gerade weht dafür zu wenig Wind") : T("Hier kommt davon zu wenig an, es fehlen Kabel");
+                : sun && !o.Calm ? w.Turbines.Count > 0 ? T("Für eine Nacht ohne Wind sind die Speicher noch zu leer") : T("Die Speicher sind noch zu leer für diese Nacht") : o.FreeKw < o.NeedKw ? sun ? T("Gerade ist dafür zu wenig Strom übrig") : T("Gerade weht dafür zu wenig Wind") : T("Hier kommt davon zu wenig an, es fehlen Kabel");
         }
 
         void ShowRunning(World w, City c, Contract v, bool sure)
@@ -518,7 +525,7 @@ public partial class ContractsWindow : Control
             _bar.Set(null, (part, new Color("9aa9b2")));
             var o = c.Offer;
             _note.Text = sure ? T("Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot.") + (v is { ShortTicks: > 0, Failing: false } ? T(" Weil gerade Strom fehlt, kostet es auch die Strafe.") : "")
-                : o is { } more ? T($"Angebot: {Units.Power(more.Kw)} statt {Units.Power(v.Kw)} für {more.Price:N0} $ je MWh. Dafür sind {Units.Power(more.NeedKw)} mehr nötig, frei sind {Units.Power(c.NetFreeKw)}.")
+                : o is { } more ? T($"Angebot: {Units.Power(more.Kw)} statt {Units.Power(v.Kw)} für {more.Price:N0} $ je MWh. Dafür sind {Units.Power(more.NeedKw)} mehr nötig, frei sind {Units.Power(more.FreeKw)}.")
                 : most ? T("Mehr Vertrauen geht nicht.") : T("Danach steigt das Vertrauen, und die Stadt bietet dir einen größeren Vertrag an.");
             _verdict.Visible = o is { Fits: false } && !sure;
             if (o is { } q) { _verdict.Text = Verdict(w, c, q); _verdict.AddThemeColorOverride("font_color", WarnInk); }

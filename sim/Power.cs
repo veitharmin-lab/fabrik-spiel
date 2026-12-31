@@ -59,6 +59,8 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     internal int Cold;
     /// <summary>Der Ofen hat auf das nächste Stück gewartet. Reicht der Nachschub für die Last, kommt das nicht vor.</summary>
     internal bool Hungry;
+    /// <summary>Nur für Tests und Vorführungen, die ihn in jedem Tick von Hand füllen: Seine Kohle reicht ewig.</summary>
+    internal bool Endless;
     /// <summary>
     /// Verkauft übrigen Strom, sobald der Bunker voll ist, bis er etwas geleert ist. So verbrennt dafür nur Kohle, die sonst
     /// keinen Platz mehr hätte, und die Reserve der Städte bleibt unberührt.
@@ -106,14 +108,19 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
         else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
-        int before = AvailableKw; bool saved = Saving;
+        int before = AvailableKw, had = DealKw; bool saved = Saving, held = Holding, deals = FirmKw > FactoryKw;
         Saving = Stock == 0 && Fire < FactoryKw * PowerRules.KeepTicks;
-        Hungry |= Saving; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
+        Holding = deals && Stock == 0 && Fire < (long)FirmKw * PowerRules.KeepTicks;
+        Hungry |= Saving || Holding; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
         AvailableKw = !lit ? 0 : Math.Min(Fire, max * Steam / FullSteam);
+        DealKw = !lit ? 0 : Math.Min(Fire, max);
         bool fed = FeedsLabs;
         FeedsLabs = Stock >= (fed ? Spec.Capacity * 3 / 4 + ResearchRules.StopAboveReserve : Spec.Capacity - ResearchRules.StartBelowFull);
-        return AvailableKw != before || Saving != saved || fed != FeedsLabs && w.LabNeedKw > 0;
+        return AvailableKw != before || Saving != saved || Holding != held || deals && DealKw != had && (DealKw < FirmKw || FirmKw >= had) || fed != FeedsLabs && w.LabNeedKw > 0;
     }
+
+    /// <summary>So viel gibt der Ofen für Verträge her, auch wenn der Druck gerade niedrig ist. Mehr, als an Kohle nachkommt, versprechen sie nicht.</summary>
+    internal int DealKw;
 
     /// <summary>Was es im nächsten Tick könnte, ohne schon Kohle nachzulegen.</summary>
     internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, w.MaxKwOf(this) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
@@ -206,7 +213,7 @@ public sealed partial class World
     List<Edge>[] _net = [];
     Cable[] _joints = [];
     readonly List<Run> _runs = new();
-    bool _gridDirty = true;
+    internal bool _gridDirty = true;
     int _solvedStock = -1;
     int[] _solvedDemand = []; bool[] _solvedHeld = [];
 
@@ -443,6 +450,7 @@ public sealed partial class World
         for (int i = 0; i < _poleNets.Count; i++) { _groupNeed[GroupOfPoles(i)] += _poleNets[i].NeedKw; _groupLabs[GroupOfPoles(i)] += _poleNets[i].LabNeedKw; }
     }
 
+    int GroupOf(int city) => _groupOf[_joints.Length + _sources.Count + city];
     int GroupOfPoles(int net) => _groupOf[LabNode - _poleNets.Count + net];
 
     long[] LossByGroup()
@@ -539,8 +547,8 @@ public sealed partial class World
             {
                 int came = Math.Max(0, sent[i] - loss[i]);
                 arrived[i] = Math.Min(came, wanted[i]);
-                // Mehr war nicht da. Kam deshalb nicht einmal an, was ihr vor der Reserve der anderen zusteht, geht es mit Aufschlag für den Verlust noch einmal los
-                bool again = second != null && loss[i] > 0 && came < second[i];
+                // Mehr war nicht da. Kam deshalb nicht einmal an, was ihr vor der Reserve der anderen zusteht, oder nicht der ganze Vertrag, geht es mit Aufschlag für den Verlust noch einmal los
+                bool again = loss[i] > 0 && came < (second ?? first)[i];
                 if (came >= wanted[i] || sent[i] < send[i] && !again || round == 6) continue;
                 int more = came == 0 ? wanted[i] + loss[i] + 1 : (int)Math.Min((long)wanted[i] * sent[i] / came + 2, int.MaxValue / 8); // der Verlust wächst mit dem Strom
                 done &= more == send[i]; // dasselbe noch einmal zu schicken brächte auch nur dasselbe
@@ -567,7 +575,7 @@ public sealed partial class World
         if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
         if (!p.ReachesCity) return wired ? PlantLimit.NoCity : PlantLimit.NoCable;
         if (p.AvailableKw == 0) return PlantLimit.NoCoal;
-        if (p.Saving && dark) return PlantLimit.LittleCoal;
+        if ((p.Saving || p.Holding) && dark) return PlantLimit.LittleCoal;
         int max = MaxKwOf(p);
         if (p.LoadKw >= max) return PlantLimit.None;
         if (!dark) return PlantLimit.CityFull;
@@ -581,6 +589,7 @@ public sealed partial class World
     {
         foreach (var p in _plants) _gridDirty |= p.Stoke(this);
         _gridDirty |= StepWind() | StepSun() | RefreshStores() | StepBurners();
+        _gridDirty |= OfferDue && FinaleDone && LineComplete; // das Angebot ans Land hängt auch an Bunkern und Tageszeit
         int stocked = 0;
         foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
         bool changed = _solvedDemand.Length != _cities.Count;
@@ -639,7 +648,9 @@ public sealed partial class World
         var supplied = Deliver(demand, first, seen, out var narrow, day);
         PlanDays(supplied);
         var (free, now) = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
-        SetOffers(tried, demand, supplied, PlantsKw, free);
+        SetOffers(tried, demand, supplied, PlantsKw, free, now);
+        var calm = CountCalm(); // wachsen dürfen Städte nur so weit, wie es auch in der Flaute reicht
+        for (int i = 0; i < free.Length; i++) free[i] = Math.Min(free[i], PlanAt(i) is { } plan ? (int)Math.Clamp(plan.FreeInCalm, int.MinValue / 4, int.MaxValue / 4) : calm[i]);
         // Lebt ein Netz gerade von mehr Wind, als auf Dauer weht, wachsen seine Städte nicht weiter
         for (int i = 0; i < k; i++) _cities[i].Windy = _turbines.Count + _stores.Count + _burners.Count > 0 && !_sunny[IslandOf(i)] && free[IslandOf(i)] < 0;
         LimitGrowth(free);
@@ -665,7 +676,7 @@ public sealed partial class World
         void Again() => supplied = Deliver(supplied, Least(first, supplied), seen, out _, day == null ? null : Least(day, supplied));
         static int[] Least(int[] a, int[] b) => a.Zip(b, Math.Min).ToArray();
         var dark = new bool[free.Length]; var lacking = new bool[_groups + 1]; var step = new int[free.Length]; Array.Fill(step, int.MaxValue); // je Netz: Fehlt einer Stadt etwas, und wie viel mindestens?
-        void Short(int city, int kw) { dark[IslandOf(city)] = lacking[_groupOf[n + _sources.Count + city]] = true; step[IslandOf(city)] = Math.Min(step[IslandOf(city)], kw); }
+        void Short(int city, int kw) { dark[IslandOf(city)] = lacking[GroupOf(city)] = true; step[IslandOf(city)] = Math.Min(step[IslandOf(city)], kw); }
         for (int i = 0; i < k; i++)
         {
             var c = _cities[i];
@@ -748,7 +759,26 @@ public sealed partial class World
     {
         var room = new int[_islandOf.Length + 1];
         for (int i = 0; i < _sources.Count; i++) if (_sources[i] is { ReachesCity: true } p) room[_islandOf[i]] += p is Plant ? p.AvailableKw - p.LoadKw : p.ReserveKw;
+        var calm = CountCalm();
+        for (int i = 0; i < room.Length; i++) room[i] = Math.Min(room[i], calm[i]);
         return room;
+    }
+
+    /// <summary>
+    /// Reine Windnetze mit Speichern: So viel mehr hielten die Speicher noch hell, wenn gar kein Wind wehte. Alle anderen Netze sind hier unbegrenzt: Mit Sonne
+    /// rechnet es der Tagesplan, und ohne Speicher oder neben Kohle und Öl zählt der Wind allein mit dem, was er auf Dauer bringt.
+    /// </summary>
+    int[] CountCalm()
+    {
+        var calm = new int[_islandOf.Length + 1]; bool[] wind = new bool[calm.Length], fuel = new bool[calm.Length]; var stores = new int[calm.Length];
+        for (int i = 0; i < _sources.Count; i++)
+        {
+            if (_sources[i] is not { ReachesCity: true } p) continue;
+            int net = _islandOf[i]; wind[net] |= p is Turbine; fuel[net] |= p is Plant or Burner;
+            calm[net] -= p.LoadKw; if (p is Store s) { calm[net] += s.MaxKw; stores[net]++; }
+        }
+        for (int i = 0; i < calm.Length; i++) if (!wind[i] || fuel[i] || stores[i] == 0 || _sunny[i]) calm[i] = int.MaxValue;
+        return calm;
     }
 
     /// <summary>Wie viel mehr kann diese Stadt bekommen? Setzt, wie schnell und wie weit sie wächst.</summary>
@@ -824,6 +854,15 @@ public sealed partial class World
         Array.Clear(came); Array.Clear(narrow);
         if (capped != null) Array.Clear(capped);
         Fill(first, null, narrow);
+        for (int i = 0; i < came.Length; i++)
+        {
+            if (came[i] >= Math.Min(first[i], cityKw[i])) continue;
+            foreach (var p in _plants) if (!p.Saving) p.OfferKw = Math.Max(p.LoadKw, p.DealKw); // der Druck bremst die Städte, nicht die Verträge
+            Fill(first, null, narrow);
+            foreach (var p in _plants) if (!p.Saving) p.OfferKw = Math.Max(p.LoadKw, p.AvailableKw);
+            break;
+        }
+        foreach (var p in _sources) { p.FirmKw = p.LoadKw; if (p.Holding) p.OfferKw = p.LoadKw; }
         if (LabMode == LabMode.First && LabNeedKw > 0) for (int g = 1; g <= _groups; g++) if (_groupLabs[g] > 0) Distribute(_groupLabs[g], LabNode, _sinks, seen, g);
         if (second != null) Fill(second, first, narrow);
         Fill(cityKw, second ?? first, second == null ? narrow : null); // passt nur die Reserve nicht mehr durch, bremst das niemanden

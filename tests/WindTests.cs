@@ -6,7 +6,7 @@ using Fabrik.Sim;
 static class WindTests
 {
     internal static void Go(World w, int ticks, Action? each = null) { for (int i = 0; i < ticks; i++) { each?.Invoke(); w.Step(); } }
-    internal static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+    internal static void Fuel(World w) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } }
     internal static void Learn(World w, params Tech[] all) { foreach (var t in all) w.Learn(t); }
 
     /// <summary>Kleine Wiese mit allem Freigeschalteten. Die Stadt steht rechts.</summary>
@@ -387,7 +387,7 @@ static class WindTests
     // ---- Zwei Städte: Wer bekommt was, und was zählt für wen ----
 
     /// <summary>Breite Wiese mit einer Stadt in der Mitte und einer rechts, beide am Anfang ohne Kabel.</summary>
-    static World Two(int seed, int goalA, int goalB, CityType? typeB = null)
+    internal static World Two(int seed, int goalA, int goalB, CityType? typeB = null)
     {
         City Town(int x, int goal, CityType? type) => City.Square(x, 27, CityPlans.Of(0, 1) with { GoalKw = goal, Type = (type ?? CityTypes.Small) with { EveningPercent = 100, NightPercent = 100 } });
         var map = new MapData(140, 60, seed, Biomes.Meadow) { Start = (4, 54) };
@@ -398,7 +398,7 @@ static class WindTests
     /// <summary>Kohlekraftwerk direkt über der rechten Stadt.</summary>
     static Plant CoalAtB(World w, EntityKind kind = EntityKind.Plant2) { var p = Put<Plant>(w, kind, 121, kind == EntityKind.Plant2 ? 19 : 20, Dir.South); Wire(w, 122, 23, 122, 26); return p; }
     /// <summary>Leitung mit Windrädern links von der mittleren Stadt, alle mit vollem Wind.</summary>
-    static void Park(World w, int turbines)
+    internal static void Park(World w, int turbines)
     {
         Wire(w, 1, 30, 59, 30);
         for (int i = 0; i < turbines; i++) { int x = 2 + 13 * (i % 4), row = i / 4; Put<Turbine>(w, EntityKind.Turbine, x + 6 * (row % 2), row == 0 ? 31 : row == 1 ? 18 : 43); if (row > 0) Wire(w, x + 6 * (row % 2), row == 1 ? 20 : 42, x + 6 * (row % 2), 30); }

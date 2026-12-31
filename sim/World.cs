@@ -551,5 +551,6 @@ public sealed partial class World
         }
         OrderBelts();
         RebuildGrid();
+        FindCoalWays();
     }
 }

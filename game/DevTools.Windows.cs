@@ -75,6 +75,7 @@ public partial class DevTools
             await Press(Key.Escape);
             await Press(Key.V);
             foreach (var tab in new[] { "Verträge", "Ansehen", "Konkurrenten" }) if (TryButton(tab) is { } b) { await Click(Mid(b)); await Look($"{size} {tab}", true); }
+            if (first && ui == 100) Words(hud);
             await Press(Key.Escape);
             await Press(Key.T); await Look($"{size} forschung", true);
             foreach (var l in new[] { "Region", "Land", "Kontinent", "Planet" })
@@ -213,6 +214,18 @@ public partial class DevTools
         Desk.Part<BoardOpening>().Skip(); Desk.Part<BoardOpening>().LetGo(); // auf dem Planeten hält das Spiel die Prüfung jetzt für geschafft
         Main.FlyTo((Layer?)null); await Speed();
         Check("Keine Taste ist doppelt belegt, und jede steht in den Einstellungen", Settings.Defaults.Select(d => d.key).Distinct().Count() == Settings.Defaults.Length && Enum.GetValues<Act>().All(a => Settings.Defaults.Any(d => d.act == a)));
+    }
+
+    /// <summary>Kleine Zeilen, die von dem abhängen, was davor dort stand oder was sonst noch im Netz hängt. Das Vertragsfenster ist offen.</summary>
+    void Words(Hud hud)
+    {
+        var window = GetTree().Root.FindChildren("*", "", true, false).OfType<ContractsWindow>().First(); var town = Sim.Cities[^1]; var was = (town.Contract, town.Offer);
+        (town.Contract, town.Offer) = (new Contract { Kw = 40_000, Price = 400, ShortTicks = ContractRules.GraceTicks + 1 }, null); window.Pick(town);
+        var line = window.FindChildren("*", "Label", true, false).OfType<Label>().First(l => l.IsVisibleInTree() && l.Text.EndsWith("fällt gerade aus")); var warn = line.GetThemeColor("font_color");
+        (town.Contract, town.Offer) = (null, new Offer(40_000, 400, 41_000, true)); window.Pick(town);
+        Check($"Ein neues Angebot steht nicht in der Warnfarbe vom letzten Ausfall ({line.Text})", line.IsVisibleInTree() && !line.Text.EndsWith("fällt gerade aus") && line.GetThemeColor("font_color") != warn);
+        (town.Contract, town.Offer) = was; window.Pick(town);
+        Check("Ein leerer Sandspeicher wartet auf das, was ihn füllt", Sim.Turbines.Count > 0 && hud.SandDoes(new SandStore(0, 0)) == "leer, wartet auf Wind" && hud.SandDoes(new SandStore(0, 0) { Pot = 1 }) == "leer, wartet auf Sonne");
     }
 
     /// <summary>So viel wie möglich zugleich oben links: Überall fällt der Vertrag aus, es ist noch viel zu bauen und abzureißen, und das Spiel steht.</summary>

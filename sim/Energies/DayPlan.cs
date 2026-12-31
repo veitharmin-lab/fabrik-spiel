@@ -50,6 +50,17 @@ internal sealed class DayPlan
     readonly List<(int NoonKw, int[] Tanks)> _heat = new();
     /// <summary>Ergebnis von Spare, einmal gerechnet.</summary>
     public long Free { get; private set; }
+    /// <summary>
+    /// Dasselbe, wenn es auch in jeder Flaute hell bleiben soll. So weit wachsen Städte. Ohne Wind ist beides gleich, und ohne Speicher auch:
+    /// Dann gibt es nichts, was eine Flaute überbrückt.
+    /// </summary>
+    public long FreeInCalm { get; private set; }
+    /// <summary>
+    /// So viele Ticks lang müssen die Speicher ersetzen können, womit der Wind gezählt ist. Eine Flaute dauert höchstens drei Minuten, davor und danach
+    /// weht aber auch weniger als gezählt. Ein Test rechnet nach.
+    /// </summary>
+    public const int CalmTicks = 4_200;
+    bool _calm;
 
     public void AddInverter(int modulesKw, int maxKw)
     {
@@ -91,7 +102,11 @@ internal sealed class DayPlan
     public void Close()
     {
         for (int i = 0; i < Steps; i++) if (Shape[i] == 0) Shape[i] = 100;
-        Free = Spare();
+        Free = FreeInCalm = Spare();
+        if (WindKw == 0 || Tanks.Count == 0) return;
+        _calm = true;
+        FreeInCalm = Math.Min(Free, Spare());
+        _calm = false;
     }
 
     /// <summary>Rechnet so viele Schritte weiter. Falsch, sobald etwas fehlt.</summary>
@@ -117,6 +132,7 @@ internal sealed class DayPlan
                     _level[t] = Math.Max(_level[t], Math.Min(RoomOf(t), _level[t] + (long)noon * Arc[i] / SunRules.Full * ticks / pours));
                 }
             }
+            if (_calm && !Bridges(open + WindKw - SteadyKw)) return false;
             if (open > 0)
             {
                 open -= Math.Min(open, SteadyKw);
@@ -151,6 +167,13 @@ internal sealed class DayPlan
         }
         return true;
         long Could(int t) => Math.Min(Tanks[t].GiveKw - _gave[t], _level[t] / ticks);
+        bool Bridges(long kw) // Finge jetzt eine Flaute an: Geben die Speicher genug auf einmal, und reicht ihr Vorrat, bis wieder Wind weht?
+        {
+            if (kw <= 0) return true;
+            long give = 0, level = 0;
+            for (int t = 0; t < Tanks.Count; t++) { give += Tanks[t].GiveKw; level += _level[t]; }
+            return give >= kw && level >= Math.Min(kw, WindKw) * CalmTicks;
+        }
     }
 
     /// <summary>Lässt so viele Schritte vergehen, vom jetzigen Vorrat an. Danach sagt FillOf, wie voll alles ist.</summary>

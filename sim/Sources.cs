@@ -24,6 +24,10 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     /// kleinen Lücke stehen, brächten noch weniger Kohle, und am Ende stünde alles.
     /// </summary>
     internal bool Saving;
+    /// <summary>Anteil, der gerade in die eigene Fabrik und an Verträge geht.</summary>
+    internal int FirmKw;
+    /// <summary>Dasselbe für Verträge: Der Bunker ist leer, und was noch brennt, bleibt ihnen. Sonst nähmen die Städte die Kohle weg, die für den Vertrag gereicht hätte.</summary>
+    internal bool Holding;
     /// <summary>So viel darf im jetzigen Rechenschritt verteilt werden.</summary>
     internal int OfferKw;
     internal int OwnKw, OwnKwCalm; // davon für die eigene Fabrik, auch bei Flaute

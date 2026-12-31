@@ -1,0 +1,257 @@
+using Fabrik.Sim;
+
+/// <summary>
+/// Reicht die Kohle auf Dauer? Was FindCoalWays für jedes Kraftwerk ausrechnet, muss dort auch ankommen, und ein Vertrag, den das Spiel
+/// anbietet, muss einen ganzen Tag halten. Mehr Karten: tests vertraege 200
+/// </summary>
+static class CoalTests
+{
+    public static void Run(Action<string, bool, string> check, int maps) => TestParts.Run(check, Ways, Reasons, Calms, Exports, Shared, Saves, C => Promises(C, maps));
+
+    static World Empty() => new(120, 80, 1) { Money = 10_000_000, BlueprintsFree = true, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+    static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity => w.TryPlace(k, x, y, d) && w.At(x, y) is T e ? e : throw new Exception($"{k} passt nicht auf {x}, {y}");
+    static void Line(World w, int x, int y, Dir d, int n) { for (int i = 0; i < n; i++) Put<Belt>(w, EntityKind.Belt, x + i * d.Dx(), y + i * d.Dy(), d); }
+    /// <summary>Ein Band nach Osten mit Minen darüber und darunter. Es endet vor Spalte x + long.</summary>
+    static void Mines(World w, int x, int y, int mines, int length, bool power = true)
+    {
+        Line(w, x, y, Dir.East, length);
+        for (int i = 0; i < mines; i++)
+        {
+            int mx = x + i / 2 * 2, my = i % 2 == 0 ? y - 2 : y + 1;
+            w.PutCoal(mx, my, 2); Put<Miner>(w, EntityKind.Miner, mx, my, i % 2 == 0 ? Dir.South : Dir.North).OwnPower = power;
+        }
+    }
+
+    static void Ways(Checker Check)
+    {
+        void Same(string name, World w, int groups, double least = 0.97)
+        {
+            w.Step(); var said = w.Plants.Select((p, i) => w._coalWay[i]).Distinct().Select(i => w._coalWayKw[i]).ToArray();
+            var got = new long[w.Plants.Count];
+            for (int t = 0; t < 20 * 400; t++) { w.Step(); for (int i = 0; i < got.Length; i++) { var p = w.Plants[i]; if (t >= 20 * 100) got[i] += p.Coal; p.Coal = 0; } }
+            var came = w.Plants.Select((p, i) => (Way: w._coalWay[i], Kw: got[i] * w.EnergyOf(p.Kind, ItemType.Coal) / (20 * 300))).GroupBy(p => p.Way).Select(g => g.Sum(p => p.Kw)).ToArray();
+            Check($"Kohlenweg: {name}", said.Length == groups && came.Zip(said).All(p => p.First <= p.Second * 1.02 && p.First >= p.Second * least), $"gerechnet {string.Join("/", said)}, angekommen {string.Join("/", came)} kW");
+        }
+        var w = Empty(); Mines(w, 10, 20, 4, 8); Put<Plant>(w, EntityKind.Plant, 18, 19); Same("vier Minen an einem Band", w, 1);
+        w = Empty(); Mines(w, 10, 20, 24, 28); Put<Plant>(w, EntityKind.Plant2, 38, 19); Same("mehr Minen, als das Band trägt", w, 1, 0.9);
+        w = Empty(); Mines(w, 10, 20, 5, 8); Put<Splitter>(w, EntityKind.Splitter, 18, 20); Line(w, 19, 20, Dir.East, 3); Put<Plant>(w, EntityKind.Plant, 22, 19); Line(w, 18, 21, Dir.South, 5); Put<Plant>(w, EntityKind.Plant, 17, 26, Dir.South);
+        Same("ein Splitter teilt auf zwei Kraftwerke auf", w, 1);
+        w = Empty(); Mines(w, 10, 20, 4, 12); Put<Crossing>(w, EntityKind.Crossing, 22, 20); Line(w, 23, 20, Dir.East, 2); Put<Plant>(w, EntityKind.Plant, 25, 19);
+        Mines(w, 10, 10, 2, 12); Line(w, 22, 10, Dir.South, 10); Line(w, 22, 21, Dir.South, 3); Put<Plant>(w, EntityKind.Plant, 21, 24, Dir.South);
+        Same("zwei Bänder kreuzen sich, jedes behält seine Kohle", w, 2);
+        w = Empty(); Mines(w, 10, 20, 4, 8, power: false); Put<Plant>(w, EntityKind.Plant, 18, 19); w.Step(); Check("Kohlenweg: Minen ohne Strom zählen nicht", w._coalWayKw is [0]);
+        w = Empty(); Mines(w, 10, 20, 4, 8); Put<Plant>(w, EntityKind.Plant, 18, 19, Dir.South); w.Step(); Check("Kohlenweg: Von der falschen Seite kommt nichts hinein", w._coalWayKw is [0]);
+        w = Empty(); Mines(w, 10, 20, 3, 8); Put<Mill>(w, EntityKind.Mill, 18, 19); w.Step();
+        var (ox, oy) = World.OutputCell(w.Mills[0].X, w.Mills[0].Y, w.Mills[0].Size, w.Mills[0].Dir); Line(w, ox, oy, Dir.East, 2); Put<Plant>(w, EntityKind.Plant2, ox + 2, oy - 1); w.Step();
+        long coal = 3L * 4 * w.MinerSpeedPercent, dust = coal * w.EnergyOf(EntityKind.Plant2, ItemType.Dust) / Miner.ProgressNeeded;
+        Check("Kohlenweg: Durch die Mühle zählt sie als Staub", w._coalWayKw is [var kw] && kw == dust, $"{string.Join("/", w._coalWayKw)}, Staub {dust}");
+        JunctionTests.Knot(w); w.Step(); Check("Kohlenweg: Ein Band im Kreis stört nicht", w._coalWayKw is [var again] && again == dust);
+    }
+
+    /// <summary>Eine Stadt, ein Kraftwerk mit vollem Bunker, und die Zahl der Minen entscheidet.</summary>
+    internal static World Two(int mines)
+    {
+        var plans = CityPlans.Roll(1, 2);
+        var w = new World(160, 60, 1, null, [City.Square(20, 26, plans[0]), City.Square(120, 26, plans[1])]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+        for (int i = 0; i < 6; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.BeltSpeed); }
+        w.Cities[0].SetSteps(w.Cities[0].MaxSteps); w.Cities[1].SetSteps(1);
+        Mines(w, 60, 28, mines, 50); Put<Plant>(w, EntityKind.Plant2, 110, 27);
+        for (int x = 110 + World.SizeOf(EntityKind.Plant2); x < 120; x++) w.TryPlace(EntityKind.Cable, x, 28, Dir.East);
+        w.Plants[0].Coal = w.Plants[0].Spec.Capacity; for (int i = 0; i < 40; i++) w.Step();
+        return w;
+    }
+
+    static void Reasons(Checker Check)
+    {
+        var few = Two(2); var o = few.Cities[1].Offer;
+        Check("Voller Bunker, aber nur zwei Minen: Der Vertrag nennt die Kohle als Grund", o is { Fits: false } && few.Plants[0].Stocked && o.Value.FreeKw >= o.Value.NeedKw && o.Value.LastsKw < o.Value.NeedKw && !few.TrySign(1), $"{o}");
+        var many = Two(40); o = many.Cities[1].Offer;
+        Check("Mit genug Minen passt er", o is { Fits: true }, $"{o}, Minen {many._coalWayKw[0]} kW");
+        var near = Two(12); o = near.Cities[1].Offer;
+        Check("Reicht die Kohle nur knapp, steht da, was auf Dauer übrig bleibt", o is { Fits: true } n && n.LastsKw < n.FreeKw && n.LastsKw >= n.NeedKw && n.FreeKw == near.Cities[1].NetFreeKw, $"{o}, frei {near.Cities[1].NetFreeKw}");
+        for (int i = 0; i < 1_500; i++) many.Step(); // bis das Band voll ist
+        many.Plants[0].Coal = 5; many._gridDirty = true; many.Step(); o = many.Cities[1].Offer;
+        Check("Ein fast leerer Bunker sperrt ihn nicht, wenn die Minen genug bringen", o is { Fits: true } l && l.FreeKw >= l.NeedKw && many.TrySign(1), $"{o}, Vorrat {many.Plants[0].Stock}");
+        for (int i = 0; i < World.DayTicks; i++) many.Step();
+        Check("Und hält einen Tag", many.Cities[1].Contract is { ShortTicks: 0 } && many.Fines == 0, $"Strafen {many.Fines} $");
+    }
+
+    /// <summary>Unterschreibt in einer Kopie und spielt so lange weiter. Gibt zurück, ob der Vertrag in dieser Zeit ausfiel.</summary>
+    static bool Fails(World of, int city, bool anyway = false, int ticks = World.DayTicks) => Fails(of, city, anyway, ticks, out _);
+    /// <param name="dark">so viele Ticks fehlte der Stadt etwas</param>
+    static bool Fails(World of, int city, bool anyway, int ticks, out int dark, bool sign = true)
+    {
+        var w = SaveGame.Read(SaveGame.Write(of)); w.Step(); var c = w.Cities[city]; int steps = c.Steps; dark = 0;
+        if (sign && !w.TrySign(city)) { if (!anyway) return false; Force(w, city); }
+        for (int n = 0; n < ticks; n++) { w.Step(); if (c.Steps > steps) c.SetSteps(steps); if (!c.Lit) dark++; if (c.Contract is { Failing: true }) return true; }
+        return false;
+    }
+    static void Force(World w, int city)
+    {
+        var c = w.Cities[city]; var o = c.Offer ?? new Offer(c.OfferKw, w.LoyalPrice(c), 0, false);
+        c.Contract ??= new Contract { SignedAt = w.Tick }; (c.Contract.Kw, c.Contract.Price, c.Contract.SuppliedKw) = (o.Kw, o.Price, o.Kw); c.Offer = null; w._gridDirty = true;
+    }
+
+    /// <summary>Zwölf Windräder oder weniger, dazu ein Kraftwerk an einem Band mit so vielen Minen.</summary>
+    internal static World Wind(int mines, int town, int turbines)
+    {
+        var w = WindTests.Two(1, 60_000, 25_000); for (int i = 0; i < 6; i++) { w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.PlantPower); }
+        var a = w.Cities[0]; a.SetSteps(a.MaxSteps * town / 60); WindTests.Park(w, turbines);
+        Mines(w, 4, 54, mines, 26); var p = Put<Plant>(w, EntityKind.Plant2, 30, 53); p.Coal = p.Spec.Capacity; WindTests.Wire(w, 34, 54, 58, 54); WindTests.Wire(w, 58, 54, 58, 31);
+        a.Offered = true; return w;
+    }
+
+    /// <summary>Viel Wind und ein Kraftwerk mit zu wenigen Minen: Der Bunker hilft nur kurz, die Flaute dauert länger.</summary>
+    static void Calms(Checker Check)
+    {
+        int fits = 0, failed = 0, turns = 0, refused = 0, held = 0; var bad = new List<string>(); var lines = new List<string>();
+        foreach (var (mines, town, turbines) in new[] { (1, 3, 12), (1, 15, 12), (2, 3, 12), (2, 15, 12), (3, 3, 12), (3, 20, 12), (4, 10, 12), (6, 15, 12), (12, 20, 12), (12, 10, 4), (6, 3, 4) })
+        {
+            var w = Wind(mines, town, turbines); int next = 0, f = 0, x = 0, r = 0, h = 0, turned = 0; bool? last = null; int steps = w.Cities[0].Steps;
+            for (int t = 0; t < World.DayTicks * 3; t++)
+            {
+                w.Step(); if (w.Cities[0].Steps > steps) w.Cities[0].SetSteps(steps);
+                if (w.Cities[0].Offer is not { } o) continue;
+                if (last is { } was && was != o.Fits) turned++; last = o.Fits;
+                if (t < next) continue; next = t + 1_300;
+                if (o.Fits) { f++; if (Fails(w, 0)) { x++; if (bad.Count < 6) bad.Add($"{mines} Minen, Stadt {town} MW, Tick {t}, Wind {w.WindPercent} %: {o}"); } }
+                else if (o.FreeKw >= o.NeedKw) { r++; if (!Fails(w, 0, true, World.DayTicks * 10, out int dark) && !Fails(w, 0, true, World.DayTicks * 10, out int before, sign: false) && dark < before + World.DayTicks / 2) h++; }
+            }
+            fits += f; failed += x; refused += r; held += h; turns += turned; lines.Add($"{mines} Minen, Stadt {town} MW, {turbines} Räder: {f} passten, {x} fielen aus, {r} abgelehnt, davon hätten {h} gehalten, {turned} Wechsel");
+        }
+        foreach (string l in lines) Console.WriteLine("       " + l);
+        Check("Im Windnetz hält jeder angebotene Vertrag auch die Flaute durch", fits > 30 && failed == 0, $"{fits} unterschrieben, {failed} ausgefallen {string.Join("; ", bad)}");
+        Check("Und abgelehnt wird nur, was ausfiele oder der Stadt das Licht nähme", refused > 30 && held <= refused / 10, $"{refused} abgelehnt, {held} hätten gehalten");
+    }
+
+    /// <summary>Ein Kraftwerk, das seine letzte Kohle für einen Vertrag aufhebt, tut das auch nach dem Laden. Stände ohne diese Angabe und mit unsinniger laden trotzdem.</summary>
+    static void Saves(Checker Check)
+    {
+        // Die Stadt leert den Bunker, der Vertrag hält weiter
+        var w = SaveGame.Read(SaveGame.Write(Wind(3, 20, 12))); int held = 0, apart = 0, loads = 0; string first = ""; // erst nach dem Laden hat die Stadt eine Art, die im Spielstand steht
+        for (int t = 0; t < World.DayTicks && w.Cities[0].Contract == null; t++) { w.Step(); w.TrySign(0); }
+        for (int t = 0; t < World.DayTicks; t++)
+        {
+            w.Step(); if (!w.Plants[0].Holding || held++ % 97 != 0) continue;
+            loads++; var l = SaveGame.Read(SaveGame.Write(w));
+            if (l.Plants[0] is not { Holding: true } p || p.FirmKw != w.Plants[0].FirmKw) { apart++; first = "steht nicht im Spielstand"; continue; }
+            for (int i = 0; i < 40; i++) w.Step(); for (int i = 0; i < 40; i++) l.Step(); t += 40;
+            if (w.Checksum() != l.Checksum()) { apart++; if (first == "") first = $"zuerst bei Schritt {w.Tick}"; }
+        }
+        Check("Hebt ein Kraftwerk Kohle für einen Vertrag auf, geht es nach dem Laden genauso weiter", loads > 5 && apart == 0, $"{loads} Mal geladen, {apart} Mal anders {first}");
+        string text = SaveGame.Write(w), old = System.Text.RegularExpressions.Regex.Replace(text, ",\"FirmKw\":-?\\d+,\"Holding\":(true|false)", "");
+        var was = SaveGame.Read(old); for (int i = 0; i < 2_000; i++) was.Step();
+        Check("Ein Stand aus 0.12 kennt das nicht und läuft trotzdem", old.Length < text.Length && was.Cities[0].Contract is { Failing: false }, $"{was.Cities[0].Contract?.SuppliedKw} von {was.Cities[0].Contract?.Kw} kW");
+        foreach (int odd in new[] { int.MinValue, -1, int.MaxValue })
+        {
+            var l = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(text, "\"FirmKw\":-?\\d+,\"Holding\":(true|false)", $"\"FirmKw\":{odd},\"Holding\":true"));
+            var right = SaveGame.Read(text); for (int i = 0; i < 3; i++) { l.Step(); right.Step(); }
+            bool fine = l.Plants[0].FirmKw == right.Plants[0].FirmKw && l.Plants[0].Holding == right.Plants[0].Holding;
+            for (int i = 0; i < 2_000; i++) l.Step();
+            Check($"Ein unsinniger Wert ({odd}) ist nach dem ersten Rechnen weg", fine && l.Cities[0].Contract is { Failing: false }, $"{l.Plants[0].FirmKw} kW, Vertrag {l.Cities[0].Contract?.SuppliedKw} von {l.Cities[0].Contract?.Kw} kW");
+        }
+    }
+
+    /// <summary>Verträge gehen der Fernleitung vor. Dass sie die Bunker leer hält, darf keinen sperren.</summary>
+    static void Exports(Checker Check)
+    {
+        foreach (var (mines, evening) in new[] { (8, 100), (8, 105), (16, 100), (7, 100) })
+        {
+            var w = ExportTests.Mined(mines, evening, 100); w.Money = 100_000_000; w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0); var b = w.Realm[Layer.Country]!;
+            foreach (var p in b.Places.Skip(1).OrderBy(p => b.Map.Distance(b.Places[0].Cell, p.Cell))) if (ExportTests.Road(w, b, b.Places[0].Cell, p.Cell)) break;
+            foreach (var c in w.Cities) c.Offered = true;
+            for (int i = 0; i < 6_000; i++) w.Step();
+            int seen = 0, fits = 0, full = 0, next = 0, tried = 0, failed = 0; long sent = 0, stock = 0;
+            for (int t = 0; t < World.DayTicks; t++)
+            {
+                w.Step(); if (w.Cities[1].Offer is not { } o) continue;
+                seen++; sent += w.ExportKw; stock += w.Plants.Sum(p => p.Stock); if (o.Fits) fits++; if (w.Plants.All(p => p.Stocked)) full++;
+                if (o.Fits && t >= next) { next = t + 3_000; tried++; if (Fails(w, 1)) failed++; }
+            }
+            Check($"Neben der Fernleitung bleibt der Vertrag möglich und hält ({mines} Minen je Kraftwerk, abends {evening} %)", seen > 0 && sent / seen > 5_000 && fits >= seen * 9 / 10 && failed == 0,
+                $"{fits} von {seen} Ticks, {tried} unterschrieben, {failed} ausgefallen, hinaus im Schnitt {sent / Math.Max(1, seen)} kW, Vorrat {stock / Math.Max(1, seen) / 3}, alle Bunker voll in {full} Ticks; {w.Cities[1].Offer}");
+        }
+    }
+
+    /// <summary>Zwei Kabelnetze an denselben Masten teilen sich die Fabrik. Dann kann das eine dem anderen Luft verschaffen.</summary>
+    static void Shared(Checker Check)
+    {
+        World Pair(int mines)
+        {
+            City Town(int x, int y) => City.Square(x, y, CityPlans.Of(0, 1) with { GoalKw = 40_000, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
+            var w = new World(140, 90, 1, new MapData(140, 90, 1, Biomes.Meadow) { Start = (4, 84) }, [Town(110, 16), Town(110, 56)]) { Money = 100_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+            WindTests.Learn(w, Tech.SmokeFilters, Tech.Wind, Tech.Batteries, Tech.ElectricFurnace);
+            for (int i = 0; i < 6; i++) { w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.BeltSpeed); }
+            foreach (int y in new[] { 20, 60 })
+            {
+                Mines(w, 10, y, mines, 40); var p = Put<Plant>(w, EntityKind.Plant2, 50, y - 1); p.Coal = p.Spec.Capacity; WindTests.Wire(w, 54, y, 109, y);
+            }
+            for (int y = 21; y < 60; y += 6) Put<Pole>(w, EntityKind.Pole, 60, y); Put<Pole>(w, EntityKind.Pole, 60, 59);
+            foreach (int y in new[] { 30, 36, 42, 48 }) Put<Works>(w, EntityKind.ElectricFurnace, 62, y);
+            foreach (var c in w.Cities) c.SetSteps(1); w.Cities[1].Offered = true; w.Cities[1].Trust = 0;
+            return w;
+        }
+        foreach (int mines in new[] { 16, 3 })
+        {
+            var w = Pair(mines); for (int i = 0; i < 400; i++) w.Step();
+            int most = 0; for (int steps = 1; steps <= w.Cities[1].MaxSteps; steps++) // so weit, dass das eigene Kraftwerk allein nicht mehr reicht
+            {
+                w.Cities[1].SetSteps(steps); w._gridDirty = true; w.Step(); if (w.Cities[1].Offer is not { } o) continue;
+                int own = w.Plants[1].AvailableKw - w.Plants[1].LoadKw; if (o.Fits && own < o.NeedKw) most = steps; if (own < o.NeedKw - 12_000) break;
+            }
+            if (mines == 3) { Check("Ohne Kohle hilft auch der andere nicht", most == 0, $"{w.Cities[1].Offer}"); continue; }
+            if (most > 0) { w.Cities[1].SetSteps(most); w._gridDirty = true; w.Step(); }
+            Check("Über gemeinsame Masten hilft das andere Netz mit, und der Vertrag hält", most > 0 && w.Cities[1].Offer is { Fits: true } && !w.SameNet(w.Cities[0], w.Cities[1]) && !Fails(w, 1),
+                $"Stufe {most}, Fabrik {w.FactoryKw} kW, Lasten {string.Join("/", w.Plants.Select(p => $"{p.LoadKw} von {p.AvailableKw}"))}, {w.Cities[1].Offer}");
+        }
+    }
+
+    /// <summary>Echte Karte mit Minen, Bändern und Masten, mal reichlich, mal knapp versorgt.</summary>
+    static World? Real(int seed)
+    {
+        var r = new Random(seed);
+        var site = new Site(seed, Biomes.All[seed % Biomes.All.Count]); var w = site.World;
+        w.Money = 5_000_000; w.SecondStageSeen = true; w.CoalMined = MillRules.CoalToUnlock;
+        for (int i = r.Next(4); i > 0; i--) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+        for (int i = r.Next(9); i > 0; i--) { w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.BeltSpeed); }
+        for (int i = 0, many = r.Next(2, 6); i < many; i++)
+        {
+            var c = w.Cities[i % 2]; var kind = r.Next(2) == 0 ? EntityKind.Plant2 : EntityKind.Plant;
+            if (site.Find(kind, r.Next(2, 15), Site.Middle(c, true), Site.Middle(c, false), 110, 6) is { } line && site.Build(line) is { } p) site.Connect(p, c);
+        }
+        if (r.Next(2) == 0 && w.Cables.Count > 0) site.Branch(w.Cities[1]);
+        w.City.SetSteps(w.City.MaxSteps * r.Next(61, 90) / 100);
+        return w.Plants.Count == 0 ? null : w;
+    }
+
+    static void Promises(Checker Check, int maps)
+    {
+        int signed = 0, coal = 0, odd = 0, apart = 0; var bad = new List<string>(); var gate = new object();
+        Parallel.For(1, maps + 1, new ParallelOptions { MaxDegreeOfParallelism = 6 }, seed =>
+        {
+            if (Real(seed) is not { } w) return;
+            int s = 0, k = 0, held = 0, differs = 0; var broke = new List<string>(); int next = 0;
+            for (int t = 0; t < World.DayTicks * 2; t++)
+            {
+                w.Step();
+                if (t < next) continue;
+                int i = w.Cities.ToList().FindIndex(c => c.Offer is { Fits: true });
+                if (i < 0) i = w.Cities.ToList().FindIndex(c => c.Offer is { } q && q.FreeKw >= q.NeedKw);
+                if (i < 0) continue;
+                next = t + 1_500; var o = w.Cities[i].Offer!.Value; var y = SaveGame.Read(SaveGame.Write(w));
+                w.Step(); y.Step(); t++;
+                if (!w.Cities.Select(c => c.Offer).SequenceEqual(y.Cities.Select(c => c.Offer))) differs++;
+                if (o.Fits) { if (!y.TrySign(i)) continue; s++; }
+                else { k++; Force(y, i); } // trotzdem, um zu sehen, ob die Warnung stimmt
+                bool failing = false; int lit = y.Cities.Count(c => c.FullyLit), dark = 0;
+                for (int n = 0; n < World.DayTicks && !failing; n++) { y.Step(); failing = y.Cities[i].Contract is { Failing: true }; if (y.Cities.Count(c => c.FullyLit) < lit) dark++; }
+                if (o.Fits && failing) broke.Add($"\n   Karte {seed}, {y.Cities[i].Type.Name}, Tick {w.Tick}: {o}");
+                if (!o.Fits && !failing && dark < World.DayTicks / 20) held++;
+            }
+            lock (gate) { signed += s; coal += k; odd += held; apart += differs; bad.AddRange(broke); }
+        });
+        Check($"{maps} echte Fabriken: Was angeboten wird, hält einen Tag ohne Ausfall", signed > maps / 20 && bad.Count == 0, $"{signed} unterschrieben{string.Concat(bad)}");
+        Check("Warnt das Fenster vor zu wenig Kohle, fehlt danach auch Strom", coal > maps / 20 && odd <= coal / 20, $"{coal} Warnungen, {odd} davon ohne Folgen");
+        Check("Nach dem Laden steht dasselbe Angebot da", apart == 0, $"{apart} anders");
+    }
+}

@@ -61,7 +61,9 @@ public sealed class Contract
 /// <param name="NeedKw">So viel müssten die Kraftwerke dafür zusätzlich liefern, mit Verlust im Kabel</param>
 /// <param name="Fits">Es käme ganz an, ohne dass irgendwo etwas fehlt</param>
 /// <param name="Calm">Auch in einer Flaute wären alle Verträge in diesem Netz versorgt. Ohne das passt es nicht</param>
-public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits, bool Calm = true)
+/// <param name="FreeKw">So viel könnte das Netz dieser Stadt gerade mehr geben. Verträge gehen der Fernleitung und dem Verkauf vor</param>
+/// <param name="LastsKw">Und so viel auf Dauer, mit der Kohle, die die Minen nachliefern. Unter null, wenn sie schon jetzt nicht reicht</param>
+public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits, bool Calm = true, int FreeKw = 0, int LastsKw = 0)
 {
     public long Bonus => Contract.BonusFor(Kw, Price);
     public long Fine => Contract.FineFor(Kw, Price);
@@ -136,6 +138,7 @@ public sealed partial class World
                 var alone = Deliver(ahead, ahead, seen, out _);
                 _calm = false;
                 for (int k = 0; k < alone.Length; k++) calm &= IslandOf(k) != IslandOf(i) || alone[k] >= ahead[k]; // was in einem anderen Netz fehlt, geht dieses nichts an
+                if (calm && !_sunny[IslandOf(i)]) calm = LastingRoom(IslandOf(i), GroupOf(i), calm: true) >= 0; // der Bunker ist leer, bevor die Flaute vorbei ist
             }
             var arrived = Deliver(wanted, ahead, seen, out _, then);
             tried[i] = (PlantsKw, arrived, (int)Math.Min(500, 1000L * _lastLoss[i] / Math.Max(1, arrived[i])), calm);
@@ -143,7 +146,7 @@ public sealed partial class World
         return tried;
     }
 
-    void SetOffers((int needKw, int[] arrived, int lossPermille, bool calm)?[] tried, int[] demand, int[] supplied, int plantsKw, int[] free)
+    void SetOffers((int needKw, int[] arrived, int lossPermille, bool calm)?[] tried, int[] demand, int[] supplied, int plantsKw, int[] free, int[] now)
     {
         for (int i = 0; i < tried.Length; i++)
         {
@@ -151,7 +154,7 @@ public sealed partial class World
             if (!MayOffer(c)) { c.Offer = null; continue; }
             int extra = c.OfferKw - (c.Contract?.Kw ?? 0);
             bool fits = false, calm = true;
-            int need = extra;
+            int need = extra, has = 0, lasts = 0;
             if (tried[i] is { } t)
             {
                 fits = supplied[i] >= demand[i] && t.arrived[i] >= demand[i] + extra;
@@ -160,10 +163,19 @@ public sealed partial class World
                 else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
                     need = extra + (int)((long)extra * t.lossPermille / 1000);
                 calm = t.calm;
-                if (_sunny[IslandOf(i)]) calm &= !fits || NightHolds(i, need);
-                else if (c.OnWind) fits &= free[IslandOf(i)] >= need; // guter Wind oder eine volle Batterie helfen eine Weile, der Vertrag läuft länger
+                int net = IslandOf(i);
+                if (_sunny[net]) { calm &= !fits || NightHolds(i, need); (has, lasts) = (now[net], Math.Max(0, free[net])); }
+                else
+                {
+                    lasts = (int)Math.Clamp(LastingRoom(net, GroupOf(i), calm: false, free), int.MinValue, int.MaxValue);
+                    int steady = 0; // Sturm zählt nicht als frei, ein halb leerer Bunker schon
+                    for (int k = 0; k < _sources.Count; k++) if (_islandOf[k] == net && _sources[k] is { ReachesCity: true } p) { int more = p.AvailableKw - p.LoadKw; has += more; steady += p is Plant ? more : p.ReserveKw; }
+                    has = Math.Clamp(has, 0, Math.Max(0, steady));
+                    if (fits && lasts >= need) has = Math.Max(has, need); // ein Teil kommt über die Masten aus einem anderen Netz
+                    fits &= lasts >= need; // guter Wind, eine volle Batterie oder ein voller Bunker helfen eine Weile, der Vertrag läuft länger
+                }
             }
-            c.Offer = new(c.OfferKw, LoyalPrice(c), need, fits && calm, calm);
+            c.Offer = new(c.OfferKw, LoyalPrice(c), need, fits && calm, calm, has, lasts);
         }
     }
 
@@ -171,10 +183,17 @@ public sealed partial class World
     public int CalmShortKw(City city, Offer o)
     {
         if (o.Calm || !city.OnWind || _islandOf.Length != _sources.Count + _cities.Count) return 0;
-        int at = IslandOf(_cities.IndexOf(city)), kw = o.NeedKw;
+        int at = IslandOf(_cities.IndexOf(city)); long kw = o.NeedKw;
         for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == at) kw += _cities[i].Contract?.Kw ?? 0;
-        for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == at) kw += _sources[i].FactoryKw - _sources[i].CalmKw;
-        return Math.Max(0, kw);
+        var can = new Dictionary<int, long>(); // je Kohlenweg, mehr als die Minen dort fördern, kommt nicht
+        for (int i = 0; i < _sources.Count; i++)
+        {
+            if (_islandOf[i] != at) continue;
+            kw += _sources[i].FactoryKw;
+            if (_sources[i] is Plant { Endless: false }) can[_coalWay[i]] = can.GetValueOrDefault(_coalWay[i]) + _sources[i].CalmKw; else kw -= _sources[i].CalmKw;
+        }
+        foreach (var (way, most) in can) kw -= Math.Min(most, _coalWayKw[way]);
+        return (int)Math.Clamp(kw, 0, int.MaxValue);
     }
 
     void StepContracts()
@@ -222,6 +241,8 @@ public sealed partial class World
         (c.Contract.Kw, c.Contract.Price) = (o.Kw, o.Price);
         c.Offer = null;
         c.Contract.SuppliedKw = o.Kw; // genau so kommt es ab dem nächsten Tick an
+        if (_dirty) Rebuild();
+        SolveGrid(); // gleich jetzt: In der Pause vergeht kein Tick, und eine zweite Stadt darf nicht denselben Strom versprochen bekommen
         _gridDirty = true;
         return true;
     }

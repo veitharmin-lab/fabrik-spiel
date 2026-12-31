@@ -544,7 +544,7 @@ static class WholeGameTests
         var p = w.Plants[0]; Put<Pole>(w, EntityKind.Pole, p.X - 1, p.Y + 3); Put<Lab>(w, EntityKind.Lab, p.X - 5, p.Y + 1); Put<Mill>(w, EntityKind.Mill, p.X - 5, p.Y + 6);
         Set<Turbine>(w, EntityKind.Turbine2, 100, 40); Set<Battery>(w, EntityKind.Battery, 96, 40).Stored = 5_000; Hook(w, (98, 41), (99, 41), (99, 40));
         w.Do(CommandType.SaveBlueprint, 30 * w.Width + 9, 40 * w.Width + 13);
-        Go(w, 1_000, () => { foreach (var q in w.Plants.Take(3)) q.Coal = q.Spec.Capacity; for (int i = 0; i < 2; i++) w.Do(CommandType.SignContract, i); });
+        Go(w, 1_000, () => { foreach (var q in w.Plants.Take(3)) { q.Coal = q.Spec.Capacity; q.Endless = true; } for (int i = 0; i < 2; i++) w.Do(CommandType.SignContract, i); });
         w.Player.X = 20; w.Player.Y = 50; w.Do(CommandType.Plan, 26, 54, EntityKind.Plant2); w.Do(CommandType.Plan, 16, 46, EntityKind.Furnace); w.Do(CommandType.Remove, 11, 27);
         Go(w, 30);
         return w;

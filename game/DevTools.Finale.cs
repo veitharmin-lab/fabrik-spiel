@@ -18,7 +18,7 @@ public partial class DevTools
         Label? Text(string part) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text.Contains(part));
         bool Shows(string part) => Text(part) != null;
         Task ClickOn(string part) => Click(Text(part)!.GetGlobalRect().GetCenter());
-        void Run(int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); } }
+        void Run(int ticks) { for (int i = 0; i < ticks; i++) { Refuel(Sim); Sim.Step(); } }
 
         await BuildFinale("staedte"); await Frames(5);
         Main.View.TimeOfDay = 0.3f;

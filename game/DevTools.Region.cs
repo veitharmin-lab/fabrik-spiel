@@ -12,7 +12,7 @@ public partial class DevTools
 {
     bool _refuel;
     /// <summary>Hält die Kraftwerke am Laufen, solange ein Prüflauf wartet.</summary>
-    public override void _Process(double delta) { if (_refuel) foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; }
+    public override void _Process(double delta) { if (_refuel) Refuel(Sim); }
 
     async Task RegionReady()
     {
@@ -45,7 +45,7 @@ public partial class DevTools
         }
         LongLine(Sim.Cities[0], Sim.Cities[1]);
         _refuel = true;
-        for (int i = 0; i < 60; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); }
+        for (int i = 0; i < 60; i++) { Refuel(Sim); Sim.Step(); }
     }
 
     /// <summary>Ein Kraftwerk neben der ersten Stadt und von dort das kürzeste Kabel zu einem Anschluss der zweiten.</summary>

@@ -77,7 +77,7 @@ public sealed class SandStore : Store
 {
     public SandStore(int x, int y) : base(EntityKind.SandStore, x, y) => (MaxKw, TakeKw, Capacity) = (SandRules.Kw, SandRules.HeatKw, SandRules.Capacity);
     public override int EfficiencyPercent => SandRules.EfficiencyPercent;
-    internal override int Rank => Over ? 0 : 6;
+    internal override int Rank => Over ? 0 : Late ? 6 : 1;
 }
 
 public sealed partial class World

@@ -74,7 +74,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--points=")) { var n = a["--points=".Length..].Split(',').Select(int.Parse).ToArray(); Sim.Points = n[0]; for (int i = 1; i < n.Length; i++) Sim.GiveProbes((Probe)(i - 1), n[i]); }
             if (a == "--research") { await Frames(3); Main.ToggleResearch(); await Frames(3); }
             if (a.StartsWith("--pick=")) { await Click(FindExactLabel(a["--pick=".Length..].Replace('_', ' ')) + new Vector2(0, -50)); Move(new Vector2(60, 880)); }
-            if (a == "--fuel") GetTree().ProcessFrame += () => { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; }; // für Bilder: Die Bunker bleiben voll
+            if (a == "--fuel") GetTree().ProcessFrame += () => { Refuel(Sim); }; // für Bilder: Die Bunker bleiben voll
             if (a == "--at-lab") { await Frames(2); var l = Sim.Labs[0]; Main.LookBy(WorldView.CellCenter(l.X + 1, l.Y + 1) - Main.View.PositionOf(Sim.Player)); await Frames(3); }
             if (a == "--lab-open") { await Click(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); Move(new Vector2(60, 880)); }
             if (a == "--lab-hover") { GetWindow().MousePassthrough = true; await Frames(3); Move(Screen(Sim.Labs[0].X + 1, Sim.Labs[0].Y + 1)); }
@@ -745,6 +745,9 @@ public partial class DevTools : Node
         await Press(Key.B); await Frames(2);
     }
 
+    /// <summary>Volle Bunker, und für Verträge gilt der Nachschub als gesichert, auch ohne Minen.</summary>
+    static void Refuel(World w) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } }
+
     /// <summary>Verträge: Knopf erscheint mit dem Angebot, unterschreiben, Reiter, kündigen nur mit zweitem Klick.</summary>
     async Task PlaytestContracts()
     {
@@ -757,7 +760,7 @@ public partial class DevTools : Node
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps);
         for (int i = 0; i < 4; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
         foreach (var (x, y, d) in new[] { (53, 17, Dir.West), (42, 17, Dir.East), (47, 23, Dir.North), (47, 12, Dir.South) }) w.TryPlace(EntityKind.Plant2, x, y, d);
-        void Fuel() { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+        void Fuel() { Refuel(w); }
         Fuel(); for (int i = 0; i < 5; i++) w.Step();
         Main.Sim = w; Main.Saving = false;
         var city = w.Cities[1];
@@ -796,7 +799,7 @@ public partial class DevTools : Node
                 for (int k = 0; k < 169 && w.Labs.Count < count; k++) if (w.PoleFor(x - 6 + k % 13, y - 6 + k / 13, 3) != null) w.TryPlace(EntityKind.Lab, x - 6 + k % 13, y - 6 + k / 13, Dir.East);
                 if (w.Labs.Count == 0) w.Remove(x, y);
             }
-        for (int i = 0; i < 260; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+        for (int i = 0; i < 260; i++) { Refuel(w); w.Step(); }
     }
 
     /// <summary>Labor: gesperrt, frei, bauen, Werte und Vorrang. Forschungsfenster: Stufe wählen, erforschen, neue Richtungen.</summary>
@@ -808,7 +811,7 @@ public partial class DevTools : Node
         var w = new World(old.Width, old.Height, 1, null, CityPlans.Roll(1, 2).Select((p, i) => City.Square(6 + i * 40, 16, p)).ToList()) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
         Main.Sim = w; Main.Saving = false;
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 70 / 100); w.Cities[1].SetSteps(w.Cities[1].MaxSteps / 10);
-        void Fuel() { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+        void Fuel() { Refuel(w); }
         w.TryPlace(EntityKind.Plant2, 13, 17, Dir.West);
         for (int i = 0; i < 40; i++) { Fuel(); w.Step(); }
         await Frames(3); await Press(Key.B); await Frames(3);
@@ -1085,7 +1088,7 @@ public partial class DevTools : Node
                 Sim.TryPlace(EntityKind.Plant2, px, py, s.Dir.Opposite());
             }
         }
-        for (int i = 0; i < 60; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); }
+        for (int i = 0; i < 60; i++) { Refuel(Sim); Sim.Step(); }
     }
 
     /// <summary>

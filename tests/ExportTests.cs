@@ -4,7 +4,7 @@ using Fabrik.Sim;
 static class ExportTests
 {
     internal static void Go(World w, int ticks, Action? each = null) { for (int i = 0; i < ticks; i++) { each?.Invoke(); w.Step(); } }
-    internal static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+    internal static void Fuel(World w) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } }
     internal static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity
     {
         if (!w.TryPlace(k, x, y, d)) throw new Exception($"{k} passt nicht auf {x},{y}");
@@ -21,9 +21,9 @@ static class ExportTests
     /// Zwei fertige Städte mit einem Kraftwerk 2 für jede, dazu eins für das Umspannwerk, alles an einer Leitung. Es geht 10 MW mehr hinaus, als die Städte am Tag brauchen.
     /// Zusammen 90 MW, Bedarf am Tag 60 MW, am Abend 72 MW, nachts 36 MW.
     /// </summary>
-    internal static World Ready(bool station = true, bool line = true, int width = 120, int plants = 3)
+    internal static World Ready(bool station = true, bool line = true, int width = 120, int plants = 3, int evening = 120, int night = 60)
     {
-        var plan = CityPlans.Of(0, 1) with { GoalKw = 30_000, Type = CityTypes.Small with { EveningPercent = 120, NightPercent = 60 } };
+        var plan = CityPlans.Of(0, 1) with { GoalKw = 30_000, Type = CityTypes.Small with { EveningPercent = evening, NightPercent = night } };
         var map = new MapData(width, 80, 1, Biomes.Meadow) { Start = (4, 74) };
         var w = new World(width, 80, 1, map, [City.Square(20, 10, plan), City.Square(60, 10, plan)]) { Money = 10_000_000, SecondStageSeen = true, CoalMined = 500 };
         while (w.TryBuy(Upgrade.CableCapacity)) { }
@@ -168,9 +168,9 @@ static class ExportTests
     }
 
     /// <summary>Echte Minen statt Schaufeln, damit das Angebot auf Dauer hält.</summary>
-    internal static World Mined(int mines)
+    internal static World Mined(int mines, int evening = 120, int night = 60)
     {
-        var w = Ready();
+        var w = Ready(evening: evening, night: night);
         w.FinaleDone = true; w.Realm.RegionDone = true;
         // Drei Bänder von Westen, eins je Kraftwerk, dazu die Minen beiderseits
         for (int i = 0; i < 3; i++)
@@ -276,6 +276,23 @@ static class ExportTests
         Check("Geladen läuft sie genauso weiter", apart == 0, $"auseinander ab {apart}");
         w.FinaleDone = true; w.Realm.RegionDone = true; Go(w, 100, () => Fuel(w)); l = SaveGame.Read(SaveGame.Write(w));
         Check("Geschafft steht im Spielstand", l.Finale == FinaleStage.Done && l.Realm.RegionDone && l.Checksum() == w.Checksum());
+        // Unter einem Viertel Vorrat zählt ein Kraftwerk nicht mehr zum Angebot. Der Stand dazwischen darf das Netz nicht anders rechnen lassen, nur weil es gerade geladen wurde
+        w = SaveGame.Read(SaveGame.Write(Mined(10))); Go(w, 20 * 120); apart = 0; string first = ""; int least = int.MaxValue, most = 0;
+        for (int n = 0; n < 40; n++)
+        {
+            foreach (var p in w.Plants) p.Coal = p.Spec.Capacity / 4 + 3 - n % 7;
+            Go(w, 57); l = SaveGame.Read(SaveGame.Write(w)); Go(w, 20); Go(l, 20); least = Math.Min(least, w.Realm.FactoryMw); most = Math.Max(most, w.Realm.FactoryMw);
+            if (w.Checksum() != l.Checksum() && apart++ == 0) first = $"zuerst bei Schritt {w.Tick}: angeboten {w.Realm.FactoryMw} MW, geladen {l.Realm.FactoryMw} MW";
+        }
+        Check("Nach dem Laden bietet sie dem Land dasselbe an wie ohne", apart == 0 && most > least, $"{apart} von 40 Mal anders {first}, dabei {least} bis {most} MW");
+        foreach (int[] odd in new int[][] { [], [1], [-5, 1], [1, int.MaxValue], [1, 2, 3] })
+        {
+            bool refused = false; string text = SaveGame.Write(w), bad = System.Text.RegularExpressions.Regex.Replace(text, "\"Offered\":\\[[-\\d,]*\\]", $"\"Offered\":[{string.Join(",", odd)}]");
+            try { SaveGame.Read(bad); } catch (InvalidDataException) { refused = true; }
+            Check($"Ein unsinniges Angebot [{string.Join(", ", odd)}] im Spielstand wird abgelehnt", refused && bad != text);
+        }
+        l = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(SaveGame.Write(w), ",\"Offered\":\\[[-\\d,]*\\]", "")); Go(l, 1_200);
+        Check("Ein Stand aus 0.12 kennt das nicht und läuft trotzdem", l.Realm.FactoryMw == l.ExportNowKw / 1000 && l.ExportNowKw > 0, $"{l.Realm.FactoryMw} MW, {l.ExportNowKw} kW");
         foreach (string v in new[] { "0.8", "0.9" })
         {
             var old = SaveGame.Read(OldSave(v));

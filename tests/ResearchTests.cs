@@ -42,7 +42,7 @@ static class ResearchTests
         return last;
     }
 
-    static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; }
+    static void Fuel(World w) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } }
     static void Go(World w, int ticks, bool fuel = true) { for (int i = 0; i < ticks; i++) { if (fuel) Fuel(w); w.Step(); } }
 
     /// <summary>Stimmt die Strombilanz, und bekommt niemand mehr, als er braucht?</summary>

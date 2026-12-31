@@ -30,7 +30,7 @@ public partial class DevTools
             }
         }
         _refuel = true;
-        void Run(int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity; Sim.Step(); } }
+        void Run(int ticks) { for (int i = 0; i < ticks; i++) { Refuel(Sim); Sim.Step(); } }
         Run(60);
         if (part == "staedte") return;
         PlaceExport(part != "aus");

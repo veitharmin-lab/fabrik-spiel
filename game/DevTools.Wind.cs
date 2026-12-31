@@ -61,7 +61,7 @@ public partial class DevTools
         Sim.TryPlace(EntityKind.Plant, 45, 34, Dir.East);
         for (int i = 0; i < 500; i++)
         {
-            foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity;
+            Refuel(Sim);
             foreach (var m in Sim.Factories)
             {
                 m.Power = 100;
@@ -118,7 +118,7 @@ public partial class DevTools
     async Task WindDeal(string what)
     {
         var c = Sim.City; c.SetSteps(what.Contains("klein") ? 1 : 8); c.Offered = true; c.Trust = 1;
-        var p = Sim.Plants[^1]; void Fuel() { if (what.Contains("kohle")) p.Coal = p.Spec.Capacity; else p.Coal = 0; }
+        var p = Sim.Plants[^1]; void Fuel() { p.Endless = what.Contains("kohle"); p.Coal = p.Endless ? p.Spec.Capacity : 0; }
         for (int i = 0; i < 40_000; i++) { int now = Sim.WindPercent; if (i > 400 && (what.StartsWith("flaute") ? now < 4 : what.StartsWith("schwach") ? now is > 10 and < 20 : now > 70)) break; Fuel(); Sim.Step(); }
         for (int i = 0; i < 40; i++) { Fuel(); Sim.Step(); }
         GD.Print($"Wind {Sim.WindPercent}, frei {Sim.FreeKw} und {Sim.SpareKw}, {c.Offer}, Flaute {(c.Offer is { } o ? Sim.CalmShortKw(c, o) : 0)}");
