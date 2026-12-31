@@ -1,3 +1,4 @@
+using System.Reflection;
 using Fabrik.Sim;
 
 /// <summary>
@@ -5,7 +6,7 @@ using Fabrik.Sim;
 /// </summary>
 static class RealmFixTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Branches);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Branches, Evenings);
 
     // ---- Werkzeug ----
 
@@ -36,6 +37,9 @@ static class RealmFixTests
         foreach (var l in Layers.All) w.Realm.Start(l.Layer);
         return w;
     }
+
+    /// <summary>Einer der eingebauten Spielstände.</summary>
+    static string Stand(string name) { using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name + ".json")!; return new StreamReader(stream).ReadToEnd(); }
 
     // ---- Jede Ortsart kommt vor ----
 
@@ -70,5 +74,31 @@ static class RealmFixTests
         var closed = new List<string>(); int[] seeds = [1, 25, 35, 157, 2]; // vier Welten, denen früher je eine andere Art fehlte, und eine mit allen
         foreach (int seed in seeds) if (Unreachable(WithPlanet(seed)) is { Count: > 0 } left) closed.Add($"Karte {seed}: {string.Join(", ", left)}");
         Check("Auf dem Planeten lässt sich jeder Zweig bis zum Ende erforschen", closed.Count == 0, closed.Count == 0 ? $"{seeds.Length} Welten" : string.Join("; ", closed));
+    }
+    // ---- Was eine Leitung abends bräuchte ----
+
+    /// <summary>Ist es noch nicht gerechnet, steht dort -1, und die Tafel lässt die Zeile weg. Eine 0 hieße, dass sie abends leer ist.</summary>
+    static void Evenings(Checker Check)
+    {
+        foreach (string stand in new[] { "land-mitte", "planet-mitte", "ebenen" })
+        {
+            var w = SaveGame.Read(Stand(stand)); Go(w, 20);
+            var l = SaveGame.Read(SaveGame.Write(w)); int lies = 0, open = 0, seconds = 0; string first = ""; long before = Lines(w).Sum(x => (long)x.EveningFlow);
+            for (; seconds <= 6; seconds++)
+            {
+                if (seconds > 0) { Go(w, 1); Go(l, 1); }
+                var pairs = Lines(w).Zip(Lines(l)).ToList(); open = pairs.Count(x => x.Second.EveningFlow < 0);
+                foreach (var (was, now) in pairs) if (now.EveningFlow >= 0 && now.EveningFlow != was.EveningFlow) { lies++; if (first == "") first = $", zuerst nach {seconds} s {now.EveningFlow} statt {was.EveningFlow} MW"; }
+            }
+            Check($"Nach dem Laden zeigt keine Leitung eine falsche Zahl für den Abend ({stand})", lies == 0 && open == 0 && before > 0, $"{Lines(l).Count()} Leitungen, zusammen {before} MW, {lies} mal falsch{first}, am Ende {open} offen");
+            Check($"Und es geht genauso weiter wie ohne Laden ({stand})", SaveGame.Write(w) == SaveGame.Write(l));
+        }
+        {
+            var w = WithPlanet(2); var b = w.Realm[Layer.Country]!; Go(w, 5); int home = b.Places[0].Cell;
+            int cell = b.Map.Around(home, 3).First(c => b.Why(StationKind.Hub, c) == BuildLimit.None), at = b.Map.Around(cell, 2).First(c => b.Why(StationKind.Hub, c) == BuildLimit.None);
+            b.Build(StationKind.Hub, cell); b.Build(StationKind.Hub, at); var line = b.Lines[^1]; int fresh = line.EveningFlow; Go(w, 5);
+            Check("Eine frisch gebaute Leitung weiß es erst nach dem nächsten Rechnen", fresh < 0 && line.EveningFlow == 0, $"{fresh}, danach {line.EveningFlow} MW");
+        }
+        static IEnumerable<Line> Lines(World w) => w.Realm.Boards.SelectMany(b => b.Lines);
     }
 }

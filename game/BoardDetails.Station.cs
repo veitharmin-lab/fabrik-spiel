@@ -290,7 +290,7 @@ public partial class BoardDetails
             Bar(flow, most);
             Pair(T("Länge"), BoardText.Km(Board, l.Length));
             Pair(T("trägt gerade"), BoardText.Mw(flow, most));
-            Pair(T("bräuchte abends"), BoardText.Mw(l.EveningFlow));
+            if (l.EveningFlow >= 0) Pair(T("bräuchte abends"), BoardText.Mw(l.EveningFlow));
             Pair(T("geht verloren"), Loss(l, l.Level));
             if (l.Level < LineRules.Levels)
             {

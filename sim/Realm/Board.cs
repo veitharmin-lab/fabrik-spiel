@@ -45,8 +45,11 @@ public sealed class Line(LineKind kind, int a, int b, int length)
     /// <summary>MW von A nach B, negativ andersherum.</summary>
     public int Flow { get; internal set; }
     public int Limit { get; internal set; }
-    /// <summary>So voll wäre sie am schlimmsten Abend, in MW. Daran erkennt man einen Engpass, bevor er da ist.</summary>
-    public int EveningFlow { get; internal set; }
+    /// <summary>
+    /// So voll wäre sie am schlimmsten Abend, in MW. Daran erkennt man einen Engpass, bevor er da ist. -1 = noch nicht gerechnet: Nach dem Laden
+    /// und nach dem Bauen weiß man es erst nach ein paar Sekunden.
+    /// </summary>
+    public int EveningFlow { get; internal set; } = -1;
     /// <summary>Bis zu diesem Tick ist sie ausgefallen.</summary>
     public long OutUntil { get; internal set; }
     internal int Edge = -1;
