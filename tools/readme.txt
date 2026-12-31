@@ -121,14 +121,18 @@ cable ends at it. To get started, shovel two or three pieces of coal into the po
 
 Save file
 The game saves every 30 seconds and when you close it. The file is outside this folder:
-%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand.json
+%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand2.json
 So a new version picks it up on its own. To take it to another PC, copy this file to the same place there.
 
-Next to it are backups from the last five days you played ("spielstand.sicherung-" and the date). If the saved game ever
-can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand.json"
-somewhere else and rename the backup to "spielstand.json".
-Your old game isn't gone after "New game" either: until you choose a landscape, a button there takes you back. After that
-it is in the same folder as "spielstand.alt-" with the date.
+Up to version 0.12 the file was called "spielstand.json". On its first start the game takes it over as a copy, the original
+stays as it is. If you ever start a version up to 0.12 again, it continues with its own file and leaves your new saved game
+alone. What you play there no longer shows up here.
+
+Next to it are backups from the last five days you played ("spielstand2.sicherung-" and the date). If the saved game ever
+can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand2.json"
+somewhere else and rename the backup to "spielstand2.json".
+Your old game isn't gone after "New game" either: until you choose a landscape, buttons there take you back to your last
+three games. These and all older ones are in the same folder as "spielstand2.alt-" with the date.
 
 If something goes wrong
 In the same folder as the saved game, "logs" contains a log (godot.log and the ones before it). With it and the saved game

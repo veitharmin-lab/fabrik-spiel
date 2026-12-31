@@ -71,7 +71,7 @@ public partial class Main : Node2D
         if (testing) AddChild(new DevTools { Main = this });
     }
 
-    void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = testing ? null : SaveFile.LastGame() });
+    void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = testing ? [] : SaveFile.LastGames() });
 
     /// <summary>Nach dem Wechsel der Sprache: Alles, was Texte zeigt, entsteht neu, die Welt bleibt dieselbe.</summary>
     internal void Retell() => Callable.From(() => { DropBoard(); Enter(Sim); _hud.OpenMenu(); }).CallDeferred();
@@ -135,9 +135,9 @@ public partial class Main : Node2D
         {
             SaveFile.State.OtherWindow => (T("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben."), T("Nochmal versuchen")),
             SaveFile.State.Busy => (T("Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benutzt ihn ein anderes Programm. Es wurde nichts verändert."), T("Nochmal versuchen")),
-            SaveFile.State.Broken when copy is var (_, when) => (T($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen."), T("Sicherung laden")),
+            SaveFile.State.Broken when copy is { When: var when } => (T($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen."), T("Sicherung laden")),
             SaveFile.State.Broken => (T("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde."), T("Spielstand neu laden")),
-            _ when copy is var (_, when) => (T($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen."), T("Sicherung laden")),
+            _ when copy is { When: var when } => (T($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen."), T("Sicherung laden")),
             _ => (T("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen."), T("Neues Spiel anfangen")),
         };
         void Again(string? path)

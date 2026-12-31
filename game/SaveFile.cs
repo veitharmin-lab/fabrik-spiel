@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -9,7 +10,8 @@ namespace Fabrik;
 
 /// <summary>
 /// Der eine Spielstand auf der Festplatte. Geschrieben wird erst daneben und dann getauscht, damit nie ein halber entsteht.
-/// Nur das Fenster mit der Sperre darf lesen und schreiben.
+/// Nur das Fenster mit der Sperre darf lesen und schreiben. Jedes Format hat seinen eigenen Dateinamen: Frühere Versionen fänden sonst den neuen Stand,
+/// schrieben ihn verkürzt zurück oder legten ihn als unlesbar beiseite.
 /// </summary>
 public static class SaveFile
 {
@@ -24,22 +26,66 @@ public static class SaveFile
     }
     public readonly record struct Result(State State, World? World = null);
 
-    public static string FilePath = ProjectSettings.GlobalizePath("user://spielstand.json");
+    /// <summary>Versionen bis 0.12 kennen nur spielstand.json. Kein Bindestrich im Namen, daran trennt Prune den Tag ab.</summary>
+    static string NameOf(int format) => format == 1 ? "spielstand.json" : $"spielstand{format}.json";
+    internal static readonly string Name = NameOf(SaveGame.Version);
+    public static string FilePath = ProjectSettings.GlobalizePath("user://" + Name);
+    /// <summary>Wo die Versionen davor ihren Stand haben, der jüngste zuerst. Ihre Dateien werden nur gelesen, damit man dort weiterspielen kann wie vorher.</summary>
+    static string[] Older => [.. Enumerable.Range(SaveGame.OldestVersion, SaveGame.Version - SaveGame.OldestVersion).Reverse().Select(f => Path.Combine(Path.GetDirectoryName(FilePath)!, NameOf(f)))];
     static FileStream? _lock; // Windows gibt sie auch nach einem Absturz frei
 
     /// <summary>Lässt die Datei bei jedem Problem unverändert liegen.</summary>
     public static Result Open()
     {
         if (!TryLock()) return new(State.OtherWindow);
-        string text;
-        try { text = File.ReadAllText(FilePath); }
+        string text; string? old;
+        try
+        {
+            if ((old = Inherited()) != null && StillOpen(old)) return new(State.OtherWindow);
+            text = File.ReadAllText(old ?? FilePath);
+        }
         catch (FileNotFoundException) { return new(State.None); }
         catch (Exception e) { GD.Print($"Spielstand gesperrt: {e.Message}"); return new(State.Busy); }
         World world;
         try { world = SaveGame.Read(text); }
         catch (Exception e) { GD.Print($"Spielstand nicht lesbar: {e.Message}"); return new(State.Unreadable); }
+        if (old != null && !TakeOver(old, text)) return new(State.Busy);
         KeepCopy();
         return new(State.Loaded, world);
+    }
+
+    /// <summary>
+    /// Der Stand der Version davor, solange unter dem eigenen Namen noch gar nichts liegt. Auch etwas Beiseitegelegtes zählt, sonst käme nach „Neues Spiel“ das
+    /// alte wieder. Lässt er sich nicht lesen, bleibt er es, bis man eine Sicherung lädt oder neu anfängt.
+    /// </summary>
+    static string? Inherited()
+    {
+        if (File.Exists(FilePath) || Named("*").Length > 0) return null;
+        string? old = Older.FirstOrDefault(p => File.Exists(p) || Named("*", p).Length > 0);
+        return File.Exists(old) ? old : null;
+    }
+
+    /// <summary>Läuft die Version davor gerade? Dann speichert sie noch, und ihr letzter Fortschritt käme nicht mehr mit.</summary>
+    static bool StillOpen(string old)
+    {
+        try { if (File.Exists(old + ".offen")) new FileStream(old + ".offen", FileMode.Open, System.IO.FileAccess.Read, FileShare.None).Dispose(); return false; }
+        catch (Exception e) { GD.Print($"Eine frühere Version ist noch offen: {e.Message}"); return true; }
+    }
+
+    /// <summary>Schreibt den alten Stand und seine Sicherungen unter dem eigenen Namen ab.</summary>
+    static bool TakeOver(string old, string text)
+    {
+        try
+        {
+            string part = FilePath + ".neu";
+            WriteThrough(part, text);
+            File.SetLastWriteTime(part, File.GetLastWriteTime(old)); // von wann er ist, steht später an seiner Sicherung
+            File.Move(part, FilePath);
+        }
+        catch (Exception e) { GD.PushWarning($"Spielstand der früheren Version ließ sich nicht übernehmen: {e.Message}"); return false; }
+        try { foreach (string copy in Named("sicherung", old)) File.Copy(copy, Own(copy), true); }
+        catch (Exception e) { GD.PushWarning($"Eine frühere Sicherung ließ sich nicht übernehmen: {e.Message}"); }
+        return true;
     }
 
     const int Kept = 5;
@@ -69,30 +115,44 @@ public static class SaveFile
         foreach (string old in Named(kind).GroupBy(p => Path.GetFileName(p).Split('-')[1][..8]).Skip(Kept).SelectMany(day => day)) File.Delete(old);
     }
     static string Beside(string name) => Path.ChangeExtension(FilePath, $".{name}.json");
-    /// <summary>Dateien neben dem Spielstand, die neueste zuerst. Der Tag steht im Namen, das Datum der Datei gehört dem Stand darin.</summary>
-    static string[] Named(string kind) => [.. Directory.GetFiles(Path.GetDirectoryName(FilePath)!, Path.GetFileNameWithoutExtension(FilePath) + $".{kind}-*.json").OrderDescending(StringComparer.Ordinal)];
+    /// <summary>Dateien neben einem Spielstand, sonst neben dem eigenen, die neueste zuerst. Der Tag steht im Namen, das Datum der Datei gehört dem Stand darin.</summary>
+    static string[] Named(string kind, string? of = null) => [.. Directory.GetFiles(Path.GetDirectoryName(FilePath)!, Path.GetFileNameWithoutExtension(of ?? FilePath) + $".{kind}-*.json").OrderDescending(StringComparer.Ordinal)];
+    /// <summary>Was hinter „spielstand“ und der Nummer steht, zum Beispiel „.alt-20261231-170500.json“.</summary>
+    static string Tail(string path) => Path.GetFileName(path) is var name ? name[name.IndexOf('.')..] : "";
+    /// <summary>Wie eine Datei neben einem früheren Stand hieße, läge sie neben dem eigenen.</summary>
+    static string Own(string path) => Path.Combine(Path.GetDirectoryName(FilePath)!, Path.GetFileNameWithoutExtension(FilePath) + Tail(path));
 
-    /// <summary>Die neueste Sicherung, die sich laden lässt, und von wann der Stand darin ist. Auf Wunsch nur eine, die im Spiel vor einem Tick liegt.</summary>
-    public static (string Path, DateTime When)? Backup(long before = long.MaxValue) => Newest("sicherung", before);
-    /// <summary>Der Stand, den man mit „Neues Spiel“ zuletzt beiseitegelegt hat.</summary>
-    public static (string Path, DateTime When)? LastGame() => Newest("alt");
+    /// <summary>Ein beiseitegelegter Stand: wo er liegt, von wann er ist und wie weit das Spiel darin war.</summary>
+    public readonly record struct Found(string Path, DateTime When, long Tick);
+    /// <summary>Die neueste Sicherung, die sich laden lässt. Auf Wunsch nur eine, die im Spiel vor einem Tick liegt.</summary>
+    public static Found? Backup(long before = long.MaxValue) => Readable("sicherung", Inherited() ?? FilePath).Where(f => f.Tick < before).Select(f => (Found?)f).FirstOrDefault();
+    /// <summary>Die Spiele, die man mit „Neues Spiel“ zuletzt beiseitegelegt hat, auch die aus früheren Versionen, das neueste zuerst.</summary>
+    public static Found[] LastGames() => [.. Readable("alt", [FilePath, .. Older]).Take(3)];
 
-    static (string, DateTime)? Newest(string kind, long before = long.MaxValue)
+    static IEnumerable<Found> Readable(string kind, params string[] of)
+    {
+        string[] paths = [];
+        try { paths = [.. of.SelectMany(p => Named(kind, p)).OrderByDescending(Tail, StringComparer.Ordinal)]; }
+        catch (Exception e) { GD.Print($"Keine älteren Stände: {e.Message}"); }
+        foreach (string path in paths)
+        {
+            long tick;
+            try { tick = SaveGame.Read(File.ReadAllText(path)).Tick; }
+            catch (Exception e) { GD.Print($"{Path.GetFileName(path)} nicht lesbar: {e.Message}"); continue; }
+            yield return new(path, File.GetLastWriteTime(path), tick);
+        }
+    }
+
+    /// <summary>Macht eine dieser Dateien wieder zum Spielstand. Nur, wenn dort gerade keiner liegt. Was einer früheren Version gehört, bleibt auch dort liegen.</summary>
+    public static bool BringBack(string path)
     {
         try
         {
-            foreach (string path in Named(kind))
-                try { if (SaveGame.Read(File.ReadAllText(path)).Tick < before) return (path, File.GetLastWriteTime(path)); }
-                catch (Exception e) { GD.Print($"{Path.GetFileName(path)} nicht lesbar: {e.Message}"); }
+            string from = path;
+            if (Path.GetFileName(path) != Path.GetFileName(Own(path))) File.Copy(path, from = FilePath + ".neu", true);
+            File.Move(from, FilePath);
+            return true;
         }
-        catch (Exception e) { GD.Print($"Keine älteren Stände: {e.Message}"); }
-        return null;
-    }
-
-    /// <summary>Macht eine dieser Dateien wieder zum Spielstand. Nur, wenn dort gerade keiner liegt.</summary>
-    public static bool BringBack(string path)
-    {
-        try { File.Move(path, FilePath); return true; }
         catch (Exception e) { GD.PushWarning($"Älterer Stand ließ sich nicht zurückholen: {e.Message}"); return false; }
     }
 
@@ -129,13 +189,15 @@ public static class SaveFile
         try
         {
             string part = FilePath + ".neu";
-            var text = Encoding.UTF8.GetBytes(SaveGame.Write(w));
-            using (var file = new FileStream(part, FileMode.Create)) { file.Write(text); file.Flush(true); } // erst ganz auf den Datenträger, sonst ist nach einem Stromausfall die neue Datei leer und die alte weg
+            WriteThrough(part, SaveGame.Write(w));
             File.Move(part, FilePath, true);
             return true;
         }
         catch (Exception e) { GD.PushWarning($"Speichern fehlgeschlagen: {e.Message}"); return false; }
     }
+
+    /// <summary>Erst ganz auf den Datenträger, sonst ist nach einem Stromausfall die neue Datei leer und die alte weg.</summary>
+    static void WriteThrough(string path, string text) { using var file = new FileStream(path, FileMode.Create); file.Write(Encoding.UTF8.GetBytes(text)); file.Flush(true); }
 
     /// <summary>
     /// Macht Platz für ein neues Spiel, das alte bleibt daneben liegen. Auch seine Sicherungen heißen ab jetzt anders. Sonst böte das neue Spiel sie nach
@@ -143,7 +205,8 @@ public static class SaveFile
     /// </summary>
     public static bool SetAside(string why)
     {
-        try { File.Move(FilePath, Beside($"{why}-{DateTime.Now:yyyyMMdd-HHmmss}")); }
+        string aside = Beside($"{why}-{DateTime.Now:yyyyMMdd-HHmmss}");
+        try { if (Inherited() is { } old) File.Copy(old, aside); else File.Move(FilePath, aside); } // der Stand einer früheren Version bleibt auch dort liegen
         catch (Exception e) { GD.PushWarning($"Spielstand ließ sich nicht verschieben: {e.Message}"); return false; }
         try
         {

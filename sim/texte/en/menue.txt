@@ -195,8 +195,8 @@ Sicherung laden
 = Load backup
 Spielstand neu laden
 = Reload last save
-Zurück zum alten Spiel vom {0}
-= Back to the old game from {0}
+Zurück zum alten Spiel vom {0}, Spieltag {1:N0}
+= Back to the old game from {0}, day {1:N0}
 Ton
 = Sound
 Lautstärke

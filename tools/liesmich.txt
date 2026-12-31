@@ -123,15 +123,19 @@ steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand in
 
 Spielstand
 Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
-%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand.json
+%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand2.json
 Eine neue Version übernimmt ihn also von selbst. Willst du ihn auf einen anderen PC
 mitnehmen, kopiere diese Datei dort an dieselbe Stelle.
 
-Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand.sicherung-" und das Datum).
+Bis Version 0.12 hieß die Datei "spielstand.json". Beim ersten Start übernimmt das Spiel sie als Kopie, das Original
+bleibt unverändert liegen. Startest du später noch einmal eine Version bis 0.12, spielt sie mit ihrer eigenen Datei
+weiter und lässt deinen neuen Spielstand in Ruhe. Was du dort spielst, kommt hier nicht mehr an.
+
+Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand2.sicherung-" und das Datum).
 Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Von Hand geht es auch: Spiel beenden,
-"spielstand.json" woanders hinlegen und die Sicherung in "spielstand.json" umbenennen.
-Auch nach "Neues Spiel" ist das alte nicht weg: Solange du noch keine Landschaft gewählt hast, führt dort ein Knopf zurück.
-Danach liegt es als "spielstand.alt-" mit dem Datum im selben Ordner.
+"spielstand2.json" woanders hinlegen und die Sicherung in "spielstand2.json" umbenennen.
+Auch nach "Neues Spiel" ist das alte nicht weg: Solange du noch keine Landschaft gewählt hast, führen dort Knöpfe zurück
+zu deinen letzten drei Spielen. Sie und alle davor liegen als "spielstand2.alt-" mit dem Datum im selben Ordner.
 
 Wenn etwas schiefgeht
 Im selben Ordner wie der Spielstand liegt unter "logs" ein Protokoll (godot.log und die letzten davor). Mit ihm und dem
