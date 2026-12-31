@@ -261,6 +261,10 @@ public partial class DevTools
         if (on.Count == 0) { await Press(Key.Space); Sim.Do(CommandType.BoardCut, line.a, line.b, c: (int)land.Spec.Layer); return; }
         await Click(on[on.Count / 2]); await Calm();
         Check("Klick auf die Leitung zeigt ihre Werte", Desk.Selected == made && FindLabel("trägt gerade") != null && FindLabel("Die Leitung ist voll") == null);
+        bool early = FindLabel("bräuchte abends") != null;
+        for (int i = 0; i < 6 * World.TicksPerSecond; i++) Sim.Step(); // alle fünf Sekunden wird geplant
+        await Frames(4);
+        Check("Was sie abends bräuchte, steht erst da, wenn es gerechnet ist", !early && made.EveningFlow >= 0 && FindLabel("bräuchte abends") != null);
         await shot("leitung");
         if (land.LineCap > 1)
         {
@@ -276,6 +280,15 @@ public partial class DevTools
     /// <summary>Große Vorschau, Prüfung starten, Verlauf und Ausgang.</summary>
     async Task PlaytestForecast(Board land, Func<string, Task> shot)
     {
+        var (year, home, wrong) = (new Board(land.Seed, land.Map), land.Places[0].Site, 0); // ein leeres Brett, damit es nicht am Tag des Spielstands hängt
+        for (int day = 0; day < Weather.YearDays; day++)
+        {
+            long start = (long)day * World.DayTicks; int clock = day * 5_000 % World.DayTicks; // jeden Tag zu einer anderen Uhrzeit
+            year.Step(start, clock); var ahead = new ForecastDay(year, false);
+            int off = Enumerable.Range(0, World.DayTicks / 100).Count(i => ahead.IsNight(i * 100.0 / World.DayTicks) != (year.Weather.Sun(home.X, home.Y, start + i * 100, (clock + i * 100) % World.DayTicks) == 0));
+            if (off > 2) wrong++; // am Anfang und am Ende der Nacht darf je eine Stelle danebenliegen
+        }
+        Check("Der Nachtstreifen der Vorschau liegt an jedem Tag des Jahres dort, wo die Heimat keine Sonne hat", wrong == 0);
         var part = Desk.Part<BoardForecast>();
         if (!part.Panels.Any()) { GD.Print("--     noch kein Ort am Netz, also keine Vorschau"); return; }
         float small = part.Panels.First().Size.X;
