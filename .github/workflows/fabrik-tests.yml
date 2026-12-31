@@ -52,8 +52,9 @@ jobs:
           - { gruppe: Netze, teile: 'netz 500|netzwind 300|netzsonne 300|netzexport 300|windmix 400' }
           - { gruppe: Öl und Sonne, teile: 'sonne|netzoel 80|baender 60|bandwerk 20' }
           - { gruppe: Region und Reise, teile: 'naehte|regionen|abschluss|bahnhof' }
-          - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24' }
+          - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24|abend 20' }
           - { gruppe: Spielstände, teile: 'staende|robust|zufall 12|ganzes 1 kaputt' }
+          - { gruppe: Ganzes Spiel, teile: 'durchspiel 24 easy wiese|ebenenwerke 3|ebenendurch 9' }
     name: regeln (${{ matrix.gruppe }})
     steps:
       - uses: actions/checkout@v4
