@@ -123,12 +123,12 @@ public partial class DevTools : Node
             if (a == "--playtest=klang") { try { await Frames(3); await PlaytestSound(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--klangfilm") { await FilmSound(); GetTree().Quit(); return; }
             if (a.StartsWith("--klangreise=")) { await TourSound(a["--klangreise=".Length..]); GetTree().Quit(); return; }
-            if (a == "--start") { await PlaytestStart(); play = true; }
+            if (a == "--start") { try { await PlaytestStart(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--landtest") { await PlaytestLand(); play = true; }
             if (a == "--windowtest") { await PlaytestWindow(); play = true; }
             if (a == "--pacing") { await Measure("Normales Fenster"); GetTree().Quit(); return; }
             if (a.StartsWith("--sichern=")) { System.IO.File.WriteAllText(a["--sichern=".Length..], SaveGame.Write(Sim)); GetTree().Quit(); return; }
-            if (a == "--sprachwechsel") { await SwitchLanguage(); play = true; }
+            if (a == "--sprachwechsel") { try { await SwitchLanguage(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--texte")) { try { await ReadTexts(a.Contains('=') ? a["--texte=".Length..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--shot=")) shot = a["--shot=".Length..];
         }
@@ -355,7 +355,7 @@ public partial class DevTools : Node
         await Click(FindExact("Schwer").GetGlobalRect().GetCenter()); await Frames(2);
         await Click(FindLabel("Bergland")!.GetGlobalRect().GetCenter()); await Frames(3);
         Check("Währenddessen steht da, dass man wartet", Sim == null && FindLabel("Die Karte entsteht, das dauert ein paar Sekunden.") != null);
-        for (double t = 0; t < 60 && Sim == null; t += 0.1) await Wait(0.1);
+        for (double t = 0; t < 240 && Sim == null; t += 0.1) await Wait(0.1); // auf vollem Rechner dauert es
         await Frames(5);
         Check("Danach steht man auf der Karte", Sim is { BiomeId: "bergland", Difficulty: Difficulty.Hard, Cities.Count: >= 8 and <= 12 } && Sim.Seed == MapGenerator.SeedFromText("Kohle") && FindLabel("Neues Spiel") == null);
         string saved = SaveGame.Write(Sim!);

@@ -139,7 +139,7 @@ jobs:
           $runs = [ordered]@{ oel = '--playtest=oel'; sichern = "--oel=werk --sichern=$pwd\werk.json"; laden = "--laden=$pwd\werk.json --sichern=$pwd\neu.json"; migration = "--laden=$pwd\alt.json --sichern=$pwd\migriert.json"
             fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; solar = '--playtest=solar'; baender = '--playtest=baender'; bahnhof = '--playtest=bahnhof'; klang = '--playtest=klang'
             region = '--karte=3,wiese --regiontest'; abschluss = '--karte=3,wiese --playtest=abschluss'; karten = '--karte=3,wiese --realmtest'
-            anzeige = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=anzeige"; sprache = '--startbild --sprachwechsel'; einstellungen = '--sprachwechsel'
+            anzeige = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=anzeige"; sprache = '--startbild --sprachwechsel'; einstellungen = '--sprachwechsel'; start = '--start'
             land = "--laden=$pwd\wueste-2-land-mitte.json --playtest=land"; kontinent = "--laden=$pwd\berge-5-kontinent-mitte.json --playtest=land"; planet = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=land"; speichern = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=speichern" }
           foreach ($part in $runs.Keys) {
             $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $($runs[$part])" -PassThru

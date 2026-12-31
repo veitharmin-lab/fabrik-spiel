@@ -82,7 +82,7 @@ public partial class DevTools
             var button = GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && b.Text == name); // heißt in beiden Sprachen so
             await Click(button.GetGlobalRect().GetCenter()); await Frames(8);
             Check($"{name}: alles steht in der neuen Sprache", Labels().Contains(title));
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            if (DisplayServer.GetName() != "headless") await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); // ohne Bild wird nie gezeichnet
         }
         List<string> Labels() => [.. GetTree().Root.FindChildren("*", "Control", true, false).OfType<Control>().Where(c => c.IsVisibleInTree()).Select(c => c switch { Button b => b.Text, Label l => l.Text, _ => "" }).Where(t => t.Length > 2)];
         if (GetTree().Root.FindChildren("*", "LineEdit", true, false).Count > 0 && Main.Hud == null)
