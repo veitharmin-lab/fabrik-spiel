@@ -113,6 +113,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         Saving = Stock == 0 && Fire < FactoryKw * PowerRules.KeepTicks;
         // Wieder für alle da ist er erst mit ein paar Stück Vorrat, sonst ginge das Licht mit jedem Stück an und aus
         Holding = deals && (held ? Stock < HoldStock : Stock == 0 && FirmKw > FactoryKw && Fire < (long)FirmKw * PowerRules.KeepTicks);
+        if (Holding && !held && Steam > 1) Steam--; // mit jedem Leerlaufen eine Stufe, bis er zum Nachschub passt. Sonst gingen die Städte alle zwei Sekunden an und aus
         Hungry |= Saving || Holding; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
         AvailableKw = !lit ? 0 : Math.Min(Fire, max * Steam / FullSteam);
         DealKw = !lit ? 0 : Fire >= FirmKw ? max : Fire; // nicht jeder kleine Rest: Reicht es für seinen Anteil, bleibt die Verteilung, wie sie ist
@@ -671,7 +672,7 @@ public sealed partial class World
     bool Overdrawn()
     {
         bool any = false;
-        foreach (var p in _plants) if (p.LoadKw > p.Fire) { p.DealKw = p.Fire; any = true; }
+        foreach (var p in _plants) if (Math.Max(0, p.Fire) is var most && p.LoadKw > most && p.DealKw > most) { p.DealKw = most; any = true; } // jedes höchstens einmal, sonst käme man hier nie wieder heraus
         return any;
     }
 

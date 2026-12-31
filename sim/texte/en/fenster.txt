@@ -109,6 +109,10 @@ Hier kommt davon zu wenig an, es fehlen Kabel
 = Too little of it arrives here, more cables are needed
 Auf Dauer fehlen {0}, die Minen bringen zu wenig Kohle
 = {0} short in the long run, the mines bring too little coal
+Auf Dauer fehlen {0}, dafür braucht es mehr Kraftwerke und mehr Kohle
+= {0} short in the long run, so you need more power plants and more coal
+Der Vertrag ist um {0} zu groß, die Speicher würden danach nie wieder voll
+= The contract is {0} too big, your storage would never fill up again
 {0}, der Vertrag fällt gerade aus
 = {0}, the contract is failing right now
 Läuft seit heute

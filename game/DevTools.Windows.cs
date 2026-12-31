@@ -225,6 +225,10 @@ public partial class DevTools
         (town.Contract, town.Offer) = (null, new Offer(40_000, 400, 41_000, true)); window.Pick(town);
         Check($"Ein neues Angebot steht nicht in der Warnfarbe vom letzten Ausfall ({line.Text})", line.IsVisibleInTree() && !line.Text.EndsWith("fällt gerade aus") && line.GetThemeColor("font_color") != warn);
         (town.Contract, town.Offer) = was; window.Pick(town);
+        var fed = Sim.Cities.First(c => c.Connected); string Says(Offer o) => ContractsWindow.Sheet.Verdict(Sim, fed, o); int MW = 1_000; bool wind = fed.OnWind; // Bedarf 40 MW, frei, davon auf Dauer
+        Check($"Ein Vertrag, nach dem die Speicher leer blieben, ist zu groß, statt dass etwas fehlt ({Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 33 * MW, 0, 7 * MW))})", !Sim.HasSun(fed) && Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 33 * MW, 0, 7 * MW)) == $"Der Vertrag ist um {Units.Power(7 * MW)} zu groß, die Speicher würden danach nie wieder voll");
+        string both = Says(new(39 * MW, 400, 40 * MW, false, true, 30 * MW, 25 * MW)), coal = Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 25 * MW)), power = Says(new(39 * MW, 400, 40 * MW, false, true, 30 * MW, 30 * MW));
+        Check($"Das Vertragsfenster nennt den größeren Mangel, mit {(wind ? "Wind" : "Kohle")} ({both}, {coal}, {power})", both.StartsWith($"Auf Dauer fehlen {Units.Power(15 * MW)}") && coal.StartsWith($"Auf Dauer fehlen {Units.Power(15 * MW)}") && power == $"{(wind ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(10 * MW)}" && (wind || both.EndsWith("mehr Kraftwerke und mehr Kohle") && coal.EndsWith("die Minen bringen zu wenig Kohle")));
         Check("Ein leerer Sandspeicher wartet auf das, was ihn füllt", Sim.Turbines.Count > 0 && hud.SandDoes(new SandStore(0, 0)) == "leer, wartet auf Wind" && hud.SandDoes(new SandStore(0, 0) { Pot = 1 }) == "leer, wartet auf Sonne" && hud.SandDoes(new SandStore(0, 0) { Late = true }) == "leer, wartet auf Sonne");
     }
 

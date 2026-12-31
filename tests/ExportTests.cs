@@ -285,7 +285,7 @@ static class ExportTests
             if (w.Checksum() != l.Checksum() && apart++ == 0) first = $"zuerst bei Schritt {w.Tick}: angeboten {w.Realm.FactoryMw} MW, geladen {l.Realm.FactoryMw} MW";
         }
         Check("Nach dem Laden bietet sie dem Land dasselbe an wie ohne", apart == 0 && most > least, $"{apart} von 40 Mal anders {first}, dabei {least} bis {most} MW");
-        foreach (long[] odd in new long[][] { [], [1], [1, 2], [-5, 1, 0], [1, int.MaxValue, 0], [1, 2, -3], [1, 2, w.Tick + 1], [1, 2, 3, 4] })
+        foreach (long[] odd in new long[][] { [], [1], [1, 2], [-5, 1, 0], [1, int.MaxValue, 0], [1, 2, -3], [1, 2, long.MaxValue], [1, 2, 3, 4] })
         {
             bool refused = false; string text = SaveGame.Write(w), bad = System.Text.RegularExpressions.Regex.Replace(text, "\"Offered\":\\[[-\\d,]*\\]", $"\"Offered\":[{string.Join(",", odd)}]");
             try { SaveGame.Read(bad); } catch (InvalidDataException) { refused = true; }

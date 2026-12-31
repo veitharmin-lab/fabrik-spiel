@@ -96,8 +96,8 @@ Neues Gebäude, neue Stromquelle, neues Feld im Spielstand, neue Handlung des Sp
 | Teil | Prüft | Datei in `tests/` |
 | --- | --- | --- |
 | `tests logic` | Kern der Fabrik: Strom, Masten, Stadt, Verträge, Baupläne, Mühle, Gehilfen, Verlauf, Wiederholung, dazu alles aus `drehen`, `ablauf`, `anzeige`, `ebenenfunde` und `spielstand` | `PowerTests` `CityTests` `ContractTests` `BlueprintTests` `TurnTests` `ReplayTests` und weitere |
-| `tests vertraege [Karten]` | Echte Fabriken mit Minen: Was als Vertrag angeboten wird, hält einen Tag, auch in der Flaute und nach dem Laden, und Warnungen vor zu wenig Kohle stimmen | `CoalTests` |
-| `tests flaute [Netze]` | Wind mit Speichern: Reihenfolge der Quellen, Wachstum mit Sonne und Speichern bleibt in der Flaute hell, ein Speicher mehr hält keine Stadt auf, Verträge an Speichern, keine doppelte Zusage in der Pause | `LullTests` |
+| `tests vertraege [Karten]` | Echte Fabriken mit Minen: Was als Vertrag angeboten wird, hält einen Tag, auch in der Flaute und nach dem Laden, Warnungen vor zu wenig Kohle stimmen, und daneben blinkt keine Stadt | `CoalTests` `DealYards` |
+| `tests flaute [Netze]` | Wind mit Speichern: Reihenfolge der Quellen, Wachstum mit Sonne und Speichern bleibt in der Flaute hell, ein Speicher mehr hält keine Stadt auf, Verträge an Speichern und an gemeinsamen Masten, keine doppelte Zusage in der Pause | `LullTests` `DealYards` |
 | `tests anzeige`, dahinter Ordner mit weiteren Spielständen | Was nur ein Fenster zeigt: der Reiter Geld geht auf, das Ende kommt genau einmal, Hinweise der Forschung | `DisplayTests` |
 | `tests research`, `tests wind 12`, `tests sonne`, `tests oel`, `tests oelland` | Forschung, Wind mit Fabriken und Batterien, Solar, Öl, Öl nach der Reise | `ResearchTests` `WindTests` `SunTests` `OilTests` |
 | `tests baender 60`, davon allein `tests drehen` | Splitter und Bandbrücken: teilen, kreuzen, umbauen, ziehen, speichern, zufällige Knäuel, gedrehte Baupläne | `JunctionTests` `TurnTests` |

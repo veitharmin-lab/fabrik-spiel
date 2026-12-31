@@ -380,7 +380,7 @@ public partial class ContractsWindow : Control
     }
 
     /// <summary>Der Vertrag als Blatt Papier. Reihenfolge immer gleich: Du lieferst, Du bekommst, Bonus, Bei Ausfall, darunter die Leistung oder das Vertrauen.</summary>
-    sealed partial class Sheet : PanelContainer
+    internal sealed partial class Sheet : PanelContainer
     {
         readonly Label _title = Text("", 32, Ink), _sub = Text("", 20, SoftInk, false);
         readonly (Label value, Label info)[] _lines = new (Label, Label)[4];
@@ -496,16 +496,21 @@ public partial class ContractsWindow : Control
         }
 
         /// <summary>Es zählt nur das Netz dieser Stadt. Fehlt es auf Dauer und in der Flaute, steht der größere Mangel da.</summary>
-        static string Verdict(World w, City c, Offer o)
+        internal static string Verdict(World w, City c, Offer o)
         {
             if (o.Fits) return T($"Reicht, {Units.Power(Math.Max(0, Lasts(c, o) - o.NeedKw))} bleiben übrig");
             if (!c.Connected) return T("Zu dieser Stadt führt noch kein Kabel");
             bool sun = w.HasSun(c); // dort zählt der ganze Tag, nicht Flaute und Schnitt
             if (sun && w.NightShortKw(c, o) is > 0 and var night) return T($"Nachts fehlen {Units.Power(night)}, dafür braucht es mehr Speicher, Module oder Kohle");
             int calm = sun ? 0 : o.CalmShortKw, always = sun ? 0 : Math.Max(0, o.NeedKw - o.LastsKw), now = o.NeedKw - o.FreeKw;
-            return calm > 0 && calm >= always ? T($"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien")
-                : always > 0 && !c.OnWind && o.FreeKw - o.LastsKw > now ? T($"Auf Dauer fehlen {Units.Power(always)}, die Minen bringen zu wenig Kohle")
-                : !sun && !c.OnWind && now > 0 ? T($"{T("Es fehlen")} {Units.Power(now)}", "Mangel")
+            if (o.DrainKw > 0 && o.DrainKw >= always) return T($"Der Vertrag ist um {Units.Power(o.DrainKw)} zu groß, die Speicher würden danach nie wieder voll");
+            bool still = c.OnWind && w.Turbines.Count == 0 && now > 0; // ohne Windrad gibt es keine Flaute, es fehlt einfach Strom
+            bool more = !c.OnWind && always > 0 && o.FreeKw - o.LastsKw >= PowerRules.HouseKw; // auch die Kohle fehlt, nicht nur Leistung
+            return calm > 0 && calm >= always && !still ? w.Turbines.Count == 0 && w.Inverters.Count > 0 ? T($"Nachts fehlen {Units.Power(calm)}, dafür braucht es mehr Speicher, Module oder Kohle") // die Sonne hängt nur an denselben Masten
+                    : T($"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien")
+                : more && now <= 0 ? T($"Auf Dauer fehlen {Units.Power(always)}, die Minen bringen zu wenig Kohle")
+                : more ? T($"Auf Dauer fehlen {Units.Power(always)}, dafür braucht es mehr Kraftwerke und mehr Kohle")
+                : !sun && (!c.OnWind || still) && now > 0 ? T($"{T("Es fehlen")} {Units.Power(now)}", "Mangel")
                 : always > 0 ? T($"{T("Auf Dauer fehlen")} {Units.Power(always)}", "Mangel")
                 : sun && !o.Calm ? w.Turbines.Count > 0 ? T("Für eine Nacht ohne Wind sind die Speicher noch zu leer") : T("Die Speicher sind noch zu leer für diese Nacht") : o.FreeKw < o.NeedKw ? sun ? T("Gerade ist dafür zu wenig Strom übrig") : T("Gerade weht dafür zu wenig Wind") : T("Hier kommt davon zu wenig an, es fehlen Kabel");
         }

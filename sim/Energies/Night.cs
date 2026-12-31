@@ -102,7 +102,7 @@ public sealed partial class World
             if (_plans[_islandOf[i]] is not { } plan) continue;
             switch (_sources[i])
             {
-                case Plant p: plan.SteadyKw += Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); break;
+                case Plant p: long mined = Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); plan.SteadyKw += mined; plan.ThinKw += Math.Max(0, mined - OwnCoalKw(i)); break;
                 case Burner b: plan.SteadyKw += Math.Min(b.SteadyKw, b.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
@@ -133,6 +133,16 @@ public sealed partial class World
         }
         foreach (var t in _sunTowers) if (t is { NoonKw: > 0, Stores.Count: > 0 }) ShareHeat(t); // erst hier, dafür muss der Bedarf schon feststehen
         foreach (var plan in _plans) plan?.Close(); // die Fernleitung fehlt hier mit Absicht: Sie bekommt nur, was übrig ist
+    }
+
+    /// <summary>In Netzen mit Sonne für Verträge frei: nur, wofür die Minen an den eigenen Kraftwerken auch Kohle bringen.</summary>
+    int FreeForDeals(int net, int[] free) => (int)Math.Max(int.MinValue / 4, free[net] - (PlanAt(net)?.ThinKw ?? 0));
+    /// <summary>So viel bringen die Minen an seinem eigenen Kohlenweg auf Dauer. Was sich mehrere teilen, zählt nach ihrer Größe.</summary>
+    long OwnCoalKw(int plant)
+    {
+        if (_plants[plant].Endless) return long.MaxValue;
+        long all = 0; for (int i = 0; i < _plants.Count; i++) if (_coalWay[i] == _coalWay[plant]) all += MaxKwOf(_plants[i]);
+        return Math.Min(_plantCoalKw[plant], _coalWayKw[_coalWay[plant]] * MaxKwOf(_plants[plant]) / Math.Max(1, all));
     }
 
     /// <summary>Vor der Fernleitung: Trägt ein Netz mit Sonne nicht alles durch die Nacht, gibt es nur ab, was es Tag und Nacht übrig hat. Sonst liefen den Städten nachts die Speicher leer.</summary>
@@ -171,7 +181,7 @@ public sealed partial class World
     }
 
     /// <summary>Trägt das Netz dieser Stadt einen Vertrag, auf Dauer und auch schon in dieser Nacht, selbst wenn kein Wind weht? Ohne Sonne immer wahr.</summary>
-    bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Lasts(0, needKw) && plan.LastsFromNow(DayTick, 0, needKw, calm: true, keep: DayPlan.GrowKeep);
+    internal bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Carries(DayTick, needKw);
 
     /// <summary>Tagesplan des Netzes dieser Stadt, null ohne Sonne. Gilt bis zur nächsten Verteilung.</summary>
     internal DayPlan? PlanOf(City c) => HasSun(c) && IslandOf(_cities.IndexOf(c)) is var i && i < _plans.Length ? _plans[i] : null;
@@ -180,6 +190,6 @@ public sealed partial class World
     public int NightShortKw(City city, Offer o)
     {
         int i = _cities.IndexOf(city);
-        return i < 0 || !HasSun(city) || IslandOf(i) >= _plans.Length || _plans[IslandOf(i)] is not { } plan ? 0 : (int)plan.Lacks(o.NeedKw);
+        return i < 0 || !HasSun(city) || IslandOf(i) >= _plans.Length || _plans[IslandOf(i)] is not { } plan ? 0 : (int)plan.Lacks(o.NeedKw, thin: true);
     }
 }

@@ -232,6 +232,8 @@ public partial class DevTools
         Cables(plant.X + 3, w.City.X - 1, plant.Y + 1); for (int y = plant.Y + 1; y <= w.City.Y + 2; y++) w.TryPlace(EntityKind.Cable, w.City.X - 1, y, Dir.South);
         w.City.SetSteps(5); for (int i = 0; i < 1_500; i++) w.Step(); await Frames(5);
         Check($"Das Kraftwerk verbrennt Öl und die Stadt bekommt Strom ({w.OilKw} kW, {w.OilBurned} kg)", w.OilKw > 0 && w.City.SuppliedKw > 0 && w.OilBurned > 0 && FindLabelWith("Ölkraftwerke: ") != null);
+        string Says(int free) => ContractsWindow.Sheet.Verdict(w, w.City, new Offer(13_000, 400, 13_000, false, false, free, 30_000, 13_000));
+        Check($"Ohne Windrad spricht ein Vertrag nicht von Flaute: {Says(0)}", w.City.OnWind && w.Turbines.Count == 0 && Says(0) == $"Es fehlen {Units.Power(13_000)}" && Says(4_000) == $"Es fehlen {Units.Power(9_000)}");
         await Look(pump); await Look(plant); await Look(w.Tanks[0]); await Look(w.PipeAt(px + 1, py)!); await Look(w.PipeAt(mid, py)!);
 
         // Die ganze Raffinerie bei Tag und Nacht

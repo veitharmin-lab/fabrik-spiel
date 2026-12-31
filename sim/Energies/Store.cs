@@ -135,6 +135,10 @@ public sealed partial class World
             if (p is Turbine t) wind += t.MaxKw; else if (p is Store s) { calm += s.CalmKw; if (s is SandStore) last += s.MaxKw; else first += s.MaxKw; takes += s.TakeKw; kept += (long)s.TakeKw * s.EfficiencyPercent; }
         }
         long coal = room + load - calm; if (takes == 0 || coal >= load) return 0; // ginge auch ganz ohne Speicher
+        long shop = -load; // Fabriken an gemeinsamen Masten: In der Flaute trägt sie das Kohlenetz daneben, bei Wind holen sie sich den Strom zuerst von hier
+        for (int i = 0; i < _poleNets.Count; i++) if (_poleIslands[i].Contains(net)) shop += _poleNets[i].NeedKw;
+        for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) foreach (var e in _net[_joints.Length + _sources.Count + i]) shop += e.Back.Flow;
+        load += Math.Max(0, shop);
         for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) load += _cities[i].DayKw; // auch die Städte leben davon
         bool Refills(long load)
         {
@@ -144,7 +148,7 @@ public sealed partial class World
                 long now = wind * p / 100;
                 into += WindRules.Often[p] * Math.Clamp(now - load, 0, takes); from += WindRules.Often[p] * (Math.Clamp(load - now, 0, first) + Math.Clamp(load - now - first - coal, 0, last));
             }
-            return from <= into / takes * kept / 100;
+            return from <= into / takes * kept / 100 * (last == 0 ? 3 : 4) / 4; // Batterien allein sind klein: Kämen zwei Flauten kurz hintereinander, ginge es genau auf Kante schief
         }
         if (Refills(load)) return 0;
         long low = 0, high = load; // so viel weniger, und es ginge auf

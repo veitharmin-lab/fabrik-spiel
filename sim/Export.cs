@@ -423,7 +423,7 @@ public sealed partial class World
         if (FinaleDone)
         {
             want = !LineComplete ? 0 : Tick % CityRules.DemandStep == 0 ? Regions.TakenMw * 1000 : ExportWantKw; // im selben Takt wie die Städte, sonst rechnete das Netz dauernd neu
-            if (OfferDue || _offered == null || !LineComplete) _offered = (ExportOfferKw, ExportNowKw, Tick);
+            if (OfferDue || !LineComplete || _offered is not { } last || Tick - last.At is < 0 or > WindRules.Hold) _offered = (ExportOfferKw, ExportNowKw, Tick);
             if (Tick % TicksPerSecond == 0) Regions.SetOffer(_offered.Value.Steady, _offered.Value.Now);
         }
         else if (LineComplete && CitiesBuilt) { want = FinaleKw; StepFinale(want); if (FinaleDone) want = 0; }
@@ -465,7 +465,7 @@ public sealed partial class World
         if (d.Station is { } s) Add(new GridStation(s[0], s[1], (Dir)s[2]));
         foreach (var t in d.Towers) Add(new GridTower(t[0], t[1]));
         (ExportWantKw, FinaleDone) = (d.WantKw, d.Done);
-        _offered = d.Offered is [var steady, var now, var at] && Tick - at <= WindRules.Hold ? ((int)steady, (int)now, at) : null;
+        _offered = d.Offered is [var steady, var now, var at] ? ((int)steady, (int)now, at) : null;
         (FinaleClean, _finaleShort, _finaleSteady, FinaleTries, FinaleOutage) = (d.Finale[0], (int)d.Finale[1], (int)d.Finale[2], (int)d.Finale[3], d.Finale[4] == -2 ? null : (int)d.Finale[4]);
     }
 }

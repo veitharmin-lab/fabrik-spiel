@@ -7,16 +7,16 @@ using static WindTests;
 /// </summary>
 static class LullTests
 {
-    public static void Run(Action<string, bool, string> check, int cases) => TestParts.Run(check, Order, Deals, Twice, c => Growing(c, cases));
+    public static void Run(Action<string, bool, string> check, int cases) => TestParts.Run(check, Order, Deals, Masts, Thin, Few, Shown, Twice, c => Growing(c, cases));
 
     /// <summary>Ein Hauptkabel, daran Solarflächen, Speicher, Windräder, Kraftwerke mit eigenen Minen und eine Stadt.</summary>
     internal sealed record Site(int Seed, int Tiles, int Sand, int Batteries, int Turbines, int Plants, int Mines, string Type, int Start, int Goal = 150_000);
-    internal static World Build(Site s)
+    internal static World Build(Site s, int cables = 8)
     {
         const int width = 230, height = 130; var type = s.Type == "" ? CityTypes.Small : CityTypes.Find(s.Type)!;
         var w = new World(width, height, s.Seed, new MapData(width, height, s.Seed, Biomes.Meadow) { Start = (4, height - 6) }, [City.Square(205, 60, new(2, type, 5_000, s.Goal, 20, 360))]) { Money = 1_000_000_000_000, SecondStageSeen = true, CoalMined = 500 };
         Learn(w, Tech.SmokeFilters, Tech.Solar, Tech.SunTower, Tech.Crystals, Tech.Wind, Tech.Batteries);
-        while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity); // hier geht es nicht um dicke Kabel
+        while (w.LevelOf(Upgrade.CableCapacity) < cables) w.TryBuy(Upgrade.CableCapacity); // meist geht es hier nicht um dicke Kabel
         Wire(w, 70, 1, 70, 126);
         for (int i = 0; i < s.Tiles; i++)
         {
@@ -39,6 +39,27 @@ static class LullTests
         if (s.Plants > 0) Wire(w, 70, 104, 94 + 24 * s.Plants, 104);
         Wire(w, 70, 63, 204, 63);
         w.City.SetSteps(s.Start); w.Step(); return w;
+    }
+
+    // ---- Was im Vertragsfenster steht ----
+
+    /// <summary>Mit Sonne im Netz: Passt ein Vertrag, reicht auch der Balken. Und „Speicher zu leer“ steht nur da, wo sie wirklich nicht durch die Nacht reichen, nicht bei zu dünnen Kabeln.</summary>
+    static void Shown(Checker Check)
+    {
+        int seen = 0, fits = 0, thin = 0, blamed = 0; string first = ""; var gate = new object();
+        Parallel.For(0, 48, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        {
+            int seed = i / 2; var r = new Random(seed * 31 + 5);
+            var s = new Site(seed, r.Next(4, 20), r.Next(0, 5), r.Next(0, 5), r.Next(2) * r.Next(0, 12), r.Next(0, 3), r.Next(2, 9), "", r.Next(2, 8)); var w = Build(s, i % 2 * 8);
+            w.City.Offered = true; w.City.Trust = r.Next(0, 6);
+            for (int t = 0; t < World.DayTicks; t++)
+            {
+                w.Step(); if (t % 487 != 0 || w.City.Offer is not { } o || !w.HasSun(w.City)) continue;
+                bool less = o.Fits && Math.Min(o.FreeKw, o.LastsKw) < o.NeedKw, wrong = !o.Fits && !o.Calm && w.NightHolds(0, o.NeedKw);
+                lock (gate) { seen++; if (o.Fits) fits++; if (less) thin++; if (wrong) blamed++; if ((less || wrong) && first == "") first = $"{s}, Schritt {w.Tick}: {o}"; }
+            }
+        });
+        Check("Mit Sonne im Netz stimmen Balken und Grund im Vertragsfenster", seen > 1_000 && fits > 50 && thin == 0 && blamed == 0, $"{seen} Angebote, {fits} passen, {thin} mit zu kurzem Balken, {blamed} mit falschem Grund {first}");
     }
 
     // ---- Wer gibt zuerst ----
@@ -93,6 +114,59 @@ static class LullTests
             });
             Check($"Verträge an Kohle, Wind und {name}: Was angeboten wird, hält auch die zehnte Flaute", seen >= 6 && lack == 0, $"{seen} Netze mit Angebot, {signed} unterschrieben{where}");
         }
+    }
+
+    /// <summary>Zwei Kabelnetze an denselben Masten. Solange Wind weht oder die Sonne scheint, tragen sie die Fabrik gemeinsam, danach muss es das Kohlenetz allein. Und umgekehrt zehrt die Fabrik an den Speichern des Windnetzes.</summary>
+    static void Masts(Checker Check)
+    {
+        var coal = new List<(string, Func<World>)>();
+        foreach (var (mines, turbines, tiles, furnaces, goal) in new[] { (12, 20, 0, 2, 75_000), (12, 20, 0, 2, 50_000), (12, 20, 0, 1, 100_000), (6, 20, 0, 2, 60_000), (12, 0, 20, 2, 75_000), (12, 0, 20, 2, 50_000), (12, 0, 15, 1, 100_000), (6, 0, 15, 2, 60_000) })
+            coal.Add(($"{mines} Minen, {turbines} Windräder, {tiles} Solarflächen, {furnaces} Öfen, Stadt {goal} kW", () => DealYards.Masts(mines, turbines, tiles, furnaces, goal)));
+        var easy = new List<(string, Func<World>)> { ("Kohle für alles, Wind", () => DealYards.Masts(12, 20, 0, 1, 50_000)), ("Kohle für alles, Sonne", () => DealYards.Masts(12, 0, 15, 1, 50_000)) };
+        var (_, failed, first) = DealYards.Count(coal, settle: 3_000); var (good, bad, odd) = DealYards.Count(easy, settle: 3_000);
+        Check("Kohlenetz an gemeinsamen Masten mit Wind oder Sonne: Ein Vertrag hält auch die Flaute und die Nacht", failed == 0 && good > 0 && bad == 0, $"{failed} von {coal.Count} ausgefallen {first}, mit genug Kohle {good} von {easy.Count} unterschrieben, {bad} ausgefallen {odd}");
+
+        var wind = new List<(string, Func<World>)>(); foreach (var (turbines, batteries, mines, furnaces, deal) in new[] { (21, 3, 0, 3, 15), (26, 2, 5, 3, 30), (28, 2, 2, 1, 10), (30, 1, 3, 1, 15), (20, 4, 0, 1, 10), (24, 3, 4, 1, 20), (30, 3, 6, 2, 30) })
+            wind.Add(($"{turbines} Windräder, {batteries} Batterien, {mines} Minen, {furnaces} Öfen, {deal} MW", () => Beside(turbines, batteries, mines, furnaces, deal)));
+        var (signed, lost, name) = DealYards.Count(wind, city: 1, settle: 400, days: 8);
+        Check("Windnetz mit Batterien an gemeinsamen Masten: Auch die Fabrik zehrt daran", signed > 1 && lost == 0, $"{wind.Count} Netze, {signed} unterschrieben, {lost} ausgefallen {name}");
+    }
+    static World Beside(int turbines, int batteries, int mines, int furnaces, int deal)
+    {
+        var w = DealYards.Masts(12, turbines, 0, furnaces, deal * 5_000); if (mines > 0) DealYards.Row(w, 60, mines, 55);
+        for (int i = 0; i < batteries; i++) Put<Battery>(w, EntityKind.Battery, 84 + 4 * i, 61);
+        w.Cities[0].SetSteps(3); foreach (var s in w.Stores) s.Planned = s.Stored = s.Capacity * 9 / 10; return w;
+    }
+
+    /// <summary>Mit Sonne im Netz zählt die Kohle im Schnitt der ganzen Region. Für einen Vertrag gilt trotzdem nur, was an den eigenen Kraftwerken ankommt.</summary>
+    static void Thin(Checker Check)
+    {
+        World Sunny(int own, int far, int goal)
+        {
+            var w = DealYards.Land(DealYards.Town(150, 16, goal), DealYards.Town(150, 56, 60_000)); DealYards.Row(w, 20, own); DealYards.Row(w, 60, far);
+            for (int i = 0; i < 6; i++) DealYards.Solar(w, 60 + 9 * i, 21); Wire(w, 58, 20, 58, 25); Wire(w, 58, 25, 120, 25);
+            w.Cities[0].SetSteps(2); w.Cities[1].SetSteps(2); return w;
+        }
+        var few = new List<(string, Func<World>)>(); foreach (var (own, far) in new[] { (1, 16), (2, 16) }) foreach (int goal in new[] { 50_000, 75_000, 100_000 }) few.Add(($"{own} Minen, woanders {far}, Stadt {goal} kW", () => Sunny(own, far, goal)));
+        var (_, failed, first) = DealYards.Count(few); var (good, bad, odd) = DealYards.Count([("genug eigene Minen", () => Sunny(12, 2, 50_000))]);
+        Check("Mit Sonne im Netz helfen einem Vertrag keine Minen, die ganz woanders liegen", failed == 0 && good == 1 && bad == 0, $"{failed} von {few.Count} ausgefallen {first}, mit eigenen Minen {good} unterschrieben, {bad} ausgefallen {odd}");
+        var show = Sunny(1, 16, 75_000); show.Cities[0].Offered = true; for (int i = 0; i < 1_200; i++) show.Step(); var o = show.Cities[0].Offer!.Value;
+        Check("Das Fenster nennt dann, was nachts fehlt", !o.Fits && show.NightShortKw(show.Cities[0], o) is > 5_000 && o.LastsKw < o.NeedKw, $"{o}, nachts fehlen {show.NightShortKw(show.Cities[0], o)} kW");
+    }
+
+    /// <summary>Wenige Batterien, die eine Flaute gerade so schaffen. Kommen zwei kurz hintereinander, sind sie bei der zweiten noch nicht wieder voll.</summary>
+    static void Few(Checker Check)
+    {
+        var cases = new List<(string, Func<World>)>();
+        foreach (var (turbines, batteries, mines, town, deal) in new[] { (30, 2, 6, 21, 30), (26, 4, 3, 1, 35), (28, 2, 6, 6, 40), (24, 2, 4, 8, 20), (28, 3, 5, 6, 25), (28, 4, 4, 3, 25), (29, 2, 3, 19, 20) }) for (int seed = 1; seed <= 3; seed++)
+        {
+            int n = seed; cases.Add(($"{turbines} Windräder, {batteries} Batterien, {mines} Minen, Stadt {town} MW, Vertrag {deal} MW, Karte {n}", () =>
+            {
+                var w = Build(new Site(n, 0, 0, batteries, turbines, 1, mines, "", 1, deal * 5_000)); w.City.SetSteps(Math.Max(1, w.City.MaxSteps * town / (deal * 5))); foreach (var s in w.Stores) s.Planned = s.Stored = s.Capacity * 9 / 10; return w;
+            }));
+        }
+        var (signed, failed, first) = DealYards.Count(cases, settle: 300, days: 10);
+        Check("Verträge an zwei bis vier Batterien halten fast immer auch zwei Flauten kurz hintereinander", signed > 5 && failed <= signed / 10, $"{cases.Count} Netze, {signed} unterschrieben, {failed} ausgefallen {first}");
     }
 
     // ---- In der Pause ----

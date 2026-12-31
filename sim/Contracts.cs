@@ -64,7 +64,7 @@ public sealed class Contract
 /// <param name="CalmShortKw">Und wenn nicht: So viel fehlt dafür. Null, wenn es an den Kabeln liegt</param>
 /// <param name="FreeKw">So viel könnte das Netz dieser Stadt gerade mehr geben. Verträge gehen der Fernleitung und dem Verkauf vor</param>
 /// <param name="LastsKw">Und so viel auf Dauer, mit der Kohle, die die Minen nachliefern. Unter null, wenn sie schon jetzt nicht reicht</param>
-public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits, bool Calm = true, int FreeKw = 0, int LastsKw = 0, int CalmShortKw = 0)
+public readonly record struct Offer(int Kw, int Price, int NeedKw, bool Fits, bool Calm = true, int FreeKw = 0, int LastsKw = 0, int CalmShortKw = 0, int DrainKw = 0)
 {
     public long Bonus => Contract.BonusFor(Kw, Price);
     public long Fine => Contract.FineFor(Kw, Price);
@@ -126,6 +126,9 @@ public sealed partial class World
     /// <param name="DrainKw">und um so viel ist es zu groß, damit die Speicher auf Dauer wieder voll werden</param>
     sealed record Trial(int NeedKw, int[] Arrived, int LossPermille, bool Calm = true, int CalmShortKw = 0, int DrainKw = 0);
 
+    /// <summary>Speist an diesen Masten etwas anderes als Kohle mit? Lässt es nach, holt sich die Fabrik von den Kohlenetzen daneben mehr.</summary>
+    bool Changing(int group) { for (int i = 0; i < _sources.Count; i++) if (_sources[i] is not Plant && _groupOf[_joints.Length + i] == group) return true; return false; }
+
     /// <summary>Rechnet jedes Angebot einmal durch das Netz. Danach muss das echte Netz neu gerechnet werden.</summary>
     Trial?[] TryOffers(int[] demand, int[] first, int[]? day, bool[] seen)
     {
@@ -138,7 +141,7 @@ public sealed partial class World
             int[]? then = day == null ? null : [.. day];
             wanted[i] += extra; ahead[i] += extra; if (then != null) then[i] += extra;
             bool calm = true; long lacks = 0; int drain = 0, net = IslandOf(i);
-            if (_cities[i].OnWind) // Auf Wind und Sonne darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute und jede Nacht Strafe
+            if (_cities[i].OnWind || Changing(GroupOf(i))) // Auf Wind und Sonne darf sich ein Vertrag nicht verlassen, sonst kostete jede Flaute und jede Nacht Strafe
             {
                 _calm = true;
                 var alone = Deliver(ahead, ahead, seen, out _);
@@ -175,7 +178,12 @@ public sealed partial class World
                     need = extra + (int)((long)extra * t.LossPermille / 1000);
                 calm = t.Calm;
                 int net = IslandOf(i);
-                if (_sunny[net]) { calm &= !fits || NightHolds(i, need); (has, lasts) = (now[net], Math.Max(0, free[net])); }
+                if (_sunny[net])
+                {
+                    calm = (calm || !fits) && NightHolds(i, need); // kommt er schon wegen der Kabel nicht an, liegt es nicht an den Speichern
+                    (has, lasts) = (now[net], Math.Max(0, FreeForDeals(net, free)));
+                    if (fits && calm) (has, lasts) = (Math.Max(has, need), Math.Max(lasts, need)); // frei ist dort mit dem Bedarf am Abend gerechnet, ein Vertrag braucht immer gleich viel
+                }
                 else
                 {
                     lasts = (int)Math.Clamp(LastingRoom(net, GroupOf(i), calm: false, free), int.MinValue, int.MaxValue);
@@ -187,7 +195,7 @@ public sealed partial class World
                     fits &= lasts >= need; // guter Wind, eine volle Batterie oder ein voller Bunker helfen eine Weile, der Vertrag läuft länger
                 }
             }
-            c.Offer = new(c.OfferKw, LoyalPrice(c), need, fits && calm, calm, has, lasts, tried[i]?.CalmShortKw ?? 0);
+            c.Offer = new(c.OfferKw, LoyalPrice(c), need, fits && calm, calm, has, lasts, tried[i]?.CalmShortKw ?? 0, tried[i]?.DrainKw ?? 0);
         }
     }
 
@@ -231,8 +239,9 @@ public sealed partial class World
     /// <summary>Nimmt das Angebot der Stadt an, neu oder statt des laufenden Vertrags. Nur, wenn der Strom dafür reicht.</summary>
     public bool TrySign(int city)
     {
+        if (city < 0 || city >= _cities.Count || _cities[city].Offer == null) return false; // direkt nach dem Laden gibt es noch keins
         if (_dirty) { Rebuild(); SolveGrid(); _gridDirty = true; } // in der Pause umgebaut: Das Angebot von eben gilt nicht mehr
-        if (city < 0 || city >= _cities.Count || _cities[city] is not { Offer: { Fits: true } o } c) return false;
+        if (_cities[city] is not { Offer: { Fits: true } o } c) return false;
         if (c.Contract == null) c.Contract = new Contract { SignedAt = Tick };
         c.Contract.BonusShift -= (o.Bonus - c.Contract.Bonus) * (c.Contract.CleanTicks % DayTicks) / DayTicks;
         (c.Contract.Kw, c.Contract.Price) = (o.Kw, o.Price);
