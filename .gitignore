@@ -3,3 +3,8 @@ bin/
 obj/
 *.user
 _sicherung/
+tools/bilder/**/node_modules/
+tools/bilder/**/out/
+tools/bilder/**/windb.js
+tools/bilder/**/kitb.js
+tools/bilder/**/package-lock.json
