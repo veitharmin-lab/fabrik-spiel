@@ -9,7 +9,7 @@ label.Text = T("kein Kabel");
 label.Text = T($"es fehlen {Units.Power(kw)}");
 ```
 
-Dann in eine Datei in `sim/texte/en` (Fabrik und Region in `fabrik`, Solar und Öl in `energien`, große Fenster in `fenster`, Land bis Planet in `karten`, Menüs in `menue`, feste Tabellen in `tabellen`, Splitter und Bandbrücke in `baender`, Ortsnamen in `ortsnamen`). Neue Dateien dort liest das Spiel von selbst mit. Je Text zwei Zeilen:
+Dann in eine Datei in `sim/texte/en` (Fabrik und Region in `fabrik`, Solar und Öl in `energien`, große Fenster in `fenster`, Land bis Planet in `karten`, Menüs in `menue`, Leisten und Fenster selbst einrichten in `bedienung`, Artikel des Lexikons in `lexikon-*`, feste Tabellen in `tabellen`, Splitter und Bandbrücke in `baender`, Ortsnamen in `ortsnamen`). Neue Dateien dort liest das Spiel von selbst mit. Je Text zwei Zeilen:
 
 ```
 kein Kabel

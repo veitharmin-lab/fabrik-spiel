@@ -1,0 +1,119 @@
+# Lexikon: Bänder, Kabel, Masten, Bahnhof, Fernleitung, Gehilfen, Baupläne
+
+# Förderband
+Bringt Kohle und andere Ware zum nächsten Gebäude, immer in die Richtung, in die es zeigt. Strom braucht es nicht.
+= Carries coal and other goods to the next building, always in the direction it points. It needs no power.
+Von der Seite kann ein zweites Band einmünden. Auf dem gemeinsamen Stück passt aber nicht mehr durch als auf einem einzelnen Band.
+= A second belt can merge in from the side. The shared stretch still carries no more than a single belt.
+Nimmt das Gebäude am Ende nichts mehr an, bleibt die Ware liegen und staut sich zurück. Dann warten auch die Maschinen, die auf das Band abladen.
+= When the building at the end takes nothing more, the goods stop and back up. The machines that unload onto the belt then wait as well.
+Liegt verschiedene Ware auf einem Band, hält das vorderste Stück alles auf, solange das Gebäude gerade dieses nicht braucht.
+= On a belt with mixed goods, the item at the front holds up everything behind it as long as the building doesn't need that one.
+
+# Splitter
+Verteilt ein Band auf bis zu drei: geradeaus, nach rechts und nach links. Hinein kommt die Ware nur von hinten.
+= Splits one belt into up to three: straight ahead, to the right and to the left. Goods only enter from behind.
+Jede Sorte Ware geht für sich der Reihe nach an die Ausgänge, und der Teller in der Mitte dreht sich dabei mit. Ist ein Ausgang voll, bekommen die anderen seinen Teil.
+= Each kind of goods goes to the outputs in turn, and the plate in the middle turns with it. When one output is full, the others get its share.
+Zur Seite gibt er nur etwas ab, wenn es dort weitergeht. Ein Band, das bloß daran vorbeiläuft, bekommt nichts.
+= It only sends goods to the side if they can move on from there. A belt that just runs past gets nothing.
+
+# Bandbrücke
+Hier kreuzen sich zwei Bänder, ohne dass Ware von einem auf das andere gerät. Eine Bahn läuft oben, die andere darunter hindurch.
+= Two belts cross here without any goods passing from one to the other. One lane runs on top, the other passes underneath.
+Jede Bahn läuft in die Richtung, die ihr die Bänder davor und dahinter vorgeben. Mehrere Brücken hintereinander zählen dabei als eine.
+= Each lane runs in the direction set by the belts before and after it. Several bridges in a row count as one.
+Ziehst du ein Band quer über ein durchlaufendes hinweg, entsteht die Brücke von selbst. Hörst du auf dem anderen Band auf, mündet deins dort ein.
+= If you drag a belt straight across another one that runs through, the bridge appears by itself. If you stop on the other belt, yours merges into it.
+
+# Kabel
+Bringt Strom vom Kraftwerk zur Stadt. Führt es bis an einen Strommast, versorgt es auch die Maschinen daran.
+= Carries power from the power plant to the town. If it leads up to a power pole, it also supplies the machines connected there.
+Mehr, als ein Kabel trägt, passt nicht hindurch, auch wenn das Kraftwerk mehr liefern könnte. Fehlt deshalb in der Stadt Strom, leuchtet das volle Kabel am hellsten und zittert.
+= No more than a cable can carry gets through, even if the power plant could supply more. If the town is short of power because of this, the full cable glows brightest and trembles.
+Helle Abschnitte wandern mit dem Strom, und je mehr fließt, desto dichter folgen sie aufeinander. Ein graues Kabel hängt an nichts, das gerade Strom liefert.
+= Bright segments move along with the power, and the more flows, the closer together they are. A gray cable isn't connected to anything that is supplying power right now.
+Ein Upgrade gilt sofort für alle Kabel, die schon liegen.
+= An upgrade applies right away to every cable you've already laid.
+
+# Strommast
+Versorgt alle Maschinen in seinem Umkreis mit Strom. Dabei geht nichts verloren, und es passt beliebig viel hindurch.
+= Supplies all machines in range with power. Nothing is lost along the way, and there is no limit to how much it can carry.
+Hinein kommt der Strom aus allem im Umkreis, was welchen liefert, oder aus einem Kabel, das bis an den Mast führt. Zurück in ein Kabel fließt nichts.
+= It takes power from anything in range that produces it, or from a cable that leads up to the pole. Nothing flows back into a cable.
+Masten, die nah genug beieinanderstehen, verbinden sich von selbst. Reicht der Strom nicht für alle, bekommen ihn die Wasserpumpen zuerst, und die übrigen Maschinen laufen alle gleich viel langsamer.
+= Poles that stand close enough together connect by themselves. If there isn't enough power for everything, the water pumps get it first, and the other machines all slow down equally.
+Masten, die nah genug beieinanderstehen, verbinden sich von selbst. Reicht der Strom nicht für alle, laufen die Maschinen daran alle gleich viel langsamer.
+= Poles that stand close enough together connect by themselves. If there isn't enough power for everything, the machines on them all slow down equally.
+Kupferfarbene Leitungen stehen unter Strom. Graue sind verbunden, aber es kommt nichts an.
+= Copper-colored wires are live. Gray ones are connected, but no power reaches them.
+
+# Umspannwerk
+Schickt Strom aus der Region hinaus. An drei Seiten nimmt es Kabel auf, an der vierten beginnt die Fernleitung.
+= Sends power out of the region. It takes cables on three sides, and the transmission line starts on the fourth.
+Es bekommt nur, was die eigene Fabrik und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als in den Städten.
+= It only gets what your own factory and the towns leave over. When power runs short, it is missing here before it is missing in the towns.
+Solange die Fernleitung nicht bis zum Kartenrand reicht, fließt hier nichts. In jeder Region gibt es höchstens ein Umspannwerk.
+= Nothing flows here until the transmission line reaches the edge of the map. Each region has at most one substation.
+Bauen lässt es sich erst, wenn alle Städte der Region fertig gebaut sind.
+= You can only build it once every town in the region is fully built.
+
+# Fernmast
+Trägt die Fernleitung vom Umspannwerk bis zum Kartenrand.
+= Carries the transmission line from the substation to the edge of the map.
+Ein neuer Mast hängt sich von selbst an das nächste Stück, das schon mit dem Umspannwerk verbunden ist. Steht er zu weit weg, bleibt er ohne Leitung.
+= A new tower connects by itself to the nearest piece that is already linked to the substation. If it stands too far away, it gets no line.
+Vom Umspannwerk geht die Leitung nur an der Seite ab, die keine Kabel aufnimmt. Ist der Kartenrand nah genug, führt sie vom letzten Mast von selbst hinaus.
+= The line only leaves the substation on the side that takes no cables. If the edge of the map is close enough, it leads out from the last tower by itself.
+Masten, die nicht auf dem Weg zum Rand liegen, führen keinen Strom.
+= Towers that aren't on the way to the edge carry no power.
+
+# Güterbahnhof
+Schickt Teile aus den Fabriken mit dem Zug ins Lager der Firma.
+= Sends parts from the factories by train to the company storage.
+Die Bänder liefern hinten an. Was das Lager nicht gebrauchen kann, zum Beispiel Kohle, bleibt davor liegen. Auch ein Teil, von dem das Lager voll ist, nimmt der Bahnhof nicht mehr an.
+= Belts deliver at the back. Anything the storage has no use for, coal for example, stays on the belt. The station also stops taking a part once the storage is full of it.
+Ein Kran lädt die Teile auf den Wagen und braucht dafür Strom. Der Zug fährt, sobald von den wartenden Teilen keins mehr daraufpasst, spätestens aber {0} Minuten nach dem ersten Stück.
+= A crane loads the parts onto the car and needs power for it. The train leaves as soon as none of the waiting parts fit anymore, but no later than {0} minutes after the first item.
+
+# Verluste in Kabeln
+Verluste in Kabeln
+= Cable losses
+In langen Kabeln geht unterwegs Strom verloren. Die Kraftwerke müssen ihn zusätzlich liefern, Geld bringt er nicht. Über Strommasten geht nichts verloren, in die Stadt bringen sie den Strom aber nicht.
+= Long cables lose power along the way. The power plants have to supply it on top, and it earns no money. Power poles lose nothing, but they don't bring power into the town.
+Gezählt wird, wie weit der Strom in verbundenen Kabeln im Schnitt läuft. Die ersten {0} kosten nichts, danach gehen zurzeit {1} verloren. Wie voll die Kabel sind, ändert an diesem Anteil nichts.
+= What counts is how far the power travels on average through connected cables. The first {0} cost nothing, after that {1} is lost at the moment. How full the cables are makes no difference to this share.
+Ist der Verlust groß, flimmert die ganze Leitung leicht. Ein Klick auf das Kabel zeigt, wie viel es ist.
+= When a lot is lost, the whole line flickers slightly. Clicking the cable shows how much it is.
+Mit jedem Upgrade verlieren alle Kabel etwas weniger.
+= With each upgrade, all cables lose a little less.
+
+# Gehilfen
+Gehilfen fliegen zu dem, was du geplant hast, und bauen es für dich oder reißen es ab.
+= Helpers fly to whatever you've planned and build or demolish it for you.
+Jeder Gehilfe baut im Umkreis von {0}. Ohne Arbeit folgen sie dir, mit {1} schickst du sie zu der Stelle unter der Maus. Einzelne Bänder, Kabel und Maschinen bauen sie nur in deiner Sichtweite.
+= Each helper builds within {0}. With nothing to do they follow you, and with {1} you send them to the spot under the mouse. They only build single belts, cables and machines within your sight.
+Du selbst baust im Umkreis von {0} sofort, planen kannst du bis {1} weit. Was dazwischen liegt, wartet als Planung, bis du oder ein Gehilfe nah genug ist.
+= You build instantly within {0} yourself and can plan up to {1} away. Anything in between waits as a plan until you or a helper is close enough.
+Kohle schaufeln Gehilfen nicht, das geht nur von Hand. Hältst du mit leerer Hand die Maustaste auf einem freien Kohlefeld in deiner Nähe gedrückt, füllt sich dein Rucksack, er fasst {0}. Ein Klick auf ein Kohlekraftwerk in Reichweite schaufelt die Kohle hinein.
+= Helpers don't shovel coal. That is only done by hand. Hold the mouse button on an open coal field near you with empty hands, and your backpack fills up with as much as {0}. Clicking a coal power plant within reach shovels the coal in.
+
+# Baupläne
+Ein Bauplan merkt sich ein Stück Fabrik, das du beliebig oft wieder hinlegen kannst. Mit {0} ziehst du einen Bereich auf, höchstens {1} breit und hoch. Auch was nur hineinragt oder erst geplant ist, gehört dazu.
+= A blueprint remembers a piece of factory that you can place again as often as you like. With {0} you drag out an area, at most {1} wide and high. Anything that only reaches into it or is still just planned is included.
+Beim Hinlegen entstehen Planungen, die noch nichts kosten. Bezahlt wird jedes Teil erst, wenn es gebaut wird. Reicht das Geld nicht, wartet der Rest.
+= Placing it creates plans that cost nothing yet. Each part is only paid for when it is built. If the money runs out, the rest waits.
+Was keinen Platz hat, bleibt weg. Was dort schon steht, wird nicht noch einmal gebaut. Gehilfen bauen den Plan auch zu Ende, wenn du weggehst.
+= Anything that doesn't fit is left out. Anything already there isn't built again. Helpers finish the blueprint even if you walk away.
+Mit {0} drehst du den Bauplan vorher. Dabei rücken manche Gebäude ein Stück, oder es kommen Bänder dazu, damit möglichst alles verbunden bleibt.
+= With {0} you rotate the blueprint beforehand. Some buildings may shift a little or extra belts may appear, so that as much as possible stays connected.
+
+# Fernleitung
+Über die Fernleitung geht Strom aus der Region hinaus zu anderen Regionen. Sie beginnt am Umspannwerk und führt über Fernmasten bis zum Kartenrand.
+= The transmission line carries power out of the region to other regions. It starts at the substation and runs over transmission towers to the edge of the map.
+Auf ihr geht nichts verloren, und sie trägt beliebig viel. Hinaus kommt aber nur, was Fabrik und Städte übrig lassen und was durch die Kabel bis zum Umspannwerk passt.
+= It loses nothing, and there is no limit to how much it can carry. But only what the factory and the towns leave over and what fits through the cables to the substation gets out.
+Diese Region ist versorgt. Seitdem geht ins Land, was sie auf Dauer übrig hat, höchstens aber so viel, wie dort abgenommen wird.
+= This region is powered. Since then, what it can spare in the long run goes to the country, but no more than the country takes.
+Sind alle Städte fertig gebaut und reicht die Leitung bis zum Rand, sollen {0} hinaus. Fehlt einen Tag und eine Nacht lang nirgends Strom, ist die Region versorgt. Bleibt er irgendwo länger als {1} Sekunden weg, beginnt diese Zeit von vorn.
+= Once every town is fully built and the line reaches the edge, {0} has to go out. If no place runs short of power for a day and a night, the region is powered. If power is missing anywhere for more than {1} seconds, that time starts over.

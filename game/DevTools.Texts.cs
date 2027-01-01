@@ -68,6 +68,8 @@ public partial class DevTools
         Main.ToggleContracts();
         if (Sim.LabsFree) { Main.ToggleResearch(); await Say("Forschung"); Main.ToggleResearch(); }
         if (Main.Region != null) { Main.Hud.OpenRegions(); await Say("Regionen"); await Press(Key.Escape); }
+        foreach (var a in Lexicon.All) { Main.Hud.ReadAbout(a.Id); if (Main.Hud.ReadingOf == a.Id) await Say($"Lexikon {a.Id}"); }
+        await Press(Key.Escape);
         Main.Hud.OpenMenu(); await Say("Menü"); await Press(Key.Escape);
         if (Main.Region != null) { Main.JumpTo(0); await Frames(20); await Say("Region"); }
     }

@@ -104,6 +104,7 @@ public partial class Hud
     /// <summary>Nur für Prüfläufe.</summary>
     internal Rect2 SetRect(int set) => _sets[set].GetGlobalRect();
     internal Rect2 StarRect(EntityKind k) => _cards.First(c => c.Item.Kind == k).Star.GetGlobalRect();
+    internal Rect2 BookRect(EntityKind k) => _cards.First(c => c.Item.Kind == k).Book.GetGlobalRect();
 
     /// <summary>Jedes Bild vor der Leiste.</summary>
     void UpdateSets(World sim)
@@ -138,17 +139,17 @@ public partial class Hud
     /// <summary>Der Stern oben rechts auf einer Karte. Leer erscheint er erst, wenn die Maus auf der Karte liegt.</summary>
     static Button MakeStar(Button card, EntityKind kind)
     {
-        var star = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, IconAlignment = HorizontalAlignment.Center, Position = new Vector2(CardWidth - 44, 4), Size = new Vector2(36, 36) };
-        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" }) star.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        var star = CornerSign(card, CardWidth - 42);
         star.Pressed += () => ToggleFavorite(kind);
-        card.AddChild(star);
         return star;
     }
 
-    void UpdateStar(Card c)
+    void UpdateSigns(Card c)
     {
-        bool on = IsFavorite(c.Item.Kind), over = c.Star.GetGlobalRect().HasPoint(Mouse);
-        c.Star.Visible = on || c.Button.GetGlobalRect().HasPoint(Mouse) && !_dragging;
+        bool on = IsFavorite(c.Item.Kind), over = c.Star.GetGlobalRect().HasPoint(Mouse), touched = c.Button.GetGlobalRect().HasPoint(Mouse) && !_dragging;
+        c.Book.Visible = touched;
+        c.Book.Modulate = c.Book.GetGlobalRect().HasPoint(Mouse) ? Colors.White : new Color(1, 1, 1, 0.6f);
+        c.Star.Visible = on || touched;
         c.Star.Icon = on ? _star ??= UiTheme.Picture("zeichen_stern") : _starEmpty ??= UiTheme.Picture("zeichen_stern_leer");
         c.Star.Modulate = on || over ? Colors.White : new Color(1, 1, 1, 0.6f);
     }

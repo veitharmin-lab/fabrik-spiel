@@ -1,0 +1,85 @@
+# Lexikon: Öl
+Holt Rohöl aus dem Feld, auf dem sie steht, und gibt es vorn in ein Rohr. Steht sie nur zum Teil auf Öl, fördert sie weniger.
+= Brings up crude oil from the field it stands on and feeds it into a pipe at the front. If only part of it stands on oil, it pumps less.
+Alle Pumpen auf einem Feld teilen sich dessen Druck. Je niedriger er ist, desto langsamer fördern sie, und unter {0} % setzen sie aus.
+= All pumps on a field share its pressure. The lower it is, the slower they pump, and below {0}% they pause.
+Aus dem Gestein fließt Öl nach, am meisten, wenn das Feld halb voll ist. Mit zu vielen Pumpen sinkt der Druck unter die Hälfte, und zusammen fördern sie weniger.
+= Oil flows in from the rock, the most when the field is half full. With too many pumps the pressure drops below half, and together they bring up less.
+Ist die Leitung voll, wartet sie. Ganz ohne Strom schafft sie noch {0} %.
+= When the pipeline is full, it waits. With no power at all it still manages {0}%.
+Drückt Gas in das Ölfeld, auf dem sie steht. Jedes Kilo Gas schiebt {0} Öl aus dem Gestein dorthin, wo die Pumpen es erreichen.
+= Pushes gas into the oil field it stands on. Every kilo of gas moves {0} of oil out of the rock to where the pumps can reach it.
+Dadurch steigt der Druck im Feld, und alle Pumpen darauf fördern schneller. Ist das Feld voll, wartet die Sonde.
+= This raises the pressure in the field, and all pumps on it work faster. When the field is full, the injector waits.
+Das Gas kommt durch ein Rohr aus der Raffinerie oder dem Koker. Mit zu wenig Strom presst sie weniger davon ein, ganz ohne Strom steht sie still.
+= The gas comes through a pipe from the refinery or the coker. With too little power it pushes in less, with none at all it stops.
+Verbrennt Rohöl oder Schweröl und macht daraus Strom. Beides bringt gleich viel und kommt hinten durch ein Rohr herein.
+= Burns crude oil or heavy oil to make power. Both yield the same amount and come in through a pipe at the back.
+Kohlekraftwerke sind vor ihm dran, es liefert, was dann noch fehlt. Reicht das Öl nicht für alle Ölkraftwerke an der Leitung, laufen alle gleich viel schwächer.
+= Coal power plants go first, and it delivers whatever is still missing. If there isn't enough oil for every oil power plant on the pipeline, they all run weaker by the same share.
+Ist seine Leitung zu {0} % voll mit Schweröl, liefert es schon vor der Kohle, bis der Stand unter {1} % sinkt. Vom Rohöl nimmt sich eine Raffinerie an derselben Leitung ihren Teil zuerst.
+= When its pipeline is {0}% full of heavy oil, it delivers even before coal, until the level drops below {1}%. With crude oil, a refinery on the same pipeline takes its share first.
+Anders als ein Kohlekraftwerk braucht es kein Wasser.
+= Unlike a coal power plant, it needs no water.
+Hier machen große Motoren aus Diesel Strom. Aus gleich viel Brennstoff holen sie {0:0.#}-mal so viel Strom wie ein Ölkraftwerk.
+= Here, large engines turn diesel into power. From the same amount of fuel they get {0:0.#} times as much power as an oil power plant.
+Die Halle kommt nach Kohle und Öl dran und liefert erst, wenn beides nicht reicht.
+= The hall comes after coal and oil and only delivers when those two aren't enough.
+Ist die Leitung für Diesel zu {0} % voll, liefert sie schon vor der Kohle, bis der Stand unter {1} % sinkt.
+= When the diesel pipeline is {0}% full, it delivers even before coal, until the level drops below {1}%.
+Ohne Diesel stehen die Motoren. Solange niemand ihren Strom braucht, drehen sie langsam, und die Lampen unter dem Dach sind aus.
+= Without diesel the engines stand still. While nobody needs their power, they turn slowly and the lamps under the roof are off.
+Zerlegt Rohöl in Schweröl, Diesel und etwas Gas, jedes hat seinen eigenen Ausgang. Ihr Rohöl nimmt sie sich, bevor Ölkraftwerke an derselben Leitung etwas bekommen.
+= Splits crude oil into heavy oil, diesel and a little gas, each with its own outlet. It takes its crude oil before oil power plants on the same pipeline get any.
+Schweröl und Diesel müssen beide abfließen. Ist eine der beiden Leitungen voll, steht sie still, bis dort wieder Platz ist.
+= Heavy oil and diesel both need somewhere to go. If either pipeline is full, it stops until there's room again.
+Gas hält sie nicht auf. Was davon nicht ins Rohr passt, verbrennt oben als Flamme.
+= Gas doesn't hold it up. Whatever doesn't fit into the pipe burns off as a flame at the top.
+Mit zu wenig Strom arbeitet sie langsamer, ganz ohne schafft sie noch {0} %.
+= With too little power it works more slowly, with none at all it still manages {0}%.
+Macht aus Schweröl noch einmal Diesel und etwas Gas. Übrig bleibt Koks, der in Kraftwerken so gut brennt wie Kohle.
+= Turns heavy oil into more diesel and a little gas. What's left is coke, which burns just as well as coal in power plants.
+Der Koks kommt vorn über eine Rutsche auf ein Band oder direkt in die Maschine davor. In die Rutsche passen {0}, ist sie voll, steht der Koker still.
+= The coke leaves through a chute at the front, onto a belt or straight into the machine there. The chute holds {0}, and when it's full, the coker stops.
+Ist die Leitung für Diesel fast voll, wartet er, damit die Raffinerie ihren Diesel noch loswird. Gas, das nicht ins Rohr passt, verbrennt oben als Flamme.
+= When the diesel pipeline is almost full, it waits so the refinery can still get rid of its diesel. Gas that doesn't fit into the pipe burns off as a flame at the top.
+Mit zu wenig Strom arbeitet er langsamer, ganz ohne schafft er noch {0} %.
+= With too little power it works more slowly, with none at all it still manages {0}%.
+Bringt Wasser von den Pumpen zu den Kraftwerken.
+= Carries water from the pumps to the power plants.
+Bringt Öl, Diesel, Gas oder Wasser von einem Gebäude zum anderen.
+= Carries oil, diesel, gas or water from one building to another.
+Bringt Öl, Diesel oder Gas von einem Gebäude zum anderen.
+= Carries oil, diesel or gas from one building to another.
+Alles, was zusammenhängt, ist eine Leitung, und darin ist immer nur ein Stoff. Ein Rohr, das zwei Stoffe zusammenbrächte, lässt sich nicht bauen.
+= Everything that's connected is one pipeline, and it only ever holds one fluid. A pipe that would bring two fluids together can't be built.
+Rohre verbinden sich nur, wo man eins in das andere zieht. Zieht man quer darüber weiter, wird es eine Brücke, und beide bleiben getrennt. Anschlüsse von Gebäuden greifen von selbst in das Rohr davor.
+= Pipes only connect where you drag one into the other. Keep dragging straight across and it becomes a bridge, and the two stay separate. Connections on buildings join the pipe in front of them on their own.
+Wie lang eine Leitung ist, spielt keine Rolle.
+= It doesn't matter how long a pipeline is.
+Öl, Diesel und Gas kommen beliebig weit. Wasser kommt nur {0} weit mit vollem Druck, danach wird es immer weniger.
+= Oil, diesel and gas travel any distance. Water only keeps its full pressure for {0}, after that less and less arrives.
+Das Wasser kommt {0} weit mit vollem Druck, danach wird es immer weniger.
+= Water keeps its full pressure for {0}, after that less and less arrives.
+Macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht, und gibt es wieder her, wenn zu wenig nachkommt.
+= Makes its pipeline bigger. It fills up with whatever nobody needs right now and gives it back when too little comes in.
+Rohre und Tanks einer Leitung sind immer gleich voll. Das Dach schwimmt auf dem Inhalt und zeigt, wie viel darin ist.
+= All pipes and tanks of a pipeline are always equally full. The roof floats on the contents and shows how much is inside.
+Solange er etwas enthält, passt kein anderer Stoff in seine Leitung. Wird er abgerissen, geht sein Inhalt verloren.
+= As long as it holds something, no other fluid can go into its pipeline. If it's demolished, its contents are lost.
+Was aus Rohöl wird
+= What becomes of crude oil
+Die Tiefpumpe holt Rohöl aus dem Boden, solange in der Leitung Platz ist. Es fließt nur durch Rohre, nicht über Bänder, und brennt im Ölkraftwerk so, wie es ist.
+= The pumpjack brings up crude oil as long as there's room in the pipeline. It only flows through pipes, not over belts, and burns in the oil power plant just as it is.
+Rohöl ist ein Brennstoff, der durch Rohre fließt und nicht über Bänder. Im Ölkraftwerk brennt es so, wie es aus dem Boden kommt.
+= Crude oil is a fuel that flows through pipes, not over belts. It burns in the oil power plant just as it comes out of the ground.
+Die Raffinerie zerlegt Rohöl in Schweröl, Diesel und etwas Gas. Schweröl brennt auch im Ölkraftwerk, Diesel nur in der Motorenhalle.
+= The refinery splits crude oil into heavy oil, diesel and a little gas. Heavy oil also burns in the oil power plant, diesel only in the engine hall.
+Was gerade niemand verbrennt, bleibt in der Leitung, bis es gebraucht wird.
+= Whatever isn't burned right away stays in the pipeline until it's needed.
+Der Koker macht aus Schweröl noch einmal Diesel, dazu Gas und Koks, der wie Kohle brennt. Die Einpresssonde drückt das Gas zurück ins Feld, und dort kommt mehr Rohöl heraus.
+= The coker turns heavy oil into more diesel, plus gas and coke, which burns like coal. The gas injector pushes the gas back into the field, which then yields more crude oil.
+Der Koker macht aus Schweröl noch einmal Diesel, dazu Gas und Koks, der wie Kohle brennt.
+= The coker turns heavy oil into more diesel, plus gas and coke, which burns like coal.
+Ist die Leitung für Schweröl oder Diesel voll, steht die Raffinerie still, bis dort wieder Platz ist. Schon ab {0} % liefern die Kraftwerke an dieser Leitung vor der Kohle. Gas hält nichts auf, denn was nicht ins Rohr passt, verbrennt als Flamme.
+= If the pipeline for heavy oil or diesel is full, the refinery stops until there's room again. From {0}%, the power plants on that pipeline already deliver before coal. Gas doesn't hold anything up, because whatever doesn't fit into the pipe burns off as a flame.

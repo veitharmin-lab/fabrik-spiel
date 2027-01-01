@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -7,7 +8,7 @@ using Godot;
 
 namespace Fabrik;
 
-// --playtest=bedienung[,ORDNER]: obere Leiste mit ihren Ansichten, Bauleiste mit ihren Belegungen, Lieblinge im Katalog. Mit Ordner entstehen Bilder.
+// --playtest=bedienung[,ORDNER]: obere Leiste mit ihren Ansichten, Bauleiste mit ihren Belegungen, Lieblinge im Katalog, Lexikon. Mit Ordner entstehen Bilder.
 public partial class DevTools
 {
     /// <summary>Zeigt auf eine Anzeige der oberen Leiste und liest, was aufklappt.</summary>
@@ -22,6 +23,7 @@ public partial class DevTools
         await Frames(5);
         await TopBar(hud, Picture);
         await BuildBars(hud, Picture);
+        await ReadLexicon(hud, Picture);
         Sim.Wet = true; Enumerable.Range(0, 900).Any(i => Sim.TryPlace(EntityKind.WellPump, Sim.StartX - 15 + i % 30, Sim.StartY - 15 + i / 30, Dir.East));
         string raw = await Unfold("rohstoffe"); Check($"Mit Pumpen steht auch Wasser da: {raw}", Sim.WaterPumps.Count > 0 && raw.Contains("Wasser, "));
         Layouts.Forget();
@@ -162,5 +164,58 @@ public partial class DevTools
         await Press(Key.Escape); await Press(Key.Space); Sim.CoalMined = Math.Max(coal, MillRules.CoalToUnlock); Layouts.Forget(); await Frames(3);
 
         Button? GroupButton(string name) => GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == T(name) && b.ToggleMode);
+    }
+
+    /// <summary>Jedes Gebäude und jede Forschung hat einen Artikel, jeder Verweis führt zu einem, Verborgenes fehlt, Schließen führt zurück.</summary>
+    async Task ReadLexicon(Hud hud, Func<string, Task> picture)
+    {
+        var all = Lexicon.All;
+        var without = Catalog.Items.Select(i => (Lexicon.Link)i.Kind).Concat(ResearchTree.All.Select(t => (Lexicon.Link)t.Tech)).Where(l => Lexicon.Of(l) == null).Select(l => l.Id).ToList();
+        Check($"Jedes Gebäude und jede Forschung hat einen Artikel ({all.Count} zusammen{(without.Count > 0 ? ", es fehlen " + string.Join(", ", without) : "")})", without.Count == 0);
+        var lost = all.SelectMany(a => a.See.Where(l => Lexicon.Of(l) == null).Select(l => $"{a.Id} zu {l.Id}")).ToList();
+        Check($"Jeder Verweis führt zu einem Artikel ({string.Join(", ", lost)})", lost.Count == 0 && Lexicon.Of("staedte") != null);
+        Check("Kein Artikel steht doppelt da", all.Select(a => a.Id).Distinct().Count() == all.Count);
+
+        // Was es noch nicht gibt, fehlt ganz. Die Titel, nach denen gesucht wird, sind die ganzen Namen
+        bool stage = Sim.SecondStageSeen; Sim.SecondStageSeen = false;
+        var open = all.Where(a => a.Visible(Sim)).ToList(); var shut = all.Except(open).Where(a => a.Building != null).ToList();
+        var told = open.SelectMany(a => a.Text(Sim).OfType<string>().SelectMany(t => shut.Where(h => System.Text.RegularExpressions.Regex.IsMatch(t, $@"\b{h.Title()}")).Select(h => $"{a.Id} nennt {h.Id}"))).Distinct().ToList();
+        Check($"Kein offener Artikel nennt ein verborgenes Gebäude ({open.Count} offen, {shut.Count} verborgen{(told.Count > 0 ? ": " + string.Join(", ", told) : "")})", told.Count == 0 && shut.Count > 0);
+        Check($"Kein Artikel ist leer oder zu lang ({all.Max(a => string.Join(' ', a.Text(Sim).OfType<string>()).Split(' ').Length)} Wörter höchstens)", all.All(a => a.Text(Sim).OfType<string>().ToList() is { Count: > 0 } t && t.All(p => p.Trim().Length > 0) && string.Join(' ', t).Split(' ').Length <= 170));
+        Sim.SecondStageSeen = stage; await Frames(3);
+
+        // Wege hinein und zurück
+        var far = new Vector2(GetViewport().GetVisibleRect().Size.X / 2, 500);
+        hud.ShowDetail(Sim.Miners[0]); await Frames(4); await picture("werte-buch");
+        await Click(hud.BookOnDetail.GetCenter()); await Frames(4);
+        Check($"Der Buchknopf am Gebäude schlägt seinen Artikel auf ({hud.ReadingOf})", hud.ReadingOf == "Miner" && hud.OpenWindows.SequenceEqual(["Lexikon"]) && FindExact("Mine") != null);
+        await picture("lexikon");
+        await Press(Key.Escape); await Frames(4);
+        Check("Esc führt zurück zu den Werten", hud.ReadingOf == null && hud.OpenWindows.SequenceEqual(["Werte"]));
+        hud.ShowDetail(null); await Press(Key.B); await Frames(4);
+        Move(CardAt("Kohlemühle")); await Frames(3); await Click(hud.BookRect(EntityKind.Mill).GetCenter()); await Frames(4);
+        Check("Das Buch auf der Katalogkarte auch", hud.ReadingOf == "Mill" && Main.Tool == Tool.None);
+        var link = Lexicon.Of(EntityKind.Mill)!.See.Select(l => Lexicon.Open(Sim, l)).OfType<Lexicon.Article>().First();
+        await Click(GetTree().Root.FindChildren("*", "HFlowContainer", true, false).OfType<HFlowContainer>().Last(f => f.IsVisibleInTree()).GetChild<Button>(0).GetGlobalRect().GetCenter()); await Frames(4);
+        Check($"Ein Verweis führt weiter ({hud.ReadingOf})", hud.ReadingOf == link.Id);
+        await Click(hud.LexiconBack.GetCenter()); await Frames(3);
+        Check("Der Pfeil zurück", hud.ReadingOf == "Mill" && hud.LexiconBack == default);
+        await Press(Key.Escape); await Frames(4);
+        Check("Schließen führt zurück in den Katalog", hud.OpenWindows.SequenceEqual(["Baukatalog"]));
+        await Press(Key.Escape); await Frames(2);
+        await Press(Settings.KeyOf(Act.Lexicon)); await Frames(4);
+        Check($"Die Taste öffnet es auch so ({hud.ReadingOf})", hud.ReadingOf == "staedte"); await picture("lexikon-staedte");
+        Move(far); var zoom = Main.CameraZoom; Mouse(far, MouseButton.WheelDown, true); await Frames(5); Check("Das Mausrad blättert, statt zu zoomen", Main.CameraZoom == zoom);
+        await Press(Key.B); await Frames(4); Check("Ein anderes Fenster löst es ab, ohne dass etwas zurückkommt", hud.OpenWindows.SequenceEqual(["Baukatalog"]));
+        await Press(Key.Escape); await Frames(3);
+
+        // Alle Artikel einmal aufgeschlagen: nichts ragt hinaus
+        foreach (int ui in new[] { 125, 100 })
+        {
+            Settings.SetUiScale(ui); await Frames(3); var wide = new List<string>();
+            foreach (var a in all) { hud.ReadAbout(a.Id); await Frames(1); if (hud.ReadingOf == a.Id && !hud.LexiconFits) wide.Add(a.Id); }
+            Check($"{ui} %: Kein Artikel ist breiter als die Seite ({string.Join(", ", wide)})", wide.Count == 0); await picture($"lexikon-{ui}");
+            hud.CloseWindow(); await Frames(3);
+        }
     }
 }

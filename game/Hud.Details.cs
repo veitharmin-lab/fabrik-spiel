@@ -29,14 +29,14 @@ public partial class Hud
         if (_upgradesOpen || _catalogOpen) Detail = null;
         FindRoute();
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
-        _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
+        _detail.Visible = Detail != null && !BigOpen;
         if (!_detail.Visible || Detail is not { } e) return;
         float top = _corner.GetRect().End.Y + 6, screen = _root.Size.Y - top - 6, free = _toolBar.GetRect().Position.Y - top - 6;
         if (_fitted != (e, screen)) (_fitted, _overBar, _detail.Tight) = ((e, screen), false, 0);
         // Passt es nicht, wird es enger gesetzt und bleibt dann so. Erst wenn auch das nicht reicht, darf es über die Bauleiste ragen
         for (var rows = RowsFor(e); ; _detail.Tight++)
         {
-            _detail.Show(rows);
+            _detail.Show(rows, Lexicon.For(e));
             _detail.Size = _detail.GetCombinedMinimumSize();
             if (_detail.Size.Y <= (_overBar ? screen : free)) break;
             if (_detail.Tight < 2) continue;
@@ -473,6 +473,11 @@ public partial class DetailPanel : PanelContainer
     public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null, LevelBar.Reading Town = default);
 
     public required Action Closed;
+    /// <summary>Schlägt den Artikel im Lexikon auf. Ohne Angabe gibt es keinen Buchknopf.</summary>
+    public Action<Lexicon.Link>? Read;
+    Lexicon.Link? _article;
+    Button? _book;
+    internal Rect2 BookRect => IsVisibleInTree() && _book is { Visible: true } b ? b.GetGlobalRect() : default; // nur für Prüfläufe
     readonly VBoxContainer _box = new() { CustomMinimumSize = new Vector2(392, 0) };
     readonly List<Action<Row>> _updates = new();
     string _shape = "";
@@ -491,8 +496,10 @@ public partial class DetailPanel : PanelContainer
         _box.AddThemeConstantOverride("separation", 5);
     }
 
-    public void Show(List<Row> rows)
+    /// <param name="article">der Artikel dazu, auf der Landkarte gibt es noch keine</param>
+    public void Show(List<Row> rows, Lexicon.Link? article = null)
     {
+        _article = article;
         if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Good or Kind.Offer or Kind.Price ? r.Value : Up(r.Value) });
         string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Good or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
@@ -523,15 +530,21 @@ public partial class DetailPanel : PanelContainer
                 var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 words.AddChild(name); words.AddChild(sub);
                 head.AddChild(words);
+                // Schließen und Buch übereinander, daneben bliebe für lange Namen zu wenig Platz
+                var side = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                side.AddThemeConstantOverride("separation", 4);
+                head.AddChild(side);
+                var book = _book = LexiconWindow.BookButton(() => { if (_article is { } a) Read?.Invoke(a); });
                 var close = Hud.MakeButton(new Vector2(44, 40));
-                close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                 close.Icon = UiTheme.Picture("zeichen_schliessen");
                 close.IconAlignment = HorizontalAlignment.Center;
                 close.Pressed += () => Closed();
-                head.AddChild(close);
+                side.AddChild(close);
+                side.AddChild(book);
+                if (_article != null) foreach (var b in new[] { close, book }) (b.ThemeTypeVariation, b.CustomMinimumSize) = (UiTheme.LowButton, new Vector2(44, 36 - 3 * Tight));
                 _box.AddChild(head);
                 sub.Size = new Vector2(_box.CustomMinimumSize.X - picture.CustomMinimumSize.X - close.GetCombinedMinimumSize().X - 2 * 12, 0); // die Breite gleich mitgeben, dann stimmt die Höhe sofort
-                return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
+                return n => { book.Visible = Read != null && _article != null; name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
             }
             case Kind.Pair:
             {

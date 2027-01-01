@@ -48,6 +48,8 @@ public partial class Hud : CanvasLayer
         _researchNews = Dot(_openResearch);
         cornerRow.AddChild(open);
         _openUpgrades = open;
+        var book = LexiconWindow.BookButton(ToggleLexicon);
+        cornerRow.AddChild(book);
         var menu = MakeButton(new Vector2(52, 40));
         menu.Icon = UiTheme.Picture("zeichen_einstellungen");
         menu.IconAlignment = HorizontalAlignment.Center;
@@ -64,7 +66,8 @@ public partial class Hud : CanvasLayer
         root.AddChild(_research = new ResearchWindow { Main = Main, Closed = () => _research.Visible = false });
         root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
         root.AddChild(_regions = new RegionsWindow { Main = Main, Closed = () => _regions.Visible = false });
-        root.AddChild(_detail = new DetailPanel { Closed = () => ShowDetail(null), Visible = false });
+        root.AddChild(_lexicon = new LexiconWindow { Game = () => Main.Sim, Closed = CloseLexicon });
+        root.AddChild(_detail = new DetailPanel { Closed = () => ShowDetail(null), Read = ReadAbout, Visible = false });
         root.AddChild(_views = new ViewsPanel { Game = () => Main.Sim, Closed = () => _views.Visible = false });
         root.AddChild(_card = new ReadoutCard());
         root.AddChild(_tip = new TipCard());

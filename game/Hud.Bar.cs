@@ -106,7 +106,7 @@ public partial class Hud
         public required VBoxContainer Body;
         public required GridContainer Facts;
         public required UiBlocks.NeedRow Need;
-        public required Button Star;
+        public required Button Star, Book;
         public string Shown = "";
     }
 
@@ -177,7 +177,7 @@ public partial class Hud
         body.AddChild(facts);
         var need = new UiBlocks.NeedRow();
         body.AddChild(need);
-        return new Card { Item = item, Button = b, Picture = pic, Effect = effect, Cost = cost, Body = body, Facts = facts, Need = need, Star = MakeStar(b, item.Kind) };
+        return new Card { Item = item, Button = b, Picture = pic, Effect = effect, Cost = cost, Body = body, Facts = facts, Need = need, Star = MakeStar(b, item.Kind), Book = MakeBook(b, item.Kind) };
     }
 
     public void ToggleCatalog() => _catalogOpen = !_catalogOpen;
@@ -291,7 +291,7 @@ public partial class Hud
         var state = sim.StateOf(kind);
         c.Button.Visible = InGroup(c.Item, _group) && state != BuildState.Hidden;
         if (!c.Button.Visible) return;
-        UpdateStar(c);
+        UpdateSigns(c);
         bool free = state == BuildState.Free;
         c.Button.Disabled = !free;
         c.Picture.Texture = Icon(kind, !free);

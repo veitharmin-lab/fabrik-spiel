@@ -65,3 +65,15 @@ Nächste Belegung
 = Next bar
 Lieblinge
 = Favorites
+
+# Lexikon, Fenster. Die Artikel stehen in lexikon-*.txt
+Lexikon
+= Encyclopedia
+Begriffe
+= Topics
+kostet
+= costs
+{0:N0} Punkte
+= {0:N0} points
+{0:N0} Proben
+= {0:N0} samples
