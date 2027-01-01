@@ -115,7 +115,10 @@ public partial class Hud
     }
 
     internal string SandDoes(SandStore s) => s.LoadKw > 0 ? T($"liefert {Units.Power(s.LoadKw)}") : s.ChargeKw > 0 ? T($"lädt mit {Units.Power(s.ChargeKw)}")
-        : s.Level > 0.96 ? T("voll") : s.Keeps && s.Level > 0.01 ? T("hebt den Rest für Verträge auf") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || s.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
+        : s.Level > 0.96 ? T("voll") : s is { Keeps: true, AvailableKw: > 0 } ? T("hebt den Rest für Verträge auf") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || s.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
+
+    /// <summary>Was ein Speicher für Verträge zurückhält, als Satz.</summary>
+    internal static string KeepsFor(Store s) => s.Late ? T("Was Verträge bis zum Morgen noch brauchen, bekommen die Städte nicht.") : T("Die untere Hälfte ist für Verträge, die Städte bekommen nur die obere.");
 
     // ---- Ausführlich ----
 
@@ -159,11 +162,12 @@ public partial class Hud
                 Head(SandDoes(s));
                 Bar(s.Level, 1);
                 Pair(T("Vorrat"), Stored(s));
-                if (s.Keep > 0) Pair(T("davon für Verträge"), Units.Energy(s.Keep / KwhTicks));
+                if (s.Keep > 0) Pair(T("davon für Verträge"), Units.Energy(Math.Min(s.Stored, s.Keep) / KwhTicks));
                 if (s.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(s.ChargeKw, s.TakeKw, power: true)); else Pair(T("liefert"), Units.Filled(s.LoadKw, s.MaxKw, power: true));
                 Pair(T("vom Strom kommt zurück"), T($"{s.EfficiencyPercent} %"));
                 if (sim.SandStores.Count > 1) Pair(T($"alle {sim.SandStores.Count} Sandspeicher"), AllStored(sim.SandStores));
                 Text(s.Heated ? T("Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.") : T("Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht."));
+                if (s.Keep > 0) Text(KeepsFor(s));
                 break;
             case Mirror m:
                 Head(night ? T("Nacht") : T("wirft Licht auf den Turm"));

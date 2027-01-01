@@ -53,6 +53,10 @@ davon für Verträge
 = kept for contracts
 Die Speicher heben ihren Rest für Verträge auf.
 = Your storage is saving the rest for contracts.
+Was Verträge bis zum Morgen noch brauchen, bekommen die Städte nicht.
+= Cities do not get what contracts still need until morning.
+Die untere Hälfte ist für Verträge, die Städte bekommen nur die obere.
+= The lower half is for contracts, cities only get the upper half.
 hält die Hitze
 = holding the heat
 macht Strom aus Licht
