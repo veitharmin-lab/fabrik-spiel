@@ -714,7 +714,7 @@ public sealed partial class World
             long fixedPay = deal == null ? 0 : (long)deal.SuppliedKw * deal.Price;
             EnergySold += c.SuppliedKw + (deal?.SuppliedKw ?? 0);
             long paid = (long)c.SuppliedKw * c.Plan.DollarsPerMwh + fixedPay;
-            _contractRevenue += fixedPay;
+            _contractRevenue += fixedPay; c._dealPaid += fixedPay;
             _revenue += paid; c.Revenue += paid;
             c.Step();
             if (c.TakeLevelBonus() is > 0 and var bonus) { Credit(bonus); LevelBonus += bonus; if (_levelUps.Count < 100) _levelUps.Add((c, bonus)); }

@@ -24,9 +24,13 @@ public sealed class Series(SeriesType type)
     public readonly SeriesType Type = type;
     internal readonly long[][] Values = History.Levels.Select(l => new long[l.Capacity]).ToArray();
     internal long Total; // Zählerstand beim letzten Messen
+    /// <summary>Erst ab dieser Spielsekunde ist sie gemessen. Später als History.Since, wenn es sie in einem alten Spielstand noch nicht gab.</summary>
+    public long From { get; internal set; }
+    /// <summary>Gehört zu einer Stadt dieser Region, sonst zur ganzen Firma.</summary>
+    internal bool OfCity { get; init; }
 }
 
-public sealed class History
+public sealed partial class History
 {
     /// <summary>Eine Auflösung: Abstand der Messpunkte in Sekunden und wie viele es gibt.</summary>
     public readonly record struct Level(int Seconds, int Capacity) { public int Span => Seconds * Capacity; }
@@ -97,6 +101,19 @@ public sealed class History
         new("teile.verbaut", Measure.Count, w => w.Realm.Depot.UsedValue),
         new("teile.lager", Measure.Last, w => w.Realm.Depot.Value),
         new("geld.landkarten", Measure.Count, w => w.Realm.Balance), // was dort gebaut und gekauft wurde, ist schon abgezogen
+        new("strom.zugesagt", Measure.Mean, w => w.Cities.Sum(c => (long)(c.Contract?.Kw ?? 0))),
+        new("strom.vertraege", Measure.Mean, w => w.Cities.Sum(c => (long)(c.Contract?.SuppliedKw ?? 0))), // steckt auch in strom.staedte
+        new("strom.netz", Measure.Count, w => w._surplusRevenue / (PowerRules.SurplusPrice * World.TicksPerSecond)), // kW mal Sekunde, geteilt durch die Sekunden also Leistung. SurplusKw steht nicht im Spielstand
+        new("geld.bonus", Measure.Count, w => w.ContractBonus), // steckt auch in geld.vertraege
+        new("stufe.minen", Measure.Last, w => w.LevelOf(Upgrade.MinerSpeed)), // hier sieht man, wann ein Upgrade gekauft wurde
+        new("stufe.baender", Measure.Last, w => w.LevelOf(Upgrade.BeltSpeed)),
+        new("stufe.kohle1", Measure.Last, w => w.LevelOf(Upgrade.Plant1)),
+        new("stufe.kohle2", Measure.Last, w => w.LevelOf(Upgrade.Plant2)),
+        new("stufe.wind", Measure.Last, w => w.LevelOf(Upgrade.Wind)),
+        new("stufe.sonne", Measure.Last, w => w.LevelOf(Upgrade.Sun)),
+        new("stufe.oel", Measure.Last, w => w.LevelOf(Upgrade.Oil)),
+        new("stufe.kabel", Measure.Last, w => w.LevelOf(Upgrade.CableCapacity)),
+        new("strom.land", Measure.Mean, w => w.FinaleDone ? w.ExportKw : 0), // vorher steckt die Fernleitung in strom.netz
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>
@@ -108,6 +125,11 @@ public sealed class History
         new($"stadt{i + 1}.braucht", Measure.Mean, w => w.Cities[i].DemandKw + (w.Cities[i].Contract?.Kw ?? 0)),
         new($"stadt{i + 1}.gebaut", Measure.Last, w => 1000L * w.Cities[i].Steps / w.Cities[i].MaxSteps), // Tausendstel
         new($"stadt{i + 1}.verdient", Measure.Count, w => w.Cities[i].Revenue / World.RevenuePerDollar),
+        new($"stadt{i + 1}.zugesagt", Measure.Mean, w => w.Cities[i].Contract?.Kw ?? 0), // nur der Vertrag, ohne den eigenen Verbrauch
+        new($"stadt{i + 1}.geliefert", Measure.Mean, w => w.Cities[i].Contract?.SuppliedKw ?? 0),
+        new($"stadt{i + 1}.vertragsgeld", Measure.Count, w => w.Cities[i].DealPaid), // ohne Bonus
+        new($"stadt{i + 1}.bonus", Measure.Count, w => w.Cities[i].DealBonus),
+        new($"stadt{i + 1}.strafe", Measure.Count, w => w.Cities[i].DealFines),
     ];
 
     readonly Series[] _series;
@@ -118,10 +140,12 @@ public sealed class History
     public long Seconds { get; private set; }
     public IReadOnlyList<Series> All => _series;
     public Series this[string id] => _byId[id];
+    /// <summary>In diesen Sekunden war niemand in der Region, ihre Städte hat keiner gemessen.</summary>
+    readonly List<(long From, long To)> _away = [];
 
     internal History(World w)
     {
-        _series = [.. Fixed.Concat(Enumerable.Range(0, w.Cities.Count).SelectMany(PerCity)).Select(t => new Series(t))];
+        _series = [.. Fixed.Select(t => new Series(t)), .. Enumerable.Range(0, w.Cities.Count).SelectMany(PerCity).Select(t => new Series(t) { OfCity = true })];
         _byId = _series.ToDictionary(s => s.Type.Id);
         Start(w);
     }
@@ -130,7 +154,8 @@ public sealed class History
     void Start(World w)
     {
         Since = Seconds = w.Tick / World.TicksPerSecond;
-        foreach (var s in _series) if (s.Type.Measure == Measure.Count) s.Total = s.Type.Read(w);
+        _away.Clear();
+        foreach (var s in _series) { s.From = Since; if (s.Type.Measure == Measure.Count) s.Total = s.Type.Read(w); }
     }
 
     /// <summary>Einmal je Spielsekunde.</summary>
@@ -154,7 +179,7 @@ public sealed class History
     /// <summary>Fasst n Punkte einer Auflösung zusammen. Punkte vor Beginn der Aufzeichnung zählen nicht.</summary>
     long Join(Series s, int level, long first, int n)
     {
-        long from = Math.Max(first, FirstOf(level)), to = first + n, sum = 0;
+        long from = Math.Max(Math.Max(first, FirstOf(level)), s.From / Levels[level].Seconds), to = first + n, sum = 0;
         if (from >= to) return 0;
         var values = s.Values[level];
         if (s.Type.Measure == Measure.Last) return values[(to - 1) % values.Length];
@@ -209,6 +234,8 @@ public sealed class History
     /// <summary>Zählerstand einer Menge beim letzten Messen, also alles seit Spielbeginn.</summary>
     public long TotalOf(string id) => _byId[id].Total;
     public long Value(string id, Span s) => _byId[id].Values[s.Level][s.Index % Levels[s.Level].Capacity];
+    /// <summary>Ist diese Kurve im ganzen Abschnitt gemessen? Sonst steht dort null, weil niemand es weiß, und die Anzeige lässt eine Lücke.</summary>
+    public bool Knows(string id, Span s) => s.From >= _byId[id].From && !(_byId[id].OfCity && _away.Exists(a => s.From < a.To && s.To > a.From));
 
     // ---- Geld ----
 
@@ -269,11 +296,12 @@ public sealed class History
     internal void Follow(History before)
     {
         var known = Levels.Select((_, l) => (From: FirstOf(l), To: EndOf(l))).ToArray();
+        if (Seconds < before.Seconds) _away.Add((Seconds, before.Seconds));
         (Since, Seconds) = (before.Since, before.Seconds);
         foreach (var s in _series)
         {
-            bool shared = Array.IndexOf(Fixed, s.Type) >= 0;
-            if (shared) s.Total = before._byId[s.Type.Id].Total;
+            bool shared = !s.OfCity;
+            if (shared) (s.Total, s.From) = (before._byId[s.Type.Id].Total, before._byId[s.Type.Id].From);
             for (int l = 0; l < Levels.Length; l++)
             {
                 if (shared) { before._byId[s.Type.Id].Values[l].CopyTo(s.Values[l], 0); continue; }
@@ -289,7 +317,7 @@ public sealed class History
     /// <param name="cities">nur die Kurven der Städte</param>
     internal SaveGame.HistoryData Save(bool cities = false)
     {
-        var series = cities ? _series.Where(s => Array.IndexOf(Fixed, s.Type) < 0).ToArray() : _series;
+        var series = cities ? _series.Where(s => s.OfCity).ToArray() : _series;
         using var plain = new MemoryStream(); // erst sammeln, dann packen: Byte für Byte in den Packer ist viel langsamer
         using (var to = new BinaryWriter(plain, System.Text.Encoding.UTF8, true))
             foreach (var s in series)
@@ -303,7 +331,8 @@ public sealed class History
             }
         using var packed = new MemoryStream();
         using (var zip = new DeflateStream(packed, CompressionLevel.Fastest, true)) zip.Write(plain.GetBuffer(), 0, (int)plain.Length);
-        return new(Since, Seconds, Levels.Select(l => l.Seconds).ToArray(), Levels.Select(l => l.Capacity).ToArray(), series.Select(s => s.Type.Id).ToArray(), Convert.ToBase64String(packed.ToArray()));
+        return new(Since, Seconds, Levels.Select(l => l.Seconds).ToArray(), Levels.Select(l => l.Capacity).ToArray(), series.Select(s => s.Type.Id).ToArray(), Convert.ToBase64String(packed.ToArray()),
+            series.All(s => s.From <= Since) ? null : series.Select(s => s.From).ToArray(), _away.Count == 0 ? null : _away.SelectMany(a => new[] { a.From, a.To }).ToArray());
     }
 
     /// <summary>Kleine Zahlen beider Vorzeichen brauchen so nur ein Byte.</summary>
@@ -327,6 +356,9 @@ public sealed class History
     {
         if (d.Since < 0 || d.Seconds < d.Since || d.Seconds > long.MaxValue / 1000) throw new InvalidDataException("Verlauf");
         (Since, Seconds) = (d.Since, d.Seconds);
+        foreach (var s in _series) s.From = Seconds; // was nicht im Spielstand steht, wird ab jetzt gemessen
+        for (int i = 0; i < d.Ids.Length; i++) if (_byId.GetValueOrDefault(d.Ids[i]) is { } s) s.From = Math.Clamp(d.From is { } f && f.Length == d.Ids.Length ? f[i] : Since, Since, Seconds);
+        if (d.Away is { } away) for (int i = 0; i + 1 < away.Length; i += 2) _away.Add((away[i], away[i + 1]));
         using var from = new BinaryReader(new DeflateStream(new MemoryStream(Convert.FromBase64String(d.Values)), CompressionMode.Decompress));
         foreach (string id in d.Ids)
         {
@@ -343,6 +375,6 @@ public sealed class History
                 }
             }
         }
-        if (d.Ids.Contains("geld.gebaeude") && !d.Ids.Contains("geld.landkarten")) FillMaps(); // ruhende Regionen haben nur die Kurven ihrer Städte
+        if (d.Ids.Contains("geld.gebaeude") && !d.Ids.Contains("geld.landkarten")) { FillMaps(); _byId["geld.landkarten"].From = Since; } // ruhende Regionen haben nur die Kurven ihrer Städte
     }
 }

@@ -1,0 +1,507 @@
+# Diagramme im Vertragsfenster und in der Übersicht, Liste der Verträge
+Unterschied
+= Difference
+Lieferung und Zusage
+= Delivered and promised
+Einnahmen aus dieser Stadt
+= Income from this town
+Abnehmer deines Stroms
+= Where your power goes
+Vorhersage, nächste {0}
+= forecast, next {0}
+Unterschrift
+= Signed
+Messbeginn
+= First measured
+In dieser Zeit
+= In this time
+Seit der Unterschrift
+= Since signing
+Seit Beginn der Messung vor {0}
+= Since measuring began {0} ago
+Geld vom Vertrag
+= money from the contract
+Unterschied auf dem Konto
+= difference in your account
+In {0} bringt der Vertrag {1}{2}
+= In {0} the contract brings in {1}{2}
+·mit Bonus
+= ·with the bonus
+·mit Bonus und nach Abzug der Strafen
+= ·with the bonus and after penalties
+·nach Abzug der Strafen
+= ·after penalties
+In {0} kosten die Strafen {1} mehr, als der Vertrag zahlt
+= In {0} the penalties cost {1} more than the contract pays
+In {0} bringt der Vertrag nichts und kostet nichts.
+= In {0} the contract brings in nothing and costs nothing.
+. So viel mehr hast du auch auf dem Konto.
+= . Your account grows by just as much.
+. So viel weniger hast du auf dem Konto.
+= . Your account shrinks by just as much.
+. Auf dem Konto hast du dann {0} mehr als ohne ihn.
+= . You then have {0} more in your account than without it.
+. Auf dem Konto hast du dann {0} weniger als ohne ihn.
+= . You then have {0} less in your account than without it.
+Kontostand: Veränderung ab jetzt
+= Balance: change from now
+In {0} hast du mit Vertrag rund {1}
+= In {0} you have about {1} with the contract
+, das sind {0} mehr als ohne ihn.
+= , which is {0} more than without it.
+, das sind {0} weniger als ohne ihn.
+= , which is {0} less than without it.
+, genauso viel wie ohne ihn.
+= , just as much as without it.
+Gerade fehlen {0}, das ist die orange Fläche. Kommen länger als 5 s weniger als {1} an, kostet das Strafe.
+= {0} are missing right now, shown in orange. If less than {1} arrives for more than 5 s, you pay a penalty.
+{0} kam die zugesagte Leistung immer ganz an.
+= {0} all the promised power has arrived.
+{0} fehlte {1} lang Strom, das ist die orange Fläche.
+= {0} power was missing for {1}, shown in orange.
+{0} fehlte zeitweise Strom, das ist die orange Fläche.
+= {0} power was missing at times, shown in orange.
+Den Bonus gibt es nach jedem ganzen Tag ({0}) ohne Ausfall: {1:N0} $.
+= The bonus comes after every full day ({0}) without an outage: ${1:N0}.
+Nächster Bonus in {0}: {1:N0} $.
+= Next bonus in {0}: ${1:N0}.
+Den nächsten Bonus gibt es nach einem ganzen Tag ohne Ausfall.
+= The next bonus comes after a full day without an outage.
+Ein Ausfall über {0} s kostet {1:N0} $ je angefangene Minute.
+= An outage of more than {0} s costs ${1:N0} for every minute started.
+In dieser Zeit gibt es weder Bonus noch Strafe.
+= There is no bonus and no penalty in this time.
+{0} gab es weder Bonus noch Strafe.
+= {0} there has been no bonus and no penalty.
+In {0}: Bonus {1}, Strafen {2}.
+= In {0}: bonus {1}, penalties {2}.
+{0}: Bonus {1}, Strafen {2}.
+= {0}: bonus {1}, penalties {2}.
+Zuletzt zahlen die Häuser {0} je Minute.
+= Most recently the houses pay {0} per minute.
+
+# Zeitachse und Skala
+fehlt [Strom]
+= missing
+Zeit seit Spielbeginn
+= Time since the game began
+Zeit bis jetzt, in Sekunden
+= Time until now, in seconds
+Zeit bis jetzt, in Minuten
+= Time until now, in minutes
+Zeit bis jetzt, in Stunden
+= Time until now, in hours
+Zeit ab jetzt, in Sekunden
+= Time from now, in seconds
+Zeit ab jetzt, in Minuten
+= Time from now, in minutes
+Spielbeginn
+= Game start
+Std
+= h
+Veränderung
+= Change
+in {0} [Zeit]
+= in {0}
+1 Tag (20 min)
+= 1 day (20 min)
+{0} in {1}
+= {0} in {1}
+$
+= $
+Mio. $
+= $ million
+Mrd. $
+= $ billion
+{0}{1:#,0.#} Mio. $
+= {0}${1:#,0.#}M
+{0}{1:N0} $
+= {0}${1:N0}
++{0:N0} %
+= +{0:N0}%
+−{0:N0} %
+= −{0:N0}%
+Leistung
+= Power
+Summe
+= Total
+Menge
+= Amount
+Geld je Minute
+= Money per minute
+Kohle je Minute
+= Coal per minute
+t je Minute
+= t per minute
+kg je Minute
+= kg per minute
+{0} je Minute
+= {0} per minute
+Menge in kg je Sekunde
+= Amount in kg per second
+Menge in t je Sekunde
+= Amount in t per second
+Vorrat in kg
+= Stock in kg
+Vorrat in t
+= Stock in t
+Wert in $
+= Value in $
+gemessen
+= measured
+gemessen seit {0}
+= measured for {0}
+nicht gemessen
+= not measured
+, Upgrade: {0}
+= , upgrade: {0}
+
+# Diagramme auswählen
+Diagramme
+= Charts
+Diagramm ein- oder ausblenden
+= Show or hide this chart
+Nach links schieben
+= Move left
+Nach rechts schieben
+= Move right
+Ausblenden
+= Hide
+Wähle oben aus, welche Diagramme du sehen willst.
+= Choose above which charts you want to see.
+Wird erst ab jetzt gemessen. Gleich gibt es hier etwas zu sehen.
+= Measuring starts now. There will be something to see here in a moment.
+
+# Liste der Verträge
+Stand
+= Status
+Kein Vertrag
+= No contract
+{0}. Die Häuser bekommen {1}.
+= {0}. The houses get {1}.
+Die Häuser kaufen zum normalen Preis.
+= The houses buy at the normal price.
+Kabel unterbrochen
+= Cable broken
+Kein Kraftwerk liefert
+= No plant is running
+{0}. Gerade kostet das keine weitere Strafe.
+= {0}. Right now this costs no further penalty.
+{0} für Verträge
+= {0} for contracts
+{0} für Häuser
+= {0} for houses
+{0} Fabrik und Kabelverlust
+= {0} factory and cable loss
+Kunde
+= Customer
+Preis
+= Price
+Bonus je Tag
+= Bonus per day
+Strafe je Minute
+= Penalty per min
+gewünscht
+= wanted
+ohne Zusage
+= no promise
+{0:N0} $ je min
+= ${0:N0} per min
+Es fehlen {0}
+= {0} missing
+{0}. In {1} kostet das {2}.
+= {0}. In {1} that costs a {2}.
+Ausfall seit {0}, es fehlen {1}
+= Outage for {0}, {1} missing
+{0}. In {1} wieder {2}.
+= {0}. In {1} another {2}.
+Strom ist wieder da
+= Power is back
+Noch {0}, dann ist der Ausfall vorbei.
+= {0} more and the outage is over.
+Gerade noch ohne Strafe davongekommen.
+= Just in time, no penalty.
+Läuft ohne Ausfall
+= Running without an outage
+·Will jetzt {0}.
+= ·Now wants {0}.
+Lieferbar
+= You can deliver
+Noch nicht lieferbar
+= You can't deliver yet
+Kein Angebot
+= No offer
+Sie wollen dich gerade nicht, siehe „Ansehen“.
+= They don't want you right now, see “Reputation”.
+Du hast gekündigt. Wieder in {0}.
+= You canceled. Again in {0}.
+Noch ohne Kabel.
+= No cable yet.
+
+# Was ein Vertrag bringt
+In einem Tag ({0}) hast du mit Vertrag rund {1} mehr als ohne.
+= In one day ({0}) the contract leaves you about {1} better off than without it.
+In einem Tag ({0}) hast du mit Vertrag rund {1} weniger als ohne.
+= In one day ({0}) the contract leaves you about {1} worse off than without it.
+In einem Tag ({0}) macht der Vertrag auf dem Konto keinen Unterschied.
+= In one day ({0}) the contract makes no difference to your account.
+Rechnung: {0}.
+= The math: {0}.
+Verkauf von übrigem Strom
+= surplus power sales
+andere Verträge
+= other contracts
+Dein erster Vertrag.
+= Your first contract.
+Neues Angebot.
+= New offer.
+·Läuft, bis du kündigst.
+= ·Runs until you cancel it.
+Fällt er länger als {0} s aus, kostet jede angefangene Minute {1:N0} $, und das Vertrauen sinkt.
+= If it fails for more than {0} s, every minute started costs ${1:N0}, and trust drops.
+In {0} fällt er aus.
+= It fails in {0}.
+In {0} ist dein Konto leer, ins Minus geht es nicht.
+= Your account is empty in {0}, it can't go below zero.
+Der Vertrag geht vor. Für die Häuser aller Städte bleiben im Schnitt {0} statt {1}
+= The contract comes first. On average that leaves {0} instead of {1} for the houses in all towns
+, und die Städte wachsen langsamer.
+= , and the towns grow more slowly.
+·Im Netz dieser Stadt ist nichts frei, die freien {0} hängen an anderen Kabeln.
+= ·Nothing is free in this town's grid, the free {0} are on other cables.
+·Im Netz dieser Stadt sind nur {0} frei, die übrigen {1} hängen an anderen Kabeln.
+= ·Only {0} are free in this town's grid, the other {1} are on other cables.
+·Mit dem Kabelverlust brauchst du dafür {0}.
+= ·With cable loss you need {0} for it.
+Reicht jetzt, nach Kabelverlust bleiben {0}
+= Enough right now, {0} left after cable loss
+Reicht jetzt, {0} bleiben übrig
+= Enough right now, {0} left over
+Ihr Kabel führt zu keinem Kraftwerk
+= Its cable leads to no power plant
+Bis zum nächsten Bonus
+= Until the next bonus
+Bis zur nächsten Stufe Vertrauen
+= Until the next level of trust
+Das Vertrauen ist ganz unten, und der Tag bis zum Bonus beginnt von vorn.
+= Trust is at its lowest, and the day until the bonus starts over.
+Das Geld für ein neues Kraftwerk nimmt dir keine Strafe.
+= No penalty takes the money for a new power plant.
+Dein Geld reicht nicht mehr für die ganze Strafe, neue Einnahmen gehen dafür weg.
+= Your money no longer covers the whole penalty, new income goes straight to it.
+Was er bringt, wird gerade gerechnet.
+= Calculating what it brings.
+Der Vergleich geht gerade nicht, gleich noch einmal.
+= Can't compare right now, trying again in a moment.
+Ohne Ausfall zahlt er an einem Tag {0:N0} $ und {1:N0} $ Bonus.
+= Without an outage it pays ${0:N0} in one day, plus a ${1:N0} bonus.
+Gerechnet, falls du nichts umbaust.
+= Calculated as if you build nothing.
+Jeder Ausfall kostet eine Stufe Vertrauen, und der Tag bis zum Bonus beginnt von vorn.
+= Every outage costs one level of trust, and the day until the bonus starts over.
+Bleibt er ohne Ausfall, steigt das Vertrauen, und die Stadt will mehr.
+= Without an outage trust rises, and the town will want more.
+Die Stadt will jetzt {0} statt {1} und zahlt dann {2:N0} $ je MWh.
+= The town now wants {0} instead of {1} and then pays ${2:N0} per MWh.
+·Das bringt in einem Tag noch einmal rund {0} mehr.
+= ·That brings about another {0} in one day.
+·Das kostet dich in einem Tag rund {0}.
+= ·That costs you about {0} in one day.
+
+# Diagramme im Vertragsfenster
+Unterschied durch den Vertrag
+= Difference the contract makes
+Kontostand im Vergleich
+= Balance compared
+mit Vertrag
+= with contract
+ohne Vertrag
+= without contract
+Lieferung
+= Delivery
+zugesagt
+= promised
+Die zugesagten {0} kommen in dieser Zeit immer ganz an.
+= The promised {0} always arrives in full during this time.
+Nach {0} fällt der Vertrag aus, dann fehlen {1}.
+= After {0} the contract has an outage, with {1} missing.
+Bonus und Strafe
+= Bonus and penalty
+Häuser
+= Houses
+Zuletzt zahlen die Häuser {0} und der Vertrag {1} je Minute, ohne Bonus und Strafe.
+= Most recently the houses pay {0} and the contract {1} per minute, without bonus and penalty.
+Abnehmer
+= Consumers
+Wird gerade gerechnet. Dafür läuft eine Kopie deiner Welt einmal mit und einmal ohne den Vertrag.
+= Calculating. A copy of your world runs once with and once without the contract.
+Hier gibt es gerade keinen Vertrag und kein Angebot zu vergleichen.
+= There is no contract and no offer to compare here right now.
+Rechnen lässt sich das erst, wenn dein Strom für diesen Vertrag reicht.
+= This can only be calculated once you have enough power for this contract.
+
+# Diagramme in der Übersicht
+Vorrat in den Kraftwerken
+= Stock in the power plants
+Rohstoffe außer Kohle
+= Materials other than coal
+Verträge: Lieferung und Zusage
+= Contracts: delivered and promised
+Upgrade: vorher und nachher
+= Upgrade: before and after
+Möglicher Strom
+= Possible power
+Speicher laden
+= Charging storage
+Fernleitung ins Land
+= Line to the country
+·Von den Landkarten sind die Baukosten dort schon abgezogen.
+= ·Building costs on the maps are already deducted.
+In dieser Zeit gab es weder Bonus noch Strafe. Den Bonus zahlt jeder Vertrag nach einem ganzen Tag ohne Ausfall.
+= There was no bonus and no penalty in this time. Every contract pays its bonus after a full day without an outage.
+Die ganze Zeit bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.
+= The towns got less than they needed the whole time. That is the orange area.
+{0} lang bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.
+= For {0} the towns got less than they needed. That is the orange area.
+Orange ist, was an der Zusage fehlte. Welcher Vertrag es war, steht unter „Verträge“.
+= Orange is what was missing from the promise. “Contracts” shows which one it was.
+In dieser Zeit kam alles an, was du in Verträgen zugesagt hast.
+= Everything you promised in contracts arrived in this time.
+Im Schnitt kamen {0} je Minute dazu, und {1} wurden verbraucht.
+= On average {0} per minute came in, and {1} were used.
+·Der Vorrat in den Kraftwerken blieb gleich.
+= ·The stock in the power plants stayed the same.
+·Der Vorrat in den Kraftwerken wuchs in dieser Zeit um {0}.
+= ·The stock in the power plants grew by {0} in this time.
+·Der Vorrat in den Kraftwerken schrumpfte in dieser Zeit um {0}.
+= ·The stock in the power plants shrank by {0} in this time.
+Seit Beginn der Aufzeichnung hast du kein Upgrade gekauft. Nach dem nächsten steht hier, was sich geändert hat.
+= You have not bought an upgrade since recording began. After the next one, this shows what changed.
+·Wo unten ein oranger Strich steht, bekam mindestens eine Stadt zu wenig.
+= ·An orange line at the bottom means at least one town got too little.
+Verträge mit Bonus, abzüglich Strafen
+= Contracts with bonus, minus penalties
+Einnahmen nach Quelle
+= Income by source
+Zuletzt kommen {0} je Minute herein{1}. Bonus, Strafen und Level-Prämien zählen hier nicht mit.
+= Most recently {0} per minute comes in{1}. Bonuses, penalties and level rewards don't count here.
+In dieser Zeit sind {0} dazugekommen, alle Käufe schon abgezogen.
+= You gained {0} during this time, with all purchases already deducted.
+In dieser Zeit sind {0} weniger geworden, Käufe mitgezählt.
+= You have {0} less than at the start of this time, purchases included.
+Bonus und Strafen
+= Bonuses and penalties
+Alle Verträge in dieser Zeit: Bonus {0}, Strafen {1}.
+= All contracts during this time: bonuses {0}, penalties {1}.
+Strom: nötig und möglich
+= Power: needed and possible
+Städte bekommen
+= towns get
+Städte brauchen
+= towns need
+möglich
+= possible
+Die Städte bekamen in dieser Zeit immer, was sie brauchten.
+= The towns always got what they needed during this time.
+Kabelverlust
+= Cable loss
+Verträge gehen den Häusern vor. Übriger Strom geht zuletzt und billig ins Netz.
+= Contracts come before houses. Spare power goes to the grid last, and cheaply.
+Kohle: Abbau und Verbrauch
+= Coal: mined and used
+abgebaut
+= mined
+Gerade verbrennt nichts.
+= Nothing is burning right now.
+Käme nichts nach, wäre das zusammen nach {0} verbrannt.
+= If nothing more arrived, all of it would be burned in {0}.
+Die vier größten von {0}. Alle stehen im Reiter „Rohstoffe“.
+= The four largest of {0}. You find all of them in the “Raw materials” tab.
+So viel wird davon gerade abgebaut oder hergestellt.
+= This is how much is being mined or made.
+Upgrade
+= Upgrade
+Dickere Kabel
+= Thicker cables
+{0}, Stufe {1}
+= {0}, level {1}
+Eben gekauft. Gleich steht hier, was sich geändert hat.
+= Just bought. In a moment you see here what changed.
+Strom an Städte
+= Power to towns
+vorher
+= before
+nachher
+= after
+gleich
+= same
+Anteil von vorher in %
+= Share of before in %
+Minute davor und erste {0} s danach
+= Minute before and first {0} s after
+{0} vor und {1} nach dem Kauf
+= {0} before and {1} after the purchase
+Zeigt, was sich geändert hat, nicht warum. Auch anderes kann in dieser Zeit neu gewesen sein.
+= Shows what changed, not why. Other things may have been new during this time too.
+Die Flächen zeigen, wohin dein Strom geht. Erreichen sie die helle Linie, ist nichts mehr frei.
+= The areas show where your power goes. When they reach the bright line, nothing is left.
+Verbrennst du länger mehr Kohle, als du abbaust, leeren sich die Bunker.
+= If you keep burning more coal than you mine, the bunkers run empty.
+So viel Geld hast du. Jeder Kauf ist eine Stufe nach unten.
+= This is your money. Every purchase is a step down.
+Je {0}
+= Per {0}
+Liegt die blaue Linie über den roten Säulen, wächst dein Geld.
+= When the blue line is above the red bars, your money grows.
+So viel Strom kommt in jeder Stadt an, Vertrag und Häuser zusammen.
+= This is how much power reaches each town, contract and houses together.
+Teile im Lager
+= Parts in storage
+Züge füllen das Lager, Bauen auf der Landkarte leert es.
+= Trains fill the storage, building on the map empties it.
+Abriss, Geld zurück
+= Demolished, money back
+verbraucht [Kurve]
+= used
+# Nach der zweiten Verständnisprüfung
+·Der Sprung am Ende ist der Bonus.
+= ·The jump at the end is the bonus.
+·Nicht alles Mögliche kommt bei den Städten an: Fabrik und Kabelverlust brauchen zuletzt {0}.
+= ·Not everything possible reaches the towns: your factory and cable loss most recently use {0}.
+·Dafür fehlen mit Kabelverlust {0} freie Leistung. Strom für Häuser zählt nicht als frei.
+= ·For that you are {0} of free capacity short, including cable loss. Power for houses does not count as free.
+·Danach sind nur noch {0} statt {1} möglich.
+= ·After that only {0} instead of {1} are possible.
+Der Vertrag geht vor. Für die Häuser aller Städte bleiben im Schnitt {0} weniger
+= The contract comes first. On average that leaves {0} less for the houses in all towns
+Gerechnet, falls alles so bleibt, wie es ist.
+= Calculated as if everything stays the way it is.
+In dieser Zeit fehlt {0} lang Strom, das ist die orange Fläche.
+= Power is missing for {0} in this time, shown in orange.
+Jeder ganze Tag ohne Ausfall bringt Bonus und Vertrauen, später will die Stadt mehr Strom und zahlt besser.
+= Every full day without an outage brings the bonus and trust, later the town wants more power and pays better.
+Kommen wieder {0} an, hören die Strafen auf. Kündigst du, hören sie auch auf, aber einen Tag lang gibt es hier kein neues Angebot.
+= Once {0} arrives again, the penalties stop. If you cancel, they stop too, but there is no new offer here for one day.
+{0} vor {1}
+= {0} {1} ago
+# Nach der dritten Verständnisprüfung
+Gleich geht Kraftwerken die Kohle aus
+= Some power plants are about to run out of coal
+In rund {0} geht Kraftwerken die Kohle aus
+= In about {0} some power plants run out of coal
+, auch ohne den Vertrag.
+= , even without the contract.
+In {0} ist dein Konto mit Vertrag leer
+= In {0} your account is empty with the contract
+In {0} kosten dich die Strafen {1}
+= In {0} the penalties cost you {1}
+In einem Tag ({0}) hast du rund {1} mehr, als wenn du jetzt kündigst.
+= In one day ({0}) you have about {1} more than if you cancel now.
+In einem Tag ({0}) hast du rund {1} weniger, als wenn du jetzt kündigst.
+= In one day ({0}) you have about {1} less than if you cancel now.
+gemessen, letzte {0}
+= measured, last {0}
+{0}, Kabel unterbrochen
+= {0}, cable broken
+{0}, davon hier {1}
+= {0}, {1} of it here

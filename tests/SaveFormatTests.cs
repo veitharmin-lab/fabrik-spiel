@@ -15,7 +15,7 @@ static class SaveFormatTests
         SaveGame.Data: Version Int32, Width Int32, Height Int32, Seed Int32, Tick Int64, Money Int64, Earned Int64, CoalMined Int64, CoalBurned Int64, EnergySold Int64, Levels Int32[], Coal String, Belts SaveGame.BeltData[], Miners SaveGame.MinerData[], Plants SaveGame.PlantData[], Cables Int32[][], CitySteps Int32, CityGrowth Int32, Player SaveGame.PlayerData, HelperLevel Int32, Helpers Double[][], Post Double[], Orders SaveGame.OrderData[], Income Int64[], CityFloors Int32[], CitySites Int32[][], Poles Int32[][], Mills SaveGame.MillData[], SecondStageSeen Boolean, CoalMilled Int64, Bar EntityKind[], Land SaveGame.LandData, Cities SaveGame.CityData[], Revenue Int64?, DustBurned Int64, ShortSeconds Int64, ContractRevenue Int64, ContractBonus Int64, Fines Int64, History SaveGame.HistoryData, BlueprintsFree Boolean, Blueprints Int32[][][], Placed Int32, SurplusRevenue Int64, LevelBonus Int64, Research SaveGame.ResearchData, Parts SaveGame.PartsData, Realm Realm.Data, Regions Regions.Data, Rivals Rivals.Data, Energies World.EnergiesData, Freight World.FreightData, Junctions World.JunctionData, Wet Boolean?, Sight World.SightData
         SaveGame.PlayerData: X Double, Y Double, Pocket Int32, CoalByHand Int64
         SaveGame.LandData: Biome String, Cells String, StartX Int32, StartY Int32, Cities Int32[][], MapVersion Int32, CityVersion Int32, Difficulty Difficulty, Ore Int32
-        SaveGame.HistoryData: Since Int64, Seconds Int64, Steps Int32[], Sizes Int32[], Ids String[], Values String
+        SaveGame.HistoryData: Since Int64, Seconds Int64, Steps Int32[], Sizes Int32[], Ids String[], Values String, From Int64[], Away Int64[]
         SaveGame.ResearchData: Free Boolean, Mode LabMode, Studied Int64, Spent Int64, Probes Int64[], Known String[], Labs Int32[][], Rate Int64[], Perks Int32[]
         SaveGame.PartsData: Works SaveGame.WorksData[], Turbines Int32[][], Batteries SaveGame.BatteryData[], Spare Int32[], Built Int64[], Made Int64[], Used Int64[]
         Realm.Data: RegionDone Boolean, FactoryMw Int32, Boards Realm.BoardData[], Balance Int64, Research RealmResearch.Data, Owed Int64, EndingSeen Boolean
@@ -39,7 +39,7 @@ static class SaveFormatTests
         World.WaterData: Pumps Int32[][], Boosters Int32[][]
         Depot.Data: Have Int32[], Came Int64[], Used Int64[], Back Int64[], Inside Int32[][], Supply Depot.SupplyData[]
         SaveGame.LayoutData: X Int32, Y Int32, Width Int32, Height Int32, Ground String, Kinds String[], Lots Int32[][], Sockets Int32[][], Decor Int32[][]
-        SaveGame.DealData: Trust Int32, Days Int32, NoOfferUntil Int64, Contract Int64[]
+        SaveGame.DealData: Trust Int32, Days Int32, NoOfferUntil Int64, Contract Int64[], Money Int64[]
         SaveGame.WorksData: Kind EntityKind, X Int32, Y Int32, Dir Dir, Stock Int32[], Output Int32, Yard Int32[], Making Int32, Done Int32, Progress Int32, Rate Int64[]
         SaveGame.BatteryData: X Int32, Y Int32, Stored Int64, Ready Boolean, Room Boolean, Planned Int64, Half Boolean, Keep Int64, Holding Boolean
         Realm.BoardData: Map String[], Lon Double, Lat Double, Fields Realm.FieldData[], Places Realm.PlaceData[], Stations Int64[][], Lines Int32[][], Learned Climate[], Earned Int64, Study Int64, ShortSeconds Int64, OilStock Int64, Satellites Int32, LaunchDone Int64, Exam Int64[], Version Int32, Last Int64[], MwOf Int32[], Outages Int64[][]

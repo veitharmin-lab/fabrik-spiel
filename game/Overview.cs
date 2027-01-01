@@ -12,28 +12,33 @@ namespace Fabrik;
 /// </summary>
 public partial class Overview : PanelContainer
 {
-    public enum Page { Power, Resources, Money, Cities, Depot }
+    public enum Page { Power, Resources, Money, Cities, Depot, Charts }
 
     public required Main Main;
     public required Action Closed;
     World Sim => Main.Sim;
     History Log => Sim.History;
 
-    static readonly (Page page, string name)[] Pages = [(Page.Power, "Strom"), (Page.Resources, "Rohstoffe"), (Page.Money, "Geld"), (Page.Cities, "Städte"), (Page.Depot, "Lager")];
+    static readonly (Page page, string name)[] Pages = [(Page.Power, "Strom"), (Page.Resources, "Rohstoffe"), (Page.Money, "Geld"), (Page.Cities, "Städte"), (Page.Depot, "Lager"), (Page.Charts, "Diagramme")];
     /// <summary>Zeiträume in Sekunden, 0 = alles.</summary>
     static readonly (int seconds, string name)[] Ranges = [(60, "1 min"), (600, "10 min"), (3600, "1 Std"), (0, "Alles")];
 
     // Auch bei Farbenblindheit unterscheidbar. Farben gehören zur Sache und wechseln nie
-    static readonly Color Ochre = new("b98528"), Blue = new("58a6e0"), Violet = new("7f58b8"), Rose = new("c85f7f"), Light = new("d5d3c8"), Off = new("949b9b"), Rust = new("a5503c"), Green = new("6f9a72"), Pale = new("b9b0d6"), Amber = new("d98c4a"), Sand = new("c9b78f"), Glass = new("86b5ac"), Slate = new("7d8aa0"), Crude = new("9c7440"), Ash = new("6f8c8f");
+    internal static readonly Color Ochre = new("b98528"), Blue = new("58a6e0"), Violet = new("7f58b8"), Rose = new("c85f7f"), Light = new("d5d3c8"), Off = new("949b9b"), Rust = new("a5503c"), Green = new("6f9a72"), Pale = new("b9b0d6"), Amber = new("d98c4a"), Sand = new("c9b78f"), Glass = new("86b5ac"), Slate = new("7d8aa0"), Crude = new("9c7440"), Ash = new("6f8c8f"), Deal = new("35a79c");
     static readonly Color[] CityColors = [Ochre, Blue, Violet, Rose];
     const float Faded = 0.28f, Solid = 0.82f;
 
     Page _page;
     int _range = 1;
+    bool _tight;
     int _picked = -1; // angeklickte Zeile
     long _shown = -1; // Spielsekunde, die gerade zu sehen ist
     readonly Button[] _tabs = new Button[Pages.Length], _times = new Button[Ranges.Length];
     Chart _chart = null!, _second = null!;
+    Label _caption = null!, _secondCaption = null!; // unter jedem Diagramm ein Satz, was es aussagt
+    Control _plain = null!, _table = null!; // Diagramm und Tabelle der festen Reiter
+    FirmCharts _firm = null!;
+    ChartBoard _board = null!; // der Reiter „Diagramme“ zum Zusammenstellen
     readonly Label[] _heads = new Label[4];
     readonly List<Row> _rows = [];
     VBoxContainer _rowBox = null!;
@@ -71,12 +76,25 @@ public partial class Overview : PanelContainer
         var charts = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         charts.AddThemeConstantOverride("separation", 20);
         box.AddChild(charts);
-        charts.AddChild(_chart = new Chart { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        charts.AddChild(_second = new Chart { SizeFlagsHorizontal = SizeFlags.ExpandFill, NamesAtEnd = false });
+        _plain = charts;
+        Label Under(Chart chart)
+        {
+            var both = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            both.AddThemeConstantOverride("separation", 6);
+            chart.SizeFlagsVertical = SizeFlags.ExpandFill;
+            var text = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            text.AddThemeFontSizeOverride("font_size", 18);
+            both.AddChild(chart); both.AddChild(text); charts.AddChild(both);
+            return text;
+        }
+        _caption = Under(_chart = new Chart());
+        _secondCaption = Under(_second = new Chart { NamesAtEnd = false });
+        _firm = new FirmCharts(() => Sim);
+        box.AddChild(_board = new ChartBoard("uebersicht", _firm.Modules(), FirmCharts.Standard));
 
         var table = new VBoxContainer { CustomMinimumSize = new Vector2(0, 34 + 5 * Row.Height) };
         table.AddThemeConstantOverride("separation", 0);
-        box.AddChild(table);
+        box.AddChild(_table = table);
         var head = new HBoxContainer { CustomMinimumSize = new Vector2(0, 32) };
         head.AddThemeConstantOverride("separation", 0);
         head.AddChild(new Control { CustomMinimumSize = new Vector2(Row.NameWidth, 0) });
@@ -106,6 +124,13 @@ public partial class Overview : PanelContainer
         var room = GetParent<Control>().Size;
         Size = new Vector2(Math.Min(1520, room.X - 32), Math.Min(856, room.Y - 32));
         Position = ((room - Size) / 2).Round();
+        bool tight = room.X - 32 < 1440; // alle Reiter nebeneinander, auch mit großer Oberfläche
+        if (tight != _tight)
+        {
+            _tight = tight;
+            foreach (var b in _tabs) b.CustomMinimumSize = new Vector2(tight ? 124 : 152, 52);
+            foreach (var b in _times) b.CustomMinimumSize = new Vector2(tight ? 84 : 104, 52);
+        }
         if (_shown != Log.Seconds) Refresh();
     }
 
@@ -114,11 +139,14 @@ public partial class Overview : PanelContainer
         _shown = Log.Seconds;
         for (int i = 0; i < _tabs.Length; i++) { _tabs[i].SetPressedNoSignal(Pages[i].page == _page); _tabs[i].Visible = Pages[i].page != Page.Depot || Sim.Realm.Depot.Known || Sim.FreightYards.Count > 0; }
         for (int i = 0; i < _times.Length; i++) _times[i].SetPressedNoSignal(i == _range);
-        _second.Visible = _page == Page.Money;
+        bool own = _page == Page.Charts;
+        (_plain.Visible, _table.Visible, _board.Visible) = (!own, !own, own);
+        _second.GetParent<Control>().Visible = _page == Page.Money;
         _chart.NamesAtEnd = _page != Page.Money;
         _used = 0;
-        _spans = Log.Spans(From);
-        Reset(_chart, _spans.Select(s => (s.From, s.To)));
+        _time = new(Log, Ranges[_range].seconds);
+        if (own) { _firm.Prepare(_time); _board.Refresh(); return; }
+        Reset(_chart);
         switch (_page)
         {
             case Page.Power: ShowPower(); break;
@@ -131,92 +159,32 @@ public partial class Overview : PanelContainer
         _scroll.CustomMinimumSize = new Vector2(0, Math.Min(_used, MostRows) * Row.Height);
         _headEnd.CustomMinimumSize = new Vector2(Row.Side + (_used > MostRows ? _scroll.GetVScrollBar().GetCombinedMinimumSize().X : 0), 0);
         _chart.Update();
-        if (_second.Visible) _second.Update();
+        if (_page == Page.Money) _second.Update();
     }
 
-    // ---- Zeit ----
+    // ---- Zeit und Zahlen, siehe ChartTime ----
 
-    List<History.Span> _spans = [];
-    bool All => Ranges[_range].seconds == 0;
-    long From => All ? Log.Since : Math.Max(Log.Since, Log.Seconds - Ranges[_range].seconds);
+    ChartTime _time = null!;
+    List<History.Span> _spans => _time.Spans;
+    bool All => _time.All;
+    long From => _time.From;
     string InRange => T($"in {T(Ranges[_range].name)}", "Zeitraum");
 
-    void Reset(Chart c, IEnumerable<(long, long)> times)
-    {
-        c.Times = times.ToArray();
-        (c.Start, c.End) = (From, Math.Max(From + 1, Log.Seconds));
-        c.Areas = []; c.Bars = []; c.Lines = []; c.Marks = []; c.Tip = null; c.Title = c.Unit = ""; c.UnitSize = 1;
-        c.Ticks = TimeTicks(c.Start, c.End, c == _chart && _page != Page.Money ? 6 : 4);
-    }
+    void Reset(Chart c, IEnumerable<(long, long)>? times = null) => _time.Reset(c, c == _chart && _page != Page.Money ? 6 : 4, times);
 
-    /// <summary>„vor 10 min, 8, 6 … jetzt“, bei „Alles“ die Spielzeit ab dem Start.</summary>
-    List<(long, string)> TimeTicks(long start, long end, int most)
-    {
-        long span = end - start;
-        long step = new long[] { 5, 10, 20, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18000, 36000, 72000, 180000, 360000 }.FirstOrDefault(s => span / s < most, 720000);
-        var all = new List<(long, string)>();
-        long near = Math.Max(1, span / 9); // so nah am Rand ist kein Platz mehr
-        if (All)
-        {
-            all.Add((start, start == 0 ? T("Start") : T("ab hier aufgezeichnet")));
-            for (long t = (start / step + 1) * step; t < end - near; t += step) if (t - start > (start == 0 ? near : near * 2)) all.Add((t, Clock(t)));
-        }
-        else
-        {
-            bool whole = span < Ranges[_range].seconds; // das Spiel ist jünger als der Zeitraum
-            if (whole) all.Add((start, start == 0 ? T("Start") : T("ab hier aufgezeichnet")));
-            bool first = true;
-            for (long back = span / step * step; back > 0; back -= step)
-            {
-                if (back < near || whole && end - back - start < near * (start == 0 ? 1 : 2)) continue;
-                string number = step < 60 ? $"{back}" : $"{back / 60}";
-                all.Add((end - back, first ? T($"vor {number} {(step < 60 ? T("s") : T("min"))}") : number));
-                first = false;
-            }
-        }
-        all.Add((end, T("jetzt")));
-        return all;
-    }
-
-    static string Clock(long t) => t < 60 ? T($"{t} s") : t < 3600 ? T($"{t / 60} min") : t % 3600 == 0 ? T($"{t / 3600} Std") : T($"{t / 3600} Std {t % 3600 / 60}");
-
-    string Ago(long from, long to)
-    {
-        if (All) return T($"nach {Long(from)}");
-        long back = Log.Seconds - to;
-        return back <= 0 ? T("jetzt") : T($"vor {Long(back)}");
-    }
-    static string Long(long s) => s < 60 ? T($"{s} s") : s < 3600 ? T($"{s / 60} min") + (s % 60 > 0 ? T($" {s % 60} s") : "") : T($"{s / 3600} Std") + (s % 3600 >= 60 ? T($" {s % 3600 / 60} min") : "");
-
-    // ---- Zahlen ----
-
-    double[] Values(string id) => _spans.Select(s => (double)Log.Value(id, s)).ToArray();
-    long Sum(string id) => _spans.Sum(s => Log.Value(id, s));
-    double Mean(string id) => _spans.Count == 0 ? 0 : _spans.Sum(s => (double)Log.Value(id, s) * s.Seconds) / _spans.Sum(s => s.Seconds);
+    string Ago(long from, long to) => _time.Ago(from, to);
+    static string Long(long s) => ChartTime.Long(s);
+    double[] Values(string id) => _time.Values(id);
+    long Sum(string id) => _time.Sum(id);
+    double Mean(string id) { var known = _spans.Where(s => Log.Knows(id, s)).ToList(); return known.Count == 0 ? 0 : known.Sum(s => (double)Log.Value(id, s) * s.Seconds) / known.Sum(s => s.Seconds); }
     double Most(string id) => _spans.Count == 0 ? 0 : _spans.Max(s => Log.Value(id, s));
-
-    /// <summary>
-    /// Menge je Sekunde. Sekundenweise sind das nur einzelne Brocken, deshalb zählt immer der Schnitt der letzten zehn Sekunden.
-    /// </summary>
-    double[] Rate(string id)
-    {
-        if (_spans.Count == 0) return [];
-        var all = _spans[0].Level > 0 ? _spans : Log.Spans(From - 10, 0);
-        var rates = new double[_spans.Count];
-        for (int i = 0, skip = all.Count - _spans.Count; i < rates.Length; i++)
-        {
-            long amount = 0, time = 0;
-            for (int j = i + skip; j >= 0 && time < 10; j--) { amount += Log.Value(id, all[j]); time += all[j].Seconds; }
-            rates[i] = (double)amount / time;
-        }
-        return rates;
-    }
+    double[] Rate(string id) => _time.Rate(id);
 
     float Strength(int row, float full = 1) => _picked < 0 || _picked == row ? full : Faded;
 
-    static void PowerScale(Chart c, double most) => (c.Unit, c.UnitSize) = most >= 999_999.5 ? ("GW", 1e6) : most >= 999.5 ? ("MW", 1000) : ("kW", 1);
+    static void PowerScale(Chart c, IEnumerable<double> values) => (c.YTitle, c.UnitSize) = DealCharts.PowerTitle(T("Leistung"), values);
     /// <summary>Ab 5 Millionen kürzer, sonst passen die Zahlen nicht mehr neben das Bild.</summary>
-    static void MoneyScale(Chart c, double most) => (c.Unit, c.UnitSize) = most > 5e8 ? (T("Mrd."), 1e9) : most > 5e6 ? (T("Mio."), 1e6) : ("", 1);
+    static void MoneyScale(Chart c, IEnumerable<double> values) => c.YTitle = DealCharts.Scale(c, values, T("Geld"));
 
     // ---- Tabelle ----
 
@@ -251,18 +219,19 @@ public partial class Overview : PanelContainer
         if (oil) _chart.Lines.Add(new(T("Öl"), Rust, crude, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0))));
         if (motors) _chart.Lines.Add(new(T("Diesel"), Slate, diesel, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
         _chart.Marks = missing.Select(m => m > 0).ToArray();
-        PowerScale(_chart, can.DefaultIfEmpty().Max());
+        PowerScale(_chart, can);
+        _caption.Text = T("Die Flächen zeigen, wohin dein Strom geht. Erreichen sie die helle Linie, ist nichts mehr frei.") + (missing.Any(m => m > 0) ? T(" Wo unten ein oranger Strich steht, bekam mindestens eine Stadt zu wenig.") : "");
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
         [
-            new(T("Möglich"), Units.Power(can[i]), Light, Swatch.Line),
+            new(T("Möglich"), DealCharts.Kw(can[i]), Light, Swatch.Line),
             new(T("Städte"), Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
-            new(T("Eigene Fabrik"), Units.Power(own[i]), Blue, Swatch.Fill),
-            .. lab > 0 ? new Chart.TipLine[] { new(T("Labore"), Units.Power(labs[i]), Violet, Swatch.Fill) } : [],
-            new(T("Verlust"), Units.Power(loss[i]), Rose, Swatch.Fill),
-            .. wind ? new Chart.TipLine[] { new(T("Wind"), Units.Power(blown[i]), Green, Swatch.Line) } : [],
-            .. sun ? new Chart.TipLine[] { new(T("Sonne"), Units.Power(sunny[i]), Amber, Swatch.Line) } : [],
-            .. oil ? new Chart.TipLine[] { new(T("Öl"), Units.Power(crude[i]), Rust, Swatch.Line) } : [],
-            .. motors ? new Chart.TipLine[] { new(T("Diesel"), Units.Power(diesel[i]), Slate, Swatch.Line) } : [],
+            new(T("Eigene Fabrik"), DealCharts.Kw(own[i]), Blue, Swatch.Fill),
+            .. lab > 0 ? new Chart.TipLine[] { new(T("Labore"), DealCharts.Kw(labs[i]), Violet, Swatch.Fill) } : [],
+            new(T("Verlust"), DealCharts.Kw(loss[i]), Rose, Swatch.Fill),
+            .. wind ? new Chart.TipLine[] { new(T("Wind"), DealCharts.Kw(blown[i]), Green, Swatch.Line) } : [],
+            .. sun ? new Chart.TipLine[] { new(T("Sonne"), DealCharts.Kw(sunny[i]), Amber, Swatch.Line) } : [],
+            .. oil ? new Chart.TipLine[] { new(T("Öl"), DealCharts.Kw(crude[i]), Rust, Swatch.Line) } : [],
+            .. motors ? new Chart.TipLine[] { new(T("Diesel"), DealCharts.Kw(diesel[i]), Slate, Swatch.Line) } : [],
         ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? T($"{Long((long)missing[i])} lang zu wenig Strom") : T("Zu wenig Strom"));
 
         Heads(T("jetzt"), T("Durchschnitt"), T("Höchstwert"));
@@ -275,7 +244,7 @@ public partial class Overview : PanelContainer
         Line(T("Noch frei"), Off, Swatch.Frame, "frei", Sim.FreeKw);
         // Woher der Strom kommt, erst wenn es mehr als Kohle gibt
         if (!more) return;
-        double Average(double[] v) => _spans.Count == 0 ? 0 : v.Zip(_spans, (x, s) => x * s.Seconds).Sum() / _spans.Sum(s => s.Seconds);
+        double Average(double[] v) { double sum = 0, time = 0; for (int i = 0; i < v.Length; i++) if (!double.IsNaN(v[i])) { sum += v[i] * _spans[i].Seconds; time += _spans[i].Seconds; } return time == 0 ? 0 : sum / time; }
         void From(string name, Color c, Swatch kind, double now, double[] v, string id) => AddRow(name, c, kind, Units.Power(now), Units.Power(Average(v)), Units.Power(Most($"strom.{id}.hoch")));
         if (wind) From(T("Strom aus Wind"), Green, Swatch.Line, Sim.WindKw, blown, "wind");
         if (sun) From(T("Strom aus Sonne"), Amber, Swatch.Line, Sim.SunKw, sunny, "sonne");
@@ -305,9 +274,10 @@ public partial class Overview : PanelContainer
         }.Where((e, i) => i < 2 || e.total > 0).ToArray();
         var rates = all.Select(e => Rate(e.id)).ToArray();
         for (int i = 0; i < all.Length; i++) _chart.Lines.Add(new(all[i].end, all[i].color, rates[i], Strength(i)));
-        double most = rates.SelectMany(r => r).DefaultIfEmpty().Max();
-        (_chart.Unit, _chart.UnitSize) = most * Units.KgPerPiece >= 999.5 ? ("t/s", 1000 / Units.KgPerPiece) : ("kg/s", 1 / Units.KgPerPiece);
-        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), all.Select((e, k) => new Chart.TipLine(e.end, Units.Rate(rates[k][i]), e.color, Swatch.Fill)).ToList(), null);
+        double most = rates.SelectMany(r => r).Where(v => !double.IsNaN(v)).DefaultIfEmpty().Max();
+        (_chart.YTitle, _chart.UnitSize) = most * Units.KgPerPiece >= 999.5 ? (T("Menge in t je Sekunde"), 1000 / Units.KgPerPiece) : (T("Menge in kg je Sekunde"), 1 / Units.KgPerPiece);
+        _caption.Text = T("Verbrennst du länger mehr Kohle, als du abbaust, leeren sich die Bunker.");
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), all.Select((e, k) => new Chart.TipLine(e.end, double.IsNaN(rates[k][i]) ? T("nicht gemessen") : Units.Rate(rates[k][i]), e.color, Swatch.Fill)).ToList(), null);
 
         Heads(All ? [T("jetzt"), T("Durchschnitt"), T("ganzes Spiel")] : [T("jetzt"), T("Durchschnitt"), InRange, T("ganzes Spiel")]);
         for (int i = 0; i < all.Length; i++)
@@ -328,15 +298,16 @@ public partial class Overview : PanelContainer
     void ShowMoney()
     {
         var balance = Values("geld.stand");
-        _chart.Title = T("Kontostand in $");
+        _chart.Title = T("Kontostand");
+        _caption.Text = T("So viel Geld hast du. Jeder Kauf ist eine Stufe nach unten.");
         _chart.Areas = [new("", Ochre, balance, 0.16f)];
         // Einnahmen neben dem normalen Verkauf und Ausgaben. Jede Zeile erscheint erst, wenn es sie gibt
         var lines = Log.MoneyLines(Sim, _spans);
         var extra = lines.Where(l => !l.Cost).Skip(1).ToArray();
         int cost = 1 + extra.Length, last = lines.Count; // erste Zeile der Ausgaben und Zeile des Kontostands
-        _chart.Lines = [new("", Ochre, balance, Strength(last))];
-        MoneyScale(_chart, balance.DefaultIfEmpty().Max());
-        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("Kontostand"), T($"{balance[i]:N0} $"), Ochre, Swatch.Fill)], null);
+        _chart.Lines = [new("", Ochre, balance, Strength(last), Steps: true)];
+        MoneyScale(_chart, balance);
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("Kontostand"), DealCharts.Money(balance[i]), Ochre, Swatch.Fill)], null);
 
         string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen", "geld.landkarten"];
         long span = Log.Seconds - From;
@@ -350,17 +321,22 @@ public partial class Overview : PanelContainer
         // Dieses Geld steckt nicht in geld.verdient. Kosten die Landkarten in einem Abschnitt mehr, als sie bringen, sind es Ausgaben
         for (int k = 0; k < extras.Length; k++) if (extra[k].Id is "geld.landkarten" or "geld.regionen") for (int i = 0; i < bins; i++) income[i] += extras[k][i] = Math.Max(0, extras[k][i]);
         for (int i = 0; i < bins; i++) costs[^1][i] = Math.Max(0, -costs[^1][i]);
+        // Abreißen gibt den Kaufpreis zurück. War das mehr, als in dieser Zeit gebaut wurde, kam Geld herein, sonst fehlte es hier, und die Kurve daneben stiege ohne Grund
+        var back = costs[0].Select(v => Math.Max(0, -v)).ToArray();
+        for (int i = 0; i < bins; i++) { income[i] += back[i]; costs[0][i] = Math.Max(0, costs[0][i]); }
         // Angeklickt bleibt nur diese Art Ausgaben stehen
         var bars = Enumerable.Range(0, (int)bins).Select(i => _picked >= cost && _picked < last ? Math.Max(0, costs[_picked - cost][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
         bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
-        _second.Title = T($"Je {T(word)} in $");
-        MoneyScale(_second, Math.Max(bars.DefaultIfEmpty().Max(), income.DefaultIfEmpty().Max()));
+        _second.Title = T($"Je {T(word)}");
+        _secondCaption.Text = T("Liegt die blaue Linie über den roten Säulen, wächst dein Geld.");
+        MoneyScale(_second, bars.Concat(income));
         _second.Bars = [new(T("Ausgaben"), Rose, bars, _picked >= 0 && (_picked < cost || _picked == last) ? Faded : 1)];
         _second.Lines = [new(T("Einnahmen"), Blue, running && bins > 1 ? [.. income[..^1], income[^2]] : income, _picked < cost ? 1 : Faded)];
         var times = _second.Times;
         _second.Tip = i =>
         {
-            var tips = new List<Chart.TipLine> { new(T("Strom verkauft"), Plus(income[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
+            var tips = new List<Chart.TipLine> { new(T("Strom verkauft"), Plus(income[i] - back[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
+            if (back[i] > 0) tips.Add(new(T("Abriss, Geld zurück"), Plus(back[i]), Blue, Swatch.Line));
             for (int k = 0; k < extras.Length; k++) if (extras[k][i] > 0) tips.Add(new(Short(extra[k].Id), Plus(extras[k][i]), Blue, Swatch.Line));
             for (int k = 0; k < costs.Length; k++) if (costs[k][i] != 0) tips.Add(new(Short(spent[k]), Minus(costs[k][i]), Rose, Swatch.Fill));
             return (Ago(times[i].Item1, times[i].Item2), tips, null);
@@ -368,7 +344,7 @@ public partial class Overview : PanelContainer
 
         Heads(All ? [T("ganzes Spiel")] : [InRange, T("ganzes Spiel")]);
         void Line(string name, Color c, string inRange, string total) { if (All) AddRow(name, c, Swatch.Fill, total); else AddRow(name, c, Swatch.Fill, inRange, total); }
-        string Full(string id) => id == "geld.vertraege" ? T("Verträge, abzüglich Strafen") : id == "geld.landkarten" ? T("Landkarten, abzüglich aller Kosten") : Short(id);
+        string Full(string id) => id == "geld.vertraege" ? T("Verträge mit Bonus, abzüglich Strafen") : id == "geld.landkarten" ? T("Landkarten, abzüglich aller Kosten") : Short(id);
         foreach (var l in lines) Line(Full(l.Id), l.Cost ? Rose : Blue, Plus(l.InRange), Plus(l.Total));
         Line(T("Kontostand"), Ochre, Plus(Log.MoneyChange(_spans)), T($"{Sim.Money:N0} $"));
     }
@@ -389,14 +365,15 @@ public partial class Overview : PanelContainer
         Color Of(int i) => i < CityColors.Length ? CityColors[i] : _picked == i ? Light : Off;
         string EndName(int i) => i < CityColors.Length || _picked == i ? Sim.Cities[i].Name : "";
         for (int i = 0; i < got.Length; i++) if (since[i] < got[i].Length) _chart.Lines.Add(new(EndName(i), Of(i), got[i], Strength(i), since[i]));
-        PowerScale(_chart, got.SelectMany(v => v).DefaultIfEmpty().Max());
+        PowerScale(_chart, got.SelectMany(v => v));
+        _caption.Text = T("So viel Strom kommt in jeder Stadt an, Vertrag und Häuser zusammen.");
         _chart.Tip = i =>
         {
             var on = Enumerable.Range(0, got.Length).Where(k => since[k] <= i).ToList();
             return (Ago(_spans[i].From, _spans[i].To), on.Select(k => new Chart.TipLine(Sim.Cities[k].Name, Units.Power(got[k][i], Math.Max(got[k][i], need[k][i])), Of(k), Swatch.Fill)).ToList(), null);
         };
 
-        Heads(T("bekommt"), T("braucht"), T("wächst bis"), T("zahlt"));
+        Heads(T("bekommt"), T("braucht"), T("Ausbau, wächst bis"), T("zahlt"));
         for (int i = 0; i < Sim.Cities.Count; i++)
         {
             var c = Sim.Cities[i];
@@ -418,7 +395,7 @@ public partial class Overview : PanelContainer
         readonly Label _name = new() { ThemeTypeVariation = UiTheme.Name, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         readonly Control _swatch = new() { CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         readonly Label[] _cells = new Label[4];
-        readonly ProgressBar _bar = new() { ShowPercentage = false, MaxValue = 1, CustomMinimumSize = new Vector2(0, 16), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        ProgressBar? _bar; // entsteht erst, wenn die Zeile einen braucht, sonst hinge er beim Beenden lose herum
         Color _color;
         Swatch _kind;
         bool _over;
@@ -457,7 +434,7 @@ public partial class Overview : PanelContainer
         {
             (_name.Text, _color, _kind) = (name, color, kind);
             for (int i = 0; i < _cells.Length; i++) { _cells[i].Visible = i < cells.Length; if (i < cells.Length) _cells[i].Text = cells[i]; }
-            _bar.Visible = false;
+            if (_bar != null) _bar.Visible = false;
             Faint = false;
             _swatch.QueueRedraw();
         }
@@ -465,9 +442,9 @@ public partial class Overview : PanelContainer
         /// <summary>Balken links neben der Zahl.</summary>
         public void ShowBar(int cell, float part)
         {
-            if (_bar.GetParent() == null)
+            if (_bar == null)
             {
-                _cells[cell].AddChild(_bar);
+                _cells[cell].AddChild(_bar = new() { ShowPercentage = false, MaxValue = 1, CustomMinimumSize = new Vector2(0, 16), MouseFilter = MouseFilterEnum.Ignore });
                 _bar.SetAnchorsPreset(LayoutPreset.CenterRight);
                 (_bar.OffsetLeft, _bar.OffsetRight, _bar.OffsetTop, _bar.OffsetBottom) = (0, -106, -8, 8);
             }

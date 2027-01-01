@@ -22,10 +22,10 @@ public static class SaveGame
         long[]? Income = null, int[]? CityFloors = null, int[][]? CitySites = null, int[][]? Poles = null, MillData[]? Mills = null, bool SecondStageSeen = false, long CoalMilled = 0, EntityKind[]? Bar = null, LandData? Land = null, CityData[]? Cities = null, long? Revenue = null, long DustBurned = 0, long ShortSeconds = 0, long ContractRevenue = 0, long ContractBonus = 0, long Fines = 0, HistoryData? History = null, bool BlueprintsFree = false, int[][][]? Blueprints = null, int Placed = 0, long SurplusRevenue = 0, long LevelBonus = 0, ResearchData? Research = null, PartsData? Parts = null, Realm.Data? Realm = null, Regions.Data? Regions = null, Rivals.Data? Rivals = null, World.EnergiesData? Energies = null, World.FreightData? Freight = null, World.JunctionData? Junctions = null, bool? Wet = null, World.SightData? Sight = null); // ab hier später dazugekommen, fehlt in älteren Spielständen
     internal sealed record LandData(string Biome, string Cells, int StartX, int StartY, int[][] Cities, int MapVersion, int CityVersion, Difficulty Difficulty = Difficulty.Normal, int Ore = 0);
     internal sealed record CityData(string Type, int StartKw, int GoalKw, int Minutes, int Price, int[] Floors, int[][] Sites, int Coal, long Burnt, long[]? Rate, LayoutData? Layout, long Revenue = 0, long CoalGot = 0, DealData? Deal = null, int? PaidLevel = null);
-    /// <summary>Vertrauen und Vertrag einer Stadt, fehlt vor dem ersten Angebot. Contract: Leistung, Preis, unterschrieben, Ausfall, ohne Ausfall, Bonus minus Strafen, dann seit 0.8 Strom seit der letzten Lücke und Korrektur am Bonus.</summary>
-    internal sealed record DealData(int Trust, int Days, long NoOfferUntil, long[]? Contract);
-    /// <summary>Verläufe. Steps und Sizes sind die Auflösungen, Values alle Kurven in der Reihenfolge von Ids.</summary>
-    internal sealed record HistoryData(long Since, long Seconds, int[] Steps, int[] Sizes, string[] Ids, string Values);
+    /// <summary>Vertrauen und Vertrag einer Stadt, fehlt vor dem ersten Angebot. Contract: Leistung, Preis, unterschrieben, Ausfall, ohne Ausfall, Bonus minus Strafen, dann seit 0.8 Strom seit der letzten Lücke und Korrektur am Bonus. Money: was ihre Verträge bisher gebracht haben, als Strom (in kW mal Tick mal Preis), Bonus und Strafe.</summary>
+    internal sealed record DealData(int Trust, int Days, long NoOfferUntil, long[]? Contract, long[]? Money = null);
+    /// <summary>Verläufe. Steps und Sizes sind die Auflösungen, Values alle Kurven in der Reihenfolge von Ids. From: seit wann jede gemessen ist, fehlt, wenn es bei allen Since ist. Away: je zwei Sekunden, von und bis, in denen die Städte ruhten.</summary>
+    internal sealed record HistoryData(long Since, long Seconds, int[] Steps, int[] Sizes, string[] Ids, string Values, long[]? From = null, long[]? Away = null);
     /// <summary>Der ganze Grundriss, damit ein geänderter Generator keinen Spielstand zerlegt. Boden ein Zeichen je Feld, Bauarten als Nummer in Kinds.</summary>
     internal sealed record LayoutData(int X, int Y, int Width, int Height, string Ground, string[] Kinds, int[][] Lots, int[][] Sockets, int[][] Decor);
     internal sealed record BeltData(int X, int Y, Dir Dir, ItemData[] Items, long[]? Rate = null);
@@ -58,7 +58,8 @@ public static class SaveGame
 
 public sealed partial class World
 {
-    internal SaveGame.Data ToData(bool land) => new(SaveGame.Version, Width, Height, Seed, Tick, Money, Earned,
+    /// <param name="past">auch die Verläufe</param>
+    internal SaveGame.Data ToData(bool land, bool past = true) => new(SaveGame.Version, Width, Height, Seed, Tick, Money, Earned,
         CoalMined, CoalBurned, EnergySold, (int[])_levels.Clone(),
         _land != null ? "" : string.Concat(_coal.Select(c => c ? '1' : '0')), // steckt sonst im Gelände
         _belts.Select(b => new SaveGame.BeltData(b.X, b.Y, b.Dir,
@@ -72,7 +73,7 @@ public sealed partial class World
         _orders.Select(o => new SaveGame.OrderData(o.Type, o.Kind, o.X, o.Y, o.Dir, o.Site, o.Unpaid)).ToArray(), (long[])_income.Clone(),
         null, null, _poles.Select(p => new[] { p.X, p.Y }).ToArray(),
         _mills.Select(m => new SaveGame.MillData(m.X, m.Y, m.Dir, m.Input, m.Output, m.Progress, m.Meter.Save())).ToArray(), SecondStageSeen, CoalMilled, (EntityKind[])Bar.Clone(), land ? SaveLand() : null,
-        _cities.Select(c => c.Save(land && _land != null)).ToArray(), _revenue, DustBurned, ShortSeconds, _contractRevenue, ContractBonus, Fines, land ? History.Save() : null,
+        _cities.Select(c => c.Save(land && _land != null, land)).ToArray(), _revenue, DustBurned, ShortSeconds, _contractRevenue, ContractBonus, Fines, land && past ? History.Save() : null,
         BlueprintsFree, _blueprints.Select(b => b.Save()).ToArray(), _placed, _surplusRevenue, LevelBonus, SaveResearch(), SaveParts(), Realm.Save(), Regions.Save(land), Realm.SaveMarket(), SaveEnergies(), SaveFreight(), SaveJunctions(), Wet, SaveSight());
 
     internal static World FromData(SaveGame.Data d)
