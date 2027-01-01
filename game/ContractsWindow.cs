@@ -315,6 +315,9 @@ public partial class ContractsWindow : Control
     }
 
     readonly DealCalc _calc = new(), _more = new();
+    /// <summary>Für die Prüfläufe.</summary>
+    internal TwinResult? Twin => _calc.Result;
+    internal bool Calculating => _calc.Busy;
     DealCharts _charts = null!;
     ChartBoard _board = null!;
     readonly Button[] _ranges = new Button[DealCharts.Ranges.Length];
