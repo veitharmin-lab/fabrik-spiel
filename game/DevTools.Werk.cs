@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Fabrik.Sim;
 using Godot;
 
@@ -78,5 +80,64 @@ public partial class DevTools
         do Set(--most, 300); while (!c.FullyLit && most > 1); // so viel kommt nach dem Kabelverlust wirklich an
         Set(what switch { "mangel" => most * 3 / 2 + 1, "genau" => most, "etwas" => most - 2, _ => most / 3 }, 20 * World.TicksPerSecond);
         GD.Print($"Lage {what}: Bedarf {c.DemandKw} kW, Kraftwerke {full * step} kW, hell {c.FullyLit}, Reserve {c.ReserveKw}, Baustellen {c.ActiveSites}, {c.Limit}");
+    }
+
+    /// <summary>Prüft die Kette Mine, Band, Kraftwerk, Kabel, Stadt: gleiche Grundfläche bei jeder Stufe, Stau, Stromlage der Stadt, und dass Zeichnen am Spiel nichts ändert.</summary>
+    async Task PlaytestWorks(string? to)
+    {
+        GetWindow().MousePassthrough = true; Main.Saving = false; await Frames(3);
+        async Task Picture(string name) { if (to != null) await Snap($"{to}/{name}.png"); }
+        void Stand(int x, int y) { (Sim.Player.X, Sim.Player.Y) = (x, y); (Sim.Player.PrevX, Sim.Player.PrevY) = (x, y); }
+
+        // Grundfläche und Anschlüsse bleiben, wo sie sind, egal wie weit etwas ausgebaut ist
+        static float Foot(Sprite s) => s.Offset.Y + s.Source.Size.Y * Atlas.Scale;
+        for (int d = 0; d < 4; d++)
+        {
+            var mines = Atlas.Mine.Body.Select(s => s[d]).ToList(); var plants = Atlas.Plant.Body.Select(s => s[d]).ToList();
+            Check($"Mine nach {(Dir)d}: sechs Stufen, dieselbe Vorderkante", mines.Count == 6 && mines.Distinct().Count() == 6 && mines.All(m => Mathf.Abs(Foot(m) - Foot(mines[0])) < 0.1f));
+            Check($"Kraftwerk nach {(Dir)d}: sechs Stufen, dieselbe Vorderkante", plants.Count == 6 && plants.Distinct().Count() == 6 && plants.All(m => Mathf.Abs(Foot(m) - Foot(plants[0])) < 0.1f));
+        }
+        var levels = Enumerable.Range(0, World.MaxUpgradeLevel + 1).ToList();
+        Main.Sim = WorkWorld(); BuildWorks();
+        var seen = new List<(int Mine, int Belt, int Plant, int Cable)>();
+        foreach (int l in levels) { SetStages($"{l},{l},{l},{l}"); seen.Add((Looks.Mine(Sim), Looks.Belt(Sim), Looks.Plant(Sim), Looks.Cable(Sim))); }
+        Check($"Jede Verbesserung macht das Aussehen nie schlechter, am Ende steht die letzte Stufe: {string.Join(" ", seen)}",
+            seen[0] == (0, 0, 0, 0) && seen[^1] == (5, 2, 5, 2) && seen.Zip(seen.Skip(1)).All(p => p.Second.Mine >= p.First.Mine && p.Second.Belt >= p.First.Belt && p.Second.Plant >= p.First.Plant && p.Second.Cable >= p.First.Cable));
+
+        // Stau: Die Bänder der Minen laufen voll und stehen, frei laufende Bänder laufen weiter
+        Main.Sim = WorkWorld(); BuildWorks();
+        for (int i = 0; i < 1_500; i++) Sim.Step();
+        Stand(12, 10); await Frames(10); await Wait(0.5);
+        var full = Sim.Belts.Where(b => b.Y < 11 && b.Count == Belt.Capacity).ToList(); var free = Sim.Belts.Where(b => b.Count == 0).ToList();
+        var stood = full.Select(b => Main.View.FrameOf(b)).ToList(); var ran = new HashSet<int>();
+        for (int i = 0; i < 12; i++) { await Wait(0.07); if (free.Count > 0) ran.Add(Main.View.FrameOf(free[0])); }
+        Check($"Gestaute Bänder stehen ({full.Count}), leere laufen weiter ({ran.Count} Bilder)", full.Count >= 8 && full.Select(b => Main.View.FrameOf(b)).SequenceEqual(stood) && stood.Distinct().Count() == 1 && ran.Count > 2);
+        Check("Die Minen daran stehen mit voller Rutsche", Sim.Miners.All(m => m is { Working: false, Output: Miner.OutputCapacity }));
+        await Picture("stau");
+
+        // Stadt je nach Stromlage
+        var cranes = new Dictionary<string, int>(); var lit = new Dictionary<string, bool>();
+        foreach (var what in new[] { "mangel", "genau", "etwas", "viel" })
+        {
+            Main.Sim = WorkWorld(); BuildWorks(); SetSupply(what); _refuel = true;
+            Stand(Sim.City.X - 3, Sim.City.Y + 8); await Frames(6); await Wait(1.6);
+            (cranes[what], lit[what]) = (Main.View.Cranes, Sim.City.FullyLit);
+            await Picture($"stadt-{what}");
+        }
+        Check($"Zu wenig Strom: dunkle Fenster, kein Kran ({cranes["mangel"]})", !lit["mangel"] && cranes["mangel"] == 0);
+        Check($"Gerade genug: alles hell, kein Kran ({cranes["genau"]})", lit["genau"] && cranes["genau"] == 0);
+        Check($"Mit Reserve kommen Kräne, mit mehr Reserve mehr ({cranes["etwas"]}, {cranes["viel"]})", lit["etwas"] && cranes["etwas"] > 0 && cranes["viel"] > cranes["etwas"]);
+        Sim.City.SetSteps(Sim.City.MaxSteps); await Wait(1.6);
+        Check($"Fertige Stadt: kein Kran ({Main.View.Cranes})", Main.View.Cranes == 0);
+        _refuel = false;
+
+        // Zeichnen, Zoomen und die Tageszeit ändern am Spiel nichts: Ein Zwilling ohne Bild kommt beim selben Takt genau so an
+        Main.Sim = new World(64, 40, 7); BuildDemo(); SetStages("3,3,3,3"); await Frames(3);
+        var twin = SaveGame.Read(SaveGame.Write(Sim)); long from = Sim.Tick;
+        foreach (float zoom in new[] { 0.45f, 2.2f, 0.7f }) { Main.JumpTo(zoom); foreach (float time in new[] { 0.3f, 0.75f, 0f }) { Main.View.TimeOfDay = time; await Wait(0.5); } }
+        Main.View.TimeOfDay = null; Main.Do(Act.Pause); await Frames(3);
+        while (twin.Tick < Sim.Tick) twin.Step();
+        Check($"Nach {Sim.Tick - from} Takten mit Bild steht das Spiel genau wie ohne", Sim.Tick - from > 40 && SaveGame.Write(twin) == SaveGame.Write(Sim));
+        Main.Do(Act.Pause);
     }
 }

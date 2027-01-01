@@ -126,6 +126,7 @@ public partial class WorldView : Node2D
         if (_land.Visible) ShowGround();
         _daylight.Show(TimeOfDay ?? (Sim.DayTick + Main.Alpha) / World.DayTicks);
         _texts.Modulate = _daylight.Bright;
+        if ((int)(_time / 10) != (int)((_time + (float)delta) / 10)) ForgetBelts();
         _time += (float)delta;
         _moved = Main.Stopped ? 0 : (float)delta;
         // Strecke aufsummieren statt aus dem Tick berechnen, sonst springen die Rillen beim Tempo-Upgrade
@@ -145,6 +146,7 @@ public partial class WorldView : Node2D
 
     public override void _Draw()
     {
+        Cranes = 0;
         var (x0, y0, x1, y1) = InView();
 
         _texts.Clear();

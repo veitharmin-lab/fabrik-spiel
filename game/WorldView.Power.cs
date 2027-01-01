@@ -62,6 +62,29 @@ public partial class WorldView
 
     static readonly Dir[] BackToFront = [Dir.North, Dir.West, Dir.East, Dir.South];
 
+    /// <summary>
+    /// Windräder, Speicher, Umspannwerke und Ölkraftwerke haben ihre Leitung unten am Rand der Platte, das Kabel kommt weiter oben an.
+    /// Ein kurzes senkrechtes Stück in der Farbe des Kabels verbindet beide. x, y ist das Randfeld des Bauwerks.
+    /// </summary>
+    void DrawDrop(int x, int y, Dir side)
+    {
+        int type = Looks.Cable(Sim), wide = 2 + type;
+        var c = Sim.CableAt(x + side.Dx(), y + side.Dy());
+        var colors = DropColors[type][c is null or { State: CableState.Dead } ? 1 : 0];
+        int left = side switch { Dir.East => 32 - wide / 2, Dir.West => -(wide + 1) / 2, _ => type == 2 ? 14 : 15 };
+        var (top, bottom) = side switch { Dir.North => (-10, -3), Dir.South => (15, 23), _ => (2, 10) };
+        var at = new Vector2(x * TileW, y * TileH);
+        void Bar(int from, int width, Color color) => DrawRect(new Rect2(at + new Vector2(from, top) * 2, new Vector2(width, bottom - top) * 2), color);
+        Bar(left - 1, wide + 2, colors[0]); Bar(left, wide, colors[1]); Bar(left, 1, colors[2]);
+    }
+    /// <summary>[Typ][unter Spannung, tot][Kante, Fläche, Glanz], wie in tools/bilder/werk/kabel.js.</summary>
+    static readonly Color[][][] DropColors =
+    [
+        [[new("10191c"), new("be602f"), new("f8b551")], [new("10191c"), new("4f423d"), new("6b564c")]],
+        [[new("10191c"), new("d7ad35"), new("fff797")], [new("10191c"), new("58533f"), new("746d50")]],
+        [[new("10191c"), new("ae454c"), new("ff9982")], [new("10191c"), new("524148"), new("6d545a")]],
+    ];
+
     /// <summary>Kabel von der Feldmitte bis zu einem Rand.</summary>
     void DrawArm(int x, int y, Cable? c, Dir side)
     {

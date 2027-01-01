@@ -205,7 +205,7 @@ public partial class WorldView
             for (int i = 0; i < Math.Min(s.Size, art.Lead[d].Length); i++)
             {
                 var (x, y) = Edge(s.X, s.Y, s.Size, (Dir)d, i);
-                if (Sim.Wired(x, y, (Dir)d)) Pic(art.Lead[d][i], o);
+                if (Sim.Wired(x, y, (Dir)d)) { Pic(art.Lead[d][i], o); if ((Dir)d != Dir.North || i != 1 && s is not SandStore) DrawDrop(x, y, (Dir)d); } // hinten in der Mitte steht das Bauwerk davor
             }
     }
 

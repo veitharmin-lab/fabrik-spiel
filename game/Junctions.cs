@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -51,7 +52,7 @@ public partial class WorldView
     /// Bild der Rippen. Ein gestautes Band läuft bis zum nächsten Rippenabstand aus und steht dann, so passen die Rippen aller
     /// stehenden Bänder zusammen. Löst sich der Stau, läuft es etwas schneller, bis es wieder im Takt der anderen ist.
     /// </summary>
-    int FrameOf(Belt? b)
+    internal int FrameOf(Belt? b)
     {
         float all = _beltWay * 4 % 1;
         if (b == null) return (int)(all * 8) % 8;
@@ -66,6 +67,13 @@ public partial class WorldView
         }
         _ownPace[b] = own;
         return (int)(own * 8) % 8;
+    }
+
+    /// <summary>Abgerissene Bänder vergessen. Aufgerufen wird es nur ab und zu.</summary>
+    void ForgetBelts()
+    {
+        if (_ownPace.Count == 0) return;
+        foreach (var b in _ownPace.Keys.Where(b => !Sim.InBounds(b.X, b.Y) || Sim.At(b.X, b.Y) != b).ToList()) _ownPace.Remove(b);
     }
 
     // ---- Ware ----

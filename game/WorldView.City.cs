@@ -191,10 +191,13 @@ public partial class WorldView
         else for (int i = 0; i < lit; i++) Pic(p.Light[i], o, _daylight.Bright);
         // Baugerüst vor den Fenstern: Bretter kommen von unten nach oben dazu. Mehr Gerüste heißen: Strom in Reserve
         if (done >= 0) Pic(p.Scaffold[stage][Math.Min(3, (int)(done * 4))], o);
-        if (crane) DrawCrane(p, o + Atlas.Crane.Head[MastOf(p, stage)]);
+        if (crane) { DrawCrane(p, o + Atlas.Crane.Head[MastOf(p, stage)]); Cranes++; }
     }
 
     // ---- Baukran ----
+
+    /// <summary>So viele Kräne sind gerade zu sehen.</summary>
+    internal int Cranes { get; private set; }
 
     /// <summary>Wächst hier gerade etwas? Eine Baustelle, für die der Strom nicht mehr reicht, wartet ohne Kran.</summary>
     bool Grows(CityPart p, float done)
@@ -202,7 +205,7 @@ public partial class WorldView
         double now = Sim.Tick + Main.Alpha;
         if (done != p.SeenProgress)
         {
-            if (p.SeenProgress >= 0 || p.GrewAt == double.MinValue) p.GrewAt = now;
+            if (p.SeenProgress >= 0 || p.City.Limit == CityLimit.None) p.GrewAt = now; // beim ersten Hinsehen zählt, ob die Stadt wächst
             p.SeenProgress = done;
         }
         bool grows = now - p.GrewAt < World.TicksPerSecond && now >= p.GrewAt;
@@ -227,7 +230,7 @@ public partial class WorldView
     void DrawCrane(CityPart p, Vector2 head)
     {
         uint own = LandStyle.Hash(p.X, p.Y);
-        const int over = 14; // Südost: Der Mast steht hinten links, von dort zur Mitte des Bauplatzes
+        int over = 13 + (int)(own / 5 % 3); // Südost: Der Mast steht hinten links, von dort zur Mitte des Bauplatzes
         int away = over - 5 - (int)(own % 5);
         float t = (float)((p.Work / (14 * World.TicksPerSecond) + own % 16 / 16.0) % 1);
         static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp((t - a) / (b - a), 0, 1));
