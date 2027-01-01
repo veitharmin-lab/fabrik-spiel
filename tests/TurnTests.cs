@@ -8,7 +8,7 @@ using Fabrik.Sim;
 /// </summary>
 static class TurnTests
 {
-    public static void Run(Action<string, bool, string> check) { TestParts.Run(check, Commands, Chains, Crowded, Behind, Shared, Unharmed, Before, Goods, Burners, Cokers, Lanes); TestParts.Run(check, Large); } // misst Rechenzeit, deshalb allein
+    public static void Run(Action<string, bool, string> check) { TestParts.Run(check, Commands, Chains, Crowded, Alone, Behind, Shared, Unharmed, Before, Goods, Burners, Cokers, Lanes); TestParts.Run(check, Large); } // misst Rechenzeit, deshalb allein
 
     // ---- Werkzeug ----
 
@@ -40,7 +40,7 @@ static class TurnTests
     {
         EntityKind.Belt => p.Dir != way.Opposite(),
         EntityKind.Crossing => Crossing.WaysOf(p.Dir) is var (over, under) && (over == way || under == way),
-        EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill => p.Dir == way,
+        EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight => p.Dir == way,
         _ => WorksSpec.Of(p.Kind) != null && p.Dir == way,
     };
 
@@ -67,6 +67,8 @@ static class TurnTests
         static string Count(Blueprint b) => string.Join(" ", b.Parts.Where(p => p.Kind != EntityKind.Belt).GroupBy(p => p.Kind).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}"));
         return Count(plan) != Count(now) ? $"aus {Count(plan)} wird {Count(now)}" : now.Count(EntityKind.Belt) < plan.Count(EntityKind.Belt) ? "ein Band fehlt" : null;
     }
+    /// <summary>"Miner 0 0 East, Mill 2 1 East" und so weiter.</summary>
+    static Blueprint Read(string text) => new(text.Split(", ").Select(s => s.Split(' ')).Select(s => new BlueprintPart(Enum.Parse<EntityKind>(s[0]), int.Parse(s[1]), int.Parse(s[2]), Enum.Parse<Dir>(s[3]))));
     static string Show(Blueprint b) => string.Join(" ", b.Parts.Select(p => $"{p.Kind}@{p.X},{p.Y},{p.Dir}"));
 
     /// <summary>Hinter dieses Gebäude ohne Band noch mehr, ein paar Reihen tief.</summary>
@@ -212,6 +214,43 @@ static class TurnTests
             foreach (var turn in Turns) try { plan.Turned(turn); over++; } catch (Exception e) { bad.Add($"übereinander {seed} nach {turn}: {e.GetType().Name}"); }
         }
         Check("Auch im Durcheinander reißt beim Drehen nichts ab, wofür noch Platz ist", bad.IsEmpty && turned == 36_000 && over == 6000 && chains > 5000, $"{turned} gedreht, {chains} Ketten, davon {tight} ohne Platz, {bad.Count} Fehler. {string.Join(" | ", bad.Order().Take(3))}");
+    }
+
+    /// <summary>
+    /// Passt die Kette nicht als Ganzes an ihre Brücke oder ihren Splitter, rückt wenigstens das vorderste Gebäude allein dorthin, wie in 0.12. Sonst
+    /// landete seine Ware auf der falschen Bahn. Ein Koker an Rohren bleibt dabei stehen, und vor einem Bahnhof rückt eine Mine nach wie vor jeder Fabrik.
+    /// </summary>
+    static void Alone(Checker Check)
+    {
+        // Je Drehung, was danach noch direkt trifft. Beim Koker steht dahinter, an wie vielen Anschlüssen ein Tank hängt
+        var bad = new List<string>(); int cases = 0;
+        foreach (var (what, text, turns, want) in new[]
+        {
+            ("Brücke, zwei Kabel im Weg", "Miner 3 0 West, Mill 1 1 West, Crossing 0 2 South, Cable 4 2 East, Cable 4 3 East", new[] { Dir.West }, "Mill in Crossing"),
+            ("Splitter, Band im Weg", "Belt 1 0 East, RotorWorks 2 0 East, Belt 7 0 North, Miner 0 1 East, Mill 5 1 East, Belt 7 1 North, Splitter 7 2 East, Belt 8 2 East", [Dir.West, Dir.North], "Mill in Splitter"),
+            ("Koker am Tank vor Mühle an Brücke", "Tank 0 0 East, Coker 2 0 East, Mill 6 2 East, Crossing 8 3 East, Belt 9 3 East, Belt 10 3 East, Plant2 11 0 East", [Dir.West], "Mill in Crossing, Coker an 1"),
+            ("Bahnhof", "Miner 0 0 East, Freight 2 1 East", [Dir.South, Dir.West, Dir.North], "Miner in Freight"),
+        })
+            foreach (var turn in turns)
+            {
+                var plan = Read(text); var now = plan.Turned(turn); var parts = now.Parts; cases++;
+                var got = parts.Where(p => World.HasChute(p.Kind) && At(parts, Out(p).x, Out(p).y) is { Kind: not EntityKind.Belt } to && Takes(to, p.Dir)).Select(p => $"{p.Kind} in {At(parts, Out(p).x, Out(p).y)!.Value.Kind}")
+                    .Concat(parts.Where(p => p.Kind == EntityKind.Coker).Select(p => $"Coker an {OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir).Count(q => At(parts, q.X + q.Side.Dx(), q.Y + q.Side.Dy()) is { Kind: EntityKind.Tank })}")).ToArray();
+                if (Flaw(plan, now) is { } flaw) bad.Add($"{what} nach {turn}: {flaw}"); else if (want.Split(", ").Except(got).Any()) bad.Add($"{what} nach {turn}: {string.Join(", ", got)} statt {want}");
+            }
+        Check("Kleinste Fälle: Vor Brücke und Splitter rückt notfalls das Gebäude allein, der Koker behält seine Rohre, die Mine trifft den Bahnhof", bad.Count == 0 && cases == 7, $"{cases} Drehungen, {bad.Count} Fehler. {string.Join(" | ", bad)}");
+
+        var left = new ConcurrentBag<string>(); int heads = 0;
+        Parallel.For(1, 12001, seed =>
+        {
+            var plan = Messy(new Random(seed));
+            foreach (var turn in Turns)
+            {
+                if (ChainsOf(plan, turn, 1).ToArray() is not [{ Length: > 1 } chain]) continue; // zwei könnten einander den Platz nehmen
+                Interlocked.Increment(ref heads); if (!Holds(plan, plan.Turned(turn), chain[..1]) && HasRoom(plan, turn, chain[..1])) left.Add($"{seed} nach {turn}: {plan.Parts[chain[0]].Kind}, {Show(plan)}");
+            }
+        });
+        Check("Vor Brücke und Splitter bleibt beim Drehen kein Gebäude zurück, das allein Platz hätte", left.IsEmpty && heads > 5000, $"{heads} Ketten, {left.Count} Fehler. {string.Join(" | ", left.OrderBy(b => b.Length).Take(3))}");
     }
 
     /// <summary>
@@ -365,7 +404,7 @@ static class TurnTests
         var bad = new ConcurrentBag<string>(); int turned = 0, ports = 0, ways = 0, moved = 0;
         // Einzeln: Eine Mine rückte vor die Rutsche des Kristallziehers, eine vor die der Mühle, ein Ofen vor das Ende eines Bands
         foreach (var (text, turn) in new[] { ("CrystalPuller 0 0 South, Belt 0 3 West, Miner 3 3 South, ModuleWorks 0 5 South", Dir.South), ("Miner 0 0 East, ElectricFurnace 2 1 East, Miner 0 2 East, Mill 2 4 West, Belt 1 5 West", Dir.West), ("Mill 6 0 North, ElectricFurnace 6 2 North, Furnace 8 5 North, Belt 3 8 North, Belt 3 9 North, Belt 3 10 North, Belt 3 11 North, Furnace 0 9 East", Dir.South) })
-            Look(new Blueprint(text.Split(", ").Select(s => s.Split(' ')).Select(s => new BlueprintPart(Enum.Parse<EntityKind>(s[0]), int.Parse(s[1]), int.Parse(s[2]), Enum.Parse<Dir>(s[3])))), turn, "einzeln");
+            Look(Read(text), turn, "einzeln");
         int alone = bad.Count;
         Parallel.For(1, 12001, seed => { var plan = seed % 3 == 0 ? Messy(new Random(seed), true, false) : Refinery(new Random(seed)); foreach (var turn in Turns) Look(plan, turn, $"{seed}"); });
         Check("Was beim Drehen nachrückt, verdirbt keinem anderen Rohre, Rutsche oder Band", bad.IsEmpty && ports > 4000 && ways > 2000 && moved > 6000, $"{turned} gedreht, {moved} mit nachgerückten Gebäuden, {ports} Rohranschlüsse und {ways} Rutschen geprüft, {bad.Count} Fehler, davon {alone} einzeln. {string.Join(" | ", bad.OrderBy(b => b.Length).Take(3))}");
@@ -421,7 +460,7 @@ static class TurnTests
     /// <summary>
     /// Der größte Bauplan mit Ketten über die ganze Breite. Nur das hinterste Gebäude hat keinen Platz, da gäbe es Millionen Lagen zum Probieren.
     /// Dazu einer, der voller Brücken steckt, an denen sich alle gegenseitig im Weg stehen, und Treppen aus Mühlen vor Bändern, in denen jede einen Platz
-    /// sucht und fast keine einen findet. Ein Feld voller Kohlemodule, wie man es wirklich kopiert, wird dabei fertig.
+    /// sucht und fast keine einen findet, und Minen vor je zwei Mühlen, dicht an dicht vor Brücken. Ein Feld voller Kohlemodule, wie man es wirklich kopiert, wird dabei fertig.
     /// </summary>
     static void Large(Checker Check)
     {
@@ -436,6 +475,9 @@ static class TurnTests
         }
         Time("Ein großer Bauplan voller Brücken, an denen sich alles im Weg steht, dreht sich", new Blueprint(all));
         foreach (int deep in new[] { 3, 64 }) Time($"Ein großer Bauplan voller Treppen aus je {deep} Mühlen dreht sich", new Blueprint(Stairs(deep)));
+        // Ein kleiner Haufen, dicht an dicht wiederholt, hielt das Spiel vor der gemeinsamen Obergrenze vier Sekunden auf
+        all.Clear(); for (int y = 0; y < BlueprintRules.MaxSide; y += 2) for (int x = 0; x < BlueprintRules.MaxSide; x += 7) foreach (var p in Read("Belt 0 0 South, Mill 3 0 West, Miner 5 0 West, Belt 0 1 South, Mill 1 1 West, Crossing 0 2 South, Belt 0 3 South").Parts) if (Math.Max(x + p.X, y + p.Y) + p.Size <= BlueprintRules.MaxSide) Put(all, p.Kind, x + p.X, y + p.Y, p.Dir);
+        Time("Ein großer Bauplan voller Minen und Mühlen vor Brücken dreht sich", new Blueprint(all));
         all.Clear(); (EntityKind K, int X, int Y)[] module = [(EntityKind.Plant, 4, 2), (EntityKind.Mill, 2, 3), (EntityKind.Miner, 0, 2), (EntityKind.Mill, 2, 1), (EntityKind.Miner, 0, 0)];
         for (int y = 0; y < BlueprintRules.MaxSide - 4; y++) for (int x = 0; x < BlueprintRules.MaxSide - 6; x++) { int from = all.Count; if (!module.All(m => Put(all, m.K, x + m.X, y + m.Y, Dir.East))) all.RemoveRange(from, all.Count - from); }
         var field = new Blueprint(all); Time("Ein großer Bauplan voller Kohlemodule dreht sich", field); int links = Links(field.Parts), least = Turns.Min(d => Links(field.Turned(d).Parts));
@@ -451,8 +493,9 @@ static class TurnTests
         }
         void Time(string what, Blueprint plan)
         {
-            var self = System.Diagnostics.Process.GetCurrentProcess(); var before = self.TotalProcessorTime; bool ok = Turns.All(d => Flaw(plan, plan.Turned(d)) == null); self.Refresh(); double ms = (self.TotalProcessorTime - before).TotalMilliseconds / 3;
-            Check($"{what} schnell genug (Budget 1 s Rechenzeit)", ok && ms < 1000, $"{plan.Width} mal {plan.Height}, {plan.Parts.Length} Teile, {plan.Count(EntityKind.Crossing)} Brücken, {ms:F0} ms je Drehung");
+            var self = System.Diagnostics.Process.GetCurrentProcess(); double most = 0; bool ok = true;
+            foreach (var d in Turns) { self.Refresh(); var before = self.TotalProcessorTime; var now = plan.Turned(d); self.Refresh(); most = Math.Max(most, (self.TotalProcessorTime - before).TotalMilliseconds); ok &= Flaw(plan, now) == null; }
+            Check($"{what} schnell genug (Budget 1 s Rechenzeit)", ok && most < 1000, $"{plan.Width} mal {plan.Height}, {plan.Parts.Length} Teile, {plan.Count(EntityKind.Crossing)} Brücken, die langsamste Drehung {most:F0} ms");
         }
     }
 
