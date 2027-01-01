@@ -11,6 +11,13 @@ static class Names
     public static string Mwh(long mwSeconds) => T($"{mwSeconds / 3600.0:#,0} MWh");
     public static string Dollars(long d) => (d < 0 ? "-" : "") + '$' + Math.Abs(d).ToString("#,0");
 
+    /// <summary>Uhrzeit in Minuten. Die Sonne scheint 72 % des Tages, das sind hier die Stunden von sechs bis einundzwanzig Uhr, damit nie nachts um elf noch Sonnenstrom kommt.</summary>
+    public static int Clock(int dayTick)
+    {
+        const int light = BuildWorld.DayTicks * 72 / 100;
+        return dayTick < light ? 360 + dayTick * 900 / light : (1260 + (dayTick - light) * 540 / (BuildWorld.DayTicks - light)) % 1440;
+    }
+
     public static string Of(Machine m) => m switch { Machine.Heater => T("Erhitzer"), Machine.Pump => T("Pumpe"), Machine.Tank => T("Tank"), Machine.Boiler => T("Dampfkessel"), _ => T("Turbine") };
     public static string Many(Machine m) => m switch { Machine.Heater => T("Erhitzer", "Mehrzahl"), Machine.Pump => T("Pumpen"), Machine.Tank => T("Tanks"), Machine.Boiler => T("Dampfkessel", "Mehrzahl"), _ => T("Turbinen") };
     public static string Does(Machine m) => m switch

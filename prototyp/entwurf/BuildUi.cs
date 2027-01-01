@@ -90,7 +90,7 @@ public partial class BuildUi : Control
     {
         var w = _p.World;
         _money.Text = Names.Dollars(w.Money);
-        int minutes = (int)((long)w.DayTick * 1440 / BuildWorld.DayTicks + 360) % 1440; // der Tag beginnt um sechs mit dem Sonnenaufgang
+        int minutes = Names.Clock(w.DayTick);
         _clock.Text = T($"Tag {w.Tick / BuildWorld.DayTicks + 1}, {minutes / 60}:{minutes % 60:00} Uhr");
         _sum.Text = w.Sun >= w.Need ? T($"Sonne {Names.Mw(w.Sun)}, Städte {Names.Mw(w.Need)}, in die Speicher {Names.Mw(w.Charged)}")
             : w.Short > 0 ? T($"Sonne {Names.Mw(w.Sun)}, Städte {Names.Mw(w.Need)}, aus den Speichern {Names.Mw(w.Discharged)}, es fehlen {Names.Mw(w.Short)}") : T($"Sonne {Names.Mw(w.Sun)}, Städte {Names.Mw(w.Need)}, aus den Speichern {Names.Mw(w.Discharged)}");
@@ -212,7 +212,7 @@ public partial class BuildUi : Control
     void Detail()
     {
         var p = _p.Shown; var w = _p.World; var e = p.What == Pick.Kind.Facility ? w.Find(p.Id) : null;
-        string key = $"{p}|{e?.Version}|{(p.What == Pick.Kind.Facility && p.Path.Depth == 0 ? string.Join(',', w.Plants.Select(q => $"{q.Id}:{q.Version}")) : "")}"; _panel.Visible = p.What != Pick.Kind.None; if (key == _panelKey) return; _panelKey = key;
+        string key = $"{p}|{_p.Cam.Level}|{e?.Version}|{(p.What == Pick.Kind.Facility && p.Path.Depth == 0 ? string.Join(',', w.Plants.Select(q => $"{q.Id}:{q.Version}")) : "")}"; _panel.Visible = p.What != Pick.Kind.None; if (key == _panelKey) return; _panelKey = key;
         foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }
         _live.Clear();
         if (p.What == Pick.Kind.Town) { Town(p.Id); return; }

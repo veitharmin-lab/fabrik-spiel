@@ -14,7 +14,7 @@ namespace Fabrik.Entwurf;
 /// <summary>
 /// Spielt den Versuch selbst durch, mit echten Mausklicks, Mausrad und Tasten, und macht Bilder.
 /// --pruefen            alle Prüfungen, Ende mit 1 bei einem Fehler
-/// --bilder=ordner      dazu oder allein: Bilder vom Bauen und vom Weg hinaus
+/// --bilder=ordner      dazu oder allein: Bilder vom Bauen und vom Weg hinaus. Mit --fenster=1280x720 in einer anderen Größe
 /// </summary>
 sealed class BuildProbe(Baustelle p, Dictionary<string, string> args)
 {
@@ -25,7 +25,7 @@ sealed class BuildProbe(Baustelle p, Dictionary<string, string> args)
     {
         try
         {
-            p.GetWindow().Size = new Vector2I(1600, 900); // ohne Bildschirm ist das Fenster sonst quadratisch
+            p.GetWindow().Size = args.GetValueOrDefault("fenster")?.Split('x') is [var w, var h] ? new Vector2I(int.Parse(w), int.Parse(h)) : new Vector2I(1600, 900); // ohne Bildschirm ist das Fenster sonst quadratisch
             // Gezeichnet wird nur kurz vor jedem Bild, das spart auf Rechnern ohne Grafikkarte fast die ganze Zeit
             RenderingServer.RenderLoopEnabled = false; await Frames(3);
             p.Home(); while (!p.TownsReady) await Frames(2);
@@ -79,7 +79,7 @@ sealed class BuildProbe(Baustelle p, Dictionary<string, string> args)
     Vector2 Spot(int plant, int yard, double x, double y) { var v = p.View(plant)!; var (cx, cy) = Site.Corner(yard); return p.Cam.ToScreen(v.Corner.X + cx + x, v.Corner.Y + cy + y); }
     Vector2 Map((int x, int y) cell) => p.Cam.ToScreen((cell.x + 0.5) * Probe.CellTiles, (cell.y + 0.5) * Probe.CellTiles);
     void Seconds(int n) => W.Run(n * BuildWorld.TicksPerSecond);
-    void UntilHour(int hour) { int at = (int)((hour * 60 - 360 + 1440) % 1440 * (long)BuildWorld.DayTicks / 1440); do W.Step(); while (W.DayTick != at); }
+    void UntilHour(int hour) { do W.Step(); while (Names.Clock(W.DayTick) != hour * 60); }
     async Task GoYard(int plant, int yard) { p.GoTo(new Pick(Pick.Kind.Facility, plant, PartPath.Whole.Child(yard))); await Arrive(); }
 
     // ---- Bilder ----
@@ -133,6 +133,8 @@ sealed class BuildProbe(Baustelle p, Dictionary<string, string> args)
 
         // 2. Ladestation von Hand: erst ohne Rohre, dann angeschlossen
         await GoYard(1, 0); var port = Spot(1, 0, Yard.PortX + 0.5, Yard.PortY + 0.5); Is("Der ganze Hof samt Anschluss ist zu sehen", p.Ui.Free.Grow(8).HasPoint(Spot(1, 0, 0, 0)) && p.Ui.Free.Grow(8).HasPoint(Spot(1, 0, Yard.Width, Yard.Height)) && !p.Ui.Covers(port), $"{Spot(1, 0, 0, 0)} bis {Spot(1, 0, Yard.Width, Yard.Height)}");
+        Is("Auf dem Hof selbst steht kein Knopf „Hier bauen“, in der Region schon", Find(T("Hier bauen")) == null); await Press(Key.Key2); await Arrive(); await Click(Spot(1, 0, 5, 5)); await Push(T("Hier bauen")); await Arrive(); Is("„Hier bauen“ führt auf diesen Hof", p.Cam.Level == Level.Factory && p.Sel.Path.ToString() == "1");
+        int late = Enumerable.Range(0, BuildWorld.DayTicks / 100).Count(i => LevelWorld.SunAt(i * 100) > 0 && Names.Clock(i * 100) is < 360 or > 1260); Is("Sonnenstrom gibt es nur zwischen 6 und 21 Uhr", late == 0);
         long money = W.Coins; await Push(Names.Of(Machine.Heater)); await Drag(Spot(1, 0, 5.5, 4.5), Spot(1, 0, 14.5, 4.5), 6); var yard = One().Site.YardAt(0);
         Is("Ziehen setzt vier Erhitzer Wand an Wand", yard?.Count(Machine.Heater) == 4 && yard.Places == 4 && yard[3]!.Value.X - yard[0]!.Value.X == 9, yard?.Text ?? "nichts"); Is("Sie kosten zusammen 8.000 $", money - W.Coins == 8000L * BuildWorld.Coin);
         var before = One().Design; await Click(Spot(1, 0, 6, 5)); Is("Auf einer Maschine lässt sich nichts bauen", One().Design == before && p.Tool.What == Tool.Kind.Machine);
@@ -142,6 +144,14 @@ sealed class BuildProbe(Baustelle p, Dictionary<string, string> args)
         await Push(T("Rohr")); await Drag(Spot(1, 0, 6.5, 8.5), Spot(1, 0, 16.5, 24.5), 8); await Press(Key.Escape);
         Is("Ein gezogenes Rohr schließt alle an, die Ladestation lädt 1.000 MW", One().Site.YardAt(0)!.Own.Charge == 1000, One().Site.YardAt(0)!.Text); Is("Die Warnung ist weg, der Hof heißt Ladestation", !BuildUi.Limits(One().Site.YardAt(0)!).Any() && !Says(T($"{8} Maschinen haben keine Verbindung zum Anschluss unten am Rand.")) && Names.Of(One(), PartPath.Parse("1")) == T("Ladestation"));
         Is("Der erste Testschritt ist abgehakt", p.Steps.Done[0]); await Shot("p2-ladestation");
+
+        // R dreht beim Ziehen den Knick
+        await Push(T("Rohr")); foreach (bool turn in new[] { false, true })
+        {
+            var (here, there) = (Spot(1, 0, 20.5, 3.5), Spot(1, 0, 28.5, 8.5)); await Hover(here); Push(new InputEventMouseButton { Position = here, GlobalPosition = here, ButtonIndex = MouseButton.Left, Pressed = true }); await Hover(Spot(1, 0, 24.5, 3.5)); await Hover(there); if (turn) await Press(Key.R);
+            Push(new InputEventMouseButton { Position = there, GlobalPosition = there, ButtonIndex = MouseButton.Left, Pressed = false }); await Frames(1); var bent = One().Site.YardAt(0)!; Is(turn ? "R dreht den Knick" : "Ein Rohr knickt erst am Ende der gezogenen Richtung", bent.PipeAt(28, 3) != turn && bent.PipeAt(20, 8) == turn && bent.PipeAt(20, 3) && bent.PipeAt(28, 8)); W.Do(new(0, Act.Clear, 1, Yard: 0, X: 19, Y: 0, ToX: 32, ToY: 12));
+        }
+        await Press(Key.Escape);
 
         // Ohne dritte und vierte Pumpe sagt die Tafel, was bremst. Ein Rechteck zum Abreißen, mit vollem Geld zurück
         money = W.Coins; await Play(new Deed(0, Act.Clear, 1, Yard: 0, X: 9, Y: 6, ToX: 12, ToY: 7)); await Press(Key.Escape);
