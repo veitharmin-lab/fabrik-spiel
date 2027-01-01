@@ -53,8 +53,10 @@ davon für Verträge
 = kept for contracts
 Die Speicher heben ihren Rest für Verträge auf.
 = Your storage is saving the rest for contracts.
-Was Verträge bis zum Morgen noch brauchen, bekommen die Städte nicht.
-= Cities do not get what contracts still need until morning.
+Was Verträge brauchen, bis wieder genug Sonne oder Wind kommt, bekommen die Städte nicht.
+= Cities do not get what contracts need until there is enough sun or wind again.
+Sie lädt nur mit Strom aus Wind, den gerade niemand braucht.
+= It only charges from wind power that nobody needs right now.
 Die untere Hälfte ist für Verträge, die Städte bekommen nur die obere.
 = The lower half is for contracts, cities only get the upper half.
 hält die Hitze

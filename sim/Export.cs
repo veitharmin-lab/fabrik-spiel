@@ -200,7 +200,7 @@ public sealed partial class World
     int[] _forCalm = [];
     /// <summary>
     /// Ohne Sonne sind die Speicher für die Flaute da: Dem Land geben sie nur ihre obere Hälfte, und was der Wind übrig hat, füllt sie erst bis dorthin.
-    /// Sonst stünden die eigenen Städte in der nächsten Flaute im Dunkeln, weil das Land die Speicher geleert hat. Mit Sonne teilt HoldForNight ein, und
+    /// Heben sie etwas für Verträge auf, bekommt es gar nichts aus ihnen, und der Wind füllt sie ganz. Sonst stünden die eigenen Städte in der nächsten Flaute im Dunkeln, weil das Land die Speicher geleert hat. Mit Sonne teilt HoldForNight ein, und
     /// in der Abschlussaufgabe darf alles helfen. Ein Netz nur für die Fernleitung muss nichts aufheben.
     /// </summary>
     void KeepForCalm()

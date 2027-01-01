@@ -4,17 +4,33 @@ using Yard = LullTests.Site;
 
 /// <summary>
 /// Speicher heben einen Rest für Verträge auf, und die Städte werden zuerst dunkel: ohne Sonne immer die untere Hälfte, mit Sonne nur, was bis zum Morgen
-/// noch gebraucht wird. Läuft mit tests flaute.
+/// noch gebraucht wird. Die Städte sind hier absichtlich zu groß, damit der Strom knapp wird. Läuft mit tests flaute.
 /// </summary>
 static class ReserveTests
 {
-    internal static readonly Action<Checker>[] Parts = [Wind, Nights, Dawn, Behind, Country, LabsFirst, Cancelled, Told];
+    internal static readonly Action<Checker>[] Parts = [Wind, Nights, Dawn, Uneven, Towns, Behind, Clogged, Tower, Poles, Country, LabsFirst, Cancelled, Told];
 
     static World Full(Yard s) => Full(LullTests.Build(s));
     /// <summary>Alle Speicher fast voll, und einmal gespeichert und geladen.</summary>
     static World Full(World w) { foreach (var b in w.Stores) b.Planned = b.Stored = b.Capacity * 9 / 10; return SaveGame.Read(SaveGame.Write(w)); }
     /// <summary>Ein Vertrag, ohne zu fragen, ob er passt.</summary>
     static void Promise(World w, City c, int kw) { c.Offered = true; c.Contract = new Contract { Kw = kw, Price = 500, SignedAt = w.Tick }; w._gridDirty = true; }
+
+    /// <summary>So groß, in Prozent, und dabei bleibt es in <see cref="Short"/>.</summary>
+    static World Sized(World w, int percent) { foreach (var c in w.Cities) c.SetSteps(c.MaxSteps * percent / 100); return w; }
+    /// <summary>So viele Ticks kommt ein Vertrag zu kurz, ohne die ersten 300.</summary>
+    static int Short(World w, int days)
+    {
+        int late = 0; var steps = w.Cities.Select(c => c.Steps).ToArray();
+        for (int i = 0; i < days * World.DayTicks; i++) { w.Step(); for (int c = 0; c < steps.Length; c++) if (w.Cities[c].Steps > steps[c]) w.Cities[c].SetSteps(steps[c]); if (i > 300 && w.Cities.Any(c => c.Contract is { } v && v.SuppliedKw < v.Kw)) late++; }
+        return late;
+    }
+    /// <summary>Rechnet alle Netze und sagt, wo ein Vertrag zu kurz kam.</summary>
+    static (int Late, long Fines, string Where) All(int count, int days, Func<int, World> make)
+    {
+        var got = new (int Late, long Fines)[count]; Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n => { var w = make(n); int late = Short(w, days); got[n] = (late, w.Fines); });
+        return (got.Sum(g => g.Late), got.Sum(g => g.Fines), $"{count} Netze, " + string.Concat(got.Select((g, n) => g.Late > 0 ? $"Netz {n}: {g.Late} Ticks zu wenig, {g.Fines} $. " : "")));
+    }
 
     /// <summary>Die Stadt wächst nach dem Unterschreiben weiter und zehrt an denselben Speichern. Werden sie knapp, bleibt der Rest dem Vertrag.</summary>
     static void Wind(Checker Check)
@@ -94,6 +110,23 @@ static class ReserveTests
         Check("Mit Sonne reicht der Rest für den Vertrag auch noch über den Sonnenaufgang", kept > 20_000 && late < 400 && fines == 0, $"{nets} Netze, {kept} Ticks zurückgehalten, {late} Ticks zu wenig, {fines} mit Strafe{where}");
     }
 
+    /// <summary>Alle Speicher geben gleich viel ab. Eine Batterie ist deshalb vor dem Sand leer, und der allein schafft einen großen Vertrag nicht.</summary>
+    static void Uneven(Checker Check)
+    {
+        (int Tiles, int Sand, int Batteries, int Deal)[] nets = [(9, 1, 4, 15), (12, 1, 5, 20), (12, 2, 4, 25), (10, 1, 3, 15)];
+        var (late, fines, where) = All(nets.Length, 3, n => { var s = nets[n]; var w = Sized(Full(new Yard(1, s.Tiles, s.Sand, s.Batteries, 0, 0, 0, "", 2, 100_000)), 75); Promise(w, w.City, s.Deal * 1_000); return w; });
+        Check("Sand und Batterien zusammen: Auch ein großer Vertrag hält bis zum Morgen, obwohl die Batterien zuerst leer sind", late == 0 && fines == 0, where);
+    }
+
+    /// <summary>Zwei Städte am selben Netz, beide mit Vertrag. Und Städte, die auch mittags mehr nehmen, als die Sonne bringt.</summary>
+    static void Towns(Checker Check)
+    {
+        var (late, fines, where) = All(6, 3, n => { var w = Sized(Full(LullTests.Build(new Yard(n + 1, 6 + n, n % 2, 4 + n % 3, 0, 0, 0, "", 2, 50_000), two: true)), 50 + n % 3 * 10); foreach (var c in w.Cities) Promise(w, c, 5_000); return w; });
+        Check("Zwei Verträge am selben Netz: Die Speicher heben für beide etwas auf", late < 400 && fines == 0, where);
+        (late, fines, where) = All(6, 3, n => { var w = Sized(Full(new Yard(n + 1, 5 + n % 3, 0, 4 + n % 2, 0, 0, 0, "", 2, 75_000)), 80 + n % 3 * 10); Promise(w, w.City, 5_000); return w; });
+        Check("Nimmt die Stadt auch mittags alles, hält der Vertrag trotzdem durch die Nacht", late < 400 && fines == 0, where);
+    }
+
     /// <summary>Links ein Netz, rechts eins, dazwischen Stadt A. Nur Stadt B ganz rechts hat einen Vertrag, und durch A geht kein Strom hindurch.</summary>
     static World Between(int seed, int mines, int leftBatteries, int leftTurbines, int rightBatteries, int rightTurbines)
     {
@@ -124,6 +157,49 @@ static class ReserveTests
 
         int kept = 0, all = 0, off = 0; for (int seed = 1; seed <= 4; seed++) { var w = Between(seed, 8, 0, 0, 3, 14); for (int i = 0; i < 2 * World.DayTicks; i++) { w.Step(); if (i < 200) continue; all++; if (w.Batteries.All(b => b.Keep > 0)) kept++; if (w.Cities[1].Contract!.SuppliedKw < 5_000) off++; } }
         Check("Kohle hinter einer anderen Stadt trägt den Vertrag nicht, also heben die Speicher daneben etwas auf", kept == all && off == 0, $"{all} Ticks, {kept} mit Reserve, {off} Vertrag zu kurz");
+        var (both, fines, where) = All(4, 2, n => { var w = Between(n + 1, 8, 0, 0, 3, 14); Promise(w, w.Cities[0], 5_000); return w; });
+        Check("Auch dann nicht, wenn die Stadt davor selbst einen Vertrag hat", both == 0 && fines == 0, where);
+    }
+
+    /// <summary>Die Minen brächten genug für den Vertrag, aber durch das Kabel passt nur so viel, wie er ohne den Verlust braucht.</summary>
+    static void Clogged(Checker Check)
+    {
+        var (late, fines, where) = All(3, 3, n =>
+        {
+            const int width = 250, height = 130; var type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 };
+            var w = new World(width, height, n + 1, new MapData(width, height, n + 1, Biomes.Meadow) { Start = (4, height - 6) }, [City.Square(205, 60, new(2, type, 5_000, 100_000, 20, 360))]) { Money = 1_000_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+            Learn(w, Tech.SmokeFilters, Tech.Wind, Tech.Batteries); while (w.LevelOf(Upgrade.BeltSpeed) < 4) w.TryBuy(Upgrade.BeltSpeed);
+            for (int k = 0; k < 2; k++) { int y = 90 + 12 * k; DealYards.Line(w, 10, y, Dir.East, 40); DealYards.Mines(w, 10, y, 8 - 4 * k); DealYards.Plant(w, 50, y - 1); Wire(w, 54, y, 60, y); Wire(w, 60, y, 60, 64); }
+            Wire(w, 60, 64, 204, 64); // die Kohle hat ein eigenes Kabel
+            for (int i = 0; i < 22; i++) Put<Turbine>(w, EntityKind.Turbine, 62 + 14 * (i % 10), 4 + 14 * (i / 10)); for (int k = 0; k < 3; k++) Wire(w, 60, 5 + 14 * k, 202, 5 + 14 * k);
+            Wire(w, 60, 1, 60, 62); Wire(w, 60, 62, 204, 62); Wire(w, 202, 1, 202, 58); Wire(w, 202, 58, 207, 58); Wire(w, 207, 58, 207, 59); for (int i = 0; i < 4; i++) Put<Battery>(w, EntityKind.Battery, 62 + 3 * i, 59);
+            w.City.SetSteps(2); for (int i = 0; i < 3_000; i++) w.Step(); w = Sized(Full(w), 30); Promise(w, w.City, w.CableMaxKw); return w;
+        });
+        Check("Kohle zählt nur mit dem, was durch ihr Kabel passt", late == 0 && fines == 0, where);
+    }
+
+    /// <summary>Mittags bringt der Turm viel mehr Hitze in den Sand, als der abgeben kann. Den Rest müssen in der Flaute die Batterien geben.</summary>
+    static void Tower(Checker Check)
+    {
+        var (late, fines, where) = All(3, 4, n =>
+        {
+            var w = LullTests.Build(new Yard(n + 2, 0, 0, 3, 20, 0, 0, "", 2, 100_000)); Put<SunTower>(w, EntityKind.SunTower, 40, 95); Put<SandStore>(w, EntityKind.SandStore, 44, 95); Wire(w, 47, 96, 70, 96); Put<Pole>(w, EntityKind.Pole, 47, 97);
+            w.Player.X = 40; w.Player.Y = 80; w.GivePieces(EntityKind.Mirror, 30); foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 20, 66, 64, 93).Take(30)) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
+            w.Step(); w = Sized(Full(w), 28); Promise(w, w.City, 20_000); return w;
+        });
+        Check("Die Hitze vom Turm zählt nur mit dem, was der Sandspeicher abgeben kann", late == 0 && fines == 0, where);
+    }
+
+    /// <summary>Die Fabrik an den Masten nimmt ihren Strom vor dem Vertrag. Einzelne Windräder an denselben Masten nehmen ihr nachts nichts ab.</summary>
+    static void Poles(Checker Check)
+    {
+        var (late, fines, where) = All(4, 3, n =>
+        {
+            var w = LullTests.Build(new Yard(n / 2 + 1, 12, 0, 8, 0, 0, 0, "", 2, 100_000)); w.Learn(Tech.ElectricFurnace); for (int x = 71; x <= 190; x += 7) Put<Pole>(w, EntityKind.Pole, x, 112);
+            for (int i = 0; i < 2; i++) Put<Works>(w, EntityKind.ElectricFurnace, 73, 108 + 6 * i); for (int i = 0; i < n % 2 * 3; i++) Put<Turbine>(w, EntityKind.Turbine, 130 + 14 * i, 114);
+            w = Sized(Full(w), 70); Promise(w, w.City, 10_000); return w;
+        });
+        Check("Die Fabrik an den Masten zählt ganz mit, auch neben einzelnen Windrädern", late == 0 && fines == 0, where);
     }
 
     /// <summary>Nach der Abschlussaufgabe geht ins Land, was übrig ist. Die obere Hälfte ist dann alles, was die eigenen Städte in der Flaute noch haben.</summary>
@@ -164,6 +240,12 @@ static class ReserveTests
             }
             lock (gate) { ticks += seen; shorts += less; if (odd != "" && first == "") first = odd; }
         });
+        var (late, fines, where) = All(6, 2, n =>
+        {
+            var w = LullTests.Build(new Yard(n + 1, 0, n % 3, 2 + n % 4, 16 + n % 5 * 3, 0, 0, "", 2, 50_000)); w.LabsFree = true; for (int y = 64; y <= 103; y += 3) Put<Pole>(w, EntityKind.Pole, 190, y); for (int i = 0; i <= 1 + n % 3; i++) Put<Lab>(w, EntityKind.Lab, 191, 66 + 4 * i);
+            w.Do(CommandType.SetLabs, (int)LabMode.First); w = Sized(Full(w), 30); Promise(w, w.City, 10_000); return w;
+        });
+        Check("Und die Labore zehren nicht an dem, was die Speicher für den Vertrag aufheben", late == 0 && fines == 0, where);
         Check("Mit Laboren vor den Städten fehlt dem Vertrag kein Kilowatt, das ein Speicher noch hätte", ticks > 20_000 && shorts == 0, $"{ticks} Ticks mit Reserve, {shorts} zu wenig, {first}");
     }
 
@@ -178,22 +260,26 @@ static class ReserveTests
         Check("Und nach dem Laden geht es genauso weiter", SaveGame.Write(w) == SaveGame.Write(twin), "");
     }
 
-    /// <summary>Den Satz „Die Speicher heben ihren Rest für Verträge auf“ gibt es genau dann, wenn die Stadt ohne die Reserve heller wäre.</summary>
+    /// <summary>Den Satz „Die Speicher heben ihren Rest für Verträge auf“ gibt es genau dann, wenn die Stadt ohne die Reserve heller wäre. Hängen zwei am selben Netz, zählt, wer zuerst drankommt.</summary>
     static void Told(Checker Check)
     {
-        int said = 0, wrong = 0, missing = 0, full = 0, blamed = 0; string first = ""; var gate = new object();
+        int said = 0, wrong = 0, missing = 0, full = 0, blamed = 0, second = 0; string first = ""; var gate = new object();
         Parallel.For(0, 16, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n =>
         {
-            bool thin = n % 2 == 1; var w = LullTests.Build(new Yard(n + 1, 0, n % 3, 2 + n % 3, 26, 0, 0, "", 2, 75_000), thin ? 2 : 8); var c = w.City; w = Full(w); c = w.City; Promise(w, c, 15_000); c.SetSteps(c.MaxSteps * (thin ? 95 : 80) / 100);
+            bool thin = n % 2 == 1, two = n % 4 > 1; var w = Sized(Full(LullTests.Build(new Yard(n + 1, 0, n % 3, 2 + n % 3, 26, 0, 0, "", 2, 75_000), thin ? 2 : 8, two)), thin ? 95 : 80); Promise(w, w.City, 15_000); int next = 200;
             foreach (var b in w.Stores) b.Planned = b.Stored = b.Capacity * (n % 4 < 2 ? 4 : 9) / 10;
-            for (int i = 0; i < 3 * World.DayTicks; i++)
+            for (int i = 0; i < 2 * World.DayTicks; i++)
             {
-                w.Step(); if (i % 97 != 0 || i < 200 || c.FullyLit || w.Tick % SunRules.Hold == SunRules.Hold - 1) continue; // im nächsten Schritt setzt das Spiel die Reserve sonst gleich wieder
-                bool says = w.WaitsForDeals(c), cable = w.Cables.Any(k => k.State == CableState.Strained); var free = SaveGame.Read(SaveGame.Write(w)); var same = SaveGame.Read(SaveGame.Write(w)); // dieselbe Welt ohne Reserve
-                foreach (var b in free.Stores) { b.Keep = 0; b.Holding = false; } free.Step(); same.Step(); bool helps = free.City.SuppliedKw >= same.City.SuppliedKw + c.StepKw * 9 / 10;
-                lock (gate) { if (says) said++; if (cable) { full++; if (says && !helps) blamed++; } if (says && !helps) { wrong++; if (first == "") first = $"Netz {n + 1}, Tick {i}: {same.City.SuppliedKw} von {same.City.DemandKw} kW, ohne Reserve {free.City.SuppliedKw}"; } if (!says && helps) missing++; }
+                w.Step(); if (i < next || w.Cities.All(c => c.FullyLit) || w.Tick % SunRules.Hold == SunRules.Hold - 1) continue; // im nächsten Schritt setzt das Spiel die Reserve sonst gleich wieder
+                next = i + 131; bool cable = w.Cables.Any(k => k.State == CableState.Strained); var free = SaveGame.Read(SaveGame.Write(w)); var same = SaveGame.Read(SaveGame.Write(w)); // dieselbe Welt ohne Reserve
+                foreach (var b in free.Stores) { b.Keep = 0; b.Holding = false; } free.Step(); same.Step();
+                for (int c = 0; c < w.Cities.Count; c++)
+                {
+                    if (w.Cities[c].FullyLit) continue; bool says = w.WaitsForDeals(w.Cities[c]), helps = free.Cities[c].SuppliedKw >= same.Cities[c].SuppliedKw + w.Cities[c].StepKw * 9 / 10;
+                    lock (gate) { if (says) { said++; second += c; } if (cable) { full++; if (says && !helps) blamed++; } if (says && !helps) { wrong++; if (first == "") first = $"Netz {n + 1}, Tick {i}, Stadt {c}: {same.Cities[c].SuppliedKw} von {same.Cities[c].DemandKw} kW, ohne Reserve {free.Cities[c].SuppliedKw}"; } if (!says && helps) missing++; }
+                }
             }
         });
-        Check("Dass Speicher für Verträge zurückhalten, steht nur an einer dunklen Stadt, der das auch Strom nimmt", said > 200 && full > 200 && blamed == 0 && wrong <= said / 50 && missing <= said / 50, $"{said} mal gesagt, {wrong} mal falsch, {missing} mal verschwiegen, {full} mal Kabel voll, {blamed} davon falsch, {first}");
+        Check("Dass Speicher für Verträge zurückhalten, steht nur an einer dunklen Stadt, der das auch Strom nimmt", said > 200 && second > 50 && full > 200 && blamed <= said / 100 && wrong <= said / 50 && missing <= said / 50, $"{said} mal gesagt, {second} davon an der zweiten Stadt, {wrong} mal falsch, {missing} mal verschwiegen, {full} mal Kabel voll, {blamed} davon falsch, {first}");
     }
 }

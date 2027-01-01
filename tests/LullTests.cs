@@ -11,10 +11,11 @@ static class LullTests
 
     /// <summary>Ein Hauptkabel, daran Solarflächen, Speicher, Windräder, Kraftwerke mit eigenen Minen und eine Stadt.</summary>
     internal sealed record Site(int Seed, int Tiles, int Sand, int Batteries, int Turbines, int Plants, int Mines, string Type, int Start, int Goal = 150_000);
-    internal static World Build(Site s, int cables = 8)
+    /// <param name="two">Unten rechts am selben Kabel noch eine Stadt, dann höchstens sechs Batterien und keine Kraftwerke</param>
+    internal static World Build(Site s, int cables = 8, bool two = false)
     {
         const int width = 230, height = 130; var type = s.Type == "" ? CityTypes.Small : CityTypes.Find(s.Type)!;
-        var w = new World(width, height, s.Seed, new MapData(width, height, s.Seed, Biomes.Meadow) { Start = (4, height - 6) }, [City.Square(205, 60, new(2, type, 5_000, s.Goal, 20, 360))]) { Money = 1_000_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+        var w = new World(width, height, s.Seed, new MapData(width, height, s.Seed, Biomes.Meadow) { Start = (4, height - 6) }, [.. (two ? new[] { 60, 101 } : [60]).Select(y => City.Square(205, y, new(2, type, 5_000, s.Goal, 20, 360)))]) { Money = 1_000_000_000_000, SecondStageSeen = true, CoalMined = 500 };
         Learn(w, Tech.SmokeFilters, Tech.Solar, Tech.SunTower, Tech.Crystals, Tech.Wind, Tech.Batteries);
         while (w.LevelOf(Upgrade.CableCapacity) < cables) w.TryBuy(Upgrade.CableCapacity); // meist geht es hier nicht um dicke Kabel
         Wire(w, 70, 1, 70, 126);
@@ -37,8 +38,8 @@ static class LullTests
             Put<Plant>(w, EntityKind.Plant2, x, 107).Coal = 48; Wire(w, x + 4, 104, x + 4, 108);
         }
         if (s.Plants > 0) Wire(w, 70, 104, 94 + 24 * s.Plants, 104);
-        Wire(w, 70, 63, 204, 63);
-        w.City.SetSteps(s.Start); w.Step(); return w;
+        Wire(w, 70, 63, 204, 63); if (two) Wire(w, 70, 104, 204, 104);
+        foreach (var c in w.Cities) c.SetSteps(s.Start); w.Step(); return w;
     }
 
     // ---- Was im Vertragsfenster steht ----
