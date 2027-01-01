@@ -105,6 +105,8 @@ public partial class DevTools
             ("Baukatalog", true, () => Press(Key.B)), ("Upgrades", true, () => Press(Key.U)), ("Verträge", true, () => Press(Key.V)), ("Forschung", true, () => Press(Key.T)),
             ("Übersicht", false, () => Now(() => hud.OpenOverview(Overview.Page.Money))), ("Regionen", false, () => Now(() => hud.OpenRegions())), ("Werte", false, () => Now(() => hud.ShowDetail(plant))),
         ];
+        var unknown = hud.WindowNames.Except(ways.Select(w => w.name)).Except(["Einstellungen"]).ToList();
+        Check($"{ui} %: Jedes angemeldete Fenster wird hier geprüft{string.Concat(unknown.Select(n => $", {n} fehlt"))}", unknown.Count == 0);
         async Task CloseAll() { for (int i = 0; i < 9 && hud.OpenWindows.Any(); i++) await Press(Key.Escape); await Frames(2); }
         await CloseAll();
         if (Main.Tool != Tool.None) Main.Select(Tool.None);
