@@ -8,7 +8,7 @@ namespace Fabrik;
 /// </summary>
 public sealed class BoardSure
 {
-    const ulong Lasts = 4000, Apart = 350; // Millisekunden
+    const ulong Lasts = 4000, Apart = 500; // Millisekunden
     object? _what; ulong _since;
 
     /// <summary>Wird gerade gefragt, ob das weg soll?</summary>

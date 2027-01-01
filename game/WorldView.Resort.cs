@@ -26,19 +26,27 @@ public partial class WorldView
             foreach (var p in plan.Parts) if (CleanAir.HasChimney(p.Kind)) yield return (p.Kind, p.X + Main.HeldCorner.X, p.Y + Main.HeldCorner.Y, p.Dir);
     }
 
-    /// <summary>Der Kurort, dem das, was man gerade hält, zu nahe käme.</summary>
-    internal City? TooNearTo => HeldChimneys().ToList() is { Count: > 0 } held ? Sim.Cities.FirstOrDefault(c => !c.Built && held.Exists(h => c.IsNear(h.X, h.Y, World.SizeOf(h.Kind)))) : null;
+    /// <summary>Hält man etwas mit Schornstein? Von Weitem sieht man dann die Zonen, aber noch kein Kraftwerk an der Maus.</summary>
+    bool HoldsChimney => Main.KindOf(Main.Tool) is { } k ? CleanAir.HasChimney(k) : Main.Tool == Tool.Blueprint && Main.HeldTurned is { } plan && plan.Parts.Any(p => CleanAir.HasChimney(p.Kind));
+
+    /// <summary>Der Kurort, dem das, was ein Klick jetzt baut, zu nahe käme. Was gar nicht passt, stört auch niemanden.</summary>
+    City? TooNearTo()
+    {
+        if (!HoldsChimney || Main.IsFar || Main.KindOf(Main.Tool) == null && !HeldInSight) return null;
+        var fits = HeldChimneys().Where(h => Main.KindOf(Main.Tool) != null ? Sim.FitsPlan(h.Kind, h.X, h.Y) : Sim.FitOf(new BlueprintPart(h.Kind, h.X, h.Y, h.Dir), 0, 0) == PartFit.Free).ToList();
+        return fits.Count == 0 ? null : Sim.Cities.FirstOrDefault(c => !c.Built && fits.Exists(h => c.IsNear(h.X, h.Y, World.SizeOf(h.Kind))));
+    }
 
     /// <summary>Eine Zeile an der Maus. Bauen darf man dort trotzdem.</summary>
-    internal string AirTip => TooNearTo is { } c && (Main.KindOf(Main.Tool) is not { } k || Sim.FitsPlan(k, Main.Spot.X, Main.Spot.Y)) ? T($"\nzu nah am {c.Name}, er wächst so nicht weiter") : "";
+    internal string AirTip => TooNearTo() is { } c ? T($"\nzu nah am {c.Name}, er wächst so nicht weiter") : "";
 
     void ShowAir()
     {
         if (Main.Traveling || Main.OnMap) { _air.Show([], []); return; }
-        var held = HeldChimneys().ToList();
-        var at = Main.Tool == Tool.None && !Main.HudCovers(Main.MouseScreen) ? Main.Pointed : null;
+        bool holds = HoldsChimney && (Main.IsFar || !Main.HudCovers(Main.MouseScreen)); var held = HeldChimneys();
+        var at = (Main.Tool == Tool.None || Main.IsFar) && !Main.HudCovers(Main.MouseScreen) ? Main.Pointed : null;
         // Eine fertig gebaute Stadt wächst nicht mehr, dann stört sie auch kein Rauch
-        var cities = Sim.Cities.Where(c => !c.Built && c.CleanZone != null && (held.Count > 0 || at == c || Main.Detail == c)).ToList();
+        var cities = Sim.Cities.Where(c => !c.Built && c.CleanZone != null && (holds || at == c || Main.Detail == c)).ToList();
         if (cities.Count == 0) { _air.Show([], []); return; }
         var chimneys = Sim.Plants.Select(p => (p.Kind, p.X, p.Y, p.Dir)).Concat(Sim.Burners.Where(b => CleanAir.HasChimney(b.Kind)).Select(b => (b.Kind, b.X, b.Y, b.Dir)))
             .Concat(Sim.Orders.Where(o => o.Type == OrderType.Build && CleanAir.HasChimney(o.Kind)).Select(o => (o.Kind, o.X, o.Y, o.Dir))).Concat(held);

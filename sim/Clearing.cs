@@ -18,9 +18,10 @@ public sealed class Clearing(int x, int y, int width, int height)
     public long Money;
     /// <summary>Fertige Stücke, die wieder ins Lager gehen.</summary>
     public readonly SortedDictionary<EntityKind, int> Pieces = new();
-    /// <summary>Was dabei verloren geht: Kohle und andere Teile in Stück, Strom und Wärme in kW mal Tick, Öl in Gramm.</summary>
+    /// <summary>Was dabei verloren geht: Kohle und andere Teile in Stück, Strom und Wärme in kW mal Tick, Flüssiges und Gas in Gramm.</summary>
     public int Coal, Goods;
-    public long Stored, Oil;
+    public long Stored;
+    public readonly SortedDictionary<Fluid, long> Fluids = new();
     public int Count => Parts.Count + Plans.Count;
 }
 
@@ -78,12 +79,13 @@ public sealed partial class World
         {
             Belt or Splitter or Crossing => ItemsOn(e).Count,
             Miner m => m.Output,
-            Works m => m.Stock.Sum() + m.Output,
+            Works m => m.Stock.Sum() + m.Output + Enumerable.Range(0, m.Recipe.In.Length).Sum(i => Enumerable.Range(0, m.Done).Sum(s => m.Recipe.Takes(i, s))), // auch was im angefangenen Stück schon steckt
             _ => coal,
         };
         c.Coal += coal; c.Goods += all - coal;
         if (e is Store s) c.Stored += s.Stored;
-        if (e is OilTank t) c.Oil += (long)((Int128)t.Node.Net.Grams * t.Node.Room / t.Node.Net.Room);
+        IEnumerable<PipeNode?> nodes = e switch { OilTank t => [t.Node], Pipe p => [p.Main, p.Over], IPiped m => m.Ports, _ => [] };
+        foreach (var n in nodes) if (n?.Net is { Room: > 0, Grams: > 0 } net) c.Fluids[net.Fluid] = c.Fluids.GetValueOrDefault(net.Fluid) + (long)((Int128)net.Grams * n.Room / net.Room);
         if (NeedsPiece(e.Kind)) Tally(c.Pieces, e.Kind, 1);
         if (e is Works w) for (int i = 0; i < w.Yard.Length; i++) if (w.Yard[i] > 0 && w.Spec.Recipes[i].Builds is { } big) Tally(c.Pieces, big, w.Yard[i]);
     }

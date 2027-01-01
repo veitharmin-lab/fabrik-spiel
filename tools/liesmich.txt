@@ -25,7 +25,7 @@ Gehilfen gibt es bei den Upgrades (Taste U). Die Taste F schickt sie dorthin, wo
 deiner Figur, folgen sie dir wieder.
 Ziehst du ein Förderband quer über ein anderes, entsteht eine Bandbrücke. Ein Splitter verteilt ein Band auf bis zu drei.
 Ein Rechtsklick reißt ab, worauf die Maus zeigt. Für einen ganzen Bereich nimmst du den Abrissbagger (Taste X) und ziehst
-ein Rechteck. Daneben steht, was verschwindet, was du zurückbekommst und was danach ausfällt. Weg ist es erst, wenn du
+ein Rechteck. Daneben steht, was verschwindet, was du zurückbekommst und wem danach Strom fehlt. Weg ist es erst, wenn du
 "Abreißen" drückst.
 
 Karte und Städte

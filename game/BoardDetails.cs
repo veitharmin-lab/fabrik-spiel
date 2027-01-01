@@ -37,7 +37,7 @@ public partial class BoardDetails : BoardPart
     {
         ShowTip();
         var what = Ui.Selected;
-        if (what != _shown) Crowded = false;
+        if (what != _shown) { Crowded = false; _sure.Drop(); _asks = false; } // wer etwas anderes ansieht, hat nicht Ja gesagt
         var room = Room();
         if (what != null && room.Y <= 0 && !Crowded) { Crowded = true; room = Room(); }
         _panel.Visible = what != null && room.Y > 0;
@@ -110,7 +110,7 @@ public partial class BoardDetails : BoardPart
 
     void Fill(object what)
     {
-        _rows.Clear();
+        _rows.Clear(); _asks = false;
         switch (what) { case Place p: Fill(p); break; case Station s: Fill(s); break; case Line l: Fill(l); break; }
     }
 

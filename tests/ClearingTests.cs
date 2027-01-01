@@ -69,7 +69,7 @@ static class ClearingTests
 
     static void Money(Action<string, bool, string> check)
     {
-        int rects = 0, parts = 0; var bad = new List<string>(); long most = 0;
+        int rects = 0, parts = 0; var bad = new List<string>(); long most = 0, wet = 0;
         foreach (string name in new[] { "windpark", "stadt", "oel", "solar", "finale", "band" })
         {
             var all = Load(name); Go(all, 40); string save = SaveGame.Write(all); var dice = new Random(7);
@@ -84,8 +84,10 @@ static class ClearingTests
                 rects++; parts += now.Count; most = Math.Max(most, now.Money);
                 string where = $"{name} {x0},{y0} bis {x1},{y1}: ";
                 long money = w.Money; var pieces = Enum.GetValues<EntityKind>().Where(World.NeedsPiece).ToDictionary(k => k, w.PiecesOf);
-                int cities = w.Cities.Count, built = Count(w);
+                int cities = w.Cities.Count, built = Count(w); long spilled = w.Spilled, stored = w.Stored, flows = now.Fluids.Values.Sum(); wet = Math.Max(wet, flows);
                 w.Clear(now, all: true);
+                if (stored - w.Stored != now.Stored) bad.Add(where + $"Speicher {now.Stored} angezeigt, {stored - w.Stored} weg");
+                if (Math.Abs(w.Spilled - spilled - flows) > 1000 + now.Parts.Count) bad.Add(where + $"{flows} g flüssig angezeigt, {w.Spilled - spilled} g ausgelaufen"); // gerundet wird je Rohr
                 if (w.Money - money != now.Money) bad.Add(where + $"angezeigt {now.Money}, gekommen {w.Money - money}");
                 foreach (var (k, n) in pieces) if (w.PiecesOf(k) - n != now.Pieces.GetValueOrDefault(k)) bad.Add(where + $"{k} {n} {w.PiecesOf(k)}");
                 if (Count(w) != built - now.Parts.Count || w.Cities.Count != cities) bad.Add(where + "es fehlt mehr oder weniger als angezeigt");
@@ -98,7 +100,7 @@ static class ClearingTests
                 if (SaveGame.Write(back) != SaveGame.Write(w)) bad.Add(where + "Spielstand danach lädt anders");
             }
         }
-        check("Flächenabriss bringt genau, was angezeigt war", rects > 50 && bad.Count == 0, bad.Count == 0 ? $"{rects} Rechtecke, {parts} Teile, höchstens {most:N0} $" : string.Join("; ", bad.Take(4)));
+        check("Flächenabriss bringt genau, was angezeigt war", rects > 50 && wet > 1_000_000 && bad.Count == 0, bad.Count == 0 ? $"{rects} Rechtecke, {parts} Teile, höchstens {most:N0} $ und {wet / 1000:N0} kg Öl" : string.Join("; ", bad.Take(4)));
 
         var s = Empty(); // die Staffel: jedes weitere Kraftwerk war teurer
         long start = s.Money;
@@ -176,25 +178,41 @@ static class ClearingTests
     static void Consequences(Action<string, bool, string> check)
     {
         var w = Load("stadt"); Go(w, 200); string save = SaveGame.Write(w);
-        ClearingOutlook At(string s, World of, Entity e) { (of.Player.X, of.Player.Y) = (e.X + 1, e.Y + 1); return ClearingOutlook.Of(SaveGame.Write(of), e.X, e.Y, e.X, e.Y); }
+        static ClearingOutlook At(World of, Entity e, int seconds = ClearingOutlook.Seconds) { int s = 5; (of.Player.X, of.Player.Y) = (e.X + 1, e.Y + 1); return ClearingOutlook.Of(SaveGame.Write(of), e.X, e.Y, e.X, e.Y, () => ++s >= seconds); }
         ulong sum = w.Checksum();
         var lit = w.Cities.First(c => c.SuppliedKw > 0);
-        var plant = w.Plants.OrderByDescending(p => p.LoadKw).First(); var o = At(save, SaveGame.Read(save), plant);
+        var plant = w.Plants.OrderByDescending(p => p.LoadKw).First(); var o = At(SaveGame.Read(save), plant, 120);
         check("Ohne das stärkste Kraftwerk fehlt einer Stadt Strom", o.Cities.Count > 0 && o.Cities[0].LackKw > 0, string.Join(", ", o.Cities.Select(c => $"{w.Cities[c.City].Name} {c.LackKw} kW")) + $", Verträge {o.Deals.Count}, Maschinen {o.Idle}");
         check("Die echte Welt merkt von der Vorschau nichts", w.Checksum() == sum, "");
-        var free = SaveGame.Read(save); int fx = 0, fy = 0;
-        for (int y = 2; y < free.Height - 2 && fx == 0; y++) for (int x = 2; x < free.Width - 2; x++) if (free.Fits(EntityKind.Belt, x, y) && free.Fits(EntityKind.Belt, x + 1, y) && free.At(x - 1, y) == null && free.At(x + 2, y) == null) { (fx, fy) = (x, y); break; }
-        free.TryPlace(EntityKind.Belt, fx, fy, Dir.East); var none = At(save, free, free.At(fx, fy)!);
-        check("Ein loses Stück Band reißt man ohne Folgen ab", !none.Any, $"{none.Cities.Count} {none.Deals.Count} {none.Idle}");
+        // Ein loses Stück Band: zehn Minuten weit keine falsche Warnung, auch wenn es Nacht wird, Wind weht und Verträge laufen
+        var loose = new[] { "stadt", "windpark", "oel", "bonus", "speicher", "land" }.AsParallel().Select(name =>
+        {
+            var free = Load(name); Go(free, 200); int fx = 0, fy = 0;
+            for (int y = 2; y < free.Height - 2 && fx == 0; y++) for (int x = 2; x < free.Width - 2; x++) if (free.Fits(EntityKind.Belt, x, y) && free.Fits(EntityKind.Belt, x + 1, y) && free.At(x - 1, y) == null && free.At(x + 2, y) == null) { (fx, fy) = (x, y); break; }
+            free.TryPlace(EntityKind.Belt, fx, fy, Dir.East); var none = At(free, free.At(fx, fy)!);
+            return (bad: none.Any || none.Reached != ClearingOutlook.Seconds, text: $"{name} {none.Cities.Count} {none.Deals.Count} {none.Idle} {none.Slow} {none.ExportKw} {none.Reached}");
+        }).ToList();
+        check("Ein loses Stück Band reißt man ohne Folgen ab", loose.All(l => !l.bad), string.Join(", ", loose.Where(l => l.bad).Select(l => l.text)));
+
+        // Hinter einer Batterie fällt es erst später auf, und die Vorschau sagt auch, wann
+        var late = Load("speicher"); Go(late, 400); foreach (var b in late.Batteries) b.Stored = BatteryRules.Capacity * 3 / 10;
+        late.Step(); var then = At(late, late.Plants[0]);
+        check("Was eine Batterie noch eine Weile versorgt, wird trotzdem genannt, mit der Zeit bis dahin", late.Batteries.Count > 0 && then.Cities.Any(c => c.From is > 60 and < 590), $"{late.Batteries.Count} Batterien, {string.Join(", ", then.Cities.Select(c => $"{c.LackKw} kW ab {c.From} s"))}");
+
+        // Die Fernleitung: das Umspannwerk weg, und sie ist unterbrochen. Läuft gerade der letzte Auftrag, fehlt dem Land der Strom, und der Tag fängt neu an
+        var far = Load("land"); Go(far, 200); var cut = At(far, far.Station!, 20);
+        check("Ohne das Umspannwerk ist die Fernleitung unterbrochen", cut is { LineCut: true, FinaleLost: false, Any: true }, $"{cut.LineCut} {cut.ExportKw}");
+        far = RegionTests.Open(); far.FinaleDone = false; Go(far, 90 * World.TicksPerSecond); var again = At(far, far.Station!, 30);
+        check("Und der Tag ohne Ausfall beginnt von vorn", far.ExportKw > 0 && far.FinaleClean > 31 * World.TicksPerSecond && again is { LineCut: true, FinaleLost: true, ExportKw: > 0 }, $"{far.FinaleClean} Ticks geschafft, {far.ExportKw} kW hinaus, {again.ExportKw} weniger");
 
         // Jeder Mast einzeln: Was die Vorschau sagt, tritt in der echten Welt ein
         var park = Load("windpark"); Go(park, 200); string before = SaveGame.Write(park); int hits = 0, wrong = 0, tried = 0;
-        foreach (var p in park.Poles.Where((_, i) => i % Math.Max(1, park.Poles.Count / 8) == 0))
+        foreach (var p in park.Poles.Where((_, i) => i % Math.Max(1, park.Poles.Count / 5) == 0))
         {
-            var real = SaveGame.Read(before); (real.Player.X, real.Player.Y) = (p.X + 1, p.Y + 1); var say = ClearingOutlook.Of(SaveGame.Write(real), p.X, p.Y, p.X, p.Y);
+            var real = SaveGame.Read(before); (real.Player.X, real.Player.Y) = (p.X + 1, p.Y + 1); var say = At(real, p, 60);
             real.Step(); var on = real.Users().Where(u => u.Power > 0).Select(u => (u.User.Kind, u.User.X, u.User.Y)).ToHashSet();
-            Area(real, p.X, p.Y, p.X, p.Y); Go(real, ClearingOutlook.Seconds * World.TicksPerSecond);
-            int off = real.Users().Count(u => u.Power == 0 && on.Contains((u.User.Kind, u.User.X, u.User.Y)));
+            Area(real, p.X, p.Y, p.X, p.Y); Go(real, say.Reached * World.TicksPerSecond);
+            int off = real.Users().Count(u => u.Power < u.Least && on.Contains((u.User.Kind, u.User.X, u.User.Y)));
             tried++; if (off > 0) hits++; if (Math.Abs(off - say.Idle) > 0) wrong++;
         }
         check("Ohne einen Mast steht still, was die Vorschau sagt", tried >= 4 && hits > 0 && wrong == 0, $"{tried} Masten, {hits} mit Folgen, {wrong} falsch");
@@ -203,9 +221,9 @@ static class ClearingTests
         if (with < 0) { check("Vertrag in der Vorlage", false, "keiner"); return; }
         var cable = deal.Cables.Where(c => c.LoadKw > 0).MinBy(c => Math.Abs(c.X - deal.Cities[with].X) + Math.Abs(c.Y - deal.Cities[with].Y))!;
         (deal.Player.X, deal.Player.Y) = (cable.X + 1, cable.Y + 1);
-        var broke = ClearingOutlook.Of(SaveGame.Write(deal), cable.X - 15, cable.Y - 15, cable.X + 15, cable.Y + 15);
-        check("Ohne Kabel platzt der Vertrag, mit der Strafe je Minute", broke.Deals.Any(d => d.City == with && d.Fine == deal.Cities[with].Contract!.Fine && d.Fine > 0), string.Join(", ", broke.Deals.Select(d => $"{deal.Cities[d.City].Name} {d.Fine} $")) + $" Städte {broke.Cities.Count}");
+        int sec = 5; var broke = ClearingOutlook.Of(SaveGame.Write(deal), cable.X - 15, cable.Y - 15, cable.X + 15, cable.Y + 15, () => ++sec >= 60);
+        check("Ohne Kabel fällt der Vertrag aus, mit der Strafe je Minute", broke.Deals.Any(d => d.City == with && d.Fine == deal.Cities[with].Contract!.Fine && d.Fine > 0), string.Join(", ", broke.Deals.Select(d => $"{deal.Cities[d.City].Name} {d.Fine} $")) + $" Städte {broke.Cities.Count}");
         int calls = 0; var quick = ClearingOutlook.Of(SaveGame.Write(deal), cable.X - 15, cable.Y - 15, cable.X + 15, cable.Y + 15, () => { calls++; return true; });
-        check("Auch mit wenig Geduld kommt eine Antwort", calls == 1 && quick.Cities.Count > 0, $"{calls} Mal gefragt, {quick.Cities.Count} Städte");
+        check("Auch mit wenig Geduld kommt eine Antwort", calls == 1 && quick.Cities.Count > 0 && quick.Reached == 6, $"{calls} Mal gefragt, {quick.Cities.Count} Städte");
     }
 }

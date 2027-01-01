@@ -10,6 +10,7 @@ public partial class Main
 {
     const float Steady = 6; // so viele Pixel darf die Maus bei einem Klick verrutschen
     Vector2I? _clearFrom; Vector2 _clearMouse; // erste Ecke, solange die Taste gedrückt ist
+    object? _clearPart; // worauf dabei gedrückt wurde: das Teil oder der Auftrag
     bool _clearWide, _clearClosed; // schon gezogen, und: dieser Klick hat nur eine offene Auswahl geschlossen
     (Vector2I From, Vector2I To)? _area; // fertig aufgezogen, wartet auf die Antwort
 
@@ -26,7 +27,7 @@ public partial class Main
     void StepClearing()
     {
         if (Tool != Tool.Demolish || IsFar || Traveling) { _clearFrom = null; _area = null; }
-        if (_clearFrom is { } start) _clearWide |= OnMapCell(Hover) != start && _mouse.DistanceTo(_clearMouse) > Steady;
+        if (_clearFrom is { } start) _clearWide |= OnMapCell(Hover) is var at && at != start && (_mouse.DistanceTo(_clearMouse) > Steady || (at - start).Abs() is var way && Math.Max(way.X, way.Y) > 1); // auch wer mit ruhiger Maus weiterläuft, zieht
         var ends = _area ?? (_clearFrom is { } from && _clearWide ? (from, OnMapCell(Hover)) : null);
         Clearing = ends is var (a, b) ? Sim.ClearingOf(a.X, a.Y, b.X, b.Y) : null;
         if (_area != null && Clearing!.Count == 0) { _area = null; Clearing = null; } // inzwischen ist alles weg
@@ -35,7 +36,7 @@ public partial class Main
     void BeginClearing()
     {
         _clearClosed = DropClearing();
-        (_clearFrom, _clearMouse, _clearWide) = (OnMapCell(Hover), _mouse, false);
+        (_clearFrom, _clearMouse, _clearWide, _clearPart) = (OnMapCell(Hover), _mouse, false, UnderMouse);
     }
 
     /// <summary>Losgelassen: Ohne Ziehen war es ein Klick auf ein einzelnes Teil.</summary>
@@ -46,7 +47,7 @@ public partial class Main
         StepClearing();
         var found = Clearing; bool wide = _clearWide;
         _clearFrom = null; Clearing = null;
-        if (!wide) { if (!_clearClosed) { SetRemoving(true); RemoveAtMouse(); SetRemoving(false); } return; }
+        if (!wide) { if (!_clearClosed && _clearPart != null && ReferenceEquals(UnderMouse, _clearPart)) { SetRemoving(true); RemoveAtMouse(); SetRemoving(false); } return; }
         if (found is { Count: > 0 }) { _area = (from, OnMapCell(Hover)); Clearing = found; return; }
         _view.Popup(found is { Marked: > 0 } ? T("schon vorgemerkt") : found is { Hidden: > 0 } ? T("außer Sicht") : T("hier steht nichts"), MouseWorld);
     }
@@ -68,6 +69,8 @@ public partial class Main
     }
 
     // ---- Einzelnes ----
+
+    object? UnderMouse => (object?)CancelTarget ?? DemolishTarget;
 
     /// <summary>Was das Abrisswerkzeug gerade treffen würde.</summary>
     internal Entity? DemolishTarget => _view.Pick(MouseWorld);
@@ -92,11 +95,14 @@ public partial class Main
         if (_lastRemoved == Hover) return;
         bool first = _lastRemoved == null;
         _lastRemoved = Hover;
-        if (CancelTarget is { } o)
+        // Im Strich zählt nur noch, was zu ihm gehört: Ein vorgemerktes Band unter dem Kabel hält ihn nicht auf
+        var order = _brush switch { Brush.Cables => Sim.OrderOn(EntityKind.Cable, Hover.X, Hover.Y), Brush.Pipes => Sim.OrderOn(EntityKind.Pipe, Hover.X, Hover.Y), Brush.Belts => Sim.OrderOn(EntityKind.Belt, Hover.X, Hover.Y), _ => CancelTarget };
+        if (order is { } o)
         {
             var kind = BrushOf(o.Kind); bool marked = o.Type == OrderType.Remove;
             if (!first && (marked || o.Site > 0 || kind == Brush.None || _brush != Brush.None && _brush != kind)) return;
-            if (marked) Sim.Do(CommandType.Cancel, o.X, o.Y, c: o.Kind == EntityKind.Cable ? Command.Wire : 0); else Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
+            if (marked || kind == Brush.Cables) Sim.Do(CommandType.Cancel, o.X, o.Y, c: o.Kind == EntityKind.Cable ? Command.Wire : 0);
+            else if (ReferenceEquals(Sim.OrderAt(Hover.X, Hover.Y), o)) Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
             if (marked || o.Site > 0 || kind == Brush.None) _removing = false; // der ganze Bauplan ist weg, was davon schon steht, reißt man nicht aus Versehen gleich mit ab
             else _brush = kind;
             return;

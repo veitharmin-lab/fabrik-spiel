@@ -10,6 +10,7 @@ namespace Fabrik;
 public partial class BoardHand : BoardPart
 {
     readonly BoardNote _note = new();
+    object? _target; (int, Vector2) _aimed = (-1, default); // worauf das Abrisswerkzeug zeigt
     readonly BoardSure _sure = new(); // ob das Werk unter der Maus wirklich weg soll
 
     /// <summary>Wofür die Karte gerade eingefärbt ist. Der letzte Wert zählt, wie weit die Vorkommen leer sind, denn auch das ändert, wo etwas passt.</summary>
@@ -30,7 +31,7 @@ public partial class BoardHand : BoardPart
     public override void PutAway()
     {
         (_painted, _asked, _done, _from, _held) = (null, null, -1, -1, -1);
-        _sure.Drop();
+        _sure.Drop(); (_target, _aimed) = (null, (-1, default));
         _note.Visible = false;
         Ui.Map.Tint(null);
         Ui.Map.PreviewStation(default, -1, -1, false);
@@ -176,7 +177,9 @@ public partial class BoardHand : BoardPart
 
     void Demolish(int cell)
     {
-        var what = Target(cell, Ui.Mouse);
+        // Leitungen zu suchen kostet Zeit, das muss nur sein, wenn sich etwas bewegt hat
+        if (Ui.Fresh || (cell, Ui.Mouse) != _aimed) (_aimed, _target) = ((cell, Ui.Mouse), Target(cell, Ui.Mouse));
+        var what = _target;
         bool sure = _sure.Asks(what);
         if (!sure) _sure.Drop(); // wer weiterzieht, fängt von vorn an
         if (!Asks((cell, Ui.Mouse, sure))) return;
@@ -216,9 +219,9 @@ public partial class BoardHand : BoardPart
         else if (Ui.Tool == BoardTool.Demolish)
         {
             // Ein Doppelklick auf ein Werk soll nicht auch noch die Leitung dahinter treffen
-            if (Time.GetTicksMsec() - _removedAt < 350 && at.DistanceTo(_removedMouse) < 8) return;
+            if (Time.GetTicksMsec() - _removedAt < 500 && at.DistanceTo(_removedMouse) < 8) return;
             bool gone = false;
-            var what = Target(cell, at);
+            var what = _target = Target(cell, at);
             if (what != null && !_sure.Click(what)) return; // ein Werk ist teuer und steht nicht von selbst wieder da
             switch (what)
             {
