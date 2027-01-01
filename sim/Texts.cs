@@ -112,14 +112,21 @@ public static class Languages
     }
 
     /// <summary>
-    /// Die Trennzeichen stehen hier und kommen nicht vom Betriebssystem. Sonst bräuchte .NET unter Linux die Bibliothek libicu und das Programm startete ohne sie gar nicht
-    /// (Fabrik.csproj, InvariantGlobalization). Im Spiel stehen außer Zahlen keine Angaben, die von der Sprache des Systems abhängen.
+    /// Trennzeichen und Monatsnamen stehen hier und kommen nicht vom Betriebssystem. Sonst bräuchte .NET unter Linux die Bibliothek libicu und das Programm startete ohne sie gar
+    /// nicht (Fabrik.csproj, InvariantGlobalization). Kurze Monatsnamen, Wochentage und Währungen kommen im Spiel nicht vor, wer sie braucht, ergänzt sie hier.
     /// </summary>
     static CultureInfo Numbers(string culture, bool comma)
     {
         var (point, group) = comma ? (",", ".") : (".", ",");
+        var dates = new DateTimeFormatInfo(); // ohne Weiteres englisch
+        if (comma)
+        {
+            dates.MonthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember", ""];
+            dates.MonthGenitiveNames = dates.MonthNames; // „24. Dezember“
+        }
         return new(culture)
         {
+            DateTimeFormat = dates,
             NumberFormat = new()
             {
                 NumberDecimalSeparator = point, NumberGroupSeparator = group, CurrencyDecimalSeparator = point, CurrencyGroupSeparator = group,
