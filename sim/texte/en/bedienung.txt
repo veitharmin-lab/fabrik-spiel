@@ -1,0 +1,57 @@
+# Obere Leiste und ihre Ansichten
+Anzeigen oben
+= Top bar
+Ansicht {0}
+= View {0}
+[{0}] schaltet weiter
+= [{0}] next view
+Wie am Anfang
+= Reset
+Nächste Ansicht
+= Next view
+Rucksack
+= Backpack
+Freier Strom
+= Spare power
+genau
+= exactly
+pro Minute
+= per minute
+davon übriger Strom
+= from surplus power
+dazu die andere Region
+= plus the other region
+dazu andere Regionen
+= plus other regions
+gefördert
+= mined
+verbraucht [Menge]
+= used
+Noch gräbt keine Mine
+= No mine is digging yet
+kommt aus
+= comes from
+geht an
+= goes to
+Kohlekraftwerke
+= Coal power plants
+{0} % Wind
+= {0}% wind
+{0} % Sonne
+= {0}% sun
+Noch kein Kraftwerk
+= No power plant yet
+eigene Fabrik
+= own factory
+Speicher laden
+= charging storage
+noch frei
+= still free
+könnten Kraftwerke noch liefern
+= power plants could still deliver
+Den Städten fehlt Strom zum Wachsen
+= The towns lack power to grow
+Er passt nicht durch die Kabel
+= It does not fit through the cables
+übriger Strom bringt
+= surplus power earns

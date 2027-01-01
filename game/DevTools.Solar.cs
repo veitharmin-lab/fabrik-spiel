@@ -175,7 +175,7 @@ public partial class DevTools
         Check("Rohstoffe mit Quarzsand und Glas", FindLabel("Quarzsand abgebaut") != null && FindLabel("Glas gemacht") != null && FindLabel("Silizium gemacht") == null);
         await Press(Key.Escape);
         w.JumpTo(w.Tick / World.DayTicks * World.DayTicks + World.DayTicks * 8 / 10); for (int i = 0; i < 300; i++) w.Step(); await Frames(5);
-        Check($"Nachts geben die Sandspeicher {w.SandKw} kW, die Module nichts", w.SunKw == 0 && w.SandKw > 5_000 && FindLabel("Solarmodule: Nacht") != null || FindLabelWith("Solarmodule: Nacht") != null);
+        Check($"Nachts geben die Sandspeicher {w.SandKw} kW, die Module nichts", w.SunKw == 0 && w.SandKw > 5_000 && (await Unfold("strom")).Contains("Solarmodule, 0 kW, Nacht"));
         foreach (var e in Some()) await Look(e);
 
         // Bauplan aus einem Stück Park

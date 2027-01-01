@@ -104,6 +104,7 @@ public partial class DevTools
         [
             ("Baukatalog", true, () => Press(Key.B)), ("Upgrades", true, () => Press(Key.U)), ("Verträge", true, () => Press(Key.V)), ("Forschung", true, () => Press(Key.T)),
             ("Übersicht", false, () => Now(() => hud.OpenOverview(Overview.Page.Money))), ("Regionen", false, () => Now(() => hud.OpenRegions())), ("Werte", false, () => Now(() => hud.ShowDetail(plant))),
+            ("Anzeigen", false, () => Now(hud.ToggleViews)),
         ];
         var unknown = hud.WindowNames.Except(ways.Select(w => w.name)).Except(["Einstellungen"]).ToList();
         Check($"{ui} %: Jedes angemeldete Fenster wird hier geprüft{string.Concat(unknown.Select(n => $", {n} fehlt"))}", unknown.Count == 0);

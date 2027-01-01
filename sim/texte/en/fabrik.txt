@@ -449,46 +449,14 @@ Pfeiltasten
 = [{0}] Contracts
 [{0}] Forschung
 = [{0}] Research
-Rucksack: {0} Kohle
-= Backpack: {0} coal
-Alle Quellen
-= All sources
-{0} liefern {1}
-= {0} deliver {1}
-Flaute, Windräder: {0}
-= Calm spell, wind turbines: {0}
-Windräder: {0} bei {1} % Wind
-= Wind turbines: {0} at {1}% wind
-Solarmodule: Nacht
-= Solar panels: night
-Solarmodule: {0} bei {1} % Sonne
-= Solar panels: {0} at {1}% sun
 Ölkraftwerke
 = Oil power plants
 Öl und Diesel
 = Oil and diesel
-Eigene Fabrik: {0}
-= Your factory: {0}
-Labore: {0}
-= Labs: {0}
-Verlust in Kabeln: {0}
-= Lost in cables: {0}
-Noch frei: {0}
-= Still free: {0}
-Noch frei: {0}, passt nicht durch die Kabel
-= Still free: {0}, but the cables are too thin
-Nichts mehr frei, zum Wachsen fehlt Strom
-= Nothing left to spare, growth needs more power
-Übriger Strom: +{0:N0} $ pro Minute
-= Spare power: +${0:N0} per minute
 Städte
 = Towns
 Stadt
 = Town
-Eine Stadt ist fertig gebaut und hell
-= One town is fully built and lit
-{0} Städte sind fertig gebaut und hell
-= {0} towns are fully built and lit
 Vertrag {0}: es fehlen {1}
 = Contract {0}: {1} short
 Noch zu bauen: {0:N0}{1}
@@ -1053,8 +1021,6 @@ wartet auf übrige Sonne
 = waiting for spare solar power
 wartet auf übrigen Wind oder Sonne
 = waiting for spare wind or solar
-Werte
-= Values
 Abends braucht sie mehr als tagsüber, es fehlen {0}.
 = It needs more in the evening than during the day and is {0} short.
 Abends ist für sie kein Strom mehr frei, tagsüber schon.

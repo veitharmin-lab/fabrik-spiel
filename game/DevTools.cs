@@ -129,6 +129,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--playtest=ansammeln")) { try { await Frames(3); await PlaytestEndurance(a.Split(',')[1..]); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=klang") { try { await Frames(3); await PlaytestSound(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=labor")) { try { await Frames(3); await PlaytestLab(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=bedienung")) { try { await Frames(3); await PlaytestHandling(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--klangfilm") { await FilmSound(); GetTree().Quit(); return; }
             if (a.StartsWith("--klangreise=")) { await TourSound(a["--klangreise=".Length..]); GetTree().Quit(); return; }
             if (a == "--start") { try { await PlaytestStart(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
@@ -740,8 +741,7 @@ public partial class DevTools : Node
             foreach (var n in GetTree().Root.FindChildren("*", "Label", true, false)) if (n is Label l && l.IsVisibleInTree() && l.Text.StartsWith(start)) return l;
             throw new Exception($"Text fehlt: {start}");
         }
-        async Task Open(string start) { await Click(Shown(start).GetGlobalRect().GetCenter()); await Frames(3); }
-        await Open("Rucksack");
+        await Click(Main.Hud.ReadoutRect("rucksack").GetCenter()); await Frames(3);
         bool Mined() => FindLabel(Units.Mass(Sim.CoalMined)) != null; // die Zahl im Fenster folgt einmal je Sekunde
         await Until(Mined, 3);
         Check("Klick auf den Rucksack öffnet die Rohstoffe", FindLabel("Übersicht") != null && FindLabel("Kohle abgebaut") != null && Mined());
@@ -753,7 +753,7 @@ public partial class DevTools : Node
         Check("Zeitraum und Zeile angeklickt, das Fenster bleibt offen", FindLabel("Höchstwert") != null && FindExact("Alles").ButtonPressed);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt die Übersicht", FindLabel("Übersicht") == null);
-        await Open($"{Sim.IncomePerMinute:N0} $ pro");
+        await Click(Main.Hud.ReadoutRect("geld").GetCenter()); await Frames(3);
         Check("Klick auf das Geld öffnet das Geld", FindLabel("Strom verkauft") != null && FindLabel("Gehilfen") != null);
         await Press(Key.B); await Frames(2);
         Check("Der Baukatalog löst sie ab", FindLabel("Übersicht") == null && FindLabel("Bauen") != null);

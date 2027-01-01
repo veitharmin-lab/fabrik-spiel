@@ -253,15 +253,22 @@ public partial class Hud
 
         _catalog.Visible = _catalogOpen;
         if (!_catalogOpen) return;
-        _catalog.Position = new Vector2(Math.Min(_infoPanel.GetRect().End.X + 12, _root.Size.X - _catalog.Size.X - 12), 12);
+        _catalog.Position = new Vector2(12, _infoPanel.GetRect().End.Y + 8).Round();
         foreach (var c in _cards) UpdateCard(c);
         UpdateBlueprints(_group == Catalog.Blueprints);
         // So hoch, wie die Gebäude es brauchen, aber nie bis über die Leiste
-        float tall = Mathf.Clamp(_catalogGrid.GetCombinedMinimumSize().Y, 300, Mathf.Max(300, _root.Size.Y - 330));
+        float frame = _catalog.GetCombinedMinimumSize().Y - _catalogBody.CustomMinimumSize.Y, room = _toolBar.Position.Y - 8 - _catalog.Position.Y - frame;
+        float tall = Mathf.Round(Mathf.Clamp(_catalogGrid.GetCombinedMinimumSize().Y, Mathf.Min(300, room), Mathf.Max(210, room)));
+        int shown = _groups.Count(b => b.Visible);
+        float each = Mathf.Floor(Mathf.Clamp((tall - 8 * (shown - 1)) / shown, 34, 56)); // wird es eng, rücken die Gruppen zusammen
+        foreach (var b in _groups) if (b.CustomMinimumSize.Y != each) b.CustomMinimumSize = new Vector2(172, each);
         if (_catalogBody.CustomMinimumSize.Y != tall) _catalogBody.CustomMinimumSize = new Vector2(0, tall);
         if (_catalog.Size.Y > _catalog.GetCombinedMinimumSize().Y) _catalog.Size = Vector2.Zero;
         _catalogHint.Text = _group == Catalog.Blueprints ? T($"[{Settings.Label(Act.Blueprint)}] Bereich aufnehmen, [{Settings.Label(Act.Rotate)}] drehen. Was nicht passt, bleibt weg") : T("In die Leiste ziehen, oder anklicken und gleich bauen");
     }
+
+    /// <summary>Zwischen Zahl und Einheit bricht keine Zeile um.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<=\d) (?=\S)")] private static partial System.Text.RegularExpressions.Regex NumberWithUnit();
 
     void UpdateCard(Card c)
     {
@@ -297,7 +304,7 @@ public partial class Hud
         if (text == c.Shown) return;
         c.Shown = text;
         foreach (var old in c.Facts.GetChildren()) { c.Facts.RemoveChild(old); old.QueueFree(); }
-        c.Effect.Text = facts.Count > 0 ? $"{char.ToUpper(facts[0].word[0])}{facts[0].word[1..]} {facts[0].value.Replace("/", "/\u2060")}" : ""; // der erste Wert ist immer, wofür man es baut. „/min“ bricht nicht allein um
+        c.Effect.Text = facts.Count > 0 ? $"{char.ToUpper(facts[0].word[0])}{facts[0].word[1..]} {NumberWithUnit().Replace(facts[0].value, "\u00A0")}" : ""; // der erste Wert ist immer, wofür man es baut
         c.Facts.Visible = facts.Count > 1;
         foreach (var (word, value) in facts.Skip(1))
         {

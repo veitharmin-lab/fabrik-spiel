@@ -21,7 +21,7 @@ public partial class Hud
     void BuildFinale(Control info)
     {
         Readout(info, OpenFinale, _finale = new Label());
-        _finale.GetParent().AddChild(_finaleBar = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(280, 20) });
+        _finale.GetParent().AddChild(_finaleBar = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(200, 20) });
         Readout(info, () => OpenRegions(), _others = new Label()); // der Weg in die anderen Regionen, egal wie weit diese hier ist
         (_tries, _done) = (Main.Sim.FinaleTries, Main.Sim.FinaleDone);
     }
