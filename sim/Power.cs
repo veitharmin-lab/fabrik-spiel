@@ -82,8 +82,8 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     internal override int ReserveKw => Stocked ? RestKw : 0;
     internal override int DayKw(World w) => Steam > 0 || Stock > 0 ? w.MaxKwOf(this) : 0; // knapp gefüttert ist er oft leer, ob die Minen es schaffen, prüft World.DayLimit
     /// <summary>
-    /// Nur mit gut gefülltem Bunker zählt freie Leistung als Reserve. Sonst sähe eine einzige Mine nach viel
-    /// Reserve aus, und die Stadt wüchse sofort über den Nachschub hinaus.
+    /// Gut gefüllter Bunker. Nur damit fängt eine Stadt neue Häuser an: Was die Minen auf Dauer bringen, rechnet World.CoalRoom im Zweifel zu hoch,
+    /// ein Bunker, der nicht voll wird, verrät es.
     /// </summary>
     internal bool Stocked => Stock >= Spec.Capacity * 3 / 4;
     /// <summary>Genug Vorrat, dass der Druck mit dem nächsten Stück steigt.</summary>
@@ -652,7 +652,8 @@ public sealed partial class World
     /// <param name="dark">Eine Stadt hat nicht genug</param>
     /// <param name="step">so viel bräuchte die nächste dunkle Etage</param>
     /// <param name="left">so viel haben alle Quellen noch übrig</param>
-    PlantLimit LimitOf(Plant p, int group, bool wired, bool narrow, bool dark, int step, int left)
+    /// <param name="lasts">So viel ergibt die Kohle, die seine Minen nachliefern</param>
+    PlantLimit LimitOf(Plant p, int group, bool wired, bool narrow, bool dark, int step, int left, long lasts)
     {
         if (!p.ReachesCity && _groupLabs[group] > 0 && p.WaterKw == 0 && p.Stock > 0) return PlantLimit.NoWater;
         if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? p.WaterKw < MaxKwOf(p.Kind) && _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleWater : PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
@@ -665,6 +666,7 @@ public sealed partial class World
         if (!dark) return PlantLimit.CityFull;
         if (narrow && p.RestKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
         if (dry && p.AvailableKw >= max) return PlantLimit.LittleWater;
+        if (left >= step && lasts < (long)p.LoadKw + step && !p.Endless) return PlantLimit.LittleCoal; // gerade ginge noch ein Stockwerk, auf Dauer fehlt die Kohle dafür
         // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
         if (max - p.AvailableKw + left < step || p.AvailableKw >= max) return PlantLimit.Remainder;
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
@@ -821,7 +823,7 @@ public sealed partial class World
         {
             int at = _islandOf[i], group = _groupOf[n + i];
             // Über Masten hilft es vielleicht einer Stadt nebenan. Bremst dabei sein Kabel, fehlt auch hier etwas
-            _plants[i].Limit = LimitOf(_plants[i], group, _net[n + i].Count > 0, narrow[at], dark[at] || narrow[at] && lacking[group], step[at], left[at]);
+            _plants[i].Limit = LimitOf(_plants[i], group, _net[n + i].Count > 0, narrow[at], dark[at] || narrow[at] && lacking[group], step[at], left[at], _plantShareKw[i]);
         }
 
         // Unter Spannung steht alles, was mit einem laufenden Kraftwerk verbunden ist

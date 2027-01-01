@@ -40,7 +40,7 @@ static class FirstTownScenes
             Console.WriteLine($"{name}: Karte {w.Seed}, Minen {w.Miners.Count}, Pumpen {w.WaterPumps.Count}, Stufe {w.LevelOf(Upgrade.Plant1)}, {State(w)}, Tageszeit {100 * w.DayTick / World.DayTicks} %");
         }
     }
-    static string State(World w) => $"Stadt {w.City.SuppliedKw / 1000.0:0.0} von {w.City.DemandKw / 1000.0:0.0} MW, Baustellen {w.City.ActiveSites}, Reserve {w.City.ReserveKw / 1000.0:0.0} MW, {w.City.Limit}";
+    static string State(World w) => $"Stadt {w.City.SuppliedKw / 1000.0:0.0} von {w.City.DemandKw / 1000.0:0.0} MW, Baustellen {w.City.ActiveSites}, Reserve {w.City.ReserveKw / 1000.0:0.0} MW, {w.City.Limit}, Kraftwerk {w.Plants[0].LimitNow}";
 
     /// <summary>Jede Vorlage zeigt, wofür sie da ist, auch noch nach den 30 Sekunden, die man zusehen soll.</summary>
     public static void Run(Action<string, bool, string> Check)
@@ -49,6 +49,7 @@ static class FirstTownScenes
         {
             var w = Build(mines, stages); string from = State(w); bool fits = w.City.FullyLit && w.City.ActiveSites == (stages ? 5 : 0); var watch = new FirstTownTests.Watch(w, lit: true);
             for (int i = 0; i < Minute / 2; i++) { w.Step(); watch.Look(); }
+            if (mines < 4) Check($"Vorlage {name}: Am Kraftwerk steht, dass mehr Kohle helfen würde", w.Plants[0].LimitNow == PlantLimit.LittleCoal, $"{w.Plants[0].LimitNow}, Dampf {w.Plants[0].Steam}, Vorrat {w.Plants[0].Stock}");
             Check($"Vorlage {name}: {(stages ? "viel Reserve, fünf Kräne" : "hell, und es wird nicht gebaut")}", fits && watch.Dark == 0 && w.City.ActiveSites == (stages ? 5 : 0), from);
         }
     }

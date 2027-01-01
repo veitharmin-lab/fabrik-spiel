@@ -131,7 +131,7 @@ public partial class DevTools
         Check($"Mit Reserve kommen Kräne, mit mehr Reserve mehr ({cranes["etwas"]}, {cranes["viel"]})", lit["etwas"] && cranes["etwas"] > 0 && cranes["viel"] > cranes["etwas"]);
         Sim.City.SetSteps(Sim.City.MaxSteps); await Wait(1.6);
         Check($"Fertige Stadt: kein Kran ({Main.View.Cranes})", Main.View.Cranes == 0);
-        _refuel = false;
+        _refuel = false; foreach (var p in Sim.Plants) p.Endless = false; // ab jetzt zählt nur, was im Bunker liegt, wie beim Zwilling
 
         // Zeichnen, Zoomen und die Tageszeit ändern am Spiel nichts: Ein Zwilling ohne Bild kommt beim selben Takt genau so an
         Sim.City.SetSteps(3); SetStages("3,3,3,3"); Stand(22, 14); await Frames(3);
