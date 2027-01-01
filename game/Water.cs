@@ -94,8 +94,9 @@ public partial class Hud
     /// <summary>Im Fenster eines Kraftwerks: wie viel Wasser es braucht, und woran es liegt, wenn es nicht reicht.</summary>
     void PlantWater(Plant p, Action<string> title, Action<string, string> pair, Action<double, double> bar, Action<string> text)
     {
-        if (!p.NeedsWater) return;
-        var sim = Main.Sim; double most = World.ThirstOf(p.Kind) * World.TicksPerSecond, full = sim.MaxKwOf(p.Kind), comes = most * Math.Min(1, p.WaterKw / full);
+        var sim = Main.Sim;
+        if (!p.NeedsWater) { if (sim.Wet) { title(T("Wasser")); text(T("Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.")); } return; }
+        double most = World.ThirstOf(p.Kind) * World.TicksPerSecond, full = sim.MaxKwOf(p.Kind), comes = most * Math.Min(1, p.WaterKw / full);
         title(T("Wasser"));
         pair(T("verbraucht"), Kilos(sim.ThirstPerSecond(p), most));
         pair(T("kann bekommen"), Kilos(comes, most)); bar(comes, most);

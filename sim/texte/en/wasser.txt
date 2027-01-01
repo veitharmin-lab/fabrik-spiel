@@ -73,3 +73,5 @@ Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft.
 = Pressure is lost on the long way. A booster station in between helps.
 In dieser Leitung kommt nicht mehr an. Eine weitere Pumpe hilft, oder Strom für die, die da sind.
 = This pipeline carries no more right now. Another pump helps, or power for the ones that are there.
+Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.
+= This power plant dates from an older save and keeps running without water.
