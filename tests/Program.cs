@@ -67,6 +67,8 @@ if (part == "flaute")
 if (part == "labor")
 {
     if (args.Length > 2 && args[1] == "messen") { LabTests.Write(args[2]); return 0; }
+    if (args.Length > 2 && args[1] == "wasserlage") { LabRefit.Show(args[2]); return 0; }
+    if (args.Length > 3 && args[1] == "umruesten") return LabRefit.Run(args[2], args[3]) ? 0 : 1;
     if (args.Length > 2 && args[1] == "pruefwerte") { LabTests.Marks(args[2]); return 0; }
     LabTests.Run(Check);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
