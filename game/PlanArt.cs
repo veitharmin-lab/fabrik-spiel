@@ -132,6 +132,7 @@ public sealed class PlanArt
             void Whole(in Sprite s) => Add(new Rect2(o + s.Offset, s.Source.Size * Atlas.Scale));
             if (p.Kind == EntityKind.Miner) Whole(Atlas.Mine.Wheel[Looks.Mine(look)][(int)p.Dir][0]);
             if (p.Kind == EntityKind.Plant) Whole(Atlas.Plant.Body[Looks.Plant(look)][(int)p.Dir]);
+            if (p.Kind == EntityKind.Plant2) Whole(Atlas.Plant2[Looks.Plant2(look)][(int)p.Dir]);
             if (p.Kind == EntityKind.SunTower) Add(new Rect2(o + Atlas.Sun.Tower.Offset, Atlas.Sun.Tower.Source.Size * Atlas.Scale));
             if (Atlas.Oil.Machines.TryGetValue(p.Kind, out var oil)) Add(new Rect2(o + oil.Body[(int)p.Dir].Offset, oil.Body[(int)p.Dir].Source.Size * Atlas.Scale));
             if (!Atlas.Hubs.TryGetValue(p.Kind, out var hub)) continue;

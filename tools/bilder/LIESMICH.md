@@ -17,7 +17,7 @@ Jeder Ordner hat die Bilder erzeugt, die heute in `game/pixel/atlas.png` und `ga
 | `ansehen` | Gruppen und Konkurrenzfirmen | `bash los.sh` |
 | `startbild` | Hintergrund des Startbildschirms | `bash start.sh` |
 
-Kraftwerk 2 (`werk/kraft2.js`): Kern und Maße je Richtung stehen in `ORT`, was je Stufe dazukommt in `PLAN`, `OBER` (zweites Geschoss der Halle) und `TURM` (Kühltürme). Daraus rechnet `punkte()` die Mündungen für Rauch und Dampf in `game/pixel/werk.json`, `einbau.py` ruft das mit auf. Der ganze Satz dauert knapp zwei Minuten (`bash los.sh kraft2 '' 2`).
+Kraftwerk 2 (`werk/kraft2.js`): Kern und Maße je Richtung stehen in `ORT`, was je Stufe dazukommt in `PLAN`, `OBER` (zweites Geschoss der Halle), `KESSEL` (Kesselturm) und `TURM` (Kühltürme). Daraus rechnet `punkte()` die Mündungen für Rauch und Dampf in `game/pixel/werk.json`, `einbau.py` ruft das mit auf. Der ganze Satz dauert knapp zwei Minuten (`bash los.sh kraft2 '' 2`).
 
 Was `werk` zeichnet, ersetzt die älteren Bilder gleichen Namens. Die alten Ordner nicht mehr einsetzen, ohne danach `werk/einbau.py` mit allen Sätzen laufen zu lassen, sonst kommt der alte Stil zurück.
 
