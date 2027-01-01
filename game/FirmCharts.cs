@@ -137,12 +137,14 @@ public sealed class FirmCharts(Func<World> game)
         double[] mined = Of("kohle.abgebaut"), parts = Of("kohle.verbrannt"), milled = Of("kohle.gemahlen"), towns = Of("kohle.staedte"), works = Of("kohle.stahl");
         double[] used = parts.Select((v, i) => v + milled[i] + towns[i] + works[i]).ToArray(); // verbrannt oder gemahlen, nie beides
         (c.YTitle, c.UnitSize) = MassTitle(T("Kohle"), mined.Concat(used));
-        c.Lines = [new(T("abgebaut"), Overview.Blue, mined), new(T("verbraucht"), Overview.Ochre, used)];
-        c.Tip = i => (_time.Ago(i), [new(T("abgebaut"), PerMinute(mined[i]), Overview.Blue, Swatch.Line), new(T("verbraucht"), PerMinute(used[i]), Overview.Ochre, Swatch.Line)], null);
+        c.Lines = [new(T("abgebaut"), Overview.Blue, mined), new(T("verbraucht", "Kurve"), Overview.Ochre, used)];
+        c.Tip = i => (_time.Ago(i), [new(T("abgebaut"), PerMinute(mined[i]), Overview.Blue, Swatch.Line), new(T("verbraucht", "Kurve"), PerMinute(used[i]), Overview.Ochre, Swatch.Line)], null);
         // Koks aus Öl ersetzt Kohle, deshalb sagt erst der Vorrat, ob sie reicht
         double[] stock = _time.Values("kohle.bunker").Zip(_time.Values("staub.bunker"), (x, y) => x + y).Where(v => !double.IsNaN(v)).ToArray();
         double change = stock.Length < 2 ? 0 : stock[^1] - stock[0];
         card.Caption = Math.Abs(change) < 1 ? T("Der Vorrat in den Kraftwerken ist in dieser Zeit gleich geblieben.") : change > 0 ? T($"Der Vorrat in den Kraftwerken ist in dieser Zeit um {Units.Mass(Math.Round(change))} gewachsen.") : T($"Der Vorrat in den Kraftwerken ist in dieser Zeit um {Units.Mass(Math.Round(-change))} geschrumpft.");
+        double top = mined.Concat(used).Where(v => !double.IsNaN(v)).DefaultIfEmpty().Max();
+        if (top > 0 && mined.Zip(used).All(p => !(Math.Abs(p.First - p.Second) > top / 100))) card.Caption += T(" Beide Linien liegen aufeinander.");
     }
 
     void Bunkers(ChartCard card)

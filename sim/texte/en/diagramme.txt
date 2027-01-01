@@ -96,7 +96,7 @@ Preis
 Bonus je Tag
 = Bonus per day
 Strafe je Minute
-= Penalty per minute
+= Penalty per min
 Lieferbar?
 = Can you deliver?
 angeboten
@@ -142,17 +142,19 @@ Noch ohne Kabel.
 
 # Was ein Vertrag bringt
 Nach einem Tag hast du mit Vertrag rund {0} mehr als ohne.
-= After one day you have about {0} more with the contract than without.
+= With the contract you have about {0} more after one day.
 Nach einem Tag hast du mit Vertrag rund {0} weniger als ohne.
-= After one day you have about {0} less with the contract than without.
+= With the contract you have about {0} less after one day.
 Der Vertrag zahlt {0}
 = The contract pays {0}
 , dazu {0} Bonus
 = , plus a {0} bonus
 , Strafen kosten {0}
 = , penalties cost {0}
+·Dann ist dein Konto leer.
+= ·Then your account is empty.
 ·Übriger Strom bringt {0} weniger.
-= ·Surplus power brings {0} less.
+= ·Spare power brings {0} less.
 ·Häuser zahlen {0} weniger, die Städte wachsen langsamer.
 = ·Houses pay {0} less, the towns grow more slowly.
 ·Häuser zahlen {0} weniger.
@@ -169,8 +171,8 @@ Der Vergleich geht gerade nicht, gleich noch einmal.
 = Can't compare right now, trying again in a moment.
 Ohne Ausfall zahlt er an einem Tag {0:N0} $ und {1:N0} $ Bonus.
 = Without an outage it pays ${0:N0} in one day, plus a ${1:N0} bonus.
-Was dir davon mehr bleibt, lässt sich rechnen, sobald dein Strom reicht.
-= How much of that is extra can be calculated once you have enough power.
+{0}. Was dir davon mehr bleibt, lässt sich rechnen, sobald dein Strom reicht.
+= {0}. How much of that is extra can be calculated once you have enough power.
 Mit dem Kabelverlust brauchst du dafür {0}.
 = With the cable loss you need {0} for it.
 Der Vertrag geht immer vor.
@@ -298,7 +300,7 @@ Die Städte bekamen in dieser Zeit immer, was sie brauchten.
 Kabelverlust
 = Cable loss
 Verträge gehen den Häusern vor. Übriger Strom geht zuletzt und billig ins Netz.
-= Contracts come before houses. Surplus power goes to the grid last, and cheaply.
+= Contracts come before houses. Spare power goes to the grid last, and cheaply.
 Alle Verträge zusammen
 = All contracts together
 Reicht die Fläche nicht bis zur Linie, fällt ein Vertrag aus. Welcher, steht unter „Verträge“.
@@ -371,3 +373,5 @@ Züge füllen das Lager, Bauen auf der Landkarte leert es.
 = Trains fill the storage, building on the map empties it.
 Abriss, Geld zurück
 = Demolished, money back
+verbraucht [Kurve]
+= used

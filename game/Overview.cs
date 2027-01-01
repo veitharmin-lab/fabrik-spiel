@@ -30,6 +30,7 @@ public partial class Overview : PanelContainer
 
     Page _page;
     int _range = 1;
+    bool _tight;
     int _picked = -1; // angeklickte Zeile
     long _shown = -1; // Spielsekunde, die gerade zu sehen ist
     readonly Button[] _tabs = new Button[Pages.Length], _times = new Button[Ranges.Length];
@@ -123,6 +124,13 @@ public partial class Overview : PanelContainer
         var room = GetParent<Control>().Size;
         Size = new Vector2(Math.Min(1520, room.X - 32), Math.Min(856, room.Y - 32));
         Position = ((room - Size) / 2).Round();
+        bool tight = room.X - 32 < 1440; // alle Reiter nebeneinander, auch mit großer Oberfläche
+        if (tight != _tight)
+        {
+            _tight = tight;
+            foreach (var b in _tabs) b.CustomMinimumSize = new Vector2(tight ? 124 : 152, 52);
+            foreach (var b in _times) b.CustomMinimumSize = new Vector2(tight ? 84 : 104, 52);
+        }
         if (_shown != Log.Seconds) Refresh();
     }
 

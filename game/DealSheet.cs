@@ -71,6 +71,7 @@ public partial class ContractsWindow
             if (end.Bonus != 0) text += T($", dazu {DealCharts.About(end.Bonus)} Bonus");
             if (end.Fines > 0) text += T($", Strafen kosten {DealCharts.About(end.Fines)}");
             text += ".";
+            if (end.Fines > 0 && end.With <= 0) text += T(" Dann ist dein Konto leer.");
             // Klein gegen das Ganze lenkt nur ab
             long least = Math.Max(1, (Math.Abs(end.Paid) + Math.Abs(end.Bonus) + end.Fines) / 100);
             if (end.Net <= -least) text += T($" Übriger Strom bringt {DealCharts.About(-end.Net)} weniger.");
@@ -86,7 +87,7 @@ public partial class ContractsWindow
             _sub.AddThemeColorOverride("font_color", SoftInk); // dasselbe Feld zeigt sonst auch Ausfälle, in Warnfarbe
             _dayBox.Visible = false;
             if (o.Fits || twin != null) Worth(twin, busy ? T("Was er bringt, wird gerade gerechnet.") : T("Der Vergleich geht gerade nicht, gleich noch einmal."), "");
-            else Worth(null, T($"Ohne Ausfall zahlt er an einem Tag {World.IncomeAt(o.Kw, o.Price) * DealTwin.DaySeconds / 60:N0} $ und {o.Bonus:N0} $ Bonus."), T("Was dir davon mehr bleibt, lässt sich rechnen, sobald dein Strom reicht."));
+            else Worth(null, T($"Ohne Ausfall zahlt er an einem Tag {World.IncomeAt(o.Kw, o.Price) * DealTwin.DaySeconds / 60:N0} $ und {o.Bonus:N0} $ Bonus."), T($"{Verdict(w, c, o)}. Was dir davon mehr bleibt, lässt sich rechnen, sobald dein Strom reicht."));
             _note.AddThemeColorOverride("font_color", SoftInk);
             string need = o.NeedKw > o.Kw && !o.Fits ? T($"Mit dem Kabelverlust brauchst du dafür {Units.Power(o.NeedKw)}.") : "";
             _note.Text = Say(Assumed(twin), Risk(twin), need, twin is { OthersShort: > 0 } ? "" : T("Der Vertrag geht immer vor."), Evening(w, c, o));

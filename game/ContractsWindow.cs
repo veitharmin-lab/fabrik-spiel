@@ -240,9 +240,9 @@ public partial class ContractsWindow : Control
         _tier = Tier.Cities;
         _sure = false;
         _drawn = default;
-        // Ein neues Angebot zuerst, sonst was zuletzt offen war
-        int fresh = IndexWhere(c => c.Offer != null && c.Contract == null);
-        if (fresh >= 0 && News) _picked = fresh;
+        // Ein neues Angebot zuerst, das sich auch liefern lässt. Alle anderen sind in der Liste markiert, ohne Strom gäbe es zu ihnen nichts zu vergleichen
+        int fresh = IndexWhere(c => c.Offer != null && c.Contract == null), ready = IndexWhere(c => c.Offer is { Fits: true } && c.Contract == null);
+        if (fresh >= 0 && News) _picked = ready >= 0 ? ready : IndexWhere(c => c.Contract != null) is >= 0 and var runs ? runs : fresh;
         OpenMain(fresh >= 0 && News);
         Refresh();
     }
