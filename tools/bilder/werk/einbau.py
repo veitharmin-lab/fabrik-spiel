@@ -6,7 +6,7 @@ from PIL import Image
 import klein,zeig as z
 G=z.G;HIER=z.HIER
 RAUS={'mine':r'(mine|rad|halde|trichter|brocken)_','kraftwerk':r'kraftwerk_','band':r'(band|bandbruecke|splitter)\d?_','kabel':r'(kabel|anschluss)\d?_','kran':r'kran_',
-'verarbeitung':r'(kohlemuehle|schmelzofen|elektroofen)_','fabriken':r'(generatorwerk|rotorwerk|montagehalle)_','oel':r'tiefpumpe_','labor':r'labor(_|$)','wasser':r'(grundwasserpumpe|uferpumpe|druckstation|wasseranschluss|wasserrohr)_|(rohr_glas_\d+|tank_glas)_wasser_','bahnhof':r'(gueterbahnhof|gueterzug)_','kraft2':r'kraftwerk2_',
+'verarbeitung':r'(kohlemuehle|schmelzofen|elektroofen)_','fabriken':r'(generatorwerk|rotorwerk|montagehalle)_','oel':r'tiefpumpe_','labor':r'labor(_|$)','wasser':r'(grundwasserpumpe|uferpumpe|druckstation|wasseranschluss|wasserrohr)_|(rohr_glas_\d+|tank_glas)_wasser_','bahnhof':r'(gueterbahnhof|gueterzug)_','kraft2':r'kraftwerk2_','wahrzeichen':r'rechenturm_',
 'wind':r'(windrad2?(_rotor_.*|_schatten)?|batterie(_stand_\d|_schatten)?|strommast(_schatten)?|fernmast_.*)$'} # windrad_anschluss_* und batterie_anschluss_* bleiben, die Isolatoren stehen an derselben Stelle
 saetze=sys.argv[1:];K=json.load(open(G+'atlas.json'));neu={}
 for s in saetze:

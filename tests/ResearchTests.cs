@@ -3,11 +3,11 @@ using Fabrik.Sim;
 /// <summary>Labor und Forschung: Freischalten, Strom, Punkte, Proben, Baum, Wirkung, Speichern.</summary>
 static class ResearchTests
 {
-    static World Fresh(int seed = 1, long money = 10_000_000) => new(MapGenerator.Generate(seed, Biomes.Meadow)) { Money = money, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = true, BlueprintsFree = true };
+    internal static World Fresh(int seed = 1, long money = 10_000_000) => new(MapGenerator.Generate(seed, Biomes.Meadow)) { Money = money, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = true, BlueprintsFree = true };
     static World Small() => new(64, 40, 1) { Money = 10_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = true, BlueprintsFree = true };
 
     /// <summary>Kraftwerke direkt an die Anschlüsse einer Stadt.</summary>
-    static void Plants(World w, int city, int count, EntityKind kind = EntityKind.Plant2)
+    internal static void Plants(World w, int city, int count, EntityKind kind = EntityKind.Plant2)
     {
         var c = w.Cities[city];
         foreach (var s in c.Layout.Sockets)
