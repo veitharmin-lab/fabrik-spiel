@@ -276,8 +276,9 @@ public partial class Hud
                     if (part != ItemType.Crystal || m.StockOf(part) > 0 || sim.StateOf(EntityKind.CrystalPuller) == BuildState.Free)
                         Pair(Catalog.Of(part).Name, m.StockOf(part) == 0 ? T("leer") : Catalog.Of(part).Pieces ? T($"{m.StockOf(part)} von {m.Spec.RoomFor(part)}") : Units.Filled(m.StockOf(part), m.Spec.RoomFor(part)));
                 OwnUse(m, m.Power);
-                if (m.Spec.LeastPower > 0) { if (m.Lost > 0) Pair(T("gerissene Kristalle"), $"{m.Lost}"); Text(T($"Ein Kristall wächst an einem Stück. Fällt der Strom unter {m.Spec.LeastPower} %, reißt er, und das Silizium ist weg.")); }
-                if (big) { Line(); Text(T($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen.")); }
+                if (m.Spec.LeastPower > 0) Pair(T("der Kristall reißt unter"), T($"{m.Spec.LeastPower} % Strom"));
+                if (m.Lost > 0) Pair(T("gerissene Kristalle"), $"{m.Lost}");
+                if (m.YardCount > 0) { Line(); Text(T($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen.")); }
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Resources));
                 break;
             case Turbine t:
@@ -290,7 +291,7 @@ public partial class Hud
                 if (t.SurplusKw >= PowerRules.HouseKw) Pair(T("übrig, ins Netz"), Units.Power(t.SurplusKw));
                 Line();
                 Pair(T("Wind"), T($"{sim.WindPercent} %"));
-                if (t.YieldPercent < 100) { Pair(T("davon kommt hier an"), T($"{t.YieldPercent} %")); Text(T($"Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {Units.Length(t.Kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand.")); }
+                if (t.YieldPercent < 100) { Pair(T("davon kommt hier an"), T($"{t.YieldPercent} %")); Text(T($"Ein anderes Windrad steht näher als {Units.Length(t.Kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)}.")); }
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case Battery b:
@@ -301,7 +302,6 @@ public partial class Hud
                 if (b.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair(T("liefert"), Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
                 Pair(T("kommt wieder heraus"), T($"{BatteryRules.EfficiencyPercent} %"));
                 if (sim.Batteries.Count > 1) Pair(T($"alle {sim.Batteries.Count} Batterien"), AllStored(sim.Batteries));
-                Text(b.Late ? T("Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.") : b.Keep > 0 ? T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht.") : T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird."));
                 if (b.Keep > 0) Text(KeepsFor(b));
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
@@ -326,7 +326,7 @@ public partial class Hud
                 Title(T("Strom für alle Labore"));
                 foreach (var (mode, word) in new[] { (LabMode.Rest, T("Übriger")), (LabMode.First, T("Vorrang")), (LabMode.Off, T("Aus")) })
                     Button(word, () => sim.Do(CommandType.SetLabs, (int)mode), sim.LabMode == mode);
-                Text(sim.LabMode switch { LabMode.Rest => T("Sie nehmen nur, was die Städte nicht brauchen."), LabMode.First => T("Nur Verträge gehen noch vor. Den Städten kann Strom fehlen."), _ => T("Alle Labore stehen still.") });
+                Text(sim.LabMode switch { LabMode.Rest => T("Sie nehmen nur, was die Städte nicht brauchen."), LabMode.First => T("Den Städten kann dann Strom fehlen."), _ => T("Alle Labore stehen still.") });
                 Line();
                 Button(T("Forschung"), ToggleResearch);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
@@ -341,22 +341,25 @@ public partial class Hud
                 break;
             case Pole p:
                 Head(icon, name, about != "" ? about : T("unter Strom"), about != ""); Line();
-                if (p.NetNeedKw > 0) { Bar(p.NetSuppliedKw, p.NetNeedKw, power: true); Pair(T("alle verbundenen Masten"), Units.Filled(p.NetSuppliedKw, p.NetNeedKw, power: true)); }
+                if (p.NetNeedKw > 0) { Bar(p.NetSuppliedKw, p.NetNeedKw, power: true); Pair(T("alle verbundenen Masten"), Units.Filled(p.NetSuppliedKw, p.NetNeedKw, power: true)); Line(); }
                 var around = sim.InPoleReach(p.X, p.Y).ToList();
-                Pair(T("Minen im Umkreis"), $"{around.Count(o => o is Miner)}");
-                if (around.Exists(o => o is Mill)) Pair(T("Mühlen im Umkreis"), $"{around.Count(o => o is Mill)}");
-                if (around.Exists(o => o is Works)) Pair(T("Fabriken im Umkreis"), $"{around.Count(o => o is Works)}");
-                if (around.Exists(o => o is Lab)) Pair(T("Labore im Umkreis"), $"{around.Count(o => o is Lab)}");
-                if (around.Exists(o => o is Turbine)) Pair(T("Windräder im Umkreis"), $"{around.Count(o => o is Turbine)}");
-                if (around.Exists(o => o is Battery)) Pair(T("Batterien im Umkreis"), $"{around.Count(o => o is Battery)}");
-                if (around.Exists(o => o is Inverter)) Pair(T("Wechselrichter im Umkreis"), $"{around.Count(o => o is Inverter)}");
-                if (around.Exists(o => o is SandStore)) Pair(T("Sandspeicher im Umkreis"), $"{around.Count(o => o is SandStore)}");
-                if (around.Exists(o => o is SunTower)) Pair(T("Sonnentürme im Umkreis"), $"{around.Count(o => o is SunTower)}");
-                if (around.Exists(o => o is Pump)) Pair(T("Tiefpumpen im Umkreis"), $"{around.Count(o => o is Pump)}");
-                if (around.Exists(o => o is Refiner or Injector)) Pair(T("Ölanlagen im Umkreis"), $"{around.Count(o => o is Refiner or Injector)}");
-                if (around.Exists(o => o is WaterPump)) Pair(T("Wasserpumpen im Umkreis"), $"{around.Count(o => o is WaterPump)}");
-                if (around.Exists(o => o is Booster)) Pair(T("Druckstationen im Umkreis"), $"{around.Count(o => o is Booster)}");
-                Pair(T("Kraftwerke im Umkreis"), $"{around.Count(o => o is Plant or Burner)}");
+                void Count(string word, Func<Entity, bool> which) { if (around.Count(which) is > 0 and var n) Pair(word, $"{n}"); }
+                Title(around.Count > 0 ? T("Im Umkreis") : Up(T("nichts im Umkreis")));
+                Count(T("Minen"), o => o is Miner);
+                Count(T("Mühlen"), o => o is Mill);
+                Count(T("Fabriken"), o => o is Works);
+                Count(T("Labore"), o => o is Lab);
+                Count(T("Bahnhöfe"), o => o is FreightYard);
+                Count(T("Windräder"), o => o is Turbine);
+                Count(T("Batterien"), o => o is Battery);
+                Count(T("Wechselrichter", "viele"), o => o is Inverter);
+                Count(T("Sandspeicher", "viele"), o => o is SandStore);
+                Count(T("Sonnentürme"), o => o is SunTower);
+                Count(T("Tiefpumpen"), o => o is Pump);
+                Count(T("Ölanlagen"), o => o is Refiner or Injector);
+                Count(T("Wasserpumpen"), o => o is WaterPump);
+                Count(T("Druckstationen"), o => o is Booster);
+                Count(T("Kraftwerke"), o => o is Plant or Burner);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case GridStation: StationRows(rows, icon, name, about); break;

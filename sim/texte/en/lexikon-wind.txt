@@ -63,8 +63,8 @@ Ein Spiegel dicht davor nimmt ihm Licht weg. Je weiter der Turm weg ist, desto m
 = A mirror close in front takes some of its light. The farther away the tower is, the more space it needs in front. Large buildings, forest and rocks close in front block the tower completely.
 Nachts klappt er nach unten, ohne Turm in Reichweite auch am Tag.
 = At night it folds down. Without a tower in range it does so during the day, too.
-Macht aus Sonnenlicht Hitze für die Sandspeicher, die direkt an ihm stehen. Strom entsteht erst in den Speichern.
-= Turns sunlight into heat for the sand batteries standing right next to it. The power itself is made in the sand batteries.
+Macht aus Sonnenlicht Hitze für die Sandspeicher, die direkt an ihm stehen. Strom entsteht erst in den Speichern. Wie viel daraus später wird, steht in seinem Fenster.
+= Turns sunlight into heat for the sand batteries standing right next to it. The power itself is made in the sand batteries. Its window shows how much power the heat will become.
 Spiegel werfen das Licht auf seine Spitze. Dort rieselt Sand hindurch, wird glühend heiß und fällt in den leersten Speicher. Stehen weitere Sandspeicher an diesen, füllt er sie mit.
 = Mirrors reflect the light onto its top. Sand trickles through there, gets glowing hot and falls into the emptiest sand battery. If more sand batteries stand next to these, it fills them as well.
 Sind alle voll, geht die Hitze verloren.

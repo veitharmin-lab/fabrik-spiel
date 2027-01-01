@@ -57,8 +57,6 @@ Die Speicher heben ihren Rest für Verträge auf.
 = Your storage is saving the rest for contracts.
 Was Verträge brauchen, bis wieder genug Sonne oder Wind kommt, bekommen die Städte nicht.
 = Cities do not get what contracts need until there is enough sun or wind again.
-Sie lädt nur mit Strom aus Wind, den gerade niemand braucht.
-= It only charges from wind power that nobody needs right now.
 Die untere Hälfte ist für Verträge, die Städte bekommen nur die obere.
 = The lower half is for contracts, cities only get the upper half.
 hält die Hitze
@@ -77,10 +75,12 @@ Module
 = Panels
 zusammen am Mittag
 = together at midday
-Der Ruß eines Schornsteins macht es grau. Ab {0} Abstand bleibt es sauber.
-= Soot from a chimney turns it gray. At {0} or more it stays clean.
-An freien Seiten setzt sich Staub ab. Jedes Modul daneben hält ihn fern.
-= Dust settles on open sides. Every neighboring panel keeps it off.
+Staub an freien Seiten
+= dust on open sides
+{0} % weniger
+= {0}% less
+Ein Schornstein steht näher als {0}, sein Ruß macht es grau.
+= A chimney is closer than {0}, its soot turns the panel gray.
 macht Netzstrom aus Sonne
 = turns sun into grid power
 möglich bei dieser Sonne
@@ -95,18 +95,14 @@ einem anderen
 = one other
 {0} anderen
 = {0} others
-Am Mittag kommt mehr an, als hindurchpasst. Dafür läuft er morgens und abends länger voll.
-= At midday more comes in than fits through. In return it runs at full power longer in the morning and evening.
+Am Mittag kommt mehr an, als hindurchpasst.
+= At midday more comes in than fits through.
 Er kann noch mehr Module vertragen.
 = It can handle more panels.
 vom Strom kommt zurück
 = power that comes back
 alle {0} Sandspeicher
 = all {0} sand batteries
-Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.
-= The tower fills it with glowing sand. It also charges with wind and solar power nobody needs right now.
-Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.
-= It only charges with wind and solar power nobody needs right now. Hot sand keeps the heat into the night.
 wirft Licht auf den Turm
 = throws light onto the tower
 Licht, das ankommt
@@ -115,16 +111,12 @@ bis zum Turm
 = to the tower
 bringt am Mittag
 = yields at midday
-Die Sonne steht im Süden. Am besten stehen Spiegel deshalb nördlich vom Turm und nicht dicht hintereinander.
-= The sun is in the south. So mirrors work best north of the tower and not close behind one another.
 die Speicher sind voll
 = the storage is full
 bringt Sand zum Glühen
 = makes sand glow
 füllt die Speicher mit
 = fills the storage at
-Gezählt ist der Strom, der später aus dem heißen Sand wird. Ohne Strom für das Hebewerk schafft er nur ein Viertel.
-= This counts the power the hot sand will become later. Without power for the lift it only manages a quarter.
 
 # Öl
 Diesel und Koks

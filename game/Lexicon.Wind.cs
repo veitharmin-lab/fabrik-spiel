@@ -71,7 +71,7 @@ public static partial class Lexicon
             ], EntityKind.SunTower, EntityKind.SandStore, EntityKind.MirrorWorks),
             Building(EntityKind.SunTower, w =>
             [
-                T("Macht aus Sonnenlicht Hitze für die Sandspeicher, die direkt an ihm stehen. Strom entsteht erst in den Speichern."),
+                T("Macht aus Sonnenlicht Hitze für die Sandspeicher, die direkt an ihm stehen. Strom entsteht erst in den Speichern. Wie viel daraus später wird, steht in seinem Fenster."),
                 T("Spiegel werfen das Licht auf seine Spitze. Dort rieselt Sand hindurch, wird glühend heiß und fällt in den leersten Speicher. Stehen weitere Sandspeicher an diesen, füllt er sie mit."),
                 T("Sind alle voll, geht die Hitze verloren."),
                 T($"Das Hebewerk für den Sand braucht Strom. Fehlt er, schafft der Turm weniger, aber immer mindestens {TowerRules.IdlePercent} %. Je heller die Spitze glüht, desto mehr Licht kommt dort an."),

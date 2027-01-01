@@ -50,7 +50,8 @@ public static partial class Lexicon
         Building(EntityKind.GridStation, w =>
         [
             T("Schickt Strom aus der Region hinaus. An drei Seiten nimmt es Kabel auf, an der vierten beginnt die Fernleitung."),
-            T("Es bekommt nur, was die eigene Fabrik und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als in den Städten."),
+            w.ContractsKnown ? T("Es bekommt nur, was die eigene Fabrik, die Verträge und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier zuerst.")
+                : T("Es bekommt nur, was die eigene Fabrik und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als in den Städten."),
             T("Solange die Fernleitung nicht bis zum Kartenrand reicht, fließt hier nichts. In jeder Region gibt es höchstens ein Umspannwerk."),
             w.StateOf(EntityKind.GridStation) != BuildState.Free ? T("Bauen lässt es sich erst, wenn alle Städte der Region fertig gebaut sind.") : null,
         ], "fernleitung", EntityKind.GridTower, EntityKind.Cable),

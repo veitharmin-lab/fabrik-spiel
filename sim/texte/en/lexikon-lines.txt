@@ -53,6 +53,8 @@ Schickt Strom aus der Region hinaus. An drei Seiten nimmt es Kabel auf, an der v
 = Sends power out of the region. It takes cables on three sides, and the transmission line starts on the fourth.
 Es bekommt nur, was die eigene Fabrik und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als in den Städten.
 = It only gets what your own factory and the towns leave over. When power runs short, it is missing here before it is missing in the towns.
+Es bekommt nur, was die eigene Fabrik, die Verträge und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier zuerst.
+= It only gets what your own factory, the contracts and the towns leave over. So when power runs short, it is missing here first.
 Solange die Fernleitung nicht bis zum Kartenrand reicht, fließt hier nichts. In jeder Region gibt es höchstens ein Umspannwerk.
 = Nothing flows here until the transmission line reaches the edge of the map. Each region has at most one substation.
 Bauen lässt es sich erst, wenn alle Städte der Region fertig gebaut sind.

@@ -76,7 +76,6 @@ public partial class Hud
         var sim = Main.Sim;
         void Head(string sub) { rows.Add(new(DetailPanel.Kind.Head, name, about != "" ? about : sub, about != "", Icon: icon)); rows.Add(new(DetailPanel.Kind.Line)); }
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
-        void Text(string text) => rows.Add(new(DetailPanel.Kind.Text, "", text));
         void Bar(double value, double most) => rows.Add(new(DetailPanel.Kind.Bar, "", "", false, value / Math.Max(1e-9, most), -1));
         void OwnUse(int percent) { if (sim.NeedKw(e) is > 0 and var need) { rows.Add(new(DetailPanel.Kind.Line)); Pair(T("bekommt Strom"), Units.Filled(need * percent / 100, need, power: true)); } }
         if (e is WaterPump p)
@@ -85,8 +84,6 @@ public partial class Hud
             Head(Resting(p) ?? (p.GramsPerSecond > 0 ? T("fördert") : T("wartet")));
             Bar(p.GramsPerSecond, most); Pair(T("fördert Wasser"), Kilos(p.GramsPerSecond, most));
             OwnUse(p.Power);
-            Text(T("Ohne Strom läuft sie langsam weiter und schafft ein Viertel. So springt ein Kraftwerk auch nach einem Stromausfall wieder an."));
-            if (p.Kind == EntityKind.WellPump) Text(T("Wasser geht vorn und hinten hinaus. Mehrere lassen sich deshalb hintereinander stellen."));
         }
         else if (e is Booster b)
         {
@@ -94,7 +91,6 @@ public partial class Hud
             Bar(b.GramsPerSecond, WaterRules.PipeGrams * World.TicksPerSecond); Pair(T("schiebt weiter"), Kilos(b.GramsPerSecond, WaterRules.PipeGrams * World.TicksPerSecond));
             if (sim.WaterWay(b) is { } far && WaterRules.PercentAfter(far) is < 100 and var pressure) { Pair(T("Rohr davor"), Units.Length(far)); Pair(T("Druck davor"), T($"{pressure} %")); }
             OwnUse(b.Power);
-            Text(T($"Auf den ersten {Units.Length(WaterRules.FreeCells)} fließt Wasser von allein. Danach geht alle {Units.Length(WaterRules.LossCells)} ein Zehntel verloren. Hinter der Druckstation zählt der Weg wieder von vorn."));
         }
     }
 

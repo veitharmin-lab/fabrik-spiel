@@ -29,7 +29,7 @@ public static partial class Catalog
     {
         EntityKind.Module or EntityKind.CrystalModule => new() { (T("liefert"), T($"am Mittag {Units.Power(w.ModuleKwOf(k))}")), (T("im Schnitt"), Units.Power(w.ModuleKwOf(k) * SunRules.MeanPercent / 100)), (T("braucht"), Low(T("Wechselrichter", "viele"))) },
         EntityKind.Inverter => new() { (T("liefert"), T($"bis {Units.Power(w.InverterMaxKw)}")), (T("braucht"), T($"etwa {Math.Ceiling(w.InverterMaxKw / (0.95 * w.ModuleKwOf(EntityKind.Module))):0} Solarmodule")) },
-        EntityKind.SandStore => new() { (T("speichert"), Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), (T("liefert"), T($"bis {Units.Power(w.SandMaxKw)}")), (T("lädt mit", "Quelle"), w.Turbines.Count > 0 ? T("Sonne oder Wind") : T("übriger Sonne")), (T("zurück kommen"), T($"{SandRules.EfficiencyPercent} %")) },
+        EntityKind.SandStore => new() { (T("speichert"), Units.Energy(w.SandCapacity / (3600.0 * World.TicksPerSecond))), (T("liefert"), T($"bis {Units.Power(w.SandMaxKw)}")), (T("lädt mit", "Quelle"), w.Turbines.Count > 0 ? T("Sonne oder Wind") : T("übriger Sonne")), (T("zurück"), T($"{SandRules.EfficiencyPercent} %")) },
         EntityKind.Mirror => new() { (T("liefert"), T("Licht")), (T("braucht"), Low(T("Sonnenturm"))), (T("reicht"), T($"{Units.Length(SunRules.TowerReach)} weit")), (T("am besten"), T("nördlich davon")) },
         _ => new() { (T("heizt"), T("Sandspeicher daneben")), (T("braucht"), T($"Spiegel bis {Units.Length(SunRules.TowerReach)} weit")), (T("und"), Units.Power(TowerRules.Kw)) },
     };
@@ -140,8 +140,8 @@ public partial class Hud
                 Bar(now, sim.ModuleKwOf(m.Kind));
                 Pair(T("bei dieser Sonne"), Units.Power(now)); Pair(T("am Mittag"), Units.Power(noon)); Pair(T("Ertrag"), T($"{m.YieldPercent} %"));
                 if (m.Field is { } f) { Line(); Title(T("Ganze Fläche")); Pair(T("Module"), $"{f.Modules.Count}"); Pair(T("Wechselrichter", "viele"), $"{f.Inverters.Count}"); Pair(T("zusammen am Mittag"), Units.Power(NoonOf(f))); }
-                if (m.Sooty) Text(T($"Der Ruß eines Schornsteins macht es grau. Ab {Units.Length(SunRules.SootReach)} Abstand bleibt es sauber."));
-                else if (m.Covered < 4) Text(T("An freien Seiten setzt sich Staub ab. Jedes Modul daneben hält ihn fern."));
+                if (!m.Sooty && m.Covered < 4) Pair(T("Staub an freien Seiten"), T($"{100 - m.YieldPercent} % weniger"));
+                if (m.Sooty) Text(T($"Ein Schornstein steht näher als {Units.Length(SunRules.SootReach)}, sein Ruß macht es grau."));
                 break;
             case Inverter v:
                 Head(night ? T("Nacht") : v.LoadKw > 0 ? T("macht Netzstrom aus Sonne") : T("niemand braucht gerade Strom"));
@@ -155,7 +155,7 @@ public partial class Hud
                     Line();
                     Pair(T("Module daneben"), $"{v.Fields.Sum(q => q.Modules.Count)}"); int others = v.Fields.SelectMany(q => q.Inverters).Distinct().Count() - 1;
                     if (others > 0) Pair(T("teilt sie mit"), others == 1 ? T("einem anderen") : T($"{others} anderen"));
-                    if (v.ModulesKw > v.MaxKw * 21L / 20) Text(T("Am Mittag kommt mehr an, als hindurchpasst. Dafür läuft er morgens und abends länger voll."));
+                    if (v.ModulesKw > v.MaxKw * 21L / 20) Text(T("Am Mittag kommt mehr an, als hindurchpasst."));
                     else if (v.ModulesKw < v.MaxKw * 4L / 5) Text(T("Er kann noch mehr Module vertragen."));
                 }
                 break;
@@ -167,7 +167,6 @@ public partial class Hud
                 if (s.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(s.ChargeKw, s.TakeKw, power: true)); else Pair(T("liefert"), Units.Filled(s.LoadKw, s.MaxKw, power: true));
                 Pair(T("vom Strom kommt zurück"), T($"{s.EfficiencyPercent} %"));
                 if (sim.SandStores.Count > 1) Pair(T($"alle {sim.SandStores.Count} Sandspeicher"), AllStored(sim.SandStores));
-                Text(s.Heated ? T("Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.") : T("Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht."));
                 if (s.Keep > 0) Text(KeepsFor(s));
                 break;
             case Mirror m:
@@ -175,7 +174,6 @@ public partial class Hud
                 Bar(m.YieldPercent, 100);
                 Pair(T("Licht, das ankommt"), T($"{m.YieldPercent} %"));
                 if (m.Tower is { } to) { Pair(T("bis zum Turm"), Units.Length(Math.Sqrt(Math.Pow(to.X + to.Size / 2.0 - m.X - 1, 2) + Math.Pow(to.Y + to.Size / 2.0 - m.Y - 1, 2)))); Pair(T("bringt am Mittag"), Units.Power(HeatOf(m.YieldPercent))); }
-                Text(T("Die Sonne steht im Süden. Am besten stehen Spiegel deshalb nördlich vom Turm und nicht dicht hintereinander."));
                 break;
             case SunTower t:
                 Head(t.Wasting ? T("die Speicher sind voll") : night ? T("Nacht") : T("bringt Sand zum Glühen"));
@@ -183,7 +181,6 @@ public partial class Hud
                 Pair(T("füllt die Speicher mit"), Units.Filled(t.HeatKw, t.NoonKw, power: true));
                 Pair(T("Spiegel", "viele"), $"{t.Mirrors.Count}"); Pair(T("Sandspeicher", "viele"), $"{t.Stores.Count}");
                 if (sim.NeedKw(t) is > 0 and var need) { Line(); Pair(T("bekommt Strom"), Units.Filled(need * t.Power / 100, need, power: true)); }
-                Text(T("Gezählt ist der Strom, der später aus dem heißen Sand wird. Ohne Strom für das Hebewerk schafft er nur ein Viertel."));
                 break;
         }
     }

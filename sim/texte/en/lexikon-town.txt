@@ -53,5 +53,7 @@ Normalerweise nimmt es nur Strom, den die Städte nicht brauchen. Kohlekraftwerk
 = Normally it only takes power the towns don't need. Coal power plants only share some once their bunker is almost full. If less arrives than it needs, research is slower.
 In seinem Fenster lässt sich das für alle Labore zusammen ändern. Mit Vorrang kommen sie vor den Städten dran, dann kann dort Strom fehlen.
 = You can change that for all labs at once in its window. With priority they come before the towns, which may then run short of power.
+In seinem Fenster lässt sich das für alle Labore zusammen ändern. Mit Vorrang kommen sie gleich nach den Verträgen und vor den Städten dran, dann kann dort Strom fehlen.
+= You can change that for all labs at once in its window. With priority they come right after the contracts and before the towns, which may then run short of power.
 Alles ist erforscht, deshalb nehmen Labore keinen Strom mehr.
 = Everything has been researched, so labs no longer take any power.

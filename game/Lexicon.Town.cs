@@ -47,7 +47,8 @@ public static partial class Lexicon
         [
             T("Macht aus Strom die Punkte, mit denen du forschst. Es braucht kein Band, nur einen Strommast in der Nähe. Kommt Strom an, leuchten Fenster und Kuppel."),
             T("Normalerweise nimmt es nur Strom, den die Städte nicht brauchen. Kohlekraftwerke geben erst etwas ab, wenn ihr Bunker fast voll ist. Kommt weniger an als nötig, forscht es langsamer."),
-            T("In seinem Fenster lässt sich das für alle Labore zusammen ändern. Mit Vorrang kommen sie vor den Städten dran, dann kann dort Strom fehlen."),
+            w.ContractsKnown ? T("In seinem Fenster lässt sich das für alle Labore zusammen ändern. Mit Vorrang kommen sie gleich nach den Verträgen und vor den Städten dran, dann kann dort Strom fehlen.")
+                : T("In seinem Fenster lässt sich das für alle Labore zusammen ändern. Mit Vorrang kommen sie vor den Städten dran, dann kann dort Strom fehlen."),
             w.ResearchLeft ? null : T("Alles ist erforscht, deshalb nehmen Labore keinen Strom mehr."),
         ], "forschen", "netz", EntityKind.Pole),
     ];
