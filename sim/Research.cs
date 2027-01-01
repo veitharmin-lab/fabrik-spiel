@@ -92,7 +92,7 @@ public static class ResearchTree
         new(Tech.Gas, Branch.Dirty, "erdgas", "Gas nutzen", "Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.", Cost: (9_000, 90)),
 
         // Wer auf Wind setzt, soll Batterien und Elektro-Ofen schon mit der vierten und fünften Stadt haben
-        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Schornsteine näher an der Stadt."),
+        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Kraftwerke mit Schornstein näher an der Stadt."),
         new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht."),
         new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", Cost: (4_000, 50)),
         new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", Cost: (9_000, 90)),
@@ -106,7 +106,7 @@ public static class ResearchTree
         new(Tech.Waterworks, Branch.Water, "wasserbau", "Wasserbau", "Viel Wasser aus Fluss und See, auch über weite Wege."),
 
         // Vorschlag: erster Kauf mit dem ersten Labor, denn mit der zweiten Stadt werden die Wege lang. Regeln in Sight.cs
-        new(Tech.Cameras, Branch.Sight, "kameras", "Kameras", "Wo dein Stromnetz hinreicht, wird es hell. Dort kannst du bauen lassen, ohne hinzulaufen."),
+        new(Tech.Cameras, Branch.Sight, "kameras", "Kameras", "Am Stromnetz wird es hell. Dort lässt du aus der Ferne bauen."),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)

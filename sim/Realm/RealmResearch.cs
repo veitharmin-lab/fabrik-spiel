@@ -98,7 +98,7 @@ public static class RealmTree
         new(RealmTech.StoreThree, L, White, 3, "landesnetz", "Landesnetz", "Speicher lassen sich bis Stufe 3 ausbauen. Bauen kostet 10 % weniger.", b => b.CostPercent = Less(b.CostPercent, 10)) { Caps = [(StationGroup.Storage, 3)] },
 
         new(RealmTech.Oil, K, Red, 0, "oel", "Öl", "Ölkraftwerke an der Küste und Ölförderung.") { Frees = [StationKind.Oil, StationKind.OilRig] },
-        new(RealmTech.Exhaust, K, Red, 1, "abgas", "Abgasleitung", "Algen wachsen an Schornsteinen dreimal statt doppelt so gut. Ein Viertel vom Strom aus Kohle, Öl und Gas zählt als sauber.", b => { b.AlgaeExtra = 200; b.FossilClean = 25; }),
+        new(RealmTech.Exhaust, K, Red, 1, "abgas", "Abgasleitung", "Algen wachsen an Schornsteinen noch besser. Kohle, Öl und Gas zählen zum Teil als sauber.", b => { b.AlgaeExtra = 200; b.FossilClean = 25; }),
         new(RealmTech.HotSteam, K, Red, 2, "heissdampf", "Heißdampf", "Kohle, Öl und Gas leisten 20 % mehr.", b => More(b, StationGroup.Fossil, 20)),
         new(RealmTech.DeepMining, K, Red, 3, "tiefbau", "Tiefbau", "Kohle, Öl und Gas halten doppelt so lange, und ihre Werke leisten noch einmal 15 % mehr.", b => { b.FieldUse = 50; More(b, StationGroup.Fossil, 15); }),
         new(RealmTech.Coasts, K, Green, 0, "kuesten", "Küsten", "Gezeitenwerke und Algenfarmen.") { Frees = [StationKind.Tide, StationKind.Algae] },

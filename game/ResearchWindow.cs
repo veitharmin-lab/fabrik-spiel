@@ -227,6 +227,7 @@ public partial class ResearchWindow : Control
     /// <summary>Wäre der Inhalt zu groß, zöge er das Fenster auseinander.</summary>
     internal bool Fits => _panel.Size.X <= Window.X + 1 && _panel.Size.Y <= Window.Y + 3 && !_value.Cast<Label>().Any(l => l.Visible && l.GetLineCount() > 2) && _chips.All(c => c.Fits);
     internal (Vector2 Size, int Lines) Extent => (_panel.Size, _value.Cast<Label>().Where(l => l.Visible).Select(l => l.GetLineCount()).DefaultIfEmpty().Max());
+    internal int EffectLines => _effect.GetLineCount();
     /// <summary>Steht da eine Zahl, die sich ändert, oder ein neues Gebäude?</summary>
     internal bool Says => _page is { } p && p.Values.Length + p.Pieces.Length > 0;
 

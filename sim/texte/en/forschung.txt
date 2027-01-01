@@ -37,16 +37,16 @@ Sicht
 # Stufen
 Ein neuer Brennstoff aus der Tiefe.
 = A new fuel from deep below.
-Kurorte dulden Schornsteine näher an der Stadt.
-= Spa towns accept chimneys closer to town.
+Kurorte dulden Kraftwerke mit Schornstein näher an der Stadt.
+= Spa towns accept smoking power plants closer to town.
 Strom ganz ohne Kohle, solange der Wind weht.
 = Power without any coal, as long as the wind blows.
 Strom aus Licht, solange die Sonne scheint.
 = Power from light, as long as the sun shines.
 Kameras
 = Cameras
-Wo dein Stromnetz hinreicht, wird es hell. Dort kannst du bauen lassen, ohne hinzulaufen.
-= Wherever your power grid reaches, it lights up. You can have things built there without walking over.
+Am Stromnetz wird es hell. Dort lässt du aus der Ferne bauen.
+= Your power grid brings light. Have things built there from afar.
 
 # Werte heute und danach, Region
 Eine Kohlemühle mahlt

@@ -74,11 +74,11 @@ public partial class DevTools
         w.LabsFree = w.BlueprintsFree = true; if (w.HelperLevel == 0) w.HireForTest(3);
         await Press(Key.T); await Frames(3);
         var window = GetTree().Root.FindChildren("*", "", true, false).OfType<ResearchWindow>().First();
-        List<string> big = [], empty = []; int seen = 0;
+        List<string> big = [], empty = [], wordy = []; int seen = 0;
         async Task Look(Layer? on, int step, string name, bool says)
         {
             window.Pick(on, step); await Frames(2); seen++;
-            if (!window.Fits) big.Add($"{name} {window.Extent}");
+            if (!window.Fits) big.Add($"{name} {window.Extent}"); if (window.EffectLines > (on == null ? 2 : 3)) wordy.Add(name);
             if (says && !window.Says) empty.Add(name);
         }
         w.Points = 1; foreach (var p in Enum.GetValues<Probe>()) w.GiveProbes(p, 0);
@@ -100,6 +100,7 @@ public partial class DevTools
             }
         Check($"Forschungsfenster: Alles passt auf die rechte Seite ({seen} Ansichten){(big.Count > 0 ? ", zu groß: " + string.Join(", ", big.Distinct()) : "")}", big.Count == 0);
         Check($"  und jede Stufe zeigt Zahlen oder neue Gebäude{(empty.Count > 0 ? ", nicht: " + string.Join(", ", empty.Distinct()) : "")}", empty.Count == 0);
+        Check($"  und die Wirkung bleibt kurz{(wordy.Count > 0 ? ", nicht: " + string.Join(", ", wordy.Distinct()) : "")}", wordy.Count == 0);
         await Press(Key.Escape);
     }
     async Task SaveShot(string file) { await Frames(3); GetViewport().GetTexture().GetImage().SavePng(file); }

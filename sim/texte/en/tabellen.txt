@@ -181,8 +181,8 @@ Speicher lassen sich bis Stufe 3 ausbauen. Bauen kostet 10 % weniger.
 = Oil power plants on the coast, and oil rigs.
 Abgasleitung
 = Exhaust pipes
-Algen wachsen an Schornsteinen dreimal statt doppelt so gut. Ein Viertel vom Strom aus Kohle, Öl und Gas zählt als sauber.
-= Next to chimneys, algae grow three times as well instead of twice. A quarter of the power from coal, oil and gas counts as clean.
+Algen wachsen an Schornsteinen noch besser. Kohle, Öl und Gas zählen zum Teil als sauber.
+= Algae grow even better next to smokestacks. Part of the power from coal, oil and gas counts as clean.
 Heißdampf
 = Superheated steam
 Kohle, Öl und Gas leisten 20 % mehr.
