@@ -24,7 +24,7 @@ static class DealTwinTests
     {
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
         Predicts(Check); Accounts(Check); Measures(Check); Stands(Check); Travels(Check);
-        Templates(Check, stands ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../testlabor/vorlagen")));
+        Templates(Check, stands ?? Path.Combine(SetupTests.Root, "testlabor/vorlagen/0.13"));
     }
 
     static string Show(TwinResult? r) => r == null ? "nichts" : $"{r.Case}, nach {r.Seconds} s: mit {r.End.With} $, ohne {r.End.Without} $, zusätzlich {r.End.Gain} $ = Strom {r.End.Paid} + Bonus {r.End.Bonus} - Strafe {r.End.Fines} + Netz {r.End.Net} + Häuser {r.End.Homes} + sonst {r.End.Rest}, Ausfall bei {r.FailsAt} s, andere knapp {r.OthersShort} s, Städte {r.GrowthKw} kW größer";

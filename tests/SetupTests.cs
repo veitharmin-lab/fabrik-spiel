@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 /// </summary>
 static class SetupTests
 {
-    static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
+    internal static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
 
     /// <summary>Durchspielläufe, die auf GitHub fehlen dürfen, und warum.</summary>
     static readonly Dictionary<string, string> ByHand = new()

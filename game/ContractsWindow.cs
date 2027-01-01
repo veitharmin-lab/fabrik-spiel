@@ -295,7 +295,7 @@ public partial class ContractsWindow : Control
         bool first = Sim.ContractIncome == 0 && Sim.Cities.All(c => c.Contract == null) && Sim.Cities.Count(c => c.Offered) == 1;
         if (first) _picked = IndexWhere(c => c.Offered);
         var city = Sim.Cities[_picked];
-        _single.Visible = first;
+        _single.Visible = first && _board.Shown <= 3; // wer mehr Diagramme will, braucht den Platz
         if (first)
         {
             _picture.Show(Sim, city);

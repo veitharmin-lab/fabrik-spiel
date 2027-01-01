@@ -313,6 +313,9 @@ public partial class Overview : PanelContainer
         // Dieses Geld steckt nicht in geld.verdient. Kosten die Landkarten in einem Abschnitt mehr, als sie bringen, sind es Ausgaben
         for (int k = 0; k < extras.Length; k++) if (extra[k].Id is "geld.landkarten" or "geld.regionen") for (int i = 0; i < bins; i++) income[i] += extras[k][i] = Math.Max(0, extras[k][i]);
         for (int i = 0; i < bins; i++) costs[^1][i] = Math.Max(0, -costs[^1][i]);
+        // Abreißen gibt den Kaufpreis zurück. War das mehr, als in dieser Zeit gebaut wurde, kam Geld herein, sonst fehlte es hier, und die Kurve daneben stiege ohne Grund
+        var back = costs[0].Select(v => Math.Max(0, -v)).ToArray();
+        for (int i = 0; i < bins; i++) { income[i] += back[i]; costs[0][i] = Math.Max(0, costs[0][i]); }
         // Angeklickt bleibt nur diese Art Ausgaben stehen
         var bars = Enumerable.Range(0, (int)bins).Select(i => _picked >= cost && _picked < last ? Math.Max(0, costs[_picked - cost][i]) : Math.Max(0, costs.Sum(c => c[i]))).ToArray();
         bool running = Log.Seconds % bin != 0; // der letzte Abschnitt läuft noch, die Linie endet davor
@@ -324,7 +327,8 @@ public partial class Overview : PanelContainer
         var times = _second.Times;
         _second.Tip = i =>
         {
-            var tips = new List<Chart.TipLine> { new(T("Strom verkauft"), Plus(income[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
+            var tips = new List<Chart.TipLine> { new(T("Strom verkauft"), Plus(income[i] - back[i] - extras.Sum(e => e[i])), Blue, Swatch.Line) };
+            if (back[i] > 0) tips.Add(new(T("Abriss, Geld zurück"), Plus(back[i]), Blue, Swatch.Line));
             for (int k = 0; k < extras.Length; k++) if (extras[k][i] > 0) tips.Add(new(Short(extra[k].Id), Plus(extras[k][i]), Blue, Swatch.Line));
             for (int k = 0; k < costs.Length; k++) if (costs[k][i] != 0) tips.Add(new(Short(spent[k]), Minus(costs[k][i]), Rose, Swatch.Fill));
             return (Ago(times[i].Item1, times[i].Item2), tips, null);
@@ -383,7 +387,7 @@ public partial class Overview : PanelContainer
         readonly Label _name = new() { ThemeTypeVariation = UiTheme.Name, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         readonly Control _swatch = new() { CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         readonly Label[] _cells = new Label[4];
-        readonly ProgressBar _bar = new() { ShowPercentage = false, MaxValue = 1, CustomMinimumSize = new Vector2(0, 16), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        ProgressBar? _bar; // entsteht erst, wenn die Zeile einen braucht, sonst hinge er beim Beenden lose herum
         Color _color;
         Swatch _kind;
         bool _over;
@@ -422,7 +426,7 @@ public partial class Overview : PanelContainer
         {
             (_name.Text, _color, _kind) = (name, color, kind);
             for (int i = 0; i < _cells.Length; i++) { _cells[i].Visible = i < cells.Length; if (i < cells.Length) _cells[i].Text = cells[i]; }
-            _bar.Visible = false;
+            if (_bar != null) _bar.Visible = false;
             Faint = false;
             _swatch.QueueRedraw();
         }
@@ -430,9 +434,9 @@ public partial class Overview : PanelContainer
         /// <summary>Balken links neben der Zahl.</summary>
         public void ShowBar(int cell, float part)
         {
-            if (_bar.GetParent() == null)
+            if (_bar == null)
             {
-                _cells[cell].AddChild(_bar);
+                _cells[cell].AddChild(_bar = new() { ShowPercentage = false, MaxValue = 1, CustomMinimumSize = new Vector2(0, 16), MouseFilter = MouseFilterEnum.Ignore });
                 _bar.SetAnchorsPreset(LayoutPreset.CenterRight);
                 (_bar.OffsetLeft, _bar.OffsetRight, _bar.OffsetTop, _bar.OffsetBottom) = (0, -106, -8, 8);
             }

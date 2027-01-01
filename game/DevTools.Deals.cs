@@ -8,7 +8,7 @@ using Godot;
 namespace Fabrik;
 
 // Prüflauf für die Liste der Verträge, die Rechnung mit und ohne Vertrag und die Diagramme zum Zusammenstellen, hier und in der Übersicht.
-// Aufruf: --playtest=vertraege
+// Aufruf: --laden=testlabor/vorlagen/0.13/frei.json --playtest=vertraege
 public partial class DevTools
 {
     ContractsWindow DealWindow => GetTree().Root.FindChildren("*", "", true, false).OfType<ContractsWindow>().First();
@@ -17,20 +17,16 @@ public partial class DevTools
 
     async Task PlaytestDeals()
     {
-        var old = Sim;
         string path = ProjectSettings.GlobalizePath("user://pruefung-diagramme.cfg");
         if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
-        Settings.Load(path); // gibt es noch nicht, es gilt der Anfang
-        var w = new World(old.Width, old.Height, 1, null, CityPlans.Roll(1, 2).Select((p, i) => City.Square(6 + i * 40, 16, p)).ToList()) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
-        w.Cities[0].SetSteps(w.Cities[0].MaxSteps);
-        for (int i = 0; i < 4; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
-        foreach (var (x, y, d) in new[] { (53, 17, Dir.West), (42, 17, Dir.East), (47, 23, Dir.North), (47, 12, Dir.South) }) w.TryPlace(EntityKind.Plant2, x, y, d);
-        void Run(int ticks) { for (int i = 0; i < ticks; i++) { Refuel(w); w.Step(); } }
-        Run(100);
-        Main.Sim = w; Main.Saving = false;
+        Settings.Load(path); Settings.SetLanguage(Fabrik.Sim.Language.German); // gibt es noch nicht, es gilt der Anfang, die Sprache nicht die des Rechners
+        GetWindow().Size = new Vector2I(1600, 900); GetWindow().MousePassthrough = true;
+        var w = Sim; Main.Saving = false;
+        void Run(int seconds) { for (int i = 0; i < seconds * World.TicksPerSecond; i++) w.Step(); }
         if (!Main.Paused) await Press(Key.Space); // steht das Spiel, muss dieselbe Rechnung dasselbe ergeben
-        await Frames(3);
-        var city = w.Cities[1];
+        Run(5); await Frames(3);
+        string begin = SaveGame.Write(w);
+        int at = w.Cities.ToList().FindIndex(c => c.Offer != null); var city = w.Cities[at]; long start = w.Tick;
 
         // ---- Angebot ----
         await Press(Key.V); await Frames(3);
@@ -38,9 +34,9 @@ public partial class DevTools
         Check($"Die Liste nennt Leistung, Preis, Bonus und Strafe ({Units.Power(offer.Kw)}, {offer.Price} $)", FindLabel(Units.Power(offer.Kw)) != null && FindLabel($"{offer.Price:N0} $ je MWh") != null && FindLabel($"{offer.Bonus:N0} $") != null && FindLabel($"{offer.Fine:N0} $") != null);
         Check($"Ob der Strom reicht, steht in der Zeile ({FindLabelWith("bleiben übrig")?.Text})", offer.Fits && FindLabel("Lieferbar") != null && FindLabelWith("bleiben übrig") != null);
         var twin = await Calculated();
-        var again = DealTwin.Run(DealTwin.Copy(w), 1, TwinCase.Offer);
+        var again = DealTwin.Run(DealTwin.Copy(w), at, TwinCase.Offer);
         Check($"Im Fenster steht, was die Rechnung auf der Kopie ergibt ({DealCharts.About(Math.Abs(again!.End.Gain))})", twin?.End == again.End && FindLabelWith("Nach einem Tag hast du mit Vertrag rund") is { } says && says.Text.Contains(DealCharts.About(Math.Abs(again.End.Gain))));
-        Check("Das echte Spiel ist dabei keinen Schritt gelaufen, und niemand hat unterschrieben", w.Tick == 100 && city.Contract == null);
+        Check("Das echte Spiel ist dabei keinen Schritt gelaufen, und niemand hat unterschrieben", w.Tick == start && city.Contract == null);
         Check($"Vor dem ersten Vertrag stehen drei Diagramme da ({Ids()})", Ids() == string.Join(",", DealCharts.First) && Modules().Count == 3);
         await Readable("Angebot", "gerechnet");
 
@@ -64,7 +60,7 @@ public partial class DevTools
         foreach (string name in new[] { "Mehrerlös", "Einnahmen", "Abnehmer" }) { await Click(Mid(FindExact(name))); await Frames(2); }
         await Click(Mid(FindExact("Unterschreiben"))); await Frames(3);
         if (city.Contract == null) { await Press(Key.Space); await Frames(5); await Press(Key.Space); } // ein Befehl wirkt erst mit dem nächsten Schritt
-        Run(90 * World.TicksPerSecond); await Frames(3);
+        Run(90); await Frames(3);
         twin = await Calculated();
         Check("Der Vertrag läuft, der nächste Bonus steht in der Zeile", city.Contract is { ShortTicks: 0 } && FindLabel("Läuft ohne Ausfall") != null && FindLabelWith($"Bonus von {city.Contract.NextBonus:N0} $ in ") != null);
         Check($"Alle sechs Diagramme zugleich ({Modules().Count})", Modules().Count == 6);
@@ -73,10 +69,14 @@ public partial class DevTools
         var income = Modules().First(c => Shows(c, "Was diese Stadt zahlt")).Chart; double homes = income.Areas[0].Values[^1], deal = income.Areas[1].Values[^1];
         Check($"Häuser und Vertrag zusammen sind, was die Stadt zahlt ({homes:N0} + {deal:N0} $ je Minute)", Math.Abs(homes + deal - World.IncomeAt(city.SuppliedKw, city.Plan.DollarsPerMwh) - World.IncomeAt(city.Contract!.SuppliedKw, city.Contract.Price)) < 15 && deal > 0);
 
+        await Click(Mid(FindExact("Alles"))); await Frames(3);
+        var sent = Modules().First(c => Shows(c, "Zugesagt und geliefert")).Chart;
+        Check($"Vor der ersten Messung bleibt eine Lücke, keine Null ({sent.Note})", sent.Note.StartsWith("gemessen seit ") && double.IsNaN(sent.Areas[0].Values[0]) && sent.Areas[0].Values[^1] == city.Contract.Kw);
+
         // ---- Ausfall ----
-        foreach (var p in w.Plants) { p.Endless = false; p.Coal = 0; p.Dust = 0; }
-        void Starve(int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in w.Plants) p.Coal = 0; w.Step(); } }
-        Starve(10); while (w.StandOf(city) is DealStand.Runs && w.Tick < 50_000) Starve(1);
+        void Starve(int ticks) { for (int i = 0; i < ticks; i++) w.Step(); }
+        foreach (var p in w.Plants.ToList()) w.Remove(p.X, p.Y);
+        Starve(10); while (w.StandOf(city) is DealStand.Runs && w.Tick < start + 50_000) Starve(1);
         await Frames(3);
         Check($"Fehlt Strom, steht in der Zeile wie viel und wann es kostet ({FindLabelWith("kostet das")?.Text})", FindLabelWith("Es fehlen ") != null && FindLabelWith($"kostet das {city.Contract!.Fine:N0} $ Strafe") != null);
         long before = city.DealFines; Starve(ContractRules.GraceTicks + 20); await Frames(3);
@@ -86,9 +86,9 @@ public partial class DevTools
         await Readable("Ausfall", null);
 
         // ---- Keine Zahl, wo keine ist ----
-        w.Cities[1].Contract = null; w.Cities[1].Offer = offer with { Fits = false, FreeKw = 0 }; await Frames(3);
+        foreach (string name in new[] { "Einnahmen", "Abnehmer" }) { await Click(Mid(FindExact(name))); await Frames(2); } // die messen auch ohne Vertrag
+        city.Contract = null; city.Offer = offer with { Fits = false, FreeKw = 0 }; await Frames(3);
         Check("Reicht der Strom nicht, steht der Grund einmal da statt leerer Diagramme", Modules().Count == 0 && FindLabelWith("Rechnen lässt sich das erst") != null && FindLabelWith("Ohne Ausfall zahlt er an einem Tag") != null && FindLabel("Noch nicht lieferbar") != null && FindExact("Unterschreiben").Disabled);
-        foreach (string id in DealWindow.FindChildren("*", "", true, false).OfType<ChartBoard>().First().Chosen.ToList()) Settings.SetCharts("vertraege", "");
         await Press(Key.Escape); await Frames(2);
 
         // ---- Übersicht ----
@@ -99,9 +99,13 @@ public partial class DevTools
             Check($"Übersicht {page}: beide Achsen haben einen Namen mit Einheit, darunter steht ein Satz ({string.Join("; ", charts.Select(c => $"{c.YTitle}, {c.XTitle}"))})", charts.Count > 0 && charts.All(c => c.YTitle.Contains(" in ") && c.XTitle != "" && c.GetParent().GetChildren().OfType<Label>().First().Text.EndsWith('.')));
         }
         Main.OpenOverview(Overview.Page.Charts); await Frames(3);
+        Check("Ohne Kraftwerk gibt es kein Diagramm für ihren Vorrat", Board().Bar.GetChildren().OfType<Button>().Single(b => b.Text == "Vorrat").Visible == false);
+        // Noch einmal von vorn, mit weniger Stufen, damit es etwas zu kaufen gibt
+        w = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(begin, @"""Levels"":\[\d+", @"""Levels"":[3")); w.Money = 1_000_000;
+        Main.Sim = w; await Frames(3); Run(60);
         Check($"Übersicht, Diagramme: Auswahl am Anfang ({Ids()})", Ids() == string.Join(",", FirmCharts.Standard));
         foreach (string chip in new[] { "Kontostand", "Abnehmer", "Vorrat", "Verträge", "Bonus und Strafen" }) { await Click(Mid(ChipOf(chip))); await Frames(2); }
-        w.TryBuy(Upgrade.MinerSpeed); Run(65 * World.TicksPerSecond); await Frames(3);
+        Check("Upgrade gekauft", w.TryBuy(Upgrade.MinerSpeed)); Run(65); await Frames(3);
         foreach (string range in new[] { "1 min", "10 min", "1 Std", "Alles" }) { await Click(Mid(FindExact(range))); await Frames(3); await Readable($"Übersicht, {range}", null); }
         var shown = Modules(); var pairs = shown.FirstOrDefault(c => c.Pairs.Visible);
         Check($"Neun Diagramme, das Upgrade mit vorher und nachher ({shown.Count}, {pairs?.Pairs.Note}: {string.Join("; ", pairs?.Pairs.Pairs.Select(p => $"{p.Name} {p.Values}") ?? [])})", shown.Count == 9 && pairs?.Pairs.Pairs.Count == 3 && pairs.Pairs.Note.StartsWith("Schnellere Minen"));
@@ -113,7 +117,7 @@ public partial class DevTools
 
         Settings.ForgetCharts(); System.IO.File.Delete(path); Settings.FilePath = null;
         if (Main.Paused) await Press(Key.Space);
-        Main.Sim = old; await Frames(2);
+        await Frames(2);
 
         string Ids() => string.Join(",", Board().Chosen);
         Button ChipOf(string text) => Board().Bar.GetChildren().OfType<Button>().First(b => b.Text == text && b.IsVisibleInTree());

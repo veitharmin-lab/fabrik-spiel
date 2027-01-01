@@ -369,3 +369,5 @@ Teile im Lager
 = Parts in storage
 Züge füllen das Lager, Bauen auf der Landkarte leert es.
 = Trains fill the storage, building on the map empties it.
+Abriss, Geld zurück
+= Demolished, money back

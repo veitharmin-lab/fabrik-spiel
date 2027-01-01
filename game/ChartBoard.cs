@@ -137,7 +137,8 @@ public sealed partial class ChartBoard : VBoxContainer
 
     /// <summary>Was gerade dasteht, von links nach rechts.</summary>
     public IReadOnlyList<string> Chosen => _chosen;
-    IEnumerable<string> Shown => _chosen.Where(id => _all.First(m => m.Id == id) is { Exists: var ok } && (ok == null || ok()));
+    public int Shown => Seen.Count();
+    IEnumerable<string> Seen => _chosen.Where(id => _all.First(m => m.Id == id) is { Exists: var ok } && (ok == null || ok()));
 
     /// <summary>Was dasteht, solange niemand etwas geändert hat.</summary>
     public string[] Standard { set { if (_standard.SequenceEqual(value)) return; _standard = value; Recall(); } }
@@ -153,7 +154,7 @@ public sealed partial class ChartBoard : VBoxContainer
     /// <summary>Tauscht mit dem Nachbarn, der wirklich zu sehen ist.</summary>
     void Move(string id, int by)
     {
-        var shown = Shown.ToList(); int at = shown.IndexOf(id) + by;
+        var shown = Seen.ToList(); int at = shown.IndexOf(id) + by;
         if (at < 0 || at >= shown.Count) return;
         Change(() => { int a = _chosen.IndexOf(id), b = _chosen.IndexOf(shown[at]); (_chosen[a], _chosen[b]) = (_chosen[b], _chosen[a]); });
     }
@@ -161,7 +162,7 @@ public sealed partial class ChartBoard : VBoxContainer
     /// <summary>Nach jeder Änderung der Daten aufrufen.</summary>
     public void Refresh()
     {
-        var shown = Shown.ToList();
+        var shown = Seen.ToList();
         foreach (var m in _all) { _chips[m.Id].Visible = m.Exists == null || m.Exists(); _chips[m.Id].SetPressedNoSignal(_chosen.Contains(m.Id)); }
         foreach (var (id, card) in _cards) card.Visible = shown.Contains(id);
         foreach (var id in shown)
@@ -183,7 +184,7 @@ public sealed partial class ChartBoard : VBoxContainer
     /// <summary>So viele nebeneinander, wie lesbar sind, und so hoch, wie Platz ist. Reicht er nicht, wird gerollt.</summary>
     void Place()
     {
-        var cards = Shown.Where(_cards.ContainsKey).Select(id => _cards[id]).ToList();
+        var cards = Seen.Where(_cards.ContainsKey).Select(id => _cards[id]).ToList();
         if (cards.Count == 0) { _area.CustomMinimumSize = Vector2.Zero; return; }
         var room = _scroll.Size;
         int fit = Math.Max(1, (int)((room.Y + Gap) / (MinHeight + Gap))), most = Math.Max(1, (int)((room.X + Gap) / (MinWidth + Gap)));
