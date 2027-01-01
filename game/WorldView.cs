@@ -265,9 +265,9 @@ public partial class WorldView : Node2D
             // Wo von der Seite etwas zuläuft, fehlt das Geländer
             int open = (FeedsFrom(x, y, dir.Next().Opposite()) ? 1 : 0) + (FeedsFrom(x, y, dir.Next()) ? 2 : 0);
             Pic(art.Straight[(int)dir][open][frame], o);
-            if (!FeedsFrom(x, y, dir.Opposite())) Pic(art.Start[(int)dir], o);
+            if (!FeedsFrom(x, y, dir.Opposite())) Pic(Atlas.BeltArt.Start[(int)dir], o);
         }
-        if (!World.Takes(Sim.At(x + dir.Dx(), y + dir.Dy()), dir)) Pic(art.End[(int)dir], o); // freies Ende: Umlenkrolle
+        if (!World.Takes(Sim.At(x + dir.Dx(), y + dir.Dy()), dir)) Pic(Atlas.BeltArt.End[(int)dir], o); // freies Ende: Umlenkrolle
     }
 
     /// <summary>

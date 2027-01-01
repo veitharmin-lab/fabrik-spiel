@@ -4,6 +4,7 @@ Jeder Ordner hat die Bilder erzeugt, die heute in `game/pixel/atlas.png` und `ga
 
 | Ordner | Zeichnet | Start |
 | --- | --- | --- |
+| `werk` | Neuer Stil seit Januar 2027: Mine, Kraftwerk (je sechs Stufen), Bänder und Kabel (je drei Typen), Kräne, Häuser. Anleitung in [ANLEITUNG.md](werk/ANLEITUNG.md) | `bash los.sh mine`, einsetzen mit `python3 einbau.py mine kraftwerk band kabel kran` |
 | `gebaeude` | Grundausstattung: Band, Mine, Kraftwerke, Kohlemühle, Figur, Gelände | `bash kit.sh` |
 | `labor` | Labor und seine Symbole | `node kitshot.mjs`, einsetzen mit `einbau_labor.py` |
 | `wind` | Windräder, Fabriken, Erze, Batterie | `bash los.sh "1 2 3"`, einsetzen mit `einbau_wind.py` |

@@ -88,10 +88,9 @@ public static partial class Atlas
         public Sprite[][][] Straight => _straight ??= PerDir(d => new[] { Frames($"{_name}_{d}", 8), Frames($"{_name}_{d}_offen_l", 8), Frames($"{_name}_{d}_offen_r", 8), Frames($"{_name}_{d}_offen_lr", 8) });
         /// <summary>[Eintrittsseite][Richtung][Bild], nur für echte Kurven gefüllt.</summary>
         public Sprite[][][] Curve => _curve ??= PerDir(from => PerDir(to => All.ContainsKey($"{_name}_{from}_nach_{to}_0") ? Frames($"{_name}_{from}_nach_{to}", 8) : Array.Empty<Sprite>()));
-        public Sprite[] Start => _start ??= PerDir(d => All[$"{_name}_anfang_{d}"]);
-        public Sprite[] End => _end ??= PerDir(d => All[$"{_name}_ende_{d}"]);
+        /// <summary>Abschluss ohne Zulauf von hinten und Rolle am freien Ende, für alle Typen gleich.</summary>
+        public static readonly Sprite[] Start = PerDir(d => All[$"band_anfang_{d}"]), End = PerDir(d => All[$"band_ende_{d}"]);
         Sprite[][][]? _straight, _curve;
-        Sprite[]? _start, _end;
 
         /// <summary>[Richtung][offene Ausgänge: 1 geradeaus, 2 rechts, 4 links]. Hinten die dunkle Öffnung mit Backen, offene Seiten hell, geschlossene mit Klappe.</summary>
         public Sprite[][] Splitter => _splitter ??= PerDir(d => Many(8, i => All[$"splitter{type}_{d}_{i}"]));
@@ -105,8 +104,8 @@ public static partial class Atlas
     /// <summary>Stromkabel in einem der drei Typen (Looks.Cable).</summary>
     public sealed class CableArt(string type)
     {
-        public static readonly CableArt[] Of = [new(""), new("2"), new("3")];
         static readonly string[] Strength = ["tot", "spannung", "wenig", "mittel", "viel", "grenze"];
+        public static readonly CableArt[] Of = [new(""), new("2"), new("3")]; // nach Strength, das braucht es schon
         /// <summary>[Stärke][Seite][Bild]. Stärke 0 = tot, 1 = unter Spannung, 2 bis 4 = wenig bis viel, 5 = an der Grenze. Bei fließendem Strom 0 bis 7 hinaus und 8 bis 15 herein.</summary>
         public readonly Sprite[][][] Arm = Many(6, s => PerDir(d => s < 2
             ? new[] { All[$"kabel{type}_{Strength[s]}_{d}"] }

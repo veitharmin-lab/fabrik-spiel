@@ -136,9 +136,9 @@ public sealed class PlanArt
         else
         {
             Atlas.Draw(on, BeltLook.Straight[d][(left ? 1 : 0) + (right ? 2 : 0)][0], o, c);
-            if (!back) Atlas.Draw(on, BeltLook.Start[d], o, c);
+            if (!back) Atlas.Draw(on, Atlas.BeltArt.Start[d], o, c);
         }
-        if (!Takes(p.X, p.Y, p.Dir)) Atlas.Draw(on, BeltLook.End[d], o, c);
+        if (!Takes(p.X, p.Y, p.Dir)) Atlas.Draw(on, Atlas.BeltArt.End[d], o, c);
     }
 
     Atlas.BeltArt BeltLook => Atlas.BeltArt.Of[Looks.Belt(_world)];
@@ -189,8 +189,8 @@ public sealed class PlanArt
         void Lane(Dir way, in Sprite lane)
         {
             Atlas.Draw(on, lane, o, c);
-            if (!Hands(p.X, p.Y, way)) Atlas.Draw(on, BeltLook.Start[(int)way], o, c);
-            if (!Takes(p.X, p.Y, way)) Atlas.Draw(on, BeltLook.End[(int)way], o, c);
+            if (!Hands(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltArt.Start[(int)way], o, c);
+            if (!Takes(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltArt.End[(int)way], o, c);
         }
     }
 

@@ -26,6 +26,10 @@ public partial class DevTools : Node
         {
             if (a == "--demo") BuildDemo();
             if (a == "--shapes") BuildShapes();
+            if (a == "--werk") BuildWorks();
+            if (a == "--ohne-hud") HideHud();
+            if (a.StartsWith("--stufen=")) SetStages(a["--stufen=".Length..]);
+            if (a.StartsWith("--lage=")) SetSupply(a["--lage=".Length..]);
             if (a == "--cables") BuildCables();
             if (a == "--merge") BuildMerge();
             if (a == "--figures") Main.View.ShowFigures = true;
@@ -36,7 +40,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--plans=")) await BuildPlans(a["--plans=".Length..]);
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
-            if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
+            if (a.StartsWith("--zoom=")) { if (Main.Region != null) await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
             if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
             if (a == "--region-sun") BuildRegionSun();
             if (a == "--region-oil") BuildRegionOil();

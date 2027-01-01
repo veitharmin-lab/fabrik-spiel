@@ -18,13 +18,16 @@ def fuellen(b):# Farbe unter die durchsichtigen Pixel am Rand ziehen, damit weic
         s=np.roll(src,(dy,dx),(0,1));m=hole&(s[...,3]>0)&(a[...,:3].sum(2)==0);a[m,:3]=s[m,:3]
     return Image.fromarray(a)
 alle={n:(z.A.crop((v[0],v[1],v[0]+v[2],v[1]+v[3])),v[4],v[5])for n,v in K.items()};alle.update(neu)
-W=z.A.width;x=y=row=0;orte={}
+W=z.A.width;x=y=row=0;orte={};schon={}
 for n in sorted(alle,key=lambda n:(-alle[n][0].height,n)):
-    b=alle[n][0]
+    b=alle[n][0];k=(b.size,b.tobytes())
+    if k in schon:orte[n]=orte[schon[k]];continue # gleiche Bilder liegen nur einmal im Atlas
+    schon[k]=n
     if x+b.width+2>W:x=0;y+=row;row=0
     orte[n]=(x,y);x+=b.width+2;row=max(row,b.height+2)
 B=Image.new('RGBA',(W,y+row));J={}
-for n,(x,y)in orte.items():b,ox,oy=alle[n];B.paste(fuellen(b),(x,y));J[n]=[x+1,y+1,b.width,b.height,ox,oy]
+for n in schon.values():B.paste(fuellen(alle[n][0]),orte[n])
+for n,(x,y)in orte.items():b,ox,oy=alle[n];J[n]=[x+1,y+1,b.width,b.height,ox,oy]
 B.save(G+'atlas.png',optimize=True);json.dump(dict(sorted(J.items())),open(G+'atlas.json','w'),indent=0,separators=(',',':'))
 subprocess.run(['node','punkte.mjs',G+'werk.json'],cwd=HIER,check=True)
 def symbol(n,*lagen,stufe=None):
@@ -35,4 +38,4 @@ z.J.clear();z.J.update(alle)
 if 'mine'in saetze:symbol('mine','mine_E_1','mine_E_licht','halde_kohle_E','rad_E_1_0')
 if 'kraftwerk'in saetze:symbol('kraftwerk','kraftwerk_E_1')
 if 'band'in saetze:symbol('band','band_E_0');symbol('splitter','splitter_E_7','splitter_teller_0')
-print(len(neu),'neue Bilder, Atlas',B.size,len(J))
+print(len(neu),'neue Bilder, Atlas',B.size,len(J),'Namen,',len(schon),'verschiedene Bilder')

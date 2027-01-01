@@ -17,14 +17,16 @@ public partial class WorldView
     /// <summary>Kabel liegen auf Böcken über den Bändern und ihrer Ware. Nur unter Solarmodulen und Spiegeln laufen sie unten durch.</summary>
     void DrawCables(int x0, int y0, int x1, int y1, bool under)
     {
-        for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++)
-            {
-                var on = Sim.At(x, y);
-                if ((on is SunModule or Mirror) != under) continue;
-                if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
-                else if (on is Pole) DrawPoleArms(x, y);
-            }
+        for (int pass = 0; pass < 2; pass++) // erst alle Schatten, sonst fallen sie auf das Kabel im Feld daneben
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    var on = Sim.At(x, y);
+                    if ((on is SunModule or Mirror) != under) continue;
+                    if (Sim.CableAt(x, y) is not { } cable) { if (pass == 1 && on is Pole) DrawPoleArms(x, y); }
+                    else if (pass == 0) DrawCableShadow(x, y, cable);
+                    else DrawCable(x, y, cable);
+                }
     }
 
     /// <summary>
@@ -32,34 +34,30 @@ public partial class WorldView
     /// Stromrichtung, mehr Strom macht mehr daraus. An der Grenze glüht das Kabel, und es zittert.
     /// Jede Seite zeigt ihren eigenen Strom: Wo Leitungen zusammenlaufen, kommen schwache an und eine starke geht weg.
     /// </summary>
-    void DrawCable(int x, int y, Cable? c, float alpha)
+    /// <summary>Durchscheinend, wo es sonst verdeckt wäre: unter Modulen, unter dem Deck einer Brücke, beim Platzieren.</summary>
+    void DrawCable(int x, int y, Cable? c, float alpha) { float old = _alpha; _alpha = alpha; DrawCableShadow(x, y, c); DrawCable(x, y, c); _alpha = old; }
+
+    /// <summary>Über einem Band steht statt des Bocks ein Bügel mit den Beinen links und rechts davon: 0 für ein Band nach Ost oder West, 1 für Nord oder Süd.</summary>
+    int? PortalOver(int x, int y) => Sim.At(x, y) is { } on && World.IsBelting(on.Kind) ? (int)on.Dir % 2 : null;
+    int LinksAt(int x, int y) { int n = 0; for (int d = 0; d < 4; d++) if (Sim.Links(x, y, (Dir)d)) n++; return n; }
+
+    void DrawCableShadow(int x, int y, Cable? c)
     {
-        float old = _alpha; _alpha = alpha;
-        var art = CableLook;
-        var o = new Vector2(x * TileW, y * TileH);
-        // Über einem Band steht statt des Bocks ein Bügel mit den Beinen links und rechts davon
-        int? over = Sim.At(x, y) is { } on && World.IsBelting(on.Kind) ? (int)on.Dir % 2 : null;
-        Pic(over is { } w ? art.PortalShadow[w] : art.FootShadow, o);
-        Pic(over is { } v ? art.Portal[v] : art.Foot, o);
-        int links = 0;
-        for (int d = 0; d < 4; d++)
-        {
-            if (!Sim.Links(x, y, (Dir)d)) continue;
-            links++;
-            Pic(art.ArmShadow[StrengthOf(c, c?.FlowTo((Dir)d) ?? 0)][d], o);
-        }
+        var art = CableLook; var o = new Vector2(x * TileW, y * TileH);
+        Pic(PortalOver(x, y) is { } w ? art.PortalShadow[w] : art.FootShadow, o);
+        for (int d = 0; d < 4; d++) if (Sim.Links(x, y, (Dir)d)) Pic(art.ArmShadow[StrengthOf(c, c?.FlowTo((Dir)d) ?? 0)][d], o);
+        int links = LinksAt(x, y);
+        if (links >= 3) Pic(art.JointShadow, o); else if (links <= 1) Pic(art.PlugShadow, o);
+    }
+
+    void DrawCable(int x, int y, Cable? c)
+    {
+        var art = CableLook; var o = new Vector2(x * TileW, y * TileH);
+        Pic(PortalOver(x, y) is { } v ? art.Portal[v] : art.Foot, o);
         foreach (var side in BackToFront) if (Sim.Links(x, y, side)) DrawArm(x, y, c, side);
-        if (links >= 3) // Abzweigklemme hält die Leitungen zusammen
-        {
-            Pic(art.JointShadow, o);
-            Pic(art.Joint, o);
-        }
-        if (links <= 1) // loses Ende: blanker Stecker
-        {
-            Pic(art.PlugShadow, o);
-            Pic(art.Plug, o);
-        }
-        _alpha = old;
+        int links = LinksAt(x, y);
+        if (links >= 3) Pic(art.Joint, o); // Abzweigklemme hält die Leitungen zusammen
+        else if (links <= 1) Pic(art.Plug, o); // loses Ende: blanker Stecker
     }
 
     static readonly Dir[] BackToFront = [Dir.North, Dir.West, Dir.East, Dir.South];

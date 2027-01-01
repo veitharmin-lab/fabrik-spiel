@@ -32,55 +32,61 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 ## Bildnamen
 
 ### Band
+Drei Bandtypen: `band_` dunkler Stahl, `band2_` mit gelbem Rand, `band3_` mit hellen Rippen und breitem Rahmen. Welcher Typ zu sehen ist, sagt `Looks.Belt` aus dem Level von „Schnellere Bänder“. Das ist nur Anzeige, im Simulationskern gibt es keine Bandtypen. Der Typ ersetzt unten `band`.
 - `band_{Richtung}_{0-7}`: gerade. `_offen_l`, `_offen_r`, `_offen_lr` vor der Bildnummer lässt das Geländer weg, wo von der Seite etwas zuläuft. Links und rechts in Laufrichtung gesehen. Beispiel: `band_E_offen_l_3`.
 - `band_{Eintrittsseite}_nach_{Richtung}_{0-7}`: Kurve, passend zu `EntrySide`. Beispiel: `band_W_nach_S_0`.
 - `band_anfang_{Richtung}`: schließt ein Band ohne Zulauf von hinten. `band_ende_{Richtung}`: Rolle am freien Ende. Beide über das Band zeichnen.
-- Acht Bilder bewegen die Rillen um ein Viertelfeld. Bild = `floor(weg_in_feldern * 32) % 8`. Damit laufen sie so schnell wie die Kohle.
+- Die Bänder sind leer. Ware liegt immer als eigenes Bild darauf, nie im Band selbst.
+- Acht Bilder bewegen die Rippen um ein Viertelfeld. Bild = `floor(weg_in_feldern * 32) % 8`. Damit laufen sie so schnell wie die Kohle. Ein volles, stehendes Band läuft bis zur nächsten Rippe aus und steht dann (`Junctions.cs`, `FrameOf`).
 - `kohle_{0-3}`: Kohlestück, Ursprung ist die linke obere Ecke eines Feldes, dessen Mitte die Kohle markiert. Auf dem Band 8 bis 9 Einheiten höher zeichnen.
 
 ### Splitter und Bandbrücke (1 × 1)
+Auch Splitter und Brücke gibt es in drei Typen (`splitter2_`, `bandbruecke3_` und so weiter), passend zum Band.
 - `splitter_{Richtung}_{0-7}`: Gehäuse. Die Zahl sagt, welche Ausgänge offen sind: 1 geradeaus, 2 rechts, 4 links. Zu ist eine Klappe davor. Der Eingang hat Backen vor einer dunklen Öffnung wie jedes Bauwerk.
 - `splitter_teller_{0-7}`: Drehteller, wird darübergezeichnet. Acht Bilder sind eine Vierteldrehung.
 - `bandbruecke_{E|W}_{frei|l|r|lr}_{0-7}`: Deck mit Rampen für das Band nach Osten oder Westen, 9 Bildpunkte höher als ein Band. `l` und `r`: links oder rechts (im Bild) steht noch eine Brücke, dort geht das Deck gerade weiter. `bandbruecke_innen_{frei|l|r|lr}` ist der Schatten darunter und kommt vor dem Deck. Unten hindurch läuft das gewöhnliche `band_N` oder `band_S`.
 - `last_splitter`, `last_bandbruecke`: getragene Bauteile.
 
-Quelle: `tools/bilder/baender/` (`los.sh` zeichnet, `einbau.py` setzt die Bilder unten an den Atlas und schreibt die Symbole).
+Quelle: `tools/bilder/werk/band.js`. Die erste Fassung liegt noch in `tools/bilder/baender/`.
 
 ### Mine (2 × 2)
-- `mine_{Richtung}_{0-5}`, dazu `mine_{Richtung}_schatten`. Die sechs Bilder drehen das Förderrad. Steht die Mine, bleibt das Bild stehen.
-- Die Rutsche ist leer. Wartende Kohle zeichnet der Code darauf, von oben nach unten, in Einheiten ab Ursprung:
-
-| Richtung | Anfang | Ende |
-| --- | --- | --- |
-| E | 87, 55 | 130, 63 |
-| W | 41, 55 | -2, 63 |
-| S | 32, 35 | 32, 90 |
-| N | 32, 24 | 32, -14 |
+Jede Lage ist ein eigenes Bild, damit man sieht, was wirklich passiert. Reihenfolge in `Buildings.cs`, `DrawMiner`:
+1. `mine_{Richtung}_{Stufe 1-6}` mit `_schatten`. Alle Stufen haben dieselbe Grundfläche und Rutsche. 5 und 6 haben ein deutlich größeres Rad und mehr Maschine.
+2. `mine_{Richtung}_licht`: helle Fenster, nur mit Strom.
+3. `halde_{kohle|eisen|kupfer|lithium|quarz}_{Richtung}`: was vor dem Rad im Boden liegt.
+4. `brocken_{Ware}` in den Schaufeln, die schon durch die Halde sind, dann `rad_{Richtung}_{Stufe}_{0-7}`. Acht Bilder drehen das Rad um eine Schaufel, drei Schaufeln sind ein gefördertes Stück. Das Rad hängt am Fortschritt der Mine, nicht an der Uhr: schneller fördern heißt schneller drehen, und wenn die Mine nicht abgeben kann, steht es mit vollen Schaufeln.
+5. `trichter_{Ware}_{Richtung}_{1-3}`: wartende Ware im Trichter.
+6. Die Rutsche ist leer. Wartende Ware zeichnet der Code darauf, in Einheiten ab Ursprung: E 87, 55 bis 130, 63. W 41, 55 bis -2, 63. S 32, 35 bis 32, 90. N 32, 24 bis 32, -14.
 
 ### Kraftwerk (3 × 3)
-- `kraftwerk_{Richtung}` und `_schatten`. Darüber je nach Zustand `kraftwerk_{Richtung}_vorrat_{1-4}` (Kohle im Bunker) und `kraftwerk_{Richtung}_glut_{1-3}` (Feuer nach Last). Bei null nichts darüberlegen.
-- Kohle kommt an den drei gespreizten Backen herein, Strom geht an den drei hellen Isolatoren hinaus. Das entspricht `Dir.Opposite()` und `Dir`.
-- `rauch_{0-5}`: steigt auf und wird größer. Nur bei Last, mehr Last heißt dichtere Folge. Mündung des Schornsteins in Einheiten ab Ursprung: E 127, -80. W 65, -80. S 168, -34. N 128, -4 (bis 22.12., 21:10 Uhr: 116, -4).
-- `anschluss_{Richtung}`: kurze Leitung vom Isolator zum Kabel. Ursprung ist das Randfeld des Gebäudes. Nur zeichnen, wenn dort ein Kabel liegt, und nach dem Gebäude. Gilt auch für die Stadt.
+- `kraftwerk_{Richtung}_{Stufe 1-6}` und `_schatten`. Grundfläche, Backen und Isolatoren sind bei allen Stufen gleich.
+- Darüber `kraftwerk_{Richtung}_vorrat_{1-4}` (Kohle im Bunker) und `kraftwerk_{Richtung}_{Stufe}_last_{0-3}` (Feuer, Fenster, glühende Rohre). 0 heißt angeheizt, aber ohne Last. Ist das Kraftwerk kalt, nichts darüberlegen.
+- Kohle kommt an den gespreizten Backen herein, Strom geht an den drei hellen Isolatoren hinaus. Das entspricht `Dir.Opposite()` und `Dir`.
+- `rauch_{0-5}`: steigt auf und wird größer. Nur bei Last, mehr Last heißt dichtere Folge. Stufe 5 und 6 haben dazu Dampf. Die Mündungen stehen in `werk.json`.
+- `anschluss_{Richtung}` (`anschluss2_`, `anschluss3_`): kurze Leitung vom Isolator zum Kabel. Ursprung ist das Randfeld des Gebäudes. Nur zeichnen, wenn dort ein Kabel liegt, und nach dem Gebäude. Gilt auch für die Stadt.
 
 ### Kabel
-Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und Arm. Bei höchstens einer Verbindung zuletzt `kabel_stecker`.
+Drei Typen: `kabel_` Kupfer, `kabel2_` gelb, `kabel3_` rot und dick. Welcher zu sehen ist, sagt `Looks.Cable` aus dem Level von „Bessere Kabel“. Kabel hängen an Böcken über den Bändern (Achse 0,5 Felder hoch) und werden nach Bändern und Ware gezeichnet.
 
-Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemme`. Ursprung ist das Feld wie bei `kabel_bock`. Die Klemme zittert nicht mit.
+Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und Arm. Liegt im Feld ein Band, steht statt des Bocks ein Bügel darüber: `kabel_buegel_EW` oder `kabel_buegel_NS`. Bei höchstens einer Verbindung zuletzt `kabel_stecker`, ab drei `kabel_klemme_schatten` und `kabel_klemme`.
 
 | Zustand | Name | Aussehen |
 | --- | --- | --- |
-| `Dead` | `kabel_tot_{Seite}` | grau, dünn, liegt schlaff am Boden |
-| `Idle` | `kabel_spannung_{Seite}` | mattes Kupfer, still |
-| `Flowing` bis 1/3 Last | `kabel_wenig_{Seite}_{raus oder rein}_{0-7}` | dünn, kurze helle Abschnitte |
-| `Flowing` bis 2/3 | `kabel_mittel_…` | dicker, längere Abschnitte |
-| `Flowing` darüber | `kabel_viel_…` | noch dicker, dichte Folge |
-| `Strained` | `kabel_grenze_…` | am dicksten, rötlich, straff gespannt |
+| `Dead` | `kabel_tot_{Seite}` | grau, hängt durch |
+| `Idle` | `kabel_spannung_{Seite}` | Farbe des Typs, still |
+| `Flowing` bis 1/3 Last | `kabel_wenig_{Seite}_{raus oder rein}_{0-7}` | kurze helle Abschnitte |
+| `Flowing` bis 2/3 | `kabel_mittel_…` | längere Abschnitte |
+| `Flowing` darüber | `kabel_viel_…` | dichte Folge |
+| `Strained` | `kabel_grenze_…` | am hellsten, straff gespannt |
 
 - `raus`, wenn `FlowTo(Seite)` positiv ist, sonst `rein`. Arme ohne Strom (0) an einem Feld unter Spannung bekommen `kabel_spannung`.
 - Acht Bilder bewegen das Muster um ein ganzes Feld. Alle Kabel nutzen dieselbe Bildnummer, dann läuft es über die Felder nahtlos.
 - Bei `Strained` darf das Kabel weiter um höchstens 2 Einheiten zittern.
 - Schatten: `kabel_{zustand}_{Seite}_schatten`, ohne `raus` oder `rein`.
+
+### Kran
+- `kran_mast_{1-5}` mit `_schatten` (Zahl = Höhe in Stockwerken), darauf `kran_arm_{0-15}` (Drehung) und an der Spitze `kran_last_{0-2}`. Kopf und Spitzen stehen in `werk.json`.
+- Nur an Baustellen, deren Fortschritt gerade wirklich steigt (`WorldView.City.cs`, `Grows`). Ohne Reserve und in der fertigen Stadt steht kein Kran. Wartet eine angefangene Baustelle, bleibt das Gerüst ohne Kran.
 
 ### Stadt (7 × 7) und Firmensitz (3 × 3)
 - `stadt_boden`, `stadt_anschluss_{Richtung}` mit `_schatten`. Reihenfolge: Boden, N, W, E, Häuser, S.

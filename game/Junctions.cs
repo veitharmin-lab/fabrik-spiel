@@ -142,8 +142,8 @@ public partial class WorldView
     void DrawLane(Vector2 o, int x, int y, Dir way, in Sprite lane)
     {
         Pic(lane, o);
-        if (!Sim.Hands(x, y, way) && !(Sim.At(x - way.Dx(), y - way.Dy()) is Crossing before && World.Takes(before, way))) Pic(BeltLook.Start[(int)way], o);
-        if (!World.Takes(Sim.At(x + way.Dx(), y + way.Dy()), way)) Pic(BeltLook.End[(int)way], o);
+        if (!Sim.Hands(x, y, way) && !(Sim.At(x - way.Dx(), y - way.Dy()) is Crossing before && World.Takes(before, way))) Pic(Atlas.BeltArt.Start[(int)way], o);
+        if (!World.Takes(Sim.At(x + way.Dx(), y + way.Dy()), way)) Pic(Atlas.BeltArt.End[(int)way], o);
     }
 
     /// <summary>Die Bahn am Boden, zusammen mit den gewöhnlichen Bändern.</summary>
