@@ -1,0 +1,66 @@
+# Baut den Versuch „Eine Welt“ (prototyp/ebenen) und spielt ihn auf echtem Windows und auf Linux durch. Veröffentlicht nichts.
+# Gehört zum Versuch und verschwindet mit ihm. Läuft nur, wenn sich dort etwas ändert, oder von Hand.
+name: Ebenenprobe
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-db339m]
+    paths: ['prototyp/ebenen/**', '.github/workflows/ebenenprobe.yml']
+concurrency:
+  group: ebenenprobe-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Godot holen
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          mkdir -p ~/dl ~/godot; cd ~/dl
+          for f in Godot_v4.8-stable_mono_linux_x86_64.zip Godot_v4.8-stable_mono_export_templates.tpz SHA512-SUMS.txt; do curl -sfLO $base/$f; done
+          grep -E "mono_linux_x86_64.zip|mono_export_templates.tpz" SHA512-SUMS.txt | sha512sum -c
+          unzip -q Godot_v4.8-stable_mono_linux_x86_64.zip -d ~/godot
+          sudo ln -s ~/godot/*/Godot_v4.8-stable_mono_linux.x86_64 /usr/local/bin/godot
+          vorlagen=~/.local/share/godot/export_templates/4.8.stable.mono; mkdir -p $vorlagen
+          unzip -q -j Godot_v4.8-stable_mono_export_templates.tpz templates/version.txt 'templates/windows_*_x86_64*.exe' 'templates/linux_*.x86_64' -d $vorlagen
+      - name: Rechenkern prüfen
+        run: dotnet run -c Release --project tools/ebenen-pruefung
+      - name: Beide Programme bauen
+        run: prototyp/ebenen/bauen.sh
+      - name: Auf Linux durchspielen, ohne installiertes .NET
+        run: |
+          mkdir ~/probe && tar -C ~/probe -xzf bin/ebenenprobe/Eine-Welt-Linux.tar.gz
+          for sprache in de en; do env -i HOME="$HOME" PATH=/nichts "$HOME/probe/Eine-Welt/Eine Welt.x86_64" --headless -- --pruefen --sprache=$sprache; done
+      - uses: actions/upload-artifact@v4
+        with: { name: ebenenprobe, path: bin/ebenenprobe/Eine-Welt-Windows.zip, compression-level: 0, retention-days: 5 }
+  windows:
+    needs: bauen
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ebenenprobe }
+      - name: Auf Windows durchspielen, ohne installiertes .NET
+        shell: pwsh
+        run: |
+          Expand-Archive *.zip -DestinationPath spiel
+          $exe = (Get-ChildItem spiel -Recurse -Filter 'Eine Welt.exe').FullName
+          if (-not $exe) { throw 'Das Programm fehlt in der Zip oder heißt anders' }
+          Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
+          if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
+          $bad = 0
+          foreach ($sprache in 'de', 'en') {
+            $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$sprache.log -- --pruefen --sprache=$sprache" -PassThru
+            if (-not $p.WaitForExit(240000)) { $p.Kill(); "Zeit abgelaufen: $sprache"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $sprache"; $bad++ }
+            Get-Content "$sprache.log" -Encoding utf8
+            $fazit = (Get-Content "$sprache.log" -Encoding utf8 | Select-String 'OK, \d+ FEHLER').Line
+            "::notice title=Windows $sprache::$fazit"
+            if ($fazit -notmatch ', 0 FEHLER') { $bad++ }
+          }
+          exit $bad

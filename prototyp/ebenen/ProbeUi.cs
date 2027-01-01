@@ -157,8 +157,8 @@ public partial class ProbeUi : Control
         PartView? View() => _p.StoreOf(f.Id)?.Parts.Where(v => v.Path == p.Path).Cast<PartView?>().FirstOrDefault();
         if (whole)
         {
-            Row(T("Lädt gerade"), () => f.Taken > 0 ? T($"{f.Taken:#,0} von {f.Ability.Charge:#,0} MW") : Why(f, country), () => Share(f.Taken, f.Plan.Own.Charge));
-            Row(T("Gibt gerade ab"), () => T($"{f.Load:#,0} von {f.Ability.Discharge:#,0} MW"), () => Share(f.Load, f.Plan.Own.Discharge));
+            Row(T("Lädt gerade"), () => Math.Min(f.Taken, f.Ability.Charge) is > 0 and var mw ? T($"{mw:#,0} von {f.Ability.Charge:#,0} MW") : Why(f, country), () => Share(Math.Min(f.Taken, f.Ability.Charge), f.Plan.Own.Charge));
+            Row(T("Gibt gerade ab"), () => T($"{Math.Min(f.Load, f.Ability.Discharge):#,0} von {f.Ability.Discharge:#,0} MW"), () => Share(Math.Min(f.Load, f.Ability.Discharge), f.Plan.Own.Discharge));
             Row(T("Inhalt"), () => T($"{Names.Mwh(f.Stock)} von {Names.Mwh(f.Ability.Room)}"), () => Share(f.Stock, f.Plan.Own.Room));
             Row(T("Übriger Strom im Land"), () => Names.Mw(country.Sun - country.Direct));
             _rows.AddChild(new HSeparator());

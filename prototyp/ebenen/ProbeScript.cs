@@ -94,7 +94,7 @@ sealed class ProbeScript(Ebenenprobe p, Dictionary<string, string> args)
 
         // 1. Mit dem Mausrad vom Land bis zur Maschine, die Maus liegt irgendwo auf dem Speicher
         var at = Screen(1, "") + new Vector2(6, -8); Is("Im Land trifft die Maus Speicher 1", p.At(at) == new Pick(Pick.Kind.Facility, 1));
-        await Click(at); Is("Ein Klick wählt Speicher 1, die Tafel zeigt ihn", p.Sel.Id == 1 && Says("Wärmespeicher 1"));
+        await Click(at); Is("Ein Klick wählt Speicher 1, die Tafel zeigt ihn", p.Sel.Id == 1 && Says(T($"Wärmespeicher {1}")));
         await Shot("p1-land");
         var levels = new List<Level>(); bool seen = true; double before = 0;
         for (int i = 0; i < 40 && p.Cam.Scale < 34; i++)
@@ -108,9 +108,9 @@ sealed class ProbeScript(Ebenenprobe p, Dictionary<string, string> args)
 
         // 2. Pumpe 3 ausschalten, wie ein Spieler: Ladestation ansehen, Maschine anklicken, Knopf drücken
         p.GoTo(new Pick(Pick.Kind.Facility, 1, PartPath.Parse("2"))); await Arrive();
-        await Click(Screen(1, "2.3.2")); Is("Ein Klick auf die Maschine wählt Pumpe 3", p.Sel.Path.ToString() == "2.3.2" && Says("Pumpe 3"), p.Sel.Path.ToString());
+        await Click(Screen(1, "2.3.2")); Is("Ein Klick auf die Maschine wählt Pumpe 3", p.Sel.Path.ToString() == "2.3.2" && Says(T($"Pumpe {3}")), p.Sel.Path.ToString());
         await Shot("p3-pumpe");
-        int two = Two().Ability.Charge; await Push("Ausschalten"); Seconds(2); await Frames(2);
+        string lack = T($"Lädt höchstens {750:#,0} statt {1000:#,0} MW.") + " " + T($"Grund: {T($"Pumpe {3}")} ({T("Ladestation")}) ist abgeschaltet."); int two = Two().Ability.Charge; await Push(T("Ausschalten")); Seconds(2); await Frames(2);
         Is("Speicher 1 lädt nur noch mit 750 MW", One().Taken == 750, $"{One().Taken} MW"); Is("Speicher 2 lädt unverändert mit 1.000 MW", Two().Taken == 1000 && Two().Ability.Charge == two, $"{Two().Taken} MW");
         await Shot("p4-pumpe-aus");
 
@@ -118,27 +118,27 @@ sealed class ProbeScript(Ebenenprobe p, Dictionary<string, string> args)
         var still = p.Sel; await Wheel(new Vector2(820, 430), -34);
         Is("Nach dem Hinauszoomen sieht man das Land", p.Cam.Level == Level.Country); Is("Gewählt ist immer noch Speicher 1, die Pumpe bleibt gemerkt", p.Sel == still && p.Shown == new Pick(Pick.Kind.Facility, 1));
         Is("Speicher 1 ist noch im Bild", new Rect2(0, 0, 1600, 900).HasPoint(Screen(1, "")));
-        Is("Die Tafel nennt den Grund", Says("Lädt höchstens 750 statt 1.000 MW. Grund: Pumpe 3 (Ladestation) ist abgeschaltet."), string.Join(" | ", All(p.Ui).OfType<Label>().Where(l => l.Text.Contains("Lädt höchstens")).Select(l => l.Text)));
+        Is("Die Tafel nennt den Grund", Says(lack), string.Join(" | ", All(p.Ui).OfType<Label>().Where(l => l.Text.Contains("750")).Select(l => l.Text)));
         await Shot("p5-land-gestoert");
 
         // 4. Speicher 2 anklicken: unversehrt. Dann zurück zur Ursache
         await Press(Godot.Key.Key1); await Arrive(); p.Cam.JumpTo(Probe.MapTiles.X / 2, Probe.MapTiles.Y / 2, 0); await Frames(2);
-        await Click(Screen(2, "")); Is("Speicher 2 meldet keine Störung", p.Sel.Id == 2 && !Says("Lädt höchstens"));
-        await Click(Screen(1, "")); await Push("Zur Ursache"); await Arrive();
+        await Click(Screen(2, "")); Is("Speicher 2 meldet keine Störung", p.Sel.Id == 2 && !Says(lack[..12]));
+        await Click(Screen(1, "")); await Push(T("Zur Ursache")); await Arrive();
         Is("„Zur Ursache“ führt genau zu dieser Pumpe", p.Sel.Path.ToString() == "2.3.2" && p.Cam.Level == Level.Factory && new Rect2(300, 150, 1000, 600).HasPoint(Screen(1, "2.3.2")));
 
         // 5. Speichern, woanders hin, laden
         double cx = p.Cam.X, cy = p.Cam.Y, cs = p.Cam.Scale; await Press(Godot.Key.F5); ulong sum = LevelSave.Checksum(W()); long tick = W().Tick;
-        await Push("Einschalten"); Seconds(30); p.Cam.JumpTo(2000, 2000, 1); await Frames(2); await Press(Godot.Key.F9); await Frames(2);
+        await Push(T("Einschalten")); Seconds(30); p.Cam.JumpTo(2000, 2000, 1); await Frames(2); await Press(Godot.Key.F9); await Frames(2);
         Is("Nach dem Laden ist die Welt dieselbe", LevelSave.Checksum(W()) == sum && W().Tick == tick); Is("Die Pumpe ist wieder aus, nur sie", One().Changes.Count == 1 && One().Changes[0].Key.ToString() == "2.3.2" && Two().Changes.Count == 0);
         Is("Man schaut wieder auf dieselbe Stelle", Math.Abs(p.Cam.X - cx) < 0.01 && Math.Abs(p.Cam.Y - cy) < 0.01 && Math.Abs(p.Cam.Scale / cs - 1) < 1e-6 && p.Sel.Path.ToString() == "2.3.2");
 
         // 6. Einschalten, alles wie vorher
-        await Push("Einschalten"); Seconds(2); await Frames(2); Is("Nach dem Einschalten lädt Speicher 1 wieder mit 1.000 MW", One().Taken == 1000 && One().Changes.Count == 0); Is("Die Störung ist von der Tafel verschwunden", !Says("abgeschaltet"));
+        await Push(T("Einschalten")); Seconds(2); await Frames(2); Is("Nach dem Einschalten lädt Speicher 1 wieder mit 1.000 MW", One().Taken == 1000 && One().Changes.Count == 0); Is("Die Störung ist von der Tafel verschwunden", !Says(T("Abgeschaltet.")));
 
         // 7. Anbauen macht ihn besser als geliefert
         p.GoTo(new Pick(Pick.Kind.Facility, 1, PartPath.Parse("2"))); await Arrive(); await Click(Screen(1, "2.5")); long money = W().Coins;
-        Is("Der freie Platz lässt sich anklicken", p.Sel.Path.ToString() == "2.5", p.Sel.Path.ToString()); await Push("Strang anbauen für $2.800"); await Frames(2); Is("Ein fünfter Strang kostet 2.800 $ und hebt das Laden", One().Ability.Charge > 1000 && money - W().Coins == 2800L * LevelWorld.Coin, $"{One().Ability.Charge} MW");
+        Is("Der freie Platz lässt sich anklicken", p.Sel.Path.ToString() == "2.5", p.Sel.Path.ToString()); await Push(T($"Strang anbauen für {Names.Dollars(2800)}")); await Frames(2); Is("Ein fünfter Strang kostet 2.800 $ und hebt das Laden", One().Ability.Charge > 1000 && money - W().Coins == 2800L * LevelWorld.Coin, $"{One().Ability.Charge} MW");
         await Shot("p6-angebaut");
 
         // 8. Hinschauen ändert nichts: dieselbe Zeit mit wilder und mit ruhiger Kamera
@@ -152,10 +152,10 @@ sealed class ProbeScript(Ebenenprobe p, Dictionary<string, string> args)
 
         // 10. Die Knöpfe unten bleiben beim gewählten Objekt
         p.Choose(new Pick(Pick.Kind.Facility, 2, PartPath.Parse("3.2.2")));
-        foreach (var (name, level) in new[] { ("Region", Level.Region), ("Fabrik", Level.Factory), ("Land", Level.Country) }) { await Push(name); await Arrive(); Is($"Knopf „{name}“ zeigt Speicher 2, nicht Speicher 1", p.Cam.Level == level && new Rect2(100, 100, 1400, 700).HasPoint(Screen(2, "3.2.2"))); }
+        foreach (var (name, level) in new[] { (T("Region"), Level.Region), (T("Fabrik"), Level.Factory), (T("Land"), Level.Country) }) { await Push(name); await Arrive(); Is($"Knopf „{name}“ zeigt Speicher 2, nicht Speicher 1", p.Cam.Level == level && new Rect2(100, 100, 1400, 700).HasPoint(Screen(2, "3.2.2"))); }
 
         // 11. Kein Text ragt hinaus oder fehlt
-        foreach (string lang in new[] { "English", "Deutsch" })
+        foreach (string lang in Languages.Current == Language.German ? new[] { "English", "Deutsch" } : ["Deutsch", "English"])
         {
             await Push(lang); foreach (string path in new[] { "", "1", "2", "3", "1.4", "2.1.1", "2.5", "3.5" }) { p.Choose(new Pick(Pick.Kind.Facility, 1, PartPath.Parse(path))); p.Cam.JumpTo(fx, fy, 34); await Frames(2); foreach (var c in All(p.Ui).OfType<Control>().Where(c => c.IsVisibleInTree() && c is PanelContainer)) if (!new Rect2(-1, -1, 1602, 902).Encloses(c.GetGlobalRect())) Is($"{lang}: Tafel zu „{path}“ passt ins Fenster", false, c.GetGlobalRect().ToString()); }
             var boxes = All(p.Ui).OfType<PanelContainer>().Where(c => c.IsVisibleInTree()).Select(c => c.GetGlobalRect()).ToList(); bool clash = false; for (int i = 0; i < boxes.Count; i++) for (int j = 0; j < i; j++) clash |= boxes[i].Grow(-1).Intersects(boxes[j].Grow(-1)); Is($"{lang}: Tafeln überdecken sich nicht", !clash);

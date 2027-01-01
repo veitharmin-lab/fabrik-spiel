@@ -1,0 +1,27 @@
+Kilowatt County, Versuch "Eine Welt"
+
+Ein kleiner, eigener Versuch zum neuen Ebenenkonzept: zwei Wärmespeicher in einem Land,
+stufenlos vom ganzen Land bis zur einzelnen Pumpe. Das ist keine neue Spielversion.
+Deine Spielstände aus Kilowatt County liest und ändert er nicht.
+
+Starten
+{windows}1. Den ganzen Ordner aus der Zip-Datei entpacken (Rechtsklick, "Alle extrahieren").
+{windows}2. "Eine Welt.exe" doppelklicken. Warnt Windows, dann "Weitere Informationen" und "Trotzdem ausführen".
+{linux}1. Das Archiv entpacken, zum Beispiel mit: tar -xzf Eine-Welt-Linux.tar.gz
+{linux}2. "Eine Welt.x86_64" doppelklicken oder im Terminal starten: "./Eine Welt.x86_64"
+Die Dateien im Ordner gehören zusammen. Der Versuch beginnt jedes Mal gleich.
+
+Test (etwa fünf Minuten), steht auch links im Fenster
+1. Mit dem Mausrad auf Speicher 1 zoomen, bis man Maschinen sieht.
+2. In der Ladestation eine Pumpe ausschalten.
+3. Hinauszoomen bis zum Land. Was hat sich an Speicher 1 geändert, was an Speicher 2?
+4. Zurück zur Ursache finden und die Pumpe wieder einschalten.
+5. Speichern, woanders hinschauen, laden.
+
+Testfrage: War dir immer klar, wo du bist und warum Speicher 1 langsamer lädt?
+
+Bedienung
+Mausrad zoomt, gedrückte linke Maustaste verschiebt, ein Klick wählt aus.
+1, 2, 3 springen zu Land, Region und Fabrik, immer beim gewählten Objekt.
+Leertaste hält an, F5 speichert, F9 lädt, Esc hebt die Auswahl auf.
+Oben rechts wechselt man die Sprache.

@@ -20,7 +20,8 @@ public static class Inside
         int x = 0, y = 0; var plan = p.Plan;
         for (int d = 0; d < from.Depth; d++) { var (ax, ay) = plan.At[from.Slot(d)]; x += ax; y += ay; plan = plan.Children[from.Slot(d)]; }
         int fill = p.Ability.Room == 0 ? 0 : (int)Math.Clamp(p.Stock * 1000 / p.Ability.Room, 0, 1000);
-        Add(plan, from, x, y, p.Effective(from), p.Taken, p.Load);
+        // Gerade erst Abgeschaltetes zählt sofort nicht mehr mit, auch in der Pause, wenn die nächste Sekunde auf sich warten lässt
+        Add(plan, from, x, y, p.Effective(from), Math.Min(p.Taken, p.Ability.Charge), Math.Min(p.Load, p.Ability.Discharge));
         return all;
 
         void Add(Plan plan, PartPath path, int x, int y, PartState state, int charge, int discharge)
