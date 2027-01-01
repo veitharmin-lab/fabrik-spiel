@@ -155,7 +155,8 @@ public partial class Hud
         var pic = PictureOn(b);
         pic.Position = new Vector2(12, 10); pic.Size = new Vector2(88, 92);
         T Text<T>(T label, Vector2 at) where T : Control { label.MouseFilter = Control.MouseFilterEnum.Ignore; label.Position = at; b.AddChild(label); return label; }
-        Text(new Label { Text = item.Name, ThemeTypeVariation = UiTheme.Name }, new Vector2(112, 28));
+        var name = Text(new Label { Text = item.Name, ThemeTypeVariation = UiTheme.Name }, new Vector2(112, 28));
+        for (int size = 20; UiTheme.SemiBold.GetStringSize(item.Name, HorizontalAlignment.Left, -1, size).X > 166; ) name.AddThemeFontSizeOverride("font_size", --size); // lange Namen kleiner, sonst ragen sie aus der Karte
         var price = Text(new Label(), new Vector2(112, 56));
         var facts = Text(new GridContainer { Columns = 2, Size = new Vector2(258, 0) }, new Vector2(14, 108));
         facts.AddThemeConstantOverride("v_separation", 0);

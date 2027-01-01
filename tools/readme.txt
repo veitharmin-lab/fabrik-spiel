@@ -83,7 +83,8 @@ Oil
 After the blasting crew you can research oil. On an oil field the pumpjack brings up crude oil, and pipes carry it to the
 oil power plant. A field never runs dry. But the more pumps stand on it, the less each one brings up, and the preview
 tells you how much. A pipe only ever carries one fluid. Once your oil power plant has burned enough crude oil, you get
-the refinery and the engine hall: the refinery turns crude oil into diesel, and the engine hall gets more power out of it.
+the refinery and the diesel generator farm: the refinery turns crude oil into diesel, and the diesel generator farm gets
+more power out of it.
 
 Completing the region
 When all towns are fully built, only the transmission line is missing: a substation takes the power from your cables,

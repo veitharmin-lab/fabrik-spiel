@@ -20,7 +20,7 @@ public static class OilRules
     /// Netz, das nur von Öl lebt, selbst wieder hoch.
     /// </summary>
     public const int IdlePercent = 25;
-    /// <summary>So viel Rohöl muss verbrannt sein, dann gibt es Kolonne und Motorenhalle.</summary>
+    /// <summary>So viel Rohöl muss verbrannt sein, dann gibt es Kolonne und Dieselgeneratorfarm.</summary>
     public const int BurnedToUnlock = 30_000;   // kg
     public const int CokeGrams = 1_000;
 
@@ -158,7 +158,7 @@ public sealed record BurnerSpec(int BaseKw, int Grams, int Rank)
 }
 
 /// <summary>
-/// Ölkraftwerk und Motorenhalle: Brennstoff kommt durch ein Rohr hinten herein, Strom geht vorn hinaus. Alle an einer Leitung teilen sich im festen
+/// Ölkraftwerk und Dieselgeneratorfarm: Brennstoff kommt durch ein Rohr hinten herein, Strom geht vorn hinaus. Alle an einer Leitung teilen sich im festen
 /// Takt ein, was darin steht, und legen es für die nächsten fünf Sekunden zurück. So wackelt das Licht nicht.
 /// </summary>
 public sealed class Burner(int x, int y, Dir dir, EntityKind kind) : Source(kind, x, y, dir), IPiped

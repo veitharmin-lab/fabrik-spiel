@@ -8,7 +8,7 @@ using Fabrik.Sim;
 static class RegionBalance
 {
     struct Fleet { public int Mines, Mills, First, Second, Fields, Refined; }
-    /// <summary>Field: ein Ölfeld mit Pumpen, Tank und Ölkraftwerken. Refine: dieselbe Menge Öl geht durch Kolonne, Koker und Motorenhallen, das Gas zurück ins Feld.</summary>
+    /// <summary>Field: ein Ölfeld mit Pumpen, Tank und Ölkraftwerken. Refine: dieselbe Menge Öl geht durch Kolonne, Koker und Dieselgeneratorfarmen, das Gas zurück ins Feld.</summary>
     enum Buy { Mine, Mill, First, Second, Speed, Power, Field, Refine }
 
     const int BuildStep = World.TicksPerSecond; // einmal je Sekunde entscheidet der Spieler

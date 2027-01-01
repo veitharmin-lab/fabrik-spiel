@@ -136,7 +136,7 @@ public partial class WorldView
         DrawJoints(i.Ports);
     }
 
-    // ---- Ölkraftwerk und Motorenhalle: ein Flansch statt eines Trogs, vorn ein einzelner Isolator ----
+    // ---- Ölkraftwerk und Dieselgeneratorfarm: ein Flansch statt eines Trogs, vorn ein einzelner Isolator ----
 
     void DrawBurner(EntityKind kind, Vector2 o, Dir dir, Burner? b)
     {

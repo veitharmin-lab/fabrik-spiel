@@ -1,4 +1,4 @@
-// Zusaetzliche Farben fuer Oel, Teil 2: Kolonne, Motorenhalle, Koker, Einpresssonde, Koks. Haengt sie an Palette und Stil C an, scene.js und styles.js bleiben unveraendert
+// Zusaetzliche Farben fuer Oel, Teil 2: Kolonne, Dieselgeneratorfarm, Koker, Einpresssonde, Koks. Haengt sie an Palette und Stil C an, scene.js und styles.js bleiben unveraendert
 import {PAL} from './scene.js';import {STYLES} from './styles.js';
 export const FARBEN={
  // Rohre nach Stoff: Rohoel schwarzbraun, Schweroel mit hellem Daemmstoff, Diesel glatt grau mit Bernsteinring, Gas duenn und hell
