@@ -15,8 +15,10 @@ kein Sonnenturm im Umkreis von {0}
 = no solar tower within {0}
 {0} % vom Licht kommen an, {1}
 = {0}% of the light arrives, {1}
-heizt Sandspeicher, die an ihm stehen
-= heats sand batteries standing next to it
+heizt einen Sandspeicher
+= heats one sand battery
+heizt {0} Sandspeicher
+= heats {0} sand batteries
 kein Sonnenturm in der Nähe
 = no solar tower nearby
 {0} {1}, am Mittag·

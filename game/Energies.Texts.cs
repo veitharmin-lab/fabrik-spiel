@@ -60,7 +60,8 @@ public partial class Hud
             case EntityKind.Mirror:
                 return sim.TowerFor(at.X, at.Y) is not { } tower ? T($"kein Sonnenturm im Umkreis von {Units.Length(SunRules.TowerReach)}") : T($"{sim.MirrorYieldAt(at.X, at.Y, tower)} % vom Licht kommen an, {Left(kind)}");
             default:
-                return T("heizt Sandspeicher, die an ihm stehen");
+                int beside = sim.Around(at.X, at.Y, World.SizeOf(kind)).OfType<SandStore>().Distinct().Count();
+                return beside == 0 ? T("kein Sandspeicher daneben") : beside == 1 ? T("heizt einen Sandspeicher") : T($"heizt {beside} Sandspeicher");
         }
     }
 

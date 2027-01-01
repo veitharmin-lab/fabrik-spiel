@@ -259,12 +259,11 @@ public partial class Hud : CanvasLayer
     /// <summary>Verdeckt der Katalog die Leiste? Bei großer Oberfläche reicht er bis zu ihr hinunter.</summary>
     bool Covered(Vector2 at) => _catalogOpen && _catalog.GetGlobalRect().HasPoint(at);
 
-    /// <summary>Name, Preis und Werte zu einem Platz der Leiste.</summary>
+    /// <summary>Beim Zeigen auf einen Platz der Leiste: Name, Preis und das Wichtigste, was es bringt. Alle Werte stehen im Katalog, alles andere im Lexikon.</summary>
     internal string SlotTip(EntityKind k)
     {
         string text = $"{Catalog.Of(k).Name}, {PriceOf(k)}";
-        foreach (var (word, value) in Catalog.Facts(Main.Sim, k)) text += $"\n{Up(word)} {value}";
-        return text;
+        return Catalog.Facts(Main.Sim, k) is [var (word, value), ..] ? text + $"\n{Up(word)} {value}" : text;
     }
 
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
@@ -328,13 +327,6 @@ public partial class Hud : CanvasLayer
         return T($"im Schnitt {Units.Power((double)sim.TurbineKwOf(kind) * yield / 100 * WindRules.MeanPercent / 100)}, {(left == 0 ? T("aber keins fertig") : T($"noch {left} fertig"))}") + (yield < 100 ? T($"\nzu nah am nächsten, nur {yield} % vom Wind") : steals ? T("\nnimmt dem großen daneben Wind weg") : "");
     }
 
-    string PolePreview(Vector2I at)
-    {
-        var all = Main.Sim.InPoleReach(at.X, at.Y).ToList();
-        var words = new List<string>();
-        void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {Low(n == 1 ? one : many)}"); }
-        Add(e => e is Miner, T("Mine"), T("Minen"), true); Add(e => e is Mill, T("Mühle"), T("Mühlen")); Add(e => e is Works, T("Fabrik"), T("Fabriken")); Add(e => e is Lab, T("Labor"), T("Labore")); Add(e => e is FreightYard, T("Bahnhof"), T("Bahnhöfe"));
-        Add(e => e is Turbine, T("Windrad"), T("Windräder")); Add(e => e is Battery, T("Batterie"), T("Batterien")); Add(e => e is Inverter, T("Wechselrichter"), T("Wechselrichter", "viele")); Add(e => e is SandStore, T("Sandspeicher"), T("Sandspeicher", "viele")); Add(e => e is SunTower, T("Sonnenturm"), T("Sonnentürme")); Add(e => e is Pump, T("Tiefpumpe"), T("Tiefpumpen")); Add(e => e is Refiner or Injector, T("Ölanlage"), T("Ölanlagen")); Add(e => e is WaterPump, T("Wasserpumpe"), T("Wasserpumpen")); Add(e => e is Booster, T("Druckstation"), T("Druckstationen")); Add(e => e is Plant or Burner, T("Kraftwerk"), T("Kraftwerke"), true);
-        return T($"{string.Join(", ", words)} im Umkreis");
-    }
+    /// <summary>Welche das sind, zeigen die Rahmen in der Welt.</summary>
+    string PolePreview(Vector2I at) => Main.Sim.InPoleReach(at.X, at.Y).Count() is > 0 and var n ? T($"{n} Gebäude im Umkreis") : T("nichts im Umkreis");
 }

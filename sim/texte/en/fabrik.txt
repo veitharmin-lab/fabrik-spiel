@@ -287,10 +287,6 @@ Tanks
 = Tanks
 Sonnentürme
 = Solar towers
-Ölanlage
-= Oil facility
-Ölanlagen
-= Oil facilities
 eine
 = a
 ein
@@ -537,8 +533,10 @@ im Schnitt {0}, {1}
 = \ntoo close to the next one, only {0}% of the wind
 \nnimmt dem großen daneben Wind weg
 = \ntakes wind from the large one beside it
-{0} im Umkreis
-= {0} in range
+{0} Gebäude im Umkreis
+= {0} {0:?building|buildings} in range
+nichts im Umkreis
+= nothing in range
 zu weit weg
 = too far away
 , {0} {1} hier nicht

@@ -33,8 +33,8 @@ public partial class Hud
 {
     string WaterPreview(EntityKind kind, Vector2I at)
     {
-        string weak = Main.Sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? T("\nohne Strommast nur ein Viertel") : "";
-        if (kind == EntityKind.ShorePump && Main.Sim.OutletInWater(kind, at.X, at.Y, Main.BuildDir)) weak += T("\nder Auslass zeigt ins Wasser");
+        string weak = kind == EntityKind.ShorePump && Main.Sim.OutletInWater(kind, at.X, at.Y, Main.BuildDir) ? T("\nder Auslass zeigt ins Wasser")
+            : Main.Sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? T("\nohne Strommast nur ein Viertel") : "";
         return T($"bis {Kilos((kind switch { EntityKind.ShorePump => WaterRules.ShoreGrams, EntityKind.WellPump => WaterRules.WellGrams, _ => WaterRules.PipeGrams }) * World.TicksPerSecond)} Wasser") + weak;
     }
 
