@@ -35,7 +35,7 @@ public partial class ResearchWindow : Control
         Tech.Instruments => "symbol_labor", Tech.HighVoltage => "upgrade_kabel", Tech.WidePoles => "symbol_mast",
         Tech.Blasting => "symbol_mine", Tech.Oil => "forschung_oel", Tech.Gas => "symbol_einpresssonde",
         Tech.SmokeFilters => "symbol_kraftwerk", Tech.Wind => "forschung_windrad", Tech.Batteries => "symbol_batterie", Tech.ElectricFurnace => "symbol_elektroofen",
-        Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul",
+        Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul", Tech.Waterworks => "symbol_uferpumpe",
         _ => "forschung_kraftwerk",
     };
 
@@ -112,7 +112,7 @@ public partial class ResearchWindow : Control
         body.SizeFlagsVertical = SizeFlags.ExpandFill;
         all.AddChild(body);
         body.AddChild(_tree = new Tree { CustomMinimumSize = Field, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore });
-        foreach (var t in ResearchTree.All) _nodes.Add((t, new TechNode(_tree, PlaceOf(t), t.Name, PictureOf(t.Tech), Kinds[(int)t.Kind].color, t.Branch is Branch.Tech or Branch.Green or Branch.Sun ? 0 : t.Branch == Branch.Coal && t.Step >= 2 ? -1 : 1, () => { _picked = t.Tech; Refresh(); })));
+        foreach (var t in ResearchTree.All) _nodes.Add((t, new TechNode(_tree, PlaceOf(t), t.Name, PictureOf(t.Tech), Kinds[(int)t.Kind].color, t.Branch is Branch.Tech or Branch.Green or Branch.Sun or Branch.Water ? 0 : t.Branch == Branch.Coal && t.Step >= 2 ? -1 : 1, () => { _picked = t.Tech; Refresh(); })));
         var core = new Panel { Position = Middle - new Vector2(Core, Core) / 2, Size = new Vector2(Core, Core), MouseFilter = MouseFilterEnum.Ignore };
         core.AddThemeStyleboxOverride("panel", UiTheme.Key("knopf_gedrueckt"));
         _tree.AddChild(core);

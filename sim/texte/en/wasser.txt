@@ -31,8 +31,8 @@ hilft ab
 = helps from
 {0} Rohr
 = {0} of pipe
-steht
-= stands
+Platz
+= place
 überall
 = anywhere
 halb im Wasser
