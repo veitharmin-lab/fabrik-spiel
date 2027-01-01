@@ -37,12 +37,13 @@ public partial class BoardDetails : BoardPart
     {
         ShowTip();
         var what = Ui.Selected;
-        if (what != _shown) Crowded = false;
+        if (what != _shown) { Crowded = false; _sure.Drop(); _asks = false; } // wer etwas anderes ansieht, hat nicht Ja gesagt
         var room = Room();
         if (what != null && room.Y <= 0 && !Crowded) { Crowded = true; room = Room(); }
         _panel.Visible = what != null && room.Y > 0;
         if (!_panel.Visible) { (_shown, Crowded) = (null, false); return; }
         bool other = what != _shown || room != _room;
+        if (_asks && !_sure.Asks(what)) _again = true; // zu lange überlegt
         if (!other && !_again && !Ui.Fresh || !other && _panel.Held) return;
         if (other) Tight = 0;
         (_shown, _room, _again) = (what, room, false);
@@ -109,7 +110,7 @@ public partial class BoardDetails : BoardPart
 
     void Fill(object what)
     {
-        _rows.Clear();
+        _rows.Clear(); _asks = false;
         switch (what) { case Place p: Fill(p); break; case Station s: Fill(s); break; case Line l: Fill(l); break; }
     }
 
@@ -133,6 +134,15 @@ public partial class BoardDetails : BoardPart
         Price(id, action, bill.Cash > 0 ? BoardText.Money(bill.Cash) : T("kostet nichts"), why == null ? press : null);
     }
     void Price(string id, string action, string price, Action? press) => _rows.Add(new(DetailPanel.Kind.Price, action, price, Icon: id, Press: press == null ? null : () => { press(); _again = true; }));
+
+    readonly BoardSure _sure = new(); bool _asks;
+    /// <summary>Der Knopf zum Abreißen fragt erst nach, und dann steht rechts, was alles mitgeht.</summary>
+    void Demolish(object what, string brings, string goesToo, Action remove)
+    {
+        _asks = _sure.Asks(what);
+        string ask = goesToo.Length > 18 ? T("Wirklich?") : T("Wirklich abreißen?"); // beides steht auf einem Knopf
+        Price("abriss", _asks ? ask : T("Abreißen"), _asks && goesToo != "" ? goesToo : brings, () => { if (_sure.Click(what)) remove(); });
+    }
 
     static readonly Dictionary<string, ImageTexture> Pictures = new();
     static ImageTexture PictureOf(string icon) => Pictures.TryGetValue(icon, out var t) ? t : Pictures[icon] = UiTheme.Picture(icon);

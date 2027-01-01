@@ -3,7 +3,7 @@ using Fabrik.Sim;
 /// <summary>Kameras (sim/Sight.cs): was hell wird, was bei Ausfall und gekapptem Kabel geschieht, Bauen aus der Ferne, Laden. Aufruf: tests sicht, tests sicht vorlagen schreibt die Vorlagen fürs Testlabor neu</summary>
 static class SightTests
 {
-    public static void Run(Checker check) => TestParts.Run((a, b, i) => check(a, b, i), Tree, Area, Changes, Outage, Tower, Remote, Plans, Same, Wild, Travel, Speed, Lab);
+    public static void Run(Checker check) => TestParts.Run((a, b, i) => check(a, b, i), Tree, Area, Changes, Outage, Tower, Remote, Plans, Demolish, Same, Wild, Travel, Speed, Lab);
 
     static World Small(bool cameras = true, int width = 120) { var w = new World(width, 40, 1) { Money = 10_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = true }; if (cameras) w.Learn(Tech.Cameras); return w; }
     static void Go(World w, int ticks, bool fuel = false) { for (int i = 0; i < ticks; i++) { if (fuel) foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); } }
@@ -164,6 +164,32 @@ static class SightTests
         Check("Eine ferne Fläche Module genauso", none == 0 && some >= 8 && dark && w.Orders.Count == 0 && w.Modules.Count == some, $"{none} und {some} Module, {w.Modules.Count} gebaut");
     }
 
+    /// <summary>Einen Bereich in der Ferne abreißen: genau das, was die Kameras beim Markieren sehen, und das dann ganz, auch wenn dabei die eigene Leitung fällt.</summary>
+    static void Demolish(Checker Check)
+    {
+        // Links vom Mast bei x = 60 ist es bis x = 48 hell, das Band ragt ins Dunkle
+        World Start(SightRule rule, int level) { var w = Far(rule); for (int x = 40; x < 60; x++) w.TryPlace(EntityKind.Belt, x, 8, Dir.East); w.TryPlace(EntityKind.Lab, 52, 10, Dir.East); if (level > 0) w.HireForTest(level); Go(w, 20, true); return w; }
+        int Clear(World w, int x0, int y0, int x1, int y1) => w.Do(CommandType.RemoveArea, x0, y0, c: y1 * w.Width + x1);
+        foreach (var rule in Enum.GetValues<SightRule>())
+        {
+            var w = Start(rule, 3); var c = w.ClearingOf(40, 4, 70, 14); int lit = w.Belts.Count(b => w.Watched(b.X + 0.5, b.Y + 0.5)), cables = w.Cables.Count(k => k.X <= 70); long money = w.Money;
+            bool right = lit is > 8 and < 20 && c.Hidden == 20 - lit && c.Parts.Count == lit + cables + 2 && c.Parts.All(e => w.InSight(e.X + e.Size / 2.0, e.Y + e.Size / 2.0));
+            int n = Clear(w, 40, 4, 70, 14); bool waiting = w.Orders.Count == n && w.Poles.Count == 1;
+            Check(rule == SightRule.Stays ? "Ferner Bereich: Abgerissen wird, was die Kameras sehen, der Rest bleibt" : "  auch wenn nur mit Strom hell ist", right && n == c.Count && waiting, $"{n} Teile, {c.Hidden} im Dunkeln");
+            int dark = -1; for (int t = 0; t < 20 * 240 && w.Orders.Count > 0; t++) { Go(w, 1, true); if (dark < 0 && !w.InSight(60.5, 6.5)) dark = w.Orders.Count; }
+            Check("  Mit dem Kabel wird es dort dunkel, geräumt wird trotzdem bis zum Ende", dark > 0 && w.Orders.Count == 0 && w.Belts.Count == 20 - lit && w.Poles.Count == 0 && w.Labs.Count == 0 && w.Money - money == c.Money, $"dunkel bei noch {dark} Teilen, {w.Money - money} $ statt {c.Money} $");
+            Check("  und das Übrige lässt sich von hier aus nicht mehr räumen", w.ClearingOf(40, 4, 70, 14) is { Count: 0 } rest && rest.Hidden == 20 - lit && Clear(w, 40, 4, 70, 14) == 0);
+        }
+        var alone = Start(SightRule.Stays, 0); int all = Clear(alone, 48, 7, 62, 14); Go(alone, 20 * 30, true); bool still = all > 8 && alone.Orders.Count == all;
+        (alone.Player.X, alone.Player.Y) = (55.5, 9.5); Go(alone, 20, true);
+        Check("  Ohne Gehilfen wartet auch das, bis man selbst kommt", still && alone.Orders.Count < all, $"{all} Teile, noch {alone.Orders.Count}");
+        // Die Vorschau der Folgen rechnet auf einer Kopie aus dem Spielstand: Sie muss dort dieselbe Sicht haben
+        var town = SaveGame.Read(File.ReadAllText(Path.Combine(LabFolder, "kameras-an.json"))); Go(town, 20); var second = town.Cities[1];
+        var feed = town.Cables.Where(k => town.Watched(k.X, k.Y) && Worker.Distance(k.X, k.Y, second.X, second.Y, second.Layout.Width) < 12 && Worker.Distance(k.X, k.Y, town.Player.X, town.Player.Y, 0) > 60).ToList();
+        int s = 0; var o = ClearingOutlook.Of(SaveGame.Write(town), feed.Min(k => k.X), feed.Min(k => k.Y), feed.Max(k => k.X), feed.Max(k => k.Y), () => ++s >= 60);
+        Check("  Die Vorschau der Folgen sieht dort dasselbe: der zweiten Stadt fehlt danach Strom", feed.Count > 0 && o.Cities.Any(l => l.City == 1), $"{feed.Count} Kabel, es fehlen {o.Cities.FirstOrDefault(l => l.City == 1).LackKw} kW");
+    }
+
     /// <summary>Wild gebaute Netze. Mit der Regel „nur mit Strom“ muss genau das hell sein, was laut Strom unter Spannung steht, denn beides zählt dieselben Wege.</summary>
     static World Random(int seed, SightRule rule)
     {
@@ -177,9 +203,12 @@ static class SightTests
     {
         EntityKind[] kinds = [EntityKind.Plant, EntityKind.Plant, EntityKind.Turbine, EntityKind.Battery, EntityKind.Pole, EntityKind.Pole, EntityKind.Miner, EntityKind.Mill, EntityKind.Lab];
         int x = r.Next(w.Width), y = r.Next(w.Height);
-        if (r.Next(3) == 0) { var d = (Dir)r.Next(4); for (int i = 0; i < 12; i++) w.TryPlace(EntityKind.Cable, x + i * d.Dx(), y + i * d.Dy(), d); }
-        else if (r.Next(5) == 0) w.Remove(x, y);
-        else w.TryPlace(kinds[r.Next(kinds.Length)], x, y, (Dir)r.Next(4));
+        // Wo ein Auftrag liegt, setzt auch das Spiel nichts daneben hin: Sonst lägen zwei Aufträge auf demselben Feld
+        bool Free(EntityKind k, int ax, int ay) { int size = World.SizeOf(k); for (int i = 0; i < size * size; i++) if (w.OrderOn(k, ax + i % size, ay + i / size) != null) return false; return true; }
+        void Put(EntityKind k, int ax, int ay, Dir d) { if (Free(k, ax, ay)) w.TryPlace(k, ax, ay, d); }
+        if (r.Next(3) == 0) { var d = (Dir)r.Next(4); for (int i = 0; i < 12; i++) Put(EntityKind.Cable, x + i * d.Dx(), y + i * d.Dy(), d); }
+        else if (r.Next(5) == 0) { if (w.Top(x, y) is { } e && Free(e.Kind, e.X, e.Y)) w.Remove(x, y); }
+        else Put(kinds[r.Next(kinds.Length)], x, y, (Dir)r.Next(4));
     }
 
     static void Same(Checker Check)
@@ -216,7 +245,8 @@ static class SightTests
                 {
                     if (kind == 0) Build(one, new Random(some));
                     else if (kind == 1 && one.Do(CommandType.Plan, x, y, some % 2 == 0 ? EntityKind.Pole : EntityKind.Cable, Dir.East) == 1 && one == w && Worker.Distance(w.Player.X, w.Player.Y, x, y, 1) > CrewRules.Sight) Interlocked.Increment(ref remote);
-                    else if (kind == 2) one.Do(CommandType.Remove, x, y);
+                    else if (kind == 2 && some % 5 > 0) one.Do(CommandType.Remove, x, y);
+                    else if (kind == 2) one.Do(CommandType.RemoveArea, x, y, c: Math.Min(w.Height - 1, y + 6) * w.Width + Math.Min(w.Width - 1, x + 8));
                     if (some % 9 == 0) one.Do(CommandType.SendHelpers, x * Command.Fine, y * Command.Fine);
                     foreach (var p in one.Plants) p.Coal = Math.Min(p.Spec.Capacity, p.Coal + some % 2);
                     one.Step();

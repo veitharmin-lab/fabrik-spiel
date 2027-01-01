@@ -100,24 +100,28 @@ public partial class WorldView
     /// <summary>Weit weg und ohne Gehilfen wartet, was man plant, bis man selbst hinkommt. Das steht dann unter dem, was die kleine Karte sonst sagt. Wo ohnehin nichts geht, steht es nicht.</summary>
     internal string RemoteTip(string text)
     {
-        if (!Sim.HasCameras || Sim.HelperLevel > 0 || RemoteWork() is not { } at) return text;
-        var me = new Vector2((float)Sim.Player.X, (float)Sim.Player.Y);
-        if (me.DistanceTo(me.Clamp(at.Position, at.End)) <= CrewRules.Sight) return text;
-        string wait = T("ohne Gehilfen musst du selbst hin");
+        if (!Sim.HasCameras || Sim.HelperLevel > 0 || RemoteWork() is not { } at || WaitsForMe(at) is not { Length: > 0 } wait) return text;
         return text == "" ? wait : $"{text}\n{wait}";
+    }
+    /// <summary>Der Satz dazu, leer, wenn jemand hinkommt. Auch die Übersicht beim Abriss eines Bereichs zeigt ihn.</summary>
+    internal string WaitsForMe(Rect2I at)
+    {
+        var me = new Vector2((float)Sim.Player.X, (float)Sim.Player.Y);
+        return Sim.HasCameras && Sim.HelperLevel == 0 && me.DistanceTo(me.Clamp(at.Position, at.End)) > CrewRules.Sight ? T("ohne Gehilfen musst du selbst hin") : "";
     }
     /// <summary>Die Felder, auf denen das Werkzeug in der Hand gleich etwas in Auftrag gäbe. Null, wenn dort nichts geht.</summary>
     Rect2I? RemoteWork()
     {
         var at = Main.Spot;
-        if (Main.Tool == Tool.Demolish) return Sim.InSight(Main.Hover.X + 0.5, Main.Hover.Y + 0.5) && Sim.OrderAt(Main.Hover.X, Main.Hover.Y) == null && Main.DemolishTarget is { } e && World.CanRemove(e) ? new(e.X, e.Y, e.Size, e.Size) : null;
+        if (Main.Tool == Tool.Demolish && Main.Clearing is { } area) return Main.ClearingAsks || area.Parts.Count == 0 ? null : new(area.X, area.Y, area.Width, area.Height); // liegt er fest, steht es in der Übersicht
+        if (Main.Tool == Tool.Demolish) return Sim.InSight(Main.Hover.X + 0.5, Main.Hover.Y + 0.5) && Main.CancelTarget == null && Main.DemolishTarget is { } e && World.CanRemove(e) ? new(e.X, e.Y, e.Size, e.Size) : null;
         if (Main.Tool == Tool.Blueprint) return HeldInSight && _fits.ContainsValue(PartFit.Free) && Main.HeldTurned is { } plan ? new(Main.HeldCorner, plan.Width, plan.Height) : null;
         if (Main.KindOf(Main.Tool) is not { } kind) return null;
         int size = World.SizeOf(kind);
         if (Main.Dragging)
         {
-            var (from, to) = Main.AreaCorners; var area = new Rect2I(from.Min(to), (to - from).Abs() + Vector2I.One * size);
-            return Main.AreaSpots.Count > 0 && Sim.InSight(area.Position.X + area.Size.X / 2.0, area.Position.Y + area.Size.Y / 2.0) ? area : null;
+            var (from, to) = Main.AreaCorners; var field = new Rect2I(from.Min(to), (to - from).Abs() + Vector2I.One * size);
+            return Main.AreaSpots.Count > 0 && Sim.InSight(field.Position.X + field.Size.X / 2.0, field.Position.Y + field.Size.Y / 2.0) ? field : null;
         }
         return Sim.InSight(at.X + size / 2.0, at.Y + size / 2.0) && Sim.FitsPlan(kind, at.X, at.Y) ? new(at, size, size) : null;
     }

@@ -95,7 +95,7 @@ public sealed partial class World
     }
 
     /// <summary>Was Ruß macht.</summary>
-    IEnumerable<Source> Chimneys() => _burners.Count == 0 ? _plants : _plants.Concat<Source>(_burners.Where(b => b.Kind == EntityKind.OilPlant));
+    IEnumerable<Source> Chimneys() => _burners.Count == 0 ? _plants : _plants.Concat<Source>(_burners.Where(b => CleanAir.HasChimney(b.Kind)));
     /// <summary>Steht ein Schornstein so nah, dass sich hier Ruß absetzt?</summary>
     public bool SootyAt(int x, int y, int size)
     {

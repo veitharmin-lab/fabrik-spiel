@@ -134,7 +134,12 @@ public sealed partial class World
     }
 
     /// <summary>Für Prüfungen.</summary>
-    internal void HireForTest(int level) { HelperLevel = level; HireHelpers(); }
+    internal void HireForTest(int level)
+    {
+        HelperLevel = level;
+        foreach (var h in _helpers.Skip(HelperCount).ToList()) { if (h.Job != null) h.Job.Claim = null; _helpers.Remove(h); } // auch wieder weniger
+        HireHelpers();
+    }
 
     void HireHelpers()
     {

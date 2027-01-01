@@ -60,6 +60,12 @@ public partial class DevTools
             string cable = await Tip(Tool.Cable, at.X, at.Y), gone = await Tip(Tool.Demolish, wire.X, wire.Y), full = await Tip(Tool.Lab, town.X + 2, town.Y + 2), home = await Tip(Tool.Cable, (int)w.Player.X + 2, (int)w.Player.Y + 2);
             Check(level == 0 ? "Ohne Gehilfen steht unter dem Rest, dass man selbst hinmuss, auch bei Kabel und Abriss" : "  mit Gehilfen steht es nirgends", Has(lab, T("\nkein Strommast in der Nähe").Trim()) && new[] { lab, cable, gone }.All(s => Has(s, alone) == (level == 0)) && gone.Contains('$'));
             Check("  und nie, wo nichts geht oder man selbst steht", !Has(full, alone) && !Has(home, alone));
+            // Einen Bereich markieren und wieder verwerfen: erst an der Maus, dann in der Übersicht daneben
+            await Tip(Tool.Demolish, wire.X, wire.Y); var (from, to) = (Screen(wire.X - 2, wire.Y - 2), Screen(wire.X + 2, wire.Y + 2));
+            Move(from); await Frames(2); Mouse(from, MouseButton.Left, true); await Frames(2); Move((from + to) / 2); await Frames(2); Move(to); await Frames(3); string pulled = Main.TipText;
+            Mouse(to, MouseButton.Left, false); await Until(() => Main.Hud.ClearingReady, 15); await Frames(2); if (level == 0) await Shot("sicht-abriss");
+            Check("  genauso beim Abriss eines Bereichs" + $" ({pulled.Trim()})", Main.Clearing is { Parts.Count: > 0, Hidden: 0 } && Has(pulled, alone) == (level == 0) && Has(Main.Hud.ClearingText, alone) == (level == 0));
+            Main.DropClearing(); await Frames(2);
         }
         Main.Select(Tool.None); await Look();
 

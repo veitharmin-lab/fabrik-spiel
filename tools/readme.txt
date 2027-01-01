@@ -23,6 +23,9 @@ The "Build" button or the B key opens the build catalog with all buildings and t
 the bar, or click one to build it right away. You buy helpers in the "Upgrades" window (U key). The F key sends them to
 where the mouse points. Press F over your character and they follow you again. Drag a conveyor belt straight across
 another one and you get a belt bridge. A splitter splits one belt into up to three.
+Right-click demolishes what the mouse points at. For a whole area, take the wrecking crane (X key) and drag a rectangle.
+Next to it you see what will vanish, what you get back and what will lose power. Nothing is gone until you press
+"Demolish".
 
 Map and towns
 In the menu, "New game" lets you choose a landscape and a difficulty. If you give the map a name, the same name with the
