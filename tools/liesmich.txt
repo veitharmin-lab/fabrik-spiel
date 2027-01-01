@@ -93,7 +93,7 @@ zurück. Später kommen der Sonnenturm, der auch nachts Strom macht, und Kristal
 Nach dem Sprengtrupp kannst du Öl erforschen. Auf einem Ölfeld holt die Tiefpumpe Rohöl herauf, Rohre bringen es ins
 Ölkraftwerk. Ein Feld wird nie leer. Stehen viele Pumpen darauf, holt aber jede weniger, beim Aufstellen steht dabei,
 wie viel. In einem Rohr fließt immer nur ein Stoff. Hat dein Ölkraftwerk genug Rohöl verbrannt, kommen Raffinerie und
-Motorenhalle dazu: Die Raffinerie macht aus Rohöl Diesel, und die Motorenhalle holt daraus mehr Strom.
+Dieselgeneratorfarm dazu: Die Raffinerie macht aus Rohöl Diesel, und die Dieselgeneratorfarm holt daraus mehr Strom.
 
 Die Region abschließen
 Sind alle Städte fertig gebaut, fehlt noch die Fernleitung: Ein Umspannwerk nimmt den Strom aus deinen Kabeln auf, und

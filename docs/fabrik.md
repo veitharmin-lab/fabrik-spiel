@@ -44,6 +44,8 @@ Wer etwas baut oder abreißt, setzt `_dirty`, bei allem außer Band, Splitter, B
 - Wind zählt beim Wachstum mit 23 % seiner Leistung, auch ohne Reserve. In der Flaute wird es dort teilweise dunkel, so hat es Veith am 31.12.2026 bestätigt. Mit Sonne und Speichern im Netz entscheidet der Tagesplan, dort bleibt sie auch in der Flaute hell ([DayPlan.cs](../sim/Energies/DayPlan.cs) `CalmTicks` `FreeInCalm`). Nie wächst sie dabei weniger weit als ganz ohne Speicher.
 - Bekannte Grenze: Kohlekraftwerke zählen mit dem, was ihr Bunker gerade hergibt. Ist er voll, kommt aber zu wenig Kohle nach, wächst die Stadt noch ein Stück weiter, als die Minen auf Dauer tragen.
 - `ReachKw` sagt, für wie viel Tagesbedarf der Strom reicht. Daraus kommen das blasse Stück im Balken, „15 MW mehr nötig“ und „in 4 min“. Die Schwelle eines Levels ist immer ein Tageswert (`KwAtLevel`), damit sie nicht mit der Uhrzeit wandert.
+- Was das nächste Level ändert, rechnet [CityAhead.cs](../sim/Cities/CityAhead.cs) `Ahead`: Mehrverbrauch am Tag und am Abend, Kohle, Einmalzahlung, Mehreinnahmen und den echten Grund, woran es hängt (`LevelNeed`). Es liest nur. Zahlung und Mehreinnahmen sind „etwa“ und „bis“: Werden zwei Häuser im selben Augenblick fertig, ist es etwas mehr, und Strom, der vorher schon billig verkauft wurde, bringt entsprechend weniger dazu.
+- Vorteil je Stadttyp: [CityPerks.cs](../sim/Cities/CityPerks.cs). Bisher nur die Rechenstadt: Labore sind je Level ab dem zweiten 5 % schneller, mehrere Rechenstädte zählen zusammen, mit Messtechnik wird malgenommen (`LabRate`). Bei jedem Aufstieg gibt es sofort fünf Proben. Im Dunkeln ruht der Vorteil (`City.Lit`), in ruhenden Regionen zählt er unabhängig vom Licht (`BestLabRate`). Abweichende Werte (`World.Perks`) stehen im Spielstand und sind nur fürs Testlabor da. Ein neuer Vorteil bekommt dort einen Eintrag in `CityPerk`, die Anzeige nimmt ihn über [Hud.City.cs](../game/Hud.City.cs) `PerkOf`. An der Stadt selbst zeigt ihn ein Wahrzeichen ([WorldView.Landmark.cs](../game/WorldView.Landmark.cs)): auf der ersten Rechenhalle ein Funkturm, je Level ab dem zweiten ein Stockwerk, mit Licht nur, solange der Vorteil wirkt.
 
 ## Spielstand
 - [Save.cs](../sim/Save.cs) `Data` ist der ganze Stand als JSON. Neue Felder sind freiwillig und stehen am Ende, fehlen sie, gilt der alte Zustand. Alte Stände aus `tests/spielstaende/` laden in den Tests mit.
@@ -54,7 +56,7 @@ Wer etwas baut oder abreißt, setzt `_dirty`, bei allem außer Band, Splitter, B
 
 ## Anzeige
 - [WorldView.cs](../game/WorldView.cs) zeichnet die Fabrik nach Tiefe geordnet, Gebäude in [Buildings.cs](../game/Buildings.cs). Bilder kommen über [Atlas.cs](../game/Atlas.cs) aus `game/pixel/`, Regeln in [pixelstil.md](../game/pixel/pixelstil.md).
-- Beim Draufzeigen wenig Text (`TipFor`), Einzelheiten erst nach dem Klick (`RowsFor`), beides in [Hud.Details.cs](../game/Hud.Details.cs). Ein- und Ausgänge erkennt man am Bild des Gebäudes. Nur beim Platzieren und Draufzeigen kommt ein kleiner Pfeil dazu ([WorldView.cs](../game/WorldView.cs) `DrawExit`, so von Veith gewünscht).
+- Beim Draufzeigen wenig Text (`TipFor`), Einzelheiten erst nach dem Klick (`RowsFor`), beides in [Hud.Details.cs](../game/Hud.Details.cs), Städte in [Hud.City.cs](../game/Hud.City.cs). Ein- und Ausgänge erkennt man am Bild des Gebäudes. Nur beim Platzieren und Draufzeigen kommt ein kleiner Pfeil dazu ([WorldView.cs](../game/WorldView.cs) `DrawExit`, so von Veith gewünscht).
 
 ## Änderungen, die viele Stellen treffen
 

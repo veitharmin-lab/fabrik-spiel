@@ -38,7 +38,7 @@
     "fabrik":       { "gruppe": "fabrik", "laut": -10, "wann": "alle Werke, Kran am Güterbahnhof" },
     "labor":        { "gruppe": "fabrik", "laut": -7, "wann": "Labor" },
     "pumpe":        { "gruppe": "fabrik", "laut": -10, "wann": "Ölpumpe" },
-    "diesel":       { "gruppe": "fabrik", "laut": -11, "wann": "Motorenhalle" },
+    "diesel":       { "gruppe": "fabrik", "laut": -11, "wann": "Dieselgeneratorfarm" },
     "raffinerie":   { "gruppe": "fabrik", "laut": -10, "wann": "Kolonne, Kokerei, Einspritzung" },
     "zug":          { "gruppe": "fabrik", "laut": -9, "wann": "Güterzug fährt" },
 

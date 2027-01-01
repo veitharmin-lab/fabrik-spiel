@@ -6,7 +6,7 @@ from PIL import Image
 import klein,zeig as z
 G=z.G;HIER=z.HIER
 RAUS={'mine':r'(mine|rad|halde|trichter|brocken)_','kraftwerk':r'kraftwerk_','band':r'(band|bandbruecke|splitter)\d?_','kabel':r'(kabel|anschluss)\d?_','kran':r'kran_',
-'verarbeitung':r'(kohlemuehle|schmelzofen|elektroofen)_','fabriken':r'(generatorwerk|rotorwerk|montagehalle)_','oel':r'tiefpumpe_','labor':r'labor(_|$)','wasser':r'(grundwasserpumpe|uferpumpe|druckstation|wasseranschluss|wasserrohr)_|(rohr_glas_\d+|tank_glas)_wasser_','bahnhof':r'(gueterbahnhof|gueterzug)_','kraft2':r'kraftwerk2_',
+'verarbeitung':r'(kohlemuehle|schmelzofen|elektroofen)_','fabriken':r'(generatorwerk|rotorwerk|montagehalle)_','oel':r'tiefpumpe_','labor':r'labor(_|$)','wasser':r'(grundwasserpumpe|uferpumpe|druckstation|wasseranschluss|wasserrohr)_|(rohr_glas_\d+|tank_glas)_wasser_','bahnhof':r'(gueterbahnhof|gueterzug)_','kraft2':r'kraftwerk2_','wahrzeichen':r'rechenturm_',
 'wind':r'(windrad2?(_rotor_.*|_schatten)?|batterie(_stand_\d|_schatten)?|strommast(_schatten)?|fernmast_.*)$'} # windrad_anschluss_* und batterie_anschluss_* bleiben, die Isolatoren stehen an derselben Stelle
 saetze=sys.argv[1:];K=json.load(open(G+'atlas.json'));neu={}
 for s in saetze:
@@ -76,5 +76,5 @@ von('fabriken',('generatorwerk','generatorwerk_E','generatorwerk_E_lauf_0'),('ro
 von('wind',('windrad','windrad','windrad_rotor_0'),('windrad2','windrad2','windrad2_rotor_0'),('batterie','batterie','batterie_stand_6'),('mast','strommast'),('fernmast','fernmast_0'))
 von('oel',('tiefpumpe','tiefpumpe_E','tiefpumpe_E_nick_0'));von('labor',('labor','labor','labor_licht'))
 von('wasser',('grundwasserpumpe','grundwasserpumpe_E','grundwasserpumpe_E_lauf_0'),('uferpumpe','uferpumpe_E','uferpumpe_E_lauf_0'),('druckstation','druckstation_E','druckstation_E_lauf_0','druckstation_E_druck_3'))
-von('bahnhof',('gueterbahnhof','gueterbahnhof_S','gueterbahnhof_S_licht','gueterbahnhof_S_kisten_2','gueterbahnhof_S_portal','gueterbahnhof_S_kran_0'));von('kraft2',('kraftwerk2','kraftwerk2_E','kraftwerk2_E_glut_2'))
+von('bahnhof',('gueterbahnhof','gueterbahnhof_S','gueterbahnhof_S_licht','gueterbahnhof_S_kisten_2','gueterbahnhof_S_portal','gueterbahnhof_S_kran_0'));von('kraft2',('kraftwerk2','kraftwerk2_E_1','kraftwerk2_E_1_glut_2'))
 print(len(neu),'neue Bilder, Atlas',B.size,len(J),'Namen,',len(schon),'verschiedene Bilder')

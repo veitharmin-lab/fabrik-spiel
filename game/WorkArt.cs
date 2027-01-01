@@ -81,6 +81,16 @@ public static partial class Atlas
         public static readonly Vector2[][][] Towers = PerStage((s, d) => Points.GetProperty("dampf").TryGetProperty($"{s}", out var at) ? PointsOf(at.GetProperty(d)) : []);
     }
 
+    /// <summary>Woraus Kraftwerk 2 raucht und dampft. Seine Bilder stehen in Atlas.cs.</summary>
+    public static class Plant2Mouths
+    {
+        static readonly JsonElement Points = WorkPoints.GetProperty("kraftwerk2");
+        /// <summary>Die beiden Schornsteine je Richtung.</summary>
+        public static readonly Vector2[][] Chimneys = PerDir(d => PointsOf(Points.GetProperty("rauch").GetProperty(d)));
+        /// <summary>Öffnungen der Kühltürme [Stufe][Richtung], leer, wo es noch keine gibt.</summary>
+        public static readonly Vector2[][][] Towers = Many(Looks.Stages, s => PerDir(d => Points.GetProperty("dampf").TryGetProperty($"{s + 1}", out var at) ? PointsOf(at.GetProperty(d)) : []));
+    }
+
     /// <summary>Förderband in einem der drei Typen (Looks.Belt).</summary>
     public sealed class BeltArt(string type)
     {

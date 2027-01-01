@@ -8,7 +8,7 @@ using Godot;
 
 namespace Fabrik;
 
-// Prüfungen und Bilder für Öl: Tiefpumpen, Rohre, Tanks, Ölkraftwerk, Kolonne, Motorenhalle, Koker und Einpresssonde.
+// Prüfungen und Bilder für Öl: Tiefpumpen, Rohre, Tanks, Ölkraftwerk, Kolonne, Dieselgeneratorfarm, Koker und Einpresssonde.
 public partial class DevTools
 {
     /// <summary>Wiese mit einem Ölfeld links oben und genug Verbrauch rechts. Erz muss von Anfang an daliegen, der Boden wird nur einmal gemalt.</summary>
@@ -26,7 +26,7 @@ public partial class DevTools
     void LearnOil(bool all = true) { foreach (var t in all ? new[] { Tech.SmokeFilters, Tech.Blasting, Tech.Oil, Tech.Gas } : [Tech.SmokeFilters, Tech.Blasting, Tech.Oil]) Sim.Learn(t); }
 
     /// <summary>
-    /// werk: Pumpen, Kolonne, Koker und Motorenhallen mit allem, was dazwischen gehört. stufe1: Pumpen, Rohre und Ölkraftwerke. alle: jede Maschine in
+    /// werk: Pumpen, Kolonne, Koker und Dieselgeneratorfarmen mit allem, was dazwischen gehört. stufe1: Pumpen, Rohre und Ölkraftwerke. alle: jede Maschine in
     /// allen vier Richtungen, dazu Rohre in jeder Form. leer: noch nichts erforscht. Hinter einem Komma die Uhrzeit von 0 bis 1, dahinter das Feld, auf dem man steht.
     /// </summary>
     void BuildOil(string what)
@@ -163,6 +163,8 @@ public partial class DevTools
         w.LabsFree = true; w.Points = 5_000; w.GiveProbes(Probe.Red, 100); w.Learn(Tech.Blasting); await Frames(3);
         await Group("Kraftwerke");
         Check("Vorher steht das Ölkraftwerk gesperrt da, mit dem Grund", FindLabel("Ölkraftwerk") != null && FindLabel("Erst erforschen: Öl") != null);
+        var wide = GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.ThemeTypeVariation == UiTheme.Title && l.GetParent() is Button b && l.Position.X + l.GetMinimumSize().X > b.CustomMinimumSize.X - 6).Select(l => l.Text).ToList();
+        Check($"Im Katalog passt jeder Name in seine Karte{string.Concat(wide.Select(n => $", {n} nicht"))}", wide.Count == 0);
         await Press(Key.Escape);
         await Stand(10.5, 8.5); Move(Screen(5, 8)); await Frames(3);
         Check("Auf dem Ölfeld steht nur sein Name", Main.TipText.Trim() == "Rohöl");
@@ -284,7 +286,7 @@ public partial class DevTools
             Main.LookBy(offset); await Frames(2);
             Move(Screen(motor.X + 1, motor.Y + 1)); await Frames(3);
             string output = Units.Power(motor.LoadKw, motor.MaxKw);
-            Check($"Motorenhalle Kabel={connected}, Leistung {output}, Hinweis {Main.TipText}",
+            Check($"Dieselgeneratorfarm Kabel={connected}, Leistung {output}, Hinweis {Main.TipText}",
                 motor.HasUse == connected && (connected ? motor.LoadKw > 0 : motor.LoadKw == 0)
                 && Main.Pointed == motor && (connected ? !Main.TipText.Contains("kein Kabel") : Main.TipText.Contains("kein Kabel"))
                 && (Main.TipText.Contains(output) || FindLabel(output) != null));
@@ -321,7 +323,7 @@ public partial class DevTools
         Main.ToggleCatalog(); await Frames(3); await Click(FindExact("Baupläne").GetGlobalRect().GetCenter()); Move(new Vector2(700, 60)); await Frames(5);
     }
 
-    /// <summary>Auf einer echten Karte: Pumpen auf dem nächsten Ölfeld, daneben Tanks, Kraftwerke, Kolonne, Koker und Motorenhalle.</summary>
+    /// <summary>Auf einer echten Karte: Pumpen auf dem nächsten Ölfeld, daneben Tanks, Kraftwerke, Kolonne, Koker und Dieselgeneratorfarm.</summary>
     void BuildRegionOil()
     {
         LearnOil(); Sim.Money = 1_000_000_000; Sim.Used[(int)ItemType.Oil] = OilRules.BurnedToUnlock;

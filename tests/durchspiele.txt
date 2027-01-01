@@ -26,6 +26,7 @@ region         --karte=3,wiese --regiontest
 abschluss      --karte=3,wiese --playtest=abschluss
 karten         --karte=3,wiese --realmtest
 fenster        --karte=3,wiese --playtest=fenster
+stadt          --karte=2,wiese --playtest=stadt
 weg            --karte=3,wiese --playtest=weg
 anzeige        --laden={}/wueste-2-planet-fertig.json --playtest=anzeige
 sprache        --startbild --sprachwechsel

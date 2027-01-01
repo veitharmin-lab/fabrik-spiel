@@ -7,7 +7,7 @@ using Fabrik.Sim;
 /// </summary>
 static class RealmFixTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Branches, Evenings, Nights, Repairs);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Deposits, Branches, Evenings, Nights, Repairs);
 
     // ---- Werkzeug ----
 
@@ -68,6 +68,31 @@ static class RealmFixTests
             if (now != planets[seed - 1]) apart.Add($"Karte {seed}: {now} statt {planets[seed - 1]}");
         }
         Check("Die ersten zehn Planeten sind wie immer, und wo eine Art fehlte, ist nur der letzte Ort anders", apart.Count == 0, string.Join("; ", apart));
+    }
+
+    // ---- Öl und Gas liegen getrennt ----
+
+    static void Deposits(Checker Check)
+    {
+        var wrong = new SortedDictionary<string, int>(); var gate = new object(); string first = ""; int maps = 0, oils = 0;
+        var homes = Enum.GetValues<Climate>();
+        Parallel.For(0, 300 * homes.Length, n =>
+        {
+            int seed = n / homes.Length + 1; var home = homes[n % homes.Length];
+            foreach (var l in new[] { Layers.Country, Layers.Continent })
+            {
+                if (l.Layer == Layer.Country && seed > 20) continue; // dort gibt es kein Öl
+                var m = BoardGenerator.Generate(seed, l.Layer, home, 9_000 * l.Scale);
+                int[] Cells(Deposit kind) => [.. m.Fields.Where(f => f.Kind == kind).SelectMany(f => f.Cells)];
+                int[] gas = Cells(Deposit.Gas), oil = Cells(Deposit.Oil); var bad = new List<string>();
+                if (m.Fields.SelectMany(f => f.Cells).GroupBy(c => c).Any(g => g.Count() > 1)) bad.Add("eine Zelle mit zwei Vorkommen");
+                int gap = oil.SelectMany(o => gas.Select(g => Math.Max(Math.Abs(m.X(o) - m.X(g)), Math.Abs(m.Y(o) - m.Y(g))) - 1)).DefaultIfEmpty(9).Min();
+                if (gap < 2) bad.Add($"{gap} freie Zellen zwischen Öl und Gas");
+                if (l.Layer == Layer.Continent && (m.Fields.Count(f => f.Kind == Deposit.Oil) != 4 || m.Fields.Any(f => f.Kind == Deposit.Oil && f.Cells.Length < 3))) bad.Add("ein Ölfeld zu wenig oder zu klein");
+                lock (gate) { maps++; oils += oil.Length; foreach (string b in bad) { string x = $"{l.Name}: {b}"; wrong[x] = wrong.GetValueOrDefault(x) + 1; if (first == "") first = $", zuerst Karte {seed} {home}"; } }
+            }
+        });
+        Check("Jede Zelle hat höchstens ein Vorkommen, zwischen Öl und Gas bleiben zwei Zellen frei, und jeder Kontinent hat seine vier Ölfelder", wrong.Count == 0, $"{maps} Karten, {oils} Zellen Öl{(wrong.Count == 0 ? "" : $": {string.Join(", ", wrong.Select(x => $"{x.Value} mal {x.Key}"))}{first}")}");
     }
 
     static void Branches(Checker Check)

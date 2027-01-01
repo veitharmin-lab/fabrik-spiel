@@ -97,6 +97,9 @@ public partial class DevTools
         {
             var mines = Atlas.Mine.Body.Select(s => s[d]).ToList(); var plants = Atlas.Plant.Body.Select(s => s[d]).ToList();
             Check($"Mine nach {(Dir)d}: sechs Stufen, dieselbe Vorderkante", mines.Count == 6 && mines.Distinct().Count() == 6 && mines.All(m => Mathf.Abs(Foot(m) - Foot(mines[0])) < 0.1f));
+            var seconds = Atlas.Plant2.Select(s => s[d]).ToList();
+            var now = seconds[Looks.Plant2(Sim)]; bool whole = new PlanArt([new BlueprintPart(EntityKind.Plant2, 0, 0, (Dir)d)]).Bounds(Sim).Encloses(new Rect2(now.Offset, now.Source.Size * Atlas.Scale));
+            Check($"Kraftwerk 2 nach {(Dir)d}: sechs Stufen, dieselbe Vorderkante, als Bauplan ganz im Bild", whole && seconds.Count == 6 && seconds.Distinct().Count() == 6 && seconds.All(m => Mathf.Abs(Foot(m) - Foot(seconds[0])) < 0.1f));
             Check($"Kraftwerk nach {(Dir)d}: sechs Stufen, dieselbe Vorderkante", plants.Count == 6 && plants.Distinct().Count() == 6 && plants.All(m => Mathf.Abs(Foot(m) - Foot(plants[0])) < 0.1f));
         }
         var levels = Enumerable.Range(0, World.MaxUpgradeLevel + 1).ToList();

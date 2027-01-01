@@ -62,7 +62,7 @@ static class ClearingTests
                 o.Step();
                 if (city.Sooty != (CleanAir.HasChimney(k) && gap < 21)) bad += $"{k} bei {gap} ";
             }
-        check("Nur Kraftwerke mit Schornstein stören, Motorenhalle und Öfen nicht", bad == "", bad);
+        check("Nur Kraftwerke mit Schornstein stören, Dieselgeneratorfarm und Öfen nicht", bad == "", bad);
     }
 
     // ---- Geld und Inhalt ----

@@ -237,7 +237,7 @@ public sealed partial class World
     /// <summary>So viel mahlt eine Mühle bei vollem Strom, in Stück pro Sekunde.</summary>
     public double MillRate => MillMaxRate * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
     /// <summary>Forschungspunkte pro Minute aus einem Labor bei vollem Strom.</summary>
-    public double LabPoints => ResearchRules.LabKw * 60.0 * TicksPerSecond / ResearchRules.EnergyPerPoint * (Knows(Tech.Instruments) ? ResearchRules.LabPercent : 100) / 100;
+    public double LabPoints => ResearchRules.LabKw * 60.0 * TicksPerSecond / ResearchRules.EnergyPerPoint * LabRate / 10_000;
     /// <summary>Energie aus einem Stück Brennstoff.</summary>
     public int EnergyOf(EntityKind plant, ItemType fuel) => (int)((long)PlantSpec.Of(plant).EnergyOf(fuel) * (Knows(Tech.HotBoilers) ? ResearchRules.BoilerPercent : 100) / 100);
 
@@ -261,8 +261,9 @@ public sealed partial class World
     void StepResearch()
     {
         if (Tick % TicksPerSecond == 0) _study[IncomeSlot] = 0;
+        GiveLevelProbes();
         if (!LabsFree) return;
-        long made = (long)LabKw * (Knows(Tech.Instruments) ? ResearchRules.LabPercent : 100) / 100;
+        long made = (long)LabKw * LabRate / 10_000;
         _studied += made;
         _study[IncomeSlot] += made;
         if (Tick % TicksPerSecond != 0) return;
@@ -316,7 +317,7 @@ public sealed partial class World
     // ---- Spielstand ----
 
     SaveGame.ResearchData SaveResearch() => new(LabsFree, LabMode, _studied, _spent, (long[])_probeTicks.Clone(),
-        ResearchTree.All.Where(t => Knows(t.Tech)).Select(t => t.Id).ToArray(), _labs.Select(l => new[] { l.X, l.Y }).ToArray(), (long[])_study.Clone());
+        ResearchTree.All.Where(t => Knows(t.Tech)).Select(t => t.Id).ToArray(), _labs.Select(l => new[] { l.X, l.Y }).ToArray(), (long[])_study.Clone(), Perks == CityPerkRules.Standard ? null : [Perks.LabsPercent, Perks.Probes]);
 
     void LoadResearch(SaveGame.ResearchData? d)
     {
@@ -325,6 +326,7 @@ public sealed partial class World
         for (int i = 0; i < Math.Min(Probes, d.Probes.Length); i++) _probeTicks[i] = d.Probes[i];
         foreach (var t in ResearchTree.All) _known[(int)t.Tech] = d.Known.Contains(t.Id);
         if (d.Rate.Length == _study.Length) d.Rate.CopyTo(_study, 0);
+        if (d.Perks is [var labs, var probes]) Perks = new(labs, probes);
         ApplyResearch();
     }
 }
