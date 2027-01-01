@@ -26,6 +26,10 @@ var pump = At("2.3.2"); // Ladestation, dritter Strang, Pumpe
     bool inside = true;
     foreach (var p in PlanBook.All.Values) for (int i = 0; i < p.Children.Length; i++) inside &= p.At[i].X >= 0 && p.At[i].Y >= 0 && p.At[i].X + p.Children[i].Width <= p.Width && p.At[i].Y + p.Children[i].Height <= p.Height;
     Check("Jedes Teil liegt in der Fläche des Teils darüber", inside);
+    // Veiths feste Regel (1.1.2027): Die Ebene darunter bildet die Elemente der Ebene darüber. Keine Ebene wird übersprungen, und jede endet bei Maschinen.
+    // Ein Strang ist nur eine Reihe von Maschinen und liegt deshalb wie sie in der Fabrik.
+    static bool Steps(Plan p) => p.Rule == Rule.Machine ? p.Level == Level.Factory : p.Children.All(c => c.Level == (p.Level == Level.Factory ? Level.Factory : p.Level + 1) && Steps(c));
+    Check("Jede Anlage besteht auf jeder Ebene nur aus Teilen der Ebene direkt darunter, bis zur Maschine", PlanBook.All.Values.All(Steps), $"{PlanBook.All.Count} Baupläne");
 }
 
 // ---- Der verlangte Versuch: eine Pumpe aus ----
