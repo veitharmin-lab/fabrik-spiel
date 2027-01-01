@@ -199,12 +199,14 @@ public partial class Hud : CanvasLayer
 
     internal static Button MakeButton(Vector2 size) => new() { CustomMinimumSize = size, FocusMode = Control.FocusModeEnum.None };
 
-    /// <summary>Übrig ist genug, aber keine unfertige Stadt hat etwas davon.</summary>
-    static bool AllStuckOnCables(World sim)
+    /// <summary>Was die Kraftwerke noch übrig haben. Steht eine Stadt deshalb still, sagt die Zeile, woran es liegt: an zu wenig Strom oder an zu schwachen Kabeln.</summary>
+    static string? Spare(World sim)
     {
-        bool any = false;
-        foreach (var c in sim.Cities) if (c is { Connected: true, Complete: false }) { if (!WorldView.StuckOnCables(c)) return false; any = true; }
-        return any;
+        int open = 0, stuck = 0, waiting = 0; // unfertige Städte am Netz, davon hinter vollen Kabeln, davon ohne freien Strom
+        foreach (var c in sim.Cities)
+            if (c is { Connected: true, Complete: false }) { open++; if (WorldView.StuckOnCables(c)) stuck++; else if (c.Limit == CityLimit.NoSpare) waiting++; }
+        return sim.FreeKw < PowerRules.HouseKw ? waiting > 0 ? T("Nichts mehr frei, zum Wachsen fehlt Strom") : null
+            : open > 0 && stuck == open ? T($"Noch frei: {Units.Power(sim.FreeKw)}, passt nicht durch die Kabel") : T($"Noch frei: {Units.Power(sim.FreeKw)}");
     }
 
     public override void _Process(double delta)
@@ -231,7 +233,7 @@ public partial class Hud : CanvasLayer
             sim.FactoryNeedKw > 0 ? T($"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}") : null,
             sim.LabKw > 0 ? T($"Labore: {Units.Power(sim.LabKw)}") : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? T($"Verlust in Kabeln: {Units.Power(sim.LossKw)}") : null, // erst ab 5 %, vorher ist er unwichtig
-            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? AllStuckOnCables(sim) ? T($"Noch frei: {Units.Power(sim.FreeKw)}, passt nicht durch die Kabel") : T($"Noch frei: {Units.Power(sim.FreeKw)}") : null,
+            sim.EnergySold > 0 ? Spare(sim) : null,
             World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? T($"Übriger Strom: +{rest:N0} $ pro Minute") : null);
         int done = sim.Cities.Count(c => c.Complete);
         Lines(_cities,

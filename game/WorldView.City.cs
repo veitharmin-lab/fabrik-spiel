@@ -243,9 +243,9 @@ public partial class WorldView
         float length = Mathf.Round(8 + rope * 14) * 2 - 8;
         bool behind = Atlas.Crane.Tip[turn].Y < 0;
         if (!behind) Pic(Atlas.Crane.Jib[turn], head);
-        DrawRect(new Rect2(Mathf.Round(tip.X / 2) * 2, tip.Y, 2, length), new Color("e3d8b8"));
+        Atlas.Fill(this, new Rect2(Mathf.Round(tip.X / 2) * 2, tip.Y, 2, length), Fade(new Color("e3d8b8")));
         var hook = new Vector2(Mathf.Round(tip.X / 2) * 2, tip.Y + length);
-        if (loaded) Pic(Atlas.Crane.Load[own / 7 % 3], hook); else DrawRect(new Rect2(hook - new Vector2(2, 0), new Vector2(6, 4)), new Color("243036"));
+        if (loaded) Pic(Atlas.Crane.Load[own / 7 % 3], hook); else Atlas.Fill(this, new Rect2(hook - new Vector2(2, 0), new Vector2(6, 4)), Fade(new Color("243036")));
         if (behind) Pic(Atlas.Crane.Jib[turn], head);
     }
 

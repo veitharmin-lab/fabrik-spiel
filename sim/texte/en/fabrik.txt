@@ -479,6 +479,8 @@ Noch frei: {0}
 = Still free: {0}
 Noch frei: {0}, passt nicht durch die Kabel
 = Still free: {0}, but the cables are too thin
+Nichts mehr frei, zum Wachsen fehlt Strom
+= Nothing left to spare, growth needs more power
 Übriger Strom: +{0:N0} $ pro Minute
 = Spare power: +${0:N0} per minute
 Städte

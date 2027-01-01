@@ -172,4 +172,8 @@ public static partial class Atlas
 
     public static void Draw(CanvasItem on, in Sprite s, Vector2 origin, Color tint) =>
         on.DrawTextureRectRegion(Texture, new Rect2(origin + s.Offset, s.Source.Size * Scale), s.Source, tint);
+
+    static readonly Rect2 White = All["weiss"].Source.Grow(-1);
+    /// <summary>Einfarbige Fläche zwischen Bildern. DrawRect wechselt jedes Mal die Textur, bei Hunderten davon bremst das spürbar.</summary>
+    public static void Fill(CanvasItem on, Rect2 r, Color c) => on.DrawTextureRectRegion(Texture, r, White, c);
 }

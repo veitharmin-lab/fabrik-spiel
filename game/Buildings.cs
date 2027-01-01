@@ -37,7 +37,7 @@ public partial class WorldView
         float progress = m == null ? 0 : SmoothProgress(m, Sim.MinerStep(m));
         int turn = (int)(progress * BucketsPerPiece * Atlas.Mine.Turns);
         // Die Schaufeln sind gefüllt, sobald es einmal gelaufen ist. Im Stau steht es also voll da
-        if (m != null && (m.Working || m.Output > 0 || m.Progress > 0)) DrawBuckets(o, dir, stage, ore, turn);
+        if (m != null && (m.Working || m.Output > 0 || m.Progress > 0) && GetCanvasTransform().Scale.X > 0.36f) DrawBuckets(o, dir, stage, ore, turn);
         Pic(Atlas.Mine.Wheel[stage][d][turn % Atlas.Mine.Turns], o);
         if (m == null) return;
         int filled = m.Output >= Miner.OutputCapacity ? 3 : m.Output > 0 ? 2 : progress > 0.25f ? 1 : 0;

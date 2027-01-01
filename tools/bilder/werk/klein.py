@@ -70,6 +70,7 @@ def bilder(alt): # alt: {Name: (Breite, Hoehe, ox, oy)} der bisherigen Bilder, M
             for x,c in enumerate(r):
                 if FARBE[c]:i.putpixel((x,y),tuple(bytes.fromhex(FARBE[c]))+(255,))
         b,h,ox,oy=alt[n];yield n,(i,ox+(b-i.width)//2,oy+h-i.height)
+    yield 'weiss',(Image.new('RGBA',(4,4),(255,)*4),0,0) # fuer einfarbige Flaechen, siehe Atlas.Fill
 def schnell(band): # Zeichen fuer das Upgrade der Baender: ein Stueck Band, zwei Brocken Kohle mit Fahrtstrichen
     i=band.crop((1,1,31,27)).copy()
     for x,y in((12,7),(22,7),(17,14)):

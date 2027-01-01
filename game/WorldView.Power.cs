@@ -115,7 +115,7 @@ public partial class WorldView
     {
         int wide = 2 + type, left = side switch { Dir.East => 32 - wide / 2, Dir.West => -(wide + 1) / 2, _ => type == 2 ? 14 : 15 };
         var colors = DropColors[type][dead ? 1 : 0]; var at = new Vector2(x * TileW, y * TileH);
-        void Bar(int from, int width, Color color) => on.DrawRect(new Rect2(at + new Vector2(from, top) * 2, new Vector2(width, bottom - top) * 2), color * tint);
+        void Bar(int from, int width, Color color) => Atlas.Fill(on, new Rect2(at + new Vector2(from, top) * 2, new Vector2(width, bottom - top) * 2), color * tint);
         Bar(left - 1, wide + 2, colors[0]); Bar(left, wide, colors[1]); Bar(left, 1, colors[2]);
     }
     /// <summary>[Typ][unter Spannung, tot][Kante, Fläche, Glanz], wie in tools/bilder/werk/kabel.js.</summary>
