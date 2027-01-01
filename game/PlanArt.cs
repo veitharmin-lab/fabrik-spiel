@@ -15,46 +15,90 @@ public sealed class PlanArt
     readonly HashSet<(int, int)> _cables = new();
     readonly Dictionary<(int, int), BlueprintPart> _pipes = new();
     // Nur während des Zeichnens gesetzt
-    World? _world;
+    World? _world, _look;
     int _left, _topRow;
 
     public PlanArt(IEnumerable<BlueprintPart> parts)
     {
-        // Rohre zuerst, dann Kabel, dann Bänder, dann Gebäude von hinten nach vorn
-        _parts = parts.OrderBy(p => p.Kind == EntityKind.Pipe ? -1 : p.Kind == EntityKind.Cable ? 0 : p.Kind is EntityKind.Belt or EntityKind.Splitter or EntityKind.Module or EntityKind.CrystalModule ? 1 : 2).ThenBy(p => p.Y + p.Size).ThenBy(p => p.X).ToArray();
+        // Rohre zuerst, dann Bänder, darüber Kabel, dann Gebäude von hinten nach vorn. Unter Solarmodulen und Spiegeln laufen Kabel unten durch, über das Deck einer Brücke oben hinweg
+        parts = parts.ToList();
+        var on = new Dictionary<(int, int), EntityKind>();
+        foreach (var p in parts) if (p.Kind is EntityKind.Module or EntityKind.CrystalModule or EntityKind.Mirror or EntityKind.Crossing) for (int i = 0; i < p.Size * p.Size; i++) on[(p.X + i % p.Size, p.Y + i / p.Size)] = p.Kind;
+        int Layer(BlueprintPart p) => p.Kind switch
+        {
+            EntityKind.Pipe => -1,
+            EntityKind.Cable => !on.TryGetValue((p.X, p.Y), out var k) ? 2 : k == EntityKind.Crossing ? 3 : 0,
+            EntityKind.Belt or EntityKind.Splitter or EntityKind.Module or EntityKind.CrystalModule => 1,
+            _ => 3,
+        };
+        _parts = parts.OrderBy(Layer).ThenBy(p => p.Y + p.Size).ThenBy(p => p.X).ThenBy(p => p.Kind == EntityKind.Cable).ToArray();
         foreach (var p in _parts)
             if (p.Kind == EntityKind.Cable) _cables.Add((p.X, p.Y));
             else if (p.Kind == EntityKind.Pipe) _pipes[(p.X, p.Y)] = p;
             else for (int i = 0; i < p.Size * p.Size; i++) _top[(p.X + i % p.Size, p.Y + i / p.Size)] = p;
+        FindWater();
+    }
+
+    /// <summary>Rohrstücke, in denen Wasser sein wird, und ob es der obere Strang einer Brücke ist.</summary>
+    readonly HashSet<(int X, int Y, bool Over)> _water = new();
+    void FindWater()
+    {
+        var queue = new Queue<(int X, int Y, bool Over)>();
+        void Enter(int x, int y, Dir to, bool port) // von einem Nachbarn in dieser Richtung hinein; an einen Anschluss schließt jedes Rohr an
+        {
+            if (!_pipes.TryGetValue((x, y), out var p)) return;
+            bool bridge = (int)p.Dir == PipeRules.Bridge;
+            if (!bridge && !port && ((int)p.Dir & 1 << (int)to.Opposite()) == 0) return;
+            var at = (x, y, bridge && to is Dir.South or Dir.North); if (_water.Add(at)) queue.Enqueue(at);
+        }
+        foreach (var p in _parts) foreach (var q in OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir)) if (q.Accepts == WaterRules.Bit) Enter(q.X + q.Side.Dx(), q.Y + q.Side.Dy(), q.Side, true);
+        while (queue.TryDequeue(out var c))
+            for (var d = Dir.East; d <= Dir.North; d++)
+            {
+                int links = (int)_pipes[(c.X, c.Y)].Dir;
+                if (links == PipeRules.Bridge ? d is Dir.South or Dir.North == c.Over : (links & 1 << (int)d) != 0) Enter(c.X + d.Dx(), c.Y + d.Dy(), d, false);
+            }
     }
 
     /// <param name="world">Mit Welt schließen Bänder und Kabel auch an das an, was dort schon steht.</param>
     /// <param name="tint">Farbe je Teil, null = nicht zeichnen</param>
-    public void Draw(CanvasItem on, World? world, int left, int top, Func<BlueprintPart, Color?> tint)
+    /// <param name="look">So weit ausgebaut sieht alles aus wie in dieser Welt, sonst wie in world.</param>
+    public void Draw(CanvasItem on, World? world, int left, int top, Func<BlueprintPart, Color?> tint, World? look = null)
     {
-        (_world, _left, _topRow) = (world, left, top);
+        (_world, _look, _left, _topRow) = (world, look ?? world, left, top);
         foreach (var p in _parts)
         {
             if (tint(p) is not { } c) continue;
             var o = new Vector2((left + p.X) * W, (top + p.Y) * H);
             switch (p.Kind)
             {
-                case EntityKind.Pipe: Atlas.Draw(on, (int)p.Dir == PipeRules.Bridge ? Atlas.Oil.Bridge : Atlas.Oil.Pipe[Joined(p)], o, c); break;
+                case EntityKind.Pipe: Atlas.Draw(on, (int)p.Dir == PipeRules.Bridge ? Atlas.Oil.Bridge(_water.Contains((p.X, p.Y, false)), _water.Contains((p.X, p.Y, true))) : Atlas.Oil.PipeOf(_water.Contains((p.X, p.Y, false))).Pipe[Joined(p)], o, c); break;
                 case EntityKind.Tank: Atlas.Draw(on, Atlas.Oil.Tank, o, c); Atlas.Draw(on, Atlas.Oil.TankRoof[0], o, c); break;
                 case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil):
                     Atlas.Draw(on, oil.Body[(int)p.Dir], o, c);
                     if (oil.Run[(int)p.Dir] is [var still, ..]) Atlas.Draw(on, still, o, c);
+                    if (k == EntityKind.Booster) Atlas.Draw(on, Atlas.Oil.Needle[(int)p.Dir][0], o, c);
                     break;
                 case EntityKind.Cable: Cable(on, p, o, c); break;
                 case EntityKind.Belt: Belt(on, p, o, c); break;
                 case EntityKind.Splitter: Splitter(on, p, o, c); break;
                 case EntityKind.Crossing: Bridge(on, p, o, c); break;
                 case EntityKind.Pole: Atlas.Draw(on, Atlas.Pole, o + new Vector2(W, H) / 2, c); break;
-                case EntityKind.Miner: Atlas.Draw(on, Atlas.MineOf(world?.OreUnder(left + p.X, top + p.Y).Item ?? ItemType.Coal)[(int)p.Dir][0], o, c); break;
+                case EntityKind.Miner:
+                    var ore = world?.OreUnder(left + p.X, top + p.Y).Item ?? ItemType.Coal;
+                    foreach (var s in new[] { Atlas.Mine.Body[Looks.Mine(_look)][(int)p.Dir], Atlas.Mine.Heap(ore)[(int)p.Dir], Atlas.Mine.Wheel[Looks.Mine(_look)][(int)p.Dir][0] }) Atlas.Draw(on, s, o, c);
+                    break;
                 case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
-                case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant[(int)p.Dir], o, c); break;
-                case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
+                case EntityKind.Plant or EntityKind.Plant2:
+                    Inlets(true);
+                    Atlas.Draw(on, p.Kind == EntityKind.Plant ? Atlas.Plant.Body[Looks.Plant(_look)][(int)p.Dir] : Atlas.Plant2[(int)p.Dir], o, c);
+                    Inlets(false);
+                    void Inlets(bool behind)
+                    {
+                        if (_look?.Wet == true) foreach (var q in OilRules.PortsAt(p.Kind, 0, 0, p.Dir)) if (q.Side == Dir.North == behind) Atlas.Draw(on, Atlas.Oil.WaterInlet[(int)q.Side], o + new Vector2(q.X * W, q.Y * H), c);
+                    }
+                    break;
                 case EntityKind.Module or EntityKind.CrystalModule: Module(on, p, o, c); break;
                 case EntityKind.Mirror: Atlas.Draw(on, Atlas.Sun.Mirror[4][1], o, c); break;
                 case EntityKind.SunTower: foreach (var s in new[] { Atlas.Sun.Tower, Atlas.Sun.Head[0], Atlas.Sun.Lift[0] }) Atlas.Draw(on, s, o, c); break;
@@ -75,7 +119,8 @@ public sealed class PlanArt
     }
 
     /// <summary>So viel Platz braucht das ganze Bild. Dächer ragen etwas über die oberste Reihe, Windräder weit.</summary>
-    public Rect2 Bounds()
+    /// <param name="look">wie bei Draw</param>
+    public Rect2 Bounds(World? look)
     {
         const float roof = 40;
         Rect2? all = null;
@@ -84,6 +129,9 @@ public sealed class PlanArt
         {
             var o = new Vector2(p.X * W, p.Y * H);
             Add(new Rect2(o - new Vector2(0, roof), new Vector2(p.Size * W, p.Size * H + roof)));
+            void Whole(in Sprite s) => Add(new Rect2(o + s.Offset, s.Source.Size * Atlas.Scale));
+            if (p.Kind == EntityKind.Miner) Whole(Atlas.Mine.Wheel[Looks.Mine(look)][(int)p.Dir][0]);
+            if (p.Kind == EntityKind.Plant) Whole(Atlas.Plant.Body[Looks.Plant(look)][(int)p.Dir]);
             if (p.Kind == EntityKind.SunTower) Add(new Rect2(o + Atlas.Sun.Tower.Offset, Atlas.Sun.Tower.Source.Size * Atlas.Scale));
             if (Atlas.Oil.Machines.TryGetValue(p.Kind, out var oil)) Add(new Rect2(o + oil.Body[(int)p.Dir].Offset, oil.Body[(int)p.Dir].Source.Size * Atlas.Scale));
             if (!Atlas.Hubs.TryGetValue(p.Kind, out var hub)) continue;
@@ -129,14 +177,16 @@ public sealed class PlanArt
         bool back = Feeds(p, p.Dir.Opposite()), right = Feeds(p, p.Dir.Next()), left = Feeds(p, p.Dir.Next().Opposite());
         bool Turn(Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { } n && World.IsBelting(n.Kind);
         Dir? from = back || right == left ? null : right && Turn(p.Dir.Next()) ? p.Dir.Next() : left && Turn(p.Dir.Next().Opposite()) ? p.Dir.Next().Opposite() : null;
-        if (from is { } side) Atlas.Draw(on, Atlas.Curve[(int)side][d][0], o, c);
+        if (from is { } side) Atlas.Draw(on, BeltLook.Curve[(int)side][d][0], o, c);
         else
         {
-            Atlas.Draw(on, Atlas.Belt[d][(left ? 1 : 0) + (right ? 2 : 0)][0], o, c);
-            if (!back) Atlas.Draw(on, Atlas.BeltStart[d], o, c);
+            Atlas.Draw(on, BeltLook.Straight[d][(left ? 1 : 0) + (right ? 2 : 0)][0], o, c);
+            if (!back) Atlas.Draw(on, Atlas.BeltArt.Start[d], o, c);
         }
-        if (!Takes(p.X, p.Y, p.Dir)) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
+        if (!Takes(p.X, p.Y, p.Dir)) Atlas.Draw(on, Atlas.BeltArt.End[d], o, c);
     }
+
+    Atlas.BeltArt BeltLook => Atlas.BeltArt.Of[Looks.Belt(_look)];
 
     bool Feeds(BlueprintPart p, Dir side) => Hands(p.X, p.Y, side.Opposite());
 
@@ -170,7 +220,7 @@ public sealed class PlanArt
     {
         Dir right = p.Dir.Next(), left = right.Opposite();
         int open = (Takes(p.X, p.Y, p.Dir) ? 1 : 0) + (LeadsAside(p, right) ? 2 : 0) + (LeadsAside(p, left) ? 4 : 0);
-        Atlas.Draw(on, Atlas.Junction.Splitter[(int)p.Dir][open], o, c);
+        Atlas.Draw(on, BeltLook.Splitter[(int)p.Dir][open], o, c);
         Atlas.Draw(on, Atlas.Junction.Plate[0], o, c);
     }
 
@@ -178,20 +228,24 @@ public sealed class PlanArt
     {
         var (over, under) = Fabrik.Sim.Crossing.WaysOf(p.Dir);
         int ends = (Top(p.X - 1, p.Y) is { Kind: EntityKind.Crossing } ? 1 : 0) + (Top(p.X + 1, p.Y) is { Kind: EntityKind.Crossing } ? 2 : 0);
-        Lane(under, Atlas.Belt[(int)under][0][0]);
+        Lane(under, BeltLook.Straight[(int)under][0][0]);
         Atlas.Draw(on, Atlas.Junction.Shade[ends], o, c);
-        Lane(over, Atlas.Junction.Deck(over, ends)[0]);
+        Lane(over, BeltLook.Deck(over, ends)[0]);
         void Lane(Dir way, in Sprite lane)
         {
             Atlas.Draw(on, lane, o, c);
-            if (!Hands(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltStart[(int)way], o, c);
-            if (!Takes(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltEnd[(int)way], o, c);
+            if (!Hands(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltArt.Start[(int)way], o, c);
+            if (!Takes(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltArt.End[(int)way], o, c);
         }
     }
 
     void Cable(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
     {
-        Atlas.Draw(on, Atlas.CableFoot, o, c);
+        var art = Atlas.CableArt.Of[Looks.Cable(_look)];
+        var below = Top(p.X, p.Y)?.Kind;
+        bool bridge = below == EntityKind.Crossing;
+        if (bridge) o.Y -= WorldView.DeckLift;
+        else Atlas.Draw(on, below is { } kind && World.IsBelting(kind) ? art.Portal[(int)Top(p.X, p.Y)!.Value.Dir % 2] : art.Foot, o, c);
         int links = 0;
         for (int i = 0; i < 4; i++)
         {
@@ -201,10 +255,11 @@ public sealed class PlanArt
                 || _world != null && _world.Links(_left + p.X, _topRow + p.Y, d);
             if (!linked) continue;
             links++;
-            Atlas.Draw(on, Atlas.Cable[0][i][0], o, c);
+            Atlas.Draw(on, art.Arm[0][i][0], o, c);
+            if (bridge && d != Dir.North && Top(x, y)?.Kind != EntityKind.Crossing) WorldView.DrawRiser(on, _left + p.X, _topRow + p.Y, d, d == Dir.South ? 6 : -7, d == Dir.South ? 15 : 3, Looks.Cable(_look), true, c);
         }
-        if (links >= 3) Atlas.Draw(on, Atlas.CableJoint, o, c);
-        if (links <= 1) Atlas.Draw(on, Atlas.CablePlug, o, c);
+        if (links >= 3) Atlas.Draw(on, art.Joint, o, c);
+        if (links <= 1) Atlas.Draw(on, art.Plug, o, c);
     }
 }
 
@@ -212,10 +267,12 @@ public sealed class PlanArt
 public partial class BlueprintPicture : Control
 {
     readonly PlanArt _art;
+    readonly Func<World> _look;
 
-    public BlueprintPicture(Blueprint plan)
+    /// <param name="look">Die Bilder zeigen den Ausbau dieser Welt.</param>
+    public BlueprintPicture(Blueprint plan, Func<World> look)
     {
-        _art = new PlanArt(plan.Parts);
+        (_art, _look) = (new PlanArt(plan.Parts), look);
         Material = Atlas.PixelMaterial();
         TextureFilter = TextureFilterEnum.Linear; // der Shader macht daraus scharfe Pixel
         MouseFilter = MouseFilterEnum.Ignore;
@@ -223,9 +280,9 @@ public partial class BlueprintPicture : Control
 
     public override void _Draw()
     {
-        var all = _art.Bounds();
+        var all = _art.Bounds(_look());
         float scale = Math.Min(0.7f, Math.Min(Size.X / all.Size.X, Size.Y / all.Size.Y));
         DrawSetTransform((Size - all.Size * scale) / 2 - all.Position * scale, 0, new Vector2(scale, scale));
-        _art.Draw(this, null, 0, 0, _ => Colors.White);
+        _art.Draw(this, null, 0, 0, _ => Colors.White, _look());
     }
 }

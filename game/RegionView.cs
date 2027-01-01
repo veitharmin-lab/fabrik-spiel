@@ -101,6 +101,9 @@ public partial class RegionView : Node2D
         Ready = true;
     }
 
+    /// <summary>Wer aufhört, bevor das Bild fertig ist, hat drei Knoten, die noch nirgends hängen. Godot räumt nur auf, was im Baum ist.</summary>
+    public override void _ExitTree() { if (!Ready && !_figure.IsQueuedForDeletion()) { _network.QueueFree(); _cities.QueueFree(); _figure.QueueFree(); } }
+
     internal RegionCanvas.Shrinker Shrink => _shrink;
 
     public override void _Process(double delta)
@@ -253,7 +256,9 @@ public partial class RegionNetwork : Node2D
 {
     public required Func<RegionCanvas.Shrinker> Shrink;
     public required World Sim;
-    static readonly Color Dead = new("565c5f"), Idle = new("a07a60"), Flowing = new("d08a58"), Full = new("dc6a48"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
+    static readonly Color Dead = new("565c5f"), Live = new("d08a58"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), WaterColor = new("3a86c4"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
+    /// <summary>Kupfer, Gold und Rot wie in der Fabrik (Looks.Cable): unter Spannung, mit Strom, an der Grenze.</summary>
+    static readonly Color[][] Cables = [[new("a07a60"), new("d08a58"), new("f0743a")], [new("a39560"), new("d9b548"), new("ffe257")], [new("96666a"), new("c2565c"), new("f2604c")]];
     readonly Dictionary<Sprite, ImageTexture> _pictures = new();
     ulong _drawnAt;
     float _drawnZoom, _zoom;
@@ -280,16 +285,26 @@ public partial class RegionNetwork : Node2D
         DrawTextureRect(t, new Rect2(new Vector2(x * WorldView.TileW, y * WorldView.TileH) + s.Offset, t.GetSize() * RegionCanvas.Dot), false);
     }
 
+    readonly Dictionary<(int Stage, int Dir, ItemType Ore), (ImageTexture Picture, Vector2 Offset)> _mines = new();
+
+    /// <summary>Jede Mine ist ein Bild statt drei, sonst kostet eine Karte mit Hunderten Minen dreimal so viel.</summary>
+    void DrawMine(Miner m)
+    {
+        var key = (Looks.Mine(Sim), (int)m.Dir, m.Ore);
+        if (!_mines.TryGetValue(key, out var t)) _mines[key] = t = Shrink().Texture(Atlas.Mine.Body[key.Item1][key.Item2], Atlas.Mine.Heap(m.Ore)[key.Item2], Atlas.Mine.Wheel[key.Item1][key.Item2][0]);
+        DrawTextureRect(t.Picture, new Rect2(new Vector2(m.X * WorldView.TileW, m.Y * WorldView.TileH) + t.Offset, t.Picture.GetSize() * RegionCanvas.Dot), false);
+    }
+
     public override void _Draw()
     {
         // Der Boden der Karte zeigt noch die Bäume, die für die Module gefällt wurden. Zwischen den Reihen liegt deshalb Schotter
         foreach (var m in Sim.Modules) DrawRect(new Rect2(m.X * WorldView.TileW, m.Y * WorldView.TileH, m.Size * WorldView.TileW, m.Size * WorldView.TileH), new Color(0.33f, 0.35f, 0.30f));
         foreach (var m in Sim.Modules) Pic(Atlas.Sun.ModuleOf(m.Kind).Body[0], m.X, m.Y); // liegen am Boden, unter allen Leitungen
-        var pipes = new List<Vector2>();
+        List<Vector2> pipes = [], water = [];
         foreach (var p in Sim.Pipes)
             for (var d = Dir.East; d <= Dir.North; d++)
-                if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); pipes.Add(at); pipes.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
-        Lines(pipes, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(pipes, PipeColor, Wide(11, 1.3f)); // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
+                if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); var into = p.On(d).Net.Fluid == Fluid.Water ? water : pipes; into.Add(at); into.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
+        foreach (var (into, color) in new[] { (pipes, PipeColor), (water, WaterColor) }) { Lines(into, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(into, color, Wide(11, 1.3f)); } // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
         var belts = new List<Vector2>();
         void Way(int x, int y, Dir dir, float from, float to)
         {
@@ -309,7 +324,7 @@ public partial class RegionNetwork : Node2D
         foreach (var c in Sim.Cables)
         {
             var into = c.State switch { CableState.Dead => dead, CableState.Idle => idle, CableState.Strained => full, _ => flowing };
-            var at = WorldView.CellCenter(c.X, c.Y);
+            var at = WorldView.CellCenter(c.X, c.Y) - new Vector2(0, WorldView.CableHeight);
             bool any = false;
             for (var d = Dir.East; d <= Dir.North; d++)
             {
@@ -321,16 +336,17 @@ public partial class RegionNetwork : Node2D
             if (!any) { var w = new Vector2(WorldView.TileW / 4, 0); into.Add(at - w); into.Add(at + w); }
         }
         float width = Wide(13, 2);
+        int type = Looks.Cable(Sim);
         Lines(all, Shade, width * 1.8f);
-        Lines(dead, Dead, width); Lines(idle, Idle, width); Lines(flowing, Flowing, width); Lines(full, Full, width);
+        Lines(dead, Dead, width); Lines(idle, Cables[type][0], width); Lines(flowing, Cables[type][1], width); Lines(full, Cables[type][2], width);
 
         // Von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.FreightYards).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Stores).Concat(Sim.Inverters).Concat(Sim.SunTowers).Concat(Sim.Mirrors).Concat(Sim.Pumps).Concat(Sim.Tanks).Concat(Sim.Burners).Concat(Sim.Refiners).Concat(Sim.Injectors).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.FreightYards).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Stores).Concat(Sim.Inverters).Concat(Sim.SunTowers).Concat(Sim.Mirrors).Concat(Sim.Pumps).Concat(Sim.Tanks).Concat(Sim.Burners).Concat(Sim.Refiners).Concat(Sim.Injectors).Concat(Sim.WaterPumps).Concat(Sim.Boosters).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
         foreach (var e in buildings) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
         void Wire(Entity a, Entity b, bool on) { var l = on ? live : cut; l.Add(Middle(a)); l.Add(Middle(b)); }
-        Lines(cut, Dead, Wide(4, 1)); Lines(live, Flowing, Wide(4, 1));
+        Lines(cut, Dead, Wide(4, 1)); Lines(live, Live, Wide(4, 1));
 
         DrawLongLine();
 
@@ -338,7 +354,7 @@ public partial class RegionNetwork : Node2D
             Pic(e.Kind switch
             {
                 EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[WorldView.TurnOf(Sim, (GridTower)e)],
-                EntityKind.Miner => Atlas.MineShadow[(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.PlantShadow[(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
+                EntityKind.Miner => Atlas.Mine.Shadow[Looks.Mine(Sim)][(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
                 var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, EntityKind.SunTower => Atlas.Sun.TowerShadow, EntityKind.Mirror => Atlas.Sun.MirrorShadow[4][1], EntityKind.Freight => FreightArt.Of[(int)e.Dir].Shadow, EntityKind.Tank => Atlas.Oil.TankShadow, var k when Atlas.Oil.Machines.TryGetValue(k, out var oil) => oil.Shadow[(int)e.Dir], _ => Atlas.LabShadow,
             }, e.X, e.Y);
         foreach (var e in buildings)
@@ -348,11 +364,11 @@ public partial class RegionNetwork : Node2D
             {
                 case GridStation: Pic(LineArt.Station[d], e.X, e.Y); break;
                 case GridTower t: Pic(LineArt.Tower[WorldView.TurnOf(Sim, t)], e.X, e.Y); break;
-                case Miner m: Pic(Atlas.MineOf(m.Ore)[d][0], e.X, e.Y); break;
+                case Miner m: DrawMine(m); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;
                 case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant2Glow[d][1], e.X, e.Y); break;
-                case Plant p: Pic(Atlas.Plant[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.PlantGlow[d][1], e.X, e.Y); break;
+                case Plant p: Pic(Atlas.Plant.Body[Looks.Plant(Sim)][d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant.Load[Looks.Plant(Sim)][d][2], e.X, e.Y); break;
                 case Works w when Atlas.Works.TryGetValue(w.Kind, out var art): Pic(art.Body[d], e.X, e.Y); if (art.Crane[d] is [var crane, ..]) Pic(crane, e.X, e.Y); break;
                 case Mirror: Pic(Atlas.Sun.Mirror[4][1], e.X, e.Y); break;
                 case SunTower t: Pic(Atlas.Sun.Tower, e.X, e.Y); Pic(Atlas.Sun.Head[t.HeatKw > 0 ? 4 : 0], e.X, e.Y); break;
@@ -360,7 +376,8 @@ public partial class RegionNetwork : Node2D
                 case OilTank: Pic(Atlas.Oil.Tank, e.X, e.Y); Pic(Atlas.Oil.TankRoof[5], e.X, e.Y); break;
                 case var m when Atlas.Oil.Machines.TryGetValue(m.Kind, out var oil):
                     Pic(oil.Body[d], e.X, e.Y);
-                    if (m is Pump) Pic(oil.Run[d][Shapes.Hash(e.X, e.Y) % 8], e.X, e.Y);
+                    if (m is Pump or WaterPump or Booster) Pic(oil.Run[d][Shapes.Hash(e.X, e.Y) % oil.Run[d].Length], e.X, e.Y);
+                    if (m is Booster) Pic(Atlas.Oil.Needle[d][2], e.X, e.Y);
                     if (m is Burner { LoadKw: > 0, Kind: EntityKind.OilPlant } or Refiner { GramsPerSecond: > 0 }) Pic(oil.Glow[d][1], e.X, e.Y);
                     if (m is Refiner { FlarePerSecond: > 0 }) Pic(oil.Flame[d][1], e.X, e.Y);
                     break;

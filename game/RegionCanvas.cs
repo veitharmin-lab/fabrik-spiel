@@ -93,5 +93,15 @@ public sealed class RegionCanvas(int width, int height)
             c.Put(small, -s.Offset);
             return ImageTexture.CreateFromImage(c.ToImage());
         }
+
+        /// <summary>Mehrere Lagen als eine Textur, etwa Gehäuse, Halde und Schaufelrad einer Mine. Dazu, wo ihre linke obere Ecke liegt.</summary>
+        public (ImageTexture Picture, Vector2 Offset) Texture(params Sprite[] layers)
+        {
+            Vector2 from = layers[0].Offset, to = from;
+            foreach (var s in layers) { var small = Of(s); from = from.Min(s.Offset); to = to.Max(s.Offset + new Vector2(small.Width, small.Height) * Dot); }
+            var c = new RegionCanvas(Mathf.CeilToInt((to.X - from.X) / Dot), Mathf.CeilToInt((to.Y - from.Y) / Dot));
+            foreach (var s in layers) c.Put(Of(s), -from);
+            return (ImageTexture.CreateFromImage(c.ToImage()), from);
+        }
     }
 }

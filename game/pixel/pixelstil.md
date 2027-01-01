@@ -25,62 +25,68 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 - **Zeichnen:** `ziel = ursprung + versatz * 2`, Größe `* 2`. Ursprung ist die linke obere Ecke des Gebäudes oder Feldes. Bei `figur_*`, `gehilfe_*` und `baum_*` ist er der Punkt am Boden.
 - **Filter:** `pixel.gdshader` auf den Knoten legen, der den Atlas zeichnet, dazu `TextureFilter = Linear`. Mit „Nearest“ werden die Pixel beim Standardzoom 0,7 ungleich groß. Atlas ohne verlustbehaftete Kompression laden.
 - **Positionen:** Stehende Dinge auf gerade Einheiten runden. Kohle, Figur und Gehilfen dürfen weich gleiten.
-- **Schatten:** Eigene Bilder mit `_schatten`. Reihenfolge wie bisher: Boden, Kabel, Bänder, Kohle auf Bändern, alle Schatten, dann Gebäude von hinten nach vorn. Die Schattenbilder von Kabeln, Kohlefeldern und Bäumen direkt vor dem jeweiligen Bild zeichnen.
+- **Schatten:** Eigene Bilder mit `_schatten`. Reihenfolge: Boden, Rohre, Solarmodule, Bänder, Kohle auf Bändern, Kabel, alle Schatten, dann Gebäude von hinten nach vorn. Nur unter Solarmodulen und Spiegeln kommen Kabel vorher, und über einer Bandbrücke nach ihrem Deck. Die Schattenbilder von Kabeln, Kohlefeldern und Bäumen direkt vor dem jeweiligen Bild zeichnen.
 - **Licht:** Kommt überall von links vorn. Bilder deshalb nie spiegeln, es gibt jede Richtung einzeln.
 - **Richtungen:** `E S W N` = `Dir.East, South, West, North`.
 
 ## Bildnamen
 
 ### Band
+Drei Bandtypen: `band_` dunkler Stahl, `band2_` mit gelbem Rand, `band3_` mit hellen Rippen und breitem Rahmen. Welcher Typ zu sehen ist, sagt `Looks.Belt` aus dem Level von „Schnellere Bänder“. Das ist nur Anzeige, im Simulationskern gibt es keine Bandtypen. Der Typ ersetzt unten `band`.
 - `band_{Richtung}_{0-7}`: gerade. `_offen_l`, `_offen_r`, `_offen_lr` vor der Bildnummer lässt das Geländer weg, wo von der Seite etwas zuläuft. Links und rechts in Laufrichtung gesehen. Beispiel: `band_E_offen_l_3`.
 - `band_{Eintrittsseite}_nach_{Richtung}_{0-7}`: Kurve, passend zu `EntrySide`. Beispiel: `band_W_nach_S_0`.
 - `band_anfang_{Richtung}`: schließt ein Band ohne Zulauf von hinten. `band_ende_{Richtung}`: Rolle am freien Ende. Beide über das Band zeichnen.
-- Acht Bilder bewegen die Rillen um ein Viertelfeld. Bild = `floor(weg_in_feldern * 32) % 8`. Damit laufen sie so schnell wie die Kohle.
+- Die Bänder sind leer. Ware liegt immer als eigenes Bild darauf, nie im Band selbst.
+- Acht Bilder bewegen die Rippen um ein Viertelfeld. Bild = `floor(weg_in_feldern * 32) % 8`. Damit laufen sie so schnell wie die Kohle. Ein volles, stehendes Band läuft bis zur nächsten Rippe aus und steht dann (`Junctions.cs`, `FrameOf`).
 - `kohle_{0-3}`: Kohlestück, Ursprung ist die linke obere Ecke eines Feldes, dessen Mitte die Kohle markiert. Auf dem Band 8 bis 9 Einheiten höher zeichnen.
 
 ### Splitter und Bandbrücke (1 × 1)
+Auch Splitter und Brücke gibt es in drei Typen (`splitter2_`, `bandbruecke3_` und so weiter), passend zum Band.
 - `splitter_{Richtung}_{0-7}`: Gehäuse. Die Zahl sagt, welche Ausgänge offen sind: 1 geradeaus, 2 rechts, 4 links. Zu ist eine Klappe davor. Der Eingang hat Backen vor einer dunklen Öffnung wie jedes Bauwerk.
 - `splitter_teller_{0-7}`: Drehteller, wird darübergezeichnet. Acht Bilder sind eine Vierteldrehung.
 - `bandbruecke_{E|W}_{frei|l|r|lr}_{0-7}`: Deck mit Rampen für das Band nach Osten oder Westen, 9 Bildpunkte höher als ein Band. `l` und `r`: links oder rechts (im Bild) steht noch eine Brücke, dort geht das Deck gerade weiter. `bandbruecke_innen_{frei|l|r|lr}` ist der Schatten darunter und kommt vor dem Deck. Unten hindurch läuft das gewöhnliche `band_N` oder `band_S`.
 - `last_splitter`, `last_bandbruecke`: getragene Bauteile.
 
-Quelle: `tools/bilder/baender/` (`los.sh` zeichnet, `einbau.py` setzt die Bilder unten an den Atlas und schreibt die Symbole).
+Quelle: `tools/bilder/werk/band.js`. Die erste Fassung liegt noch in `tools/bilder/baender/`.
 
 ### Mine (2 × 2)
-- `mine_{Richtung}_{0-5}`, dazu `mine_{Richtung}_schatten`. Die sechs Bilder drehen das Förderrad. Steht die Mine, bleibt das Bild stehen.
-- Die Rutsche ist leer. Wartende Kohle zeichnet der Code darauf, von oben nach unten, in Einheiten ab Ursprung:
-
-| Richtung | Anfang | Ende |
-| --- | --- | --- |
-| E | 87, 55 | 130, 63 |
-| W | 41, 55 | -2, 63 |
-| S | 32, 35 | 32, 90 |
-| N | 32, 24 | 32, -14 |
+Jede Lage ist ein eigenes Bild, damit man sieht, was wirklich passiert. Reihenfolge in `Buildings.cs`, `DrawMiner`:
+1. `mine_{Richtung}_{Stufe 1-6}` mit `_schatten`. Alle Stufen haben dieselbe Grundfläche und Rutsche. 5 und 6 haben ein deutlich größeres Rad und mehr Maschine.
+2. `mine_{Richtung}_licht`: helle Fenster, nur mit Strom.
+3. `halde_{kohle|eisen|kupfer|lithium|quarz}_{Richtung}`: was vor dem Rad im Boden liegt.
+4. `brocken_{Ware}` in den Schaufeln, die schon durch die Halde sind, dann `rad_{Richtung}_{Stufe}_{0-7}`. Acht Bilder drehen das Rad um eine Schaufel, drei Schaufeln sind ein gefördertes Stück. Das Rad hängt am Fortschritt der Mine, nicht an der Uhr: schneller fördern heißt schneller drehen, und wenn die Mine nicht abgeben kann, steht es mit vollen Schaufeln.
+5. `trichter_{Ware}_{Richtung}_{1-3}`: wartende Ware im Trichter.
+6. Die Rutsche ist leer. Wartende Ware zeichnet der Code darauf, in Einheiten ab Ursprung: E 87, 55 bis 130, 63. W 41, 55 bis -2, 63. S 32, 35 bis 32, 90. N 32, 24 bis 32, -14.
 
 ### Kraftwerk (3 × 3)
-- `kraftwerk_{Richtung}` und `_schatten`. Darüber je nach Zustand `kraftwerk_{Richtung}_vorrat_{1-4}` (Kohle im Bunker) und `kraftwerk_{Richtung}_glut_{1-3}` (Feuer nach Last). Bei null nichts darüberlegen.
-- Kohle kommt an den drei gespreizten Backen herein, Strom geht an den drei hellen Isolatoren hinaus. Das entspricht `Dir.Opposite()` und `Dir`.
-- `rauch_{0-5}`: steigt auf und wird größer. Nur bei Last, mehr Last heißt dichtere Folge. Mündung des Schornsteins in Einheiten ab Ursprung: E 127, -80. W 65, -80. S 168, -34. N 128, -4 (bis 22.12., 21:10 Uhr: 116, -4).
-- `anschluss_{Richtung}`: kurze Leitung vom Isolator zum Kabel. Ursprung ist das Randfeld des Gebäudes. Nur zeichnen, wenn dort ein Kabel liegt, und nach dem Gebäude. Gilt auch für die Stadt.
+- `kraftwerk_{Richtung}_{Stufe 1-6}` und `_schatten`. Grundfläche, Backen und Isolatoren sind bei allen Stufen gleich.
+- Darüber `kraftwerk_{Richtung}_vorrat_{1-4}` (Kohle im Bunker) und `kraftwerk_{Richtung}_{Stufe}_last_{0-3}` (Feuer, Fenster, glühende Rohre). 0 heißt angeheizt, aber ohne Last. Ist das Kraftwerk kalt, nichts darüberlegen.
+- Kohle kommt an den gespreizten Backen herein, Strom geht an den drei hellen Isolatoren hinaus. Das entspricht `Dir.Opposite()` und `Dir`.
+- `rauch_{0-5}`: steigt auf und wird größer. Nur bei Last, mehr Last heißt dichtere Folge. Stufe 5 und 6 haben dazu Dampf. Die Mündungen stehen in `werk.json`.
+- `anschluss_{Richtung}` (`anschluss2_`, `anschluss3_`): kurze Leitung vom Isolator zum Kabel. Ursprung ist das Randfeld des Gebäudes. Nur zeichnen, wenn dort ein Kabel liegt, und nach dem Gebäude. Gilt auch für die Stadt.
 
 ### Kabel
-Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und Arm. Bei höchstens einer Verbindung zuletzt `kabel_stecker`.
+Drei Typen: `kabel_` Kupfer, `kabel2_` gelb, `kabel3_` rot und dick. Welcher zu sehen ist, sagt `Looks.Cable` aus dem Level von „Bessere Kabel“. Kabel hängen an Böcken über den Bändern (Achse 0,5 Felder hoch) und werden nach Bändern und Ware gezeichnet.
 
-Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemme`. Ursprung ist das Feld wie bei `kabel_bock`. Die Klemme zittert nicht mit.
+Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und Arm. Liegt im Feld ein Band, steht statt des Bocks ein Bügel darüber: `kabel_buegel_EW` oder `kabel_buegel_NS`. Bei höchstens einer Verbindung zuletzt `kabel_stecker`, ab drei `kabel_klemme_schatten` und `kabel_klemme`.
 
 | Zustand | Name | Aussehen |
 | --- | --- | --- |
-| `Dead` | `kabel_tot_{Seite}` | grau, dünn, liegt schlaff am Boden |
-| `Idle` | `kabel_spannung_{Seite}` | mattes Kupfer, still |
-| `Flowing` bis 1/3 Last | `kabel_wenig_{Seite}_{raus oder rein}_{0-7}` | dünn, kurze helle Abschnitte |
-| `Flowing` bis 2/3 | `kabel_mittel_…` | dicker, längere Abschnitte |
-| `Flowing` darüber | `kabel_viel_…` | noch dicker, dichte Folge |
-| `Strained` | `kabel_grenze_…` | am dicksten, rötlich, straff gespannt |
+| `Dead` | `kabel_tot_{Seite}` | grau, hängt durch |
+| `Idle` | `kabel_spannung_{Seite}` | Farbe des Typs, still |
+| `Flowing` bis 1/3 Last | `kabel_wenig_{Seite}_{raus oder rein}_{0-7}` | kurze helle Abschnitte |
+| `Flowing` bis 2/3 | `kabel_mittel_…` | längere Abschnitte |
+| `Flowing` darüber | `kabel_viel_…` | dichte Folge |
+| `Strained` | `kabel_grenze_…` | am hellsten, straff gespannt |
 
 - `raus`, wenn `FlowTo(Seite)` positiv ist, sonst `rein`. Arme ohne Strom (0) an einem Feld unter Spannung bekommen `kabel_spannung`.
 - Acht Bilder bewegen das Muster um ein ganzes Feld. Alle Kabel nutzen dieselbe Bildnummer, dann läuft es über die Felder nahtlos.
 - Bei `Strained` darf das Kabel weiter um höchstens 2 Einheiten zittern.
 - Schatten: `kabel_{zustand}_{Seite}_schatten`, ohne `raus` oder `rein`.
+
+### Kran
+- `kran_mast_{1-5}` mit `_schatten` (Zahl = Höhe in Stockwerken), darauf `kran_arm_{0-15}` (Drehung) und an der Spitze `kran_last_{0-2}`. Kopf und Spitzen stehen in `werk.json`.
+- Nur an Baustellen, deren Fortschritt gerade wirklich steigt (`WorldView.City.cs`, `Grows`). Ohne Reserve und in der fertigen Stadt steht kein Kran. Wartet eine angefangene Baustelle, bleibt das Gerüst ohne Kran.
 
 ### Stadt (7 × 7) und Firmensitz (3 × 3)
 - `stadt_boden`, `stadt_anschluss_{Richtung}` mit `_schatten`. Reihenfolge: Boden, N, W, E, Häuser, S.
@@ -97,7 +103,7 @@ Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemm
 - Die alten Namen mit `R` und `L` gibt es weiter, mit neuem Schatten. Neu bitte die acht Richtungen verwenden.
 - Vorschau: `figur-richtungen.png`, bewegt in `figur-animation.gif`.
 - `gehilfe_{1-3}_{0-3}`: Stufe und Drehung der Rotoren. Er schwebt, also etwa 20 Einheiten höher zeichnen. `gehilfe_schatten` bleibt am Boden.
-- `last_band`, `last_kabel`, `last_mine`, `last_kraftwerk`: getragene Bauteile.
+- `last_{Name}`: getragene Bauteile, von Hand gesetzt in `tools/bilder/werk/klein.py`, ebenso `dachisolator` (der kleine Isolator auf jedem Gebäude am Mast). Öl, Solar und Lithiumwerke kommen noch aus ihren alten Sätzen.
 
 ### Umgebung
 - `kohlefeld_{0-7}` mit `_schatten` auf jedes Kohlefeld, Auswahl per Hash.
@@ -105,14 +111,17 @@ Ab drei Verbindungen nach allen Armen `kabel_klemme_schatten`, dann `kabel_klemm
 - (Alte Fassung, heute `gelaende.gdshader` mit `erze`: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium.) `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
 
 ### Wind, Erze, Fabriken
-Gezeichnet von `tools/bilder/wind/`, eingesetzt mit `einbau_wind.py` dort. Namen und Reihenfolge der Lagen:
+Quelle: `tools/bilder/werk/`, `verarbeitung.js` (Mühle, Öfen), `fabriken.js` (Generator-, Rotorwerk, Montagehalle), `wind.js` (Windräder, Batterie, Masten), `labor.js`, `oel.js` (Tiefpumpe), `kraft2.js`, `bahnhof.js`, gemeinsamer Baukasten `bau.js`. Zellen- und Batteriewerk kommen noch aus `tools/bilder/wind/`, dazu gehört `tools/bilder/wind/einbau_wind.py`. Namen und Reihenfolge der Lagen:
 - Fabriken: `{name}_{Richtung}_schatten`, `{name}_{Richtung}`, dann je nach Gebäude `_erz_`, `_kohle_`, `_vorrat_` (Füllstand), `_lauf_` (dreht sich), `_bau_` (Werkstück), `_hof_`, `_hofgross_` (Fertiges), `_kran_`, `_glut_`. `Atlas.WorksArt` lädt, was es gibt.
 - Windrad, großes Windrad, Batterie: `{name}_schatten`, `{name}`, `{name}_anschluss_{Seite}_{Feld}`, dazu `_rotor_{0-11}` mit Schatten oder `_stand_{1-6}`. Rotoren erst nach allen Gebäuden derselben Reihe.
+- `kraftwerk2_{Richtung}`, darüber `_kohle_{1-4}`, `_staub_{1-4}` (Füllstand der beiden Kammern) und je nach Brennstoff `_glut_{1-3}` (Rost) oder `_brenner_{1-3}`. Mündungen der Schornsteine stehen in `Buildings.DrawPlant2`.
+- `gueterbahnhof_{Richtung}`, darüber `_licht` (bekommt Strom), `_kisten_{1-4}` (Lager der Firma), die Ladung, der Zug, `_portal`, `_kran_0`.
+- `tiefpumpe_{Richtung}_nick_{0-7}`, `labor` mit `labor_licht`.
 - Erze: `{eisen|kupfer|lithium}feld_{0-7}`, `mine_{eisen|kupfer|lithium}_{Richtung}_{0-5}`, Stücke auf dem Band `eisenerz_`, `kupfererz_`, `lithium_`, `stahl_`, `zelle_`, `generator_`, `blatt_`.
 - Punkte für Leitungen stehen in `leitungen.json`, in Bildpixeln.
 
 ### Umspannwerk und Fernleitung
-Quelle: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Gezeichnet werden sie in `WorldView.Line.cs`.
+Quelle des Umspannwerks: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Die Masten zeichnet `tools/bilder/werk/wind.js` mit denselben Haken. Gezeichnet werden sie in `WorldView.Line.cs`.
 - `umspannwerk_{Richtung}` mit `_schatten`: Das Portal steht auf der Seite, zu der die Leitung hinausgeht. `umspannwerk_anschluss_{Seite}_{Feld 0-4}`: kurzes Stück vom Isolator zu einem Kabel daneben.
 - `fernmast_{0-7}` mit `_schatten`: Mast in acht Drehungen, Bild i trägt die Arme im Winkel i · 22,5° zur Ost-Achse.
 - `fernleitung.json`: wo die sechs Seile hängen, in Einheiten ab der linken oberen Ecke der Grundfläche. Beim Mast ist der siebte Punkt die Spitze mit dem Erdseil.
@@ -143,9 +152,19 @@ Quelle: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Gezei
 | Dächer | `#765250`, `#515a62`, `#655a55` |
 | Jacke, Helm der Figur | `#b58447`, `#d2b365` |
 
+### Farben des neuen Stils (seit Januar 2027)
+
+Nach Veiths Vorlagen. Alle Werte stehen in `tools/bilder/werk/styles.js` (`NEU`) und `tools/bilder/werk/kraftwerk.js` (`FARBEN`). Die Tabelle oben gilt für die Sätze, die noch nicht neu gezeichnet sind: Öl außer der Tiefpumpe, Solar, Zellen- und Batteriewerk, Umspannwerk, die großen Stadthäuser.
+
+- Flächen ruhig und dunkel in Stahlgrau mit grünem Stich, Außenkante fast schwarz, Oberkante hell.
+- Orange mit goldener Kante für alles, was trägt oder sich bewegt: Träger, Gurte, Räder, Kräne. Petrol für Sockel von Maschinen. Backstein für Kraftwerk und Kessel.
+- Isolatoren hellblau mit orangem Kopf, Eingänge helle Backen vor dunkler Öffnung, Rutschen am Ausgang mit einer goldenen Kante.
+- Kleines Windrad mit orangen Spitzen, großes mit petrolfarbenen.
+- Ware, Glut, Licht und alles Bewegte immer als eigene Lage, das Grundbild ist leer und aus.
+
 ## Abweichung vom Stilbild
 
-Im Stilbild hingen die Kabel an Masten. Im Spiel liegen sie Feld für Feld am Boden und laufen unter Bändern durch. Das bleibt so, die Kabel ruhen auf niedrigen Böcken.
+Im Stilbild hingen die Kabel an Masten. Im Spiel laufen sie Feld für Feld auf niedrigen Böcken, über einem Band auf einem Bügel und über einer Bandbrücke noch höher. Bänder liegen immer darunter.
 
 ## Bilder neu erzeugen
 

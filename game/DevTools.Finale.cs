@@ -14,6 +14,7 @@ public partial class DevTools
     async Task PlaytestFinale(string? to)
     {
         GetWindow().MousePassthrough = true;
+        Sim.Wet = false; // hier geht es nicht ums Wasser, die Kraftwerke stehen ohne Pumpen da
         async Task Picture(string name) { if (to != null) await Snap($"{to}/{name}.png"); }
         Label? Text(string part) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text.Contains(part));
         bool Shows(string part) => Text(part) != null;
@@ -108,7 +109,7 @@ public partial class DevTools
         await Wait(1.2f); Main.View.TimeOfDay = 0.3f; await Picture("10-dort");
         Check("Oben links steht die Heimat. Ohne Minen bringt sie nichts, hier legt die Prüfung die Kohle nach", Shows("Die andere Region ruht"));
         long was = Sim.Tick; await Wait(1); Check("Die Zeit läuft weiter", Sim.Tick > was);
-        Check("Upgrades und Kraftwerk 2 sind dabei", Sim.StateOf(EntityKind.Plant2) == BuildState.Free && Sim.LevelOf(Upgrade.PlantPower) == World.MaxUpgradeLevel);
+        Check("Upgrades und Kraftwerk 2 sind dabei", Sim.StateOf(EntityKind.Plant2) == BuildState.Free && Sim.StageOf(EntityKind.Plant2) == UpgradeRules.Stages);
         // Mit der Hand bauen geht wie immer
         Main.Take(EntityKind.Pole);
         var free = (from y in Enumerable.Range(-4, 9) from x in Enumerable.Range(-4, 9) let a = (x: (int)Sim.Player.X + x, y: (int)Sim.Player.Y + y) where Sim.Fits(EntityKind.Pole, a.x, a.y) && Math.Abs(x) + Math.Abs(y) == 3 select a).First();
@@ -140,7 +141,7 @@ public partial class DevTools
         await Picture("13-heimat-ruht");
         old = Sim;
         await Click(window.Go.GetGlobalTransformWithCanvas() * (window.Go.Size / 2)); await Frames(2); await Arrived();
-        Check("Zurück zu Hause steht alles noch", Sim != old && Sim.Regions.Active == 0 && Sim.Plants.Count == plants && Sim.Station != null && Sim.LineComplete && Sim.FinaleDone && !Main.OnMap);
+        Check($"Zurück zu Hause steht alles noch ({Sim != old}, Region {Sim.Regions.Active}, {Sim.Plants.Count} von {plants} Kraftwerken, {Sim.Station != null}, {Sim.LineComplete}, {Sim.FinaleDone}, Karte {Main.OnMap})", Sim != old && Sim.Regions.Active == 0 && Sim.Plants.Count == plants && Sim.Station != null && Sim.LineComplete && Sim.FinaleDone && !Main.OnMap);
         await Wait(1.2f); await Picture("14-daheim");
         Check("Kein zweites „ist versorgt“", !Shows($"{home} ist versorgt"));
         var read = SaveGame.Read(SaveGame.Write(Sim));

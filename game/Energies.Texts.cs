@@ -67,7 +67,7 @@ public partial class Hud
     /// <summary>Alle Module einer Fläche am Mittag, mit Upgrades und Klima.</summary>
     double NoonOf(SunField f) => f.Modules.Sum(m => (double)Main.Sim.ModuleKwOf(m.Kind) * m.YieldPercent / 100);
     /// <summary>Strom, der aus dem Licht von Spiegeln wird. Percent zählt alle zusammen.</summary>
-    double HeatOf(int percent) => (double)percent / 100 * SunRules.MirrorKw * (4 + Main.Sim.LevelOf(Upgrade.PlantPower)) / 4 * Main.Sim.SunPercent / 100 * SandRules.EfficiencyPercent / 100;
+    double HeatOf(int percent) => (double)percent / 100 * SunRules.MirrorKw * Main.Sim.PowerPercentOf(Upgrade.Sun) / 100 * Main.Sim.SunPercent / 100 * SandRules.EfficiencyPercent / 100;
 
     /// <summary>Beim Ziehen: wie viele es würden und was sie zusammen bringen.</summary>
     string AreaPreview(EntityKind kind)
@@ -115,7 +115,10 @@ public partial class Hud
     }
 
     internal string SandDoes(SandStore s) => s.LoadKw > 0 ? T($"liefert {Units.Power(s.LoadKw)}") : s.ChargeKw > 0 ? T($"lädt mit {Units.Power(s.ChargeKw)}")
-        : s.Level > 0.96 ? T("voll") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || s.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
+        : s.Level > 0.96 ? T("voll") : s is { Keeps: true, AvailableKw: > 0 } ? T("hebt den Rest für Verträge auf") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || s.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
+
+    /// <summary>Was ein Speicher für Verträge zurückhält, als Satz.</summary>
+    internal static string KeepsFor(Store s) => s.Keep >= s.Capacity / 100 * ReserveRules.MostPercent ? T("Die untere Hälfte ist für Verträge, die Städte bekommen nur die obere.") : T("Was Verträge brauchen, bis wieder genug Sonne oder Wind kommt, bekommen die Städte nicht.");
 
     // ---- Ausführlich ----
 
@@ -159,10 +162,12 @@ public partial class Hud
                 Head(SandDoes(s));
                 Bar(s.Level, 1);
                 Pair(T("Vorrat"), Stored(s));
+                if (s.Keep > 0) Pair(T("davon für Verträge"), Units.Energy(Math.Min(s.Stored, s.Keep) / KwhTicks));
                 if (s.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(s.ChargeKw, s.TakeKw, power: true)); else Pair(T("liefert"), Units.Filled(s.LoadKw, s.MaxKw, power: true));
                 Pair(T("vom Strom kommt zurück"), T($"{s.EfficiencyPercent} %"));
                 if (sim.SandStores.Count > 1) Pair(T($"alle {sim.SandStores.Count} Sandspeicher"), AllStored(sim.SandStores));
                 Text(s.Heated ? T("Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.") : T("Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht."));
+                if (s.Keep > 0) Text(KeepsFor(s));
                 break;
             case Mirror m:
                 Head(night ? T("Nacht") : T("wirft Licht auf den Turm"));

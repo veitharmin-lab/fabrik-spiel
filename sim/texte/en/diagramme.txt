@@ -333,8 +333,8 @@ Vor und nach dem Upgrade
 = Before and after the upgrade
 Dickere Kabel
 = Thicker cables
-{0} {1} [Stufe]
-= {0} {1}
+{0}, Stufe {1}
+= {0}, level {1}
 Sobald du ein Upgrade kaufst, steht hier, was sich danach geändert hat.
 = Once you buy an upgrade, you see here what changed afterwards.
 Eben gekauft. Gleich steht hier, was sich geändert hat.

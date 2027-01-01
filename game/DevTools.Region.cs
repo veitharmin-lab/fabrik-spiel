@@ -28,7 +28,7 @@ public partial class DevTools
     void BuildRegionGame(int powered)
     {
         Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
-        for (int i = 0; i < World.MaxUpgradeLevel; i++) { Sim.TryBuy(Upgrade.PlantPower); Sim.TryBuy(Upgrade.CableCapacity); }
+        Sim.Boost(); for (int i = 0; i < World.MaxUpgradeLevel; i++) Sim.TryBuy(Upgrade.CableCapacity);
         int[] built = [100, 70, 45, 85, 30];
         for (int n = 0; n < Math.Min(powered, Sim.Cities.Count); n++)
         {
@@ -197,6 +197,14 @@ public partial class DevTools
         Check("Ein Klick zeigt ihre Werte", Main.Detail == town && FindLabel($"Level {town.Level} von {town.MaxLevel}") != null && Main.IsFar);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt erst die Werte", Main.Detail == null && Main.IsFar);
+        // Vorkommen nennen sich, auch von so weit weg
+        bool Inside(int x, int y, ItemType ore) => Enumerable.Range(0, 9).All(k => Sim.OreAt(x + k % 3 - 1, y + k / 3 - 1) == ore && Sim.At(x + k % 3 - 1, y + k / 3 - 1) == null) && GetViewport().GetVisibleRect().Grow(-150).HasPoint(Main.ToScreen * WorldView.CellCenter(x, y));
+        foreach (var ore in new[] { ItemType.Coal, ItemType.IronOre })
+        {
+            var spots = (from cy in Enumerable.Range(1, Sim.Height / 7) from cx in Enumerable.Range(1, Sim.Width / 7) where Inside(cx * 7, cy * 7, ore) select new Vector2I(cx * 7, cy * 7)).ToList(); string said = "";
+            foreach (var c in spots) { Move(Main.ToScreen * WorldView.CellCenter(c.X, c.Y)); await Frames(2); if (Main.Pointed == null && !Main.HudCovers(Main.MouseScreen)) { said = Main.TipText.Trim(); break; } } // nicht unter einem Schild oder einer Leiste
+            Check($"Ein Vorkommen nennt seinen Namen: {said}", said == Catalog.Of(ore).Name);
+        }
         var other = Sim.Cities[3];
         await Click(region.Plates.RectOf(other)!.Value.GetCenter()); await Frames(3);
         Check("Auch das Schild lässt sich anklicken", Main.Detail == other);

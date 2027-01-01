@@ -8,3 +8,4 @@ tools/bilder/**/out/
 tools/bilder/**/windb.js
 tools/bilder/**/kitb.js
 tools/bilder/**/package-lock.json
+__pycache__/

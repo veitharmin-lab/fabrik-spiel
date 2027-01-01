@@ -61,7 +61,7 @@ public partial class Hud
         var b = MakeButton(new Vector2(286, 202));
         b.Pressed += () => { _catalogOpen = false; Main.TakeBlueprint(plan); };
         _planGrid.AddChild(b);
-        b.AddChild(new BlueprintPicture(plan) { Position = new Vector2(14, 12), Size = new Vector2(258, 116) });
+        b.AddChild(new BlueprintPicture(plan, () => Main.Sim) { Position = new Vector2(14, 12), Size = new Vector2(258, 116) });
         Label Text(Vector2 at, string text, string? look = null, HorizontalAlignment side = HorizontalAlignment.Left)
         {
             var l = new Label { Text = text, Position = at, Size = new Vector2(258, 0), HorizontalAlignment = side, MouseFilter = Control.MouseFilterEnum.Ignore };

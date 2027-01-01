@@ -107,7 +107,11 @@ public sealed partial class History
         new("geld.bonus", Measure.Count, w => w.ContractBonus), // steckt auch in geld.vertraege
         new("stufe.minen", Measure.Last, w => w.LevelOf(Upgrade.MinerSpeed)), // hier sieht man, wann ein Upgrade gekauft wurde
         new("stufe.baender", Measure.Last, w => w.LevelOf(Upgrade.BeltSpeed)),
-        new("stufe.kraftwerke", Measure.Last, w => w.LevelOf(Upgrade.PlantPower)),
+        new("stufe.kohle1", Measure.Last, w => w.LevelOf(Upgrade.Plant1)),
+        new("stufe.kohle2", Measure.Last, w => w.LevelOf(Upgrade.Plant2)),
+        new("stufe.wind", Measure.Last, w => w.LevelOf(Upgrade.Wind)),
+        new("stufe.sonne", Measure.Last, w => w.LevelOf(Upgrade.Sun)),
+        new("stufe.oel", Measure.Last, w => w.LevelOf(Upgrade.Oil)),
         new("stufe.kabel", Measure.Last, w => w.LevelOf(Upgrade.CableCapacity)),
     ];
 

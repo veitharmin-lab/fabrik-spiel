@@ -13,7 +13,9 @@ public sealed class FreightArt
 {
     public static readonly FreightArt[] Of = Enum.GetValues<Dir>().Select(d => new FreightArt(d)).ToArray();
 
-    public readonly Sprite Body, Shadow, Portal, Crane, Train, TrainShadow;
+    public readonly Sprite Body, Shadow, Portal, Crane, Train, TrainShadow, Light;
+    /// <summary>Ein bis vier Container auf der Rampe, je nachdem, wie voll das Lager der Firma ist.</summary>
+    public readonly Sprite[] Boxes;
     /// <summary>Der Zug steht senkrecht im Bild, bei Osten und Westen.</summary>
     public readonly bool Upright;
     /// <summary>Platz des Zugs in der Haltestellung.</summary>
@@ -33,6 +35,7 @@ public sealed class FreightArt
         Upright = d is Dir.East or Dir.West;
         string train = Upright ? "gueterzug_laengs" : "gueterzug_quer";
         (Body, Shadow, Portal, Crane) = (Atlas.Named(name), Atlas.Named(name + "_schatten"), Atlas.Named(name + "_portal"), Atlas.Named(name + "_kran_0"));
+        (Light, Boxes) = (Atlas.Named(name + "_licht"), Enumerable.Range(1, 4).Select(i => Atlas.Named($"{name}_kisten_{i}")).ToArray());
         (Train, TrainShadow) = (Atlas.Named(train), Atlas.Named(train + "_schatten"));
         static Rect2 Area(float x0, float y0, float x1, float y1) => new(x0, y0, x1 - x0, y1 - y0);
         (Stop, Wagon, Trough, Tunnel, CraneWay) = d switch
@@ -97,6 +100,10 @@ public partial class WorldView
     {
         var art = FreightArt.Of[(int)dir];
         Pic(art.Body, o);
+        if (f is { Power: > 0 }) Pic(art.Light, o, _daylight.Bright);
+        float stock = 0;
+        if (f != null) foreach (var p in FreightRules.Parts) stock += (float)Sim.Realm.Depot.CountOf(p.Item) / p.Cap;
+        if (stock > 0) Pic(art.Boxes[Math.Clamp(Mathf.CeilToInt(stock / FreightRules.Parts.Length * 4) - 1, 0, 3)], o);
         if (f != null) DrawLoad(o, art.Trough, art.Upright ? 2 : 9, art.Upright ? 9 : 2, p => (float)f.TroughOf(p.Item) / p.Room, TroughPlaces, null);
         float way = f == null ? 0 : FreightArt.WayOf(f.Away ? f.Trip - 1 + Main.Alpha : 0);
         var train = o + art.Stop + art.Leave * way;

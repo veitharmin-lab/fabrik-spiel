@@ -10,10 +10,13 @@ team           --playtest=team
 forschung      --playtest=forschung
 wind           --playtest=wind
 solar          --playtest=solar
+wasser         --playtest=wasser
 baender        --playtest=baender
+werk           --playtest=werk
+kontur         --playtest=kontur
 bahnhof        --playtest=bahnhof
 klang          --playtest=klang
-vertraege      --laden={}/testlabor/vorlagen/0.13/frei.json --playtest=vertraege
+vertraege      --laden={}/testlabor/vorlagen/0.14/frei.json --playtest=vertraege
 region         --karte=3,wiese --regiontest
 abschluss      --karte=3,wiese --playtest=abschluss
 karten         --karte=3,wiese --realmtest

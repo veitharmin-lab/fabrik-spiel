@@ -30,6 +30,8 @@ internal sealed class DayPlan
     const int Pours = 6;
 
     static readonly int[] Arc = Enumerable.Range(0, Steps).Select(i => SunRules.ArcAt(TickOf(i))).ToArray();
+    /// <summary>Und so viel Sonne ist in einem Schritt mindestens da. Morgens bringt schon die Mitte viel mehr als der Anfang.</summary>
+    public static readonly int[] LowArc = [.. Enumerable.Range(0, Steps).Select(i => Math.Min(SunRules.ArcAt(i * StepTicks), SunRules.ArcAt((i + 1) * StepTicks - 1)))];
     /// <summary>Uhrzeit in der Mitte des Schritts.</summary>
     public static int TickOf(int step) => step * StepTicks + StepTicks / 2;
 

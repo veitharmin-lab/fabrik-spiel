@@ -7,7 +7,7 @@ namespace Fabrik;
 
 public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
     GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule,
-    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Splitter, Crossing, Demolish, Mark, Blueprint }
+    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, WellPump, ShorePump, Booster, Splitter, Crossing, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -108,15 +108,17 @@ public partial class Main : Node2D
     /// <summary>Läuft gerade ein Prüflauf? Dann bleiben Einstellungen und Spielstand unberührt.</summary>
     internal bool Testing { get; private set; }
 
-    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte, mit --laden=datei.json in einem Spielstand.</summary>
+    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte (--karte=3,bergland,normal,trocken ohne Wasser), mit --laden=datei.json in einem Spielstand.</summary>
     static World NewWorld()
     {
         foreach (var a in OS.GetCmdlineUserArgs())
             if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
             else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
             else if (a.StartsWith("--baender=") || a.StartsWith("--playtest=baender")) return DevTools.BeltWorld();
+            else if (a == "--werk" || a.StartsWith("--playtest=werk") || a.StartsWith("--playtest=kontur")) return DevTools.WorkWorld();
             else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
-            else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
+            else if (a.StartsWith("--wasser=") || a == "--playtest=wasser") return DevTools.WaterWorld();
+            else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal, wet: !p.Contains("trocken")); }
         return new(64, 40, 7);
     }
 
@@ -180,6 +182,8 @@ public partial class Main : Node2D
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
     internal System.Collections.Generic.IEnumerable<Rect2> HudPanels => _hud.Panels;
     internal Entity? Detail => _hud.Detail;
+    internal Route? DetailRoute => _hud.DetailRoute;
+    internal void WatchRoute() => _hud.AfterTick(); // nur für Prüfläufe, sonst nach jedem Tick
     internal Rect2 TipRect => _hud.TipRect;
     internal string TipText => _hud.TipText;
     internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
@@ -265,7 +269,7 @@ public partial class Main : Node2D
         if (!Stopped)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
-            try { while (_accumulator >= step && Sim.Tick < StopAt) { Sim.Step(); _accumulator -= step; } }
+            try { while (_accumulator >= step && Sim.Tick < StopAt) { Sim.Step(); _hud.AfterTick(); _accumulator -= step; } }
             catch (Exception e) { GD.PushError($"Rechnen: {e}"); _saving = false; ShowSaveProblem(SaveFile.State.Broken); } // halb Gerechnetes darf den guten Spielstand nicht ersetzen
         }
         Alpha = (float)(_accumulator / step);
@@ -369,6 +373,7 @@ public partial class Main : Node2D
                         else _hud.ShowDetail(on == _hud.Detail ? null : on);
                         break;
                     }
+                    if (Pointed is Belt or Crossing) { _hud.ShowRoute(Pointed, _view.PointsOver(Pointed)); break; }
                     _hud.ShowDetail(null);
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;
@@ -592,9 +597,9 @@ public partial class Main : Node2D
         _removing = on;
         _lastRemoved = null;
         // Ein Klick auf schon Vorgemerktes nimmt den Abriss zurück
-        if (on && _view.Pick(MouseWorld) is { } e && Sim.OrderAt(e.X, e.Y) is { Type: OrderType.Remove })
+        if (on && _view.Pick(MouseWorld) is { } e && Sim.OrderOn(e.Kind, e.X, e.Y) is { Type: OrderType.Remove })
         {
-            Sim.Do(CommandType.Cancel, e.X, e.Y);
+            Sim.Do(CommandType.Cancel, e.X, e.Y, c: LayerOf(e));
             _removing = false;
         }
     }
@@ -609,6 +614,8 @@ public partial class Main : Node2D
             Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
             if (o.Site > 0) _removing = false; // der ganze Bauplan ist weg, was davon schon steht, reißt man nicht aus Versehen gleich mit ab
         }
-        else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y);
+        else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y, c: LayerOf(e));
     }
+    /// <summary>Weg kommt genau das, worauf die Maus zeigt: auf dem Kabel das Kabel, daneben das Band darunter.</summary>
+    static int LayerOf(Entity e) => e is Cable ? Command.Wire : 0;
 }

@@ -49,6 +49,7 @@ public partial class WorldView
     {
         _flowing.Clear();
         foreach (var p in Sim.Pumps) if (p.GramsPerSecond > 0) _flowing.Add(p.Ports[0].Net);
+        FindWaterFlowing();
         foreach (var r in Sim.Refiners)
             for (int i = 0; i < r.Spec.Out.Length; i++) if (Hud.MadeBy(r, i) > 0) _flowing.Add(r.Ports[i + 1].Net);
     }
@@ -66,14 +67,17 @@ public partial class WorldView
     static int Straight(Pipe p) => p.Joined switch { 5 => 0, 10 => 1, _ => -1 };
     static bool Rests(Pipe p) => (p.X + p.Y) % 4 == 1;
     static bool Glazed(Pipe p) => (p.X + p.Y) % 8 == 3;
+    /// <summary>Wasserrohre sind blau.</summary>
+    static bool HasWater(PipeNode n) => n.Net.Fluid == Fluid.Water;
 
     void DrawPipe(Pipe p)
     {
         var o = Corner(p.X, p.Y);
-        if (p.IsBridge) { Pic(Atlas.Oil.Bridge, o); return; }
+        if (p.IsBridge) { Pic(Atlas.Oil.Bridge(HasWater(p.Main), HasWater(p.Over!)), o); return; }
+        var look = Atlas.Oil.PipeOf(HasWater(p.Main));
         int way = Straight(p);
-        if (way < 0 || !Glazed(p)) { Pic(way >= 0 && Rests(p) ? Atlas.Oil.Saddle[way] : Atlas.Oil.Pipe[p.Joined], o); return; }
-        Pic(Atlas.Oil.Pipe[p.Joined], o);
+        if (way < 0 || !Glazed(p)) { Pic(way >= 0 && Rests(p) ? look.Saddle[way] : look.Pipe[p.Joined], o); return; }
+        Pic(look.Pipe[p.Joined], o);
         Pic(Atlas.Oil.Glass[way], o);
         if (InGlass(p.Main.Net, way) is { } inside) Pic(inside, o);
     }
@@ -86,19 +90,19 @@ public partial class WorldView
     {
         if (HasPipe(x, y)) // hier fängt man an zu ziehen, oder man zieht gerade quer hinein und sieht, wie es verbunden aussähe
         {
-            if (Main.Across is { } into && Sim.PipeAt(x, y) is { } lies && Sim.PipeClash(x, y, into, PipeRules.Drawn) == null) Pic(Atlas.Oil.Pipe[lies.Joined | 1 << (int)into.Opposite()], o);
+            if (Main.Across is { } into && Sim.PipeAt(x, y) is { } lies && Sim.PipeClash(x, y, into, PipeRules.Drawn) == null) Pic(Atlas.Oil.PipeOf(HasWater(lies.Main)).Pipe[lies.Joined | 1 << (int)into.Opposite()], o);
             return;
         }
         int links = Sim.PipeShape(x, y, dir, PipeRules.Single), joined = 0;
         for (var d = Dir.East; d <= Dir.North; d++) if (Sim.PipeMeets(x, y, d, links)) joined |= 1 << (int)d;
-        Pic(Atlas.Oil.Pipe[joined], o);
+        Pic(Atlas.Oil.PipeOf(WaterNext(x, y, joined)).Pipe[joined], o);
     }
 
     /// <summary>Liegt hier schon ein Rohr, oder ist eines geplant?</summary>
     bool HasPipe(int x, int y) => Sim.PipeAt(x, y) != null || Sim.OrderOn(EntityKind.Pipe, x, y) != null;
 
     /// <summary>Flansche nach vorn: Liegt dort ein Rohr an, sieht man keinen Deckel mehr.</summary>
-    void DrawJoints(Port[] ports) { foreach (var p in ports) if (p.Side == Dir.South && p.Used) Pic(Atlas.Oil.FrontJoint, Corner(p.X, p.Y)); }
+    void DrawJoints(Port[] ports) { foreach (var p in ports) if (p.Side == Dir.South && Sim.Hangs(p)) Pic(Atlas.Oil.PipeOf(HasWater(p)).FrontJoint, Corner(p.X, p.Y)); }
 
     // ---- Tank ----
 
@@ -108,7 +112,7 @@ public partial class WorldView
         double level = t != null && Hud.Fills(t.Node.Net) ? t.Node.Net.Level : 0;
         Pic(Atlas.Oil.TankRoof[level == 0 ? 0 : Math.Clamp((int)Math.Ceiling(level * 5), 1, 5)], o);
         if (level > 0) Pic(Step(Atlas.Oil.TankGlass[(int)t!.Node.Net.Fluid], level), o);
-        if (t != null) for (int i = 0; i < t.Size; i++) if (Sim.TankMeets(t.X + i, t.Y + t.Size - 1, Dir.South)) Pic(Atlas.Oil.FrontJoint, Corner(t.X + i, t.Y + t.Size - 1));
+        if (t != null) for (int i = 0; i < t.Size; i++) if (Sim.TankMeets(t.X + i, t.Y + t.Size - 1, Dir.South)) Pic(Atlas.Oil.PipeOf(HasWater(t.Node)).FrontJoint, Corner(t.X + i, t.Y + t.Size - 1));
     }
 
     // ---- Tiefpumpe, Einpresssonde ----
@@ -162,8 +166,8 @@ public partial class WorldView
         {
             var (cx, cy) = Edge(b.X, b.Y, b.Size, dir, i);
             if (!Sim.Wired(cx, cy, dir)) continue;
-            if (i == b.Size / 2) Pic(Atlas.Lead[d], new Vector2(cx * TileW, cy * TileH));
-            else if (kind == EntityKind.OilPlant || dir != Dir.North) DrawSideLead(o, dir, i); // hinter dem Dach der Halle sähe man es nicht
+            if (i == b.Size / 2) Pic(CableLook.Lead[d], new Vector2(cx * TileW, cy * TileH));
+            else if (kind == EntityKind.OilPlant || dir != Dir.North) { DrawSideLead(o, dir, i); if (dir is Dir.North or Dir.South) DrawDrop(cx, cy, dir); } // hinter dem Dach der Halle sähe man es nicht
         }
     }
 
@@ -240,6 +244,7 @@ public partial class WorldView
     /// <param name="open">nur was noch nirgends hinführt</param>
     void DrawPorts(EntityKind kind, int x, int y, Dir dir, bool inputs, Port[]? open = null)
     {
+        if (open == null && kind is EntityKind.Plant or EntityKind.Plant2 && !(inputs ? Sim.Wet : Sim.At(x, y) is Plant { NeedsWater: true })) return;
         var ports = open ?? OilRules.PortsAt(kind, x, y, dir);
         foreach (var p in ports)
         {
@@ -270,10 +275,13 @@ public partial class WorldView
         foreach (var b in Sim.Burners) Show(b, b.Ports);
         foreach (var r in Sim.Refiners) Show(r, r.Ports);
         foreach (var i in Sim.Injectors) Show(i, i.Ports);
+        foreach (var p in Sim.WaterPumps) Show(p, p.Ports);
+        foreach (var b in Sim.Boosters) Show(b, b.Ports);
+        foreach (var p in Sim.Plants) Show(p, p.Ports);
     }
 
     /// <summary>Was einem Rohr hier im Weg steht. Null, wenn es einfach daran endet, wie an einem Tank.</summary>
-    internal string? Blocks(int x, int y) => Sim.At(x, y) is { } e ? e is City ? T("Stadt") : e is IPiped or OilTank ? null : Catalog.Of(e.Kind).Name : Sim.OrderAt(x, y) is { Type: OrderType.Build } o ? Catalog.Of(o.Kind).Name
+    internal string? Blocks(int x, int y) => Sim.At(x, y) is { } e ? e is City ? T("Stadt") : e is OilTank || e is IPiped m && Array.Exists(m.Ports, p => p.X == x && p.Y == y) ? null : Catalog.Of(e.Kind).Name : Sim.OrderAt(x, y) is { Type: OrderType.Build } o ? Catalog.Of(o.Kind).Name
         : Sim.GroundFits(EntityKind.Pipe, x, y) ? null : Sim.TerrainAt(x, y) switch { Terrain.Water => T("Wasser"), Terrain.Forest => T("Wald"), _ => T("Fels") };
 
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>

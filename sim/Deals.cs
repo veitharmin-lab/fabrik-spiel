@@ -65,7 +65,7 @@ public readonly record struct BoughtUpgrade(long At, Upgrade What, int Level);
 
 public sealed partial class History
 {
-    static readonly (string Id, Upgrade What)[] Stages = [("stufe.minen", Upgrade.MinerSpeed), ("stufe.baender", Upgrade.BeltSpeed), ("stufe.kraftwerke", Upgrade.PlantPower), ("stufe.kabel", Upgrade.CableCapacity)];
+    static readonly (string Id, Upgrade What)[] Stages = [("stufe.minen", Upgrade.MinerSpeed), ("stufe.baender", Upgrade.BeltSpeed), ("stufe.kabel", Upgrade.CableCapacity), ("stufe.kohle1", Upgrade.Plant1), ("stufe.kohle2", Upgrade.Plant2), ("stufe.wind", Upgrade.Wind), ("stufe.sonne", Upgrade.Sun), ("stufe.oel", Upgrade.Oil)];
 
     /// <summary>Gekaufte Upgrades in diesen Abschnitten, das älteste zuerst. Abgelesen an der Stufe, die sich von einem zum nächsten ändert.</summary>
     public List<BoughtUpgrade> Bought(List<Span> spans)

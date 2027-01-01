@@ -21,6 +21,11 @@ public partial class Main
         AddChild(_boardLayer = new CanvasLayer { Layer = 1 });
         _boardLayer.AddChild(_board = new BoardUi { World = () => Sim, Map = _realm, Others = () => _hud.OverMap });
         _board.Part<BoardLayers>().ToFactory = FlyHome;
+        _board.Part<BoardLayers>().ToRegion = () =>
+        {
+            FlyTo(() => _region!.MapSize / 2);
+            _zoomGoal = FarthestZoom;
+        };
         _board.Part<BoardMoney>().Open = page => _hud.OpenOverview(page);
         _board.Part<BoardForecast>().Rivals = () => _hud.OpenRivals();
         _board.Part<BoardDetails>().Travel = place => _hud.OpenRegions(place);

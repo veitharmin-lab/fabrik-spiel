@@ -11,7 +11,7 @@ namespace Fabrik;
 // Aufruf: --karte=3,wiese --playtest=fenster, mit Bildern --playtest=fenster,ORDNER, mit einem eigenen Stand --laden=STAND.json davor.
 public partial class DevTools
 {
-    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125), (1600, 900, 80)];
+    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125), (1600, 900, 80), (1366, 768, 100), (1280, 800, 100)];
 
     /// <param name="what">leer oder ORDNER für Bilder, dahinter mit Komma, welche Größen (Nummern aus Formats), „-“ = nur das Verhalten der Fenster</param>
     async Task PlaytestWindows(string what)
@@ -74,13 +74,13 @@ public partial class DevTools
             }
             await Press(Key.Escape);
             await Press(Key.V);
-            foreach (var tab in new[] { "Verträge", "Ansehen", "Konkurrenten" }) if (TryButton(tab) is { } b) { await Click(Mid(b)); await Look($"{size} {tab}", true); }
-            if (first && ui == 100) Words(hud);
+            foreach (var tab in new[] { "Verträge", "Ansehen", "Konkurrenten" }) if (TryButton(T(tab)) is { } b) { await Click(Mid(b)); await Look($"{size} {tab}", true); }
+            if (first && ui == 100 && Languages.Current == Language.German) Words(hud); // vergleicht ganze deutsche Sätze
             await Press(Key.Escape);
             await Press(Key.T); await Look($"{size} forschung", true);
             foreach (var l in new[] { "Region", "Land", "Kontinent", "Planet" })
             {
-                if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == l) is not { } b) continue;
+                if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == T(l)) is not { } b) continue;
                 await Click(Mid(b)); await Look($"{size} forschung {l}", true);
                 if (!first) continue;
                 foreach (var node in GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().Where(n => n.IsVisibleInTree() && n.Size == new Vector2(80, 80) && !n.Disabled).ToList()) { node.EmitSignal(BaseButton.SignalName.Pressed); await Look($"{size} forschung {l} {FindLabelsAt(node)}"); }
@@ -105,6 +105,8 @@ public partial class DevTools
             ("Baukatalog", true, () => Press(Key.B)), ("Upgrades", true, () => Press(Key.U)), ("Verträge", true, () => Press(Key.V)), ("Forschung", true, () => Press(Key.T)),
             ("Übersicht", false, () => Now(() => hud.OpenOverview(Overview.Page.Money))), ("Regionen", false, () => Now(() => hud.OpenRegions())), ("Werte", false, () => Now(() => hud.ShowDetail(plant))),
         ];
+        var unknown = hud.WindowNames.Except(ways.Select(w => w.name)).Except(["Einstellungen"]).ToList();
+        Check($"{ui} %: Jedes angemeldete Fenster wird hier geprüft{string.Concat(unknown.Select(n => $", {n} fehlt"))}", unknown.Count == 0);
         async Task CloseAll() { for (int i = 0; i < 9 && hud.OpenWindows.Any(); i++) await Press(Key.Escape); await Frames(2); }
         await CloseAll();
         if (Main.Tool != Tool.None) Main.Select(Tool.None);
@@ -229,6 +231,12 @@ public partial class DevTools
         Check($"Ein Vertrag, nach dem die Speicher leer blieben, ist zu groß, statt dass etwas fehlt ({Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 33 * MW, 0, 7 * MW))})", !Sim.HasSun(fed) && Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 33 * MW, 0, 7 * MW)) == $"Der Vertrag ist um {Units.Power(7 * MW)} zu groß, die Speicher würden danach nie wieder voll");
         string both = Says(new(39 * MW, 400, 40 * MW, false, true, 30 * MW, 25 * MW)), coal = Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 25 * MW)), power = Says(new(39 * MW, 400, 40 * MW, false, true, 30 * MW, 30 * MW));
         Check($"Das Vertragsfenster nennt den größeren Mangel, mit {(wind ? "Wind" : "Kohle")} ({both}, {coal}, {power})", both.StartsWith($"Auf Dauer fehlen {Units.Power(15 * MW)}") && coal.StartsWith($"Auf Dauer fehlen {Units.Power(15 * MW)}") && power == $"{(wind ? "Auf Dauer fehlen" : "Es fehlen")} {Units.Power(10 * MW)}" && (wind || both.EndsWith("mehr Kraftwerke und mehr Kohle") && coal.EndsWith("die Minen bringen zu wenig Kohle")));
+        var kept = new SandStore(0, 0); kept.Stored = kept.Capacity * 4 / 10; kept.Keep = kept.Capacity / 2; kept.Refresh(); var cell = new Battery(0, 0); cell.Stored = cell.Capacity * 4 / 10; cell.Keep = cell.Capacity / 2; cell.Refresh();
+        Check($"Ein Speicher unter seiner Reserve sagt, dass der Rest den Verträgen gehört ({hud.BatteryDoes(cell)})", kept.Keeps && hud.SandDoes(kept) == "hebt den Rest für Verträge auf" && hud.BatteryDoes(cell) == hud.SandDoes(kept));
+        string half = Hud.KeepsFor(kept); kept.Keep /= 2; string rest = Hud.KeepsFor(kept); kept.Stored = 0; kept.Refresh(); cell.Stored = 0; cell.Refresh();
+        Check($"Ist es die untere Hälfte, steht das dort, sonst der Rest, bis wieder Strom kommt ({half} {rest})", half.StartsWith("Die untere Hälfte ist für Verträge") && rest.Contains("bis wieder genug Sonne oder Wind kommt"));
+        Check($"Ein ganz leerer Speicher hebt nichts mehr auf, er ist leer ({hud.BatteryDoes(cell)})", kept.Keeps && hud.SandDoes(kept).StartsWith("leer") && hud.BatteryDoes(cell).StartsWith("leer"));
+        Check($"Auch abends steht an der dunklen Stadt, dass die Speicher für Verträge zurückhalten ({Hud.Lacks(5_000, true, true)})", new[] { true, false }.All(e => Hud.Lacks(5_000, e, true).EndsWith("es fehlen 5 MW. Die Speicher heben ihren Rest für Verträge auf.", StringComparison.OrdinalIgnoreCase) && Hud.Lacks(5_000, e, false).EndsWith("es fehlen 5 MW.", StringComparison.OrdinalIgnoreCase)));
         Check("Ein leerer Sandspeicher wartet auf das, was ihn füllt", Sim.Turbines.Count > 0 && hud.SandDoes(new SandStore(0, 0)) == "leer, wartet auf Wind" && hud.SandDoes(new SandStore(0, 0) { Pot = 1 }) == "leer, wartet auf Sonne" && hud.SandDoes(new SandStore(0, 0) { Late = true }) == "leer, wartet auf Sonne");
     }
 

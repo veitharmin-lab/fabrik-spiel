@@ -39,10 +39,10 @@ static class Balance
 
         double MineRate(int speed) => 0.5 * speed / 100;
         // Nutzbare Leistung in kW, wenn alles eingeschwungen ist
-        double Net(Fleet f, int speed, int power)
+        double Net(Fleet f, int speed, int power, int power2)
         {
             double c = f.Mines * MineRate(speed), e = PowerRules.CoalEnergy * 20.0; // kW je Stück und Sekunde
-            double cap1 = f.First * 2500.0 * power, cap2 = f.Second * 7500.0 * power;
+            double cap1 = f.First * 100.0 * power, cap2 = f.Second * 300.0 * power2; // Ausbau in Prozent
             e = PowerRules.CoalEnergy / 20.0;
             double d = Math.Min(Math.Min(f.Mills * World.MillMaxRate, c), cap2 / (1.5 * e));
             double two = d * 1.5 * e; c -= d;
@@ -52,7 +52,7 @@ static class Balance
 
         while (w.Tick < 20 * 3600 * 4 && !w.City.Complete)
         {
-            int speed = w.MinerSpeedPercent, power = 4 + w.LevelOf(Upgrade.PlantPower);
+            int speed = w.MinerSpeedPercent, power = w.PowerPercentOf(Upgrade.Plant1), power2 = w.PowerPercentOf(Upgrade.Plant2);
             double got = have.Mines * MineRate(speed) / 20;
             if (coal < have.Mines) { coal += got; mined += got; } // sonst stehen die Minen
             double mill = Math.Min(coal, have.Mills * World.MillMaxRate / 20);
@@ -80,7 +80,7 @@ static class Balance
             if (now < until) { busy++; run = 0; }
             else
             {
-                double net = Net(have, speed, power);
+                double net = Net(have, speed, power, power2);
                 bool stuck = (!w.City.FullyLit || w.City.Limit == CityLimit.NoSpare) && net > w.City.DemandKw + 2000 && w.City.ReserveKw == 0 && w.Cables.Any(c => c.State == CableState.Strained);
                 double PriceOf(string what, Fleet f) => what switch
                 {
@@ -89,18 +89,19 @@ static class Balance
                     "Kraftwerk2" => f.Second >= Seconds2 || !unlocked ? 1e12 : Prices.Plant2 * Math.Pow(Prices.Plant2Growth, f.Second) + 30,
                     "Mühle" => !unlocked || !style.Mills ? 1e12 : Prices.Mill * Math.Pow(Prices.MillGrowth, f.Mills) + 15,
                     "Minentempo" => style.Upgrades && w.CostOf(Upgrade.MinerSpeed) is > 0 and var c ? c : 1e12,
-                    _ => style.Upgrades && w.CostOf(Upgrade.PlantPower) is > 0 and var c ? c : 1e12,
+                    "Kraftwerkstärke" => style.Upgrades && w.CostOf(Upgrade.Plant1) is > 0 and var c ? c : 1e12,
+                    _ => style.Upgrades && f.Second > 0 && w.CostOf(Upgrade.Plant2) is > 0 and var c ? c : 1e12,
                 };
                 static Fleet With(Fleet f, string what) { switch (what) { case "Mine": f.Mines++; break; case "Kraftwerk": f.First++; break; case "Kraftwerk2": f.Second++; break; case "Mühle": f.Mills++; break; } return f; }
                 string best = "Mine"; double score = 0;
                 // Jeder Kauf wird mit den Minen zusammen bewertet, die er danach braucht. Was sofort wirkt, geht vor.
-                foreach (var what in new[] { "Mine", "Kraftwerk", "Kraftwerk2", "Mühle", "Minentempo", "Kraftwerkstärke" })
+                foreach (var what in new[] { "Mine", "Kraftwerk", "Kraftwerk2", "Mühle", "Minentempo", "Kraftwerkstärke", "Kraftwerkstärke2" })
                 {
                     var f = With(have, what); double cost = PriceOf(what, have);
-                    int sp = what == "Minentempo" ? speed + 25 : speed, po = what == "Kraftwerkstärke" ? power + 1 : power;
+                    int sp = what == "Minentempo" ? speed + 25 : speed, po = what == "Kraftwerkstärke" ? power + UpgradeRules.StagePercent : power, po2 = what == "Kraftwerkstärke2" ? power2 + UpgradeRules.StagePercent : power2;
                     for (int extra = 0; extra < 8; extra++)
                     {
-                        double s = (Net(f, sp, po) - net) / cost;
+                        double s = (Net(f, sp, po, po2) - net) / cost;
                         if (s > score * 1.001) (score, best) = (s, what);
                         cost += PriceOf("Mine", f); f = With(f, "Mine");
                     }
@@ -113,7 +114,8 @@ static class Balance
                 else
                 {
                     if (best == "Minentempo") w.TryBuy(Upgrade.MinerSpeed);
-                    else if (best == "Kraftwerkstärke") w.TryBuy(Upgrade.PlantPower);
+                    else if (best == "Kraftwerkstärke") w.TryBuy(Upgrade.Plant1);
+                    else if (best == "Kraftwerkstärke2") w.TryBuy(Upgrade.Plant2);
                     else if (best == "Kabel") w.TryBuy(Upgrade.CableCapacity);
                     else { w.Money -= (long)price; have = With(have, best); }
                     until = now + (best is "Mine" or "Kraftwerk" or "Mühle" ? style.Seconds : best == "Kraftwerk2" ? 2 * style.Seconds : 5);
@@ -122,7 +124,7 @@ static class Balance
             }
             w.Step();
             sites += w.City.ActiveSites;
-            if (verbose && w.Tick % (20 * 300) == 0) lines.Add($"  Minute {w.Tick / 1200,2}: {w.City.SuppliedKw / 1000,3} von {w.City.Steps,3} MW, möglich {Net(have, w.MinerSpeedPercent, 4 + w.LevelOf(Upgrade.PlantPower)) / 1000:F0}, {have.First}+{have.Second} Kraftwerke, {have.Mines} Minen, {have.Mills} Mühlen, {w.Money} $, {w.IncomePerMinute} $/min");
+            if (verbose && w.Tick % (20 * 300) == 0) lines.Add($"  Minute {w.Tick / 1200,2}: {w.City.SuppliedKw / 1000,3} von {w.City.Steps,3} MW, möglich {Net(have, w.MinerSpeedPercent, w.PowerPercentOf(Upgrade.Plant1), w.PowerPercentOf(Upgrade.Plant2)) / 1000:F0}, {have.First}+{have.Second} Kraftwerke, {have.Mines} Minen, {have.Mills} Mühlen, {w.Money} $, {w.IncomePerMinute} $/min");
         }
         double all = w.Tick;
         string text = $"{style.Name}: {(w.City.Complete ? "fertig" : "NICHT fertig")} nach {all / 1200:F0} Minuten, frei ab {free / 60}, {have.First}+{have.Second} Kraftwerke, {have.Mines} Minen, {have.Mills} Mühlen, {log.Count} Käufe, baut {busy / all:P0}, wartet auf Geld {poor / all:P0}, auf die Stadt {idle / all:P0}, am längsten {longest / 20} s, im Schnitt {sites / all:F1} Baustellen, übrig {w.Money} $";

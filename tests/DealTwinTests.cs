@@ -24,7 +24,7 @@ static class DealTwinTests
     {
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
         Predicts(Check); Accounts(Check); Measures(Check); Stands(Check); Travels(Check);
-        Templates(Check, stands ?? Path.Combine(SetupTests.Root, "testlabor/vorlagen/0.13"));
+        Templates(Check, stands ?? Path.Combine(SetupTests.Root, "testlabor/vorlagen/0.14"));
     }
 
     static string Show(TwinResult? r) => r == null ? "nichts" : $"{r.Case}, nach {r.Seconds} s: mit {r.End.With} $, ohne {r.End.Without} $, zusätzlich {r.End.Gain} $ = Strom {r.End.Paid} + Bonus {r.End.Bonus} - Strafe {r.End.Fines} + Netz {r.End.Net} + Häuser {r.End.Homes} + sonst {r.End.Rest}, Ausfall bei {r.FailsAt} s, andere knapp {r.OthersShort} s, Städte {r.GrowthKw} kW größer";
@@ -87,7 +87,7 @@ static class DealTwinTests
         check("Bonus je Stadt und insgesamt gleich gezählt", w.Cities[1].DealBonus == w.ContractBonus && deal.Extra - extra == w.ContractBonus && w.ContractBonus > 0 && Math.Abs(w.Cities[1].DealPaid + w.Cities[1].DealBonus - w.ContractIncome) <= 1, $"{w.Cities[1].DealPaid} + {w.Cities[1].DealBonus} = {w.ContractIncome}");
 
         // Erweitern: nur der Unterschied zum jetzigen Vertrag zählt
-        for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.PlantPower); }
+        for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.Plant2); }
         Go(w, 2400); deal = w.Cities[1].Contract!;
         bool can = DealTwin.CaseOf(w.Cities[1], more: true) == TwinCase.More && DealTwin.CaseOf(w.Cities[1]) == TwinCase.Runs;
         check("Nach einem guten Tag will sie mehr", can, $"{w.Cities[1].Offer}");

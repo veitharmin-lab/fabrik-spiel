@@ -61,8 +61,8 @@ public partial class WorldView
         {
             if (Sim.CableAt(x + d.Dx(), y + d.Dy()) is not { } c) continue;
             int flow = -c.FlowTo(d.Opposite()), s = StrengthOf(c, flow);
-            Pic(Atlas.CableShadow[s][(int)d], o);
-            Pic(Atlas.Cable[s][(int)d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], o);
+            Pic(CableLook.ArmShadow[s][(int)d], o);
+            Pic(CableLook.Arm[s][(int)d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], o);
         }
     }
 
@@ -118,6 +118,8 @@ public partial class WorldView
         foreach (var b in Sim.Burners) DrawFeed(b);
         foreach (var r in Sim.Refiners) DrawFeed(r);
         foreach (var i in Sim.Injectors) DrawFeed(i);
+        foreach (var p in Sim.WaterPumps) DrawFeed(p);
+        foreach (var b in Sim.Boosters) DrawFeed(b);
 
         void DrawFeed(Entity e)
         {

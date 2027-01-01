@@ -36,10 +36,9 @@ public sealed class FirmCharts(Func<World> game)
         _time.Reset(card.Chart, 5);
         long since = _time.Partly(id) ? _time.Now - _time.Spans.First(s => _time.Log.Knows(id, s)).From : 0;
         if (since > 0) card.Chart.Note = T($"gemessen seit {ChartTime.Long(since)}");
-        card.Chart.Events = [.. _bought.Select(b => (b.At, Name(b.What, b.Level)))];
+        card.Chart.Events = [.. _bought.Select(b => (b.At, ChartTime.NameOf(b)))];
         return true;
     }
-    static string Name(Upgrade what, int level) => T($"{ChartTime.NameOf(what)} {level}", "Stufe");
     double Last(double[] v) => v.Length == 0 || double.IsNaN(v[^1]) ? 0 : v[^1];
 
     // ---- Geld ----
@@ -196,7 +195,7 @@ public sealed class FirmCharts(Func<World> game)
             Row(T("Strom an Städte"), Mean("strom.staedte", before, b), Mean("strom.staedte", after, a), v => Units.Power(v)),
             Row(T("Geld je Minute"), Money(before, b), Money(after, a), v => T($"{v:N0} $")),
         ];
-        (p.BeforeName, p.AfterName, p.YTitle, p.Note, p.XTitle) = (T("vorher"), T("nachher"), T("Anteil von vorher in %"), Name(last.What, last.Level), a < 60 ? T($"Minute davor und erste {a} s danach") : T($"{ChartTime.Long(b)} vor und {ChartTime.Long(a)} nach dem Kauf"));
+        (p.BeforeName, p.AfterName, p.YTitle, p.Note, p.XTitle) = (T("vorher"), T("nachher"), T("Anteil von vorher in %"), ChartTime.NameOf(last), a < 60 ? T($"Minute davor und erste {a} s danach") : T($"{ChartTime.Long(b)} vor und {ChartTime.Long(a)} nach dem Kauf"));
         p.Visible = true;
         card.Caption = T("Zeigt, was sich geändert hat, nicht warum. Auch anderes kann in dieser Zeit neu gewesen sein.");
     }

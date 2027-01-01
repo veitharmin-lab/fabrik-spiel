@@ -20,7 +20,7 @@ public partial class WorldView
     /// <summary>Was klein ist (Band, Kabel, Mast, Rohr) und was ein Gebäude ist. Wächst eins davon, hört man es.</summary>
     internal (int small, int big) PartCount => (Sim.Belts.Count + Sim.Cables.Count + Sim.Poles.Count + Sim.Pipes.Count + Sim.Mirrors.Count + Sim.Splitters.Count + Sim.Crossings.Count,
         Sim.Miners.Count + Sim.Plants.Count + Sim.Mills.Count + Sim.Labs.Count + Sim.Factories.Count + Sim.Turbines.Count + Sim.Batteries.Count + Sim.Modules.Count + Sim.Inverters.Count + Sim.SandStores.Count + Sim.SunTowers.Count
-        + Sim.Pumps.Count + Sim.Tanks.Count + Sim.Burners.Count + Sim.Refiners.Count + Sim.Injectors.Count + Sim.FreightYards.Count + Sim.Towers.Count + (Sim.Station == null ? 0 : 1));
+        + Sim.Pumps.Count + Sim.Tanks.Count + Sim.Burners.Count + Sim.Refiners.Count + Sim.Injectors.Count + Sim.WaterPumps.Count + Sim.Boosters.Count + Sim.FreightYards.Count + Sim.Towers.Count + (Sim.Station == null ? 0 : 1));
 
     /// <summary>Fährt der Zug gerade ein oder aus? 0 = steht oder ist weg.</summary>
     internal float TrainSpeed(FreightYard f)
@@ -84,8 +84,8 @@ public partial class WorldView
         var m = n.Of;
         if (!m.Working) return;
         float progress = SmoothProgress(m, Sim.MinerStep(m)), gain = Soundscape.Db(n.Power);
-        // Das Rad hat sechs Bilder und dreht sich zweimal je Stück: eine Raste je halbe Drehung, bei schnellen Minen weniger
-        int step = (int)(progress * 12) / 3;
+        // Eine Raste je Schaufel, bei schnellen Minen weniger
+        int step = (int)(progress * BucketsPerPiece);
         if (step != n.Step && _time >= n.Next)
         {
             if (n.Step >= 0) { Sounds.PlayAt(this, "mine_rad", MiddleOf(m), gain, take: n.Count++ % 8); n.Next = _time + 0.24; }

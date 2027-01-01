@@ -40,6 +40,11 @@ jobs:
         run: dotnet run --project tests -c Release --no-build
       - if: success() || failure()
         run: dotnet run --project tests -c Release --no-build -- ganzes 10 spiel
+      - if: success() || failure()
+        run: dotnet run --project tests -c Release --no-build -- labor pruefwerte pruefwerte.txt
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with: { name: pruefwerte-windows, path: pruefwerte.txt, if-no-files-found: error }
 
   # Was der Gesamtlauf nicht enthält, in Gruppen nebeneinander
   regeln:
@@ -50,10 +55,11 @@ jobs:
       matrix:
         include:
           - { gruppe: Netze, teile: 'netz 500|netzwind 300|netzsonne 300|netzexport 300|windmix 400' }
-          - { gruppe: Öl und Sonne, teile: 'sonne|netzoel 80|baender 60|bandwerk 20' }
+          - { gruppe: Öl und Sonne, teile: 'kette|wasser|sonne|netzoel 80|baender 60|bandwerk 20' }
           - { gruppe: Region und Reise, teile: 'naehte|regionen|abschluss|bahnhof' }
           - { gruppe: Verträge und Flaute, teile: 'vertraege 40|vertragswert|flaute 60|oelland' }
           - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24|abend 20' }
+          - { gruppe: Grundregeln, teile: 'logic|oel' } # auf Windows läuft dasselbe oben
           - { gruppe: Spielstände, teile: 'staende|robust|labor|zufall 12|ganzes 1 kaputt' }
           - { gruppe: Ganzes Spiel, teile: 'durchspiel 24 easy wiese|ebenenwerke 3|ebenendurch 9' }
     name: regeln (${{ matrix.gruppe }})
@@ -73,6 +79,22 @@ jobs:
             echo "::endgroup::"
           done
           exit $bad
+
+  # Gleiche Eingaben müssen auf Windows und Linux genau dasselbe Spiel ergeben
+  gleich:
+    needs: tests
+    if: success() || failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/download-artifact@v4
+        with: { name: pruefwerte-windows, path: windows }
+      - run: dotnet build tests -c Release
+      - run: dotnet run --project tests -c Release --no-build -- labor pruefwerte linux.txt
+      - run: diff --strip-trailing-cr windows/pruefwerte.txt linux.txt && echo "$(wc -l < linux.txt) Prüfwerte gleich"
 
   bauen:
     runs-on: ubuntu-24.04

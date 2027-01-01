@@ -123,5 +123,17 @@ public sealed class ChartTime
 
     // ---- Upgrades ----
 
-    public static string NameOf(Upgrade u) => u switch { Upgrade.MinerSpeed => T("Schnellere Minen"), Upgrade.BeltSpeed => T("Schnellere Bänder"), Upgrade.PlantPower => T("Stärkere Kraftwerke"), _ => T("Dickere Kabel") };
+    static string NameOf(Upgrade u) => u switch
+    {
+        Upgrade.MinerSpeed => T("Schnellere Minen"),
+        Upgrade.BeltSpeed => T("Schnellere Bänder"),
+        Upgrade.Plant1 => T("Kraftwerk 1"),
+        Upgrade.Plant2 => T("Kraftwerk 2"),
+        Upgrade.Wind => T("Windräder"),
+        Upgrade.Sun => T("Solarstrom"),
+        Upgrade.Oil => T("Ölkraftwerke"),
+        _ => T("Dickere Kabel"),
+    };
+    /// <summary>Mit derselben Stufe wie im Fenster der Upgrades: Kraftwerke beginnen dort bei Stufe 1.</summary>
+    public static string NameOf(BoughtUpgrade b) => T($"{NameOf(b.What)}, Stufe {(UpgradeRules.IsPower(b.What) ? b.Level + 1 : b.Level)}");
 }

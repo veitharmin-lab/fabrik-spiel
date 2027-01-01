@@ -102,7 +102,7 @@ public partial class WorldView
         for (var side = Dir.East; side <= Dir.North; side++)
             if (s.TakesOn(side))
                 for (int i = 0; i < s.Size; i++)
-                    if (Edge(s.X, s.Y, s.Size, side, i) is var (x, y) && Sim.Wired(x, y, side)) Pic(LineArt.Lead[(int)side][i], o);
+                    if (Edge(s.X, s.Y, s.Size, side, i) is var (x, y) && Sim.Wired(x, y, side)) { Pic(LineArt.Lead[(int)side][i], o); DrawDrop(x, y, side); }
     }
 
     void DrawTower(int x, int y, GridTower? t) => Pic(LineArt.Tower[t != null ? TurnOf(t) : TurnAt(_linePlan, x, y)], Corner(x, y));

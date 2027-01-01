@@ -17,6 +17,8 @@ public partial class BoardLayers : BoardPart
 
     /// <summary>Weg in die Fabrik. Ist nichts gesetzt, landet man in der Region und muss selbst heranzoomen.</summary>
     public Action? ToFactory;
+    /// <summary>Weg zur ganzen eigenen Region, von dort sieht man sie vollständig.</summary>
+    public Action? ToRegion;
 
     /// <param name="Layer">null = Region oder Fabrik</param>
     sealed record Step(Layer? Layer, string Name, string Picture, Button Button, TextureRect Icon, Label Label);
@@ -31,7 +33,7 @@ public partial class BoardLayers : BoardPart
         box.AddThemeConstantOverride("separation", 6);
         _panel.AddChild(box);
         for (int i = Layers.All.Count - 1; i >= 0; i--) { var l = Layers.All[i]; Add(box, l.Layer, l.Name, $"zeichen_{l.Id}", () => Ui.Map.FlyTo(l.Layer)); }
-        Add(box, null, T("Region"), "zeichen_region", () => Ui.Map.FlyTo(null));
+        Add(box, null, T("Region"), "zeichen_region", () => { if (ToRegion is { } go) go(); else Ui.Map.FlyTo(null); });
         Add(box, null, T("Fabrik"), "zeichen_fabrik", () => { if (ToFactory is { } go) go(); else Ui.Map.FlyTo(null); });
     }
 

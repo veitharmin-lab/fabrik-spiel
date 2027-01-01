@@ -119,12 +119,15 @@ public static class Settings
         return all;
     }
 
-    public static void ApplyAll() { ApplyRate(); Sounds.ApplyVolume(); if (Fullscreen || WindowSize != null) ApplyWindow(); }
+    public static void ApplyAll() { ApplyRate(); Sounds.ApplyVolume(); if (Fullscreen || WindowSize != null || Cramped) ApplyWindow(); }
+
+    /// <summary>Niemand hat eine Größe gewählt, und die übliche von 1600 x 900 passt mit Rand und Titelzeile nicht auf diesen Bildschirm. Dann füllt das Fenster ihn aus.</summary>
+    static bool Cramped => WindowSize == null && Room.Size is { X: > 0, Y: > 0 } room && (room.X < Sizes[1].X + 16 || room.Y < Sizes[1].Y + 40);
 
     static void ApplyWindow()
     {
         if (FilePath == null) return;
-        var mode = Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
+        var mode = Fullscreen ? DisplayServer.WindowMode.Fullscreen : Cramped ? DisplayServer.WindowMode.Maximized : DisplayServer.WindowMode.Windowed;
         if (DisplayServer.WindowGetMode() != mode) DisplayServer.WindowSetMode(mode);
         if (Fullscreen || WindowSize is not { } size) return;
         var fitting = FittingSizes();
