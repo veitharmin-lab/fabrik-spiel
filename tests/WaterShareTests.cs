@@ -5,7 +5,7 @@ using static WindTests;
 /// <summary>Teil "wasser": Wer bekommt wie viel, und läuft alles von selbst wieder an? Jeder Fall hier ging einmal schief.</summary>
 static class WaterShareTests
 {
-    internal static readonly Action<Checker>[] All = [Wells, FarAndNear, Boosters, Pipes, Restart, Steps, ThinCoal, Leaving, WithSun, Overload, TwoGrids, LabsOnly, Reload, Prices, Huge];
+    internal static readonly Action<Checker>[] All = [Wells, FarAndNear, Boosters, Pipes, Restart, Steps, ThinCoal, Bought, Leaving, WithSun, Overload, TwoGrids, LabsOnly, Reload, Prices, Huge];
 
     internal const int Top = 5, Bus = 43;
     /// <summary>Wiese mit einem See am linken Rand und Städten rechts. Unter dem Hauptrohr in Zeile 5 stehen die Kraftwerke, in Zeile 43 läuft ihr gemeinsames Kabel.</summary>
@@ -50,6 +50,17 @@ static class WaterShareTests
         Well(w, 18); Well(w, 16); Burn(w, 4_000); Check("Wasser teilen: mit zwei Pumpen mehr laufen alle doppelt so stark", Same(w, 20_000), Show(w));
         w = Map(150_000); Well(w); Draw(w, (22, Top), (60, Top)); us = [.. Enumerable.Range(0, 3).Select(i => Unit(w, 24 + 9 * i, EntityKind.Plant, wired: i < 2))]; Masts(w, 20, 63);
         Burn(w, 6_000); Check("Wasser teilen: was eins ohne Kabel nicht braucht, bekommen die anderen", us[0].WaterKw > 9_000 && us[1].WaterKw > 9_000, Show(w));
+        // Erst laufen zwei, dann kommt eins dazu, das nicht laufen kann. Auf welcher Stufe, darf den beiden gleich sein. Steht es neben einem Mast, treibt es nur die Pumpe
+        string bad = "";
+        foreach (var (kind, wired, coal) in new[] { (EntityKind.Plant, false, false), (EntityKind.Plant, false, true), (EntityKind.Plant, true, false), (EntityKind.Plant2, false, true), (EntityKind.Plant2, true, false) })
+        {
+            w = Map(150_000); while (w.TryBuy(Upgrade.Plant2)) { }
+            Well(w); Draw(w, (22, Top), (60, Top)); us = [.. Enumerable.Range(0, 2).Select(i => Unit(w, 24 + 9 * i, EntityKind.Plant))]; Masts(w, 20, 63); Burn(w, 4_000);
+            var idle = Unit(w, 42, kind, wired); int least = int.MaxValue, most = 0;
+            Go(w, 3_000, () => { Full(w, coal ? [] : [idle]); least = Math.Min(least, us.Min(p => p.WaterKw)); most = Math.Max(most, idle.LoadKw); });
+            if (least < (most > 0 ? 9_400 : 10_000) || most > 300) bad += $" {kind}{(wired ? "" : " ohne Kabel")}{(coal ? "" : " ohne Kohle")}: noch {least} kW, selbst {most};";
+        }
+        Check("Wasser teilen: ein neues Kraftwerk, das stillsteht, nimmt den laufenden keinen Augenblick etwas weg", bad == "", bad);
     }
 
     static void FarAndNear(Checker Check)
@@ -196,10 +207,21 @@ static class WaterShareTests
         w = SaveGame.Read(json.ToJsonString()); w.Money = 1_000_000_000; return w;
     }
 
+    /// <summary>Wer mehr Leistung kauft, hat deshalb nicht einen Augenblick lang zu wenig Wasser. Reicht es wirklich nicht, steht es nach dem nächsten Einteilen da.</summary>
+    static void Bought(Checker Check)
+    {
+        var w = Map(150_000); Well(w); Draw(w, (22, Top), (40, Top)); var p = Unit(w, 24, EntityKind.Plant); Masts(w, 20, 45); Burn(w, 4_001);
+        bool full = p.WaterKw == w.MaxKwOf(p.Kind), lack = false;
+        for (int i = 0; i < 2; i++) { w.TryBuy(Upgrade.Plant1); lack |= p.WaterKw < w.MaxKwOf(p.Kind); Go(w, WaterRules.Hold + 7, () => { Full(w); lack |= p.Limit is PlantLimit.LittleWater or PlantLimit.NoWater; }); }
+        while (w.TryBuy(Upgrade.Plant1)) { }
+        Burn(w, 2 * WaterRules.Hold);
+        Check("Upgrade: das Kraftwerk meldet danach nicht kurz zu wenig Wasser, und dauerhaft nur, wenn die Pumpe wirklich nicht reicht", full && !lack && p.WaterKw == 20_000 && w.WaterLackOf(p) == WaterLack.Pumps, $"voll {full}, gemeldet {lack}, am Ende {p.WaterKw} kW {p.Limit}");
+    }
+
     /// <summary>Wer beim Weggehen stillsteht, nimmt den anderen an derselben Leitung danach nichts weg.</summary>
     static void Leaving(Checker Check)
     {
-        foreach (bool cable in new[] { false, true })
+        foreach (var (cable, late) in new[] { (false, false), (true, false), (true, true) })
         {
             var w = With(ExportTests.Mined(10), dry: false); var all = w.Plants.ToArray(); int y = all[0].Ports[0].Y;
             var ends = all.Select(p => (L: p.Ports.Min(q => q.X), R: p.Ports.Max(q => q.X))).ToArray();
@@ -209,11 +231,12 @@ static class WaterShareTests
                 Put<WaterPump>(w, EntityKind.WellPump, x, top); Draw(w, (x + 2, y), (ends[i + 1].L - 1, y)); w.TryPlace(EntityKind.Pole, x + 1, top + 2, Dir.East); w.TryPlace(EntityKind.Pole, x - 1, y + 4, Dir.East);
             }
             w.Step(); bool joined = all.Select(p => p.Ports[0].Net).Distinct().Count() == 1 && w.WaterPumps.All(p => p.Feeder != null);
-            if (cable) w.Remove(all[2].X + 1, all[2].Y - 1); foreach (var m in w.Miners.Where(m => m.X > (cable ? 50 : 25)).ToList()) w.Remove(m.X, m.Y);
+            if (cable) w.Remove(all[2].X + 1, all[2].Y - 1); var (lastX, lastY, lastDir) = (all[2].X, all[2].Y, all[2].Dir); if (late) w.Remove(lastX, lastY); foreach (var m in w.Miners.Where(m => m.X > (cable ? 50 : 25)).ToList()) w.Remove(m.X, m.Y);
             w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0); Go(w, 2 * World.DayTicks + 1_200);
             long before = w.Earned; Go(w, World.DayTicks); double here = (w.Earned - before) * 60.0 * World.TicksPerSecond / World.DayTicks;
+            if (late) { joined &= w.TryPlace(EntityKind.Plant2, lastX, lastY, lastDir); w.Step(); } // gerade erst gebaut, noch ohne Kabel, und gleich los
             w = RegionTests.Travel(w, RegionTests.FreePlace(w)); Go(w, 2_400); long away = w.Regions.IncomePerMinute;
-            Check($"Weggehen: Kraftwerke ohne {(cable ? "Kabel" : "Kohle")} nehmen den laufenden kein Wasser weg", joined && here > 50 && away >= here * 0.95, $"verbunden {joined}, hier {here:0} $/min, danach {away}");
+            Check($"Weggehen: Kraftwerke ohne {(cable ? "Kabel" : "Kohle")}{(late ? ", eben erst gebaut," : "")} nehmen den laufenden kein Wasser weg", joined && here > 50 && away >= here * 0.95, $"verbunden {joined}, hier {here:0} $/min, danach {away}");
         }
     }
 

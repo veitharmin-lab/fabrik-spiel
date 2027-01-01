@@ -95,8 +95,8 @@ Sprengtrupp
 = Blasting crew
 Minen fördern 15 % mehr und brauchen dafür mehr Strom.
 = Mines produce 15% more and need more power for it.
-Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk.
-= A new fuel from deep below. Comes with pumpjacks, pipes, tanks and the oil power plant.
+Ein neuer Brennstoff aus der Tiefe. Dazu Tiefpumpen, Tanks und das Ölkraftwerk.
+= A new fuel from deep below. Comes with pumpjacks, tanks and the oil power plant.
 Gas nutzen
 = Use the gas
 Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.
