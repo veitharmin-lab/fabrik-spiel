@@ -199,6 +199,14 @@ public partial class Hud : CanvasLayer
 
     internal static Button MakeButton(Vector2 size) => new() { CustomMinimumSize = size, FocusMode = Control.FocusModeEnum.None };
 
+    /// <summary>Übrig ist genug, aber keine unfertige Stadt hat etwas davon.</summary>
+    static bool AllStuckOnCables(World sim)
+    {
+        bool any = false;
+        foreach (var c in sim.Cities) if (c is { Connected: true, Complete: false }) { if (!WorldView.StuckOnCables(c)) return false; any = true; }
+        return any;
+    }
+
     public override void _Process(double delta)
     {
         var sim = Main.Sim;
@@ -223,7 +231,7 @@ public partial class Hud : CanvasLayer
             sim.FactoryNeedKw > 0 ? T($"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}") : null,
             sim.LabKw > 0 ? T($"Labore: {Units.Power(sim.LabKw)}") : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? T($"Verlust in Kabeln: {Units.Power(sim.LossKw)}") : null, // erst ab 5 %, vorher ist er unwichtig
-            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? T($"Noch frei: {Units.Power(sim.FreeKw)}") : null,
+            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? AllStuckOnCables(sim) ? T($"Noch frei: {Units.Power(sim.FreeKw)}, passt nicht durch die Kabel") : T($"Noch frei: {Units.Power(sim.FreeKw)}") : null,
             World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? T($"Übriger Strom: +{rest:N0} $ pro Minute") : null);
         int done = sim.Cities.Count(c => c.Complete);
         Lines(_cities,

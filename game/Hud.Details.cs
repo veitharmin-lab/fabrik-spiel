@@ -91,7 +91,7 @@ public partial class Hud
         Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? T("kein Mast in der Nähe") : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
         GridStation or GridTower => LineProblem(e),
-        Cable { State: CableState.Strained } => T("Kabel voll"),
+        Cable c when Main.View.IsFull(c) => T("Kabel voll"),
         Pole { Live: false } => T("kein Strom"),
         City c => Problem(c, Main.Sim),
         _ => null,
@@ -340,7 +340,7 @@ public partial class Hud
             Line();
             string? stopped = c.Limit switch
             {
-                _ when c.Connected && !c.Lit => Units.Power(c.DemandKw - c.SuppliedKw) is var dark && c.ShortAtEvening ? T($"Abends braucht sie mehr als tagsüber, es fehlen {dark}.") : T($"Es fehlen {dark}."),
+                _ when c.Connected && !c.Lit => (c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : "") + (Units.Power(c.DemandKw - c.SuppliedKw) is var dark && c.ShortAtEvening ? T($"Abends braucht sie mehr als tagsüber, es fehlen {dark}.") : T($"Es fehlen {dark}.")),
                 CityLimit.NoCable => T("Es kommt noch kein Kabel an."),
                 CityLimit.NoCoal => T("Es fehlt Kohle, sie kommt per Band."),
                 CityLimit.Soot => T($"Ein {(sim.Burners.Count > 0 ? T("Kraftwerk mit Schornstein") : T("Kohlekraftwerk"))} steht näher als {Units.Length(c.SmokeRadius)}."),

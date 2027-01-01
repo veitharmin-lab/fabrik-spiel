@@ -56,7 +56,7 @@ public partial class WorldView
             {
                 DrawBuilding(e.Kind, e.X, e.Y, e.Dir, e, 1);
                 DrawArmsBefore(e.X, e.Y + e.Size, e.Size);
-                cover = BoxOf(e.Kind, e.X, e.Y);
+                cover = CoverOf(e);
             }
             else if (s.Part is { } part)
             {

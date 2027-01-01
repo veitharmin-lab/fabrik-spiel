@@ -6,7 +6,7 @@ import {DIRS,DX,DZ} from './teile.js';
 export const N=96;
 // K Kabel, H Glanzlinie, U Unterseite, T tot, TU tot unten, G gluehend, GH Glanzlinie gluehend, R Rand im Gluehen, n Dicke, h Zeile der Glanzlinie
 const TYP=[{K:'#be602f',H:'#f8b551',U:'#9c4a2a',T:'#6b564c',TU:'#4f423d',G:'#e8742c',GH:'#ffe39a',R:'#5a2413',n:2,h:1,kappe:[13,-1,18,4]},
- {K:'#d7ad35',H:'#fff797',U:'#ad8228',T:'#746d50',TU:'#58533f',G:'#f2a02c',GH:'#fff3c8',R:'#5c3510',n:3,h:1,kappe:[13,-2,19,4]},
+ {K:'#d7ad35',H:'#fff797',U:'#ad8228',T:'#746d50',TU:'#58533f',G:'#ffd83c',GH:'#fffde6',R:'#7a2c10',n:3,h:1,kappe:[13,-2,19,4]},
  {K:'#ae454c',H:'#ff9982',U:'#86353f',T:'#6d545a',TU:'#524148',G:'#e0503f',GH:'#ffd9a8',R:'#5c1a1c',n:4,h:2,kappe:[12,-3,19,4]}];
 const KANTE='#10191c',STAHL='#677779',LICHT='#a2aaa0',VORN='#415057',SCHEIBE='#b9e8ee',STEIN='#6e6c61',PULS='#fff3c8';
 export const FARBEN={kante:KANTE,stahl:STAHL,licht:LICHT,vorn:VORN,scheibe:SCHEIBE,stein:STEIN};

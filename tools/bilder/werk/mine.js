@@ -7,11 +7,12 @@ const KY=1.6; // so viel hoeher als breit, damit das stehende Rad im schraegen B
 export const N=230; // Kantenlaenge der Zeichenflaeche
 export const BILDER=8; // Bilder je Schaufel, danach steht die naechste an ihrem Platz
 export const RAD=[{r:.27,n:6},{r:.32,n:7},{r:.39,n:8},{r:.46,n:9},{r:.55,n:10},{r:.64,n:12}];
-const KLEIN=[.25,.28,.32,.37,.43,.48]; // nach Norden geht die Rutsche hinten hinaus, das Rad darf sie nicht verdecken
+const KLEIN=[.25,.28,.32,.37,.47,.56]; // nach Norden geht die Rutsche hinten hinaus, das Rad darf sie nicht verdecken. Die beiden grossen ruecken dafuer etwas nach rechts
 export const ORT={E:{nabe:[1.0,.66],trichter:[1.02,1.42],haus:[.40,1.52],motor:[1.62,1.06],halde:[1.54,.38],trommel:[.26,1.02]},
  W:{nabe:[1.0,.66],trichter:[.98,1.42],haus:[1.60,1.52],motor:[.38,1.06],halde:[.46,.38],trommel:[1.74,1.02]},
  S:{nabe:[1.06,.64],trichter:[.50,1.04],haus:[1.56,1.56],motor:[1.10,1.24],halde:[1.56,.38],trommel:[.24,.5]},
- N:{nabe:[1.40,.86],trichter:[.50,1.06],haus:[.52,1.66],motor:[1.20,1.52],halde:[1.56,.34],trommel:[1.80,1.5]}};
+ N:{nabe:[1.40,.86],trichter:[.50,1.06],haus:[.52,1.66],motor:[1.20,1.52],halde:[1.56,.34],trommel:[1.80,1.84]}};
+export const nabe=(R,s)=>{const[x,z]=ORT[R].nabe;return[x+(R=='N'?[0,0,0,0,.03,.06][s-1]:0),z]};
 export const radius=(R,s)=>R=='N'?KLEIN[s-1]:RAD[s-1].r;
 export const blatt=(R,s)=>.10+.10*radius(R,s);// Hoehe einer Schaufel
 export const hoehe=(R,s)=>(radius(R,s)+.02)*KY+.34; // Mitte der Nabe
@@ -22,7 +23,7 @@ export function bilder(){const L=[];const S=(name,build,o={})=>L.push({name,w:2,
  const form=(k,cx,cy,cz,pts,z0,z1,pal,type='werk',o={})=>{const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));const g=new THREE.ExtrudeGeometry(s,{depth:z1-z0,bevelEnabled:false});g.translate(0,0,z0);g.scale(1,KY,1);g.computeVertexNormals();g.translate(cx,cy,cz);k.add(g,pal,type,o)};
  const ring=(k,cx,cy,cz,ra,ri,z0,z1,pal)=>{const s=new THREE.Shape();s.absarc(0,0,ra,0,Math.PI*2);const h=new THREE.Path();h.absarc(0,0,ri,0,Math.PI*2);s.holes.push(h);const g=new THREE.ExtrudeGeometry(s,{depth:z1-z0,bevelEnabled:false,curveSegments:40});g.translate(0,0,z0);g.scale(1,KY,1);g.translate(cx,cy,cz);k.add(g,pal,'werk')};
  const scheibe=(k,cx,cy,cz,r,z0,z1,pal)=>{const s=new THREE.Shape();s.absarc(0,0,r,0,Math.PI*2);const g=new THREE.ExtrudeGeometry(s,{depth:z1-z0,bevelEnabled:false,curveSegments:24});g.translate(0,0,z0);g.scale(1,KY,1);g.translate(cx,cy,cz);k.add(g,pal,'werk')};
- const rad=(k,R,s,f)=>{const o=ORT[R],[cx,cz]=o.nabe,cy=hoehe(R,s),r=radius(R,s),n=RAD[s-1].n,pitch=Math.PI*2/n;
+ const rad=(k,R,s,f)=>{const[cx,cz]=nabe(R,s),cy=hoehe(R,s),r=radius(R,s),n=RAD[s-1].n,pitch=Math.PI*2/n;
   // rechts geht es hinauf aus der Halde, links hinunter in den Trichter. Nach Westen liegt die Halde links, dort laeuft es gespiegelt
   const dreh=f/BILDER*pitch;const m=R=='W'?-1:1,P=(a,q)=>[m*Math.cos(a)*q,Math.sin(a)*q];const bh=blatt(R,s),z0=-.09,z1=.09;
   k.O();ring(k,cx,cy,cz,r+.01,r-.04,z0+.02,z1-.03,'grauD');ring(k,cx,cy,cz,r-.03,r-.062,z1-.06,z1-.03,'gold');
@@ -52,12 +53,12 @@ export function bilder(){const L=[];const S=(name,build,o={})=>L.push({name,w:2,
   // Haus der Steuerung: Ziegel, drei helle Fenster, flaches Dach mit goldener Kante
   {const[x,z]=o.haus;k.O();k.box(x,.11,z,.64,.5,.34,'ziegel','werk');k.box(x,.11,z+.172,.64,.07,.01,'ziegelD','werk');k.box(x,.61,z,.72,.07,.42,'grauD','werk');k.box(x,.685,z-.01,.6,.02,.3,'grau','werk');k.box(x,.61,z+.2,.74,.06,.03,'gold','werk');for(const q of[-1,0,1]){if(licht){k.box(x+q*.19,.28,z+.175,.14,.24,.02,'licht2','win');k.box(x+q*.19,.36,z+.18,.14,.16,.02,'licht1','win')}else k.box(x+q*.19,.28,z+.175,.14,.24,.02,'tief','win')}}
   // Motor mit Strebe zur Nabe
-  {const[x,z]=o.motor,[nx,nz]=o.nabe,ny=hoehe(R,s);k.O();k.box(x,.11,z,.44,.36,.28,'grauD','werk');k.box(x,.47,z,.48,.05,.32,'grau','werk');scheibe(k,x,.29,z+.14,.1,0,.03,'tief');scheibe(k,x,.29,z+.17,.065,0,.02,'orange');
+  {const[x,z]=o.motor,[nx,nz]=nabe(R,s),ny=hoehe(R,s);k.O();k.box(x,.11,z,.44,.36,.28,'grauD','werk');k.box(x,.47,z,.48,.05,.32,'grau','werk');scheibe(k,x,.29,z+.14,.1,0,.03,'tief');scheibe(k,x,.29,z+.17,.065,0,.02,'orange');
    k.O();const r=radius(R,s);k.beam([x,.46,z],[nx+Math.sign(x-nx)*(R=='S'?0:r*.5),ny-r*KY*(R=='S'?.97:.84),nz-.06],.08+.01*s,.08,'hell','werk')}
   // Bock hinter dem Rad
-  {const[nx,nz]=o.nabe,ny=hoehe(R,s);k.O();for(const q of[-1,1])k.beam([nx+q*.34,.1,nz-.3],[nx,ny,nz-.22],.08,.07,'grauD','werk')}
+  {const[nx,nz]=nabe(R,s),ny=hoehe(R,s);k.O();for(const q of[-1,1])k.beam([nx+q*.34,.1,nz-.3],[nx,ny,nz-.22],.08,.07,'grauD','werk')}
   // Seiltrommeln: eine ab Stufe 3, zwei ab Stufe 5
-  {const[x,z]=o.trommel;const tr=(y)=>{k.O();scheibe(k,x,y,z,.17,-.05,.05,'grau');scheibe(k,x,y,z,.12,.05,.07,'grauD');scheibe(k,x,y,z,.05,.07,.09,'orange')};if(s>=3){k.box(x,.1,z,.08,.55,.08,'grau','werk');tr(.72)}if(s>=5){k.box(x,.6,z,.08,.7,.08,'grau','werk');tr(1.28)}if(s>=3){const[nx,nz]=o.nabe;k.O();k.beam([x,s>=5?1.28:.72,z],[nx,hoehe(R,s),nz-.16],.05,.05,'grau','werk')}}
+  {const[x,z]=o.trommel;const tr=(y)=>{k.O();scheibe(k,x,y,z,.17,-.05,.05,'grau');scheibe(k,x,y,z,.12,.05,.07,'grauD');scheibe(k,x,y,z,.05,.07,.09,'orange')};if(s>=3){k.box(x,.1,z,.08,.55,.08,'grau','werk');tr(.72)}if(s>=5){k.box(x,.6,z,.08,.7,.08,'grau','werk');tr(1.28)}if(s>=3){const[nx,nz]=nabe(R,s);k.O();k.beam([x,s>=5?1.28:.72,z],[nx,hoehe(R,s),nz-.16],.05,.05,'grau','werk')}}
  };
  for(const w of WARE)S('brocken_'+w,k=>{k.seed(31);k.O();brocken(k,w,.5,.5,.5,.1);brocken(k,w,.44,.46,.5,.07)},{w:1,d:1,center:[.5,.5-.5*.6242/.78125],noShadow:1});
  for(const R of DIRS)for(let s=1;s<=6;s++){
@@ -71,6 +72,6 @@ export function bilder(){const L=[];const S=(name,build,o={})=>L.push({name,w:2,
 // Bildpunkte ab der linken oberen Ecke der Grundflaeche
 const px=(x,y,z)=>[32*x,25*z-20*y].map(v=>Math.round(v*10)/10);
 export function punkte(){const je=f=>Object.fromEntries(DIRS.map(R=>[R,f(R)]));return{mine:{bilder:BILDER,schaufeln:RAD.map(r=>r.n),
- nabe:je(R=>RAD.map((_,i)=>px(ORT[R].nabe[0],hoehe(R,i+1),ORT[R].nabe[1]))),
+ nabe:je(R=>RAD.map((_,i)=>px(nabe(R,i+1)[0],hoehe(R,i+1),nabe(R,i+1)[1]))),
  radius:je(R=>RAD.map((_,i)=>Math.round(320*(radius(R,i+1)+blatt(R,i+1)))/10)),
  dach:je(R=>px(ORT[R].haus[0],.7,ORT[R].haus[1]))}}}

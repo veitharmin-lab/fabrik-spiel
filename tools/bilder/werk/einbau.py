@@ -3,7 +3,7 @@
 import json,os,re,subprocess,sys
 import numpy as np
 from PIL import Image
-import zeig as z
+import klein,zeig as z
 G=z.G;HIER=z.HIER
 RAUS={'mine':r'(mine|rad|halde|trichter|brocken)_','kraftwerk':r'kraftwerk_','band':r'(band|bandbruecke|splitter)\d?_','kabel':r'(kabel|anschluss)\d?_','kran':r'kran_'}
 saetze=sys.argv[1:];K=json.load(open(G+'atlas.json'));neu={}
@@ -18,6 +18,7 @@ def fuellen(b):# Farbe unter die durchsichtigen Pixel am Rand ziehen, damit weic
         s=np.roll(src,(dy,dx),(0,1));m=hole&(s[...,3]>0)&(a[...,:3].sum(2)==0);a[m,:3]=s[m,:3]
     return Image.fromarray(a)
 alle={n:(z.A.crop((v[0],v[1],v[0]+v[2],v[1]+v[3])),v[4],v[5])for n,v in K.items()};alle.update(neu)
+alle.update(klein.bilder({n:(b.width,b.height,ox,oy)for n,(b,ox,oy)in alle.items()}))
 W=z.A.width;x=y=row=0;orte={};schon={}
 for n in sorted(alle,key=lambda n:(-alle[n][0].height,n)):
     b=alle[n][0];k=(b.size,b.tobytes())
@@ -37,5 +38,5 @@ def symbol(n,*lagen,stufe=None):
 z.J.clear();z.J.update(alle)
 if 'mine'in saetze:symbol('mine','mine_E_1','mine_E_licht','halde_kohle_E','rad_E_1_0')
 if 'kraftwerk'in saetze:symbol('kraftwerk','kraftwerk_E_1')
-if 'band'in saetze:symbol('band','band_E_0');symbol('splitter','splitter_E_7','splitter_teller_0')
+if 'band'in saetze:symbol('band','band_E_0');symbol('splitter','splitter_E_7','splitter_teller_0');symbol('bandbruecke','band_S_0','bandbruecke_innen_frei','bandbruecke_E_frei_0');klein.schnell(alle['band_E_0'][0]).save(f'{HIER}/../../../game/ui/upgrade_baender.png')
 print(len(neu),'neue Bilder, Atlas',B.size,len(J),'Namen,',len(schon),'verschiedene Bilder')

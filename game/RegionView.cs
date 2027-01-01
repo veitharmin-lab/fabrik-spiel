@@ -253,7 +253,9 @@ public partial class RegionNetwork : Node2D
 {
     public required Func<RegionCanvas.Shrinker> Shrink;
     public required World Sim;
-    static readonly Color Dead = new("565c5f"), Idle = new("a07a60"), Flowing = new("d08a58"), Full = new("dc6a48"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
+    static readonly Color Dead = new("565c5f"), Live = new("d08a58"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
+    /// <summary>Kupfer, Gold und Rot wie in der Fabrik (Looks.Cable): unter Spannung, mit Strom, an der Grenze.</summary>
+    static readonly Color[][] Cables = [[new("a07a60"), new("d08a58"), new("f0743a")], [new("a39560"), new("d9b548"), new("ffe257")], [new("96666a"), new("c2565c"), new("f2604c")]];
     readonly Dictionary<Sprite, ImageTexture> _pictures = new();
     ulong _drawnAt;
     float _drawnZoom, _zoom;
@@ -309,7 +311,7 @@ public partial class RegionNetwork : Node2D
         foreach (var c in Sim.Cables)
         {
             var into = c.State switch { CableState.Dead => dead, CableState.Idle => idle, CableState.Strained => full, _ => flowing };
-            var at = WorldView.CellCenter(c.X, c.Y);
+            var at = WorldView.CellCenter(c.X, c.Y) - new Vector2(0, WorldView.CableHeight);
             bool any = false;
             for (var d = Dir.East; d <= Dir.North; d++)
             {
@@ -321,8 +323,9 @@ public partial class RegionNetwork : Node2D
             if (!any) { var w = new Vector2(WorldView.TileW / 4, 0); into.Add(at - w); into.Add(at + w); }
         }
         float width = Wide(13, 2);
+        int type = Looks.Cable(Sim);
         Lines(all, Shade, width * 1.8f);
-        Lines(dead, Dead, width); Lines(idle, Idle, width); Lines(flowing, Flowing, width); Lines(full, Full, width);
+        Lines(dead, Dead, width); Lines(idle, Cables[type][0], width); Lines(flowing, Cables[type][1], width); Lines(full, Cables[type][2], width);
 
         // Von hinten nach vorn
         var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.FreightYards).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Stores).Concat(Sim.Inverters).Concat(Sim.SunTowers).Concat(Sim.Mirrors).Concat(Sim.Pumps).Concat(Sim.Tanks).Concat(Sim.Burners).Concat(Sim.Refiners).Concat(Sim.Injectors).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
@@ -330,7 +333,7 @@ public partial class RegionNetwork : Node2D
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
         foreach (var e in buildings) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
         void Wire(Entity a, Entity b, bool on) { var l = on ? live : cut; l.Add(Middle(a)); l.Add(Middle(b)); }
-        Lines(cut, Dead, Wide(4, 1)); Lines(live, Flowing, Wide(4, 1));
+        Lines(cut, Dead, Wide(4, 1)); Lines(live, Live, Wide(4, 1));
 
         DrawLongLine();
 

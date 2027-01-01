@@ -73,7 +73,7 @@ public partial class WorldView
     void ForgetBelts()
     {
         if (_ownPace.Count == 0) return;
-        foreach (var b in _ownPace.Keys.Where(b => !Sim.InBounds(b.X, b.Y) || Sim.At(b.X, b.Y) != b).ToList()) _ownPace.Remove(b);
+        foreach (var b in _ownPace.Keys.Where(b => !Sim.InBounds(b.X, b.Y) || !(Sim.At(b.X, b.Y) is var e && (e == b || e is Crossing c && (c.Over == b || c.Under == b)))).ToList()) _ownPace.Remove(b);
     }
 
     // ---- Ware ----
@@ -155,16 +155,16 @@ public partial class WorldView
     }
 
     /// <summary>Die Bahn am Boden, zusammen mit den gewöhnlichen Bändern.</summary>
-    void DrawUnder(int x, int y, Dir dir) { var way = Crossing.WaysOf(dir).Under; DrawLane(Corner(x, y), x, y, way, BeltLook.Straight[(int)way][0][BeltFrame]); }
+    void DrawUnder(int x, int y, Dir dir, Crossing? c) { var way = Crossing.WaysOf(dir).Under; DrawLane(Corner(x, y), x, y, way, BeltLook.Straight[(int)way][0][FrameOf(c?.Under)]); }
 
-    /// <summary>Das Deck mit seiner Ware. Kommt erst nach den Gebäuden dahinter, denn es ragt über das Feld hinaus.</summary>
+    /// <summary>Das Deck mit seiner Ware und darüber das Kabel. Kommt erst nach den Gebäuden dahinter, denn es ragt über das Feld hinaus.</summary>
     void DrawDeck(Vector2 o, int x, int y, Dir dir, Crossing? c)
     {
         var way = Crossing.WaysOf(dir).Over;
         int ends = EndsOf(x, y);
         Pic(Atlas.Junction.Shade[ends], o);
-        DrawLane(o, x, y, way, BeltLook.Deck(way, ends)[BeltFrame]);
-        if (c == null) return;
+        DrawLane(o, x, y, way, BeltLook.Deck(way, ends)[FrameOf(c?.Over)]);
+        if (c == null) { DrawCableOver(x, y, EntityKind.Crossing, dir); return; }
         // Was gerade auf die Rampe läuft oder sie verlässt, liegt halb auf dem Deck und stünde sonst halb darunter
         foreach (int side in new[] { -1, 1 })
         {
@@ -177,8 +177,8 @@ public partial class WorldView
         _cargo.Clear();
         AddLane(c.Over, ends);
         DrawCargo(_cargo);
+        DrawCableOver(x, y, EntityKind.Crossing, dir);
         // Beim Verlegen und Abreißen scheint durch, was darunter liegt
-        if (Main.Tool is Tool.Cable or Tool.Demolish && Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 0.55f);
         if (Main.Tool is Tool.Pipe or Tool.Demolish && Sim.PipeAt(x, y) is { } pipe) { _alpha = 0.55f; DrawPipe(pipe); _alpha = 1; }
     }
 }

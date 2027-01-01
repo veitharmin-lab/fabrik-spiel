@@ -25,7 +25,7 @@ Größen, Richtungen und Anschlüsse passen zum Stand der ersten spielbaren Vers
 - **Zeichnen:** `ziel = ursprung + versatz * 2`, Größe `* 2`. Ursprung ist die linke obere Ecke des Gebäudes oder Feldes. Bei `figur_*`, `gehilfe_*` und `baum_*` ist er der Punkt am Boden.
 - **Filter:** `pixel.gdshader` auf den Knoten legen, der den Atlas zeichnet, dazu `TextureFilter = Linear`. Mit „Nearest“ werden die Pixel beim Standardzoom 0,7 ungleich groß. Atlas ohne verlustbehaftete Kompression laden.
 - **Positionen:** Stehende Dinge auf gerade Einheiten runden. Kohle, Figur und Gehilfen dürfen weich gleiten.
-- **Schatten:** Eigene Bilder mit `_schatten`. Reihenfolge wie bisher: Boden, Kabel, Bänder, Kohle auf Bändern, alle Schatten, dann Gebäude von hinten nach vorn. Die Schattenbilder von Kabeln, Kohlefeldern und Bäumen direkt vor dem jeweiligen Bild zeichnen.
+- **Schatten:** Eigene Bilder mit `_schatten`. Reihenfolge: Boden, Rohre, Solarmodule, Bänder, Kohle auf Bändern, Kabel, alle Schatten, dann Gebäude von hinten nach vorn. Nur unter Solarmodulen und Spiegeln kommen Kabel vorher, und über einer Bandbrücke nach ihrem Deck. Die Schattenbilder von Kabeln, Kohlefeldern und Bäumen direkt vor dem jeweiligen Bild zeichnen.
 - **Licht:** Kommt überall von links vorn. Bilder deshalb nie spiegeln, es gibt jede Richtung einzeln.
 - **Richtungen:** `E S W N` = `Dir.East, South, West, North`.
 
@@ -151,7 +151,7 @@ Quelle: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Gezei
 
 ## Abweichung vom Stilbild
 
-Im Stilbild hingen die Kabel an Masten. Im Spiel liegen sie Feld für Feld am Boden und laufen unter Bändern durch. Das bleibt so, die Kabel ruhen auf niedrigen Böcken.
+Im Stilbild hingen die Kabel an Masten. Im Spiel laufen sie Feld für Feld auf niedrigen Böcken, über einem Band auf einem Bügel und über einer Bandbrücke noch höher. Bänder liegen immer darunter.
 
 ## Bilder neu erzeugen
 

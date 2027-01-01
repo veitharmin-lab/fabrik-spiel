@@ -57,6 +57,19 @@ public partial class WorldView : Node2D
         return new Rect2(x * TileW + side, y * TileH - h, size * TileW - 2 * side, size * TileH + h);
     }
 
+    /// <summary>Alles, was ein Gebäude verdeckt. Bei Mine und Kraftwerk ragt das mit dem Ausbau immer höher hinauf.</summary>
+    Rect2 CoverOf(Entity e)
+    {
+        var o = Corner(e.X, e.Y); var box = BoxOf(e.Kind, e.X, e.Y);
+        Rect2 Of(in Sprite s) => new(o + s.Offset, s.Source.Size * Atlas.Scale);
+        return e.Kind switch
+        {
+            EntityKind.Miner => box.Merge(Of(Atlas.Mine.Wheel[Looks.Mine(Sim)][(int)e.Dir][0])),
+            EntityKind.Plant => box.Merge(Of(Atlas.Plant.Body[Looks.Plant(Sim)][(int)e.Dir])),
+            _ => box,
+        };
+    }
+
     static Rect2 TowerOf(SunTower t) => new(t.X * TileW + 88, t.Y * TileH - 190, 76, 260);
     /// <summary>Schlanker Turm eines Windrads, ab der linken oberen Ecke der Grundfläche.</summary>
     static Rect2 TowerOf(Turbine t) => t.Size == 3 ? new(t.X * TileW + 84, t.Y * TileH - 230, 24, 300) : new(t.X * TileW + 45, t.Y * TileH - 125, 20, 180);
@@ -73,7 +86,11 @@ public partial class WorldView : Node2D
         for (int dy = 2; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or Splitter or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
                 if (e is Crossing ? dy == 0 || p.Y > e.Y * TileH - 12 : BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e; // das Deck ragt hoch, aber die Mitte des Feldes dahinter gehört dem Band dort
-        return Sim.Top(c.X, c.Y);
+        if (Sim.Top(c.X, c.Y) is { } there) return there;
+        // Ist das Feld leer, zählen auch das Schaufelrad und die Kühltürme, die hineinragen
+        for (int dy = 1; dy <= 3; dy++)
+            if (Sim.At(c.X, c.Y + dy) is { } e and (Miner or Plant) && CoverOf(e).Grow(-6).HasPoint(p)) return e;
+        return null;
     }
 
     public override void _Ready()
@@ -161,7 +178,7 @@ public partial class WorldView : Node2D
                 {
                     case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir, belt); break;
                     case Splitter s: DrawSplitter(Corner(x, y), x, y, s.Dir, s); break;
-                    case Crossing c: DrawUnder(x, y, c.Dir); _standing.Add(new(y + 0.03f, c, -1, default)); break; // das Deck nach dem Gebäude dahinter, auch nach dem Sonnenturm, aber vor der Figur, die darauf steht
+                    case Crossing c: DrawUnder(x, y, c.Dir, c); _standing.Add(new(y + 0.03f, c, -1, default)); break; // das Deck nach dem Gebäude dahinter, auch nach dem Sonnenturm, aber vor der Figur, die darauf steht
                     case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
                     case Pole pole: _standing.Add(new(y + 0.5f, pole, -1, default)); break; // die Figur kann daran vorbei
                     // Das Feld unten links zählt, so entsteht die Reihenfolge von hinten nach vorn.
@@ -332,7 +349,7 @@ public partial class WorldView : Node2D
         {
             case EntityKind.Belt: DrawBelt(x, y, dir); break;
             case EntityKind.Splitter: DrawSplitter(o, x, y, dir, m as Splitter); break;
-            case EntityKind.Crossing: if (m == null) DrawUnder(x, y, dir); DrawDeck(o, x, y, dir, m as Crossing); break;
+            case EntityKind.Crossing: if (m == null) DrawUnder(x, y, dir, null); DrawDeck(o, x, y, dir, m as Crossing); break;
             case EntityKind.Miner: DrawMiner(o, dir, m as Miner); break;
             case EntityKind.Mill: DrawMill(o, dir, m as Mill); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
@@ -416,6 +433,7 @@ public partial class WorldView : Node2D
             if (kind is EntityKind.Turbine or EntityKind.Turbine2) DrawWindPlan(kind, c.X, c.Y);
             if (kind is EntityKind.Mirror or EntityKind.SunTower) DrawSunPlan(kind, c.X, c.Y);
             DrawBuilding(kind, c.X, c.Y, Main.BuildDir, null, 0.6f);
+            if (kind is EntityKind.Belt or EntityKind.Splitter) DrawCableOver(c.X, c.Y, kind, Main.BuildDir); // liegt auch nachher obenauf
             DrawLinePlan(kind, c.X, c.Y);
             DrawExit(kind, c.X, c.Y, Main.BuildDir, true);
             var r = new Rect2(c.X * TileW, c.Y * TileH, size * TileW, size * TileH);
