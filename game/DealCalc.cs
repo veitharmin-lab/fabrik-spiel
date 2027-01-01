@@ -19,7 +19,7 @@ public sealed class DealCalc
     /// <summary>Was sich unterwegs ändern darf. Dann wird neu gerechnet, sobald es wieder an der Reihe ist: Bei zu wenig Kohle flackert ein Vertrag alle paar Sekunden.</summary>
     readonly record struct Look(int Price, DealStand Stand);
 
-    Ask _asked;
+    Ask _asked, _failed;
     Look _looked;
     long _tick;
     Task<TwinResult?>? _running;
@@ -45,7 +45,11 @@ public sealed class DealCalc
         if (_running is { IsCompleted: true } done)
         {
             _running = null;
-            if (done.IsFaulted) GD.PushWarning($"Vergleich mit und ohne Vertrag: {done.Exception!.InnerException?.Message}");
+            if (done.IsFaulted)
+            {
+                if (_failed != _asked) GD.PushWarning($"Vergleich mit und ohne Vertrag: {done.Exception!.InnerException}"); // einmal reicht
+                (_failed, _took) = (_asked, Math.Max(_took, 1));
+            }
             if (done.IsCompletedSuccessfully && ask == _asked) { Result = done.Result; Version++; }
             _since.Restart();
         }

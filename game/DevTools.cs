@@ -786,7 +786,7 @@ public partial class DevTools : Node
         var city = w.Cities[1];
         await Frames(3);
         await Click(FindExact("[V] Verträge").GetGlobalRect().GetCenter()); await Frames(3);
-        Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
+        Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabelWith("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
         Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
         Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
         for (int i = 0; i < World.TicksPerSecond; i++) w.Step(); // das Ansehen rechnet einmal je Sekunde
