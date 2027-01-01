@@ -45,14 +45,16 @@ static class DealTwinTests
             World with = SaveGame.Read(copy);
             if (!cut) with.Step();
             check("Derselbe Vertrag wie im Spiel", (cut || with.Do(CommandType.SignContract, 1) == 1) && with.Cities[1].Contract is { } c && (c.Kw, c.Price) == (r.Kw, r.Price), "");
-            int wrong = 0, fails = -1;
+            int wrong = 0, fails = -1, less = 0;
             for (int s = 0; s <= r.Seconds; s++)
             {
                 if (r.Points[s].With != with.Money) wrong++;
+                if (r.Delivered[s] != with.Cities[1].Contract!.SuppliedKw) less++;
                 if (fails < 0 && with.Cities[1].Contract!.Lacking) fails = s;
                 Go(with, World.TicksPerSecond);
             }
             check("Der Kontostand mit Vertrag stimmt in jeder Sekunde mit dem Spiel überein", wrong == 0, $"{wrong} von {r.Seconds + 1} falsch");
+            check("Und die gelieferte Leistung", less == 0 && r.Delivered.Count == r.Points.Count && r.Delivered.Any(k => k < r.Kw) == cut, $"{less} falsch");
             check("Und der Zeitpunkt des ersten Ausfalls auch", fails == r.FailsAt && cut == fails > 0, $"{fails}, {r.FailsAt}");
             if (cut) continue;
             var without = SaveGame.Read(copy); wrong = 0; without.Step();
@@ -113,6 +115,11 @@ static class DealTwinTests
         check("Alles ist gemessen", spans.All(s => h.All.All(x => h.Knows(x.Type.Id, s))), "");
         long before = h.Value("stufe.minen", spans[^1]); bool bought = w.TryBuy(Upgrade.MinerSpeed); Go(w, 40); spans = h.Spans(0);
         check("Ein gekauftes Upgrade steht im Verlauf", bought && h.Value("stufe.minen", spans[^1]) == before + 1 && h.Value("stufe.minen", spans[^3]) == before, "");
+
+        var last = h.LastUpgrade();
+        check("Wann es gekauft wurde, lässt sich ablesen", last is { What: Upgrade.MinerSpeed } u && u.Level == before + 1 && h.Bought(spans).Count == 1 && h.Bought(spans)[0] == u && Yard().History.LastUpgrade() == null, $"{last}");
+        var (front, back) = h.Around(last!.Value.At, 20);
+        check("Davor und danach getrennt, ohne Lücke dazwischen", front.Count == 20 && front[^1].To == last.Value.At && back[0].From == last.Value.At && back.Count is > 0 and < 20 && h.Value("stufe.minen", front[^1]) == before && h.Value("stufe.minen", back[0]) == before + 1, $"{front.Count} vorher, {back.Count} nachher");
 
         // Ein Spielstand von vorher kennt die neuen Kurven und Zähler nicht
         var old = w.ToData(true);
