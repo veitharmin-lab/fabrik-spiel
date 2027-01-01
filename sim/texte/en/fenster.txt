@@ -47,10 +47,10 @@ Abends brauchen die Häuser {0} mehr als jetzt, dann wird es knapp.
 = In the evening the houses need {0} more than now, so it will be tight.
 Zu dieser Stadt führt noch kein Kabel
 = No cable leads to this town yet
-Nachts fehlen {0}, dafür braucht es mehr Speicher, Module oder Kohle
-= {0} short at night, so you need more storage, panels or coal
-Bei Flaute fehlen {0}, dafür braucht es Kohle oder volle Batterien
-= {0} short during a calm, so you need coal or full batteries
+Nachts fehlen {0}, Speicher und Module reichen dafür nicht
+= {0} short at night, your storage and panels are not enough
+Bei Flaute fehlen {0}, der übrige Strom reicht dann nicht
+= {0} short during a calm, your other power is not enough then
 {0} {1} [Mangel]
 = {1} {0}
 Auf Dauer fehlen
@@ -71,8 +71,8 @@ Hier kommt davon zu wenig an, es fehlen Kabel
 = Too little of it arrives here, more cables are needed
 Auf Dauer fehlen {0}, die Minen bringen zu wenig Kohle
 = {0} short in the long run, the mines bring too little coal
-Auf Dauer fehlen {0}, dafür braucht es mehr Kraftwerke und mehr Kohle
-= {0} short in the long run, so you need more power plants and more coal
+Auf Dauer fehlen {0}, Kraftwerke und Kohle reichen dafür nicht
+= {0} short in the long run, your power plants and coal are not enough
 Der Vertrag ist um {0} zu groß, die Speicher würden danach nie wieder voll
 = The contract is {0} too big, your storage would never fill up again
 {0}, der Vertrag fällt gerade aus
@@ -257,8 +257,8 @@ Landkarten
 = Maps
 Landkarten, abzüglich aller Kosten
 = Maps, minus all costs
-wächst bis
-= grows to
+Ausbau, wächst bis
+= Built, grows to
 , noch ohne Kabel
 = , no cable yet
 Die Aufzeichnung beginnt gerade

@@ -45,7 +45,7 @@ top right corner. You supply a fixed amount of power day and night, on top of yo
 for it. A whole day without an outage earns a bonus and trust, an outage costs a penalty. Contracts run until you
 cancel. You can do that at any time, but it costs one level of trust and a day without an offer.
 The list at the top shows all contracts, below it you see the one you clicked. You can switch the charts below on and
-off one by one and reorder them with the small arrows, and the game remembers it. "More than without the contract" is a
+off one by one and reorder them with the small arrows, and the game remembers it. "Difference" is a
 calculation: the game runs the next day twice, with and without the contract.
 Your first contract adds the "Reputation" tab. It shows what people think of your company, and why.
 

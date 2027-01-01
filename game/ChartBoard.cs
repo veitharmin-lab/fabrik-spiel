@@ -123,7 +123,7 @@ public sealed partial class ChartBoard : VBoxContainer
         _scroll.AddChild(_area);
         _area.AddChild(_none = new Label { Position = new(4, 20), MouseFilter = MouseFilterEnum.Ignore });
         _none.AddThemeColorOverride("font_color", UiTheme.Muted);
-        _scroll.Resized += Place;
+        _scroll.Resized += () => { Place(); Fit(); };
         Recall();
     }
 
@@ -179,12 +179,19 @@ public sealed partial class ChartBoard : VBoxContainer
         for (int i = 0; i < shown.Count; i++) (_cards[shown[i]].Left.Disabled, _cards[shown[i]].Right.Disabled) = (i == 0, i == shown.Count - 1);
         Place();
         foreach (var id in shown) _cards[id].Fill(_all.First(m => m.Id == id));
-        float foot = Math.Max(48, shown.Select(id => _cards[id].FootNeeded).DefaultIfEmpty().Max()); // mindestens zwei Zeilen, damit nichts springt
-        foreach (var id in shown) _cards[id].Foot = foot;
+        Fit();
         // Fehlt überall dasselbe, steht der Grund einmal da statt in jeder Karte
         bool nothing = shown.Count > 1 && shown.All(id => _cards[id].Empty is { } why && why == _cards[shown[0]].Empty);
         if (nothing) foreach (var id in shown) _cards[id].Visible = false;
         (_none.Visible, _none.Text) = (nothing || shown.Count == 0, nothing ? _cards[shown[0]].Empty : T("Wähle oben aus, welche Diagramme du sehen willst."));
+    }
+
+    /// <summary>Platz für den längsten Satz. Mindestens zwei Zeilen, damit nichts springt.</summary>
+    void Fit()
+    {
+        var cards = Seen.Where(_cards.ContainsKey).Select(id => _cards[id]).ToList();
+        float foot = Math.Max(48, cards.Select(c => c.FootNeeded).DefaultIfEmpty().Max());
+        foreach (var c in cards) c.Foot = foot;
     }
 
     /// <summary>So viele nebeneinander, wie lesbar sind, und so hoch, wie Platz ist. Reicht er nicht, wird gerollt.</summary>

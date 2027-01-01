@@ -46,7 +46,7 @@ Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. D
 dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
 Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
 Oben stehen alle Verträge als Liste, darunter der angeklickte. Die Diagramme darunter kannst du einzeln ein- und
-ausschalten und mit den kleinen Pfeilen umordnen, das Spiel merkt es sich. "Mehr als ohne Vertrag" ist eine Rechnung:
+ausschalten und mit den kleinen Pfeilen umordnen, das Spiel merkt es sich. "Unterschied" ist eine Rechnung:
 Das Spiel lässt den nächsten Tag zweimal laufen, mit und ohne den Vertrag.
 Mit dem ersten Vertrag kommt der Reiter "Ansehen" dazu. Er zeigt, was die Leute von deiner Firma halten und warum.
 

@@ -37,8 +37,7 @@ public sealed class ChartTime
     {
         (_log, _seconds, _begin) = (log, seconds == 0 ? long.MaxValue : seconds, begin);
         From = Math.Max(Math.Max(log.Since, since), log.Seconds - _seconds);
-        Spans = log.Spans(From).Where(s => s.From >= From).ToList(); // ein gröberer Abschnitt kann schon davor anfangen
-        if (Spans.Count > 0) From = Spans[0].From;
+        Spans = log.Spans(From).Where(s => s.From >= From).ToList(); // ein gröberer Abschnitt kann schon davor anfangen. From bleibt trotzdem stehen, sonst sähe jeder Vertrag aus wie gerade erst unterschrieben
     }
 
     /// <summary>Setzt ein Diagramm zurück und gibt ihm diesen Zeitraum.</summary>
@@ -94,11 +93,11 @@ public sealed class ChartTime
         else
         {
             bool whole = span < _seconds; // das Spiel oder der Vertrag ist jünger als der Zeitraum
-            if (whole) all.Add((start, begin));
+            if (whole) all.Add((start, _begin == null ? begin : T($"{begin} vor {Long(span)}")));
             bool first = true;
             for (long back = span / step * step; back > 0; back -= step)
             {
-                if (back < near || whole && end - back - start < near * 2) continue;
+                if (back < near || whole && end - back - start < near * (_begin == null ? 2 : 5)) continue;
                 var (size, unit) = UnitOf(step);
                 all.Add((end - back, first ? T($"vor {back / size} {unit}") : $"{back / size}"));
                 first = false;

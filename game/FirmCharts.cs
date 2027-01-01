@@ -101,6 +101,7 @@ public sealed class FirmCharts(Func<World> game)
         c.Tip = i => (_time.Ago(i), [new(T("möglich"), DealCharts.Kw(can[i]), Overview.Light, Swatch.Line), new(T("Städte brauchen"), DealCharts.Kw(need[i]), Overview.Blue, Swatch.Line), new(T("Städte bekommen"), DealCharts.Kw(got[i]), Overview.Ochre, Swatch.Fill), .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), DealCharts.Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
         long lacking = _time.Sum("strom.fehlt"), known = _time.Spans.Where(s => _time.Log.Knows("strom.fehlt", s)).Sum(s => s.Seconds);
         card.Caption = lacking == 0 ? T("Die Städte bekamen in dieser Zeit immer, was sie brauchten.") : lacking >= known ? T("Die ganze Zeit bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.") : T($"{ChartTime.Long(lacking)} lang bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.");
+        if (lacking > 0) card.Caption += T(" Von der hellen Linie gehen noch Fabrik und Kabelverlust ab.");
     }
 
     /// <summary>Auch im Vertragsfenster: wer vom Strom der ganzen Firma wie viel bekommt.</summary>
@@ -148,7 +149,8 @@ public sealed class FirmCharts(Func<World> game)
         // Koks aus Öl ersetzt Kohle, deshalb sagt erst der Vorrat, ob sie reicht
         double[] stock = _time.Values("kohle.bunker").Zip(_time.Values("staub.bunker"), (x, y) => x + y).Where(v => !double.IsNaN(v)).ToArray();
         double change = stock.Length < 2 ? 0 : stock[^1] - stock[0];
-        card.Caption = T($"Je Minute kommen zuletzt {Units.Mass(Last(mined))} dazu, und {Units.Mass(Last(used))} werden verbraucht.")
+        double Mean(double[] v) => Enumerable.Range(0, v.Length).Where(i => !double.IsNaN(mined[i]) && !double.IsNaN(used[i])).Select(i => v[i]).DefaultIfEmpty().Average();
+        card.Caption = T($"Im Schnitt kamen {Units.Mass(Mean(mined))} je Minute dazu, und {Units.Mass(Mean(used))} wurden verbraucht.")
             + (Math.Abs(change) < 1 ? T(" Der Vorrat in den Kraftwerken blieb gleich.") : change > 0 ? T($" Der Vorrat in den Kraftwerken wuchs in dieser Zeit um {Units.Mass(Math.Round(change))}.") : T($" Der Vorrat in den Kraftwerken schrumpfte in dieser Zeit um {Units.Mass(Math.Round(-change))}."));
     }
 

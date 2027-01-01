@@ -36,9 +36,9 @@ public partial class ContractsWindow
             return stand switch
             {
                 DealStand.Slips => new(T($"Es fehlen {missing}"), T($"{WhyShort(w, c)}. In {Seconds(World.TicksToFine(v))} kostet das {fine}."), true),
-                DealStand.Fails => new(T($"Ausfall seit {ChartTime.Long(v.ShortTicks / World.TicksPerSecond)}, es fehlen {missing}"), broke ? T($"{WhyShort(w, c)}. Für weitere Strafen ist kein Geld mehr da.") : T($"{WhyShort(w, c)}. In {Seconds(World.TicksToFine(v))} wieder {fine}."), true),
+                DealStand.Fails => new(T($"Ausfall seit {ChartTime.Long(v.ShortTicks / World.TicksPerSecond)}, es fehlen {missing}"), broke ? T($"{WhyShort(w, c)}. Gerade kostet das keine weitere Strafe.") : T($"{WhyShort(w, c)}. In {Seconds(World.TicksToFine(v))} wieder {fine}."), true),
                 DealStand.Recovers => new(T("Strom ist wieder da"), v.Failing ? T($"Noch {Seconds(World.TicksToSteady(v))}, dann ist der Ausfall vorbei.") : T("Gerade noch ohne Strafe davongekommen.")),
-                _ => new(T("Läuft ohne Ausfall"), T($"Bonus von {v.NextBonus:N0} $ in {DealCharts.Left(World.DayTicks - v.CleanTicks % World.DayTicks)}.") + (c.Offer is { } more ? T($" Bietet {Units.Power(more.Kw)} an.") : "")),
+                _ => new(T("Läuft ohne Ausfall"), T($"Bonus von {v.NextBonus:N0} $ in {DealCharts.Left(World.DayTicks - v.CleanTicks % World.DayTicks)}.") + (c.Offer is { } more ? T($" Will jetzt {Units.Power(more.Kw)}.") : "")),
             };
         }
         return stand switch
@@ -53,7 +53,7 @@ public partial class ContractsWindow
 
     static string Seconds(int ticks) => T($"{(ticks + World.TicksPerSecond - 1) / World.TicksPerSecond} s");
     /// <summary>In der Zeile steht von einem langen Grund nur der Anfang, der ganze steht im Blatt darunter.</summary>
-    static string Short(string why) => why.Length > 46 && why.IndexOf(", ") is > 0 and var at ? why[..at] + "." : why;
+    static string Short(string why) => why.Length > 52 && why.IndexOf(", ") is > 0 and var at ? why[..at] + "." : why;
 
     sealed partial class DealRow : PanelContainer
     {
@@ -139,7 +139,7 @@ public partial class ContractsWindow
             _icon.Show(w, c);
             _name.Text = c.Name;
             var status = StatusOf(w, c);
-            var quiet = status.Quiet ? Dim : UiTheme.Text;
+            var quiet = status.Quiet && !c.Connected ? Dim : UiTheme.Text; // eine Stadt am Kabel kauft auch ohne Vertrag Strom
             _name.AddThemeColorOverride("font_color", quiet);
             if (c.Contract is { } v)
             {
@@ -149,7 +149,7 @@ public partial class ContractsWindow
             }
             else if (c.Offer is { } o)
             {
-                Cell(0, Units.Power(o.Kw), T("angeboten"), quiet);
+                Cell(0, Units.Power(o.Kw), T("gewünscht"), quiet);
                 Cell(1, T($"{o.Price:N0} $ je MWh"), T($"{World.IncomeAt(o.Kw, o.Price):N0} $ je min"), quiet);
                 Cell(2, T($"{o.Bonus:N0} $"), "", quiet); Cell(3, T($"{o.Fine:N0} $"), "", quiet);
             }
@@ -162,7 +162,7 @@ public partial class ContractsWindow
             _trust.Visible = c.Offered;
             _trust.Value = c.Trust;
             (_what.Text, _why.Text) = (status.What, Short(status.Why));
-            _what.AddThemeColorOverride("font_color", status.Bad ? Warning : status.Good ? Overview.Deal : quiet);
+            _what.AddThemeColorOverride("font_color", status.Bad ? Warning : status.Good ? Overview.Deal : status.Quiet ? Dim : quiet);
             TooltipText = status.Why; // falls der Platz nicht reicht
         }
     }

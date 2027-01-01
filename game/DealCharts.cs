@@ -14,7 +14,7 @@ public sealed class DealCharts
 {
     public static readonly string[] Standard = ["mehr", "konto", "lieferung", "bonus"], First = ["mehr", "konto", "lieferung"];
     /// <summary>Zeiträume, 0 = alles. Gerechnet wird nie weiter als einen Tag.</summary>
-    public static readonly (int seconds, string name)[] Ranges = [(60, "1 min"), (600, "10 min"), (DealTwin.DaySeconds, "1 Tag"), (0, "Alles")];
+    public static readonly (int seconds, string name)[] Ranges = [(60, "1 min"), (600, "10 min"), (DealTwin.DaySeconds, "1 Tag (20 min)"), (0, "Alles")];
     public int Range = 2;
 
     readonly Func<World> _game;
@@ -30,7 +30,7 @@ public sealed class DealCharts
 
     public IEnumerable<ChartModule> Modules() =>
     [
-        new("mehr", T("Mehr als ohne"), T("Mehr als ohne Vertrag"), Gain),
+        new("mehr", T("Unterschied"), T("Unterschied durch den Vertrag"), Gain),
         new("konto", T("Kontostand"), T("Kontostand im Vergleich"), Balance),
         new("lieferung", T("Lieferung"), T("Lieferung und Zusage"), Delivery),
         new("bonus", T("Bonus und Strafe"), T("Bonus und Strafe"), Extras),
@@ -44,7 +44,9 @@ public sealed class DealCharts
         var log = Sim.History;
         _time = new(log, Ranges[Range].seconds);
         long signed = (Town.Contract?.SignedAt ?? 0) / World.TicksPerSecond, known = Math.Max(log[Id("geliefert")].From, log[Id("bonus")].From);
-        _deal = new(log, Ranges[Range].seconds, Math.Max(signed, known), known > signed ? T("Messbeginn") : T("Unterschrift"));
+        ChartTime Since(long at) => new(log, Ranges[Range].seconds, at, at > signed ? T("Messbeginn") : T("Unterschrift"));
+        _deal = Since(Math.Max(signed, known));
+        if (_deal.Partly(Id("geliefert"))) _deal = Since(known = _deal.Spans.First(s => log.Knows(Id("geliefert"), s)).From); // war man länger in einer anderen Region, gibt es aus dieser Zeit nichts
         _period = !_deal.Late ? T("In dieser Zeit") : known > signed ? T($"Seit Beginn der Messung vor {ChartTime.Long(_deal.Now - _deal.From)}") : T("Seit der Unterschrift");
     }
     string _period = ""; // so beginnt jeder Satz über die Zeit in _deal
@@ -80,8 +82,8 @@ public sealed class DealCharts
         double[] pays = p.Select(x => (double)Pays(x)).ToArray(), gain = p.Select(x => (double)x.Gain).ToArray();
         bool same = pays.SequenceEqual(gain); // dann lägen beide Linien aufeinander, und man sähe nur eine
         c.YTitle = Scale(c, pays.Concat(gain), T("Geld"));
-        c.Lines = [.. same ? new Chart.Curve[] { } : [new(T("Geld vom Vertrag"), Overview.Light, pays, Steps: true)], new(T("mehr auf dem Konto"), Overview.Deal, gain, Steps: true)];
-        c.Tip = i => (In(i), [new(T("Geld vom Vertrag"), Plus(pays[i]), Overview.Light, Swatch.Line), new(T("mehr auf dem Konto"), Plus(gain[i]), Overview.Deal, Swatch.Line)], null);
+        c.Lines = [.. same ? new Chart.Curve[] { } : [new(T("Geld vom Vertrag"), Overview.Violet, pays, Steps: true)], new(T("Unterschied auf dem Konto"), Overview.Deal, gain, Steps: true)];
+        c.Tip = i => (In(i), [new(T("Geld vom Vertrag"), Plus(pays[i]), Overview.Violet, Swatch.Line), new(T("Unterschied auf dem Konto"), Plus(gain[i]), Overview.Deal, Swatch.Line)], null);
         var end = p[^1]; string when = ChartTime.Long(p.Count - 1); long paid = Pays(end);
         string extra = end.Bonus > 0 && end.Fines > 0 ? T(" mit Bonus und nach Abzug der Strafen") : end.Bonus > 0 ? T(" mit Bonus") : end.Fines > 0 ? T(" nach Abzug der Strafen") : "";
         string brings = paid < 0 ? T($"In {when} kosten die Strafen {About(-paid)} mehr, als der Vertrag zahlt") : T($"In {when} bringt der Vertrag {About(paid)}{extra}");
@@ -106,6 +108,7 @@ public sealed class DealCharts
         c.Tip = i => (In(i), [new(T("mit Vertrag"), Money(with[i]), Overview.Deal, Swatch.Line), new(T("ohne Vertrag"), Money(without[i]), Overview.Light, Swatch.Line)], null);
         var end = p[^1]; string when = ChartTime.Long(p.Count - 1), have = T($"In {when} hast du mit Vertrag rund {About(end.With)}");
         card.Caption = end.Gain == 0 ? have + T(", genauso viel wie ohne ihn.") : end.Gain < 0 ? have + T($", das sind {About(-end.Gain)} weniger als ohne ihn.") : have + T($", das sind {About(end.Gain)} mehr als ohne ihn.");
+        if (end.Bonus > p[p.Count - 1 - p.Count / 20].Bonus) card.Caption += T(" Der Sprung am Ende ist der Bonus.");
     }
 
     // ---- Gemessen, bis jetzt ----
@@ -136,7 +139,8 @@ public sealed class DealCharts
             var t = Twin!; var c = card.Chart; int n = c.Times.Length;
             double[] asked = Enumerable.Repeat((double)t.Kw, n).ToArray(), came = t.Delivered.Take(n).Select(v => (double)v).ToArray();
             Show(c, asked, came, i => In(i));
-            card.Caption = t.FailsAt < 0 || t.FailsAt >= n ? T($"Die zugesagten {Units.Power(t.Kw)} kommen in dieser Zeit immer ganz an.") : T($"Nach {ChartTime.Long(t.FailsAt)} fällt der Vertrag aus, dann fehlen {Units.Power(t.ShortKw)}.");
+            int gaps = came.Count(v => v < t.Kw);
+            card.Caption = gaps > 0 && (t.FailsAt < 0 || t.FailsAt >= n) ? T($"In dieser Zeit fehlt {ChartTime.Long(gaps)} lang Strom, das ist die orange Fläche.") : gaps == 0 ? T($"Die zugesagten {Units.Power(t.Kw)} kommen in dieser Zeit immer ganz an.") : T($"Nach {ChartTime.Long(t.FailsAt)} fällt der Vertrag aus, dann fehlen {Units.Power(t.ShortKw)}.");
             return;
         }
         if (!Since(card, Id("geliefert"))) return;
@@ -145,7 +149,7 @@ public sealed class DealCharts
         // Ein grober Abschnitt ist ein Durchschnitt: Ob darin eine Sekunde fehlte oder zehn Minuten, weiß dann niemand mehr
         bool exact = _deal.Spans.All(s => s.Seconds == 1); int missing = got.Where((v, i) => v < promised[i]).Count();
         var deal = Town.Contract!;
-        card.Caption = deal.SuppliedKw < deal.Kw ? T($"Gerade fehlen {Units.Power(deal.Kw - deal.SuppliedKw)}, das ist die orange Fläche. Fehlt etwas länger als 5 s, kostet es Strafe.")
+        card.Caption = deal.SuppliedKw < deal.Kw ? T($"Gerade fehlen {Units.Power(deal.Kw - deal.SuppliedKw)}, das ist die orange Fläche. Kommen länger als 5 s weniger als {Units.Power(deal.Kw)} an, kostet das Strafe.")
             : missing == 0 ? T($"{_period} kam die zugesagte Leistung immer ganz an.")
             : exact ? T($"{_period} fehlte {ChartTime.Long(missing)} lang Strom, das ist die orange Fläche.") : T($"{_period} fehlte zeitweise Strom, das ist die orange Fläche.");
 

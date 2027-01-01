@@ -220,7 +220,7 @@ public partial class Overview : PanelContainer
         if (motors) _chart.Lines.Add(new(T("Diesel"), Slate, diesel, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
         _chart.Marks = missing.Select(m => m > 0).ToArray();
         PowerScale(_chart, can);
-        _caption.Text = T("Die Flächen zeigen, wohin dein Strom geht. Erreichen sie die helle Linie, ist nichts mehr frei.") + (missing.Any(m => m > 0) ? T(" Wo unten ein oranger Strich steht, bekamen die Städte zu wenig.") : "");
+        _caption.Text = T("Die Flächen zeigen, wohin dein Strom geht. Erreichen sie die helle Linie, ist nichts mehr frei.") + (missing.Any(m => m > 0) ? T(" Wo unten ein oranger Strich steht, bekam mindestens eine Stadt zu wenig.") : "");
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
         [
             new(T("Möglich"), DealCharts.Kw(can[i]), Light, Swatch.Line),
@@ -373,7 +373,7 @@ public partial class Overview : PanelContainer
             return (Ago(_spans[i].From, _spans[i].To), on.Select(k => new Chart.TipLine(Sim.Cities[k].Name, Units.Power(got[k][i], Math.Max(got[k][i], need[k][i])), Of(k), Swatch.Fill)).ToList(), null);
         };
 
-        Heads(T("bekommt"), T("braucht"), T("wächst bis"), T("zahlt"));
+        Heads(T("bekommt"), T("braucht"), T("Ausbau, wächst bis"), T("zahlt"));
         for (int i = 0; i < Sim.Cities.Count; i++)
         {
             var c = Sim.Cities[i];
