@@ -60,7 +60,7 @@ public partial class Ebenenprobe : Node
         back.AddChild(_ground = new ColorRect { Material = _soil, MouseFilter = Control.MouseFilterEnum.Ignore });
         _ground.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
-        World = Templates.TwoStores(Probe.First, Probe.Second);
+        World = Fresh();
         foreach (var f in World.Facilities) _stores.Add(new FacilityView(f));
         for (int i = 0; i < Map.Places.Count; i++) { var site = Map.Places[i]; _towns.Add(new TownView(site, () => Sample(site.Climate), i + 1)); }
         _solar = new SolarView(Probe.Solar.X, Probe.Solar.Y);
@@ -296,10 +296,11 @@ public partial class Ebenenprobe : Node
         Ui.Rebuild();
     }
 
+    /// <summary>Der Anfang, eine Sekunde weiter, sonst stehen oben zuerst lauter Nullen.</summary>
+    static LevelWorld Fresh() { var w = Templates.TwoStores(Probe.First, Probe.Second); w.Run(LevelWorld.TicksPerSecond); return w; }
     internal void Restart()
     {
-        var w = Templates.TwoStores(Probe.First, Probe.Second); w.Run(LevelWorld.TicksPerSecond); // eine Sekunde voraus, sonst stehen oben zuerst lauter Nullen
-        Take((w, null)); Steps.Reset(); Sel = Pick.None; Cam.JumpTo(Probe.MapTiles.X / 2, Probe.MapTiles.Y / 2, 0);
+        Take((Fresh(), null)); Steps.Reset(); Sel = Pick.None; Cam.JumpTo(Probe.MapTiles.X / 2, Probe.MapTiles.Y / 2, 0);
     }
 
     // ---- Beschriftung ----
