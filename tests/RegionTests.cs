@@ -139,8 +139,6 @@ static partial class RegionTests
         Check("Es zählt nicht als Ausgabe", n.SpentOnBuildings == built, $"{n.SpentOnBuildings} {built}");
         Check("Die Heimat gibt dem Land weiter ab, was sie konnte", Math.Abs(n.Realm.FactoryMw - offer) <= 1 && n.Realm[Layer.Country]!.Places[0].OfferMw == n.Realm.FactoryMw, $"{n.Realm.FactoryMw} MW, vorher {offer}");
         Check("Städte dort liefern weiter Proben", Proben(n) > Proben(w));
-        double rate = n.StudyPerMinute; n.Points = 0; Go(n, 20 * 60 * 2);
-        Check("Auch die Wartezeit im Forschungsfenster rechnet mit den Laboren dort", n.Labs.Count == 0 && n.PointsPerMinute == 0 && rate > 0 && Math.Abs(n.Points / 2.0 - rate) <= 1 && !double.IsInfinity(n.MinutesUntil(Tech.Cameras)), $"{rate:F1} Punkte pro Minute gerechnet, {n.Points / 2.0:F1} gekommen");
         // Kurz vorbeischauen verfälscht den Schnitt nicht
         var home = Travel(n, 0); Go(home, 600); n = Travel(home, to);
         Check("Ein kurzer Besuch ändert den Schnitt kaum", Math.Abs(n.Regions.Idle[0].DayMoney - idle.DayMoney) <= idle.DayMoney / 50, $"{n.Regions.Idle[0].DayMoney}");
@@ -313,6 +311,8 @@ static partial class RegionTests
         Go(w, World.DayTicks + 1_200); int to = FreePlace(w); long coal = w.CoalToCities, curve = w.History.TotalOf("kohle.staedte");
         w = Travel(w, to); w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East);
         long study = w.Regions.Idle[0].DayStudy, money = w.Regions.Idle[0].DayMoney; var all = new List<string>(); bool same = true;
+        var n = SaveGame.Read(SaveGame.Write(w)); n.Points = 0; double pace = n.StudyPerMinute; Go(n, 20 * 60 * 4);
+        Check("Die Wartezeit im Forschungsfenster rechnet mit den Laboren dort", n.Labs.Count == 0 && n.PointsPerMinute == 0 && pace > 1 && Math.Abs(n.Points / 4.0 / pace - 1) < 0.05 && !double.IsInfinity(w.MinutesUntil(Tech.Cameras)), $"{pace:F1} Punkte pro Minute gerechnet, {n.Points / 4.0:F1} gekommen");
         for (int i = 0; i < 6; i++)
         {
             Go(w, 3_000); w = Travel(w, w.Regions.Active == 0 ? to : 0);
