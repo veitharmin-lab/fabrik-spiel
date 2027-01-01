@@ -65,7 +65,7 @@ public partial class DevTools
                 if (FindLabel("Einstellungen") != null) { await Press(Key.Escape); await Frames(2); }
             }
         }
-        static string Reason(Button card) => string.Join(" ", card.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.GetParent() is VBoxContainer).Select(l => l.Text));
+        static string Reason(Button card) => card.FindChildren("*", "", true, false).OfType<UiBlocks.NeedRow>().FirstOrDefault(r => r.IsVisibleInTree())?.Text ?? "";
 
         await Picture("1-start"); await Shops("1-start");
         Main.Take(EntityKind.Miner); Move(Screen((int)Sim.Player.X + 2, (int)Sim.Player.Y + 1)); await Frames(4);

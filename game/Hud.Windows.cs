@@ -22,6 +22,7 @@ public partial class Hud
         Full,
     }
 
+    /// <param name="Name">steht nie auf dem Bildschirm, nur in Prüfläufen, deshalb nicht übersetzt</param>
     /// <param name="IsOpen">ohne Angabe: ob der Kasten zu sehen ist</param>
     /// <param name="Show">ohne Angabe: den Kasten zeigen oder nicht</param>
     sealed record Pane(string Name, Control Box, Room Room, Func<bool> IsOpen, Action<bool> Show) { public bool Was; }
@@ -33,13 +34,13 @@ public partial class Hud
     /// <summary>Hier steht jedes Fenster, das sich mit einem anderen in die Quere kommen kann. Das Menü nicht: Es hält das Spiel an und liegt über allem.</summary>
     void BuildWindows()
     {
-        AddWindow(T("Baukatalog"), _catalog, Room.Side, () => _catalogOpen, on => _catalogOpen = on);
-        AddWindow(T("Upgrades"), _upgradePanel, Room.Side, () => _upgradesOpen, on => _upgradesOpen = on);
-        AddWindow(T("Verträge"), _contracts, Room.Full);
-        AddWindow(T("Forschung"), _research, Room.Full);
-        AddWindow(T("Übersicht"), _overview, Room.Large);
-        AddWindow(T("Regionen"), _regions, Room.Full);
-        AddWindow(T("Werte"), _detail, Room.Values, () => Detail != null, on => { if (!on) ShowDetail(null); });
+        AddWindow("Baukatalog", _catalog, Room.Side, () => _catalogOpen, on => _catalogOpen = on);
+        AddWindow("Upgrades", _upgradePanel, Room.Side, () => _upgradesOpen, on => _upgradesOpen = on);
+        AddWindow("Verträge", _contracts, Room.Full);
+        AddWindow("Forschung", _research, Room.Full);
+        AddWindow("Übersicht", _overview, Room.Large);
+        AddWindow("Regionen", _regions, Room.Full);
+        AddWindow("Werte", _detail, Room.Values, () => Detail != null, on => { if (!on) ShowDetail(null); });
     }
 
     /// <summary>Nie zwei zugleich: Was seit dem letzten Bild aufging, bleibt, der Rest geht zu. Läuft vor allem anderen, damit man nie beide sieht.</summary>
@@ -79,7 +80,7 @@ public partial class Hud
 
     // ---- Nur für Prüfläufe ----
 
-    IEnumerable<(string name, Control box)> Windows => _panes.Select(p => (p.Name, p.Box)).Append((T("Einstellungen"), _menu));
+    IEnumerable<(string name, Control box)> Windows => _panes.Select(p => (p.Name, p.Box)).Append(("Einstellungen", _menu));
     internal IEnumerable<string> WindowNames => Windows.Select(w => w.name);
     internal IEnumerable<string> OpenWindows => Windows.Where(w => w.box.Visible).Select(w => w.name);
     internal IEnumerable<Rect2> OpenRects => Windows.Where(w => w.box.Visible).Select(w => w.box.GetGlobalRect());
