@@ -219,6 +219,7 @@ static class TurnTests
     /// <summary>
     /// Passt die Kette nicht als Ganzes an ihre Brücke oder ihren Splitter, rückt wenigstens das vorderste Gebäude allein dorthin, wie in 0.12. Sonst
     /// landete seine Ware auf der falschen Bahn. Ein Koker an Rohren bleibt dabei stehen, und vor einem Bahnhof rückt eine Mine nach wie vor jeder Fabrik.
+    /// Hielt in 0.12 mehr, liegt es wie dort.
     /// </summary>
     static void Alone(Checker Check)
     {
@@ -230,15 +231,24 @@ static class TurnTests
             ("Splitter, Band im Weg", "Belt 1 0 East, RotorWorks 2 0 East, Belt 7 0 North, Miner 0 1 East, Mill 5 1 East, Belt 7 1 North, Splitter 7 2 East, Belt 8 2 East", [Dir.West, Dir.North], "Mill in Splitter"),
             ("Koker am Tank vor Mühle an Brücke", "Tank 0 0 East, Coker 2 0 East, Mill 6 2 East, Crossing 8 3 East, Belt 9 3 East, Belt 10 3 East, Plant2 11 0 East", [Dir.West], "Mill in Crossing, Coker an 1"),
             ("Bahnhof", "Miner 0 0 East, Freight 2 1 East", [Dir.South, Dir.West, Dir.North], "Miner in Freight"),
+            // Die Mühle rückte ins Band der Nachbarlinie und verlor ihre Mine. Der erste Ofen stand dem zweiten im Weg, der dem dritten. Die Mühle blieb
+            // vor der Brücke neben ihrem Band stehen. Hinter dem gerückten Werk blieben beide Minen zurück, obwohl für eine Platz war
+            ("Zwei Linien nebeneinander", "Mill 0 0 South, Miner 2 0 South, Belt 0 2 South, Mill 2 2 South, Crossing 2 4 South, Belt 2 5 South, Belt 0 3 South", [Dir.South, Dir.West], "Mill in Belt, Miner in Mill"),
+            ("Reihe von Öfen", "Miner 1 0 West, Crossing 0 1 West, Crossing 4 1 West, Crossing 8 1 West, Furnace 0 2 North, Furnace 4 2 North, Furnace 8 2 North", [Dir.West], "Furnace in Crossing, Furnace in Crossing, Furnace in Crossing"),
+            ("Band neben einer Brücke", "Furnace 3 0 West, Belt 6 1 West, Crossing 0 2 South, Mill 1 2 West, Belt 0 3 South", [Dir.West, Dir.North], "Mill in Belt"),
+            ("Zwei Minen vor einem Werk an der Brücke", "Belt 2 0 South, Miner 1 1 South, Miner 3 1 South, GeneratorWorks 1 3 South, Belt 0 6 West, Crossing 1 6 South, Belt 1 7 South", [Dir.South, Dir.West], "GeneratorWorks in Crossing, Miner in GeneratorWorks"),
+            // Rückte das vordere Gebäude allein, wo es das in 0.12 nicht tat, verlöre hier der Koker seinen Tank und die Mühle ihre Mine
+            ("Koker am Tank und Mühle an derselben Brücke", "Coker 2 0 South, Mill 0 3 East, Crossing 2 4 East, Tank 4 4 East", [Dir.West], "Mill in Crossing, Coker an 1"),
+            ("Mine in Mühle, daneben noch eine Mine an der Brücke", "Belt 3 0 South, Miner 2 1 South, Mill 2 3 South, Miner 0 4 East, Crossing 2 5 East", [Dir.West], "Miner in Mill, Miner in Crossing"),
         })
             foreach (var turn in turns)
             {
                 var plan = Read(text); var now = plan.Turned(turn); var parts = now.Parts; cases++;
-                var got = parts.Where(p => World.HasChute(p.Kind) && At(parts, Out(p).x, Out(p).y) is { Kind: not EntityKind.Belt } to && Takes(to, p.Dir)).Select(p => $"{p.Kind} in {At(parts, Out(p).x, Out(p).y)!.Value.Kind}")
-                    .Concat(parts.Where(p => p.Kind == EntityKind.Coker).Select(p => $"Coker an {OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir).Count(q => At(parts, q.X + q.Side.Dx(), q.Y + q.Side.Dy()) is { Kind: EntityKind.Tank })}")).ToArray();
-                if (Flaw(plan, now) is { } flaw) bad.Add($"{what} nach {turn}: {flaw}"); else if (want.Split(", ").Except(got).Any()) bad.Add($"{what} nach {turn}: {string.Join(", ", got)} statt {want}");
+                var got = parts.Where(p => World.HasChute(p.Kind) && At(parts, Out(p).x, Out(p).y) is { } to && Takes(to, p.Dir)).Select(p => $"{p.Kind} in {At(parts, Out(p).x, Out(p).y)!.Value.Kind}")
+                    .Concat(parts.Where(p => p.Kind == EntityKind.Coker).Select(p => $"Coker an {OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir).Count(q => At(parts, q.X + q.Side.Dx(), q.Y + q.Side.Dy()) is { Kind: EntityKind.Tank })}")).ToList(); string all = string.Join(", ", got);
+                if (Flaw(plan, now) is { } flaw) bad.Add($"{what} nach {turn}: {flaw}"); else if (!want.Split(", ").All(got.Remove)) bad.Add($"{what} nach {turn}: {all} statt {want}");
             }
-        Check("Kleinste Fälle: Vor Brücke und Splitter rückt notfalls das Gebäude allein, der Koker behält seine Rohre, die Mine trifft den Bahnhof", bad.Count == 0 && cases == 7, $"{cases} Drehungen, {bad.Count} Fehler. {string.Join(" | ", bad)}");
+        Check("Kleinste Fälle: Vor Brücke und Splitter rückt notfalls das Gebäude allein, der Koker behält seine Rohre, die Mine trifft den Bahnhof, und es reißt nicht mehr ab als in 0.12", bad.Count == 0 && cases == 16, $"{cases} Drehungen, {bad.Count} Fehler. {string.Join(" | ", bad)}");
 
         var left = new ConcurrentBag<string>(); int heads = 0;
         Parallel.For(1, 12001, seed =>
