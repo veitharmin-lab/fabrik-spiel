@@ -154,7 +154,8 @@ public partial class DevTools
             await Click(Maps.PointOf(Sim.Realm[Layer.Country]!.Places[place].Cell)); await Frames(5);
             await Click(TryPrice(button).GetGlobalRect().GetCenter()); await Frames(4);
         }
-        async Task Arrived() { for (double t = 0; t < 40 && Main.Traveling; t += 0.1) await Wait(0.1f); await Frames(5); }
+        // Netze und Leitungen stehen erst nach dem ersten Schritt der neuen Region. Ohne Bildschirm sind fünf Bilder manchmal kürzer als ein Schritt
+        async Task Arrived() { for (double t = 0; t < 40 && Main.Traveling; t += 0.1) await Wait(0.1f); long since = Sim.Tick; for (double t = 0; t < 5 && Sim.Tick == since; t += 0.05) await Wait(0.05f); await Frames(5); }
         static bool IsNear(Plant p, City c) => new Rect2I(c.X, c.Y, c.Layout.Width, c.Layout.Height).Grow(6).HasPoint(new Vector2I(p.X, p.Y));
     }
 }

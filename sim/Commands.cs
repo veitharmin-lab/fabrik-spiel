@@ -10,6 +10,7 @@ public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, S
     // Konkurrenten und Ansehen, siehe Realm.DoMarket
     Campaign = 60, PlacePrice = 61, BuyRival = 62, Partner = 63, Trade = 64,
     PlanArea = 80, // eine Fläche Module oder Spiegel, siehe World.PlanArea
+    RemoveArea = 81, // ein ganzes Rechteck abreißen, siehe World.RemoveArea
     // Reserviert: bis 59 Abschluss und Wechsel der Region, 60 bis 79 Konkurrenten und Ansehen, ab 80 neue Energien in der Fabrik
 }
 
@@ -30,7 +31,7 @@ public sealed partial class World
     /// <summary>Schreibt alle Befehle mit, wenn gesetzt.</summary>
     public List<Command>? Log;
 
-    /// <summary>Befehl des Spielers an diesem Rechner, gilt sofort. Ergebnis: 0 = ging nicht, beim Schaufeln die Stückzahl, bei Bauplänen Nummer oder Zahl der Teile.</summary>
+    /// <summary>Befehl des Spielers an diesem Rechner, gilt sofort. Ergebnis: 0 = ging nicht, beim Schaufeln die Stückzahl, bei Bauplänen und geräumten Bereichen Nummer oder Zahl der Teile.</summary>
     public int Do(CommandType type, int a = 0, int b = 0, EntityKind kind = default, Dir dir = default, int c = 0) => Do(new Command(Tick, 0, type, a, b, kind, dir, c));
 
     public int Do(Command c)
@@ -49,6 +50,7 @@ public sealed partial class World
             case CommandType.SaveBlueprint: return SaveBlueprint(c.A, c.B);
             case CommandType.PlaceBlueprint: return PlaceBlueprint(c.C, c.A, c.B, c.Dir);
             case CommandType.PlanArea: return PlanArea(c.Kind, c.A, c.B, c.C);
+            case CommandType.RemoveArea: return RemoveArea(c.A, c.B, c.C);
         }
         return c.Type switch
         {

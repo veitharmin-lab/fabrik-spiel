@@ -422,15 +422,15 @@ static class CoalTests
                 int i = w.Cities.ToList().FindIndex(c => c.Offer is { Fits: true });
                 if (i < 0 && t > 1_000) i = w.Cities.ToList().FindIndex(c => c.Offer is { } q && q.FreeKw >= q.NeedKw); // vorher ist die Kohle noch unterwegs
                 if (i < 0) continue;
-                next = t + 1_500; var o = w.Cities[i].Offer!.Value; var y = SaveGame.Read(SaveGame.Write(w));
+                next = t + 1_500; var o = w.Cities[i].Offer!.Value; bool lacks = w.Cities[i].SuppliedKw < w.Cities[i].DemandKw; var y = SaveGame.Read(SaveGame.Write(w));
                 w.Step(); y.Step(); t++;
                 if (!w.Cities.Select(c => c.Offer).SequenceEqual(y.Cities.Select(c => c.Offer))) differs++;
                 if (o.Fits) { if (!y.TrySign(i)) continue; s++; }
-                else { k++; Force(y, i); } // trotzdem, um zu sehen, ob die Warnung stimmt
+                else { if (!lacks) k++; Force(y, i); } // trotzdem, um zu sehen, ob die Warnung stimmt. Fehlt der Stadt schon vorher Strom, stimmt sie ohnehin
                 bool failing = false; int lit = y.Cities.Count(c => c.FullyLit), dark = 0;
                 for (int n = 0; n < World.DayTicks && !failing; n++) { y.Step(); failing = y.Cities[i].Contract is { Failing: true }; if (y.Cities.Count(c => c.FullyLit) < lit) dark++; }
                 if (o.Fits && failing) broke.Add($"\n   Karte {seed}, {y.Cities[i].Type.Name}, Tick {w.Tick}: {o}");
-                if (!o.Fits && !failing && dark < World.DayTicks / 20) held++;
+                if (!o.Fits && !lacks && !failing && dark < World.DayTicks / 20) held++;
             }
             lock (gate) { signed += s; coal += k; odd += held; apart += differs; bad.AddRange(broke); }
         });

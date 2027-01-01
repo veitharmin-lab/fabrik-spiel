@@ -12,7 +12,8 @@ public static class WaterRules
     public const int PerGram = 40;
     /// <summary>Je Tick, mal 20 sind 10, 50 und 50 kg/s. So reicht ein Rohr mit einer Uferpumpe für ein ganz ausgebautes Kraftwerk 2 (90 MW).</summary>
     public const int WellGrams = 500, ShoreGrams = 2_500, PipeGrams = 2_500;
-    public const int WellKw = 300, ShoreKw = 200, BoosterKw = 200;
+    /// <summary>2 kW je kg/s, überall gleich. Klein mit Absicht: Eine einzige Mine trägt sich selbst, ihre Pumpe und die 3 MW der Startstadt.</summary>
+    public const int WellKw = 20, ShoreKw = 100, BoosterKw = 100;
     /// <summary>So viel schaffen Pumpen und Druckstationen ohne Strom.</summary>
     public const int IdlePercent = 25;
     /// <summary>So weit kommt das Wasser mit vollem Druck, danach fehlt je Schritt ein Zehntel.</summary>

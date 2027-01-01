@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "staende", "ablauf", "ebenenfunde", "spielstand", "anzeige", "kette", "strecken", "ausbau" oder "ebenen" [Karten].
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "staende", "ablauf", "ebenenfunde", "spielstand", "anzeige", "kette", "strecken", "ausbau", "abriss" oder "ebenen" [Karten].
 // Testlabor: "labor", eine neue Messung des Vertragsvergleichs schreibt "labor messen DATEI", Prüfwerte zum Vergleich zweier Fassungen oder Systeme "labor pruefwerte DATEI" (LabTests.cs), Vorlagen auf neue Wasserregeln umrüsten "labor umruesten VON NACH" (LabRefit.cs), die eigenen Vorlagen baut "labor vorlagen ORDNER" (LabScenes.cs)
 // Ganzes Spiel von der ersten Kohle bis zum Planeten: "durchspiel" SEED SCHWIERIGKEIT KLIMA (FullGameTests.cs), je Ebene "ebenenwerke" und "ebenendurch" [Karten] (LayerTests.cs)
 // Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "vertraege" [Karten] (CoalTests.cs), "flaute" [Netze] (LullTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
@@ -16,7 +16,7 @@ string[] modes = [
     "warten", "perf", "balance", "region", "research", "regionoel",
     "logic", "all", "texte", "baender", "naehte", "wildebenen",
     "abend", "bandwerk", "vergleich", "szene", "staende", "ablauf", "ebenenfunde", "drehen", "spielstand", "anzeige", "kette",
-    "vertraege", "flaute", "strecken", "labor", "wasser", "ausbau",
+    "vertraege", "flaute", "strecken", "labor", "wasser", "ausbau", "abriss",
 ];
 if (!modes.Contains(part))
 {
@@ -72,6 +72,12 @@ if (part == "labor")
     if (args.Length > 2 && args[1] == "vorlagen") { LabScenes.Write(args[2]); return 0; }
     if (args.Length > 2 && args[1] == "pruefwerte") { LabTests.Marks(args[2]); return 0; }
     LabTests.Run(Check);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "abriss")
+{
+    ClearingTests.Run(Check);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
@@ -277,6 +283,7 @@ if (part is not ("logic" or "balance" or "region" or "regionoel" or "research"))
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
 if (part is not ("perf" or "balance" or "region" or "research")) TestParts.Run(Check, c => CrewTests.Run((a, b, i) => c(a, b, i)), c => PowerTests.Run((a, b, i) => c(a, b, i)), c => PoleTests.Run((a, b, i) => c(a, b, i)), c => MillTests.Run((a, b, i) => c(a, b, i)), c => ReplayTests.Run((a, b, i) => c(a, b, i)), c => CityTests.Run((a, b, i) => c(a, b, i)), c => HistoryTests.Run((a, b, i) => c(a, b, i)), c => ContractTests.Run((a, b, i) => c(a, b, i)), c => SurplusTests.Run((a, b, i) => c(a, b, i)), UpgradeTests.Run); if (part is "all" or "logic") { BlueprintTests.Run(Check); TurnTests.Run(Check); GridTests.Dense(Check); } // messen auch Zeiten, deshalb allein
+if (part is "all" or "logic") ClearingTests.Run(Check);
 if (part is "all" or "logic") SetupTests.Run(Check, modes);
 if (part == "all") { StandTests.Run(Check); TextTests.Run(Check); CoalTests.Run(Check, 40); LullTests.Run(Check, 20); RealmResearchTests.Run(Check); WindTests.Run(Check); ExportTests.Run(Check); RegionTests.Run(Check); FreightTests.Run(Check); MarketTests.Run(Check); RealmLogicTests.Run(Check, 60); }
 if (part is "all" or "logic") RealmFixTests.Run(Check);

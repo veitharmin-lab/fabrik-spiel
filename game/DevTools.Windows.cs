@@ -57,6 +57,7 @@ public partial class DevTools
             // „Noch frei“ und „Übriger Strom“ stehen hier noch da, bei einem echten Ausfall kämen dafür höchstens Labore und Kabelverlust
             Check($"{size} %: Die Liste oben links bleibt auch bei vielen Ausfällen über der Bauleiste ({end:0} von {hud.BarRect.Position.Y:0})", end == hud.InfoRect.End.Y && end + 8 <= hud.BarRect.Position.Y);
             await Crisis(false);
+            await ClearingBesideBars(size, name => Look(name, true));
             await Press(Key.B);
             for (int g = 0; g < Catalog.Groups.Length; g++)
             {

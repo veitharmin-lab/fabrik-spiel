@@ -285,6 +285,7 @@ public partial class Main : Node2D
             if (_building) DragBuild();
             if (_removing) RemoveAtMouse();
         }
+        StepClearing();
         _view.QueueRedraw();
     }
 
@@ -323,7 +324,7 @@ public partial class Main : Node2D
         // Loslassen zählt überall, auch über den Leisten, sonst baut die Maus danach weiter
         if (ev is InputEventMouseButton { Pressed: false } up)
         {
-            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && Tool == Tool.Pipe && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) SetRemoving(false); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
+            if (up.ButtonIndex == MouseButton.Left) { if (_building && !_hud.Covers(_mouse)) { Hover = WorldView.ToCell(MouseWorld); DragBuild(); } if (_building && Tool == Tool.Pipe && _across is { } into) LayPipe(_lastCell, into, PipeRules.Drawn); _building = _mining = false; if (Tool == Tool.Demolish) FinishClearing(); if (_areaFrom != null) FinishArea(); if (Tool == Tool.Mark) { Hover = WorldView.ToCell(MouseWorld); FinishMarking(); } }
             if (up.ButtonIndex == MouseButton.Right) SetRemoving(false);
         }
     }
@@ -357,10 +358,11 @@ public partial class Main : Node2D
             case MouseButton.WheelUp when mb.Pressed: ZoomBy(1.1f); break;
             case MouseButton.WheelDown when mb.Pressed: ZoomBy(1 / 1.1f); break;
             case MouseButton.Right when mb.Pressed: // mit etwas in der Hand nur weglegen
+                if (DropClearing()) break;
                 if (Tool != Tool.None) Select(Tool.None); else SetRemoving(true);
                 break;
             case MouseButton.Left when mb.Pressed:
-                if (Tool == Tool.Demolish) SetRemoving(true);
+                if (Tool == Tool.Demolish) BeginClearing();
                 else if (Tool == Tool.Mark) _markFrom = Hover;
                 else if (Tool == Tool.Blueprint) PlaceHeld();
                 else if (KindOf(Tool) is { } many && World.IsArea(many)) _areaFrom = Spot;
@@ -404,7 +406,7 @@ public partial class Main : Node2D
     /// <summary>Esc: erst das offene Fenster, dann aus der Region zurück zur Figur, dann das Werkzeug, dann das Menü.</summary>
     void Back()
     {
-        if (_hud.CloseWindow()) return;
+        if ((!ClearingAsks || _hud.ClearingShown) && DropClearing() || _hud.CloseWindow()) return;
         if (IsFar) { FlyHome(); return; }
         if (Tool != Tool.None) Select(Tool.None);
         else _hud.OpenMenu();
@@ -592,33 +594,4 @@ public partial class Main : Node2D
 
     internal WorldView View => _view;
     internal void MoneyBack() => _hud.MoneyBack();
-    /// <summary>Was das Abrisswerkzeug gerade treffen würde.</summary>
-    internal Entity? DemolishTarget => _view.Pick(MouseWorld);
-
-    void SetRemoving(bool on)
-    {
-        _removing = on;
-        _lastRemoved = null;
-        // Ein Klick auf schon Vorgemerktes nimmt den Abriss zurück
-        if (on && _view.Pick(MouseWorld) is { } e && Sim.OrderOn(e.Kind, e.X, e.Y) is { Type: OrderType.Remove })
-        {
-            Sim.Do(CommandType.Cancel, e.X, e.Y, c: LayerOf(e));
-            _removing = false;
-        }
-    }
-
-    /// <summary>Geplantes sofort streichen, Gebautes zum Abriss vormerken. Je Feld nur einmal, solange die Taste gedrückt ist.</summary>
-    void RemoveAtMouse()
-    {
-        if (_lastRemoved == Hover) return;
-        _lastRemoved = Hover;
-        if (Sim.OrderAt(Hover.X, Hover.Y) is { Type: not OrderType.Remove } o)
-        {
-            Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
-            if (o.Site > 0) _removing = false; // der ganze Bauplan ist weg, was davon schon steht, reißt man nicht aus Versehen gleich mit ab
-        }
-        else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y, c: LayerOf(e));
-    }
-    /// <summary>Weg kommt genau das, worauf die Maus zeigt: auf dem Kabel das Kabel, daneben das Band darunter.</summary>
-    static int LayerOf(Entity e) => e is Cable ? Command.Wire : 0;
 }

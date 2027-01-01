@@ -218,4 +218,33 @@ public partial class DevTools
             hud.CloseWindow(); await Frames(3);
         }
     }
+
+    /// <summary>Die Frage beim Flächenabriss steht neben jeder Ecke des Bildes ganz im Bild und auf keiner der drei Leisten.</summary>
+    async Task ClearingBesideBars(string size, Func<string, Task> look)
+    {
+        var hud = Main.Hud; var bad = new List<string>(); int asked = 0;
+        Main.Select(Tool.Demolish); await Frames(2);
+        var screen = GetViewport().GetVisibleRect().Size; var there = Main.GetCanvasTransform().AffineInverse(); var me = new Vector2I((int)Sim.Player.X, (int)Sim.Player.Y);
+        async Task Ask(string name, Vector2I from, Vector2I to, bool picture)
+        {
+            Main.MarkArea(from, to); await Frames(3);
+            if (!Main.ClearingAsks) return;
+            await Until(() => hud.ClearingKnown, 15); await Frames(2); asked++;
+            var box = hud.ClearingRect; var room = new Rect2(Vector2.Zero, screen / (Settings.UiScale / 100f));
+            if (!room.Encloses(box)) bad.Add($"{name} ragt aus dem Bild ({box})");
+            foreach (var (bar, r) in new[] { ("Leiste oben", hud.InfoRect), ("Knöpfe", hud.CornerRect), ("Bauleiste", hud.BarRect) }) if (r.Intersects(box)) bad.Add($"{name} auf {bar} ({box})");
+            if (picture) await look($"{size} abriss {name}");
+            Main.DropClearing(); await Frames(1);
+        }
+        foreach (var (name, at) in new[] { ("links oben", new Vector2(0.02f, 0.02f)), ("rechts oben", new Vector2(0.9f, 0.02f)), ("links unten", new Vector2(0.02f, 0.9f)), ("rechts unten", new Vector2(0.9f, 0.9f)) })
+        {
+            var cell = WorldView.ToCell(there * (screen * at)); var put = new List<Vector2I>();
+            for (int i = 0; i < 25 && put.Count < 4; i++) { var c = cell + new Vector2I(i % 5, i / 5); if (Sim.TryPlace(EntityKind.Cable, c.X, c.Y, Dir.East)) put.Add(c); }
+            await Ask(name, cell, cell + new Vector2I(4, 4), false);
+            foreach (var c in put) Sim.Remove(c.X, c.Y);
+        }
+        await Ask("alles", me - new Vector2I(31, 31), me + new Vector2I(31, 31), true);
+        Main.Select(Tool.None); await Frames(2);
+        Check($"{size} %: Die Frage beim Flächenabriss liegt auf keiner Leiste ({asked} Stellen{string.Concat(bad.Select(b => ", " + b))})", bad.Count == 0 && asked >= 3);
+    }
 }

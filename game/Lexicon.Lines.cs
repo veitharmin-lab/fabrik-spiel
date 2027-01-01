@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 
 namespace Fabrik;
@@ -95,6 +96,16 @@ public static partial class Lexicon
             T("Was keinen Platz hat, bleibt weg. Was dort schon steht, wird nicht noch einmal gebaut. Gehilfen bauen den Plan auch zu Ende, wenn du weggehst."),
             T($"Mit {Settings.Label(Act.Rotate)} drehst du den Bauplan vorher. Dabei rücken manche Gebäude ein Stück, oder es kommen Bänder dazu, damit möglichst alles verbunden bleibt."),
         ], "gehilfen", EntityKind.Belt, EntityKind.Crossing),
+
+        Topic("abreissen", "zeichen_abreissen", () => T("Abreißen"), w => true, w =>
+        [
+            T($"Das Abrisswerkzeug liegt auf {Settings.Label(Act.Demolish)}. Ein Klick nimmt ein einzelnes Teil weg. Wer zieht, markiert einen Bereich und liest daneben, was verschwindet und was danach ausfällt. Abgerissen wird er erst nach der Bestätigung."),
+            T("Mit leerer Hand geht es auch mit der rechten Maustaste. Hältst du sie gedrückt, kannst du über Bänder, Kabel und Rohre streichen."),
+            T("Du bekommst den vollen Preis zurück. Was darin gespeichert ist, zum Beispiel Kohle, geht verloren."),
+            Catalog.Pieces.Any(k => Shown(w, k)) ? T("Was statt Geld ein fertiges Stück gekostet hat, kommt zurück ins Lager.") : null,
+            w.HelperVisible ? T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist.")
+                : T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du näher kommst."),
+        ], "bauplaene", "gehilfen", "teile"),
 
         Topic("fernleitung", "zeichen_verbindung", () => T("Fernleitung"), w => w.StateOf(EntityKind.GridStation) != BuildState.Hidden, w =>
         [

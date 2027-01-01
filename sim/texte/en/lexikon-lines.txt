@@ -119,3 +119,16 @@ Diese Region ist versorgt. Seitdem geht ins Land, was sie auf Dauer übrig hat, 
 = This region is powered. Since then, what it can spare in the long run goes to the country, but no more than the country takes.
 Sind alle Städte fertig gebaut und reicht die Leitung bis zum Rand, sollen {0} hinaus. Fehlt einen Tag und eine Nacht lang nirgends Strom, ist die Region versorgt. Bleibt er irgendwo länger als {1} Sekunden weg, beginnt diese Zeit von vorn.
 = Once every town is fully built and the line reaches the edge, {0} has to go out. If no place runs short of power for a day and a night, the region is powered. If power is missing anywhere for more than {1} seconds, that time starts over.
+
+Das Abrisswerkzeug liegt auf {0}. Ein Klick nimmt ein einzelnes Teil weg. Wer zieht, markiert einen Bereich und liest daneben, was verschwindet und was danach ausfällt. Abgerissen wird er erst nach der Bestätigung.
+= The demolition tool is on {0}. A click removes a single part. Drag to mark an area and read beside it what will vanish and what will lose power. Nothing is demolished until you confirm.
+Mit leerer Hand geht es auch mit der rechten Maustaste. Hältst du sie gedrückt, kannst du über Bänder, Kabel und Rohre streichen.
+= With empty hands the right mouse button does it too. Hold it down to sweep along belts, cables and pipes.
+Du bekommst den vollen Preis zurück. Was darin gespeichert ist, zum Beispiel Kohle, geht verloren.
+= You get the full price back. Whatever is stored inside, such as coal, is lost.
+Was statt Geld ein fertiges Stück gekostet hat, kommt zurück ins Lager.
+= Anything that cost a finished piece instead of money goes back into storage.
+Was weiter als {0} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist.
+= Anything more than {0} away stays marked until you or a helper is close enough.
+Was weiter als {0} weg ist, bleibt vorgemerkt, bis du näher kommst.
+= Anything more than {0} away stays marked until you come closer.
