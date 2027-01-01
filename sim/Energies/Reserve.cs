@@ -40,21 +40,22 @@ public sealed partial class World
 
         /// <summary>
         /// So viel müssen die Speicher den Verträgen noch geben, bis die Sonne sie wieder füllt, als wehte bis dahin kein Wind, mindestens aber durch eine Flaute,
-        /// die jetzt anfängt. In kW mal Tick. Was Kohle, Öl und Sonne sicher bringen, muss nicht im Speicher liegen. Gegen Morgen wird es immer weniger,
-        /// deshalb bleibt ein Netz, dessen Speicher für die ganze Nacht reichen, auch mit Vertrag hell.
+        /// die jetzt anfängt. In kW mal Tick, dazu, wie lange. Was Kohle, Öl und Sonne sicher bringen, muss nicht im Speicher liegen. Gegen Morgen wird es
+        /// immer weniger, deshalb bleibt ein Netz, dessen Speicher für die ganze Nacht reichen, auch mit Vertrag hell.
         /// </summary>
-        public long Need(int dayTick)
+        public (long Need, int Ticks) Until(int dayTick)
         {
-            long need = 0, calm = 0; int left = DayPlan.CalmTicks; bool empties = true;
+            long need = 0, calm = 0; int left = DayPlan.CalmTicks, needs = 0, calms = 0; bool empties = true;
             for (int n = 0; n < DayPlan.Steps && (empties || left > 0); n++)
             {
                 int at = (dayTick / DayPlan.StepTicks + n) % DayPlan.Steps, ticks = DayPlan.StepTicks - (n > 0 ? 0 : dayTick % DayPlan.StepTicks), still = Math.Min(left, ticks);
-                long sure = SteadyKw + SunKw[at], lacks = Math.Max(0, FirmKw - sure);
-                calm += Math.Min(lacks, WindKw) * still; left -= still;
+                long sure = SteadyKw + SunKw[at], lacks = Math.Max(0, FirmKw - sure); left -= still;
                 empties &= sure + WindKw < FirmKw + TownKw[at]; // ab hier füllen sie sich wieder
-                if (empties) need += lacks * ticks;
+                if (lacks == 0) continue;
+                calm += Math.Min(lacks, WindKw) * still; calms += still;
+                if (empties) { need += lacks * ticks; needs += ticks; }
             }
-            return Math.Max(need, calm);
+            return need >= calm ? (need, needs) : (calm, calms);
         }
     }
 
@@ -66,10 +67,12 @@ public sealed partial class World
         {
             if (a.Stores.Count == 0 || a.FirmKw <= a.SteadyKw) continue;
             if (!a.Sunny) { foreach (var s in a.Stores) s.Keep = s.Capacity / 100 * ReserveRules.MostPercent; continue; } // nur der Wind füllt sie wieder, und die nächste Flaute kann gleich kommen
-            if (a.Need(DayTick) is not (> 0 and var need)) continue;
-            long room = a.Stores.Sum(s => s.Capacity), full = a.Stores.Sum(s => s.Planned); need += room / 100 * ReserveRules.SparePercent;
-            // Aufgeteilt nach dem, was jeder hat: Solange alle zusammen genug haben, hält keiner etwas zurück, auch nicht der leerste
-            foreach (var s in a.Stores) s.Keep = (long)Int128.Min(s.Capacity / 100 * ReserveRules.MostPercent, full > 0 ? (Int128)need * s.Planned / full : (Int128)need * s.Capacity / room);
+            var (need, ticks) = a.Until(DayTick); if (need == 0) continue;
+            need += a.Stores.Sum(s => s.Capacity) / 100 * ReserveRules.SparePercent;
+            // Aufgeteilt nach dem, was jeder in dieser Zeit noch geben kann: Solange alle zusammen genug haben, hält keiner etwas zurück, auch nicht der leerste.
+            // Sind aber fast alle leer und nur einer ist noch voll, ist dessen Leistung für die Verträge zu klein, und die anderen müssen ihren Rest behalten
+            long Gives(Store s) => Math.Min(s.Planned, (long)s.MaxKw * (ticks + DayPlan.StepTicks)); long all = a.Stores.Sum(Gives);
+            foreach (var s in a.Stores) { long half = s.Capacity / 100 * ReserveRules.MostPercent; s.Keep = all <= need ? half : (long)Int128.Min(half, (Int128)need * Gives(s) / all); }
         }
     }
 
@@ -129,13 +132,13 @@ public sealed partial class World
     /// <summary>Ist es in dieser Stadt dunkel, weil ein Speicher seinen Rest für Verträge aufhebt? Nur, wenn dessen Strom für ein Stockwerk mehr auch noch durch die Kabel passte.</summary>
     public bool WaitsForDeals(City c)
     {
-        int at = _cities.IndexOf(c), n = _joints.Length, could = 0; if (at < 0 || _dirty || !c.Connected || c.FullyLit || _net.Length <= n + _sources.Count + at) return false;
+        int at = _cities.IndexOf(c), n = _joints.Length, could = 0, floor = c.StepKw * 5 / 4; if (at < 0 || _dirty || !c.Connected || c.FullyLit || _net.Length <= n + _sources.Count + at) return false;
         var seen = new bool[n + _sources.Count]; var queue = new Queue<int>([n + _sources.Count + at]);
         while (queue.Count > 0) foreach (var e in _net[queue.Dequeue()])
         {
-            if (e.To >= seen.Length || seen[e.To] || e.Back.Cap - e.Back.Flow < c.StepKw) continue;
+            if (e.To >= seen.Length || seen[e.To] || e.Back.Cap - e.Back.Flow < floor) continue; // mit dem, was unterwegs verloren geht
             seen[e.To] = true; queue.Enqueue(e.To);
-            if (e.To >= n && _sources[e.To - n] is Store { Keeps: true } s && (could += s.AvailableKw - s.LoadKw) >= c.StepKw) return true;
+            if (e.To >= n && _sources[e.To - n] is Store { Keeps: true } s && (could += s.AvailableKw - s.LoadKw) >= floor) return true;
         }
         return false;
     }
