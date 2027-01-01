@@ -2,6 +2,10 @@
 Jeder Satz ist eine Datei `SATZ.js`, die `bilder()` exportiert: eine Liste `{name,w,d,h,build(k,v),...}`. `mine.js` ist das fertige Vorbild (Stil, Farben, Aufbau der Lagen).
 
 - `bash los.sh SATZ [MUSTER] [TEILE] [LAGEN]` zeichnet nach `out/SATZ/w.json`. Für Proben immer ein enges MUSTER (Name des Grundbilds) und LAGEN (Muster der Lagennamen) angeben und TEILE=2, dann dauert es Sekunden. Der ganze Satz nur am Ende.
+- Neue Gebäude mit dem Baukasten `bau.js` bauen: Maße in Bildpunkten, fertige Teile wie Eingang, Rutsche, Kasten, Halle, Tank, Schlot, Trommel, Isolator. Vorbild: `fabriken.js`.
+- `python3 schau.py SATZ ZIEL.png "BILD,LAGE;BILD,..."` legt einen Musterbogen an, je Argument eine Zeile (Kopf der Datei).
+- Vor `einbau.py` den ganzen Satz neu zeichnen: `w.json` enthält nur, was der letzte Lauf gezeichnet hat, und `einbau.py` wirft alle alten Bilder des Satzes weg.
+- Steht etwas anders als vorher, auch nachziehen: `game/pixel/leitungen.json` (Isolator auf dem Dach, Mastspitzen), Rauch in `game/Buildings.cs`.
 - `python3 zeig_SATZ.py` legt ein Musterbild nach `out/SATZ/zeig.png` (Helfer in `zeig.py`: `lade`, `bild`, `put`, `sichern`; `put` findet auch alle alten Bilder des Spiels im Atlas).
 - Maße: 1 Feld = Modell 1 × 1 (x nach rechts, z nach unten, y hoch). Auf dem Schirm: px = 32·x, py = 25·z − 20·y Bildpunkte, das Spiel zeigt jeden Bildpunkt als 2 × 2 Einheiten. Eine Vorderwand der Höhe 1 ist 20 Punkte hoch, ein Dach der Tiefe 1 ist 25 Punkte tief. Schmaler als 1/32 verschwindet.
 - Modell-API (`scene.js`, `kitApi`): `k.box(x,y,z,w,h,d,farbe,art)` (x, z Mitte, y Unterkante), `k.cyl`, `k.ball`, `k.beam(a,b,breite,hoehe,farbe,art)`, `k.tube`, `k.torus`, `k.lump`, `k.quad`, `k.side`, `k.stumpf`, `k.platte`, `k.at`, `k.add(THREE-Geometrie,farbe,art)`, `k.seed`, `k.rr`. `k.O()` beginnt ein neues Objekt: Nur zwischen Objekten entsteht die dunkle Außenkante.

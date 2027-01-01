@@ -158,7 +158,7 @@ public partial class WorldView
         }
         if (m == null) return;
         if (m.Working && art.Glow[d].Length > 0) Pic(art.Glow[d][(int)(_time / 0.15f) % art.Glow[d].Length], o, _daylight.Bright);
-        if (m.Working && kind == EntityKind.Furnace) DrawSmoke(o + dir switch { Dir.East => new Vector2(129, -24), Dir.South => new(128, 29), Dir.West => new(63, -24), _ => new(128, -22) }, 0.5f);
+        if (m.Working && kind == EntityKind.Furnace) DrawSmoke(o + dir switch { Dir.East => new Vector2(170, -52), Dir.South => new(168, 12), Dir.West => new(22, -52), _ => new(168, -56) }, 0.5f);
         if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(kind, dir));
         if (m.Spec.HasChute) DrawChute(o, dir, m.Recipe.Out, m.Output, 1 - (1 - part) * (float)m.Recipe.Seconds / 2, m.Size); // erst fast fertig rutscht es heraus
     }
@@ -262,7 +262,7 @@ public partial class WorldView
                 Dir.East => (new Vector2(190, -84), new Vector2(218, -66)),
                 Dir.West => (new Vector2(66, -84), new Vector2(38, -66)),
                 Dir.South => (new Vector2(212, 6), new Vector2(238, 6)),
-                _ => (new Vector2(134, 14), new Vector2(160, 14)),
+                _ => (new Vector2(138, 12), new Vector2(164, 12)),
             };
             DrawSmoke(o + a, load);
             DrawSmoke(o + b, load, 0.37f);

@@ -282,6 +282,16 @@ public partial class RegionNetwork : Node2D
         DrawTextureRect(t, new Rect2(new Vector2(x * WorldView.TileW, y * WorldView.TileH) + s.Offset, t.GetSize() * RegionCanvas.Dot), false);
     }
 
+    readonly Dictionary<(int Stage, int Dir, ItemType Ore), (ImageTexture Picture, Vector2 Offset)> _mines = new();
+
+    /// <summary>Jede Mine ist ein Bild statt drei, sonst kostet eine Karte mit Hunderten Minen dreimal so viel.</summary>
+    void DrawMine(Miner m)
+    {
+        var key = (Looks.Mine(Sim), (int)m.Dir, m.Ore);
+        if (!_mines.TryGetValue(key, out var t)) _mines[key] = t = Shrink().Texture(Atlas.Mine.Body[key.Item1][key.Item2], Atlas.Mine.Heap(m.Ore)[key.Item2], Atlas.Mine.Wheel[key.Item1][key.Item2][0]);
+        DrawTextureRect(t.Picture, new Rect2(new Vector2(m.X * WorldView.TileW, m.Y * WorldView.TileH) + t.Offset, t.Picture.GetSize() * RegionCanvas.Dot), false);
+    }
+
     public override void _Draw()
     {
         // Der Boden der Karte zeigt noch die Bäume, die für die Module gefällt wurden. Zwischen den Reihen liegt deshalb Schotter
@@ -351,7 +361,7 @@ public partial class RegionNetwork : Node2D
             {
                 case GridStation: Pic(LineArt.Station[d], e.X, e.Y); break;
                 case GridTower t: Pic(LineArt.Tower[WorldView.TurnOf(Sim, t)], e.X, e.Y); break;
-                case Miner m: Pic(Atlas.Mine.Body[Looks.Mine(Sim)][d], e.X, e.Y); Pic(Atlas.Mine.Heap(m.Ore)[d], e.X, e.Y); Pic(Atlas.Mine.Wheel[Looks.Mine(Sim)][d][0], e.X, e.Y); break;
+                case Miner m: DrawMine(m); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;
                 case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant2Glow[d][1], e.X, e.Y); break;

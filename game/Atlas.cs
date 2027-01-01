@@ -138,8 +138,6 @@ public static partial class Atlas
     public static readonly Sprite[] Smoke = Frames("rauch", 6);
 
     public static readonly Sprite Pole = All["strommast"], PoleShadow = All["strommast_schatten"], RoofInsulator = All["dachisolator"];
-    /// <summary>In der Hand trägt man die Spitze des Masts.</summary>
-    static readonly Sprite CargoPole = new(new Rect2(Pole.Source.Position + new Vector2(11, 0), new Vector2(14, 17)), new Vector2(9, 2) * Scale);
 
     /// <summary>[Füllstand 0 bis 2][Blickrichtung 0 bis 7, im Uhrzeigersinn ab Osten]</summary>
     public static readonly Figure[][] Player = Many(3, fill => Many(8, side => new Figure(new[] { "leer", "halb", "voll" }[fill], new[] { "E", "SE", "S", "SW", "W", "NW", "N", "NE" }[side])));
@@ -150,7 +148,7 @@ public static partial class Atlas
     }
     public static readonly Sprite[][] Helper = Many(3, l => Frames($"gehilfe_{l + 1}", 4));
     public static readonly Sprite HelperShadow = All["gehilfe_schatten"];
-    static readonly Sprite CargoBelt = All["last_band"], CargoCable = All["last_kabel"], CargoMine = All["last_mine"], CargoPlant = All["last_kraftwerk"], CargoMill = All["last_kohlemuehle"], CargoPlant2 = All["last_kraftwerk2"], CargoLab = All["last_labor"];
+    static readonly Sprite CargoBelt = All["last_band"], CargoPole = All["last_mast"], CargoCable = All["last_kabel"], CargoMine = All["last_mine"], CargoPlant = All["last_kraftwerk"], CargoMill = All["last_kohlemuehle"], CargoPlant2 = All["last_kraftwerk2"], CargoLab = All["last_labor"];
     public static Sprite Cargo(EntityKind kind) => kind switch { EntityKind.Belt => CargoBelt, EntityKind.Cable => CargoCable, EntityKind.Miner => CargoMine, EntityKind.Pole => CargoPole, EntityKind.Mill => CargoMill, EntityKind.Plant2 => CargoPlant2, EntityKind.Lab => CargoLab, _ when Names.TryGetValue(kind, out var n) && Find("last_" + n) is { } s => s, _ => CargoPlant };
 
     /// <summary>Direkt aus der Datei, damit das Spiel ohne Import durch den Godot-Editor startet.</summary>

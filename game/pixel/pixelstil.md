@@ -103,7 +103,7 @@ Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und 
 - Die alten Namen mit `R` und `L` gibt es weiter, mit neuem Schatten. Neu bitte die acht Richtungen verwenden.
 - Vorschau: `figur-richtungen.png`, bewegt in `figur-animation.gif`.
 - `gehilfe_{1-3}_{0-3}`: Stufe und Drehung der Rotoren. Er schwebt, also etwa 20 Einheiten höher zeichnen. `gehilfe_schatten` bleibt am Boden.
-- `last_band`, `last_kabel`, `last_mine`, `last_kraftwerk`: getragene Bauteile.
+- `last_{Name}`: getragene Bauteile, von Hand gesetzt in `tools/bilder/werk/klein.py`, ebenso `dachisolator` (der kleine Isolator auf jedem Gebäude am Mast). Öl, Solar und Lithiumwerke kommen noch aus ihren alten Sätzen.
 
 ### Umgebung
 - `kohlefeld_{0-7}` mit `_schatten` auf jedes Kohlefeld, Auswahl per Hash.
@@ -111,14 +111,17 @@ Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und 
 - (Alte Fassung, heute `gelaende.gdshader` mit `erze`: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium.) `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
 
 ### Wind, Erze, Fabriken
-Gezeichnet von `tools/bilder/wind/`, eingesetzt mit `einbau_wind.py` dort. Namen und Reihenfolge der Lagen:
+Quelle: `tools/bilder/werk/`, `verarbeitung.js` (Mühle, Öfen), `fabriken.js` (Generator-, Rotorwerk, Montagehalle), `wind.js` (Windräder, Batterie, Masten), `labor.js`, `oel.js` (Tiefpumpe), `kraft2.js`, `bahnhof.js`, gemeinsamer Baukasten `bau.js`. Zellen- und Batteriewerk kommen noch aus `tools/bilder/wind/`, dazu gehört `einbau_wind.py`. Namen und Reihenfolge der Lagen:
 - Fabriken: `{name}_{Richtung}_schatten`, `{name}_{Richtung}`, dann je nach Gebäude `_erz_`, `_kohle_`, `_vorrat_` (Füllstand), `_lauf_` (dreht sich), `_bau_` (Werkstück), `_hof_`, `_hofgross_` (Fertiges), `_kran_`, `_glut_`. `Atlas.WorksArt` lädt, was es gibt.
 - Windrad, großes Windrad, Batterie: `{name}_schatten`, `{name}`, `{name}_anschluss_{Seite}_{Feld}`, dazu `_rotor_{0-11}` mit Schatten oder `_stand_{1-6}`. Rotoren erst nach allen Gebäuden derselben Reihe.
+- `kraftwerk2_{Richtung}`, darüber `_kohle_{1-4}`, `_staub_{1-4}` (Füllstand der beiden Kammern) und je nach Brennstoff `_glut_{1-3}` (Rost) oder `_brenner_{1-3}`. Mündungen der Schornsteine stehen in `Buildings.DrawPlant2`.
+- `gueterbahnhof_{Richtung}`, darüber `_licht` (bekommt Strom), `_kisten_{1-4}` (Lager der Firma), die Ladung, der Zug, `_portal`, `_kran_0`.
+- `tiefpumpe_{Richtung}_nick_{0-7}`, `labor` mit `labor_licht`.
 - Erze: `{eisen|kupfer|lithium}feld_{0-7}`, `mine_{eisen|kupfer|lithium}_{Richtung}_{0-5}`, Stücke auf dem Band `eisenerz_`, `kupfererz_`, `lithium_`, `stahl_`, `zelle_`, `generator_`, `blatt_`.
 - Punkte für Leitungen stehen in `leitungen.json`, in Bildpixeln.
 
 ### Umspannwerk und Fernleitung
-Quelle: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Gezeichnet werden sie in `WorldView.Line.cs`.
+Quelle des Umspannwerks: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Die Masten zeichnet `tools/bilder/werk/wind.js` mit denselben Haken. Gezeichnet werden sie in `WorldView.Line.cs`.
 - `umspannwerk_{Richtung}` mit `_schatten`: Das Portal steht auf der Seite, zu der die Leitung hinausgeht. `umspannwerk_anschluss_{Seite}_{Feld 0-4}`: kurzes Stück vom Isolator zu einem Kabel daneben.
 - `fernmast_{0-7}` mit `_schatten`: Mast in acht Drehungen, Bild i trägt die Arme im Winkel i · 22,5° zur Ost-Achse.
 - `fernleitung.json`: wo die sechs Seile hängen, in Einheiten ab der linken oberen Ecke der Grundfläche. Beim Mast ist der siebte Punkt die Spitze mit dem Erdseil.
@@ -148,6 +151,16 @@ Quelle: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_wind.py` dort. Gezei
 | Fenster mit Licht, ohne Licht | `#f0c878`, `#2f3b4a` |
 | Dächer | `#765250`, `#515a62`, `#655a55` |
 | Jacke, Helm der Figur | `#b58447`, `#d2b365` |
+
+### Farben des neuen Stils (seit Januar 2027)
+
+Nach Veiths Vorlagen. Alle Werte stehen in `tools/bilder/werk/styles.js` (`NEU`) und `kraftwerk.js` (`FARBEN`). Die Tabelle oben gilt für die Sätze, die noch nicht neu gezeichnet sind: Öl außer der Tiefpumpe, Solar, Zellen- und Batteriewerk, Umspannwerk, die großen Stadthäuser.
+
+- Flächen ruhig und dunkel in Stahlgrau mit grünem Stich, Außenkante fast schwarz, Oberkante hell.
+- Orange mit goldener Kante für alles, was trägt oder sich bewegt: Träger, Gurte, Räder, Kräne. Petrol für Sockel von Maschinen. Backstein für Kraftwerk und Kessel.
+- Isolatoren hellblau mit orangem Kopf, Eingänge helle Backen vor dunkler Öffnung, Rutschen am Ausgang mit einer goldenen Kante.
+- Kleines Windrad mit orangen Spitzen, großes mit petrolfarbenen.
+- Ware, Glut, Licht und alles Bewegte immer als eigene Lage, das Grundbild ist leer und aus.
 
 ## Abweichung vom Stilbild
 
