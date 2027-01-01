@@ -37,7 +37,7 @@ const technik=(k,B,an)=>{const{b,linie,rund,rohr,tank}=B;
   const t=z1-z0;for(const q of x1-x0>26?[-9,0,9]:[-5,5])kamin(c+q,z0+Math.max(t/2,4.5),y1+.3,t<10?1.4:2.6)};
  return{...B,saug,filter,buehne,kolonne,turm,oberlicht,kessel}};
 // Oberlicht auf der Halle je Richtung und Stufe: [x0, x1, z0, z1, Hoehe, Fenster, Reihen]
-const OBER={E:{3:[51,81,69,80,24,5,1],5:[48,84,70,82,25,6,1],6:[48,84,73,84,28,6,2]},S:{3:[81,113,60,70,19,6,1],5:[77.5,114,60,71,20,7,1],6:[77.5,114,60,71,24,7,2]},N:{3:[92.5,114,34,44,21,4,1],5:[91.5,114.5,35,46,22,5,1],6:[91.5,114.5,35,46,27,5,2]}};
+const OBER={E:{3:[51,81,69,80,24,5,1],5:[48,84,70,82,25,6,1],6:[48,84,73,84,28,6,2]},S:{3:[81,113,60,70,19,6,1],5:[77.5,114,60,71,20,7,1],6:[77.5,114,60,71,24,7,2]},N:{3:[92.5,114,34,44,21,4,1],5:[91.5,114.5,35,46,22,5,1],6:[91.5,114.5,35,46,24,5,2]}};
 for(const R in OBER)OBER[R][4]=OBER[R][3];
 // Kuehltuerme je Richtung und Stufe: [x, z, Radius, Hoehe, schmaler Fuss]. Daraus entstehen auch die Muendungen fuer den Dampf
 const TURM={E:{5:[[101,7,13,60]],6:[[101,7,14,62],[77,5,15,70]]},S:{5:[[77,50,10,28.5]],6:[[95,43,9,22],[77,50,10,28.5]]},N:{5:[[96,7.5,13,54,.86]],6:[[96,7.5,14,56,.8],[64,7.5,14,64,.8]]}};
@@ -54,7 +54,7 @@ const PLAN={
   if(s>5)T.kolonne(40,6,4,61);
   if(s>2){
    // Rohrbuendel: ein Querrohr vor dem Haus, davon Dampf (orange) und Wasser (Stahl) gerade zum Generator
-   const n=s>3?[[102.5,'blechN','hell'],[108.5,'orange','gold']]:[[102.5,'blechN','hell']],e=n.at(-1)[0]+2.5;balken([91,3,48],[e,3,48],5,7,'grau');linie(91,e,10,10.2,46.5,47.5,'hell');for(const[x,p,h]of n){balken([x,3,50.5],[x,3,70],4,6,p);linie(x-1.5,x-.5,9,9.2,50.5,70,h)}}},
+   const n=s>3?[[102.5,'blechN','hell'],[108.5,'orange','gold']]:[[102.5,'blechN','hell']],e=n.at(-1)[0]+2.5;balken([91,3,48],[e,3,48],5,7,'grau');linie(91,e,6.5,6.7,46.5,47.5,'hell');for(const[x,p,h]of n){balken([x,3,50.5],[x,3,70],4,6,p);linie(x-1.5,x-.5,6,6.2,50.5,70,h)}}},
  // Nach Sueden liegen die Kammern hinten: nichts ragt ueber ihre Vorderkante (z - Hoehe mindestens 15)
  S:(T,s)=>{const{rohr,tank}=T;
   T.saug(104.5,120.5,49,55.5,0,s<4?31:16,s<4?[[112.5,24,5.5]]:[]);
