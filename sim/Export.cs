@@ -213,7 +213,7 @@ public sealed partial class World
             long want = 0, wind = 0;
             for (int i = 0; i < _sources.Count; i++)
                 if (_islandOf[i] != net) continue;
-                else if (_sources[i] is Store { Half: false } s) { _forCalm[i] = s.AvailableKw - s.LoadKw; if (s.LoadKw == 0) want += s.TakeKw; }
+                else if (_sources[i] is Store { Half: false } s) { _forCalm[i] = s.RestKw; if (s.LoadKw == 0) want += s.TakeKw; }
                 else if (_sources[i].Charges) wind += _sources[i].AvailableKw - _sources[i].LoadKw;
             long keep = Math.Min(want, wind);
             for (int i = 0; i < _sources.Count && keep > 0; i++)

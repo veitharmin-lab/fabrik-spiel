@@ -47,6 +47,12 @@ füllt mit {0}
 = {0} {0:?mirror|mirrors}
 der Turm füllt ihn
 = the tower is filling it
+hebt den Rest für Verträge auf
+= saves the rest for contracts
+Reserve für Verträge
+= Reserve for contracts
+Die Speicher heben ihren Rest für Verträge auf.
+= Your storage is saving the rest for contracts.
 hält die Hitze
 = holding the heat
 macht Strom aus Licht

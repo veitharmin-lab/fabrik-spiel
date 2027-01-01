@@ -7,7 +7,7 @@ using static WindTests;
 /// </summary>
 static class LullTests
 {
-    public static void Run(Action<string, bool, string> check, int cases) => TestParts.Run(check, Order, Deals, Masts, Labs, Thin, Empty, Apart, Few, Shown, Twice, c => Growing(c, cases));
+    public static void Run(Action<string, bool, string> check, int cases) => TestParts.Run(check, Order, Deals, Masts, Labs, Thin, Empty, Apart, Reserve, Few, Shown, Twice, c => Growing(c, cases));
 
     /// <summary>Ein Hauptkabel, daran Solarflächen, Speicher, Windräder, Kraftwerke mit eigenen Minen und eine Stadt.</summary>
     internal sealed record Site(int Seed, int Tiles, int Sand, int Batteries, int Turbines, int Plants, int Mines, string Type, int Start, int Goal = 150_000);
@@ -234,6 +234,57 @@ static class LullTests
         }
         var (signed, failed, first) = DealYards.Count(apart, settle: 3_000, days: 4); var (good, bad, odd) = DealYards.Count(joined, settle: 3_000, days: 4);
         Check("Speicher auf der einen und Sonne auf der anderen Seite der Stadt: Dort zählt nur, was wirklich geladen wird", failed == 0 && good > 6 && bad == 0, $"{apart.Count} Netze, {signed} unterschrieben, {failed} ausgefallen {first}, am selben Kabel {good}, davon {bad} ausgefallen {odd}");
+    }
+
+    // ---- Reserve für Verträge ----
+
+    /// <summary>Die Stadt wächst nach dem Unterschreiben weiter und zehrt an denselben Speichern. Werden sie knapp, bleibt der Rest dem Vertrag.</summary>
+    static void Reserve(Checker Check)
+    {
+        (int Turbines, int Sand, int Batteries, int Mines, int Deal)[] nets = [(31, 4, 2, 4, 25), (30, 2, 0, 3, 15), (24, 2, 2, 6, 25), (23, 0, 1, 4, 20), (28, 1, 1, 7, 40), (25, 3, 2, 4, 25), (27, 4, 1, 6, 30), (29, 2, 2, 6, 40)];
+        int signed = 0, lost = 0, over = 0, late = 0, kept = 0, turns = 0, other = 0, same = 0; string where = ""; var gate = new object();
+        Parallel.For(0, nets.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n =>
+        {
+            var s = nets[n]; var w = Full(new Site(n + 1, 0, s.Sand, s.Batteries, s.Turbines, 1, s.Mines, "", 2, s.Deal * 5_000)); var c = w.City; c.Offered = true;
+            int at = -1, off = 0, wrong = 0, low = 0, flips = 0, odd = 0, saves = 0; World? twin = null; bool was = false;
+            for (int i = 0; i < 8 * World.DayTicks; i++)
+            {
+                if (c.Contract != null && twin == null && saves < 12 && i % 1_777 == n * 31) twin = SaveGame.Read(SaveGame.Write(w)); // mitten darin gespeichert
+                w.Step(); twin?.Step(); if (at < 0 && i > 200 && c.Offer is { Fits: true } && w.TrySign(0)) { at = i; twin = null; }
+                if (twin != null && i % 1_777 == n * 31 + 700) { saves++; if (SaveGame.Write(twin) != SaveGame.Write(w)) odd++; twin = null; }
+                if (c.Contract is not { } v) { if (w.Stores.Any(b => b.Keep > 0)) wrong++; continue; }
+                if (v.Failing) off++;
+                foreach (var b in w.Stores) if (b.Keeps && (b.Stored > b.Keep + b.Capacity / 10 || b.LoadKw > b.FirmKw)) wrong++; // darunter bekommt die Stadt nichts mehr daraus
+                bool keeps = w.Stores.Any(b => b.Keeps); if (keeps) low++; if (keeps != was) flips++; was = keeps;
+            }
+            lock (gate) { if (at >= 0) signed++; if (w.Fines > 0) lost++; late += off; over += wrong; kept += low; turns += flips; other += odd; same += saves; if (off > 0 || wrong > 0 || odd > 0) where += $"\n   Netz {n}, ab {at}: {off} Ticks Ausfall, {wrong} falsch, {odd} anders nach dem Laden, Stadt {c.DayKw}"; }
+        });
+        Check("Wächst die Stadt nach dem Unterschreiben, heben die Speicher ihre untere Hälfte für den Vertrag auf", signed == nets.Length && lost == 0 && over == 0 && kept > 10_000, $"{signed} unterschrieben, {lost} mit Strafe, {late} Ticks Ausfall, {over} falsch, {kept} Ticks zurückgehalten{where}");
+        Check("Dabei geht das Licht nicht dauernd an und aus", turns < signed * 8 * 12, $"{turns} Wechsel in {signed} Netzen und acht Tagen");
+        Check("Mitten in der Reserve gespeichert und geladen geht es genauso weiter", same > 50 && other == 0, $"{same} Vergleiche, {other} anders");
+
+        {   // Die Sonne füllt die Speicher jeden Tag, und sie reichen für die ganze Nacht. Dann hält auch kein Vertrag etwas zurück, und die Stadt bleibt hell. Hielten sie immer die Hälfte, wären es 38.000 Ticks
+            int nights = 0, dark = 0, deep = 0, held = 0; string first = "";
+            Parallel.For(0, 6, new ParallelOptions { MaxDegreeOfParallelism = 3 }, n =>
+            {
+                var w = Full(new Site(n + 1, 16 + n, n % 3 * 2, 6 - n % 3, 0, n % 2, 4, "", 2, 50_000)); var c = w.City; c.Offered = true; int at = -1, off = 0, less = 0, keep = 0; double least = 1;
+                for (int i = 0; i < 6 * World.DayTicks; i++)
+                {
+                    w.Step(); if (at < 0 && i > 200 && c.Offer is { Fits: true } && w.TrySign(0)) at = i;
+                    if (c.Contract is not { } v || i < 2 * World.DayTicks) continue;
+                    if (v.SuppliedKw < v.Kw) off++; if (!c.Lit && !c.ShortAtEvening) less++; least = Math.Min(least, w.Stores.Min(b => b.Level)); if (w.Stores.Any(b => b.Keep > 0)) keep++;
+                }
+                lock (first) { if (at < 0) return; nights++; dark += off + less; if (least < 0.45) deep++; held += keep; if (off + less > 0) first += $" Netz {n}: {off} Vertrag, {less} Stadt, Stadt {c.DayKw}"; }
+            });
+            Check("Mit genug Sonne leuchtet die Stadt auch mit Vertrag die ganze Nacht, obwohl die Speicher unter die Hälfte fallen", nights >= 4 && dark < 1_000 && deep >= 2 && held > 0, $"{nights} unterschrieben, {deep} davon unter 45 %, {dark} Ticks dunkel{first}");
+        }
+        {   // Die Kohle trägt den Vertrag allein
+            var w = Full(new Site(3, 0, 1, 2, 12, 1, 8, "", 2, 25_000)); var c = w.City; c.Offered = true; int at = -1, keep = 0;
+            for (int i = 0; i < 3 * World.DayTicks; i++) { w.Step(); if (at < 0 && i > 200 && c.Offer is { Fits: true } && w.TrySign(0)) at = i; if (w.Stores.Any(b => b.Keep > 0)) keep++; }
+            Check("Trägt die Kohle den Vertrag allein, geben die Speicher der Stadt alles", at >= 0 && keep == 0, $"unterschrieben bei {at}, {keep} Ticks mit Reserve, Vertrag {c.Contract?.Kw}");
+        }
+
+        static World Full(Site s) { var w = Build(s); foreach (var b in w.Stores) b.Planned = b.Stored = b.Capacity * 9 / 10; return SaveGame.Read(SaveGame.Write(w)); }
     }
 
     /// <summary>Wenige Batterien, die eine Flaute gerade so schaffen. Kommen zwei kurz hintereinander, sind sie bei der zweiten noch nicht wieder voll.</summary>

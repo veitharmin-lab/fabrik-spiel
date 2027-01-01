@@ -115,7 +115,7 @@ public partial class Hud
     }
 
     internal string SandDoes(SandStore s) => s.LoadKw > 0 ? T($"liefert {Units.Power(s.LoadKw)}") : s.ChargeKw > 0 ? T($"lädt mit {Units.Power(s.ChargeKw)}")
-        : s.Level > 0.96 ? T("voll") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || s.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
+        : s.Level > 0.96 ? T("voll") : s.Keeps && s.Level > 0.01 ? T("hebt den Rest für Verträge auf") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || s.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
 
     // ---- Ausführlich ----
 
@@ -162,6 +162,7 @@ public partial class Hud
                 if (s.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(s.ChargeKw, s.TakeKw, power: true)); else Pair(T("liefert"), Units.Filled(s.LoadKw, s.MaxKw, power: true));
                 Pair(T("vom Strom kommt zurück"), T($"{s.EfficiencyPercent} %"));
                 if (sim.SandStores.Count > 1) Pair(T($"alle {sim.SandStores.Count} Sandspeicher"), AllStored(sim.SandStores));
+                if (s.Keep > 0) Pair(T("Reserve für Verträge"), Units.Energy(s.Keep / KwhTicks));
                 Text(s.Heated ? T("Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.") : T("Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht."));
                 break;
             case Mirror m:

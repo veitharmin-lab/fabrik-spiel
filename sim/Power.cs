@@ -881,7 +881,7 @@ public sealed partial class World
     {
         foreach (var p in _sources) p.OfferKw = _calm ? p.CalmKw : p.AvailableKw;
         FeedFactory(seen);
-        foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving || real && p.Holding) p.OfferKw = p.LoadKw; } // wo der Bunker leer ist, übernehmen erst die anderen
+        foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving || real && p is Plant { Holding: true }) p.OfferKw = p.LoadKw; } // wo der Bunker leer ist, übernehmen erst die anderen
         int cities = _joints.Length + _sources.Count;
         Array.Clear(came); Array.Clear(narrow);
         if (capped != null) Array.Clear(capped);
