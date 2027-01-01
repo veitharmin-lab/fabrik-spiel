@@ -36,7 +36,7 @@ public partial class ResearchWindow : Control
         Tech.Blasting => "symbol_mine", Tech.Oil => "forschung_oel", Tech.Gas => "symbol_einpresssonde",
         Tech.SmokeFilters => "forschung_rauchfilter", Tech.Wind => "forschung_windrad", Tech.Batteries => "symbol_batterie", Tech.ElectricFurnace => "symbol_elektroofen",
         Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul",
-        Tech.Cameras => "forschung_kameras",
+        Tech.Waterworks => "symbol_uferpumpe", Tech.Cameras => "forschung_kameras",
         _ => "forschung_kraftwerk",
     };
 

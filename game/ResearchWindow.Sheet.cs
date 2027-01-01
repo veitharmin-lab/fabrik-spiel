@@ -217,7 +217,7 @@ public partial class ResearchWindow
 
     // ---- Region ----
 
-    static readonly TextList Rows = ["Kohle", "Gehilfen", "Technik", "Bergbau", "Grün", "Sonne", "Sicht"];
+    static readonly TextList Rows = ["Kohle", "Gehilfen", "Technik", "Bergbau", "Grün", "Sonne", "Wasser", "Sicht"];
 
     /// <summary>Was sich in Zahlen ändert. Gefragt wird dieselbe Stelle, nach der sich das Spiel richtet, siehe World.With.</summary>
     static (string Word, Func<World, string> Read)[] ValuesOf(Tech t) => t switch

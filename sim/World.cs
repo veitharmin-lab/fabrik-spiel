@@ -1,7 +1,5 @@
 namespace Fabrik.Sim;
 
-public enum Upgrade { MinerSpeed, BeltSpeed, PlantPower, CableCapacity }
-
 /// <summary>Alle Preise in $. Jedes weitere Gebäude und jede weitere Stufe kostet um den Faktor Growth mehr, Gebäude nur bis zur Stückzahl Calm.</summary>
 public static class Prices
 {
@@ -13,7 +11,8 @@ public static class Prices
     public const double Lab = 1_500, LabGrowth = 1.3;
     public const int LabCalm = 5;
     public const int MineCalm = 30, MillCalm = 15, PlantCalm = 10, Plant2Calm = 5; // ab hier steigt der Preis nur noch gleichmäßig, siehe Scaled
-    public const double MinerSpeed = 300, BeltSpeed = 250, PlantPower = 500, CableCapacity = 200, UpgradeGrowth = 1.8;
+    public const double MinerSpeed = 300, BeltSpeed = 250, CableCapacity = 200, UpgradeGrowth = 1.8;
+    public const double PlantPower = 1_000, LaterPower = 2_000, PowerGrowth = 2.5; // Kraftwerk 1, und alles, was später kommt
 }
 
 /// <summary>
@@ -39,12 +38,15 @@ public sealed partial class World
     /// <summary>Kostet immer gleich viel, egal wie viele man schon hat.</summary>
     static bool IsFlat(EntityKind k) => k is EntityKind.Cable or EntityKind.Pole or EntityKind.Pipe || IsBelting(k);
     /// <summary>Gebaut oder geplant.</summary>
-    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.Inverter => _inverters.Count, EntityKind.SandStore => _sandStores.Count, EntityKind.SunTower => _sunTowers.Count, EntityKind.Module or EntityKind.CrystalModule => _modules.Count(m => m.Kind == k), EntityKind.Mirror => _mirrors.Count, EntityKind.Pump => _pumps.Count, EntityKind.Tank => _tanks.Count, EntityKind.OilPlant or EntityKind.MotorHall => _burners.Count(b => b.Kind == k), EntityKind.Column or EntityKind.Coker => _refiners.Count(r => r.Kind == k), EntityKind.Injector => _injectors.Count, EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, EntityKind.Freight => _yards.Count, _ => _works.Count(m => m.Kind == k) });
+    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.WellPump or EntityKind.ShorePump => _waterPumps.Count(p => p.Kind == k), EntityKind.Booster => _boosters.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.Inverter => _inverters.Count, EntityKind.SandStore => _sandStores.Count, EntityKind.SunTower => _sunTowers.Count, EntityKind.Module or EntityKind.CrystalModule => _modules.Count(m => m.Kind == k), EntityKind.Mirror => _mirrors.Count, EntityKind.Pump => _pumps.Count, EntityKind.Tank => _tanks.Count, EntityKind.OilPlant or EntityKind.MotorHall => _burners.Count(b => b.Kind == k), EntityKind.Column or EntityKind.Coker => _refiners.Count(r => r.Kind == k), EntityKind.Injector => _injectors.Count, EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, EntityKind.Freight => _yards.Count, _ => _works.Count(m => m.Kind == k) });
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
     internal static long PriceOf(EntityKind k, int n) => WorksSpec.Of(k) is { } s ? Scaled(s.Price, s.Growth, n, s.Calm) : k switch
     {
         _ when NeedsPiece(k) => 0,
         _ when OilRules.PriceOf(k) is var (price, growth, calm) => Scaled(price, growth, n, calm),
+        EntityKind.WellPump => n == 0 ? 0 : Scaled(WaterRules.WellPrice, WaterRules.WellGrowth, n - 1, WaterRules.Calm), // die erste jeder Region ist umsonst, damit niemand ohne Wasser dasteht
+        EntityKind.ShorePump => Scaled(WaterRules.ShorePrice, WaterRules.ShoreGrowth, n, WaterRules.Calm),
+        EntityKind.Booster => Scaled(WaterRules.BoosterPrice, WaterRules.BoosterGrowth, n, WaterRules.Calm),
         EntityKind.Inverter => Scaled(SunRules.InverterPrice, SunRules.InverterGrowth, n, SunRules.InverterCalm),
         EntityKind.SandStore => Scaled(SandRules.Price, SandRules.Growth, n, SandRules.Calm),
         EntityKind.SunTower => Scaled(TowerRules.Price, TowerRules.Growth, n, TowerRules.Calm),
@@ -60,8 +62,6 @@ public sealed partial class World
     public static int CoalIn(Entity e) => e switch { Belt or Splitter or Crossing => ItemsOn(e).Count(i => i.Type is ItemType.Coal or ItemType.Dust or ItemType.Coke), Miner m => m.Ore == ItemType.Coal ? m.Output : 0, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, Works m => m.StockOf(ItemType.Coal), Refiner r => r.Coke, _ => 0 };
 
     public const int TicksPerSecond = 20;
-    public const int MaxUpgradeLevel = 8;
-    public const int UpgradeCount = 4;
 
     public readonly int Width, Height, Seed;
     /// <summary>Ecke des freien Platzes (3 x 3 Felder), neben dem die Figur anfängt.</summary>
@@ -99,7 +99,6 @@ public sealed partial class World
     readonly List<Plant> _plants = new();
     readonly List<Cable> _cables = new();
     readonly List<Conveyor> _order = new();
-    readonly int[] _levels = new int[UpgradeCount];
     readonly long[] _income = new long[11]; // je Sekunde, in Energie mal Preis: 10 volle und die laufende
     bool _dirty { get; set { field = value; _watchStale |= value; } } = true; // nach jedem Umbau sieht auch Sight.cs neu nach
 
@@ -182,7 +181,7 @@ public sealed partial class World
     public static int SizeOf(EntityKind k) => k switch
     {
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.Pipe or EntityKind.Splitter or EntityKind.Crossing => 1,
-        EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine or EntityKind.GridTower or EntityKind.Mirror or EntityKind.Pump or EntityKind.Tank or EntityKind.Injector => 2,
+        EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine or EntityKind.GridTower or EntityKind.Mirror or EntityKind.Pump or EntityKind.Tank or EntityKind.Injector or EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster => 2,
         EntityKind.Plant2 or EntityKind.SunTower or EntityKind.Coker => 4,
         EntityKind.GridStation or EntityKind.Freight => 5,
         EntityKind.City => City.Cells, // nur die alte quadratische, sonst gilt der Grundriss
@@ -226,18 +225,6 @@ public sealed partial class World
     static long Scaled(double basis, double growth, int n, int calm = int.MaxValue) =>
         (long)Math.Round(basis * Math.Pow(growth, Math.Min(n, calm)) * (1 + Math.Max(0L, (long)n - calm) * (growth - 1)));
 
-    public int LevelOf(Upgrade u) => _levels[(int)u];
-
-    /// <summary>Preis der nächsten Stufe oder -1, wenn die höchste Stufe erreicht ist.</summary>
-    public long CostOf(Upgrade u) => LevelOf(u) >= MaxUpgradeLevel ? -1 : CostOf(u, LevelOf(u));
-    internal static long CostOf(Upgrade u, int level) => Scaled(u switch
-    {
-        Upgrade.MinerSpeed => Prices.MinerSpeed,
-        Upgrade.BeltSpeed => Prices.BeltSpeed,
-        Upgrade.PlantPower => Prices.PlantPower,
-        _ => Prices.CableCapacity,
-    }, Prices.UpgradeGrowth, level);
-
     internal const long StartMoney = 120;
     /// <summary>Bisher ausgegeben. Aus dem Stand gerechnet, damit es auch für ältere Spielstände stimmt.</summary>
     public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
@@ -245,8 +232,6 @@ public sealed partial class World
     /// <summary>Gebäude samt Planungen. Was der Abriss zurückgibt, ist schon abgezogen.</summary>
     public long SpentOnBuildings => StartMoney + Earned + Realm.Balance + Regions.Earned - Money - SpentOnUpgrades - SpentOnHelpers - Fines;
 
-    /// <summary>Ein Upgrade taucht erst auf, wenn es in Reichweite kommt. So bleibt der Anfang übersichtlich.</summary>
-    public bool IsVisible(Upgrade u) => LevelOf(u) > 0 || Earned * 2 >= CostOf(u);
     public bool HelperVisible => HelperLevel > 0 || Earned * 2 >= CrewRules.Helpers[0].Cost;
 
     public int MinerSpeedPercent => (100 + 25 * LevelOf(Upgrade.MinerSpeed)) * (Knows(Tech.Blasting) ? ResearchRules.MinePercent : 100) / 100;
@@ -275,7 +260,7 @@ public sealed partial class World
         for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += PriceOf(EntityKind.Miner, i);
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         for (int i = 0; i < Owned(EntityKind.Lab); i++) worth += PriceOf(EntityKind.Lab, i);
-        foreach (var s in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower]).Concat(OilRules.Machines)) for (int i = 0; i < Owned(s); i++) worth += PriceOf(s, i);
+        foreach (var s in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower]).Concat(OilRules.Machines).Concat(WaterRules.Machines)) for (int i = 0; i < Owned(s); i++) worth += PriceOf(s, i);
         worth += Owned(EntityKind.GridStation) * ExportRules.StationPrice + Owned(EntityKind.GridTower) * ExportRules.TowerPrice;
         Money += Math.Max(0, PlantReserve - worth);
     }
@@ -303,17 +288,6 @@ public sealed partial class World
 
     // ---- Befehle des Spielers ----
 
-    public bool TryBuy(Upgrade u)
-    {
-        long cost = CostOf(u);
-        if (!CanAfford(cost)) return false;
-        Money -= cost;
-        _levels[(int)u]++;
-        foreach (var b in _burners) Scale(b);
-        _dirty = true; // Kabelgrenzen ändern sich
-        return true;
-    }
-
     public bool CanPlace(EntityKind k, int x, int y) => Fits(k, x, y) && Money >= CostOf(k) && (!NeedsPiece(k) || PiecesOf(k) > 0);
 
     /// <summary>Ist der Platz geeignet? Das Geld spielt hier keine Rolle.</summary>
@@ -336,7 +310,7 @@ public sealed partial class World
                 };
                 if (!free) return false;
             }
-        return k == EntityKind.Miner ? OreUnder(x, y).Cells > 0 : !OilRules.NeedsField(k) || OilUnder(x, y).Cells > 0;
+        return k == EntityKind.ShorePump ? WaterUnder(x, y) is > 0 and < 4 : k == EntityKind.Miner ? OreUnder(x, y).Cells > 0 : !OilRules.NeedsField(k) || OilUnder(x, y).Cells > 0;
     }
 
     public bool TryPlace(EntityKind k, int x, int y, Dir dir)
@@ -363,8 +337,10 @@ public sealed partial class World
             case EntityKind.Belt: return new Belt(x, y, dir);
             case EntityKind.Splitter: return new Splitter(x, y, dir);
             case EntityKind.Crossing: return new Crossing(x, y, dir);
-            case EntityKind.Plant or EntityKind.Plant2: return new Plant(x, y, dir, k);
+            case EntityKind.Plant or EntityKind.Plant2: return new Plant(x, y, dir, k, Wet);
             case EntityKind.Mill: return new Mill(x, y, dir);
+            case EntityKind.WellPump or EntityKind.ShorePump: return new WaterPump(x, y, dir, k);
+            case EntityKind.Booster: return new Booster(x, y, dir);
             case EntityKind.Cable: return new Cable(x, y);
             case EntityKind.Pole: return new Pole(x, y);
             case EntityKind.Lab: return new Lab(x, y);
@@ -401,6 +377,8 @@ public sealed partial class World
             case Crossing c: _crossings.Add(c); break;
             case Miner m: _miners.Add(m); break;
             case Mill m: _mills.Add(m); break;
+            case WaterPump p: _waterPumps.Add(p); break;
+            case Booster b: _boosters.Add(b); break;
             case Plant p: _plants.Add(p); NoteStage(); break;
             case Pole p: _poles.Add(p); break;
             case Lab l: _labs.Add(l); break;
@@ -457,6 +435,8 @@ public sealed partial class World
             case Crossing c: _crossings.Remove(c); break;
             case Miner m: _miners.Remove(m); break;
             case Mill m: _mills.Remove(m); break;
+            case WaterPump p: _waterPumps.Remove(p); break;
+            case Booster b: _boosters.Remove(b); break;
             case Plant p: _plants.Remove(p); break;
             case Pole p: _poles.Remove(p); break;
             case Lab l: _labs.Remove(l); break;
@@ -513,6 +493,8 @@ public sealed partial class World
         int speed = BeltSpeed;
         foreach (var b in _order) b.Step(this, speed);
         StepPower();
+        DrinkWater();
+        StepWater();
         StepSight();
         StepContracts();
         StepExport();
@@ -521,6 +503,7 @@ public sealed partial class World
         foreach (var m in _mills) m.Step(this);
         foreach (var m in _works) m.Step(this);
         StepOil();
+        PumpWater();
         StepFreight();
         StepCrew();
         if (Tick % TicksPerSecond != 0) return;

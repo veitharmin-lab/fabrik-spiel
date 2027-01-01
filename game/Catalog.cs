@@ -16,6 +16,7 @@ public static partial class Catalog
     public static readonly Item[] Items =
     {
         new(EntityKind.Miner, "Mine", "symbol_mine", 0), new(EntityKind.Mill, "Kohlemühle", "symbol_kohlemuehle", 0), new(EntityKind.Pump, "Tiefpumpe", "symbol_tiefpumpe", 0), new(EntityKind.Injector, "Einpresssonde", "symbol_einpresssonde", 0),
+        new(EntityKind.WellPump, "Grundwasserpumpe", "symbol_grundwasserpumpe", 0), new(EntityKind.ShorePump, "Uferpumpe", "symbol_uferpumpe", 0),
         new(EntityKind.Plant, "Kraftwerk 1", "symbol_kraftwerk", 1), new(EntityKind.Plant2, "Kraftwerk 2", "symbol_kraftwerk2", 1),
         new(EntityKind.Turbine, "Windrad", "symbol_windrad", 1), new(EntityKind.Turbine2, "Großes Windrad", "symbol_windrad2", 1), new(EntityKind.Battery, "Batterie", "symbol_batterie", 1),
         new(EntityKind.Module, "Solarmodul", "symbol_modul", 1), new(EntityKind.CrystalModule, "Kristallmodul", "symbol_kristallmodul", 1), new(EntityKind.Inverter, "Wechselrichter", "symbol_wechselrichter", 1),
@@ -28,7 +29,7 @@ public static partial class Catalog
         new(EntityKind.SiliconFurnace, "Siliziumofen", "symbol_siliziumofen", 2), new(EntityKind.CrystalPuller, "Kristallzieher", "symbol_kristallzieher", 2),
         new(EntityKind.Column, "Raffinerie", "symbol_kolonne", 2), new(EntityKind.Coker, "Koker", "symbol_koker", 2),
         new(EntityKind.Belt, "Förderband", "symbol_band", 3), new(EntityKind.Splitter, "Splitter", "symbol_splitter", 3), new(EntityKind.Crossing, "Bandbrücke", "symbol_bandbruecke", 3), new(EntityKind.Cable, "Kabel", "symbol_kabel", 3), new(EntityKind.Pole, "Strommast", "symbol_mast", 3),
-        new(EntityKind.Pipe, "Rohr", "symbol_rohr", 3), new(EntityKind.Tank, "Tank", "symbol_tank", 3),
+        new(EntityKind.Pipe, "Rohr", "symbol_rohr", 3), new(EntityKind.Booster, "Druckstation", "symbol_druckstation", 3), new(EntityKind.Tank, "Tank", "symbol_tank", 3),
         new(EntityKind.GridStation, "Umspannwerk", "symbol_umspannwerk", 3), new(EntityKind.GridTower, "Fernmast", "symbol_fernmast", 3), new(EntityKind.Freight, "Güterbahnhof", "symbol_gueterbahnhof", 3),
         new(EntityKind.Lab, "Labor", "symbol_labor", 4),
     };
@@ -103,10 +104,10 @@ public static partial class Catalog
         bool large = main == EntityKind.Hall && plan.Count(EntityKind.GeneratorWorks) > 0 && plan.Count(EntityKind.RotorWorks) > 0;
         string gives = kw > 0 ? (plants == 0 ? T("bis ") : "") + Units.Power(kw)
             : main is { } k0 ? (large ? Of(EntityKind.Turbine2).Name : FirstOf(k0) is { Builds: { } big } ? Of(big).Name : Flow(FirstOf(k0).Out, plan.Count(k0) * World.MaxRateOf(FirstOf(k0))))
-            : plan.Count(EntityKind.SunTower) > 0 ? T("Hitze für Sandspeicher") : OilGives(plan) is { } oil ? oil : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {Low(w.Digs(ItemType.IronOre) ? T("Rohstoffe") : T("Kohle"))}" : mills > 0 ? T($"{Units.Rate(mills * w.MillRate)} Staub") : plan.Count(EntityKind.Lab) > 0 ? T("Forschung") : Count(EntityKind.Battery, EntityKind.SandStore) > 0 ? T("Speicher") : plan.Count(EntityKind.Freight) > 0 ? T("Teile aufs Land") : Count(EntityKind.Module, EntityKind.CrystalModule) > 0 ? T("Solarmodule") : plan.Count(EntityKind.Mirror) > 0 ? T("Spiegel", "viele") : T("Verbindungen");
+            : plan.Count(EntityKind.SunTower) > 0 ? T("Hitze für Sandspeicher") : OilGives(plan) is { } oil ? oil : WaterGives(plan) is { } water && mines + mills == 0 ? water : mines > 0 ? $"{Units.Rate(mines * w.MinerRate(4))} {Low(w.Digs(ItemType.IronOre) ? T("Rohstoffe") : T("Kohle"))}" : mills > 0 ? T($"{Units.Rate(mills * w.MillRate)} Staub") : plan.Count(EntityKind.Lab) > 0 ? T("Forschung") : Count(EntityKind.Battery, EntityKind.SandStore) > 0 ? T("Speicher") : plan.Count(EntityKind.Freight) > 0 ? T("Teile aufs Land") : Count(EntityKind.Module, EntityKind.CrystalModule) > 0 ? T("Solarmodule") : plan.Count(EntityKind.Mirror) > 0 ? T("Spiegel", "viele") : T("Verbindungen");
         var holds = new List<string>();
         void Add(int n, string one, string many) { if (n > 0) holds.Add($"{n} {Low(n == 1 ? one : many)}"); }
-        Add(plants, T("Kraftwerk"), T("Kraftwerke")); Add(turbines, T("Windrad"), T("Windräder")); Add(plan.Count(EntityKind.Battery), T("Batterie"), T("Batterien")); AddSun(plan, Add); AddOil(plan, Add); Add(works, T("Fabrik"), T("Fabriken"));
+        Add(plants, T("Kraftwerk"), T("Kraftwerke")); Add(turbines, T("Windrad"), T("Windräder")); Add(plan.Count(EntityKind.Battery), T("Batterie"), T("Batterien")); AddSun(plan, Add); AddOil(plan, Add); AddWater(plan, Add); Add(works, T("Fabrik"), T("Fabriken"));
         Add(mines, T("Mine"), T("Minen")); Add(mills, T("Mühle"), T("Mühlen")); Add(plan.Count(EntityKind.Lab), T("Labor"), T("Labore")); Add(plan.Count(EntityKind.Freight), T("Bahnhof"), T("Bahnhöfe"));
         if (holds.Count == 0) { Add(plan.Count(EntityKind.Belt), T("Band"), T("Bänder")); Add(plan.Count(EntityKind.Splitter), T("Splitter"), T("Splitter", "viele")); Add(plan.Count(EntityKind.Crossing), T("Brücke"), T("Brücken")); Add(plan.Count(EntityKind.Cable), T("Kabel"), T("Kabel", "viele")); Add(plan.Count(EntityKind.Pipe), T("Rohr"), T("Rohre")); Add(plan.Count(EntityKind.Pole), T("Mast"), T("Masten")); }
         return (gives, string.Join(", ", holds));
@@ -132,12 +133,13 @@ public static partial class Catalog
         {
             EntityKind.Miner => new() { (T("liefert"), $"{Units.Rate(w.MinerRate(4))} {Low(w.Digs(ItemType.IronOre) ? T("Kohle, Erz") : T("Kohle"))}"), (T("braucht"), Units.Power(w.MinerKw)), (T("steht auf"), T($"{(w.Digs(ItemType.IronOre) ? T("Kohle, Erz") : T("Kohle"))}, {2 * Units.MetersPerCell:0} × {2 * Units.MetersPerCell:0} m")) },
             EntityKind.Mill => new() { (T("liefert"), T($"{Units.Rate(w.MillRate)} Kohlenstaub")), (T("braucht"), T($"{Units.Rate(w.MillRate)} Kohle")), (T("und"), Units.Power(w.MillKw)) },
-            EntityKind.Plant => new() { (T("liefert"), Units.Power(w.MaxKwOf(k))), (T("braucht"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle")) },
-            EntityKind.Plant2 => new() { (T("liefert"), Units.Power(w.MaxKwOf(k))), (T("braucht"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle")), (T("oder"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub")) },
+            EntityKind.Plant => [(T("liefert"), Units.Power(w.MaxKwOf(k))), (T("braucht"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle")), .. w.Wet ? new[] { (T("und"), Thirst(w, k)) } : []],
+            EntityKind.Plant2 => [(T("liefert"), Units.Power(w.MaxKwOf(k))), (T("braucht"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Coal))} Kohle")), (T("oder"), T($"{Units.Rate(w.MaxRateOf(k, ItemType.Dust))} Kohlenstaub")), .. w.Wet ? new[] { (T("und"), Thirst(w, k)) } : []],
             EntityKind.Turbine or EntityKind.Turbine2 => new() { (T("liefert"), T($"bis {Units.Power(w.TurbineKwOf(k))}")), (T("im Schnitt"), Units.Power(w.TurbineKwOf(k) * WindRules.MeanPercent / 100)), (T("voller Wind ab"), T($"{Units.Length(k == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand")) },
             EntityKind.Battery => new() { (T("speichert"), Units.Energy(BatteryRules.Capacity / (3600.0 * World.TicksPerSecond))), (T("liefert"), T($"bis {Units.Power(BatteryRules.Kw)}")), (T("lädt mit", "Quelle"), w.Inverters.Count > 0 ? T("Wind oder Sonne") : T("übrigem Wind")) },
             EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunFacts(w, k),
             EntityKind.Pipe or EntityKind.Pump or EntityKind.Tank or EntityKind.OilPlant or EntityKind.Column or EntityKind.MotorHall or EntityKind.Coker or EntityKind.Injector => OilFacts(w, k),
+            EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster => WaterFacts(w, k),
             EntityKind.Lab => new() { (T("liefert"), T($"{Points(w, 100)} Punkte pro Minute")), (T("braucht"), Units.Power(ResearchRules.LabKw)) },
             EntityKind.Freight => new() { (T("bringt", "Zug"), T("Teile aufs Land")), (T("ein Zug fasst"), Units.Mass(FreightRules.WagonRoom)), (T("braucht"), Units.Power(FreightRules.Kw)) },
             EntityKind.Belt => new() { (T("trägt"), Units.Rate(w.BeltMaxRate)) },

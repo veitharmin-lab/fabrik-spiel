@@ -15,6 +15,7 @@ public partial class DevTools
     async Task PlaytestPath(string? to)
     {
         GetWindow().MousePassthrough = true;
+        Sim.Wet = false; // hier geht es nicht ums Wasser, die Kraftwerke stehen ohne Pumpen da
         GetWindow().Size = new Vector2I(1600, 900); await Frames(3);
         Main.View.TimeOfDay = 0.3f;
         async Task Picture(string name)

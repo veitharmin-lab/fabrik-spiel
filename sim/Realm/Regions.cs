@@ -293,7 +293,12 @@ public sealed class Regions(World world)
         return next;
     }
 
-    World Found(RegionPlan plan) => _ready is { } r && r.Place == plan.Place ? r.World : plan.Build();
+    World Found(RegionPlan plan)
+    {
+        var made = _ready is { } r && r.Place == plan.Place ? r.World : plan.Build();
+        made.Wet = _w.Wet; // dieselben Regeln wie dort, wo man herkommt
+        return made;
+    }
 
     /// <summary>
     /// Setzt zusammen, was der Region gehört (land) und was der Firma gehört (firm). Ein neues Feld im Spielstand kommt von selbst aus der Region.

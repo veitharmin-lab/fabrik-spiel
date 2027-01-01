@@ -8,7 +8,7 @@ using Godot;
 namespace Fabrik;
 
 /// <summary>
-/// Welche Ausbaustufe man einer Anlage ansieht. Nur Anzeige: Die Simulation kennt nur ihre Verbesserungen (Level 0 bis 8),
+/// Welche Ausbaustufe man einer Anlage ansieht. Nur Anzeige: Die Simulation kennt nur ihre Verbesserungen,
 /// hier wird daraus abgelesen, welches Bild dazu passt.
 /// </summary>
 public static class Looks
@@ -20,7 +20,9 @@ public static class Looks
     static int At(int[] table, World? w, Upgrade u) => w == null ? 0 : table[Math.Clamp(w.LevelOf(u), 0, table.Length - 1)];
     /// <summary>0 bis 5.</summary>
     public static int Mine(World? w) => At(StageOf, w, Upgrade.MinerSpeed);
-    public static int Plant(World? w) => At(StageOf, w, Upgrade.PlantPower);
+    /// <summary>Kraftwerke haben genau sechs Ausbaustufen, jede sieht anders aus.</summary>
+    public static int Plant(World? w) => w?.LevelOf(Upgrade.Plant1) ?? 0;
+    public static int Plant2(World? w) => w?.LevelOf(Upgrade.Plant2) ?? 0;
     /// <summary>0 bis 2.</summary>
     public static int Belt(World? w) => At(TypeOf, w, Upgrade.BeltSpeed);
     public static int Cable(World? w) => At(TypeOf, w, Upgrade.CableCapacity);

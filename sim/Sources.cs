@@ -170,7 +170,7 @@ public sealed partial class World
     public int WindKw => _turbines.Sum(t => t.LoadKw);
 
     /// <summary>Leistung bei vollem Wind mit Upgrades, ohne Nachbarn.</summary>
-    public int TurbineKwOf(EntityKind k) => (k == EntityKind.Turbine2 ? WindRules.BigTurbineKw : WindRules.TurbineKw) / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    public int TurbineKwOf(EntityKind k) => (k == EntityKind.Turbine2 ? WindRules.BigTurbineKw : WindRules.TurbineKw) / 100 * PowerPercentOf(Upgrade.Wind);
 
     /// <summary>Ertrag an dieser Stelle in Prozent, der nächste Nachbar zählt.</summary>
     public int YieldAt(EntityKind k, int x, int y, Turbine? self = null)

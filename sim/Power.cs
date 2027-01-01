@@ -35,11 +35,22 @@ public enum PlantLimit : byte
     CableFull,
     CityFull,   // die Stadt braucht nicht mehr
     Enough,     // hier hängen nur Labore, und die sind satt
+    NoWater,    // Kohle ist da, aber kein Wasser
+    LittleWater,
 }
 
 /// <summary>Kohle kommt hinten in den Bunker (gegenüber von Dir), Strom geht vorn auf der Seite Dir ins Kabel.</summary>
-public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant) : Source(kind, x, y, dir)
+public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant, bool wet = false) : Source(kind, x, y, dir), IPiped
 {
+    /// <summary>Anschlüsse für Wasser auf beiden Seiten, innen verbunden. Keiner, wenn es ohne auskommt: Kraftwerke aus Spielständen von davor laufen weiter wie bisher.</summary>
+    public Port[] Ports { get; } = wet ? Port.Join(PortSpec.Build(OilRules.PortsOf(kind), x, y, World.SizeOf(kind), dir)) : [];
+    public bool NeedsWater => Ports.Length > 0;
+    /// <summary>So viel Leistung lässt das Wasser gerade zu, das ankommt.</summary>
+    public int WaterKw { get; internal set; } = wet ? 0 : int.MaxValue;
+    /// <summary>Verbrauchtes unter einem Gramm.</summary>
+    internal int Thirst;
+    /// <summary>Wie viel Wasser es zuletzt wollte, und davor, siehe World.Kept.</summary>
+    internal int Lately, Before;
     public readonly PlantSpec Spec = PlantSpec.Of(kind);
     public const int CoalCapacity = 24;
     public const int FullSteam = 10;
@@ -96,8 +107,8 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     /// <param name="deals">An seinem Kabel oder seinen Masten hängt ein Vertrag</param>
     internal bool Stoke(World w, bool deals)
     {
-        int max = w.MaxKwOf(this);
-        if (Fire < max && Stock > 0)
+        int max = w.MaxKwOf(this), least = max > 0 ? Math.Max(max, PowerRules.HouseKw) : 0; // auch mit sehr wenig Wasser muss das Feuer bis zum ersten Licht reichen
+        if (Fire < least && Stock > 0)
         {
             if (Dust > 0) { Dust--; Fuel = ItemType.Dust; } else { Coal--; Fuel = ItemType.Coal; }
             Fire += w.EnergyOf(Kind, Fuel); w.CoalBurned++; if (Fuel == ItemType.Dust) w.DustBurned++;
@@ -105,7 +116,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
             else if (Steam > 0 && Rising) Steam++;
             Hungry = false;
         }
-        else Hungry |= Fire < max;
+        else Hungry |= Fire < least;
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
         else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
@@ -115,7 +126,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         Holding = deals && (held ? Stock < HoldStock : Stock == 0 && FirmKw > FactoryKw && Fire < (long)FirmKw * PowerRules.KeepTicks);
         if (Holding && !held && Steam > 1) Steam--; // mit jedem Leerlaufen eine Stufe, bis er zum Nachschub passt. Sonst gingen die Städte alle zwei Sekunden an und aus
         Hungry |= Saving || Holding; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
-        AvailableKw = !lit ? 0 : Math.Min(Fire, max * Steam / FullSteam);
+        AvailableKw = !lit ? 0 : Math.Min(Fire, Pressed(w));
         DealKw = !lit ? 0 : Fire >= FirmKw ? max : Fire; // nicht jeder kleine Rest: Reicht es für seinen Anteil, bleibt die Verteilung, wie sie ist
         bool fed = FeedsLabs;
         FeedsLabs = Stock >= (fed ? Spec.Capacity * 3 / 4 + ResearchRules.StopAboveReserve : Spec.Capacity - ResearchRules.StartBelowFull);
@@ -129,7 +140,10 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     const int HoldStock = 3;
 
     /// <summary>Was es im nächsten Tick könnte, ohne schon Kohle nachzulegen.</summary>
-    internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, w.MaxKwOf(this) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
+    internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, Pressed(w));
+
+    /// <summary>Was der Dampf gerade hergibt. Wenig Kohle und wenig Wasser begrenzen jedes für sich. Miteinander malgenommen ginge das Licht an und aus.</summary>
+    int Pressed(World w) => Math.Min(w.MaxKwOf(this), w.MaxKwOf(Kind) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
 }
 
 public enum CableState : byte
@@ -213,7 +227,7 @@ public sealed partial class World
     /// <summary>
     /// Wie viel durch jede Verbindung noch passt, dicht beieinander: Distribute läuft dieselben Wege tausendfach ab. Aus Room und Cap ergibt sich der Fluss.
     /// </summary>
-    sealed class Rooms(int count)
+    sealed partial class Rooms(int count)
     {
         public readonly int[] Ends = new int[count], Room = new int[count];
         public readonly ulong[] Full = new ulong[(count + 63) / 64]; // ein Bit je Verbindung, durch die nichts mehr passt
@@ -357,7 +371,8 @@ public sealed partial class World
         _keep = [LabNode - _poleNets.Count - 1, LabNode, ChargeNode, ExportNode];
         _rooms = new Rooms(_net.Sum(edges => edges.Count)); int nr = 0;
         foreach (var edges in _net) foreach (var e in edges) if (e.Nr < 0) { e.Enter(_rooms, nr++); e.Back.Enter(_rooms, nr++); }
-        _ways.Clear(); _waysLeft.Clear();
+        _rooms.Order(_net);
+        _ways.Clear(); _waysLeft.Clear(); _lastWays = null;
         _gridDirty = true;
     }
 
@@ -612,14 +627,17 @@ public sealed partial class World
     /// <param name="left">so viel haben alle Quellen noch übrig</param>
     PlantLimit LimitOf(Plant p, int group, bool wired, bool narrow, bool dark, int step, int left)
     {
-        if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
+        if (!p.ReachesCity && _groupLabs[group] > 0 && p.WaterKw == 0 && p.Stock > 0) return PlantLimit.NoWater;
+        if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? p.WaterKw < MaxKwOf(p.Kind) && _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleWater : PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
         if (!p.ReachesCity) return wired ? PlantLimit.NoCity : PlantLimit.NoCable;
+        if (p.WaterKw == 0 && p.Stock > 0) return PlantLimit.NoWater;
         if (p.AvailableKw == 0) return PlantLimit.NoCoal;
         if ((p.Saving || p.Holding) && dark) return PlantLimit.LittleCoal;
-        int max = MaxKwOf(p);
-        if (p.LoadKw >= max) return PlantLimit.None;
+        int max = MaxKwOf(p); bool dry = MaxKwOf(p.Kind) - max is > 0 and var lack && lack + left >= step; // käme mit genug Wasser wenigstens ein Stockwerk dazu?
+        if (p.LoadKw >= max) return dry && dark ? PlantLimit.LittleWater : PlantLimit.None;
         if (!dark) return PlantLimit.CityFull;
         if (narrow && p.RestKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
+        if (dry && p.AvailableKw >= max) return PlantLimit.LittleWater;
         // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
         if (max - p.AvailableKw + left < step || p.AvailableKw >= max) return PlantLimit.Remainder;
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
@@ -936,92 +954,29 @@ public sealed partial class World
         }
         foreach (var edges in _net) foreach (var e in edges) e.Flow = 0;
         foreach (var p in _sources) p.LoadKw = 0;
-        for (int g = 1; g <= _groups; g++) if (_groupNeed[g] > 0) Distribute(_groupNeed[g], LabNode - _poleNets.Count - 1, [], seen, g);
+        int factory = LabNode - _poleNets.Count - 1; int[] got = new int[_groups + 1];
+        if (_poleNets.Exists(p => p.WaterNeedKw > 0)) // erst das Wasser: Teilten sich die Pumpen den Strom mit allen anderen, käme eine große Anlage nach einem Ausfall nicht mehr hoch
+        {
+            int[] water = new int[_groups + 1];
+            for (int i = 0; i < _poleNets.Count; i++) { water[GroupOfPoles(i)] += _poleNets[i].WaterNeedKw; ToFactory(i).Cap = _poleNets[i].WaterNeedKw; }
+            for (int g = 1; g <= _groups; g++) if (water[g] > 0) got[g] = Distribute(water[g], factory, [], seen, g);
+            for (int i = 0; i < _poleNets.Count; i++) ToFactory(i).Cap = _poleNets[i].NeedKw;
+        }
+        for (int g = 1; g <= _groups; g++) if (_groupNeed[g] > got[g]) Distribute(_groupNeed[g] - got[g], factory, [], seen, g);
         foreach (var edges in _net) foreach (var e in edges) if (_calm) e.OwnFlowCalm = e.Flow; else e.OwnFlow = e.Flow;
         foreach (var p in _sources) if (_calm) p.OwnKwCalm = p.LoadKw; else p.OwnKw = p.LoadKw;
         if (_calm) _fedCalm = true; else _fed = true;
+        Edge ToFactory(int poles) => _net[factory + 1 + poles].Find(e => e.To == factory)!;
     }
 
     // Zettel für Distribute, immer dieselben: In einer großen Fabrik fiele sonst je Rechnung über 1 MB Müll an, und das Aufräumen ruckelt
-    int[] _limit = [];
+    int[] _limit = [], _blocked = []; // _blocked: ab diesem Knoten ist der Weg in der Runde _turn schon voll
+    int _turn;
     readonly Queue<int> _queue = new();
-    readonly PriorityQueue<int, long> _near = new(); // nach Länge, bei Gleichstand nach Nummer
     readonly List<long> _ranked = [];
-    static long Near(int way, int node) => (long)way << 32 | (uint)node; // beides in einer Zahl: Sie zu vergleichen geht viel schneller als ein Paar
     static long Ranked(int rank, int way, int source) => (long)rank << 56 | (long)way << 20 | (uint)source;
 
     Rooms _rooms = new(0);
-
-    /// <summary>
-    /// Die kürzesten Wege von überall zu einem Ziel. Sie hängen nur davon ab, welche Verbindungen voll sind, nicht davon, wie viel durch die anderen fließt.
-    /// Dieselben Lagen kommen in jeder Rechnung hundertfach wieder, deshalb bleiben sie bis zum nächsten Umbau liegen.
-    /// </summary>
-    sealed class Ways
-    {
-        public int Goal, Group, Hash;
-        public int[] Closed = [];
-        public ulong[] Full = [];
-        public int[] Next = [], Far = []; // je Knoten: Nummer der Verbindung zum Ziel hin, -1 = keine, und wie weit es ist
-        public bool[] Reaches = [];       // auch das Ziel selbst und die Knoten, durch die nichts geht
-
-        public void Sign(int goal, int group, int[] closed, ulong[] full)
-        {
-            (Goal, Group, Closed, Full) = (goal, group, closed, full);
-            ulong h = (ulong)goal << 32 | (uint)group;
-            foreach (ulong bits in full) h = (h ^ bits) * 0x9E3779B97F4A7C15 ^ h >> 29;
-            Hash = (int)(h ^ h >> 32);
-        }
-    }
-
-    /// <summary>Verglichen wird alles, eine zufällig gleiche Prüfzahl ändert also nie etwas.</summary>
-    sealed class SameWays : IEqualityComparer<Ways>
-    {
-        public bool Equals(Ways? a, Ways? b) => a!.Goal == b!.Goal && a.Group == b.Group && a.Closed.AsSpan().SequenceEqual(b.Closed) && a.Full.AsSpan().SequenceEqual(b.Full);
-        public int GetHashCode(Ways w) => w.Hash;
-    }
-
-    /// <summary>So viel Byte dürfen gemerkte Wege belegen, danach fängt der Zettel von vorn an. Nur Tests setzen etwas anderes.</summary>
-    internal int WaysMemory = 32 << 20;
-    readonly Dictionary<Ways, Ways> _ways = new(new SameWays());
-    readonly Stack<Ways> _waysLeft = new();
-    readonly Ways _asked = new();
-    /// <summary>Nur für Tests: jede Suche neu rechnen, das Ergebnis muss dasselbe sein. Und wie oft gefragt und wirklich gesucht wurde.</summary>
-    internal bool ForgetWays;
-    internal long WaysAsked, WaysSearched;
-
-    Ways FindWays(int goal, int group, int[] closed, bool strangers)
-    {
-        WaysAsked++;
-        _asked.Sign(goal, group, closed, _rooms.Full);
-        if (!ForgetWays && _ways.TryGetValue(_asked, out var known)) return known;
-        WaysSearched++;
-        int size = _net.Length;
-        if ((long)(_ways.Count + 1) * (size * 9 + _rooms.Full.Length * 8) > WaysMemory) { foreach (var old in _ways.Values) _waysLeft.Push(old); _ways.Clear(); }
-        var ways = _waysLeft.TryPop(out var used) ? used : new Ways { Full = new ulong[_rooms.Full.Length], Next = new int[size], Far = new int[size], Reaches = new bool[size] };
-        _rooms.Full.CopyTo(ways.Full, 0);
-        (ways.Goal, ways.Group, ways.Closed, ways.Hash) = (goal, group, closed, _asked.Hash);
-        // Rückwärts vom Ziel: von überall der kürzeste Weg dorthin, auf dem noch Platz ist
-        var (next, far, near) = (ways.Next, ways.Far, _near);
-        Array.Fill(next, -1); Array.Fill(far, int.MaxValue); near.Clear();
-        foreach (int c in closed) far[c] = -1; // kürzer geht es nicht, also kommt niemand hinein
-        far[goal] = 0; near.Enqueue(goal, Near(0, goal));
-        while (near.TryDequeue(out int at, out var rank))
-        {
-            if (rank >> 32 > far[at]) continue; // inzwischen gab es einen kürzeren Weg hierher
-            int here = far[at] + 1;
-            foreach (var e in CollectionsMarshal.AsSpan(_net[at]))
-            {
-                int length = here + e.Cells;
-                if (length >= far[e.To] || e.Back.Cap <= e.Back.Flow || strangers && at == goal && _groupOf[e.To] != group) continue;
-                far[e.To] = length; next[e.To] = e.Back.Nr; near.Enqueue(e.To, Near(length, e.To));
-            }
-        }
-        for (int i = 0; i < size; i++) ways.Reaches[i] = next[i] >= 0;
-        foreach (int c in closed) ways.Reaches[c] = true;
-        ways.Reaches[goal] = true;
-        if (!ForgetWays) _ways.Add(ways, ways);
-        return ways;
-    }
 
     /// <summary>
     /// Größtmöglicher Fluss zum Ziel, zusätzlich zu dem, was schon fließt. Durch die Knoten in closed geht nichts, sie behalten ihren Anteil.
@@ -1074,6 +1029,8 @@ public sealed partial class World
             // Erst aller Wind, dann Batterien, dann Kohle, sonst nähme die nähere Batterie dem Wind das Kabel weg. Innerhalb einer Art das nächste
             // zuerst. Ist ein Weg inzwischen voll, sucht die nächste Runde einen anderen, und solange wartet die nächste Art
             sources.Sort();
+            if (_blocked.Length < next.Length) _blocked = new int[next.Length];
+            _turn++;
             int turn = (int)(sources[0] >> 56); bool stuck = false;
             foreach (long one in sources)
             {
@@ -1082,8 +1039,12 @@ public sealed partial class World
                 if (rank != turn) { if (stuck) break; turn = rank; }
                 var source = _sources[i];
                 int amount = Math.Min(open, limit[i] - source.LoadKw);
-                for (int e = next[n + i]; e >= 0 && amount > 0; e = next[ends[e]]) amount = Math.Min(amount, room[e]);
-                if (amount <= 0) { stuck = true; continue; }
+                for (int at = n + i, e; (e = next[at]) >= 0 && amount > 0; at = ends[e]) amount = _blocked[at] == _turn ? 0 : Math.Min(amount, room[e]);
+                if (amount <= 0) // wer später hierher kommt, muss den Weg bis zur vollen Leitung nicht noch einmal ablaufen
+                {
+                    for (int at = n + i, e; (e = next[at]) >= 0 && _blocked[at] != _turn; at = ends[e]) { _blocked[at] = _turn; if (room[e] <= 0) break; }
+                    stuck = true; continue;
+                }
                 for (int e = next[n + i]; e >= 0; e = next[ends[e]]) rooms.Push(e, amount);
                 source.LoadKw += amount;
                 open -= amount;

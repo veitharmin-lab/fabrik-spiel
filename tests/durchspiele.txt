@@ -14,6 +14,7 @@ stufen         --laden={}/wueste-2-planet-fertig.json --playtest=stufen
 stufenenglisch --laden={}/wueste-2-planet-fertig.json --sprache=en --playtest=stufen
 wind           --playtest=wind
 solar          --playtest=solar
+wasser         --playtest=wasser
 baender        --playtest=baender
 werk           --playtest=werk
 kontur         --playtest=kontur

@@ -28,7 +28,7 @@ public partial class DevTools
     void BuildRegionGame(int powered)
     {
         Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
-        for (int i = 0; i < World.MaxUpgradeLevel; i++) { Sim.TryBuy(Upgrade.PlantPower); Sim.TryBuy(Upgrade.CableCapacity); }
+        Sim.Boost(); for (int i = 0; i < World.MaxUpgradeLevel; i++) Sim.TryBuy(Upgrade.CableCapacity);
         int[] built = [100, 70, 45, 85, 30];
         for (int n = 0; n < Math.Min(powered, Sim.Cities.Count); n++)
         {
