@@ -16,7 +16,8 @@ public partial class Chart : Control
 {
     /// <summary>Ein Wert je Abschnitt aus Times.</summary>
     /// <param name="From">Vorher gibt es die Kurve noch nicht</param>
-    public sealed record Curve(string Name, Color Color, double[] Values, float Strength = 1, int From = 0);
+    /// <param name="Steps">Sie springt, statt zu steigen, wie Geld auf dem Konto. Dann wird zwischen zwei Werten nichts verbunden, sonst stünde dort ein Betrag, den es nie gab</param>
+    public sealed record Curve(string Name, Color Color, double[] Values, float Strength = 1, int From = 0, bool Steps = false);
     public readonly record struct TipLine(string Name, string Value, Color Color, Swatch Kind);
 
     public string Title = "", Unit = "";
@@ -26,8 +27,6 @@ public partial class Chart : Control
     public string Note = "";
     /// <summary>Kleine Schrift, schmale Ränder und die Namen in Reihen darüber, für mehrere Diagramme nebeneinander.</summary>
     public bool Compact;
-    /// <summary>Die Skala beginnt bei null. Sonst rückt sie an die Werte heran, das muss dann dabeistehen.</summary>
-    public bool FromZero = true;
     /// <summary>Teiler für die Zahlen an der Skala, 1000 macht aus kW MW.</summary>
     public double UnitSize = 1;
     /// <summary>Beginn und Ende jedes Abschnitts in Spielsekunden.</summary>
@@ -80,16 +79,15 @@ public partial class Chart : Control
     /// <summary>Nach jeder Änderung der Daten aufrufen.</summary>
     public void Update()
     {
-        double most = 0, least = 0, none = double.NaN;
+        double most = 0, least = 0;
         static double Known(double v) => double.IsNaN(v) ? 0 : v;
         for (int i = 0; i < Times.Length; i++)
         {
             most = Math.Max(most, Math.Max(Areas.Sum(a => Known(a.Values[i])), Bars.Sum(b => Math.Max(0, Known(b.Values[i])))));
             least = Math.Min(least, Bars.Sum(b => Math.Min(0, Known(b.Values[i]))));
-            foreach (var l in Lines) if (!double.IsNaN(l.Values[i])) { most = Math.Max(most, l.Values[i]); least = Math.Min(least, l.Values[i]); none = double.IsNaN(none) ? l.Values[i] : Math.Min(none, l.Values[i]); }
+            foreach (var l in Lines) if (!double.IsNaN(l.Values[i])) { most = Math.Max(most, l.Values[i]); least = Math.Min(least, l.Values[i]); }
         }
-        if (!FromZero && !double.IsNaN(none)) least = none; // nur Linien dürfen ohne null stehen, Flächen und Säulen nicht
-        (_low, _top, _step) = least < 0 || !FromZero ? Scale(least, most) : (0, Scale(most).top, Scale(most).step);
+        (_low, _top, _step) = least < 0 ? Scale(least, most) : (0, Scale(most).top, Scale(most).step);
         PlaceNames();
         if (Compact) { _left = 20; for (double v = _low; v <= _top + _step / 100; v += _step) _left = Math.Max(_left, Wide(Number(v), UiTheme.Medium) + 22); }
         var plot = Plot;
@@ -112,7 +110,7 @@ public partial class Chart : Control
         return (most, most);
     }
 
-    /// <summary>Dasselbe für Werte, die unter null gehen oder weit darüber anfangen.</summary>
+    /// <summary>Dasselbe für Werte, die unter null gehen.</summary>
     static new (double low, double top, double step) Scale(double least, double most)
     {
         double range = most - least;
@@ -126,19 +124,21 @@ public partial class Chart : Control
         return (least, most, range);
     }
 
-    string Number(double v) => Math.Abs(v) < _step / 1000 ? "0" : (v / UnitSize).ToString("#,0.##");
-
-    /// <summary>Eine Skala, die nicht bei null beginnt, lässt kleine Unterschiede groß aussehen. Das steht dann dabei.</summary>
-    string AxisName => _low > 0 ? T($"{YTitle}, beginnt nicht bei 0", "Skala") : YTitle;
+    /// <summary>So viele Stellen nach dem Komma, wie ein Schritt der Skala braucht. Sonst stünde an zwei Linien dieselbe Zahl.</summary>
+    string Number(double v)
+    {
+        if (Math.Abs(v) < _step / 1000) return "0";
+        int digits = 0; for (double s = Math.Abs(_step / UnitSize); digits < 4 && Math.Abs(s - Math.Round(s)) > 1e-6 * s; s *= 10) digits++;
+        return (v / UnitSize).ToString("N" + digits);
+    }
 
     /// <summary>Klein: Die Namen stehen in Reihen über dem Bild, so viele, wie nebeneinander passen. Eine einzelne Kurve braucht keinen.</summary>
     void PlaceNames()
     {
         _names.Clear(); _nameRows = 0; _noteBelow = false;
         if (!Compact) return;
-        _noteBelow = YTitle != "" && Note != "" && Wide(AxisName, UiTheme.Medium) + Wide(Note, UiTheme.Medium) + 40 > Size.X;
+        _noteBelow = YTitle != "" && Note != "" && Wide(YTitle, UiTheme.Medium) + Wide(Note, UiTheme.Medium) + 40 > Size.X;
         var all = Areas.Select(a => (a, Swatch.Fill)).Concat(Bars.Select(b => (b, Swatch.Fill))).Concat(Lines.Select(l => (l, Swatch.Line))).Where(e => e.Item1.Name != "").DistinctBy(e => e.Item1.Name).ToList();
-        if (Marks.Any(m => m)) all.Add((new(T("Strom fehlte"), Warning, []), Swatch.Line));
         if (all.Count < 2) return;
         float x = 12; _nameRows = 1;
         foreach (var (c, kind) in all)
@@ -211,18 +211,18 @@ public partial class Chart : Control
                 for (int x = 0; x < _w; x++)
                 {
                     if (cell[x] < l.From || cell[x] >= l.Values.Length || double.IsNaN(l.Values[cell[x]])) { last = -1; continue; }
-                    int y = Math.Min(Row(Read(l.Values, Math.Clamp(at[x], l.From, l.Values.Length - 1))), _h - 2);
+                    int y = Math.Min(Row(l.Steps ? l.Values[cell[x]] : Read(l.Values, Math.Clamp(at[x], l.From, l.Values.Length - 1))), _h - 2);
                     if (last < 0) last = y;
                     Fill(x, Math.Min(y, last), 1, Math.Abs(y - last) + 2, Ground.Lerp(l.Color, l.Strength));
                     last = y;
                 }
             }
-            if (_low <= 0) Fill(0, Row(0), _w, 1, Zero); // ohne Null in der Skala gibt es auch keine Nulllinie
+            Fill(0, Row(0), _w, 1, Zero);
             foreach (var (when, _) in Events) if (when >= Start && when <= End) for (int y = 0, x = Math.Clamp(Column(when), 0, _w - 1); y < _h; y += 4) Fill(x, y, 1, 2, EventColor);
             for (int i = 0; i < Marks.Length; i++)
                 if (Marks[i]) { int x0 = Math.Max(0, Column(Times[i].from)); Fill(x0, _h - 3, Math.Max(1, Math.Min(_w, Column(Times[i].to)) - x0), 3, Warning); }
         }
-        else if (_low <= 0) Fill(0, Row(0), _w, 1, Zero);
+        else Fill(0, Row(0), _w, 1, Zero);
 
         var img = Image.CreateFromData(_w, _h, false, Image.Format.Rgba8, _pixels);
         if (_picture == null || _picture.GetWidth() != _w || _picture.GetHeight() != _h) _picture = ImageTexture.CreateFromImage(img);
@@ -264,14 +264,17 @@ public partial class Chart : Control
         DrawRect(new Rect2(Vector2.Zero, Size), Ground);
         if (_picture != null) DrawTextureRect(_picture, new Rect2(plot.Position, new Vector2(_w, _h) * 2), false);
         float Y(double v) => plot.Position.Y + Row(v) * 2 + 1;
+        // Ist das Bild so niedrig, dass die Zahlen ineinander stünden, bekommt nur jede zweite oder dritte Linie eine, gezählt ab der Null
+        int every = Math.Max(1, (int)Math.Ceiling(18 / Math.Max(0.1, _step / (_top - _low) * plot.Size.Y)));
         for (double v = _low; v <= _top + _step / 100; v += _step)
         {
+            if ((int)Math.Round(v / _step) % every != 0) continue;
             bool top = v + _step > _top + _step / 100;
             Write(Number(v) + (top && Unit != "" && YTitle == "" ? " " + Unit : ""), plot.Position.X - 10, Y(v), UiTheme.Muted, 1);
         }
         foreach (var (x, row, c, kind) in _names) { DrawSwatch(this, new Vector2(x, 8 + row * Line), c.Color, kind); Write(c.Name, x + 18, 14 + row * Line, UiTheme.Text); }
         float over = Compact ? 14 + _nameRows * Line : plot.Position.Y - 20;
-        if (YTitle != "") Write(AxisName, Compact ? 12 : 16, over, UiTheme.Muted);
+        if (YTitle != "") Write(YTitle, Compact ? 12 : 16, over, UiTheme.Muted);
         if (Note != "") Write(Note, _noteBelow ? 12 : Size.X - 12, over + (_noteBelow ? Line : 0), UiTheme.Muted, _noteBelow ? 0 : 1);
         if (XTitle != "") Write(XTitle, plot.End.X, plot.End.Y + 20 + (Compact ? Line : 22), UiTheme.Muted, 1);
         float free = float.MinValue; // so weit reicht der letzte Name eines Zeitpunkts

@@ -84,11 +84,15 @@ public sealed partial class History
         return null;
     }
 
-    /// <summary>Die Abschnitte direkt vor und direkt nach einem Zeitpunkt, je so viele Sekunden lang oder einen Abschnitt, wenn der länger ist. Nach ihm darf es weniger sein, solange er erst kurz her ist.</summary>
+    /// <summary>
+    /// Die Abschnitte vor und nach einem Zeitpunkt, je so viele Sekunden lang oder einen Abschnitt, wenn der länger ist. Nach ihm darf es weniger sein, solange er erst kurz her ist.
+    /// Ist er nur noch auf die Minute genau bekannt, zählt die Minute, in der er liegt, zu keiner Seite.
+    /// </summary>
     public (List<Span> Before, List<Span> After) Around(long at, int seconds)
     {
         int l = LevelFor(at - seconds), step = Math.Max(seconds, Levels[l].Seconds);
-        var all = Spans(at - step, l);
-        return ([.. all.Where(s => s.From >= at - step && s.To <= at)], [.. all.Where(s => s.From >= at && s.To <= at + step)]);
+        int grid = Levels[l].Seconds; long start = at / grid * grid, next = l == 0 ? at : start + grid;
+        var all = Spans(start - step, l);
+        return ([.. all.Where(s => s.From >= start - step && s.To <= start)], [.. all.Where(s => s.From >= next && s.To <= next + step)]);
     }
 }

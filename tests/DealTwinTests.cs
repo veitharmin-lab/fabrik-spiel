@@ -23,11 +23,11 @@ static class DealTwinTests
     public static void Run(Action<string, bool, string> check, string? stands = null)
     {
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
-        Predicts(Check); Accounts(Check); Measures(Check); Stands(Check); Travels(Check);
+        Predicts(Check); Accounts(Check); Fair(Check); Measures(Check); Stands(Check); Travels(Check);
         Templates(Check, stands ?? Path.Combine(SetupTests.Root, "testlabor/vorlagen/0.14"));
     }
 
-    static string Show(TwinResult? r) => r == null ? "nichts" : $"{r.Case}, nach {r.Seconds} s: mit {r.End.With} $, ohne {r.End.Without} $, zusätzlich {r.End.Gain} $ = Strom {r.End.Paid} + Bonus {r.End.Bonus} - Strafe {r.End.Fines} + Netz {r.End.Net} + Häuser {r.End.Homes} + sonst {r.End.Rest}, Ausfall bei {r.FailsAt} s, andere knapp {r.OthersShort} s, Städte {r.GrowthKw} kW größer";
+    static string Show(TwinResult? r) => r == null ? "nichts" : $"{r.Case}, nach {r.Seconds} s: mit {r.End.With} $, ohne {r.End.Without} $, zusätzlich {r.End.Gain} $ = Strom {r.End.Paid} + Bonus {r.End.Bonus} - Strafe {r.End.Fines} + Netz {r.End.Net} + Häuser {r.End.Homes} + sonst {r.End.Rest}, Ausfall bei {r.FailsAt} s, Häuser im Schnitt {r.HomesKw} statt {r.HomesKwWithout} kW, Städte {r.GrowthKw} kW größer";
 
     /// <summary>Die Rechnung sagt auf den Dollar voraus, was im Spiel passiert, wenn niemand etwas baut, und sie ändert nichts am Spiel.</summary>
     static void Predicts(Action<string, bool, string> check)
@@ -104,6 +104,29 @@ static class DealTwinTests
         check("Im Ausfall steht die Strafe darin, und wann er beginnt", bad.End.Fines == 2 * deal.Fine && bad.FailsAt is > 0 and < 10 && bad.ShortKw > 0, Show(bad));
     }
 
+    /// <summary>Was sonst noch Geld bewegt, darf nicht wie eine Folge des Vertrags aussehen.</summary>
+    static void Fair(Action<string, bool, string> check)
+    {
+        // Ein Bauplan wartet auf Geld: Nur mit Vertrag käme in dieser Zeit genug zusammen, und die Gehilfen bauten los
+        var w = Yard(); var plain = DealTwin.Run(DealTwin.Copy(w), 1, TwinCase.Offer, 300)!;
+        w.HireForTest(2); (w.Player.X, w.Player.Y) = (20, 40); w.Money = w.CostOf(EntityKind.Plant2) - (plain.End.With - plain.Points[0].With) + 50;
+        w = World.FromData(w.ToData(true) with { Orders = [.. Enumerable.Range(0, 4).Select(i => new SaveGame.OrderData(OrderType.Build, EntityKind.Plant2, 10 + 8 * i, 38, Dir.East, 1, true))] }); w.Step();
+        string copy = DealTwin.Copy(w); var planned = DealTwin.Run(copy, 1, TwinCase.Offer, 300)!;
+        check("Ein Bauplan, der auf Geld wartet, verfälscht den Vergleich nicht", w.Orders.Count(o => o.Unpaid) == 4 && planned.End.Gain == plain.End.Gain && planned.End.Rest == 0, $"{Show(plain)}; mit Bauplan {Show(planned)}");
+
+        // Nach der Abschlussaufgabe geht übriger Strom ins Land. Nimmt ihn ein Vertrag, fehlt er dort
+        var far = ExportTests.Mined(10); Go(far, 7200); far.Money = 1_000_000_000; far.Do(CommandType.RealmOpen, 0); far.Do(CommandType.Trade, 0);
+        var board = far.Realm[Layer.Country]!; var home = board.Places[0];
+        foreach (var p in board.Places.Skip(1).OrderBy(p => board.Map.Distance(home.Cell, p.Cell))) if (ExportTests.Road(far, board, home.Cell, p.Cell)) break;
+        Go(far, 2400);
+        int at = far.Cities.ToList().FindIndex(c => DealTwin.CaseOf(c) == TwinCase.Offer);
+        var nation = at < 0 ? null : DealTwin.Run(DealTwin.Copy(far), at, TwinCase.Offer, 300);
+        check("Was das Land weniger zahlt, steht beim übrigen Strom und nicht bei anderen Verträgen", nation is { End: { Net: < -20, Rest: 0 } }, $"Stadt {at}, {far.ExportKw} kW ins Land, {Show(nation)}");
+        var last = far.History.Spans(0)[^1]; string[] takers = ["staedte", "fabrik", "labore", "verlust", "laden", "land"]; // übriger Strom kommt obendrauf
+        long all = takers.Sum(t => far.History.Value("strom." + t, last));
+        check("Der Strom ins Land hat eine eigene Kurve, und alle Abnehmer zusammen sind genau der verteilte Strom", far.ExportKw > 0 && far.History.Value("strom.land", last) == far.ExportKw && Math.Abs(all - far.PlantsKw) < 20, $"{all} von {far.PlantsKw} kW");
+    }
+
     /// <summary>Verläufe je Vertrag. Was nicht gemessen ist, gilt nicht als null.</summary>
     static void Measures(Action<string, bool, string> check)
     {
@@ -120,6 +143,11 @@ static class DealTwinTests
         check("Wann es gekauft wurde, lässt sich ablesen", last is { What: Upgrade.MinerSpeed } u && u.Level == before + 1 && h.Bought(spans).Count == 1 && h.Bought(spans)[0] == u && Yard().History.LastUpgrade() == null, $"{last}");
         var (front, back) = h.Around(last!.Value.At, 20);
         check("Davor und danach getrennt, ohne Lücke dazwischen", front.Count == 20 && front[^1].To == last.Value.At && back[0].From == last.Value.At && back.Count is > 0 and < 20 && h.Value("stufe.minen", front[^1]) == before && h.Value("stufe.minen", back[0]) == before + 1, $"{front.Count} vorher, {back.Count} nachher");
+
+        // Lange her: Dann ist der Kauf nur noch auf die Minute genau bekannt, und diese Minute gehört zu keiner Seite
+        var late = SaveGame.Read(SaveGame.Write(w)); Go(late, 70 * 60 * 20);
+        var kept = late.History.LastUpgrade()!.Value; var (a, z) = late.History.Around(kept.At, 60);
+        check("Nach einer Stunde zählt die Minute des Kaufs nicht mehr mit", a.Count > 0 && z.Count > 0 && a[^1].To <= last.Value.At && z[0].From > last.Value.At && late.History.Value("stufe.minen", a[^1]) == before && late.History.Value("stufe.minen", z[0]) == before + 1, $"gekauft {last.Value.At}, vorher bis {a[^1].To}, nachher ab {z[0].From}");
 
         // Ein Spielstand von vorher kennt die neuen Kurven und Zähler nicht
         var old = w.ToData(true);

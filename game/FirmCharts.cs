@@ -19,13 +19,13 @@ public sealed class FirmCharts(Func<World> game)
         new("geld", T("Einnahmen"), T("Einnahmen nach Quelle"), Sources),
         new("konto", T("Kontostand"), T("Kontostand"), Balance),
         new("strom", T("Strom"), T("Strom: nötig und möglich"), Power),
-        new("abnehmer", T("Abnehmer"), T("Wer den Strom bekommt"), c => { if (Ready(c, "strom.vertraege")) Takers(c, _time); }),
+        new("abnehmer", T("Abnehmer"), T("Abnehmer deines Stroms"), c => { if (Ready(c, "strom.vertraege")) Takers(c, _time); }),
         new("kohle", T("Kohle"), T("Kohle: Abbau und Verbrauch"), Coal),
-        new("bunker", T("Vorrat"), T("Kohle in den Kraftwerken"), Bunkers, () => Sim.Plants.Count > 0),
-        new("rohstoffe", T("Rohstoffe"), T("Andere Rohstoffe"), Ores, () => Mined().Any()),
-        new("vertraege", T("Verträge"), T("Alle Verträge zusammen"), Deals, () => Sim.ContractsKnown),
+        new("bunker", T("Vorrat"), T("Vorrat in den Kraftwerken"), Bunkers, () => Sim.Plants.Count > 0),
+        new("rohstoffe", T("Rohstoffe"), T("Rohstoffe außer Kohle"), Ores, () => Mined().Any()),
+        new("vertraege", T("Verträge"), T("Verträge: Lieferung und Zusage"), Deals, () => Sim.ContractsKnown),
         new("bonus", T("Bonus und Strafen"), T("Bonus und Strafen"), Extras, () => Sim.ContractsKnown),
-        new("upgrade", T("Upgrade"), T("Vor und nach dem Upgrade"), Bought),
+        new("upgrade", T("Upgrade"), T("Upgrade: vorher und nachher"), Bought),
     ];
 
     public void Prepare(ChartTime time) { _time = time; _bought = time.Log.Bought(time.Spans); }
@@ -48,15 +48,20 @@ public sealed class FirmCharts(Func<World> game)
         if (!Ready(card, "geld.verdient")) return;
         var c = card.Chart;
         double[] Of(string id) => DealCharts.PerMinute(_time.Rate(id));
-        // In geld.verdient steckt alles, in geld.vertraege auch der Bonus. Einmaliges bliebe als Zacke stehen und gehört nicht in Geld je Minute
+        // In geld.verdient steckt alles aus der Region, in geld.vertraege auch der Bonus. Einmaliges bliebe als Zacke stehen und gehört nicht in Geld je Minute
         double[] all = Of("geld.verdient"), deals = Of("geld.vertraege"), net = Of("geld.netz"), level = Of("geld.level"), bonus = Of("geld.bonus");
-        double[] homes = all.Select((v, i) => Math.Max(0, v - deals[i] - net[i] - level[i])).ToArray(), paid = deals.Zip(bonus, (d, b) => Math.Max(0, d - b)).ToArray();
+        double[] homes = all.Select((v, i) => Math.Max(0, v - deals[i] - net[i] - level[i])).ToArray(), paid = deals.Zip(bonus, (d, b) => Math.Max(0, d - (double.IsNaN(b) ? 0 : b))).ToArray();
         c.Areas = [new(T("Häuser"), Overview.Ochre, homes, 0.82f), new(T("Übriger Strom"), Overview.Blue, net, 0.82f)];
         if (Sim.ContractsKnown) c.Areas.Add(new(T("Verträge"), Overview.Deal, paid, 0.82f));
-        c.YTitle = DealCharts.Scale(c, homes.Select((v, i) => v + net[i] + (double.IsNaN(paid[i]) ? 0 : paid[i])), T("Geld je Minute"));
+        // Landkarten und andere Regionen stecken nicht in geld.verdient. Wird dort gebaut, kostet es, und das ist keine Einnahme
+        bool maps = Sim.Realm.Balance != 0, others = Sim.Regions.Earned != 0;
+        double[] Extra(string id) => Of(id).Select(v => Math.Max(0, v)).ToArray();
+        if (others) c.Areas.Add(new(T("Andere Regionen"), Overview.Green, Extra("geld.regionen"), 0.82f));
+        if (maps) c.Areas.Add(new(T("Landkarten"), Overview.Violet, Extra("geld.landkarten"), 0.82f));
         var areas = c.Areas;
+        c.YTitle = DealCharts.Scale(c, homes.Select((_, i) => areas.Sum(a => double.IsNaN(a.Values[i]) ? 0 : a.Values[i])), T("Geld je Minute"));
         c.Tip = i => (_time.Ago(i), areas.Select(a => new Chart.TipLine(a.Name, DealCharts.Money(a.Values[i]), a.Color, Swatch.Fill)).ToList(), null);
-        card.Caption = T($"Zuletzt kommen {DealCharts.About((long)areas.Sum(a => Last(a.Values)))} je Minute herein. Bonus, Strafen und Level-Prämien zählen hier nicht mit.");
+        card.Caption = T($"Zuletzt kommen {DealCharts.About((long)areas.Sum(a => Last(a.Values)))} je Minute herein. Bonus, Strafen und Level-Prämien zählen hier nicht mit.") + (maps ? T(" Von den Landkarten sind die Baukosten dort schon abgezogen.") : "");
     }
 
     void Balance(ChartCard card)
@@ -64,7 +69,7 @@ public sealed class FirmCharts(Func<World> game)
         if (!Ready(card, "geld.stand")) return;
         var c = card.Chart; var money = _time.Values("geld.stand");
         c.YTitle = DealCharts.Scale(c, money, T("Geld"));
-        c.Areas = [new("", Overview.Ochre, money, 0.16f)]; c.Lines = [new("", Overview.Ochre, money)];
+        c.Areas = [new("", Overview.Ochre, money, 0.16f)]; c.Lines = [new("", Overview.Ochre, money, Steps: true)];
         c.Tip = i => (_time.Ago(i), [new(T("Kontostand"), DealCharts.Money(money[i]), Overview.Ochre, Swatch.Line)], null);
         long change = _time.Log.MoneyChange(_time.Spans);
         card.Caption = change >= 0 ? T($"In dieser Zeit sind {DealCharts.About(change)} dazugekommen, alle Käufe schon abgezogen.") : T($"In dieser Zeit sind {DealCharts.About(-change)} weniger geworden, Käufe mitgezählt.");
@@ -74,11 +79,13 @@ public sealed class FirmCharts(Func<World> game)
     {
         if (!Ready(card, "geld.bonus")) return;
         var c = card.Chart;
-        double[] bonus = DealCharts.Running(_time.Values("geld.bonus")), fines = DealCharts.Running(_time.Values("geld.strafen"), -1);
+        // Strafen sind in älteren Spielständen länger gemessen als der Bonus. Beides zählt erst ab da, wo beides bekannt ist
+        double[] got = _time.Values("geld.bonus"), lost = _time.Values("geld.strafen").Zip(got, (f, b) => double.IsNaN(b) ? double.NaN : f).ToArray(), bonus = DealCharts.Running(got), fines = DealCharts.Running(lost, -1);
+        if (Last(bonus) == 0 && Last(fines) == 0) { card.Empty = T("In dieser Zeit gab es weder Bonus noch Strafe. Den Bonus zahlt jeder Vertrag nach einem ganzen Tag ohne Ausfall."); return; }
         c.YTitle = DealCharts.Scale(c, bonus.Concat(fines), T("Summe"));
-        c.Lines = [new(T("Bonus"), Overview.Blue, bonus), new(T("Strafen"), Overview.Rose, fines)];
+        c.Lines = [new(T("Bonus"), Overview.Blue, bonus, Steps: true), new(T("Strafen"), Overview.Rose, fines, Steps: true)];
         c.Tip = i => (_time.Ago(i), [new(T("Bonus"), DealCharts.Plus(bonus[i]), Overview.Blue, Swatch.Line), new(T("Strafen"), DealCharts.Plus(fines[i]), Overview.Rose, Swatch.Line)], null);
-        card.Caption = T($"Alle Verträge in dieser Zeit: Bonus {DealCharts.Plus(_time.Sum("geld.bonus"))}, Strafen {DealCharts.Plus(-_time.Sum("geld.strafen"))}.");
+        card.Caption = T($"Alle Verträge in dieser Zeit: Bonus {DealCharts.Plus(Last(bonus))}, Strafen {DealCharts.Plus(Last(fines))}.");
     }
 
     // ---- Strom ----
@@ -87,14 +94,13 @@ public sealed class FirmCharts(Func<World> game)
     {
         if (!Ready(card, "strom.staedte")) return;
         var c = card.Chart;
-        double[] can = _time.Values("strom.moeglich"), need = _time.Values("strom.bedarf"), got = _time.Values("strom.staedte"), missing = _time.Values("strom.fehlt");
+        double[] can = _time.Values("strom.moeglich"), need = _time.Values("strom.bedarf"), got = _time.Values("strom.staedte");
+        var lacks = DealCharts.Lacks(c, T("Städte bekommen"), Overview.Ochre, got, need);
         (c.YTitle, c.UnitSize) = DealCharts.PowerTitle(T("Leistung"), can.Concat(need).Concat(got));
-        c.Areas = [new(T("Städte bekommen"), Overview.Ochre, got, 0.82f)];
         c.Lines = [new(T("Städte brauchen"), Overview.Blue, need), new(T("möglich"), Overview.Light, can)];
-        c.Marks = missing.Select(m => m > 0).ToArray();
-        c.Tip = i => (_time.Ago(i), [new(T("möglich"), DealCharts.Kw(can[i]), Overview.Light, Swatch.Line), new(T("Städte brauchen"), DealCharts.Kw(need[i]), Overview.Blue, Swatch.Line), new(T("Städte bekommen"), DealCharts.Kw(got[i]), Overview.Ochre, Swatch.Fill)], missing[i] > 0 ? T("Zu wenig Strom") : null);
-        long lacks = _time.Sum("strom.fehlt");
-        card.Caption = lacks > 0 ? T($"In {ChartTime.Long(lacks)} dieser Zeit bekamen die Städte weniger, als sie brauchten.") : T("Die Städte bekamen in dieser Zeit immer, was sie brauchten.");
+        c.Tip = i => (_time.Ago(i), [new(T("möglich"), DealCharts.Kw(can[i]), Overview.Light, Swatch.Line), new(T("Städte brauchen"), DealCharts.Kw(need[i]), Overview.Blue, Swatch.Line), new(T("Städte bekommen"), DealCharts.Kw(got[i]), Overview.Ochre, Swatch.Fill), .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), DealCharts.Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
+        long lacking = _time.Sum("strom.fehlt"), known = _time.Spans.Where(s => _time.Log.Knows("strom.fehlt", s)).Sum(s => s.Seconds);
+        card.Caption = lacking == 0 ? T("Die Städte bekamen in dieser Zeit immer, was sie brauchten.") : lacking >= known ? T("Die ganze Zeit bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.") : T($"{ChartTime.Long(lacking)} lang bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.");
     }
 
     /// <summary>Auch im Vertragsfenster: wer vom Strom der ganzen Firma wie viel bekommt.</summary>
@@ -102,10 +108,12 @@ public sealed class FirmCharts(Func<World> game)
     {
         var c = card.Chart;
         double[] deals = time.Values("strom.vertraege"), homes = time.Values("strom.staedte").Zip(deals, (a, d) => a - d).ToArray(), own = time.Values("strom.fabrik").Zip(time.Values("strom.labore"), (a, b) => a + b).ToArray(),
-            loss = time.Values("strom.verlust"), net = time.Spans.Select(s => time.Value("strom.netz", s) / s.Seconds).ToArray();
+            loss = time.Values("strom.verlust"), net = time.Spans.Select(s => time.Value("strom.netz", s) / s.Seconds).ToArray(), land = time.Values("strom.land"), stored = time.Values("strom.laden");
         c.Areas = [new(T("Verträge"), Overview.Deal, deals, 0.82f), new(T("Häuser"), Overview.Ochre, homes, 0.82f), new(T("Fabrik"), Overview.Blue, own, 0.82f), new(T("Kabelverlust"), Overview.Rose, loss, 0.82f), new(T("Übriger Strom"), Overview.Off, net, 0.82f)];
-        (c.YTitle, c.UnitSize) = DealCharts.PowerTitle(T("Leistung"), deals.Select((d, i) => d + homes[i] + own[i] + loss[i] + net[i]));
+        if (stored.Any(v => v > 0)) c.Areas.Add(new(T("Speicher laden"), Overview.Green, stored, 0.82f));
+        if (land.Any(v => v > 0)) c.Areas.Add(new(T("Fernleitung ins Land"), Overview.Violet, land, 0.82f));
         var areas = c.Areas;
+        (c.YTitle, c.UnitSize) = DealCharts.PowerTitle(T("Leistung"), deals.Select((_, i) => areas.Sum(a => double.IsNaN(a.Values[i]) ? 0 : a.Values[i])));
         c.Tip = i => (time.Ago(i), areas.Select(a => new Chart.TipLine(a.Name, DealCharts.Kw(a.Values[i]), a.Color, Swatch.Fill)).ToList(), null);
         card.Caption = T("Verträge gehen den Häusern vor. Übriger Strom geht zuletzt und billig ins Netz.");
     }
@@ -115,11 +123,10 @@ public sealed class FirmCharts(Func<World> game)
         if (!Ready(card, "strom.zugesagt")) return;
         var c = card.Chart;
         double[] promised = _time.Values("strom.zugesagt"), got = _time.Values("strom.vertraege");
-        (c.YTitle, c.UnitSize) = DealCharts.PowerTitle(T("Leistung"), promised.Concat(got));
-        c.Areas = [new(T("geliefert"), Overview.Deal, got, 0.8f)]; c.Lines = [new(T("zugesagt"), Overview.Light, promised)];
-        c.Marks = got.Select((v, i) => v < promised[i]).ToArray();
-        c.Tip = i => (_time.Ago(i), [new(T("zugesagt"), DealCharts.Kw(promised[i]), Overview.Light, Swatch.Line), new(T("geliefert"), DealCharts.Kw(got[i]), Overview.Deal, Swatch.Fill)], got[i] < promised[i] ? T("Zu wenig Strom") : null);
-        card.Caption = T("Reicht die Fläche nicht bis zur Linie, fällt ein Vertrag aus. Welcher, steht unter „Verträge“.");
+        var lacks = DealCharts.Lacks(c, T("geliefert"), Overview.Deal, got, promised);
+        c.Lines = [new(T("zugesagt"), Overview.Light, promised)];
+        c.Tip = i => (_time.Ago(i), [new(T("zugesagt"), DealCharts.Kw(promised[i]), Overview.Light, Swatch.Line), new(T("geliefert"), DealCharts.Kw(got[i]), Overview.Deal, Swatch.Fill), .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), DealCharts.Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
+        card.Caption = lacks.Any(v => v > 0) ? T("Orange ist, was an der Zusage fehlte. Welcher Vertrag es war, steht unter „Verträge“.") : T("In dieser Zeit kam alles an, was du in Verträgen zugesagt hast.");
     }
 
     // ---- Rohstoffe ----
@@ -141,9 +148,8 @@ public sealed class FirmCharts(Func<World> game)
         // Koks aus Öl ersetzt Kohle, deshalb sagt erst der Vorrat, ob sie reicht
         double[] stock = _time.Values("kohle.bunker").Zip(_time.Values("staub.bunker"), (x, y) => x + y).Where(v => !double.IsNaN(v)).ToArray();
         double change = stock.Length < 2 ? 0 : stock[^1] - stock[0];
-        card.Caption = Math.Abs(change) < 1 ? T("Der Vorrat in den Kraftwerken ist in dieser Zeit gleich geblieben.") : change > 0 ? T($"Der Vorrat in den Kraftwerken ist in dieser Zeit um {Units.Mass(Math.Round(change))} gewachsen.") : T($"Der Vorrat in den Kraftwerken ist in dieser Zeit um {Units.Mass(Math.Round(-change))} geschrumpft.");
-        double top = mined.Concat(used).Where(v => !double.IsNaN(v)).DefaultIfEmpty().Max();
-        if (top > 0 && mined.Zip(used).All(p => !(Math.Abs(p.First - p.Second) > top / 100))) card.Caption += T(" Beide Linien liegen aufeinander.");
+        card.Caption = T($"Je Minute kommen zuletzt {Units.Mass(Last(mined))} dazu, und {Units.Mass(Last(used))} werden verbraucht.")
+            + (Math.Abs(change) < 1 ? T(" Der Vorrat in den Kraftwerken blieb gleich.") : change > 0 ? T($" Der Vorrat in den Kraftwerken wuchs in dieser Zeit um {Units.Mass(Math.Round(change))}.") : T($" Der Vorrat in den Kraftwerken schrumpfte in dieser Zeit um {Units.Mass(Math.Round(-change))}."));
     }
 
     void Bunkers(ChartCard card)
@@ -181,7 +187,7 @@ public sealed class FirmCharts(Func<World> game)
     /// <summary>Das zuletzt gekaufte Upgrade: eine Minute davor gegen eine Minute danach. Ob es daran lag, kann das Spiel nicht wissen, und das steht auch da.</summary>
     void Bought(ChartCard card)
     {
-        if (_time.Log.LastUpgrade() is not { } last) { card.Empty = T("Sobald du ein Upgrade kaufst, steht hier, was sich danach geändert hat."); return; }
+        if (_time.Log.LastUpgrade() is not { } last) { card.Empty = T("Seit Beginn der Aufzeichnung hast du kein Upgrade gekauft. Nach dem nächsten steht hier, was sich geändert hat."); return; }
         var log = _time.Log; var (before, after) = log.Around(last.At, 60);
         if (after.Count == 0) { card.Empty = T("Eben gekauft. Gleich steht hier, was sich geändert hat."); return; }
         long b = before.Sum(s => s.Seconds), a = after.Sum(s => s.Seconds);
@@ -189,10 +195,13 @@ public sealed class FirmCharts(Func<World> game)
         double Money(List<History.Span> spans, long time) => Mean("geld.verdient", spans, time) - Mean("geld.bonus", spans, time) - Mean("geld.level", spans, time);
         PairChart.Pair Row(string name, double x, double y, Func<double, string> show) => new(name, T($"{show(x)} auf {show(y)}"), x, y);
         var p = card.Pairs;
+        PairChart.Pair Kw(string name, string id) => Row(name, Mean(id, before, b), Mean(id, after, a), v => Units.Power(v));
         p.Pairs =
         [
-            Row(T("Kohle je Minute"), Mean("kohle.abgebaut", before, b), Mean("kohle.abgebaut", after, a), v => Units.Mass(Math.Round(v))),
-            Row(T("Strom an Städte"), Mean("strom.staedte", before, b), Mean("strom.staedte", after, a), v => Units.Power(v)),
+            // Zuerst das, was dieses Upgrade direkt verbessert. Ob davon mehr bei den Städten ankommt, zeigen die anderen beiden
+            UpgradeRules.IsPower(last.What) ? Kw(T("Möglicher Strom"), "strom.moeglich") : last.What == Upgrade.CableCapacity ? Kw(T("Kabelverlust"), "strom.verlust")
+                : Row(T("Kohle je Minute"), Mean("kohle.abgebaut", before, b), Mean("kohle.abgebaut", after, a), v => Units.Mass(Math.Round(v))),
+            Kw(T("Strom an Städte"), "strom.staedte"),
             Row(T("Geld je Minute"), Money(before, b), Money(after, a), v => T($"{v:N0} $")),
         ];
         (p.BeforeName, p.AfterName, p.YTitle, p.Note, p.XTitle) = (T("vorher"), T("nachher"), T("Anteil von vorher in %"), ChartTime.NameOf(last), a < 60 ? T($"Minute davor und erste {a} s danach") : T($"{ChartTime.Long(b)} vor und {ChartTime.Long(a)} nach dem Kauf"));

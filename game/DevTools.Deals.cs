@@ -32,32 +32,32 @@ public partial class DevTools
         await Press(Key.V); await Frames(3);
         var offer = city.Offer!.Value;
         Check($"Die Liste nennt Leistung, Preis, Bonus und Strafe ({Units.Power(offer.Kw)}, {offer.Price} $)", FindLabel(Units.Power(offer.Kw)) != null && FindLabel($"{offer.Price:N0} $ je MWh") != null && FindLabel($"{offer.Bonus:N0} $") != null && FindLabel($"{offer.Fine:N0} $") != null);
-        Check($"Ob der Strom reicht, steht in der Zeile ({FindLabelWith("bleiben übrig")?.Text})", offer.Fits && FindLabel("Lieferbar") != null && FindLabelWith("bleiben übrig") != null);
+        Check($"Ob der Strom reicht, steht in der Zeile ({FindLabelWith("Kabelverlust ")?.Text})", offer.Fits && FindLabel("Lieferbar") != null && FindLabelWith("Kabelverlust ") != null);
         var twin = await Calculated();
         var again = DealTwin.Run(DealTwin.Copy(w), at, TwinCase.Offer);
-        Check($"Im Fenster steht, was die Rechnung auf der Kopie ergibt ({DealCharts.About(Math.Abs(again!.End.Gain))})", twin?.End == again.End && FindLabelWith("Nach einem Tag hast du mit Vertrag rund") is { } says && says.Text.Contains(DealCharts.About(Math.Abs(again.End.Gain))));
+        Check($"Im Fenster steht, was die Rechnung auf der Kopie ergibt ({DealCharts.About(Math.Abs(again!.End.Gain))})", twin?.End == again.End && FindLabelWith("Nach einem Tag (20 min) hast du mit Vertrag rund") is { } says && says.Text.Contains(DealCharts.About(Math.Abs(again.End.Gain))));
         Check("Das echte Spiel ist dabei keinen Schritt gelaufen, und niemand hat unterschrieben", w.Tick == start && city.Contract == null);
         Check($"Vor dem ersten Vertrag stehen drei Diagramme da ({Ids()})", Ids() == string.Join(",", DealCharts.First) && Modules().Count == 3);
-        await Readable("Angebot", "gerechnet");
+        await Readable("Angebot", "Vorhersage");
 
         // ---- Auswählen, ordnen, merken ----
-        await Click(Mid(FindExact("Kontostand"))); await Frames(3);
-        Check($"Ein Klick holt ein Diagramm dazu ({Ids()})", Ids() == "mehr,lieferung,bonus,konto" && Modules().Count == 4);
+        await Click(Mid(FindExact("Bonus und Strafe"))); await Frames(3);
+        Check($"Ein Klick holt ein Diagramm dazu ({Ids()})", Ids() == "mehr,konto,lieferung,bonus" && Modules().Count == 4);
         await Click(Mid(Modules()[3].Left)); await Frames(3);
-        Check($"Es lässt sich nach vorn schieben ({Ids()})", Ids() == "mehr,lieferung,konto,bonus");
+        Check($"Es lässt sich nach vorn schieben ({Ids()})", Ids() == "mehr,konto,bonus,lieferung");
         await Click(Mid(Modules()[0].Away)); await Frames(3);
-        Check($"Und ausblenden ({Ids()})", Ids() == "lieferung,konto,bonus" && Modules().Count == 3 && !FindExact("Mehrerlös").ButtonPressed);
+        Check($"Und ausblenden ({Ids()})", Ids() == "konto,bonus,lieferung" && Modules().Count == 3 && !FindExact("Mehr als ohne").ButtonPressed);
         Check("Ganz links und ganz rechts geht es nicht weiter", Modules()[0].Left.Disabled && Modules()[^1].Right.Disabled && !Modules()[1].Left.Disabled);
         Settings.Load(path);
         var fresh = new ChartBoard("vertraege", new DealCharts(() => w).Modules(), DealCharts.Standard);
-        Check($"Auswahl und Reihenfolge überstehen einen Neustart ({string.Join(",", fresh.Chosen)})", fresh.Chosen.SequenceEqual(["lieferung", "konto", "bonus"]));
+        Check($"Auswahl und Reihenfolge überstehen einen Neustart ({string.Join(",", fresh.Chosen)})", fresh.Chosen.SequenceEqual(["konto", "bonus", "lieferung"]));
         fresh.Free();
         Settings.SetCharts("vertraege", "gibtesnicht,konto,konto,mehr"); fresh = new ChartBoard("vertraege", new DealCharts(() => w).Modules(), DealCharts.Standard);
         Check("Was es nicht mehr gibt oder doppelt ist, fällt weg", fresh.Chosen.SequenceEqual(["konto", "mehr"]));
         fresh.Free();
 
         // ---- Unterschreiben, liefern ----
-        foreach (string name in new[] { "Mehrerlös", "Einnahmen", "Abnehmer" }) { await Click(Mid(FindExact(name))); await Frames(2); }
+        foreach (string name in new[] { "Mehr als ohne", "Einnahmen", "Abnehmer" }) { await Click(Mid(FindExact(name))); await Frames(2); }
         await Click(Mid(FindExact("Unterschreiben"))); await Frames(3);
         if (city.Contract == null) { await Press(Key.Space); await Frames(5); await Press(Key.Space); } // ein Befehl wirkt erst mit dem nächsten Schritt
         Run(90); await Frames(3);
@@ -65,13 +65,18 @@ public partial class DevTools
         Check("Der Vertrag läuft, der nächste Bonus steht in der Zeile", city.Contract is { ShortTicks: 0 } && FindLabel("Läuft ohne Ausfall") != null && FindLabelWith($"Bonus von {city.Contract.NextBonus:N0} $ in ") != null);
         Check($"Alle sechs Diagramme zugleich ({Modules().Count})", Modules().Count == 6);
         foreach (var (_, range) in DealCharts.Ranges) { await Click(Mid(FindExact(range))); await Frames(3); await Readable($"Vertrag, {range}", null); }
-        Check("Gemessen und gerechnet stehen getrennt da", Modules().Exists(c => c.Chart.Note.StartsWith("gemessen")) && Modules().Exists(c => c.Chart.Note == "gerechnet"));
-        var income = Modules().First(c => Shows(c, "Was diese Stadt zahlt")).Chart; double homes = income.Areas[0].Values[^1], deal = income.Areas[1].Values[^1];
+        Check("Gemessenes und Vorhersage stehen getrennt da", Modules().Exists(c => c.Chart.Note.StartsWith("gemessen")) && Modules().Exists(c => c.Chart.Note == "Vorhersage"));
+        var income = Modules().First(c => Shows(c, "Einnahmen aus dieser Stadt")).Chart; double homes = income.Areas[0].Values[^1], deal = income.Areas[1].Values[^1];
         Check($"Häuser und Vertrag zusammen sind, was die Stadt zahlt ({homes:N0} + {deal:N0} $ je Minute)", Math.Abs(homes + deal - World.IncomeAt(city.SuppliedKw, city.Plan.DollarsPerMwh) - World.IncomeAt(city.Contract!.SuppliedKw, city.Contract.Price)) < 15 && deal > 0);
 
         await Click(Mid(FindExact("Alles"))); await Frames(3);
-        var sent = Modules().First(c => Shows(c, "Zugesagt und geliefert")).Chart;
-        Check($"Vor der ersten Messung bleibt eine Lücke, keine Null ({sent.Note})", sent.Note.StartsWith("gemessen seit ") && double.IsNaN(sent.Areas[0].Values[0]) && sent.Areas[0].Values[^1] == city.Contract.Kw);
+        var sent = Modules().First(c => Shows(c, "Lieferung und Zusage")); long signed = city.Contract.SignedAt / World.TicksPerSecond;
+        Check($"Was es erst seit dem Vertrag gibt, beginnt mit der Unterschrift ({sent.Caption})", sent.Chart.Start == signed && sent.Chart.Ticks[0].text == "Unterschrift" && sent.Chart.Times[0].from == signed && sent.Caption.StartsWith("Seit der Unterschrift kam") && sent.Chart.Areas.Count == 1);
+        var extras = Modules().First(c => Shows(c, "Bonus und Strafe"));
+        Check($"Ohne Bonus und Strafe steht da, wann und wofür es sie gibt ({extras.Empty})", extras.Empty is { } none && none.Contains("weder Bonus noch Strafe") && none.Contains($"{city.Contract.NextBonus:N0} $") && none.Contains($"{city.Contract.Fine:N0} $"));
+        var takers = Modules().First(c => Shows(c, "Abnehmer deines Stroms")).Chart;
+        double spread = takers.Areas.Where(a => a.Name != "Übriger Strom").Sum(a => a.Values[^1]);
+        Check($"Die Abnehmer ergeben zusammen den verteilten Strom ({spread:N0} von {w.PlantsKw:N0} kW)", Math.Abs(spread - w.PlantsKw) < 20);
 
         // ---- Ausfall ----
         void Starve(int ticks) { for (int i = 0; i < ticks; i++) w.Step(); }
@@ -80,10 +85,15 @@ public partial class DevTools
         await Frames(3);
         Check($"Fehlt Strom, steht in der Zeile wie viel und wann es kostet ({FindLabelWith("kostet das")?.Text})", FindLabelWith("Es fehlen ") != null && FindLabelWith($"kostet das {city.Contract!.Fine:N0} $ Strafe") != null);
         long before = city.DealFines; Starve(ContractRules.GraceTicks + 20); await Frames(3);
-        Check($"Nach der Schonfrist ist es ein Ausfall, die Strafe ist gezählt ({city.DealFines - before} $)", city.DealFines - before == city.Contract!.Fine && FindLabelWith("Ausfall seit 0:0") != null && FindLabelWith("fällt gerade aus") != null && FindLabelWith($" wieder {w.NextFine(city.Contract):N0} $ Strafe") != null);
-        twin = await Calculated();
+        Check($"Nach der Schonfrist ist es ein Ausfall, die Strafe ist gezählt ({city.DealFines - before} $)", city.DealFines - before == city.Contract!.Fine && FindLabelWith("Ausfall seit ") != null && FindLabelWith("fällt gerade aus") != null && FindLabelWith($" wieder {w.NextFine(city.Contract):N0} $ Strafe") != null);
+        twin = await Calculated(t => t.FailsAt >= 0); // bis dahin steht noch das Ergebnis von eben da
         Check($"Jetzt kostet er mehr, als er bringt ({twin?.End.Gain} $)", twin is { End.Gain: < 0, FailsAt: >= 0 } && FindLabelWith("weniger als ohne.") != null);
+        var gap = Modules().First(c => Shows(c, "Lieferung und Zusage"));
+        Check($"Was fehlt, ist eine eigene Fläche über dem, was ankommt ({gap.Caption})", gap.Chart.Areas.Count == 2 && gap.Chart.Areas[1].Name == "fehlt" && gap.Chart.Areas[0].Values[^1] + gap.Chart.Areas[1].Values[^1] == city.Contract.Kw && gap.Chart.Areas[1].Values[0] == 0);
         await Readable("Ausfall", null);
+        long money = w.Money; w.Money = 0; await Frames(3);
+        Check($"Ist kein Geld mehr da, steht nicht „0 $ Strafe“ da ({FindLabelWith("Für weitere Strafen")?.Text})", FindLabelWith("Für weitere Strafen ist kein Geld mehr da") != null && FindLabelWith(" 0 $ Strafe") == null);
+        w.Money = money;
 
         // ---- Keine Zahl, wo keine ist ----
         foreach (string name in new[] { "Einnahmen", "Abnehmer" }) { await Click(Mid(FindExact(name))); await Frames(2); } // die messen auch ohne Vertrag
@@ -122,7 +132,7 @@ public partial class DevTools
         string Ids() => string.Join(",", Board().Chosen);
         Button ChipOf(string text) => Board().Bar.GetChildren().OfType<Button>().First(b => b.Text == text && b.IsVisibleInTree());
         static bool Shows(ChartCard c, string title) => c.GetChildren().OfType<Label>().First().Text == title;
-        async Task<TwinResult?> Calculated() { for (int i = 0; i < 600; i++) { await Frames(1); if (DealWindow.Twin is { } done && !DealWindow.Calculating) { await Frames(2); return done; } } return null; }
+        async Task<TwinResult?> Calculated(Func<TwinResult, bool>? until = null) { for (int i = 0; i < 600; i++) { await Frames(1); if (DealWindow.Twin is { } done && !DealWindow.Calculating && until?.Invoke(done) != false) { await Frames(2); return done; } } return null; }
         async Task Readable(string when, string? note)
         {
             await Frames(1);
@@ -132,10 +142,10 @@ public partial class DevTools
                 string title = c.GetChildren().OfType<Label>().First().Text;
                 if (c.Empty != null) { if (c.Empty.Length < 10) bad.Add($"{title}: leer ohne Grund"); continue; }
                 if (!c.Caption.TrimEnd().EndsWith('.')) bad.Add($"{title}: kein Satz darunter");
-                var said = c.GetChildren().OfType<Label>().Last(); if (said.GetLineCount() > said.GetVisibleLineCount()) bad.Add($"{title}: Satz abgeschnitten ({said.Text})");
+                var said = c.GetChildren().OfType<Label>().Last(); if (said.GetLineCount() * said.GetLineHeight() > c.Foot) bad.Add($"{title}: Satz abgeschnitten ({said.Text})");
                 if (c.Pairs.Visible) { if (!c.Pairs.YTitle.Contains(" in ")) bad.Add($"{title}: Achse ohne Einheit"); continue; }
                 var (x, y) = (c.Chart.XTitle, c.Chart.YTitle);
-                if (!y.Contains(" in ") || x == "" || !x.Contains(" in ") && x != "Spielzeit seit dem Start") bad.Add($"{title}: Achsen „{y}“ und „{x}“");
+                if (!y.Contains(" in ") || x == "" || !x.Contains(" in ") && x != "Zeit seit Spielbeginn") bad.Add($"{title}: Achsen „{y}“ und „{x}“");
                 if (note != null && c.Chart.Note != note) bad.Add($"{title}: {c.Chart.Note} statt {note}");
                 if (c.Chart.Times.Length == 0 || c.Chart.Ticks.Count < 2) bad.Add($"{title}: keine Zeit");
                 foreach (var curve in c.Chart.Areas.Concat(c.Chart.Lines).Concat(c.Chart.Bars)) if (curve.Values.Length > 0 && curve.Values.Any(double.IsInfinity)) bad.Add($"{title}: {curve.Name} unendlich");

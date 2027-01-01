@@ -21,8 +21,6 @@ einer Minute
 = one minute
 {0} Minuten
 = {0} minutes
-{0} für Verträge, {1} normaler Verkauf, {2} Fabrik und Kabelverlust
-= {0} for contracts, {1} regular sales, {2} factory and cable loss
 Kein Kabel zur Stadt
 = No cable to the town
 Zu wenig Strom in der Nacht
@@ -31,8 +29,6 @@ Zu wenig Strom in der Flaute
 = Not enough power during a calm
 Zu wenig Kabel
 = Not enough cables
-Neues Angebot
-= New offer
 Bonus
 = Bonus
 Vertrauen
@@ -43,16 +39,12 @@ Vertrag: {0}
 = ${0:N0} per MWh
 {0:N0} $ Strafe
 = ${0:N0} penalty
-Dein erster Vertrag
-= Your first contract
 Unterschreiben
 = Sign
 Später
 = Later
 Abends brauchen die Häuser {0} mehr als jetzt, dann wird es knapp.
 = In the evening the houses need {0} more than now, so it will be tight.
-Reicht, {0} bleiben übrig
-= Enough, {0} to spare
 Zu dieser Stadt führt noch kein Kabel
 = No cable leads to this town yet
 Nachts fehlen {0}, dafür braucht es mehr Speicher, Module oder Kohle
@@ -93,12 +85,6 @@ Tag
 = day
 Tagen
 = days
-Heute ohne Ausfall
-= Today without an outage
-Ein Tag ohne Ausfall
-= One day without an outage
-{0} Tage ohne Ausfall
-= {0} days without an outage
 Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot.
 = If you cancel, trust drops by one level, and there won't be a new offer here for a day.
 ·Weil gerade Strom fehlt, kostet es auch die Strafe.
@@ -129,8 +115,6 @@ Alles
 = All
 in {0} [Zeitraum]
 = last {0}
-Start
-= Start
 ab hier aufgezeichnet
 = recorded from here
 vor {0} {1}
@@ -269,8 +253,6 @@ Einnahmen
 = Income
 Strom verkauft
 = Power sold
-Verträge, abzüglich Strafen
-= Contracts, minus penalties
 Landkarten
 = Maps
 Landkarten, abzüglich aller Kosten

@@ -16,7 +16,7 @@ public enum TwinCase : byte
 /// <param name="With">Kontostand mit Vertrag</param>
 /// <param name="Without">Kontostand ohne ihn</param>
 /// <param name="Paid">für den Strom bezahlt</param>
-/// <param name="Net">So viel mehr oder weniger brachte der übrige Strom</param>
+/// <param name="Net">So viel mehr oder weniger brachte der übrige Strom, im Netz oder über die Fernleitung im Land</param>
 /// <param name="Homes">So viel mehr oder weniger brachten die Häuser aller Städte, samt Prämien für neue Stadtlevel</param>
 public readonly record struct TwinPoint(long With, long Without, long Paid, long Bonus, long Fines, long Net, long Homes)
 {
@@ -30,9 +30,10 @@ public readonly record struct TwinPoint(long With, long Without, long Paid, long
 /// <param name="Delivered">So viel bekommt die Stadt in jeder Sekunde aus dem Vertrag, in kW</param>
 /// <param name="FailsAt">In dieser Sekunde fiele er zum ersten Mal länger als erlaubt aus, -1 heißt nie</param>
 /// <param name="ShortKw">So viel fehlte ihm dabei</param>
-/// <param name="OthersShort">So viele Sekunden lang fehlte anderen Kunden mit ihm Strom, die ihn ohne ihn hätten</param>
+/// <param name="HomesKw">So viel Strom bekommen die Häuser aller Städte mit ihm im Durchschnitt, in kW</param>
+/// <param name="HomesKwWithout">und so viel ohne ihn</param>
 /// <param name="GrowthKw">So viel größer oder kleiner sind alle Städte am Ende mit ihm, gemessen am Bedarf ihrer Häuser</param>
-public sealed record TwinResult(TwinCase Case, int City, long Tick, int Kw, int Price, IReadOnlyList<TwinPoint> Points, IReadOnlyList<int> Delivered, int FailsAt, int ShortKw, int OthersShort, int GrowthKw)
+public sealed record TwinResult(TwinCase Case, int City, long Tick, int Kw, int Price, IReadOnlyList<TwinPoint> Points, IReadOnlyList<int> Delivered, int FailsAt, int ShortKw, int HomesKw, int HomesKwWithout, int GrowthKw)
 {
     public int Seconds => Points.Count - 1;
     public TwinPoint End => Points[^1];
@@ -56,6 +57,7 @@ public static class DealTwin
     public static TwinResult? Run(string copy, int city, TwinCase kind, int seconds = DaySeconds, CancellationToken stop = default)
     {
         World with = SaveGame.Read(copy), without = SaveGame.Read(copy);
+        with.DropUnpaid(); without.DropUnpaid(); // sonst kaufte die reichere Welt mehr Bauplan, und der Kauf sähe aus wie ein Verlust durch den Vertrag
         if (city < 0 || city >= with.Cities.Count || with.Cities[city].Contract == null != (kind == TwinCase.Offer)) return null;
         if (kind == TwinCase.Runs) without.DropDeal(city);
         else
@@ -68,45 +70,42 @@ public static class DealTwin
         Parallel.Invoke(new ParallelOptions { CancellationToken = stop }, () => a.Run(stop), () => b.Run(stop));
         stop.ThrowIfCancellationRequested();
 
-        var points = new TwinPoint[seconds + 1]; int others = 0;
+        var points = new TwinPoint[seconds + 1];
         for (int i = 0; i <= seconds; i++)
         {
             long net = a.Net[i] - b.Net[i];
             points[i] = new(a.Money[i], b.Money[i], a.Paid[i] - b.Paid[i], a.Bonus[i] - b.Bonus[i], a.Fines[i] - b.Fines[i], net, a.Homes[i] - b.Homes[i]);
             if (Math.Abs(points[i].Rest) <= 2) points[i] = points[i] with { Net = net + points[i].Rest }; // jede Einnahme zählt nur ganze Dollar, das ist nur der Rest davon
-            if (a.Others[i] > b.Others[i]) others++;
         }
-        return new(kind, city, tick, kw, price, points, a.Kw, a.FailsAt, a.ShortKw, others, a.SizeKw - b.SizeKw);
+        return new(kind, city, tick, kw, price, points, a.Kw, a.FailsAt, a.ShortKw, a.MeanKw, b.MeanKw, a.SizeKw - b.SizeKw);
     }
 
     /// <summary>Eine der beiden Welten.</summary>
     sealed class Side(World w, int city, int seconds)
     {
-        public readonly long[] Money = new long[seconds + 1], Paid = new long[seconds + 1], Bonus = new long[seconds + 1], Fines = new long[seconds + 1], Net = new long[seconds + 1], Homes = new long[seconds + 1], Others = new long[seconds + 1];
+        public readonly long[] Money = new long[seconds + 1], Paid = new long[seconds + 1], Bonus = new long[seconds + 1], Fines = new long[seconds + 1], Net = new long[seconds + 1], Homes = new long[seconds + 1];
         public readonly int[] Kw = new int[seconds + 1];
-        public int FailsAt = -1, ShortKw, SizeKw;
+        public int FailsAt = -1, ShortKw, SizeKw, MeanKw;
 
         public void Run(CancellationToken stop)
         {
+            long homes = 0;
             Note(0);
             for (int i = 1; i <= seconds && !stop.IsCancellationRequested; i++)
             {
                 for (int t = 0; t < World.TicksPerSecond; t++) w.Step();
-                Note(i);
+                Note(i); homes += w.SuppliedKw - w.Cities.Sum(c => (long)(c.Contract?.SuppliedKw ?? 0));
                 if (FailsAt < 0 && w.Cities[city].Contract is { Lacking: true } c) (FailsAt, ShortKw) = (i, c.Kw - c.SuppliedKw);
             }
-            SizeKw = w.Cities.Sum(c => c.DayKw);
+            (SizeKw, MeanKw) = (w.Cities.Sum(c => c.DayKw), (int)(homes / seconds));
         }
 
         void Note(int i)
         {
             var c = w.Cities[city];
-            (Money[i], Paid[i], Bonus[i], Fines[i], Net[i]) = (w.Money, c.DealPaid, c.DealBonus, c.DealFines, w.SurplusIncome);
+            (Money[i], Paid[i], Bonus[i], Fines[i], Net[i]) = (w.Money, c.DealPaid, c.DealBonus, c.DealFines, w.SurplusIncome + w.Realm.Balance);
             Kw[i] = c.Contract?.SuppliedKw ?? 0;
             Homes[i] = w.Cities.Sum(o => o.Revenue - o._dealPaid) / World.RevenuePerDollar + w.LevelBonus;
-            long lacks = Math.Max(0, c.DemandKw - c.SuppliedKw); // die Häuser dieser Stadt zahlen den normalen Preis und sind auch andere Kunden
-            foreach (var o in w.Cities) if (o != c) lacks += Math.Max(0, o.DemandKw - o.SuppliedKw) + (o.Contract is { } d ? Math.Max(0, d.Kw - d.SuppliedKw) : 0);
-            Others[i] = lacks;
         }
     }
 }
@@ -120,4 +119,7 @@ public sealed partial class World
         (c.Contract, c.Offer, c.NoOfferUntil) = (null, null, long.MaxValue);
         CountDeals(); _gridDirty = true;
     }
+
+    /// <summary>Nur für die Vergleichsrechnung: Was im Bauplan noch auf Geld wartet, wird nicht gebaut.</summary>
+    internal void DropUnpaid() { foreach (var o in _orders.ToArray()) if (o.Unpaid) Drop(o); }
 }

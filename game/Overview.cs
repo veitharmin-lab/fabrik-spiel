@@ -220,18 +220,18 @@ public partial class Overview : PanelContainer
         if (motors) _chart.Lines.Add(new(T("Diesel"), Slate, diesel, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
         _chart.Marks = missing.Select(m => m > 0).ToArray();
         PowerScale(_chart, can);
-        _caption.Text = T("Die Flächen zeigen, wohin dein Strom geht. Erreichen sie die helle Linie, ist nichts mehr frei.");
+        _caption.Text = T("Die Flächen zeigen, wohin dein Strom geht. Erreichen sie die helle Linie, ist nichts mehr frei.") + (missing.Any(m => m > 0) ? T(" Wo unten ein oranger Strich steht, bekamen die Städte zu wenig.") : "");
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
         [
-            new(T("Möglich"), Units.Power(can[i]), Light, Swatch.Line),
+            new(T("Möglich"), DealCharts.Kw(can[i]), Light, Swatch.Line),
             new(T("Städte"), Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
-            new(T("Eigene Fabrik"), Units.Power(own[i]), Blue, Swatch.Fill),
-            .. lab > 0 ? new Chart.TipLine[] { new(T("Labore"), Units.Power(labs[i]), Violet, Swatch.Fill) } : [],
-            new(T("Verlust"), Units.Power(loss[i]), Rose, Swatch.Fill),
-            .. wind ? new Chart.TipLine[] { new(T("Wind"), Units.Power(blown[i]), Green, Swatch.Line) } : [],
-            .. sun ? new Chart.TipLine[] { new(T("Sonne"), Units.Power(sunny[i]), Amber, Swatch.Line) } : [],
-            .. oil ? new Chart.TipLine[] { new(T("Öl"), Units.Power(crude[i]), Rust, Swatch.Line) } : [],
-            .. motors ? new Chart.TipLine[] { new(T("Diesel"), Units.Power(diesel[i]), Slate, Swatch.Line) } : [],
+            new(T("Eigene Fabrik"), DealCharts.Kw(own[i]), Blue, Swatch.Fill),
+            .. lab > 0 ? new Chart.TipLine[] { new(T("Labore"), DealCharts.Kw(labs[i]), Violet, Swatch.Fill) } : [],
+            new(T("Verlust"), DealCharts.Kw(loss[i]), Rose, Swatch.Fill),
+            .. wind ? new Chart.TipLine[] { new(T("Wind"), DealCharts.Kw(blown[i]), Green, Swatch.Line) } : [],
+            .. sun ? new Chart.TipLine[] { new(T("Sonne"), DealCharts.Kw(sunny[i]), Amber, Swatch.Line) } : [],
+            .. oil ? new Chart.TipLine[] { new(T("Öl"), DealCharts.Kw(crude[i]), Rust, Swatch.Line) } : [],
+            .. motors ? new Chart.TipLine[] { new(T("Diesel"), DealCharts.Kw(diesel[i]), Slate, Swatch.Line) } : [],
         ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? T($"{Long((long)missing[i])} lang zu wenig Strom") : T("Zu wenig Strom"));
 
         Heads(T("jetzt"), T("Durchschnitt"), T("Höchstwert"));
@@ -244,7 +244,7 @@ public partial class Overview : PanelContainer
         Line(T("Noch frei"), Off, Swatch.Frame, "frei", Sim.FreeKw);
         // Woher der Strom kommt, erst wenn es mehr als Kohle gibt
         if (!more) return;
-        double Average(double[] v) => _spans.Count == 0 ? 0 : v.Zip(_spans, (x, s) => x * s.Seconds).Sum() / _spans.Sum(s => s.Seconds);
+        double Average(double[] v) { double sum = 0, time = 0; for (int i = 0; i < v.Length; i++) if (!double.IsNaN(v[i])) { sum += v[i] * _spans[i].Seconds; time += _spans[i].Seconds; } return time == 0 ? 0 : sum / time; }
         void From(string name, Color c, Swatch kind, double now, double[] v, string id) => AddRow(name, c, kind, Units.Power(now), Units.Power(Average(v)), Units.Power(Most($"strom.{id}.hoch")));
         if (wind) From(T("Strom aus Wind"), Green, Swatch.Line, Sim.WindKw, blown, "wind");
         if (sun) From(T("Strom aus Sonne"), Amber, Swatch.Line, Sim.SunKw, sunny, "sonne");
@@ -274,10 +274,10 @@ public partial class Overview : PanelContainer
         }.Where((e, i) => i < 2 || e.total > 0).ToArray();
         var rates = all.Select(e => Rate(e.id)).ToArray();
         for (int i = 0; i < all.Length; i++) _chart.Lines.Add(new(all[i].end, all[i].color, rates[i], Strength(i)));
-        double most = rates.SelectMany(r => r).DefaultIfEmpty().Max();
+        double most = rates.SelectMany(r => r).Where(v => !double.IsNaN(v)).DefaultIfEmpty().Max();
         (_chart.YTitle, _chart.UnitSize) = most * Units.KgPerPiece >= 999.5 ? (T("Menge in t je Sekunde"), 1000 / Units.KgPerPiece) : (T("Menge in kg je Sekunde"), 1 / Units.KgPerPiece);
         _caption.Text = T("Verbrennst du länger mehr Kohle, als du abbaust, leeren sich die Bunker.");
-        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), all.Select((e, k) => new Chart.TipLine(e.end, Units.Rate(rates[k][i]), e.color, Swatch.Fill)).ToList(), null);
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), all.Select((e, k) => new Chart.TipLine(e.end, double.IsNaN(rates[k][i]) ? T("nicht gemessen") : Units.Rate(rates[k][i]), e.color, Swatch.Fill)).ToList(), null);
 
         Heads(All ? [T("jetzt"), T("Durchschnitt"), T("ganzes Spiel")] : [T("jetzt"), T("Durchschnitt"), InRange, T("ganzes Spiel")]);
         for (int i = 0; i < all.Length; i++)
@@ -305,9 +305,9 @@ public partial class Overview : PanelContainer
         var lines = Log.MoneyLines(Sim, _spans);
         var extra = lines.Where(l => !l.Cost).Skip(1).ToArray();
         int cost = 1 + extra.Length, last = lines.Count; // erste Zeile der Ausgaben und Zeile des Kontostands
-        _chart.Lines = [new("", Ochre, balance, Strength(last))];
+        _chart.Lines = [new("", Ochre, balance, Strength(last), Steps: true)];
         MoneyScale(_chart, balance);
-        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("Kontostand"), T($"{balance[i]:N0} $"), Ochre, Swatch.Fill)], null);
+        _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("Kontostand"), DealCharts.Money(balance[i]), Ochre, Swatch.Fill)], null);
 
         string[] spent = ["geld.gebaeude", "geld.upgrades", "geld.gehilfen", "geld.strafen", "geld.landkarten"];
         long span = Log.Seconds - From;
@@ -344,7 +344,7 @@ public partial class Overview : PanelContainer
 
         Heads(All ? [T("ganzes Spiel")] : [InRange, T("ganzes Spiel")]);
         void Line(string name, Color c, string inRange, string total) { if (All) AddRow(name, c, Swatch.Fill, total); else AddRow(name, c, Swatch.Fill, inRange, total); }
-        string Full(string id) => id == "geld.vertraege" ? T("Verträge, abzüglich Strafen") : id == "geld.landkarten" ? T("Landkarten, abzüglich aller Kosten") : Short(id);
+        string Full(string id) => id == "geld.vertraege" ? T("Verträge mit Bonus, abzüglich Strafen") : id == "geld.landkarten" ? T("Landkarten, abzüglich aller Kosten") : Short(id);
         foreach (var l in lines) Line(Full(l.Id), l.Cost ? Rose : Blue, Plus(l.InRange), Plus(l.Total));
         Line(T("Kontostand"), Ochre, Plus(Log.MoneyChange(_spans)), T($"{Sim.Money:N0} $"));
     }

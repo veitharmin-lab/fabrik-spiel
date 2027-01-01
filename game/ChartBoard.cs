@@ -19,7 +19,11 @@ public sealed partial class ChartCard : Control
     public readonly PairChart Pairs = new() { Visible = false };
     readonly Label _title, _caption, _empty;
     internal readonly Button Left, Right, Away;
-    const float HeadHeight = 32, FootHeight = 48;
+    const float HeadHeight = 32;
+    float _foot = 48;
+    /// <summary>So hoch muss der Platz unter dem Bild sein, damit der ganze Satz passt. Die Karten nebeneinander bekommen alle denselben, sonst stünden die Bilder verschieden hoch.</summary>
+    internal float Foot { get => _foot; set { if (_foot == value) return; _foot = value; Place(); QueueRedraw(); } }
+    internal float FootNeeded => Empty != null || Caption == "" ? 0 : 8 + UiTheme.Medium.GetMultilineStringSize(Caption, HorizontalAlignment.Left, Size.X - 4, 16).Y;
 
     public ChartCard()
     {
@@ -53,15 +57,15 @@ public sealed partial class ChartCard : Control
     {
         (_title.Position, _title.Size) = (new(2, 2), new(Math.Max(20, Size.X - 96), HeadHeight - 6));
         (Left.Position, Right.Position, Away.Position) = (new(Size.X - 88, 0), new(Size.X - 59, 0), new(Size.X - 30, 0));
-        var at = new Rect2(0, HeadHeight, Size.X, Math.Max(40, Size.Y - HeadHeight - FootHeight));
+        var at = new Rect2(0, HeadHeight, Size.X, Math.Max(40, Size.Y - HeadHeight - Foot));
         foreach (var c in new Control[] { Chart, Pairs }) (c.Position, c.Size) = (at.Position, at.Size);
         (_empty.Position, _empty.Size) = (at.Position + new Vector2(20, 10), at.Size - new Vector2(40, 20));
-        (_caption.Position, _caption.Size) = (new(2, Size.Y - FootHeight + 4), new(Size.X - 4, FootHeight - 4));
+        (_caption.Position, _caption.Size) = (new(2, Size.Y - Foot + 4), new(Size.X - 4, Foot - 4));
     }
 
     public string Title { set => _title.Text = value; }
     /// <summary>Ein Satz, was das Diagramm aussagt.</summary>
-    public string Caption { get => _caption.Text; set => _caption.Text = value; }
+    public string Caption { get => _caption.Text; set => _caption.Text = Units.Together(value); }
     /// <summary>Warum es hier nichts zu sehen gibt. Steht dann statt des Diagramms da, leere Achsen sähen nach null aus.</summary>
     public string? Empty { get; set; }
 
@@ -70,13 +74,13 @@ public sealed partial class ChartCard : Control
         (Empty, Caption, Title, Pairs.Visible) = (null, "", m.Title, false);
         m.Fill(this);
         Chart.Visible = Empty == null && !Pairs.Visible; Pairs.Visible &= Empty == null;
-        (_empty.Visible, _empty.Text) = (Empty != null, Empty ?? "");
+        (_empty.Visible, _empty.Text) = (Empty != null, Units.Together(Empty ?? ""));
         if (Chart.Visible) Chart.Update();
         if (Pairs.Visible) Pairs.QueueRedraw();
         QueueRedraw();
     }
 
-    public override void _Draw() => DrawRect(new Rect2(0, HeadHeight - 2, Size.X, Math.Max(40, Size.Y - HeadHeight - FootHeight) + 4), new Color("14181d"));
+    public override void _Draw() => DrawRect(new Rect2(0, HeadHeight - 2, Size.X, Math.Max(40, Size.Y - HeadHeight - Foot) + 4), new Color("14181d"));
 }
 
 /// <summary>
@@ -95,7 +99,7 @@ public sealed partial class ChartBoard : VBoxContainer
     /// <summary>Die Knopfreihe, hier kann noch etwas dazu.</summary>
     public readonly HBoxContainer Bar = new() { MouseFilter = MouseFilterEnum.Ignore };
     List<string> _chosen;
-    const float Gap = 14, MinWidth = 330, MinHeight = 250;
+    const float Gap = 14, MinWidth = 330, MinHeight = 240;
 
     /// <param name="key">Name in den Einstellungen</param>
     /// <param name="standard">was dasteht, solange niemand etwas ändert</param>
@@ -175,6 +179,8 @@ public sealed partial class ChartBoard : VBoxContainer
         for (int i = 0; i < shown.Count; i++) (_cards[shown[i]].Left.Disabled, _cards[shown[i]].Right.Disabled) = (i == 0, i == shown.Count - 1);
         Place();
         foreach (var id in shown) _cards[id].Fill(_all.First(m => m.Id == id));
+        float foot = Math.Max(48, shown.Select(id => _cards[id].FootNeeded).DefaultIfEmpty().Max()); // mindestens zwei Zeilen, damit nichts springt
+        foreach (var id in shown) _cards[id].Foot = foot;
         // Fehlt überall dasselbe, steht der Grund einmal da statt in jeder Karte
         bool nothing = shown.Count > 1 && shown.All(id => _cards[id].Empty is { } why && why == _cards[shown[0]].Empty);
         if (nothing) foreach (var id in shown) _cards[id].Visible = false;
@@ -190,8 +196,8 @@ public sealed partial class ChartBoard : VBoxContainer
         int fit = Math.Max(1, (int)((room.Y + Gap) / (MinHeight + Gap))), most = Math.Max(1, (int)((room.X + Gap) / (MinWidth + Gap)));
         int rows = cards.Count <= 2 ? 1 : Math.Min(fit, cards.Count), cols = Math.Clamp((cards.Count + rows - 1) / rows, 1, most);
         rows = (cards.Count + cols - 1) / cols;
-        bool rolls = rows > fit;
-        float wide = room.X - (rolls ? 16 : 0), high = Mathf.Floor(Math.Max(Math.Min(MinHeight, room.Y), (room.Y - (Math.Min(rows, fit) - 1) * Gap) / Math.Min(rows, fit)));
+        bool rolls = rows > fit || room.Y < MinHeight;
+        float wide = room.X - (rolls ? 16 : 0), high = Mathf.Floor(Math.Max(MinHeight, (room.Y - (Math.Min(rows, fit) - 1) * Gap) / Math.Min(rows, fit)));
         for (int i = 0; i < cards.Count; i++)
         {
             int row = i / cols, inRow = Math.Min(cols, cards.Count - row * cols); // die letzte Reihe füllt sich auf

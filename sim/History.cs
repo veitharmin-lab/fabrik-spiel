@@ -113,6 +113,7 @@ public sealed partial class History
         new("stufe.sonne", Measure.Last, w => w.LevelOf(Upgrade.Sun)),
         new("stufe.oel", Measure.Last, w => w.LevelOf(Upgrade.Oil)),
         new("stufe.kabel", Measure.Last, w => w.LevelOf(Upgrade.CableCapacity)),
+        new("strom.land", Measure.Mean, w => w.FinaleDone ? w.ExportKw : 0), // vorher steckt die Fernleitung in strom.netz
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>

@@ -30,7 +30,7 @@ public partial class ContractsWindow : Control
     long _seen;       // Angebote beim letzten Blick ins Fenster
 
     PanelContainer _panel = null!;
-    Label _money = null!, _free = null!, _freeInfo = null!, _cityName = null!, _cityWish = null!, _nothing = null!;
+    Label _money = null!, _free = null!, _cityName = null!, _cityWish = null!, _nothing = null!;
     readonly Button[] _tabs = new Button[3];
     readonly Control[] _pages = new Control[3];
     Control _single = null!, _list = null!;
@@ -129,7 +129,7 @@ public partial class ContractsWindow : Control
         int _value;
         public TrustBar(Color full, Color empty) { (_full, _empty) = (full, empty); CustomMinimumSize = new Vector2(ContractRules.MaxTrust * 24 - 4, 12); SizeFlagsVertical = SizeFlags.ShrinkCenter; SizeFlagsHorizontal = SizeFlags.ShrinkEnd; MouseFilter = MouseFilterEnum.Ignore; }
         public int Value { set { if (_value != value) { _value = value; QueueRedraw(); } } }
-        public override void _Draw() { for (int i = 0; i < ContractRules.MaxTrust; i++) DrawRect(new Rect2(i * 24, 0, 20, 12), i < _value ? _full : _empty); }
+        public override void _Draw() { for (int i = 0; i < ContractRules.MaxTrust; i++) DrawRect(i < _value ? new Rect2(i * 24, 0, 20, 12) : new Rect2(i * 24 + 1, 1, 18, 10), i < _value ? _full : _empty, i < _value, i < _value ? -1 : 2); }
     }
 
     /// <summary>Balken aus Abschnitten, mit einem Strich für das, was nötig ist.</summary>
@@ -176,7 +176,10 @@ public partial class ContractsWindow : Control
         return page;
     }
 
-    /// <summary>Wie viel Strom noch frei ist, rechts neben den Reitern.</summary>
+    static readonly Color Own = new("6d7b86");
+    readonly Label[] _freeParts = new Label[3];
+
+    /// <summary>Wie viel Strom noch frei ist und wohin der andere geht, rechts neben den Reitern.</summary>
     Control BuildFree()
     {
         var box = Column(3);
@@ -188,7 +191,15 @@ public partial class ContractsWindow : Control
         line.AddChild(_free = Text("", 20, UiTheme.Text));
         box.AddChild(line);
         box.AddChild(_use = new PowerBar { CustomMinimumSize = new Vector2(0, 14) });
-        box.AddChild(_freeInfo = Text("", 16, UiTheme.Muted, false));
+        var parts = Flat(16);
+        box.AddChild(parts);
+        foreach (var (i, color) in new[] { Overview.Deal, Overview.Ochre, Own }.Index())
+        {
+            var part = Flat(6);
+            part.AddChild(new ColorRect { Color = color, CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+            part.AddChild(_freeParts[i] = Text("", 16, UiTheme.Muted, false));
+            parts.AddChild(part);
+        }
         return box;
     }
 
@@ -343,8 +354,8 @@ public partial class ContractsWindow : Control
         int can = Sim.PossibleKw, deals = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0), sold = Sim.SuppliedKw - deals, own = Sim.FactoryKw + Sim.LossKw;
         _free.Text = Units.Filled(Sim.FreeKw, can, power: true);
         double whole = Math.Max(1, can);
-        _use.Set(null, (deals / whole, Overview.Deal), (sold / whole, Overview.Ochre), (own / whole, new Color("6d7b86")));
-        _freeInfo.Text = T($"{Units.Power(deals)} für Verträge, {Units.Power(sold)} normaler Verkauf, {Units.Power(own)} Fabrik und Kabelverlust");
+        _use.Set(null, (deals / whole, Overview.Deal), (sold / whole, Overview.Ochre), (own / whole, Own));
+        (_freeParts[0].Text, _freeParts[1].Text, _freeParts[2].Text) = (T($"{Units.Power(deals)} für Verträge"), T($"{Units.Power(sold)} für Häuser"), T($"{Units.Power(own)} Fabrik und Kabelverlust"));
         if (_rows.Length != Sim.Cities.Count)
         {
             foreach (var r in _rows) r.QueueFree();
