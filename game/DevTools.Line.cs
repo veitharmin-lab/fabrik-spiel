@@ -18,7 +18,7 @@ public partial class DevTools
     {
         Main.Enter(Smaller(Sim, 10)); // sonst bräuchte es hundert Kraftwerke
         Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
-        for (int i = 0; i < World.MaxUpgradeLevel; i++) { Sim.TryBuy(Upgrade.PlantPower); Sim.TryBuy(Upgrade.CableCapacity); }
+        Sim.Boost(); for (int i = 0; i < World.MaxUpgradeLevel; i++) Sim.TryBuy(Upgrade.CableCapacity);
         foreach (var c in Sim.Cities)
         {
             c.SetSteps(c.MaxSteps);

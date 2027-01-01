@@ -31,20 +31,20 @@ static class Scene
         Plants(site, w.Cities[0], EntityKind.Plant, 1, 6);
         Go(w, 240); Save("a-anfang");
         Plants(site, w.Cities[0], EntityKind.Plant, 1, 6); Go(w, 60);
-        w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.PlantPower);
+        w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.Plant1);
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 45 / 100);
         Go(w, 120); Save("b-stadt");
 
         // Zeitraffer: Reserve für viele Baustellen, damit man die Stadt wachsen sieht
         {
-            for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.MinerSpeed); }
+            w.Boost(2); for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.MinerSpeed); }
             Plants(site, w.Cities[0], EntityKind.Plant, 2, 6); w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 30 / 100);
             while (w.DayTick < World.DayTicks * 40 / 100 || w.DayTick > World.DayTicks * 45 / 100) Go(w, 5);
             w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 30 / 100); w.HireForTest(1); Save("f-wachsen");
         }
 
         // Mitte: Kraftwerke 2, mehrere Städte
-        for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.BeltSpeed); }
+        w.Boost(2); for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.BeltSpeed); }
         int[] share = [92, 62, 48, 30], lines = [2, 3, 3, 2];
         for (int c = 0; c < 4; c++) { int n = Plants(site, w.Cities[c], EntityKind.Plant2, lines[c], 8); info.Add($"{w.Cities[c].Name} {n}"); w.Cities[c].SetSteps(w.Cities[c].MaxSteps * share[c] / 100); }
         w.HireForTest(3);

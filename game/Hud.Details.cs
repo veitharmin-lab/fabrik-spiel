@@ -214,6 +214,7 @@ public partial class Hud
                 Line();
                 Bar(p.LoadKw, sim.MaxKwOf(p.Kind), power: true);
                 Pair(T("liefert"), Units.Filled(p.LoadKw, sim.MaxKwOf(p.Kind), power: true));
+                Pair(T("Ausbau"), T($"Stufe {sim.StageOf(p.Kind)} von {UpgradeRules.Stages}"));
                 if (p.FactoryKw > 0) { Pair(T("an die Städte"), Units.Power(p.LoadKw - p.FactoryKw)); Pair(T("an die eigene Fabrik"), Units.Power(p.FactoryKw)); }
                 if (p.SurplusKw >= PowerRules.HouseKw) { Pair(T("übrig, ins Netz"), Units.Power(p.SurplusKw)); Pair(T("bringt"), T($"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute")); }
                 // Übriges lohnt sich in einer Stadt mehr: die nächste ohne Kabel nennen

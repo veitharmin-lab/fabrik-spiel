@@ -84,7 +84,7 @@ public sealed partial class World
         (w.CoalBurned, w.EnergySold, w.HelperLevel) = (d.CoalBurned, d.EnergySold, d.HelperLevel);
         w._revenue = d.Revenue ?? d.EnergySold * PowerRules.BasePrice; // früher gab es nur einen Preis
         w.Post = d.Post is { } p ? (p[0], p[1]) : null;
-        Array.Copy(d.Levels, w._levels, d.Levels.Length);
+        UpgradeRules.Renewed(d.Levels).CopyTo(w._levels, 0);
         if (d.Income?.Length == w._income.Length) for (int i = 0; i < d.Income.Length; i++) w._income[i] = d.Income[i] * (d.Revenue == null ? PowerRules.BasePrice : 1);
         if (d.Land == null) for (int i = 0; i < w._coal.Length; i++) w._coal[i] = d.Coal[i] == '1';
 

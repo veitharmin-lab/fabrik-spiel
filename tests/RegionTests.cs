@@ -154,7 +154,7 @@ static partial class RegionTests
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
         var open = all.Except(land).Except(firm).Except(both).ToArray();
         Check("Für jedes Feld im Spielstand steht fest, ob es mitreist", open.Length == 0, open.Length == 0 ? $"{all.Length} Felder" : $"fehlt in Regions.Merge und hier: {string.Join(", ", open)}");
-        var a = Open().ToData(true); var b = Mined(4) is var m && m.TryBuy(Upgrade.PlantPower) ? m.ToData(true) : null!;
+        var a = Open().ToData(true); var b = Mined(4) is var m && m.TryBuy(Upgrade.Plant1) ? m.ToData(true) : null!;
         var mix = Regions.Merge(a, b); a = Regions.Later(a, b.Tick - a.Tick);
         bool Same(string name, SaveGame.Data d) { var p = typeof(SaveGame.Data).GetProperty(name)!; return JsonSerializer.Serialize(p.GetValue(mix)) == JsonSerializer.Serialize(p.GetValue(d)); }
         Check("Region bleibt, Firma reist", land.All(f => Same(f, a)) && firm.All(f => Same(f, b)), string.Join(" ", land.Where(f => !Same(f, a)).Concat(firm.Where(f => !Same(f, b)))));

@@ -32,6 +32,7 @@ public partial class DevTools
         var p = what.Split(','); double time = p.Length > 1 ? double.Parse(p[1], CultureInfo.InvariantCulture) : 0.36;
         Main.Saving = false;
         while (Sim.LevelOf(Upgrade.CableCapacity) < 6 && Sim.TryBuy(Upgrade.CableCapacity)) { }
+        Sim.Learn(Tech.Waterworks);
         Clear(12, 0, Sim.City.X - 1, 50);
         if (p[0] == "alle") BuildAllWater(); else BuildWaterWorks();
         Sim.City.SetSteps(Sim.City.MaxSteps);
@@ -52,7 +53,8 @@ public partial class DevTools
         await Group("Rohstoffe"); Check("Ohne Wasserregel steht im Baumenü nichts davon", FindLabel("Grundwasserpumpe") == null && FindLabel("Uferpumpe") == null);
         await Press(Key.Escape);
         w = Main.Sim = WaterWorld(); await Stand(16.5, 14.5); // See links bis Spalte 8
-        await Group("Rohstoffe"); Check("Mit Wasserregel stehen beide Pumpen da, die erste ist umsonst", FindLabel("Grundwasserpumpe") != null && FindLabel("Uferpumpe") != null && w.CostOf(EntityKind.WellPump) == 0);
+        await Group("Rohstoffe"); Check("Mit Wasserregel steht die Grundwasserpumpe da, die erste ist umsonst", FindLabel("Grundwasserpumpe") != null && w.StateOf(EntityKind.WellPump) == BuildState.Free && w.CostOf(EntityKind.WellPump) == 0);
+        Check("Uferpumpe und Druckstation warten auf die Forschung", w.StateOf(EntityKind.ShorePump) != BuildState.Free && w.StateOf(EntityKind.Booster) != BuildState.Free);
         await Press(Key.Escape);
 
         // Kraftwerk ohne Wasser
@@ -83,6 +85,7 @@ public partial class DevTools
         await Look(w.WaterPumps[0]);
 
         // Uferpumpe, Rohr, Druckstation
+        w.Learn(Tech.Waterworks); await Frames(3);
         await Take("Rohstoffe", "Uferpumpe"); Move(Screen(14, 20)); await Frames(3);
         Check("An Land sagt die Uferpumpe, wo sie hingehört", FindLabel("muss am Ufer stehen, halb im Wasser") != null);
         while (Main.BuildDir != Dir.East) { await Press(Key.R); await Frames(2); }

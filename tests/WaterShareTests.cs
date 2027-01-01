@@ -45,8 +45,8 @@ static class WaterShareTests
     {
         var w = Map(150_000); Well(w); Draw(w, (22, Top), (60, Top)); var us = Enumerable.Range(0, 3).Select(i => Unit(w, 24 + 9 * i, EntityKind.Plant)).ToArray(); Masts(w, 20, 63);
         Burn(w, 4_000); Check("Wasser teilen: drei Kraftwerke 1 an einer Grundwasserpumpe bekommen gleich viel", Same(w, 6_600), Show(w));
-        for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.PlantPower);
-        Burn(w, 4_000); Check("Wasser teilen: vier Upgrades bringen ohne mehr Wasser nichts", w.LevelOf(Upgrade.PlantPower) == 4 && Same(w, 6_600) && us.All(p => w.WaterLackOf(p) == WaterLack.Pumps), Show(w));
+        while (w.TryBuy(Upgrade.Plant1)) { }
+        Burn(w, 4_000); Check("Wasser teilen: voller Ausbau bringt ohne mehr Wasser nichts", w.StageOf(EntityKind.Plant) == 6 && Same(w, 6_600) && us.All(p => w.WaterLackOf(p) == WaterLack.Pumps), Show(w));
         Well(w, 18); Well(w, 16); Burn(w, 4_000); Check("Wasser teilen: mit zwei Pumpen mehr laufen alle doppelt so stark", Same(w, 20_000), Show(w));
         w = Map(150_000); Well(w); Draw(w, (22, Top), (60, Top)); us = [.. Enumerable.Range(0, 3).Select(i => Unit(w, 24 + 9 * i, EntityKind.Plant, wired: i < 2))]; Masts(w, 20, 63);
         Burn(w, 6_000); Check("Wasser teilen: was eins ohne Kabel nicht braucht, bekommen die anderen", us[0].WaterKw > 9_000 && us[1].WaterKw > 9_000, Show(w));
@@ -159,9 +159,9 @@ static class WaterShareTests
         foreach (var (kind, n) in new[] { (EntityKind.Plant, 3), (EntityKind.Plant2, 2), (EntityKind.Plant2, 3), (EntityKind.Plant2, 5) })
         {
             var w = Map(900_000); Well(w); Draw(w, (22, Top), (27 + 9 * n, Top)); for (int i = 0; i < n; i++) Unit(w, 24 + 9 * i, kind); Masts(w, 20, 24 + 9 * n); Burn(w, 4_000); string bad = "";
-            for (int level = 1; level <= 8; level++)
+            for (int level = 1; level < UpgradeRules.Stages; level++)
             {
-                w.TryBuy(Upgrade.PlantPower); Burn(w, 2_400);
+                w.TryBuy(UpgradeRules.Of(kind)); Burn(w, 2_400);
                 int want = (int)Math.Min(w.MaxKwOf(kind), 500.0 / n * w.MaxKwOf(kind) / w.ThirstOf(kind)), least = w.Plants.Min(p => p.WaterKw);
                 if (least < want * 94 / 100) bad += $" Level {level}: {least} statt {want} kW;";
             }

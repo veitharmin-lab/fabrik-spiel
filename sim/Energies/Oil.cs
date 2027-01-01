@@ -213,7 +213,7 @@ public sealed partial class World
     /// <summary>Alles Verbrannte und alles Eingepresste in Gramm. Nur für Prüfungen.</summary>
     internal long Burnt, Pressed;
     internal long PumpedGrams => Made[(int)ItemType.Oil] * 1000 + _oilPumped;
-    public int BurnerKwOf(EntityKind k) => BurnerSpec.Of(k).BaseKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    public int BurnerKwOf(EntityKind k) => BurnerSpec.Of(k).BaseKw / 100 * PowerPercentOf(Upgrade.Oil);
     void Scale(Burner b) => b.MaxKw = BurnerKwOf(b.Kind);
     internal void CountOil(long grams) { _oilPumped += grams; Made[(int)ItemType.Oil] += _oilPumped / 1000; _oilPumped %= 1000; }
     void CountBurned(long grams) { _oilBurned += grams; Used[(int)ItemType.Oil] += _oilBurned / 1000; _oilBurned %= 1000; }

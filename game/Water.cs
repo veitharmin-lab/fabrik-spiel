@@ -26,7 +26,7 @@ public static partial class Catalog
 
     static List<(string word, string value)> WaterFacts(World w, EntityKind k) => k == EntityKind.Booster
         ? new() { (T("schiebt"), T($"bis {Kilos(WaterRules.PipeGrams * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(WaterRules.BoosterKw)), (T("hilft ab"), T($"{Units.Length(WaterRules.FreeCells)} Rohr")) }
-        : new() { (T("liefert"), T($"bis {Kilos((k == EntityKind.ShorePump ? WaterRules.ShoreGrams : WaterRules.WellGrams) * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(k == EntityKind.ShorePump ? WaterRules.ShoreKw : WaterRules.WellKw)), (T("steht"), k == EntityKind.ShorePump ? T("halb im Wasser") : T("überall")) };
+        : new() { (T("liefert"), T($"bis {Kilos((k == EntityKind.ShorePump ? WaterRules.ShoreGrams : WaterRules.WellGrams) * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(k == EntityKind.ShorePump ? WaterRules.ShoreKw : WaterRules.WellKw)), (T("Platz"), k == EntityKind.ShorePump ? T("halb im Wasser") : T("überall")) };
 }
 
 public partial class Hud

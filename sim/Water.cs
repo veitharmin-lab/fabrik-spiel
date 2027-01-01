@@ -27,6 +27,8 @@ public static class WaterRules
     public const int Calm = 10;
     internal const int Bit = 16;
 
+    /// <summary>Gramm je Tick für diese Leistung.</summary>
+    public static int ThirstOf(int kw) => (kw + PerGram - 1) / PerGram;
     public static bool IsPump(EntityKind k) => k is EntityKind.WellPump or EntityKind.ShorePump;
     public static bool Is(EntityKind k) => IsPump(k) || k == EntityKind.Booster;
     public static readonly EntityKind[] Machines = [EntityKind.WellPump, EntityKind.ShorePump, EntityKind.Booster];
@@ -170,7 +172,7 @@ public sealed partial class World
     internal long WaterDrunk;
 
     /// <summary>Gramm je Tick, die so ein Kraftwerk bei voller Leistung braucht, mit allen Upgrades.</summary>
-    public int ThirstOf(EntityKind plant) => (MaxKwOf(plant) + WaterRules.PerGram - 1) / WaterRules.PerGram;
+    public int ThirstOf(EntityKind plant) => WaterRules.ThirstOf(MaxKwOf(plant));
     /// <summary>So viel trinkt es gerade, in Gramm je Sekunde.</summary>
     public double ThirstPerSecond(Plant p) => p.NeedsWater ? (double)BurntKw(p) * TicksPerSecond / WaterRules.PerGram : 0;
     /// <summary>Weg von der nächsten Pumpe oder Druckstation bis hierher in Feldern. Fehlt auf diesem Stück Druck, der Weg, auf dem er fehlt. Null ohne Pumpe in Reichweite, oder solange noch gerechnet wird.</summary>

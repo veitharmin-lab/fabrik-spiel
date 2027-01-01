@@ -19,7 +19,8 @@ static class SaveCheck
         // Bei einem Rohr steht statt der Richtung, zu welchen Seiten es offen ist
         void Turn(int dir, EntityKind kind) { if (kind == EntityKind.Pipe) Need(dir is >= 0 and <= PipeRules.Any or PipeRules.Bridge, $"Rohr {dir}"); else Known((Dir)dir, "Richtung"); }
 
-        Need(d.Levels.Length <= World.UpgradeCount, "Upgrades"); foreach (int level in d.Levels) In(level, 0, World.MaxUpgradeLevel, "Upgrade der Stufe");
+        Need(d.Levels.Length is <= 4 or World.UpgradeCount, "Upgrades"); foreach (int level in d.Levels) In(level, 0, World.MaxUpgradeLevel, "Upgrade der Stufe");
+        var levels = UpgradeRules.Renewed(d.Levels); for (int i = 0; i < levels.Length; i++) In(levels[i], 0, UpgradeRules.MostOf((Upgrade)i), "Upgrade der Stufe");
         In(d.HelperLevel, 0, CrewRules.Helpers.Length, "Gehilfen der Stufe"); Need(d.Helpers.Length <= (d.HelperLevel == 0 ? 0 : 1000), "zu viele Gehilfen");
         foreach (var h in d.Helpers) Stand(h[0], h[1], "Gehilfe", 1000);
         Stand(d.Player.X, d.Player.Y, "Figur", 1); if (d.Post is { } post) Stand(post[0], post[1], "Post", 1000); // Gehilfen fliegen, auch ein Stück neben der Karte
