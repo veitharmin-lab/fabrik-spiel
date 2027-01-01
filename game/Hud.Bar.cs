@@ -168,18 +168,12 @@ public partial class Hud
         return new Card { Item = item, Button = b, Picture = pic, Price = price, Facts = facts, Lock = locked, Progress = progress, Bar = bar };
     }
 
-    public void ToggleCatalog()
-    {
-        _catalogOpen = !_catalogOpen;
-        if (!_catalogOpen) return;
-        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = _regions.Visible = false; // beide zusammen verdecken zu viel
-        Detail = null;
-    }
+    public void ToggleCatalog() => _catalogOpen = !_catalogOpen;
 
     /// <summary>Öffnet den Katalog bei diesen Gebäuden, auch wenn sie weiter unten stehen.</summary>
     async void ShowInCatalog(params EntityKind[] kinds)
     {
-        (_upgradesOpen, _catalogOpen, _group) = (false, true, Array.Find(Catalog.Items, i => i.Kind == kinds[0])!.Group);
+        (_catalogOpen, _group) = (true, Array.Find(Catalog.Items, i => i.Kind == kinds[0])!.Group);
         foreach (var k in kinds.Reverse()) // das erste zuletzt, ganz zu sehen sein muss nur das
         {
             for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // erst dann stehen die Karten an ihrem Platz
