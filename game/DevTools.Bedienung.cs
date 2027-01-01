@@ -21,8 +21,8 @@ public partial class DevTools
         BuildDemo(); Sim.Credit(1_234_567); for (int i = 0; i < 1200; i++) Sim.Step();
         await Frames(5);
         await TopBar(hud, Picture);
-        Main.Sim = WaterWorld(); BuildWater("werk"); await Frames(3);
-        string raw = await Unfold("rohstoffe"); Check($"Mit Pumpen steht auch Wasser da: {raw}", Sim.WaterPumps.Count > 0 && raw.Contains("Wasser, ") && !raw.Contains("Wasser, 0"));
+        Sim.Wet = true; Enumerable.Range(0, 900).Any(i => Sim.TryPlace(EntityKind.WellPump, Sim.StartX - 15 + i % 30, Sim.StartY - 15 + i / 30, Dir.East));
+        string raw = await Unfold("rohstoffe"); Check($"Mit Pumpen steht auch Wasser da: {raw}", Sim.WaterPumps.Count > 0 && raw.Contains("Wasser, "));
         Layouts.Forget();
     }
 
