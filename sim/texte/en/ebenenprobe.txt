@@ -1,0 +1,177 @@
+# Versuch „Eine Welt“ (prototyp/ebenen)
+Kilowatt County: Versuch „Eine Welt“
+= Kilowatt County: “One World” Trial
+Laden [Spielstand]
+= Load
+Test: Eine Welt
+= Test: One World
+Zoome mit dem Mausrad auf Speicher 1, bis du Maschinen siehst.
+= Zoom in on store 1 with the mouse wheel until you see machines.
+Schalte in der Ladestation eine Pumpe aus.
+= Switch off a pump in the charging station.
+Zoome hinaus bis zum Land. Was hat sich an Speicher 1 geändert, was an Speicher 2?
+= Zoom out to the country. What has changed at store 1, and what at store 2?
+Finde zurück zur Ursache und schalte die Pumpe wieder ein.
+= Find your way back to the cause and switch the pump on again.
+Speichere, schau woanders hin und lade. Bist du wieder dort, wo du warst?
+= Save, look somewhere else and load. Are you back where you were?
+Testfrage: War dir immer klar, wo du bist und warum Speicher 1 langsamer lädt?
+= Test question: Was it always clear to you where you were and why store 1 charges more slowly?
+Von vorn
+= Start over
+Gespeichert
+= Saved
+Geladen
+= Loaded
+Speichern ging nicht
+= Saving failed
+Noch nichts gespeichert
+= Nothing saved yet
+
+# Kopfzeile und Karte
+Tag {0}, {1}:{2:00} Uhr
+= Day {0}, {1}:{2:00}
+{0:#,0} MW
+= {0:#,0} MW
+{0:#,0} MWh
+= {0:#,0} MWh
+{0:#,0} von {1:#,0} MW
+= {0:#,0} of {1:#,0} MW
+Sonne {0}, Städte {1}, übrig {2}, davon in die Speicher {3}
+= Sun {0}, towns {1}, spare {2}, of which into the stores {3}
+Sonne {0}, Städte {1}, aus den Speichern {2}, es fehlen {3}
+= Sun {0}, towns {1}, from the stores {2}, missing {3}
+Solarfeld
+= Solar field
+Füllt an einem sonnigen Tag beide Speicher.
+= Fills both stores on a sunny day.
+Hängt am Netz dieses Landes.
+= Connected to this country's grid.
+In diesem Versuch noch ohne Anschluss.
+= Not connected yet in this trial.
+Beide Städte bekommen
+= Both towns receive
+
+# Teile
+Wärmespeicher {0}
+= Heat store {0}
+Speicherfeld
+= Tank field
+Ladestation
+= Charging station
+Wärmeübergabe
+= Heat exchange
+Tank {0}
+= Tank {0}
+Strang {0}
+= Line {0}
+Erhitzer {0}
+= Heater {0}
+Pumpe {0}
+= Pump {0}
+Dampfkessel {0}
+= Steam boiler {0}
+Turbine {0}
+= Turbine {0}
+Freier Platz
+= Free slot
+Macht aus übrigem Strom Wärme, hält sie in Sand und macht abends wieder Strom daraus.
+= Turns spare power into heat, keeps it in sand and turns it back into power in the evening.
+Zwölf Tanks voll heißem Sand. Hier liegt die Wärme.
+= Twelve tanks full of hot sand. This is where the heat is kept.
+Erhitzt Luft mit Strom und pumpt sie in die Tanks. Alle Stränge zusammen bestimmen, wie schnell der Speicher lädt.
+= Heats air with power and pumps it into the tanks. All lines together decide how fast the store charges.
+Macht aus heißer Luft Dampf und aus Dampf Strom. Alle Stränge zusammen bestimmen, wie viel der Speicher abgibt.
+= Turns hot air into steam and steam into power. All lines together decide how much the store delivers.
+Sand in einem dicken Mantel. Er hält die Hitze tagelang.
+= Sand in a thick jacket. It keeps the heat for days.
+Ein Erhitzer und eine Pumpe hintereinander. Fällt eins aus, steht der ganze Strang.
+= A heater and a pump in a row. If one fails, the whole line stops.
+Ein Dampfkessel und eine Turbine hintereinander. Fällt eins aus, steht der ganze Strang.
+= A steam boiler and a turbine in a row. If one fails, the whole line stops.
+Macht mit Strom Luft glühend heiß.
+= Uses power to make air glowing hot.
+Drückt die heiße Luft in die Tanks.
+= Pushes the hot air into the tanks.
+Heiße Luft bringt hier Wasser zum Kochen.
+= Hot air boils water here.
+Der Dampf dreht sie, sie macht Strom.
+= Steam turns it, and it makes power.
+
+# Tafel
+Lädt gerade
+= Charging now
+Gibt gerade ab
+= Delivering now
+Inhalt
+= Contents
+Fasst
+= Holds
+Übriger Strom im Land
+= Spare power in the country
+Preis
+= Price
+Alle Teile zusammen gekostet
+= Cost of all parts together
+Leistung [Maschine]
+= Output
+Stränge
+= Lines
+Tanks
+= Tanks
+{0} von {1} laufen
+= {0} of {1} running
+kann nicht laden
+= cannot charge
+ist voll
+= is full
+kein Strom übrig
+= no spare power
+bereit
+= ready
+steht
+= stopped
+frei
+= free
+{0} % voll
+= {0}% full
+abgeschaltet
+= switched off
+Abgeschaltet.
+= Switched off.
+Einschalten
+= Switch on
+Ausschalten
+= Switch off
+Zur Ursache
+= Go to the cause
+Strang anbauen für {0}
+= Add a line for {0}
+Strang wieder abreißen, {0} zurück
+= Demolish this line, {0} back
+Mit einem weiteren Strang lädt der Speicher schneller als bei der Lieferung.
+= With one more line the store charges faster than when it was delivered.
+Mit einem weiteren Strang gibt der Speicher mehr Strom ab als bei der Lieferung.
+= With one more line the store puts out more power than when it was delivered.
+
+# Was fehlt und warum
+lädt höchstens {0:#,0} von {1:#,0} MW
+= charges at most {0:#,0} of {1:#,0} MW
+liefert höchstens {0:#,0} von {1:#,0} MW
+= delivers at most {0:#,0} of {1:#,0} MW
+fasst nur {0} von {1}
+= holds only {0} of {1}
+Lädt höchstens {0:#,0} statt {1:#,0} MW.
+= Charges at most {0:#,0} instead of {1:#,0} MW.
+Gibt höchstens {0:#,0} statt {1:#,0} MW ab.
+= Delivers at most {0:#,0} instead of {1:#,0} MW.
+Fasst nur {0} statt {1}.
+= Holds only {0} instead of {1}.
+Grund: {0} ({1}) ist abgeschaltet.
+= Reason: {0} ({1:low}) is switched off.
+Grund: {0} ({1}) ist abgeschaltet, dazu {2} weitere.
+= Reason: {0} ({1:low}) is switched off, and {2} more.
+Grund: {0} ist abgeschaltet.
+= Reason: {0} is switched off.
+Steht, weil {0} im selben Strang abgeschaltet ist.
+= Stopped because {0:low} in the same line is switched off.

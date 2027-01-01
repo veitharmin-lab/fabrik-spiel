@@ -3,7 +3,7 @@ shader_type canvas_item;
 // Küsten, Flüsse, Wald und Äcker bleiben liegen, wo sie sind, und bekommen nur feinere Ränder. Deshalb gibt es keinen Rand einer Region.
 #include "res://game/pixel/realm.gdshaderinc"
 uniform sampler2D boden : filter_linear_mipmap, repeat_disable;
-uniform sampler2D angaben : filter_linear, repeat_disable; // Alpha: Wasser
+uniform sampler2D angaben : filter_linear_mipmap, repeat_disable; // Alpha: Wasser
 uniform vec2 mitte;             // Felder der Fabrik, 200 davon sind ein Feld der Landkarte
 uniform float s = 1.0;          // Bildschirmpunkte je Feld
 uniform vec2 schirm = vec2(1600.0, 900.0);
@@ -31,9 +31,15 @@ float platz(vec2 p, float rau) {
 	return a;
 }
 float frei(vec2 p) {
-	float a = 0.0;
+	float a = 0.0, rau = vn(p * 0.11) * 0.6 + vn(p * 0.31) * 0.4; // gerodet wird nicht mit dem Lineal
 	for (int i = 0; i < orte; i++) a = max(a, smoothstep(1.15, 0.85, length((p - ort[i].xy) * vec2(1.0, 0.9)) / max(ort[i].z, 0.01)));
-	for (int i = 0; i < hoefe; i++) { vec2 d = abs(p - hof[i].xy) - hof[i].zw; a = max(a, smoothstep(9.0, 4.0, max(d.x, d.y))); }
+	for (int i = 0; i < hoefe; i++) { vec2 d = abs(p - hof[i].xy) - hof[i].zw; a = max(a, smoothstep(9.0, 4.0, max(d.x, d.y) + (rau - 0.5) * 16.0)); }
+	return a;
+}
+
+float stadt(vec2 p, vec2 r) {
+	float a = 0.0;
+	for (int i = 0; i < orte; i++) if (ort[i].z > 0.0) { vec2 d = (p - ort[i].xy) * vec2(1.0, 0.95); float n = (fbm(r * 0.045 + ort[i].xy) - 0.5) * 0.55 + (vn(r * 0.35) - 0.5) * 0.10; a = max(a, step(length(d) / ort[i].z + n, 0.80)); }
 	return a;
 }
 
@@ -48,13 +54,15 @@ vec3 nah(vec2 p0) {
 
 	float nass = weich(angaben, uw, 0.0).a + (fein - 0.5) * 0.10;
 	float ufer = (0.5 - nass);
-	vec3 ton = weich(boden, uw, 1.0).rgb, weit = weich(boden, uw, 3.0).rgb;
+	// Felder und Farbflecken behalten ihre Kanten, nur die Treppen der Bildpunkte verschwinden im Zittern
+	vec2 us = (p + (vec2(vn(r * 0.9), vn(r * 0.9 + 33.0)) - 0.5) * 3.2 + (vec2(mittel, fbm(r * 0.16 + 19.0)) - 0.5) * 2.5) / KARTE, px = us * vec2(1408.0, 700.0) - 0.5;
+	vec3 ton = mix(weich(boden, uw, 0.0).rgb, textureLod(boden, (floor(px) + 0.5 + clamp((fract(px) - 0.5) * 5.0 + 0.5, 0.0, 1.0)) / vec2(1408.0, 700.0), 0.0).rgb, 0.85), weit = weich(boden, uw, 3.0).rgb;
 	float w = wald(weich(boden, uw, 2.0).rgb) * (1.0 - frei(p));
 
 	// Was die Landkarte hier zeigt, ohne ihre kleinen Bäume: dunkle Tupfer heben, den Farbton behalten
 	float h = hell(ton), soll = max(h, mix(0.44, hell(weit), 0.35));
 	vec3 g = ton * (soll / max(h, 0.05));
-	g = mix(g, weit * (soll / max(hell(weit), 0.05)), 0.35);
+	g = mix(g, weit * (soll / max(hell(weit), 0.05)), 0.15);
 	g *= 0.955 + 0.09 * step(0.5, mittel) + (korn - 0.5) * 0.05 + (gross - 0.5) * 0.14;
 	if (s > 9.0) { // Grasbüschel und Steinchen
 		float t = vn(vec2(b.x * 0.33, b.y * 0.21)) * 0.6 + vn(r * 1.3 + 7.0) * 0.4;
@@ -83,6 +91,9 @@ vec3 nah(vec2 p0) {
 		vec2 f = vec2(p.x - m.x - 0.55, (p.y - m.y) / SCHRAEG - 0.05); if (length(f * vec2(0.9, 1.6)) < rad) schatten = 1.0;
 	}
 	if (schatten > 0.0) g *= vec3(0.70, 0.73, 0.80);
+	// Zwischen den Häusern eines Orts: Höfe, Wege und Gärten statt Wiese. So bleibt sein Umriss derselbe wie auf der Landkarte
+	float ort_hier = stadt(p, r);
+	if (ort_hier > 0.5) { float a = vn(r * 0.23 + 9.0) * 0.6 + vn(r * 0.7) * 0.4; vec3 b2 = a > 0.60 ? vec3(0.395, 0.425, 0.290) : a > 0.36 ? vec3(0.445, 0.425, 0.360) : vec3(0.390, 0.385, 0.365); g = mix(g, b2 * (0.95 + (korn - 0.5) * 0.08), 0.85); }
 	// Befestigter Platz
 	float hofrand = platz(p, (mittel - 0.5) * 2.2 + (fein - 0.5) * 1.2);
 	if (hofrand > 0.0) {
@@ -112,7 +123,7 @@ void fragment() {
 	float fein = smoothstep(-1.3, 0.35, log2(s));
 	if (fein < 1.0) {
 		c = pixel(boden, uv, dx, dy).rgb;
-		float a = texture(angaben, uv).a;
+		float a = textureLod(angaben, uv, 0.0).a;
 		if (a > 0.5) { vec2 b = floor(uv * vec2(1408.0, 700.0)); float w1 = vn(floor(vec2(b.x * 0.45, b.y * 1.7) + vec2(floor(TIME * 1.6), 0.0)) * 0.37), w2 = vn(floor(vec2(b.x * 0.4, b.y * 1.5) - vec2(floor(TIME * 1.6), 0.0)) * 0.41 + 90.0); c *= w1 > 0.66 && w2 > 0.60 ? 1.10 : w1 < 0.30 && w2 < 0.42 ? 0.95 : 1.0; }
 	}
 	if (fein > 0.0) c = mix(c, nah(p), fein);

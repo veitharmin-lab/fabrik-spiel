@@ -19,7 +19,7 @@ var used = new HashSet<string>();
 var missing = new SortedDictionary<string, string>(StringComparer.Ordinal);
 int set = 0, tables = 0;
 
-foreach (string file in new[] { "game", "sim" }.SelectMany(d => Directory.EnumerateFiles(Path.Combine(root, d), "*.cs", SearchOption.AllDirectories)).Where(f => !Regex.IsMatch(f, "/(obj|bin)/")).Order(StringComparer.Ordinal))
+foreach (string file in new[] { "game", "sim", "prototyp" }.SelectMany(d => Directory.EnumerateFiles(Path.Combine(root, d), "*.cs", SearchOption.AllDirectories)).Where(f => !Regex.IsMatch(f, "/(obj|bin)/")).Order(StringComparer.Ordinal))
 {
     string name = Path.GetRelativePath(root, file), code = File.ReadAllText(file);
     if (Rules.Skip.IsMatch(name) && mode != "liste") continue;
