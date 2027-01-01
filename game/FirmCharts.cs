@@ -150,7 +150,7 @@ public sealed class FirmCharts(Func<World> game)
         double[] stock = _time.Values("kohle.bunker").Zip(_time.Values("staub.bunker"), (x, y) => x + y).Where(v => !double.IsNaN(v)).ToArray();
         double change = stock.Length < 2 ? 0 : stock[^1] - stock[0];
         double Mean(double[] v) => Enumerable.Range(0, v.Length).Where(i => !double.IsNaN(mined[i]) && !double.IsNaN(used[i])).Select(i => v[i]).DefaultIfEmpty().Average();
-        card.Caption = T($"Im Schnitt kamen {Units.Mass(Mean(mined))} je Minute dazu, und {Units.Mass(Mean(used))} wurden verbraucht.")
+        card.Caption = T($"Im Schnitt kamen {Units.Mass(Math.Round(Mean(mined)))} je Minute dazu, und {Units.Mass(Math.Round(Mean(used)))} wurden verbraucht.")
             + (Math.Abs(change) < 1 ? T(" Der Vorrat in den Kraftwerken blieb gleich.") : change > 0 ? T($" Der Vorrat in den Kraftwerken wuchs in dieser Zeit um {Units.Mass(Math.Round(change))}.") : T($" Der Vorrat in den Kraftwerken schrumpfte in dieser Zeit um {Units.Mass(Math.Round(-change))}."));
     }
 
