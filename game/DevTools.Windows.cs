@@ -11,7 +11,7 @@ namespace Fabrik;
 // Aufruf: --karte=3,wiese --playtest=fenster, mit Bildern --playtest=fenster,ORDNER, mit einem eigenen Stand --laden=STAND.json davor.
 public partial class DevTools
 {
-    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125), (1600, 900, 80)];
+    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125), (1600, 900, 80), (1366, 768, 100), (1280, 800, 100)];
 
     /// <param name="what">leer oder ORDNER für Bilder, dahinter mit Komma, welche Größen (Nummern aus Formats), „-“ = nur das Verhalten der Fenster</param>
     async Task PlaytestWindows(string what)
