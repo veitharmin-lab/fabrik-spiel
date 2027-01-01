@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prüft den Rechenkern des Ebenen-Prototyps ohne Godot. Aufruf siehe prototyp/ebenen/LIESMICH.md.
+       Heißt wie die Tests des Spiels, damit sie zum Vergleich auch ein echtes Brett der Landkarte rechnen kann. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Fabrik.Tests</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../prototyp/ebenen/kern/*.cs" LinkBase="kern" />
+    <ProjectReference Include="../../sim/Fabrik.Sim.csproj" />
+  </ItemGroup>
+</Project>
