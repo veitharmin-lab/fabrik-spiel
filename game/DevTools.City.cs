@@ -99,6 +99,19 @@ public partial class DevTools
             Main.Hud.ShowDetail(null);
         }
         else Check("Ein Labor steht", false);
+        // Jede Stadtart auf drei Leveln, nur für die Bilder
+        if (to != null)
+        {
+            Main.Hud.Visible = false;
+            foreach (var c in Sim.Cities.DistinctBy(c => c.Type.Id))
+                foreach (int level in new[] { 1, (c.MaxLevel + 1) / 2, c.MaxLevel })
+                {
+                    c.SetSteps(level == 1 ? 1 : c.MaxSteps * (level - 1) / (c.MaxLevel - 1) + 1); Advance(20);
+                    (Sim.Player.X, Sim.Player.Y) = (c.X + c.Layout.Width / 2f, c.Y + c.Layout.Height / 2f); (Sim.Player.PrevX, Sim.Player.PrevY) = (Sim.Player.X, Sim.Player.Y);
+                    Main.JumpTo(0.5f); await Frames(8); await Picture($"{c.Type.Id}-{c.Level}");
+                }
+            Main.Hud.Visible = true;
+        }
         _refuel = false; RenderingServer.RenderLoopEnabled = true;
     }
 }
