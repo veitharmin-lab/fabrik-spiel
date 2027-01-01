@@ -397,14 +397,10 @@ Wohngebieten
 = residential areas
 Forschungspunkte
 = Research points
-Vorher kommt {0}.
-= {0} comes first.
 Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz.
 = Research points come from institutes. You'll find them in the build bar under Grid.
 Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.
 = Your factory already knows this field, so it only costs half as much.
-Die erste Stufe braucht keine Proben.
-= The first level needs no samples.
 {0} kommen aus {1}. Je mehr Kunden dort bei dir sind, desto schneller.
 = {0} come from {1}. The more customers you have there, the faster.
 Erforscht
@@ -431,8 +427,6 @@ Weiße Proben
 = White samples
 Klein- und Wohnstädten
 = small and residential towns
-In der Region gibt es das noch nicht, es kommt in einer späteren Version.
-= This isn't in the region yet. It's coming in a later version.
 Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.
 = Research points come from labs. You'll find them in the build catalog.
 {0} kommen aus {1}, mit Vertrag doppelt so schnell.

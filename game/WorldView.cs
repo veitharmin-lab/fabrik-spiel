@@ -108,6 +108,7 @@ public partial class WorldView : Node2D
         AddChild(_daylight);
         AddChild(_chosen = new RouteOutline(PaintRoute));
         AddChild(_outline = new RouteOutline(PaintRoute));
+        StepBright(0); // gezeichnet wird schon vor dem ersten _Process
         BeginAir();
     }
 
@@ -163,6 +164,7 @@ public partial class WorldView : Node2D
         StepRotors((float)delta);
         StepFreight((float)delta);
         ProcessCrew((float)delta);
+        StepBright((float)delta);
         var back = Sim.TakeRefunds();
         foreach (var r in back) { ShowRefund(r); if (r.Money > 0) Main.MoneyBack(); }
         foreach (var r in back.OrderByDescending(r => r.Size).Take(4)) Sounds.PlayAt(this, r.Size > 1 ? "abreissen" : "legen", new Vector2(r.X * TileW, r.Y * TileH), 0, r.Size > 1 ? 1 : 0.8f); // ein ganzer Bereich soll nicht krachen wie hundert Häuser
@@ -358,7 +360,7 @@ public partial class WorldView : Node2D
             case EntityKind.Lab: DrawLab(o, m as Lab); break;
             case EntityKind.Freight: DrawFreight(o, dir, m as FreightYard); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
-            case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
+            case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); if (m is Pole pole) DrawCamera(pole); break;
             case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.Inverter or EntityKind.SandStore: DrawHub(kind, o, m as Source); break;
             case EntityKind.GridStation: DrawStation(o, dir, m as GridStation); break;
             case EntityKind.GridTower: DrawTower(x, y, m as GridTower); break;

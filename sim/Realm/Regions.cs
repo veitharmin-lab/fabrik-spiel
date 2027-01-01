@@ -316,6 +316,7 @@ public sealed class Regions(World world)
         Research = firm.Research! with { Labs = land.Research?.Labs ?? [], Rate = [] },
         Parts = firm.Parts! with { Works = land.Parts?.Works ?? [], Turbines = land.Parts?.Turbines ?? [], Batteries = land.Parts?.Batteries ?? [] },
         Freight = land.Freight?.OfRegion(), // das Lager hängt an Realm
+        Sight = (land.Sight ?? new([])) with { Rule = firm.Sight?.Rule ?? default },
         Realm = null, Rivals = null, // ziehen als Ganzes mit um, siehe World.MoveTo
     };
 

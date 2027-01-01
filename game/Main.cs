@@ -305,7 +305,7 @@ public partial class Main : Node2D
     public void Select(Tool t)
     {
         Tool = Tool == t ? Tool.None : t; _building = false; _markFrom = _areaFrom = null; if (Tool != Tool.Blueprint) Held = null;
-        if (IsFar && Tool != Tool.None) FlyHome(); // gebaut wird bei der Figur
+        if (IsFar && Tool != Tool.None) FlyToWork(); // gebaut wird nah dran
     }
 
     /// <summary>Jedes Gebäude hat ein Werkzeug mit demselben Namen.</summary>

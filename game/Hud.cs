@@ -211,7 +211,7 @@ public partial class Hud : CanvasLayer
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !BigOpen && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
         int set = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SetAt(Mouse);
-        _tip.Show(WindowOpen ? default : shown is { } k ? Plain(SlotTip(k)) : set >= 0 ? Plain(SetTip(set)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain((PreviewTip() + Main.View.AirTip).TrimStart('\n')));
+        _tip.Show(WindowOpen ? default : shown is { } k ? Plain(SlotTip(k)) : set >= 0 ? Plain(SetTip(set)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain(Main.View.RemoteTip((PreviewTip() + Main.View.AirTip).TrimStart('\n'))));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);

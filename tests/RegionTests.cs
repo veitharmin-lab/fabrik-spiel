@@ -150,7 +150,7 @@ static partial class RegionTests
     {
         string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies", "Wet", "Junctions"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
-            both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight"];
+            both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight", "Sight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
         var open = all.Except(land).Except(firm).Except(both).ToArray();
         Check("Für jedes Feld im Spielstand steht fest, ob es mitreist", open.Length == 0, open.Length == 0 ? $"{all.Length} Felder" : $"fehlt in Regions.Merge und hier: {string.Join(", ", open)}");
@@ -311,6 +311,8 @@ static partial class RegionTests
         Go(w, World.DayTicks + 1_200); int to = FreePlace(w); long coal = w.CoalToCities, curve = w.History.TotalOf("kohle.staedte");
         w = Travel(w, to); w.TryPlace(EntityKind.Pole, w.StartX, w.StartY, Dir.East);
         long study = w.Regions.Idle[0].DayStudy, money = w.Regions.Idle[0].DayMoney; var all = new List<string>(); bool same = true;
+        var n = SaveGame.Read(SaveGame.Write(w)); n.Points = 0; double pace = n.StudyPerMinute; Go(n, 20 * 60 * 4);
+        Check("Die Wartezeit im Forschungsfenster rechnet mit den Laboren dort", n.Labs.Count == 0 && n.PointsPerMinute == 0 && pace > 1 && Math.Abs(n.Points / 4.0 / pace - 1) < 0.05 && !double.IsInfinity(w.MinutesUntil(Tech.Cameras)), $"{pace:F1} Punkte pro Minute gerechnet, {n.Points / 4.0:F1} gekommen");
         for (int i = 0; i < 6; i++)
         {
             Go(w, 3_000); w = Travel(w, w.Regions.Active == 0 ? to : 0);
