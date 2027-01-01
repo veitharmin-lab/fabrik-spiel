@@ -69,7 +69,7 @@ public sealed partial class World
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
-        foreach (var p in _plants) { long kw = MaxKwOf(p); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000; }
+        foreach (var p in _plants) { long kw = MaxKwOf(p.Kind); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000; }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += m.OwnPower || m.Feeder != null ? m.Cells * MinerSpeedPercent : 0;
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
         foreach (var m in _works)
@@ -115,7 +115,7 @@ public sealed partial class World
             if (_plans[_islandOf[i]] is not { } plan) continue;
             switch (_sources[i])
             {
-                case Plant p: long mined = Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); plan.SteadyKw += mined; plan.ThinKw += mined - OwnCoalKw(i); break;
+                case Plant p: long mined = Math.Min((long)MaxKwOf(p.Kind) * _coalPermille / 1000, p.AvailableKw); plan.SteadyKw += mined; plan.ThinKw += mined - OwnCoalKw(i); break;
                 case Burner b: plan.SteadyKw += Math.Min(b.SteadyKw, b.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;

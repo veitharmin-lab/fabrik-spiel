@@ -3,7 +3,7 @@ using Fabrik.Sim;
 /// <summary>
 /// Baut die Ausgangslagen "Nutzen der Städte" für das Testlabor: eine echte Karte, echte Minen, eine Rechenstadt kurz vor Level 4 und vier Labore.
 /// Die Lagen ohne, mit und mit doppeltem Vorteil sind bis auf diesen einen Wert gleich. Ändert sich das Kohlekraftwerk, entstehen sie hiermit neu.
-/// Aufruf: stadtlagen ORDNER
+/// Aufruf: tests stadtlagen testlabor/vorlagen/0.14, danach die Zeilen in PRUEFSUMMEN.txt erneuern
 /// </summary>
 static class CityScenes
 {
@@ -20,18 +20,18 @@ static class CityScenes
 
         string start = SaveGame.Write(Build());
         World Again(CityPerkRules? perks = null) { var w = SaveGame.Read(start); if (perks != null) w.Perks = perks; return w; }
-        Save("ohne", Again(new(0, 0))); Save("fuenf", Again()); Save("zehn", Again(new(10, 5)));
+        Save("rechenstadt-ohne", Again(new(0, 0))); Save("rechenstadt-fuenf", Again()); Save("rechenstadt-zehn", Again(new(10, 5)));
 
         // Zwei Kraftwerke sind ausgefallen: Die Stadt ist zum Teil dunkel, ihr Vorteil ruht. Die Labore laufen weiter
         var dark = Again();
         Cut(dark, dark.Plants[^1]); Cut(dark, dark.Plants[^2]);
-        Run(dark, 5); Save("dunkel", dark);
+        Run(dark, 5); Save("rechenstadt-dunkel", dark);
 
         // Der Strom ist verteilt, Geld für mehr ist da: Lohnt sich das nächste Level?
         var full = Again(); var town = full.Cities[1]; Cut(full, full.Plants[^1]);
         for (int i = 0; i < 60 && town.Ahead is not { Need: LevelNeed.Power }; i++) Run(full, 30);
-        full.Money = 4_000; Save("naechstes", full);
-        foreach (string name in new[] { "ohne", "fuenf", "zehn", "dunkel" }) Measure(name);
+        full.Money = 4_000; Save("naechstes-level", full);
+        foreach (string name in new[] { "ohne", "fuenf", "zehn", "dunkel" }) Measure("rechenstadt-" + name);
     }
 
     /// <summary>Nimmt das Kabel gleich hinter dem Kraftwerk weg.</summary>
@@ -43,12 +43,16 @@ static class CityScenes
     static World Build()
     {
         var site = new Site(31, Biomes.Meadow); var w = site.World; var (home, centre) = (w.Cities[0], w.Cities[1]);
-        w.Money = 50_000_000; w.SecondStageSeen = true; w.CoalMined = MillRules.CoalToUnlock; w.BlueprintsFree = true; // sonst zeigt sich die Richtung Technik erst mit der dritten Stadt
-        for (int i = 0; i < 4; i++) foreach (var u in new[] { Upgrade.MinerSpeed, Upgrade.PlantPower, Upgrade.CableCapacity, Upgrade.BeltSpeed }) w.TryBuy(u);
+        w.Money = 50_000_000; w.SecondStageSeen = true; w.CoalMined = MillRules.CoalToUnlock; w.Wet = true; w.BlueprintsFree = true; // sonst zeigt sich die Richtung Technik erst mit der dritten Stadt
+        for (int i = 0; i < 4; i++) foreach (var u in new[] { Upgrade.MinerSpeed, Upgrade.Plant2, Upgrade.CableCapacity, Upgrade.BeltSpeed }) w.TryBuy(u);
         int Plants(City c, int count)
         {
             int built = 0;
-            for (int i = 0; i < count; i++) if (site.Find(EntityKind.Plant2, 8, Site.Middle(c, true), Site.Middle(c, false), 90, 16) is { } line && site.Build(line) is { } p && site.Connect(p, c) > 0) built++;
+            for (int i = 0; i < count; i++) if (site.Find(EntityKind.Plant2, 8, Site.Middle(c, true), Site.Middle(c, false), 90, 16) is { } line && site.Build(line) is { } p && site.Connect(p, c) > 0)
+                {
+                    w.Step(); if (!LabRefit.Irrigate(w, p)) Console.WriteLine($"FEHLER: kein Wasser für {p.X},{p.Y}");
+                    built++;
+                }
             return built;
         }
         Console.WriteLine($"Kraftwerke: {Plants(home, 3)} an der {home.Name}, {Plants(centre, Centre)} an der {centre.Name}");

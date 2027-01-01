@@ -178,8 +178,9 @@ static partial class PowerTests
             bool starved = p.LimitNow == PlantLimit.LittleCoal, honest = true;
             for (int t = 0; t < 20 * 60; t++) { Fuel(w); w.Step(); honest &= p.LimitNow != PlantLimit.LittleCoal; }
             Check("Voller Bunker nach Mangel heißt Hochfahren", starved && honest && p.LimitNow == PlantLimit.None, $"{p.LimitNow}");
-            w.TryBuy(Upgrade.PlantPower); Fuel(w); w.Step();
-            Check("12 von 12,5 MW nennt den Rest als Grund", p.LoadKw == 12_000 && p.LimitNow == PlantLimit.Remainder, $"{p.LoadKw} {p.LimitNow}");
+            // 300 kW gehen an eine Grundwasserpumpe, und was danach bleibt, reicht für kein ganzes Stockwerk mehr. Das Kraftwerk ist von vorher und braucht kein Wasser
+            w.Wet = true; w.City.SetSteps(20); w.TryPlace(EntityKind.WellPump, p.X, p.Y + 5, Dir.East); w.TryPlace(EntityKind.Pole, p.X + 2, p.Y + 4, Dir.East); Fuel(w); w.Step();
+            Check("Was für kein Stockwerk mehr reicht, nennt den Rest als Grund", p.LoadKw is > 9_000 and < 10_000 && p.LimitNow == PlantLimit.Remainder, $"{p.LoadKw} {p.LimitNow}");
         }
         {   // Anzeige pro Sekunde nach dem Laden und nach Upgrades
             var w = new World(64, 40, 7) { Money = 100_000 };
@@ -364,7 +365,7 @@ static partial class PowerTests
         {   // Speichern und Laden
             var w = new World(64, 40, 7) { Money = 5000 };
             Starter.Build(w);
-            w.TryBuyHelper(); w.TryBuy(Upgrade.PlantPower);
+            w.TryBuyHelper(); w.TryBuy(Upgrade.Plant1);
             Steps(w, 20 * 90);
             w.TryPlan(EntityKind.Belt, w.StartX, w.StartY + 14, Dir.South);
             w.TryPlan(EntityKind.Miner, 24, 18, Dir.East);

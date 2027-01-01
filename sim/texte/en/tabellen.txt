@@ -117,6 +117,10 @@ Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.
 = Mirrors heat sand until it glows. It makes power at night, too.
 Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.
 = Panels made of silicon. They yield twice as much in the same space.
+Wasserbau
+= Waterworks
+Uferpumpen holen viel Wasser aus Fluss und See, Druckstationen bringen es weit.
+= Shore pumps draw plenty of water from rivers and lakes, booster stations carry it far.
 
 # Forschung auf den Ebenen
 Industrie

@@ -11,7 +11,7 @@ static class FullGameTests
     const double RegionHours = 40, LayerHours = 12;
 
     /// <summary>Die ersten Stellen, an denen sich zwei Spielstände unterscheiden.</summary>
-    static string Difference(World a, World b)
+    internal static string Difference(World a, World b)
     {
         var all = new List<string>();
         void Walk(JsonNode? x, JsonNode? y, string path)
@@ -83,7 +83,7 @@ static class FullGameTests
         if (from < 2)
         {
             var map = MapGenerator.Generate(seed, biome, MapSettings.Region(seed, difficulty));
-            w ??= World.NewRegion(seed, biome, difficulty);
+            w ??= World.NewRegion(seed, biome, difficulty, args.Contains("wasser"));
             var player = new RegionPlayer(w, map); if (log) player.Log = t => Say(w, t);
             string? broken = null; long seconds = 0, start = w.Tick; double slow = 0;
             player.EachSecond = () =>

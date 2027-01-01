@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel, --playtest=speichern, --playtest=klang und --playtest=baender[,ORDNER für Bilder].
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel, --playtest=wasser, --playtest=speichern, --playtest=klang und --playtest=baender[,ORDNER für Bilder].
 /// </summary>
 public partial class DevTools : Node
 {
@@ -60,6 +60,7 @@ public partial class DevTools : Node
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
             if (a == "--cable-page") { await Frames(3); await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); }
+            if (a == "--plant-page") { await Frames(3); await Click(FindExact("Kraftwerke").GetGlobalRect().GetCenter()); }
             if (a.StartsWith("--earned=")) Sim.Credit(long.Parse(a["--earned=".Length..]));
             if (a.StartsWith("--story=")) Story(int.Parse(a["--story=".Length..]));
             if (a.StartsWith("--overview=")) // Reiter und Zeitraum, z. B. --overview=2,3
@@ -90,6 +91,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
             if (a.StartsWith("--solar=")) { BuildSolar(a["--solar=".Length..]); await Frames(3); }
             if (a.StartsWith("--oel=")) { BuildOil(a["--oel=".Length..]); await Frames(3); }
+            if (a.StartsWith("--wasser=")) { BuildWater(a["--wasser=".Length..]); await Frames(3); }
+            if (a.StartsWith("--wasser-plan=")) await WaterPlans(a["--wasser-plan=".Length..]);
             if (a.StartsWith("--baender=")) { BuildBelts(a["--baender=".Length..]); await Frames(3); }
             if (a.StartsWith("--drag=")) await DragSolar(a["--drag=".Length..]);
             if (a.StartsWith("--freight-plans=")) await FreightPlans(a["--freight-plans=".Length..]);
@@ -115,6 +118,7 @@ public partial class DevTools : Node
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=solar") { try { await Frames(3); await PlaytestSolar(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=wasser") { try { await Frames(3); await PlaytestWater(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=werk")) { try { await Frames(3); await PlaytestWorks(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=stadt")) { try { await Frames(3); await PlaytestCity(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=kontur")) { try { await Frames(3); await PlaytestRoutes(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
@@ -404,7 +408,10 @@ public partial class DevTools : Node
         var screen = DisplayServer.ScreenGetSize();
         Settings.SetFullscreen(true); await Wait(1);
         Check($"Vollbild füllt den Bildschirm ({DisplayServer.WindowGetSize()} von {screen})", DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen && DisplayServer.WindowGetSize() == screen);
-        Settings.SetFullscreen(false); Settings.SetWindowSize(Settings.FittingSizes()[0]); await Wait(1);
+        Settings.SetFullscreen(false); await Wait(1);
+        var (seen, room) = (DisplayServer.WindowGetSizeWithDecorations(), Settings.Room.Size);
+        Check($"Ohne gewählte Größe passt das Fenster samt Rand auf den Bildschirm ({seen} auf {room}, {DisplayServer.WindowGetMode()})", seen.X <= room.X + 20 && seen.Y <= room.Y + 20); // ausgefüllt ragt Windows mit dem unsichtbaren Rand etwas hinaus
+        Settings.SetWindowSize(Settings.FittingSizes()[0]); await Wait(1);
         Check($"Fenster hat die gewählte Größe ({DisplayServer.WindowGetSize()})", DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed && DisplayServer.WindowGetSize() == Settings.FittingSizes()[0]);
         Settings.SetRate(30); Settings.SetVSync(false);
         Check("Bildrate begrenzt", Engine.MaxFps == 30);
@@ -709,7 +716,7 @@ public partial class DevTools : Node
         await Press(Key.B); await Frames(3);
         Check("Taste B öffnet den Baukatalog, die Mühle fehlt noch", FindLabel("Mine") != null && FindLabel("Kohlemühle") == null);
         Sim.SecondStageSeen = true; Sim.CoalMined = 312; await Press(Key.Space); await Frames(3); // angehalten, sonst zählt die Mine dazwischen weiter
-        Check("Dann steht sie gesperrt darin", FindLabel("Kohlemühle") != null && FindLabel("noch gesperrt") != null && FindLabel($"Kohle abgebaut: {Sim.CoalMined} von 500 kg") != null);
+        Check("Dann steht sie gesperrt darin", FindLabel("Kohlemühle") != null && CardOf("Kohlemühle")!.Disabled && FindLabel($"Kohle abgebaut: {Sim.CoalMined} von 500 kg") != null);
         await Press(Key.Space);
         await DragTo(CardAt("Kohlemühle"), Main.SlotRect(5).GetCenter()); await Click(CardAt("Kohlemühle")); await Frames(2);
         Check("Gesperrtes lässt sich weder ziehen noch wählen", Sim.Bar[5] == World.Empty && Main.Tool == Tool.None);
@@ -771,7 +778,7 @@ public partial class DevTools : Node
         var two = CityPlans.Roll(1, 2);
         var w = new World(old.Width, old.Height, 1, null, two.Select((p, i) => City.Square(6 + i * 40, 16, p)).ToList()) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps);
-        for (int i = 0; i < 4; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+        w.Boost(3); for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.CableCapacity);
         foreach (var (x, y, d) in new[] { (53, 17, Dir.West), (42, 17, Dir.East), (47, 23, Dir.North), (47, 12, Dir.South) }) w.TryPlace(EntityKind.Plant2, x, y, d);
         void Fuel() { Refuel(w); }
         Fuel(); for (int i = 0; i < 5; i++) w.Step();
@@ -1090,7 +1097,7 @@ public partial class DevTools : Node
     void BuildCities(int percent)
     {
         Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
-        for (int i = 0; i < World.MaxUpgradeLevel; i++) { Sim.TryBuy(Upgrade.PlantPower); Sim.TryBuy(Upgrade.CableCapacity); }
+        Sim.Boost(); for (int i = 0; i < World.MaxUpgradeLevel; i++) Sim.TryBuy(Upgrade.CableCapacity);
         foreach (var c in Sim.Cities)
         {
             c.SetSteps(c.MaxSteps * percent / 100);

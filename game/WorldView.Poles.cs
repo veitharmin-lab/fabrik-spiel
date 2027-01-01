@@ -118,6 +118,8 @@ public partial class WorldView
         foreach (var b in Sim.Burners) DrawFeed(b);
         foreach (var r in Sim.Refiners) DrawFeed(r);
         foreach (var i in Sim.Injectors) DrawFeed(i);
+        foreach (var p in Sim.WaterPumps) DrawFeed(p);
+        foreach (var b in Sim.Boosters) DrawFeed(b);
 
         void DrawFeed(Entity e)
         {

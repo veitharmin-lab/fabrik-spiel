@@ -23,6 +23,7 @@ public sealed partial class World
     internal void Settle()
     {
         Rebuild();
+        SettleWater(); // und Wasser aus Pumpen, die nicht mehr stehen, oder keines aus denen, die erst anlaufen
         LookAhead(); // sonst gälte noch die Kohle von Minen, die eben erst abgerissen wurden
         foreach (var p in _plants) p.Guess(this);
         foreach (var c in _cities) c.SetTime(DayTick);

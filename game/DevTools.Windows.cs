@@ -11,7 +11,7 @@ namespace Fabrik;
 // Aufruf: --karte=3,wiese --playtest=fenster, mit Bildern --playtest=fenster,ORDNER, mit einem eigenen Stand --laden=STAND.json davor.
 public partial class DevTools
 {
-    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125), (1600, 900, 80)];
+    static readonly (int w, int h, int ui)[] Formats = [(1600, 900, 100), (1280, 720, 100), (1280, 720, 125), (1920, 1080, 125), (2560, 1440, 100), (1920, 1200, 125), (1600, 900, 80), (1366, 768, 100), (1280, 800, 100)];
 
     /// <param name="what">leer oder ORDNER für Bilder, dahinter mit Komma, welche Größen (Nummern aus Formats), „-“ = nur das Verhalten der Fenster</param>
     async Task PlaytestWindows(string what)
@@ -74,13 +74,13 @@ public partial class DevTools
             }
             await Press(Key.Escape);
             await Press(Key.V);
-            foreach (var tab in new[] { "Verträge", "Ansehen", "Konkurrenten" }) if (TryButton(tab) is { } b) { await Click(Mid(b)); await Look($"{size} {tab}", true); }
-            if (first && ui == 100) Words(hud);
+            foreach (var tab in new[] { "Verträge", "Ansehen", "Konkurrenten" }) if (TryButton(T(tab)) is { } b) { await Click(Mid(b)); await Look($"{size} {tab}", true); }
+            if (first && ui == 100 && Languages.Current == Language.German) Words(hud); // vergleicht ganze deutsche Sätze
             await Press(Key.Escape);
             await Press(Key.T); await Look($"{size} forschung", true);
             foreach (var l in new[] { "Region", "Land", "Kontinent", "Planet" })
             {
-                if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == l) is not { } b) continue;
+                if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == T(l)) is not { } b) continue;
                 await Click(Mid(b)); await Look($"{size} forschung {l}", true);
                 if (!first) continue;
                 foreach (var node in GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().Where(n => n.IsVisibleInTree() && n.Size == new Vector2(80, 80) && !n.Disabled).ToList()) { node.EmitSignal(BaseButton.SignalName.Pressed); await Look($"{size} forschung {l} {FindLabelsAt(node)}"); }
@@ -105,6 +105,8 @@ public partial class DevTools
             ("Baukatalog", true, () => Press(Key.B)), ("Upgrades", true, () => Press(Key.U)), ("Verträge", true, () => Press(Key.V)), ("Forschung", true, () => Press(Key.T)),
             ("Übersicht", false, () => Now(() => hud.OpenOverview(Overview.Page.Money))), ("Regionen", false, () => Now(() => hud.OpenRegions())), ("Werte", false, () => Now(() => hud.ShowDetail(plant))),
         ];
+        var unknown = hud.WindowNames.Except(ways.Select(w => w.name)).Except(["Einstellungen"]).ToList();
+        Check($"{ui} %: Jedes angemeldete Fenster wird hier geprüft{string.Concat(unknown.Select(n => $", {n} fehlt"))}", unknown.Count == 0);
         async Task CloseAll() { for (int i = 0; i < 9 && hud.OpenWindows.Any(); i++) await Press(Key.Escape); await Frames(2); }
         await CloseAll();
         if (Main.Tool != Tool.None) Main.Select(Tool.None);

@@ -131,8 +131,6 @@ Güterbahnhof
 = Freight station
 Labor
 = Lab
-noch gesperrt
-= still locked
 Bauen
 = Build
 \nBauen
@@ -525,8 +523,10 @@ Schnellere Minen
 = Faster mines
 Schnellere Bänder
 = Faster belts
-Stärkere Kraftwerke
-= Stronger power plants
+Solarstrom
+= Solar power
+Ausbau
+= upgrades
 Mehr Strom
 = More power
 erst ein Kraftwerk bauen

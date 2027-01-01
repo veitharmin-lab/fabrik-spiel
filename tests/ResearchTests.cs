@@ -99,13 +99,14 @@ static class ResearchTests
                 w.Points = pick.Points; foreach (var p in Enum.GetValues<Probe>()) w.GiveProbes(p, pick.Probes);
                 ends &= w.Do(CommandType.Research, (int)pick.Tech) == 1 && w.Points == 0 && w.ProbesOf(pick.Kind) == 0;
             }
-            ends &= !w.ResearchLeft && ResearchTree.All.All(t => w.Knows(t.Tech) == t.Ready);
+            ends &= !w.ResearchLeft && ResearchTree.All.All(t => w.Knows(t.Tech) == (t.Ready && (w.Wet || t.Branch != Branch.Water)));
         }
         check("Sichtbar sind immer nur die nächsten drei Stufen", rule, "100 zufällige Reihenfolgen");
         check("In jeder Reihenfolge lässt sich alles erforschen", ends, "");
 
         var v = Small(); v.BlueprintsFree = false;
         check("Vor der dritten Stadt nur Kohle und Bots", ResearchTree.All.All(t => (v.StateOf(t.Tech) != TechState.Hidden) == (t.Branch is Branch.Coal or Branch.Bots && t.Step < 3)), "");
+        v.Wet = true; check("Wo Kraftwerke Wasser brauchen, steht der Wasserbau von Anfang an daneben", v.StateOf(Tech.Waterworks) == TechState.Open && ResearchTree.Of(Tech.Waterworks) is { Points: 150, Probes: 0 }, ""); v.Wet = false;
         v.Points = 99999; foreach (var p in Enum.GetValues<Probe>()) v.GiveProbes(p, 999);
         check("Versteckte Richtung lässt sich nicht erforschen", v.Do(CommandType.Research, (int)Tech.Instruments) == 0 && v.Points == 99999, "");
         check("Man kann keine Stufe überspringen", v.Do(CommandType.Research, (int)Tech.ThriftyMotors) == 0, "");

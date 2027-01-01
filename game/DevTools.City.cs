@@ -49,12 +49,13 @@ public partial class DevTools
             Main.Hud.ShowDetail(null); await Frames(2);
         }
 
+        Sim.Wet = false; // hier geht es nicht ums Wasser, die Kraftwerke stehen ohne Pumpen da
         Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock; Main.View.TimeOfDay = 0.3f;
         var home = Sim.Cities[0]; home.SetSteps(home.MaxSteps); PlantsAt(home, 9); Advance(20);
 
         var centre = Of("rechenstadt"); centre.SetSteps(centre.MaxSteps / 4);
         await Look("ohne-kabel", centre, () => Check($"Ohne Kabel steht da nur das Kabel, und wie weit der freie Strom reicht ({Mw(centre.NetSpareKw)} frei)", centre.Ahead!.Value.Need == LevelNeed.Cable && Has("Es kommt noch kein Kabel an.") && Shows(Mw(centre.NetSpareKw)) && centre.NetSpareKw > 0));
-        while (Sim.LevelOf(Upgrade.PlantPower) < 6 && Sim.TryBuy(Upgrade.PlantPower)) { }
+        while (Sim.LevelOf(Upgrade.Plant2) < 6 && Sim.TryBuy(Upgrade.Plant2)) { }
         while (Sim.LevelOf(Upgrade.CableCapacity) < 8 && Sim.TryBuy(Upgrade.CableCapacity)) { }
         PlantsAt(centre, 4); Advance(60);
         var next = centre.Ahead!.Value;
