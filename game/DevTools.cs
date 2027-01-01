@@ -122,6 +122,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--playtest=ansammeln")) { try { await Frames(3); await PlaytestEndurance(a.Split(',')[1..]); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=vertraege") { try { await Frames(3); await PlaytestDeals(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=klang") { try { await Frames(3); await PlaytestSound(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=labor")) { try { await Frames(3); await PlaytestLab(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--klangfilm") { await FilmSound(); GetTree().Quit(); return; }
             if (a.StartsWith("--klangreise=")) { await TourSound(a["--klangreise=".Length..]); GetTree().Quit(); return; }
             if (a == "--start") { try { await PlaytestStart(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
