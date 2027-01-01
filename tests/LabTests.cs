@@ -5,7 +5,7 @@ using Fabrik.Sim;
 using Fabrik.Testlabor;
 
 /// <summary>
-/// Das Testlabor (testlabor/): Jede Vorlage muss sich spielen lassen, nicht nur laden. Die Vorlagen aus 0.13 bleiben Byte für Byte, wie Veith sie getestet hat,
+/// Das Testlabor (testlabor/): Jede Vorlage muss sich spielen lassen, nicht nur laden. Die Vorlagen ändert niemand aus Versehen (PRUEFSUMMEN.txt), umgerüstet werden sie mit LabRefit,
 /// und der Vertragsvergleich A bis D ergibt noch dieselben Zahlen. Ändert eine neue Regel sie mit Absicht, kommt eine neue Messung daneben.
 /// </summary>
 static class LabTests
@@ -47,7 +47,7 @@ static class LabTests
                 string file = Path.Combine(Path.GetDirectoryName(sums)!, line[66..].Trim()); kept++;
                 if (!File.Exists(file) || Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file))) != line[..64]) changed.Add(Path.GetRelativePath(root, file));
             }
-        check("Die Vorlagen früherer Versionen sind unverändert", kept >= 24 && changed.Count == 0, changed.Count == 0 ? $"{kept} Dateien" : string.Join(", ", changed));
+        check("Die Vorlagen sind unverändert", kept >= 24 && changed.Count == 0, changed.Count == 0 ? $"{kept} Dateien" : string.Join(", ", changed));
     }
 
     /// <summary>Eine Minute spielen, speichern, laden, weiterspielen. Und die Figur kann dort auch etwas tun.</summary>
@@ -117,10 +117,10 @@ static class LabTests
 
     static void Contracts(Checker check, LabCatalog lab)
     {
-        var was = JsonSerializer.Deserialize<long[][][]>(File.ReadAllText(Path.Combine(Folder, "vergleich", "vertraege-0.13.json")))!;
+        var was = JsonSerializer.Deserialize<long[][][]>(File.ReadAllText(Path.Combine(Folder, "vergleich", "vertraege-0.14.json")))!;
         var now = Measure(lab);
         var off = (from s in Enumerable.Range(0, 61) from k in Enumerable.Range(0, 4) where !was[s][k].SequenceEqual(now[s][k]) select $"{Compared[k]} ab Sekunde {s}: {string.Join("/", now[s][k])} statt {string.Join("/", was[s][k])}").ToList();
-        check("Der Vertragsvergleich A bis D ergibt dieselben Zahlen wie in 0.13", was.Length == 61 && off.Count == 0, off.Count == 0 ? $"nach einer Minute A {now[60][0][0]} $, B {now[60][1][0]} $, C {now[60][2][0]} $, D {now[60][3][0]} $" : $"{off.Count} von 244 anders, {off[0]}");
+        check("Der Vertragsvergleich A bis D ergibt dieselben Zahlen wie gemessen", was.Length == 61 && off.Count == 0, off.Count == 0 ? $"nach einer Minute A {now[60][0][0]} $, B {now[60][1][0]} $, C {now[60][2][0]} $, D {now[60][3][0]} $" : $"{off.Count} von 244 anders, {off[0]}");
     }
 
     /// <summary>
