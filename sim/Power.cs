@@ -120,7 +120,11 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         else Hungry |= Fire < least;
         Ease(w, deals, lasts);
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
-        if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
+        if (!lit)
+        {
+            if (Holding && Pushed) Steam = Math.Max(Steam, FullSteam / 2); // der niedrige Druck galt der Stadt. Geht nun auch ein Vertrag aus, soll er ihm mit dem nächsten Stück nicht fehlen
+            if (++Cold >= CoolTicks) Steam = 0; // erst nach einer Weile gilt der nächste Start als neu
+        }
         else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
         int before = AvailableKw, had = DealKw; bool saved = Saving, held = Holding;
         Saving = Stock == 0 && Fire < FactoryKw * PowerRules.KeepTicks;
@@ -666,17 +670,18 @@ public sealed partial class World
     }
 
     /// <summary>So viel braucht ein Stockwerk gerade, in der Stadt, wo es am meisten ist. Mit weniger Druck bliebe alles dunkel, und niemand nähme den Rest.</summary>
-    internal int FloorKw() { int kw = PowerRules.HouseKw; foreach (var c in _cities) if (c.Connected) kw = Math.Max(kw, c.StepKw); return kw; }
+    internal int FloorKw() { int kw = PowerRules.HouseKw; foreach (var c in _cities) kw = Math.Max(kw, c.StepKw); return kw; } // alle, nicht nur die am Netz: Welche das sind, weiß ein geladener Stand erst nach dem ersten Rechnen
 
     void StepPower()
     {
+        foreach (var c in _cities) c.SetTime(DayTick); // vor den Öfen: Wie viel ein Stockwerk gerade braucht, zählt dort mit
         for (int i = 0; i < _plants.Count; i++) _gridDirty |= _plants[i].Stoke(this, _dealGroups[_groupOf[_joints.Length + i]], i < _plantShareKw.Length ? _plantShareKw[i] : 0);
         _gridDirty |= StepWind() | StepSun() | RefreshStores() | StepBurners();
         _gridDirty |= OfferDue && FinaleDone && LineComplete; // das Angebot ans Land hängt auch an Bunkern und Tageszeit
         int stocked = 0;
         foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
         bool changed = _solvedDemand.Length != _cities.Count;
-        for (int i = 0; i < _cities.Count; i++) { _cities[i].SetTime(DayTick); changed |= !changed && (_cities[i].DemandKw != _solvedDemand[i] || _cities[i].Held != _solvedHeld[i]); }
+        for (int i = 0; i < _cities.Count; i++) changed |= !changed && (_cities[i].DemandKw != _solvedDemand[i] || _cities[i].Held != _solvedHeld[i]);
         if (_gridDirty || changed || stocked != _solvedStock)
         {
             _solvedStock = stocked; SolveGrid();

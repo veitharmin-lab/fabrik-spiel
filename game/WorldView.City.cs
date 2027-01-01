@@ -161,7 +161,7 @@ public partial class WorldView
         }
     }
 
-    static int StageOf(CityPart p) => p.Lot < 0 ? 0 : p.City.Floors(p.Lot);
+    internal static int StageOf(CityPart p) => p.Lot < 0 ? 0 : p.City.Floors(p.Lot);
 
     void DrawPartShadow(CityPart p)
     {
@@ -172,14 +172,14 @@ public partial class WorldView
     /// <summary>Lichtschein vor hellen Häusern und unter Laternen, nur im Dunkeln.</summary>
     void DrawPartPool(CityPart p)
     {
-        bool lit = p.Lot >= 0 ? p.City.LitFloors(p.Lot) > 0 : p.Light.Length > 0 && p.City.SuppliedKw > 0;
+        bool lit = p.Lot >= 0 ? LitNow(p) > 0 : p.Light.Length > 0 && p.City.SuppliedKw > 0;
         if (lit) Pic(p.W > 1 ? Atlas.LightPoolWide : Atlas.LightPool, p.Origin + new Vector2(p.W * TileW / 2, (p.Lot >= 0 ? p.H + 0.05f : 0.55f) * TileH), _daylight.Pool);
     }
 
     void DrawPart(CityPart p)
     {
         var o = p.Origin;
-        int stage = StageOf(p), lit = p.Lot >= 0 ? p.City.LitFloors(p.Lot) : 0;
+        int stage = StageOf(p), lit = p.Lot >= 0 ? LitNow(p) : 0;
         float done = p.Lot >= 0 ? p.City.BuildingProgress(p.Lot) : -1;
         bool crane = done >= 0 && Grows(p, done);
         if (crane) Pic(Atlas.Crane.Mast[MastOf(p, stage)], o);
@@ -189,6 +189,7 @@ public partial class WorldView
         if (p.Lot < 0) { if (p.Light.Length > 0 && p.City.SuppliedKw > 0 && _daylight.Pool.A > 0) Pic(p.Light[0], o, _daylight.Bright); return; }
         if (p.OneLight) { if (lit > 0) DrawLight(p.Light[stage - 1], stage - lit, o); }
         else for (int i = 0; i < lit; i++) Pic(p.Light[i], o, _daylight.Bright);
+        DrawGlow(p, stage, lit);
         // Baugerüst vor den Fenstern: Bretter kommen von unten nach oben dazu. Mehr Gerüste heißen: Strom in Reserve
         if (done >= 0) Pic(p.Scaffold[stage][Math.Min(3, (int)(done * 4))], o);
         if (crane) { DrawCrane(p, o + Atlas.Crane.Head[MastOf(p, stage)]); Cranes++; }
@@ -215,7 +216,7 @@ public partial class WorldView
     }
 
     /// <summary>Der Ausleger muss über das Dach reichen, das gerade entsteht.</summary>
-    static int MastOf(CityPart p, int stage)
+    internal static int MastOf(CityPart p, int stage)
     {
         float roof = p.Body[Math.Min(stage + 1, p.Body.Length - 1)].Offset.Y - 8;
         int i = 0;
