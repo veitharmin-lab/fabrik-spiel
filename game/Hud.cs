@@ -347,9 +347,10 @@ public partial class Hud : CanvasLayer
             EntityKind.Battery => sim.PiecesOf(kind) == 0 ? T("noch keine fertig, nur geplant") : T($"noch {sim.PiecesOf(kind)} fertig"),
             EntityKind.Module or EntityKind.CrystalModule or EntityKind.Inverter or EntityKind.SandStore or EntityKind.Mirror or EntityKind.SunTower => SunPreview(kind, at) + pole,
             EntityKind.Pipe or EntityKind.Tank or EntityKind.Pump or EntityKind.OilPlant or EntityKind.MotorHall or EntityKind.Column or EntityKind.Coker or EntityKind.Injector => OilPreview(kind, at) + pole,
+            EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster => WaterPreview(kind, at),
             EntityKind.Mill => T($"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}"),
             EntityKind.Freight => T($"nimmt Teile von hinten{pole}"),
-            EntityKind.Plant or EntityKind.Plant2 => T($"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle"),
+            EntityKind.Plant or EntityKind.Plant2 => T($"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle") + (sim.Wet ? "\n" + T($"und {Catalog.Thirst(kind)}") : ""),
             EntityKind.Belt when Main.Across != null && !Main.Bridging => T("mündet ein"),
             EntityKind.Belt when Main.Across != null => T($"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $"),
             EntityKind.Belt => T($"bis {Units.Rate(sim.BeltMaxRate)}"),
@@ -384,7 +385,7 @@ public partial class Hud : CanvasLayer
         var words = new List<string>();
         void Add(Func<Entity, bool> which, string one, string many, bool always = false) { int n = all.Count(which); if (n > 0 || always) words.Add($"{n} {Low(n == 1 ? one : many)}"); }
         Add(e => e is Miner, T("Mine"), T("Minen"), true); Add(e => e is Mill, T("Mühle"), T("Mühlen")); Add(e => e is Works, T("Fabrik"), T("Fabriken")); Add(e => e is Lab, T("Labor"), T("Labore")); Add(e => e is FreightYard, T("Bahnhof"), T("Bahnhöfe"));
-        Add(e => e is Turbine, T("Windrad"), T("Windräder")); Add(e => e is Battery, T("Batterie"), T("Batterien")); Add(e => e is Inverter, T("Wechselrichter"), T("Wechselrichter", "viele")); Add(e => e is SandStore, T("Sandspeicher"), T("Sandspeicher", "viele")); Add(e => e is SunTower, T("Sonnenturm"), T("Sonnentürme")); Add(e => e is Pump, T("Tiefpumpe"), T("Tiefpumpen")); Add(e => e is Refiner or Injector, T("Ölanlage"), T("Ölanlagen")); Add(e => e is Plant or Burner, T("Kraftwerk"), T("Kraftwerke"), true);
+        Add(e => e is Turbine, T("Windrad"), T("Windräder")); Add(e => e is Battery, T("Batterie"), T("Batterien")); Add(e => e is Inverter, T("Wechselrichter"), T("Wechselrichter", "viele")); Add(e => e is SandStore, T("Sandspeicher"), T("Sandspeicher", "viele")); Add(e => e is SunTower, T("Sonnenturm"), T("Sonnentürme")); Add(e => e is Pump, T("Tiefpumpe"), T("Tiefpumpen")); Add(e => e is Refiner or Injector, T("Ölanlage"), T("Ölanlagen")); Add(e => e is WaterPump, T("Wasserpumpe"), T("Wasserpumpen")); Add(e => e is Booster, T("Druckstation"), T("Druckstationen")); Add(e => e is Plant or Burner, T("Kraftwerk"), T("Kraftwerke"), true);
         return T($"{string.Join(", ", words)} im Umkreis");
     }
 }

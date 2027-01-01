@@ -36,6 +36,28 @@ public sealed class PlanArt
             if (p.Kind == EntityKind.Cable) _cables.Add((p.X, p.Y));
             else if (p.Kind == EntityKind.Pipe) _pipes[(p.X, p.Y)] = p;
             else for (int i = 0; i < p.Size * p.Size; i++) _top[(p.X + i % p.Size, p.Y + i / p.Size)] = p;
+        FindWater();
+    }
+
+    /// <summary>Rohrstücke, in denen Wasser sein wird, und ob es der obere Strang einer Brücke ist.</summary>
+    readonly HashSet<(int X, int Y, bool Over)> _water = new();
+    void FindWater()
+    {
+        var queue = new Queue<(int X, int Y, bool Over)>();
+        void Enter(int x, int y, Dir to) // von einem Nachbarn in dieser Richtung hinein
+        {
+            if (!_pipes.TryGetValue((x, y), out var p)) return;
+            bool bridge = (int)p.Dir == PipeRules.Bridge;
+            if (!bridge && ((int)p.Dir & 1 << (int)to.Opposite()) == 0) return;
+            var at = (x, y, bridge && to is Dir.South or Dir.North); if (_water.Add(at)) queue.Enqueue(at);
+        }
+        foreach (var p in _parts) foreach (var q in OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir)) if (q.Accepts == WaterRules.Bit) Enter(q.X + q.Side.Dx(), q.Y + q.Side.Dy(), q.Side);
+        while (queue.TryDequeue(out var c))
+            for (var d = Dir.East; d <= Dir.North; d++)
+            {
+                int links = (int)_pipes[(c.X, c.Y)].Dir;
+                if (links == PipeRules.Bridge ? d is Dir.South or Dir.North == c.Over : (links & 1 << (int)d) != 0) Enter(c.X + d.Dx(), c.Y + d.Dy(), d);
+            }
     }
 
     /// <param name="world">Mit Welt schließen Bänder und Kabel auch an das an, was dort schon steht.</param>
@@ -50,11 +72,12 @@ public sealed class PlanArt
             var o = new Vector2((left + p.X) * W, (top + p.Y) * H);
             switch (p.Kind)
             {
-                case EntityKind.Pipe: Atlas.Draw(on, (int)p.Dir == PipeRules.Bridge ? Atlas.Oil.Bridge : Atlas.Oil.Pipe[Joined(p)], o, c); break;
+                case EntityKind.Pipe: Atlas.Draw(on, (int)p.Dir == PipeRules.Bridge ? Atlas.Oil.Bridge(_water.Contains((p.X, p.Y, false)), _water.Contains((p.X, p.Y, true))) : Atlas.Oil.PipeOf(_water.Contains((p.X, p.Y, false))).Pipe[Joined(p)], o, c); break;
                 case EntityKind.Tank: Atlas.Draw(on, Atlas.Oil.Tank, o, c); Atlas.Draw(on, Atlas.Oil.TankRoof[0], o, c); break;
                 case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil):
                     Atlas.Draw(on, oil.Body[(int)p.Dir], o, c);
                     if (oil.Run[(int)p.Dir] is [var still, ..]) Atlas.Draw(on, still, o, c);
+                    if (k == EntityKind.Booster) Atlas.Draw(on, Atlas.Oil.Needle[(int)p.Dir][0], o, c);
                     break;
                 case EntityKind.Cable: Cable(on, p, o, c); break;
                 case EntityKind.Belt: Belt(on, p, o, c); break;
@@ -67,8 +90,15 @@ public sealed class PlanArt
                     break;
                 case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
-                case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant.Body[Looks.Plant(_look)][(int)p.Dir], o, c); break;
-                case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
+                case EntityKind.Plant or EntityKind.Plant2:
+                    Inlets(true);
+                    Atlas.Draw(on, p.Kind == EntityKind.Plant ? Atlas.Plant.Body[Looks.Plant(_look)][(int)p.Dir] : Atlas.Plant2[(int)p.Dir], o, c);
+                    Inlets(false);
+                    void Inlets(bool behind)
+                    {
+                        if (_look?.Wet == true) foreach (var q in OilRules.PortsAt(p.Kind, 0, 0, p.Dir)) if (q.Side == Dir.North == behind) Atlas.Draw(on, Atlas.Oil.WaterInlet[(int)q.Side], o + new Vector2(q.X * W, q.Y * H), c);
+                    }
+                    break;
                 case EntityKind.Module or EntityKind.CrystalModule: Module(on, p, o, c); break;
                 case EntityKind.Mirror: Atlas.Draw(on, Atlas.Sun.Mirror[4][1], o, c); break;
                 case EntityKind.SunTower: foreach (var s in new[] { Atlas.Sun.Tower, Atlas.Sun.Head[0], Atlas.Sun.Lift[0] }) Atlas.Draw(on, s, o, c); break;

@@ -3,13 +3,13 @@ namespace Fabrik.Sim;
 // Wasser für Kohlekraftwerke, ENTWURF, siehe docs/wasser.md. Es fließt durch dieselben Rohre wie Öl. Eine Uferpumpe steht halb im Fluss oder See,
 // eine Grundwasserpumpe überall, auch mehrere hintereinander. Ohne Strom schaffen beide ein Viertel, deshalb kommt jede Anlage von selbst wieder hoch.
 // Anders als Öl reicht ein Rohr hier nicht beliebig weit: Jedes Kraftwerk bekommt sein Wasser auf dem kürzesten Weg von der nächsten Pumpe,
-// hinter 60 Feldern lässt der Druck nach, und ein Rohr trägt höchstens 50 kg/s, gerade genug für das größte Kraftwerk. Eine Druckstation fängt wieder bei voll an.
+// hinter 60 Feldern lässt der Druck nach, und ein Rohr trägt höchstens so viel wie eine Uferpumpe. Eine Druckstation fängt wieder bei voll an.
 
 public static class WaterRules
 {
-    /// <summary>Energie in kW mal Tick, für die ein Gramm reicht: 10 MW brauchen 5 kg/s.</summary>
+    /// <summary>Energie in kW mal Tick, für die ein Gramm am Anfang reicht: 10 MW brauchen 5 kg/s. Mit dem Kraftwerk-Upgrade wird es mehr, wie beim Öl.</summary>
     public const int PerGram = 40;
-    public const int WellGrams = 500, ShoreGrams = 2_000, PipeGrams = 2_500; // je Tick, mal 20 sind 10, 40 und 50 kg/s
+    public const int WellGrams = 500, ShoreGrams = 2_000, PipeGrams = 2_000; // je Tick, mal 20 sind 10, 40 und 40 kg/s
     public const int WellKw = 300, ShoreKw = 200, BoosterKw = 200;
     /// <summary>So viel schaffen Pumpen und Druckstationen ohne Strom.</summary>
     public const int IdlePercent = 25;
@@ -36,7 +36,7 @@ public sealed class WaterPump : Entity, IPiped
     public WaterPump(int x, int y, Dir dir, EntityKind kind) : base(kind, x, y, dir)
     {
         Ports = PortSpec.Build(OilRules.PortsOf(kind), x, y, World.SizeOf(kind), dir);
-        if (Ports.Length == 2) (Ports[0].Twin, Ports[1].Twin) = (Ports[1], Ports[0]);
+        if (Ports.Length == 2) Port.Join(Ports);
     }
     public Port[] Ports { get; }
     /// <summary>Gramm je Tick mit Strom.</summary>
@@ -97,8 +97,20 @@ public sealed partial class World
     /// <summary>Verbrauchte Gramm seit dem Laden. Nur für Prüfungen.</summary>
     internal long WaterDrunk;
 
-    /// <summary>Gramm je Tick, die dieses Kraftwerk bei voller Leistung braucht.</summary>
-    internal int ThirstOf(Plant p) => MaxKwOf(p.Kind) / WaterRules.PerGram;
+    /// <summary>Gramm je Tick, die dieses Kraftwerk bei voller Leistung braucht. Ein Upgrade ändert daran nichts, sonst fehlte danach überall Wasser.</summary>
+    public static int ThirstOf(EntityKind plant) => PlantSpec.Of(plant).BaseKw / WaterRules.PerGram;
+    /// <summary>So viel trinkt es gerade, in Gramm je Sekunde.</summary>
+    public double ThirstPerSecond(Plant p) => p.NeedsWater ? (double)BurntKw(p) * TicksPerSecond / PerGramOf(p) : 0;
+    /// <summary>Weg von der nächsten Pumpe oder Druckstation bis hierher in Feldern. Null ohne Pumpe in der Leitung, oder solange noch gerechnet wird.</summary>
+    public int? WaterWay(Entity e)
+    {
+        foreach (var (_, taps, _) in _water) foreach (var t in taps) if (((Entity?)t.Plant ?? t.Booster) == e) return t.Cells < 0 ? null : t.Cells;
+        return null;
+    }
+    /// <summary>Hängt an genau diesem Anschluss etwas?</summary>
+    public bool Hangs(Port p) { foreach (var n in Beside(p)) if (n != p.Twin) return true; return false; }
+    /// <summary>Energie in kW mal Tick aus einem Gramm.</summary>
+    int PerGramOf(Plant p) => MaxKwOf(p.Kind) / ThirstOf(p.Kind);
 
     /// <summary>Nach einem Umbau: kürzeste Wege von den Pumpen, und wer sich welches Rohr mit wem teilt.</summary>
     void FindWaterWays()
@@ -120,7 +132,7 @@ public sealed partial class World
         for (int round = 0; round <= Math.Min(_boosters.Count, 40); round++)
         {
             foreach (var (net, here, _) in _water)
-                foreach (var t in here) if (t.Plant is { } p) t.Want = ThirstOf(p);
+                foreach (var t in here) if (t.Plant is { } p) t.Want = ThirstOf(p.Kind);
             foreach (var (_, here, _) in _water) Share(here);
             foreach (var (_, here, _) in _water)
                 foreach (var t in here)
@@ -191,7 +203,7 @@ public sealed partial class World
             {
                 long most = claims > have ? t.Claim * have / claims : room <= have - claims ? t.Most : t.Claim + (t.Most - t.Claim) * (have - claims) / room;
                 if (t.Booster is { } b) { b.Allowed = (int)most; continue; }
-                var p = t.Plant!; int full = MaxKwOf(p.Kind), kw = most >= ThirstOf(p) ? full : (int)(most * WaterRules.PerGram) / WaterRules.KwStep * WaterRules.KwStep;
+                var p = t.Plant!; int full = MaxKwOf(p.Kind), kw = most >= ThirstOf(p.Kind) ? full : (int)(most * PerGramOf(p)) / WaterRules.KwStep * WaterRules.KwStep;
                 if (kw > p.WaterKw && kw < full && kw < p.WaterKw + full / 20) continue; // nach oben erst in einem größeren Schritt, sonst ginge es dauernd hin und her
                 if (kw != p.WaterKw) { p.WaterKw = kw; _gridDirty = true; }
             }
@@ -206,7 +218,7 @@ public sealed partial class World
     {
         long use = BurntKw(p);
         if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.NoCoal or PlantLimit.CableFull) || use * 100 >= p.WaterKw * 85L) return most;
-        return Math.Min(most, Math.Max(ThirstOf(p) / 10, use * 5 / 4 / WaterRules.PerGram));
+        return Math.Min(most, Math.Max(ThirstOf(p.Kind) / 10, use * 5 / 4 / PerGramOf(p)));
     }
 
     /// <summary>Nach dem Strom: Pumpen füllen ihre Leitungen, Druckstationen schieben weiter.</summary>
@@ -223,7 +235,7 @@ public sealed partial class World
         {
             if (p.Ports.Length == 0) continue;
             p.Thirst += BurntKw(p);
-            long grams = p.Thirst / WaterRules.PerGram; p.Thirst %= WaterRules.PerGram;
+            int per = PerGramOf(p); long grams = p.Thirst / per; p.Thirst %= per;
             p.Ports[0].Net.Take(grams = Math.Min(grams, p.Ports[0].Net.Grams)); WaterDrunk += grams;
         }
     }

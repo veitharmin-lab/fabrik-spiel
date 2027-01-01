@@ -248,7 +248,9 @@ public partial class WorldView
     void DrawPlant2(Vector2 o, Dir dir, Plant? p)
     {
         int d = (int)dir;
+        DrawInlets(EntityKind.Plant2, o, dir, p, behind: true);
         Pic(Atlas.Plant2[d], o);
+        DrawInlets(EntityKind.Plant2, o, dir, p, behind: false);
         if (p == null) return;
         int Level(int n) => Math.Min(3, (n * 4 - 1) / p.Spec.Capacity);
         if (p.Coal > 0) Pic(Atlas.Plant2Coal[d][Level(p.Coal)], o);
@@ -275,7 +277,9 @@ public partial class WorldView
     void DrawPlant(Vector2 o, Dir dir, Plant? p)
     {
         int d = (int)dir, stage = Looks.Plant(Sim);
+        DrawInlets(EntityKind.Plant, o, dir, p, behind: true);
         Pic(Atlas.Plant.Body[stage][d], o);
+        DrawInlets(EntityKind.Plant, o, dir, p, behind: false);
         if (p == null) return;
         if (p.Coal > 0) Pic(Atlas.Plant.Stock[d][Math.Min(3, (p.Coal * 4 - 1) / Plant.CoalCapacity)], o);
         float load = (float)p.LoadKw / Sim.PlantMaxKw;

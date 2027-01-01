@@ -7,7 +7,7 @@ namespace Fabrik;
 
 public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
     GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule,
-    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, Splitter, Crossing, Demolish, Mark, Blueprint }
+    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, WellPump, ShorePump, Booster, Splitter, Crossing, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
@@ -102,7 +102,7 @@ public partial class Main : Node2D
     /// <summary>Läuft gerade ein Prüflauf? Dann bleiben Einstellungen und Spielstand unberührt.</summary>
     internal bool Testing { get; private set; }
 
-    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte, mit --laden=datei.json in einem Spielstand.</summary>
+    /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte (--karte=3,bergland,normal,trocken ohne Wasser), mit --laden=datei.json in einem Spielstand.</summary>
     static World NewWorld()
     {
         foreach (var a in OS.GetCmdlineUserArgs())
@@ -111,7 +111,8 @@ public partial class Main : Node2D
             else if (a.StartsWith("--baender=") || a.StartsWith("--playtest=baender")) return DevTools.BeltWorld();
             else if (a == "--werk" || a.StartsWith("--playtest=werk") || a.StartsWith("--playtest=kontur")) return DevTools.WorkWorld();
             else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
-            else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
+            else if (a.StartsWith("--wasser=")) return DevTools.WaterWorld();
+            else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal, wet: !p.Contains("trocken")); }
         return new(64, 40, 7);
     }
 

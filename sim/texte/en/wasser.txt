@@ -1,0 +1,75 @@
+# Wasser: Pumpen, Druckstation, Anschluss am Kraftwerk
+Grundwasserpumpe
+= Groundwater pump
+Uferpumpe
+= Shore pump
+Druckstation
+= Booster station
+Druckstationen
+= Booster stations
+Wasserpumpe
+= Water pump
+Wasserpumpen
+= Water pumps
+kein Wasser
+= no water
+zu wenig Wasser
+= not enough water
+bis {0} Wasser
+= up to {0} water
+{0} Wasser
+= {0} water
+und {0}
+= and {0}
+Druck für lange Rohre
+= Pressure for long pipes
+schiebt weiter
+= passes on
+schiebt Wasser weiter
+= passing water on
+hilft ab
+= helps from
+{0} Rohr
+= {0} of pipe
+steht
+= stands
+überall
+= anywhere
+halb im Wasser
+= half in the water
+muss am Ufer stehen, halb im Wasser
+= must stand on the shore, half in the water
+\nohne Strommast nur ein Viertel
+= \nonly a quarter without a power pole
+{0}, nur ein Viertel
+= {0}, only a quarter
+ein Rohr führt außen herum
+= a pipe leads around it
+mehr braucht gerade niemand
+= nobody needs more right now
+wartet
+= waiting
+fördert Wasser
+= pumps water
+Ohne Strom läuft sie langsam weiter und schafft ein Viertel. So springt ein Kraftwerk auch nach einem Stromausfall wieder an.
+= Without power it keeps running slowly and manages a quarter. That way a power plant can start up again even after a blackout.
+Wasser geht vorn und hinten hinaus. Mehrere lassen sich deshalb hintereinander stellen.
+= Water comes out at the front and the back, so you can place several in a row.
+Rohr davor
+= Pipe before it
+Druck davor
+= Pressure before it
+Auf den ersten {0} fließt Wasser von allein. Danach geht alle {1} ein Zehntel verloren. Hinter der Druckstation zählt der Weg wieder von vorn.
+= For the first {0} water flows by itself. After that, a tenth is lost every {1}. Behind the booster station the distance starts over.
+kann bekommen
+= can get
+Hier fehlt ein Rohr. Auf beiden Seiten sitzt ein blauer Anschluss, einer genügt.
+= A pipe is missing here. There is a blue connection on both sides, one is enough.
+In dieser Leitung ist keine Pumpe.
+= There is no pump on this pipeline.
+Rohr bis hierher
+= Pipe to here
+Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft.
+= Pressure is lost on the long way. A booster station in between helps.
+In dieser Leitung kommt nicht mehr an. Eine weitere Pumpe hilft, oder Strom für die, die da sind.
+= This pipeline carries no more right now. Another pump helps, or power for the ones that are there.

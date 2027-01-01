@@ -41,12 +41,12 @@ public static class OilRules
         [EntityKind.Column] = [new(0, 1, Dir.West, false, 1), new(2, 2, Dir.East, true, 2), new(2, 0, Dir.East, true, 4), new(1, 2, Dir.South, true, 8)],
         [EntityKind.Coker] = [new(0, 1, Dir.West, false, 2), new(3, 1, Dir.East, true, 4), new(1, 3, Dir.South, true, 8)],
         [EntityKind.Injector] = [new(0, 1, Dir.West, false, 8)],
-        // Wasser, siehe Water.cs. Kraftwerke haben den Anschluss rechts neben dem Ausgang, aber nur, wo sie Wasser brauchen
+        // Wasser, siehe Water.cs. Kraftwerke haben auf beiden Seiten einen Anschluss, aber nur, wo sie Wasser brauchen. Einen davon sieht man immer, und eine Reihe reicht es weiter
         [EntityKind.WellPump] = [new(1, 1, Dir.East, true, WaterRules.Bit), new(0, 1, Dir.West, true, WaterRules.Bit)], // vorn und hinten dasselbe Wasser
         [EntityKind.ShorePump] = [new(1, 1, Dir.East, true, WaterRules.Bit)],
         [EntityKind.Booster] = [new(0, 1, Dir.West, false, WaterRules.Bit), new(1, 1, Dir.East, true, WaterRules.Bit)],
-        [EntityKind.Plant] = [new(1, 2, Dir.South, false, WaterRules.Bit)],
-        [EntityKind.Plant2] = [new(2, 3, Dir.South, false, WaterRules.Bit)],
+        [EntityKind.Plant] = [new(1, 2, Dir.South, false, WaterRules.Bit), new(1, 0, Dir.North, false, WaterRules.Bit)],
+        [EntityKind.Plant2] = [new(2, 3, Dir.South, false, WaterRules.Bit), new(2, 0, Dir.North, false, WaterRules.Bit)],
     };
     public static PortSpec[] PortsOf(EntityKind k) => Ports.GetValueOrDefault(k) ?? None;
     /// <summary>Seine Anschlüsse, wenn es hier stünde. Für Vorschau und Bilder.</summary>

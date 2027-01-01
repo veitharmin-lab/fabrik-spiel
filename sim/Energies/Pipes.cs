@@ -45,8 +45,10 @@ public sealed class Port(int x, int y, Dir side, bool gives, int accepts) : Pipe
     public readonly int Accepts = accepts;
     /// <summary>Im Inneren geht es dort weiter: Grundwasserpumpen lassen sich hintereinander stellen.</summary>
     public Port? Twin { get; internal set; }
-    /// <summary>Hier hängt noch etwas anderes daran.</summary>
-    public bool Used => Net.Nodes.Count > 1;
+    /// <summary>Verbindet zwei Anschlüsse im Inneren.</summary>
+    internal static Port[] Join(Port[] two) { (two[0].Twin, two[1].Twin) = (two[1], two[0]); return two; }
+    /// <summary>Hier hängt noch etwas anderes daran, bei zwei verbundenen Anschlüssen an einem davon.</summary>
+    public bool Used => Net.Nodes.Count > (Twin == null ? 1 : 2);
 }
 
 /// <summary>Anschluss, wie er an einem nach Osten gedrehten Gebäude sitzt, x und y ab der linken oberen Ecke.</summary>
@@ -245,7 +247,7 @@ public sealed partial class World
         if (k == EntityKind.Tank) return Clash([(new OilTank(x, y).Node, -1)]);
         if (k is EntityKind.Plant or EntityKind.Plant2 && !Wet) return null;
         var specs = OilRules.PortsOf(k);
-        return specs.Length == 0 ? null : Clash(Array.ConvertAll(PortSpec.Build(specs, x, y, SizeOf(k), dir), p => ((PipeNode)p, -1)), k == EntityKind.WellPump ? 2 : 0);
+        return specs.Length == 0 ? null : Clash(Array.ConvertAll(PortSpec.Build(specs, x, y, SizeOf(k), dir), p => ((PipeNode)p, -1)), k is EntityKind.WellPump or EntityKind.Plant or EntityKind.Plant2 ? 2 : 0);
     }
 
     /// <param name="nodes">neue Stücke mit den Seiten ihres Rohrs, -1 = Anschluss oder Tank</param>

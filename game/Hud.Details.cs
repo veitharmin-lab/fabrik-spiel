@@ -41,6 +41,8 @@ public partial class Hud
         PlantLimit.NoCable => T("kein Kabel"),
         PlantLimit.NoCity => T("keine Stadt am Kabel"),
         PlantLimit.NoCoal => T("keine Kohle"),
+        PlantLimit.NoWater => T("kein Wasser"),
+        PlantLimit.LittleWater => T("zu wenig Wasser"),
         PlantLimit.LittleCoal => T("zu wenig Kohle"),
         PlantLimit.CableFull => T("Kabel voll"),
         _ => null,
@@ -85,10 +87,11 @@ public partial class Hud
         Source { IsHub: true } s when !Main.View.Connected(s) => T("kein Kabel"),
         Source { IsHub: true, HasUse: false } => T("keine Stadt am Kabel"),
         SunModule or Mirror or SunTower => SunProblem(e),
+        Plant p => Problem(p.LimitNow),
+        WaterPump or Booster => WaterProblem(e),
         IPiped => OilProblem(e),
         FreightYard f => FreightProblem(f),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? T("keine Kohle") : null),
-        Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? T("kein Mast in der Nähe") : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
         GridStation or GridTower => LineProblem(e),
         Cable c when Main.View.IsFull(c) => T("Kabel voll"),
@@ -114,12 +117,13 @@ public partial class Hud
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), T($"Wind {sim.WindPercent} %") + (t.YieldPercent < 100 ? T(", steht zu eng") : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
             SunModule or Inverter or SandStore or Mirror or SunTower => SunTip(e) is var (first, second) ? Two(first, second) : default,
+            Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
+            WaterPump or Booster => WaterTip(e) is var (wet, own) ? Two(wet, own) : default,
             IPiped or Pipe or OilTank => OilTip(e) is var (one, more) ? Two(one, more) : default,
             Mill m => Two(T($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub"), OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two(T($"{Catalog.Points(sim, l.Power)} Punkte pro Minute"), OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? T("unter Strom") : T("Strommast") : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
             GridStation or GridTower => LineTip(e),
-            Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
             Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? T($"{c.Line.LossPercent:0.#} % Verlust") : ""),
             City c => new(c.Name, "", Problem(c, sim), LevelOf(c), c.Built && c.Lit ? null : c,
                 [(c.LoadPercent > 100 ? T("braucht abends") : c.LoadPercent < 100 ? T("braucht nachts") : T("braucht"), Units.Power(c.DemandKw)), c.Built && c.Lit ? ("", T($"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute")) : (FullyBuilt(c), Units.Power(c.PeakKw))],
@@ -201,6 +205,8 @@ public partial class Hud
                 Title(T("Bunker"));
                 Pair(T("Kohle"), p.Coal == 0 ? T("leer") : Units.Filled(p.Coal, p.Spec.Capacity)); Bar(p.Coal, p.Spec.Capacity);
                 if (p.Spec.DustPercent > 0) { Pair(T("Kohlenstaub"), p.Dust == 0 ? T("leer") : Units.Filled(p.Dust, p.Spec.Capacity)); Bar(p.Dust, p.Spec.Capacity); }
+                if (p.NeedsWater) Line();
+                PlantWater(p, text => Title(text), (word, value) => Pair(word, value), (value, most) => Bar(value, most), Text);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case Splitter s:
@@ -280,6 +286,9 @@ public partial class Hud
             case SunModule or Inverter or SandStore or Mirror or SunTower:
                 SunRows(e, rows, icon, name, about);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
+                break;
+            case WaterPump or Booster:
+                WaterRows(e, rows, icon, name, about);
                 break;
             case IPiped or Pipe or OilTank:
                 OilRows(e, rows, icon, name, about);

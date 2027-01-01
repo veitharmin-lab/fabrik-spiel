@@ -46,7 +46,7 @@ static class SaveCheck
             Items(c.Over, Belt.Capacity, 0, Belt.Length); Items(c.Under, Belt.Capacity, 0, Belt.Length);
         }
         foreach (var m in d.Miners) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Miner); }
-        foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); In(p.WaterKw, 0, int.MaxValue / 8, "Wasser für"); In(p.Thirst, 0, WaterRules.PerGram - 1, "Wasserrest"); }
+        foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); In(p.WaterKw, 0, int.MaxValue / 8, "Wasser für"); In(p.Thirst, 0, 10_000, "Wasserrest"); }
         foreach (var m in d.Mills ?? []) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Mill); }
         foreach (var c in d.Cables) At(c[0], c[1], EntityKind.Cable);
         foreach (var p in d.Poles ?? []) At(p[0], p[1], EntityKind.Pole);

@@ -289,11 +289,11 @@ sealed class RegionPlayer
         {
             if (++tried > 80 || best != null && tried > 5) break;
             if (Across(l, own ??= Field(city, NetKw(l))) is not { } way || CostOf(l, way.Count) - (poor ? 11 : 0) > budget) continue;
-            if ((best == null || way.Count < best.Value.Way.Count) && !Walls(l)) best = (l, way);
+            if ((best == null || way.Count < best.Value.Way.Count) && !Walls(l) && Watery(l, way)) best = (l, way);
         }
         // Ist alles von den eigenen Kabeln umstellt, geht es quer durch sie hindurch. Dann hängen beide Netze zusammen
         int[]? field = null;
-        if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l)) { best = (l, way); break; }
+        if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l) && Watery(l, way)) { best = (l, way); break; }
         if (best is not { } b) return Fail($"kein Platz für {plant} mit {mines} Minen zu {(city < 0 ? "Umspannwerk" : _w.Cities[city].Name)}, {tried} Plätze versucht, {(city < 0 ? 0 : FreeSockets(_w.Cities[city]))} freie Anschlüsse");
         if (!Pay(CostOf(b.Line, b.Way.Count) - (poor ? 11 : 0))) return Fail("zu wenig Geld");
         var parts = Site.Parts(b.Line).ToList();
@@ -311,13 +311,35 @@ sealed class RegionPlayer
         return true;
     }
 
+    /// <summary>Ist am Wasseranschluss dieser geplanten Reihe Platz für alle Grundwasserpumpen, eine hinter der anderen?</summary>
+    bool Watery(Site.Line l, List<(int x, int y)> way)
+    {
+        if (!_w.Wet) return true;
+        var p = Oven(l); var port = OilRules.PortsAt(l.Plant, p.X, p.Y, p.Dir)[0]; (int x, int y) at = (port.X + port.Side.Dx(), port.Y + port.Side.Dy()); var side = port.Side.Opposite();
+        var taken = Site.Parts(l).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.x + i % World.SizeOf(q.kind), q.y + i / World.SizeOf(q.kind)))).Concat(way).ToHashSet();
+        for (int i = 0; i < WellsFor(l.Plant); i++)
+        {
+            bool found = false;
+            for (var d = Dir.East; d <= Dir.North && !found; d++) for (int k = 0; k < 4 && !found; k++)
+            {
+                int x = at.x - k % 2, y = at.y - k / 2; var ports = OilRules.PortsAt(EntityKind.WellPump, x, y, d); int mine = Array.FindIndex(ports, o => o.X == at.x && o.Y == at.y && o.Side == side);
+                if (mine < 0 || !_w.Fits(EntityKind.WellPump, x, y) || Enumerable.Range(0, 4).Any(j => taken.Contains((x + j % 2, y + j / 2)))) continue;
+                for (int j = 0; j < 4; j++) taken.Add((x + j % 2, y + j / 2));
+                var on = ports[1 - mine]; at = (on.X + on.Side.Dx(), on.Y + on.Side.Dy()); side = on.Side.Opposite(); found = true;
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+    static int WellsFor(EntityKind plant) => (World.ThirstOf(plant) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
+
     /// <summary>Stellt Grundwasserpumpen an den Anschluss, bis es für volle Leistung reicht: eine hinter die andere, und wo das nicht geht, am Rohr.</summary>
     bool Irrigate(Plant p)
     {
         if (!p.NeedsWater) return true;
         for (int i = 0; i < 20; i++)
         {
-            int have = _w.WaterPumps.Count(u => u.Ports[0].Net == p.Ports[0].Net), need = (_w.ThirstOf(p) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
+            int have = _w.WaterPumps.Count(u => u.Ports[0].Net == p.Ports[0].Net), need = WellsFor(p.Kind);
             if (have >= need) return true;
             var open = p.Ports.Concat(_w.WaterPumps.Where(u => u.Ports[0].Net == p.Ports[0].Net).SelectMany(u => u.Ports)).Where(o => _w.At(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null && _w.PipeAt(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null).Select(o => (x: o.X + o.Side.Dx(), y: o.Y + o.Side.Dy(), o.Side)).ToList();
             (int x, int y, Dir d)? at = null; var way = new List<(int x, int y)>();

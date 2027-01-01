@@ -26,7 +26,8 @@ static class WaterTests
         return p;
     }
     /// <summary>Setzt eine Grundwasserpumpe so hin, dass ihr Ausgang genau in diesen Anschluss führt.</summary>
-    static WaterPump Beside(World w, Port to)
+    static WaterPump Beside(World w, Port to) => Offer(w, to) ?? throw new Exception("neben dem Anschluss ist kein Platz");
+    internal static WaterPump? Offer(World w, Port to)
     {
         for (var d = Dir.East; d <= Dir.North; d++)
             for (int dx = -2; dx <= 2; dx++)
@@ -35,7 +36,7 @@ static class WaterTests
                     int x = to.X + dx, y = to.Y + dy; var port = OilRules.PortsAt(EntityKind.WellPump, x, y, d)[0];
                     if (port.Side == to.Side.Opposite() && port.X == to.X + to.Side.Dx() && port.Y == to.Y + to.Side.Dy() && w.Fits(EntityKind.WellPump, x, y)) return Put<WaterPump>(w, EntityKind.WellPump, x, y, d);
                 }
-        throw new Exception("neben dem Anschluss ist kein Platz");
+        return null;
     }
     static void Mast(World w, Entity e) { for (int x = e.X - 2; x <= e.X + 3; x++) for (int y = e.Y - 2; y <= e.Y + 3; y++) if (w.At(x, y) == null && w.PipeAt(x, y) == null && w.TryPlace(EntityKind.Pole, x, y, Dir.East)) { if (w.Water(e)) return; w.Remove(x, y); } throw new Exception("kein Mast"); }
     /// <summary>Das mittlere Feld vor dem Stromausgang.</summary>
@@ -135,7 +136,7 @@ static class WaterTests
             var (v, q) = Long(120, booster: 58); Go(v, 4_000, () => { foreach (var u in v.WaterPumps) u.Power = 100; foreach (var b in v.Boosters) b.Power = 100; });
             Check("Wasser: hinter einer Druckstation beginnt die Strecke von vorn", v.MaxKwOf(q) == 30_000 && one == 0, $"120 Felder mit einer: {v.MaxKwOf(q)} kW, 240 mit einer: {one} kW");
             Go(v, 6_000, () => { foreach (var u in v.WaterPumps) u.Power = 100; foreach (var b in v.Boosters) b.Power = 0; var n = q.Ports[0].Net; n.Take(Math.Min(n.Grams, v.MaxKwOf(q) / WaterRules.PerGram)); });
-            Check("Wasser: ohne Strom schafft die Druckstation ein Viertel", Math.Abs(v.Boosters[0].GramsPerSecond - 12_500) < 400, $"{v.Boosters[0].GramsPerSecond:0} g/s, Kraftwerk {v.MaxKwOf(q)} kW");
+            Check("Wasser: ohne Strom schafft die Druckstation ein Viertel", Math.Abs(v.Boosters[0].GramsPerSecond - 10_000) < 400, $"{v.Boosters[0].GramsPerSecond:0} g/s, Kraftwerk {v.MaxKwOf(q)} kW");
         }
     }
 
@@ -164,7 +165,7 @@ static class WaterTests
         for (int i = 0; i < 2; i++) { var p = Put<Plant>(w, EntityKind.Plant2, 50 + 10 * i, 20); var at = p.Ports[0]; Draw(w, (at.X, at.Y + 1), (at.X, at.Y + 3)); Draw(w, (at.X, at.Y + 3), (at.X + 6, at.Y + 3), (at.X + 6, y)); }
         for (int t = 0; t < 30_000; t++) { pump.Power = q.Power = 100; foreach (var p in w.Plants) p.Ports[0].Net.Take(Math.Min(p.Ports[0].Net.Grams, w.MaxKwOf(p) / WaterRules.PerGram)); w.Step(); }
         got = w.Plants.Select(p => w.MaxKwOf(p)).ToArray();
-        Check("Wasser: ein Rohr trägt höchstens 50 kg/s, auch bei zwei Uferpumpen", got.Sum() is > 92_000 and <= 101_000, $"{string.Join(" ", got)}, {w.Plants.Select(p => p.Ports[0].Net).Distinct().Count()} Leitung");
+        Check("Wasser: ein Rohr trägt höchstens 40 kg/s, auch bei zwei Uferpumpen", got.Sum() is > 74_000 and <= 81_000, $"{string.Join(" ", got)}, {w.Plants.Select(p => p.Ports[0].Net).Distinct().Count()} Leitung");
     }
 
     static void Mixing(Checker Check)
@@ -267,7 +268,7 @@ static class WaterTests
         }
         drunk = w.WaterDrunk; long now = w.PipeNets.Sum(n => n.Grams) + w.Spilled;
         Check("Wasser: kein Gramm verschwindet", !under && start + pumped == now + drunk, $"{pumped / 1000} kg gepumpt, {drunk / 1000} kg verbraucht, {start + pumped - now - drunk} g fehlen");
-        Check("Wasser: 10 MW brauchen 5 kg/s", w.ThirstOf(w.Plants.First(p => p.Kind == EntityKind.Plant)) * 20 == 5_000, "");
+        Check("Wasser: 10 MW brauchen 5 kg/s", World.ThirstOf(EntityKind.Plant) * 20 == 5_000 && World.ThirstOf(EntityKind.Plant2) * 20 == 15_000);
     }
 
     // ---- Landschaften ----

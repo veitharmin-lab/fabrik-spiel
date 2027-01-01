@@ -11,7 +11,7 @@ namespace Fabrik;
 public static partial class Catalog
 {
     /// <summary>None steht hier hinter „nimmt“.</summary>
-    public static Good Of(Fluid f) => f switch { Fluid.Heavy => new(T("Schweröl"), T("kein Schweröl")), Fluid.Diesel => new(T("Diesel"), T("keinen Diesel")), Fluid.Gas => new(T("Gas"), T("kein Gas")), _ => new(T("Rohöl"), T("kein Rohöl")) };
+    public static Good Of(Fluid f) => f switch { Fluid.Heavy => new(T("Schweröl"), T("kein Schweröl")), Fluid.Diesel => new(T("Diesel"), T("keinen Diesel")), Fluid.Gas => new(T("Gas"), T("kein Gas")), Fluid.Water => new(T("Wasser"), T("kein Wasser")), _ => new(T("Rohöl"), T("kein Rohöl")) };
     /// <summary>Was durch einen Anschluss geht.</summary>
     public static string Of(Port p) => PipeRules.Only(p.Accepts) is var f and not Fluid.None ? Of(f).Name : T("Rohöl, Schweröl");
 
@@ -91,7 +91,7 @@ public partial class Hud
             return ore == ItemType.None ? T("hier gibt es nichts zu fördern") : ore == ItemType.Oil && sim.Knows(Tech.Oil) ? T("Rohöl holt nur die Tiefpumpe") : T($"{Catalog.Of(ore).Name}, noch nicht zu gebrauchen");
         }
         if (kind == EntityKind.GridStation && (sim.Station != null || sim.Orders.Any(o => o.Kind == kind))) return T("es gibt schon eins"); // auch, wenn es erst geplant ist
-        return OilRules.NeedsField(kind) && sim.OilUnder(at.X, at.Y).Cells == 0 ? T("nur auf einem Ölfeld") : "";
+        return OilRules.NeedsField(kind) && sim.OilUnder(at.X, at.Y).Cells == 0 ? T("nur auf einem Ölfeld") : kind == EntityKind.ShorePump && sim.WaterUnder(at.X, at.Y) is 0 or 4 ? T("muss am Ufer stehen, halb im Wasser") : "";
     }
 
     /// <summary>Wer auf den Boden zeigt, will wissen, ob sich das Feld lohnt.</summary>
@@ -156,7 +156,8 @@ public partial class Hud
             if (r.Ports[0].Net == net) go += r.GramsPerSecond;
             for (int i = 0; i < r.Spec.Out.Length; i++) if (r.Ports[i + 1].Net == net) come += MadeBy(r, i);
         }
-        return (come, go);
+        var (more, less) = WaterFlow(net);
+        return (come + more, go + less);
     }
 
     /// <summary>So viel geht an diesem Ausgang in die Leitung.</summary>

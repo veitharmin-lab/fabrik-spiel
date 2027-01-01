@@ -99,6 +99,8 @@ public partial class Soundscape : Node2D
         foreach (var f in Sim.FreightYards) { if (f.Working) Hear("fabrik", f, 0.5); Hear("zug", f, Main.View.TrainSpeed(f)); }
         foreach (var l in Sim.Labs) if (l.Power > 0 && Sim.LabMode != LabMode.Off) Hear("labor", l, 0.8);
         foreach (var p in Sim.Pumps) if (p.Grams > 0) Hear("pumpe", p, 0.7);
+        foreach (var p in Sim.WaterPumps) if (p.Grams > 0) Hear("pumpe", p, 0.35);
+        foreach (var b in Sim.Boosters) if (b.Grams > 0) Hear("pumpe", b, 0.35);
         foreach (var r in Sim.Refiners) if (r.Power > 0 && r.Halt == RefinerHalt.None) Hear("raffinerie", r, 0.8);
         foreach (var p in Sim.Poles) if (p.Live) Hear("umspannwerk", p, 0.12);
         foreach (var b in Sim.Batteries) if (b.LoadKw > 0) Hear("umspannwerk", b, 0.4);

@@ -47,7 +47,7 @@ public partial class WorldView : Node2D
 
     static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt or EntityKind.Splitter => BeltHeight, EntityKind.Crossing => 26,
         EntityKind.Module or EntityKind.CrystalModule => 0, EntityKind.Inverter => 12, EntityKind.Mirror => 24, EntityKind.SandStore => 72, EntityKind.SunTower => 60,
-        EntityKind.Pipe => 0, EntityKind.Pump => 24, EntityKind.Tank or EntityKind.Injector => 14, EntityKind.MotorHall => 62, EntityKind.Coker => 90, _ => 40 };
+        EntityKind.Pipe => 0, EntityKind.Pump => 24, EntityKind.Tank or EntityKind.Injector => 14, EntityKind.MotorHall => 62, EntityKind.Coker => 90, EntityKind.WellPump or EntityKind.Booster => 24, EntityKind.ShorePump => 8, _ => 40 };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
     static Rect2 BoxOf(EntityKind k, int x, int y)
     {
@@ -363,6 +363,8 @@ public partial class WorldView : Node2D
             case EntityKind.Tank: DrawTank(o, m as OilTank); break;
             case EntityKind.Pump: DrawPump(o, dir, m as Pump); break;
             case EntityKind.Injector: DrawInjector(o, dir, m as Injector); break;
+            case EntityKind.WellPump or EntityKind.ShorePump: DrawWaterPump(kind, o, dir, m as WaterPump); break;
+            case EntityKind.Booster: DrawBooster(o, dir, m as Booster); break;
             case EntityKind.OilPlant or EntityKind.MotorHall: DrawBurner(kind, o, dir, m as Burner); break;
             case EntityKind.Column or EntityKind.Coker: DrawRefiner(kind, o, dir, m as Refiner); break;
             default: DrawWorks(kind, o, dir, m as Works); break;

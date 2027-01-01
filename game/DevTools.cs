@@ -90,6 +90,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
             if (a.StartsWith("--solar=")) { BuildSolar(a["--solar=".Length..]); await Frames(3); }
             if (a.StartsWith("--oel=")) { BuildOil(a["--oel=".Length..]); await Frames(3); }
+            if (a.StartsWith("--wasser=")) { BuildWater(a["--wasser=".Length..]); await Frames(3); }
             if (a.StartsWith("--baender=")) { BuildBelts(a["--baender=".Length..]); await Frames(3); }
             if (a.StartsWith("--drag=")) await DragSolar(a["--drag=".Length..]);
             if (a.StartsWith("--freight-plans=")) await FreightPlans(a["--freight-plans=".Length..]);

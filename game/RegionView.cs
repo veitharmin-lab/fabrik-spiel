@@ -253,7 +253,7 @@ public partial class RegionNetwork : Node2D
 {
     public required Func<RegionCanvas.Shrinker> Shrink;
     public required World Sim;
-    static readonly Color Dead = new("565c5f"), Live = new("d08a58"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
+    static readonly Color Dead = new("565c5f"), Live = new("d08a58"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), WaterColor = new("3a86c4"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
     /// <summary>Kupfer, Gold und Rot wie in der Fabrik (Looks.Cable): unter Spannung, mit Strom, an der Grenze.</summary>
     static readonly Color[][] Cables = [[new("a07a60"), new("d08a58"), new("f0743a")], [new("a39560"), new("d9b548"), new("ffe257")], [new("96666a"), new("c2565c"), new("f2604c")]];
     readonly Dictionary<Sprite, ImageTexture> _pictures = new();
@@ -297,11 +297,11 @@ public partial class RegionNetwork : Node2D
         // Der Boden der Karte zeigt noch die Bäume, die für die Module gefällt wurden. Zwischen den Reihen liegt deshalb Schotter
         foreach (var m in Sim.Modules) DrawRect(new Rect2(m.X * WorldView.TileW, m.Y * WorldView.TileH, m.Size * WorldView.TileW, m.Size * WorldView.TileH), new Color(0.33f, 0.35f, 0.30f));
         foreach (var m in Sim.Modules) Pic(Atlas.Sun.ModuleOf(m.Kind).Body[0], m.X, m.Y); // liegen am Boden, unter allen Leitungen
-        var pipes = new List<Vector2>();
+        List<Vector2> pipes = [], water = [];
         foreach (var p in Sim.Pipes)
             for (var d = Dir.East; d <= Dir.North; d++)
-                if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); pipes.Add(at); pipes.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
-        Lines(pipes, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(pipes, PipeColor, Wide(11, 1.3f)); // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
+                if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); var into = p.On(d).Net.Fluid == Fluid.Water ? water : pipes; into.Add(at); into.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
+        foreach (var (into, color) in new[] { (pipes, PipeColor), (water, WaterColor) }) { Lines(into, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(into, color, Wide(11, 1.3f)); } // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
         var belts = new List<Vector2>();
         void Way(int x, int y, Dir dir, float from, float to)
         {
@@ -338,7 +338,7 @@ public partial class RegionNetwork : Node2D
         Lines(dead, Dead, width); Lines(idle, Cables[type][0], width); Lines(flowing, Cables[type][1], width); Lines(full, Cables[type][2], width);
 
         // Von hinten nach vorn
-        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.FreightYards).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Stores).Concat(Sim.Inverters).Concat(Sim.SunTowers).Concat(Sim.Mirrors).Concat(Sim.Pumps).Concat(Sim.Tanks).Concat(Sim.Burners).Concat(Sim.Refiners).Concat(Sim.Injectors).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
+        var buildings = Sim.Miners.Concat<Entity>(Sim.Mills).Concat(Sim.Factories).Concat(Sim.FreightYards).Concat(Sim.Labs).Concat(Sim.Plants).Concat(Sim.Turbines).Concat(Sim.Stores).Concat(Sim.Inverters).Concat(Sim.SunTowers).Concat(Sim.Mirrors).Concat(Sim.Pumps).Concat(Sim.Tanks).Concat(Sim.Burners).Concat(Sim.Refiners).Concat(Sim.Injectors).Concat(Sim.WaterPumps).Concat(Sim.Boosters).Concat(LineParts()).OrderBy(e => e.Y + e.Size).ToList();
         List<Vector2> live = [], cut = [];
         foreach (var (a, b) in Sim.PoleWires) Wire(a, b, a.Live);
         foreach (var e in buildings) if (e.Feeder is { } pole) Wire(pole, e, pole.Live);
@@ -373,7 +373,8 @@ public partial class RegionNetwork : Node2D
                 case OilTank: Pic(Atlas.Oil.Tank, e.X, e.Y); Pic(Atlas.Oil.TankRoof[5], e.X, e.Y); break;
                 case var m when Atlas.Oil.Machines.TryGetValue(m.Kind, out var oil):
                     Pic(oil.Body[d], e.X, e.Y);
-                    if (m is Pump) Pic(oil.Run[d][Shapes.Hash(e.X, e.Y) % 8], e.X, e.Y);
+                    if (m is Pump or WaterPump or Booster) Pic(oil.Run[d][Shapes.Hash(e.X, e.Y) % oil.Run[d].Length], e.X, e.Y);
+                    if (m is Booster) Pic(Atlas.Oil.Needle[d][2], e.X, e.Y);
                     if (m is Burner { LoadKw: > 0, Kind: EntityKind.OilPlant } or Refiner { GramsPerSecond: > 0 }) Pic(oil.Glow[d][1], e.X, e.Y);
                     if (m is Refiner { FlarePerSecond: > 0 }) Pic(oil.Flame[d][1], e.X, e.Y);
                     break;

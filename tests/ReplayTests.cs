@@ -16,9 +16,10 @@ static class ReplayTests
             kinds = [.. kinds, EntityKind.Module, EntityKind.Module, EntityKind.CrystalModule, EntityKind.Inverter, EntityKind.Inverter, EntityKind.SandStore, EntityKind.Mirror, EntityKind.SunTower];
             if (r.Next(12) == 0) { var k = r.Next(4) switch { 0 => EntityKind.Mirror, 1 => EntityKind.CrystalModule, _ => EntityKind.Module }; w.Do(CommandType.PlanArea, x, y, k, c: Math.Clamp(y + r.Next(-8, 9), 0, w.Height - 1) * w.Width + Math.Clamp(x + r.Next(-10, 11), 0, w.Width - 1)); return; }
         }
-        if (w.Knows(Tech.Oil))
+        if (w.Wet) kinds = [.. kinds, .. WaterRules.Machines, EntityKind.WellPump, EntityKind.Pipe];
+        if (w.Knows(Tech.Oil) || w.Wet)
         {
-            kinds = [.. kinds, .. OilRules.Machines, EntityKind.Pump, EntityKind.OilPlant, EntityKind.Pipe];
+            if (w.Knows(Tech.Oil)) kinds = [.. kinds, .. OilRules.Machines, EntityKind.Pump, EntityKind.OilPlant, EntityKind.Pipe];
             if (r.Next(5) == 0) // ein Rohr ziehen
             {
                 var d = (Dir)r.Next(4); bool go = w.Do(CommandType.Plan, x, y, EntityKind.Pipe, d) == 1;
@@ -44,13 +45,13 @@ static class ReplayTests
         }
     }
 
-    /// <summary>Eine kleine laufende Fabrik mit Leitung zur Stadt, damit auch ohne Geschick etwas geschieht.</summary>
+    /// <summary>Eine kleine laufende Fabrik mit Leitung zur Stadt, ab 5 mit Wasserpumpe, damit auch ohne Geschick etwas geschieht.</summary>
     static World Start(int seed)
     {
-        var w = new World(64, 40, seed) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
+        var w = new World(64, 40, seed) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true, Wet = seed > 4 };
         if (seed % 4 == 0) // Erz steht nur mit einer Karte im Spielstand, deshalb dieselbe Wiese noch einmal als Karte
         {
-            var plain = w; w = new World(64, 40, seed, new MapData(64, 40, seed, Biomes.Meadow) { Start = (plain.StartX, plain.StartY) }, [City.Square(plain.City.X, plain.City.Y, plain.City.Plan)]) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true };
+            var plain = w; w = new World(64, 40, seed, new MapData(64, 40, seed, Biomes.Meadow) { Start = (plain.StartX, plain.StartY) }, [City.Square(plain.City.X, plain.City.Y, plain.City.Plan)]) { Money = 200_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true, Wet = plain.Wet };
             for (int cy = 0; cy < w.Height; cy++) for (int cx = 0; cx < w.Width; cx++) if (plain.HasCoal(cx, cy)) w.PutCoal(cx, cy, 1);
         }
         int x = w.StartX - 5, y = w.StartY - 1;
@@ -61,6 +62,7 @@ static class ReplayTests
         for (int cx = x + 4; cx < w.City.X; cx++) w.TryPlace(EntityKind.Cable, cx, y - 1, Dir.East);
         for (int cy = y; cy <= w.City.Y + 2; cy++) w.TryPlace(EntityKind.Cable, w.City.X - 1, cy, Dir.South);
         w.Plants[0].Coal = 6;
+        if (w.Wet) WaterTests.Offer(w, w.Plants[0].Ports[0]);
         if (seed % 4 != 0) return w;
         for (var t = Tech.Blasting; t <= Tech.Crystals; t++) w.Learn(t); // jede vierte mit Öl, Wind, Sonne und allem, was dazugehört
         for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine); w.Used[(int)ItemType.Oil] = OilRules.BurnedToUnlock;
@@ -84,7 +86,7 @@ static class ReplayTests
 
     public static void Run(Action<string, bool, string> check)
     {
-        foreach (int seed in new[] { 1, 2, 3, 4 })
+        foreach (int seed in new[] { 1, 2, 3, 4, 5, 8 }) // 5 und 8 mit Wasser
         {
             var w = Start(seed); w.Log = new();
             var r = new Random(seed);
