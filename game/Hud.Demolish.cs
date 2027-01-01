@@ -79,7 +79,7 @@ public partial class Hud
             Write(_clearBack, c.Pieces.Count > 0 && c.Money > 0 ? T($"{PiecesOf(c)} zurück ins Lager") : "");
             Write(_clearLost, LostIn(c) is { Length: > 0 } lost ? lost.StartsWith("1 ") && !lost.Contains(',') ? T($"{lost} geht verloren") : T($"{lost} gehen verloren") : "");
             Write(_clearAfter, AfterClearing(_after));
-            Write(_clearCheck, CheckedSoFar(_after));
+            Write(_clearCheck, CheckedSoFar(_after, _afterAll));
             Write(_clearHidden, c.Hidden > 0 ? T($"{c.Hidden} {(c.Hidden == 1 ? T("Teil ist außer Sicht und bleibt stehen") : T("Teile sind außer Sicht und bleiben stehen"))}") : "");
             _clearYes.Disabled = _after == null;
             _clearBox!.ResetSize();
@@ -115,7 +115,7 @@ public partial class Hud
         Vector2 At(int side) { var (x, y, _) = Side(side); x = Mathf.Clamp(x, edge, room.X); return new Vector2(x, Mathf.Clamp(y, Mathf.Min(Top(x), floor), floor)).Round(); }
         bool Free(int side) => _clearMoved || !new Rect2(At(side), size).Grow(4).HasPoint(Mouse);
         bool Good(int side) => Side(side).Fits && Top(At(side).X) <= floor && Free(side);
-        if (_clearSide < 0 || !Good(_clearSide))
+        if (_clearSide < 0 || !Side(_clearSide).Fits || !Free(_clearSide))
             _clearSide = Enumerable.Range(0, 6).Where(Good).Concat(new[] { 4, 5 }.Where(Free)).Append(4).First();
         return At(_clearSide);
     }
@@ -179,9 +179,9 @@ public partial class Hud
     }
 
     /// <summary>Ob noch gerechnet wird, und bis wann die Antwort gilt. Nach vollen zehn Minuten mit Folgen ist alles gesagt.</summary>
-    string CheckedSoFar(ClearingOutlook? o)
+    internal static string CheckedSoFar(ClearingOutlook? o, bool done)
     {
-        if (!_afterAll || o == null) return T("prüft, wem danach Strom fehlt");
+        if (!done || o == null) return T("prüft, wem danach Strom fehlt");
         if (o.Reached == 0) return o.Any ? "" : T("Was danach ausfällt, ließ sich nicht prüfen.");
         string far = o.Reached >= 120 ? T($"{o.Reached / 60} Minuten") : T($"{o.Reached} Sekunden");
         return !o.Any ? T($"In den nächsten {far} fehlt sonst nirgends Strom.") : o.Reached < ClearingOutlook.Seconds ? T($"Geprüft sind nur die nächsten {far}.") : "";
@@ -206,7 +206,7 @@ public partial class Hud
     }
 
     /// <summary>„3 Kraftwerke, 6 Minen, 24 Bänder“: große Gebäude zuerst, gleiche Arten zusammen. Zahl und Wort bleiben in einer Zeile.</summary>
-    static string ClearingParts(Clearing c)
+    internal static string ClearingParts(Clearing c)
     {
         var sums = new Dictionary<(string One, string Many), int>(); var order = new List<(string, string)>();
         foreach (var (k, n) in c.Kinds.OrderByDescending(p => World.SizeOf(p.Key)).ThenBy(p => p.Key))
