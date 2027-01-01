@@ -84,7 +84,8 @@ public sealed partial class World
         EntityKind.GridStation or EntityKind.GridTower => StateOfExport(),
         EntityKind.Freight => StateOfFreight(),
         EntityKind.Pipe when Wet => BuildState.Free,
-        EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster => Wet ? BuildState.Free : BuildState.Hidden,
+        EntityKind.WellPump when Wet => BuildState.Free,
+        EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster when !Wet => BuildState.Hidden,
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
         EntityKind.Column or EntityKind.MotorHall when Knows(Tech.Oil) => OilBurned >= OilRules.BurnedToUnlock ? BuildState.Free : BuildState.Locked,
         EntityKind.Column or EntityKind.MotorHall => BuildState.Hidden,
@@ -94,7 +95,7 @@ public sealed partial class World
     };
 
     /// <summary>Vor der Forschung steht nur das Wichtigste grau im Katalog, sonst kämen ein Dutzend Gebäude auf einmal. Der Rest folgt mit der Forschung.</summary>
-    static bool IsFaceOf(EntityKind k) => k is EntityKind.Turbine or EntityKind.Battery or EntityKind.ElectricFurnace or EntityKind.Module or EntityKind.SunTower or EntityKind.CrystalModule or EntityKind.OilPlant or EntityKind.Coker;
+    static bool IsFaceOf(EntityKind k) => k is EntityKind.ShorePump or EntityKind.Turbine or EntityKind.Battery or EntityKind.ElectricFurnace or EntityKind.Module or EntityKind.SunTower or EntityKind.CrystalModule or EntityKind.OilPlant or EntityKind.Coker;
 
     /// <summary>Diese Forschung schaltet das Gebäude frei.</summary>
     public static Tech? NeededFor(EntityKind k) => k switch
@@ -104,6 +105,7 @@ public sealed partial class World
         EntityKind.SiliconFurnace or EntityKind.CrystalPuller or EntityKind.CrystalModule => Tech.Crystals,
         EntityKind.Pipe or EntityKind.Pump or EntityKind.Tank or EntityKind.OilPlant or EntityKind.Column or EntityKind.MotorHall => Tech.Oil,
         EntityKind.Coker or EntityKind.Injector => Tech.Gas,
+        EntityKind.ShorePump or EntityKind.Booster => Tech.Waterworks,
         EntityKind.Furnace or EntityKind.Hall or EntityKind.Turbine => Tech.Wind,
         EntityKind.CellWorks or EntityKind.BatteryWorks or EntityKind.Battery => Tech.Batteries,
         EntityKind.ElectricFurnace => Tech.ElectricFurnace,

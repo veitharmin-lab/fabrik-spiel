@@ -48,9 +48,9 @@ static class WaterGridTests
             foreach (string s in parts)
             {
                 if (s[0] == '-') continue;
-                if (s[0] == 'S') high += 2_000 * s.Length; else if (s == "W") high += 500;
+                if (s[0] == 'S') high += 2_500 * s.Length; else if (s == "W") high += 500;
                 else if (s is "1" or "2") { double takes = level[next++] * (s == "1" ? 250 : 750); low -= takes; high -= takes; }
-                (low, high) = (Math.Max(low, s is "B" or "P" ? 0 : -2_000), Math.Min(high, s == "R" ? 0 : 2_000));
+                (low, high) = (Math.Max(low, s is "B" or "P" ? 0 : -2_500), Math.Min(high, s == "R" ? 0 : 2_500));
                 if (low > high + 1e-6) return false;
             }
             return low <= 1e-6 && high >= -1e-6;
@@ -89,8 +89,8 @@ static class WaterGridTests
         foreach (var (spec, want) in new[]
         {
             ("S -150 B 2 -20 W W W", 100), ("S -150 B -20 2 -30 W W W", 100), ("S -110 B 2 W W W", 100), ("S -100 B 2 2 2 -20 W W W W W W W W W", 100), ("S -150 B -30 2 -20 W W W", 100), // eigene Brunnen dahinter
-            ("S -50 B 2 2", 100), ("S -90 B 2 2", 91), ("S -110 B 2", 100), ("S -150 B 2", 21), ("S -150 B 2 2", 11), ("S -170 B 2", 0), ("S -150 B 2 W", 88), // 40 kg/s mal dem, was vom Druck noch übrig ist
-            ("S -90 B -50 B 2 2", 91), ("S -50 B -90 B 2 2", 91), ("S -50 B -50 B -50 B 2 2", 100), // die schwächste Station zählt, nicht jede noch einmal
+            ("S -50 B 2 2", 100), ("S -90 B 2 2 2", 75), ("S -110 B 2", 100), ("S -150 B 2", 27), ("S -150 B 2 2", 13), ("S -170 B 2", 0), ("S -150 B 2 W", 93), // 50 kg/s mal dem, was vom Druck noch übrig ist
+            ("S -90 B -50 B 2 2 2", 75), ("S -50 B -90 B 2 2 2", 75), ("S -50 B -50 B -50 B 2 2", 100), // die schwächste Station zählt, nicht jede noch einmal
         })
         {
             var w = Line(spec); Burn(w, 9_000); var got = Got(w);
@@ -103,8 +103,8 @@ static class WaterGridTests
     {
         foreach (var (spec, want, name) in new[]
         {
-            ("SS B 2 2 2 2", WaterLack.PipeFull, "schiebt eine Station schon 40 kg/s, fehlt ein Rohr und keine Pumpe"), ("W B 2 2", WaterLack.Pumps, "hinter einer Station fehlt eine Pumpe"),
-            ("S -90 B 2 2", WaterLack.PressureBefore, "der Druck fehlt schon vor der Station"), ("S B -90 2 2", WaterLack.Pressure, "der Druck fehlt dahinter"),
+            ("SS B 2 2 2 2", WaterLack.PipeFull, "schiebt eine Station schon 50 kg/s, fehlt ein Rohr und keine Pumpe"), ("W B 2 2", WaterLack.Pumps, "hinter einer Station fehlt eine Pumpe"),
+            ("S -90 B 2 2 2", WaterLack.PressureBefore, "der Druck fehlt schon vor der Station"), ("S B -90 2 2", WaterLack.Pressure, "der Druck fehlt dahinter"),
             ("S -170 B 2", WaterLack.PressureBefore, "bis zur Station kommt gar nichts"), ("S B -10 R 2", WaterLack.Reversed, "die zweite Station steht falsch herum"), ("B 2", WaterLack.NoPump, "es gibt gar keine Pumpe"),
         })
         {

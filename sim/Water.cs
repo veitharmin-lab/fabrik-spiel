@@ -1,6 +1,6 @@
 namespace Fabrik.Sim;
 
-// Wasser für Kohlekraftwerke, ENTWURF, siehe docs/wasser.md. Es fließt durch dieselben Rohre wie Öl. Eine Uferpumpe steht halb im Fluss oder See,
+// Wasser für Kohlekraftwerke, siehe docs/wasser.md. Es fließt durch dieselben Rohre wie Öl. Eine Uferpumpe steht halb im Fluss oder See,
 // eine Grundwasserpumpe überall, auch mehrere hintereinander. Ohne Strom schaffen beide ein Viertel, deshalb kommt jede Anlage von selbst wieder hoch.
 // Pumpen bekommen ihren Strom vor der übrigen Fabrik (FeedFactory), sonst bliebe eine große Anlage nach einem Ausfall im Anfahren stecken.
 // Anders als Öl reicht ein Rohr hier nicht beliebig weit: Jedes Kraftwerk holt sein Wasser auf dem kürzesten Weg von der nächsten Pumpe und den Rest von der
@@ -8,9 +8,10 @@ namespace Fabrik.Sim;
 
 public static class WaterRules
 {
-    /// <summary>Energie in kW mal Tick, für die ein Gramm ohne Upgrade reicht: 10 MW brauchen 5 kg/s. Ein Upgrade holt aus demselben Wasser mehr Strom, siehe World.ThirstOf.</summary>
+    /// <summary>Energie in kW mal Tick, für die ein Gramm reicht: 10 MW brauchen 5 kg/s, in jedem Kraftwerk und mit jedem Upgrade.</summary>
     public const int PerGram = 40;
-    public const int WellGrams = 500, ShoreGrams = 2_000, PipeGrams = 2_000; // je Tick, mal 20 sind 10, 40 und 40 kg/s
+    /// <summary>Je Tick, mal 20 sind 10, 50 und 50 kg/s. So reicht ein Rohr mit einer Uferpumpe für ein ganz ausgebautes Kraftwerk 2 (90 MW).</summary>
+    public const int WellGrams = 500, ShoreGrams = 2_500, PipeGrams = 2_500;
     public const int WellKw = 300, ShoreKw = 200, BoosterKw = 200;
     /// <summary>So viel schaffen Pumpen und Druckstationen ohne Strom.</summary>
     public const int IdlePercent = 25;
@@ -112,8 +113,8 @@ public sealed partial class World
     sealed class Tap(Plant plant, int node)
     {
         public readonly Plant Plant = plant; public readonly int Node = node;
-        /// <summary>Voller Bedarf, und was davon gerade gebraucht wird.</summary>
-        public readonly long Want = ThirstOf(plant.Kind); public long Claim;
+        /// <summary>Voller Bedarf, und was davon gerade gebraucht wird. Steht erst nach ShareWater fest, denn mit jedem Upgrade wird es mehr.</summary>
+        public long Want, Claim;
         /// <summary>Weg von der nächsten Pumpe oder Druckstation in Feldern, -1 = so weit reicht keine. Und der längste, über den es etwas holte.</summary>
         public int Cells = -1, Far;
         /// <summary>In Tropfen: bekommen, und was der Druck noch zulässt.</summary>
@@ -168,10 +169,10 @@ public sealed partial class World
     /// <summary>Verbrauchte Gramm seit dem Laden. Nur für Prüfungen.</summary>
     internal long WaterDrunk;
 
-    /// <summary>Gramm je Tick, die dieses Kraftwerk bei voller Leistung braucht. Ein Upgrade ändert daran nichts, sonst fehlte danach überall Wasser.</summary>
-    public static int ThirstOf(EntityKind plant) => PlantSpec.Of(plant).BaseKw / WaterRules.PerGram;
+    /// <summary>Gramm je Tick, die so ein Kraftwerk bei voller Leistung braucht, mit allen Upgrades.</summary>
+    public int ThirstOf(EntityKind plant) => (MaxKwOf(plant) + WaterRules.PerGram - 1) / WaterRules.PerGram;
     /// <summary>So viel trinkt es gerade, in Gramm je Sekunde.</summary>
-    public double ThirstPerSecond(Plant p) => p.NeedsWater ? (double)BurntKw(p) * TicksPerSecond / PerGramOf(p) : 0;
+    public double ThirstPerSecond(Plant p) => p.NeedsWater ? (double)BurntKw(p) * TicksPerSecond / WaterRules.PerGram : 0;
     /// <summary>Weg von der nächsten Pumpe oder Druckstation bis hierher in Feldern. Fehlt auf diesem Stück Druck, der Weg, auf dem er fehlt. Null ohne Pumpe in Reichweite, oder solange noch gerechnet wird.</summary>
     public int? WaterWay(Entity e)
     {
@@ -226,8 +227,6 @@ public sealed partial class World
     public bool OutletInWater(EntityKind kind, int x, int y, Dir dir) => OilRules.PortsAt(kind, x, y, dir)[0] is var p && TerrainAt(p.X + p.Side.Dx(), p.Y + p.Side.Dy()) == Terrain.Water;
     /// <summary>Hängt an genau diesem Anschluss etwas?</summary>
     public bool Hangs(Port p) { foreach (var n in Beside(p)) if (n != p.Twin) return true; return false; }
-    /// <summary>Energie in kW mal Tick aus einem Gramm.</summary>
-    int PerGramOf(Plant p) => MaxKwOf(p.Kind) / ThirstOf(p.Kind);
 
     /// <summary>Nach einem Umbau: wer wo Wasser braucht, und wie weit es bis dorthin ist.</summary>
     void FindWaterWays()
@@ -402,14 +401,14 @@ public sealed partial class World
         {
             for (int i = 0; i < g.Pumps.Count; i++) { var p = g.Pumps[i].Pump; g.Left[i] = Gives(p, p.Most, p.Now); p.Asked = Grams(g.Left[i]); }
             foreach (var s in g.Lifts) g.Most[s.In][s.Way] = Gives(s.Booster, WaterRules.PipeGrams, s.Booster.Now);
-            foreach (var t in g.Taps) t.Claim = Math.Min(t.Want, Kept(t.Plant)); // auch beim Weggehen: Wer stillsteht, nimmt den anderen nichts weg
+            foreach (var t in g.Taps) { t.Want = ThirstOf(t.Plant.Kind); t.Claim = Math.Min(t.Want, Kept(t.Plant)); } // auch beim Weggehen: Wer stillsteht, nimmt den anderen nichts weg
             Deal(g);
             for (int i = 0; i < g.Pumps.Count; i++) g.Pumps[i].Pump.Asked -= (int)(g.Left[i] / Drops);
             foreach (var s in g.Lifts) s.Booster.Allowed = Grams(g.Flow[s.In][s.Way]);
             foreach (var t in g.Taps)
             {
                 var p = t.Plant; long most = (t.Got + Drops / 10) / Drops;
-                int full = MaxKwOf(p.Kind), kw = most >= t.Want ? full : (int)(most * PerGramOf(p)) / WaterRules.KwStep * WaterRules.KwStep;
+                int full = MaxKwOf(p.Kind), kw = most >= t.Want ? full : (int)(most * WaterRules.PerGram) / WaterRules.KwStep * WaterRules.KwStep;
                 if (!steady && p.WaterKw > 0 && kw > p.WaterKw && kw < full && kw < p.WaterKw + p.WaterKw / 20) continue; // winzige Schritte nach oben lohnen nicht, sonst ginge es dauernd hin und her
                 if (kw != p.WaterKw) { p.WaterKw = kw; _gridDirty = true; }
             }
@@ -435,7 +434,7 @@ public sealed partial class World
     /// </summary>
     long ClaimOf(Plant p)
     {
-        int all = ThirstOf(p.Kind), per = PerGramOf(p);
+        int all = ThirstOf(p.Kind), per = WaterRules.PerGram;
         if (p.Limit == PlantLimit.NoCoal && p.Stock == 0) return all / 10;
         if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.LittleCoal or PlantLimit.CableFull or PlantLimit.Remainder) || p.LoadKw * 100L >= p.WaterKw * 85L) return all;
         return Math.Max(all / 10, (p.LoadKw * 5L / 4 + WaterRules.KwStep + per - 1) / per);
@@ -456,7 +455,7 @@ public sealed partial class World
         {
             if (p.Ports.Length == 0) continue;
             p.Thirst += BurntKw(p);
-            int per = PerGramOf(p); long grams = p.Thirst / per; p.Thirst %= per;
+            int per = WaterRules.PerGram; long grams = p.Thirst / per; p.Thirst %= per;
             p.Ports[0].Net.Take(grams = Math.Min(grams, p.Ports[0].Net.Grams)); WaterDrunk += grams;
         }
     }

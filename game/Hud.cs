@@ -351,7 +351,7 @@ public partial class Hud : CanvasLayer
             EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster => WaterPreview(kind, at),
             EntityKind.Mill => T($"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}"),
             EntityKind.Freight => T($"nimmt Teile von hinten{pole}"),
-            EntityKind.Plant or EntityKind.Plant2 => T($"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle") + (sim.Wet ? "\n" + T($"und {Catalog.Thirst(kind)}") : ""),
+            EntityKind.Plant or EntityKind.Plant2 => T($"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle") + (sim.Wet ? "\n" + T($"und {Catalog.Thirst(sim, kind)}") : ""),
             EntityKind.Belt when Main.Across != null && !Main.Bridging => T("mündet ein"),
             EntityKind.Belt when Main.Across != null => T($"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $"),
             EntityKind.Belt => T($"bis {Units.Rate(sim.BeltMaxRate)}"),

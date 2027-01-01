@@ -8,13 +8,14 @@ static class WaterTests
     public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Old, Books, Biomes3, c => Wild(c, 60), .. WaterShareTests.All, .. WaterGridTests.All]);
 
     /// <summary>Wiese mit einer Stadt rechts und einem See links oben.</summary>
-    static World Lake(int goal = 200_000, int width = 200, int height = 60, bool wet = true)
+    static World Lake(int goal = 200_000, int width = 200, int height = 60, bool wet = true, bool all = true)
     {
         var plan = CityPlans.Of(0, 1) with { StartKw = goal / 2, GoalKw = goal, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } };
         var map = new MapData(width, height, 1, Biomes.Meadow) { Start = (4, height - 6) };
         for (int y = 0; y < 12; y++) for (int x = 0; x < 12; x++) map.Cells[y * width + x] = Terrain.Water;
         var w = new World(width, height, 1, map, [City.Square(width - 12, height / 2 - 3, plan)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, Wet = wet };
         while (w.LevelOf(Upgrade.CableCapacity) < 8) w.TryBuy(Upgrade.CableCapacity);
+        if (wet && all) w.Learn(Tech.Waterworks);
         return w;
     }
     /// <summary>Kraftwerk mit Kabel zur Stadt und einem Mast daneben.</summary>
@@ -47,8 +48,9 @@ static class WaterTests
 
     static void Placing(Checker Check)
     {
-        var w = Lake();
-        Check("Wasser: Pumpen, Druckstation und Rohr sind von Anfang an frei", WaterRules.Machines.Append(EntityKind.Pipe).All(k => w.StateOf(k) == BuildState.Free));
+        var w = Lake(all: false); string States() => string.Join(" ", WaterRules.Machines.Append(EntityKind.Pipe).Select(w.StateOf));
+        Check("Wasser: Grundwasserpumpe und Rohr sind von Anfang an frei, die Uferpumpe steht grau daneben", States() == "Free Locked Hidden Free" && w.Do(CommandType.Plan, 11, 4, EntityKind.ShorePump) == 0, States());
+        (w.LabsFree, w.Points) = (true, 150); Check("Wasser: eine der ersten Forschungen schaltet Uferpumpe und Druckstation frei", w.Do(CommandType.Research, (int)Tech.Waterworks) == 1 && States() == "Free Free Free Free", States());
         var dry = Lake(wet: false);
         Check("Wasser: auf Karten ohne Wasserregel sieht man nichts davon", WaterRules.Machines.Append(EntityKind.Pipe).All(k => dry.StateOf(k) == BuildState.Hidden) && !Station(dry, 40, 20).NeedsWater);
         Check("Wasser: die Uferpumpe steht halb im Wasser", w.Fits(EntityKind.ShorePump, 11, 4) && !w.Fits(EntityKind.ShorePump, 12, 4) && !w.Fits(EntityKind.ShorePump, 4, 4) && w.Fits(EntityKind.ShorePump, 11, 11));
@@ -136,7 +138,7 @@ static class WaterTests
             var (v, q) = Long(120, booster: 58); Go(v, 4_000, () => { foreach (var u in v.WaterPumps) u.Power = 100; foreach (var b in v.Boosters) b.Power = 100; });
             Check("Wasser: hinter einer Druckstation beginnt die Strecke von vorn", v.MaxKwOf(q) == 30_000 && one == 0, $"120 Felder mit einer: {v.MaxKwOf(q)} kW, 240 mit einer: {one} kW");
             Go(v, 6_000, () => { foreach (var u in v.WaterPumps) u.Power = 100; foreach (var b in v.Boosters) b.Power = 0; var n = q.Ports[0].Net; n.Take(Math.Min(n.Grams, v.MaxKwOf(q) / WaterRules.PerGram)); });
-            Check("Wasser: ohne Strom schafft die Druckstation ein Viertel", Math.Abs(v.Boosters[0].GramsPerSecond - 10_000) < 400, $"{v.Boosters[0].GramsPerSecond:0} g/s, Kraftwerk {v.MaxKwOf(q)} kW");
+            Check("Wasser: ohne Strom schafft die Druckstation ein Viertel", Math.Abs(v.Boosters[0].GramsPerSecond - 12_500) < 500, $"{v.Boosters[0].GramsPerSecond:0} g/s, Kraftwerk {v.MaxKwOf(q)} kW");
         }
     }
 
@@ -147,25 +149,25 @@ static class WaterTests
         // Drei Kraftwerke 2 an einer Leitung brauchen 45 kg/s, eine Uferpumpe gibt 40
         var w = Lake(600_000); var pump = Put<WaterPump>(w, EntityKind.ShorePump, 11, 4, Dir.East); int y = pump.Ports[0].Y;
         Draw(w, (13, y), (80, y));
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             var p = Put<Plant>(w, EntityKind.Plant2, 20 + 10 * i, 20); p.Coal = p.Spec.Capacity; p.Endless = true; var at = p.Ports[0];
             Draw(w, (at.X, at.Y + 1), (at.X, at.Y + 3)); Draw(w, (at.X, at.Y + 3), (at.X + 6, at.Y + 3), (at.X + 6, y)); 
         }
         Go(w, 2_000, () => pump.Power = 100);
-        Check("Wasser: alle drei hängen an einer Leitung", w.Plants.Select(p => p.Ports[0].Net).Distinct().Count() == 1);
+        Check("Wasser: alle vier hängen an einer Leitung", w.Plants.Select(p => p.Ports[0].Net).Distinct().Count() == 1);
         var got = w.Plants.Select(p => w.MaxKwOf(p)).ToArray();
         Check("Wasser: ohne Verbrauch sind alle bereit", got.All(k => k >= 25_000), string.Join(" ", got));
         // Der Verbrauch wird nachgestellt, damit keine Kabel mitreden
         for (int t = 0; t < 30_000; t++) { pump.Power = 100; foreach (var p in w.Plants) p.Ports[0].Net.Take(Math.Min(p.Ports[0].Net.Grams, w.MaxKwOf(p) / WaterRules.PerGram)); w.Step(); }
         got = w.Plants.Select(p => w.MaxKwOf(p)).ToArray();
-        Check("Wasser: reicht es nicht, bekommt jeder gleich viel", got.Max() - got.Min() <= 1_600 && got.Sum() is > 74_000 and <= 81_000, string.Join(" ", got));
+        Check("Wasser: reicht es nicht, bekommt jeder gleich viel", got.Max() - got.Min() <= 1_600 && got.Sum() is > 94_000 and <= 101_000, string.Join(" ", got));
         // Zwei Uferpumpen, ein Rohr
         var q = Put<WaterPump>(w, EntityKind.ShorePump, 11, 7, Dir.East); Draw(w, (13, 8), (13, y));
-        for (int i = 0; i < 2; i++) { var p = Put<Plant>(w, EntityKind.Plant2, 50 + 10 * i, 20); var at = p.Ports[0]; Draw(w, (at.X, at.Y + 1), (at.X, at.Y + 3)); Draw(w, (at.X, at.Y + 3), (at.X + 6, at.Y + 3), (at.X + 6, y)); }
+        for (int i = 0; i < 2; i++) { var p = Put<Plant>(w, EntityKind.Plant2, 60 + 10 * i, 20); var at = p.Ports[0]; Draw(w, (at.X, at.Y + 1), (at.X, at.Y + 3)); Draw(w, (at.X, at.Y + 3), (at.X + 6, at.Y + 3), (at.X + 6, y)); }
         for (int t = 0; t < 30_000; t++) { pump.Power = q.Power = 100; foreach (var p in w.Plants) p.Ports[0].Net.Take(Math.Min(p.Ports[0].Net.Grams, w.MaxKwOf(p) / WaterRules.PerGram)); w.Step(); }
         got = w.Plants.Select(p => w.MaxKwOf(p)).ToArray();
-        Check("Wasser: ein Rohr trägt höchstens 40 kg/s, auch bei zwei Uferpumpen", got.Sum() is > 74_000 and <= 81_000, $"{string.Join(" ", got)}, {w.Plants.Select(p => p.Ports[0].Net).Distinct().Count()} Leitung");
+        Check("Wasser: ein Rohr trägt höchstens 50 kg/s, auch bei zwei Uferpumpen", got.Sum() is > 94_000 and <= 101_000, $"{string.Join(" ", got)}, {w.Plants.Select(p => p.Ports[0].Net).Distinct().Count()} Leitung");
     }
 
     static void Mixing(Checker Check)
@@ -268,7 +270,9 @@ static class WaterTests
         }
         drunk = w.WaterDrunk; long now = w.PipeNets.Sum(n => n.Grams) + w.Spilled;
         Check("Wasser: kein Gramm verschwindet", !under && start + pumped == now + drunk, $"{pumped / 1000} kg gepumpt, {drunk / 1000} kg verbraucht, {start + pumped - now - drunk} g fehlen");
-        Check("Wasser: 10 MW brauchen 5 kg/s", World.ThirstOf(EntityKind.Plant) * 20 == 5_000 && World.ThirstOf(EntityKind.Plant2) * 20 == 15_000);
+        Check("Wasser: 10 MW brauchen 5 kg/s", w.ThirstOf(EntityKind.Plant) * 20 == 5_000 && w.ThirstOf(EntityKind.Plant2) * 20 == 15_000);
+        while (w.TryBuy(Upgrade.PlantPower)) { }
+        Check("Wasser: mit jedem Upgrade im selben Verhältnis mehr, ein Rohr reicht auch dann für ein Kraftwerk 2", w.ThirstOf(EntityKind.Plant) * 20 == 15_000 && w.ThirstOf(EntityKind.Plant2) * 20 == 45_000 && w.ThirstOf(EntityKind.Plant2) <= WaterRules.PipeGrams);
     }
 
     // ---- Landschaften ----

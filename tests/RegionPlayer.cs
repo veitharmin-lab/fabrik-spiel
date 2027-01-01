@@ -338,7 +338,7 @@ sealed class RegionPlayer
         }
         return true;
     }
-    static int WellsFor(EntityKind plant) => (World.ThirstOf(plant) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
+    int WellsFor(EntityKind plant) => (_w.ThirstOf(plant) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
 
     /// <summary>Stellt Grundwasserpumpen an den Anschluss, bis es für volle Leistung reicht: eine hinter die andere, und wo das nicht geht, am Rohr.</summary>
     bool Irrigate(Plant p)

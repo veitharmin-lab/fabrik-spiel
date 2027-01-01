@@ -125,10 +125,11 @@ Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgeba
 Kraftwerk 2 holt mehr Strom aus der Kohle, und aus Kohlenstaub noch mehr.
 
 Wasser
-Neue Kohlekraftwerke brauchen Wasser. Sie haben dafür auf zwei Seiten einen blauen Anschluss, einer genügt. Die
-Grundwasserpumpe steht überall und passt direkt daran, die erste in jeder Region ist umsonst. Am Fluss oder See holt eine
-Uferpumpe viermal so viel. Weiter weg bringen es Rohre, auf langen Strecken hilft eine Druckstation. Pumpen brauchen einen
-Strommast. Ohne Strom schaffen sie noch ein Viertel, damit das erste Kraftwerk anläuft.
+Jedes Kohlekraftwerk braucht Wasser, je mehr Strom es macht, desto mehr. Es hat dafür auf zwei Seiten einen blauen
+Anschluss, einer genügt. Die Grundwasserpumpe steht überall und passt direkt daran, die erste in jeder Region ist umsonst.
+Die Forschung "Wasserbau" bringt die Uferpumpe, die am Fluss oder See fünfmal so viel holt. Weiter weg bringen es Rohre,
+auf langen Strecken hilft eine Druckstation. Pumpen brauchen einen Strommast. Ohne Strom schaffen sie noch ein Viertel,
+damit das erste Kraftwerk anläuft.
 
 Strommasten
 Minen, Mühlen und Fabriken brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk

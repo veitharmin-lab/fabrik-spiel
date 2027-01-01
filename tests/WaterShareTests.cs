@@ -17,7 +17,7 @@ static class WaterShareTests
         var w = new World(width, 84, 1, map, small > 0 ? [Town(Bus - 3, goal), plan != null ? City.Square(width - 12, 63, plan) : Town(63, small)] : [Town(Bus - 3, goal)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, Wet = true };
         while (w.LevelOf(Upgrade.CableCapacity) < 8 && w.TryBuy(Upgrade.CableCapacity)) { }
         foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
-        return w;
+        w.Learn(Tech.Waterworks); return w;
     }
     internal static Plant Unit(World w, int x, EntityKind k = EntityKind.Plant2, bool wired = true)
     {
@@ -46,7 +46,8 @@ static class WaterShareTests
         var w = Map(150_000); Well(w); Draw(w, (22, Top), (60, Top)); var us = Enumerable.Range(0, 3).Select(i => Unit(w, 24 + 9 * i, EntityKind.Plant)).ToArray(); Masts(w, 20, 63);
         Burn(w, 4_000); Check("Wasser teilen: drei Kraftwerke 1 an einer Grundwasserpumpe bekommen gleich viel", Same(w, 6_600), Show(w));
         for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.PlantPower);
-        Burn(w, 4_000); Check("Wasser teilen: nach vier Upgrades holen sie aus demselben Wasser doppelt so viel", w.LevelOf(Upgrade.PlantPower) == 4 && Same(w, 13_200), Show(w));
+        Burn(w, 4_000); Check("Wasser teilen: vier Upgrades bringen ohne mehr Wasser nichts", w.LevelOf(Upgrade.PlantPower) == 4 && Same(w, 6_600) && us.All(p => w.WaterLackOf(p) == WaterLack.Pumps), Show(w));
+        Well(w, 18); Well(w, 16); Burn(w, 4_000); Check("Wasser teilen: mit zwei Pumpen mehr laufen alle doppelt so stark", Same(w, 20_000), Show(w));
         w = Map(150_000); Well(w); Draw(w, (22, Top), (60, Top)); us = [.. Enumerable.Range(0, 3).Select(i => Unit(w, 24 + 9 * i, EntityKind.Plant, wired: i < 2))]; Masts(w, 20, 63);
         Burn(w, 6_000); Check("Wasser teilen: was eins ohne Kabel nicht braucht, bekommen die anderen", us[0].WaterKw > 9_000 && us[1].WaterKw > 9_000, Show(w));
     }
@@ -99,16 +100,16 @@ static class WaterShareTests
 
     static void Pipes(Checker Check)
     {
-        // Vier Kraftwerke 2 brauchen 60 kg/s, ein Rohr trägt 40
+        // Vier Kraftwerke 2 brauchen 60 kg/s, ein Rohr trägt 50
         (World, Plant[]) Four() { var w = Map(150_000); Shore(w); Draw(w, (13, Top), (115, Top)); var us = Enumerable.Range(0, 4).Select(i => Unit(w, 18 + 14 * i)).ToArray(); Masts(w, 14, 118); Burn(w, 6_000); return (w, us); }
         var (w, us) = Four(); var q = Shore(w, Top + 4); w.TryPlace(EntityKind.Pole, 14, Top + 6, Dir.East); Draw(w, (13, q.Ports[0].Y), (13, Top)); Burn(w, 4_000);
-        Check("Rohr: 40 kg/s sind die Grenze, auch mit zweiter Pumpe", Same(w, 20_000) && us.All(p => w.WaterLackOf(p) == WaterLack.PipeFull), $"{Show(w)}, {string.Join(" ", us.Select(p => w.WaterLackOf(p)))}");
+        Check("Rohr: 50 kg/s sind die Grenze, auch mit zweiter Pumpe", Same(w, 25_000) && us.All(p => w.WaterLackOf(p) == WaterLack.PipeFull), $"{Show(w)}, {string.Join(" ", us.Select(p => w.WaterLackOf(p)))}");
         (w, us) = Four(); Burn(w, 6_000, us[0], us[1]);
         Check("Rohr: wer keine Kohle hat, hält den anderen nichts zurück", us[2].WaterKw == 30_000 && us[3].WaterKw == 30_000 && us[0].WaterKw >= 1_000, Show(w));
-        Burn(w, 6_000); Check("Rohr: kommt wieder Kohle, teilen sie wieder gleich", Same(w, 20_000), Show(w));
+        Burn(w, 6_000); Check("Rohr: kommt wieder Kohle, teilen sie wieder gleich", Same(w, 25_000), Show(w));
         // Eine zweite Pumpe am anderen Ende, im selben Netz
-        (w, us) = Four(); Well(w, 116); Burn(w, 6_000); int sum = us.Sum(p => p.WaterKw);
-        Check("Rohr: eine Pumpe am anderen Ende kommt oben drauf", sum is > 95_000 and <= 100_000 && Same(w, 24_900), Show(w));
+        (w, us) = Four(); Well(w, 116); Burn(w, 6_000);
+        Check("Rohr: eine Pumpe am anderen Ende kommt oben drauf", Same(w, 30_000), Show(w));
     }
 
     // ---- Anlaufen ----
@@ -161,7 +162,7 @@ static class WaterShareTests
             for (int level = 1; level <= 8; level++)
             {
                 w.TryBuy(Upgrade.PlantPower); Burn(w, 2_400);
-                int want = (int)Math.Min(w.MaxKwOf(kind), 500.0 / n * w.MaxKwOf(kind) / World.ThirstOf(kind)), least = w.Plants.Min(p => p.WaterKw);
+                int want = (int)Math.Min(w.MaxKwOf(kind), 500.0 / n * w.MaxKwOf(kind) / w.ThirstOf(kind)), least = w.Plants.Min(p => p.WaterKw);
                 if (least < want * 94 / 100) bad += $" Level {level}: {least} statt {want} kW;";
             }
             Check($"Wasser teilen: jedes Upgrade wirkt, {n} {(kind == EntityKind.Plant ? "Kraftwerke 1" : "Kraftwerke 2")} an einer Pumpe", bad == "", bad);
@@ -292,7 +293,7 @@ static class WaterShareTests
     static void Huge(Checker Check)
     {
         var map = new MapData(480, 200, 1, Biomes.Meadow) { Start = (4, 194) }; for (int y = 0; y < 200; y++) for (int x = 0; x < 12; x++) map.Cells[y * 480 + x] = Terrain.Water;
-        var w = new World(480, 200, 1, map, [City.Square(460, 185, CityPlans.Of(0, 1))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, Wet = true };
+        var w = new World(480, 200, 1, map, [City.Square(460, 185, CityPlans.Of(0, 1))]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, Wet = true }; w.Learn(Tech.Waterworks);
         for (int r = 0; r < 8; r++)
         {
             int y = 5 + 22 * r; Put<WaterPump>(w, EntityKind.ShorePump, 11, y - 1); Draw(w, (13, y), (60, y)); for (int b = 0; b < 3; b++) { int x = 61 + 100 * b; Put<Booster>(w, EntityKind.Booster, x, y - 1); Draw(w, (x + 2, y), (x + 99, y)); }

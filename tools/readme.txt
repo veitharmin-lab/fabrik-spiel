@@ -123,10 +123,11 @@ They appear in the catalog with your second power plant and are unlocked after m
 Power plant 2 gets more power out of coal, and even more out of coal dust.
 
 Water
-New coal power plants need water. They have a blue connection on two sides, one is enough. The groundwater pump can stand
-anywhere and fits directly onto it, and the first one in each region is free. At a river or lake, a shore pump gets four
-times as much. Pipes carry it further, and a booster station helps over long distances. Pumps need a power pole. Without
-power they still manage a quarter, so that the first power plant can start.
+Every coal power plant needs water, the more power it makes, the more water. It has a blue connection on two sides, one is
+enough. The groundwater pump can stand anywhere and fits directly onto it, and the first one in each region is free.
+Researching "Waterworks" gives you the shore pump, which gets five times as much from a river or lake. Pipes carry it
+further, and a booster station helps over long distances. Pumps need a power pole. Without power they still manage a
+quarter, so that the first power plant can start.
 
 Power poles
 Mines, mills and factories need power. A power pole supplies everything in its range once a power plant is in range or a

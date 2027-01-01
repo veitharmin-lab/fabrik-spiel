@@ -22,7 +22,7 @@ public static partial class Catalog
     }
 
     /// <summary>Wasser für volle Leistung: „5 kg/s Wasser“.</summary>
-    internal static string Thirst(EntityKind plant) => T($"{Kilos(World.ThirstOf(plant) * World.TicksPerSecond)} Wasser");
+    internal static string Thirst(World w, EntityKind plant) => T($"{Kilos(w.ThirstOf(plant) * World.TicksPerSecond)} Wasser");
 
     static List<(string word, string value)> WaterFacts(World w, EntityKind k) => k == EntityKind.Booster
         ? new() { (T("schiebt"), T($"bis {Kilos(WaterRules.PipeGrams * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(WaterRules.BoosterKw)), (T("hilft ab"), T($"{Units.Length(WaterRules.FreeCells)} Rohr")) }
@@ -103,7 +103,7 @@ public partial class Hud
     {
         var sim = Main.Sim;
         if (!p.NeedsWater) { if (sim.Wet) { title(T("Wasser")); text(T("Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.")); } return; }
-        double most = World.ThirstOf(p.Kind) * World.TicksPerSecond, full = sim.MaxKwOf(p.Kind), comes = most * Math.Min(1, p.WaterKw / full);
+        double most = sim.ThirstOf(p.Kind) * World.TicksPerSecond, full = sim.MaxKwOf(p.Kind), comes = most * Math.Min(1, p.WaterKw / full);
         title(T("Wasser"));
         if (comes < most) pair(T("kann bekommen"), Kilos(comes, most)); else pair(T("verbraucht"), Kilos(sim.ThirstPerSecond(p), most));
         bar(comes < most ? comes : sim.ThirstPerSecond(p), most);
@@ -116,11 +116,11 @@ public partial class Hud
         string throughput = Kilos(WaterRules.PipeGrams * World.TicksPerSecond);
         string? why = p.WaterKw >= full * 0.95 ? null : sim.WaterLackOf(p) switch
         {
-            WaterLack.NoPump => T("In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall, eine Uferpumpe am Wasser."),
+            WaterLack.NoPump => T("In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall."),
             WaterLack.Reversed => T("Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an."),
             WaterLack.Pumps => T("Mehr schaffen die Pumpen nicht. Eine weitere hilft, oder Strom für die, die da sind."),
             WaterLack.PipeFull => T($"Das Rohr ist voll, mehr als {throughput} passen nicht hindurch. Eine weitere Pumpe mit eigenem Rohr hilft."),
-            WaterLack.Pressure => T("Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft."),
+            WaterLack.Pressure => sim.Knows(Tech.Waterworks) ? T("Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft.") : T("Auf dem langen Weg geht Druck verloren. Eine Pumpe näher am Kraftwerk hilft."),
             WaterLack.Booster => T("Der Druckstation davor fehlt Strom."),
             WaterLack.PressureBefore => T("Schon vor der Druckstation geht Druck verloren. Noch eine davor hilft."),
             _ => null,

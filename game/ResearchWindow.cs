@@ -43,6 +43,7 @@ public partial class ResearchWindow : Control
     static Vector2 PlaceOf(TechInfo t)
     {
         if (t.Branch == Branch.Coal) return Middle + t.Step switch { 0 => new Vector2(270, -196), 1 => new(270, 196), 2 => new(-270, 196), _ => new(-270, -196) };
+        if (t.Branch == Branch.Water) return Middle + new Vector2(140 + 146 * t.Step, -340); // oben rechts, gegenüber der Sonne
         if (t.Branch == Branch.Sun) return Middle + new Vector2(-140 - 146 * t.Step, -340); // oben links am Himmel, über der Kohle
         float wide = 146 + 120 * t.Step, tall = 112 + 92 * t.Step; // vier Stufen passen gerade ins Feld
         return Middle + t.Branch switch { Branch.Bots => new Vector2(0, -tall), Branch.Dirty => new(0, tall), Branch.Tech => new(wide, 0), _ => new(-wide, 0) };
@@ -325,7 +326,7 @@ public partial class ResearchWindow : Control
             var state = Sim.StateOf(info.Tech);
             n.Show(state, info.Tech == _picked);
             if (state == TechState.Hidden) continue;
-            var from = info is { Step: 0, Branch: Branch.Sun } ? Middle - new Vector2(52, 52) : info.Step == 0 || info.Branch == Branch.Coal ? Middle : _nodes[(int)info.Tech - 1].Node.At;
+            var from = info is { Step: 0, Branch: Branch.Sun or Branch.Water } ? Middle + new Vector2(info.Branch == Branch.Sun ? -52 : 52, -52) : info.Step == 0 || info.Branch == Branch.Coal ? Middle : _nodes[(int)info.Tech - 1].Node.At;
             lines.Add((from, n.At, state == TechState.Done));
         }
         _tree.Set(lines);
