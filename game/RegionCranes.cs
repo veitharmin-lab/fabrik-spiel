@@ -38,11 +38,11 @@ public partial class RegionCranes : Node2D
         foreach (var parts in World.CityParts)
         {
             if (parts[0].City.ActiveSites == 0) continue;
-            foreach (var p in parts) if (p.Lot >= 0 && p.City.BuildingProgress(p.Lot) >= 0) { Draw(p); Count++; }
+            foreach (var p in parts) if (p.Lot >= 0 && p.City.BuildingProgress(p.Lot) >= 0) { DrawCrane(p); Count++; }
         }
     }
 
-    void Draw(CityPart p)
+    void DrawCrane(CityPart p)
     {
         int mast = WorldView.MastOf(p, WorldView.StageOf(p));
         float size = Math.Max(1, Least / (Atlas.Crane.Mast[mast].Source.Size.Y * Atlas.Scale * _zoom));
