@@ -8,7 +8,7 @@ using Yard = LullTests.Site;
 /// </summary>
 static class ReserveTests
 {
-    internal static readonly Action<Checker>[] Parts = [Wind, Nights, Dawn, Uneven, Towns, Behind, Clogged, Tower, Poles, Country, LabsFirst, Cancelled, Told];
+    internal static readonly Action<Checker>[] Parts = [Wind, Nights, Dawn, Uneven, Far, Towns, Behind, Clogged, Tower, Poles, Country, LabsFirst, Cancelled, Told];
 
     static World Full(Yard s) => Full(LullTests.Build(s));
     /// <summary>Alle Speicher fast voll, und einmal gespeichert und geladen.</summary>
@@ -61,7 +61,7 @@ static class ReserveTests
     static void Nights(Checker Check)
     {
         {   // Die Sonne füllt die Speicher jeden Tag, und sie reichen für die ganze Nacht. Dann hält auch kein Vertrag etwas zurück, und die Stadt bleibt hell. Hielten sie immer die Hälfte, wären es 38.000 Ticks
-            int nights = 0, dark = 0, deep = 0, held = 0; string first = "";
+            int nights = 0, dark = 0, deep = 0, held = 0; string first = ""; var gate = new object();
             Parallel.For(0, 6, new ParallelOptions { MaxDegreeOfParallelism = 3 }, n =>
             {
                 var w = Full(new Yard(n + 1, 16 + n, n % 3 * 2, 6 - n % 3, 0, n % 2, 4, "", 2, 50_000)); var c = w.City; c.Offered = true; int at = -1, off = 0, less = 0, keep = 0; double least = 1;
@@ -71,7 +71,7 @@ static class ReserveTests
                     if (c.Contract is not { } v || i < 2 * World.DayTicks) continue;
                     if (v.SuppliedKw < v.Kw) off++; if (!c.Lit && !c.ShortAtEvening) less++; least = Math.Min(least, w.Stores.Min(b => b.Level)); if (w.Stores.Any(b => b.Keep > 0)) keep++;
                 }
-                lock (first) { if (at < 0) return; nights++; dark += off + less; if (least < 0.45) deep++; held += keep; if (off + less > 0) first += $" Netz {n}: {off} Vertrag, {less} Stadt, Stadt {c.DayKw}"; }
+                lock (gate) { if (at < 0) return; nights++; dark += off + less; if (least < 0.45) deep++; held += keep; if (off + less > 0) first += $" Netz {n}: {off} Vertrag, {less} Stadt, Stadt {c.DayKw}"; }
             });
             Check("Mit genug Sonne leuchtet die Stadt auch mit Vertrag die ganze Nacht, obwohl die Speicher unter die Hälfte fallen", nights >= 4 && dark < 1_000 && deep >= 2 && held > 0, $"{nights} unterschrieben, {deep} davon unter 45 %, {dark} Ticks dunkel{first}");
         }
@@ -118,6 +118,20 @@ static class ReserveTests
         Check("Sand und Batterien zusammen: Auch ein großer Vertrag hält bis zum Morgen, obwohl die Batterien zuerst leer sind", late == 0 && fines == 0, where);
     }
 
+    /// <summary>Durch ein sehr langes volles Kabel geht mehr verloren, als für einen Vertrag gerechnet ist. Dafür ist das Polster da.</summary>
+    static void Far(Checker Check)
+    {
+        var (late, fines, where) = All(1, 4, _ =>
+        {
+            const int width = 325, height = 130; var type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 };
+            var w = new World(width, height, 1, new MapData(width, height, 1, Biomes.Meadow) { Start = (4, height - 6) }, [City.Square(295, 60, new(2, type, 5_000, 100_000, 20, 360))]) { Money = 1_000_000_000_000, SecondStageSeen = true, CoalMined = 500 };
+            Learn(w, Tech.SmokeFilters, Tech.Wind, Tech.Batteries, Tech.Solar); while (w.LevelOf(Upgrade.CableCapacity) < 5) w.TryBuy(Upgrade.CableCapacity);
+            for (int i = 0; i < 18; i++) DealYards.Solar(w, 4 + 9 * (i % 6), 3 + 9 * (i / 6)); for (int k = 0; k < 3; k++) Wire(w, 4, 7 + 9 * k, 60, 7 + 9 * k); Wire(w, 60, 1, 60, 63); Wire(w, 60, 63, 294, 63);
+            for (int i = 0; i < 6; i++) Put<Battery>(w, EntityKind.Battery, 62 + 4 * i, 64); w = Sized(Full(w), 35); Promise(w, w.City, 20_000); return w;
+        });
+        Check("Auch durch ein sehr langes Kabel reicht es bis zum Morgen", late == 0 && fines == 0, where);
+    }
+
     /// <summary>Zwei Städte am selben Netz, beide mit Vertrag. Und Städte, die auch mittags mehr nehmen, als die Sonne bringt.</summary>
     static void Towns(Checker Check)
     {
@@ -159,6 +173,10 @@ static class ReserveTests
         Check("Kohle hinter einer anderen Stadt trägt den Vertrag nicht, also heben die Speicher daneben etwas auf", kept == all && off == 0, $"{all} Ticks, {kept} mit Reserve, {off} Vertrag zu kurz");
         var (both, fines, where) = All(4, 2, n => { var w = Between(n + 1, 8, 0, 0, 3, 14); Promise(w, w.Cities[0], 5_000); return w; });
         Check("Auch dann nicht, wenn die Stadt davor selbst einen Vertrag hat", both == 0 && fines == 0, where);
+        var sun = Between(1, 0, 4, 0, 3, 14); sun.Learn(Tech.Solar); for (int i = 0; i < 12; i++) DealYards.Solar(sun, 4 + 9 * (i % 6), 2 + 9 * (i / 6)); for (int k = 0; k < 2; k++) Wire(sun, 4, 6 + 9 * k, 60, 6 + 9 * k);
+        sun = Full(sun); Promise(sun, sun.Cities[0], 5_000); Promise(sun, sun.Cities[1], 5_000); int less = 0, left = 0;
+        for (int i = 0; i < World.DayTicks; i++) { sun.Step(); if (i < 200) continue; if (sun.Batteries.Any(b => b.X > 100 && b.Keep != b.Capacity / 2)) less++; if (sun.Batteries.Any(b => b.X < 100 && b.Keep is > 0 and var k && k < b.Capacity / 2)) left++; }
+        Check("Sonne hinter einer anderen Stadt füllt die Speicher nicht, also bleibt es bei der Hälfte", less == 0 && left > 5_000, $"{less} Ticks weniger als die Hälfte, links {left} Ticks nur der Rest für die Nacht");
     }
 
     /// <summary>Die Minen brächten genug für den Vertrag, aber durch das Kabel passt nur so viel, wie er ohne den Verlust braucht.</summary>
@@ -275,8 +293,8 @@ static class ReserveTests
                 foreach (var b in free.Stores) { b.Keep = 0; b.Holding = false; } free.Step(); same.Step();
                 for (int c = 0; c < w.Cities.Count; c++)
                 {
-                    if (w.Cities[c].FullyLit) continue; bool says = w.WaitsForDeals(w.Cities[c]), helps = free.Cities[c].SuppliedKw >= same.Cities[c].SuppliedKw + w.Cities[c].StepKw * 9 / 10;
-                    lock (gate) { if (says) { said++; second += c; } if (cable) { full++; if (says && !helps) blamed++; } if (says && !helps) { wrong++; if (first == "") first = $"Netz {n + 1}, Tick {i}, Stadt {c}: {same.Cities[c].SuppliedKw} von {same.Cities[c].DemandKw} kW, ohne Reserve {free.Cities[c].SuppliedKw}"; } if (!says && helps) missing++; }
+                    if (w.Cities[c].FullyLit) continue; int gain = free.Cities[c].SuppliedKw - same.Cities[c].SuppliedKw; bool says = w.WaitsForDeals(w.Cities[c]), helps = gain >= w.Cities[c].StepKw * 9 / 10; // ein, zwei Stockwerke bringt auch der Verlust, den dann eine andere mitträgt
+                    lock (gate) { if (says) { said++; second += c; } if (cable) { full++; if (says && !helps) blamed++; } if (says && !helps) { wrong++; if (first == "") first = $"Netz {n + 1}, Tick {i}, Stadt {c}: {same.Cities[c].SuppliedKw} von {same.Cities[c].DemandKw} kW, ohne Reserve {free.Cities[c].SuppliedKw}"; } if (!says && gain > w.Cities[c].DemandKw / 20) missing++; }
                 }
             }
         });

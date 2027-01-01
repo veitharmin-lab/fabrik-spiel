@@ -42,7 +42,7 @@ public sealed partial class World
 
         /// <summary>
         /// So viel müssen die Speicher den Verträgen noch geben, bis die Sonne sie wieder füllt, als wehte bis dahin kein Wind, mindestens aber durch eine Flaute,
-        /// die jetzt anfängt. In kW mal Tick, dazu das Meiste auf einmal und wie lange. Gegen Morgen wird es immer weniger, deshalb bleibt ein Netz, dessen Speicher für
+        /// die jetzt anfängt. In kW mal Tick, dazu das Meiste auf einmal. Gegen Morgen wird es immer weniger, deshalb bleibt ein Netz, dessen Speicher für
         /// die ganze Nacht reichen, auch mit Vertrag hell.
         /// </summary>
         public Want Until(int dayTick)
@@ -60,9 +60,9 @@ public sealed partial class World
             return night.Need >= calm.Need ? night : calm;
         }
         /// <param name="Arc">So viel Sonne bekommen die Türme in dieser Zeit noch, als Ticks bei voller Mittagssonne</param>
-        public readonly record struct Want(long Need, long PeakKw, int Ticks, long Arc)
+        public readonly record struct Want(long Need, long PeakKw, long Arc)
         {
-            public Want And(long need, long kw, int ticks, int step) => new(Need + need, Math.Max(PeakKw, kw), Ticks + ticks, Arc + (long)DayPlan.LowArc[step] * ticks / SunRules.Full);
+            public Want And(long need, long kw, int ticks, int step) => new(Need + need, Math.Max(PeakKw, kw), Arc + (long)DayPlan.LowArc[step] * ticks / SunRules.Full);
         }
 
         /// <summary>
@@ -73,7 +73,7 @@ public sealed partial class World
         {
             long lasts = 0, power = 0; var full = Stores.Select(s => s.Ready ? (s.Planned + Heat.GetValueOrDefault(s) * want.Arc) / s.MaxKw : 0).ToArray(); // in Ticks bei voller Leistung. Ist er eben leergelaufen, gibt er erst mit etwas Polster wieder
             foreach (int i in Enumerable.Range(0, full.Length).OrderByDescending(i => full[i])) { lasts = full[i]; power += Stores[i].MaxKw; if (power >= want.PeakKw) break; }
-            lasts = Math.Min(lasts, want.Ticks + DayPlan.StepTicks); return [.. full.Select((t, i) => Math.Min(t, lasts) * Stores[i].MaxKw)];
+            return [.. full.Select((t, i) => Math.Min(t, lasts) * Stores[i].MaxKw)];
         }
     }
 
