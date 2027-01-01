@@ -21,7 +21,7 @@ public static partial class Catalog
         new(EntityKind.Turbine, "Windrad", "symbol_windrad", 1), new(EntityKind.Turbine2, "Großes Windrad", "symbol_windrad2", 1), new(EntityKind.Battery, "Batterie", "symbol_batterie", 1),
         new(EntityKind.Module, "Solarmodul", "symbol_modul", 1), new(EntityKind.CrystalModule, "Kristallmodul", "symbol_kristallmodul", 1), new(EntityKind.Inverter, "Wechselrichter", "symbol_wechselrichter", 1),
         new(EntityKind.SandStore, "Sandspeicher", "symbol_sandspeicher", 1), new(EntityKind.Mirror, "Spiegel", "symbol_spiegel", 1), new(EntityKind.SunTower, "Sonnenturm", "symbol_sonnenturm", 1),
-        new(EntityKind.OilPlant, "Ölkraftwerk", "symbol_oelkraftwerk", 1), new(EntityKind.MotorHall, "Motorenhalle", "symbol_motorenhalle", 1),
+        new(EntityKind.OilPlant, "Ölkraftwerk", "symbol_oelkraftwerk", 1), new(EntityKind.MotorHall, "Dieselgeneratorfarm", "symbol_motorenhalle", 1),
         new(EntityKind.Furnace, "Schmelzofen", "symbol_schmelzofen", 2), new(EntityKind.Hall, "Montagehalle", "symbol_montagehalle", 2),
         new(EntityKind.GeneratorWorks, "Generatorwerk", "symbol_generatorwerk", 2), new(EntityKind.RotorWorks, "Rotorwerk", "symbol_rotorwerk", 2), new(EntityKind.ElectricFurnace, "Elektro-Ofen", "symbol_elektroofen", 2),
         new(EntityKind.CellWorks, "Zellenwerk", "symbol_zellenwerk", 2), new(EntityKind.BatteryWorks, "Batteriewerk", "symbol_batteriewerk", 2),

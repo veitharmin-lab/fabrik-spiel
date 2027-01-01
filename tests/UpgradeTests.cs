@@ -16,7 +16,7 @@ static class UpgradeTests
         ["Kraftwerk 2"] = (Upgrade.Plant2, w.MaxKwOf(EntityKind.Plant2)), ["Wasser 2"] = (Upgrade.Plant2, w.ThirstOf(EntityKind.Plant2)),
         ["Windrad"] = (Upgrade.Wind, w.TurbineKwOf(EntityKind.Turbine)), ["großes Windrad"] = (Upgrade.Wind, w.TurbineKwOf(EntityKind.Turbine2)),
         ["Wechselrichter"] = (Upgrade.Sun, w.InverterMaxKw), ["Sandspeicher"] = (Upgrade.Sun, w.SandMaxKw), ["Sand fasst"] = (Upgrade.Sun, w.SandCapacity),
-        ["Ölkraftwerk"] = (Upgrade.Oil, w.BurnerKwOf(EntityKind.OilPlant)), ["Motorenhalle"] = (Upgrade.Oil, w.BurnerKwOf(EntityKind.MotorHall)),
+        ["Ölkraftwerk"] = (Upgrade.Oil, w.BurnerKwOf(EntityKind.OilPlant)), ["Dieselgeneratorfarm"] = (Upgrade.Oil, w.BurnerKwOf(EntityKind.MotorHall)),
     };
 
     static void Kinds(Checker Check)

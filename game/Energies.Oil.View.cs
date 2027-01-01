@@ -140,7 +140,7 @@ public partial class WorldView
         DrawJoints(i.Ports);
     }
 
-    // ---- Ölkraftwerk und Motorenhalle: ein Flansch statt eines Trogs, vorn ein einzelner Isolator ----
+    // ---- Ölkraftwerk und Dieselgeneratorfarm: ein Flansch statt eines Trogs, vorn ein einzelner Isolator ----
 
     void DrawBurner(EntityKind kind, Vector2 o, Dir dir, Burner? b)
     {
@@ -287,6 +287,9 @@ public partial class WorldView
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>
     internal string ClashText(int x, int y, (Fluid A, Fluid B) c)
     {
+        bool tank = Main.KindOf(Main.Tool) == EntityKind.Tank;
+        for (var d = Dir.East; d <= Dir.North; d++) tank |= (Sim.PipeAt(x + d.Dx(), y + d.Dy())?.On(d.Opposite()) ?? (Sim.At(x + d.Dx(), y + d.Dy()) as OilTank)?.Node)?.Net.Tanks > 0;
+        if (tank && (c.A == Fluid.Water || c.B == Fluid.Water)) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
         for (var d = Dir.East; d <= Dir.North; d++)
             if (Sim.At(x + d.Dx(), y + d.Dy()) is IPiped m and Entity e)
                 foreach (var p in m.Ports)

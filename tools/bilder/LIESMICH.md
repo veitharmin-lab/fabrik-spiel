@@ -9,7 +9,7 @@ Jeder Ordner hat die Bilder erzeugt, die heute in `game/pixel/atlas.png` und `ga
 | `labor` | Labor und seine Symbole | `node kitshot.mjs`, einsetzen mit `einbau_labor.py` |
 | `wind` | Windräder, Fabriken, Erze, Batterie | `bash los.sh "1 2 3"`, einsetzen mit `einbau_wind.py` |
 | `solar1`, `solar2` | Solarmodule, Wechselrichter, Sandspeicher, Spiegel, Turm | `bash los.sh solar1`, `bash los_solar2.sh` |
-| `oel1`, `oel2` | Pumpe, Rohre, Tanks, Raffinerie, Motorenhalle | `bash los_oel1.sh`, `bash los_oel2.sh` |
+| `oel1`, `oel2` | Pumpe, Rohre, Tanks, Raffinerie, Dieselgeneratorfarm | `bash los_oel1.sh`, `bash los_oel2.sh` |
 | `fernleitung` | Umspannwerk und Fernmasten | `windshot.mjs`, einsetzen mit `einbau_wind.py` |
 | `gueterbahnhof` | Güterbahnhof mit Kran | `bash los.sh` |
 | `baender` | Splitter und Bandbrücke | `bash los.sh`, einsetzen mit `python3 einbau.py ORDNER_DES_SPIELS` |

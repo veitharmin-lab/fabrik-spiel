@@ -108,7 +108,7 @@ def pumpe():
     return ring(y, .25)
 def koerner(r, lo, hi): f = r.uniform(lo, hi); return w.klangkoerper([f, f * 1.9, f * 2.8], [.03, .018, .01], [1, .5, .3], .035)
 def diesel():
-    """Motorenhalle: große Diesel, langsam. Jede Zündung ein weicher Schlag, Zylinder leicht verschieden, darüber der Turbolader"""
+    """Dieselgeneratorfarm: große Diesel, langsam. Jede Zündung ein weicher Schlag, Zylinder leicht verschieden, darüber der Turbolader"""
     y = np.zeros(n(SEK)); takt = hz('D1') / 4; N = int(round(takt * SEK)); r = rng(3100); zyl = (1., .82, .95, .76, .9, .86)
     for i in range(N): lege(y, i * SEK / N, hub(62 * (1 + .03 * (i % 6 - 3)), .085, i % 6), 20 * np.log10(zyl[i % 6]) + r.uniform(-.8, .8)); lege(y, i * SEK / N + .012, w.ventil(i % 6), -9 + r.uniform(-1.5, 1))
     y += P(ton(SEK, hz('D1'), {1: .8, 2: 1, 3: .6, 4: .55, 6: .3, 8: .18, 12: .06}, 3110, 1.), -2)[0] + P(rausch(SEK, 260, .8, 3120, 1.2, .2), -4)[0] + P(rausch(SEK, 1300, .35, 3130, .6, .25), -13)[0]; return ring(y, .2)

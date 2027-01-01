@@ -83,8 +83,8 @@ Sonnenturm
 = Solar tower
 Ölkraftwerk
 = Oil power plant
-Motorenhalle
-= Engine hall
+Dieselgeneratorfarm
+= Diesel generator farm
 Schmelzofen
 = Smelter
 Montagehalle
