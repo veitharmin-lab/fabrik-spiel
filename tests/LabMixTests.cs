@@ -43,7 +43,7 @@ static class LabMixTests
             var s = c.Layout.Sockets.First(q => q.Dir == Dir.West); int sy = c.Y + s.Y, end = c.X + s.X - 1;
             for (int i = end; i > end - 150; i--) w.TryPlace(EntityKind.Cable, i, sy, Dir.East);
             w.TryPlace(EntityKind.Plant2, end - 150 - World.SizeOf(EntityKind.Plant2) + 1, sy - 1, Dir.East);
-            for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.PlantPower);
+            w.Boost(3);
             Go(w, 200); int loss = w.LossKw, got = w.SuppliedKw;
             w.Learn(Tech.HighVoltage); Go(w, 2);
             check("Hochspannung wirkt sofort auf stehende Kabel", loss > 0 && Math.Abs(w.LossKw * 2 - loss) < loss / 4 && w.SuppliedKw >= got, $"Verlust {loss} dann {w.LossKw} kW, Stadt {got} dann {w.SuppliedKw} kW");

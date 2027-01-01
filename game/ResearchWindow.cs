@@ -35,7 +35,7 @@ public partial class ResearchWindow : Control
         Tech.Instruments => "symbol_labor", Tech.HighVoltage => "upgrade_kabel", Tech.WidePoles => "symbol_mast",
         Tech.Blasting => "symbol_mine", Tech.Oil => "forschung_oel", Tech.Gas => "symbol_einpresssonde",
         Tech.SmokeFilters => "symbol_kraftwerk", Tech.Wind => "forschung_windrad", Tech.Batteries => "symbol_batterie", Tech.ElectricFurnace => "symbol_elektroofen",
-        Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul",
+        Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul", Tech.Waterworks => "symbol_uferpumpe",
         _ => "forschung_kraftwerk",
     };
 
@@ -43,6 +43,7 @@ public partial class ResearchWindow : Control
     static Vector2 PlaceOf(TechInfo t)
     {
         if (t.Branch == Branch.Coal) return Middle + t.Step switch { 0 => new Vector2(270, -196), 1 => new(270, 196), 2 => new(-270, 196), _ => new(-270, -196) };
+        if (t.Branch == Branch.Water) return Middle + new Vector2(236 + 146 * t.Step, -340); // oben rechts, gegenüber der Sonne, weiter außen wegen der Namen der Gehilfen
         if (t.Branch == Branch.Sun) return Middle + new Vector2(-140 - 146 * t.Step, -340); // oben links am Himmel, über der Kohle
         float wide = 146 + 120 * t.Step, tall = 112 + 92 * t.Step; // vier Stufen passen gerade ins Feld
         return Middle + t.Branch switch { Branch.Bots => new Vector2(0, -tall), Branch.Dirty => new(0, tall), Branch.Tech => new(wide, 0), _ => new(-wide, 0) };
@@ -111,7 +112,7 @@ public partial class ResearchWindow : Control
         body.SizeFlagsVertical = SizeFlags.ExpandFill;
         all.AddChild(body);
         body.AddChild(_tree = new Tree { CustomMinimumSize = Field, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore });
-        foreach (var t in ResearchTree.All) _nodes.Add((t, new TechNode(_tree, PlaceOf(t), t.Name, PictureOf(t.Tech), Kinds[(int)t.Kind].color, t.Branch is Branch.Tech or Branch.Green or Branch.Sun ? 0 : t.Branch == Branch.Coal && t.Step >= 2 ? -1 : 1, () => { _picked = t.Tech; Refresh(); })));
+        foreach (var t in ResearchTree.All) _nodes.Add((t, new TechNode(_tree, PlaceOf(t), t.Name, PictureOf(t.Tech), Kinds[(int)t.Kind].color, t.Branch is Branch.Tech or Branch.Green or Branch.Sun or Branch.Water ? 0 : t.Branch == Branch.Coal && t.Step >= 2 ? -1 : 1, () => { _picked = t.Tech; Refresh(); })));
         var core = new Panel { Position = Middle - new Vector2(Core, Core) / 2, Size = new Vector2(Core, Core), MouseFilter = MouseFilterEnum.Ignore };
         core.AddThemeStyleboxOverride("panel", UiTheme.Key("knopf_gedrueckt"));
         _tree.AddChild(core);
@@ -325,7 +326,7 @@ public partial class ResearchWindow : Control
             var state = Sim.StateOf(info.Tech);
             n.Show(state, info.Tech == _picked);
             if (state == TechState.Hidden) continue;
-            var from = info is { Step: 0, Branch: Branch.Sun } ? Middle - new Vector2(52, 52) : info.Step == 0 || info.Branch == Branch.Coal ? Middle : _nodes[(int)info.Tech - 1].Node.At;
+            var from = info is { Step: 0, Branch: Branch.Sun or Branch.Water } ? Middle + new Vector2(info.Branch == Branch.Sun ? -52 : 52, -52) : info.Step == 0 || info.Branch == Branch.Coal ? Middle : _nodes[(int)info.Tech - 1].Node.At;
             lines.Add((from, n.At, state == TechState.Done));
         }
         _tree.Set(lines);

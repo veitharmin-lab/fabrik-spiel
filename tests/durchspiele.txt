@@ -10,6 +10,7 @@ team           --playtest=team
 forschung      --playtest=forschung
 wind           --playtest=wind
 solar          --playtest=solar
+wasser         --playtest=wasser
 baender        --playtest=baender
 werk           --playtest=werk
 kontur         --playtest=kontur

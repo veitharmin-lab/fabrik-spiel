@@ -31,10 +31,23 @@ public partial class Hud
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
         _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;
-        _detail.Show(RowsFor(e));
-        _detail.Size = _detail.GetCombinedMinimumSize();
-        _detail.Position = new Vector2(_root.Size.X - _detail.Size.X - 12, _corner.GetRect().End.Y + 6);
+        float top = _corner.GetRect().End.Y + 6, screen = _root.Size.Y - top - 6, free = _toolBar.GetRect().Position.Y - top - 6;
+        if (_fitted != (e, screen)) (_fitted, _overBar, _detail.Tight) = ((e, screen), false, 0);
+        // Passt es nicht, wird es enger gesetzt und bleibt dann so. Erst wenn auch das nicht reicht, darf es über die Bauleiste ragen
+        for (var rows = RowsFor(e); ; _detail.Tight++)
+        {
+            _detail.Show(rows);
+            _detail.Size = _detail.GetCombinedMinimumSize();
+            if (_detail.Size.Y <= (_overBar ? screen : free)) break;
+            if (_detail.Tight < 2) continue;
+            if (_overBar) break;
+            (_overBar, _detail.Tight) = (true, -1);
+        }
+        _detail.Scale = Vector2.One * Math.Clamp(screen / _detail.Size.Y, 0.65f, 1);
+        _detail.Position = new Vector2(_root.Size.X - _detail.Size.X * _detail.Scale.X - 12, top);
     }
+    (Entity? Of, float Room) _fitted;
+    bool _overBar;
 
     // ---- Kurz ----
 
@@ -43,6 +56,8 @@ public partial class Hud
         PlantLimit.NoCable => T("kein Kabel"),
         PlantLimit.NoCity => T("keine Stadt am Kabel"),
         PlantLimit.NoCoal => T("keine Kohle"),
+        PlantLimit.NoWater => T("kein Wasser"),
+        PlantLimit.LittleWater => T("zu wenig Wasser"),
         PlantLimit.LittleCoal => T("zu wenig Kohle"),
         PlantLimit.CableFull => T("Kabel voll"),
         _ => null,
@@ -87,10 +102,11 @@ public partial class Hud
         Source { IsHub: true } s when !Main.View.Connected(s) => T("kein Kabel"),
         Source { IsHub: true, HasUse: false } => T("keine Stadt am Kabel"),
         SunModule or Mirror or SunTower => SunProblem(e),
+        Plant p => Problem(p.LimitNow),
+        WaterPump or Booster => WaterProblem(e),
         IPiped => OilProblem(e),
         FreightYard f => FreightProblem(f),
         Mill m => PowerProblem(m, m.Power) ?? (m.Input == 0 ? T("keine Kohle") : null),
-        Plant p => Problem(p.LimitNow),
         Lab l => l.Feeder == null ? T("kein Mast in der Nähe") : Main.Sim.LabMode == LabMode.First ? PowerProblem(l, l.Power) : null, // auf übrigen Strom warten ist kein Fehler
         GridStation or GridTower => LineProblem(e),
         Cable c when Main.View.IsFull(c) => T("Kabel voll"),
@@ -116,12 +132,13 @@ public partial class Hud
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), T($"Wind {sim.WindPercent} %") + (t.YieldPercent < 100 ? T(", steht zu eng") : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
             SunModule or Inverter or SandStore or Mirror or SunTower => SunTip(e) is var (first, second) ? Two(first, second) : default,
+            Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p.Kind))),
+            WaterPump or Booster => WaterTip(e) is var (wet, own) ? Two(wet, own) : default,
             IPiped or Pipe or OilTank => OilTip(e) is var (one, more) ? Two(one, more) : default,
             Mill m => Two(T($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub"), OwnPower(m, m.Power)),
             Lab l => l.Power > 0 ? Two(T($"{Catalog.Points(sim, l.Power)} Punkte pro Minute"), OwnPower(l, l.Power)) : Two(LabRests(l)),
             Pole p => Two(p.NetNeedKw == 0 ? p.Live ? T("unter Strom") : T("Strommast") : Units.Power(p.NetSuppliedKw, p.NetNeedKw)),
             GridStation or GridTower => LineTip(e),
-            Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
             Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? T($"{c.Line.LossPercent:0.#} % Verlust") : ""),
             City c => new(c.Name, "", Problem(c, sim), LevelOf(c), c.Built && c.Lit ? null : c,
                 [(c.LoadPercent > 100 ? T("braucht abends") : c.LoadPercent < 100 ? T("braucht nachts") : T("braucht"), Units.Power(c.DemandKw)), c.Built && c.Lit ? ("", T($"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute")) : (FullyBuilt(c), Units.Power(c.PeakKw))],
@@ -195,8 +212,9 @@ public partial class Hud
             case Plant p:
                 Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => T("fährt hoch"), PlantLimit.Remainder => T("Rest reicht für kein Stockwerk"), PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? T("Übriges geht billig ins Netz") : T("Stadt braucht nicht mehr"), _ => T("läuft voll") }, about != "");
                 Line();
-                Bar(p.LoadKw, sim.MaxKwOf(p), power: true);
-                Pair(T("liefert"), Units.Filled(p.LoadKw, sim.MaxKwOf(p), power: true));
+                Bar(p.LoadKw, sim.MaxKwOf(p.Kind), power: true);
+                Pair(T("liefert"), Units.Filled(p.LoadKw, sim.MaxKwOf(p.Kind), power: true));
+                Pair(T("Ausbau"), T($"Stufe {sim.StageOf(p.Kind)} von {UpgradeRules.Stages}"));
                 if (p.FactoryKw > 0) { Pair(T("an die Städte"), Units.Power(p.LoadKw - p.FactoryKw)); Pair(T("an die eigene Fabrik"), Units.Power(p.FactoryKw)); }
                 if (p.SurplusKw >= PowerRules.HouseKw) { Pair(T("übrig, ins Netz"), Units.Power(p.SurplusKw)); Pair(T("bringt"), T($"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute")); }
                 // Übriges lohnt sich in einer Stadt mehr: die nächste ohne Kabel nennen
@@ -207,6 +225,8 @@ public partial class Hud
                 Title(T("Bunker"));
                 Pair(T("Kohle"), p.Coal == 0 ? T("leer") : Units.Filled(p.Coal, p.Spec.Capacity)); Bar(p.Coal, p.Spec.Capacity);
                 if (p.Spec.DustPercent > 0) { Pair(T("Kohlenstaub"), p.Dust == 0 ? T("leer") : Units.Filled(p.Dust, p.Spec.Capacity)); Bar(p.Dust, p.Spec.Capacity); }
+                if (p.NeedsWater) Line();
+                PlantWater(p, text => Title(text), (word, value) => Pair(word, value), (value, most) => Bar(value, most), Text);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case Splitter s:
@@ -289,6 +309,9 @@ public partial class Hud
                 SunRows(e, rows, icon, name, about);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
+            case WaterPump or Booster:
+                WaterRows(e, rows, icon, name, about);
+                break;
             case IPiped or Pipe or OilTank:
                 OilRows(e, rows, icon, name, about);
                 Button(T("Verlauf"), () => OpenOverview(e is Burner ? Overview.Page.Power : Overview.Page.Resources));
@@ -331,6 +354,8 @@ public partial class Hud
                 if (around.Exists(o => o is SunTower)) Pair(T("Sonnentürme im Umkreis"), $"{around.Count(o => o is SunTower)}");
                 if (around.Exists(o => o is Pump)) Pair(T("Tiefpumpen im Umkreis"), $"{around.Count(o => o is Pump)}");
                 if (around.Exists(o => o is Refiner or Injector)) Pair(T("Ölanlagen im Umkreis"), $"{around.Count(o => o is Refiner or Injector)}");
+                if (around.Exists(o => o is WaterPump)) Pair(T("Wasserpumpen im Umkreis"), $"{around.Count(o => o is WaterPump)}");
+                if (around.Exists(o => o is Booster)) Pair(T("Druckstationen im Umkreis"), $"{around.Count(o => o is Booster)}");
                 Pair(T("Kraftwerke im Umkreis"), $"{around.Count(o => o is Plant or Burner)}");
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
@@ -495,7 +520,7 @@ public partial class DetailPanel : PanelContainer
                 var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
                 words.AddThemeConstantOverride("separation", 0);
                 var name = new Label { ThemeTypeVariation = UiTheme.Title };
-                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(230, 0) }; // die ungefähre Breite gleich mitgeben, dann stimmt die Höhe sofort
+                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 words.AddChild(name); words.AddChild(sub);
                 head.AddChild(words);
                 var close = Hud.MakeButton(new Vector2(44, 40));
@@ -505,6 +530,7 @@ public partial class DetailPanel : PanelContainer
                 close.Pressed += () => Closed();
                 head.AddChild(close);
                 _box.AddChild(head);
+                sub.Size = new Vector2(_box.CustomMinimumSize.X - picture.CustomMinimumSize.X - close.GetCombinedMinimumSize().X - 2 * 12, 0); // die Breite gleich mitgeben, dann stimmt die Höhe sofort
                 return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
             }
             case Kind.Pair:

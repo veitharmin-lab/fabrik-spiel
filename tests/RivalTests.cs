@@ -115,7 +115,7 @@ static class RivalTests
             var map = MapGenerator.Generate(seed, null, MapSettings.Region(seed, Difficulty.Normal)); var w = new World(map); var site = new Site(w, map);
             if (!w.Cities.Skip(2).Take(3).Any(c => c.Type.Id == "kurort")) continue;
             w.Money = 1_000_000_000; w.SecondStageSeen = true; w.CoalMined = MillRules.CoalToUnlock;
-            for (int i = 0; i < World.MaxUpgradeLevel; i++) foreach (var u in new[] { Upgrade.PlantPower, Upgrade.CableCapacity, Upgrade.MinerSpeed, Upgrade.BeltSpeed }) w.TryBuy(u);
+            w.Boost(); for (int i = 0; i < World.MaxUpgradeLevel; i++) foreach (var u in new[] { Upgrade.CableCapacity, Upgrade.MinerSpeed, Upgrade.BeltSpeed }) w.TryBuy(u);
             void Build(City c, int percent)
             {
                 c.SetSteps(c.MaxSteps * percent / 100);

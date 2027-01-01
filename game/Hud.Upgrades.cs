@@ -4,20 +4,22 @@ using Godot;
 
 namespace Fabrik;
 
-// Upgrade-Fenster mit zwei Reitern. Kabel haben einen eigenen, dort kommen später neuere Kabelarten dazu.
+// Upgrade-Fenster mit drei Reitern. Kraftwerke haben je Level und Stromart eine eigene Zeile, bei den Kabeln kommen später neuere Arten dazu.
 public partial class Hud
 {
-    enum Page { Factory, Cables }
+    enum Page { Factory, Plants, Cables }
     Page _page;
     HBoxContainer _tabs = null!;
-    readonly Button[] _tabButtons = new Button[2];
-    readonly VBoxContainer[] _pages = new VBoxContainer[2];
+    readonly Button[] _tabButtons = new Button[3];
+    readonly VBoxContainer[] _pages = new VBoxContainer[3];
+    readonly ColorRect[] _pageNews = new ColorRect[3];
+    readonly int[] _pageKnown = new int[3]; // so viele Angebote hat man je Reiter schon gesehen
     readonly UpgradeRow[] _upgrades = new UpgradeRow[World.UpgradeCount];
     UpgradeRow _helper = null!;
     Control _upgradePanel = null!;
-    ColorRect _news = null!, _cableNews = null!;
+    ColorRect _news = null!;
     Label _cableInfo = null!;
-    bool _upgradesOpen, _cablesSeen;
+    bool _upgradesOpen;
     int _known = -1; // so viele Angebote waren beim letzten Blick ins Fenster zu sehen
 
     /// <summary>Bild, Name, „jetzt auf danach“, Stufen und rechts der Preis als Knopf.</summary>
@@ -28,20 +30,20 @@ public partial class Hud
         readonly Panel[] _steps;
         static readonly StyleBoxFlat Done = new() { BgColor = new("9aa9b2") }, Open = new() { BgColor = new("14181d") };
 
-        public UpgradeRow(string icon, string name, int steps, Action buy)
+        public UpgradeRow(string icon, string name, int steps, Action buy, int width = 64)
         {
             AddThemeConstantOverride("separation", 12);
-            AddChild(new TextureRect { Texture = UiTheme.Picture(icon), CustomMinimumSize = new Vector2(64, 72), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+            AddChild(new TextureRect { Texture = UiTheme.Picture(icon), CustomMinimumSize = new Vector2(width, 72), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
             var middle = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             middle.AddThemeConstantOverride("separation", 0);
             AddChild(middle);
             middle.AddChild(Title = new Label { Text = name, ThemeTypeVariation = UiTheme.Name });
             middle.AddChild(_change = new Label());
-            var row = new HBoxContainer();
+            var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 12) };
             row.AddThemeConstantOverride("separation", 4);
             middle.AddChild(row);
             _steps = new Panel[steps];
-            for (int i = 0; i < steps; i++) row.AddChild(_steps[i] = new Panel { CustomMinimumSize = new Vector2(16, 8) });
+            for (int i = 0; i < steps; i++) row.AddChild(_steps[i] = new Panel { CustomMinimumSize = new Vector2(16, 8), SizeFlagsVertical = SizeFlags.ShrinkEnd });
             Buy = MakeButton(new Vector2(116, 58));
             Buy.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             Buy.Pressed += buy;
@@ -68,19 +70,19 @@ public partial class Hud
         ups.AddChild(Head(T("Upgrades"), ToggleUpgrades));
         _tabs = new HBoxContainer();
         ups.AddChild(_tabs);
-        foreach (var page in new[] { Page.Factory, Page.Cables })
+        foreach (var page in new[] { Page.Factory, Page.Plants, Page.Cables })
         {
             var tab = MakeButton(new Vector2(0, 52));
             tab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             tab.ToggleMode = true;
             tab.ThemeTypeVariation = UiTheme.ToolButton;
-            tab.Text = page == Page.Factory ? T("Fabrik") : T("Kabel");
+            tab.Text = page switch { Page.Factory => T("Fabrik"), Page.Plants => T("Kraftwerke"), _ => T("Kabel") };
             tab.Pressed += () => _page = page;
             _tabButtons[(int)page] = tab;
             _tabs.AddChild(tab);
+            _pageNews[(int)page] = Dot(tab);
             ups.AddChild(_pages[(int)page] = new VBoxContainer());
         }
-        _cableNews = Dot(_tabButtons[(int)Page.Cables]);
         _pages[(int)Page.Cables].AddChild(_cableInfo = new Label());
         for (int i = 0; i < _upgrades.Length; i++)
         {
@@ -89,14 +91,30 @@ public partial class Hud
             {
                 Upgrade.MinerSpeed => ("upgrade_minen", T("Schnellere Minen")),
                 Upgrade.BeltSpeed => ("upgrade_baender", T("Schnellere Bänder")),
-                Upgrade.PlantPower => ("upgrade_kraftwerke", T("Stärkere Kraftwerke")),
+                Upgrade.Plant1 => ("symbol_kraftwerk", T("Kraftwerk 1")),
+                Upgrade.Plant2 => ("symbol_kraftwerk2", T("Kraftwerk 2")),
+                Upgrade.Wind => ("symbol_windrad", T("Windräder")),
+                Upgrade.Sun => ("symbol_modul", T("Solarstrom")),
+                Upgrade.Oil => ("symbol_oelkraftwerk", T("Ölkraftwerke")),
                 _ => ("upgrade_kabel", T("Mehr Strom")),
             };
-            _upgrades[i] = new UpgradeRow(icon, name, World.MaxUpgradeLevel, () => Main.Sim.Do(CommandType.BuyUpgrade, (int)u));
-            _pages[(int)(u == Upgrade.CableCapacity ? Page.Cables : Page.Factory)].AddChild(_upgrades[i]);
+            _upgrades[i] = new UpgradeRow(icon, name, UpgradeRules.IsPower(u) ? UpgradeRules.Stages : World.MaxUpgradeLevel, () => Main.Sim.Do(CommandType.BuyUpgrade, (int)u), UpgradeRules.IsPower(u) ? 88 : 64);
+            _pages[(int)PageOf(u)].AddChild(_upgrades[i]);
         }
         _helper = new UpgradeRow("upgrade_gehilfe", "", CrewRules.Helpers.Length, () => Main.Sim.Do(CommandType.BuyHelper));
         _pages[(int)Page.Factory].AddChild(_helper);
+    }
+
+    static Page PageOf(Upgrade u) => u == Upgrade.CableCapacity ? Page.Cables : UpgradeRules.IsPower(u) ? Page.Plants : Page.Factory;
+
+    /// <summary>Leistung jetzt und nach dem Kauf, bei Kohle auch das Wasser, das ein Kraftwerk dann braucht.</summary>
+    static string PowerChange(World w, Upgrade u, int level, bool more)
+    {
+        string Step(Func<int, string> at) => more ? T($"{at(level)} auf {at(level + 1)}") : at(level);
+        if (u is not (Upgrade.Plant1 or Upgrade.Plant2)) return Step(l => $"{World.PowerPercentAt(l)} %");
+        int kw = PlantSpec.Of(u == Upgrade.Plant2 ? EntityKind.Plant2 : EntityKind.Plant).BaseKw / 100;
+        string power = Step(l => Units.Power(kw * World.PowerPercentAt(l)));
+        return w.Wet ? power + "\n" + T($"Wasser {Step(l => Kilos(WaterRules.ThirstOf(kw * World.PowerPercentAt(l)) * World.TicksPerSecond))}") : power;
     }
 
     void UpdateUpgrades()
@@ -113,10 +131,9 @@ public partial class Hud
             string At(int l) => u switch
             {
                 Upgrade.MinerSpeed or Upgrade.BeltSpeed => T($"{100 + 25 * l} %"),
-                Upgrade.PlantPower => T($"{100 + 25 * l} %"),
                 _ => T($"{Units.Power(sim.CableMaxKwAt(l))}, {Units.LossPerKm(sim.CableLossPpmAt(l))} Verlust"),
             };
-            _upgrades[i].Show(Why(cost, cost < 0 ? At(level) : u == Upgrade.CableCapacity ? T($"{Units.Power(sim.CableMaxKwAt(level))} auf {Units.Power(sim.CableMaxKwAt(level + 1))}, Verlust {Units.LossPerKm(sim.CableLossPpmAt(level))} auf {Units.LossPerKm(sim.CableLossPpmAt(level + 1))}") : T($"{At(level)} auf {At(level + 1)}")), level, cost, sim.CanAfford(cost));
+            _upgrades[i].Show(Why(cost, UpgradeRules.IsPower(u) ? PowerChange(sim, u, level, cost >= 0) : cost < 0 ? At(level) : u == Upgrade.CableCapacity ? T($"{Units.Power(sim.CableMaxKwAt(level))} auf {Units.Power(sim.CableMaxKwAt(level + 1))}, Verlust {Units.LossPerKm(sim.CableLossPpmAt(level))} auf {Units.LossPerKm(sim.CableLossPpmAt(level + 1))}") : T($"{At(level)} auf {At(level + 1)}")), UpgradeRules.IsPower(u) ? level + 1 : level, cost, sim.CanAfford(cost));
         }
         var next = sim.NextHelper;
         _helper.Visible = sim.HelperVisible;
@@ -125,17 +142,23 @@ public partial class Hud
         _helper.Show(Why(next?.Cost ?? -1, T($"{now.Count} Stück, Reichweite {Units.Length(now.Reach)}")), sim.HelperLevel, next?.Cost ?? -1, next != null && sim.CanAfford(next.Cost));
 
         int offers = Array.FindAll(_upgrades, x => x.Visible).Length + (sim.HelperVisible ? 1 + sim.HelperLevel : 0);
-        if (_known < 0 || _upgradesOpen) _known = offers;
+        bool first = _known < 0;
+        if (first || _upgradesOpen) _known = offers;
         _upgradePanel.Visible = offers > 0 && _upgradesOpen;
         _openUpgrades.Visible = offers > 0; // der Knopf kommt erst, wenn es etwas zu kaufen gibt
         PlaceDot(_news, offers > _known);
 
-        bool cables = sim.IsVisible(Upgrade.CableCapacity);
-        _tabs.Visible = cables;
-        if (!cables) _page = Page.Factory;
-        for (int i = 0; i < _pages.Length; i++) { _pages[i].Visible = i == (int)_page; _tabButtons[i].SetPressedNoSignal(i == (int)_page); }
-        _cablesSeen |= _upgradePanel.Visible && _page == Page.Cables || sim.LevelOf(Upgrade.CableCapacity) > 0;
-        PlaceDot(_cableNews, !_cablesSeen);
+        var shown = new int[_pages.Length]; if (sim.HelperVisible) shown[(int)Page.Factory]++;
+        for (int i = 0; i < _upgrades.Length; i++) if (_upgrades[i].Visible) shown[(int)PageOf((Upgrade)i)]++;
+        int pages = 0; for (int i = 0; i < shown.Length; i++) if (shown[i] > 0) pages++;
+        _tabs.Visible = pages > 1;
+        if (shown[(int)_page] == 0) _page = (Page)Math.Max(0, Array.FindIndex(shown, n => n > 0));
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            _tabButtons[i].Visible = shown[i] > 0; _pages[i].Visible = i == (int)_page; _tabButtons[i].SetPressedNoSignal(i == (int)_page);
+            if (first || _upgradePanel.Visible && i == (int)_page) _pageKnown[i] = shown[i];
+            PlaceDot(_pageNews[i], shown[i] > _pageKnown[i]);
+        }
         _cableInfo.Text = T($"Standardkabel. Jede Stufe gilt sofort für alle verlegten Kabel ({Units.Length(sim.Cables.Count)}).");
     }
 

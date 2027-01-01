@@ -104,14 +104,14 @@ public sealed partial class World
 
     void ListStores() { _stores.Clear(); _stores.AddRange(_batteries); _stores.AddRange(_sandStores); }
 
-    /// <summary>Nach jedem Umbau: Sandspeicher wachsen mit demselben Upgrade wie Kraftwerke, Türme und Module.</summary>
+    /// <summary>Nach jedem Umbau: Sandspeicher wachsen mit demselben Upgrade wie Türme und Module.</summary>
     void RebuildStores()
     {
         foreach (var s in _sandStores) Scale(s);
     }
-    public int SandMaxKw => SandRules.Kw / 4 * (4 + LevelOf(Upgrade.PlantPower));
-    public long SandCapacity => SandRules.Capacity / 4 * (4 + LevelOf(Upgrade.PlantPower));
-    void Scale(SandStore s) => (s.MaxKw, s.TakeKw, s.Capacity) = (SandMaxKw, SandRules.HeatKw / 4 * (4 + LevelOf(Upgrade.PlantPower)), SandCapacity);
+    public int SandMaxKw => SandRules.Kw / 100 * PowerPercentOf(Upgrade.Sun);
+    public long SandCapacity => SandRules.Capacity / 100 * PowerPercentOf(Upgrade.Sun);
+    void Scale(SandStore s) => (s.MaxKw, s.TakeKw, s.Capacity) = (SandMaxKw, SandRules.HeatKw / 100 * PowerPercentOf(Upgrade.Sun), SandCapacity);
 
     /// <summary>Hat sich geändert, welcher Speicher abgeben oder laden kann?</summary>
     bool RefreshStores()

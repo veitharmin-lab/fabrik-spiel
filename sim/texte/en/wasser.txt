@@ -1,0 +1,109 @@
+# Wasser: Pumpen, Druckstation, Anschluss am Kraftwerk
+Grundwasserpumpe
+= Groundwater pump
+Uferpumpe
+= Shore pump
+Druckstation
+= Booster station
+Druckstationen
+= Booster stations
+Wasserpumpe
+= Water pump
+Wasserpumpen
+= Water pumps
+kein Wasser
+= no water
+zu wenig Wasser
+= not enough water
+bis {0} Wasser
+= up to {0} water
+{0} Wasser
+= {0} water
+und {0}
+= and {0}
+Druck für lange Rohre
+= Pressure for long pipes
+schiebt weiter
+= passes on
+schiebt Wasser weiter
+= passing water on
+hilft ab
+= helps from
+{0} Rohr
+= {0} of pipe
+Platz
+= place
+überall
+= anywhere
+halb im Wasser
+= half in the water
+muss am Ufer stehen, halb im Wasser
+= must stand on the shore, half in the water
+\nohne Strommast nur ein Viertel
+= \nonly a quarter without a power pole
+{0}, nur ein Viertel
+= {0}, only a quarter
+ein Rohr führt außen herum
+= a pipe leads around it
+mehr braucht gerade niemand
+= nobody needs more right now
+wartet
+= waiting
+fördert Wasser
+= pumps water
+Ohne Strom läuft sie langsam weiter und schafft ein Viertel. So springt ein Kraftwerk auch nach einem Stromausfall wieder an.
+= Without power it keeps running slowly and manages a quarter. That way a power plant can start up again even after a blackout.
+Wasser geht vorn und hinten hinaus. Mehrere lassen sich deshalb hintereinander stellen.
+= Water comes out at the front and the back, so you can place several in a row.
+Rohr davor
+= Pipe before it
+Druck davor
+= Pressure before it
+Auf den ersten {0} fließt Wasser von allein. Danach geht alle {1} ein Zehntel verloren. Hinter der Druckstation zählt der Weg wieder von vorn.
+= For the first {0} water flows by itself. After that, a tenth is lost every {1}. Behind the booster station the distance starts over.
+kann bekommen
+= can get
+Rohr bis hierher
+= Pipe to here
+Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft.
+= Pressure is lost on the long way. A booster station in between helps.
+Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.
+= This power plant dates from an older save and keeps running without water.
+\nder Auslass zeigt ins Wasser
+= \nthe outlet faces the water
+der Auslass zeigt ins Wasser
+= outlet faces the water
+\nneu gebaut braucht es Wasser
+= \nrebuilt, it needs water
+Hier fehlt Wasser. Eine Grundwasserpumpe passt direkt an einen der beiden blauen Anschlüsse.
+= Water is missing here. A groundwater pump fits directly onto either of the two blue connections.
+Die erste ist umsonst.
+= The first one is free.
+In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall.
+= There is no pump on this pipe. A groundwater pump goes anywhere.
+Auf dem langen Weg geht Druck verloren. Eine Pumpe näher am Kraftwerk hilft.
+= Pressure is lost over the long distance. A pump closer to the power plant helps.
+Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an.
+= The booster station in this line faces the wrong way. The water arrives on its other side.
+Mehr schaffen die Pumpen nicht. Eine weitere hilft, oder Strom für die, die da sind.
+= The pumps can't deliver more. Another one helps, or power for the ones you have.
+Das Rohr ist voll, mehr als {0} passen nicht hindurch. Eine weitere Pumpe mit eigenem Rohr hilft.
+= The pipe is full, no more than {0} fits through. Another pump with its own pipe helps.
+Der Druckstation davor fehlt Strom.
+= The booster station before it lacks power.
+Schon vor der Druckstation geht Druck verloren. Noch eine davor hilft.
+= Pressure is already lost before the booster station. Another one further up helps.
+Druckstationen im Umkreis
+= Booster stations in range
+Wasserpumpen im Umkreis
+= Water pumps in range
+davor ist keine Pumpe
+= no pump before it
+steht falsch herum
+= facing the wrong way
+mehr kommt nicht durch
+= no more gets through
+schiebt
+= moves
+Wasser {0}
+= water {0}

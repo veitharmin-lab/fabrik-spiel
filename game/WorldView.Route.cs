@@ -70,7 +70,7 @@ public partial class WorldView
                 // Gerade Rohre ohne ihre Schellen, sonst wird der Strich unruhig
                 case Pipe when (p.Sides & 15) == 5: Atlas.Fill(on, new Rect2(o + new Vector2(0, 12), new Vector2(TileW, 14)), Colors.White); break;
                 case Pipe when (p.Sides & 15) == 10: Atlas.Fill(on, new Rect2(o + new Vector2(24, -8), new Vector2(16, TileH + 2)), Colors.White); break;
-                case Pipe: Pic(Atlas.Oil.Pipe[p.Sides & 15], o); break;
+                case Pipe: Pic(Atlas.Oil.PipeOf(false).Pipe[p.Sides & 15], o); break;
             }
         }
         _on = null; _alpha = alpha;

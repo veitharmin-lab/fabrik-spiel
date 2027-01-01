@@ -6,7 +6,7 @@ from PIL import Image
 import klein,zeig as z
 G=z.G;HIER=z.HIER
 RAUS={'mine':r'(mine|rad|halde|trichter|brocken)_','kraftwerk':r'kraftwerk_','band':r'(band|bandbruecke|splitter)\d?_','kabel':r'(kabel|anschluss)\d?_','kran':r'kran_',
-'verarbeitung':r'(kohlemuehle|schmelzofen|elektroofen)_','fabriken':r'(generatorwerk|rotorwerk|montagehalle)_','oel':r'tiefpumpe_','labor':r'labor(_|$)','bahnhof':r'(gueterbahnhof|gueterzug)_','kraft2':r'kraftwerk2_',
+'verarbeitung':r'(kohlemuehle|schmelzofen|elektroofen)_','fabriken':r'(generatorwerk|rotorwerk|montagehalle)_','oel':r'tiefpumpe_','labor':r'labor(_|$)','wasser':r'(grundwasserpumpe|uferpumpe|druckstation|wasseranschluss|wasserrohr)_|(rohr_glas_\d+|tank_glas)_wasser_','bahnhof':r'(gueterbahnhof|gueterzug)_','kraft2':r'kraftwerk2_',
 'wind':r'(windrad2?(_rotor_.*|_schatten)?|batterie(_stand_\d|_schatten)?|strommast(_schatten)?|fernmast_.*)$'} # windrad_anschluss_* und batterie_anschluss_* bleiben, die Isolatoren stehen an derselben Stelle
 saetze=sys.argv[1:];K=json.load(open(G+'atlas.json'));neu={}
 for s in saetze:
@@ -30,6 +30,18 @@ def leitung(b):
 if 'wind'in saetze:
     for n in alle:
         if re.search(r'(windrad2?|batterie|wechselrichter|sandspeicher|umspannwerk)_anschluss_[EWSN]_\d$',n)and n not in neu:alle[n]=(leitung(alle[n][0]),)+alle[n][1:]
+BLAU=[(0,(12,20,34)),(25,(16,28,48)),(48,(26,62,106)),(76,(43,102,163)),(105,(72,142,201)),(150,(124,192,228)),(205,(202,230,238)),(255,(236,246,246))] # Helligkeit eines grauen Rohrs: Farbe des Wasserrohrs
+def blau(b):
+    a=np.array(b);f=a[...,:3].astype(int);hell=(f*(30,59,11)).sum(2)/100;grau=(a[...,3]>0)&(f.max(2)-f.min(2)<40)
+    for c in range(3):a[...,c][grau]=np.interp(hell[grau],[g for g,_ in BLAU],[x[c]for _,x in BLAU])
+    return Image.fromarray(a)
+def wasser(b): # Inhalt hinter Glas: einfarbig, oben ein heller Strich
+    a=np.array(b);o=a[...,3]>0;a[o,:3]=(66,140,200);z=np.argmax(o.any(1));a[z][o[z],:3]=(150,212,238);return Image.fromarray(a)
+if 'wasser'in saetze:
+    for n in[n for n in alle if re.match(r'rohr_(\d+b?|anschluss_S|bruecke)$',n)]:b,ox,oy=alle[n];alle['wasser'+n]=(blau(b),ox,oy)
+    g,b=alle['rohr_bruecke'],alle['wasserrohr_bruecke'] # unten von Ost nach West, der Bogen darueber: jeder Strang mit seiner eigenen Farbe
+    for n,u,o in(('wasserrohr_bruecke_unten',b,g),('wasserrohr_bruecke_oben',g,b)):i=u[0].copy();x=11-u[1];i.paste(o[0].crop((x,0,x+11,i.height)),(x,0));alle[n]=(i,)+u[1:]
+    for n in[n for n in alle if re.match(r'(rohr_glas_\d+|tank_glas)_roh_',n)]:b,ox,oy=alle[n];alle[n.replace('_roh_','_wasser_')]=(wasser(b),ox,oy)
 alle.update(klein.bilder({n:(b.width,b.height,ox,oy)for n,(b,ox,oy)in alle.items()}))
 W=z.A.width;x=y=row=0;orte={};schon={}
 for n in sorted(alle,key=lambda n:(-alle[n][0].height,n)):
@@ -63,5 +75,6 @@ von('verarbeitung',('kohlemuehle','kohlemuehle_E_0'),('schmelzofen','schmelzofen
 von('fabriken',('generatorwerk','generatorwerk_E','generatorwerk_E_lauf_0'),('rotorwerk','rotorwerk_E','rotorwerk_E_lauf_0','rotorwerk_E_glut_1'),('montagehalle','montagehalle_E','montagehalle_E_bau_4'))
 von('wind',('windrad','windrad','windrad_rotor_0'),('windrad2','windrad2','windrad2_rotor_0'),('batterie','batterie','batterie_stand_6'),('mast','strommast'),('fernmast','fernmast_0'))
 von('oel',('tiefpumpe','tiefpumpe_E','tiefpumpe_E_nick_0'));von('labor',('labor','labor','labor_licht'))
+von('wasser',('grundwasserpumpe','grundwasserpumpe_E','grundwasserpumpe_E_lauf_0'),('uferpumpe','uferpumpe_E','uferpumpe_E_lauf_0'),('druckstation','druckstation_E','druckstation_E_lauf_0','druckstation_E_druck_3'))
 von('bahnhof',('gueterbahnhof','gueterbahnhof_S','gueterbahnhof_S_licht','gueterbahnhof_S_kisten_2','gueterbahnhof_S_portal','gueterbahnhof_S_kran_0'));von('kraft2',('kraftwerk2','kraftwerk2_E','kraftwerk2_E_glut_2'))
 print(len(neu),'neue Bilder, Atlas',B.size,len(J),'Namen,',len(schon),'verschiedene Bilder')

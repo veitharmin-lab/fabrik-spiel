@@ -82,7 +82,19 @@
   "einpresssonde_E": [56, -2],
   "einpresssonde_S": [55, 36],
   "einpresssonde_W": [8, -2],
-  "einpresssonde_N": [8, -2]
+  "einpresssonde_N": [8, -2],
+  "grundwasserpumpe_E": [50, 0],
+  "grundwasserpumpe_S": [43, 25],
+  "grundwasserpumpe_W": [15, 16],
+  "grundwasserpumpe_N": [19, 25],
+  "uferpumpe_E": [41, 3],
+  "uferpumpe_S": [45, 10],
+  "uferpumpe_W": [22, 7],
+  "uferpumpe_N": [23, -3],
+  "druckstation_E": [30.5, -5],
+  "druckstation_S": [43, 3],
+  "druckstation_W": [34, 15],
+  "druckstation_N": [20.5, 3]
  },
  "kraftwerk_isolatoren": {
   "E": [[87, -3], [87, 23], [87, 47]],

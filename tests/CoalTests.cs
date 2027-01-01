@@ -59,7 +59,7 @@ static class CoalTests
     {
         var plans = CityPlans.Roll(1, 2);
         var w = new World(160, 60, 1, null, [City.Square(20, 26, plans[0]), City.Square(120, 26, plans[1])]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
-        for (int i = 0; i < 6; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.BeltSpeed); }
+        w.Boost(4); for (int i = 0; i < 6; i++) { w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.BeltSpeed); }
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps); w.Cities[1].SetSteps(1);
         Mines(w, 60, 28, mines, 50); Put<Plant>(w, EntityKind.Plant2, 110, 27);
         for (int x = 110 + World.SizeOf(EntityKind.Plant2); x < 120; x++) w.TryPlace(EntityKind.Cable, x, 28, Dir.East);
@@ -101,7 +101,7 @@ static class CoalTests
     /// <summary>Zwölf Windräder oder weniger, dazu ein Kraftwerk an einem Band mit so vielen Minen.</summary>
     internal static World Wind(int mines, int town, int turbines)
     {
-        var w = WindTests.Two(1, 60_000, 25_000); for (int i = 0; i < 6; i++) { w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.PlantPower); }
+        var w = WindTests.Two(1, 60_000, 25_000); w.Boost(4); for (int i = 0; i < 6; i++) w.TryBuy(Upgrade.CableCapacity);
         var a = w.Cities[0]; a.SetSteps(a.MaxSteps * town / 60); WindTests.Park(w, turbines);
         Mines(w, 4, 54, mines, 26); var p = Put<Plant>(w, EntityKind.Plant2, 30, 53); p.Coal = p.Spec.Capacity; WindTests.Wire(w, 34, 54, 58, 54); WindTests.Wire(w, 58, 54, 58, 31);
         a.Offered = true; return w;
@@ -342,7 +342,7 @@ static class CoalTests
         var cases = new List<(string, Func<World>)>(); var alike = new List<(string, Func<World>)>();
         foreach (var (mines, goal, trust) in new[] { (7, 100_000, 1), (8, 100_000, 2), (10, 125_000, 2), (12, 125_000, 3), (14, 125_000, 4), (12, 100_000, 1) })
             foreach (var kind in new[] { EntityKind.Plant, EntityKind.Plant2 })
-                (kind == EntityKind.Plant ? cases : alike).Add(($"{mines} Minen", () => { var w = DealYards.Fork(mines, 0, true, goal, kind); w.Cities[0].SetSteps(1); (w.Cities[1].Offered, w.Cities[1].Trust) = (true, trust); for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.PlantPower); return w; }));
+                (kind == EntityKind.Plant ? cases : alike).Add(($"{mines} Minen", () => { var w = DealYards.Fork(mines, 0, true, goal, kind); w.Cities[0].SetSteps(1); (w.Cities[1].Offered, w.Cities[1].Trust) = (true, trust); w.Boost(3); return w; }));
         var (signed, failed, first) = DealYards.Count(cases, city: 1, days: 3, grow: true); var same = DealYards.Count(alike, city: 1, days: 3, grow: true);
         Check("Verschiedene Kraftwerke an einem Band: Was angeboten wird, hält drei Tage", signed > 0 && failed == 0 && same is { Signed: > 0, Failed: 0 }, $"{cases.Count} Anlagen, {signed} unterschrieben, {failed} ausgefallen {first}, bei gleichen Kraftwerken {same.Signed} und {same.Failed} {same.First}");
     }
@@ -384,7 +384,7 @@ static class CoalTests
     /// <summary>Zwei Kraftwerke an einem Kabel, jedes mit eigenen Minen, dazu vielleicht ein paar Windräder.</summary>
     static World Beside(int a, int b, int turbines)
     {
-        var w = WindTests.Two(1, 60_000, 25_000); for (int i = 0; i < 6; i++) { w.TryBuy(Upgrade.CableCapacity); w.TryBuy(Upgrade.PlantPower); }
+        var w = WindTests.Two(1, 60_000, 25_000); w.Boost(4); for (int i = 0; i < 6; i++) w.TryBuy(Upgrade.CableCapacity);
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps / 4); if (turbines > 0) WindTests.Park(w, turbines); else WindTests.Wire(w, 58, 30, 59, 30);
         foreach (var (y, mines) in new[] { (54, a), (47, b) }) { Mines(w, 4, y, mines, 26); Put<Plant>(w, EntityKind.Plant2, 30, y - 1).Coal = 20; WindTests.Wire(w, 34, y, y == 54 ? 58 : 57, y); }
         WindTests.Wire(w, 58, 54, 58, 31); w.Cities[0].Offered = true; return w;
@@ -396,7 +396,7 @@ static class CoalTests
         var r = new Random(seed);
         var site = new Site(seed, Biomes.All[seed % Biomes.All.Count]); var w = site.World;
         w.Money = 5_000_000; w.SecondStageSeen = true; w.CoalMined = MillRules.CoalToUnlock;
-        for (int i = r.Next(4); i > 0; i--) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+        for (int i = r.Next(4); i > 0; i--) { w.Boost(1); w.TryBuy(Upgrade.CableCapacity); }
         for (int i = r.Next(9); i > 0; i--) { w.TryBuy(Upgrade.MinerSpeed); w.TryBuy(Upgrade.BeltSpeed); }
         for (int i = 0, many = r.Next(2, 6); i < many; i++)
         {
