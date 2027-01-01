@@ -66,7 +66,7 @@ public partial class BoardDetails
         }
         Rule();
         var (cash, parts) = Ui.Realm.RefundAfterParts(Board, s);
-        Price("abriss", T("Abreißen"), T($"bringt {BoardText.Money(cash)}{(parts.Any(n => n > 0) ? T(" und Teile") : "")}"), () => Ui.Send(CommandType.BoardRemove, s.Cell));
+        Demolish(s, T($"bringt {BoardText.Money(cash)}{(parts.Any(n => n > 0) ? T(" und Teile") : "")}"), Ui.Part<BoardHand>().GoesToo(s).Trim(), () => Ui.Send(CommandType.BoardRemove, s.Cell));
     }
 
     string Effect(Station s, int level)
@@ -301,7 +301,7 @@ public partial class BoardDetails
             }
         }
         Rule();
-        Price("abriss", T("Abreißen"), T("bringt nichts"), () => Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind));
+        Demolish(l, T("bringt nichts"), "", () => Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind));
     }
 
     /// <summary>Was sie höchstens trägt. Der Rechenkern weiß es bei einer neuen Leitung erst nach der nächsten Sekunde.</summary>

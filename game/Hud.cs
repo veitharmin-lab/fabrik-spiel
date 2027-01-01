@@ -239,6 +239,7 @@ public partial class Hud : CanvasLayer
         UpdateFinale((float)delta);
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? T($"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? T(", wartet auf Geld") : Waits(sim) is { } big ? T($", wartet auf {Catalog.Piece(big, 2)}") : "")}") : null, removals > 0 ? T($"Vorgemerkter Abriss: {removals:N0}") : null, Main.Paused ? T("PAUSE") : null);
+        UpdateClearing();
         if (HideForMap()) return;
         // Spät im Spiel reichte die Liste bei großer Schrift bis unter die Bauleiste. Dann rücken die Zeilen zusammen
         int gaps = new[] { _power, _cities, _alarm, _stats }.Sum(l => l.Text.Count(c => c == '\n'));
@@ -247,7 +248,7 @@ public partial class Hud : CanvasLayer
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !BigOpen && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(WindowOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
+        _tip.Show(WindowOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain((PreviewTip() + Main.View.AirTip).TrimStart('\n')));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);
@@ -316,8 +317,8 @@ public partial class Hud : CanvasLayer
         if (Main.Dragging && Main.KindOf(Main.Tool) is { } many) return AreaPreview(many);
         if (Main.Tool == Tool.Demolish)
         {
-            if (sim.OrderAt(at.X, at.Y) is { Site: > 0 } part) return sim.Orders.Any(q => q != part && q.Site == part.Site) ? T("ganzen Bauplan zurücknehmen") : T("Planung zurücknehmen");
-            if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? T($"+{sim.RefundOf(o.Kind):N0} $") : "";
+            if (Main.Clearing is { } area) return ClearingTip(area);
+            if (Main.CancelTarget is { } o) return CancelTip(sim, o);
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
             if (World.NeedsPiece(e.Kind)) return T($"{Catalog.Piece(e.Kind)} zurück ins Lager");
             int coal = World.CoalIn(e);
