@@ -107,8 +107,19 @@ public sealed partial class LexiconWindow : PanelContainer
     Texture2D PictureOf(Lexicon.Article a, bool small)
     {
         string key = $"{a.Id}{small}";
-        if (!_pictures.TryGetValue(key, out var t)) _pictures[key] = t = a.Building is { } k ? UiTheme.Picture(Catalog.Of(k).Icon) : small ? UiTheme.Picture(a.Sign, 14, 12) : UiTheme.Picture(a.Sign);
+        if (!_pictures.TryGetValue(key, out var t)) _pictures[key] = t = a.Building is { } k ? UiTheme.Picture(Catalog.Of(k).Icon) : small ? SmallSign(a.Sign) : UiTheme.Picture(a.Sign);
         return t;
+    }
+
+    /// <summary>Jedes Zeichen auf derselben Fläche. Die großen (Abreißen, Kabel, Rohr) stehen dort in einfacher statt doppelter Größe, sonst wären sie abgeschnitten.</summary>
+    static Texture2D SmallSign(string name)
+    {
+        const int wide = 28, high = 24;
+        var sign = UiTheme.Picture(name).GetImage();
+        if (sign.GetWidth() > wide || sign.GetHeight() > high) sign.Resize(sign.GetWidth() / 2, sign.GetHeight() / 2, Image.Interpolation.Nearest);
+        var area = Image.CreateEmpty(wide, high, false, Image.Format.Rgba8);
+        area.BlitRect(sign, new Rect2I(Vector2I.Zero, sign.GetSize()), (new Vector2I(wide, high) - sign.GetSize()) / 2);
+        return ImageTexture.CreateFromImage(area);
     }
 
     void List(List<Lexicon.Article> open)
