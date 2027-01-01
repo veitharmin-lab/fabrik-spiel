@@ -124,6 +124,7 @@ public partial class WorldView
     {
         var at = PositionOf(Sim.Player);
         Color clear = new(0.03f, 0.04f, 0.06f, 0), dark = new(clear, 0.6f * _daylight.Color.G); // nachts ist es ohnehin dunkel
+        if (Sim.HasCameras) { DrawSightWithCameras(dark); return; }
         int far = 2 * Math.Max(Sim.Width, Sim.Height); // bis über jeden Rand der Karte hinaus
         for (int i = 0; i < 48; i++)
         {

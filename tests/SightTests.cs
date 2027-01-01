@@ -1,9 +1,9 @@
 using Fabrik.Sim;
 
-/// <summary>Kameras (sim/Sight.cs): was hell wird, was bei Ausfall und gekapptem Kabel geschieht, Bauen aus der Ferne, Laden. Aufruf: tests sicht</summary>
+/// <summary>Kameras (sim/Sight.cs): was hell wird, was bei Ausfall und gekapptem Kabel geschieht, Bauen aus der Ferne, Laden. Aufruf: tests sicht, tests sicht vorlagen schreibt die Vorlagen fürs Testlabor neu</summary>
 static class SightTests
 {
-    public static void Run(Checker check) => TestParts.Run((a, b, i) => check(a, b, i), Tree, Area, Outage, Remote, Same, Wild, Travel, Speed);
+    public static void Run(Checker check) => TestParts.Run((a, b, i) => check(a, b, i), Tree, Area, Outage, Remote, Same, Wild, Travel, Speed, Lab);
 
     static World Small(bool cameras = true, int width = 120) { var w = new World(width, 40, 1) { Money = 10_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = true }; if (cameras) w.Learn(Tech.Cameras); return w; }
     static void Go(World w, int ticks, bool fuel = false) { for (int i = 0; i < ticks; i++) { if (fuel) foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); } }
@@ -182,6 +182,46 @@ static class SightTests
         Check("Ein Stand von vorher weiß es nach dem ersten Schritt", Bright(back) == Bright(land));
         bool Refused(string from, string to) { string text = SaveGame.Write(land); try { SaveGame.Read(text.Replace(from, to)); return !text.Contains(from); } catch (InvalidDataException) { return true; } }
         Check("Beschädigt wird er abgelehnt", Refused("\"Ran\":[[100,5]]", "\"Ran\":[[9999,5]]") && Refused("\"Rule\":0}", "\"Rule\":7}"));
+    }
+
+    // ---- Vorlagen fürs Testlabor ----
+
+    static string LabFolder => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../testlabor/vorlagen"));
+    /// <summary>Alle aus demselben Stand: zwei Städte, jede mit eigenen Kraftwerken, mehr als 500 m auseinander. Die Figur steht bei der ersten, mit Baudrohnen.</summary>
+    static readonly (string Name, Action<World> Set)[] Templates =
+    [
+        ("kameras-aus", w => { }),
+        ("kameras-an", w => w.Learn(Tech.Cameras)),
+        ("ausfall-hell", w => { w.Learn(Tech.Cameras); Blackout(w); }),
+        ("ausfall-dunkel", w => { w.SightRule = SightRule.Live; w.Learn(Tech.Cameras); Blackout(w); }),
+        ("forschungsbaum", w => { foreach (var t in new[] { Tech.FastMills, Tech.SmokeFilters }) w.Learn(t); w.Points = 900; w.GiveProbes(Probe.Red, 12); w.GiveProbes(Probe.Green, 20); }),
+    ];
+    /// <summary>Bei der zweiten Stadt fehlt auf beiden Kohlebändern ein Stück, und die Bunker sind leer.</summary>
+    static void Blackout(World w)
+    {
+        Go(w, 20);
+        foreach (var (x, y) in Gaps) w.Remove(x, y);
+        foreach (var p in w.Plants.Where(p => p.Y < 200)) (p.Coal, p.Fire, p.Dust) = (0, 0, 0);
+        Go(w, 20);
+    }
+    static readonly (int X, int Y)[] Gaps = [(268, 132), (276, 101)];
+    static World Template(Action<World> set) { var w = SaveGame.Read(File.ReadAllText(Path.Combine(LabFolder, "0.13", "forschung.json"))); w.HireForTest(3); set(w); Go(w, 20); return w; }
+    /// <summary>Aufruf: tests sicht vorlagen. Schreibt sie neu, etwa wenn sich das Format der Spielstände geändert hat.</summary>
+    public static void WriteTemplates() { foreach (var (name, set) in Templates) { File.WriteAllText(Path.Combine(LabFolder, name + ".json"), SaveGame.Write(Template(set))); Console.WriteLine($"{name}.json"); } }
+
+    static void Lab(Checker Check)
+    {
+        World Of(string name) => SaveGame.Read(File.ReadAllText(Path.Combine(LabFolder, name + ".json")));
+        var (off, on, bright, dark) = (Of("kameras-aus"), Of("kameras-an"), Of("ausfall-hell"), Of("ausfall-dunkel"));
+        foreach (var w in new[] { off, on, bright, dark }) w.Step();
+        bool Far(World w) => w.InSight(w.Cities[1].X + 0.5, w.Cities[1].Y + 0.5);
+        Check("Testlabor: Erst mit Kameras sieht man von der ersten Stadt aus die zweite", !Far(off) && Far(on) && on.Helpers.Count == 3 && off.Helpers.Count == 3);
+        Check("  Beim Ausfall bleibt es in der einen Vorlage hell, in der anderen dunkel", Far(bright) && !Far(dark) && bright.Cities[1].SuppliedKw == 0 && dark.Cities[1].SuppliedKw == 0 && bright.Cities[0].SuppliedKw > 0, $"{bright.Cities[0].SuppliedKw} und {bright.Cities[1].SuppliedKw} kW");
+        foreach (var (x, y) in Gaps) bright.Do(CommandType.Plan, x, y, EntityKind.Belt, Dir.East);
+        int t = 0; while (bright.Cities[1].SuppliedKw < 15_000 && t < 20 * 180) { bright.Step(); t++; }
+        Check("  Von dort aus lässt es sich beheben", bright.Cities[1].SuppliedKw >= 15_000, $"{bright.Cities[1].SuppliedKw} kW nach {t / 20} s, noch {bright.Orders.Count} Aufträge, Kohle {string.Join(", ", bright.Plants.Select(p => p.Coal))}");
+        var tree = Of("forschungsbaum");
+        Check("  Im Forschungsbaum steht der Sonnenturm als Übernächstes da", tree.StateOf(Tech.Solar) == TechState.Open && tree.StateOf(Tech.SunTower) == TechState.Next && !tree.CanResearch(Tech.Solar));
     }
 
     static void Speed(Checker Check)

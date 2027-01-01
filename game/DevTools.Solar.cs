@@ -131,7 +131,7 @@ public partial class DevTools
         Check("Vorher steht das Solarmodul gesperrt da, mit dem Grund, vom Sonnenturm weiß man nichts", FindLabel("Solarmodul") != null && FindLabel("Erst erforschen: Solarmodule") != null && FindLabel("Sonnenturm") == null);
         await Press(Key.Escape); await Press(Key.T); await Frames(3);
         await Click(FindExactLabel("Solarmodule") - new Vector2(0, 58)); await Frames(3);
-        Check("Im Forschungsfenster gewählt", FindLabel("Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.") != null);
+        Check("Im Forschungsfenster gewählt", FindLabel("Strom aus Licht, solange die Sonne scheint.") != null && FindLabel("Wechselrichter") != null);
         await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Until(() => w.Knows(Tech.Solar), 2); await Press(Key.Escape); await Frames(2);
         Check("Solarmodule sind erforscht", w.Knows(Tech.Solar));
 

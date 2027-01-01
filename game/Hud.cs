@@ -259,7 +259,7 @@ public partial class Hud : CanvasLayer
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
+        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain(Main.View.RemoteTip(PreviewTip())));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);

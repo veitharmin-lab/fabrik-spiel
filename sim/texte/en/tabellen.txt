@@ -95,24 +95,16 @@ Sprengtrupp
 = Blasting crew
 Minen fördern 15 % mehr und brauchen dafür mehr Strom.
 = Mines produce 15% more and need more power for it.
-Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk.
-= A new fuel from deep below. Comes with pumpjacks, pipes, tanks and the oil power plant.
 Gas nutzen
 = Use the gas
 Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.
 = Push gas back into the oil field and turn heavy oil into more diesel.
 Rauchfilter
 = Smoke filters
-Kurorte dulden Schornsteine schon ab 105 m Abstand.
-= Spa towns accept chimneys from 105 m away.
-Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle.
-= Power without any coal, as long as the wind blows. Comes with the smelter and the assembly hall.
 Speichern Strom für die Flaute.
 = Store power for calm spells.
 Stahl ohne Kohle.
 = Steel without coal.
-Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.
-= Power from light, as long as the sun shines. Comes with the glass furnace, the panel factory and sand batteries for the night.
 Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.
 = Mirrors heat sand until it glows. It makes power at night, too.
 Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.

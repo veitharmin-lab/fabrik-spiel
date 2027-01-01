@@ -46,7 +46,7 @@ public enum Tech : byte
 public enum TechState : byte { Hidden, Dark, Next, Open, Done }
 
 /// <param name="Id">Steht im Spielstand, nie ändern</param>
-/// <param name="Effect">Was sie bringt, ein Satz für den Spieler</param>
+/// <param name="Effect">Was sie bringt, ein Satz für den Spieler. Welche Gebäude und Zahlen sich ändern, zeigt das Fenster selbst</param>
 /// <param name="Cost">Eigener Preis, wenn die Stufe früher gebraucht wird als in den anderen Richtungen</param>
 /// <param name="Ready">Falsch, solange es im Spiel noch keine Wirkung gibt. Dann sieht man sie, kann sie aber nicht erforschen</param>
 public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, string Effect, bool Ready = true, (int Points, int Probes)? Cost = null)
@@ -87,17 +87,17 @@ public static class ResearchTree
         new(Tech.Nuclear, Branch.Tech, "atom", "Atomkraft", "Sehr viel Strom aus sehr wenig Brennstoff.", false) { Elsewhere = "Ab dem Land kannst du Atomkraft erforschen." }, // RealmTech.Nuclear
 
         new(Tech.Blasting, Branch.Dirty, "sprengen", "Sprengtrupp", "Minen fördern 15 % mehr und brauchen dafür mehr Strom."),
-        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk."),
+        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe."),
         new(Tech.Gas, Branch.Dirty, "erdgas", "Gas nutzen", "Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.", Cost: (9_000, 90)),
 
         // Wer auf Wind setzt, soll Batterien und Elektro-Ofen schon mit der vierten und fünften Stadt haben
-        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Schornsteine schon ab 105 m Abstand."),
-        new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle."),
+        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Schornsteine näher an der Stadt."),
+        new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht."),
         new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", Cost: (4_000, 50)),
         new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", Cost: (9_000, 90)),
 
         // Der andere grüne Weg: kostet gleich viel wie Wind, ist aber unabhängig davon
-        new(Tech.Solar, Branch.Sun, "solar", "Solarmodule", "Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.", Cost: (1_500, 30)),
+        new(Tech.Solar, Branch.Sun, "solar", "Solarmodule", "Strom aus Licht, solange die Sonne scheint.", Cost: (1_500, 30)),
         new(Tech.SunTower, Branch.Sun, "sonnenturm", "Sonnenturm", "Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.", Cost: (4_000, 50)),
         new(Tech.Crystals, Branch.Sun, "kristalle", "Kristallmodule", "Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.", Cost: (9_000, 90)),
 

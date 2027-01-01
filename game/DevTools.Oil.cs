@@ -168,7 +168,7 @@ public partial class DevTools
         Check("Auf dem Ölfeld steht nur sein Name", Main.TipText.Trim() == "Rohöl");
         await Press(Key.T); await Frames(3);
         await Click(new Vector2(590, FindExactLabel("Öl").Y)); await Frames(3);
-        Check("Im Forschungsfenster gewählt", FindLabel("Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk.") != null);
+        Check("Im Forschungsfenster gewählt", FindLabel("Ein neuer Brennstoff aus der Tiefe.") != null && FindLabel("Ölkraftwerk") != null);
         await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Until(() => w.Knows(Tech.Oil), 2); await Press(Key.Escape); await Frames(2);
         Check("Öl ist erforscht", w.Knows(Tech.Oil));
         Move(Screen(5, 8)); await Frames(3);

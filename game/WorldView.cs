@@ -160,6 +160,7 @@ public partial class WorldView : Node2D
         StepRotors((float)delta);
         StepFreight((float)delta);
         ProcessCrew((float)delta);
+        StepBright((float)delta);
         foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Sounds.PlayAt(this, r.Size > 1 ? "abreissen" : "legen", new Vector2(r.X * TileW, r.Y * TileH), 0, r.Size > 1 ? 1 : 0.8f); if (r.Money > 0) Main.MoneyBack(); }
         foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = T($"Level {c.Level}, +{bonus:N0} $"), new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
@@ -353,7 +354,7 @@ public partial class WorldView : Node2D
             case EntityKind.Lab: DrawLab(o, m as Lab); break;
             case EntityKind.Freight: DrawFreight(o, dir, m as FreightYard); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
-            case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); break;
+            case EntityKind.Pole: Pic(Atlas.Pole, PoleFoot(x, y)); if (m is Pole pole) DrawCamera(pole); break;
             case EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.Inverter or EntityKind.SandStore: DrawHub(kind, o, m as Source); break;
             case EntityKind.GridStation: DrawStation(o, dir, m as GridStation); break;
             case EntityKind.GridTower: DrawTower(x, y, m as GridTower); break;

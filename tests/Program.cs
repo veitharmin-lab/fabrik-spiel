@@ -98,7 +98,7 @@ if (part == "spielstand") { SaveFormatTests.Run(Check); Console.WriteLine(failed
 if (part == "kette" && args.Length > 1) { ChainTests.WriteScenes(args[1], args.Length > 2 ? int.Parse(args[2]) : 3); return 0; } // Spielstände zum Ansehen in diesen Ordner
 if (part == "kette") { ChainTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "anzeige") { DisplayTests.Run(Check, args.Length > 1 ? args[1] : null); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
-if (part == "sicht") { SightTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
+if (part == "sicht") { if (args is [_, "vorlagen"]) { SightTests.WriteTemplates(); return 0; } SightTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "strecken") { RouteTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "baender")
 {

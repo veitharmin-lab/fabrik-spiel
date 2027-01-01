@@ -137,7 +137,7 @@ public partial class ResearchWindow : Control
             _tree.AddChild(l);
             _titles.Add((b, l));
         }
-        foreach (var t in Shown) _nodes.Add((t, _tree.Add((int)t.Tech, ResearchLinks.Before(t.Tech) is { } o ? (int)o : -1, WayOf(t), t.Name, PictureOf(t.Tech), Kinds[(int)t.Kind].color, () => { _picked = t.Tech; Refresh(); }, Column)));
+        foreach (var t in Shown) _nodes.Add((t, _tree.Add((int)t.Tech, ResearchLinks.Before(t.Tech) is { } o ? (int)o : -1, WayOf(t), t.Name, PictureOf(t.Tech), Kinds[(int)t.Kind].color, () => { _picked = t.Tech; Refresh(); }, Column + 6)));
         var core = new Panel { Position = Middle - new Vector2(Core, Core) / 2, Size = new Vector2(Core, Core), MouseFilter = MouseFilterEnum.Ignore };
         core.AddThemeStyleboxOverride("panel", UiTheme.Key("knopf_gedrueckt"));
         _tree.AddChild(core);

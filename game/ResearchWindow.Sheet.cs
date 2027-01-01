@@ -92,7 +92,7 @@ public partial class ResearchWindow
         return side;
     }
 
-    static TextureRect Small() => new() { CustomMinimumSize = new Vector2(34, 34), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
+    static TextureRect Small() => new() { CustomMinimumSize = new Vector2(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
 
     /// <summary>„Voraussetzung“ oder „Öffnet danach“ und die Stufe dazu als Knopf.</summary>
     sealed partial class Chip : HBoxContainer
@@ -130,7 +130,7 @@ public partial class ResearchWindow
             _look = look;
             _picture.Texture = s.State switch { TechState.Dark => UiTheme.Black(s.Picture), TechState.Next => UiTheme.Gray(s.Picture), _ => UiTheme.Picture(s.Picture) };
             _name.Text = s.State == TechState.Dark ? T("Noch unbekannt") : s.Name;
-            _name.AddThemeColorOverride("font_color", s.State is TechState.Dark or TechState.Next ? Off : UiTheme.Text);
+            _name.AddThemeColorOverride("font_color", s.State is TechState.Dark or TechState.Next ? UiTheme.Muted : UiTheme.Text);
             _tick.Visible = s.State == TechState.Done;
             _button.Disabled = s.State == TechState.Dark;
         }
