@@ -92,7 +92,7 @@ public partial class Hud
         {
             Head(b.GramsPerSecond > 0 ? T("schiebt Wasser weiter") : T("wartet"));
             Bar(b.GramsPerSecond, WaterRules.PipeGrams * World.TicksPerSecond); Pair(T("schiebt weiter"), Kilos(b.GramsPerSecond, WaterRules.PipeGrams * World.TicksPerSecond));
-            if (sim.WaterWay(b) is { } far) { Pair(T("Rohr davor"), Units.Length(far)); Pair(T("Druck davor"), T($"{WaterRules.PercentAfter(far)} %")); }
+            if (sim.WaterWay(b) is { } far && WaterRules.PercentAfter(far) is < 100 and var pressure) { Pair(T("Rohr davor"), Units.Length(far)); Pair(T("Druck davor"), T($"{pressure} %")); }
             OwnUse(b.Power);
             Text(T($"Auf den ersten {Units.Length(WaterRules.FreeCells)} fließt Wasser von allein. Danach geht alle {Units.Length(WaterRules.LossCells)} ein Zehntel verloren. Hinter der Druckstation zählt der Weg wieder von vorn."));
         }
@@ -107,22 +107,18 @@ public partial class Hud
         title(T("Wasser"));
         if (comes < most) pair(T("kann bekommen"), Kilos(comes, most)); else pair(T("verbraucht"), Kilos(sim.ThirstPerSecond(p), most));
         bar(comes < most ? comes : sim.ThirstPerSecond(p), most);
-        if (!p.Ports[0].Used) { text(T("Hier fehlt Wasser. Eine Grundwasserpumpe passt direkt an einen der beiden blauen Anschlüsse.") + (sim.CostOf(EntityKind.WellPump) == 0 ? " " + T("Die erste ist umsonst.") : "")); return; }
-        if (sim.WaterWay(p) is { } far)
-        {
-            pair(T("Rohr bis hierher"), Units.Length(far));
-            if (WaterRules.PercentAfter(far) is < 100 and var pressure) pair(T("Druck"), T($"{pressure} %"));
-        }
+        if (!p.Ports[0].Used) { text(T("Es ist kein Wasser angeschlossen.")); return; }
+        if (sim.WaterWay(p) is { } far && WaterRules.PercentAfter(far) is < 100 and var pressure) { pair(T("Rohr bis hierher"), Units.Length(far)); pair(T("Druck"), T($"{pressure} %")); }
         string throughput = Kilos(WaterRules.PipeGrams * World.TicksPerSecond);
         string? why = p.WaterKw >= full * 0.95 ? null : sim.WaterLackOf(p) switch
         {
-            WaterLack.NoPump => T("In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall."),
+            WaterLack.NoPump => T("In dieser Leitung ist keine Pumpe."),
             WaterLack.Reversed => T("Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an."),
-            WaterLack.Pumps => T("Mehr schaffen die Pumpen nicht. Eine weitere hilft, oder Strom für die, die da sind."),
-            WaterLack.PipeFull => T($"Das Rohr ist voll, mehr als {throughput} passen nicht hindurch. Eine weitere Pumpe mit eigenem Rohr hilft."),
-            WaterLack.Pressure => sim.Knows(Tech.Waterworks) ? T("Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft.") : T("Auf dem langen Weg geht Druck verloren. Eine Pumpe näher am Kraftwerk hilft."),
+            WaterLack.Pumps => sim.WaterPumps.Any(q => q.Power < 100 && q.Ports[0].Net == p.Ports[0].Net) ? T("Den Pumpen fehlt Strom.") : T("Mehr schaffen die Pumpen nicht."),
+            WaterLack.PipeFull => T($"Das Rohr ist voll, mehr als {throughput} passen nicht hindurch."),
+            WaterLack.Pressure => T("Auf dem langen Weg geht Druck verloren."),
             WaterLack.Booster => T("Der Druckstation davor fehlt Strom."),
-            WaterLack.PressureBefore => T("Schon vor der Druckstation geht Druck verloren. Noch eine davor hilft."),
+            WaterLack.PressureBefore => T("Schon vor der Druckstation geht Druck verloren."),
             _ => null,
         };
         if (why != null) text(why);

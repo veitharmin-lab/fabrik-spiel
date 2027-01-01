@@ -85,7 +85,7 @@ public static class ResearchTree
         new(Tech.Nuclear, Branch.Tech, "atom", "Atomkraft", "Sehr viel Strom aus sehr wenig Brennstoff.", false) { Elsewhere = "Ab dem Land kannst du Atomkraft erforschen." }, // RealmTech.Nuclear
 
         new(Tech.Blasting, Branch.Dirty, "sprengen", "Sprengtrupp", "Minen fördern 15 % mehr und brauchen dafür mehr Strom."),
-        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk."),
+        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe. Dazu Tiefpumpen, Tanks und das Ölkraftwerk."),
         new(Tech.Gas, Branch.Dirty, "erdgas", "Gas nutzen", "Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.", Cost: (9_000, 90)),
 
         // Wer auf Wind setzt, soll Batterien und Elektro-Ofen schon mit der vierten und fünften Stadt haben
