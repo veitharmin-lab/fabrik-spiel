@@ -55,3 +55,13 @@ Er passt nicht durch die Kabel
 = It does not fit through the cables
 übriger Strom bringt
 = surplus power earns
+
+# Bauleiste mit drei Belegungen, Lieblinge im Katalog
+Anklicken baut gleich. In die Leiste ziehen belegt einen Platz, herausziehen leert ihn
+= Click to build right away. Drag into the bar to fill a slot, drag out to clear it
+Belegung {0}\n[{1}] schaltet weiter
+= Bar {0}\n[{1}] next bar
+Nächste Belegung
+= Next bar
+Lieblinge
+= Favorites

@@ -427,6 +427,7 @@ public partial class Main : Node2D
             case Act.Research: _hud.ToggleResearch(); break;
             case Act.PutAway: Select(Tool.None); break;
             case Act.NextView: _hud.NextView(); break;
+            case Act.NextBar: _hud.NextSet(); break;
             case Act.Pause: Paused = !Paused; break;
         }
     }

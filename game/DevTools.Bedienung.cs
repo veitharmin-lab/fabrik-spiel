@@ -7,7 +7,7 @@ using Godot;
 
 namespace Fabrik;
 
-// --playtest=bedienung[,ORDNER]: obere Leiste mit ihren Ansichten. Mit Ordner entstehen Bilder.
+// --playtest=bedienung[,ORDNER]: obere Leiste mit ihren Ansichten, Bauleiste mit ihren Belegungen, Lieblinge im Katalog. Mit Ordner entstehen Bilder.
 public partial class DevTools
 {
     /// <summary>Zeigt auf eine Anzeige der oberen Leiste und liest, was aufklappt.</summary>
@@ -21,6 +21,7 @@ public partial class DevTools
         BuildDemo(); Sim.Credit(1_234_567); for (int i = 0; i < 1200; i++) Sim.Step();
         await Frames(5);
         await TopBar(hud, Picture);
+        await BuildBars(hud, Picture);
         Sim.Wet = true; Enumerable.Range(0, 900).Any(i => Sim.TryPlace(EntityKind.WellPump, Sim.StartX - 15 + i % 30, Sim.StartY - 15 + i / 30, Dir.East));
         string raw = await Unfold("rohstoffe"); Check($"Mit Pumpen steht auch Wasser da: {raw}", Sim.WaterPumps.Count > 0 && raw.Contains("Wasser, "));
         Layouts.Forget();
@@ -105,5 +106,61 @@ public partial class DevTools
         }
         finally { Settings.FilePath = real; Directory.Delete(dir, true); }
         await Frames(3);
+    }
+
+    /// <summary>Plätze leeren, drei Belegungen, Lieblinge.</summary>
+    async Task BuildBars(Hud hud, Func<string, Task> picture)
+    {
+        Vector2 Slot(int i) => Main.SlotRect(i).GetCenter();
+        string Bar() => string.Join(",", Sim.Bar.Select(k => k == World.Empty ? "-" : $"{k}"));
+        var open = new Vector2(GetViewport().GetVisibleRect().Size.X / 2, 480);
+        Layouts.Forget(); Sim.SecondStageSeen = true; long coal = Sim.CoalMined; Sim.CoalMined = 300; await Press(Key.Space); await Frames(3); // angehalten, sonst zählt die Mine weiter
+        string first = Bar();
+        Check($"Ohne eigene Belegung liegt da, was der Spielstand hat ({first})", hud.BarSet == 0 && first == "Belt,Miner,Plant,Cable,Pole,-,-,-" && Layouts.Of("leiste1") == null);
+        await DragTo(Slot(2), Slot(2) + new Vector2(0, -60) * Settings.UiScale / 100f); Check("Knapp daneben, noch auf der Leiste, bleibt alles", Bar() == first);
+        await DragTo(Slot(2), open);
+        Check($"Herausgezogen ist der Platz leer ({Bar()})", Bar() == "Belt,Miner,-,Cable,Pole,-,-,-" && Main.Tool == Tool.None);
+        Move(hud.SetRect(1).GetCenter()); await Frames(3); Check("Die Knöpfe daneben sagen, was sie tun", FindLabelWith("Belegung 2") != null || FindLabelWith("schaltet weiter") != null);
+        await Click(hud.SetRect(1).GetCenter()); await Frames(3);
+        Check("Die zweite Belegung beginnt wie die erste", hud.BarSet == 1 && Bar() == "Belt,Miner,-,Cable,Pole,-,-,-");
+        await DragTo(Slot(0), open); await DragTo(Slot(4), Slot(7)); await picture("belegung-2");
+        Check($"Umsortiert ({Bar()})", Bar() == "-,Miner,-,Cable,-,-,-,Pole");
+        await Press(Settings.KeyOf(Act.NextBar)); await Press(Settings.KeyOf(Act.NextBar)); await Frames(3);
+        Check($"Zweimal die Taste: wieder die erste, wie man sie verlassen hat ({hud.BarSet}: {Bar()})", hud.BarSet == 0 && Bar() == "Belt,Miner,-,Cable,Pole,-,-,-");
+        await Click(hud.SetRect(1).GetCenter()); await Frames(3);
+        Check("Und die zweite auch", hud.BarSet == 1 && Bar() == "-,Miner,-,Cable,-,-,-,Pole");
+
+        // Was gesperrt ist, kommt auf seinen Platz, sobald es frei ist
+        Layouts.Set("leiste3", ["Mill", "-", "Belt", "GibtEsNicht", "Belt", "-", "-", "-"]);
+        await Click(hud.SetRect(2).GetCenter()); await Frames(3);
+        Check($"Gesperrtes, Doppeltes und Unbekanntes bleibt leer ({Bar()})", Bar() == "-,-,Belt,-,-,-,-,-");
+        await DragTo(Slot(2), Slot(3)); await Frames(2);
+        Check("Umsortieren vergisst Gesperrtes nicht", Layouts.Of("leiste3")!.SequenceEqual(["Mill", "-", "-", "Belt", "-", "-", "-", "-"]));
+        Sim.CoalMined = Math.Max(coal, MillRules.CoalToUnlock); await Frames(3);
+        Check($"Frei geworden liegt es auf seinem Platz ({Bar()})", Bar() == "Mill,-,-,Belt,-,-,-,-");
+
+        // Beim Laden gewinnt der Spielstand
+        var before = Main.Sim; string save = SaveGame.Write(Sim); int version = Layouts.Version;
+        await Click(hud.SetRect(1).GetCenter()); await Frames(2);
+        var loaded = SaveGame.Read(save); ulong sum = loaded.Checksum(); Main.Sim = loaded; version = Layouts.Version; await Frames(4);
+        Check($"Nach dem Laden liegt da, was im Spielstand steht, und die passende Belegung leuchtet ({hud.BarSet}: {Bar()})", Bar() == "Mill,-,-,Belt,-,-,-,-" && hud.BarSet == 2 && Layouts.Version == version && loaded.Checksum() == sum);
+        Main.Sim = before; Layouts.Forget(); await Frames(3);
+
+        // Lieblinge
+        await Press(Key.B); await Frames(4);
+        Check("Ohne Lieblinge gibt es auch ihre Gruppe nicht", FindLabelWith("Anklicken baut gleich") != null && GroupButton("Lieblinge") == null);
+        Move(CardAt("Kohlemühle")); await Frames(3); await picture("katalog-stern");
+        await Click(hud.StarRect(EntityKind.Mill).GetCenter()); await Frames(3);
+        Check("Der Stern legt eine Gruppe ganz oben an, der Katalog bleibt offen", GroupButton("Lieblinge") is { } top && top.GetGlobalRect().Position.Y < GroupButton("Rohstoffe")!.GetGlobalRect().Position.Y && Main.Tool == Tool.None);
+        await Click(GroupButton("Verbindungen")!.GetGlobalRect().GetCenter()); await Frames(3);
+        Move(CardAt("Förderband")); await Frames(2); await Click(hud.StarRect(EntityKind.Belt).GetCenter()); await Frames(2);
+        await Click(GroupButton("Lieblinge")!.GetGlobalRect().GetCenter()); await Frames(3); await picture("lieblinge");
+        Check("In der Gruppe stehen nur die Lieblinge", CardOf("Kohlemühle") != null && CardOf("Förderband") != null && CardOf("Mine") == null);
+        await DragTo(CardAt("Kohlemühle"), Slot(6)); Check("Auch von dort geht es in die Leiste", Sim.Bar[6] == EntityKind.Mill);
+        foreach (var k in new[] { EntityKind.Mill, EntityKind.Belt }) { Move(CardAt(Catalog.Of(k).Name)); await Frames(2); await Click(hud.StarRect(k).GetCenter()); await Frames(3); }
+        Check("Ohne den letzten Stern steht wieder die erste Gruppe da", GroupButton("Lieblinge") == null && CardOf("Mine") != null);
+        await Press(Key.Escape); await Press(Key.Space); Sim.CoalMined = Math.Max(coal, MillRules.CoalToUnlock); Layouts.Forget(); await Frames(3);
+
+        Button? GroupButton(string name) => GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == T(name) && b.ToggleMode);
     }
 }

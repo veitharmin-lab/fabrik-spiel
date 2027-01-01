@@ -431,8 +431,6 @@ Erst erforschen: {0}
 # Leiste, Baupläne, Hauptanzeige
 [{0}] Bereich aufnehmen, [{1}] drehen. Was nicht passt, bleibt weg
 = [{0}] capture an area, [{1}] rotate. Anything that doesn't fit is left out
-In die Leiste ziehen, oder anklicken und gleich bauen
-= Drag into the bar, or click to build right away
 Bereich aufnehmen
 = Capture area
 {0} von {1} fertig

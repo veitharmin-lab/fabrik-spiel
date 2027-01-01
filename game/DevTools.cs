@@ -734,7 +734,7 @@ public partial class DevTools : Node
         Check("Klick auf die Leiste nimmt die Mühle", Main.Tool == Tool.Mill);
         await Place(EntityKind.Mill);
         await Press(Key.Q); await Press(Key.B); await Frames(2); await Press(Key.Escape); await Frames(2);
-        Check("Esc schließt den Katalog", FindLabel("In die Leiste ziehen, oder anklicken und gleich bauen") == null);
+        Check("Esc schließt den Katalog", FindLabelWith("In die Leiste ziehen") == null);
     }
 
     /// <summary>Übersicht: Klick auf die Anzeigen öffnet den passenden Reiter, Zeitraum, Zeile anklicken, schließen.</summary>

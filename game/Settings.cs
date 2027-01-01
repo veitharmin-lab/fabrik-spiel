@@ -6,7 +6,7 @@ using Godot;
 namespace Fabrik;
 
 /// <summary>Alles, was eine Taste haben kann. Die Namen stehen in der Einstellungsdatei, Umbenennen vergisst die Belegung.</summary>
-public enum Act { Up, Left, Down, Right, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Demolish, Catalog, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save, Contracts, Blueprint, Research, Forecast, NextView }
+public enum Act { Up, Left, Down, Right, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Demolish, Catalog, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save, Contracts, Blueprint, Research, Forecast, NextView, NextBar }
 
 /// <summary>
 /// Bild, Ton und Tastenbelegung. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
@@ -22,7 +22,7 @@ public static class Settings
         (Act.Slot1, "Leiste Platz 1", Key.Key1), (Act.Slot2, "Leiste Platz 2", Key.Key2), (Act.Slot3, "Leiste Platz 3", Key.Key3), (Act.Slot4, "Leiste Platz 4", Key.Key4),
         (Act.Slot5, "Leiste Platz 5", Key.Key5), (Act.Slot6, "Leiste Platz 6", Key.Key6), (Act.Slot7, "Leiste Platz 7", Key.Key7), (Act.Slot8, "Leiste Platz 8", Key.Key8),
         (Act.Demolish, "Abriss", Key.X), (Act.Catalog, "Baukatalog", Key.B), (Act.Contracts, "Verträge", Key.V), (Act.Blueprint, "Bauplan aufnehmen", Key.C), (Act.Research, "Forschung", Key.T),
-        (Act.Forecast, "Vorschau (Karte)", Key.N), (Act.NextView, "Nächste Ansicht", Key.I),
+        (Act.Forecast, "Vorschau (Karte)", Key.N), (Act.NextView, "Nächste Ansicht", Key.I), (Act.NextBar, "Nächste Belegung", Key.Tab),
     };
     public static readonly Vector2I[] Sizes = { new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1440), new(3840, 2160) };
     /// <summary>0 = so viele, wie der Bildschirm zeigt, -1 = ohne Grenze.</summary>
