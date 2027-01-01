@@ -221,6 +221,15 @@ public partial class ResearchWindow : Control
         Refresh();
     }
 
+    // ---- Für die Prüfung ----
+
+    internal void Pick(Layer? on, int step) { PickLayer(on); if (on == null) _picked = (Tech)step; else _step = (RealmTech)step; Refresh(); }
+    /// <summary>Wäre der Inhalt zu groß, zöge er das Fenster auseinander.</summary>
+    internal bool Fits => _panel.Size.X <= Window.X + 1 && _panel.Size.Y <= Window.Y + 3 && !_value.Cast<Label>().Any(l => l.Visible && l.GetLineCount() > 2);
+    internal string Extent => $"{_panel.Size.X:0} x {_panel.Size.Y:0}, Zeilen {string.Join(" ", _value.Cast<Label>().Where(l => l.Visible).Select(l => l.GetLineCount()))}";
+    /// <summary>Steht da eine Zahl, die sich ändert, oder ein neues Gebäude?</summary>
+    internal bool Says => _page is { } p && p.Values.Length + p.Pieces.Length > 0;
+
     // ---- Inhalt ----
 
     void Refresh()

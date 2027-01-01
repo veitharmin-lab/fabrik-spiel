@@ -46,7 +46,7 @@ static class RealmResearchTests
     public static void Run(Action<string, bool, string> check)
     {
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
-        Tree(Check); Visible(Check); Prices(Check); Caps(Check); Effects(Check); Points(Check); Modes(Check); Probes(Check); Layers3(Check); WithRivals(Check); Saves(Check); Nonsense(Check); StartTests.Check(Check);
+        Tree(Check); Visible(Check); Facts(Check); Prices(Check); Caps(Check); Effects(Check); Points(Check); Modes(Check); Probes(Check); Layers3(Check); WithRivals(Check); Saves(Check); Nonsense(Check); StartTests.Check(Check);
     }
 
     static void Tree(Action<string, bool, string> check)
@@ -70,6 +70,29 @@ static class RealmResearchTests
         r.Give(Layer.Country, 200, 0);
         check("Mit genug Punkten ist sie bereit", r.StateOf(RealmTech.Gas) == RealmTechState.Ready && r.WhyNot(RealmTech.FossilTwo) == ResearchLimit.EarlierFirst, "");
         check("Danach rückt der Zweig um eine Stufe weiter", Do(w, RealmTech.Gas) && Row(Layer.Country, RealmBranch.Industry) == "Done Open Next Dark" && Row(Layer.Country, RealmBranch.Green) == "Open Next Dark Hidden", Row(Layer.Country, RealmBranch.Industry));
+    }
+
+    /// <summary>Was das Forschungsfenster zeigt: Werte vorher und nachher.</summary>
+    static void Facts(Action<string, bool, string> check)
+    {
+        var bad = new List<string>();
+        foreach (var l in Layers.All)
+        {
+            var w = At(l.Layer); var r = w.Realm.Research; var b = w.Realm[l.Layer]!;
+            foreach (var t in RealmTree.All.Where(t => t.Layer == l.Layer))
+            {
+                ulong sum = w.Checksum(); string now = Look(b), then = r.With(b, t.Tech, true, Look);
+                if (Look(b) != now || w.Checksum() != sum || r.Knows(t.Tech)) bad.Add($"{t.Name} verändert");
+                r.Learn(t.Tech);
+                if (Look(b) != then) bad.Add($"{t.Name}: nachher");
+                if (r.With(b, t.Tech, false, Look) != now) bad.Add($"{t.Name}: vorher");
+            }
+        }
+        check("Das Fenster zeigt vorher und nachher, was man wirklich bekommt, und ändert beim Nachsehen nichts", bad.Count == 0, string.Join("; ", bad.Take(4)));
+        var c = At(Layer.Country);
+        check("Ohne Institut gibt es keine Wartezeit, mit genug Punkten keine mehr", double.IsInfinity(c.Realm.Research.MinutesUntil(RealmTech.Gas)), "");
+        c.Realm.Research.Give(Layer.Country, 200, 0);
+        check("Mit genug Punkten wartet man nicht", c.Realm.Research.MinutesUntil(RealmTech.Gas) == 0, "");
     }
 
     static void Prices(Action<string, bool, string> check)

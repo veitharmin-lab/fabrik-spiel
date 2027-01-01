@@ -57,8 +57,8 @@ Eine Mine braucht
 = A mine needs
 Eine Mine fördert
 = A mine produces
-Strom aus 1 kg Kohle
-= Power from 1 kg of coal
+Ein Kraftwerk verbrennt bis
+= A power plant burns up to
 Gehilfen fliegen
 = Helpers fly at
 {0:0.#} m/s

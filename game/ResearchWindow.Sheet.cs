@@ -218,7 +218,7 @@ public partial class ResearchWindow
     {
         Tech.FastMills => [(T("Eine Kohlemühle mahlt"), w => Units.Rate(w.MillRate))],
         Tech.ThriftyMotors => [(T("Eine Mine braucht"), w => Units.Power(w.MinerKw)), (T("Eine Kohlemühle braucht"), w => Units.Power(w.MillKw))],
-        Tech.HotBoilers => [(T("Strom aus 1 kg Kohle"), w => Units.Energy(w.EnergyOf(EntityKind.Plant, ItemType.Coal) / 3600.0 / World.TicksPerSecond))],
+        Tech.HotBoilers => [(T("Ein Kraftwerk verbrennt bis"), w => Units.Rate(w.MaxRateOf(EntityKind.Plant, ItemType.Coal)))],
         Tech.FastRotors => [(T("Gehilfen fliegen"), w => T($"{w.HelperSpeed * Units.MetersPerCell:0.#} m/s"))],
         Tech.LongArms => [(T("Gehilfen bauen bis"), w => Units.Length(w.HelperReach))],
         Tech.BigSwarm => [(T("Gehilfen"), w => $"{w.HelperCount}")],

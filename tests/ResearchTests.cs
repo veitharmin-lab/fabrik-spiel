@@ -61,7 +61,7 @@ static class ResearchTests
     public static void Run(Action<string, bool, string> check)
     {
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
-        Tree(Check); Unlock(Check); Power(Check); Money(Check); Effects(Check); Saving(Check);
+        Tree(Check); Unlock(Check); Power(Check); Money(Check); Effects(Check); Facts(Check); Saving(Check);
         Fuzz(Check);
     }
 
@@ -293,6 +293,42 @@ static class ResearchTests
         check("Rauchfilter: 105 m statt 175 m", before == 35 && town.SmokeRadius == 21, $"{before} {town.SmokeRadius}");
         var lab = Small(); lab.TryPlace(EntityKind.Plant, 10, 5, Dir.East); AddLab(lab, lab.Plants[0]); lab.Learn(Tech.Instruments); Go(lab, 20); lab.Points = 0; Go(lab, 1200);
         check("Messtechnik: 15 Punkte je Minute", lab.Points == 15, $"{lab.Points}");
+    }
+
+    /// <summary>Was das Forschungsfenster zeigt: Wege, Werte vorher und nachher, Wartezeit.</summary>
+    static void Facts(Action<string, bool, string> check)
+    {
+        check("Zu jeder Stufe führt genau ein Weg, jede öffnet nur ihre Nachfolger", ResearchTree.All.All(t => ResearchLinks.WayTo(t.Tech) is var way && way[^1] == t.Tech && ResearchLinks.Before(way[0]) == null && way.Distinct().Count() == way.Count
+            && way.Zip(way.Skip(1)).All(p => ResearchLinks.After(p.First).Contains(p.Second))), "");
+        check("Zu den Solarmodulen führt der Rauchfilter", ResearchLinks.WayTo(Tech.Solar).SequenceEqual([Tech.SmokeFilters, Tech.Solar]), string.Join(" ", ResearchLinks.WayTo(Tech.Solar)));
+        // Der Weg im Fenster ist derselbe, nach dem sich das Freischalten richtet
+        var w = Small(); foreach (var p in Enum.GetValues<Probe>()) w.GiveProbes(p, 100_000); w.Points = 10_000_000;
+        var wrong = new List<string>();
+        foreach (var t in ResearchTree.All.Where(t => t.Ready && !t.Planned))
+            foreach (var step in ResearchLinks.WayTo(t.Tech).Where(s => !w.Knows(s)))
+                if (!w.CanResearch(step) || w.Do(CommandType.Research, (int)step) <= 0) wrong.Add($"{step}");
+        check("Entlang der Wege lässt sich der ganze Baum erforschen", wrong.Count == 0, string.Join(" ", wrong));
+
+        // „Danach“ ist genau das, was man bekommt, und Nachsehen ändert nichts
+        string Look(World x) => $"{x.MillRate} {x.MinerKw} {x.MillKw} {x.EnergyOf(EntityKind.Plant, ItemType.Coal)} {x.MaxRateOf(EntityKind.Plant, ItemType.Coal)} {x.HelperSpeed} {x.HelperReach} {x.HelperCount} {x.LabPoints} {x.CableLossPpm} {x.PoleReach} {x.PoleLink} {x.MinerRate(4)} {x.CleanAirCells} {x.HasCameras}";
+        var bad = new List<string>();
+        foreach (var t in ResearchTree.All.Where(t => t.Ready))
+        {
+            var a = Small(); ulong sum = a.Checksum(); string now = Look(a), then = a.With(t.Tech, true, Look);
+            if (Look(a) != now || a.Checksum() != sum) bad.Add($"{t.Name} verändert");
+            a.Learn(t.Tech);
+            if (Look(a) != then) bad.Add($"{t.Name}: {then} statt {Look(a)}");
+            if (a.With(t.Tech, false, Look) != now) bad.Add($"{t.Name}: vorher {now}");
+        }
+        check("Vorher und nachher stimmen für jede Stufe", bad.Count == 0, string.Join("; ", bad.Take(3)));
+
+        // Wartezeit: gerechnet und gemessen
+        var lab = Small(); lab.TryPlace(EntityKind.Plant, 10, 5, Dir.East); AddLab(lab, lab.Plants[0]); Go(lab, 660); lab.Points = 0; // gemittelt wird über zehn Sekunden
+        double minutes = lab.MinutesUntil(Tech.Cameras); int ticks = 0;
+        while (lab.Points < ResearchTree.Of(Tech.Cameras).Points && ticks < 40_000) { Go(lab, 20); ticks += 20; }
+        check("Die Wartezeit stimmt auf 5 %", Math.Abs(ticks / 60.0 / World.TicksPerSecond / minutes - 1) < 0.05, $"gerechnet {minutes:F1}, gemessen {ticks / 60.0 / World.TicksPerSecond:F1} Minuten");
+        check("Ist alles da, wartet man nicht", lab.MinutesUntil(Tech.Cameras) == 0, $"{lab.MinutesUntil(Tech.Cameras)}");
+        check("Ohne Labor und ohne Proben gibt es keine Zahl", double.IsInfinity(Small().MinutesUntil(Tech.Cameras)) && double.IsInfinity(lab.MinutesUntil(Tech.Wind)), "");
     }
 
     static void Saving(Action<string, bool, string> check)

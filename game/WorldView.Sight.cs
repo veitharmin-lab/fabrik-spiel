@@ -49,7 +49,7 @@ public partial class WorldView
             }
     }
     /// <summary>Neben der Karte läuft es aus.</summary>
-    float BrightAt(int x, int y)
+    internal float BrightAt(int x, int y)
     {
         int cx = Math.Clamp(x, 0, Sim.Width), cy = Math.Clamp(y, 0, Sim.Height), off = Math.Max(Math.Abs(x - cx), Math.Abs(y - cy));
         return _bright[cy * (Sim.Width + 1) + cx] * Math.Max(0, 1 - off / 4f);
@@ -107,6 +107,9 @@ public partial class WorldView
 
 public partial class Main
 {
+    /// <summary>Mitte des Bildes in der Welt.</summary>
+    internal Vector2 CameraAt => _camera.Position;
+
     /// <summary>Wer in der Fernsicht etwas in die Hand nimmt, landet zum Bauen dort, wohin die Maus zeigt, wenn eine Kamera die Stelle sieht. Sonst bei der Figur.</summary>
     void FlyToWork()
     {

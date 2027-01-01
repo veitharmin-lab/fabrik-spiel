@@ -8,6 +8,8 @@ oel            --playtest=oel
 fabrik         --playtest=fabrik
 team           --playtest=team
 forschung      --playtest=forschung
+sicht          --laden={}/testlabor/vorlagen/kameras-aus.json --playtest=sicht
+sichtenglisch  --laden={}/testlabor/vorlagen/kameras-aus.json --sprache=en --playtest=sicht
 wind           --playtest=wind
 solar          --playtest=solar
 baender        --playtest=baender
