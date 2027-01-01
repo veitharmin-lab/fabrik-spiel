@@ -30,7 +30,7 @@ public partial class Ebenenprobe : Node
     ShaderMaterial _soil = null!;
     CanvasModulate _light = null!;
     Overlay _over = null!;
-    internal ProbeUi Ui = null!;
+    internal LevelUi Ui = null!;
     RegionCanvas.Shrinker _shrink = null!;
     internal BoardMap Map = null!;
     CanvasLayer _front = null!;
@@ -91,7 +91,7 @@ public partial class Ebenenprobe : Node
     }
     internal bool TownsReady => _samples.Values.All(t => t.IsCompleted);
 
-    internal void NewUi() { Ui?.QueueFree(); _front.AddChild(Ui = new ProbeUi(this)); }
+    internal void NewUi() { Ui?.QueueFree(); _front.AddChild(Ui = new LevelUi(this)); }
 
     // ---- Ablauf ----
 
@@ -267,7 +267,7 @@ public partial class Ebenenprobe : Node
     internal bool Save()
     {
         // Erst daneben schreiben, dann tauschen, damit ein Abbruch nie den letzten Stand zerstört
-        string next = SavePath + ".neu";
+        string next = SavePath + "_neu";
         using (var f = FileAccess.Open(next, FileAccess.ModeFlags.Write)) { if (f == null) { Ui.Tell(T("Speichern ging nicht")); return false; } f.StoreString(Written()); }
         var err = DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(next), ProjectSettings.GlobalizePath(SavePath));
         Steps.Saved = err == Error.Ok ? LevelSave.Checksum(World) : 0;
@@ -296,7 +296,11 @@ public partial class Ebenenprobe : Node
         Ui.Rebuild();
     }
 
-    internal void Restart() { Take((Templates.TwoStores(Probe.First, Probe.Second), null)); Steps.Reset(); Sel = Pick.None; Cam.JumpTo(Probe.MapTiles.X / 2, Probe.MapTiles.Y / 2, 0); }
+    internal void Restart()
+    {
+        var w = Templates.TwoStores(Probe.First, Probe.Second); w.Run(LevelWorld.TicksPerSecond); // eine Sekunde voraus, sonst stehen oben zuerst lauter Nullen
+        Take((w, null)); Steps.Reset(); Sel = Pick.None; Cam.JumpTo(Probe.MapTiles.X / 2, Probe.MapTiles.Y / 2, 0);
+    }
 
     // ---- Beschriftung ----
 

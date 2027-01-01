@@ -30,7 +30,7 @@ public static class Pictures
     public static ShaderMaterial Material() => new() { Shader = GD.Load<Shader>("res://game/pixel/region.gdshader") };
 
     /// <summary>Bild des Atlas oder eine der neuen Maschinen.</summary>
-    public static Picture Of(string name)
+    public static Picture Named(string name)
     {
         if (Known.TryGetValue(name, out var p)) return p;
         if (OwnIndex.TryGetValue(name, out var r)) return Known[name] = Cut(Own, new Rect2(r[0], r[1], r[2], r[3]), new Vector2(r[4], r[5]) * Atlas.Scale, Atlas.Scale);

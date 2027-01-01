@@ -33,8 +33,8 @@ public partial class FacilityView : Node2D
         Facility = f; (X, Y) = Probe.Middle((f.X, f.Y));
         var look = RealmArt.Station(StationKind.HeatStore, 3);
         (_sign, _signShadow) = (Pictures.OfMap(look.Body[0], "speicher"), Pictures.OfMap(look.Shadow!.Value, "speichers"));
-        (_tank, _tankShadow) = (Pictures.Of("sandspeicher"), Pictures.Of("sandspeicher_schatten"));
-        (_grid, _gridShadow, _gridBack, _gridBackShadow) = (Pictures.Of("umspannwerk_E"), Pictures.Of("umspannwerk_E_schatten"), Pictures.Of("umspannwerk_W"), Pictures.Of("umspannwerk_W_schatten"));
+        (_tank, _tankShadow) = (Pictures.Named("sandspeicher"), Pictures.Named("sandspeicher_schatten"));
+        (_grid, _gridShadow, _gridBack, _gridBackShadow) = (Pictures.Named("umspannwerk_E"), Pictures.Named("umspannwerk_E_schatten"), Pictures.Named("umspannwerk_W"), Pictures.Named("umspannwerk_W_schatten"));
         TextureFilter = TextureFilterEnum.LinearWithMipmaps; Material = Pictures.Material();
         AddChild(_real = new Node2D { TextureFilter = TextureFilterEnum.LinearWithMipmaps, Material = Pictures.Material() });
         _real.Draw += DrawInside;
@@ -137,13 +137,13 @@ public partial class FacilityView : Node2D
             case PlanBook.Tank:
                 _tank.Draw(on, at);
                 int step = p.State != PartState.Running || p.Fill < 20 ? 0 : Math.Min(6, 1 + p.Fill * 6 / 1000);
-                if (step > 0) Pictures.Of($"sandspeicher_stand_{step}").Draw(on, at, _bright); // glühender Sand leuchtet auch nachts
-                Pictures.Of($"sandspeicher_dampf_{(p.Flow < 0 ? _beat / 2 % 4 : 0)}").Draw(on, at);
+                if (step > 0) Pictures.Named($"sandspeicher_stand_{step}").Draw(on, at, _bright); // glühender Sand leuchtet auch nachts
+                Pictures.Named($"sandspeicher_dampf_{(p.Flow < 0 ? _beat / 2 % 4 : 0)}").Draw(on, at);
                 break;
-            case PlanBook.Heater: Pictures.Of($"erhitzer_{warm}").Draw(on, at); break;
-            case PlanBook.Boiler: Pictures.Of($"dampfkessel_{warm}").Draw(on, at); break;
-            case PlanBook.Pump: Pictures.Of($"pumpe_{(p.Flow > 0 ? turn : 0)}").Draw(on, at); break;
-            case PlanBook.Turbine: Pictures.Of($"turbine_{(p.Flow > 0 ? turn : 0)}").Draw(on, at); break;
+            case PlanBook.Heater: Pictures.Named($"erhitzer_{warm}").Draw(on, at); break;
+            case PlanBook.Boiler: Pictures.Named($"dampfkessel_{warm}").Draw(on, at); break;
+            case PlanBook.Pump: Pictures.Named($"pumpe_{(p.Flow > 0 ? turn : 0)}").Draw(on, at); break;
+            case PlanBook.Turbine: Pictures.Named($"turbine_{(p.Flow > 0 ? turn : 0)}").Draw(on, at); break;
         }
         Lamp(on, p, at);
     }

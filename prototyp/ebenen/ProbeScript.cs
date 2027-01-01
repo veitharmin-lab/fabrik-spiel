@@ -159,6 +159,7 @@ sealed class ProbeScript(Ebenenprobe p, Dictionary<string, string> args)
         foreach (string lang in Languages.Current == Language.German ? new[] { "English", "Deutsch" } : ["Deutsch", "English"])
         {
             await Push(lang); foreach (string path in new[] { "", "1", "2", "3", "1.4", "2.1.1", "2.5", "3.5" }) { p.Choose(new Pick(Pick.Kind.Facility, 1, PartPath.Parse(path))); p.Cam.JumpTo(fx, fy, 34); await Frames(2); foreach (var c in All(p.Ui).OfType<Control>().Where(c => c.IsVisibleInTree() && c is PanelContainer)) if (!new Rect2(-1, -1, 1602, 902).Encloses(c.GetGlobalRect())) Is($"{lang}: Tafel zu „{path}“ passt ins Fenster", false, c.GetGlobalRect().ToString()); }
+            foreach (var other in new[] { new Pick(Pick.Kind.Solar, 0), new Pick(Pick.Kind.Town, Probe.TownOfFirst), new Pick(Pick.Kind.Town, 1) }) { p.Choose(other); await Frames(2); } // auch Solarfeld und Orte, angeschlossen und nicht
             var boxes = All(p.Ui).OfType<PanelContainer>().Where(c => c.IsVisibleInTree()).Select(c => c.GetGlobalRect()).ToList(); bool clash = false; for (int i = 0; i < boxes.Count; i++) for (int j = 0; j < i; j++) clash |= boxes[i].Grow(-1).Intersects(boxes[j].Grow(-1)); Is($"{lang}: Tafeln überdecken sich nicht", !clash);
             p.Choose(new Pick(Pick.Kind.Facility, 1)); await Frames(2); await Shot("p7-" + lang);
         }

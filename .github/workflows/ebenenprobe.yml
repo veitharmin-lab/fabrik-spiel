@@ -50,8 +50,8 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive *.zip -DestinationPath spiel
-          $exe = (Get-ChildItem spiel -Recurse -Filter 'Eine Welt.exe').FullName
-          if (-not $exe) { throw 'Das Programm fehlt in der Zip oder heißt anders' }
+          $exe = (Get-Item spiel/*/*.exe | Select-Object -First 1).FullName # liegt als einzige im obersten Ordner
+          if (-not $exe) { throw 'Das Programm fehlt in der Zip' }
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0

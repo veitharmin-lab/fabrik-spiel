@@ -22,7 +22,7 @@ Testfrage an Veith: **War dir immer klar, wo du bist und warum Speicher 1 langsa
 | `kern/LevelSave.cs` | Eigener Spielstand des Versuchs, samt Blick |
 | `Ebenenprobe.cs`, `LevelCamera.cs` | Hauptszene, Auswahl, eine stufenlose Kamera |
 | `Scenery.cs`, `FacilityView.cs`, `boden.gdshader` | Landschaft und Anlagen, auf jeder Zoomstufe dieselben Orte |
-| `Overlay.cs`, `ProbeUi.cs`, `Steps.cs` | Beschriftung, Tafeln, Testauftrag |
+| `Overlay.cs`, `LevelUi.cs`, `Steps.cs` | Beschriftung, Tafeln, Testauftrag |
 | `ProbeScript.cs` | Selbsttest und Bilder |
 
 Der Rechenkern kommt ohne Godot aus. `bilder/malen.py` zeichnet die Maschinen neu.

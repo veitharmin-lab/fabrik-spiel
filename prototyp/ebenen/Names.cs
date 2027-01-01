@@ -1,3 +1,4 @@
+using System;
 using Fabrik.Sim;
 
 namespace Fabrik.Ebenen;
@@ -38,5 +39,5 @@ static class Names
     public static string Mw(long mw) => T($"{mw:#,0} MW");
     /// <summary>Wärme wird im Spiel wie Strom in MWh gezählt.</summary>
     public static string Mwh(long mwSeconds) => T($"{mwSeconds / 3600.0:#,0} MWh");
-    public static string Dollars(long d) => d < 0 ? $"-${-d:#,0}" : $"${d:#,0}";
+    public static string Dollars(long d) => (d < 0 ? "-" : "") + '$' + Math.Abs(d).ToString("#,0");
 }

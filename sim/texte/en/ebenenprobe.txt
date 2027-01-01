@@ -23,8 +23,6 @@ Gespeichert
 = Saved
 Geladen
 = Loaded
-Speichern ging nicht
-= Saving failed
 Noch nichts gespeichert
 = Nothing saved yet
 
@@ -41,8 +39,6 @@ Sonne {0}, Städte {1}, übrig {2}, davon in die Speicher {3}
 = Sun {0}, towns {1}, spare {2}, of which into the stores {3}
 Sonne {0}, Städte {1}, aus den Speichern {2}, es fehlen {3}
 = Sun {0}, towns {1}, from the stores {2}, missing {3}
-Solarfeld
-= Solar field
 Füllt an einem sonnigen Tag beide Speicher.
 = Fills both stores on a sunny day.
 Hängt am Netz dieses Landes.
@@ -117,8 +113,6 @@ Leistung [Maschine]
 = Output
 Stränge
 = Lines
-Tanks
-= Tanks
 {0} von {1} laufen
 = {0} of {1} running
 kann nicht laden
@@ -175,3 +169,5 @@ Grund: {0} ist abgeschaltet.
 = Reason: {0} is switched off.
 Steht, weil {0} im selben Strang abgeschaltet ist.
 = Stopped because {0:low} in the same line is switched off.
+Liefert
+= Supplies

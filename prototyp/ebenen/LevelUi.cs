@@ -7,7 +7,7 @@ using Godot;
 namespace Fabrik.Ebenen;
 
 /// <summary>Bedienung des Versuchs: oben Geld, Uhr und Strombilanz, darunter der Weg zum gewählten Objekt, rechts dessen Tafel, links die Testschritte, unten die Ebenen.</summary>
-public partial class ProbeUi : Control
+public partial class LevelUi : Control
 {
     readonly Ebenenprobe _p;
     readonly Label _money, _clock, _sum, _told;
@@ -22,7 +22,7 @@ public partial class ProbeUi : Control
     bool _folded;
     Label[] _stepTexts = [];
 
-    internal ProbeUi(Ebenenprobe p)
+    internal LevelUi(Ebenenprobe p)
     {
         _p = p; Theme = UiTheme.Shared; MouseFilter = MouseFilterEnum.Ignore; SetAnchorsPreset(LayoutPreset.FullRect);
 
@@ -33,7 +33,7 @@ public partial class ProbeUi : Control
         var time = new HBoxContainer(); bar.AddChild(time);
         _speeds = Speeds.Select(s => { var b = Push(s == 0 ? T("Pause") : $"{s}×", () => _p.Speed = s); b.ThemeTypeVariation = UiTheme.ToolButton; b.ToggleMode = true; time.AddChild(b); return b; }).ToArray();
         bar.AddChild(Push(T("Speichern"), () => _p.Save())); bar.AddChild(Push(T("Laden", "Spielstand"), () => _p.Load()));
-        bar.AddChild(Push(Languages.Current == Sim.Language.German ? "English" : "Deutsch", () => { Languages.Use(Languages.Current == Sim.Language.German ? Sim.Language.English : Sim.Language.German); _p.GetWindow().Title = T("Kilowatt County: Versuch „Eine Welt“"); _p.NewUi(); }));
+        bar.AddChild(Push(Languages.All.First(l => l.Language != Languages.Current).Name, () => { Languages.Use(Languages.Current == Sim.Language.German ? Sim.Language.English : Sim.Language.German); _p.GetWindow().Title = T("Kilowatt County: Versuch „Eine Welt“"); _p.NewUi(); }));
 
         _path = Panel(); AddChild(_path); _path.Position = new(10, 82); _path.AddChild(_crumbs = new HBoxContainer()); _crumbs.AddThemeConstantOverride("separation", 4);
 

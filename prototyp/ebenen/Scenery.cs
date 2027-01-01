@@ -152,7 +152,7 @@ public partial class SolarView : Node2D
     {
         (X, Y) = ((cellX + 0.5) * Probe.CellTiles, (cellY + 0.5) * Probe.CellTiles);
         var look = RealmArt.Station(StationKind.Solar, 3);
-        (_sign, _shadow, _module) = (Pictures.OfMap(look.Body[0], "solar"), Pictures.OfMap(look.Shadow!.Value, "solars"), Pictures.Of("modul_0"));
+        (_sign, _shadow, _module) = (Pictures.OfMap(look.Body[0], "solar"), Pictures.OfMap(look.Shadow!.Value, "solars"), Pictures.Named("modul_0"));
         TextureFilter = TextureFilterEnum.LinearWithMipmaps; Material = Pictures.Material();
     }
 
@@ -196,7 +196,7 @@ public partial class WireView : Node2D
         (_a, _b) = (a, b);
         double angle = Math.Atan2((b.y - a.y) / LevelCamera.Slant, b.x - a.x);
         int turn = ((int)Math.Round(angle / (Math.PI / 8)) % 8 + 8) % 8;
-        (_mast, _shadow) = (Pictures.Of($"fernmast_{turn}"), Pictures.Of($"fernmast_{turn}_schatten"));
+        (_mast, _shadow) = (Pictures.Named($"fernmast_{turn}"), Pictures.Named($"fernmast_{turn}_schatten"));
         (_far, _farShadow) = (Pictures.OfMap(RealmArt.Mast.Body[0], "mast"), Pictures.OfMap(RealmArt.Mast.Shadow!.Value, "masts"));
         TextureFilter = TextureFilterEnum.LinearWithMipmaps; Material = Pictures.Material();
     }
