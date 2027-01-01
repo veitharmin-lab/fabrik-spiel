@@ -74,8 +74,8 @@ public partial class Hud
         {
             Line();
             rows.Add(new(DetailPanel.Kind.Title, NextLevel(c)));
-            Pair(T("braucht mehr Strom"), next.MoreEveningKw > next.MoreKw ? T($"{Units.Power(next.MoreKw)}, abends {Units.Power(next.MoreEveningKw)}") : Units.Power(next.MoreKw));
-            if (next.MoreCoal > 0) Pair(T("braucht mehr Kohle"), Units.Rate(next.MoreCoal));
+            Pair(T("mehr Strom"), next.MoreEveningKw > next.MoreKw ? T($"{Units.Power(next.MoreKw)}, abends {Units.Power(next.MoreEveningKw)}") : Units.Power(next.MoreKw));
+            if (next.MoreCoal > 0) Pair(T("mehr Kohle"), Units.Rate(next.MoreCoal));
             Pair(T("zahlt einmalig"), sim.ProbesForLevel(c) is > 0 and var probes ? T($"etwa {next.Once:N0} $ und {probes} Proben") : T($"etwa {next.Once:N0} $"));
             Pair(T("zahlt auf Dauer mehr"), T($"bis {next.MorePerMinute:N0} $ pro Minute"));
             if (PerkOf(c, sim, next.Level) is var (word, then)) Pair(word, then);

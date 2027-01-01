@@ -16,7 +16,7 @@ string[] modes = [
     "warten", "perf", "balance", "region", "research", "regionoel",
     "logic", "all", "texte", "baender", "naehte", "wildebenen",
     "abend", "bandwerk", "vergleich", "szene", "staende", "ablauf", "ebenenfunde", "drehen", "spielstand", "anzeige", "kette",
-    "vertraege", "flaute", "strecken", "labor", "stadt",
+    "vertraege", "flaute", "strecken", "labor", "stadt", "stadtlagen",
 ];
 if (!modes.Contains(part))
 {
@@ -65,6 +65,7 @@ if (part == "labor")
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
+if (part == "stadtlagen") { CityScenes.Write(args[1]); return 0; }
 if (part == "stadt") { CityPerkTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "einstiegwerke") { StartTests.Compare(args); return 0; }
 if (part == "einstieg") { StartTests.Run(args); return 0; }

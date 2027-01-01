@@ -1,0 +1,104 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+// --playtest=stadt[,ORDNER] mit --karte=2,wiese: Was das Fenster einer Stadt sagt, in jeder Lage. Mit Ordner entsteht von jeder Lage ein Bild.
+public partial class DevTools
+{
+    /// <summary>Stellt so viele Kraftwerke direkt an die Anschlüsse dieser Stadt. Sie laufen, solange _refuel an ist.</summary>
+    void PlantsAt(City c, int count, int skip = 0)
+    {
+        foreach (var s in c.Layout.Sockets.Skip(skip))
+        {
+            if (count == 0) return;
+            int x = c.X + s.X, y = c.Y + s.Y;
+            var (px, py) = s.Dir switch { Dir.East => (x + 1, y - 1), Dir.West => (x - 4, y - 1), Dir.South => (x - 1, y + 1), _ => (x - 1, y - 4) };
+            if (Sim.TryPlace(EntityKind.Plant2, px, py, s.Dir.Opposite())) count--;
+        }
+    }
+    void PlantsAway(City c) { foreach (var p in Sim.Plants.Where(p => new Rect2I(c.X, c.Y, c.Layout.Width, c.Layout.Height).Grow(6).HasPoint(new Vector2I(p.X, p.Y))).ToList()) Sim.Remove(p.X, p.Y); }
+    void Advance(int ticks) { for (int i = 0; i < ticks; i++) { Refuel(Sim); Sim.Step(); } }
+
+    async Task PlaytestCity(string? to)
+    {
+        GetWindow().MousePassthrough = true; Main.Saving = false; _refuel = true; await Frames(3);
+        int pictures = 0;
+        // Gezeichnet wird nur für die Bilder, sonst dauert es ohne Grafikkarte Minuten. Braucht --fixed-fps 60. Kommen einmal Partikel auf der Grafikkarte ins Spiel, muss das wieder weg.
+        if (to != null) RenderingServer.RenderLoopEnabled = false;
+        async Task Picture(string name) { if (to == null) return; RenderingServer.RenderLoopEnabled = true; await Snap($"{to}/{++pictures:00}-{name}.png"); RenderingServer.RenderLoopEnabled = false; }
+        City Of(string type) => Sim.Cities.First(c => c.Type.Id == type);
+        bool Has(string part) // findet auch auf Englisch, dort beginnen die Zeilen groß
+        {
+            string text = T(part);
+            return GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.IsVisibleInTree() && l.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
+        }
+        string Mw(int kw) => Units.Power(kw);
+        string Percent(int n) => T($"{n} %");
+
+        // Fenster öffnen, prüfen, dass es ganz auf den Schirm passt, und ein Bild machen
+        async Task Look(string name, City c, Action? check = null)
+        {
+            (Sim.Player.X, Sim.Player.Y) = (c.X + c.Layout.Width / 2f, c.Y + c.Layout.Height + 2); (Sim.Player.PrevX, Sim.Player.PrevY) = (Sim.Player.X, Sim.Player.Y);
+            await Frames(3); Main.Hud.ShowDetail(c); await Frames(4);
+            var panel = Main.Hud.FindChildren("*", "", true, false).OfType<DetailPanel>().First(p => p.IsVisibleInTree()).GetGlobalRect(); var all = Main.Hud.GetViewport().GetVisibleRect();
+            Check($"{name}: Das Fenster passt auf den Schirm ({panel.Size.X:0} x {panel.Size.Y:0})", panel.End.Y <= all.End.Y && panel.Position.X >= 0 && panel.Size.X < 437);
+            check?.Invoke();
+            await Picture(name);
+            Main.Hud.ShowDetail(null); await Frames(2);
+        }
+
+        Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock; Main.View.TimeOfDay = 0.3f;
+        var home = Sim.Cities[0]; home.SetSteps(home.MaxSteps); PlantsAt(home, 9); Advance(20);
+
+        var centre = Of("rechenstadt"); centre.SetSteps(centre.MaxSteps / 4);
+        await Look("ohne-kabel", centre, () => Check($"Ohne Kabel steht da nur das Kabel, und wie weit der freie Strom reicht ({Mw(centre.NetSpareKw)} frei)", centre.Ahead!.Value.Need == LevelNeed.Cable && Has("Es kommt noch kein Kabel an.") && Has(Mw(centre.NetSpareKw)) && centre.NetSpareKw > 0));
+        while (Sim.LevelOf(Upgrade.PlantPower) < 6 && Sim.TryBuy(Upgrade.PlantPower)) { }
+        while (Sim.LevelOf(Upgrade.CableCapacity) < 8 && Sim.TryBuy(Upgrade.CableCapacity)) { }
+        PlantsAt(centre, 4); Advance(60);
+        var next = centre.Ahead!.Value;
+        Check("Sobald zwei Städte am Netz sind, gibt es Labore", Sim.LabsFree);
+        await Look("waechst", centre, () =>
+        {
+            Check($"Zum nächsten Level stehen Mehrverbrauch ({Mw(next.MoreKw)}), Zahlung ({next.Once} $) und Mehreinnahmen da", Has("mehr Strom") && Has("zahlt einmalig") && Has("zahlt auf Dauer mehr") && Has($"{centre.Ahead!.Value.MorePerMinute:N0}"));
+            Check("Und was sie den Laboren bringt, jetzt und dann", Has(Percent(5 * (centre.Level - 1))) && Has(Percent(5 * centre.Level)));
+        });
+        PlantsAway(centre); PlantsAt(centre, 2); centre.SetSteps(centre.MaxSteps * 30 / 100); Advance(60);
+        for (int i = 0; i < 400 && centre.Ahead is { Need: LevelNeed.None }; i++) Advance(100);
+        await Look("strom-verteilt", centre, () => Check($"Ist der Strom verteilt, steht da, wie viel noch her muss ({centre.Ahead!.Value.Need}, {Mw(centre.Ahead!.Value.LacksKw)})", centre.Ahead!.Value.LacksKw > 0 && Has(Units.AtLeast(centre.Ahead!.Value.LacksKw))));
+        centre.SetSteps(centre.MaxSteps * 60 / 100); Advance(30);
+        await Look("dunkel", centre, () => Check("Im Dunkeln steht, wie viel fehlt, und der Vorteil ruht", centre.Ahead!.Value.Need == LevelNeed.Light && Has(Mw(centre.DemandKw - centre.SuppliedKw)) && Has(T("{0}, ruht gerade").Replace("{0}", Percent(5 * (centre.Level - 1))))));
+
+        var works = Of("industriestadt"); works.SetSteps(works.MaxSteps / 5); PlantsAt(works, 4); Advance(40);
+        await Look("ohne-kohle", works, () => Check("Industriestadt: Es fehlt Kohle, nicht Strom", works.Ahead!.Value.Need == LevelNeed.Coal && Has("Es fehlt Kohle, sie kommt per Band.") && Has("mehr Kohle")));
+        var spa = Of("kurort"); spa.SetSteps(spa.MaxSteps / 5); PlantsAt(spa, 3); Advance(40);
+        await Look("schornstein", spa, () => Check("Kurort: Es liegt am Schornstein, nicht am Strom", spa.Ahead!.Value.Need == LevelNeed.Air && Has(Units.Length(spa.SmokeRadius))));
+        var homes = Of("wohnstadt"); homes.SetSteps(homes.MaxSteps / 3); PlantsAt(homes, 4); Advance(40);
+        await Look("wohnstadt", homes, () => Check("Die Wohnstadt verspricht den Laboren nichts", !Has("macht Labore schneller") && Has("mehr Strom")));
+
+        // Fertig: kein nächstes Level, dafür der Nutzen, auch beim Draufzeigen
+        PlantsAway(centre); PlantsAt(centre, 9); centre.SetSteps(centre.MaxSteps); Advance(60);
+        await Look("fertig", centre, () => Check("Fertige Stadt: kein nächstes Level, aber der Nutzen", !Has("mehr Strom") && Has("bringt dir gerade") && Has(Percent(5 * (centre.MaxLevel - 1)))));
+        var tip = Main.Hud.TipFor(centre); var poor = Main.Hud.TipFor(homes);
+        Check("Draufzeigen auf die fertige Stadt: Bedarf, Einnahmen und Vorteil", centre.Lit && tip.Pairs is { Length: 2 } && tip.Next is var (_, value) && value == Percent(5 * (centre.MaxLevel - 1)));
+        Check("Draufzeigen sonst: Bedarf jetzt, höchster Bedarf und das nächste Level", poor.Pairs is { Length: 2 } both && both[0].value == Mw(homes.DemandKw) && both[1].value == Mw(homes.PeakKw) && poor.Next != null);
+
+        // Labor: Der Anteil der Rechenstädte steht dabei
+        var plant = Sim.Plants.First(); bool placed = false;
+        for (int r = 1; r < 14 && !placed; r++) for (int y = plant.Y - r; y <= plant.Y + 4 + r && !placed; y++) for (int x = plant.X - r; x <= plant.X + 4 + r && !placed; x++)
+            if (Sim.Fits(EntityKind.Lab, x, y) && (Sim.PoleFor(x, y, 3) != null || Sim.TryPlace(EntityKind.Pole, x - 1, y - 1, Dir.East) && Sim.PoleFor(x, y, 3) != null)) placed = Sim.TryPlace(EntityKind.Lab, x, y, Dir.East);
+        Sim.Do(CommandType.SetLabs, (int)LabMode.First); Advance(40);
+        if (Sim.Labs.Count > 0)
+        {
+            Main.Hud.ShowDetail(Sim.Labs[0]); await Frames(4);
+            Check($"Im Labor steht, was die Rechenstädte beitragen ({Sim.Labs[0].Power} % Strom)", Has("davon durch Rechenstädte"));
+            await Picture("labor");
+            Main.Hud.ShowDetail(null);
+        }
+        else Check("Ein Labor steht", false);
+        _refuel = false; RenderingServer.RenderLoopEnabled = true;
+    }
+}

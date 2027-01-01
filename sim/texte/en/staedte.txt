@@ -3,12 +3,12 @@ macht Labore schneller
 = speeds up labs
 {0}, ruht gerade
 = {0}, paused
-braucht mehr Strom
-= needs more power
+mehr Strom
+= more power
 {0}, abends {1}
 = {0}, evening {1}
-braucht mehr Kohle
-= needs more coal
+mehr Kohle
+= more coal
 zahlt einmalig
 = pays once
 etwa {0:N0} $
