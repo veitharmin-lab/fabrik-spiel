@@ -244,7 +244,7 @@ public partial class ResearchWindow
         Step Link(Tech o) => new(ResearchTree.Of(o).Name, PictureOf(o), w.StateOf(o), () => { _picked = o; Refresh(); });
         return new(Rows[(int)t.Branch], t.Name, t.Effect, PictureOf(tech), w.StateOf(tech),
             [.. ValuesOf(tech).Select(v => new Value(v.Word, w.With(tech, false, v.Read), w.With(tech, true, v.Read))).Where(v => v.Old != v.New)],
-            [.. ResearchLinks.Buildings(tech).Select(k => new Piece(Catalog.Of(k).Icon, Catalog.Of(k).Name))],
+            [.. w.NewWith(tech).Select(k => new Piece(Catalog.Of(k).Icon, Catalog.Of(k).Name))],
             ResearchLinks.Before(tech) is { } b ? [Link(b)] : [],
             [.. ResearchLinks.After(tech).Where(o => w.StateOf(o) != TechState.Hidden).Select(Link)]);
     }
@@ -289,7 +289,7 @@ public partial class ResearchWindow
         var (old, now) = (Read(false), Read(true));
         return new(t.Branch.Name(), t.Name, t.Text, PictureOf(t), Seen(research.StateOf(tech)),
             [.. BoardValues().Select((v, i) => new Value(v.Word, old[i], now[i])).Where(v => v.Old != v.New).Take(_value.GetLength(0))],
-            [.. t.Frees.Select(k => new Piece($"ebene_{k.Spec().Id}", k.Spec().Name))],
+            [.. t.Frees.Where(k => k.Spec().Buildable).Select(k => new Piece($"ebene_{k.Spec().Id}", k.Spec().Name))],
             t.Step > 0 ? [Link(row[t.Step - 1])] : [],
             t.Step + 1 < row.Count ? [Link(row[t.Step + 1])] : []);
     }

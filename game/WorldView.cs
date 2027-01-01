@@ -107,6 +107,7 @@ public partial class WorldView : Node2D
         AddChild(_daylight);
         AddChild(_chosen = new RouteOutline(PaintRoute));
         AddChild(_outline = new RouteOutline(PaintRoute));
+        StepBright(0); // gezeichnet wird schon vor dem ersten _Process
     }
 
     readonly Daylight _daylight = new();

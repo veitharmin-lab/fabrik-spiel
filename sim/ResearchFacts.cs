@@ -10,7 +10,7 @@ public static class ResearchLinks
     public static IEnumerable<Tech> After(Tech t) => ResearchTree.All.Select(o => o.Tech).Where(o => Before(o) == t);
     /// <summary>Alles bis zu ihr, von innen nach außen, sie selbst zuletzt.</summary>
     public static IReadOnlyList<Tech> WayTo(Tech t) => Before(t) is { } b ? [.. WayTo(b), t] : [t];
-    /// <summary>Diese Gebäude kann man danach sofort bauen.</summary>
+    /// <summary>Diese Gebäude hängen an ihr. Was davon in einem Spiel wirklich neu ist, sagt World.NewWith.</summary>
     public static IEnumerable<EntityKind> Buildings(Tech t) => Enum.GetValues<EntityKind>().Where(k => World.NeededFor(k) == t && k is not (EntityKind.Column or EntityKind.MotorHall)); // die beiden kommen erst mit dem ersten Öl
 }
 
@@ -26,6 +26,9 @@ public sealed partial class World
         _known[(int)t] = known;
         try { return read(this); } finally { _known[(int)t] = was; }
     }
+
+    /// <summary>Diese Gebäude kann man erst mit ihr bauen. Was ohnehin schon frei ist, fehlt hier, etwa Rohre in einem Spiel mit Wasser.</summary>
+    public IEnumerable<EntityKind> NewWith(Tech t) => ResearchLinks.Buildings(t).Where(k => With(t, false, w => w.StateOf(k)) != BuildState.Free);
 
     /// <summary>So weit müssen Schornsteine von Kurorten weg sein, in Feldern.</summary>
     public int CleanAirCells => CleanAirOf(CityTypes.Drawn.First(t => t.CleanAirRadius > 0));
@@ -47,13 +50,14 @@ public sealed partial class World
 
 public sealed partial class RealmResearch
 {
-    /// <summary>Dasselbe für ein Brett: ein Wert, wie er mit oder ohne diese Forschung wäre. Setzt nur, was Equip setzt, und danach alles wieder zurück.</summary>
+    /// <summary>Dasselbe für ein Brett: ein Wert, wie er mit oder ohne diese Forschung wäre. Setzt nur, was Equip setzt, und danach alles wieder zurück. Was erst das Verdrahten ergibt, lässt sich so nicht ablesen.</summary>
     public T With<T>(Board b, RealmTech t, bool known, Func<Board, T> read)
     {
         bool was = _known[(int)t];
         if (was == known) return read(b);
+        var wires = b.Wires;
         _known[(int)t] = known; _realm.Equip(b);
-        try { return read(b); } finally { _known[(int)t] = was; _realm.Equip(b); }
+        try { return read(b); } finally { _known[(int)t] = was; _realm.Equip(b); b.Wires = wires; }
     }
     /// <summary>So viele Minuten dauert es beim jetzigen Tempo noch, bis man sie bezahlen kann. Unendlich, wenn gerade nichts dazukommt.</summary>
     public double MinutesUntil(RealmTech tech)

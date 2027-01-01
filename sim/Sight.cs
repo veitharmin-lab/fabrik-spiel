@@ -22,7 +22,7 @@ public sealed partial class World
     public SightRule SightRule { get; internal set; }
     public bool HasCameras => Knows(Tech.Cameras);
 
-    bool[] _watched = [];
+    bool[] _watched = [], _watchedBefore = [];
     bool _watchStale = true;
     int _watchCount;
     /// <summary>Ändert sich, sobald irgendwo etwas hell oder dunkel wird. Daran erkennt die Grafik, wann sie neu nachsehen muss.</summary>
@@ -44,8 +44,8 @@ public sealed partial class World
     {
         foreach (var s in _sources)
         {
-            // Ein Speicher ist kein Kraftwerk: Ist er leer, zählt er nicht mehr
-            bool ran = s.AvailableKw > 0 || s.Ran && SightRule == SightRule.Stays && s is not Store;
+            // Ein Speicher ist kein Kraftwerk: Ist er leer, zählt er nicht mehr. Beheizter Sand aber ist das Kraftwerk zum Sonnenturm
+            bool ran = s.AvailableKw > 0 || s.Ran && SightRule == SightRule.Stays && s is not Store { Heated: false };
             if (ran == s.Ran) continue;
             s.Ran = ran; _watchStale = true;
         }
@@ -54,8 +54,9 @@ public sealed partial class World
     void Look()
     {
         if (!_watchStale || !HasCameras) return;
-        _watchStale = false; _watchCount++;
-        if (_watched.Length == 0) _watched = new bool[Width * Height]; else Array.Clear(_watched);
+        _watchStale = false;
+        if (_watched.Length == 0) (_watched, _watchedBefore) = (new bool[Width * Height], new bool[Width * Height]);
+        (_watched, _watchedBefore) = (_watchedBefore, _watched); Array.Clear(_watched);
         _lookouts.Clear();
         foreach (var e in OnLine())
         {
@@ -63,6 +64,7 @@ public sealed partial class World
             if (e is City c) Light(c.X, c.Y, c.Layout.Width, c.Layout.Height, SightRules.Around);
             else Light(e.X, e.Y, e.Size, e.Size, e is Cable ? SightRules.AlongCable : SightRules.Around);
         }
+        if (!_watched.AsSpan().SequenceEqual(_watchedBefore)) _watchCount++; // die meisten Umbauten ändern daran nichts
     }
 
     /// <summary>

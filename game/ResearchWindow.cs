@@ -239,7 +239,7 @@ public partial class ResearchWindow : Control
         ShowLayers();
         if (_on is { } layer) { ShowRealm(layer); return; }
         _points.Text = $"{Sim.Points:N0}";
-        double rate = Sim.PointsPerMinute;
+        double rate = Sim.StudyPerMinute;
         _rate.Text = rate >= 0.5 ? T($"+{rate:N0} pro Minute") : "";
         for (int i = 0; i < Kinds.Length; i++)
         {
@@ -269,10 +269,12 @@ public partial class ResearchWindow : Control
         _costs.Visible = priced;
         _pointCost.Show("forschungspunkte", T("Forschungspunkte"), Sim.Points, priced ? t.Points : 0);
         _probeCost.Show(kind.picture, T(kind.name), Sim.ProbesOf(t.Kind), priced ? t.Probes : 0);
+        bool none = Sim.Points < t.Points && Sim.StudyPerMinute == 0; // Punkte fehlen, und es kommen auch aus anderen Regionen keine
         _note.Text = state == TechState.Done ? "" : !t.Ready ? t.Elsewhere : state != TechState.Open ? ""
-            : Sim.Labs.Count == 0 && Sim.Points < t.Points ? T("Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.")
-            : Sim.ProbesOf(t.Kind) < t.Probes ? Join(Wait(Sim.MinutesUntil(t.Tech)), T($"{T(kind.name)} kommen aus {T(kind.from)}, mit Vertrag doppelt so schnell."))
-            : Sim.Points < t.Points && Sim.LabKw == 0 ? T("Deine Labore stehen gerade still.") : Wait(Sim.MinutesUntil(t.Tech));
+            : none && Sim.Labs.Count == 0 ? T("Forschungspunkte kommen aus Laboren. Du findest sie im Baukatalog.")
+            : Join(none && Sim.LabKw == 0 ? T("Deine Labore stehen gerade still.") : Wait(Sim.MinutesUntil(t.Tech)),
+                Sim.ProbesOf(t.Kind) < t.Probes ? T($"{T(kind.name)} kommen aus {T(kind.from)}, mit Vertrag doppelt so schnell.")
+                : t.Branch == Branch.Bots && Sim.HelperLevel == 0 ? T("Wirkt, sobald du Gehilfen hast.") : "");
         _note.Visible = _note.Text != "";
         _do.Text = state == TechState.Done ? T("Erforscht") : T("Erforschen");
         _do.Disabled = !Sim.CanResearch(_picked);

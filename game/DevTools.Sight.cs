@@ -33,6 +33,13 @@ public partial class DevTools
         await Click(FindExactLabel("Kameras") - new Vector2(0, 58)); await Frames(4);
         Check("Das Fenster sagt, wie weit sie sehen", FindLabel("Sicht um Masten") != null && FindLabelWith("60 m") != null && FindLabelWith("20 m") != null && !FindExact("Erforschen").Disabled);
         await Shot("forschung-kameras");
+        int crew = w.HelperLevel;
+        foreach (int level in new[] { 0, crew })
+        {
+            w.HireForTest(level); await Click(FindExactLabel("Schnelle Rotoren") - new Vector2(0, 58)); await Frames(2); await Wait(0.6);
+            Check(level == 0 ? "Ohne Gehilfen steht bei ihren Stufen, wann sie wirken" : "  mit Gehilfen stehen Zahlen da", (FindLabelWith("Wirkt, sobald du Gehilfen hast.") != null) == (level == 0) && (FindLabel("Gehilfen fliegen") != null) == (level > 0));
+        }
+        await Click(FindExactLabel("Kameras") - new Vector2(0, 58)); await Frames(2);
         await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Until(() => w.HasCameras, 2); await Frames(2);
         Check("Erforscht: Aus „Heute“ und „Danach“ wird „Vorher“ und „Heute“, die Kosten sind weg", FindLabel("Vorher") != null && FindLabel("Danach") == null && FindLabel("Kosten") == null && FindExact("Erforscht").Disabled);
         await Press(Key.Escape); await Frames(1);
@@ -40,9 +47,26 @@ public partial class DevTools
         Check("Dort wird es hell, mit weichem Rand", Bright(at.X, at.Y) >= 1 && Enumerable.Range(0, w.Width).Any(x => Bright(x, at.Y) is > 0.1f and < 0.9f));
         await Look(); await Shot("sicht-mit");
 
+        // Kleine Karte in der Ferne: Erst ohne Gehilfen sagt sie, dass man selbst hinmuss, und lässt dabei nichts weg
+        string alone = T("ohne Gehilfen musst du selbst hin");
+        var bare = (from y in Enumerable.Range(0, w.Height) from x in Enumerable.Range(0, w.Width) where w.Watched(x + 1, y + 1) && w.FitsPlan(EntityKind.Lab, x, y) && w.PoleFor(x, y, World.SizeOf(EntityKind.Lab)) == null && Worker.Distance(w.Player.X, w.Player.Y, x, y, 2) > 60 select new Vector2I(x, y)).First();
+        var wire = w.Cables.First(c => c.Y < town.Y + town.Layout.Height && w.Watched(c.X, c.Y) && w.At(c.X, c.Y) == null);
+        async Task<string> Tip(Tool tool, int x, int y) { Main.LookBy(WorldView.CellCenter(x, y) - Main.CameraAt); Main.Select(tool); await Frames(2); Move(Screen(x, y)); await Frames(3); return Main.TipText; }
+        foreach (int level in new[] { 0, crew })
+        {
+            w.HireForTest(level);
+            string lab = await Tip(Tool.Lab, bare.X, bare.Y); if (level == 0) await Shot("sicht-ohne-gehilfen");
+            string cable = await Tip(Tool.Cable, at.X, at.Y), gone = await Tip(Tool.Demolish, wire.X, wire.Y), full = await Tip(Tool.Lab, town.X + 2, town.Y + 2), home = await Tip(Tool.Cable, (int)w.Player.X + 2, (int)w.Player.Y + 2);
+            Check(level == 0 ? "Ohne Gehilfen steht unter dem Rest, dass man selbst hinmuss, auch bei Kabel und Abriss" : "  mit Gehilfen steht es nirgends", lab.Contains(T("\nkein Strommast in der Nähe").Trim()) && new[] { lab, cable, gone }.All(s => s.Contains(alone) == (level == 0)) && gone.Contains('$'));
+            Check("  und nie, wo nichts geht oder man selbst steht", !full.Contains(alone) && !home.Contains(alone));
+        }
+        Main.Select(Tool.None); await Look();
+
+        // Neu aufgebaut, etwa nach einem Wechsel der Sprache: gleich im ersten Bild hell
+        Main.Enter(w); Check("Neu geladen ist es sofort hell", Bright(at.X, at.Y) >= 1); await Frames(4); await Look();
+
         // Aus der Ferne bauen
         Main.Take(EntityKind.Pole); await Frames(2); Move(Screen(at.X, at.Y)); await Frames(3);
-        Check("Mit Gehilfen steht kein Hinweis da", !Main.View.RemoteTip("x").Contains('\n'));
         await Click(Screen(at.X, at.Y)); await Frames(2);
         bool planned = w.Orders.Count == 1;
         await Press(Key.Q); var me = (w.Player.X, w.Player.Y);
@@ -50,20 +74,28 @@ public partial class DevTools
         Check("Ein Klick dort, und die Drohnen fliegen hin und bauen, die Figur bleibt stehen", planned && w.At(at.X, at.Y) is Pole && (w.Player.X, w.Player.Y) == me);
         await Shot("sicht-gebaut");
 
-        // In der Fernsicht etwas in die Hand nehmen: hell fliegt zur Maus, dunkel zur Figur
-        foreach (bool lit in new[] { true, false })
+        // In der Fernsicht etwas in die Hand nehmen: hell fliegt zur Maus, dicht daneben zur nächsten hellen Stelle, das Schild einer Stadt zur Stadt, dunkel zur Figur
+        var end = Enumerable.Range(at.X, w.Width - at.X).First(x => !w.Watched(x, at.Y)); // rechts davon ist es dunkel
+        bool Lit(Vector2 mouse) { var ground = Main.ToScreen.AffineInverse() * mouse; return w.Watched(ground.X / WorldView.TileW, ground.Y / WorldView.TileH); }
+        foreach (string how in new[] { "hell", "daneben", "Schild", "dunkel" })
         {
-            Main.JumpTo(0); await Frames(6);
+            Main.JumpTo(0); await Until(() => Main.IsFar && Main.Region!.PlatesShown >= 1, 6); await Frames(6);
             if (!Main.IsFar) { Check("Fernsicht", false); break; }
-            var goal = lit ? place : WorldView.CellCenter(at.X, 8);
-            Move(Main.ToScreen * goal); await Frames(2);
-            if (lit) await Shot("sicht-fern");
+            var edge = WorldView.CellCenter(end - 1, at.Y); var mouse = Main.ToScreen * (how == "hell" ? place : how == "daneben" ? edge : WorldView.CellCenter(at.X, 8));
+            if (how == "daneben") mouse.X += 12;
+            if (how == "Schild") 
+            {
+                var plate = Main.Region!.Plates.RectOf(town)!.Value.Grow(-4);
+                mouse = new[] { plate.Position, plate.End, new(plate.End.X, plate.Position.Y), new(plate.Position.X, plate.End.Y) }.FirstOrDefault(m => !Lit(m), plate.Position);
+            }
+            Move(mouse); await Frames(2); await Shot($"sicht-fern-{how}");
+            bool dark = !Lit(mouse), named = Main.Region!.Plates.At(mouse) == town;
             await Press(Key.Key5); await Until(() => !Main.IsFar && Math.Abs(Main.CameraZoom - 0.7f) < 0.01f, 6); await Wait(0.5);
-            var there = lit ? goal : Main.View.PositionOf(w.Player);
-            Check(lit ? "Aus der Fernsicht fliegt man zum Bauen dorthin, wo die Maus ist" : "  und ohne Kamera dort zur Figur" + $" ({Main.CameraAt.DistanceTo(there):0} daneben)", Main.Tool != Tool.None && Main.CameraAt.DistanceTo(there) < 40);
+            var there = how switch { "hell" => place, "daneben" => edge, "Schild" => RegionView.RectOf(town).GetCenter(), _ => Main.View.PositionOf(w.Player) };
+            Check(how switch { "hell" => "Aus der Fernsicht fliegt man zum Bauen dorthin, wo die Maus ist", "daneben" => "  knapp neben der Sicht an ihren Rand", "Schild" => "  vom Schild einer Stadt zur Stadt, auch wenn der Boden darunter dunkel ist", _ => "  und ohne Kamera dort zur Figur" } + $" ({Main.CameraAt.DistanceTo(there):0} daneben)",
+                Main.Tool != Tool.None && Main.CameraAt.DistanceTo(there) < (how == "daneben" ? 200 : 40) && dark == (how != "hell") && named == (how == "Schild"));
             await Press(Key.Q);
         }
-
     }
 
     /// <summary>Jede Stufe auf jeder offenen Ebene, erst mit allem, was noch fehlt, dann erforscht: Die rechte Seite muss ins Fenster passen und sagen, was sich ändert.</summary>

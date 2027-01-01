@@ -11,7 +11,7 @@ public partial class WorldView
     const int SightSoft = 2;      // über so viele Felder läuft der Rand nach außen aus
 
     // Helligkeit je Ecke zwischen den Feldern, 0 bis 1, jetzt und am Ende des Überblendens
-    float[] _bright = [], _brightGoal = [];
+    float[] _bright = [], _brightGoal = []; int[] _brightSum = [];
     World? _brightOf;
     int _brightVersion;
     float _brightAge = SightFade;
@@ -37,7 +37,8 @@ public partial class WorldView
     void SetBrightGoal()
     {
         int w = Sim.Width, h = Sim.Height, row = w + 1;
-        var sum = new int[_brightGoal.Length];
+        if (_brightSum.Length != _brightGoal.Length) _brightSum = new int[_brightGoal.Length];
+        var sum = _brightSum; // Rand oben und links bleibt immer null
         for (int y = 0; y < h; y++)
             for (int x = 0, line = 0; x < w; x++) { if (Sim.Watched(x, y)) line++; sum[(y + 1) * row + x + 1] = sum[y * row + x + 1] + line; }
         for (int y = 0; y <= h; y++)
@@ -96,12 +97,29 @@ public partial class WorldView
         Dot(2, -26, 8, 1, CameraTop); Dot(2, -25, 6, 2, CameraSide); Dot(8, -25, 2, 2, CameraLens);
     }
 
-    /// <summary>Weit weg und ohne Gehilfen wartet, was man plant, bis man selbst hinkommt. Das steht dann in der zweiten Zeile der kleinen Karte.</summary>
+    /// <summary>Weit weg und ohne Gehilfen wartet, was man plant, bis man selbst hinkommt. Das steht dann unter dem, was die kleine Karte sonst sagt. Wo ohnehin nichts geht, steht es nicht.</summary>
     internal string RemoteTip(string text)
     {
-        var (at, me) = (Main.Hover, Sim.Player);
-        if (text == "" || Sim.HelperLevel > 0 || Main.KindOf(Main.Tool) == null || !Sim.Watched(at.X, at.Y) || Worker.Distance(me.X, me.Y, at.X, at.Y, 1) <= CrewRules.Sight) return text;
-        return text.Split('\n')[0] + T("\nohne Gehilfen musst du selbst hin");
+        if (!Sim.HasCameras || Sim.HelperLevel > 0 || RemoteWork() is not { } at) return text;
+        var me = new Vector2((float)Sim.Player.X, (float)Sim.Player.Y);
+        if (me.DistanceTo(me.Clamp(at.Position, at.End)) <= CrewRules.Sight) return text;
+        string wait = T("ohne Gehilfen musst du selbst hin");
+        return text == "" ? wait : $"{text}\n{wait}";
+    }
+    /// <summary>Die Felder, auf denen das Werkzeug in der Hand gleich etwas in Auftrag gäbe. Null, wenn dort nichts geht.</summary>
+    Rect2I? RemoteWork()
+    {
+        var at = Main.Spot;
+        if (Main.Tool == Tool.Demolish) return Sim.InSight(Main.Hover.X + 0.5, Main.Hover.Y + 0.5) && Sim.OrderAt(Main.Hover.X, Main.Hover.Y) == null && Main.DemolishTarget is { } e && World.CanRemove(e) ? new(e.X, e.Y, e.Size, e.Size) : null;
+        if (Main.Tool == Tool.Blueprint) return HeldInSight && _fits.ContainsValue(PartFit.Free) && Main.HeldTurned is { } plan ? new(Main.HeldCorner, plan.Width, plan.Height) : null;
+        if (Main.KindOf(Main.Tool) is not { } kind) return null;
+        int size = World.SizeOf(kind);
+        if (Main.Dragging)
+        {
+            var (from, to) = Main.AreaCorners; var area = new Rect2I(from.Min(to), (to - from).Abs() + Vector2I.One * size);
+            return Main.AreaSpots.Count > 0 && Sim.InSight(area.Position.X + area.Size.X / 2.0, area.Position.Y + area.Size.Y / 2.0) ? area : null;
+        }
+        return Sim.InSight(at.X + size / 2.0, at.Y + size / 2.0) && Sim.FitsPlan(kind, at.X, at.Y) ? new(at, size, size) : null;
     }
 }
 
@@ -110,10 +128,27 @@ public partial class Main
     /// <summary>Mitte des Bildes in der Welt.</summary>
     internal Vector2 CameraAt => _camera.Position;
 
-    /// <summary>Wer in der Fernsicht etwas in die Hand nimmt, landet zum Bauen dort, wohin die Maus zeigt, wenn eine Kamera die Stelle sieht. Sonst bei der Figur.</summary>
+    const float NearLight = 24; // Bildpunkte. So genau trifft man ein Kabel, wenn die ganze Region im Bild ist
+
+    /// <summary>
+    /// Wer in der Fernsicht etwas in die Hand nimmt, landet zum Bauen dort, wohin die Maus zeigt, wenn eine Kamera die Stelle sieht oder dicht daneben hinsieht.
+    /// Zeigt sie auf das Schild einer Stadt, ist die Stadt gemeint. Sonst geht es zur Figur.
+    /// </summary>
     void FlyToWork()
     {
-        var at = ToScreen.AffineInverse() * (_hud.Covers(_mouse) ? ScreenSize / 2 : _mouse);
-        if (Sim.Watched(at.X / WorldView.TileW, at.Y / WorldView.TileH)) FlyTo(() => at); else FlyHome();
+        bool over = _hud.Covers(_mouse);
+        var at = !over && _region?.Plates.At(_mouse) is { } c ? CenterOf(c) : ToScreen.AffineInverse() * (over ? ScreenSize / 2 : _mouse);
+        if (Lit(at) is { } there) FlyTo(() => there); else FlyHome();
+    }
+    /// <summary>Die nächste Stelle, die eine Kamera sieht, höchstens ein paar Bildpunkte entfernt.</summary>
+    Vector2? Lit(Vector2 at)
+    {
+        if (Sim.Watched(at.X / WorldView.TileW, at.Y / WorldView.TileH)) return at;
+        if (!Sim.HasCameras) return null;
+        float reach = NearLight / CameraZoom; var (from, to) = (WorldView.ToCell(at - Vector2.One * reach), WorldView.ToCell(at + Vector2.One * reach)); Vector2? best = null;
+        for (int y = from.Y; y <= to.Y; y++)
+            for (int x = from.X; x <= to.X; x++)
+                if (Sim.Watched(x, y) && WorldView.CellCenter(x, y) is var cell && cell.DistanceTo(at) < reach) { reach = cell.DistanceTo(at); best = cell; }
+        return best;
     }
 }

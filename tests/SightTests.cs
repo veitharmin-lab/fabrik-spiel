@@ -3,7 +3,7 @@ using Fabrik.Sim;
 /// <summary>Kameras (sim/Sight.cs): was hell wird, was bei Ausfall und gekapptem Kabel geschieht, Bauen aus der Ferne, Laden. Aufruf: tests sicht, tests sicht vorlagen schreibt die Vorlagen fürs Testlabor neu</summary>
 static class SightTests
 {
-    public static void Run(Checker check) => TestParts.Run((a, b, i) => check(a, b, i), Tree, Area, Outage, Remote, Same, Wild, Travel, Speed, Lab);
+    public static void Run(Checker check) => TestParts.Run((a, b, i) => check(a, b, i), Tree, Area, Changes, Outage, Tower, Remote, Plans, Same, Wild, Travel, Speed, Lab);
 
     static World Small(bool cameras = true, int width = 120) { var w = new World(width, 40, 1) { Money = 10_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = true }; if (cameras) w.Learn(Tech.Cameras); return w; }
     static void Go(World w, int ticks, bool fuel = false) { for (int i = 0; i < ticks; i++) { if (fuel) foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); } }
@@ -59,6 +59,43 @@ static class SightTests
         Check("Um eine Stadt am Netz ist es auch hell", two.City.Connected && two.Watched(two.City.X - 10.5, two.City.Y + 1.5) && !two.Watched(two.City.X - 13.5, two.City.Y + 1.5));
     }
 
+    /// <summary>Die Grafik rechnet das Licht nur neu, wenn sich dafür etwas geändert hat.</summary>
+    static void Changes(Checker Check)
+    {
+        var w = Far(); Go(w, 20, true); int was = w.WatchVersion, before = Bright(w);
+        for (int i = 0; i < 20; i++) { w.TryPlace(EntityKind.Belt, 20 + i, 20, Dir.East); Go(w, 1, true); }
+        w.TryPlace(EntityKind.Miner, 30, 25, Dir.East); Go(w, 5, true);
+        Check("Bauen ohne neue Leitung rechnet das Licht nicht neu", w.WatchVersion == was && Bright(w) == before, $"{w.WatchVersion - was} mal neu");
+        w.TryPlace(EntityKind.Pole, 58, 10, Dir.East); Go(w, 5, true); int more = w.WatchVersion;
+        Check("  ein neuer Mast am Netz schon, aber nur einmal", more == was + 1 && Bright(w) > before);
+        w.Remove(58, 10); Go(w, 5, true);
+        Check("  und sein Abriss auch", w.WatchVersion == more + 1 && Bright(w) == before);
+    }
+
+    /// <summary>Ein Sonnenturm ist selbst keine Quelle, sein Strom kommt aus dem heißen Sand. Ist der nachts leer, steht die Leitung trotzdem noch.</summary>
+    static void Tower(Checker Check)
+    {
+        foreach (var rule in Enum.GetValues<SightRule>())
+        {
+            var w = Small(); w.SightRule = rule; (w.Player.X, w.Player.Y) = (10.5, 30.5);
+            foreach (var t in new[] { Tech.SmokeFilters, Tech.Solar, Tech.SunTower }) w.Learn(t);
+            w.GivePieces(EntityKind.Mirror, 99); w.TryPlace(EntityKind.SunTower, 80, 20, Dir.East);
+            var tower = w.SunTowers[0]; w.TryPlace(EntityKind.SandStore, tower.X + tower.Size, tower.Y, Dir.East); var sand = w.SandStores[0];
+            w.TryPlace(EntityKind.Pole, sand.X + sand.Size, sand.Y, Dir.East); // der Turm braucht selbst etwas Strom
+            foreach (var (x, y) in w.AreaSpots(EntityKind.Mirror, 60, 4, 78, 18).Take(30).ToList()) w.TryPlace(EntityKind.Mirror, x, y, Dir.East);
+            sand.Stored = sand.Capacity; Go(w, 20); int before = Bright(w), dark = 0, night = 0;
+            for (int t = 0; t < World.DayTicks; t++) { if (tower.HeatKw == 0) { sand.Stored = 0; night++; } w.Step(); if (Bright0(w, sand) == 0) dark++; }
+            bool stays = rule == SightRule.Stays;
+            Check(stays ? "Sonnenturm: Sind die Sandspeicher nachts leer, bleibt es hell" : "  mit der anderen Regel wird es dunkel", before > 0 && night > World.DayTicks / 5 && (stays ? dark == 0 : dark > World.DayTicks / 5), $"{before} Felder, {night} Schritte Nacht, {dark} dunkel, {w.Mirrors.Count} Spiegel");
+        }
+        var cold = Small(); foreach (var t in new[] { Tech.SmokeFilters, Tech.Solar, Tech.SunTower }) cold.Learn(t);
+        cold.TryPlace(EntityKind.SandStore, 80, 20, Dir.East); cold.TryPlace(EntityKind.Pole, 79, 20, Dir.East);
+        cold.SandStores[0].Stored = cold.SandStores[0].Capacity; Go(cold, 20); int full = Bright(cold);
+        cold.SandStores[0].Stored = 0; Go(cold, 20);
+        Check("Ein Speicher ohne Turm ist kein Kraftwerk: Leer macht er nichts mehr hell", full > 0 && Bright(cold) == 0, $"{full} dann {Bright(cold)} Felder");
+    }
+    static int Bright0(World w, Entity at) => w.Watched(at.X + 0.5, at.Y + 0.5) ? 1 : 0;
+
     static void Outage(Checker Check)
     {
         foreach (var rule in Enum.GetValues<SightRule>())
@@ -110,6 +147,21 @@ static class SightTests
         Check("Ohne Gehilfen wartet der Auftrag, bis man selbst kommt", planned && alone.Orders.Count == 1);
         (alone.Player.X, alone.Player.Y) = (62.5, 12.5); Go(alone, 1);
         Check("  dann steht es", alone.At(62, 10) is Pole && alone.Orders.Count == 0);
+    }
+
+    /// <summary>Baupläne und Flächen gehen dort, wo ihre Mitte hell ist. Danach werden sie fertig, auch wenn es dort dunkel wird.</summary>
+    static void Plans(Checker Check)
+    {
+        World Start() { var w = Far(); w.BlueprintsFree = true; w.Learn(Tech.SmokeFilters); w.Learn(Tech.Solar); w.GivePieces(EntityKind.Module, 99); w.HireForTest(3); Go(w, 20, true); for (int i = 0; i < 6; i++) w.TryPlace(EntityKind.Belt, 10 + i, 20, Dir.East); w.Do(CommandType.SaveBlueprint, 20 * w.Width + 10, 20 * w.Width + 15); return w; }
+        int Place(World w, int x, int y) => w.Do(CommandType.PlaceBlueprint, x, y, dir: Dir.East, c: 0);
+        var w = Start();
+        Check("Ferner Bauplan: Im Dunkeln geht er nicht, am Rand entscheidet seine Mitte", Place(w, 40, 20) == 0 && Place(w, 43, 7) == 0 && Place(w, 46, 7) == 6 && !w.InSight(46.5, 7.5) && w.InSight(49, 7.5), $"{w.Orders.Count} Teile");
+        w.Remove(80, 6); Go(w, 1, true); bool dark = !w.InSight(49, 7.5); Go(w, 20 * 120, true);
+        Check("  Einmal hingelegt, wird er auch im Dunkeln fertig", dark && w.Orders.Count == 0 && Enumerable.Range(46, 6).All(x => w.At(x, 7) is Belt), $"noch {w.Orders.Count} Teile");
+        w = Start(); int Area(int x0, int y0, int x1, int y1) => w.Do(CommandType.PlanArea, x0, y0, EntityKind.Module, Dir.East, y1 * w.Width + x1);
+        int none = Area(20, 8, 40, 14), some = Area(52, 10, 64, 16);
+        w.Remove(80, 6); Go(w, 1, true); dark = !w.InSight(58, 13); Go(w, 20 * 180, true);
+        Check("Eine ferne Fläche Module genauso", none == 0 && some >= 8 && dark && w.Orders.Count == 0 && w.Modules.Count == some, $"{none} und {some} Module, {w.Modules.Count} gebaut");
     }
 
     /// <summary>Wild gebaute Netze. Mit der Regel „nur mit Strom“ muss genau das hell sein, was laut Strom unter Spannung steht, denn beides zählt dieselben Wege.</summary>

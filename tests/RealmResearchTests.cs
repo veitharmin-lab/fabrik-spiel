@@ -81,8 +81,8 @@ static class RealmResearchTests
             var w = At(l.Layer); var r = w.Realm.Research; var b = w.Realm[l.Layer]!;
             foreach (var t in RealmTree.All.Where(t => t.Layer == l.Layer))
             {
-                ulong sum = w.Checksum(); string now = Look(b), then = r.With(b, t.Tech, true, Look);
-                if (Look(b) != now || w.Checksum() != sum || r.Knows(t.Tech)) bad.Add($"{t.Name} verändert");
+                ulong sum = w.Checksum(); var wires = b.Wires; string now = Look(b), then = r.With(b, t.Tech, true, Look);
+                if (Look(b) != now || w.Checksum() != sum || r.Knows(t.Tech) || b.Wires != wires) bad.Add($"{t.Name} verändert");
                 r.Learn(t.Tech);
                 if (Look(b) != then) bad.Add($"{t.Name}: nachher");
                 if (r.With(b, t.Tech, false, Look) != now) bad.Add($"{t.Name}: vorher");

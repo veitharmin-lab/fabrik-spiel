@@ -131,5 +131,9 @@ Satelliten im Sonnensturm
 = Satellites in a solar storm
 Lange Leitungen im Sonnensturm
 = Long power lines in a solar storm
-\nohne Gehilfen musst du selbst hin
-= \nwithout helpers you have to go there yourself
+ohne Gehilfen musst du selbst hin
+= without helpers you have to go there yourself
+Wirkt, sobald du Gehilfen hast.
+= Takes effect once you have helpers.
+Deine Institute stehen gerade still.
+= Your institutes are idle right now.

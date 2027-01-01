@@ -323,6 +323,11 @@ static class ResearchTests
         }
         check("Vorher und nachher stimmen für jede Stufe", bad.Count == 0, string.Join("; ", bad.Take(3)));
 
+        World dry = Small(), wet = Small(); dry.Wet = false; wet.Wet = true;
+        check("Neu ist nur, was vorher nicht ging: Rohre stehen bei Öl nur ohne Wasser dabei", dry.NewWith(Tech.Oil).Contains(EntityKind.Pipe) && !wet.NewWith(Tech.Oil).Contains(EntityKind.Pipe) && wet.NewWith(Tech.Oil).Contains(EntityKind.OilPlant), string.Join(" ", wet.NewWith(Tech.Oil)));
+        wet.Learn(Tech.Oil);
+        check("  auch nachdem es erforscht ist", !wet.NewWith(Tech.Oil).Contains(EntityKind.Pipe) && wet.NewWith(Tech.Oil).Contains(EntityKind.OilPlant), "");
+
         // Wartezeit: gerechnet und gemessen
         var lab = Small(); lab.TryPlace(EntityKind.Plant, 10, 5, Dir.East); AddLab(lab, lab.Plants[0]); Go(lab, 660); lab.Points = 0; // gemittelt wird über zehn Sekunden
         double minutes = lab.MinutesUntil(Tech.Cameras); int ticks = 0;
