@@ -185,7 +185,9 @@ public partial class Overview
     {
         var depot = Sim.Realm.Depot;
         double[] stock = Values("teile.lager"), came = PerMinute("teile.geliefert"), used = PerMinute("teile.verbaut");
-        _chart.Title = T("Teile im Lager in $");
+        _chart.Title = T("Teile im Lager");
+        _chart.YTitle = T("Wert in $");
+        _caption.Text = T("Züge füllen das Lager, Bauen auf der Landkarte leert es.");
         _chart.Areas = [new("", Ochre, stock, 0.16f)];
         _chart.Lines = [new("", Ochre, stock, 1)];
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To), [new(T("im Lager"), T($"{stock[i]:N0} $"), Ochre, Swatch.Fill), new(T("geliefert"), T($"{came[i]:N0} $ pro min"), Blue, Swatch.None), new(T("verbaut"), T($"{used[i]:N0} $ pro min"), Rose, Swatch.None)], null);

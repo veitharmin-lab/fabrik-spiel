@@ -1019,8 +1019,6 @@ aus anderen Regionen
 = from other regions
 Baust du auf der Landkarte, bezahlt das Lager von selbst einen Teil des Preises.
 = When you build on the country map, the storage automatically covers part of the price.
-Teile im Lager in $
-= Parts in storage, in $
 im Lager
 = in storage
 geliefert

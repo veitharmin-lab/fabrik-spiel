@@ -27,11 +27,12 @@ public readonly record struct TwinPoint(long With, long Without, long Paid, long
 }
 
 /// <summary>Das Ergebnis. Points hat einen Eintrag je Sekunde, der erste ist der Anfang.</summary>
+/// <param name="Delivered">So viel bekommt die Stadt in jeder Sekunde aus dem Vertrag, in kW</param>
 /// <param name="FailsAt">In dieser Sekunde fiele er zum ersten Mal länger als erlaubt aus, -1 heißt nie</param>
 /// <param name="ShortKw">So viel fehlte ihm dabei</param>
 /// <param name="OthersShort">So viele Sekunden lang fehlte anderen Kunden mit ihm Strom, die ihn ohne ihn hätten</param>
 /// <param name="GrowthKw">So viel größer oder kleiner sind alle Städte am Ende mit ihm, gemessen am Bedarf ihrer Häuser</param>
-public sealed record TwinResult(TwinCase Case, int City, long Tick, int Kw, int Price, IReadOnlyList<TwinPoint> Points, int FailsAt, int ShortKw, int OthersShort, int GrowthKw)
+public sealed record TwinResult(TwinCase Case, int City, long Tick, int Kw, int Price, IReadOnlyList<TwinPoint> Points, IReadOnlyList<int> Delivered, int FailsAt, int ShortKw, int OthersShort, int GrowthKw)
 {
     public int Seconds => Points.Count - 1;
     public TwinPoint End => Points[^1];
@@ -75,13 +76,14 @@ public static class DealTwin
             if (Math.Abs(points[i].Rest) <= 2) points[i] = points[i] with { Net = net + points[i].Rest }; // jede Einnahme zählt nur ganze Dollar, das ist nur der Rest davon
             if (a.Others[i] > b.Others[i]) others++;
         }
-        return new(kind, city, tick, kw, price, points, a.FailsAt, a.ShortKw, others, a.SizeKw - b.SizeKw);
+        return new(kind, city, tick, kw, price, points, a.Kw, a.FailsAt, a.ShortKw, others, a.SizeKw - b.SizeKw);
     }
 
     /// <summary>Eine der beiden Welten.</summary>
     sealed class Side(World w, int city, int seconds)
     {
         public readonly long[] Money = new long[seconds + 1], Paid = new long[seconds + 1], Bonus = new long[seconds + 1], Fines = new long[seconds + 1], Net = new long[seconds + 1], Homes = new long[seconds + 1], Others = new long[seconds + 1];
+        public readonly int[] Kw = new int[seconds + 1];
         public int FailsAt = -1, ShortKw, SizeKw;
 
         public void Run(CancellationToken stop)
@@ -100,6 +102,7 @@ public static class DealTwin
         {
             var c = w.Cities[city];
             (Money[i], Paid[i], Bonus[i], Fines[i], Net[i]) = (w.Money, c.DealPaid, c.DealBonus, c.DealFines, w.SurplusIncome);
+            Kw[i] = c.Contract?.SuppliedKw ?? 0;
             Homes[i] = w.Cities.Sum(o => o.Revenue - o._dealPaid) / World.RevenuePerDollar + w.LevelBonus;
             long lacks = Math.Max(0, c.DemandKw - c.SuppliedKw); // die Häuser dieser Stadt zahlen den normalen Preis und sind auch andere Kunden
             foreach (var o in w.Cities) if (o != c) lacks += Math.Max(0, o.DemandKw - o.SuppliedKw) + (o.Contract is { } d ? Math.Max(0, d.Kw - d.SuppliedKw) : 0);

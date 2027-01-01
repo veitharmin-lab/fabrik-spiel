@@ -9,7 +9,7 @@ namespace Fabrik;
 public enum Act { Up, Left, Down, Right, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Demolish, Catalog, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save, Contracts, Blueprint, Research, Forecast }
 
 /// <summary>
-/// Bild, Ton und Tastenbelegung. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
+/// Bild, Ton, Tastenbelegung und welche Diagramme man sehen will. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
 /// Esc ist fest: Es schließt Fenster und öffnet das Menü, sonst käme man nach einem Vertun nicht mehr heraus.
 /// </summary>
 public static class Settings
@@ -43,6 +43,14 @@ public static class Settings
     public static int VolumeNature { get; private set; } = Mixed;
     /// <summary>Fenstergröße, null = nie geändert.</summary>
     public static Vector2I? WindowSize { get; private set; }
+
+    /// <summary>Je Fenster, welche Diagramme dastehen und in welcher Reihenfolge. Fehlt, solange niemand etwas geändert hat.</summary>
+    static readonly Dictionary<string, string> Charts = new();
+    public static string? ChartsOf(string board) => Charts.GetValueOrDefault(board);
+    /// <summary>Zählt Version nicht hoch: Texte und Tasten bleiben, wie sie sind.</summary>
+    public static void SetCharts(string board, string ids) { Charts[board] = ids; Write(); }
+    /// <summary>Alle Fenster wieder wie am Anfang.</summary>
+    internal static void ForgetCharts() { Charts.Clear(); Write(); }
 
     static readonly Dictionary<Act, Key> Keys = new();
     static readonly Dictionary<Act, string> Labels = new();
@@ -150,6 +158,8 @@ public static class Settings
             UiScale = Number("oberflaeche", Scales, 100);
             (Volume, VolumeFactory, VolumeNature) = (Number("alles", Volumes, Mixed, "ton"), Number("fabrik", Volumes, Mixed, "ton"), Number("natur", Volumes, Mixed, "ton"));
             WindowSize = file.GetValue("bild", "fenster", Vector2I.Zero) is { VariantType: Variant.Type.Vector2I } w && Array.IndexOf(Sizes, w.AsVector2I()) >= 0 ? w.AsVector2I() : null;
+            Charts.Clear();
+            if (file.HasSection("diagramme")) foreach (string board in file.GetSectionKeys("diagramme")) Charts[board] = file.GetValue("diagramme", board, "").AsString();
             foreach (var (act, _, key) in Defaults)
                 Set(act, Enum.TryParse(file.GetValue("tasten", act.ToString(), file.GetValue("tasten", OldName(act), "")).AsString(), out Key k) && k is not (Key.None or Key.Escape) ? k : key);
         }
@@ -175,6 +185,7 @@ public static class Settings
         if (WindowSize is { } size) file.SetValue("bild", "fenster", size);
         file.SetValue("spiel", "sprache", Languages.All[(int)Language].Id);
         foreach (var (act, key) in Keys) file.SetValue("tasten", act.ToString(), key.ToString());
+        foreach (var (board, ids) in Charts) file.SetValue("diagramme", board, ids);
         if (file.Save(FilePath) is not Error.Ok and var err) GD.PushWarning($"Einstellungen nicht gespeichert: {err}");
     }
 

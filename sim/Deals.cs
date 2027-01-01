@@ -56,3 +56,39 @@ public sealed partial class World
     /// <summary>So lange muss der Strom noch fließen, bis der Ausfall vorbei ist.</summary>
     public static int TicksToSteady(Contract c) => Math.Max(0, ContractRules.SteadyTicks - c.Steady);
 }
+
+// ---- Upgrades im Verlauf ----
+
+/// <summary>Ein gekauftes Upgrade, abgelesen an den Verläufen.</summary>
+/// <param name="At">Spielsekunde, ab der die neue Stufe gilt</param>
+public readonly record struct BoughtUpgrade(long At, Upgrade What, int Level);
+
+public sealed partial class History
+{
+    static readonly (string Id, Upgrade What)[] Stages = [("stufe.minen", Upgrade.MinerSpeed), ("stufe.baender", Upgrade.BeltSpeed), ("stufe.kraftwerke", Upgrade.PlantPower), ("stufe.kabel", Upgrade.CableCapacity)];
+
+    /// <summary>Gekaufte Upgrades in diesen Abschnitten, das älteste zuerst. Abgelesen an der Stufe, die sich von einem zum nächsten ändert.</summary>
+    public List<BoughtUpgrade> Bought(List<Span> spans)
+    {
+        var all = new List<BoughtUpgrade>();
+        foreach (var (id, what) in Stages)
+            for (int i = 1; i < spans.Count; i++)
+                if (Knows(id, spans[i - 1]) && Knows(id, spans[i]) && Value(id, spans[i]) is var now && now > Value(id, spans[i - 1])) all.Add(new(spans[i].From, what, (int)now));
+        return [.. all.OrderBy(e => e.At)];
+    }
+
+    /// <summary>Das zuletzt gekaufte, so genau, wie es noch aufgezeichnet ist: in den letzten elf Minuten auf die Sekunde.</summary>
+    public BoughtUpgrade? LastUpgrade()
+    {
+        for (int l = 0; l < Levels.Length; l++) if (Bought(Spans(FirstOf(l) * Levels[l].Seconds, l)) is { Count: > 0 } found) return found[^1];
+        return null;
+    }
+
+    /// <summary>Die Abschnitte direkt vor und direkt nach einem Zeitpunkt, je so viele Sekunden lang oder einen Abschnitt, wenn der länger ist. Nach ihm darf es weniger sein, solange er erst kurz her ist.</summary>
+    public (List<Span> Before, List<Span> After) Around(long at, int seconds)
+    {
+        int l = LevelFor(at - seconds), step = Math.Max(seconds, Levels[l].Seconds);
+        var all = Spans(at - step, l);
+        return ([.. all.Where(s => s.From >= at - step && s.To <= at)], [.. all.Where(s => s.From >= at && s.To <= at + step)]);
+    }
+}
