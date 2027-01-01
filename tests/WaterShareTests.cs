@@ -179,12 +179,12 @@ static class WaterShareTests
                 var w = Map(150_000); if (shore) Shore(w); else Well(w); Draw(w, (shore ? 13 : 22, Top), (27 + 9 * n, Top)); if (!shore) Well(w, 28 + 9 * n);
                 for (int i = 0; i < n; i++) Unit(w, 24 + 9 * i); Masts(w, shore ? 14 : 20, 24 + 9 * n); if (!wet) w = With(w, dry: true);
                 void Feed() { for (int i = 0; i < n; i++) if (i >= thin) w.Plants[i].Coal = w.Plants[i].Spec.Capacity; else if (w.Tick % every == 0 && w.Plants[i].Coal < 24) w.Plants[i].Coal++; }
-                Go(w, 24_000, Feed); int turns = 0, last = w.Cities[0].SuppliedKw; long kw = 0;
-                Go(w, 12_000, () => { Feed(); kw += w.Cities[0].SuppliedKw; if (w.Cities[0].SuppliedKw != last) { turns++; last = w.Cities[0].SuppliedKw; } });
+                Go(w, 24_000, Feed); int turns = 0, last = w.Cities[0].SuppliedKw; long kw = 0; bool falling = false;
+                Go(w, 12_000, () => { Feed(); kw += w.Cities[0].SuppliedKw; int now = w.Cities[0].SuppliedKw; if (now != last) { if (now < last && !falling) turns++; (falling, last) = (now < last, now); } }); // wie oft es dunkler wird, in wie vielen Stufen zählt nicht
                 return (turns, kw / 12_000);
             }
             var (wet, dry) = (Run(true), Run(false));
-            Check($"Wenig Kohle, wenig Wasser: das Licht bleibt ruhig ({n} Kraftwerke an {(shore ? "einer Uferpumpe" : "zwei Brunnen")}, {thin} mit wenig Kohle)", wet.Turns <= dry.Turns + 10, $"{wet.Turns} Wechsel bei {wet.Kw} kW, ohne Wasserpflicht {dry.Turns} bei {dry.Kw} kW");
+            Check($"Wenig Kohle, wenig Wasser: das Licht bleibt ruhig ({n} Kraftwerke an {(shore ? "einer Uferpumpe" : "zwei Brunnen")}, {thin} mit wenig Kohle)", wet.Turns <= dry.Turns + 5, $"{wet.Turns} Mal dunkler bei {wet.Kw} kW, ohne Wasserpflicht {dry.Turns} bei {dry.Kw} kW");
         }
     }
 
