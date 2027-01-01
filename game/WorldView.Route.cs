@@ -29,13 +29,21 @@ public partial class WorldView
     /// <summary>Das Kabel über einem Band, wenn die Maus wirklich auf ihm steht. Daneben ist das Band gemeint.</summary>
     Cable? CableAbove(Entity on, Vector2 p)
     {
-        if (Main.Tool == Tool.Demolish || Sim.CableAt(on.X, on.Y) is not { } c) return null; // der Abriss nimmt immer erst das Band
+        if (Sim.CableAt(on.X, on.Y) is not { } c) return null;
         const float reach = 8;
         var at = p - CellCenter(c.X, c.Y) + new Vector2(0, CableHeight + (on is Crossing ? DeckLift : 0));
         bool To(Dir d) => Sim.Links(c.X, c.Y, d);
         bool lies = Math.Abs(at.Y) < reach && (at.X > -reach || To(Dir.West)) && (at.X < reach || To(Dir.East))
             || Math.Abs(at.X) < reach && (at.Y > -reach || To(Dir.North)) && (at.Y < reach || To(Dir.South));
         return lies ? c : null;
+    }
+
+    /// <summary>Roter Kasten beim Abreißen. Über einem Band umschließt er nur das Kabel, damit man sieht, was von beiden verschwindet.</summary>
+    Rect2 MarkOf(EntityKind k, int x, int y)
+    {
+        if (k != EntityKind.Cable || Sim.At(x, y) is not { } on) return BoxOf(k, x, y);
+        var half = new Vector2(22, 17);
+        return new Rect2(CellCenter(x, y) - new Vector2(0, CableHeight + (on is Crossing ? DeckLift : 0)) - half, 2 * half);
     }
 
     void PaintRoute(CanvasItem on, Route route)

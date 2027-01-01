@@ -444,7 +444,7 @@ public partial class WorldView : Node2D
         else if (Main.Tool == Tool.Demolish)
         {
             if (Pick(Main.MouseWorld) is { } e && World.CanRemove(e))
-                DrawRect(BoxOf(e.Kind, e.X, e.Y), new Color(1, 0.2f, 0.15f, 0.35f));
+                DrawRect(MarkOf(e.Kind, e.X, e.Y), new Color(1, 0.2f, 0.15f, 0.35f));
         }
         else
         {

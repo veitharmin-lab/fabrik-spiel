@@ -221,9 +221,10 @@ public sealed partial class World
     }
 
     /// <summary>In Reichweite sofort abreißen, sonst vormerken.</summary>
-    public bool TryPlanRemove(int x, int y)
+    /// <param name="wire">Das Kabel, auch wenn darunter noch ein Band liegt. Sonst erst das Band</param>
+    public bool TryPlanRemove(int x, int y, bool wire = false)
     {
-        if (Top(x, y) is not { } e || !CanRemove(e)) return false;
+        if ((wire ? CableAt(x, y) : Top(x, y)) is not { } e || !CanRemove(e)) return false;
         if (!InSight(x + 0.5, y + 0.5)) return false;
         if (OrderOn(e.Kind, x, y) is { } o)
         {
@@ -235,9 +236,9 @@ public sealed partial class World
         return true;
     }
 
-    public bool CancelOrder(int x, int y)
+    public bool CancelOrder(int x, int y, bool wire = false)
     {
-        if (OrderAt(x, y) is not { } o) return false;
+        if ((wire ? OrderOn(EntityKind.Cable, x, y) : OrderAt(x, y)) is not { } o) return false;
         if (o.Site > 0) CancelSite(o.Site); else Drop(o);
         return true;
     }

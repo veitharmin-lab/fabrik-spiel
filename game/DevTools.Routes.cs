@@ -74,8 +74,17 @@ public partial class DevTools
         // Wann er verschwindet
         await Expect("Auf freiem Feld nichts", "nichts", null, (26, 18, 0, 0));
         await Over(8, 16, 0, 15); Main.Select(Tool.Belt); await Frames(3); bool held = Main.View.Outlined == null; Main.Select(Tool.Demolish); await Frames(3);
-        Check("Mit etwas in der Hand nichts, und der Abriss nimmt über dem Band immer das Band", held && Main.View.Outlined == null && await Over(10, 16) == "nichts" && Main.DemolishTarget is Belt);
-        Main.Select(Tool.None); await Frames(3);
+        Check("Mit etwas in der Hand nichts", held && Main.View.Outlined == null && await Over(10, 16) == "nichts");
+        // Abreißen trifft, worauf die Maus zeigt: auf dem Kabel das Kabel, daneben das Band
+        await Picture("abriss-kabel"); bool wire = Main.DemolishTarget is Cable; await Over(10, 16, 20, 20); await Picture("abriss-band");
+        Check("Das Abrisswerkzeug meint auf dem Kabel das Kabel und daneben das Band", wire && Main.DemolishTarget is Belt);
+        Main.Select(Tool.None); Stand(9, 18); await Frames(20); // in Reichweite verschwindet es sofort
+        async Task Away(int x, int y, float dx = 0, float dy = 0) { await Over(x, y, dx, dy); await Click(Main.GetCanvasTransform() * (WorldView.CellCenter(x, y) + new Vector2(dx, dy)), MouseButton.Right); await Frames(3); }
+        string There() => $"{Sim.CableAt(10, 16)?.Kind} {Sim.At(10, 16)?.Kind}"; var turn = Sim.At(10, 16)!.Dir;
+        string what = There(); await Away(10, 16); what += " | " + There(); await Away(10, 16); what += " | " + There(); Sim.TryPlace(EntityKind.Belt, 10, 16, turn); Sim.TryPlace(EntityKind.Cable, 10, 16, Dir.East); await Frames(3);
+        await Away(10, 16, 20, 20); what += " | " + There(); Sim.TryPlace(EntityKind.Belt, 10, 16, turn); await Frames(3);
+        Check($"Rechtsklick nimmt erst das Kabel, dann das Band, neben dem Kabel gleich das Band ({what})", what == "Cable Belt |  Belt |   | Cable " && There() == "Cable Belt");
+        Stand(16.5, 21); await Frames(20); await Over(10, 16);
         Check("Danach wieder da", Main.View.Outlined?.Kind == EntityKind.Cable);
         Move(new Vector2(60, 40)); await Frames(3); Check("Über der Anzeige nichts", Main.View.Outlined == null);
 

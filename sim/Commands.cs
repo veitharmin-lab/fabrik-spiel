@@ -15,12 +15,14 @@ public enum CommandType : byte { Walk, Mine, StopMining, Plan, Remove, Cancel, S
 
 /// <summary>Eine Spieleraktion. Sie gilt vor der Berechnung des angegebenen Ticks.</summary>
 /// <param name="A">je nach Art: x, Laufrichtung, Upgrade, Platz der Leiste, Nummer der Stadt, Forschung oder Strom für Labore</param>
-/// <param name="C">Nummer des Bauplans, die zweite Ecke einer Fläche als y * Breite + x, auf der Landkarte die Ebene (und ab 8 Rohr statt Leitung), beim Ziehen eines Rohrs in der Fabrik siehe PipeRules.Single</param>
+/// <param name="C">Nummer des Bauplans, die zweite Ecke einer Fläche als y * Breite + x, auf der Landkarte die Ebene (und ab 8 Rohr statt Leitung), beim Ziehen eines Rohrs in der Fabrik siehe PipeRules.Single, beim Abreißen und Zurücknehmen siehe Wire</param>
 /// <param name="Kind">was gebaut oder in die Leiste gelegt wird</param>
 public readonly record struct Command(long Tick, int Player, CommandType Type, int A = 0, int B = 0, EntityKind Kind = default, Dir Dir = default, int C = 0)
 {
     /// <summary>Orte zwischen den Feldern stehen in Tausendsteln, damit nur ganze Zahlen übertragen werden.</summary>
     public const int Fine = 1000;
+    /// <summary>In C beim Abreißen und Zurücknehmen: Gemeint ist das Kabel, auch wenn darunter noch ein Band liegt.</summary>
+    public const int Wire = 1;
 }
 
 public sealed partial class World
@@ -51,8 +53,8 @@ public sealed partial class World
         return c.Type switch
         {
             CommandType.Plan => TryPlan(c.Kind, c.A, c.B, c.Dir, c.C),
-            CommandType.Remove => TryPlanRemove(c.A, c.B),
-            CommandType.Cancel => CancelOrder(c.A, c.B),
+            CommandType.Remove => TryPlanRemove(c.A, c.B, c.C == Command.Wire),
+            CommandType.Cancel => CancelOrder(c.A, c.B, c.C == Command.Wire),
             CommandType.SendHelpers => SendHelpers((double)c.A / Command.Fine, (double)c.B / Command.Fine),
             CommandType.BuyUpgrade => c.A is >= 0 and < UpgradeCount && TryBuy((Upgrade)c.A),
             CommandType.BuyHelper => TryBuyHelper(),

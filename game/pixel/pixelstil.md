@@ -111,7 +111,7 @@ Reihenfolge je Feld: `kabel_bock`, dann für jede verbundene Seite Schatten und 
 - (Alte Fassung, heute `gelaende.gdshader` mit `erze`: Rot Kohle, Grün Eisen, Blau Kupfer, Alpha Lithium.) `boden.gdshader` auf ein `ColorRect` über die ganze Karte, unter allem anderen. `kohle` ist eine Textur mit einem Texel je Feld (Rot 1 = Kohle), `karte` die Kartengröße in Feldern. Er ersetzt die Rechtecke in `GroundChunk`.
 
 ### Wind, Erze, Fabriken
-Quelle: `tools/bilder/werk/`, `verarbeitung.js` (Mühle, Öfen), `fabriken.js` (Generator-, Rotorwerk, Montagehalle), `wind.js` (Windräder, Batterie, Masten), `labor.js`, `oel.js` (Tiefpumpe), `kraft2.js`, `bahnhof.js`, gemeinsamer Baukasten `bau.js`. Zellen- und Batteriewerk kommen noch aus `tools/bilder/wind/`, dazu gehört `einbau_wind.py`. Namen und Reihenfolge der Lagen:
+Quelle: `tools/bilder/werk/`, `verarbeitung.js` (Mühle, Öfen), `fabriken.js` (Generator-, Rotorwerk, Montagehalle), `wind.js` (Windräder, Batterie, Masten), `labor.js`, `oel.js` (Tiefpumpe), `kraft2.js`, `bahnhof.js`, gemeinsamer Baukasten `bau.js`. Zellen- und Batteriewerk kommen noch aus `tools/bilder/wind/`, dazu gehört `tools/bilder/wind/einbau_wind.py`. Namen und Reihenfolge der Lagen:
 - Fabriken: `{name}_{Richtung}_schatten`, `{name}_{Richtung}`, dann je nach Gebäude `_erz_`, `_kohle_`, `_vorrat_` (Füllstand), `_lauf_` (dreht sich), `_bau_` (Werkstück), `_hof_`, `_hofgross_` (Fertiges), `_kran_`, `_glut_`. `Atlas.WorksArt` lädt, was es gibt.
 - Windrad, großes Windrad, Batterie: `{name}_schatten`, `{name}`, `{name}_anschluss_{Seite}_{Feld}`, dazu `_rotor_{0-11}` mit Schatten oder `_stand_{1-6}`. Rotoren erst nach allen Gebäuden derselben Reihe.
 - `kraftwerk2_{Richtung}`, darüber `_kohle_{1-4}`, `_staub_{1-4}` (Füllstand der beiden Kammern) und je nach Brennstoff `_glut_{1-3}` (Rost) oder `_brenner_{1-3}`. Mündungen der Schornsteine stehen in `Buildings.DrawPlant2`.
@@ -154,7 +154,7 @@ Quelle des Umspannwerks: `tools/bilder/fernleitung/`, eingesetzt mit `einbau_win
 
 ### Farben des neuen Stils (seit Januar 2027)
 
-Nach Veiths Vorlagen. Alle Werte stehen in `tools/bilder/werk/styles.js` (`NEU`) und `kraftwerk.js` (`FARBEN`). Die Tabelle oben gilt für die Sätze, die noch nicht neu gezeichnet sind: Öl außer der Tiefpumpe, Solar, Zellen- und Batteriewerk, Umspannwerk, die großen Stadthäuser.
+Nach Veiths Vorlagen. Alle Werte stehen in `tools/bilder/werk/styles.js` (`NEU`) und `tools/bilder/werk/kraftwerk.js` (`FARBEN`). Die Tabelle oben gilt für die Sätze, die noch nicht neu gezeichnet sind: Öl außer der Tiefpumpe, Solar, Zellen- und Batteriewerk, Umspannwerk, die großen Stadthäuser.
 
 - Flächen ruhig und dunkel in Stahlgrau mit grünem Stich, Außenkante fast schwarz, Oberkante hell.
 - Orange mit goldener Kante für alles, was trägt oder sich bewegt: Träger, Gurte, Räder, Kräne. Petrol für Sockel von Maschinen. Backstein für Kraftwerk und Kessel.

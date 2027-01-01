@@ -93,7 +93,7 @@ public partial class WorldView
         foreach (var o in Sim.Orders)
             if (o.Type == OrderType.Remove)
             {
-                var r = BoxOf(o.Kind, o.X, o.Y);
+                var r = MarkOf(o.Kind, o.X, o.Y);
                 DrawRect(r, new Color(1, 0.25f, 0.15f, 0.22f));
                 DrawRect(r.Grow(-2), new Color(1, 0.35f, 0.25f, 0.7f), false, 2);
             }

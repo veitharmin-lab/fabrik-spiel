@@ -586,9 +586,9 @@ public partial class Main : Node2D
         _removing = on;
         _lastRemoved = null;
         // Ein Klick auf schon Vorgemerktes nimmt den Abriss zurück
-        if (on && _view.Pick(MouseWorld) is { } e && Sim.OrderAt(e.X, e.Y) is { Type: OrderType.Remove })
+        if (on && _view.Pick(MouseWorld) is { } e && Sim.OrderOn(e.Kind, e.X, e.Y) is { Type: OrderType.Remove })
         {
-            Sim.Do(CommandType.Cancel, e.X, e.Y);
+            Sim.Do(CommandType.Cancel, e.X, e.Y, c: LayerOf(e));
             _removing = false;
         }
     }
@@ -603,6 +603,8 @@ public partial class Main : Node2D
             Sim.Do(CommandType.Cancel, Hover.X, Hover.Y);
             if (o.Site > 0) _removing = false; // der ganze Bauplan ist weg, was davon schon steht, reißt man nicht aus Versehen gleich mit ab
         }
-        else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y);
+        else if (_view.Pick(MouseWorld) is { } e) Sim.Do(CommandType.Remove, e.X, e.Y, c: LayerOf(e));
     }
+    /// <summary>Weg kommt genau das, worauf die Maus zeigt: auf dem Kabel das Kabel, daneben das Band darunter.</summary>
+    static int LayerOf(Entity e) => e is Cable ? Command.Wire : 0;
 }
