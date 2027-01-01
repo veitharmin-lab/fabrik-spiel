@@ -33,6 +33,7 @@ public static class Testlab
         Directory.CreateDirectory(Root);
         Settings.Load(Path.Combine(Root, "einstellungen.cfg"));
         if (Catalog != null) return true; // Neustart der Szene, die Befehlszeile galt nur beim ersten Mal
+        if (Languages.Parse(Argument("--sprache")) is { } spoken) Settings.SetLanguage(spoken);
         try { Catalog = LabCatalog.Load(FindFolder()); } catch (Exception e) { GD.PrintErr($"Katalog des Testlabors: {e.Message}"); }
         string wish = Argument("--labor")!;
         bool End(int code) { scene.GetTree().Quit(code); return false; }
