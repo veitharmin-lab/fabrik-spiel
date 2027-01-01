@@ -190,8 +190,8 @@ static class WaterShareTests
                 var w = Map(150_000); if (shore) Shore(w); else Well(w); Draw(w, (shore ? 13 : 22, Top), (27 + 9 * n, Top)); if (!shore) Well(w, 28 + 9 * n);
                 for (int i = 0; i < n; i++) Unit(w, 24 + 9 * i); Masts(w, shore ? 14 : 20, 24 + 9 * n); if (!wet) w = With(w, dry: true);
                 void Feed() { for (int i = 0; i < n; i++) if (i >= thin) w.Plants[i].Coal = w.Plants[i].Spec.Capacity; else if (w.Tick % every == 0 && w.Plants[i].Coal < 24) w.Plants[i].Coal++; }
-                Go(w, 24_000, Feed); int turns = 0, last = w.Cities[0].SuppliedKw; long kw = 0;
-                Go(w, 12_000, () => { Feed(); kw += w.Cities[0].SuppliedKw; if (w.Cities[0].SuppliedKw != last) { turns++; last = w.Cities[0].SuppliedKw; } });
+                Go(w, 24_000, Feed); int turns = 0, last = w.Cities[0].SuppliedKw; long kw = 0, at = 0; // was binnen einer Sekunde hin und her geht, sieht man als einen Wechsel
+                Go(w, 12_000, () => { Feed(); kw += w.Cities[0].SuppliedKw; if (w.Cities[0].SuppliedKw != last) { if (w.Tick - at > World.TicksPerSecond) turns++; at = w.Tick; last = w.Cities[0].SuppliedKw; } });
                 return (turns, kw / 12_000);
             }
             var (wet, dry) = (Run(true), Run(false));
@@ -309,7 +309,9 @@ static class WaterShareTests
     {
         var w = Map(20_000); int Need(EntityKind k, int x) { w.TryPlace(k, x, k == EntityKind.ShorePump ? 15 : 50, Dir.East); return w.NeedKw(w.At(x, k == EntityKind.ShorePump ? 15 : 50)!); }
         long shore = w.CostOf(EntityKind.ShorePump), station = w.CostOf(EntityKind.Booster);
-        Check("Wasser: Preise und Stromverbrauch wie beschrieben", shore == 60 && station == 80 && Need(EntityKind.WellPump, 40) == 300 && Need(EntityKind.ShorePump, 11) == 200 && Need(EntityKind.Booster, 50) == 200, $"{shore} $, {station} $");
+        Check("Wasser: Preise und Stromverbrauch wie beschrieben", shore == 60 && station == 80 && Need(EntityKind.WellPump, 40) == 20 && Need(EntityKind.ShorePump, 11) == 100 && Need(EntityKind.Booster, 50) == 100, $"{shore} $, {station} $");
+        int first = World.PlantBaseKw / PowerRules.MinesPerPlant - PowerRules.MinerKw - WaterRules.WellKw;
+        Check("Wasser: Eine Mine reicht für sich, ihre Pumpe und die Startstadt", first >= 3 * PowerRules.HouseKw, $"{first} kW");
     }
 
     /// <summary>Sehr große Leitung: Einteilen darf kein Ruckeln machen.</summary>
