@@ -144,7 +144,7 @@ public partial class Hud
         Bar(sim.FinaleClean, ExportRules.CleanTicks);
         Pair(T("geschafft"), T($"{sim.FinaleClean / (World.TicksPerSecond * 60)} von {ExportRules.CleanTicks / (World.TicksPerSecond * 60)} min"));
         if (sim.FinaleOutage is { } spot) Pair(T("zuletzt fehlte Strom"), SpotName(spot));
-        Pair(T("als Ausfall zählt"), T($"länger als {ContractRules.GraceTicks / World.TicksPerSecond} s ohne Strom"));
+        Pair(T("als Ausfall zählt"), T($"länger als {ContractRules.GraceTicks / World.TicksPerSecond} s zu wenig Strom"));
     }
 
     void TowerRows(List<DetailPanel.Row> rows, GridTower t, string icon, string name, string about)

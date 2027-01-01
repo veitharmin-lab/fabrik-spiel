@@ -314,7 +314,7 @@ public partial class Main : Node2D
     static Tool ToolOf(EntityKind k) => (Tool)Math.Max(0, Array.IndexOf(Kinds, k));
 
     /// <summary>Gebäude in die Hand nehmen, das schon gewählte wieder weglegen.</summary>
-    public void SelectSlot(int slot) { if (Sim.Bar[slot] != World.Empty) Select(ToolOf(Sim.Bar[slot])); }
+    public void SelectSlot(int slot) { if (Sim.Bar[slot] is var k && k != World.Empty && Sim.StateOf(k) == BuildState.Free) Select(ToolOf(Sim.Bar[slot])); }
     /// <summary>In die Hand nehmen, auch wenn es dort schon ist.</summary>
     public void Take(EntityKind k) { Tool = Tool.None; Select(ToolOf(k)); }
 

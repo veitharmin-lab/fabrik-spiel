@@ -787,8 +787,8 @@ der Kristall reißt unter
 = the crystal cracks below
 {0} % Strom
 = {0}% power
-Fertiges holst du dir über den Katalog: {0} wählen und hinstellen.
-= Take finished pieces from the catalog: pick the {0:low} and place it.
+Fertiges stellst du über den Katalog auf.
+= Place finished pieces from the catalog.
 
 # Detailansicht: Wind, Batterie, Labor, Kabel, Mast
 Flaute
@@ -913,8 +913,8 @@ Ein Tag und eine Nacht ohne Ausfall
 = One day and one night without an outage
 als Ausfall zählt
 = counts as an outage
-länger als {0} s ohne Strom
-= more than {0} s without power
+länger als {0} s zu wenig Strom
+= more than {0} s short of power
 geschafft
 = done
 {0} von {1} min

@@ -30,14 +30,15 @@ public static class Readouts
     }
 
     static readonly ItemType[] Raw = [ItemType.Coal, ItemType.IronOre, ItemType.CopperOre, ItemType.Lithium, ItemType.Quartz, ItemType.Oil];
+    static readonly ItemType[] Counted = [.. Raw, ItemType.Coke]; // Koks brennt wie Kohle, gegraben wird er nicht
     public static readonly Readout[] All =
     [
         new("geld", "Geld", "zeichen_geld", w => Dollars(w.Money), Money),
-        new("rohstoffe", "Rohstoffe", "zeichen_rohstoffe", w => Units.Rate(Raw.Where(t => t != ItemType.Oil).Sum(t => Made(w, t))), Materials),
+        new("rohstoffe", "Rohstoffe", "zeichen_rohstoffe", w => Units.Rate(Raw.Sum(t => Made(w, t))), Materials),
         new("strom", "Strom", "zeichen_strom", w => Units.Power(w.PlantsKw), Power) { Filled = w => w.PlantsKw == 0 ? 0 : (double)w.PlantsKw / (w.PlantsKw + w.FreeKw), Current = true },
         new("frei", "Freier Strom", "zeichen_frei", w => Units.Power(w.FreeKw), Spare) { Exists = w => w.EnergySold > 0 },
         new("speicher", "Speicher", "zeichen_speicher", w => Units.Energy(w.Stores.Sum(b => b.Stored) / Kwh), Stored) { Exists = w => w.Stores.Count > 0, Filled = w => w.Stores.Sum(b => (double)b.Stored) / Math.Max(1, w.Stores.Sum(b => (double)b.Capacity)) },
-        new("staedte", "Städte", "zeichen_stadt", w => T($"{Percent(w.SuppliedKw, w.DemandKw)} %"), Cities) { Exists = w => w.Cities.Any(c => c.Connected), Filled = w => Percent(w.SuppliedKw, w.DemandKw) / 100.0 },
+        new("staedte", "Städte", "zeichen_stadt", w => T($"{Lit(w)} %"), Cities) { Exists = w => w.Cities.Any(c => c.Connected), Filled = w => Lit(w) / 100.0 },
         new("vertraege", "Verträge", "zeichen_vertrag", w => T($"{w.Cities.Count(c => c.Contract != null)}"), Contracts) { Exists = w => w.Cities.Any(c => c.Contract != null) },
         new("forschung", "Forschung", "zeichen_forschung", w => $"{w.Points:N0}", Research) { Exists = w => w.Labs.Count > 0 || w.Points > 0 },
         new("rucksack", "Rucksack", "zeichen_rucksack", w => Units.Mass(w.Player.Pocket), w => [new(T("Kohle"), Units.Filled(w.Player.Pocket, CrewRules.PocketSize))]) { Filled = w => (double)w.Player.Pocket / CrewRules.PocketSize },
@@ -57,6 +58,9 @@ public static class Readouts
 
     const double Kwh = 3600.0 * World.TicksPerSecond;
     static int Percent(long part, long of) => of == 0 ? 0 : (int)Math.Min(100, part * 100 / of);
+    /// <summary>Wie viel von ihrem Bedarf die Städte bekommen. Verträge haben ihre eigene Anzeige und zählen hier nicht.</summary>
+    static (long came, long need) Towns(World w) => (w.Cities.Where(c => c.Connected).Sum(c => (long)c.SuppliedKw), w.Cities.Where(c => c.Connected).Sum(c => (long)c.DemandKw));
+    static int Lit(World w) => Towns(w) is var (came, need) ? Percent(came, need) : 0;
     /// <summary>Ausgeschrieben bis knapp eine Milliarde, man will es steigen sehen.</summary>
     public static string Dollars(long d) => Math.Abs(d) < 1_000_000_000 ? T($"{d:N0} $") : BoardText.Money(d);
     static Line Head(string text) => new(text, Kind: Kind.Head);
@@ -68,13 +72,15 @@ public static class Readouts
         yield return new(T("pro Minute"), T($"{w.IncomePerMinute:N0} $"));
         if (World.IncomeAt(w.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest) yield return new(T("davon übriger Strom"), T($"{rest:N0} $"));
         if (w.Regions.IncomePerMinute > 0) yield return new(w.Regions.Idle.Count == 1 ? T("dazu die andere Region") : T("dazu andere Regionen"), T($"{w.Regions.IncomePerMinute:N0} $"));
+        if (BoardMoney.FromMaps(w) is > 0 and var maps) yield return new(T("dazu Landkarten"), T($"{maps:N0} $"));
     }
 
     static IEnumerable<Line> Materials(World w)
     {
         yield return new("", T("gefördert"), T("verbraucht", "Menge"), Kind: Kind.Head);
         foreach (var t in Raw)
-            if (w.MadeOf(t) > 0) yield return new(Catalog.Of(t).Name, Units.Rate(Made(w, t)), Units.Rate(Used(w, t)));
+            if (t == ItemType.Coal && w.MadeOf(ItemType.Coke) > 0) yield return new(T("Kohle und Koks"), Units.Rate(Made(w, t) + Made(w, ItemType.Coke)), Units.Rate(Used(w, t))); // im Kraftwerk zählt beides zusammen
+            else if (w.MadeOf(t) > 0) yield return new(Catalog.Of(t).Name, Units.Rate(Made(w, t)), Units.Rate(Used(w, t)));
         if (w.WaterPumps.Count > 0) yield return new(T("Wasser"), Units.Rate(w.WaterPumps.Sum(p => p.GramsPerSecond) / 1000), Units.Rate(w.Plants.Sum(w.ThirstPerSecond) / 1000));
         if (w.MadeOf(ItemType.Coal) == 0) yield return Note(T("Noch gräbt keine Mine"));
     }
@@ -90,7 +96,9 @@ public static class Readouts
         if (w.Stores.Count > 0) yield return new(StoreName(w), Units.Power(w.BatteryKw + w.SandKw));
         if (w.PlantsKw == 0 && w.Plants.Count + w.Turbines.Count + w.Inverters.Count + w.Burners.Count == 0) yield return Note(T("Noch kein Kraftwerk"));
         yield return Head(T("geht an"));
-        yield return new(w.Cities.Count(c => c.Connected) > 1 ? T("Städte") : T("Stadt"), Units.Power(w.SuppliedKw, w.DemandKw));
+        var (came, need) = Towns(w);
+        yield return new(w.Cities.Count(c => c.Connected) > 1 ? T("Städte") : T("Stadt"), Units.Power(came, need));
+        if (w.Cities.Any(c => c.Contract != null)) yield return new(T("Verträge"), Units.Power(w.SuppliedKw - came, w.DemandKw - need));
         if (w.FactoryNeedKw > 0) yield return new(T("eigene Fabrik"), Units.Power(w.FactoryKw, w.FactoryNeedKw), Warn: w.FactoryKw * 10 < w.FactoryNeedKw * 9);
         if (w.LabKw > 0) yield return new(T("Labore"), Units.Power(w.LabKw));
         if (w.ChargeKw > 0) yield return new(T("Speicher laden"), Units.Power(w.ChargeKw));
@@ -131,7 +139,7 @@ public static class Readouts
     static IEnumerable<Line> Cities(World w)
     {
         foreach (var c in w.Cities) if (c.Connected) yield return new(c.Name, Units.Power(c.SuppliedKw, c.DemandKw), Warn: c.SuppliedKw * 100L < c.DemandKw * 95L);
-        int done = w.Cities.Count(c => c.Complete);
+        int done = w.Cities.Count(c => c.Built);
         if (done > 0) yield return new(T("fertig gebaut"), T($"{done} von {w.Cities.Count}"));
     }
 
@@ -153,14 +161,15 @@ public static class Readouts
     static World? _world;
     static readonly Queue<(long second, long[] made, long[] used)> Seen = new();
 
-    static void Measure(World w)
+    /// <summary>In jedem Bild aufgerufen, zählt einmal je Spielsekunde.</summary>
+    internal static void Measure(World w)
     {
         if (_world != w) { _world = w; Seen.Clear(); }
         long second = w.Tick / World.TicksPerSecond;
         if (Seen.Count > 0 && Seen.Last().second == second) return;
         // Bei Kohle ist Used nur, was Öfen nehmen. Der Rest steht an den Stellen, wo sie verschwindet
-        Seen.Enqueue((second, [.. Raw.Select(w.MadeOf)], [.. Raw.Select(t => t switch { ItemType.Coal => w.CoalBurned - w.DustBurned + w.CoalMilled + w.CoalToCities + w.UsedOf(t), _ => w.UsedOf(t) })]));
-        while (Seen.Count > 11) Seen.Dequeue();
+        Seen.Enqueue((second, [.. Counted.Select(w.MadeOf)], [.. Counted.Select(t => t switch { ItemType.Coal => w.CoalBurned - w.DustBurned + w.CoalMilled + w.CoalToCities + w.UsedOf(t), _ => w.UsedOf(t) })]));
+        while (Seen.Peek().second < second - 10) Seen.Dequeue();
     }
 
     static double Made(World w, ItemType t) { Measure(w); return Speed(s => s.made, t); }
@@ -168,7 +177,7 @@ public static class Readouts
     static double Speed(Func<(long second, long[] made, long[] used), long[]> of, ItemType t)
     {
         var (first, last) = (Seen.Peek(), Seen.Last());
-        int i = Array.IndexOf(Raw, t);
+        int i = Array.IndexOf(Counted, t);
         return last.second == first.second ? 0 : (double)(of(last)[i] - of(first)[i]) / (last.second - first.second);
     }
 }

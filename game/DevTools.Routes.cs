@@ -110,7 +110,7 @@ public partial class DevTools
         Sim.Remove(15, 20); await Frames(3); Check("Nimmt man ein Stück heraus, endet er dort", Main.DetailRoute is { Pieces.Count: 13 });
         Sim.Remove(12, 16); await Frames(3); Check("Ist das angeklickte Stück weg, schließt sich das Fenster", Main.Detail == null && Main.View.Chosen == null);
         Sim.TryPlace(EntityKind.Crossing, 12, 16, Dir.East); _feed = []; Run(900); await Press(20, 16); Check("Leeres Band", FindLabel("leer") != null);
-        await Press(26, 18); Check("Klick daneben schließt es", Main.Detail == null && Main.View.Chosen == null);
+        await Press(26, 20); Check("Klick daneben schließt es", Main.Detail == null && Main.View.Chosen == null);
         BuildRoutes(); Stand(16.5, 21); await Frames(3);
 
         // Die Farben der Stufen bleiben, auch nachts und von Weitem

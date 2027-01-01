@@ -263,6 +263,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Beim Zeigen auf einen Platz der Leiste: Name, Preis und das Wichtigste, was es bringt. Alle Werte stehen im Katalog, alles andere im Lexikon.</summary>
     internal string SlotTip(EntityKind k)
     {
+        if (Main.Sim.StateOf(k) != BuildState.Free) return $"{Catalog.Of(k).Name}\n{MissingText(Main.Sim, k)}"; // nach einer Reise
         string text = $"{Catalog.Of(k).Name}, {PriceOf(k)}";
         return Catalog.Facts(Main.Sim, k) is [var (word, value), ..] ? text + $"\n{Up(word)} {value}" : text;
     }

@@ -56,11 +56,11 @@ public partial class Hud
                 return fields.Count == 0 ? T($"bis {Units.Power(sim.InverterMaxKw)}\nnoch kein Solarmodul daneben")
                     : T($"am Mittag {Units.Power(Math.Min(sim.InverterMaxKw, fields.Sum(f => NoonOf(f) / (f.Inverters.Count + 1.0))))} von {fields.Sum(f => f.Modules.Count)} Modulen");
             case EntityKind.SandStore:
-                return T($"speichert {Units.Energy(sim.SandCapacity / KwhTicks)}") + (sim.Around(at.X, at.Y, 3).Any(e => e is SunTower) ? T("\nder Turm füllt ihn") : "");
+                return T($"speichert {Units.Energy(sim.SandCapacity / KwhTicks)}") + (sim.Around(at.X, at.Y, 3).Any(e => e is SunTower or SandStore { Heated: true }) ? T("\nder Turm füllt ihn") : "");
             case EntityKind.Mirror:
                 return sim.TowerFor(at.X, at.Y) is not { } tower ? T($"kein Sonnenturm im Umkreis von {Units.Length(SunRules.TowerReach)}") : T($"{sim.MirrorYieldAt(at.X, at.Y, tower)} % vom Licht kommen an, {Left(kind)}");
             default:
-                int beside = sim.Around(at.X, at.Y, World.SizeOf(kind)).OfType<SandStore>().Distinct().Count();
+                int beside = sim.StoresAround(at.X, at.Y, World.SizeOf(kind), []).Count; // so viele wie danach im Fenster
                 return beside == 0 ? T("kein Sandspeicher daneben") : beside == 1 ? T("heizt einen Sandspeicher") : T($"heizt {beside} Sandspeicher");
         }
     }
@@ -139,8 +139,8 @@ public partial class Hud
                 Head(night ? T("Nacht") : T("macht Strom aus Licht"));
                 Bar(now, sim.ModuleKwOf(m.Kind));
                 Pair(T("bei dieser Sonne"), Units.Power(now)); Pair(T("am Mittag"), Units.Power(noon)); Pair(T("Ertrag"), T($"{m.YieldPercent} %"));
-                if (m.Field is { } f) { Line(); Title(T("Ganze Fläche")); Pair(T("Module"), $"{f.Modules.Count}"); Pair(T("Wechselrichter", "viele"), $"{f.Inverters.Count}"); Pair(T("zusammen am Mittag"), Units.Power(NoonOf(f))); }
                 if (!m.Sooty && m.Covered < 4) Pair(T("Staub an freien Seiten"), T($"{100 - m.YieldPercent} % weniger"));
+                if (m.Field is { } f) { Line(); Title(T("Ganze Fläche")); Pair(T("Module"), $"{f.Modules.Count}"); Pair(T("Wechselrichter", "viele"), $"{f.Inverters.Count}"); Pair(T("zusammen am Mittag"), Units.Power(NoonOf(f))); }
                 if (m.Sooty) Text(T($"Ein Schornstein steht näher als {Units.Length(SunRules.SootReach)}, sein Ruß macht es grau."));
                 break;
             case Inverter v:

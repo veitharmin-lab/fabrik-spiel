@@ -77,6 +77,19 @@ public partial class DevTools
         bool all = true;
         for (int v = 0; v < Readouts.Views; v++) { Readouts.View = v; await Frames(3); all &= FindLabelWith($"Vertrag {town.Name}: es fehlen") != null && FindLabelWith("PAUSE") != null; if (v == 0) await picture("leiste-ausfall"); }
         Check("Vertragsausfall und Pause stehen in jeder Ansicht", all);
+        Readouts.View = 0; await Frames(3);
+        Check($"Ein Vertrag ohne Strom macht die Städte oben nicht dunkler ({hud.ReadoutText("staedte")})", hud.ReadoutText("staedte") == $"{Math.Min(100, town.SuppliedKw * 100L / town.DemandKw)} %" && Sim.DemandKw > 400_000);
+        // Viele Meldungen auf einmal: Der Kasten findet seine Breite und bleibt dabei
+        Node flow = FindLabelWith("PAUSE")!; while (flow is not HFlowContainer) flow = flow.GetParent();
+        var jumps = new List<string>();
+        for (int wide = 240; wide <= 400; wide += 20)
+        {
+            var more = Enumerable.Range(0, 3).Select(_ => new Control { CustomMinimumSize = new Vector2(wide, 20) }).ToList(); more.ForEach(c => flow.AddChild(c));
+            await Frames(4); var sizes = new HashSet<Vector2>(); for (int i = 0; i < 6; i++) { sizes.Add(hud.InfoRect.Size); await Frames(1); }
+            if (sizes.Count > 1 || hud.InfoRect.End.X >= hud.CornerRect.Position.X) jumps.Add($"{wide}: {string.Join(" ", sizes)}");
+            more.ForEach(c => { flow.RemoveChild(c); c.QueueFree(); });
+        }
+        Check($"Auch mit vielen Meldungen springt die Leiste nicht ({string.Join(", ", jumps)})", jumps.Count == 0);
         town.Contract = was; await Press(Key.Space); Readouts.View = 0;
         // Einzelnes wird sofort bezahlt, erst ein Bauplan wartet auf Geld
         var plant = Sim.Plants[0]; bool free = Sim.BlueprintsFree; Sim.BlueprintsFree = true;
@@ -146,6 +159,26 @@ public partial class DevTools
         await Click(hud.SetRect(1).GetCenter()); await Frames(2);
         var loaded = SaveGame.Read(save); ulong sum = loaded.Checksum(); Main.Sim = loaded; version = Layouts.Version; await Frames(4);
         Check($"Nach dem Laden liegt da, was im Spielstand steht, und die passende Belegung leuchtet ({hud.BarSet}: {Bar()})", Bar() == "Mill,-,-,Belt,-,-,-,-" && hud.BarSet == 2 && Layouts.Version == version && loaded.Checksum() == sum);
+        // Ein anderes Spiel mit anderer Leiste: Keine Belegung leuchtet, Umsortieren lässt die gemerkten in Ruhe, und jede ist noch zu haben
+        string[] mine = ["Pole", "Cable", "Plant", "Miner", "Belt", "-", "Turbine2", "-"];
+        Layouts.Forget(); Layouts.Set("leiste1", mine); Layouts.Set("leiste2", ["Pole", "Cable", "-", "Miner", "Belt", "-", "-", "-"]);
+        async Task Load(string json) { Main.Sim = SaveGame.Read(json); await Frames(4); }
+        await Load(save);
+        Check($"Ein fremder Spielstand: keine Belegung leuchtet ({hud.BarSet})", hud.BarSet == -1 && Bar() == "Mill,-,-,Belt,-,-,-,-");
+        await DragTo(Slot(3), Slot(5)); await Press(Settings.KeyOf(Act.NextBar)); await Frames(3);
+        Check($"Danach holt die Taste die eigene, und nichts davon ist verloren ({Bar()})", hud.BarSet == 0 && Bar() == "Pole,Cable,Plant,Miner,Belt,-,-,-" && Layouts.Of("leiste1")!.SequenceEqual(mine) && Layouts.Of("leiste3") == null);
+        string own = SaveGame.Write(Sim);
+        await Click(hud.SetRect(1).GetCenter()); await Frames(2); string fewer = SaveGame.Write(Sim);
+        await Load(own); bool one = hud.BarSet == 0; await Load(fewer);
+        Check($"Zwei ähnliche Belegungen: Nach dem Laden leuchtet jedes Mal die richtige ({one}, {hud.BarSet})", one && hud.BarSet == 1);
+        await Load(own); await DragTo(Slot(0), Slot(5)); await DragTo(Slot(5), open); await Frames(3);
+        Check($"Umgelegt und dann herausgezogen: Es kommt nicht zurück ({Bar()})", Bar() == "-,Cable,Plant,Miner,Belt,-,-,-" && Layouts.Of("leiste1")![6] == "Turbine2");
+        Layouts.Set("leiste1", ["-", "Cable", "Plant", "Miner", "Belt", "-", "Mill", "-"]); Sim.CoalMined = 300; await Load(SaveGame.Write(Sim)); bool waits = Bar().EndsWith("Belt,-,-,-");
+        Sim.CoalMined = MillRules.CoalToUnlock; await Frames(3);
+        Check($"Auch nach dem Laden kommt Gesperrtes auf seinen Platz, sobald es frei ist ({Bar()})", waits && Sim.Bar[6] == EntityKind.Mill);
+        Sim.CoalMined = 300; await Frames(3); Main.Select(Tool.None); await Press(Key.Key7); await Frames(2);
+        Check("Was wieder gesperrt ist, behält den Platz, kommt aber nicht in die Hand", Sim.Bar[6] == EntityKind.Mill && Main.Tool == Tool.None);
+        Move(Slot(6)); await Frames(3); await picture("leiste-gesperrt"); Check($"Beim Draufzeigen steht, was fehlt ({Main.TipText.Trim()})", Main.TipText.Contains("Kohle abgebaut"));
         Main.Sim = before; Layouts.Forget(); await Frames(3);
 
         // Lieblinge
@@ -173,7 +206,7 @@ public partial class DevTools
         var without = Catalog.Items.Select(i => (Lexicon.Link)i.Kind).Concat(ResearchTree.All.Select(t => (Lexicon.Link)t.Tech)).Where(l => Lexicon.Of(l) == null).Select(l => l.Id).ToList();
         Check($"Jedes Gebäude und jede Forschung hat einen Artikel ({all.Count} zusammen{(without.Count > 0 ? ", es fehlen " + string.Join(", ", without) : "")})", without.Count == 0);
         var lost = all.SelectMany(a => a.See.Where(l => Lexicon.Of(l) == null).Select(l => $"{a.Id} zu {l.Id}")).ToList();
-        Check($"Jeder Verweis führt zu einem Artikel ({string.Join(", ", lost)})", lost.Count == 0 && Lexicon.Of("staedte") != null);
+        Check($"Jeder Verweis führt zu einem Artikel ({string.Join(", ", lost)})", lost.Count == 0 && all[0].Id == "staedte");
         Check("Kein Artikel steht doppelt da", all.Select(a => a.Id).Distinct().Count() == all.Count);
 
         // Was es noch nicht gibt, fehlt ganz. Die Titel, nach denen gesucht wird, sind die ganzen Namen

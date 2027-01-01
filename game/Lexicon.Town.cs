@@ -14,7 +14,11 @@ public static partial class Lexicon
             T($"Städte kaufen deinen Strom. Sie wachsen Stockwerk für Stockwerk, solange Strom für sie frei ist. Je mehr frei ist, an desto mehr Häusern wird gleichzeitig gebaut, höchstens an {CityRules.MaxSites}."),
             T("Das Level zeigt, wie weit eine Stadt gebaut ist. Mit jedem Stockwerk braucht sie mehr Strom. Beim höchsten Level ist sie fertig."),
             T("Ist kein Strom mehr frei, wächst sie nicht weiter, bleibt aber hell. Bekommt sie weniger, als sie braucht, gehen von außen nach innen die Lichter aus, und der Bau ruht. Kleiner wird sie nie."),
-            w.Cities.Any(c => c.Type.ReservePercent > 0) ? T($"Manche Städte wachsen nicht mit Strom allein. Industriestädte brauchen auch Kohle per Band, und Kurorte dulden keinen Schornstein in der Nähe. Rechenstädte wachsen nur, wenn {CityTypes.Drawn.Max(t => t.ReservePercent)} % mehr Strom da ist, als sie gerade brauchen.") : null,
+            Sentences(
+                w.Cities.Any(c => c.Type is { CoalGramsPerMw: > 0 } or { CleanAirRadius: > 0 } or { ReservePercent: > 0 }) ? T("Manche Städte wachsen nicht mit Strom allein.") : null,
+                w.Cities.Any(c => c.Type.CoalGramsPerMw > 0) ? T("Industriestädte brauchen auch Kohle per Band.") : null,
+                w.Cities.Any(c => c.Type.CleanAirRadius > 0) ? T("Kurorte dulden kein Kraftwerk mit Schornstein in der Nähe.") : null,
+                w.Cities.Any(c => c.Type.ReservePercent > 0) ? T($"Rechenstädte wachsen nur, wenn {CityTypes.Drawn.Max(t => t.ReservePercent)} % mehr Strom da ist, als sie gerade brauchen.") : null),
         ], "netz", "geld", "tageslauf"),
 
         Topic("netz", "zeichen_strom", () => T("Stromnetz"), _ => true, w =>

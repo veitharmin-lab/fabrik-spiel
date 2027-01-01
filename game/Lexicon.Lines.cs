@@ -51,7 +51,7 @@ public static partial class Lexicon
         Building(EntityKind.GridStation, w =>
         [
             T("Schickt Strom aus der Region hinaus. An drei Seiten nimmt es Kabel auf, an der vierten beginnt die Fernleitung."),
-            w.ContractsKnown ? T("Es bekommt nur, was die eigene Fabrik, die Verträge und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier zuerst.")
+            w.ContractsKnown ? T("Es bekommt nur, was die eigene Fabrik, die Verträge und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als bei Verträgen und Städten.")
                 : T("Es bekommt nur, was die eigene Fabrik und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als in den Städten."),
             T("Solange die Fernleitung nicht bis zum Kartenrand reicht, fließt hier nichts. In jeder Region gibt es höchstens ein Umspannwerk."),
             w.StateOf(EntityKind.GridStation) != BuildState.Free ? T("Bauen lässt es sich erst, wenn alle Städte der Region fertig gebaut sind.") : null,
@@ -100,11 +100,11 @@ public static partial class Lexicon
         Topic("abreissen", "zeichen_abreissen", () => T("Abreißen"), w => true, w =>
         [
             T($"Das Abrisswerkzeug liegt auf {Settings.Label(Act.Demolish)}. Ein Klick nimmt ein einzelnes Teil weg. Wer zieht, markiert einen Bereich und liest daneben, was verschwindet und was danach ausfällt. Abgerissen wird er erst nach der Bestätigung."),
-            T("Mit leerer Hand geht es auch mit der rechten Maustaste. Hältst du sie gedrückt, kannst du über Bänder, Kabel und Rohre streichen."),
+            T("Mit leerer Hand geht es auch mit der rechten Maustaste. Hältst du sie gedrückt, streichst du damit über Bänder und Kabel."),
             T("Du bekommst den vollen Preis zurück. Was darin gespeichert ist, zum Beispiel Kohle, geht verloren."),
             Catalog.Pieces.Any(k => Shown(w, k)) ? T("Was statt Geld ein fertiges Stück gekostet hat, kommt zurück ins Lager.") : null,
-            w.HelperVisible ? T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist.")
-                : T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du näher kommst."),
+            w.HelperVisible ? T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist. Weiter als {Units.Length(CrewRules.Sight)} reicht das Werkzeug nicht.")
+                : T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du näher kommst. Weiter als {Units.Length(CrewRules.Sight)} reicht das Werkzeug nicht."),
         ], "bauplaene", "gehilfen", "teile"),
 
         Topic("fernleitung", "zeichen_verbindung", () => T("Fernleitung"), w => w.StateOf(EntityKind.GridStation) != BuildState.Hidden, w =>

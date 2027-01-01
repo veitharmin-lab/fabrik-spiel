@@ -8,18 +8,20 @@ namespace Fabrik;
 
 // Die Bauleiste nach eigenem Geschmack: Plätze leeren, drei Belegungen zum Umschalten, dazu Lieblinge im Katalog.
 // Was gerade in der Leiste liegt, steht im Spielstand (World.Bar) und gewinnt beim Laden. Die Belegungen liegen in Layouts und gelten für alle Spiele.
-// Geschrieben wird nur, wenn man selbst umsortiert oder umschaltet, ein geladener Stand bleibt deshalb, wie er war.
+// Geschrieben wird nur, wenn man selbst umsortiert, oder wenn eine Belegung zum ersten Mal benutzt wird. Ein geladener Stand bleibt, wie er war,
+// und gleicht seine Leiste keiner Belegung, leuchtet keine: Dann ändert Umsortieren nur diesen Spielstand, und ein Knopf holt die gemerkte.
 public partial class Hud
 {
     public const int BarSets = 3;
     readonly Button[] _sets = new Button[BarSets];
-    /// <summary>Welche Belegung gerade in der Leiste liegt.</summary>
+    /// <summary>Welche Belegung gerade in der Leiste liegt, -1 = keine davon.</summary>
     public int BarSet { get; private set; }
     World? _barOf;
     int _heldSlot = -1; // von diesem Platz wird gezogen, -1 = aus dem Katalog
-    /// <summary>Was beim Umschalten noch gesperrt war. Es kommt auf seinen Platz, sobald es frei ist.</summary>
+    /// <summary>Was noch gesperrt ist und in dieser Belegung einen Platz hat. Es kommt dorthin, sobald es frei ist. Freies steht hier nie.</summary>
     EntityKind[]? _later;
 
+    const string ChosenSet = "leiste"; // die zuletzt gewählte
     static string Board(int set) => "leiste" + (set + 1);
 
     /// <summary>Die gemerkte Belegung, null = noch nie benutzt. Was es nicht mehr gibt, bleibt leer.</summary>
@@ -35,6 +37,7 @@ public partial class Hud
     /// <param name="cleared">dieser Platz wurde gerade geleert</param>
     void Keep(int cleared = -1)
     {
+        if (BarSet < 0) return;
         var bar = Main.Sim.Bar.ToArray();
         if (Kept(BarSet) is { } old)
             for (int i = 0; i < bar.Length; i++)
@@ -49,22 +52,28 @@ public partial class Hud
         Keep(kind == World.Empty ? slot : -1);
     }
 
+    /// <summary>Gehört diese Leiste zu der gemerkten Belegung? Was noch gesperrt ist, darf darin fehlen.</summary>
+    static bool Fits(World sim, EntityKind[] kept) => !kept.Where((k, i) => sim.Bar[i] != k && !(sim.Bar[i] == World.Empty && sim.StateOf(k) != BuildState.Free)).Any();
+    static EntityKind[] Locked(World sim, EntityKind[] kept) => Array.ConvertAll(kept, k => sim.StateOf(k) != BuildState.Free ? k : World.Empty);
+
     /// <summary>Legt eine andere Belegung in die Leiste. Eine, die noch nie benutzt wurde, beginnt als Abbild der jetzigen.</summary>
     public void UseSet(int set)
     {
         if (set == BarSet) return;
-        Keep();
+        if (BarSet >= 0 && Kept(BarSet) == null) Keep();
         BarSet = set;
+        Layouts.Choose(ChosenSet, set);
         if (Kept(set) is not { } want) { Keep(); return; }
         for (int i = 0; i < want.Length; i++)
         {
             var k = Main.Sim.StateOf(want[i]) == BuildState.Free ? want[i] : World.Empty;
             if (Main.Sim.Bar[i] != k) Main.Sim.Do(CommandType.SetBar, i, kind: k);
         }
-        _later = want;
+        _later = Locked(Main.Sim, want);
     }
 
-    public void NextSet() => UseSet((BarSet + 1) % BarSets);
+    /// <summary>Taste: die nächste. Leuchtet keine, kommt die zuletzt gewählte zurück.</summary>
+    public void NextSet() { if (_toolBar.Visible) UseSet(BarSet < 0 ? Layouts.Chosen(ChosenSet, BarSets) : (BarSet + 1) % BarSets); }
 
     void BuildSets(Control row)
     {
@@ -110,13 +119,19 @@ public partial class Hud
     void UpdateSets(World sim)
     {
         if (_barOf != sim)
-        {   // Neu geladen oder woanders: Es gilt die Belegung, der die Leiste am meisten gleicht
-            (_barOf, _later) = (sim, null);
-            BarSet = Enumerable.Range(0, BarSets).MaxBy(n => Kept(n) is { } bar ? bar.Where((k, i) => k != World.Empty && k == sim.Bar[i]).Count() : 0);
+        {   // Neu geladen oder woanders: Es leuchtet die Belegung, die hier wirklich liegt, bei zwei gleichen die zuletzt gewählte
+            _barOf = sim;
+            var all = Enumerable.Range(0, BarSets).OrderBy(n => n == Layouts.Chosen(ChosenSet, BarSets) ? -1 : n).ToList();
+            BarSet = all.Exists(n => Kept(n) != null) ? all.FindIndex(n => Kept(n) is { } bar && Fits(sim, bar)) is >= 0 and var i ? all[i] : -1 : 0;
+            _later = BarSet >= 0 && Kept(BarSet) is { } mine ? Locked(sim, mine) : null;
         }
         if (_later != null)
             for (int i = 0; i < _later.Length; i++)
-                if (_later[i] is var k && k != World.Empty && sim.Bar[i] == World.Empty && sim.StateOf(k) == BuildState.Free && !sim.Bar.Contains(k)) sim.Do(CommandType.SetBar, i, kind: k);
+            {
+                if (_later[i] is var k && (k == World.Empty || sim.StateOf(k) != BuildState.Free)) continue;
+                if (sim.Bar[i] == World.Empty && !sim.Bar.Contains(k)) sim.Do(CommandType.SetBar, i, kind: k);
+                _later[i] = World.Empty;
+            }
         for (int i = 0; i < _sets.Length; i++) _sets[i].SetPressedNoSignal(i == BarSet);
     }
 

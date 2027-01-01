@@ -43,7 +43,7 @@ public static partial class Lexicon
         { Research = t.Tech, Sign = "zeichen_forschung", Group = () => T("Forschung") };
 
     /// <summary>Die Begriffe in der Reihenfolge, in der man ihnen begegnet.</summary>
-    static readonly string[] Topics = ["staedte", "netz", "verluste", "geld", "wasser", "gehilfen", "forschen", "bauplaene", "tageslauf", "wind", "speicher", "teile", "oelweg", "fernleitung"];
+    static readonly string[] Topics = ["staedte", "netz", "verluste", "geld", "abreissen", "wasser", "gehilfen", "forschen", "bauplaene", "tageslauf", "wind", "speicher", "teile", "oelweg", "fernleitung"];
 
     static Article[]? _all;
     /// <summary>In der Reihenfolge der Liste: Begriffe, Gebäude wie im Katalog, Forschung wie im Baum.</summary>

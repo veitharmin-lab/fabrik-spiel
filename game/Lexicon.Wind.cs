@@ -38,7 +38,7 @@ public static partial class Lexicon
             [
                 T("Macht Strom aus Licht. Mittags liefert es am meisten, morgens und abends wenig, nachts nichts."),
                 Seen(w, EntityKind.Inverter) ? T("Module, die Seite an Seite liegen, bilden eine Fläche. Ihr Strom kommt erst ins Netz, wenn ein Wechselrichter die Fläche berührt.") : null,
-                T($"An jeder freien Seite setzt sich Staub ab und kostet {SunRules.SidePercent} %. Liegt dort ein anderes Modul oder ein Wechselrichter, bleibt sie sauber. Steht ein Schornstein näher als {Units.Length(SunRules.SootReach)}, macht Ruß das Modul grau und nimmt ihm {SunRules.SootPercent} %."),
+                T($"An jeder freien Seite setzt sich Staub ab und kostet {SunRules.SidePercent} %. Liegt dort ein anderes Modul oder ein Wechselrichter, bleibt sie sauber. Steht ein Kraftwerk mit Schornstein näher als {Units.Length(SunRules.SootReach)}, macht Ruß das Modul grau und nimmt ihm {SunRules.SootPercent} %."),
                 T("Es liegt flach auf dem Boden. Du kannst darüber laufen, und Kabel gehen darunter hindurch."),
             ], EntityKind.Inverter, "tageslauf", EntityKind.ModuleWorks, EntityKind.SandStore),
             Building(EntityKind.CrystalModule, w =>

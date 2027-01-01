@@ -194,7 +194,7 @@ public partial class Hud
         }
     }
 
-    /// <summary>Etwas in der Leiste, das man noch nicht oder nicht mehr bauen darf, gibt es nicht. Nur Freies lässt sich ziehen.</summary>
+    /// <summary>Aus dem Katalog lässt sich nur Freies ziehen. In der Leiste kann nach einer Reise auch Gesperrtes liegen, das darf man herausnehmen.</summary>
     /// <param name="slot">der Platz in der Leiste, von dem es kommt. Daneben losgelassen, ist er leer</param>
     void Hold(EntityKind k, int slot = -1)
     {
@@ -234,7 +234,7 @@ public partial class Hud
             var kind = sim.Bar[i];
             bool empty = kind == World.Empty;
             _slots[i].Disabled = empty && over != i;
-            _slotPictures[i].Texture = empty ? null : Icon(kind);
+            _slotPictures[i].Texture = empty ? null : Icon(kind, gray: sim.StateOf(kind) != BuildState.Free); // nach einer Reise kann etwas wieder gesperrt sein, der Platz bleibt ihm
             _slots[i].SetPressedNoSignal(_dragging ? over == i : !empty && Main.KindOf(Main.Tool) == kind);
         }
         _demolish.SetPressedNoSignal(Main.Tool == Tool.Demolish);
@@ -299,18 +299,7 @@ public partial class Hud
         c.Cost.Visible = free || !piece; // wie viele fertig dastehen, zählt erst, wenn man sie aufstellen darf
         c.Cost.Set(PriceOf(kind), piece ? sim.PiecesOf(kind) > 0 : sim.CostOf(kind) <= sim.Money, piece ? UiBlocks.CostTag.Stock : UiBlocks.CostTag.Money);
         c.Need.Visible = !free;
-        // Was noch fehlt, bis es frei ist
-        (long done, long need, string text0) = kind switch
-        {
-            EntityKind.Lab => (sim.Cities.Count(o => o.Connected), ResearchRules.FromCity, T("Städte am Netz: {0} von {1}")),
-            EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 => (sim.BuiltOf(EntityKind.Turbine), PartRules.TurbinesToUnlock, T("Windräder gebaut: {0} von {1}")),
-            EntityKind.GridStation or EntityKind.GridTower => (sim.Cities.Count(o => o.Built), sim.Cities.Count, T("Städte fertig gebaut: {0} von {1}")),
-            EntityKind.Freight => (0, 1, T("Kommt mit der Landkarte")),
-            EntityKind.Column or EntityKind.MotorHall => (sim.OilBurned, OilRules.BurnedToUnlock, T("Rohöl verbrannt:")),
-            _ when World.NeededFor(kind) is { } tech => (Math.Min(sim.Points, ResearchTree.Of(tech).Points), ResearchTree.Of(tech).Points, T($"Erst erforschen: {ResearchTree.Of(tech).Name}")),
-            _ => (sim.CoalMined, MillRules.CoalToUnlock, ""),
-        };
-        if (!free) c.Need.Set(text0 is "" or [.., ':'] ? $"{(text0 == "" ? T("Kohle abgebaut:") : text0)} {Units.Filled(Math.Min(done, need), need)}" : string.Format(text0, Math.Min(done, need), need), false, done, need);
+        if (!free) { var (done, need, _) = Missing(sim, kind); c.Need.Set(MissingText(sim, kind), false, done, need); }
 
         var facts = Catalog.Facts(sim, kind);
         float tall = Math.Max(202, CardTop + c.Body.GetCombinedMinimumSize().Y + 18);
@@ -328,5 +317,23 @@ public partial class Hud
             v.AddThemeColorOverride("font_color", UiTheme.Text);
             c.Facts.AddChild(v);
         }
+    }
+
+    /// <summary>Was noch fehlt, bis es frei ist: wie viel davon geschafft ist, wie viel es braucht, und der Satz dazu.</summary>
+    static (long done, long need, string text) Missing(World sim, EntityKind kind) => kind switch
+    {
+        EntityKind.Lab => (sim.Cities.Count(o => o.Connected), ResearchRules.FromCity, T("Städte am Netz: {0} von {1}")),
+        EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 => (sim.BuiltOf(EntityKind.Turbine), PartRules.TurbinesToUnlock, T("Windräder gebaut: {0} von {1}")),
+        EntityKind.GridStation or EntityKind.GridTower => (sim.Cities.Count(o => o.Built), sim.Cities.Count, T("Städte fertig gebaut: {0} von {1}")),
+        EntityKind.Freight => (0, 1, T("Kommt mit der Landkarte")),
+        EntityKind.Column or EntityKind.MotorHall => (sim.OilBurned, OilRules.BurnedToUnlock, T("Rohöl verbrannt:")),
+        _ when World.NeededFor(kind) is { } tech => (Math.Min(sim.Points, ResearchTree.Of(tech).Points), ResearchTree.Of(tech).Points, T($"Erst erforschen: {ResearchTree.Of(tech).Name}")),
+        _ => (sim.CoalMined, MillRules.CoalToUnlock, ""),
+    };
+
+    static string MissingText(World sim, EntityKind kind)
+    {
+        var (done, need, text) = Missing(sim, kind);
+        return text is "" or [.., ':'] ? $"{(text == "" ? T("Kohle abgebaut:") : text)} {Units.Filled(Math.Min(done, need), need)}" : string.Format(text, Math.Min(done, need), need);
     }
 }

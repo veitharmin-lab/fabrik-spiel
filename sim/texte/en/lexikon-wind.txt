@@ -27,8 +27,8 @@ Macht Strom aus Licht. Mittags liefert es am meisten, morgens und abends wenig, 
 = Makes power from light. It delivers the most at midday, little in the morning and evening, and nothing at night.
 Module, die Seite an Seite liegen, bilden eine Fläche. Ihr Strom kommt erst ins Netz, wenn ein Wechselrichter die Fläche berührt.
 = Panels lying side by side form a field. Their power only reaches the grid if an inverter touches the field.
-An jeder freien Seite setzt sich Staub ab und kostet {0} %. Liegt dort ein anderes Modul oder ein Wechselrichter, bleibt sie sauber. Steht ein Schornstein näher als {1}, macht Ruß das Modul grau und nimmt ihm {2} %.
-= Dust settles on every open side and costs {0}%. A side with another panel or an inverter next to it stays clean. If a chimney is closer than {1}, soot turns the panel gray and costs it {2}%.
+An jeder freien Seite setzt sich Staub ab und kostet {0} %. Liegt dort ein anderes Modul oder ein Wechselrichter, bleibt sie sauber. Steht ein Kraftwerk mit Schornstein näher als {1}, macht Ruß das Modul grau und nimmt ihm {2} %.
+= Dust settles on every open side and costs {0}%. A side with another panel or an inverter next to it stays clean. If a power plant with a chimney is closer than {1}, soot turns the panel gray and costs it {2}%.
 Es liegt flach auf dem Boden. Du kannst darüber laufen, und Kabel gehen darunter hindurch.
 = It lies flat on the ground. You can walk over it, and cables pass underneath.
 Bringt auf demselben Platz {0}-mal so viel Strom wie ein Solarmodul.

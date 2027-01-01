@@ -53,8 +53,8 @@ Schickt Strom aus der Region hinaus. An drei Seiten nimmt es Kabel auf, an der v
 = Sends power out of the region. It takes cables on three sides, and the transmission line starts on the fourth.
 Es bekommt nur, was die eigene Fabrik und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als in den Städten.
 = It only gets what your own factory and the towns leave over. When power runs short, it is missing here before it is missing in the towns.
-Es bekommt nur, was die eigene Fabrik, die Verträge und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier zuerst.
-= It only gets what your own factory, the contracts and the towns leave over. So when power runs short, it is missing here first.
+Es bekommt nur, was die eigene Fabrik, die Verträge und die Städte übrig lassen. Wird der Strom knapp, fehlt er deshalb hier eher als bei Verträgen und Städten.
+= It only gets what your own factory, the contracts and the towns leave over. So when power runs short, it is missing here before it is missing for contracts and towns.
 Solange die Fernleitung nicht bis zum Kartenrand reicht, fließt hier nichts. In jeder Region gibt es höchstens ein Umspannwerk.
 = Nothing flows here until the transmission line reaches the edge of the map. Each region has at most one substation.
 Bauen lässt es sich erst, wenn alle Städte der Region fertig gebaut sind.
@@ -122,13 +122,13 @@ Sind alle Städte fertig gebaut und reicht die Leitung bis zum Rand, sollen {0} 
 
 Das Abrisswerkzeug liegt auf {0}. Ein Klick nimmt ein einzelnes Teil weg. Wer zieht, markiert einen Bereich und liest daneben, was verschwindet und was danach ausfällt. Abgerissen wird er erst nach der Bestätigung.
 = The demolition tool is on {0}. A click removes a single part. Drag to mark an area and read beside it what will vanish and what will lose power. Nothing is demolished until you confirm.
-Mit leerer Hand geht es auch mit der rechten Maustaste. Hältst du sie gedrückt, kannst du über Bänder, Kabel und Rohre streichen.
-= With empty hands the right mouse button does it too. Hold it down to sweep along belts, cables and pipes.
+Mit leerer Hand geht es auch mit der rechten Maustaste. Hältst du sie gedrückt, streichst du damit über Bänder und Kabel.
+= With empty hands the right mouse button does it too. Hold it down to sweep along belts and cables.
 Du bekommst den vollen Preis zurück. Was darin gespeichert ist, zum Beispiel Kohle, geht verloren.
 = You get the full price back. Whatever is stored inside, such as coal, is lost.
 Was statt Geld ein fertiges Stück gekostet hat, kommt zurück ins Lager.
 = Anything that cost a finished piece instead of money goes back into storage.
-Was weiter als {0} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist.
-= Anything more than {0} away stays marked until you or a helper is close enough.
-Was weiter als {0} weg ist, bleibt vorgemerkt, bis du näher kommst.
-= Anything more than {0} away stays marked until you come closer.
+Was weiter als {0} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist. Weiter als {1} reicht das Werkzeug nicht.
+= Anything more than {0} away stays marked until you or a helper is close enough. The tool does not reach further than {1}.
+Was weiter als {0} weg ist, bleibt vorgemerkt, bis du näher kommst. Weiter als {1} reicht das Werkzeug nicht.
+= Anything more than {0} away stays marked until you come closer. The tool does not reach further than {1}.

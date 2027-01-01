@@ -33,7 +33,7 @@ public partial class DevTools
                 if (cut) Check($"{what}: passt nicht hinein: {text}", false);
                 else if (r.Position.X < -1 || r.End.X > GetViewport().GetVisibleRect().Size.X + 1) Check($"{what}: ragt hinaus: {text}", false);
             }
-            GD.Print($"# {what}: {string.Join(" | ", texts)}");
+            GD.Print($"# {what} [{string.Join(", ", Main.Hud.OpenWindows)}]: {string.Join(" | ", texts)}");
             if (folder == null) return;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng($"{folder}/{what.Replace(' ', '-').ToLowerInvariant()}.png");
@@ -67,9 +67,9 @@ public partial class DevTools
         Main.ToggleContracts(); await Say("Verträge");
         Main.ToggleContracts();
         if (Sim.LabsFree) { Main.ToggleResearch(); await Say("Forschung"); Main.ToggleResearch(); }
-        if (Main.Region != null) { Main.Hud.OpenRegions(); await Say("Regionen"); await Press(Key.Escape); }
+        if (Main.Region != null) { Main.Hud.OpenRegions(); await Say("Regionen"); for (int i = 0; i < 9 && Main.Hud.OpenWindows.Any(); i++) await Press(Key.Escape); }
         foreach (var a in Lexicon.All) { Main.Hud.ReadAbout(a.Id); if (Main.Hud.ReadingOf == a.Id) await Say($"Lexikon {a.Id}"); }
-        await Press(Key.Escape);
+        for (int i = 0; i < 9 && Main.Hud.OpenWindows.Any(); i++) await Press(Key.Escape);
         Main.Hud.OpenMenu(); await Say("Menü"); await Press(Key.Escape);
         if (Main.Region != null) { Main.JumpTo(0); await Frames(20); await Say("Region"); }
     }

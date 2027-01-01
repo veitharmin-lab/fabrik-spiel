@@ -94,13 +94,14 @@ public partial class Hud
 
     public void ToggleViews() => _views.Visible = !_views.Visible;
     /// <summary>Taste: die nächste der drei Ansichten.</summary>
-    public void NextView() => Readouts.View = (Readouts.View + 1) % Readouts.Views;
+    public void NextView() { if (_infoPanel.Visible) Readouts.View = (Readouts.View + 1) % Readouts.Views; }
 
     void UpdateTop(World sim, float delta)
     {
         bool words = _root.Size.X >= RoomForWords;
         ShortCorner(!words);
         FillTop(sim);
+        Readouts.Measure(sim); // auch wenn gerade niemand hinsieht, sonst stimmt die Förderung nach dem Umschalten erst einmal nicht
         _moneyGlow = Mathf.Max(0, _moneyGlow - delta * 1.6f);
         foreach (var f in _fields)
         {
@@ -115,7 +116,9 @@ public partial class Hud
         }
         // So breit wie die Anzeigen, aber nie bis unter die Knöpfe oben rechts. Was nicht passt, rutscht in die nächste Reihe
         float right = Math.Max(_corner.GetCombinedMinimumSize().X, _upgradePanel.Visible ? _upgradePanel.Size.X : 0);
-        float room = _root.Size.X - right - 36 - (_infoPanel.GetCombinedMinimumSize().X - _readouts.GetCombinedMinimumSize().X);
+        // Der Rand des Kastens zählt für beide Reihen gleich. Nur an einer gemessen, zögen sich breite Meldungen jedes zweite Bild selbst zusammen
+        float inside = new Control[] { _readouts, _notices }.Where(f => f.Visible).Select(f => f.GetCombinedMinimumSize().X).DefaultIfEmpty(0).Max();
+        float room = _root.Size.X - right - 36 - (_infoPanel.GetCombinedMinimumSize().X - inside);
         foreach (var flow in new[] { _readouts, _notices })
         {
             var parts = flow.GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => c.GetCombinedMinimumSize().X).ToList();

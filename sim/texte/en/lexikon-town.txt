@@ -7,8 +7,14 @@ Das Level zeigt, wie weit eine Stadt gebaut ist. Mit jedem Stockwerk braucht sie
 = The level shows how much of a town has been built. Every floor makes it need more power. At the highest level it is finished.
 Ist kein Strom mehr frei, wächst sie nicht weiter, bleibt aber hell. Bekommt sie weniger, als sie braucht, gehen von außen nach innen die Lichter aus, und der Bau ruht. Kleiner wird sie nie.
 = With no power to spare, it stops growing but keeps its lights on. If it gets less than it needs, the lights go out from the edge inward and construction is on hold. It never shrinks.
-Manche Städte wachsen nicht mit Strom allein. Industriestädte brauchen auch Kohle per Band, und Kurorte dulden keinen Schornstein in der Nähe. Rechenstädte wachsen nur, wenn {0} % mehr Strom da ist, als sie gerade brauchen.
-= Some towns need more than power to grow. Industrial towns also need coal by belt, and spa towns won't put up with a chimney nearby. Computing towns only grow if there is {0}% more power than they need right now.
+Manche Städte wachsen nicht mit Strom allein.
+= Some towns need more than power to grow.
+Industriestädte brauchen auch Kohle per Band.
+= Industrial towns also need coal by belt.
+Kurorte dulden kein Kraftwerk mit Schornstein in der Nähe.
+= Spa towns won't put up with a power plant with a chimney nearby.
+Rechenstädte wachsen nur, wenn {0} % mehr Strom da ist, als sie gerade brauchen.
+= Computing towns only grow if there is {0}% more power than they need right now.
 
 # Stromnetz
 Stromnetz

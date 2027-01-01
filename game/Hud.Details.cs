@@ -278,7 +278,7 @@ public partial class Hud
                 OwnUse(m, m.Power);
                 if (m.Spec.LeastPower > 0) Pair(T("der Kristall reißt unter"), T($"{m.Spec.LeastPower} % Strom"));
                 if (m.Lost > 0) Pair(T("gerissene Kristalle"), $"{m.Lost}");
-                if (m.YardCount > 0) { Line(); Text(T($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen.")); }
+                if (m.YardCount > 0) { Line(); Text(T("Fertiges stellst du über den Katalog auf.")); }
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Resources));
                 break;
             case Turbine t:

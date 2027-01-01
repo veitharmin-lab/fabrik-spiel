@@ -182,6 +182,8 @@ public partial class DevTools
         await Press(Key.U); await Frames(2);
         Main.FlyTo(Layer.Country); await Speed(); await Frames(5);
         Check($"{ui} %: Hinaus mit offenen Upgrades: Auf der Karte sind sie zu, die Knöpfe oben rechts sind da", Main.OnMap && !hud.OpenWindows.Any() && hud.CornerShown);
+        int set = hud.BarSet, view = Readouts.View; await Press(Settings.KeyOf(Act.NextBar)); await Press(Settings.KeyOf(Act.NextView)); await Frames(2);
+        Check($"{ui} %: Auf der Karte schalten die Tasten der Fabrikleisten nichts um", hud.BarSet == set && Readouts.View == view && Main.OnMap);
         foreach (var a in ways.Take(6).Skip(2).Append(("Einstellungen", false, () => Now(hud.OpenMenu))))
         {
             await a.open(); await Frames(2);
