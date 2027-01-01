@@ -37,7 +37,7 @@ public partial class DevTools
         foreach (int level in new[] { 0, crew })
         {
             w.HireForTest(level); await Click(FindExactLabel("Schnelle Rotoren") - new Vector2(0, 58)); await Frames(2); await Wait(0.6);
-            Check(level == 0 ? "Ohne Gehilfen steht bei ihren Stufen, wann sie wirken" : "  mit Gehilfen stehen Zahlen da", (FindLabelWith("Wirkt, sobald du Gehilfen hast.") != null) == (level == 0) && (FindLabel("Gehilfen fliegen") != null) == (level > 0));
+            Check(level == 0 ? "Ohne Gehilfen steht bei ihren Stufen, wann sie wirken" : "  mit Gehilfen stehen Zahlen da", (FindLabelWith(T("Wirkt, sobald du Gehilfen hast.")) != null) == (level == 0) && (FindLabel("Gehilfen fliegen") != null) == (level > 0));
         }
         await Click(FindExactLabel("Kameras") - new Vector2(0, 58)); await Frames(2);
         await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Until(() => w.HasCameras, 2); await Frames(2);
@@ -52,13 +52,14 @@ public partial class DevTools
         var bare = (from y in Enumerable.Range(0, w.Height) from x in Enumerable.Range(0, w.Width) where w.Watched(x + 1, y + 1) && w.FitsPlan(EntityKind.Lab, x, y) && w.PoleFor(x, y, World.SizeOf(EntityKind.Lab)) == null && Worker.Distance(w.Player.X, w.Player.Y, x, y, 2) > 60 select new Vector2I(x, y)).First();
         var wire = w.Cables.First(c => c.Y < town.Y + town.Layout.Height && w.Watched(c.X, c.Y) && w.At(c.X, c.Y) == null);
         async Task<string> Tip(Tool tool, int x, int y) { Main.LookBy(WorldView.CellCenter(x, y) - Main.CameraAt); Main.Select(tool); await Frames(2); Move(Screen(x, y)); await Frames(3); return Main.TipText; }
+        static bool Has(string tip, string part) => tip.Contains(part, StringComparison.OrdinalIgnoreCase); // im Englischen beginnt jede Zeile groß
         foreach (int level in new[] { 0, crew })
         {
             w.HireForTest(level);
             string lab = await Tip(Tool.Lab, bare.X, bare.Y); if (level == 0) await Shot("sicht-ohne-gehilfen");
             string cable = await Tip(Tool.Cable, at.X, at.Y), gone = await Tip(Tool.Demolish, wire.X, wire.Y), full = await Tip(Tool.Lab, town.X + 2, town.Y + 2), home = await Tip(Tool.Cable, (int)w.Player.X + 2, (int)w.Player.Y + 2);
-            Check(level == 0 ? "Ohne Gehilfen steht unter dem Rest, dass man selbst hinmuss, auch bei Kabel und Abriss" : "  mit Gehilfen steht es nirgends", lab.Contains(T("\nkein Strommast in der Nähe").Trim()) && new[] { lab, cable, gone }.All(s => s.Contains(alone) == (level == 0)) && gone.Contains('$'));
-            Check("  und nie, wo nichts geht oder man selbst steht", !full.Contains(alone) && !home.Contains(alone));
+            Check(level == 0 ? "Ohne Gehilfen steht unter dem Rest, dass man selbst hinmuss, auch bei Kabel und Abriss" : "  mit Gehilfen steht es nirgends", Has(lab, T("\nkein Strommast in der Nähe").Trim()) && new[] { lab, cable, gone }.All(s => Has(s, alone) == (level == 0)) && gone.Contains('$'));
+            Check("  und nie, wo nichts geht oder man selbst steht", !Has(full, alone) && !Has(home, alone));
         }
         Main.Select(Tool.None); await Look();
 
