@@ -122,7 +122,8 @@ public partial class DevTools
             await Look($"{name}-gross", c);
             Settings.SetUiScale(100); GetWindow().Size = new Vector2I(1600, 900); c.Contract = null; await Frames(4);
         }
-        // Die letzte Kohle: Mal ist es hell, mal dunkel. Das Fenster darf dabei nicht dauernd umbauen
+        // Die letzte Kohle: Mal ist es hell, mal dunkel. Das Fenster darf dabei nicht dauernd umbauen. Das Spiel ruht, nur diese Schleife rechnet: Auf einem langsamen Rechner liefen sonst mehrere Schritte je Bild, und die Wechsel fielen aus
+        bool paused = Main.Paused; if (!paused) Main.Do(Act.Pause);
         Main.Hud.ShowDetail(centre); var heights = new System.Collections.Generic.List<float>(); bool lit = true; int flips = 0;
         for (int i = 0; i < 60; i++)
         {
@@ -131,6 +132,7 @@ public partial class DevTools
             if (centre.Lit != lit) { lit = centre.Lit; flips++; }
             heights.Add(Main.Hud.FindChildren("*", "", true, false).OfType<DetailPanel>().First(p => p.IsVisibleInTree()).Size.Y);
         }
+        if (!paused) Main.Do(Act.Pause);
         Check($"Flackert der Strom, bleibt das Fenster ruhig ({flips} Wechsel, {heights.Zip(heights.Skip(1)).Count(h => h.First != h.Second)} mal andere Höhe)", flips > 5 && heights.Zip(heights.Skip(1)).Count(h => h.First != h.Second) <= 2);
         Main.Hud.ShowDetail(null); await Frames(2);
 

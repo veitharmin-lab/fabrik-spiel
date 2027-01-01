@@ -44,6 +44,7 @@ public partial class DevTools
         }
         Move(far); await Frames(3);
         Check("Daneben klappt es wieder zu", hud.CardRect.Size == Vector2.Zero);
+        await Until(() => hud.ReadoutText("rohstoffe") != Units.Rate(0), 8); // gemessen wird über die letzten Sekunden, auf einem langsamen Rechner steht dort erst noch 0
         Check("Die Rohstoffe zählen, was gerade gefördert wird", Sim.Miners.Count == 0 || hud.ReadoutText("rohstoffe") != Units.Rate(0));
 
         // Ansichten
