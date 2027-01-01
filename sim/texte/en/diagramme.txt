@@ -468,8 +468,8 @@ verbraucht [Kurve]
 = ·The jump at the end is the bonus.
 ·Nicht alles Mögliche kommt bei den Städten an: Fabrik und Kabelverlust brauchen zuletzt {0}.
 = ·Not everything possible reaches the towns: your factory and cable loss most recently use {0}.
-·Dafür brauchst du mit Kabelverlust {0} freie Leistung, gerade {1} frei. Was die Häuser bekommen, zählt nicht als frei.
-= ·That takes {0} of free capacity including cable loss, right now {1} free. What the houses get does not count as free.
+·Dafür fehlen mit Kabelverlust {0} freie Leistung. Strom für Häuser zählt nicht als frei.
+= ·For that you are {0} of free capacity short, including cable loss. Power for houses does not count as free.
 ·Danach sind nur noch {0} statt {1} möglich.
 = ·After that only {0} instead of {1} are possible.
 Der Vertrag geht vor. Für die Häuser aller Städte bleiben im Schnitt {0} weniger
@@ -478,14 +478,10 @@ Gerechnet, falls alles so bleibt, wie es ist.
 = Calculated as if everything stays the way it is.
 In dieser Zeit fehlt {0} lang Strom, das ist die orange Fläche.
 = Power is missing for {0} in this time, shown in orange.
-Jeder ganze Tag ohne Ausfall bringt den Bonus und mehr Vertrauen. Dann will die Stadt mehr Strom und zahlt besser.
-= Every full day without an outage brings the bonus and more trust. The town then wants more power and pays better.
+Jeder ganze Tag ohne Ausfall bringt Bonus und Vertrauen, später will die Stadt mehr Strom und zahlt besser.
+= Every full day without an outage brings the bonus and trust, later the town wants more power and pays better.
 Kommen wieder {0} an, hören die Strafen auf. Kündigst du, hören sie auch auf, aber einen Tag lang gibt es hier kein neues Angebot.
 = Once {0} arrives again, the penalties stop. If you cancel, they stop too, but there is no new offer here for one day.
-ist nichts
-= nothing is
-sind nur {0}
-= only {0} are
 {0} vor {1}
 = {0} {1} ago
 # Nach der dritten Verständnisprüfung
@@ -499,10 +495,10 @@ In {0} ist dein Konto mit Vertrag leer
 = In {0} your account is empty with the contract
 In {0} kosten dich die Strafen {1}
 = In {0} the penalties cost you {1}
-Läuft der Vertrag weiter, hast du in einem Tag ({0}) rund {1} mehr, als wenn du jetzt kündigst.
-= If the contract keeps running, in one day ({0}) you have about {1} more than if you cancel now.
-Läuft der Vertrag weiter, hast du in einem Tag ({0}) rund {1} weniger, als wenn du jetzt kündigst.
-= If the contract keeps running, in one day ({0}) you have about {1} less than if you cancel now.
+In einem Tag ({0}) hast du rund {1} mehr, als wenn du jetzt kündigst.
+= In one day ({0}) you have about {1} more than if you cancel now.
+In einem Tag ({0}) hast du rund {1} weniger, als wenn du jetzt kündigst.
+= In one day ({0}) you have about {1} less than if you cancel now.
 gemessen, letzte {0}
 = measured, last {0}
 {0}, Kabel unterbrochen
