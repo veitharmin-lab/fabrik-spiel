@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prüft den Rechenkern des zweiten Versuchs „Eine Welt 2“ ohne Godot. Aufruf siehe prototyp/entwurf/LIESMICH.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Fabrik.Tests</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../prototyp/ebenen/kern/*.cs" LinkBase="ebenen" />
+    <Compile Include="../../prototyp/entwurf/kern/*.cs" LinkBase="entwurf" />
+    <Compile Include="../../prototyp/entwurf/Sample.cs" LinkBase="entwurf" />
+    <ProjectReference Include="../../sim/Fabrik.Sim.csproj" />
+  </ItemGroup>
+</Project>
