@@ -19,13 +19,13 @@ static class SurplusTests
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
         {   // Voller Bunker: Die Stadt nimmt 3 MW, 7 MW gehen für ein Fünftel ins Netz
             var (w, p) = Line(3);
-            for (int i = 0; i < 1400; i++) { p.Coal = p.Spec.Capacity; w.City.SetSteps(3); if (i == 200) (w.Money, w._surplusRevenue) = (0, 0); w.Step(); }
+            for (int i = 0; i < 1400; i++) { p.Coal = p.Spec.Capacity; p.Endless = true; w.City.SetSteps(3); if (i == 200) (w.Money, w._surplusRevenue) = (0, 0); w.Step(); }
             Check("Übriger Strom bringt ein Fünftel", w.SurplusIncome == 8 && w.Money is 25 or 26 or 27 && w.SurplusKw == 7_000, $"{w.SurplusIncome} $ von {w.Money} $ in einer Minute, {w.SurplusKw} kW");
             Check("Die Anzeige der Last bleibt, was die Stadt nimmt", p.LoadKw == 3_000 && w.PlantsKw == 3_000 && w.City.FullyLit && p.LimitNow == PlantLimit.CityFull);
         }
         {   // Kohle für 5 MW, die Stadt braucht 3: Verkauft wird nur, was sonst nicht mehr in den Bunker passt
             var (w, p) = Line(3);
-            p.Coal = p.Spec.Capacity;
+            p.Coal = p.Spec.Capacity; p.Endless = true; // gefüttert wird von Hand, ohne Minen
             bool lit = true, kept = true; long feed = 0; int start = p.Coal;
             for (int i = 0; i < 20 * 600; i++)
             {
@@ -102,7 +102,7 @@ static class SurplusTests
             var w = SaveGame.Read(file.ReadToEnd());
             long money = w.Money, earned = w.Earned; var levels = w.Cities.Select(c => c.Level).ToArray();
             Check("Spielstand aus 0.8 lädt", w.Plants.Count == 14 && w.Cities.Count == 11 && money > 500_000 && w.Blueprints.Count == 0 && w.LevelBonus == 0, $"{money} $, Level {string.Join(" ", levels)}");
-            for (int i = 0; i < 20 * 600; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+            for (int i = 0; i < 20 * 600; i++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } w.Step(); }
             Check("und läuft mit den neuen Regeln weiter", w.BlueprintsFree && w.SurplusIncome > 0 && w.Money == money + w.Earned - earned, $"Level jetzt {string.Join(" ", w.Cities.Select(c => c.Level))}, Bonus {w.LevelBonus} $, übriger Strom {w.SurplusIncome} $");
             var again = SaveGame.Read(SaveGame.Write(w));
             Check("Neu gespeichert bleibt alles gleich", again.Checksum() == w.Checksum());

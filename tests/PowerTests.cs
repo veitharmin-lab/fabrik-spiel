@@ -15,7 +15,8 @@ static partial class PowerTests
         return w.Plants[^1];
     }
 
-    static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = Plant.CoalCapacity; }
+    /// <summary>Volle Bunker, und die Kohle reicht ewig.</summary>
+    static void Fuel(World w) { foreach (var p in w.Plants) { p.Coal = Plant.CoalCapacity; p.Endless = true; } }
 
     public static void Run(Action<string, bool, string> check)
     {
@@ -59,11 +60,15 @@ static partial class PowerTests
             var p = Line(w, 6);
             int[] Lots() => Enumerable.Range(0, w.City.LotCount).Where(l => w.City.BuildingProgress(l) >= 0).ToArray();
             Check("Ohne Strom wird nicht gebaut", w.City.ActiveSites == 0 && Lots().Length == 0);
-            p.Coal = 6; w.Step();
-            Check("Ohne vollen Bunker wächst nur ein Haus", w.City.ActiveSites == 1 && w.City.ReserveKw == 0);
+            p.Coal = 6; p.Endless = true; w.Step();
+            Check("Ohne gut gefüllten Bunker fängt sie kein Haus an", w.City.FullyLit && w.City.ActiveSites == 0 && w.City.ReserveKw == 0 && w.City.Limit == CityLimit.NoSpare, $"{w.City.Limit}");
+            p.Coal = Plant.CoalCapacity; p.Endless = false; w.Step();
+            Check("Ein voller Bunker ohne Nachschub reicht auch nicht", w.City.FullyLit && w.City.ActiveSites == 0 && w.City.ReserveKw == 0);
+            w.City.SetSteps(8); Fuel(w); w.Step();
+            Check("Erst mit Reserve, die bleibt, wächst sie", w.City.ActiveSites == 1 && w.City.ReserveKw == 2000, $"{w.City.ActiveSites} Häuser, {w.City.ReserveKw} kW");
             int lot = Lots()[0], high = w.City.Floors(lot);
             for (int t = 0; t < 20 * 600 && w.City.Floors(lot) == high; t++) { if (p.Coal < 6) p.Coal = 6; w.Step(); }
-            Check("Das Gerüst steht dort, wo das nächste Stockwerk entsteht", w.City.Floors(lot) == high + 1 && w.City.Steps == 4);
+            Check("Das Gerüst steht dort, wo das nächste Stockwerk entsteht", w.City.Floors(lot) == high + 1 && w.City.Steps == 9);
             w = New(); p = Line(w, 6); w.City.SetSteps(8); Fuel(w); w.Step();
             Check("Wenig Reserve: ein Haus", w.City.ReserveKw == 2000 && Lots().Length == 1);
             w.City.SetSteps(5); Fuel(w); w.Step();
@@ -74,7 +79,7 @@ static partial class PowerTests
             Check("Baustellen überstehen Speichern", SaveGame.Write(again) == json && again.City.SaveSites().Length == 3);
             for (int t = 0; t < 40; t++) { p.Coal = 4; w.Step(); }
             Check("Angefangenes wird fertig gebaut, auch ohne Reserve", w.City.ReserveKw == 0 && Lots().Length == 3);
-            w.City.SetSteps(w.City.MaxSteps - 2); w.City.SuppliedKw = w.City.GoalKw; w.City.ReserveKw = 99_000;
+            w.City.SetSteps(w.City.MaxSteps - 2); w.City.SuppliedKw = w.City.GoalKw; w.City.ReserveKw = 99_000; w.City.RoomKw = w.City.StartKw = 99_000;
             for (int t = 0; t < 20 * 600 && w.City.Steps < w.City.MaxSteps; t++) { w.City.SuppliedKw = w.City.GoalKw; w.City.Grow(); }
             Check("Am Ende geht die Stadt genau auf", w.City.Complete && Lots().Length == 0 && Enumerable.Range(0, w.City.LotCount).All(l => w.City.Floors(l) == City.MaxFloors));
             w = New(); p = Line(w, 6);
