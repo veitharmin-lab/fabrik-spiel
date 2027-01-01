@@ -140,7 +140,7 @@ public partial class DevTools
         await Picture("13-heimat-ruht");
         old = Sim;
         await Click(window.Go.GetGlobalTransformWithCanvas() * (window.Go.Size / 2)); await Frames(2); await Arrived();
-        Check("Zurück zu Hause steht alles noch", Sim != old && Sim.Regions.Active == 0 && Sim.Plants.Count == plants && Sim.Station != null && Sim.LineComplete && Sim.FinaleDone && !Main.OnMap);
+        Check($"Zurück zu Hause steht alles noch ({Sim != old}, Region {Sim.Regions.Active}, {Sim.Plants.Count} von {plants} Kraftwerken, {Sim.Station != null}, {Sim.LineComplete}, {Sim.FinaleDone}, Karte {Main.OnMap})", Sim != old && Sim.Regions.Active == 0 && Sim.Plants.Count == plants && Sim.Station != null && Sim.LineComplete && Sim.FinaleDone && !Main.OnMap);
         await Wait(1.2f); await Picture("14-daheim");
         Check("Kein zweites „ist versorgt“", !Shows($"{home} ist versorgt"));
         var read = SaveGame.Read(SaveGame.Write(Sim));
