@@ -68,7 +68,7 @@ public static partial class Lexicon
 
         Building(EntityKind.Tank, w =>
         [
-            T("Macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht, und gibt es wieder her, wenn zu wenig nachkommt."),
+            T("Macht eine Leitung für Öl, Diesel oder Gas größer. Er füllt sich mit dem, was gerade niemand braucht, und gibt es wieder her, wenn zu wenig nachkommt."),
             T("Rohre und Tanks einer Leitung sind immer gleich voll. Das Dach schwimmt auf dem Inhalt und zeigt, wie viel darin ist."),
             T("Solange er etwas enthält, passt kein anderer Stoff in seine Leitung. Wird er abgerissen, geht sein Inhalt verloren."),
         ], EntityKind.Pipe, EntityKind.Pump, "oelweg"),
@@ -77,7 +77,7 @@ public static partial class Lexicon
         [
             w.Knows(Tech.Oil) ? T("Die Tiefpumpe holt Rohöl aus dem Boden, solange in der Leitung Platz ist. Es fließt nur durch Rohre, nicht über Bänder, und brennt im Ölkraftwerk so, wie es ist.")
                 : T("Rohöl ist ein Brennstoff, der durch Rohre fließt und nicht über Bänder. Im Ölkraftwerk brennt es so, wie es aus dem Boden kommt."),
-            w.StateOf(EntityKind.Column) != BuildState.Hidden ? T("Die Raffinerie zerlegt Rohöl in Schweröl, Diesel und etwas Gas. Schweröl brennt auch im Ölkraftwerk, Diesel nur in der Motorenhalle.")
+            w.StateOf(EntityKind.Column) != BuildState.Hidden ? T($"Die Raffinerie zerlegt Rohöl in Schweröl, Diesel und etwas Gas. Schweröl brennt auch im Ölkraftwerk, Diesel nur in der {Low(Catalog.Of(EntityKind.MotorHall).Name)}.")
                 : T("Was gerade niemand verbrennt, bleibt in der Leitung, bis es gebraucht wird."),
             w.StateOf(EntityKind.Injector) != BuildState.Hidden ? T("Der Koker macht aus Schweröl noch einmal Diesel, dazu Gas und Koks, der wie Kohle brennt. Die Einpresssonde drückt das Gas zurück ins Feld, und dort kommt mehr Rohöl heraus.")
                 : w.StateOf(EntityKind.Coker) != BuildState.Hidden ? T("Der Koker macht aus Schweröl noch einmal Diesel, dazu Gas und Koks, der wie Kohle brennt.") : null,

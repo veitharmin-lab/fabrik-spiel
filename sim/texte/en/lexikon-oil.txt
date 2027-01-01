@@ -61,8 +61,8 @@ Wie lang eine Leitung ist, spielt keine Rolle.
 = Oil, diesel and gas travel any distance. Water only keeps its full pressure for {0}, after that less and less arrives.
 Das Wasser kommt {0} weit mit vollem Druck, danach wird es immer weniger.
 = Water keeps its full pressure for {0}, after that less and less arrives.
-Macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht, und gibt es wieder her, wenn zu wenig nachkommt.
-= Makes its pipeline bigger. It fills up with whatever nobody needs right now and gives it back when too little comes in.
+Macht eine Leitung für Öl, Diesel oder Gas größer. Er füllt sich mit dem, was gerade niemand braucht, und gibt es wieder her, wenn zu wenig nachkommt.
+= Makes a pipeline for oil, diesel or gas bigger. It fills up with whatever nobody needs right now and gives it back when too little comes in.
 Rohre und Tanks einer Leitung sind immer gleich voll. Das Dach schwimmt auf dem Inhalt und zeigt, wie viel darin ist.
 = All pipes and tanks of a pipeline are always equally full. The roof floats on the contents and shows how much is inside.
 Solange er etwas enthält, passt kein anderer Stoff in seine Leitung. Wird er abgerissen, geht sein Inhalt verloren.
@@ -73,8 +73,8 @@ Die Tiefpumpe holt Rohöl aus dem Boden, solange in der Leitung Platz ist. Es fl
 = The pumpjack brings up crude oil as long as there's room in the pipeline. It only flows through pipes, not over belts, and burns in the oil power plant just as it is.
 Rohöl ist ein Brennstoff, der durch Rohre fließt und nicht über Bänder. Im Ölkraftwerk brennt es so, wie es aus dem Boden kommt.
 = Crude oil is a fuel that flows through pipes, not over belts. It burns in the oil power plant just as it comes out of the ground.
-Die Raffinerie zerlegt Rohöl in Schweröl, Diesel und etwas Gas. Schweröl brennt auch im Ölkraftwerk, Diesel nur in der Motorenhalle.
-= The refinery splits crude oil into heavy oil, diesel and a little gas. Heavy oil also burns in the oil power plant, diesel only in the engine hall.
+Die Raffinerie zerlegt Rohöl in Schweröl, Diesel und etwas Gas. Schweröl brennt auch im Ölkraftwerk, Diesel nur in der {0}.
+= The refinery splits crude oil into heavy oil, diesel and a little gas. Heavy oil also burns in the oil power plant, diesel only in the {0}.
 Was gerade niemand verbrennt, bleibt in der Leitung, bis es gebraucht wird.
 = Whatever isn't burned right away stays in the pipeline until it's needed.
 Der Koker macht aus Schweröl noch einmal Diesel, dazu Gas und Koks, der wie Kohle brennt. Die Einpresssonde drückt das Gas zurück ins Feld, und dort kommt mehr Rohöl heraus.
