@@ -107,6 +107,7 @@ public partial class WorldView : Node2D
         AddChild(_daylight);
         AddChild(_chosen = new RouteOutline(PaintRoute));
         AddChild(_outline = new RouteOutline(PaintRoute));
+        BeginAir();
     }
 
     readonly Daylight _daylight = new();
@@ -157,6 +158,7 @@ public partial class WorldView : Node2D
         _beltTime = now;
         StepCables();
         ShowRoute();
+        ShowAir();
         StepRotors((float)delta);
         StepFreight((float)delta);
         ProcessCrew((float)delta);
