@@ -203,7 +203,7 @@ static class WaterTests
             for (int i = 0; i < 14; i++)
             {
                 Go(w, 333 + r.Next(300), () => { if (w.Tick % 97 == 0) foreach (var p in w.Plants) if (r.Next(3) > 0 && p.Coal < 8) p.Coal += 3; }); tries++;
-                if (i == 4) w.TryBuy(Upgrade.PlantPower);
+                if (i == 4) w.Boost(1);
                 if (i == 6) w.Remove(w.WaterPumps[^1].X, w.WaterPumps[^1].Y);
                 if (i == 7) Beside(w, w.Plants[^1].Ports[0]);
                 if (i == 9) w.Remove(40, w.WaterPumps[0].Ports[0].Y);
@@ -271,7 +271,7 @@ static class WaterTests
         drunk = w.WaterDrunk; long now = w.PipeNets.Sum(n => n.Grams) + w.Spilled;
         Check("Wasser: kein Gramm verschwindet", !under && start + pumped == now + drunk, $"{pumped / 1000} kg gepumpt, {drunk / 1000} kg verbraucht, {start + pumped - now - drunk} g fehlen");
         Check("Wasser: 10 MW brauchen 5 kg/s", w.ThirstOf(EntityKind.Plant) * 20 == 5_000 && w.ThirstOf(EntityKind.Plant2) * 20 == 15_000);
-        while (w.TryBuy(Upgrade.PlantPower)) { }
+        w.Boost();
         Check("Wasser: mit jedem Upgrade im selben Verhältnis mehr, ein Rohr reicht auch dann für ein Kraftwerk 2", w.ThirstOf(EntityKind.Plant) * 20 == 15_000 && w.ThirstOf(EntityKind.Plant2) * 20 == 45_000 && w.ThirstOf(EntityKind.Plant2) <= WaterRules.PipeGrams);
     }
 

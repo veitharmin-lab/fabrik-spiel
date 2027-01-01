@@ -178,7 +178,7 @@ static partial class PowerTests
             bool starved = p.LimitNow == PlantLimit.LittleCoal, honest = true;
             for (int t = 0; t < 20 * 60; t++) { Fuel(w); w.Step(); honest &= p.LimitNow != PlantLimit.LittleCoal; }
             Check("Voller Bunker nach Mangel heißt Hochfahren", starved && honest && p.LimitNow == PlantLimit.None, $"{p.LimitNow}");
-            w.TryBuy(Upgrade.PlantPower); Fuel(w); w.Step();
+            w.TryBuy(Upgrade.Plant1); w.City.SetSteps(20); Fuel(w); w.Step();
             Check("12 von 12,5 MW nennt den Rest als Grund", p.LoadKw == 12_000 && p.LimitNow == PlantLimit.Remainder, $"{p.LoadKw} {p.LimitNow}");
         }
         {   // Anzeige pro Sekunde nach dem Laden und nach Upgrades
@@ -364,7 +364,7 @@ static partial class PowerTests
         {   // Speichern und Laden
             var w = new World(64, 40, 7) { Money = 5000 };
             Starter.Build(w);
-            w.TryBuyHelper(); w.TryBuy(Upgrade.PlantPower);
+            w.TryBuyHelper(); w.TryBuy(Upgrade.Plant1);
             Steps(w, 20 * 90);
             w.TryPlan(EntityKind.Belt, w.StartX, w.StartY + 14, Dir.South);
             w.TryPlan(EntityKind.Miner, 24, 18, Dir.East);

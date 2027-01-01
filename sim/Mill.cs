@@ -114,8 +114,8 @@ public sealed partial class World
 
     void NoteStage() => SecondStageSeen |= _plants.Count >= MillRules.PlantsToReveal;
 
-    /// <summary>Leistung eines Kraftwerks mit allen Upgrades. Jede Stufe bringt ein Viertel der Grundleistung.</summary>
-    public int MaxKwOf(EntityKind k) => PlantSpec.Of(k).BaseKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    /// <summary>Leistung eines Kraftwerks mit dem Ausbau seines Levels.</summary>
+    public int MaxKwOf(EntityKind k) => PlantSpec.Of(k).BaseKw / 100 * PowerPercentOf(UpgradeRules.Of(k));
     /// <summary>Dazu, was sein Wasser gerade zulässt.</summary>
     public int MaxKwOf(Plant p) => Math.Min(MaxKwOf(p.Kind), p.WaterKw);
     /// <summary>So viele Stück je Sekunde verbrennt es bei voller Leistung.</summary>

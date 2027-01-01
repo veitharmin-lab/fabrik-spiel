@@ -444,7 +444,7 @@ sealed class RegionPlayer
         long rate = Math.Max(20, _w.IncomePerMinute);
         for (int i = 0; i < 4; i++)
         {
-            var u = Enum.GetValues<Upgrade>().Where(u => _w.CostOf(u) > 0).OrderBy(u => _w.LevelOf(u) - (u == Upgrade.CableCapacity ? 2 : 0)).ThenBy(u => _w.CostOf(u)).FirstOrDefault((Upgrade)255);
+            var u = Enum.GetValues<Upgrade>().Where(u => _w.CostOf(u) > 0 && _w.IsVisible(u) && Worth(u)).OrderBy(u => _w.LevelOf(u) * World.MaxUpgradeLevel / UpgradeRules.MostOf(u) - (u == Upgrade.CableCapacity ? 2 : 0)).ThenBy(u => _w.CostOf(u)).FirstOrDefault((Upgrade)255);
             if ((int)u >= World.UpgradeCount || _w.Money < _w.CostOf(u) || _w.CostOf(u) > rate * 8 || _w.Plants.Count < 2) break;
             if (_w.Do(CommandType.BuyUpgrade, (int)u) == 0) break;
             First("Upgrade gekauft");
@@ -453,6 +453,14 @@ sealed class RegionPlayer
         foreach (var t in ResearchTree.All) if (_w.CanResearch(t.Tech) && _w.Do(CommandType.Research, (int)t.Tech) > 0) { First("etwas erforscht"); Log?.Invoke("erforscht: " + t.Name); }
         for (int i = 0; i < _w.Cities.Count; i++)
             if (_w.Cities[i] is { Built: true, Offer: { Fits: true } o } c && c.SpareKw > o.NeedKw * 5 / 4 && _w.Do(CommandType.SignContract, i) > 0) { First("Vertrag unterschrieben"); Log?.Invoke($"Vertrag mit {c.Name}: {o.Kw / 1000} MW"); }
+    }
+
+    /// <summary>Ein Kraftwerk-Level baut er nur aus, solange es einen guten Teil seines Stroms macht.</summary>
+    bool Worth(Upgrade u)
+    {
+        if (u is not (Upgrade.Plant1 or Upgrade.Plant2)) return true;
+        long Of(EntityKind k) => (long)_w.Plants.Count(p => p.Kind == k) * _w.MaxKwOf(k); long one = Of(EntityKind.Plant), two = Of(EntityKind.Plant2);
+        return (u == Upgrade.Plant1 ? one : two) * 4 >= one + two;
     }
 
     /// <summary>Was eine Anlage auf Dauer ans Netz bringt, mit dem Tempo von jetzt.</summary>

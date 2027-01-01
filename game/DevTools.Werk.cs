@@ -63,13 +63,13 @@ public partial class DevTools
         }
     }
 
-    /// <summary>Verbesserungen setzen, Level 0 bis 8 für Mine, Band, Kraftwerk, Kabel. Zeigt, wie jede Stufe aussieht.</summary>
+    /// <summary>Verbesserungen setzen für Mine, Band, Kraftwerk 1, Kabel, Kraftwerk 2 (ohne Angabe wie Kraftwerk 1). Minen, Bänder und Kabel 0 bis 8, Kraftwerke 0 bis 5. Zeigt, wie jede Stufe aussieht.</summary>
     void SetStages(string levels)
     {
         long money = Sim.Money; Sim.Money = long.MaxValue / 4;
-        var all = new[] { Upgrade.MinerSpeed, Upgrade.BeltSpeed, Upgrade.PlantPower, Upgrade.CableCapacity };
-        var to = levels.Split(',').Select(int.Parse).ToArray();
-        for (int i = 0; i < to.Length; i++) while (Sim.LevelOf(all[i]) < to[i] && Sim.TryBuy(all[i])) { }
+        var all = new[] { Upgrade.MinerSpeed, Upgrade.BeltSpeed, Upgrade.Plant1, Upgrade.CableCapacity, Upgrade.Plant2 };
+        var to = levels.Split(',').Select(int.Parse).ToList(); if (to.Count == 4) to.Add(to[2]);
+        for (int i = 0; i < to.Count; i++) while (Sim.LevelOf(all[i]) < to[i] && Sim.TryBuy(all[i])) { }
         Sim.Money = money;
     }
 

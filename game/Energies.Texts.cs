@@ -67,7 +67,7 @@ public partial class Hud
     /// <summary>Alle Module einer Fläche am Mittag, mit Upgrades und Klima.</summary>
     double NoonOf(SunField f) => f.Modules.Sum(m => (double)Main.Sim.ModuleKwOf(m.Kind) * m.YieldPercent / 100);
     /// <summary>Strom, der aus dem Licht von Spiegeln wird. Percent zählt alle zusammen.</summary>
-    double HeatOf(int percent) => (double)percent / 100 * SunRules.MirrorKw * (4 + Main.Sim.LevelOf(Upgrade.PlantPower)) / 4 * Main.Sim.SunPercent / 100 * SandRules.EfficiencyPercent / 100;
+    double HeatOf(int percent) => (double)percent / 100 * SunRules.MirrorKw * Main.Sim.PowerPercentOf(Upgrade.Sun) / 100 * Main.Sim.SunPercent / 100 * SandRules.EfficiencyPercent / 100;
 
     /// <summary>Beim Ziehen: wie viele es würden und was sie zusammen bringen.</summary>
     string AreaPreview(EntityKind kind)

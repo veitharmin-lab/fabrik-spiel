@@ -60,6 +60,7 @@ public partial class DevTools : Node
             if (a == "--demolished") { await Frames(3); Sim.Remove(Sim.Plants[0].X, Sim.Plants[0].Y); await Frames(20); }
             if (a == "--upgrades") { await Frames(3); await Press(Key.U); }
             if (a == "--cable-page") { await Frames(3); await Click(FindExact("Kabel").GetGlobalRect().GetCenter()); }
+            if (a == "--plant-page") { await Frames(3); await Click(FindExact("Kraftwerke").GetGlobalRect().GetCenter()); }
             if (a.StartsWith("--earned=")) Sim.Credit(long.Parse(a["--earned=".Length..]));
             if (a.StartsWith("--story=")) Story(int.Parse(a["--story=".Length..]));
             if (a.StartsWith("--overview=")) // Reiter und Zeitraum, z. B. --overview=2,3
@@ -773,7 +774,7 @@ public partial class DevTools : Node
         var two = CityPlans.Roll(1, 2);
         var w = new World(old.Width, old.Height, 1, null, two.Select((p, i) => City.Square(6 + i * 40, 16, p)).ToList()) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps);
-        for (int i = 0; i < 4; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+        w.Boost(3); for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.CableCapacity);
         foreach (var (x, y, d) in new[] { (53, 17, Dir.West), (42, 17, Dir.East), (47, 23, Dir.North), (47, 12, Dir.South) }) w.TryPlace(EntityKind.Plant2, x, y, d);
         void Fuel() { Refuel(w); }
         Fuel(); for (int i = 0; i < 5; i++) w.Step();
@@ -1092,7 +1093,7 @@ public partial class DevTools : Node
     void BuildCities(int percent)
     {
         Sim.Money = 1_000_000_000; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
-        for (int i = 0; i < World.MaxUpgradeLevel; i++) { Sim.TryBuy(Upgrade.PlantPower); Sim.TryBuy(Upgrade.CableCapacity); }
+        Sim.Boost(); for (int i = 0; i < World.MaxUpgradeLevel; i++) Sim.TryBuy(Upgrade.CableCapacity);
         foreach (var c in Sim.Cities)
         {
             c.SetSteps(c.MaxSteps * percent / 100);

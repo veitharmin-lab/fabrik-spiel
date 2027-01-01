@@ -1,7 +1,5 @@
 namespace Fabrik.Sim;
 
-public enum Upgrade { MinerSpeed, BeltSpeed, PlantPower, CableCapacity }
-
 /// <summary>Alle Preise in $. Jedes weitere Gebäude und jede weitere Stufe kostet um den Faktor Growth mehr, Gebäude nur bis zur Stückzahl Calm.</summary>
 public static class Prices
 {
@@ -13,7 +11,8 @@ public static class Prices
     public const double Lab = 1_500, LabGrowth = 1.3;
     public const int LabCalm = 5;
     public const int MineCalm = 30, MillCalm = 15, PlantCalm = 10, Plant2Calm = 5; // ab hier steigt der Preis nur noch gleichmäßig, siehe Scaled
-    public const double MinerSpeed = 300, BeltSpeed = 250, PlantPower = 500, CableCapacity = 200, UpgradeGrowth = 1.8;
+    public const double MinerSpeed = 300, BeltSpeed = 250, CableCapacity = 200, UpgradeGrowth = 1.8;
+    public const double PlantPower = 1_000, LaterPower = 2_000, PowerGrowth = 2.5; // Kraftwerk 1, und alles, was später kommt
 }
 
 /// <summary>
@@ -63,8 +62,6 @@ public sealed partial class World
     public static int CoalIn(Entity e) => e switch { Belt or Splitter or Crossing => ItemsOn(e).Count(i => i.Type is ItemType.Coal or ItemType.Dust or ItemType.Coke), Miner m => m.Ore == ItemType.Coal ? m.Output : 0, Plant p => p.Coal + p.Dust, Mill m => m.Input + m.Output, Works m => m.StockOf(ItemType.Coal), Refiner r => r.Coke, _ => 0 };
 
     public const int TicksPerSecond = 20;
-    public const int MaxUpgradeLevel = 8;
-    public const int UpgradeCount = 4;
 
     public readonly int Width, Height, Seed;
     /// <summary>Ecke des freien Platzes (3 x 3 Felder), neben dem die Figur anfängt.</summary>
@@ -102,7 +99,6 @@ public sealed partial class World
     readonly List<Plant> _plants = new();
     readonly List<Cable> _cables = new();
     readonly List<Conveyor> _order = new();
-    readonly int[] _levels = new int[UpgradeCount];
     readonly long[] _income = new long[11]; // je Sekunde, in Energie mal Preis: 10 volle und die laufende
     bool _dirty = true;
 
@@ -229,18 +225,6 @@ public sealed partial class World
     static long Scaled(double basis, double growth, int n, int calm = int.MaxValue) =>
         (long)Math.Round(basis * Math.Pow(growth, Math.Min(n, calm)) * (1 + Math.Max(0L, (long)n - calm) * (growth - 1)));
 
-    public int LevelOf(Upgrade u) => _levels[(int)u];
-
-    /// <summary>Preis der nächsten Stufe oder -1, wenn die höchste Stufe erreicht ist.</summary>
-    public long CostOf(Upgrade u) => LevelOf(u) >= MaxUpgradeLevel ? -1 : CostOf(u, LevelOf(u));
-    internal static long CostOf(Upgrade u, int level) => Scaled(u switch
-    {
-        Upgrade.MinerSpeed => Prices.MinerSpeed,
-        Upgrade.BeltSpeed => Prices.BeltSpeed,
-        Upgrade.PlantPower => Prices.PlantPower,
-        _ => Prices.CableCapacity,
-    }, Prices.UpgradeGrowth, level);
-
     internal const long StartMoney = 120;
     /// <summary>Bisher ausgegeben. Aus dem Stand gerechnet, damit es auch für ältere Spielstände stimmt.</summary>
     public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
@@ -248,8 +232,6 @@ public sealed partial class World
     /// <summary>Gebäude samt Planungen. Was der Abriss zurückgibt, ist schon abgezogen.</summary>
     public long SpentOnBuildings => StartMoney + Earned + Realm.Balance + Regions.Earned - Money - SpentOnUpgrades - SpentOnHelpers - Fines;
 
-    /// <summary>Ein Upgrade taucht erst auf, wenn es in Reichweite kommt. So bleibt der Anfang übersichtlich.</summary>
-    public bool IsVisible(Upgrade u) => LevelOf(u) > 0 || Earned * 2 >= CostOf(u);
     public bool HelperVisible => HelperLevel > 0 || Earned * 2 >= CrewRules.Helpers[0].Cost;
 
     public int MinerSpeedPercent => (100 + 25 * LevelOf(Upgrade.MinerSpeed)) * (Knows(Tech.Blasting) ? ResearchRules.MinePercent : 100) / 100;
@@ -305,17 +287,6 @@ public sealed partial class World
     }
 
     // ---- Befehle des Spielers ----
-
-    public bool TryBuy(Upgrade u)
-    {
-        long cost = CostOf(u);
-        if (!CanAfford(cost)) return false;
-        Money -= cost;
-        _levels[(int)u]++;
-        foreach (var b in _burners) Scale(b);
-        _dirty = _waterDirty = true; // Kabelgrenzen ändern sich, und wer mehr leistet, trinkt mehr
-        return true;
-    }
 
     public bool CanPlace(EntityKind k, int x, int y) => Fits(k, x, y) && Money >= CostOf(k) && (!NeedsPiece(k) || PiecesOf(k) > 0);
 

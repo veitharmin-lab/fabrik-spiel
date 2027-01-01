@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Fabrik.Sim;
 
-// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "staende", "ablauf", "ebenenfunde", "spielstand", "anzeige", "kette", "strecken" oder "ebenen" [Karten].
+// Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "staende", "ablauf", "ebenenfunde", "spielstand", "anzeige", "kette", "strecken", "ausbau" oder "ebenen" [Karten].
 // Testlabor: "labor", eine neue Messung des Vertragsvergleichs schreibt "labor messen DATEI" (LabTests.cs)
 // Ganzes Spiel von der ersten Kohle bis zum Planeten: "durchspiel" SEED SCHWIERIGKEIT KLIMA (FullGameTests.cs), je Ebene "ebenenwerke" und "ebenendurch" [Karten] (LayerTests.cs)
 // Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "vertraege" [Karten] (CoalTests.cs), "flaute" [Netze] (LullTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
@@ -16,7 +16,7 @@ string[] modes = [
     "warten", "perf", "balance", "region", "research", "regionoel",
     "logic", "all", "texte", "baender", "naehte", "wildebenen",
     "abend", "bandwerk", "vergleich", "szene", "staende", "ablauf", "ebenenfunde", "drehen", "spielstand", "anzeige", "kette",
-    "vertraege", "flaute", "strecken", "labor", "wasser",
+    "vertraege", "flaute", "strecken", "labor", "wasser", "ausbau",
 ];
 if (!modes.Contains(part))
 {
@@ -104,6 +104,7 @@ if (part == "spielstand") { SaveFormatTests.Run(Check); Console.WriteLine(failed
 if (part == "kette" && args.Length > 1) { ChainTests.WriteScenes(args[1], args.Length > 2 ? int.Parse(args[2]) : 3); return 0; } // Spielstände zum Ansehen in diesen Ordner
 if (part == "kette") { ChainTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "anzeige") { DisplayTests.Run(Check, args.Length > 1 ? args[1] : null); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
+if (part == "ausbau") { UpgradeTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "strecken") { RouteTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "baender")
 {
@@ -249,9 +250,9 @@ if (part is not ("perf" or "balance" or "region" or "research"))
     w.TryPlace(EntityKind.Miner, mx, my, Dir.East);
     Check("Doppelt belegen verboten", !w.TryPlace(EntityKind.Plant, mx + 1, my + 1, Dir.East) && !w.TryPlace(EntityKind.Cable, mx, my, Dir.East));
     Check("Abriss erstattet voll", w.Remove(mx + 1, my + 1) && w.Money == before);
-    Check("Upgrade zu teuer", !w.TryBuy(Upgrade.PlantPower));
-    w.Money = w.CostOf(Upgrade.PlantPower) + w.CostOf(EntityKind.Plant);
-    Check("Upgrade wirkt", w.TryBuy(Upgrade.PlantPower) && w.PlantMaxKw == 12_500 && w.Money == w.CostOf(EntityKind.Plant));
+    Check("Upgrade zu teuer", !w.TryBuy(Upgrade.Plant1));
+    w.Money = w.CostOf(Upgrade.Plant1) + w.CostOf(EntityKind.Plant);
+    Check("Upgrade wirkt", w.TryBuy(Upgrade.Plant1) && w.PlantMaxKw == 14_000 && w.MaxKwOf(EntityKind.Plant2) == 30_000 && w.StageOf(EntityKind.Plant) == 2 && w.Money == w.CostOf(EntityKind.Plant));
 }
 if (part == "balance") Balance.Run(args.Length > 1);
 if (part == "region") RegionBalance.Run();
@@ -271,7 +272,7 @@ if (part is not ("logic" or "balance" or "region" or "regionoel" or "research"))
     double ms = sw.Elapsed.TotalMilliseconds / 500;
     Check("Große Fabrik schnell genug (Budget 50 ms je Tick)", ms < 10, $"{w.Belts.Count} Bänder, {OnBelts(w, ItemType.Coal)} Items, {ms:F2} ms je Tick");
 }
-if (part is not ("perf" or "balance" or "region" or "research")) TestParts.Run(Check, c => CrewTests.Run((a, b, i) => c(a, b, i)), c => PowerTests.Run((a, b, i) => c(a, b, i)), c => PoleTests.Run((a, b, i) => c(a, b, i)), c => MillTests.Run((a, b, i) => c(a, b, i)), c => ReplayTests.Run((a, b, i) => c(a, b, i)), c => CityTests.Run((a, b, i) => c(a, b, i)), c => HistoryTests.Run((a, b, i) => c(a, b, i)), c => ContractTests.Run((a, b, i) => c(a, b, i)), c => SurplusTests.Run((a, b, i) => c(a, b, i))); if (part is "all" or "logic") { BlueprintTests.Run(Check); TurnTests.Run(Check); GridTests.Dense(Check); } // messen auch Zeiten, deshalb allein
+if (part is not ("perf" or "balance" or "region" or "research")) TestParts.Run(Check, c => CrewTests.Run((a, b, i) => c(a, b, i)), c => PowerTests.Run((a, b, i) => c(a, b, i)), c => PoleTests.Run((a, b, i) => c(a, b, i)), c => MillTests.Run((a, b, i) => c(a, b, i)), c => ReplayTests.Run((a, b, i) => c(a, b, i)), c => CityTests.Run((a, b, i) => c(a, b, i)), c => HistoryTests.Run((a, b, i) => c(a, b, i)), c => ContractTests.Run((a, b, i) => c(a, b, i)), c => SurplusTests.Run((a, b, i) => c(a, b, i)), UpgradeTests.Run); if (part is "all" or "logic") { BlueprintTests.Run(Check); TurnTests.Run(Check); GridTests.Dense(Check); } // messen auch Zeiten, deshalb allein
 if (part is "all" or "logic") SetupTests.Run(Check, modes);
 if (part == "all") { StandTests.Run(Check); TextTests.Run(Check); CoalTests.Run(Check, 40); LullTests.Run(Check, 20); RealmResearchTests.Run(Check); WindTests.Run(Check); ExportTests.Run(Check); RegionTests.Run(Check); FreightTests.Run(Check); MarketTests.Run(Check); RealmLogicTests.Run(Check, 60); }
 if (part is "all" or "logic") RealmFixTests.Run(Check);

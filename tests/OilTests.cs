@@ -256,8 +256,8 @@ static class OilTests
         }
         {   // Upgrade: mehr Strom aus demselben Öl
             var w = Stage1(4, 3, 1, 60_000); w.Step(); int before = w.Burners[0].MaxKw, per = w.Burners[0].PerGram;
-            w.TryBuy(Upgrade.PlantPower); w.Step();
-            Check("Öl: das Kraftwerk-Upgrade holt mehr aus jedem Gramm", before == 30_000 && w.Burners[0].MaxKw == 37_500 && per == 200 && w.Burners[0].PerGram == 250);
+            w.TryBuy(Upgrade.Plant1); w.Step(); bool other = w.Burners[0].MaxKw == before; w.TryBuy(Upgrade.Oil); w.Step();
+            Check("Öl: das eigene Upgrade holt mehr aus jedem Gramm, das für Kohle nicht", other && before == 30_000 && w.Burners[0].MaxKw == 42_000 && per == 200 && w.Burners[0].PerGram == 280);
         }
         {   // Kurort
             var w = Oily(); w.City.SmokeRadius = 10; var c = w.City; Put<Burner>(w, EntityKind.MotorHall, c.X - 8, c.Y - 5); w.Step(); bool clean = !c.Sooty;
@@ -516,7 +516,7 @@ static class OilTests
             for (int i = 0; i < 12; i++)
             {
                 Go(w, 1_337 + 61 * i); tries++;
-                if (i == 5) w.TryBuy(Upgrade.PlantPower);
+                if (i == 5) w.TryBuy(Upgrade.Oil);
                 var v = SaveGame.Read(SaveGame.Write(w));
                 if (v.Checksum() != w.Checksum()) { apart++; continue; }
                 for (int t = 0; t < 700; t++) { w.Step(); v.Step(); if (w.Checksum() != v.Checksum()) { apart++; how += $"\n {i}, {t} Ticks: {Diff(w, v)}\n   {State(w)}\n   {State(v)}"; break; } }

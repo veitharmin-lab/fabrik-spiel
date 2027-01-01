@@ -155,10 +155,10 @@ static class WaterGridTests
     static void SmallLoads(Checker Check)
     {
         string bad = ""; int count = 0;
-        foreach (int level in new[] { 0, 2, 5 })
+        foreach (int level in new[] { 0, 1, 3 })
             for (int kw = 600; kw <= 3_000; kw += level == 0 ? 100 : 300)
             {
-                var (w, _, _) = TwoGrids(kw); for (int i = 0; i < level; i++) w.TryBuy(Upgrade.PlantPower);
+                var (w, _, _) = TwoGrids(kw); w.Boost(level);
                 Burn(w, 4_000); int turns = Turns(w, 2_000), dark = w.Cities[1].DemandKw - w.Cities[1].SuppliedKw; count++; if (turns > 0 || dark > 0) bad += $" {kw} kW nach {level} Upgrades: {turns} Wechsel, {dark} kW fehlen;";
             }
         Check("Wasser: auch bei kleiner Last bleibt es ruhig", bad == "", bad == "" ? $"{count} Lasten" : bad);

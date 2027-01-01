@@ -126,14 +126,14 @@ public sealed partial class World
 
     void RebuildTowers()
     {
-        int quarters = 4 + LevelOf(Upgrade.PlantPower);
+        int power = PowerPercentOf(Upgrade.Sun);
         int pots = 0;
         foreach (var s in _sandStores) s.Pot = 0;
         foreach (var t in _sunTowers)
         {
             long percent = 0;
             foreach (var m in t.Mirrors) percent += m.YieldPercent;
-            t.NoonKw = (int)(percent * SunRules.MirrorKw / 100 * quarters / 4 * SunPercent / 100 * SandRules.EfficiencyPercent / 100);
+            t.NoonKw = (int)(percent * SunRules.MirrorKw / 100 * power / 100 * SunPercent / 100 * SandRules.EfficiencyPercent / 100);
             if (t.NoonKw == 0) continue;
             var next = new Dictionary<int, int>(); // jeder weitere Turm teilt einen Topf in den Teil, den er mitheizt, und den Rest
             foreach (var s in t.Stores) s.Pot = next.TryGetValue(s.Pot, out int pot) ? pot : next[s.Pot] = ++pots;

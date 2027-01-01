@@ -343,8 +343,8 @@ static class WindTests
             Check("Zu nah nehmen sie sich Wind weg", alone == 5_000 && a.YieldPercent == 64 && b.YieldPercent == 64 && a.MaxKw == 3_200 && w.YieldAt(EntityKind.Turbine, 38, 20) == 100, $"{a.YieldPercent} %");
             w.Remove(26, 20); Go(w, 1);
             Check("Nach dem Abbau weht es wieder voll", a.YieldPercent == 100);
-            w.Money = 1_000_000_000; for (int i = 0; i < 8; i++) w.TryBuy(Upgrade.PlantPower); Go(w, 1);
-            Check("Das Upgrade gilt auch für Windräder", a.MaxKw == 15_000 && w.TurbineKwOf(EntityKind.Turbine2) == 30_000);
+            w.Money = 1_000_000_000; while (w.TryBuy(Upgrade.Plant1)) { } Go(w, 1); bool other = a.MaxKw == 5_000; while (w.TryBuy(Upgrade.Wind)) { } Go(w, 1);
+            Check("Windräder haben ihr eigenes Upgrade", other && a.MaxKw == 15_000 && w.TurbineKwOf(EntityKind.Turbine2) == 30_000);
         }
         {   // Die Vorschau verspricht genau, was danach passiert, auch für Geplantes
             int wrong = 0, steal = 0, free = 0, near = 0; string first = "";
