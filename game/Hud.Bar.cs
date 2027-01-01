@@ -93,17 +93,17 @@ public partial class Hud
         bottom.AddChild(_hints);
     }
 
-    /// <summary>Ein Gebäude im Katalog: Bild, Name, Preis, Werte und, solange gesperrt, was noch fehlt.</summary>
+    /// <summary>Ein Gebäude im Katalog: Name, Bild mit der wichtigsten Wirkung und den Kosten, darunter weitere Werte und, solange gesperrt, was noch fehlt.</summary>
     sealed class Card
     {
         public required Catalog.Item Item;
         public required Button Button;
         public required TextureRect Picture;
-        public required Label Price;
+        public required Label Effect;
+        public required UiBlocks.CostTag Cost;
+        public required VBoxContainer Body;
         public required GridContainer Facts;
-        public required Control Lock;
-        public required Label Progress;
-        public required ProgressBar Bar;
+        public required UiBlocks.NeedRow Need;
         public string Shown = "";
     }
 
@@ -146,26 +146,32 @@ public partial class Hud
         _ghost.ZIndex = 1;
     }
 
+    const int CardWidth = 286, CardTop = 148;
+
     Card MakeCard(Catalog.Item item)
     {
-        var b = MakeButton(new Vector2(286, 202));
+        var b = MakeButton(new Vector2(CardWidth, 202));
         b.SizeFlagsVertical = Control.SizeFlags.Fill;
         b.ButtonDown += () => Hold(item.Kind);
         b.Pressed += () => { if (!_dragging && Main.Sim.StateOf(item.Kind) == BuildState.Free) { _catalogOpen = false; Main.Take(item.Kind); } };
-        var pic = PictureOn(b);
-        pic.Position = new Vector2(12, 10); pic.Size = new Vector2(88, 92);
-        T Text<T>(T label, Vector2 at) where T : Control { label.MouseFilter = Control.MouseFilterEnum.Ignore; label.Position = at; b.AddChild(label); return label; }
-        Text(new Label { Text = item.Name, ThemeTypeVariation = UiTheme.Name }, new Vector2(112, 28));
-        var price = Text(new Label(), new Vector2(112, 56));
-        var facts = Text(new GridContainer { Columns = 2, Size = new Vector2(258, 0) }, new Vector2(14, 108));
+        T Put<T>(T c, Vector2 at, Vector2 size) where T : Control { c.MouseFilter = Control.MouseFilterEnum.Ignore; (c.Position, c.Size) = (at, size); b.AddChild(c); return c; }
+        Put(new Label { Text = item.Name, ThemeTypeVariation = UiTheme.Title }, new Vector2(14, 8), new Vector2(258, 0));
+        var pic = Put(new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered }, new Vector2(12, 48), new Vector2(88, 92));
+        // Rechts neben dem Bild: oben, was es bringt, unten bündig mit dem Bild, was es kostet
+        var side = Put(new VBoxContainer(), new Vector2(112, 46), new Vector2(162, 94));
+        side.AddThemeConstantOverride("separation", 4);
+        var effect = new Label { ThemeTypeVariation = UiTheme.Effect, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+        side.AddChild(effect);
+        var cost = new UiBlocks.CostTag();
+        side.AddChild(cost);
+        var body = Put(new VBoxContainer(), new Vector2(14, CardTop), new Vector2(258, 0));
+        body.AddThemeConstantOverride("separation", 8);
+        var facts = new GridContainer { Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
         facts.AddThemeConstantOverride("v_separation", 0);
-        var locked = Text(new VBoxContainer { Size = new Vector2(258, 0) }, new Vector2(14, 194));
-        locked.AddChild(new HSeparator { MouseFilter = Control.MouseFilterEnum.Ignore });
-        var progress = new Label();
-        locked.AddChild(progress);
-        var bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 16), MouseFilter = Control.MouseFilterEnum.Ignore };
-        locked.AddChild(bar);
-        return new Card { Item = item, Button = b, Picture = pic, Price = price, Facts = facts, Lock = locked, Progress = progress, Bar = bar };
+        body.AddChild(facts);
+        var need = new UiBlocks.NeedRow();
+        body.AddChild(need);
+        return new Card { Item = item, Button = b, Picture = pic, Effect = effect, Cost = cost, Body = body, Facts = facts, Need = need };
     }
 
     public void ToggleCatalog() => _catalogOpen = !_catalogOpen;
@@ -267,9 +273,10 @@ public partial class Hud
         bool free = state == BuildState.Free;
         c.Button.Disabled = !free;
         c.Picture.Texture = Icon(kind, !free);
-        c.Price.Text = free ? PriceOf(kind) : T("noch gesperrt");
-        c.Price.AddThemeColorOverride("font_color", free && (World.NeedsPiece(kind) ? sim.PiecesOf(kind) > 0 : sim.CostOf(kind) <= sim.Money) ? UiTheme.Text : TooExpensive);
-        c.Lock.Visible = !free;
+        bool piece = World.NeedsPiece(kind);
+        c.Cost.Visible = free || !piece; // wie viele fertig dastehen, zählt erst, wenn man sie aufstellen darf
+        c.Cost.Set(PriceOf(kind), piece ? sim.PiecesOf(kind) > 0 : sim.CostOf(kind) <= sim.Money, piece ? UiBlocks.CostTag.Stock : UiBlocks.CostTag.Money);
+        c.Need.Visible = !free;
         // Was noch fehlt, bis es frei ist
         (long done, long need, string text0) = kind switch
         {
@@ -281,19 +288,18 @@ public partial class Hud
             _ when World.NeededFor(kind) is { } tech => (Math.Min(sim.Points, ResearchTree.Of(tech).Points), ResearchTree.Of(tech).Points, T($"Erst erforschen: {ResearchTree.Of(tech).Name}")),
             _ => (sim.CoalMined, MillRules.CoalToUnlock, ""),
         };
-        c.Progress.Text = text0 is "" or [.., ':'] ? $"{(text0 == "" ? T("Kohle abgebaut:") : text0)} {Units.Filled(Math.Min(done, need), need)}" : string.Format(text0, Math.Min(done, need), need);
-        c.Bar.MaxValue = need;
-        c.Bar.Value = done;
+        if (!free) c.Need.Set(text0 is "" or [.., ':'] ? $"{(text0 == "" ? T("Kohle abgebaut:") : text0)} {Units.Filled(Math.Min(done, need), need)}" : string.Format(text0, Math.Min(done, need), need), false, done, need);
 
         var facts = Catalog.Facts(sim, kind);
-        int low = Math.Max(202, 118 + 28 * facts.Count); // Platz für alle Werte
-        c.Button.CustomMinimumSize = new Vector2(286, free ? low : low + 70);
-        c.Lock.Position = new Vector2(14, low - 8);
+        float tall = Math.Max(202, CardTop + c.Body.GetCombinedMinimumSize().Y + 18);
+        if (c.Button.CustomMinimumSize.Y != tall) c.Button.CustomMinimumSize = new Vector2(CardWidth, tall);
         string text = string.Join("|", facts);
         if (text == c.Shown) return;
         c.Shown = text;
         foreach (var old in c.Facts.GetChildren()) { c.Facts.RemoveChild(old); old.QueueFree(); }
-        foreach (var (word, value) in facts)
+        c.Effect.Text = facts.Count > 0 ? $"{char.ToUpper(facts[0].word[0])}{facts[0].word[1..]} {facts[0].value.Replace("/", "/\u2060")}" : ""; // der erste Wert ist immer, wofür man es baut. „/min“ bricht nicht allein um
+        c.Facts.Visible = facts.Count > 1;
+        foreach (var (word, value) in facts.Skip(1))
         {
             c.Facts.AddChild(new Label { Text = word, MouseFilter = Control.MouseFilterEnum.Ignore });
             var v = new Label { Text = value, HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };

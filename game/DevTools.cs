@@ -711,7 +711,7 @@ public partial class DevTools : Node
         await Press(Key.B); await Frames(3);
         Check("Taste B öffnet den Baukatalog, die Mühle fehlt noch", FindLabel("Mine") != null && FindLabel("Kohlemühle") == null);
         Sim.SecondStageSeen = true; Sim.CoalMined = 312; await Press(Key.Space); await Frames(3); // angehalten, sonst zählt die Mine dazwischen weiter
-        Check("Dann steht sie gesperrt darin", FindLabel("Kohlemühle") != null && FindLabel("noch gesperrt") != null && FindLabel($"Kohle abgebaut: {Sim.CoalMined} von 500 kg") != null);
+        Check("Dann steht sie gesperrt darin", FindLabel("Kohlemühle") != null && CardOf("Kohlemühle")!.Disabled && FindLabel($"Kohle abgebaut: {Sim.CoalMined} von 500 kg") != null);
         await Press(Key.Space);
         await DragTo(CardAt("Kohlemühle"), Main.SlotRect(5).GetCenter()); await Click(CardAt("Kohlemühle")); await Frames(2);
         Check("Gesperrtes lässt sich weder ziehen noch wählen", Sim.Bar[5] == World.Empty && Main.Tool == Tool.None);
