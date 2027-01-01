@@ -117,6 +117,7 @@ Quelle: `tools/bilder/werk/`, `verarbeitung.js` (Mühle, Öfen), `fabriken.js` (
 - `kraftwerk2_{Richtung}`, darüber `_kohle_{1-4}`, `_staub_{1-4}` (Füllstand der beiden Kammern) und je nach Brennstoff `_glut_{1-3}` (Rost) oder `_brenner_{1-3}`. Mündungen der Schornsteine stehen in `Buildings.DrawPlant2`.
 - `gueterbahnhof_{Richtung}`, darüber `_licht` (bekommt Strom), `_kisten_{1-4}` (Lager der Firma), die Ladung, der Zug, `_portal`, `_kran_0`.
 - `tiefpumpe_{Richtung}_nick_{0-7}`, `labor` mit `labor_licht`.
+- `rechenturm_{1-14}` mit `_schatten` und `_licht` (`wahrzeichen.js`): Funkturm auf der ersten Halle der Rechenstadt, ein Stockwerk je Level ab dem zweiten. Der Schatten liegt auf dem Hallendach, also direkt vor dem Turm zeichnen. Das Licht nur, solange die Stadt hell ist.
 - Erze: `{eisen|kupfer|lithium}feld_{0-7}`, `mine_{eisen|kupfer|lithium}_{Richtung}_{0-5}`, Stücke auf dem Band `eisenerz_`, `kupfererz_`, `lithium_`, `stahl_`, `zelle_`, `generator_`, `blatt_`.
 - Punkte für Leitungen stehen in `leitungen.json`, in Bildpixeln.
 

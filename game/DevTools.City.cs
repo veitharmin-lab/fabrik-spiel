@@ -31,11 +31,9 @@ public partial class DevTools
         if (to != null) RenderingServer.RenderLoopEnabled = false;
         async Task Picture(string name) { if (to == null) return; RenderingServer.RenderLoopEnabled = true; await Snap($"{to}/{++pictures:00}-{name}.png"); RenderingServer.RenderLoopEnabled = false; }
         City Of(string type) => Sim.Cities.First(c => c.Type.Id == type);
-        bool Has(string part) // findet auch auf Englisch, dort beginnen die Zeilen groß
-        {
-            string text = T(part);
-            return GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.IsVisibleInTree() && l.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
-        }
+        bool Has(string part) => Shows(T(part));
+        // findet auch auf Englisch, dort beginnen die Zeilen groß
+        bool Shows(string text) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.IsVisibleInTree() && l.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
         string Mw(int kw) => Units.Power(kw);
         string Percent(int n) => T($"{n} %");
 
@@ -55,7 +53,7 @@ public partial class DevTools
         var home = Sim.Cities[0]; home.SetSteps(home.MaxSteps); PlantsAt(home, 9); Advance(20);
 
         var centre = Of("rechenstadt"); centre.SetSteps(centre.MaxSteps / 4);
-        await Look("ohne-kabel", centre, () => Check($"Ohne Kabel steht da nur das Kabel, und wie weit der freie Strom reicht ({Mw(centre.NetSpareKw)} frei)", centre.Ahead!.Value.Need == LevelNeed.Cable && Has("Es kommt noch kein Kabel an.") && Has(Mw(centre.NetSpareKw)) && centre.NetSpareKw > 0));
+        await Look("ohne-kabel", centre, () => Check($"Ohne Kabel steht da nur das Kabel, und wie weit der freie Strom reicht ({Mw(centre.NetSpareKw)} frei)", centre.Ahead!.Value.Need == LevelNeed.Cable && Has("Es kommt noch kein Kabel an.") && Shows(Mw(centre.NetSpareKw)) && centre.NetSpareKw > 0));
         while (Sim.LevelOf(Upgrade.PlantPower) < 6 && Sim.TryBuy(Upgrade.PlantPower)) { }
         while (Sim.LevelOf(Upgrade.CableCapacity) < 8 && Sim.TryBuy(Upgrade.CableCapacity)) { }
         PlantsAt(centre, 4); Advance(60);
@@ -63,28 +61,37 @@ public partial class DevTools
         Check("Sobald zwei Städte am Netz sind, gibt es Labore", Sim.LabsFree);
         await Look("waechst", centre, () =>
         {
-            Check($"Zum nächsten Level stehen Mehrverbrauch ({Mw(next.MoreKw)}), Zahlung ({next.Once} $) und Mehreinnahmen da", Has("mehr Strom") && Has("zahlt einmalig") && Has("zahlt auf Dauer mehr") && Has($"{centre.Ahead!.Value.MorePerMinute:N0}"));
-            Check("Und was sie den Laboren bringt, jetzt und dann", Has(Percent(5 * (centre.Level - 1))) && Has(Percent(5 * centre.Level)));
+            Check($"Zum nächsten Level stehen Mehrverbrauch ({Mw(next.MoreKw)}), Zahlung ({next.Once} $) und Mehreinnahmen da", Has("mehr Strom") && Has("zahlt einmalig") && Has("zahlt auf Dauer mehr") && Shows($"{centre.Ahead!.Value.MorePerMinute:N0}"));
+            Check("Und was sie den Laboren bringt, jetzt und dann", Shows(Percent(5 * (centre.Level - 1))) && Shows(Percent(5 * centre.Level)));
         });
         PlantsAway(centre); PlantsAt(centre, 2); centre.SetSteps(centre.MaxSteps * 30 / 100); Advance(60);
         for (int i = 0; i < 400 && centre.Ahead is { Need: LevelNeed.None }; i++) Advance(100);
-        await Look("strom-verteilt", centre, () => Check($"Ist der Strom verteilt, steht da, wie viel noch her muss ({centre.Ahead!.Value.Need}, {Mw(centre.Ahead!.Value.LacksKw)})", centre.Ahead!.Value.LacksKw > 0 && Has(Units.AtLeast(centre.Ahead!.Value.LacksKw))));
+        await Look("strom-verteilt", centre, () => Check($"Ist der Strom verteilt, steht da, wie viel noch her muss ({centre.Ahead!.Value.Need}, {Mw(centre.Ahead!.Value.LacksKw)})", centre.Ahead!.Value.LacksKw > 0 && Shows(Units.AtLeast(centre.Ahead!.Value.LacksKw))));
         centre.SetSteps(centre.MaxSteps * 60 / 100); Advance(30);
-        await Look("dunkel", centre, () => Check("Im Dunkeln steht, wie viel fehlt, und der Vorteil ruht", centre.Ahead!.Value.Need == LevelNeed.Light && Has(Mw(centre.DemandKw - centre.SuppliedKw)) && Has(T("{0}, ruht gerade").Replace("{0}", Percent(5 * (centre.Level - 1))))));
+        await Look("dunkel", centre, () => Check("Im Dunkeln steht, wie viel fehlt, und der Vorteil ruht", centre.Ahead!.Value.Need == LevelNeed.Light && Shows(Mw(centre.DemandKw - centre.SuppliedKw)) && Shows(T("{0}, ruht gerade").Replace("{0}", Percent(5 * (centre.Level - 1))))));
 
         var works = Of("industriestadt"); works.SetSteps(works.MaxSteps / 5); PlantsAt(works, 4); Advance(40);
         await Look("ohne-kohle", works, () => Check("Industriestadt: Es fehlt Kohle, nicht Strom", works.Ahead!.Value.Need == LevelNeed.Coal && Has("Es fehlt Kohle, sie kommt per Band.") && Has("mehr Kohle")));
         var spa = Of("kurort"); spa.SetSteps(spa.MaxSteps / 5); PlantsAt(spa, 3); Advance(40);
-        await Look("schornstein", spa, () => Check("Kurort: Es liegt am Schornstein, nicht am Strom", spa.Ahead!.Value.Need == LevelNeed.Air && Has(Units.Length(spa.SmokeRadius))));
+        await Look("schornstein", spa, () => Check("Kurort: Es liegt am Schornstein, nicht am Strom", spa.Ahead!.Value.Need == LevelNeed.Air && Shows(Units.Length(spa.SmokeRadius))));
         var homes = Of("wohnstadt"); homes.SetSteps(homes.MaxSteps / 3); PlantsAt(homes, 4); Advance(40);
         await Look("wohnstadt", homes, () => Check("Die Wohnstadt verspricht den Laboren nichts", !Has("macht Labore schneller") && Has("mehr Strom")));
 
         // Fertig: kein nächstes Level, dafür der Nutzen, auch beim Draufzeigen
         PlantsAway(centre); PlantsAt(centre, 9); centre.SetSteps(centre.MaxSteps); Advance(60);
-        await Look("fertig", centre, () => Check("Fertige Stadt: kein nächstes Level, aber der Nutzen", !Has("mehr Strom") && Has("bringt dir gerade") && Has(Percent(5 * (centre.MaxLevel - 1)))));
+        await Look("fertig", centre, () => Check("Fertige Stadt: kein nächstes Level, aber der Nutzen", !Has("mehr Strom") && Has("bringt dir gerade") && Shows(Percent(5 * (centre.MaxLevel - 1)))));
         var tip = Main.Hud.TipFor(centre); var poor = Main.Hud.TipFor(homes);
         Check("Draufzeigen auf die fertige Stadt: Bedarf, Einnahmen und Vorteil", centre.Lit && tip.Pairs is { Length: 2 } && tip.Next is var (_, value) && value == Percent(5 * (centre.MaxLevel - 1)));
         Check("Draufzeigen sonst: Bedarf jetzt, höchster Bedarf und das nächste Level", poor.Pairs is { Length: 2 } both && both[0].value == Mw(homes.DemandKw) && both[1].value == Mw(homes.PeakKw) && poor.Next != null);
+
+        // Der Funkturm zeigt Level und Vorteil an der Stadt selbst
+        CityLandmark? Tower(City c) => CityPart.Of(Sim, c).Select(p => CityLandmark.On(Sim, p)).SingleOrDefault(m => m != null);
+        var full = Tower(centre);
+        centre.SetSteps(centre.MaxSteps / 2); Advance(20); var half = Tower(centre); PlantsAway(centre); Advance(20); var dark = Tower(centre);
+        centre.SetSteps(1); var none = Tower(centre);
+        Check("Ihr Funkturm wächst mit dem Level, leuchtet nur bei vollem Licht und fehlt auf Level 1", full is { Light: not null } && half is { Light: not null } && half.Value.Tower.Source.Size.Y < full.Value.Tower.Source.Size.Y && dark is { Light: null } && none == null);
+        Check("Andere Städte haben keinen", Sim.Cities.All(c => c.Perk == CityPerk.Labs || Tower(c) == null));
+        PlantsAt(centre, 9); centre.SetSteps(centre.MaxSteps); Advance(60);
 
         // Labor: Der Anteil der Rechenstädte steht dabei
         var plant = Sim.Plants.First(); bool placed = false;
@@ -104,11 +111,12 @@ public partial class DevTools
         {
             Main.Hud.Visible = false;
             foreach (var c in Sim.Cities.DistinctBy(c => c.Type.Id))
-                foreach (int level in new[] { 1, (c.MaxLevel + 1) / 2, c.MaxLevel })
+                foreach (int level in new[] { 1, c.Perk == CityPerk.Labs ? 3 : 2, (c.MaxLevel + 1) / 2, c.MaxLevel }.Distinct())
                 {
                     c.SetSteps(level == 1 ? 1 : c.MaxSteps * (level - 1) / (c.MaxLevel - 1) + 1); Advance(20);
                     (Sim.Player.X, Sim.Player.Y) = (c.X + c.Layout.Width / 2f, c.Y + c.Layout.Height / 2f); (Sim.Player.PrevX, Sim.Player.PrevY) = (Sim.Player.X, Sim.Player.Y);
                     Main.JumpTo(0.5f); await Frames(8); await Picture($"{c.Type.Id}-{c.Level}");
+                    if (c.Perk == CityPerk.Labs) { Main.JumpTo(1.5f); await Frames(8); await Picture($"{c.Type.Id}-{c.Level}-nah"); }
                 }
             Main.Hud.Visible = true;
         }
