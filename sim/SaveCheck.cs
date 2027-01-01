@@ -47,7 +47,7 @@ static class SaveCheck
             Items(c.Over, Belt.Capacity, 0, Belt.Length); Items(c.Under, Belt.Capacity, 0, Belt.Length);
         }
         foreach (var m in d.Miners) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Miner); }
-        foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); In(p.Press, 0, Plant.FullSteam, "Dampfdruck von"); In(p.WaterKw, 0, int.MaxValue / 8, "Wasser für"); In(p.Thirst, 0, 10_000, "Wasserrest"); In(p.Lately, 0, 1_000_000, "Wasserbedarf"); In(p.Before, 0, 1_000_000, "Wasserbedarf"); }
+        foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); In(p.Press, 0, Plant.FullSteam, "Dampfdruck von"); In(p.LoadKw, 0, 1_000_000, "Last von"); In(p.WaterKw, 0, int.MaxValue / 8, "Wasser für"); In(p.Thirst, 0, 10_000, "Wasserrest"); In(p.Lately, 0, 1_000_000, "Wasserbedarf"); In(p.Before, 0, 1_000_000, "Wasserbedarf"); }
         foreach (var m in d.Mills ?? []) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Mill); }
         foreach (var c in d.Cables) At(c[0], c[1], EntityKind.Cable);
         foreach (var p in d.Poles ?? []) At(p[0], p[1], EntityKind.Pole);

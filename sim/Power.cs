@@ -87,7 +87,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     /// </summary>
     internal bool Stocked => Stock >= Spec.Capacity * 3 / 4;
     /// <summary>Genug Vorrat, dass der Druck mit dem nächsten Stück steigt.</summary>
-    internal bool Rising => Steam < FullSteam && Stock >= Steam + 2;
+    internal bool Rising => Steam < FullSteam && Stock >= Steam + 4;
     const int CoolTicks = 12 * World.TicksPerSecond;
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved)

@@ -26,7 +26,7 @@ static class SaveFormatTests
         World.JunctionData: Splitters World.SplitterData[], Crossings World.CrossingData[]
         SaveGame.BeltData: X Int32, Y Int32, Dir Dir, Items SaveGame.ItemData[], Rate Int64[]
         SaveGame.MinerData: X Int32, Y Int32, Dir Dir, Progress Int32, Output Int32, Rate Int64[], OwnPower Boolean, Ore ItemType, Cells Int32
-        SaveGame.PlantData: X Int32, Y Int32, Dir Dir, Coal Int32, Fire Int32, Press Int32, Cold Int32, Hungry Boolean, Eased Boolean, Saving Boolean, FactoryKw Int32, Kind EntityKind, Dust Int32, Fuel ItemType, Selling Boolean, FeedsLabs Boolean, FirmKw Int32, Holding Boolean, Dry Boolean, WaterKw Int32, Thirst Int32, Lately Int32, Before Int32
+        SaveGame.PlantData: X Int32, Y Int32, Dir Dir, Coal Int32, Fire Int32, Press Int32, Cold Int32, Hungry Boolean, Eased Boolean, LoadKw Int32, Saving Boolean, FactoryKw Int32, Kind EntityKind, Dust Int32, Fuel ItemType, Selling Boolean, FeedsLabs Boolean, FirmKw Int32, Holding Boolean, Dry Boolean, WaterKw Int32, Thirst Int32, Lately Int32, Before Int32
         SaveGame.OrderData: Type OrderType, Kind EntityKind, X Int32, Y Int32, Dir Dir, Site Int32, Unpaid Boolean
         SaveGame.MillData: X Int32, Y Int32, Dir Dir, Input Int32, Output Int32, Progress Int32, Rate Int64[]
         SaveGame.CityData: Type String, StartKw Int32, GoalKw Int32, Minutes Int32, Price Int32, Floors Int32[], Sites Int32[][], Coal Int32, Burnt Int64, Rate Int64[], Layout SaveGame.LayoutData, Revenue Int64, CoalGot Int64, Deal SaveGame.DealData, PaidLevel Int32?
