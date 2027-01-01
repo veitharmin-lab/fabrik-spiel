@@ -243,25 +243,25 @@ public partial class WorldView
         if (OnPole(l)) Pic(Atlas.RoofInsulator, o + LabRoof);
     }
 
-    // ---- Kraftwerk 2: zwei Kammern, untere Ofenreihe für Kohle, obere für Staub ----
+    // ---- Kraftwerk 2 und 3: zwei Kammern, untere Ofenreihe für Kohle, obere für Staub ----
 
-    void DrawPlant2(Vector2 o, Dir dir, Plant? p)
+    void DrawDustPlant(EntityKind kind, Vector2 o, Dir dir, Plant? p)
     {
-        int d = (int)dir, stage = Looks.Plant2(Sim);
-        DrawInlets(EntityKind.Plant2, o, dir, p, behind: true);
-        Pic(Atlas.Plant2[stage][d], o);
-        DrawInlets(EntityKind.Plant2, o, dir, p, behind: false);
+        int d = (int)dir, stage = Looks.Plant(Sim, kind); var art = Atlas.DustPlant.Of(kind);
+        DrawInlets(kind, o, dir, p, behind: true);
+        Pic(art.Body[stage][d], o);
+        DrawInlets(kind, o, dir, p, behind: false);
         if (p == null) return;
         int Level(int n) => Math.Min(3, (n * 4 - 1) / p.Spec.Capacity);
-        if (p.Coal > 0) Pic(Atlas.Plant2Coal[d][Level(p.Coal)], o);
-        if (p.Dust > 0) Pic(Atlas.Plant2Dust[d][Level(p.Dust)], o);
+        if (p.Coal > 0) Pic(art.Coal[d][Level(p.Coal)], o);
+        if (p.Dust > 0) Pic(art.Dust[d][Level(p.Dust)], o);
         float load = (float)p.LoadKw / Sim.MaxKwOf(p.Kind);
-        if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[stage][d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
+        if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? art.Burner : art.Glow)[stage][d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
         if (load > 0)
         {
-            var chimneys = Atlas.Plant2Mouths.Chimneys[d];
+            var chimneys = art.Chimneys[d];
             for (int i = 0; i < chimneys.Length; i++) DrawSmoke(o + chimneys[i], load, i * 0.37f);
-            var towers = Atlas.Plant2Mouths.Towers[stage][d];
+            var towers = art.Towers[stage][d];
             for (int i = 0; i < towers.Length; i++) DrawSteam(o + towers[i], load, 0.2f + i * 0.37f);
         }
         DrawLeads(p.X, p.Y, p.Size, dir);

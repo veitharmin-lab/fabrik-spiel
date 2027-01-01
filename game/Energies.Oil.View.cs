@@ -69,13 +69,12 @@ public partial class WorldView
     static bool Rests(Pipe p) => (p.X + p.Y) % 4 == 1;
     static bool Glazed(Pipe p) => (p.X + p.Y) % 8 == 3;
     /// <summary>Wasserrohre sind blau.</summary>
-    static bool HasWater(PipeNode n) => n.Net.Fluid == Fluid.Water;
 
     void DrawPipe(Pipe p)
     {
         var o = Corner(p.X, p.Y);
-        if (p.IsBridge) { Pic(Atlas.Oil.Bridge(HasWater(p.Main), HasWater(p.Over!)), o); return; }
-        var look = Atlas.Oil.PipeOf(HasWater(p.Main));
+        if (p.IsBridge) { Pic(Atlas.Oil.Bridge(p.Main.Net.Fluid, p.Over!.Net.Fluid), o); return; }
+        var look = Atlas.Oil.PipeOf(p.Main.Net.Fluid);
         int way = Straight(p);
         if (way < 0 || !Glazed(p)) { Pic(way >= 0 && Rests(p) ? look.Saddle[way] : look.Pipe[p.Joined], o); return; }
         Pic(look.Pipe[p.Joined], o);
@@ -91,7 +90,7 @@ public partial class WorldView
     {
         if (HasPipe(x, y)) // hier fängt man an zu ziehen, oder man zieht gerade quer hinein und sieht, wie es verbunden aussähe
         {
-            if (Main.Across is { } into && Sim.PipeAt(x, y) is { } lies && Sim.PipeClash(x, y, into, PipeRules.Drawn) == null) Pic(Atlas.Oil.PipeOf(HasWater(lies.Main)).Pipe[lies.Joined | 1 << (int)into.Opposite()], o);
+            if (Main.Across is { } into && Sim.PipeAt(x, y) is { } lies && Sim.PipeClash(x, y, into, PipeRules.Drawn) == null) Pic(Atlas.Oil.PipeOf(lies.Main.Net.Fluid).Pipe[lies.Joined | 1 << (int)into.Opposite()], o);
             return;
         }
         int links = Sim.PipeShape(x, y, dir, PipeRules.Single), joined = 0;
@@ -103,7 +102,7 @@ public partial class WorldView
     bool HasPipe(int x, int y) => Sim.PipeAt(x, y) != null || Sim.OrderOn(EntityKind.Pipe, x, y) != null;
 
     /// <summary>Flansche nach vorn: Liegt dort ein Rohr an, sieht man keinen Deckel mehr.</summary>
-    void DrawJoints(Port[] ports) { foreach (var p in ports) if (p.Side == Dir.South && Sim.Hangs(p)) Pic(Atlas.Oil.PipeOf(HasWater(p)).FrontJoint, Corner(p.X, p.Y)); }
+    void DrawJoints(Port[] ports) { foreach (var p in ports) if (p.Side == Dir.South && Sim.Hangs(p)) Pic(Atlas.Oil.PipeOf(p.Net.Fluid).FrontJoint, Corner(p.X, p.Y)); }
 
     // ---- Tank ----
 
@@ -113,7 +112,7 @@ public partial class WorldView
         double level = t != null && Hud.Fills(t.Node.Net) ? t.Node.Net.Level : 0;
         Pic(Atlas.Oil.TankRoof[level == 0 ? 0 : Math.Clamp((int)Math.Ceiling(level * 5), 1, 5)], o);
         if (level > 0) Pic(Step(Atlas.Oil.TankGlass[(int)t!.Node.Net.Fluid], level), o);
-        if (t != null) for (int i = 0; i < t.Size; i++) if (Sim.TankMeets(t.X + i, t.Y + t.Size - 1, Dir.South)) Pic(Atlas.Oil.PipeOf(HasWater(t.Node)).FrontJoint, Corner(t.X + i, t.Y + t.Size - 1));
+        if (t != null) for (int i = 0; i < t.Size; i++) if (Sim.TankMeets(t.X + i, t.Y + t.Size - 1, Dir.South)) Pic(Atlas.Oil.PipeOf(t.Node.Net.Fluid).FrontJoint, Corner(t.X + i, t.Y + t.Size - 1));
     }
 
     // ---- Tiefpumpe, Einpresssonde ----
@@ -245,7 +244,7 @@ public partial class WorldView
     /// <param name="open">nur was noch nirgends hinführt</param>
     void DrawPorts(EntityKind kind, int x, int y, Dir dir, bool inputs, Port[]? open = null)
     {
-        if (open == null && kind is EntityKind.Plant or EntityKind.Plant2 && !(inputs ? Sim.Wet : Sim.At(x, y) is Plant { NeedsWater: true })) return;
+        if (open == null && PlantSpec.Is(kind) && !(inputs ? Sim.Wet : Sim.At(x, y) is Plant { NeedsWater: true })) return;
         var ports = open ?? OilRules.PortsAt(kind, x, y, dir);
         foreach (var p in ports)
         {
@@ -290,12 +289,13 @@ public partial class WorldView
     {
         bool tank = Main.KindOf(Main.Tool) == EntityKind.Tank;
         for (var d = Dir.East; d <= Dir.North; d++) tank |= (Sim.PipeAt(x + d.Dx(), y + d.Dy())?.On(d.Opposite()) ?? (Sim.At(x + d.Dx(), y + d.Dy()) as OilTank)?.Node)?.Net.Tanks > 0;
-        if (tank && (c.A == Fluid.Water || c.B == Fluid.Water)) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
+        bool Is(Fluid f) => c.A == f || c.B == f;
+        if (tank && (Is(Fluid.Water) || Is(Fluid.Pure))) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
         for (var d = Dir.East; d <= Dir.North; d++)
             if (Sim.At(x + d.Dx(), y + d.Dy()) is IPiped m and Entity e)
                 foreach (var p in m.Ports)
                     if (!p.Gives && p.X == x + d.Dx() && p.Y == y + d.Dy() && p.Side == d.Opposite())
-                        foreach (var f in new[] { c.A, c.B }) if ((p.Accepts & PipeRules.Bit(f)) == 0) return T($"{Catalog.Of(e.Kind).Name} nimmt {Catalog.Of(f).None}");
+                        foreach (var f in new[] { c.A, c.B }) if ((p.Accepts & PipeRules.Bit(f)) == 0) return f == Fluid.Water && p.Accepts == WaterRules.PureBit ? T($"{Catalog.Of(e.Kind).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(e.Kind).Name} nimmt {Catalog.Of(f).None}");
         return T($"{Catalog.Of(c.A).Name} und {Catalog.Of(c.B).Name} mischen sich nicht");
     }
 }

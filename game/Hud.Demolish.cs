@@ -68,7 +68,8 @@ public partial class Hud
         if (_clearBox == null) BuildClearing();
         var c = Main.Clearing!;
         Foresee(c);
-        string key = $"{c.X} {c.Y} {c.Width} {c.Height} {c.Money} {c.Count} {c.Hidden} {c.Coal} {c.Goods} {c.Stored} {string.Join(',', c.Fluids.Values)} {_after?.GetHashCode()} {_afterAll}";
+        string wait = c.Parts.Count > 0 && Main.View.WaitsForMe(new(c.X, c.Y, c.Width, c.Height)) is { Length: > 0 } far ? char.ToUpper(far[0]) + far[1..] : ""; // mit Kameras reicht die Sicht weiter, als man gerade arbeiten kann
+        string key = $"{wait} {c.X} {c.Y} {c.Width} {c.Height} {c.Money} {c.Count} {c.Hidden} {c.Coal} {c.Goods} {c.Stored} {string.Join(',', c.Fluids.Values)} {_after?.GetHashCode()} {_afterAll}";
         if (key != _clearKey)
         {
             _clearKey = key;
@@ -80,7 +81,8 @@ public partial class Hud
             bool calm = _after is not { Any: true };
             Write(_clearAfter, AfterClearing(_after));
             _clearAfter.AddThemeColorOverride("font_color", calm ? UiTheme.Muted : Chart.Warning);
-            Write(_clearHidden, c.Hidden > 0 ? T($"{c.Hidden} {(c.Hidden == 1 ? T("Teil ist außer Sicht und bleibt stehen") : T("Teile sind außer Sicht und bleiben stehen"))}") : "");
+            string hidden = c.Hidden > 0 ? T($"{c.Hidden} {(c.Hidden == 1 ? T("Teil ist außer Sicht und bleibt stehen") : T("Teile sind außer Sicht und bleiben stehen"))}") : "";
+            Write(_clearHidden, $"{hidden}\n{wait}".Trim('\n'));
             _clearYes.Disabled = _after == null;
             _clearBox!.ResetSize();
         }
@@ -98,7 +100,10 @@ public partial class Hud
         var room = _root.Size - size - Vector2.One * edge;
         float x = to.X + gap <= room.X ? to.X + gap : from.X - gap - size.X >= edge ? from.X - gap - size.X : room.X;
         float floor = _toolBar.Visible ? Mathf.Min(room.Y, _toolBar.GetGlobalRect().Position.Y - size.Y - 8) : room.Y;
-        return new Vector2(Mathf.Round(Mathf.Clamp(x, edge, Mathf.Max(edge, room.X))), Mathf.Round(Mathf.Clamp(from.Y, edge, Mathf.Max(edge, floor))));
+        x = Mathf.Round(Mathf.Clamp(x, edge, Mathf.Max(edge, room.X)));
+        // Oben nie unter die Leiste links oder die Knöpfe rechts, je nachdem, was über ihr liegt
+        float top = new[] { _infoPanel, _corner }.Where(b => b.IsVisibleInTree() && b.GetRect() is var r && r.Position.X < x + size.X + 6 && r.End.X > x - 6).Select(b => b.GetRect().End.Y + 8).Append(edge).Max();
+        return new Vector2(x, Mathf.Round(Mathf.Clamp(from.Y, Mathf.Min(top, Mathf.Max(edge, floor)), Mathf.Max(edge, floor))));
     }
 
     /// <summary>Lässt ausrechnen, was danach ausfällt, und noch einmal, wenn sich die Auswahl ändert.</summary>
@@ -192,7 +197,7 @@ public partial class Hud
 
     static (string One, string Many) GroupOf(EntityKind k) => k switch
     {
-        EntityKind.Plant or EntityKind.Plant2 or EntityKind.OilPlant or EntityKind.MotorHall => (T("Kraftwerk"), T("Kraftwerke")),
+        EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.OilPlant or EntityKind.MotorHall => (T("Kraftwerk"), T("Kraftwerke")),
         EntityKind.Turbine or EntityKind.Turbine2 => (T("Windrad"), T("Windräder")),
         EntityKind.Miner => (T("Mine"), T("Minen")),
         EntityKind.Mill => (T("Mühle"), T("Mühlen")),
@@ -209,6 +214,7 @@ public partial class Hud
         EntityKind.Tank => (T("Tank"), T("Tanks")),
         EntityKind.WellPump or EntityKind.ShorePump => (T("Wasserpumpe"), T("Wasserpumpen")),
         EntityKind.Booster => (T("Druckstation"), T("Druckstationen")),
+        EntityKind.Purifier => (T("Wasseraufbereitung"), T("Wasseraufbereitungen")),
         EntityKind.Column => (T("Raffinerie"), T("Raffinerien")),
         EntityKind.Coker => (T("Koker"), T("Koker", "viele")),
         EntityKind.Injector => (T("Einpresssonde"), T("Einpresssonden")),

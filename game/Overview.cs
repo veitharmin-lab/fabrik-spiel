@@ -242,7 +242,7 @@ public partial class Overview : PanelContainer
         int lab = Sim.PointsMade > 0 || Sim.Labs.Count > 0 ? 1 : 0; // Labore stehen erst da, wenn es welche gibt
         _chart.Areas = [new(T("Städte"), Ochre, cities, Strength(1, Solid)), new(T("Eigene Fabrik"), Blue, own, Strength(2, Solid)), .. lab > 0 ? new Chart.Curve[] { new(T("Labore"), Violet, labs, Strength(3, Solid)) } : [], new(T("Verlust"), Rose, loss, Strength(3 + lab, Solid))];
         _chart.Lines = [new(T("Möglich"), Light, can, _picked == 4 + lab ? 1 : Strength(0))];
-        double[] blown = Values("strom.wind"), coal = Values("strom.kraftwerk1").Zip(Values("strom.kraftwerk2"), (a, b) => a + b).ToArray(), stored = Values("strom.batterie"), sunny = Values("strom.sonne"), sand = Values("strom.sand");
+        double[] blown = Values("strom.wind"), coal = Values("strom.kraftwerk1").Zip(Values("strom.kraftwerk2"), Values("strom.kraftwerk3")).Select(k => k.First + k.Second + k.Third).ToArray(), stored = Values("strom.batterie"), sunny = Values("strom.sonne"), sand = Values("strom.sand");
         bool wind = Sim.Turbines.Count > 0 || blown.Any(v => v > 0), sun = Sim.Inverters.Count > 0 || sunny.Any(v => v > 0);
         double[] crude = Values("strom.oel"), diesel = Values("strom.diesel");
         bool oil = Sim.Burners.Any(b => b.Kind == EntityKind.OilPlant) || crude.Any(v => v > 0), motors = Sim.Burners.Any(b => b.Kind == EntityKind.MotorHall) || diesel.Any(v => v > 0), more = wind || sun || oil || motors || Sim.Stores.Count > 0;

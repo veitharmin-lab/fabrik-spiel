@@ -9,10 +9,10 @@ public static partial class Atlas
     public static class Oil
     {
         /// <summary>Index ist (int)Fluid.</summary>
-        static readonly string[] Stuff = ["", "roh", "schwer", "diesel", "gas", "wasser"];
+        static readonly string[] Stuff = ["", "roh", "schwer", "diesel", "gas", "wasser", "reinwasser"];
         static Sprite[][] PerFluid(string name) => Many(Stuff.Length, f => f == 0 ? [] : Numbered($"{name}_{Stuff[f]}", 1));
 
-        /// <summary>Ein Rohr in seiner Farbe: grau, für Wasser blau.</summary>
+        /// <summary>Ein Rohr in seiner Farbe: grau, für Wasser blau, für aufbereitetes Wasser hell.</summary>
         public sealed class PipeLook(string name)
         {
             /// <summary>Index sind die Seiten, an denen es weitergeht, ein Bit je Richtung.</summary>
@@ -22,17 +22,19 @@ public static partial class Atlas
             /// <summary>Rohr an einem Flansch, der nach vorn zeigt. Sonst sähe man seinen Deckel.</summary>
             public readonly Sprite FrontJoint = All[name + "_anschluss_S"];
         }
-        static readonly PipeLook Grey = new("rohr"), Blue = new("wasserrohr");
-        public static PipeLook PipeOf(bool water) => water ? Blue : Grey;
+        static readonly PipeLook[] Pipes = [new("rohr"), new("wasserrohr"), new("reinrohr")];
+        static int ColorOf(Fluid f) => f switch { Fluid.Water => 1, Fluid.Pure => 2, _ => 0 };
+        public static PipeLook PipeOf(Fluid f) => Pipes[ColorOf(f)];
         public static readonly Sprite[] PipeShadow = Many(16, i => All[$"rohr_{i}_schatten"]), SaddleShadow = [All["rohr_5b_schatten"], All["rohr_10b_schatten"]], Glass = [All["rohr_glas_5"], All["rohr_glas_10"]];
         /// <summary>[Richtung][Stoff][Füllstand 0 bis 2]</summary>
         public static readonly Sprite[][][] Inside = [PerFluid("rohr_glas_5"), PerFluid("rohr_glas_10")];
-        static readonly Sprite[] Bridges = [All["rohr_bruecke"], All["wasserrohr_bruecke_unten"], All["wasserrohr_bruecke_oben"], All["wasserrohr_bruecke"]];
+        static readonly Sprite[][] Bridges = Many(3, u => Many(3, o => All[$"rohr_bruecke_{"gwr"[u]}{"gwr"[o]}"]));
         /// <summary>Unten läuft es von Ost nach West, darüber von Nord nach Süd.</summary>
-        public static Sprite Bridge(bool water, bool waterOver) => Bridges[(water ? 1 : 0) + (waterOver ? 2 : 0)];
+        public static Sprite Bridge(Fluid under, Fluid over) => Bridges[ColorOf(under)][ColorOf(over)];
         public static readonly Sprite BridgeShadow = All["rohr_bruecke_schatten"];
         /// <summary>[Seite] Flansch am Rand eines Kraftwerks, ein Feld groß.</summary>
-        public static readonly Sprite[] WaterInlet = PerDir(d => All[$"wasseranschluss_{d}"]);
+        public static Sprite[] InletOf(EntityKind plant) => plant == EntityKind.Plant3 ? PureInlet : WaterInlet;
+        static readonly Sprite[] WaterInlet = PerDir(d => All[$"wasseranschluss_{d}"]), PureInlet = PerDir(d => All[$"reinwasseranschluss_{d}"]);
         /// <summary>[Richtung][Stellung 0 bis 4] Zeiger am Manometer der Druckstation.</summary>
         public static readonly Sprite[][] Needle = PerDir(d => Numbered($"druckstation_{d}_druck", 1));
 
@@ -62,7 +64,7 @@ public static partial class Atlas
         {
             [EntityKind.Pump] = new("tiefpumpe", "nick", ""), [EntityKind.OilPlant] = new("oelkraftwerk", "", "stand"), [EntityKind.Column] = new("kolonne", "", ""), [EntityKind.MotorHall] = new("motorenhalle", "lauf", ""),
             [EntityKind.Coker] = new("koker", "bohrer", "koks"), [EntityKind.Injector] = new("einpresssonde", "lauf", ""),
-            [EntityKind.WellPump] = new("grundwasserpumpe", "lauf", ""), [EntityKind.ShorePump] = new("uferpumpe", "lauf", ""), [EntityKind.Booster] = new("druckstation", "lauf", ""),
+            [EntityKind.WellPump] = new("grundwasserpumpe", "lauf", ""), [EntityKind.ShorePump] = new("uferpumpe", "lauf", ""), [EntityKind.Booster] = new("druckstation", "lauf", ""), [EntityKind.Purifier] = new("wasseraufbereitung", "lauf", ""),
         };
     }
 }

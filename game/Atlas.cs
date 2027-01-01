@@ -77,13 +77,6 @@ public static partial class Atlas
         return all;
     }
 
-    /// <summary>Kraftwerk 2. Erster Index ist die Stufe (Looks.Plant2), zweiter die Richtung.</summary>
-    public static readonly Sprite[][] Plant2 = PerStage(n => All[n]), Plant2Shadow = PerStage(n => All[n + "_schatten"]);
-    /// <summary>[Stufe][Richtung][Last]: Rost oder Brenner, dazu Fenster, Rohre und Stromschiene.</summary>
-    public static readonly Sprite[][][] Plant2Glow = PerStage(n => Many(3, i => All[$"{n}_glut_{i + 1}"])), Plant2Burner = PerStage(n => Many(3, i => All[$"{n}_brenner_{i + 1}"]));
-    /// <summary>[Richtung][Füllstand] der beiden Kammern, für alle Stufen gleich.</summary>
-    public static readonly Sprite[][] Plant2Coal = PerDir(d => Many(4, i => All[$"kraftwerk2_{d}_kohle_{i + 1}"])), Plant2Dust = PerDir(d => Many(4, i => All[$"kraftwerk2_{d}_staub_{i + 1}"]));
-    static T[][] PerStage<T>(Func<string, T> make) => Many(Looks.Stages, s => PerDir(d => make($"kraftwerk2_{d}_{s + 1}")));
     public static readonly Sprite[][] Mill = PerDir(d => Frames($"kohlemuehle_{d}", 6)), MillStock = PerDir(d => Many(3, i => All[$"kohlemuehle_{d}_vorrat_{i + 1}"]));
     public static readonly Sprite[] MillShadow = PerDir(d => All[$"kohlemuehle_{d}_schatten"]);
     public static readonly Sprite Lab = All["labor"], LabShadow = All["labor_schatten"], LabLight = All["labor_licht"];
@@ -99,7 +92,7 @@ public static partial class Atlas
         [EntityKind.Mirror] = "spiegel", [EntityKind.SunTower] = "sonnenturm", [EntityKind.SiliconFurnace] = "siliziumofen", [EntityKind.CrystalPuller] = "kristallzieher", [EntityKind.CrystalModule] = "kristallmodul",
         [EntityKind.GridStation] = "umspannwerk", [EntityKind.GridTower] = "fernmast", [EntityKind.Freight] = "gueterbahnhof", [EntityKind.Splitter] = "splitter", [EntityKind.Crossing] = "bandbruecke",
         [EntityKind.Pipe] = "rohr", [EntityKind.Pump] = "tiefpumpe", [EntityKind.Tank] = "tank", [EntityKind.OilPlant] = "oelkraftwerk", [EntityKind.Column] = "kolonne", [EntityKind.MotorHall] = "motorenhalle", [EntityKind.Coker] = "koker", [EntityKind.Injector] = "einpresssonde",
-        [EntityKind.WellPump] = "grundwasserpumpe", [EntityKind.ShorePump] = "uferpumpe", [EntityKind.Booster] = "druckstation",
+        [EntityKind.WellPump] = "grundwasserpumpe", [EntityKind.ShorePump] = "uferpumpe", [EntityKind.Booster] = "druckstation", [EntityKind.Purifier] = "wasseraufbereitung", [EntityKind.Plant3] = "kraftwerk3",
     };
 
     /// <summary>Eine Fabrik mit allen Lagen, die es für sie gibt. Was fehlt, ist leer.</summary>

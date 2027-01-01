@@ -1,0 +1,139 @@
+# Forschungsfenster, rechte Seite
+Kosten
+= Cost
+Heute
+= Today
+Danach
+= After
+Vorher
+= Before
+Neu zu bauen
+= New to build
+Voraussetzung
+= Requires
+Öffnet danach
+= Opens next
+Noch unbekannt
+= Still unknown
+Bei diesem Tempo in weniger als einer Minute.
+= In less than a minute at this rate.
+Bei diesem Tempo in etwa {0:0} min.
+= In about {0:0} min at this rate.
+Bei diesem Tempo in etwa {0:0.#} h.
+= In about {0:0.#} h at this rate.
+Deine Labore stehen gerade still.
+= Your labs are idle right now.
+{0:N0} Punkte
+= {0:N0} points
+{0:N0} Punkte, {1:N0} {2}
+= {0:N0} points, {1:N0} {2}
+
+# Zweige
+Bergbau
+= Mining
+Sicht
+= Sight
+
+# Stufen
+Ein neuer Brennstoff aus der Tiefe.
+= A new fuel from deep below.
+Kurorte dulden Kraftwerke mit Schornstein näher an der Stadt.
+= Spa towns accept smoking power plants closer to town.
+Strom ganz ohne Kohle, solange der Wind weht.
+= Power without any coal, as long as the wind blows.
+Strom aus Licht, solange die Sonne scheint.
+= Power from light, as long as the sun shines.
+Kameras
+= Cameras
+Am Stromnetz wird es hell. Dort lässt du aus der Ferne bauen.
+= Your power grid brings light. Have things built there from afar.
+
+# Werte heute und danach, Region
+Eine Kohlemühle mahlt
+= A coal mill grinds
+Eine Kohlemühle braucht
+= A coal mill needs
+Eine Mine braucht
+= A mine needs
+Eine Mine fördert
+= A mine produces
+Ein Kraftwerk verbrennt bis
+= A power plant burns up to
+Gehilfen fliegen
+= Helpers fly at
+{0:0.#} m/s
+= {0:0.#} m/s
+Gehilfen bauen bis
+= Helpers reach
+Punkte je Labor und Minute
+= Points per lab and minute
+Kabel verlieren
+= Cables lose
+Ein Mast versorgt bis
+= A pole supplies up to
+Masten verbinden sich bis
+= Poles connect up to
+Ein Modul bringt mittags
+= A panel delivers at noon
+Sicht um Masten
+= Sight around poles
+Sicht neben Kabeln
+= Sight beside cables
+
+# Werte heute und danach, Land, Kontinent und Planet
+Kohle, Öl und Gas
+= Coal, oil and gas
+Grüne Werke
+= Green plants
+{0}: Leistung
+= {0}: output
+{0}: höchste Stufe
+= {0}: top level
+Leitungen: höchste Stufe
+= Power lines: top level
+Leitungen: Verlust
+= Power lines: loss
+Leitungen: Leistung
+= Power lines: capacity
+Leitungen: Preis
+= Power lines: price
+Über Wasser: Preis
+= Over water: price
+Bauen: Preis
+= Building: price
+Speicher fassen
+= Storage holds
+Orte wachsen
+= Places grow
+Punkte aus Instituten
+= Points from institutes
+Proben aus Orten
+= Samples from places
+Baupläne: Stufen
+= Blueprints: levels
+Abstand zu Kurorten
+= Distance to spa towns
+{0}: zusätzlich
+= {0}: on top
+Algen neben Schornsteinen
+= Algae next to smokestacks
+Kohle, Öl und Gas: zählt als sauber
+= Coal, oil and gas: counts as clean
+Vorkommen halten
+= Deposits last
+Atomkraft ruht nach dem Abschalten
+= Nuclear rests after a shutdown
+Zünden dauert
+= Ignition takes
+Zünden braucht von der Leistung
+= Ignition needs, of full output
+Satelliten im Sonnensturm
+= Satellites in a solar storm
+Lange Leitungen im Sonnensturm
+= Long power lines in a solar storm
+ohne Gehilfen musst du selbst hin
+= without helpers you have to go there yourself
+Wirkt, sobald du Gehilfen hast.
+= Takes effect once you have helpers.
+Deine Institute stehen gerade still.
+= Your institutes are idle right now.

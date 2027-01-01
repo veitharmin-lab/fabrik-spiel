@@ -393,6 +393,8 @@ public sealed partial class Board
     }
     internal void AddLine(Line l) { if (l.Kind == LineKind.Power && _outages.TryGetValue(l.Ends, out long until) && until > Now) l.OutUntil = until; _lines.Add(l); Touch(); }
     void Touch() { _dirty = true; Changes++; }
+    /// <summary>Muss neu verdrahtet werden, und wie oft hat sich etwas geändert? Zum Zurücksetzen, wenn man nur kurz etwas nachsehen wollte, siehe RealmResearch.With.</summary>
+    internal (bool Dirty, int Changes) Wires { get => (_dirty, Changes); set => (_dirty, Changes) = value; }
 
     /// <summary>Kann zwischen diesen Feldern eine Leitung liegen?</summary>
     public bool CanJoin(LineKind kind, int a, int b)

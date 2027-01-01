@@ -49,8 +49,8 @@ static class WaterTests
     static void Placing(Checker Check)
     {
         var w = Lake(all: false); string States() => string.Join(" ", WaterRules.Machines.Append(EntityKind.Pipe).Select(w.StateOf));
-        Check("Wasser: Grundwasserpumpe und Rohr sind von Anfang an frei, die Uferpumpe steht grau daneben", States() == "Free Locked Hidden Free" && w.Do(CommandType.Plan, 11, 4, EntityKind.ShorePump) == 0, States());
-        (w.LabsFree, w.Points) = (true, 150); Check("Wasser: eine der ersten Forschungen schaltet Uferpumpe und Druckstation frei", w.Do(CommandType.Research, (int)Tech.Waterworks) == 1 && States() == "Free Free Free Free", States());
+        Check("Wasser: Grundwasserpumpe und Rohr sind von Anfang an frei, die Uferpumpe steht grau daneben", States() == "Free Locked Hidden Hidden Free" && w.Do(CommandType.Plan, 11, 4, EntityKind.ShorePump) == 0, States());
+        (w.LabsFree, w.Points) = (true, 150); Check("Wasser: eine der ersten Forschungen schaltet Uferpumpe und Druckstation frei", w.Do(CommandType.Research, (int)Tech.Waterworks) == 1 && States() == "Free Free Free Hidden Free", States());
         var dry = Lake(wet: false);
         Check("Wasser: auf Karten ohne Wasserregel sieht man nichts davon", WaterRules.Machines.Append(EntityKind.Pipe).All(k => dry.StateOf(k) == BuildState.Hidden) && !Station(dry, 40, 20).NeedsWater);
         Check("Wasser: die Uferpumpe steht halb im Wasser", w.Fits(EntityKind.ShorePump, 11, 4) && !w.Fits(EntityKind.ShorePump, 12, 4) && !w.Fits(EntityKind.ShorePump, 4, 4) && w.Fits(EntityKind.ShorePump, 11, 11));

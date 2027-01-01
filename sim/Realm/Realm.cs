@@ -47,7 +47,7 @@ public sealed partial class Realm(World world)
     }
 
     /// <summary>Was Forschung und Fabrik an diesem Brett verbessern.</summary>
-    void Equip(Board b)
+    internal void Equip(Board b)
     {
         // Immer ganz neu setzen, das hier läuft auch mitten im Spiel
         Research.Equip(b);

@@ -108,7 +108,7 @@ public partial class DevTools
             await Click(Mid(FindExact("Region"))); await Frames(2); await Click(Mid(Node(here.Name))); await Frames(2);
             Check($"„{here.Name}“ in der Region beschreibt die der Region", first && Shown(here.Effect) != null && Shown(above.Text) == null);
             await shot($"forschung-{here.Id}-region");
-            if (here.Tech == Tech.Nuclear) Check("Atomkraft: Der Hinweis sagt, dass es sie ab dem Land gibt", Shown($"{T("In der Region gibt es das noch nicht, es kommt in einer späteren Version.")} {T("Ab dem Land kannst du Atomkraft erforschen.")}") != null);
+            if (here.Tech == Tech.Nuclear) Check("Atomkraft: Der Hinweis sagt, dass es sie ab dem Land gibt", Shown(T("Ab dem Land kannst du Atomkraft erforschen.")) != null);
             await Click(Mid(Tab(layer))); await Frames(2);
             Check($"Zurück beim Reiter {layer} beschreibt „{above.Name}“ wieder die von dort", Shown(above.Text) != null && Shown(here.Effect) == null);
             await shot($"forschung-{here.Id}-{above.Layer}");

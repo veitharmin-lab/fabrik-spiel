@@ -29,14 +29,14 @@ public partial class Hud
         if (_upgradesOpen || _catalogOpen) Detail = null;
         FindRoute();
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
-        _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
+        _detail.Visible = Detail != null && !BigOpen;
         if (!_detail.Visible || Detail is not { } e) return;
         float top = _corner.GetRect().End.Y + 6, screen = _root.Size.Y - top - 6, free = _toolBar.GetRect().Position.Y - top - 6;
         if (_fitted != (e, screen)) (_fitted, _overBar, _detail.Tight) = ((e, screen), false, 0);
         // Passt es nicht, wird es enger gesetzt und bleibt dann so. Erst wenn auch das nicht reicht, darf es über die Bauleiste ragen
         for (var rows = RowsFor(e); ; _detail.Tight++)
         {
-            _detail.Show(rows);
+            _detail.Show(rows, Lexicon.For(e));
             _detail.Size = _detail.GetCombinedMinimumSize();
             if (_detail.Size.Y <= (_overBar ? screen : free)) break;
             if (_detail.Tight < 2) continue;
@@ -227,8 +227,9 @@ public partial class Hud
                     if (part != ItemType.Crystal || m.StockOf(part) > 0 || sim.StateOf(EntityKind.CrystalPuller) == BuildState.Free)
                         Pair(Catalog.Of(part).Name, m.StockOf(part) == 0 ? T("leer") : Catalog.Of(part).Pieces ? T($"{m.StockOf(part)} von {m.Spec.RoomFor(part)}") : Units.Filled(m.StockOf(part), m.Spec.RoomFor(part)));
                 OwnUse(m, m.Power);
-                if (m.Spec.LeastPower > 0) { if (m.Lost > 0) Pair(T("gerissene Kristalle"), $"{m.Lost}"); Text(T($"Ein Kristall wächst an einem Stück. Fällt der Strom unter {m.Spec.LeastPower} %, reißt er, und das Silizium ist weg.")); }
-                if (big) { Line(); Text(T($"Fertiges holst du dir über den Katalog: {Catalog.Of(m.Recipe.Builds!.Value).Name} wählen und hinstellen.")); }
+                if (m.Spec.LeastPower > 0) Pair(T("der Kristall reißt unter"), T($"{m.Spec.LeastPower} % Strom"));
+                if (m.Lost > 0) Pair(T("gerissene Kristalle"), $"{m.Lost}");
+                if (m.YardCount > 0) { Line(); Text(T("Fertiges stellst du über den Katalog auf.")); }
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Resources));
                 break;
             case Turbine t:
@@ -241,7 +242,7 @@ public partial class Hud
                 if (t.SurplusKw >= PowerRules.HouseKw) Pair(T("übrig, ins Netz"), Units.Power(t.SurplusKw));
                 Line();
                 Pair(T("Wind"), T($"{sim.WindPercent} %"));
-                if (t.YieldPercent < 100) { Pair(T("davon kommt hier an"), T($"{t.YieldPercent} %")); Text(T($"Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {Units.Length(t.Kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)} Abstand.")); }
+                if (t.YieldPercent < 100) { Pair(T("davon kommt hier an"), T($"{t.YieldPercent} %")); Text(T($"Ein anderes Windrad steht näher als {Units.Length(t.Kind == EntityKind.Turbine2 ? WindRules.BigSpacing : WindRules.Spacing)}.")); }
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case Battery b:
@@ -252,7 +253,6 @@ public partial class Hud
                 if (b.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair(T("liefert"), Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
                 Pair(T("kommt wieder heraus"), T($"{BatteryRules.EfficiencyPercent} %"));
                 if (sim.Batteries.Count > 1) Pair(T($"alle {sim.Batteries.Count} Batterien"), AllStored(sim.Batteries));
-                Text(b.Late ? T("Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.") : b.Keep > 0 ? T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht.") : T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird."));
                 if (b.Keep > 0) Text(KeepsFor(b));
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
@@ -278,7 +278,7 @@ public partial class Hud
                 Title(T("Strom für alle Labore"));
                 foreach (var (mode, word) in new[] { (LabMode.Rest, T("Übriger")), (LabMode.First, T("Vorrang")), (LabMode.Off, T("Aus")) })
                     Button(word, () => sim.Do(CommandType.SetLabs, (int)mode), sim.LabMode == mode);
-                Text(sim.LabMode switch { LabMode.Rest => T("Sie nehmen nur, was die Städte nicht brauchen."), LabMode.First => T("Nur Verträge gehen noch vor. Den Städten kann Strom fehlen."), _ => T("Alle Labore stehen still.") });
+                Text(sim.LabMode switch { LabMode.Rest => T("Sie nehmen nur, was die Städte nicht brauchen."), LabMode.First => T("Den Städten kann dann Strom fehlen."), _ => T("Alle Labore stehen still.") });
                 Line();
                 Button(T("Forschung"), ToggleResearch);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
@@ -293,22 +293,25 @@ public partial class Hud
                 break;
             case Pole p:
                 Head(icon, name, about != "" ? about : T("unter Strom"), about != ""); Line();
-                if (p.NetNeedKw > 0) { Bar(p.NetSuppliedKw, p.NetNeedKw, power: true); Pair(T("alle verbundenen Masten"), Units.Filled(p.NetSuppliedKw, p.NetNeedKw, power: true)); }
+                if (p.NetNeedKw > 0) { Bar(p.NetSuppliedKw, p.NetNeedKw, power: true); Pair(T("alle verbundenen Masten"), Units.Filled(p.NetSuppliedKw, p.NetNeedKw, power: true)); Line(); }
                 var around = sim.InPoleReach(p.X, p.Y).ToList();
-                Pair(T("Minen im Umkreis"), $"{around.Count(o => o is Miner)}");
-                if (around.Exists(o => o is Mill)) Pair(T("Mühlen im Umkreis"), $"{around.Count(o => o is Mill)}");
-                if (around.Exists(o => o is Works)) Pair(T("Fabriken im Umkreis"), $"{around.Count(o => o is Works)}");
-                if (around.Exists(o => o is Lab)) Pair(T("Labore im Umkreis"), $"{around.Count(o => o is Lab)}");
-                if (around.Exists(o => o is Turbine)) Pair(T("Windräder im Umkreis"), $"{around.Count(o => o is Turbine)}");
-                if (around.Exists(o => o is Battery)) Pair(T("Batterien im Umkreis"), $"{around.Count(o => o is Battery)}");
-                if (around.Exists(o => o is Inverter)) Pair(T("Wechselrichter im Umkreis"), $"{around.Count(o => o is Inverter)}");
-                if (around.Exists(o => o is SandStore)) Pair(T("Sandspeicher im Umkreis"), $"{around.Count(o => o is SandStore)}");
-                if (around.Exists(o => o is SunTower)) Pair(T("Sonnentürme im Umkreis"), $"{around.Count(o => o is SunTower)}");
-                if (around.Exists(o => o is Pump)) Pair(T("Tiefpumpen im Umkreis"), $"{around.Count(o => o is Pump)}");
-                if (around.Exists(o => o is Refiner or Injector)) Pair(T("Ölanlagen im Umkreis"), $"{around.Count(o => o is Refiner or Injector)}");
-                if (around.Exists(o => o is WaterPump)) Pair(T("Wasserpumpen im Umkreis"), $"{around.Count(o => o is WaterPump)}");
-                if (around.Exists(o => o is Booster)) Pair(T("Druckstationen im Umkreis"), $"{around.Count(o => o is Booster)}");
-                Pair(T("Kraftwerke im Umkreis"), $"{around.Count(o => o is Plant or Burner)}");
+                void Count(string word, Func<Entity, bool> which) { if (around.Count(which) is > 0 and var n) Pair(word, $"{n}"); }
+                Title(around.Count > 0 ? T("Im Umkreis") : Up(T("nichts im Umkreis")));
+                Count(T("Minen"), o => o is Miner);
+                Count(T("Mühlen"), o => o is Mill);
+                Count(T("Fabriken"), o => o is Works);
+                Count(T("Labore"), o => o is Lab);
+                Count(T("Bahnhöfe"), o => o is FreightYard);
+                Count(T("Windräder"), o => o is Turbine);
+                Count(T("Batterien"), o => o is Battery);
+                Count(T("Wechselrichter", "viele"), o => o is Inverter);
+                Count(T("Sandspeicher", "viele"), o => o is SandStore);
+                Count(T("Sonnentürme"), o => o is SunTower);
+                Count(T("Tiefpumpen"), o => o is Pump);
+                Count(T("Ölanlagen"), o => o is Refiner or Injector);
+                Count(T("Wasserpumpen"), o => o is WaterPump);
+                Count(T("Druckstationen"), o => o is Booster { Cleans: false }); Count(T("Wasseraufbereitungen"), o => o is Booster { Cleans: true });
+                Count(T("Kraftwerke"), o => o is Plant or Burner);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case GridStation: StationRows(rows, icon, name, about); break;
@@ -388,6 +391,11 @@ public partial class DetailPanel : PanelContainer
     public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null, LevelBar.Reading Town = default);
 
     public required Action Closed;
+    /// <summary>Schlägt den Artikel im Lexikon auf. Ohne Angabe gibt es keinen Buchknopf.</summary>
+    public Action<Lexicon.Link>? Read;
+    Lexicon.Link? _article;
+    Button? _book;
+    internal Rect2 BookRect => IsVisibleInTree() && _book is { Visible: true } b ? b.GetGlobalRect() : default; // nur für Prüfläufe
     readonly VBoxContainer _box = new() { CustomMinimumSize = new Vector2(392, 0) };
     readonly List<Action<Row>> _updates = new();
     string _shape = "";
@@ -406,8 +414,10 @@ public partial class DetailPanel : PanelContainer
         _box.AddThemeConstantOverride("separation", 5);
     }
 
-    public void Show(List<Row> rows)
+    /// <param name="article">der Artikel dazu, auf der Landkarte gibt es noch keine</param>
+    public void Show(List<Row> rows, Lexicon.Link? article = null)
     {
+        _article = article;
         if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Good or Kind.Offer or Kind.Price ? r.Value : Up(r.Value) });
         string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Good or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
@@ -438,15 +448,21 @@ public partial class DetailPanel : PanelContainer
                 var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 words.AddChild(name); words.AddChild(sub);
                 head.AddChild(words);
+                // Schließen und Buch übereinander, daneben bliebe für lange Namen zu wenig Platz
+                var side = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                side.AddThemeConstantOverride("separation", 4);
+                head.AddChild(side);
+                var book = _book = LexiconWindow.BookButton(() => { if (_article is { } a) Read?.Invoke(a); });
                 var close = Hud.MakeButton(new Vector2(44, 40));
-                close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                 close.Icon = UiTheme.Picture("zeichen_schliessen");
                 close.IconAlignment = HorizontalAlignment.Center;
                 close.Pressed += () => Closed();
-                head.AddChild(close);
+                side.AddChild(close);
+                side.AddChild(book);
+                if (_article != null) foreach (var b in new[] { close, book }) (b.ThemeTypeVariation, b.CustomMinimumSize) = (UiTheme.LowButton, new Vector2(44, 36 - 3 * Tight));
                 _box.AddChild(head);
                 sub.Size = new Vector2(_box.CustomMinimumSize.X - picture.CustomMinimumSize.X - close.GetCombinedMinimumSize().X - 2 * 12, 0); // die Breite gleich mitgeben, dann stimmt die Höhe sofort
-                return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
+                return n => { book.Visible = Read != null && _article != null; name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
             }
             case Kind.Pair:
             {

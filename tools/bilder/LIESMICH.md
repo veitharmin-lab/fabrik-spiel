@@ -16,6 +16,7 @@ Jeder Ordner hat die Bilder erzeugt, die heute in `game/pixel/atlas.png` und `ga
 | `ebenen` | Werke und Orte auf Land, Kontinent und Planet | `bash ebenen.sh` |
 | `ansehen` | Gruppen und Konkurrenzfirmen | `bash los.sh` |
 | `zeichen` | Kleine Zeichen der Oberfläche (Münze, Schloss, Buch, Stern, Blitz ...), braucht nur Python mit Pillow | `python3 zeichen.py`, zum Ansehen `python3 zeichen.py schau.png` |
+| `forschung` | Kamera am Mast und Rauchfilter im Forschungsfenster, braucht nur Python mit Pillow | `python3 mal.py` |
 | `startbild` | Hintergrund des Startbildschirms | `bash start.sh` |
 
 Kraftwerk 2 (`werk/kraft2.js`): Kern und Maße je Richtung stehen in `ORT`, was je Stufe dazukommt in `PLAN`, `OBER` (zweites Geschoss der Halle), `KESSEL` (Kesselturm) und `TURM` (Kühltürme). Daraus rechnet `punkte()` die Mündungen für Rauch und Dampf in `game/pixel/werk.json`, `einbau.py` ruft das mit auf. Der ganze Satz dauert knapp zwei Minuten (`bash los.sh kraft2 '' 2`).

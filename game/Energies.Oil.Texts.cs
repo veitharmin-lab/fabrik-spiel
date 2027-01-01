@@ -11,9 +11,9 @@ namespace Fabrik;
 public static partial class Catalog
 {
     /// <summary>None steht hier hinter „nimmt“.</summary>
-    public static Good Of(Fluid f) => f switch { Fluid.Heavy => new(T("Schweröl"), T("kein Schweröl")), Fluid.Diesel => new(T("Diesel"), T("keinen Diesel")), Fluid.Gas => new(T("Gas"), T("kein Gas")), Fluid.Water => new(T("Wasser"), T("kein Wasser")), _ => new(T("Rohöl"), T("kein Rohöl")) };
+    public static Good Of(Fluid f) => f switch { Fluid.Heavy => new(T("Schweröl"), T("kein Schweröl")), Fluid.Diesel => new(T("Diesel"), T("keinen Diesel")), Fluid.Gas => new(T("Gas"), T("kein Gas")), Fluid.Water => new(T("Wasser"), T("kein Wasser")), Fluid.Pure => new(T("aufbereitetes Wasser"), T("kein aufbereitetes Wasser")), _ => new(T("Rohöl"), T("kein Rohöl")) };
     /// <summary>Was durch einen Anschluss geht.</summary>
-    public static string Of(Port p) => PipeRules.Only(p.Accepts) is var f and not Fluid.None ? Of(f).Name : T("Rohöl, Schweröl");
+    public static string Of(Port p) => p.Accepts == WaterRules.PureBit ? T("Aufbereitetes Wasser") : (p.Accepts & WaterRules.Any) != 0 ? T("Wasser") : PipeRules.Only(p.Accepts) is var f and not Fluid.None ? Of(f).Name : T("Rohöl, Schweröl");
 
     static string Kilos(double grams) => Units.Rate(grams / 1000);
 

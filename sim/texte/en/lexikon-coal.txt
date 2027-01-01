@@ -1,0 +1,89 @@
+# Lexikon: Kohle, Kohlekraftwerke und Wasser
+
+# Wasser
+Kohlekraftwerke brauchen neben Kohle auch Wasser, für je {0} sind es {1}. Es zählt, was sie gerade wirklich liefern. Kommt zu wenig Wasser an, sinkt ihre Leistung, und ohne Wasser stehen sie still.
+= Coal power plants need water as well as coal, {1} for every {0}. What counts is what they actually deliver at the moment. With too little water their output drops, and without water they stop.
+Jedes Kraftwerk holt sein Wasser zuerst von der nächsten Pumpe. Durch ein Rohr passen höchstens {0}. Schaffen die Pumpen nicht genug für alle an einer Leitung, bekommt jedes Kraftwerk den gleichen Anteil von seinem Bedarf.
+= Each power plant draws its water from the nearest pump first. A pipe carries {0} at most. If the pumps can't supply every power plant on a pipeline in full, each gets the same share of what it needs.
+Auf den ersten {0} Rohr bleibt der Druck voll. Danach gehen alle {1} {2} % verloren, und nach {3} kommt nichts mehr an. Gezählt wird ab der Pumpe, aus der das Wasser kommt.
+= Pressure stays full for the first {0} of pipe. After that, {2}% is lost every {1}, and after {3} nothing arrives any more. The distance counts from the pump the water comes from.
+Hinter einer Druckstation ist der Druck wieder voll, und der Weg zählt von vorn.
+= Behind a booster station the pressure is full again, and the distance starts over.
+
+# Mine
+Gräbt, was unter ihr liegt, und legt es vorn auf ein Band oder direkt in die Maschine davor. Liegt nur unter einem Teil ihrer Fläche etwas, fördert sie entsprechend weniger. Leer wird ein Vorkommen nie.
+= Digs up what lies beneath it and puts it on a belt at the front, or straight into the machine there. If a deposit lies under only part of it, it produces correspondingly less. A deposit never runs out.
+Ihren Strom holt sie sich über einen Mast. Kommt weniger an, gräbt sie langsamer, ohne Strom steht sie still.
+= It gets its power from a pole. With less power it digs more slowly, and without power it stops.
+Ist das Band voll, stauen sich die Stücke auf der Rutsche, und das Schaufelrad bleibt stehen. Strom braucht sie auch dann.
+= When the belt is full, pieces pile up on the chute and the bucket wheel stops. It still needs power then.
+Sie gräbt auch Erz. Liegen mehrere Sorten unter ihr, nimmt sie nur die, von der dort am meisten ist.
+= It digs ore too. If there are several kinds beneath it, it takes only the one there is most of.
+
+# Kohlemühle
+Mahlt Kohle zu Kohlenstaub. Kraftwerk 2 macht daraus {0} % mehr Strom als aus gleich viel Kohle. Kraftwerk 1 nimmt keinen Staub an.
+= Grinds coal into coal dust. Power plant 2 makes {0}% more power from it than from the same amount of coal. Power plant 1 doesn't accept dust.
+Kohle kommt hinten hinein, der Staub rutscht vorn auf ein Band oder direkt ins Kraftwerk. Es wird genauso viel Staub, wie Kohle hineingeht.
+= Coal goes in at the back, and the dust slides out at the front onto a belt or straight into the power plant. It makes exactly as much dust as the coal that goes in.
+Bekommt sie weniger Strom, mahlt sie langsamer, ohne Strom steht sie still. Ist das Band vorn voll, staut sich der Staub auf der Rutsche, und die Trommel bleibt stehen.
+= With less power it grinds more slowly, and without power it stops. When the belt in front is full, dust piles up on the chute and the drum stops.
+
+# Pumpen
+Mit weniger Strom fördert sie weniger, ganz ohne Strom noch {0} %. So springt ein Kraftwerk auch nach einem Stromausfall wieder an. Reicht der Strom nicht für alle Maschinen, bekommen Pumpen ihn zuerst.
+= With less power it pumps less, and with no power at all still {0}%. That way a power plant can start up again even after a blackout. If there isn't enough power for every machine, pumps get it first.
+Holt Grundwasser für Kohlekraftwerke aus dem Boden. Sie passt direkt an den blauen Anschluss eines Kraftwerks, sonst führt ein Rohr dorthin.
+= Draws groundwater for coal power plants out of the ground. It fits directly onto the blue connection of a power plant, otherwise a pipe leads there.
+Wasser geht vorn und hinten hinaus. Stehen mehrere hintereinander, fließt ihr Wasser zusammen.
+= Water comes out at the front and the back. If several stand in a row, their water flows together.
+Ist die Leitung voll, fördert sie nur so viel, wie verbraucht wird. Dann dreht sie sich langsamer.
+= When the pipeline is full, it pumps only as much as is used. It then turns more slowly.
+Holt Wasser für Kohlekraftwerke aus einem Fluss oder See. Sie steht am Ufer, ein Teil auf dem Land und ein Teil im Wasser.
+= Draws water for coal power plants from a river or lake. It stands on the shore, partly on land and partly in the water.
+Das Wasser geht nur vorn hinaus. Zeigt dieser Auslass ins Wasser, passt dort kein Rohr hin. Mehr als {0} gehen durch ein Rohr nie, auch nicht mit mehreren Pumpen.
+= Water comes out only at the front. If that outlet faces the water, no pipe fits there. A pipe never carries more than {0}, not even with several pumps.
+
+# Druckstation
+Bringt Wasser in langen Rohren wieder auf vollen Druck. Hinter ihr zählt der Weg von vorn, als stünde dort eine Pumpe. Eigenes Wasser fördert sie nicht.
+= Brings water in long pipes back to full pressure. Behind it the distance starts over, as if a pump stood there. It doesn't pump any water of its own.
+Wasser geht hinten hinein und vorn hinaus, nie zurück. Führt ein Rohr außen um sie herum, steht sie still.
+= Water goes in at the back and out at the front, never the other way. If a pipe leads around it, it stops.
+Mit weniger Strom schiebt sie weniger, ganz ohne Strom noch {0} %. Auch wenn schon vor ihr Druck verloren geht, schafft sie entsprechend weniger.
+= With less power it moves less, and with no power at all still {0}%. If pressure has already dropped before it, it moves correspondingly less as well.
+Der Zeiger an der Station zeigt, wie voll die Leitung hinter ihr ist.
+= The needle on the station shows how full the pipeline behind it is.
+
+# Kraftwerke
+Verbrennt Kohle und macht daraus Strom für Städte und Maschinen. Kohle kommt hinten hinein, vorn schließt das Kabel an. Je dichter der Rauch, desto mehr liefert es.
+= Burns coal and turns it into power for towns and machines. Coal goes in at the back, and the cable connects at the front. The thicker the smoke, the more it delivers.
+Es verbrennt nur so viel Kohle, wie gerade nötig ist. Ist der Bunker voll und eine Stadt angeschlossen, geht übriger Strom billig ins Netz. Kommt zu wenig Kohle nach, sinkt die Leistung, bis sie zum Nachschub passt.
+= It burns only as much coal as is needed right now. When the bunker is full and a town is connected, spare power is sold cheaply to the grid. If too little coal arrives, output drops until it matches the supply.
+Es braucht auch Wasser. Seine zwei blauen Anschlüsse sind innen verbunden, ein Rohr kann auf der anderen Seite weitergehen.
+= It needs water too. Its two blue connections are joined inside, so a pipe can carry on from the other side.
+Eine Ausbaustufe gilt sofort für jedes Kraftwerk 1. Der Verbrauch wächst mit der Leistung.
+= An upgrade level applies to every power plant 1 at once. Consumption grows with output.
+Macht Strom aus Kohle oder Kohlenstaub. Aus gleich viel Kohle holt es {0} % mehr Strom als Kraftwerk 1, aus Kohlenstaub {1} % mehr.
+= Makes power from coal or coal dust. It gets {0}% more power than power plant 1 out of the same amount of coal, and {1}% more out of coal dust.
+Beides kommt hinten hinein, jeder Brennstoff in seine eigene Kammer. Zuerst verbrennt es den Staub, dabei glühen die runden Brenner. Kommt zu wenig nach, sinkt die Leistung, bis sie zum Nachschub passt.
+= Both go in at the back, each fuel into its own chamber. It burns the dust first, and the round burners glow while it does. If too little arrives, output drops until it matches the supply.
+Auch Kraftwerk 2 braucht Wasser, für dieselbe Leistung so viel wie Kraftwerk 1.
+= Power plant 2 needs water too, as much as power plant 1 for the same output.
+Ausgebaut wird es getrennt von Kraftwerk 1. Eine Stufe gilt sofort für jedes Kraftwerk 2.
+= It is upgraded separately from power plant 1. A level applies to every power plant 2 at once.
+Aufbereitetes Wasser fließt in hellen Rohren und mischt sich nicht mit anderem. Kraftwerk 3 läuft nur damit, die beiden ersten nehmen beides.
+= Treated water runs in light pipes and does not mix with other water. Power plant 3 runs on nothing else, the first two accept both.
+Kraftwerk 3 holt aus dem Staub {0} % mehr als Kraftwerk 1 aus der Kohle.
+= Power plant 3 gets {0}% more out of the dust than power plant 1 gets out of coal.
+Filtert Wasser so rein, wie es Kraftwerk 3 braucht. Hinten kommt Wasser hinein, vorn geht gleich viel aufbereitetes hinaus. In den Säulen sieht man, wie es von Stufe zu Stufe klarer wird.
+= Filters water as pure as power plant 3 needs it. Water goes in at the back, and the same amount of treated water comes out at the front. In the columns you can see it getting clearer step by step.
+Sie schafft {0}, so viel, wie durch ein Rohr passt. Mit weniger Strom wird es weniger, ganz ohne Strom bleiben {1} %.
+= It handles {0}, as much as fits through one pipe. With less power it handles less, and with none at all {1}% remain.
+Druck gibt sie nicht dazu. Der Weg des Wassers zählt ab der Pumpe weiter, als wäre sie ein Stück Rohr.
+= It adds no pressure. The distance from the pump keeps counting, as if it were a piece of pipe.
+Holt aus Kohlenstaub {0} % mehr Strom als Kraftwerk 2. Mit roher Kohle läuft es auch, dann ist es nicht sparsamer.
+= Gets {0}% more power out of coal dust than power plant 2. It also runs on raw coal, but then it is no more economical.
+Es braucht aufbereitetes Wasser, für dieselbe Leistung so viel wie die anderen Kraftwerke. Gewöhnliches Wasser nimmt es nicht an.
+= It needs treated water, as much as the other power plants for the same output. It does not accept ordinary water.
+Voll ausgebaut braucht es {0}, mehr als durch ein Rohr passt. Dann kommt an den zweiten Anschluss eine eigene Leitung.
+= Fully upgraded it needs {0}, more than fits through one pipe. Then the second connection gets a line of its own.
+Eine Ausbaustufe gilt sofort für jedes Kraftwerk 3.
+= An upgrade level applies to every power plant 3 at once.

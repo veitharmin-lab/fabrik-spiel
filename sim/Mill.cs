@@ -89,6 +89,7 @@ public sealed partial class World
         EntityKind.Pipe when Wet => BuildState.Free,
         EntityKind.WellPump when Wet => BuildState.Free,
         EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster or EntityKind.Purifier when !Wet => BuildState.Hidden,
+        EntityKind.Plant3 when !SecondStageSeen && !Knows(Tech.Purification) => BuildState.Hidden, // erst Kraftwerk 2, dann das nächste
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
         EntityKind.Column or EntityKind.MotorHall when Knows(Tech.Oil) => OilBurned >= OilRules.BurnedToUnlock ? BuildState.Free : BuildState.Locked,
         EntityKind.Column or EntityKind.MotorHall => BuildState.Hidden,

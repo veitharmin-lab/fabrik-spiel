@@ -1,0 +1,67 @@
+# Lexikon: Städte, Strom, Geld und Forschung
+
+# Städte
+Städte kaufen deinen Strom. Sie wachsen Stockwerk für Stockwerk, solange Strom für sie frei ist. Je mehr frei ist, an desto mehr Häusern wird gleichzeitig gebaut, höchstens an {0}.
+= Towns buy your power. They grow floor by floor as long as there is power to spare for them. The more there is, the more buildings go up at once, {0} at most.
+Das Level zeigt, wie weit eine Stadt gebaut ist. Mit jedem Stockwerk braucht sie mehr Strom. Beim höchsten Level ist sie fertig.
+= The level shows how much of a town has been built. Every floor makes it need more power. At the highest level it is finished.
+Ist kein Strom mehr frei, wächst sie nicht weiter, bleibt aber hell. Bekommt sie weniger, als sie braucht, gehen von außen nach innen die Lichter aus, und der Bau ruht. Kleiner wird sie nie.
+= With no power to spare, it stops growing but keeps its lights on. If it gets less than it needs, the lights go out from the edge inward and construction is on hold. It never shrinks.
+Manche Städte wachsen nicht mit Strom allein.
+= Some towns need more than power to grow.
+Industriestädte brauchen auch Kohle per Band.
+= Industrial towns also need coal by belt.
+Kurorte dulden kein Kraftwerk mit Schornstein in der Nähe.
+= Spa towns won't put up with a power plant with a chimney nearby.
+Rechenstädte wachsen nur, wenn {0} % mehr Strom da ist, als sie gerade brauchen.
+= Computing towns only grow if there is {0}% more power than they need right now.
+Solange eine Rechenstadt hell ist, forschen alle Labore schneller, mit jedem Level ab dem zweiten etwas mehr.
+= While a computing town is fully lit, all labs research faster, a little more with every level from the second on.
+
+# Stromnetz
+Stromnetz
+= Power grid
+Reicht der Strom nicht für alle, gilt eine feste Reihenfolge. Zuerst kommen die Maschinen deiner eigenen Fabrik, denn ohne Minen kommt keine Kohle nach. Reicht es nicht einmal für sie, laufen sie langsamer.
+= When there isn't enough power for everyone, it is handed out in a fixed order. The machines in your own factory come first, because without mines no more coal comes in. If there isn't even enough for them, they run slower.
+Danach kommen die Verträge, dann die Städte, immer in derselben Reihenfolge, von der Kleinstadt bis zu der, die am größten wird. Reicht es abends nicht für alle, bekommt zuerst jede Stadt so viel wie am Tag und erst danach mehr.
+= Contracts come next, then the towns, always in the same order, from the small town to the one that will grow the largest. If there isn't enough for all of them in the evening, every town first gets as much as by day, and only then more.
+Danach kommen die Städte, immer in derselben Reihenfolge, von der Kleinstadt bis zu der, die am größten wird. Reicht es abends nicht für alle, bekommt zuerst jede Stadt so viel wie am Tag und erst danach mehr.
+= The towns come next, always in the same order, from the small town to the one that will grow the largest. If there isn't enough for all of them in the evening, every town first gets as much as by day, and only then more.
+Labore kommen normalerweise zuletzt und bekommen nur, was übrig bleibt. In ihrem Fenster lässt sich das ändern, dann sind sie vor den Städten dran.
+= Labs normally come last and only get what is left. You can change that in their window, and then they come before the towns.
+Speicher laden nur mit übrigem Strom, nie mit Strom aus Kohle. Später geben sie ihn wieder ab.
+= Storage only charges with spare power, never with power from coal. Later it gives that power back.
+
+# Geld
+Geld gibt es für Strom, der in einer Stadt ankommt. Jede Stadt zahlt ihren eigenen Preis, er steht in ihrem Fenster. Was unterwegs in den Kabeln verloren geht, bezahlt niemand.
+= You get paid for power that reaches a town. Every town pays its own price, shown in its window. Nobody pays for what is lost in the cables on the way.
+Strom, den gerade niemand braucht, geht für {0} $/MWh ins Netz, solange eine Stadt angeschlossen ist. Das ist viel weniger, als Städte zahlen. Kohlekraftwerke verkaufen ihn erst, wenn ihr Bunker voll ist.
+= Power nobody needs right now is sold to the grid for ${0}/MWh, as long as a town is connected. That is much less than towns pay. Coal power plants only sell it once their bunker is full.
+Erreicht eine Stadt ein neues Level, zahlt sie einmal extra. Je größer sie dann ist, desto mehr ist es.
+= When a town reaches a new level, it pays extra once. The larger it is by then, the more it pays.
+Verträge bringen mehr Geld für dieselbe Menge Strom und einen Bonus für jeden Tag ohne Ausfall. Bekommt ein Vertrag länger als {0} Sekunden zu wenig Strom, kostet das Strafe.
+= Contracts pay more for the same amount of power, plus a bonus for every day without an outage. If a contract gets too little power for more than {0} seconds, you pay a penalty.
+
+# Forschung
+Punkte und Proben
+= Points and samples
+Forschung bringt neue Gebäude und macht vorhandene besser. Jede Stufe kostet Forschungspunkte aus Laboren, die meisten dazu Proben aus Städten. Die erste Stufe einer Richtung braucht fast immer nur Punkte.
+= Research brings new buildings and improves the ones you have. Every level costs research points from labs, and most also cost samples from towns. The first level of a branch almost always needs only points.
+Proben liefern die Städte von selbst. Die Farbe hängt von der Art der Stadt ab. Jede Stadt schickt alle {0} Minuten eine, solange alle ihre Lichter an sind.
+= Towns send samples on their own. The color depends on the kind of town. Each town sends one every {0} minutes, as long as all its lights are on.
+Aus einer Stadt mit Vertrag kommen sie schneller, solange der Vertrag seinen vollen Strom bekommt.
+= They come faster from a town with a contract, as long as the contract gets its full power.
+Punkte sammeln sich ohne Grenze. Proben sammeln sich nur, bis sie für die nächsten {0} Stufen einer Richtung reichen.
+= Points add up without limit. Samples only add up until there are enough for the next {0} levels of a branch.
+
+# Labor
+Macht aus Strom die Punkte, mit denen du forschst. Es braucht kein Band, nur einen Strommast in der Nähe. Kommt Strom an, leuchten Fenster und Kuppel.
+= Turns power into the points you use for research. It needs no belt, only a power pole nearby. When power arrives, its windows and dome light up.
+Normalerweise nimmt es nur Strom, den die Städte nicht brauchen. Kohlekraftwerke geben erst etwas ab, wenn ihr Bunker fast voll ist. Kommt weniger an als nötig, forscht es langsamer.
+= Normally it only takes power the towns don't need. Coal power plants only share some once their bunker is almost full. If less arrives than it needs, research is slower.
+In seinem Fenster lässt sich das für alle Labore zusammen ändern. Mit Vorrang kommen sie vor den Städten dran, dann kann dort Strom fehlen.
+= You can change that for all labs at once in its window. With priority they come before the towns, which may then run short of power.
+In seinem Fenster lässt sich das für alle Labore zusammen ändern. Mit Vorrang kommen sie gleich nach den Verträgen und vor den Städten dran, dann kann dort Strom fehlen.
+= You can change that for all labs at once in its window. With priority they come right after the contracts and before the towns, which may then run short of power.
+Alles ist erforscht, deshalb nehmen Labore keinen Strom mehr.
+= Everything has been researched, so labs no longer take any power.

@@ -39,25 +39,41 @@ public sealed class PlanArt
         FindWater();
     }
 
-    /// <summary>Rohrstücke, in denen Wasser sein wird, und ob es der obere Strang einer Brücke ist.</summary>
-    readonly HashSet<(int X, int Y, bool Over)> _water = new();
+    /// <summary>Rohrstücke, in denen Wasser sein wird, welches, und ob es der obere Strang einer Brücke ist.</summary>
+    readonly Dictionary<(int X, int Y, bool Over), Fluid> _water = new();
+    Fluid WaterIn(BlueprintPart p, bool over) => _water.GetValueOrDefault((p.X, p.Y, over));
     void FindWater()
     {
-        var queue = new Queue<(int X, int Y, bool Over)>();
+        var queue = new Queue<(int X, int Y, bool Over)>(); Fluid fluid = Fluid.Pure;
         void Enter(int x, int y, Dir to, bool port) // von einem Nachbarn in dieser Richtung hinein; an einen Anschluss schließt jedes Rohr an
         {
             if (!_pipes.TryGetValue((x, y), out var p)) return;
             bool bridge = (int)p.Dir == PipeRules.Bridge;
             if (!bridge && !port && ((int)p.Dir & 1 << (int)to.Opposite()) == 0) return;
-            var at = (x, y, bridge && to is Dir.South or Dir.North); if (_water.Add(at)) queue.Enqueue(at);
+            var at = (x, y, bridge && to is Dir.South or Dir.North); if (_water.TryAdd(at, fluid)) queue.Enqueue(at);
         }
-        foreach (var p in _parts) foreach (var q in OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir)) if (q.Accepts == WaterRules.Bit) Enter(q.X + q.Side.Dx(), q.Y + q.Side.Dy(), q.Side, true);
-        while (queue.TryDequeue(out var c))
-            for (var d = Dir.East; d <= Dir.North; d++)
+        // Zuerst das aufbereitete, das verrät sein Anschluss. Druckstationen und die Flansche der ersten beiden Kraftwerke nehmen beides und reichen es weiter
+        foreach (var now in new[] { Fluid.Pure, Fluid.Water })
+        {
+            fluid = now;
+            var both = new List<Port[]>();
+            foreach (var p in _parts)
             {
-                int links = (int)_pipes[(c.X, c.Y)].Dir;
-                if (links == PipeRules.Bridge ? d is Dir.South or Dir.North == c.Over : (links & 1 << (int)d) != 0) Enter(c.X + d.Dx(), c.Y + d.Dy(), d, false);
+                var ports = OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir);
+                if (ports.Length == 2 && ports[0].Accepts == WaterRules.Any) both.Add(ports);
+                foreach (var q in ports) if (q.Accepts == PipeRules.Bit(now) || now == Fluid.Water && q.Accepts == WaterRules.Any) Enter(q.X + q.Side.Dx(), q.Y + q.Side.Dy(), q.Side, true);
             }
+            do
+                while (queue.TryDequeue(out var c))
+                    for (var d = Dir.East; d <= Dir.North; d++)
+                    {
+                        int links = (int)_pipes[(c.X, c.Y)].Dir;
+                        if (links == PipeRules.Bridge ? d is Dir.South or Dir.North == c.Over : (links & 1 << (int)d) != 0) Enter(c.X + d.Dx(), c.Y + d.Dy(), d, false);
+                    }
+            while (both.Exists(two => Passes(two[0], two[1]) | Passes(two[1], two[0])));
+        }
+        Fluid At(Port q) => _water.GetValueOrDefault((q.X + q.Side.Dx(), q.Y + q.Side.Dy(), _pipes.TryGetValue((q.X + q.Side.Dx(), q.Y + q.Side.Dy()), out var p) && (int)p.Dir == PipeRules.Bridge && q.Side is Dir.South or Dir.North));
+        bool Passes(Port from, Port to) { if (At(from) != fluid || At(to) != Fluid.None) return false; Enter(to.X + to.Side.Dx(), to.Y + to.Side.Dy(), to.Side, true); return queue.Count > 0; }
     }
 
     /// <param name="world">Mit Welt schließen Bänder und Kabel auch an das an, was dort schon steht.</param>
@@ -72,7 +88,7 @@ public sealed class PlanArt
             var o = new Vector2((left + p.X) * W, (top + p.Y) * H);
             switch (p.Kind)
             {
-                case EntityKind.Pipe: Atlas.Draw(on, (int)p.Dir == PipeRules.Bridge ? Atlas.Oil.Bridge(_water.Contains((p.X, p.Y, false)), _water.Contains((p.X, p.Y, true))) : Atlas.Oil.PipeOf(_water.Contains((p.X, p.Y, false))).Pipe[Joined(p)], o, c); break;
+                case EntityKind.Pipe: Atlas.Draw(on, (int)p.Dir == PipeRules.Bridge ? Atlas.Oil.Bridge(WaterIn(p, false), WaterIn(p, true)) : Atlas.Oil.PipeOf(WaterIn(p, false)).Pipe[Joined(p)], o, c); break;
                 case EntityKind.Tank: Atlas.Draw(on, Atlas.Oil.Tank, o, c); Atlas.Draw(on, Atlas.Oil.TankRoof[0], o, c); break;
                 case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil):
                     Atlas.Draw(on, oil.Body[(int)p.Dir], o, c);
@@ -90,13 +106,13 @@ public sealed class PlanArt
                     break;
                 case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
-                case EntityKind.Plant or EntityKind.Plant2:
+                case EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3:
                     Inlets(true);
-                    Atlas.Draw(on, p.Kind == EntityKind.Plant ? Atlas.Plant.Body[Looks.Plant(_look)][(int)p.Dir] : Atlas.Plant2[Looks.Plant2(_look)][(int)p.Dir], o, c);
+                    Atlas.Draw(on, p.Kind == EntityKind.Plant ? Atlas.Plant.Body[Looks.Plant(_look)][(int)p.Dir] : Atlas.DustPlant.Of(p.Kind).Body[Looks.Plant(_look, p.Kind)][(int)p.Dir], o, c);
                     Inlets(false);
                     void Inlets(bool behind)
                     {
-                        if (_look?.Wet == true) foreach (var q in OilRules.PortsAt(p.Kind, 0, 0, p.Dir)) if (q.Side == Dir.North == behind) Atlas.Draw(on, Atlas.Oil.WaterInlet[(int)q.Side], o + new Vector2(q.X * W, q.Y * H), c);
+                        if (_look?.Wet == true) foreach (var q in OilRules.PortsAt(p.Kind, 0, 0, p.Dir)) if (q.Side == Dir.North == behind) Atlas.Draw(on, Atlas.Oil.InletOf(p.Kind)[(int)q.Side], o + new Vector2(q.X * W, q.Y * H), c);
                     }
                     break;
                 case EntityKind.Module or EntityKind.CrystalModule: Module(on, p, o, c); break;
@@ -132,7 +148,7 @@ public sealed class PlanArt
             void Whole(in Sprite s) => Add(new Rect2(o + s.Offset, s.Source.Size * Atlas.Scale));
             if (p.Kind == EntityKind.Miner) Whole(Atlas.Mine.Wheel[Looks.Mine(look)][(int)p.Dir][0]);
             if (p.Kind == EntityKind.Plant) Whole(Atlas.Plant.Body[Looks.Plant(look)][(int)p.Dir]);
-            if (p.Kind == EntityKind.Plant2) Whole(Atlas.Plant2[Looks.Plant2(look)][(int)p.Dir]);
+            if (p.Kind is EntityKind.Plant2 or EntityKind.Plant3) Whole(Atlas.DustPlant.Of(p.Kind).Body[Looks.Plant(look, p.Kind)][(int)p.Dir]);
             if (p.Kind == EntityKind.SunTower) Add(new Rect2(o + Atlas.Sun.Tower.Offset, Atlas.Sun.Tower.Source.Size * Atlas.Scale));
             if (Atlas.Oil.Machines.TryGetValue(p.Kind, out var oil)) Add(new Rect2(o + oil.Body[(int)p.Dir].Offset, oil.Body[(int)p.Dir].Source.Size * Atlas.Scale));
             if (!Atlas.Hubs.TryGetValue(p.Kind, out var hub)) continue;
@@ -207,7 +223,7 @@ public sealed class PlanArt
     {
         EntityKind.Belt => n.Dir != way.Opposite(),
         EntityKind.Crossing => Fabrik.Sim.Crossing.WaysOf(n.Dir) is var (over, under) && (over == way || under == way),
-        EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight => n.Dir == way,
+        EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.Mill or EntityKind.Freight => n.Dir == way,
         _ => WorksSpec.Of(n.Kind) != null && n.Dir == way,
     };
 
@@ -252,7 +268,7 @@ public sealed class PlanArt
         {
             var d = (Dir)i;
             int x = p.X + d.Dx(), y = p.Y + d.Dy();
-            bool linked = _cables.Contains((x, y)) || _top.TryGetValue((x, y), out var n) && (n.Kind is EntityKind.Pole or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.Inverter or EntityKind.SandStore || n.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.OilPlant or EntityKind.MotorHall && n.Dir == d.Opposite())
+            bool linked = _cables.Contains((x, y)) || _top.TryGetValue((x, y), out var n) && (n.Kind is EntityKind.Pole or EntityKind.Turbine or EntityKind.Turbine2 or EntityKind.Battery or EntityKind.Inverter or EntityKind.SandStore || n.Kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.OilPlant or EntityKind.MotorHall && n.Dir == d.Opposite())
                 || _world != null && _world.Links(_left + p.X, _topRow + p.Y, d);
             if (!linked) continue;
             links++;

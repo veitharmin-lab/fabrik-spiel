@@ -80,9 +80,10 @@ public partial class SettingsPanel : ColorRect
         VBoxContainer? list = null;
         for (int i = 0; i < Settings.Defaults.Length; i++)
         {
-            if (i % 13 == 0) { grid.AddChild(list = new VBoxContainer()); list.AddThemeConstantOverride("separation", 1); }
+            if (i % 14 == 0) { grid.AddChild(list = new VBoxContainer()); list.AddThemeConstantOverride("separation", 1); }
             var (act, name, _) = Settings.Defaults[i];
-            var b = Hud.MakeButton(new Vector2(130, 36));
+            var b = Hud.MakeButton(new Vector2(130, 32));
+            b.ThemeTypeVariation = UiTheme.LowButton;
             b.Pressed += () => { _waiting = act; _version = -1; };
             _keys[act] = b;
             Row(list!, T(name), 160).AddChild(b);
@@ -97,7 +98,7 @@ public partial class SettingsPanel : ColorRect
     static VBoxContainer Column(Control parent, string title)
     {
         var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 10);
+        box.AddThemeConstantOverride("separation", 8);
         box.AddChild(new Label { Text = title });
         parent.AddChild(box);
         return box;

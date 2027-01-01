@@ -256,7 +256,7 @@ public partial class RegionNetwork : Node2D
 {
     public required Func<RegionCanvas.Shrinker> Shrink;
     public required World Sim;
-    static readonly Color Dead = new("565c5f"), Live = new("d08a58"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), WaterColor = new("3a86c4"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
+    static readonly Color Dead = new("565c5f"), Live = new("d08a58"), BeltColor = new("3c4146"), PipeColor = new("5b6269"), WaterColor = new("3a86c4"), PureColor = new("9ed6de"), Shade = new(0.08f, 0.09f, 0.1f, 0.4f);
     /// <summary>Kupfer, Gold und Rot wie in der Fabrik (Looks.Cable): unter Spannung, mit Strom, an der Grenze.</summary>
     static readonly Color[][] Cables = [[new("a07a60"), new("d08a58"), new("f0743a")], [new("a39560"), new("d9b548"), new("ffe257")], [new("96666a"), new("c2565c"), new("f2604c")]];
     readonly Dictionary<Sprite, ImageTexture> _pictures = new();
@@ -300,11 +300,11 @@ public partial class RegionNetwork : Node2D
         // Der Boden der Karte zeigt noch die Bäume, die für die Module gefällt wurden. Zwischen den Reihen liegt deshalb Schotter
         foreach (var m in Sim.Modules) DrawRect(new Rect2(m.X * WorldView.TileW, m.Y * WorldView.TileH, m.Size * WorldView.TileW, m.Size * WorldView.TileH), new Color(0.33f, 0.35f, 0.30f));
         foreach (var m in Sim.Modules) Pic(Atlas.Sun.ModuleOf(m.Kind).Body[0], m.X, m.Y); // liegen am Boden, unter allen Leitungen
-        List<Vector2> pipes = [], water = [];
+        List<Vector2> pipes = [], water = [], pure = [];
         foreach (var p in Sim.Pipes)
             for (var d = Dir.East; d <= Dir.North; d++)
-                if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); var into = p.On(d).Net.Fluid == Fluid.Water ? water : pipes; into.Add(at); into.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
-        foreach (var (into, color) in new[] { (pipes, PipeColor), (water, WaterColor) }) { Lines(into, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(into, color, Wide(11, 1.3f)); } // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
+                if ((p.Joined & 1 << (int)d) != 0) { var at = WorldView.CellCenter(p.X, p.Y); var into = p.On(d).Net.Fluid switch { Fluid.Water => water, Fluid.Pure => pure, _ => pipes }; into.Add(at); into.Add(at + new Vector2(d.Dx() * WorldView.TileW, d.Dy() * WorldView.TileH) / 2); }
+        foreach (var (into, color) in new[] { (pipes, PipeColor), (water, WaterColor), (pure, PureColor) }) { Lines(into, new Color(Shade, 0.8f), Wide(20, 2.6f)); Lines(into, color, Wide(11, 1.3f)); } // heller Kern mit dunklem Rand, damit man sie nicht für Bänder hält
         var belts = new List<Vector2>();
         void Way(int x, int y, Dir dir, float from, float to)
         {
@@ -354,7 +354,7 @@ public partial class RegionNetwork : Node2D
             Pic(e.Kind switch
             {
                 EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[WorldView.TurnOf(Sim, (GridTower)e)],
-                EntityKind.Miner => Atlas.Mine.Shadow[Looks.Mine(Sim)][(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[Looks.Plant2(Sim)][(int)e.Dir],
+                EntityKind.Miner => Atlas.Mine.Shadow[Looks.Mine(Sim)][(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], EntityKind.Plant2 or EntityKind.Plant3 => Atlas.DustPlant.Of(e.Kind).Shadow[Looks.Plant(Sim, e.Kind)][(int)e.Dir],
                 var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, EntityKind.SunTower => Atlas.Sun.TowerShadow, EntityKind.Mirror => Atlas.Sun.MirrorShadow[4][1], EntityKind.Freight => FreightArt.Of[(int)e.Dir].Shadow, EntityKind.Tank => Atlas.Oil.TankShadow, var k when Atlas.Oil.Machines.TryGetValue(k, out var oil) => oil.Shadow[(int)e.Dir], _ => Atlas.LabShadow,
             }, e.X, e.Y);
         foreach (var e in buildings)
@@ -367,7 +367,7 @@ public partial class RegionNetwork : Node2D
                 case Miner m: DrawMine(m); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;
-                case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[Looks.Plant2(Sim)][d], e.X, e.Y); if (p.LoadKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[Looks.Plant2(Sim)][d][1], e.X, e.Y); break;
+                case Plant { Kind: EntityKind.Plant2 or EntityKind.Plant3 } p: var two = Atlas.DustPlant.Of(p.Kind); int grown = Looks.Plant(Sim, p.Kind); Pic(two.Body[grown][d], e.X, e.Y); if (p.LoadKw > 0) Pic((p.Fuel == ItemType.Dust ? two.Burner : two.Glow)[grown][d][1], e.X, e.Y); break;
                 case Plant p: Pic(Atlas.Plant.Body[Looks.Plant(Sim)][d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant.Load[Looks.Plant(Sim)][d][2], e.X, e.Y); break;
                 case Works w when Atlas.Works.TryGetValue(w.Kind, out var art): Pic(art.Body[d], e.X, e.Y); if (art.Crane[d] is [var crane, ..]) Pic(crane, e.X, e.Y); break;
                 case Mirror: Pic(Atlas.Sun.Mirror[4][1], e.X, e.Y); break;
@@ -377,7 +377,7 @@ public partial class RegionNetwork : Node2D
                 case var m when Atlas.Oil.Machines.TryGetValue(m.Kind, out var oil):
                     Pic(oil.Body[d], e.X, e.Y);
                     if (m is Pump or WaterPump or Booster) Pic(oil.Run[d][Shapes.Hash(e.X, e.Y) % oil.Run[d].Length], e.X, e.Y);
-                    if (m is Booster) Pic(Atlas.Oil.Needle[d][2], e.X, e.Y);
+                    if (m is Booster { Cleans: false }) Pic(Atlas.Oil.Needle[d][2], e.X, e.Y);
                     if (m is Burner { LoadKw: > 0, Kind: EntityKind.OilPlant } or Refiner { GramsPerSecond: > 0 }) Pic(oil.Glow[d][1], e.X, e.Y);
                     if (m is Refiner { FlarePerSecond: > 0 }) Pic(oil.Flame[d][1], e.X, e.Y);
                     break;

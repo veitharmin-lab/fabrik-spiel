@@ -51,16 +51,10 @@ wartet
 = waiting
 fördert Wasser
 = pumps water
-Ohne Strom läuft sie langsam weiter und schafft ein Viertel. So springt ein Kraftwerk auch nach einem Stromausfall wieder an.
-= Without power it keeps running slowly and manages a quarter. That way a power plant can start up again even after a blackout.
-Wasser geht vorn und hinten hinaus. Mehrere lassen sich deshalb hintereinander stellen.
-= Water comes out at the front and the back, so you can place several in a row.
 Rohr davor
 = Pipe before it
 Druck davor
 = Pressure before it
-Auf den ersten {0} fließt Wasser von allein. Danach geht alle {1} ein Zehntel verloren. Hinter der Druckstation zählt der Weg wieder von vorn.
-= For the first {0} water flows by itself. After that, a tenth is lost every {1}. Behind the booster station the distance starts over.
 kann bekommen
 = can get
 Rohr bis hierher
@@ -91,10 +85,6 @@ Der Druckstation davor fehlt Strom.
 = The booster station before it lacks power.
 Schon vor der Druckstation geht Druck verloren.
 = Pressure is already lost before the booster station.
-Druckstationen im Umkreis
-= Booster stations in range
-Wasserpumpen im Umkreis
-= Water pumps in range
 davor ist keine Pumpe
 = no pump before it
 steht falsch herum
@@ -105,3 +95,36 @@ schiebt
 = moves
 Wasser {0}
 = Water {0}
+# Wasseraufbereitung und Kraftwerk 3
+Kraftwerk 3
+= Power plant 3
+Wasseraufbereitung
+= Water treatment
+Wasseraufbereitungen
+= Water treatment plants
+Aufbereitetes Wasser
+= Treated water
+aufbereitetes Wasser
+= treated water
+kein aufbereitetes Wasser
+= no treated water
+{0} aufbereitetes Wasser
+= {0} treated water
+bis {0} aufbereitetes Wasser
+= up to {0} treated water
+gleich viel Wasser
+= the same amount of water
+bereitet auf
+= treats
+bereitet Wasser auf
+= treating water
+{0} braucht aufbereitetes Wasser
+= {0} needs treated water
+In dieser Leitung ist keine Wasseraufbereitung.
+= There is no water treatment on this line.
+Vor der Wasseraufbereitung ist keine Pumpe.
+= There is no pump before the water treatment.
+Der Wasseraufbereitung fehlt Strom.
+= The water treatment is short of power.
+Mehr schafft die Wasseraufbereitung nicht.
+= The water treatment cannot do more.

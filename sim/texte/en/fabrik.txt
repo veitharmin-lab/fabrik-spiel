@@ -287,8 +287,6 @@ Tanks
 = Tanks
 Sonnentürme
 = Solar towers
-Ölanlage
-= Oil facility
 Ölanlagen
 = Oil facilities
 eine
@@ -373,7 +371,7 @@ verliert ab {0}
 = spare wind
 übriger Sonne
 = spare solar power
-zurück kommen
+zurück
 = returns
 Licht
 = light
@@ -431,8 +429,6 @@ Erst erforschen: {0}
 # Leiste, Baupläne, Hauptanzeige
 [{0}] Bereich aufnehmen, [{1}] drehen. Was nicht passt, bleibt weg
 = [{0}] capture an area, [{1}] rotate. Anything that doesn't fit is left out
-In die Leiste ziehen, oder anklicken und gleich bauen
-= Drag into the bar, or click to build right away
 Bereich aufnehmen
 = Capture area
 {0} von {1} fertig
@@ -449,46 +445,14 @@ Pfeiltasten
 = [{0}] Contracts
 [{0}] Forschung
 = [{0}] Research
-Rucksack: {0} Kohle
-= Backpack: {0} coal
-Alle Quellen
-= All sources
-{0} liefern {1}
-= {0} deliver {1}
-Flaute, Windräder: {0}
-= Calm spell, wind turbines: {0}
-Windräder: {0} bei {1} % Wind
-= Wind turbines: {0} at {1}% wind
-Solarmodule: Nacht
-= Solar panels: night
-Solarmodule: {0} bei {1} % Sonne
-= Solar panels: {0} at {1}% sun
 Ölkraftwerke
 = Oil power plants
 Öl und Diesel
 = Oil and diesel
-Eigene Fabrik: {0}
-= Your factory: {0}
-Labore: {0}
-= Labs: {0}
-Verlust in Kabeln: {0}
-= Lost in cables: {0}
-Noch frei: {0}
-= Still free: {0}
-Noch frei: {0}, passt nicht durch die Kabel
-= Still free: {0}, but the cables are too thin
-Nichts mehr frei, zum Wachsen fehlt Strom
-= Nothing left to spare, growth needs more power
-Übriger Strom: +{0:N0} $ pro Minute
-= Spare power: +${0:N0} per minute
 Städte
 = Towns
 Stadt
 = Town
-Eine Stadt ist fertig gebaut und hell
-= One town is fully built and lit
-{0} Städte sind fertig gebaut und hell
-= {0} towns are fully built and lit
 Vertrag {0}: es fehlen {1}
 = Contract {0}: {1} short
 Noch zu bauen: {0:N0}{1}
@@ -571,8 +535,10 @@ im Schnitt {0}, {1}
 = \ntoo close to the next one, only {0}% of the wind
 \nnimmt dem großen daneben Wind weg
 = \ntakes wind from the large one beside it
-{0} im Umkreis
-= {0} in range
+{0} Gebäude im Umkreis
+= {0} {0:?building|buildings} in range
+nichts im Umkreis
+= nothing in range
 zu weit weg
 = too far away
 , {0} {1} hier nicht
@@ -805,10 +771,12 @@ Im Lager
 = In stock
 gerissene Kristalle
 = cracked crystals
-Ein Kristall wächst an einem Stück. Fällt der Strom unter {0} %, reißt er, und das Silizium ist weg.
-= A crystal grows in one piece. If power drops below {0}%, it cracks and the silicon is lost.
-Fertiges holst du dir über den Katalog: {0} wählen und hinstellen.
-= Take finished pieces from the catalog: pick the {0:low} and place it.
+der Kristall reißt unter
+= the crystal cracks below
+{0} % Strom
+= {0}% power
+Fertiges stellst du über den Katalog auf.
+= Place finished pieces from the catalog.
 
 # Detailansicht: Wind, Batterie, Labor, Kabel, Mast
 Flaute
@@ -823,18 +791,14 @@ im Schnitt möglich
 = possible on average
 davon kommt hier an
 = share reaching this turbine
-Das nächste Windrad steht zu nah. Den vollen Wind gibt es ab {0} Abstand.
-= The next wind turbine is too close. Full wind needs {0} of spacing.
+Ein anderes Windrad steht näher als {0}.
+= Another wind turbine is closer than {0}.
 Vorrat
 = Stored
 kommt wieder heraus
 = comes back out
 alle {0} Batterien
 = all {0} batteries
-Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.
-= It only charges with wind and solar power nobody needs right now. Because there is solar power here too, it only helps once coal is no longer enough.
-Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird.
-= It only charges with wind power nobody needs right now, and helps before any coal is burned.
 forscht
 = researching
 alle {0} Labore
@@ -849,8 +813,8 @@ Aus
 = Off
 Sie nehmen nur, was die Städte nicht brauchen.
 = They only take what the towns don't need.
-Nur Verträge gehen noch vor. Den Städten kann Strom fehlen.
-= Only contracts come first. Towns may run short of power.
+Den Städten kann dann Strom fehlen.
+= The towns may then run short of power.
 Alle Labore stehen still.
 = All labs are idle.
 Strom fließt
@@ -863,30 +827,8 @@ Verlust
 = Loss
 alle verbundenen Masten
 = all connected poles
-Minen im Umkreis
-= Mines in range
-Mühlen im Umkreis
-= Mills in range
-Fabriken im Umkreis
-= Factories in range
-Labore im Umkreis
-= Labs in range
-Windräder im Umkreis
-= Wind turbines in range
-Batterien im Umkreis
-= Batteries in range
-Wechselrichter im Umkreis
-= Inverters in range
-Sandspeicher im Umkreis
-= Sand batteries in range
-Sonnentürme im Umkreis
-= Solar towers in range
-Tiefpumpen im Umkreis
-= Pumpjacks in range
-Ölanlagen im Umkreis
-= Oil facilities in range
-Kraftwerke im Umkreis
-= Power plants in range
+Im Umkreis
+= In range
 
 # Abschluss der Region und Fernleitung
 an der Fernleitung
@@ -941,8 +883,6 @@ geht ins Land
 = goes to the country
 möglich wären
 = possible
-Möglich ist, was hier auf Dauer übrig bleibt. Verträge und Städte gehen vor.
-= “Possible” is what this region can spare in the long run. Contracts and towns come first.
 Regionen
 = Regions
 geht hinaus
@@ -959,14 +899,16 @@ Städte fertig gebaut
 = Towns fully built
 Ein Tag und eine Nacht ohne Ausfall
 = One day and one night without an outage
+als Ausfall zählt
+= counts as an outage
+länger als {0} s zu wenig Strom
+= more than {0} s short of power
 geschafft
 = done
 {0} von {1} min
 = {0} of {1} min
 zuletzt fehlte Strom
 = last outage
-In allen Städten und an der Fernleitung darf nie länger als 5 Sekunden Strom fehlen.
-= Neither the towns nor the transmission line may be short of power for more than 5 seconds.
 bis zum Umspannwerk
 = to the substation
 bis zum Mast davor
@@ -1045,8 +987,6 @@ wartet auf übrige Sonne
 = waiting for spare solar power
 wartet auf übrigen Wind oder Sonne
 = waiting for spare wind or solar
-Werte
-= Values
 Abends braucht sie mehr als tagsüber, es fehlen {0}.
 = It needs more in the evening than during the day and is {0} short.
 Abends ist für sie kein Strom mehr frei, tagsüber schon.

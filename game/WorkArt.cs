@@ -21,8 +21,7 @@ public static class Looks
     /// <summary>0 bis 5.</summary>
     public static int Mine(World? w) => At(StageOf, w, Upgrade.MinerSpeed);
     /// <summary>Kraftwerke haben genau sechs Ausbaustufen, jede sieht anders aus.</summary>
-    public static int Plant(World? w) => w?.LevelOf(Upgrade.Plant1) ?? 0;
-    public static int Plant2(World? w) => w?.LevelOf(Upgrade.Plant2) ?? 0;
+    public static int Plant(World? w, EntityKind k = EntityKind.Plant) => w?.LevelOf(UpgradeRules.Of(k)) ?? 0;
     /// <summary>0 bis 2.</summary>
     public static int Belt(World? w) => At(TypeOf, w, Upgrade.BeltSpeed);
     public static int Cable(World? w) => At(TypeOf, w, Upgrade.CableCapacity);
@@ -81,14 +80,24 @@ public static partial class Atlas
         public static readonly Vector2[][][] Towers = PerStage((s, d) => Points.GetProperty("dampf").TryGetProperty($"{s}", out var at) ? PointsOf(at.GetProperty(d)) : []);
     }
 
-    /// <summary>Woraus Kraftwerk 2 raucht und dampft. Seine Bilder stehen in Atlas.cs.</summary>
-    public static class Plant2Mouths
+    /// <summary>Kraftwerk 2 und 3, beide mit zwei Kammern: unten der Rost für Kohle, oben die Brenner für Staub. Erster Index ist die Stufe (Looks.Plant), zweiter die Richtung.</summary>
+    public sealed class DustPlant(string name)
     {
-        static readonly JsonElement Points = WorkPoints.GetProperty("kraftwerk2");
-        /// <summary>Die beiden Schornsteine je Richtung.</summary>
-        public static readonly Vector2[][] Chimneys = PerDir(d => PointsOf(Points.GetProperty("rauch").GetProperty(d)));
+        static readonly DustPlant Second = new("kraftwerk2"), Third = new("kraftwerk3");
+        public static DustPlant Of(EntityKind k) => k == EntityKind.Plant3 ? Third : Second;
+        static T[][] PerStage<T>(string name, Func<string, T> make) => Many(Looks.Stages, s => PerDir(d => make($"{name}_{d}_{s + 1}")));
+        readonly JsonElement _points = WorkPoints.GetProperty(name);
+        public readonly Sprite[][] Body = PerStage(name, n => All[n]), Shadow = PerStage(name, n => All[n + "_schatten"]);
+        /// <summary>[Stufe][Richtung][Last]: Rost oder Brenner, dazu Fenster, Rohre und Stromschiene.</summary>
+        public readonly Sprite[][][] Glow = PerStage(name, n => Many(3, i => All[$"{n}_glut_{i + 1}"])), Burner = PerStage(name, n => Many(3, i => All[$"{n}_brenner_{i + 1}"]));
+        /// <summary>[Richtung][Füllstand] der beiden Kammern, für alle Stufen gleich.</summary>
+        public readonly Sprite[][] Coal = PerDir(d => Many(4, i => All[$"{name}_{d}_kohle_{i + 1}"])), Dust = PerDir(d => Many(4, i => All[$"{name}_{d}_staub_{i + 1}"]));
+        /// <summary>Die Schornsteine je Richtung.</summary>
+        public Vector2[][] Chimneys => _chimneys ??= PerDir(d => PointsOf(_points.GetProperty("rauch").GetProperty(d)));
         /// <summary>Öffnungen der Kühltürme [Stufe][Richtung], leer, wo es noch keine gibt.</summary>
-        public static readonly Vector2[][][] Towers = Many(Looks.Stages, s => PerDir(d => Points.GetProperty("dampf").TryGetProperty($"{s + 1}", out var at) ? PointsOf(at.GetProperty(d)) : []));
+        public Vector2[][][] Towers => _towers ??= Many(Looks.Stages, s => PerDir(d => _points.GetProperty("dampf").TryGetProperty($"{s + 1}", out var at) ? PointsOf(at.GetProperty(d)) : []));
+        Vector2[][]? _chimneys;
+        Vector2[][][]? _towers;
     }
 
     /// <summary>Förderband in einem der drei Typen (Looks.Belt).</summary>
