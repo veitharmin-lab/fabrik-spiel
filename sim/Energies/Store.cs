@@ -28,6 +28,8 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     internal bool Heated => Pot > 0;
     /// <summary>Sein Netz lebt auch von der Sonne, dann hält er sich zurück, bis die Kohle nicht mehr reicht.</summary>
     internal bool Late;
+    /// <summary>Wind oder Sonne kommen bis zu ihm. Durch eine Stadt geht kein Strom hindurch: Steht die Sonne auf ihrer anderen Seite, lädt sie ihn nie.</summary>
+    internal bool InReach;
 
     public override bool IsHub => true;
     /// <summary>Vorrat in kW mal Tick.</summary>
@@ -135,8 +137,8 @@ public sealed partial class World
             if (p is Turbine t) wind += t.MaxKw; else if (p is Store s) { calm += s.CalmKw; if (s is SandStore) last += s.MaxKw; else first += s.MaxKw; takes += s.TakeKw; kept += (long)s.TakeKw * s.EfficiencyPercent; }
         }
         long coal = room + load - calm; if (takes == 0 || coal >= load) return 0; // ginge auch ganz ohne Speicher
-        long shop = -load; // Fabriken an gemeinsamen Masten: In der Flaute trägt sie das Kohlenetz daneben, bei Wind holen sie sich den Strom zuerst von hier
-        for (int i = 0; i < _poleNets.Count; i++) if (_poleIslands[i].Contains(net)) shop += _poleNets[i].NeedKw;
+        long shop = -load; // Fabriken an gemeinsamen Masten, auch Labore, die vor den Städten drankommen: In der Flaute trägt sie das Kohlenetz daneben, bei Wind holen sie sich den Strom zuerst von hier
+        for (int i = 0; i < _poleNets.Count; i++) if (_poleIslands[i].Contains(net)) shop += _poleNets[i].NeedKw + (LabMode == LabMode.First ? _poleNets[i].LabNeedKw : 0);
         for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) foreach (var e in _net[_joints.Length + _sources.Count + i]) shop += e.Back.Flow;
         load += Math.Max(0, shop);
         for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) load += _cities[i].DayKw; // auch die Städte leben davon

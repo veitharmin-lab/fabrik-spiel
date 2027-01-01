@@ -322,7 +322,7 @@ public partial class ContractsWindow : Control
     }
 
     /// <summary>Warum kommt der Strom für einen Vertrag nicht an?</summary>
-    public static string WhyShort(World w, City c) => !c.Connected ? T("Kein Kabel zur Stadt") : w.HasSun(c) && w.SunArc == 0 ? T("Zu wenig Strom in der Nacht") : c.OnWind && w.Turbines.Count > 0 && WindRules.IsCalm(w.WindPercent) ? T("Zu wenig Strom in der Flaute") : c.NetFreeKw >= PowerRules.HouseKw ? T("Zu wenig Kabel") : T("Zu wenig Strom");
+    public static string WhyShort(World w, City c) => !c.Connected ? T("Kein Kabel zur Stadt") : w.HasSun(c) && w.SunArc == 0 ? T("Zu wenig Strom in der Nacht") : w.Near<Turbine>(c) && WindRules.IsCalm(w.WindPercent) ? T("Zu wenig Strom in der Flaute") : c.NetFreeKw >= PowerRules.HouseKw ? T("Zu wenig Kabel") : T("Zu wenig Strom");
 
     sealed partial class CityRow : PanelContainer
     {
@@ -504,15 +504,15 @@ public partial class ContractsWindow : Control
             if (sun && w.NightShortKw(c, o) is > 0 and var night) return T($"Nachts fehlen {Units.Power(night)}, dafür braucht es mehr Speicher, Module oder Kohle");
             int calm = sun ? 0 : o.CalmShortKw, always = sun ? 0 : Math.Max(0, o.NeedKw - o.LastsKw), now = o.NeedKw - o.FreeKw;
             if (o.DrainKw > 0 && o.DrainKw >= always) return T($"Der Vertrag ist um {Units.Power(o.DrainKw)} zu groß, die Speicher würden danach nie wieder voll");
-            bool still = c.OnWind && w.Turbines.Count == 0 && now > 0; // ohne Windrad gibt es keine Flaute, es fehlt einfach Strom
+            bool wind = w.Near<Turbine>(c), still = c.OnWind && !wind && now > 0; // ohne Windrad gibt es keine Flaute, es fehlt einfach Strom
             bool more = !c.OnWind && always > 0 && o.FreeKw - o.LastsKw >= PowerRules.HouseKw; // auch die Kohle fehlt, nicht nur Leistung
-            return calm > 0 && calm >= always && !still ? w.Turbines.Count == 0 && w.Inverters.Count > 0 ? T($"Nachts fehlen {Units.Power(calm)}, dafür braucht es mehr Speicher, Module oder Kohle") // die Sonne hängt nur an denselben Masten
+            return calm > 0 && calm >= always && !still ? !wind && w.Near<Inverter>(c) ? T($"Nachts fehlen {Units.Power(calm)}, dafür braucht es mehr Speicher, Module oder Kohle") // die Sonne hängt nur an denselben Masten
                     : T($"Bei Flaute fehlen {Units.Power(calm)}, dafür braucht es Kohle oder volle Batterien")
                 : more && now <= 0 ? T($"Auf Dauer fehlen {Units.Power(always)}, die Minen bringen zu wenig Kohle")
                 : more ? T($"Auf Dauer fehlen {Units.Power(always)}, dafür braucht es mehr Kraftwerke und mehr Kohle")
                 : !sun && (!c.OnWind || still) && now > 0 ? T($"{T("Es fehlen")} {Units.Power(now)}", "Mangel")
                 : always > 0 ? T($"{T("Auf Dauer fehlen")} {Units.Power(always)}", "Mangel")
-                : sun && !o.Calm ? w.Turbines.Count > 0 ? T("Für eine Nacht ohne Wind sind die Speicher noch zu leer") : T("Die Speicher sind noch zu leer für diese Nacht") : o.FreeKw < o.NeedKw ? sun ? T("Gerade ist dafür zu wenig Strom übrig") : T("Gerade weht dafür zu wenig Wind") : T("Hier kommt davon zu wenig an, es fehlen Kabel");
+                : sun && !o.Calm ? !wind ? T("Die Speicher sind noch zu leer für diese Nacht") : w.StoresTooSmall(c, o) ? T("Für eine Nacht ohne Wind sind die Speicher zu klein") : T("Für eine Nacht ohne Wind sind die Speicher noch zu leer") : o.FreeKw < o.NeedKw ? sun ? T("Gerade ist dafür zu wenig Strom übrig") : T("Gerade weht dafür zu wenig Wind") : T("Hier kommt davon zu wenig an, es fehlen Kabel");
         }
 
         void ShowRunning(World w, City c, Contract v, bool sure)

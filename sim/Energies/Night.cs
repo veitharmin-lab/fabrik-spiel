@@ -40,9 +40,21 @@ public sealed partial class World
     /// <summary>Lebt diese Stadt auch von der Sonne?</summary>
     public bool HasSun(City c) => _cities.IndexOf(c) is >= 0 and var i && _islandOf.Length == _sources.Count + _cities.Count && IslandOf(i) < _sunny.Length && _sunny[IslandOf(i)];
 
+    /// <summary>Stehen Windräder, Solarfelder und so weiter an den Kabeln dieser Stadt oder an Masten, die sie sich mit anderen Netzen teilt?</summary>
+    public bool Near<T>(City c) where T : Source
+    {
+        int at = _cities.IndexOf(c); if (at < 0 || _islandOf.Length != _sources.Count + _cities.Count || _groupOf.Length != _net.Length) return false;
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i] is T && _groupOf[_joints.Length + i] == GroupOf(at)) return true;
+        return false;
+    }
+
     /// <summary>Nach jedem Umbau: Wo scheint die Sonne hinein? Speicher geben dort erst nach der Kohle ab.</summary>
     void FindSun()
     {
+        var lit = new bool[_net.Length]; var queue = new Queue<int>(); int n = _cables.Count;
+        for (int i = 0; i < _sources.Count; i++) if (_sources[i].Charges && _sources[i] is not Inverter { ModulesKw: 0 }) { lit[n + i] = true; queue.Enqueue(n + i); }
+        while (queue.Count > 0) foreach (var e in _net[queue.Dequeue()]) if (!lit[e.To] && e.Cap > 0) { lit[e.To] = true; queue.Enqueue(e.To); } // in eine Stadt geht Strom nur hinein
+        foreach (var s in _stores) s.InReach = s.Heated || lit[n + _sources.IndexOf(s)];
         _sunny = new bool[_islandOf.Length + 1];
         for (int i = 0; i < _sources.Count; i++) _sunny[_islandOf[i]] |= _sources[i] is Inverter { ModulesKw: > 0 } or SandStore { Heated: true };
         for (int i = 0; i < _sources.Count; i++) if (_sources[i] is Store s) s.Late = _sunny[_islandOf[i]];
@@ -102,16 +114,17 @@ public sealed partial class World
             if (_plans[_islandOf[i]] is not { } plan) continue;
             switch (_sources[i])
             {
-                case Plant p: long mined = Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); plan.SteadyKw += mined; plan.ThinKw += Math.Max(0, mined - OwnCoalKw(i)); break;
+                case Plant p: long mined = Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); plan.SteadyKw += mined; plan.ThinKw += mined - OwnCoalKw(i); break;
                 case Burner b: plan.SteadyKw += Math.Min(b.SteadyKw, b.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
             }
         }
+        foreach (var plan in _plans) if (plan != null) plan.ThinKw = Math.Max(0, plan.ThinKw); // ein Kraftwerk mit vielen Minen gleicht im selben Netz eins mit wenigen aus
         for (int pass = 0; pass < 2; pass++) // Batterien zuerst, sie laden auch zuerst
             for (int i = 0; i < _sources.Count; i++)
             {
-                if (_sources[i] is not Store s || s is Battery != (pass == 0) || _plans[_islandOf[i]] is not { } plan) continue;
+                if (_sources[i] is not Store { InReach: true } s || s is Battery != (pass == 0) || _plans[_islandOf[i]] is not { } plan) continue;
                 plan.AddStore(s);
             }
         for (int i = 0; i < _cities.Count; i++)
@@ -137,12 +150,13 @@ public sealed partial class World
 
     /// <summary>In Netzen mit Sonne für Verträge frei: nur, wofür die Minen an den eigenen Kraftwerken auch Kohle bringen.</summary>
     int FreeForDeals(int net, int[] free) => (int)Math.Max(int.MinValue / 4, free[net] - (PlanAt(net)?.ThinKw ?? 0));
-    /// <summary>So viel bringen die Minen an seinem eigenen Kohlenweg auf Dauer. Was sich mehrere teilen, zählt nach ihrer Größe.</summary>
+    /// <summary>So viel bringen die Minen an seinem eigenen Kohlenweg auf Dauer. Was sich mehrere teilen, zählt nach ihrer Größe, aber keinem mehr, als bis zu ihm gelangt.</summary>
     long OwnCoalKw(int plant)
     {
-        if (_plants[plant].Endless) return long.MaxValue;
-        long all = 0; for (int i = 0; i < _plants.Count; i++) if (_coalWay[i] == _coalWay[plant]) all += MaxKwOf(_plants[i]);
-        return Math.Min(_plantCoalKw[plant], _coalWayKw[_coalWay[plant]] * MaxKwOf(_plants[plant]) / Math.Max(1, all));
+        if (_plants[plant].Endless) return MaxKwOf(_plants[plant]);
+        long Cap(int i) => _plants[i].HasUse ? Math.Min(MaxKwOf(_plants[i]), _plantCoalKw[i]) : 0; // ohne Kabel verbrennt es nichts
+        long all = 0; for (int i = 0; i < _plants.Count; i++) if (_coalWay[i] == _coalWay[plant]) all += Cap(i);
+        return Math.Min(Cap(plant), _coalWayKw[_coalWay[plant]] * Cap(plant) / Math.Max(1, all));
     }
 
     /// <summary>Vor der Fernleitung: Trägt ein Netz mit Sonne nicht alles durch die Nacht, gibt es nur ab, was es Tag und Nacht übrig hat. Sonst liefen den Städten nachts die Speicher leer.</summary>
@@ -181,7 +195,9 @@ public sealed partial class World
     }
 
     /// <summary>Trägt das Netz dieser Stadt einen Vertrag, auf Dauer und auch schon in dieser Nacht, selbst wenn kein Wind weht? Ohne Sonne immer wahr.</summary>
-    internal bool NightHolds(int city, int needKw) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Carries(DayTick, needKw);
+    internal bool NightHolds(int city, int needKw, bool full = false) => IslandOf(city) >= _plans.Length || _plans[IslandOf(city)] is not { } plan || plan.Carries(DayTick, needKw, full);
+    /// <summary>Trüge das Netz das Angebot auch mit vollen Speichern nicht durch eine Nacht ohne Wind? Dann hilft Warten nicht.</summary>
+    public bool StoresTooSmall(City c, Offer o) => HasSun(c) && !NightHolds(_cities.IndexOf(c), o.NeedKw, full: true);
 
     /// <summary>Tagesplan des Netzes dieser Stadt, null ohne Sonne. Gilt bis zur nächsten Verteilung.</summary>
     internal DayPlan? PlanOf(City c) => HasSun(c) && IslandOf(_cities.IndexOf(c)) is var i && i < _plans.Length ? _plans[i] : null;

@@ -97,6 +97,8 @@ Auf Dauer fehlen
 = short in the long run
 Es fehlen
 = short
+Für eine Nacht ohne Wind sind die Speicher zu klein
+= Your storage is too small for a night without wind
 Für eine Nacht ohne Wind sind die Speicher noch zu leer
 = The storage is still too empty for a night without wind
 Die Speicher sind noch zu leer für diese Nacht

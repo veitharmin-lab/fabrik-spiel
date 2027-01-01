@@ -216,10 +216,11 @@ internal sealed class DayPlan
     /// <summary>Reicht auch das, was jetzt in den Speichern ist, bis sie sich wieder gefüllt haben?</summary>
     /// <param name="calm">rechnet, als wehte bis dahin gar kein Wind</param>
     /// <param name="keep">so viel Prozent des Platzes sollen übrig bleiben</param>
-    public bool LastsFromNow(int dayTick, long grow, long flat, bool calm = false, int keep = 0)
+    /// <param name="full">als wären sie gerade voll</param>
+    public bool LastsFromNow(int dayTick, long grow, long flat, bool calm = false, int keep = 0, bool full = false)
     {
         _level.Clear();
-        foreach (var t in Tanks) _level.Add(Math.Max(0, t.Now * 97 / 100 - t.Room * keep / 100));
+        foreach (var t in Tanks) _level.Add(Math.Max(0, (full ? t.Room : t.Now) * 97 / 100 - t.Room * keep / 100));
         long wind = WindKw;
         if (calm) WindKw = 0;
         bool ok = Run(grow, flat, dayTick / StepTicks, Steps, gone: dayTick % StepTicks / SunRules.Hold * SunRules.Hold); // so alt ist der Vorrat, der hier steht
@@ -228,10 +229,11 @@ internal sealed class DayPlan
     }
 
     /// <summary>Trägt es diesen Vertrag, auf Dauer und auch schon in dieser Nacht, selbst wenn kein Wind weht?</summary>
-    public bool Carries(int dayTick, long flat)
+    /// <param name="full">als wären die Speicher gerade voll</param>
+    public bool Carries(int dayTick, long flat, bool full = false)
     {
         SteadyKw -= ThinKw;
-        bool ok = Lasts(0, flat) && LastsFromNow(dayTick, 0, flat, calm: true, keep: GrowKeep);
+        bool ok = Lasts(0, flat) && LastsFromNow(dayTick, 0, flat, calm: true, keep: GrowKeep, full);
         SteadyKw += ThinKw;
         return ok;
     }

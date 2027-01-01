@@ -173,7 +173,7 @@ public sealed partial class World
             {
                 fits = supplied[i] >= demand[i] && t.Arrived[i] >= demand[i] + extra;
                 for (int k = 0; k < tried.Length && fits; k++) fits = k == i || t.Arrived[k] >= supplied[k];
-                if (fits) need = t.NeedKw - plantsKw;
+                if (fits) need = Math.Max(extra, t.NeedKw - plantsKw); // weniger, als ankommt, braucht es nie
                 else // kommt nicht alles an, hilft der Verlust im selben Verhältnis als Schätzung
                     need = extra + (int)((long)extra * t.LossPermille / 1000);
                 calm = t.Calm;

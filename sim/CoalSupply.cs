@@ -101,7 +101,7 @@ public sealed partial class World
     /// <summary>
     /// So viel mehr kann ein Kabelnetz auf Dauer geben als jetzt. Von der Kohle zählt nur, was die Minen nachliefern, sonst sähe ein voller Bunker nach
     /// mehr aus, als dahintersteckt. Was gerade aus dem Bunker kommt, geht ab. Hängt an denselben Masten ein anderes Netz, das übrig hat, kann es diesem
-    /// abnehmen, was es gerade noch in die eigene Fabrik gibt, mehr aber nicht.
+    /// abnehmen, was es gerade noch in die eigene Fabrik gibt, mehr aber nicht. Fehlt dem anderen Kohle, bekommt dieses die Fabrik später dazu.
     /// </summary>
     /// <param name="calm">bei Flaute, mit der Last, die gerade dafür verteilt ist</param>
     /// <param name="free">was in Netzen mit Sonne der Tagesplan sagt</param>
@@ -115,8 +115,16 @@ public sealed partial class World
             else if (_groupOf[_joints.Length + i] == group) others.Add(_islandOf[i]);
         for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) foreach (var e in _net[_joints.Length + _sources.Count + i]) factory -= e.Back.Flow; // mit dem Verlust bis dorthin
         long own = Room(net); // zuerst, was hier an Kohle übrig ist, hilft den anderen nicht mehr
-        if (factory > 0) foreach (int other in others) help += Math.Max(0, Room(other));
-        return own + Math.Clamp(factory, 0, help);
+        foreach (int other in others)
+        {
+            long room = Room(other); if (room >= 0) { help += room; continue; }
+            long shop = 0, towns = 0; // dort geht die Kohle aus: Erst werden dessen Städte dunkel, dann fällt sein Teil der Fabrik auf dieses Netz zurück
+            for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == other) shop += _sources[i].LoadKw;
+            for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == other) foreach (var e in _net[_joints.Length + _sources.Count + i]) { shop -= e.Back.Flow; towns += e.Back.Flow; }
+            for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == other) towns -= Math.Min(towns, _cities[i].Contract?.Kw ?? 0);
+            help -= Math.Clamp(-room - towns, 0, Math.Max(0, shop));
+        }
+        return own + Math.Min(Math.Max(0, factory), help);
 
         long Room(int at)
         {
