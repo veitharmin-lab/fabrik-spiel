@@ -90,7 +90,8 @@ static class ResearchTests
                 {
                     var s = ResearchTree.In(b).Select(t => w.StateOf(t.Tech)).ToArray();
                     int done = s.TakeWhile(x => x == TechState.Done).Count();
-                    var want = !w.IsVisible(b) ? s.Select(_ => TechState.Hidden) : Enumerable.Range(0, s.Length).Select(i => i < done ? TechState.Done : (i - done) switch { 0 => TechState.Open, 1 => TechState.Next, 2 => TechState.Dark, _ => TechState.Hidden });
+                    var row = ResearchTree.In(b).ToArray();
+                    var want = !w.IsVisible(b) ? s.Select(_ => TechState.Hidden) : Enumerable.Range(0, s.Length).Select(i => i < done ? TechState.Done : row[i].Planned ? TechState.Hidden : (i - done) switch { 0 => TechState.Open, 1 => TechState.Next, 2 => TechState.Dark, _ => TechState.Hidden });
                     rule &= s.SequenceEqual(want);
                 }
                 var can = ResearchTree.All.Where(t => t.Ready && w.StateOf(t.Tech) == TechState.Open).ToArray();
@@ -105,7 +106,7 @@ static class ResearchTests
         check("In jeder Reihenfolge lässt sich alles erforschen", ends, "");
 
         var v = Small(); v.BlueprintsFree = false;
-        check("Vor der dritten Stadt nur Kohle und Bots", ResearchTree.All.All(t => (v.StateOf(t.Tech) != TechState.Hidden) == (t.Branch is Branch.Coal or Branch.Bots && t.Step < 3)), "");
+        check("Vor der dritten Stadt nur Kohle, Bots und Kameras", ResearchTree.All.All(t => (v.StateOf(t.Tech) != TechState.Hidden) == (t.Branch is Branch.Coal or Branch.Bots or Branch.Sight && t.Step < 3)), "");
         v.Points = 99999; foreach (var p in Enum.GetValues<Probe>()) v.GiveProbes(p, 999);
         check("Versteckte Richtung lässt sich nicht erforschen", v.Do(CommandType.Research, (int)Tech.Instruments) == 0 && v.Points == 99999, "");
         check("Man kann keine Stufe überspringen", v.Do(CommandType.Research, (int)Tech.ThriftyMotors) == 0, "");
@@ -121,7 +122,9 @@ static class ResearchTests
         foreach (var t in ResearchTree.All.Where(t => t.Ready)) v.Learn(t.Tech);
         check("Mit der dritten Stadt kommen drei Richtungen, die Sonne erst mit dem Rauchfilter", SunComesLater(), "");
         v.BlueprintsFree = true; v.Points = 99999; v.GiveProbes(Probe.Red, 999);
-        check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", v.StateOf(Tech.Steam) == TechState.Open && v.Do(CommandType.Research, (int)Tech.Steam) == 0, "");
+        v.GiveProbes(Probe.Blue, 999);
+        check("Atomkraft gibt es erst auf dem Land: Man sieht sie, kann sie hier aber nicht erforschen", v.StateOf(Tech.Nuclear) == TechState.Open && v.Do(CommandType.Research, (int)Tech.Nuclear) == 0, "");
+        check("Was es nirgends gibt, sieht man nicht", new[] { Tech.Steam, Tech.Depot }.All(t => v.StateOf(t) == TechState.Hidden && v.Do(CommandType.Research, (int)t) == 0), "");
     }
 
     static bool SunComesLater()

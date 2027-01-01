@@ -105,9 +105,14 @@ public sealed partial class World
     public Order? OrderOn(EntityKind k, int x, int y) => _orderAt[LayerOf(k)].GetValueOrDefault((x, y));
     /// <summary>Hierhin sind die Bots geschickt. Ohne Posten folgen sie der Figur.</summary>
     public (double x, double y)? Post { get; private set; }
+    /// <summary>Flugtempo in Feldern pro Sekunde.</summary>
+    public double HelperSpeed => HelperLevel == 0 ? 0 : CrewRules.Helpers[HelperLevel - 1].Speed * (Knows(Tech.FastRotors) ? ResearchRules.HelperSpeedPercent : 100) / 100;
+    /// <summary>So viele Gehilfen hat man auf dieser Stufe.</summary>
+    public int HelperCount => HelperLevel == 0 ? 0 : CrewRules.Helpers[HelperLevel - 1].Count + (Knows(Tech.BigSwarm) ? ResearchRules.MoreHelpers : 0);
     public double HelperReach => HelperLevel == 0 ? 0 : CrewRules.Helpers[HelperLevel - 1].Reach + (Knows(Tech.LongArms) ? ResearchRules.HelperReach : 0);
 
-    public bool InSight(double x, double y) => Worker.Distance(x, y, Player.X, Player.Y, 0) <= CrewRules.Sight;
+    /// <summary>Darf man hier planen? Um die Figur herum, mit Kameras auch überall am eigenen Stromnetz.</summary>
+    public bool InSight(double x, double y) => Worker.Distance(x, y, Player.X, Player.Y, 0) <= CrewRules.Sight || Watched(x, y);
 
     /// <summary>Kann die Figur oder ein Bot hier sofort bauen?</summary>
     public bool InReach(int x, int y, int size)
@@ -133,8 +138,7 @@ public sealed partial class World
 
     void HireHelpers()
     {
-        int count = CrewRules.Helpers[HelperLevel - 1].Count + (Knows(Tech.BigSwarm) ? ResearchRules.MoreHelpers : 0);
-        while (_helpers.Count < count) // sie sind einfach da, bei der Figur
+        while (_helpers.Count < HelperCount) // sie sind einfach da, bei der Figur
             _helpers.Add(new Helper { X = Player.X, Y = Player.Y, PrevX = Player.X, PrevY = Player.Y });
     }
 
@@ -386,12 +390,12 @@ public sealed partial class World
     }
 
     bool InSight(Order o) => InSight(o.X + o.Size / 2.0, o.Y + o.Size / 2.0);
-    /// <summary>Einzelnes machen Bots nur in Sicht der Figur, einen hingelegten Bauplan bauen sie auch allein zu Ende.</summary>
-    bool Doable(Order o) => (o.Site > 0 || InSight(o)) && Payable(o);
+    /// <summary>Einzelnes machen Bots nur in Sicht der Figur, einen hingelegten Bauplan bauen sie auch allein zu Ende. Mit Kameras alles, auch wenn es dort inzwischen dunkel ist.</summary>
+    bool Wanted(Order o) => o.Site > 0 || HasCameras || InSight(o);
+    bool Doable(Order o) => Wanted(o) && Payable(o);
 
     void StepHelper(Helper h, int index)
     {
-        var stage = CrewRules.Helpers[HelperLevel - 1];
         h.PrevX = h.X; h.PrevY = h.Y;
         if (h.Job is { } job && (job.Closed || !Doable(job))) { job.Claim = null; h.Job = null; }
         if (h.Job == null)
@@ -400,7 +404,7 @@ public sealed partial class World
             Span<sbyte> pays = stackalloc sbyte[2 * _planned.Length + 1]; // gleiche Teile kosten gleich viel: je Art einmal nachsehen, bei großen Flächen sind es Hunderte
             foreach (var o in _orders)
             {
-                if (o.Claim != null || !(o.Site > 0 || InSight(o))) continue;
+                if (o.Claim != null || !Wanted(o)) continue;
                 double d = o.DistanceTo(h.X, h.Y) + (o.Site > 0 ? Width + Height : 0); // Einzelnes will man meistens gleich haben
                 if (d >= bestDist) continue;
                 if (IsPiped(o.Kind) && Mixes(o)) continue;
@@ -411,7 +415,7 @@ public sealed partial class World
             if (h.Job != null) h.Job.Claim = h;
         }
 
-        double speed = stage.Speed / TicksPerSecond * (Knows(Tech.FastRotors) ? ResearchRules.HelperSpeedPercent : 100) / 100;
+        double speed = HelperSpeed / TicksPerSecond;
         if (h.Job is { } todo)
         {
             if (todo.DistanceTo(h.X, h.Y) > HelperReach) FlyTo(h, todo.X + todo.Size / 2.0, todo.Y + todo.Size / 2.0, speed);

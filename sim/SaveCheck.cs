@@ -52,6 +52,7 @@ static class SaveCheck
         foreach (var p in d.Poles ?? []) At(p[0], p[1], EntityKind.Pole);
         foreach (var l in d.Research?.Labs ?? []) At(l[0], l[1], EntityKind.Lab);
         if (d.Research is { } study) Known(study.Mode, "Labore");
+        if (d.Sight is { } sight) { Known(sight.Rule, "Sicht"); foreach (var s in sight.Ran) At(s[0], s[1], EntityKind.Cable); }
         foreach (var k in d.Bar ?? []) Known(k, "Leiste");
         foreach (var plan in d.Blueprints ?? []) foreach (var p in plan) { Known((EntityKind)p[0], "Bauplan"); Turn(p[3], (EntityKind)p[0]); In(p[1], -4096, 4096, "Bauplan bei"); In(p[2], -4096, 4096, "Bauplan bei"); }
 

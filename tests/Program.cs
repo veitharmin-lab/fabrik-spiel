@@ -16,7 +16,7 @@ string[] modes = [
     "warten", "perf", "balance", "region", "research", "regionoel",
     "logic", "all", "texte", "baender", "naehte", "wildebenen",
     "abend", "bandwerk", "vergleich", "szene", "staende", "ablauf", "ebenenfunde", "drehen", "spielstand", "anzeige", "kette",
-    "vertraege", "flaute", "strecken", "labor",
+    "vertraege", "flaute", "strecken", "labor", "sicht",
 ];
 if (!modes.Contains(part))
 {
@@ -98,6 +98,7 @@ if (part == "spielstand") { SaveFormatTests.Run(Check); Console.WriteLine(failed
 if (part == "kette" && args.Length > 1) { ChainTests.WriteScenes(args[1], args.Length > 2 ? int.Parse(args[2]) : 3); return 0; } // Spielstände zum Ansehen in diesen Ordner
 if (part == "kette") { ChainTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "anzeige") { DisplayTests.Run(Check, args.Length > 1 ? args[1] : null); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
+if (part == "sicht") { SightTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "strecken") { RouteTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "baender")
 {
@@ -270,6 +271,7 @@ if (part is "all" or "logic") SetupTests.Run(Check, modes);
 if (part == "all") { StandTests.Run(Check); TextTests.Run(Check); CoalTests.Run(Check, 40); LullTests.Run(Check, 20); RealmResearchTests.Run(Check); WindTests.Run(Check); ExportTests.Run(Check); RegionTests.Run(Check); FreightTests.Run(Check); MarketTests.Run(Check); RealmLogicTests.Run(Check, 60); }
 if (part is "all" or "logic") RealmFixTests.Run(Check);
 if (part is "all" or "logic") SaveFormatTests.Run(Check);
+if (part is "all" or "logic") SightTests.Run(Check);
 if (part is "all" or "logic") DisplayTests.Run(Check);
 if (part is "all" or "research") TestParts.Run(Check, c => ResearchTests.Run((a, b, i) => c(a, b, i)), c => LabMixTests.Run((a, b, i) => c(a, b, i)));
 Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");

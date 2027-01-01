@@ -161,7 +161,7 @@ public static class RealmTree
 }
 
 /// <summary>Was auf den Ebenen erforscht ist, dazu Punkte und Proben je Ebene.</summary>
-public sealed class RealmResearch
+public sealed partial class RealmResearch
 {
     static readonly int Probes = Enum.GetValues<Probe>().Length;
     readonly Realm _realm;
@@ -209,7 +209,7 @@ public sealed class RealmResearch
         return (less ? t.Points * RealmResearchRules.HeadStartPercent / 100 : t.Points, t.Probes);
     }
     /// <summary>Die Fabrik hat die passende Richtung weit erforscht: Kohle für Industrie, Wind für Grün, Technik für Technik, Bots für das Netz.</summary>
-    public bool HasHeadStart(RealmBranch b) => ResearchTree.All.Count(t => (int)ResearchTree.ProbeOf(t.Branch) == (int)b && _realm.World.Knows(t.Tech)) >= RealmResearchRules.FactorySteps;
+    public bool HasHeadStart(RealmBranch b) => ResearchTree.All.Count(t => t.Branch != Branch.Sight && (int)ResearchTree.ProbeOf(t.Branch) == (int)b && _realm.World.Knows(t.Tech)) >= RealmResearchRules.FactorySteps;
 
     /// <summary>Gibt es auf dieser Ebene noch etwas, wofür man Punkte braucht?</summary>
     public bool Left(Layer l) { foreach (var t in RealmTree.All) if (t.Layer == l && !Knows(t.Tech)) return true; return false; }
