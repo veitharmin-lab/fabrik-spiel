@@ -9,47 +9,78 @@ public partial class WorldView
 {
     const int Dead = 0, Idle = 1, Strained = 5;
 
-    /// <summary>
-    /// Tot: grau, dünn und schlaff. Unter Spannung ohne Abnehmer: mattes Kupfer, still.
-    /// Läuft: helle Abschnitte wandern in Stromrichtung, mehr Strom macht sie länger und das Kabel dicker.
-    /// An der Grenze: rötlich, straff gespannt, und es zittert.
-    /// Jede Seite zeigt ihren eigenen Strom: Wo Leitungen zusammenlaufen, kommen dünne an und eine dicke geht weg.
-    /// </summary>
     const double FlickerFrom = 5; // Prozent Verlust
 
+    /// <summary>Alle Kabel haben den Typ, auf den sie ausgebaut sind: Kupfer, Gold, Rot.</summary>
+    Atlas.CableArt CableLook => Atlas.CableArt.Of[Looks.Cable(Sim)];
+
+    /// <summary>Kabel liegen auf Böcken über den Bändern und ihrer Ware. Nur unter Solarmodulen und Spiegeln laufen sie unten durch.</summary>
+    void DrawCables(int x0, int y0, int x1, int y1, bool under)
+    {
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                var on = Sim.At(x, y);
+                if ((on is SunModule or Mirror) != under) continue;
+                if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
+                else if (on is Pole) DrawPoleArms(x, y);
+            }
+    }
+
+    /// <summary>
+    /// Tot: grau und matt. Unter Spannung ohne Abnehmer: farbig, still. Läuft: ein bis drei helle Impulse je Feld wandern in
+    /// Stromrichtung, mehr Strom macht mehr daraus. An der Grenze glüht das Kabel, und es zittert.
+    /// Jede Seite zeigt ihren eigenen Strom: Wo Leitungen zusammenlaufen, kommen schwache an und eine starke geht weg.
+    /// </summary>
     void DrawCable(int x, int y, Cable? c, float alpha)
     {
         float old = _alpha; _alpha = alpha;
-        // Viel Verlust sieht man: Die ganze Leitung flimmert leicht
-        float glow = c is { State: CableState.Flowing or CableState.Strained } && c.Line.LossPercent >= FlickerFrom && !Main.Paused
-            ? 1 + 0.16f * Mathf.Min(1, (float)c.Line.LossPercent / 25) * Mathf.Sin(_time * 31 + (x + y) * 1.7f) * Mathf.Sin(_time * 7.3f + x * 0.6f) : 1;
-        var light = new Color(glow, glow, glow);
+        var art = CableLook;
         var o = new Vector2(x * TileW, y * TileH);
-        Pic(Atlas.CableFootShadow, o);
-        Pic(Atlas.CableFoot, o);
-        var shake = c?.State == CableState.Strained && !Main.Paused ? new Vector2(Mathf.Sin(_time * 47 + x * 3), Mathf.Cos(_time * 53 + y * 5)) * 1.3f : Vector2.Zero;
+        // Über einem Band steht statt des Bocks ein Bügel mit den Beinen links und rechts davon
+        int? over = Sim.At(x, y) is { } on && World.IsBelting(on.Kind) ? (int)on.Dir % 2 : null;
+        Pic(over is { } w ? art.PortalShadow[w] : art.FootShadow, o);
+        Pic(over is { } v ? art.Portal[v] : art.Foot, o);
         int links = 0;
         for (int d = 0; d < 4; d++)
         {
             if (!Sim.Links(x, y, (Dir)d)) continue;
             links++;
-            int flow = c?.FlowTo((Dir)d) ?? 0;
-            int s = StrengthOf(c, flow);
-            Pic(Atlas.CableShadow[s][d], o);
-            // Alle Kabel nutzen dieselbe Bildnummer, dann läuft das Muster nahtlos über die Felder
-            Pic(Atlas.Cable[s][d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], s == Strained ? o + shake : o, light);
+            Pic(art.ArmShadow[StrengthOf(c, c?.FlowTo((Dir)d) ?? 0)][d], o);
         }
+        foreach (var side in BackToFront) if (Sim.Links(x, y, side)) DrawArm(x, y, c, side);
         if (links >= 3) // Abzweigklemme hält die Leitungen zusammen
         {
-            Pic(Atlas.CableJointShadow, o);
-            Pic(Atlas.CableJoint, o);
+            Pic(art.JointShadow, o);
+            Pic(art.Joint, o);
         }
         if (links <= 1) // loses Ende: blanker Stecker
         {
-            Pic(Atlas.CablePlugShadow, o);
-            Pic(Atlas.CablePlug, o);
+            Pic(art.PlugShadow, o);
+            Pic(art.Plug, o);
         }
         _alpha = old;
+    }
+
+    static readonly Dir[] BackToFront = [Dir.North, Dir.West, Dir.East, Dir.South];
+
+    /// <summary>Kabel von der Feldmitte bis zu einem Rand.</summary>
+    void DrawArm(int x, int y, Cable? c, Dir side)
+    {
+        int flow = c?.FlowTo(side) ?? 0, s = StrengthOf(c, flow);
+        // Viel Verlust sieht man: Die ganze Leitung flimmert leicht
+        float glow = c is { State: CableState.Flowing or CableState.Strained } && c.Line.LossPercent >= FlickerFrom && !Main.Paused
+            ? 1 + 0.16f * Mathf.Min(1, (float)c.Line.LossPercent / 25) * Mathf.Sin(_time * 31 + (x + y) * 1.7f) * Mathf.Sin(_time * 7.3f + x * 0.6f) : 1;
+        var shake = s == Strained && !Main.Paused ? new Vector2(Mathf.Sin(_time * 47 + x * 3), Mathf.Cos(_time * 53 + y * 5)) * 1.3f : Vector2.Zero;
+        // Alle Kabel nutzen dieselbe Bildnummer, dann laufen die Impulse nahtlos über die Felder
+        Pic(CableLook.Arm[s][(int)side][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], new Vector2(x * TileW, y * TileH) + shake, new Color(glow, glow, glow));
+    }
+
+    /// <summary>Ein Kabel, das von Süden an ein Gebäude stößt, liegt vor dessen Wand.</summary>
+    void DrawArmsBefore(int x, int y, int width)
+    {
+        for (int i = 0; i < width; i++)
+            if (Sim.CableAt(x + i, y) is { } c && Sim.Links(x + i, y, Dir.North)) DrawArm(x + i, y, c, Dir.North);
     }
 
     /// <summary>Aussehen eines Kabelarms mit diesem Strom.</summary>

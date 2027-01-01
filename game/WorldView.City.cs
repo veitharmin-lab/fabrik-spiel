@@ -23,6 +23,10 @@ public sealed class CityPart
     /// <summary>Gewöhnliche Häuser haben ein Lichtbild für alle Stockwerke, davon zeigt man den unteren Teil. Andere haben eins je Stufe.</summary>
     public bool OneLight;
     public Sprite[][] Scaffold = [];
+    /// <summary>Takte, in denen hier wirklich gebaut wurde. So weit ist auch der Kran: Er bewegt sich nur, wenn das Haus wächst.</summary>
+    public double Work;
+    public float SeenProgress = -1;
+    public double SeenAt = double.MinValue, GrewAt = double.MinValue;
     public Vector2 Origin => new(X * WorldView.TileW, (Y + Dy) * WorldView.TileH);
 
     public static IEnumerable<CityPart> Of(World w, City c)
@@ -159,7 +163,11 @@ public partial class WorldView
 
     static int StageOf(CityPart p) => p.Lot < 0 ? 0 : p.City.Floors(p.Lot);
 
-    void DrawPartShadow(CityPart p) { if (p.Shadow[StageOf(p)] is { } s) Pic(s, p.Origin); }
+    void DrawPartShadow(CityPart p)
+    {
+        if (p.Shadow[StageOf(p)] is { } s) Pic(s, p.Origin);
+        if (p.Lot >= 0 && p.City.BuildingProgress(p.Lot) is >= 0 and var done && Grows(p, done)) Pic(Atlas.Crane.MastShadow[MastOf(p, StageOf(p))], p.Origin);
+    }
 
     /// <summary>Lichtschein vor hellen Häusern und unter Laternen, nur im Dunkeln.</summary>
     void DrawPartPool(CityPart p)
@@ -172,14 +180,70 @@ public partial class WorldView
     {
         var o = p.Origin;
         int stage = StageOf(p), lit = p.Lot >= 0 ? p.City.LitFloors(p.Lot) : 0;
+        float done = p.Lot >= 0 ? p.City.BuildingProgress(p.Lot) : -1;
+        bool crane = done >= 0 && Grows(p, done);
+        if (crane) Pic(Atlas.Crane.Mast[MastOf(p, stage)], o);
         bool house = p.Lot >= 0 && stage > 0;
         Pic(p.Body[stage], o, house && lit == 0 ? CityLook.Of(Sim.BiomeId).Unlit : Colors.White);
-        if (p.Socket is { } side && Sim.Wired(p.X, p.Y, side)) Pic(Atlas.Lead[(int)side], o);
+        if (p.Socket is { } side && Sim.Wired(p.X, p.Y, side)) { Pic(CableLook.Lead[(int)side], o); if (side == Dir.South) DrawArmsBefore(p.X, p.Y + 1, 1); }
         if (p.Lot < 0) { if (p.Light.Length > 0 && p.City.SuppliedKw > 0 && _daylight.Pool.A > 0) Pic(p.Light[0], o, _daylight.Bright); return; }
         if (p.OneLight) { if (lit > 0) DrawLight(p.Light[stage - 1], stage - lit, o); }
         else for (int i = 0; i < lit; i++) Pic(p.Light[i], o, _daylight.Bright);
         // Baugerüst vor den Fenstern: Bretter kommen von unten nach oben dazu. Mehr Gerüste heißen: Strom in Reserve
-        if (p.City.BuildingProgress(p.Lot) is >= 0 and var done) Pic(p.Scaffold[stage][Math.Min(3, (int)(done * 4))], o);
+        if (done >= 0) Pic(p.Scaffold[stage][Math.Min(3, (int)(done * 4))], o);
+        if (crane) DrawCrane(p, o + Atlas.Crane.Head[MastOf(p, stage)]);
+    }
+
+    // ---- Baukran ----
+
+    /// <summary>Wächst hier gerade etwas? Eine Baustelle, für die der Strom nicht mehr reicht, wartet ohne Kran.</summary>
+    bool Grows(CityPart p, float done)
+    {
+        double now = Sim.Tick + Main.Alpha;
+        if (done != p.SeenProgress)
+        {
+            if (p.SeenProgress >= 0 || p.GrewAt == double.MinValue) p.GrewAt = now;
+            p.SeenProgress = done;
+        }
+        bool grows = now - p.GrewAt < World.TicksPerSecond && now >= p.GrewAt;
+        if (grows && now > p.SeenAt) p.Work += Math.Min(now - p.SeenAt, World.TicksPerSecond);
+        p.SeenAt = now;
+        return grows;
+    }
+
+    /// <summary>Der Ausleger muss über das Dach reichen, das gerade entsteht.</summary>
+    static int MastOf(CityPart p, int stage)
+    {
+        float roof = p.Body[Math.Min(stage + 1, p.Body.Length - 1)].Offset.Y - 8;
+        int i = 0;
+        while (i < Atlas.Crane.Mast.Length - 1 && Atlas.Crane.Head[i].Y > roof) i++;
+        return i;
+    }
+
+    /// <summary>
+    /// Der Kran holt neben dem Bauplatz eine Last und setzt sie über dem Haus ab, in etwa 14 Sekunden.
+    /// Jeder holt von einer anderen Seite, damit mehrere nicht im Gleichschritt laufen.
+    /// </summary>
+    void DrawCrane(CityPart p, Vector2 head)
+    {
+        uint own = LandStyle.Hash(p.X, p.Y);
+        const int over = 14; // Südost: Der Mast steht hinten links, von dort zur Mitte des Bauplatzes
+        int away = over - 5 - (int)(own % 5);
+        float t = (float)((p.Work / (14 * World.TicksPerSecond) + own % 16 / 16.0) % 1);
+        static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp((t - a) / (b - a), 0, 1));
+        float swing = t < 0.5f ? Ease(0, 0.3f, t) : 1 - Ease(0.6f, 0.85f, t);
+        float rope = t < 0.5f ? Ease(0.3f, 0.46f, t) : t < 0.6f ? 1 - Ease(0.5f, 0.6f, t) : t < 0.92f ? Ease(0.85f, 0.92f, t) : 1 - Ease(0.92f, 1, t);
+        bool loaded = t is < 0.48f or > 0.92f;
+        int turn = Mathf.PosMod(Mathf.RoundToInt(Mathf.Lerp(away, over, swing)), Atlas.Crane.Turns);
+        // Rückwärts liegt die Spitze hinter dem Mast, Seil und Last also auch
+        var tip = head + Atlas.Crane.Tip[turn];
+        float length = Mathf.Round(8 + rope * 14) * 2 - 8;
+        bool behind = Atlas.Crane.Tip[turn].Y < 0;
+        if (!behind) Pic(Atlas.Crane.Jib[turn], head);
+        DrawRect(new Rect2(Mathf.Round(tip.X / 2) * 2, tip.Y, 2, length), new Color("e3d8b8"));
+        var hook = new Vector2(Mathf.Round(tip.X / 2) * 2, tip.Y + length);
+        if (loaded) Pic(Atlas.Crane.Load[own / 7 % 3], hook); else DrawRect(new Rect2(hook - new Vector2(2, 0), new Vector2(6, 4)), new Color("243036"));
+        if (behind) Pic(Atlas.Crane.Jib[turn], head);
     }
 
     /// <summary>Reicht der Strom nicht für alle Stockwerke, leuchten nur die unteren. Ein Stockwerk ist 6 Bildpixel hoch.</summary>

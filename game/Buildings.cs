@@ -23,19 +23,45 @@ public partial class WorldView
     float SmoothProgress(Miner m, int perTick) =>
         Mathf.Max(0, m.Progress - (m.Working ? perTick * (1 - Main.Alpha) : 0)) / Miner.ProgressNeeded;
 
-    // ---- Mine: Förderturm mit Rad, Rutsche zum Band ----
+    // ---- Mine: Schaufelrad vor der Halde, Trichter, Rutsche zum Band ----
 
     void DrawMiner(Vector2 o, Dir dir, Miner? m)
     {
         // Ohne Mine, also in der Vorschau, zählt der Boden darunter
         var ore = m?.Ore ?? Sim.OreUnder(Mathf.RoundToInt(o.X / TileW), Mathf.RoundToInt(o.Y / TileH)).Item;
+        int d = (int)dir, stage = Looks.Mine(Sim);
+        Pic(Atlas.Mine.Body[stage][d], o);
+        if (m is { Power: > 0 }) Pic(Atlas.Mine.Light[d], o, _daylight.Bright);
+        Pic(Atlas.Mine.Heap(ore)[d], o);
         // Das Rad dreht nur, solange gefördert wird, und bleibt sonst stehen, wo es war
-        int frame = m == null ? 0 : (int)(SmoothProgress(m, Sim.MinerStep(m)) * 12) % 6;
-        Pic(Atlas.MineOf(ore)[(int)dir][frame], o);
+        float progress = m == null ? 0 : SmoothProgress(m, Sim.MinerStep(m));
+        int turn = (int)(progress * BucketsPerPiece * Atlas.Mine.Turns);
+        // Die Schaufeln sind gefüllt, sobald es einmal gelaufen ist. Im Stau steht es also voll da
+        if (m != null && (m.Working || m.Output > 0 || m.Progress > 0)) DrawBuckets(o, dir, stage, ore, turn);
+        Pic(Atlas.Mine.Wheel[stage][d][turn % Atlas.Mine.Turns], o);
         if (m == null) return;
+        int filled = m.Output >= Miner.OutputCapacity ? 3 : m.Output > 0 ? 2 : progress > 0.25f ? 1 : 0;
+        if (filled > 0) Pic(Atlas.Mine.Hopper(ore)[d][filled - 1], o);
         if (OnPole(m)) Pic(Atlas.RoofInsulator, o + Roof(EntityKind.Miner, dir));
 
-        DrawChute(o, dir, m.Ore, m.Output, SmoothProgress(m, Sim.MinerStep(m)));
+        DrawChute(o, dir, m.Ore, m.Output, progress);
+    }
+
+    /// <summary>So viele Schaufeln ergeben ein Stück auf dem Band.</summary>
+    const int BucketsPerPiece = 3;
+
+    /// <summary>Ware in den Schaufeln, von der Halde unten über den Scheitel bis über den Trichter. Die Halde liegt rechts, nur nach Westen links.</summary>
+    void DrawBuckets(Vector2 o, Dir dir, int stage, ItemType ore, int turn)
+    {
+        int n = Atlas.Mine.Buckets[stage], d = (int)dir;
+        var hub = o + Atlas.Mine.Hub[stage][d];
+        float reach = Atlas.Mine.Reach[stage][d], share = turn % Atlas.Mine.Turns / (float)Atlas.Mine.Turns;
+        for (int i = 0; i < n; i++)
+        {
+            float a = Mathf.Tau * (i + share) / n;
+            if (a > Mathf.Pi * 0.86f && a < Mathf.Pi * 1.62f) continue; // ausgekippt
+            Pic(Atlas.Mine.Lump(ore), hub + new Vector2(dir == Dir.West ? -Mathf.Cos(a) : Mathf.Cos(a), -Mathf.Sin(a)) * reach);
+        }
     }
 
     /// <summary>Wartende Ware staut sich sichtbar auf der Rutsche, frische rutscht nach.</summary>
@@ -248,18 +274,31 @@ public partial class WorldView
 
     void DrawPlant(Vector2 o, Dir dir, Plant? p)
     {
-        int d = (int)dir;
-        Pic(Atlas.Plant[d], o);
+        int d = (int)dir, stage = Looks.Plant(Sim);
+        Pic(Atlas.Plant.Body[stage][d], o);
         if (p == null) return;
-        if (p.Coal > 0) Pic(Atlas.PlantStock[d][Math.Min(3, (p.Coal * 4 - 1) / Plant.CoalCapacity)], o);
+        if (p.Coal > 0) Pic(Atlas.Plant.Stock[d][Math.Min(3, (p.Coal * 4 - 1) / Plant.CoalCapacity)], o);
         float load = (float)p.LoadKw / Sim.PlantMaxKw;
-        // Glut ohne Rauch: Der Ofen ist an, aber niemand nimmt Strom ab
-        if (p.AvailableKw > 0) Pic(Atlas.PlantGlow[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
+        // Glut bei dunklen Fenstern und ohne Rauch: Der Ofen ist an, aber niemand nimmt Strom ab
+        if (p.AvailableKw > 0) Pic(Atlas.Plant.Load[stage][d][load > 0 ? Math.Clamp(Mathf.CeilToInt(load * 3), 1, 3) : 0], o, _daylight.Bright);
         if (load > 0)
         {
-            DrawSmoke(o + dir switch { Dir.East => new Vector2(127, -80), Dir.West => new(65, -80), Dir.South => new(168, -34), _ => new(128, -4) }, load);
+            DrawSmoke(o + Atlas.Plant.Chimney[d], load);
+            var towers = Atlas.Plant.Towers[stage][d];
+            for (int i = 0; i < towers.Length; i++) DrawSteam(o + towers[i], load, i * 0.37f);
         }
         DrawLeads(p.X, p.Y, p.Size, dir);
+    }
+
+    /// <summary>Dampf über den Kühltürmen: heller als Rauch, und er löst sich schnell auf.</summary>
+    void DrawSteam(Vector2 mouth, float load, float phase)
+    {
+        const int puffs = 5;
+        for (int i = 0; i < puffs; i++)
+        {
+            float t = (_time * 0.16f + (float)i / puffs + phase) % 1;
+            Pic(Atlas.Smoke[2 + (int)(t * 4)], mouth + new Vector2(t * 26, -2 - t * (20 + 34 * load)), new Color(1.7f, 1.75f, 1.8f, Mathf.Min(1, (1 - t) * 1.6f) * (0.35f + 0.4f * load)));
+        }
     }
 
     /// <summary>Rauch wird mit der Last dichter.</summary>
@@ -281,7 +320,7 @@ public partial class WorldView
         for (int i = 0; i < size; i++)
         {
             var (cx, cy) = Edge(x, y, size, side, i);
-            if (Sim.Wired(cx, cy, side)) Pic(Atlas.Lead[(int)side], new Vector2(cx * TileW, cy * TileH));
+            if (Sim.Wired(cx, cy, side)) Pic(CableLook.Lead[(int)side], new Vector2(cx * TileW, cy * TileH));
         }
     }
 

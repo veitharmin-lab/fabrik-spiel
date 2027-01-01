@@ -50,10 +50,13 @@ public sealed class PlanArt
                 case EntityKind.Splitter: Splitter(on, p, o, c); break;
                 case EntityKind.Crossing: Bridge(on, p, o, c); break;
                 case EntityKind.Pole: Atlas.Draw(on, Atlas.Pole, o + new Vector2(W, H) / 2, c); break;
-                case EntityKind.Miner: Atlas.Draw(on, Atlas.MineOf(world?.OreUnder(left + p.X, top + p.Y).Item ?? ItemType.Coal)[(int)p.Dir][0], o, c); break;
+                case EntityKind.Miner:
+                    var ore = world?.OreUnder(left + p.X, top + p.Y).Item ?? ItemType.Coal;
+                    foreach (var s in new[] { Atlas.Mine.Body[Looks.Mine(world)][(int)p.Dir], Atlas.Mine.Heap(ore)[(int)p.Dir], Atlas.Mine.Wheel[Looks.Mine(world)][(int)p.Dir][0] }) Atlas.Draw(on, s, o, c);
+                    break;
                 case EntityKind.Mill: Atlas.Draw(on, Atlas.Mill[(int)p.Dir][0], o, c); break;
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
-                case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant[(int)p.Dir], o, c); break;
+                case EntityKind.Plant: Atlas.Draw(on, Atlas.Plant.Body[Looks.Plant(world)][(int)p.Dir], o, c); break;
                 case EntityKind.Plant2: Atlas.Draw(on, Atlas.Plant2[(int)p.Dir], o, c); break;
                 case EntityKind.Module or EntityKind.CrystalModule: Module(on, p, o, c); break;
                 case EntityKind.Mirror: Atlas.Draw(on, Atlas.Sun.Mirror[4][1], o, c); break;
@@ -129,14 +132,16 @@ public sealed class PlanArt
         bool back = Feeds(p, p.Dir.Opposite()), right = Feeds(p, p.Dir.Next()), left = Feeds(p, p.Dir.Next().Opposite());
         bool Turn(Dir side) => Top(p.X + side.Dx(), p.Y + side.Dy()) is { } n && World.IsBelting(n.Kind);
         Dir? from = back || right == left ? null : right && Turn(p.Dir.Next()) ? p.Dir.Next() : left && Turn(p.Dir.Next().Opposite()) ? p.Dir.Next().Opposite() : null;
-        if (from is { } side) Atlas.Draw(on, Atlas.Curve[(int)side][d][0], o, c);
+        if (from is { } side) Atlas.Draw(on, BeltLook.Curve[(int)side][d][0], o, c);
         else
         {
-            Atlas.Draw(on, Atlas.Belt[d][(left ? 1 : 0) + (right ? 2 : 0)][0], o, c);
-            if (!back) Atlas.Draw(on, Atlas.BeltStart[d], o, c);
+            Atlas.Draw(on, BeltLook.Straight[d][(left ? 1 : 0) + (right ? 2 : 0)][0], o, c);
+            if (!back) Atlas.Draw(on, BeltLook.Start[d], o, c);
         }
-        if (!Takes(p.X, p.Y, p.Dir)) Atlas.Draw(on, Atlas.BeltEnd[d], o, c);
+        if (!Takes(p.X, p.Y, p.Dir)) Atlas.Draw(on, BeltLook.End[d], o, c);
     }
+
+    Atlas.BeltArt BeltLook => Atlas.BeltArt.Of[Looks.Belt(_world)];
 
     bool Feeds(BlueprintPart p, Dir side) => Hands(p.X, p.Y, side.Opposite());
 
@@ -170,7 +175,7 @@ public sealed class PlanArt
     {
         Dir right = p.Dir.Next(), left = right.Opposite();
         int open = (Takes(p.X, p.Y, p.Dir) ? 1 : 0) + (LeadsAside(p, right) ? 2 : 0) + (LeadsAside(p, left) ? 4 : 0);
-        Atlas.Draw(on, Atlas.Junction.Splitter[(int)p.Dir][open], o, c);
+        Atlas.Draw(on, BeltLook.Splitter[(int)p.Dir][open], o, c);
         Atlas.Draw(on, Atlas.Junction.Plate[0], o, c);
     }
 
@@ -178,20 +183,21 @@ public sealed class PlanArt
     {
         var (over, under) = Fabrik.Sim.Crossing.WaysOf(p.Dir);
         int ends = (Top(p.X - 1, p.Y) is { Kind: EntityKind.Crossing } ? 1 : 0) + (Top(p.X + 1, p.Y) is { Kind: EntityKind.Crossing } ? 2 : 0);
-        Lane(under, Atlas.Belt[(int)under][0][0]);
+        Lane(under, BeltLook.Straight[(int)under][0][0]);
         Atlas.Draw(on, Atlas.Junction.Shade[ends], o, c);
-        Lane(over, Atlas.Junction.Deck(over, ends)[0]);
+        Lane(over, BeltLook.Deck(over, ends)[0]);
         void Lane(Dir way, in Sprite lane)
         {
             Atlas.Draw(on, lane, o, c);
-            if (!Hands(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltStart[(int)way], o, c);
-            if (!Takes(p.X, p.Y, way)) Atlas.Draw(on, Atlas.BeltEnd[(int)way], o, c);
+            if (!Hands(p.X, p.Y, way)) Atlas.Draw(on, BeltLook.Start[(int)way], o, c);
+            if (!Takes(p.X, p.Y, way)) Atlas.Draw(on, BeltLook.End[(int)way], o, c);
         }
     }
 
     void Cable(CanvasItem on, BlueprintPart p, Vector2 o, Color c)
     {
-        Atlas.Draw(on, Atlas.CableFoot, o, c);
+        var art = Atlas.CableArt.Of[Looks.Cable(_world)];
+        Atlas.Draw(on, Top(p.X, p.Y) is { } below && World.IsBelting(below.Kind) ? art.Portal[(int)below.Dir % 2] : art.Foot, o, c);
         int links = 0;
         for (int i = 0; i < 4; i++)
         {
@@ -201,10 +207,10 @@ public sealed class PlanArt
                 || _world != null && _world.Links(_left + p.X, _topRow + p.Y, d);
             if (!linked) continue;
             links++;
-            Atlas.Draw(on, Atlas.Cable[0][i][0], o, c);
+            Atlas.Draw(on, art.Arm[0][i][0], o, c);
         }
-        if (links >= 3) Atlas.Draw(on, Atlas.CableJoint, o, c);
-        if (links <= 1) Atlas.Draw(on, Atlas.CablePlug, o, c);
+        if (links >= 3) Atlas.Draw(on, art.Joint, o, c);
+        if (links <= 1) Atlas.Draw(on, art.Plug, o, c);
     }
 }
 

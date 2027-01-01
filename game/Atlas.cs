@@ -42,12 +42,6 @@ public static partial class Atlas
     }
     static Sprite[] Frames(string name, int n) => Many(n, i => All[$"{name}_{i}"]);
 
-    // Band: [Richtung][offene Seiten: 1 = links, 2 = rechts][Bild]
-    public static readonly Sprite[][][] Belt = PerDir(d => new[] { Frames($"band_{d}", 8), Frames($"band_{d}_offen_l", 8), Frames($"band_{d}_offen_r", 8), Frames($"band_{d}_offen_lr", 8) });
-    /// <summary>[Eintrittsseite][Richtung][Bild], nur für echte Kurven gefüllt.</summary>
-    public static readonly Sprite[][][] Curve = PerDir(from => PerDir(to => All.ContainsKey($"band_{from}_nach_{to}_0") ? Frames($"band_{from}_nach_{to}", 8) : Array.Empty<Sprite>()));
-    public static readonly Sprite[] BeltStart = PerDir(d => All[$"band_anfang_{d}"]), BeltEnd = PerDir(d => All[$"band_ende_{d}"]);
-
     // ---- Rohstoffe und Teile: der Name im Atlas und die Nummer, die auf dem Band liegt ----
 
     static readonly (ItemType Item, string Name, int Pick)[] ItemNames = [(ItemType.Coal, "kohle", 3), (ItemType.Dust, "kohlenstaub", 3), (ItemType.IronOre, "eisenerz", 3), (ItemType.CopperOre, "kupfererz", 3), (ItemType.Steel, "stahl", 1),
@@ -71,7 +65,7 @@ public static partial class Atlas
         return all.ToArray();
     }
 
-    // ---- Was im Boden liegt, und die Mine dazu ----
+    // ---- Was im Boden liegt ----
 
     static readonly (ItemType Item, string Name)[] Ores = [(ItemType.Coal, "kohle"), (ItemType.IronOre, "eisen"), (ItemType.CopperOre, "kupfer"), (ItemType.Lithium, "lithium"), (ItemType.Quartz, "quarz"), (ItemType.Oil, "oel")];
     /// <summary>Brocken auf dem Boden, acht Bilder je Rohstoff.</summary>
@@ -83,22 +77,6 @@ public static partial class Atlas
         return all;
     }
 
-    /// <summary>[Richtung][Bild]</summary>
-    static readonly Sprite[][] Mine = PerDir(d => Frames($"mine_{d}", 6));
-    static readonly Dictionary<ItemType, Sprite[][]> Mines = MakeMines();
-    static Dictionary<ItemType, Sprite[][]> MakeMines()
-    {
-        var all = new Dictionary<ItemType, Sprite[][]>();
-        foreach (var (item, name) in Ores) all[item] = Find($"mine_{name}_E_0") == null ? Mine : PerDir(d => Frames($"mine_{name}_{d}", 6));
-        return all;
-    }
-    /// <summary>Im Schacht sieht man, was sie fördert.</summary>
-    public static Sprite[][] MineOf(ItemType ore) => Mines.TryGetValue(ore, out var m) ? m : Mine;
-    public static readonly Sprite[] MineShadow = PerDir(d => All[$"mine_{d}_schatten"]);
-
-    public static readonly Sprite[] Plant = PerDir(d => All[$"kraftwerk_{d}"]), PlantShadow = PerDir(d => All[$"kraftwerk_{d}_schatten"]);
-    public static readonly Sprite[][] PlantStock = PerDir(d => Many(4, i => All[$"kraftwerk_{d}_vorrat_{i + 1}"]));
-    public static readonly Sprite[][] PlantGlow = PerDir(d => Many(3, i => All[$"kraftwerk_{d}_glut_{i + 1}"]));
     public static readonly Sprite[] Plant2 = PerDir(d => All[$"kraftwerk2_{d}"]), Plant2Shadow = PerDir(d => All[$"kraftwerk2_{d}_schatten"]);
     static Sprite[][] Plant2Layer(string name, int n) => PerDir(d => Many(n, i => All[$"kraftwerk2_{d}_{name}_{i + 1}"]));
     public static readonly Sprite[][] Plant2Coal = Plant2Layer("kohle", 4), Plant2Dust = Plant2Layer("staub", 4), Plant2Glow = Plant2Layer("glut", 3), Plant2Burner = Plant2Layer("brenner", 3);
@@ -158,18 +136,6 @@ public static partial class Atlas
 
     public static readonly Sprite LightPool = All["lichtschein_klein"], LightPoolWide = All["lichtschein_gross"];
     public static readonly Sprite[] Smoke = Frames("rauch", 6);
-    public static readonly Sprite[] Lead = PerDir(d => All[$"anschluss_{d}"]);
-
-    // Kabel: Stärke 0 = tot, 1 = unter Spannung, 2 bis 4 = wenig bis viel, 5 = an der Grenze
-    static readonly string[] Strength = { "tot", "spannung", "wenig", "mittel", "viel", "grenze" };
-    /// <summary>[Stärke][Seite][Bild], bei fließendem Strom 0 bis 7 hinaus und 8 bis 15 herein.</summary>
-    public static readonly Sprite[][][] Cable = Many(6, s => PerDir(d => s < 2
-        ? new[] { All[$"kabel_{Strength[s]}_{d}"] }
-        : Many(16, i => All[$"kabel_{Strength[s]}_{d}_{(i < 8 ? "raus" : "rein")}_{i % 8}"])));
-    public static readonly Sprite[][] CableShadow = Many(6, s => PerDir(d => All[$"kabel_{Strength[s]}_{d}_schatten"]));
-    public static readonly Sprite CableFoot = All["kabel_bock"], CableFootShadow = All["kabel_bock_schatten"];
-    public static readonly Sprite CableJoint = All["kabel_klemme"], CableJointShadow = All["kabel_klemme_schatten"];
-    public static readonly Sprite CablePlug = All["kabel_stecker"], CablePlugShadow = All["kabel_stecker_schatten"];
 
     public static readonly Sprite Pole = All["strommast"], PoleShadow = All["strommast_schatten"], RoofInsulator = All["dachisolator"];
     /// <summary>In der Hand trägt man die Spitze des Masts.</summary>

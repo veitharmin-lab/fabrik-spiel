@@ -130,7 +130,9 @@ public partial class WorldView : Node2D
         _moved = Main.Stopped ? 0 : (float)delta;
         // Strecke aufsummieren statt aus dem Tick berechnen, sonst springen die Rillen beim Tempo-Upgrade
         double now = Sim.Tick + Main.Alpha;
-        _beltWay = (float)((_beltWay + Math.Max(0, now - _beltTime) * Sim.BeltSpeed / Belt.Length) % 1);
+        double way = Math.Max(0, now - _beltTime) * Sim.BeltSpeed / Belt.Length;
+        _beltWay = (float)((_beltWay + way) % 1);
+        _beltStep = (float)Math.Min(1, way * 4);
         _beltTime = now;
         StepCables();
         StepRotors((float)delta);
@@ -149,16 +151,13 @@ public partial class WorldView : Node2D
         _standing.Clear();
         if (Main.OnlyRegion) return;
         DrawPipes(x0, y0, x1, y1); // ganz unten
-        for (int y = y0; y <= y1; y++) // dann Kabel, sie laufen unter Bändern durch
-            for (int x = x0; x <= x1; x++)
-                if (Sim.CableAt(x, y) is { } cable) DrawCable(x, y, cable, 1);
-                else if (Sim.At(x, y) is Pole) DrawPoleArms(x, y);
+        DrawCables(x0, y0, x1, y1, under: true);
         DrawModules(x0, y0, x1, y1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 switch (Sim.At(x, y))
                 {
-                    case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir); break;
+                    case Belt belt: DrawBelt(belt.X, belt.Y, belt.Dir, belt); break;
                     case Splitter s: DrawSplitter(Corner(x, y), x, y, s.Dir, s); break;
                     case Crossing c: DrawUnder(x, y, c.Dir); _standing.Add(new(y + 0.03f, c, -1, default)); break; // das Deck nach dem Gebäude dahinter, auch nach dem Sonnenturm, aber vor der Figur, die darauf steht
                     case null when _style.TreeAt(x, y) is >= 0 and var tree: { var foot = LandStyle.FootOf(x, y); _standing.Add(new(foot.Y, null, tree, foot * new Vector2(TileW, TileH))); break; }
@@ -186,10 +185,11 @@ public partial class WorldView : Node2D
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
                 if (Sim.At(x, y) is { } e && World.IsBelting(e.Kind)) DrawCargo(CargoOn(e));
+        DrawCables(x0, y0, x1, y1, under: false); // über Bändern und Ware
 
-        if (Main.Tool is Tool.Cable or Tool.Demolish) // beim Verlegen scheinen Kabel durch Bänder
+        if (Main.Tool is Tool.Cable or Tool.Demolish) // beim Verlegen scheinen Kabel durch Solarmodule und Spiegel
             foreach (var cable in Sim.Cables)
-                if (Sim.At(cable.X, cable.Y) is { } on && (on is Belt or Splitter or SunModule or Mirror)) DrawCable(cable.X, cable.Y, cable, 0.55f);
+                if (Sim.At(cable.X, cable.Y) is SunModule or Mirror) DrawCable(cable.X, cable.Y, cable, 0.55f);
 
         if (Main.Tool is Tool.Pipe or Tool.Demolish)
         {
@@ -229,14 +229,14 @@ public partial class WorldView : Node2D
         var o = new Vector2(e.X * TileW, e.Y * TileH);
         switch (e.Kind)
         {
-            case EntityKind.Miner: Pic(Atlas.MineShadow[(int)e.Dir], o); break;
+            case EntityKind.Miner: Pic(Atlas.Mine.Shadow[Looks.Mine(Sim)][(int)e.Dir], o); break;
             case var k when Atlas.Works.TryGetValue(k, out var works): Pic(works.Shadow[(int)e.Dir], o); break;
             case var k when Atlas.Hubs.TryGetValue(k, out var hub):
                 Pic(hub.Shadow, o);
                 if (hub.RotorShadow.Length > 0) Pic(hub.RotorShadow[RotorFrame(e as Turbine) % hub.RotorShadow.Length], o);
                 break;
             case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
-            case EntityKind.Plant: Pic(Atlas.PlantShadow[(int)e.Dir], o); break;
+            case EntityKind.Plant: Pic(Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], o); break;
             case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
             case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
             case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil): Pic(oil.Shadow[(int)e.Dir], o); break;
@@ -253,19 +253,21 @@ public partial class WorldView : Node2D
 
     // ---- Band ----
 
-    void DrawBelt(int x, int y, Dir dir)
+    void DrawBelt(int x, int y, Dir dir, Belt? belt = null)
     {
         var o = Corner(x, y);
+        var art = BeltLook;
+        int frame = FrameOf(belt);
         var from = EntrySide(x, y, dir);
-        if (from != dir.Opposite()) Pic(Atlas.Curve[(int)from][(int)dir][BeltFrame], o);
+        if (from != dir.Opposite()) Pic(art.Curve[(int)from][(int)dir][frame], o);
         else
         {
             // Wo von der Seite etwas zuläuft, fehlt das Geländer
             int open = (FeedsFrom(x, y, dir.Next().Opposite()) ? 1 : 0) + (FeedsFrom(x, y, dir.Next()) ? 2 : 0);
-            Pic(Atlas.Belt[(int)dir][open][BeltFrame], o);
-            if (!FeedsFrom(x, y, dir.Opposite())) Pic(Atlas.BeltStart[(int)dir], o);
+            Pic(art.Straight[(int)dir][open][frame], o);
+            if (!FeedsFrom(x, y, dir.Opposite())) Pic(art.Start[(int)dir], o);
         }
-        if (!World.Takes(Sim.At(x + dir.Dx(), y + dir.Dy()), dir)) Pic(Atlas.BeltEnd[(int)dir], o); // freies Ende: Umlenkrolle
+        if (!World.Takes(Sim.At(x + dir.Dx(), y + dir.Dy()), dir)) Pic(art.End[(int)dir], o); // freies Ende: Umlenkrolle
     }
 
     /// <summary>

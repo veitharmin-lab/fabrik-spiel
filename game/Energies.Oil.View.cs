@@ -162,7 +162,7 @@ public partial class WorldView
         {
             var (cx, cy) = Edge(b.X, b.Y, b.Size, dir, i);
             if (!Sim.Wired(cx, cy, dir)) continue;
-            if (i == b.Size / 2) Pic(Atlas.Lead[d], new Vector2(cx * TileW, cy * TileH));
+            if (i == b.Size / 2) Pic(CableLook.Lead[d], new Vector2(cx * TileW, cy * TileH));
             else if (kind == EntityKind.OilPlant || dir != Dir.North) DrawSideLead(o, dir, i); // hinter dem Dach der Halle sähe man es nicht
         }
     }

@@ -11,16 +11,10 @@ public static partial class Atlas
 {
     public static class Junction
     {
-        /// <summary>[Richtung][offene Ausgänge: 1 geradeaus, 2 rechts, 4 links]. Hinten die dunkle Öffnung mit Backen, offene Seiten hell, geschlossene mit Klappe.</summary>
-        public static readonly Sprite[][] Splitter = PerDir(d => Many(8, i => All[$"splitter_{d}_{i}"]));
         /// <summary>Der Drehteller in der Mitte, acht Bilder für eine Vierteldrehung.</summary>
         public static readonly Sprite[] Plate = Frames("splitter_teller", 8);
 
-        static readonly string[] Ends = ["frei", "l", "r", "lr"];
-        static readonly Sprite[][][] Decks = Many(2, d => Many(4, i => Frames($"bandbruecke_{(d == 0 ? "E" : "W")}_{Ends[i]}", 8)));
-        /// <summary>Die obere Bahn, acht Bilder.</summary>
-        /// <param name="ends">wo es auf gleicher Höhe weitergeht: 1 im Westen, 2 im Osten</param>
-        public static Sprite[] Deck(Dir over, int ends) => Decks[over == Dir.East ? 0 : 1][ends];
+        internal static readonly string[] Ends = ["frei", "l", "r", "lr"];
         /// <summary>Schatten auf dem Band, das unten hindurchläuft.</summary>
         public static readonly Sprite[] Shade = Many(4, i => All[$"bandbruecke_innen_{Ends[i]}"]);
 
@@ -35,7 +29,44 @@ public static partial class Atlas
 
 public partial class WorldView
 {
+    /// <summary>Alle Bänder haben den Typ, auf den sie ausgebaut sind.</summary>
+    Atlas.BeltArt BeltLook => Atlas.BeltArt.Of[Looks.Belt(Sim)];
     int BeltFrame => (int)(_beltWay * 32) % 8;
+
+    // ---- Stau ----
+
+    /// <summary>Bänder, deren Rippen nicht mit den anderen laufen, und wie weit sie sind (0 bis 1, ein Rippenabstand).</summary>
+    readonly Dictionary<Belt, float> _ownPace = new();
+    float _beltStep; // seit dem letzten Bild, in Rippenabständen
+
+    /// <summary>Voll, und nichts rückt nach: Dann steht das Band.</summary>
+    static bool Jammed(Belt b)
+    {
+        if (b.Count < Belt.Capacity) return false;
+        foreach (var it in b.Items) if (it.Moved != 0) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Bild der Rippen. Ein gestautes Band läuft bis zum nächsten Rippenabstand aus und steht dann, so passen die Rippen aller
+    /// stehenden Bänder zusammen. Löst sich der Stau, läuft es etwas schneller, bis es wieder im Takt der anderen ist.
+    /// </summary>
+    int FrameOf(Belt? b)
+    {
+        float all = _beltWay * 4 % 1;
+        if (b == null) return (int)(all * 8) % 8;
+        bool jam = Jammed(b);
+        if (!_ownPace.TryGetValue(b, out float own)) { if (!jam) return (int)(all * 8) % 8; own = all; }
+        if (jam) own = own == 0 || own + _beltStep >= 1 ? 0 : own + _beltStep;
+        else
+        {
+            float behind = (all - own - _beltStep + 2) % 1;
+            if (behind <= _beltStep * 0.5f + 0.001f) { _ownPace.Remove(b); return (int)(all * 8) % 8; }
+            own = (own + _beltStep * 1.5f) % 1;
+        }
+        _ownPace[b] = own;
+        return (int)(own * 8) % 8;
+    }
 
     // ---- Ware ----
 
@@ -90,7 +121,7 @@ public partial class WorldView
         s ??= new Splitter(x, y, dir); // Vorschau: So sähe es hier aus
         int open = 0;
         for (int i = 0; i < Splitter.Ways; i++) if (Sim.LeadsOut(s, i)) open |= 1 << i;
-        Pic(Atlas.Junction.Splitter[(int)dir][open], o);
+        Pic(BeltLook.Splitter[(int)dir][open], o);
         Pic(Atlas.Junction.Plate[PlateFrame(s)], o);
     }
 
@@ -111,12 +142,12 @@ public partial class WorldView
     void DrawLane(Vector2 o, int x, int y, Dir way, in Sprite lane)
     {
         Pic(lane, o);
-        if (!Sim.Hands(x, y, way) && !(Sim.At(x - way.Dx(), y - way.Dy()) is Crossing before && World.Takes(before, way))) Pic(Atlas.BeltStart[(int)way], o);
-        if (!World.Takes(Sim.At(x + way.Dx(), y + way.Dy()), way)) Pic(Atlas.BeltEnd[(int)way], o);
+        if (!Sim.Hands(x, y, way) && !(Sim.At(x - way.Dx(), y - way.Dy()) is Crossing before && World.Takes(before, way))) Pic(BeltLook.Start[(int)way], o);
+        if (!World.Takes(Sim.At(x + way.Dx(), y + way.Dy()), way)) Pic(BeltLook.End[(int)way], o);
     }
 
     /// <summary>Die Bahn am Boden, zusammen mit den gewöhnlichen Bändern.</summary>
-    void DrawUnder(int x, int y, Dir dir) { var way = Crossing.WaysOf(dir).Under; DrawLane(Corner(x, y), x, y, way, Atlas.Belt[(int)way][0][BeltFrame]); }
+    void DrawUnder(int x, int y, Dir dir) { var way = Crossing.WaysOf(dir).Under; DrawLane(Corner(x, y), x, y, way, BeltLook.Straight[(int)way][0][BeltFrame]); }
 
     /// <summary>Das Deck mit seiner Ware. Kommt erst nach den Gebäuden dahinter, denn es ragt über das Feld hinaus.</summary>
     void DrawDeck(Vector2 o, int x, int y, Dir dir, Crossing? c)
@@ -124,7 +155,7 @@ public partial class WorldView
         var way = Crossing.WaysOf(dir).Over;
         int ends = EndsOf(x, y);
         Pic(Atlas.Junction.Shade[ends], o);
-        DrawLane(o, x, y, way, Atlas.Junction.Deck(way, ends)[BeltFrame]);
+        DrawLane(o, x, y, way, BeltLook.Deck(way, ends)[BeltFrame]);
         if (c == null) return;
         // Was gerade auf die Rampe läuft oder sie verlässt, liegt halb auf dem Deck und stünde sonst halb darunter
         foreach (int side in new[] { -1, 1 })
