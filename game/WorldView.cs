@@ -85,8 +85,9 @@ public partial class WorldView : Node2D
             else if (Sim.At(c.X, c.Y + dy) is GridTower g && TowerCovers(g, p)) return g;
         for (int dy = 2; dy >= 0; dy--)
             if (Sim.At(c.X, c.Y + dy) is { } e and not (Belt or Splitter or City or GridTower)) // eine Stadt zählt nur auf ihren eigenen Feldern
-                if (e is Crossing ? dy == 0 || p.Y > e.Y * TileH - 12 : BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) return e; // das Deck ragt hoch, aber die Mitte des Feldes dahinter gehört dem Band dort
-        if (Sim.Top(c.X, c.Y) is { } there) return there;
+                if (e is Crossing ? dy == 0 || p.Y > e.Y * TileH - 12 : BoxOf(e.Kind, e.X, e.Y).HasPoint(p)) // das Deck ragt hoch, aber die Mitte des Feldes dahinter gehört dem Band dort
+                    return e is Crossing ? CableAbove(e, p) ?? e : e;
+        if (Sim.Top(c.X, c.Y) is { } there) return there is Belt or Splitter ? CableAbove(there, p) ?? there : there;
         // Ist das Feld leer, zählen auch das Schaufelrad und die Kühltürme, die hineinragen
         for (int dy = 1; dy <= 3; dy++)
             if (Sim.At(c.X, c.Y + dy) is { } e and (Miner or Plant) && CoverOf(e).Grow(-6).HasPoint(p)) return e;
@@ -104,6 +105,7 @@ public partial class WorldView : Node2D
         _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
         AddChild(_daylight);
+        AddChild(_outline = new RouteOutline(PaintRoute));
     }
 
     readonly Daylight _daylight = new();
@@ -153,6 +155,7 @@ public partial class WorldView : Node2D
         _beltStep = (float)Math.Min(1, way * 4);
         _beltTime = now;
         StepCables();
+        ShowRoute();
         StepRotors((float)delta);
         StepFreight((float)delta);
         ProcessCrew((float)delta);
@@ -238,7 +241,7 @@ public partial class WorldView : Node2D
     }
 
     /// <summary>Bild aus dem Atlas, origin ist die linke obere Ecke von Feld oder Gebäude.</summary>
-    void Pic(in Sprite s, Vector2 origin, Color tint) => Atlas.Draw(this, s, origin, Fade(tint));
+    void Pic(in Sprite s, Vector2 origin, Color tint) => Atlas.Draw(_on ?? this, s, origin, Fade(tint));
     void Pic(in Sprite s, Vector2 origin) => Pic(s, origin, Colors.White);
 
     void DrawShadow(in Standing s)
@@ -306,15 +309,7 @@ public partial class WorldView : Node2D
 
     static Vector2 ToWorld(int x, int y, Vector2 offset) => CellCenter(x + offset.X, y + offset.Y) - new Vector2(0, BeltHeight);
 
-    /// <summary>Seite, aus der das Band optisch kommt. Nur ein einzelner seitlicher Zulauf macht eine Kurve.</summary>
-    Dir EntrySide(int x, int y, Dir dir)
-    {
-        Dir a = dir.Next(), b = a.Opposite();
-        bool Turns(Dir side) => FeedsFrom(x, y, side) && Sim.At(x + side.Dx(), y + side.Dy()) is { } e && World.IsBelting(e.Kind); // eine Rutsche liegt quer auf dem Band
-        bool fa = Turns(a), fb = Turns(b);
-        if (FeedsFrom(x, y, dir.Opposite()) || fa == fb) return dir.Opposite();
-        return fa ? a : b;
-    }
+    Dir EntrySide(int x, int y, Dir dir) => Route.EntrySide(Sim, x, y, dir);
 
     /// <summary>
     /// Position weich zwischen zwei Ticks. reach verlängert den Weg gleitend über die Austrittskante
@@ -456,7 +451,7 @@ public partial class WorldView : Node2D
             if (Main.Pointed is { } e && !Main.HudCovers(Main.MouseScreen)) DrawExit(e.Kind, e.X, e.Y, e.Dir);
             bool ore = Sim.CanMine(c.X, c.Y), near = Sim.Player.CanReach(c.X, c.Y);
             if (ore && !near) DrawReach(false);
-            DrawRect(new Rect2(c.X * TileW, c.Y * TileH, TileW, TileH), new Color(1, 1, 1, ore && near ? 0.6f : 0.15f), false, 2);
+            if (_outline.Shown == null || ore) DrawRect(new Rect2(c.X * TileW, c.Y * TileH, TileW, TileH), new Color(1, 1, 1, ore && near ? 0.6f : 0.15f), false, 2);
         }
     }
 }

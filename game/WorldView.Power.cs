@@ -69,7 +69,7 @@ public partial class WorldView
             {
                 if (!Sim.Links(x, y, side)) continue;
                 DrawArm(x, y, c, side);
-                if (side != Dir.North && Sim.At(x + side.Dx(), y + side.Dy()) is not Crossing) DrawRiser(this, x, y, side, side == Dir.South ? 6 : -7, side == Dir.South ? 15 : 3, Looks.Cable(Sim), c.State == CableState.Dead, Fade(Colors.White));
+                if (side != Dir.North && Sim.At(x + side.Dx(), y + side.Dy()) is not Crossing) DrawRiser(_on ?? this, x, y, side, side == Dir.South ? 6 : -7, side == Dir.South ? 15 : 3, Looks.Cable(Sim), c.State == CableState.Dead, Fade(Colors.White));
             }
             if (LinksAt(x, y) is >= 3) Pic(art.Joint, o); else if (LinksAt(x, y) <= 1) Pic(art.Plug, o);
             _lift = 0;

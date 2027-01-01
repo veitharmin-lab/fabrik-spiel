@@ -1,0 +1,80 @@
+using System;
+using Fabrik.Sim;
+using Godot;
+
+namespace Fabrik;
+
+// Draufzeigen: die Strecke unter der Maus finden und für den Umriss zeichnen. Wie weit eine Strecke reicht, steht in Routes.cs.
+public partial class WorldView
+{
+    RouteOutline _outline = null!;
+    internal Route? Outlined => _outline.Shown;
+    /// <summary>Solange der Umriss gezeichnet wird, malen alle Bausteine auf seinen Knoten.</summary>
+    CanvasItem? _on;
+
+    void ShowRoute()
+    {
+        var at = Main.MouseWorld;
+        bool free = Main.Tool == Tool.None && !Main.IsFar && !Main.OnlyRegion && !Main.Traveling && !Main.HudCovers(Main.MouseScreen);
+        var e = free ? Main.Pointed : null;
+        bool over = e switch
+        {
+            Crossing => at.Y < (e.Y + 1) * TileH - 20, // darunter sieht man die Öffnung, aus der das untere Band kommt
+            Pipe { IsBridge: true } => Math.Abs(at.X - CellCenter(e.X, e.Y).X) < 9,
+            _ => false,
+        };
+        _outline.Show(Route.At(Sim, e, over), _daylight.Bright);
+    }
+
+    /// <summary>Das Kabel über einem Band, wenn die Maus wirklich auf ihm steht. Daneben ist das Band gemeint.</summary>
+    Cable? CableAbove(Entity on, Vector2 p)
+    {
+        if (Main.Tool == Tool.Demolish || Sim.CableAt(on.X, on.Y) is not { } c) return null; // der Abriss nimmt immer erst das Band
+        const float reach = 8;
+        var at = p - CellCenter(c.X, c.Y) + new Vector2(0, CableHeight + (on is Crossing ? DeckLift : 0));
+        bool To(Dir d) => Sim.Links(c.X, c.Y, d);
+        bool lies = Math.Abs(at.Y) < reach && (at.X > -reach || To(Dir.West)) && (at.X < reach || To(Dir.East))
+            || Math.Abs(at.X) < reach && (at.Y > -reach || To(Dir.North)) && (at.Y < reach || To(Dir.South));
+        return lies ? c : null;
+    }
+
+    void PaintRoute(CanvasItem on, Route route)
+    {
+        var (x0, y0, x1, y1) = InView();
+        _on = on; float alpha = _alpha; _alpha = 1;
+        foreach (var p in route.Pieces)
+        {
+            var (e, o) = (p.On, Corner(p.On.X, p.On.Y));
+            if (e.X < x0 || e.X > x1 || e.Y < y0 || e.Y > y1) continue;
+            switch (e)
+            {
+                case Belt b: DrawBelt(b.X, b.Y, b.Dir, b); break;
+                case Splitter s: DrawSplitter(o, s.X, s.Y, s.Dir, s); break;
+                case Crossing c when p.Way == Crossing.WaysOf(c.Dir).Under: DrawUnder(c.X, c.Y, c.Dir, c); break;
+                case Crossing c: DrawLane(o, c.X, c.Y, p.Way, BeltLook.Deck(p.Way, EndsOf(c.X, c.Y))[0]); break;
+                case Cable c: PaintCable(c, p.Sides); break;
+                // Gerade Rohre ohne ihre Schellen, sonst wird der Strich unruhig
+                case Pipe when (p.Sides & 15) == 5: Atlas.Fill(on, new Rect2(o + new Vector2(0, 12), new Vector2(TileW, 14)), Colors.White); break;
+                case Pipe when (p.Sides & 15) == 10: Atlas.Fill(on, new Rect2(o + new Vector2(24, -8), new Vector2(16, TileH + 2)), Colors.White); break;
+                case Pipe: Pic(Atlas.Oil.Pipe[p.Sides & 15], o); break;
+            }
+        }
+        _on = null; _alpha = alpha;
+    }
+
+    /// <summary>Nur die Leitung, ohne Bock und Bügel.</summary>
+    void PaintCable(Cable c, int sides)
+    {
+        bool high = Sim.At(c.X, c.Y) is Crossing;
+        _lift = high ? DeckLift : 0;
+        foreach (var side in BackToFront)
+        {
+            if ((sides & 1 << (int)side) == 0) continue;
+            DrawArm(c.X, c.Y, c, side);
+            if (high && side != Dir.North && Sim.At(c.X + side.Dx(), c.Y + side.Dy()) is not Crossing) DrawRiser(_on!, c.X, c.Y, side, side == Dir.South ? 6 : -7, side == Dir.South ? 15 : 3, Looks.Cable(Sim), false, Colors.White);
+        }
+        int links = LinksAt(c.X, c.Y);
+        if (links >= 3) Pic(CableLook.Joint, CableCorner(c.X, c.Y)); else if (links <= 1) Pic(CableLook.Plug, CableCorner(c.X, c.Y));
+        _lift = 0;
+    }
+}

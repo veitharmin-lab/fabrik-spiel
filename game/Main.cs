@@ -109,7 +109,7 @@ public partial class Main : Node2D
             if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
             else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
             else if (a.StartsWith("--baender=") || a.StartsWith("--playtest=baender")) return DevTools.BeltWorld();
-            else if (a == "--werk" || a.StartsWith("--playtest=werk")) return DevTools.WorkWorld();
+            else if (a == "--werk" || a.StartsWith("--playtest=werk") || a.StartsWith("--playtest=kontur")) return DevTools.WorkWorld();
             else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
             else if (a.StartsWith("--karte=")) { var p = a["--karte=".Length..].Split(','); return World.NewRegion(int.Parse(p[0]), p.Length > 1 ? Biomes.Find(p[1]) : null, p.Length > 2 ? Enum.Parse<Difficulty>(p[2], true) : Difficulty.Normal); }
         return new(64, 40, 7);
