@@ -68,6 +68,8 @@ public sealed partial class City : Entity
     public int ReserveKw { get; internal set; }
     /// <summary>Höchstens so viel mehr käme gerade durch die Kabel, ohne dass einer anderen Stadt etwas fehlt. Nur dort hinein wächst sie. Gerechnet mit dem Tagesbedarf, abends mit dem höheren.</summary>
     internal int RoomKw = int.MaxValue;
+    /// <summary>So viel davon kommt aus Kraftwerken, deren Bunker gut gefüllt ist. Nur damit fängt sie ein Haus an, wenn sie gerade an keinem baut. Was angefangen ist, baut sie mit RoomKw fertig, sonst verschwände das Gerüst bei jedem Stück Kohle.</summary>
+    internal int StartKw = int.MaxValue;
     /// <summary>Für so viel Bedarf am Tag reicht auf Dauer, was für sie da ist: was sie hat und was in ihrem Netz noch übrig ist.</summary>
     public int ReachKw { get; internal set; }
     /// <summary>So viel davon ist auf Dauer noch frei, höchstens so viel, wie die Kabel zu ihr tragen.</summary>
@@ -231,7 +233,7 @@ public sealed partial class City : Entity
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
         : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : !_fresh && ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot
-        : !_fresh && NextFloorKw > RoomKw ? CityLimit.NoSpare : CityLimit.None;
+        : !_fresh && NextFloorKw > (_sites.Count > 0 ? RoomKw : StartKw) ? CityLimit.NoSpare : CityLimit.None;
 
     /// <summary>So viel mehr braucht sie mit so vielen Feldern mehr.</summary>
     int MoreKw(int area) => KwOf(Steps + area, BusyPercent) - NeedKw;
