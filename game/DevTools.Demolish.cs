@@ -56,8 +56,14 @@ public partial class DevTools
         await Known(); await Picture("frage"); GD.Print(Main.Hud.ClearingText);
         string text = Main.Hud.ClearingText; var area = Main.Clearing!;
         Check("Die Übersicht nennt Geld, Teile, was verloren geht und was ausfällt", text.Contains($"+{area.Money:N0} $") && text.Contains("1\u00a0Kraftwerk") && text.Contains("Kohle gehen verloren") && text.Contains("es fehlen"));
-        var room = Main.Hud.ClearingRect; var view = new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size / (Settings.UiScale / 100f));
-        Check("Sie steht ganz im Bild und nicht auf dem Bereich", view.Encloses(room) && !room.HasPoint(Screen(19, 20) / (Settings.UiScale / 100f)));
+        bool clear = true; // ganz im Bild, und das Kraftwerk, um das es geht, bleibt zu sehen
+        foreach (int ui in new[] { 150, 100 })
+        {
+            Settings.SetUiScale(ui); await Frames(6); var room = Main.Hud.ClearingRect; float unit = ui / 100f;
+            clear &= new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size / unit).Encloses(room) && !room.HasPoint(Screen(19, 20) / unit);
+            if (ui > 100) { Main.View.TimeOfDay = 0.9f; await Frames(4); await Picture("frage-gross-nacht"); Main.View.TimeOfDay = 0.3f; }
+        }
+        Check("Sie steht ganz im Bild und nicht auf dem Bereich, auch bei größerer Anzeige", clear);
 
         // Katalog, Menü und Werte daneben: Die Übersicht macht Platz oder liegt obenauf, die Auswahl bleibt
         Main.Hud.ToggleCatalog(); await Frames(4); bool gone = !Main.Hud.ClearingShown && Main.ClearingAsks; Main.Hud.ToggleCatalog(); await Frames(4); bool again = Main.Hud.ClearingShown;
@@ -68,7 +74,7 @@ public partial class DevTools
 
         // Was inzwischen dazukommt, macht die Antwort von eben ungültig
         await Pull((15, 17), (23, 22)); await Known(); bool ready = Main.Hud.ClearingReady; int had = Main.Clearing!.Count;
-        Sim.TryPlace(EntityKind.Pole, 22, 17, Dir.East); await Frames(1); bool stale = !Main.Hud.ClearingReady; await Known();
+        Sim.TryPlace(EntityKind.Pole, 22, 17, Dir.East); await Frames(3); bool stale = !Main.Hud.ClearingReady; await Known();
         Check("Kommt etwas dazu, ist die Antwort erst wieder möglich, wenn die Folgen neu feststehen", ready && stale && Main.Hud.ClearingReady && Main.Clearing!.Count == had + 1);
         await Press(Key.Escape); Sim.Remove(22, 17); await Frames(2); money = Sim.Money; belts = Sim.Belts.Count;
 
@@ -183,7 +189,7 @@ public partial class DevTools
         stand(spa.X + spa.Layout.Width + 1.5, spa.Y + spa.Layout.Height + 1.5); Main.JumpTo(0.16f); await Frames(20); Move(Main.GetCanvasTransform() * middle); await Frames(6);
         Check("Auch in der Region zeigt der Kurort seine Zone", Main.IsFar && Main.View.ZonesShown.Count == 1 && Main.View.TooNearShown.Count == near.Count); await picture("kurort-fern");
         Move(new Vector2(4, 4)); await Frames(4); bool none = Main.View.ZonesShown.Count == 0; Main.JumpTo(0.5f); await Frames(12); Main.Take(EntityKind.Plant); Main.JumpTo(0.16f); await Frames(20);
-        Check("Auch mit einem Kraftwerk in der Hand, ohne darauf zu zeigen", none && Main.IsFar && Main.View.ZonesShown.Count == 1); Main.Select(Tool.None); await Frames(2);
+        Check("Mit einem Kraftwerk in der Hand sieht man die Zonen aller Kurorte, die noch wachsen, ohne darauf zu zeigen", none && Main.IsFar && Main.View.ZonesShown.Count == Sim.Cities.Count(c => !c.Built && c.CleanZone != null) && Main.View.ZonesShown.Contains(spa.CleanZone!.Value)); await picture("kurort-fern-hand"); Main.Select(Tool.None); await Frames(2);
         Main.JumpTo(0.5f); await Frames(12);
 
         // Ein großer Abriss am stärksten Kraftwerk

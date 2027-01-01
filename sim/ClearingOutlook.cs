@@ -122,5 +122,7 @@ public sealed partial class World
         foreach (var r in _refiners) yield return (r, r.Power, 1);
         foreach (var i in _injectors) yield return (i, i.Power, 1);
         foreach (var l in _labs) yield return (l, l.Power, 1);
+        foreach (var p in _waterPumps) yield return (p, p.Power, 0); // ohne Strom fördern sie noch ein Viertel, stehen also nie still
+        foreach (var b in _boosters) yield return (b, b.Power, 0);
     }
 }

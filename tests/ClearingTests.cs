@@ -222,16 +222,19 @@ static class ClearingTests
         check("Und der Tag ohne Ausfall beginnt von vorn", far.ExportKw > 0 && far.FinaleClean > 31 * World.TicksPerSecond && again is { LineCut: true, FinaleLost: true, ExportKw: > 0 }, $"{far.FinaleClean} Ticks geschafft, {far.ExportKw} kW hinaus, {again.ExportKw} weniger");
 
         // Jeder Mast einzeln: Was die Vorschau sagt, tritt in der echten Welt ein
-        var park = Load("windpark"); Go(park, 200); string before = SaveGame.Write(park); int hits = 0, wrong = 0, tried = 0;
-        foreach (var p in park.Poles.Where((_, i) => i % Math.Max(1, park.Poles.Count / 5) == 0))
+        var park = Load("windpark"); Go(park, 200); string before = SaveGame.Write(park); int hits = 0, wrong = 0, tried = 0, slower = 0;
+        var same = SaveGame.Read(before); Go(same, 60 * World.TicksPerSecond + 1); var usual = same.Users().ToDictionary(u => (u.User.Kind, u.User.X, u.User.Y), u => u.Power);
+        var alone = park.WaterPumps.Select(w => park.Poles.Where(p => p.DistanceTo(w) <= park.PoleReach).ToList()).Where(l => l.Count == 1).Select(l => l[0]).Distinct().Take(2); // ohne Strom fördert eine Pumpe nur noch langsamer
+        foreach (var p in park.Poles.Where((_, i) => i % Math.Max(1, park.Poles.Count / 5) == 0).Concat(alone))
         {
             var real = SaveGame.Read(before); (real.Player.X, real.Player.Y) = (p.X + 1, p.Y + 1); var say = At(real, p, 60);
             real.Step(); var on = real.Users().Where(u => u.Power > 0).Select(u => (u.User.Kind, u.User.X, u.User.Y)).ToHashSet();
             Area(real, p.X, p.Y, p.X, p.Y); Go(real, say.Reached * World.TicksPerSecond);
             int off = real.Users().Count(u => u.Power < u.Least && on.Contains((u.User.Kind, u.User.X, u.User.Y)));
-            tried++; if (off > 0) hits++; if (Math.Abs(off - say.Idle) > 0) wrong++;
+            int dull = real.Users().Count(u => u.Power >= u.Least && u.Power * 4 < usual[(u.User.Kind, u.User.X, u.User.Y)] * 3);
+            tried++; slower += dull; if (off + dull > 0) hits++; if (off != say.Idle || dull != say.Slow) wrong++;
         }
-        check("Ohne einen Mast steht still, was die Vorschau sagt", tried >= 4 && hits > 0 && wrong == 0, $"{tried} Masten, {hits} mit Folgen, {wrong} falsch");
+        check("Ohne einen Mast steht still oder läuft langsamer, was die Vorschau sagt", tried >= 4 && hits > 0 && slower > 0 && wrong == 0, $"{tried} Masten, {hits} mit Folgen, {slower} langsamer, {wrong} falsch");
 
         var deal = Load("bonus"); Go(deal, 200); int with = deal.Cities.ToList().FindIndex(c => c.Contract is { Failing: false });
         if (with < 0) { check("Vertrag in der Vorlage", false, "keiner"); return; }
