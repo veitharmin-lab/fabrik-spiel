@@ -159,10 +159,10 @@ public partial class Hud
                 Head(SandDoes(s));
                 Bar(s.Level, 1);
                 Pair(T("Vorrat"), Stored(s));
+                if (s.Keep > 0) Pair(T("davon für Verträge"), Units.Energy(s.Keep / KwhTicks));
                 if (s.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(s.ChargeKw, s.TakeKw, power: true)); else Pair(T("liefert"), Units.Filled(s.LoadKw, s.MaxKw, power: true));
                 Pair(T("vom Strom kommt zurück"), T($"{s.EfficiencyPercent} %"));
                 if (sim.SandStores.Count > 1) Pair(T($"alle {sim.SandStores.Count} Sandspeicher"), AllStored(sim.SandStores));
-                if (s.Keep > 0) Pair(T("Reserve für Verträge"), Units.Energy(s.Keep / KwhTicks));
                 Text(s.Heated ? T("Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.") : T("Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht."));
                 break;
             case Mirror m:

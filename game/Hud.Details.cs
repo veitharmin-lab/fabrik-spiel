@@ -131,7 +131,7 @@ public partial class Hud
     static string Stored(Store b) => Units.Energy(b.Stored / KwhTicks, b.Capacity / KwhTicks);
     static string AllStored(IReadOnlyList<Store> all) => Units.Energy(all.Sum(b => b.Stored) / KwhTicks, all.Sum(b => b.Capacity) / KwhTicks);
     const double KwhTicks = 3600.0 * World.TicksPerSecond;
-    string BatteryDoes(Battery b) => b.LoadKw > 0 ? T($"liefert {Units.Power(b.LoadKw)}") : b.ChargeKw > 0 ? T($"lädt mit {Units.Power(b.ChargeKw)}") : b.Level > 0.96 ? T("voll") : b.Keeps && b.Level > 0.01 ? T("hebt den Rest für Verträge auf") : b.Level < 0.01 ? T($"leer, wartet auf {(b.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : Main.Sim.Inverters.Count == 0 ? T("wartet auf übrigen Wind") : Main.Sim.Turbines.Count == 0 ? T("wartet auf übrige Sonne") : T("wartet auf übrigen Wind oder Sonne");
+    internal string BatteryDoes(Battery b) => b.LoadKw > 0 ? T($"liefert {Units.Power(b.LoadKw)}") : b.ChargeKw > 0 ? T($"lädt mit {Units.Power(b.ChargeKw)}") : b.Level > 0.96 ? T("voll") : b.Keeps && b.Level > 0.01 ? T("hebt den Rest für Verträge auf") : b.Level < 0.01 ? T($"leer, wartet auf {(b.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : Main.Sim.Inverters.Count == 0 ? T("wartet auf übrigen Wind") : Main.Sim.Turbines.Count == 0 ? T("wartet auf übrige Sonne") : T("wartet auf übrigen Wind oder Sonne");
 
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? T("alles erforscht") : Main.Sim.LabMode == LabMode.Off ? T("ausgeschaltet") : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? T("Labor") : T("wartet auf übrigen Strom");
@@ -271,10 +271,10 @@ public partial class Hud
                 Head(icon, name, about != "" ? about : BatteryDoes(b), about != ""); Line();
                 Bar(b.Level, 1, power: true);
                 Pair(T("Vorrat"), Stored(b));
+                if (b.Keep > 0) Pair(T("davon für Verträge"), Units.Energy(b.Keep / KwhTicks));
                 if (b.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair(T("liefert"), Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
                 Pair(T("kommt wieder heraus"), T($"{BatteryRules.EfficiencyPercent} %"));
                 if (sim.Batteries.Count > 1) Pair(T($"alle {sim.Batteries.Count} Batterien"), AllStored(sim.Batteries));
-                if (b.Keep > 0) Pair(T("Reserve für Verträge"), Units.Energy(b.Keep / KwhTicks));
                 Text(b.Late ? T("Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.") : T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird."));
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
