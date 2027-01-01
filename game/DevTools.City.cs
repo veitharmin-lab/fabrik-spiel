@@ -54,27 +54,27 @@ public partial class DevTools
         var home = Sim.Cities[0]; home.SetSteps(home.MaxSteps); PlantsAt(home, 9); Advance(20);
 
         var centre = Of("rechenstadt"); centre.SetSteps(centre.MaxSteps / 4);
-        await Look("ohne-kabel", centre, () => Check($"Ohne Kabel steht da nur das Kabel, und wie weit der freie Strom reicht ({Mw(centre.NetSpareKw)} frei)", centre.Ahead!.Value.Need == LevelNeed.Cable && Has("Es kommt noch kein Kabel an.") && Shows(Mw(centre.NetSpareKw)) && centre.NetSpareKw > 0));
+        await Look("ohne-kabel", centre, () => Check($"Ohne Kabel steht da nur das Kabel, und wie weit der freie Strom reicht ({Mw(centre.NetSpareKw)} frei)", centre.Ahead(Sim)!.Value.Need == LevelNeed.Cable && Has("Es kommt noch kein Kabel an.") && Shows(Mw(centre.NetSpareKw)) && centre.NetSpareKw > 0));
         while (Sim.LevelOf(Upgrade.Plant2) < 6 && Sim.TryBuy(Upgrade.Plant2)) { }
         while (Sim.LevelOf(Upgrade.CableCapacity) < 8 && Sim.TryBuy(Upgrade.CableCapacity)) { }
         PlantsAt(centre, 4); Advance(60);
-        var next = centre.Ahead!.Value;
+        var next = centre.Ahead(Sim)!.Value;
         Check("Sobald zwei Städte am Netz sind, gibt es Labore", Sim.LabsFree);
         await Look("waechst", centre, () =>
         {
-            Check($"Zum nächsten Level stehen Mehrverbrauch ({Mw(next.MoreKw)}), Zahlung ({next.Once} $) und Mehreinnahmen da", Has("mehr Strom") && Has("zahlt einmalig") && Has("zahlt auf Dauer mehr") && Shows($"{centre.Ahead!.Value.MorePerMinute:N0}"));
+            Check($"Zum nächsten Level stehen Mehrverbrauch ({Mw(next.MoreKw)}), Zahlung ({next.Once} $) und Mehreinnahmen da", Has("mehr Strom") && Has("zahlt einmalig") && Has("zahlt auf Dauer mehr") && Shows($"{centre.Ahead(Sim)!.Value.MorePerMinute:N0}"));
             Check("Und was sie den Laboren bringt, jetzt und dann", Shows(Percent(5 * (centre.Level - 1))) && Shows(Percent(5 * centre.Level)));
         });
         PlantsAway(centre); PlantsAt(centre, 2); centre.SetSteps(centre.MaxSteps * 30 / 100); Advance(60);
-        for (int i = 0; i < 400 && centre.Ahead is { Need: LevelNeed.None }; i++) Advance(100);
-        await Look("strom-verteilt", centre, () => Check($"Ist der Strom verteilt, steht da, wie viel noch her muss ({centre.Ahead!.Value.Need}, {Mw(centre.Ahead!.Value.LacksKw)})", centre.Ahead!.Value.LacksKw > 0 && Shows(Units.AtLeast(centre.Ahead!.Value.LacksKw))));
+        for (int i = 0; i < 400 && centre.Ahead(Sim) is { Need: LevelNeed.None }; i++) Advance(100);
+        await Look("strom-verteilt", centre, () => Check($"Ist der Strom verteilt, steht da, wie viel noch her muss ({centre.Ahead(Sim)!.Value.Need}, {Mw(centre.Ahead(Sim)!.Value.LacksKw)})", centre.Ahead(Sim)!.Value.LacksKw > 0 && Shows(Units.AtLeast(centre.Ahead(Sim)!.Value.LacksKw))));
         centre.SetSteps(centre.MaxSteps * 60 / 100); Advance(30);
-        await Look("dunkel", centre, () => Check("Im Dunkeln steht, wie viel fehlt, und der Vorteil ruht", centre.Ahead!.Value.Need == LevelNeed.Light && Shows(Mw(centre.DemandKw - centre.SuppliedKw)) && Shows(T("{0}, ruht gerade").Replace("{0}", Percent(5 * (centre.Level - 1))))));
+        await Look("dunkel", centre, () => Check("Im Dunkeln steht, wie viel fehlt, und der Vorteil ruht", centre.Ahead(Sim)!.Value.Need == LevelNeed.Light && Shows(Mw(centre.DemandKw - centre.SuppliedKw)) && Shows(T("{0}, ruht gerade").Replace("{0}", Percent(5 * (centre.Level - 1))))));
 
         var works = Of("industriestadt"); works.SetSteps(works.MaxSteps / 5); PlantsAt(works, 4); Advance(40);
-        await Look("ohne-kohle", works, () => Check("Industriestadt: Es fehlt Kohle, nicht Strom", works.Ahead!.Value.Need == LevelNeed.Coal && Has("Es fehlt Kohle, sie kommt per Band.") && Has("mehr Kohle")));
+        await Look("ohne-kohle", works, () => Check("Industriestadt: Es fehlt Kohle, nicht Strom", works.Ahead(Sim)!.Value.Need == LevelNeed.Coal && Has("Es fehlt Kohle, sie kommt per Band.") && Has("mehr Kohle") && Has("Kohle bis dahin")));
         var spa = Of("kurort"); spa.SetSteps(spa.MaxSteps / 5); PlantsAt(spa, 3); Advance(40);
-        await Look("schornstein", spa, () => Check("Kurort: Es liegt am Schornstein, nicht am Strom", spa.Ahead!.Value.Need == LevelNeed.Air && Shows(Units.Length(spa.SmokeRadius))));
+        await Look("schornstein", spa, () => Check("Kurort: Es liegt am Schornstein, nicht am Strom", spa.Ahead(Sim)!.Value.Need == LevelNeed.Air && Shows(Units.Length(spa.SmokeRadius))));
         var homes = Of("wohnstadt"); homes.SetSteps(homes.MaxSteps / 3); PlantsAt(homes, 4); Advance(40);
         await Look("wohnstadt", homes, () => Check("Die Wohnstadt verspricht den Laboren nichts", !Has("macht Labore schneller") && Has("mehr Strom")));
 
@@ -133,6 +133,14 @@ public partial class DevTools
         }
         Check($"Flackert der Strom, bleibt das Fenster ruhig ({flips} Wechsel, {heights.Zip(heights.Skip(1)).Count(h => h.First != h.Second)} mal andere Höhe)", flips > 5 && heights.Zip(heights.Skip(1)).Count(h => h.First != h.Second) <= 2);
         Main.Hud.ShowDetail(null); await Frames(2);
+
+        // Nachts ist mehr frei, aber nur bis zum Morgen: Ohne Kabel nennt das Fenster, was am Tag bleibt. Dafür laufen nur so viele Kraftwerke, dass es knapp ist
+        var off = Sim.Plants.Select(p => (p.X, p.Y, p.Dir)).ToList(); foreach (var (x, y, _) in off) Sim.Remove(x, y);
+        spa.SetSteps(1); homes.SetSteps(homes.MaxSteps / 2); PlantsAt(homes, homes.DayKw / Sim.MaxKwOf(EntityKind.Plant2) + 1); Advance(100);
+        for (int i = 0; i < World.DayTicks / 100 && homes.LoadPercent != homes.Type.NightPercent; i++) Advance(100);
+        await Look("nachts-ohne-kabel", spa, () => Check($"Nachts zählt ohne Kabel, was am Tag frei bleibt ({Mw(Sim.SpareByDayKw(spa))}, gerade {Mw(spa.NetSpareKw)})", Sim.SpareByDayKw(spa) is > 0 and var left && left < spa.NetSpareKw && Shows(Mw(left))));
+        PlantsAway(homes); foreach (var (x, y, d) in off) Sim.TryPlace(EntityKind.Plant2, x, y, d);
+        Advance(40);
 
         // Jede Stadtart auf drei Leveln, nur für die Bilder
         if (to != null)

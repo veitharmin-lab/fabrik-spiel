@@ -23,14 +23,18 @@ zahlt auf Dauer mehr
 = keeps paying more
 bis {0:N0} $ pro Minute
 = up to ${0:N0} per minute
-{0}, {1} Kohle
-= {0}, {1} coal
+Kohle bis dahin
+= coal until then
 Frei sind {0}. {1}
 = {0} is free. {1}
+Tagsüber sind {0} frei. {1}
+= By day, {0} is free. {1}
 Frei sind {0}, das reicht bis Level {1}.
 = {0} is free, enough up to level {1}.
 Frei sind {0}, das reicht tagsüber bis Level {1}.
 = {0} is free, enough by day up to level {1}.
+Tagsüber sind {0} frei, das reicht bis Level {1}.
+= By day, {0} is free, enough up to level {1}.
 Für die ganze Stadt ist genug Strom frei.
 = There's enough free power for the whole town.
 Sie will {0} Reserve, frei sind {1}.

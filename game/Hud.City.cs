@@ -34,7 +34,7 @@ public partial class Hud
 
     /// <summary>Wann sie dort ist, oder was dafür noch fehlt.</summary>
     static string UntilLevel(City c, World w) => c.Limit == CityLimit.NoWind ? LastingLack(w) : c.Limit == CityLimit.NoNight ? T("nachts reicht es nicht")
-        : c.TicksToLevel() is { } ticks ? T($"in {Left(ticks)}") : c.Ahead is not { LacksKw: > 0 and var kw } ? T("gerade ist nichts frei")
+        : c.TicksToLevel() is { } ticks ? T($"in {Left(ticks)}") : c.Ahead(w) is not { LacksKw: > 0 and var kw } ? T("gerade ist nichts frei")
         : c.CableShort ? T("Kabel schafft nicht so viel") : T($"{Units.AtLeast(kw)} mehr nötig"); // „fehlen“ heißt, dass es jetzt schon dunkel ist
 
     /// <summary>Was eine Stadt auf diesem Level außer Geld bringt: ein Wort dafür und wie viel. Null, wenn nichts.</summary>
@@ -76,7 +76,7 @@ public partial class Hud
         if (PerkOf(c, sim, c.Level) is var (perk, much)) Pair(perk, c.Connected && c.Lit ? much : T($"{much}, ruht gerade"));
 
         // Das nächste Level
-        if (c.Ahead is { } next)
+        if (c.Ahead(sim) is { } next)
         {
             Line();
             rows.Add(new(DetailPanel.Kind.Title, NextLevel(c)));
@@ -87,7 +87,8 @@ public partial class Hud
             if (PerkOf(c, sim, next.Level) is var (word, then)) Pair(word, then);
             Line();
         }
-        Pair(FullyBuilt(c), c.WantsCoal && !c.Built ? T($"{Units.Power(c.PeakKw)}, {Units.Rate(c.CoalNeedAtPeak)} Kohle") : Units.Power(c.PeakKw));
+        Pair(FullyBuilt(c), Units.Power(c.PeakKw));
+        if (c.WantsCoal && !c.Built) Pair(T("Kohle bis dahin"), T($"höchstens {Units.Rate(c.CoalNeedAtPeak)}")); // fertig gebaut braucht sie keine mehr
         if (c.Contract is { } deal) { Pair(T("Vertrag"), Units.Filled(deal.SuppliedKw, deal.Kw, power: true)); rows.Add(new(DetailPanel.Kind.Button, T("Vertrag"), Press: () => OpenContract(c))); }
         rows.Add(new(DetailPanel.Kind.Button, T("Verlauf"), Press: () => OpenOverview(Overview.Page.Cities)));
     }
@@ -123,17 +124,19 @@ public partial class Hud
     /// <summary>Was man dazu noch wissen muss, ganz ruhig. Null, wenn die Zeile über dem Balken schon alles sagt.</summary>
     static string? Hint(City c, World w)
     {
-        if (c.Ahead is not { } next || c.Connected && !c.Lit) return null;
-        string more = Units.AtLeast(next.LacksKw), free = Units.Power(c.NetSpareKw);
+        if (c.Ahead(w) is not { } next || c.Connected && !c.Lit) return null;
+        int spare = w.SpareByDayKw(c);
+        string more = Units.AtLeast(next.LacksKw), free = Units.Power(spare);
+        bool night = spare < c.NetSpareKw; // gerade ist mehr frei, aber nur bis zum Morgen
         string? missing = next.LacksKw == 0 ? null : c.Type.ReservePercent > 0 ? T($"Für Level {next.Level} sind {more} mehr nötig, die Reserve mitgezählt.") : T($"Für Level {next.Level} sind {more} mehr nötig.");
         switch (c.Limit)
         {
             case CityLimit.NoCable:
-                if (c.NetSpareKw == 0) return null;
-                if (missing != null) return T($"Frei sind {free}. {missing}");
-                if (c.NetSpareKw >= c.PeakKw && c.LevelWith(c.NetSpareKw) == c.MaxLevel) return T("Für die ganze Stadt ist genug Strom frei.");
-                int far = c.LevelWith(c.NetSpareKw); // gerechnet mit dem Tag, abends kann es trotzdem knapp werden
-                return c.PeakKw > c.GoalKw ? T($"Frei sind {free}, das reicht tagsüber bis Level {far}.") : T($"Frei sind {free}, das reicht bis Level {far}.");
+                if (spare == 0) return null;
+                if (missing != null) return night ? T($"Tagsüber sind {free} frei. {missing}") : T($"Frei sind {free}. {missing}");
+                int far = c.LevelWith(spare); // gerechnet mit dem Tag, abends kann es trotzdem knapp werden
+                if (spare >= c.PeakKw && far == c.MaxLevel) return T("Für die ganze Stadt ist genug Strom frei.");
+                return night ? T($"Tagsüber sind {free} frei, das reicht bis Level {far}.") : c.PeakKw > c.GoalKw ? T($"Frei sind {free}, das reicht tagsüber bis Level {far}.") : T($"Frei sind {free}, das reicht bis Level {far}.");
             case CityLimit.NoCoal or CityLimit.Soot: return missing;
             case CityLimit.NoWind: return w.Burners.Count == 0 ? T("Über Flauten hinweg reicht der Wind nicht für mehr.") : w.Turbines.Count == 0 ? T("Es kommt nicht genug Öl nach, um noch mehr zu versorgen.") : T("Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.");
             case CityLimit.NoNight: return T("Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.");
