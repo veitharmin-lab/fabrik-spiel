@@ -536,6 +536,15 @@ public sealed partial class World
     void Rebuild()
     {
         _dirty = false;
+        Aim();
+        OrderBelts();
+        RebuildGrid();
+        FindCoalWays();
+    }
+
+    /// <summary>Wer gibt wem etwas?</summary>
+    void Aim()
+    {
         AlignCrossings();
         AimSplitters();
         foreach (var b in _belts.Concat(_crossings.SelectMany(c => new[] { c.Over, c.Under })))
@@ -549,8 +558,5 @@ public sealed partial class World
             var (ox, oy) = OutputCell(m.X, m.Y, m.Size, m.Dir);
             m.Target = Ahead(ox, oy, m.Dir);
         }
-        OrderBelts();
-        RebuildGrid();
-        FindCoalWays();
     }
 }
