@@ -294,6 +294,8 @@ sealed class RegionPlayer
         // Ist alles von den eigenen Kabeln umstellt, geht es quer durch sie hindurch. Dann hängen beide Netze zusammen
         int[]? field = null;
         if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l) && Watery(l, way)) { best = (l, way); break; }
+        // Und wenn nirgends Pumpen direkt daneben passen, kommt das Wasser eben über ein Rohr
+        if (best == null && _w.Wet) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l)) { best = (l, way); break; }
         if (best is not { } b) return Fail($"kein Platz für {plant} mit {mines} Minen zu {(city < 0 ? "Umspannwerk" : _w.Cities[city].Name)}, {tried} Plätze versucht, {(city < 0 ? 0 : FreeSockets(_w.Cities[city]))} freie Anschlüsse");
         if (!Pay(CostOf(b.Line, b.Way.Count) - (poor ? 11 : 0))) return Fail("zu wenig Geld");
         var parts = Site.Parts(b.Line).ToList();
@@ -315,7 +317,12 @@ sealed class RegionPlayer
     bool Watery(Site.Line l, List<(int x, int y)> way)
     {
         if (!_w.Wet) return true;
-        var p = Oven(l); var port = OilRules.PortsAt(l.Plant, p.X, p.Y, p.Dir)[0]; (int x, int y) at = (port.X + port.Side.Dx(), port.Y + port.Side.Dy()); var side = port.Side.Opposite();
+        var p = Oven(l);
+        return Array.Exists(OilRules.PortsAt(l.Plant, p.X, p.Y, p.Dir), port => Watery(l, way, port));
+    }
+    bool Watery(Site.Line l, List<(int x, int y)> way, Port port)
+    {
+        (int x, int y) at = (port.X + port.Side.Dx(), port.Y + port.Side.Dy()); var side = port.Side.Opposite();
         var taken = Site.Parts(l).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.x + i % World.SizeOf(q.kind), q.y + i / World.SizeOf(q.kind)))).Concat(way).ToHashSet();
         for (int i = 0; i < WellsFor(l.Plant); i++)
         {

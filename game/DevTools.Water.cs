@@ -1,6 +1,9 @@
 using System;
 using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
 using Fabrik.Sim;
+using Godot;
 
 namespace Fabrik;
 
@@ -18,6 +21,8 @@ public partial class DevTools
         return new World(width, height, 1, map, [City.Square(width - 16, 20, plan)]) { Money = 5_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, BlueprintsFree = true, Wet = true };
     }
 
+    static World Dried(World w) { w.Wet = false; return w; }
+
     /// <summary>
     /// --wasser=alle: jede Maschine in allen vier Richtungen, darunter Kraftwerke mit Anschlüssen. werk: Ufer, lange Leitung, Druckstation und zwei Kraftwerke.
     /// Hinter einem Komma die Uhrzeit von 0 bis 1.
@@ -32,6 +37,79 @@ public partial class DevTools
         Sim.City.SetSteps(Sim.City.MaxSteps);
         Sim.JumpTo(World.DayTicks + (long)(time * World.DayTicks) / 100 * 100);
         for (int i = 0; i < 2400; i++) { foreach (var q in Sim.Plants) q.Coal = Math.Max(q.Coal, 12); Sim.Step(); }
+    }
+
+    /// <summary>Mit Maus und Tasten: ein Kraftwerk ohne Wasser, dann Grundwasserpumpe, Uferpumpe, Rohr und Druckstation, und was dabei am Zeiger und im Fenster steht.</summary>
+    async Task PlaytestWater()
+    {
+        GetWindow().MousePassthrough = true; Main.Saving = false; await Frames(3);
+        async Task Group(string name) { if (FindLabel("Bauen") == null) { await Press(Key.B); await Frames(3); } await Click(FindExact(name).GetGlobalRect().GetCenter()); await Frames(3); }
+        async Task Take(string group, string name) { await Group(group); await Reveal(name); await Click(CardAt(name)); await Frames(3); }
+        async Task Stand(double x, double y) { (Sim.Player.X, Sim.Player.Y) = (x, y); (Sim.Player.PrevX, Sim.Player.PrevY) = (x, y); await Frames(4); }
+        async Task Run(int ticks) { for (int i = 0; i < ticks; i++) { foreach (var q in Sim.Plants) q.Coal = Math.Max(q.Coal, 12); Sim.Step(); if (i % 100 == 99) await Frames(1); } await Frames(2); }
+
+        var w = Main.Sim = Dried(WaterWorld()); await Frames(3);
+        await Group("Rohstoffe"); Check("Ohne Wasserregel steht im Baumenü nichts davon", FindLabel("Grundwasserpumpe") == null && FindLabel("Uferpumpe") == null);
+        await Press(Key.Escape);
+        w = Main.Sim = WaterWorld(); await Stand(16.5, 14.5); // See links bis Spalte 8
+        await Group("Rohstoffe"); Check("Mit Wasserregel stehen beide Pumpen da, die erste ist umsonst", FindLabel("Grundwasserpumpe") != null && FindLabel("Uferpumpe") != null && w.CostOf(EntityKind.WellPump) == 0);
+        await Press(Key.Escape);
+
+        // Kraftwerk ohne Wasser
+        await Take("Kraftwerke", "Kraftwerk 1"); Move(Screen(20, 11)); await Frames(3);
+        Check("Beim Platzieren steht da, wie viel Wasser es braucht", FindLabelWith("5 kg/s Wasser") != null);
+        await Click(Screen(20, 11)); await Until(() => w.Plants.Count == 1, 3); await Press(Key.Q); await Frames(2);
+        var plant = w.Plants[0]; await Run(80);
+        Check("Ohne Wasser liefert es nichts", plant.NeedsWater && w.MaxKwOf(plant) == 0);
+        await Look(plant, "kein Kabel"); // das fehlt auch noch und steht zuerst
+
+        // Grundwasserpumpe direkt davor
+        var port = plant.Ports.First(q => q.Side == Dir.South);
+        await Take("Rohstoffe", "Grundwasserpumpe"); Check("Grundwasserpumpe liegt in der Hand", Main.Tool == Tool.WellPump);
+        Move(Screen(4, 12)); await Frames(3); Check("Im See passt sie nicht", !w.Fits(EntityKind.WellPump, Main.Spot.X, Main.Spot.Y));
+        Move(Screen(20, 18)); await Frames(3); Check("Ohne Mast in der Nähe steht da, dass sie nur ein Viertel schafft", FindLabelWith("ohne Strommast nur ein Viertel") != null);
+        await Stand(19.5, 15.5); bool joined = false; // nah genug zum Bauen
+        for (int turn = 0; turn < 4 && !joined; turn++) // drehen, bis der Auslass an das Kraftwerk passt
+        {
+            var fits = (from y in Enumerable.Range(port.Y, 3) from x in Enumerable.Range(port.X - 1, 2) where w.Fits(EntityKind.WellPump, x, y) && OilRules.PortsAt(EntityKind.WellPump, x, y, Main.BuildDir).Any(q => q.X + q.Side.Dx() == port.X && q.Y + q.Side.Dy() == port.Y && q.Side == Dir.North) select (x, y)).ToList();
+            if (fits.Count == 0) { await Press(Key.R); await Frames(2); continue; }
+            Move(Screen(fits[0].x, fits[0].y)); await Frames(3);
+            foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (0, 1), (1, 1) }) { Move(Screen(fits[0].x + dx, fits[0].y + dy)); await Frames(2); if (Main.Spot.X == fits[0].x && Main.Spot.Y == fits[0].y) { await Click(Screen(fits[0].x + dx, fits[0].y + dy)); break; } }
+            await Until(() => w.WaterPumps.Count == 1, 3); joined = w.WaterPumps.Count == 1 && w.WaterPumps[0].Ports[0].Net == port.Net;
+        }
+        Check("Die Pumpe schließt ohne Rohr direkt an das Kraftwerk an", joined);
+        await Press(Key.Q); await Run(200);
+        Check($"Ohne Strom für die Pumpe schafft das Kraftwerk ein Viertel der Wassermenge: {w.MaxKwOf(plant)} kW", w.MaxKwOf(plant) is > 4_000 and < 6_000);
+        await Look(w.WaterPumps[0]);
+
+        // Uferpumpe, Rohr, Druckstation
+        await Take("Rohstoffe", "Uferpumpe"); Move(Screen(14, 20)); await Frames(3);
+        Check("An Land sagt die Uferpumpe, wo sie hingehört", FindLabel("muss am Ufer stehen, halb im Wasser") != null);
+        while (Main.BuildDir != Dir.East) { await Press(Key.R); await Frames(2); }
+        var shore = (from y in Enumerable.Range(16, 8) from x in Enumerable.Range(6, 5) where w.Fits(EntityKind.ShorePump, x, y) select (x, y)).First();
+        await Stand(shore.x + 4.5, shore.y + 3.5);
+        foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (0, 1), (1, 1) }) { Move(Screen(shore.x + dx, shore.y + dy)); await Frames(2); if (Main.Spot.X == shore.x && Main.Spot.Y == shore.y) { await Click(Screen(shore.x + dx, shore.y + dy)); break; } }
+        await Until(() => w.WaterPumps.Count == 2, 3); await Press(Key.Q); var pump = w.WaterPumps[^1];
+        Check("Am Ufer steht sie", pump.Kind == EntityKind.ShorePump); await Look(pump, "kein Rohr am Auslass");
+        var from = pump.Ports[0]; await Take("Verbindungen", "Rohr"); int px = from.X + from.Side.Dx(), py = from.Y + from.Side.Dy();
+        await Stand(px + 3.5, py + 2.5); await LayPipes((px, py), (px + 6, py)); await Press(Key.Q); await Run(40);
+        Check("Im gezogenen Rohr ist Wasser", w.PipeAt(px + 6, py)?.Main.Net is { Fluid: Fluid.Water, Grams: > 0 } net && net == from.Net);
+        await Stand(px + 6.5, py + 2.5); await Take("Verbindungen", "Druckstation"); while (Main.BuildDir != Dir.East) { await Press(Key.R); await Frames(2); }
+        foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (0, 1), (1, 1) }) { Move(Screen(px + 7 + dx, py - 1 + dy)); await Frames(2); if (Main.Spot.X == px + 7 && Main.Spot.Y == py - 1) { await Click(Screen(px + 7 + dx, py - 1 + dy)); break; } }
+        await Until(() => w.Boosters.Count == 1, 3); await Press(Key.Q); await Frames(3);
+        Check("Die Druckstation sitzt in der Leitung", w.Boosters.Count == 1 && w.Boosters[0].In.Net == from.Net); await Look(w.Boosters[0], "kein Rohr am Auslass");
+        await Run(200); string save = SaveGame.Write(w);
+        Check("Speichern und Laden behält alles", SaveGame.Read(save).Checksum() == w.Checksum());
+    }
+
+    /// <summary>Nach --wasser=werk. --wasser-plan=hand: Ufer mit Pumpe am Zeiger, kraftwerk: Druckstation und zwei Kraftwerke am Zeiger, liste: alle Baupläne im Baumenü.</summary>
+    async Task WaterPlans(string what)
+    {
+        int w = Sim.Width; void Save(int x0, int y0, int x1, int y1) => Sim.Do(CommandType.SaveBlueprint, y0 * w + x0, y1 * w + x1);
+        Save(7, 9, 20, 14); Save(70, 9, 88, 28);
+        await Frames(3);
+        if (what != "liste") { Main.TakeBlueprint(Sim.Blueprints[what == "hand" ? ^2 : ^1]); Move(new Vector2(800, 380)); await Frames(3); return; }
+        Main.ToggleCatalog(); await Frames(3); await Click(FindExact("Baupläne").GetGlobalRect().GetCenter()); Move(new Vector2(700, 60)); await Frames(5);
     }
 
     void BuildAllWater()

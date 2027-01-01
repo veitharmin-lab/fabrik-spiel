@@ -44,19 +44,19 @@ public sealed class PlanArt
     void FindWater()
     {
         var queue = new Queue<(int X, int Y, bool Over)>();
-        void Enter(int x, int y, Dir to) // von einem Nachbarn in dieser Richtung hinein
+        void Enter(int x, int y, Dir to, bool port) // von einem Nachbarn in dieser Richtung hinein; an einen Anschluss schließt jedes Rohr an
         {
             if (!_pipes.TryGetValue((x, y), out var p)) return;
             bool bridge = (int)p.Dir == PipeRules.Bridge;
-            if (!bridge && ((int)p.Dir & 1 << (int)to.Opposite()) == 0) return;
+            if (!bridge && !port && ((int)p.Dir & 1 << (int)to.Opposite()) == 0) return;
             var at = (x, y, bridge && to is Dir.South or Dir.North); if (_water.Add(at)) queue.Enqueue(at);
         }
-        foreach (var p in _parts) foreach (var q in OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir)) if (q.Accepts == WaterRules.Bit) Enter(q.X + q.Side.Dx(), q.Y + q.Side.Dy(), q.Side);
+        foreach (var p in _parts) foreach (var q in OilRules.PortsAt(p.Kind, p.X, p.Y, p.Dir)) if (q.Accepts == WaterRules.Bit) Enter(q.X + q.Side.Dx(), q.Y + q.Side.Dy(), q.Side, true);
         while (queue.TryDequeue(out var c))
             for (var d = Dir.East; d <= Dir.North; d++)
             {
                 int links = (int)_pipes[(c.X, c.Y)].Dir;
-                if (links == PipeRules.Bridge ? d is Dir.South or Dir.North == c.Over : (links & 1 << (int)d) != 0) Enter(c.X + d.Dx(), c.Y + d.Dy(), d);
+                if (links == PipeRules.Bridge ? d is Dir.South or Dir.North == c.Over : (links & 1 << (int)d) != 0) Enter(c.X + d.Dx(), c.Y + d.Dy(), d, false);
             }
     }
 

@@ -7,7 +7,7 @@ namespace Fabrik.Sim;
 
 public static class WaterRules
 {
-    /// <summary>Energie in kW mal Tick, für die ein Gramm am Anfang reicht: 10 MW brauchen 5 kg/s. Mit dem Kraftwerk-Upgrade wird es mehr, wie beim Öl.</summary>
+    /// <summary>Energie in kW mal Tick, für die ein Gramm ohne Upgrade reicht: 10 MW brauchen 5 kg/s. Ein Upgrade holt aus demselben Wasser mehr Strom, siehe World.ThirstOf.</summary>
     public const int PerGram = 40;
     public const int WellGrams = 500, ShoreGrams = 2_000, PipeGrams = 2_000; // je Tick, mal 20 sind 10, 40 und 40 kg/s
     public const int WellKw = 300, ShoreKw = 200, BoosterKw = 200;

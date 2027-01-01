@@ -59,7 +59,8 @@ static class ThoroughTests
         if (w.LossKw < 0) return $"Verlust {w.LossKw}";
         foreach (var p in w.Plants)
         {
-            if (p.LoadKw < 0 || p.LoadKw > w.MaxKwOf(p)) return $"Kraftwerk liefert {p.LoadKw} von {w.MaxKwOf(p)}";
+            bool split = p.NeedsWater && w.Tick % WaterRules.Hold == 0; // gerade wurde neu eingeteilt, der Strom folgt im nächsten Schritt
+            if (p.LoadKw < 0 || p.LoadKw > (split ? w.MaxKwOf(p.Kind) : w.MaxKwOf(p))) return $"Kraftwerk liefert {p.LoadKw} von {w.MaxKwOf(p)}";
             if (p.Fire < 0 || p.Coal < 0 || p.Dust < 0 || p.Coal > p.Spec.Capacity || p.Dust > p.Spec.Capacity) return $"Kraftwerk mit {p.Coal} Kohle, {p.Dust} Staub, Feuer {p.Fire}";
         }
         foreach (var p in w.WaterPumps) if (p.Grams < 0 || p.Grams > p.Most || p.Power is < 0 or > 100) return $"{p.Kind} pumpt {p.Grams} von {p.Most}";

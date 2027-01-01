@@ -50,7 +50,7 @@ jobs:
       matrix:
         include:
           - { gruppe: Netze, teile: 'netz 500|netzwind 300|netzsonne 300|netzexport 300|windmix 400' }
-          - { gruppe: Öl und Sonne, teile: 'kette|sonne|netzoel 80|baender 60|bandwerk 20' }
+          - { gruppe: Öl und Sonne, teile: 'kette|wasser|sonne|netzoel 80|baender 60|bandwerk 20' }
           - { gruppe: Region und Reise, teile: 'naehte|regionen|abschluss|bahnhof' }
           - { gruppe: Verträge und Flaute, teile: 'vertraege 40|flaute 60|oelland' }
           - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24|abend 20' }
@@ -138,7 +138,7 @@ jobs:
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0
           $runs = [ordered]@{ oel = '--playtest=oel'; sichern = "--oel=werk --sichern=$pwd\werk.json"; laden = "--laden=$pwd\werk.json --sichern=$pwd\neu.json"; migration = "--laden=$pwd\alt.json --sichern=$pwd\migriert.json"
-            fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; solar = '--playtest=solar'; baender = '--playtest=baender'; werk = '--playtest=werk'; kontur = '--playtest=kontur'; bahnhof = '--playtest=bahnhof'; klang = '--playtest=klang'
+            fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; solar = '--playtest=solar'; wasser = '--playtest=wasser'; baender = '--playtest=baender'; werk = '--playtest=werk'; kontur = '--playtest=kontur'; bahnhof = '--playtest=bahnhof'; klang = '--playtest=klang'
             region = '--karte=3,wiese --regiontest'; abschluss = '--karte=3,wiese --playtest=abschluss'; karten = '--karte=3,wiese --realmtest'; fenster = '--karte=3,wiese --playtest=fenster'; weg = '--karte=3,wiese --playtest=weg'
             anzeige = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=anzeige"; sprache = '--startbild --sprachwechsel'; einstellungen = '--sprachwechsel'; start = '--start'
             land = "--laden=$pwd\wueste-2-land-mitte.json --playtest=land"; kontinent = "--laden=$pwd\berge-5-kontinent-mitte.json --playtest=land"; planet = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=land"; speichern = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=speichern" }
