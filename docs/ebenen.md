@@ -25,7 +25,7 @@ Gemeinsame Dateien (Main, Hud, Save, World, Commands, Entities, Research, Atlas,
 | `Tech` | bis Wind | – | dahinter |
 
 Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdrücklich hinschreiben (`Splitter = 41`), dann passt es beim Zusammenführen in jeder Reihenfolge.
-`CommandType` steht in keinem Spielstand: 18 bis 28 Ebenen, ab 40 S4, ab 60 S6, ab 80 S7.
+`CommandType` steht in keinem Spielstand: 18 bis 28 Ebenen, ab 40 S4, ab 60 S6, ab 80 S7 (81 Bereich abreißen).
 `Tech` der Fabrik bleibt für die Region. Land, Kontinent und Planet haben eine eigene Liste `RealmTech` (S5).
 
 ## Spielstand

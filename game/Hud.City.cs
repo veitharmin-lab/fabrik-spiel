@@ -20,7 +20,7 @@ public partial class Hud
         _ when !c.Connected => c.Built ? T("kein Kabel") : T("noch kein Kabel"), // auch eine fertige Stadt kann ihr Kabel verlieren
         _ when !c.Lit => Units.Power(c.DemandKw - c.SuppliedKw) is var lacks && c.ShortAtEvening ? T($"abends fehlen {lacks}") : T($"es fehlen {lacks}"),
         CityLimit.NoCoal => T("braucht Kohle per Band"),
-        CityLimit.Soot => w.Burners.Count > 0 ? T("Kraftwerk zu nah") : T("Kohlekraftwerk zu nah"),
+        CityLimit.Soot => T("Schornstein zu nah"),
         _ => null,
     };
 
@@ -117,7 +117,7 @@ public partial class Hud
         _ when !c.Connected => c.Built ? T("Es kommt kein Kabel mehr an.") : T("Es kommt noch kein Kabel an."),
         _ when !c.Lit => (c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : "") + Lacks(c.DemandKw - c.SuppliedKw, c.ShortAtEvening, w.WaitsForDeals(c)),
         CityLimit.NoCoal => T("Es fehlt Kohle, sie kommt per Band."),
-        CityLimit.Soot => T($"Ein {(w.Burners.Count > 0 ? T("Kraftwerk mit Schornstein") : T("Kohlekraftwerk"))} steht näher als {Units.Length(c.SmokeRadius)}."),
+        CityLimit.Soot => T($"Ein Kraftwerk mit Schornstein steht zu nah, näher als {Units.Length(c.SmokeRadius)}."),
         _ => null,
     };
 

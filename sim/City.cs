@@ -224,13 +224,6 @@ public sealed partial class City : Entity
     public bool WantsCoal => Type.CoalGramsPerMw > 0;
     public int CoalCapacity => Math.Max(40, Plan.GoalKw / 1000 * Type.CoalGramsPerMw * 20 / 1000);
 
-    /// <summary>Steht dieses Kraftwerk näher am Grundriss, als sie es duldet?</summary>
-    internal bool IsNear(Source p)
-    {
-        int r = SmokeRadius;
-        return r > 0 && p.X < Layout.X + Layout.Width + r && p.X + p.Size > Layout.X - r && p.Y < Layout.Y + Layout.Height + r && p.Y + p.Size > Layout.Y - r;
-    }
-
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
         : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : !_fresh && ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot
         : !_fresh && NextFloorKw > RoomKw ? CityLimit.NoSpare : CityLimit.None;

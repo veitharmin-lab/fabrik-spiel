@@ -5,6 +5,10 @@ macht Labore schneller
 = {0}, paused
 tagsüber braucht sie
 = needs by day
+Schornstein zu nah
+= chimney too close
+Ein Kraftwerk mit Schornstein steht zu nah, näher als {0}.
+= A power plant with a chimney is too close, closer than {0}.
 Es kommt kein Kabel mehr an.
 = No cable reaches it any more.
 mehr Strom

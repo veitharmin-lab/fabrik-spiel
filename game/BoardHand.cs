@@ -10,6 +10,8 @@ namespace Fabrik;
 public partial class BoardHand : BoardPart
 {
     readonly BoardNote _note = new();
+    object? _target; (int, Vector2) _aimed = (-1, default); // worauf das Abrisswerkzeug zeigt
+    readonly BoardSure _sure = new(); // ob das Werk unter der Maus wirklich weg soll
 
     /// <summary>Wofür die Karte gerade eingefärbt ist. Der letzte Wert zählt, wie weit die Vorkommen leer sind, denn auch das ändert, wo etwas passt.</summary>
     (StationKind kind, int changes, int fields)? _painted;
@@ -23,11 +25,13 @@ public partial class BoardHand : BoardPart
     public override void _Ready() => AddChild(_note);
     public override IEnumerable<Rect2> Panels => [];
     /// <summary>Text an der Maus, für die Prüfung.</summary>
+    internal string Note => _note.Visible ? _note.Words : "";
     internal Rect2? NoteRect => _note.Visible ? _note.GetRect() : null;
 
     public override void PutAway()
     {
         (_painted, _asked, _done, _from, _held) = (null, null, -1, -1, -1);
+        _sure.Drop(); (_target, _aimed) = (null, (-1, default));
         _note.Visible = false;
         Ui.Map.Tint(null);
         Ui.Map.PreviewStation(default, -1, -1, false);
@@ -159,11 +163,11 @@ public partial class BoardHand : BoardPart
 
     // ---- Abreißen ----
 
-    /// <summary>Was die Spitzhacke hier treffen würde: ein Werk, sonst eine Leitung. Orte bleiben stehen, mitten im Ort sieht man auch keine Leitung.</summary>
+    /// <summary>Was ein Klick mit dem Abrisswerkzeug hier treffen würde: ein Werk, sonst eine Leitung. Orte bleiben stehen, mitten im Ort sieht man auch keine Leitung.</summary>
     object? Target(int cell, Vector2 at) => cell < 0 || Board.PlaceAt(cell)?.Cell == cell ? null : (object?)Board.StationAt(cell) ?? Ui.Map.LineAt(at);
 
     /// <summary>„ mit 2 Leitungen“: Was an einem Werk hängt, geht mit ihm weg und bringt nichts zurück.</summary>
-    string GoesToo(Station s)
+    internal string GoesToo(Station s)
     {
         int Count(LineKind k) => Board.Lines.Count(l => l.Kind == k && (l.A == s.Cell || l.B == s.Cell));
         int lines = Count(LineKind.Power), pipes = Count(LineKind.Pipe);
@@ -173,16 +177,23 @@ public partial class BoardHand : BoardPart
 
     void Demolish(int cell)
     {
-        if (!Asks((cell, Ui.Mouse))) return;
-        switch (Target(cell, Ui.Mouse))
+        // Leitungen zu suchen kostet Zeit, das muss nur sein, wenn sich etwas bewegt hat
+        if (Ui.Fresh || (cell, Ui.Mouse) != _aimed) (_aimed, _target) = ((cell, Ui.Mouse), Target(cell, Ui.Mouse));
+        var what = _target;
+        bool sure = _sure.Asks(what);
+        if (!sure) _sure.Drop(); // wer weiterzieht, fängt von vorn an
+        if (!Asks((cell, Ui.Mouse, sure))) return;
+        switch (what)
         {
             case Station s:
                 Ui.Map.Select(s.Cell);
-                _note.Write($"+{BoardText.Money(Back(s))}", "", s.Spec.Name + GoesToo(s));
+                string back = $"+{BoardText.Money(Back(s))}", name = s.Spec.Name + GoesToo(s);
+                if (sure) _note.Write(T("Nochmal klicken"), name, back, true); else _note.Write(back, "", name);
                 break;
             case Line l:
                 Ui.Map.Select(l);
-                _note.Write(l.Kind == LineKind.Pipe ? T("Gasrohr") : T("Leitung"), "", T("bringt nichts zurück"));
+                string kind = l.Kind == LineKind.Pipe ? T("Gasrohr") : T("Leitung");
+                _note.Write(sure ? T("Nochmal klicken") : kind, sure ? kind : "", T("bringt nichts zurück"));
                 break;
             default: Ui.Map.Select(-1); _note.Visible = false; break;
         }
@@ -208,9 +219,11 @@ public partial class BoardHand : BoardPart
         else if (Ui.Tool == BoardTool.Demolish)
         {
             // Ein Doppelklick auf ein Werk soll nicht auch noch die Leitung dahinter treffen
-            if (Time.GetTicksMsec() - _removedAt < 350 && at.DistanceTo(_removedMouse) < 8) return;
+            if (Time.GetTicksMsec() - _removedAt < 500 && at.DistanceTo(_removedMouse) < 8) return;
             bool gone = false;
-            switch (Target(cell, at))
+            var what = _target = Target(cell, at);
+            if (what != null && !_sure.Click(what)) return; // ein Werk ist teuer und steht nicht von selbst wieder da
+            switch (what)
             {
                 case Station s: long back = Back(s); if (gone = Ui.Send(CommandType.BoardRemove, cell)) Float(cell, back); break;
                 case Line l: gone = Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind); break;

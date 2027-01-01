@@ -645,10 +645,6 @@ noch kein Kabel
 = no cable yet
 nachts reicht es nicht
 = not enough at night
-Kraftwerk zu nah
-= power plant too close
-Kohlekraftwerk zu nah
-= coal plant too close
 kein Mast in der Nähe
 = no pole nearby
 kein Strom
@@ -741,10 +737,6 @@ Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die S
 = There isn't enough power at night for more growth. There's too little storage, or the sun doesn't fill it during the day.
 Es fehlt Kohle, sie kommt per Band.
 = It needs coal, delivered by belt.
-Ein {0} steht näher als {1}.
-= A {0:low} is closer than {1}.
-Kraftwerk mit Schornstein
-= power plant with a chimney
 Kohlekraftwerk
 = Coal power plant
 Zu wenig Strom
