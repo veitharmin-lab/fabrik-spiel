@@ -286,7 +286,9 @@ static class WaterShareTests
     {
         var w = Map(20_000); int Need(EntityKind k, int x) { w.TryPlace(k, x, k == EntityKind.ShorePump ? 15 : 50, Dir.East); return w.NeedKw(w.At(x, k == EntityKind.ShorePump ? 15 : 50)!); }
         long shore = w.CostOf(EntityKind.ShorePump), station = w.CostOf(EntityKind.Booster);
-        Check("Wasser: Preise und Stromverbrauch wie beschrieben", shore == 60 && station == 80 && Need(EntityKind.WellPump, 40) == 300 && Need(EntityKind.ShorePump, 11) == 200 && Need(EntityKind.Booster, 50) == 200, $"{shore} $, {station} $");
+        Check("Wasser: Preise und Stromverbrauch wie beschrieben", shore == 60 && station == 80 && Need(EntityKind.WellPump, 40) == 20 && Need(EntityKind.ShorePump, 11) == 100 && Need(EntityKind.Booster, 50) == 100, $"{shore} $, {station} $");
+        int first = World.PlantBaseKw / PowerRules.MinesPerPlant - PowerRules.MinerKw - WaterRules.WellKw;
+        Check("Wasser: Eine Mine reicht für sich, ihre Pumpe und die Startstadt", first >= 3 * PowerRules.HouseKw, $"{first} kW");
     }
 
     /// <summary>Sehr große Leitung: Einteilen darf kein Ruckeln machen.</summary>
