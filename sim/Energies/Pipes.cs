@@ -17,6 +17,8 @@ public static class PipeRules
     public const int Any = 15;
     /// <summary>Menge von Stoffen, ein Bit je Stoff.</summary>
     public const int AnyFluid = 31;
+    /// <summary>In Tanks gehört kein Wasser: Im Netz hülfe es keinem Kraftwerk, weil Wasser danach geht, was die Pumpen gerade fördern.</summary>
+    public const int TankFluids = AnyFluid & ~WaterRules.Bit;
     public static int Bit(Fluid f) => f == Fluid.None ? 0 : 1 << (int)f - 1;
     /// <summary>Der einzige Stoff der Menge. None, wenn es mehrere sind.</summary>
     public static Fluid Only(int set) => (set & set - 1) == 0 ? First(set) : Fluid.None;
@@ -215,8 +217,7 @@ public sealed partial class World
             {
                 var n = net.Nodes[i];
                 foreach (var o in Beside(n)) if (!o.Seen) { o.Seen = true; net.Nodes.Add(o); }
-                n.Net = net; net.Room += n.Room; if (n.Room == PipeRules.TankRoom) net.Tanks++;
-                if (n is Port p) net.Mask &= p.Accepts;
+                n.Net = net; net.Room += n.Room; net.Mask &= Takes(n); if (n.Room == PipeRules.TankRoom) net.Tanks++;
                 sums[(int)n.Held] += n.Share; if (n.Room == PipeRules.TankRoom) kept[(int)n.Held] += n.Share;
                 (n.Held, n.Share) = (Fluid.None, 0);
             }
@@ -240,6 +241,9 @@ public sealed partial class World
 
     // ---- Was darf zusammen? ----
 
+    /// <summary>Stoffe, die durch dieses Stück dürfen.</summary>
+    static int Takes(PipeNode n) => n is Port p ? p.Accepts : n.Room == PipeRules.TankRoom ? PipeRules.TankFluids : PipeRules.AnyFluid;
+
     /// <summary>Welche zwei Stoffe kämen zusammen, wenn man das hier hinstellt? Null, wenn alles passt.</summary>
     /// <param name="dir">bei Rohren die Seiten</param>
     public (Fluid A, Fluid B)? Clash(EntityKind k, int x, int y, Dir dir)
@@ -259,7 +263,7 @@ public sealed partial class World
         for (int k = 0; k < nodes.Length; k++)
         {
             var (node, links) = nodes[k]; bool with = k < joined;
-            int set = node is Port p ? p.Accepts : PipeRules.AnyFluid; var nets = new List<PipeNet>();
+            int set = Takes(node); var nets = new List<PipeNet>();
             foreach (var o in Beside(node, Math.Max(links, 0), links >= 0))
             {
                 if (nets.Contains(o.Net)) continue;

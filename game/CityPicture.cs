@@ -61,9 +61,12 @@ public partial class CityPicture : Control
         {
             int stage = Stage(p), lit = p.Lot >= 0 ? _city.LitFloors(p.Lot) : 0;
             Atlas.Draw(this, p.Body[stage], p.Origin, p.Lot >= 0 && stage > 0 && lit == 0 ? dark : Colors.White);
-            if (p.Lot < 0 || lit == 0) continue;
-            if (p.OneLight) Atlas.Draw(this, WorldView.LowerFloors(p.Light[stage - 1], stage - lit), p.Origin, Colors.White);
+            if (p.Lot < 0) continue;
+            if (p.OneLight) { if (lit > 0) Atlas.Draw(this, WorldView.LowerFloors(p.Light[stage - 1], stage - lit), p.Origin, Colors.White); }
             else for (int i = 0; i < lit; i++) Atlas.Draw(this, p.Light[i], p.Origin, Colors.White);
+            if (CityLandmark.On(_world, p) is not { } mark) continue;
+            Atlas.Draw(this, mark.Shadow, mark.At, Colors.White); Atlas.Draw(this, mark.Tower, mark.At, Colors.White);
+            if (mark.Light is { } light) Atlas.Draw(this, light, mark.At, Colors.White);
         }
     }
 

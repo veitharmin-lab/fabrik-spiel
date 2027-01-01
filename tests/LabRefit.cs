@@ -105,7 +105,8 @@ static class LabRefit
         }
     }
 
-    static bool Irrigate(World w, Plant p)
+    /// <summary>Stellt so viele Grundwasserpumpen mit Rohr und Mast auf, wie die Leitung dieses Kraftwerks bei voller Leistung braucht.</summary>
+    internal static bool Irrigate(World w, Plant p)
     {
         var bad = new HashSet<(int, int)>(); // dort käme kein Strom hin
         for (int i = 0; i < 60; i++)

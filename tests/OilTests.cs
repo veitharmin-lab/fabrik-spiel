@@ -173,7 +173,7 @@ static class OilTests
         Check("Mischen: mit einer Brücke kommt man vorbei", w.PlaceFor(34, 22, Dir.East, 1) && w.PlaceFor(35, 22, Dir.East, 1) && w.PlaceFor(34, 21, Dir.East, 1) && w.PlaceFor(34, 22, Dir.South, 2) && w.PlaceFor(34, 23, Dir.South, 1) && w.PipeAt(34, 22)!.IsBridge && NetAt(w, 34, 23).Fluid == Fluid.Diesel && NetAt(w, 35, 22).Fluid == Fluid.Heavy);
         var other = Oily(); Put<Refiner>(other, EntityKind.Column, 30, 20);
         Check("Mischen: ein Tank vor zwei Ausgängen geht nicht", other.Fits(EntityKind.Tank, 33, 20) && other.Clash(EntityKind.Tank, 33, 21, Dir.East) == null && !other.TryPlace(EntityKind.OilPlant, 33, 19, Dir.East) == (other.Clash(EntityKind.OilPlant, 33, 19, Dir.East) != null));
-        Check("Mischen: Motorenhalle am Schweröl geht nicht, Ölkraftwerk schon", other.Clash(EntityKind.MotorHall, 33, 21, Dir.East) is (Fluid.Diesel, Fluid.Heavy) && !other.TryPlace(EntityKind.MotorHall, 33, 21, Dir.East) && other.Clash(EntityKind.OilPlant, 33, 21, Dir.East) == null);
+        Check("Mischen: Dieselgeneratorfarm am Schweröl geht nicht, Ölkraftwerk schon", other.Clash(EntityKind.MotorHall, 33, 21, Dir.East) is (Fluid.Diesel, Fluid.Heavy) && !other.TryPlace(EntityKind.MotorHall, 33, 21, Dir.East) && other.Clash(EntityKind.OilPlant, 33, 21, Dir.East) == null);
         // Rohöl im Tank, dann ans Schweröl
         var tank = Put<OilTank>(other, EntityKind.Tank, 50, 20); tank.Node.Net.Put(Fluid.Crude, 500_000);
         Draw(other, (33, 22), (49, 22));
@@ -262,7 +262,7 @@ static class OilTests
         {   // Kurort
             var w = Oily(); w.City.SmokeRadius = 10; var c = w.City; Put<Burner>(w, EntityKind.MotorHall, c.X - 8, c.Y - 5); w.Step(); bool clean = !c.Sooty;
             Put<Burner>(w, EntityKind.OilPlant, c.X - 8, c.Y + 5); w.Step();
-            Check("Öl: das Ölkraftwerk rußt, die Motorenhalle nicht", clean && c.Sooty);
+            Check("Öl: das Ölkraftwerk rußt, die Dieselgeneratorfarm nicht", clean && c.Sooty);
         }
     }
 
@@ -293,8 +293,8 @@ static class OilTests
         {
             var w = Oily(60_000); var h = Put<Burner>(w, EntityKind.MotorHall, 30, 20); Put<OilTank>(w, EntityKind.Tank, 28, 21); h.Net.Put(Fluid.Diesel, 3_000_000); Wire(w, 33, 21, 33, w.City.Y + 3); Wire(w, 33, w.City.Y + 3, w.City.X - 1, w.City.Y + 3); w.City.SetSteps(w.City.MaxSteps);
             Go(w, 100); long was = h.Net.Grams; Go(w, 1_000);
-            Check("Motorenhalle: 30 MW aus 1,5 kg/s", h.LoadKw > 29_000 && Math.Abs(was - h.Net.Grams - h.LoadKw * 5 / 2) <= 200, $"{h.LoadKw} kW, {was - h.Net.Grams} g");
-            Check("Motorenhalle: der Tank zählt nicht als Dauer", h.SteadyKw == 0 && h.ReserveKw < 0);
+            Check("Dieselgeneratorfarm: 30 MW aus 1,5 kg/s", h.LoadKw > 29_000 && Math.Abs(was - h.Net.Grams - h.LoadKw * 5 / 2) <= 200, $"{h.LoadKw} kW, {was - h.Net.Grams} g");
+            Check("Dieselgeneratorfarm: der Tank zählt nicht als Dauer", h.SteadyKw == 0 && h.ReserveKw < 0);
         }
         {   // Läuft Schweröl über, ist es vor der Kohle dran
             var w = Stage1(0, 1, 1, 60_000); var coal = Put<Plant>(w, EntityKind.Plant2, 40, 60); Wire(w, 44, 61, 44, 80); Wire(w, 18, 80, 43, 80);
@@ -344,13 +344,13 @@ static class OilTests
             if (i > 0) Check("Koker: Koks kommt vorn heraus und brennt im Kohlekraftwerk", w.Plants.Any(p => p.X == 36 && p.LoadKw > 0) && w.MadeOf(ItemType.Coke) > 100, $"{w.MadeOf(ItemType.Coke)} kg");
             if (i > 1) Check("Sonde: die Flamme ist aus", w.Refiners.Sum(r => r.FlarePerSecond) < 50 && w.Injectors[0].GramsPerSecond > 300, $"{w.Refiners.Sum(r => r.FlarePerSecond):0} g/s Fackel, {w.Injectors[0].GramsPerSecond:0} g/s hinein");
         }
-        // Jede Mischung aus Motorenhallen und Ölkraftwerken: Der Dauerwert muss stimmen, danach wachsen die Städte
+        // Jede Mischung aus Dieselgeneratorfarmen und Ölkraftwerken: Der Dauerwert muss stimmen, danach wachsen die Städte
         foreach (var (halls, plants, belt) in new[] { (1, 0, true), (2, 0, true), (3, 0, true), (1, 1, true), (2, 1, true), (3, 0, false), (3, 1, false) })
         {
             var w = Works(true, false, 4, 8, halls, plants, belt, false); w.Step(); // ohne Tanks, sonst füllen die sich eine Stunde lang
             long steady = w.Burners.Sum(b => (long)b.SteadyKw), energy = 0;
             Go(w, 40_000); for (int t = 0; t < 20_000; t++) { w.Step(); energy += w.OilKw + w.DieselKw; }
-            Check($"Koker: {halls} Motorenhallen, {plants} Ölkraftwerke, {(belt ? "mit" : "ohne")} Band für den Koks", Math.Abs(energy / 20_000 - steady) <= Math.Max(1_500, steady / 20) && (belt || w.Refiners[1].Halt == RefinerHalt.CokeFull), $"{energy / 20_000} kW, gerechnet {steady}");
+            Check($"Koker: {halls} Dieselgeneratorfarmen, {plants} Ölkraftwerke, {(belt ? "mit" : "ohne")} Band für den Koks", Math.Abs(energy / 20_000 - steady) <= Math.Max(1_500, steady / 20) && (belt || w.Refiners[1].Halt == RefinerHalt.CokeFull), $"{energy / 20_000} kW, gerechnet {steady}");
         }
         {   // Koks zählt auch in Netzen mit Sonne als Kohle
             var w = Works(true, false); w.Step(); int with = w.CountCoal(); foreach (int x in new[] { 32, 33, 34, 35 }) { (w.Player.X, w.Player.Y) = (x + 0.5, 35.5); w.Remove(x, 33); }
@@ -451,36 +451,36 @@ static class OilTests
             int y = hall.Y + 1;
             w.Remove(47, y);
             w.Step();
-            Check("Motorenhalle ohne Kabel", !hall.HasUse && hall.SteadyKw == 0 && hall.LoadKw == 0);
+            Check("Dieselgeneratorfarm ohne Kabel", !hall.HasUse && hall.SteadyKw == 0 && hall.LoadKw == 0);
             Check("Kabel anschließen", w.TryPlace(EntityKind.Cable, 47, y, Dir.East));
             Go(w, 20000);
-            Check("Motorenhalle unter Last", hall.HasUse && hall.SteadyKw > 0 && hall.LoadKw > 0,
+            Check("Dieselgeneratorfarm unter Last", hall.HasUse && hall.SteadyKw > 0 && hall.LoadKw > 0,
                 $"Dauer {hall.SteadyKw}, Last {hall.LoadKw}");
             w.Remove(47, y);
             w.Step();
-            Check("Motorenhalle wieder getrennt", !hall.HasUse && hall.SteadyKw == 0 && hall.LoadKw == 0);
+            Check("Dieselgeneratorfarm wieder getrennt", !hall.HasUse && hall.SteadyKw == 0 && hall.LoadKw == 0);
         }
         for (int cut = 0; cut < 2; cut++)
-        {   // Zwei Hallen am selben Rohr, nur eine hat ein Kabel: Die andere nimmt ihr nichts weg, auch nicht in der Rechnung
+        {   // Zwei Dieselgeneratorfarmen am selben Rohr, nur eine hat ein Kabel: Die andere nimmt ihr nichts weg, auch nicht in der Rechnung
             var w = Works(false, false, halls: 2, tanks: false); var halls = w.Burners.Where(b => b.Kind == EntityKind.MotorHall).ToList(); var (off, on) = (halls[cut], halls[1 - cut]); string which = cut == 0 ? "die erste" : "die zweite"; w.Step();
-            Check($"Zwei Motorenhallen an einem Rohr teilen sich den Diesel ({which} kommt gleich ab)", off.Net == on.Net && off.HasUse && on.HasUse && off.SteadyKw == on.SteadyKw && on.SteadyKw is > 20_000 and < 29_000, $"{off.SteadyKw} und {on.SteadyKw} kW");
+            Check($"Zwei Dieselgeneratorfarmen an einem Rohr teilen sich den Diesel ({which} kommt gleich ab)", off.Net == on.Net && off.HasUse && on.HasUse && off.SteadyKw == on.SteadyKw && on.SteadyKw is > 20_000 and < 29_000, $"{off.SteadyKw} und {on.SteadyKw} kW");
             w.Remove(47, off.Y + 1); w.Step();
             Check("Ist eine getrennt, rechnet nur noch die andere, und die ganz", off.Net == on.Net && !off.HasUse && off.SteadyKw == 0 && on.HasUse && on.SteadyKw == on.MaxKw, $"getrennt {off.SteadyKw}, angeschlossen {on.SteadyKw} von {on.MaxKw} kW");
             Go(w, 20_000); long idle = 0, energy = 0, burnt = w.Burnt, needed = 0; for (int t = 0; t < 10_000; t++) { w.Step(); idle += off.LoadKw; energy += on.LoadKw; foreach (var b in w.Burners) if (b != off) needed += b.LoadKw * 1000L / b.PerGram; } // in Milligramm
             burnt = w.Burnt - burnt; needed /= 1000;
-            Check("Die getrennte Halle verbrennt nichts, die andere läuft auf Dauer wie gerechnet", idle == 0 && !off.HasUse && Math.Abs(burnt - needed) < 500 && Math.Abs(energy / 10_000 - on.SteadyKw) < on.SteadyKw / 50, $"getrennt {idle} kW, angeschlossen {energy / 10_000} von {on.SteadyKw} kW, {burnt} g verbrannt, ohne die getrennte nötig {needed}");
+            Check("Die getrennte Farm verbrennt nichts, die andere läuft auf Dauer wie gerechnet", idle == 0 && !off.HasUse && Math.Abs(burnt - needed) < 500 && Math.Abs(energy / 10_000 - on.SteadyKw) < on.SteadyKw / 50, $"getrennt {idle} kW, angeschlossen {energy / 10_000} von {on.SteadyKw} kW, {burnt} g verbrannt, ohne die getrennte nötig {needed}");
             Check("Mit Kabel teilen sie wieder", w.TryPlace(EntityKind.Cable, 47, off.Y + 1, Dir.East) && Stepped(w) && off.HasUse && off.SteadyKw == on.SteadyKw && on.SteadyKw is > 20_000 and < 29_000, $"{off.SteadyKw} und {on.SteadyKw} kW");
             static bool Stepped(World w) { w.Step(); return true; }
         }
-        {   // Hallen ohne Kabel verbrennen nichts. Dann läuft der Diesel voll, die Kolonne steht, und auch das Schweröl bleibt aus
+        {   // Dieselgeneratorfarmen ohne Kabel verbrennen nichts. Dann läuft der Diesel voll, die Kolonne steht, und auch das Schweröl bleibt aus
             var w = Works(false, false); foreach (var h in w.Burners.Where(b => b.Kind == EntityKind.MotorHall)) w.Remove(47, h.Y + 1);
             w.City.SetSteps(3); w.Step(); var heavy = w.Burners.Where(b => b.Kind == EntityKind.OilPlant).ToList();
-            Check("Raffinerie: Hallen ohne Kabel zählen nicht als Abnehmer", heavy.All(b => b.HasUse && b.SteadyKw == 0) && w.Burners.Count(b => !b.HasUse) == 2, string.Join(" ", w.Burners.Select(b => $"{b.Kind} {b.SteadyKw} {b.HasUse}")));
+            Check("Raffinerie: Dieselgeneratorfarmen ohne Kabel zählen nicht als Abnehmer", heavy.All(b => b.HasUse && b.SteadyKw == 0) && w.Burners.Count(b => !b.HasUse) == 2, string.Join(" ", w.Burners.Select(b => $"{b.Kind} {b.SteadyKw} {b.HasUse}")));
             w.Refiners[0].Ports[2].Net.Put(Fluid.Diesel, 60_000_000); Go(w, 30_000);
             Check("Raffinerie: sie bleibt dann wirklich stehen", w.Refiners[0].Halt == RefinerHalt.DieselFull && heavy.All(b => b.AvailableKw == 0), $"{w.Refiners[0].Halt}, {string.Join(" ", heavy.Select(b => b.AvailableKw))} kW");
             foreach (var h in w.Burners.Where(b => b.Kind == EntityKind.MotorHall)) w.TryPlace(EntityKind.Cable, 47, h.Y + 1, Dir.East);
             Go(w, 4_000); Check("Raffinerie: mit Kabel läuft alles wieder", heavy.All(b => b.SteadyKw > 10_000) && w.Refiners[0].Halt == RefinerHalt.None && w.City.FullyLit, $"{w.Refiners[0].Halt}, {string.Join(" ", w.Burners.Select(b => $"{b.LoadKw}/{b.SteadyKw}"))}");
-            Watch("Hallen ohne Kabel", Abroad(Cut(Works(false, false)), 48, 3), 0);
+            Watch("Dieselgeneratorfarmen ohne Kabel", Abroad(Cut(Works(false, false)), 48, 3), 0);
             static World Cut(World x) { foreach (var h in x.Burners.Where(b => b.Kind == EntityKind.MotorHall)) x.Remove(47, h.Y + 1); return x; }
         }
     }
@@ -674,7 +674,7 @@ static class OilTests
         if (groups.Count != w.PipeNets.Count) return $"{w.PipeNets.Count} Netze statt {groups.Count}";
         foreach (var net in w.PipeNets)
         {
-            int set = PipeRules.AnyFluid; foreach (var n in net.Nodes) if (n is Port p) set &= p.Accepts;
+            int set = PipeRules.AnyFluid; foreach (var n in net.Nodes) set &= n is Port p ? p.Accepts : n.Size == 2 ? PipeRules.TankFluids : set;
             if (set == 0 || set != net.Mask) return $"Netz mit Anschlüssen für zwei Stoffe ({set}, {net.Mask})";
             if (net.Room != net.Nodes.Sum(n => (long)n.Room) || net.Tanks != net.Nodes.Count(n => n.Size == 2)) return "Größe falsch";
             if (net.Grams < 0 || net.Grams > net.Room) return $"{net.Grams} g in {net.Room}";

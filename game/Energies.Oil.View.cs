@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Fabrik.Sim;
 using Godot;
@@ -140,7 +141,7 @@ public partial class WorldView
         DrawJoints(i.Ports);
     }
 
-    // ---- Ölkraftwerk und Motorenhalle: ein Flansch statt eines Trogs, vorn ein einzelner Isolator ----
+    // ---- Ölkraftwerk und Dieselgeneratorfarm: ein Flansch statt eines Trogs, vorn ein einzelner Isolator ----
 
     void DrawBurner(EntityKind kind, Vector2 o, Dir dir, Burner? b)
     {
@@ -225,10 +226,10 @@ public partial class WorldView
         DrawJoints(r.Ports);
     }
 
-    /// <summary>Kolonnen und Koker ragen weit nach oben ins Bild, auch wenn der Fuß noch darunter steht.</summary>
+    /// <summary>Kolonnen, Koker und ausgebaute Kraftwerke ragen weit nach oben ins Bild, auch wenn der Fuß noch darunter steht.</summary>
     void StandTall(int x0, int y0, int x1, int y1)
     {
-        foreach (var r in Sim.Refiners)
+        foreach (var r in Sim.Refiners.Concat<Entity>(Sim.Plants))
         {
             int foot = r.Y + r.Size - 1;
             if (foot > y1 && foot <= y1 + 4 && r.X >= x0 - 4 && r.X <= x1) _standing.Add(new(foot + 1, r, -1, default));
@@ -287,6 +288,9 @@ public partial class WorldView
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>
     internal string ClashText(int x, int y, (Fluid A, Fluid B) c)
     {
+        bool tank = Main.KindOf(Main.Tool) == EntityKind.Tank;
+        for (var d = Dir.East; d <= Dir.North; d++) tank |= (Sim.PipeAt(x + d.Dx(), y + d.Dy())?.On(d.Opposite()) ?? (Sim.At(x + d.Dx(), y + d.Dy()) as OilTank)?.Node)?.Net.Tanks > 0;
+        if (tank && (c.A == Fluid.Water || c.B == Fluid.Water)) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
         for (var d = Dir.East; d <= Dir.North; d++)
             if (Sim.At(x + d.Dx(), y + d.Dy()) is IPiped m and Entity e)
                 foreach (var p in m.Ports)

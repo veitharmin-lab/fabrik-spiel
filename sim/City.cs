@@ -130,7 +130,8 @@ public sealed partial class City : Entity
 
     static readonly int[] LevelGoalsMw = [100, 200, 350, 550, 1100, 2200];
     public int MaxLevel => 5 + LevelGoalsMw.Count(mw => Plan.GoalKw > mw * 1000) + Type.ExtraLevels;
-    public int Level => 1 + (int)((long)(MaxLevel - 1) * Steps / MaxSteps);
+    public int Level => LevelAt(Steps);
+    int LevelAt(int steps) => 1 + (int)((long)(MaxLevel - 1) * steps / MaxSteps);
 
     int StepsOf(int level) => (int)(((long)(level - 1) * MaxSteps + MaxLevel - 2) / (MaxLevel - 1));
     /// <summary>So viel braucht sie am Tag, wenn sie dieses Level erreicht.</summary>
@@ -189,9 +190,10 @@ public sealed partial class City : Entity
     internal long TakeLevelBonus()
     {
         if (Level <= _paidLevel) return 0;
-        _paidLevel = Level;
-        return World.IncomeAt(KwOf(Steps, 100), Plan.DollarsPerMwh) / 2;
+        _paidLevel = Level; RoseNow = true;
+        return LevelBonusAt(DayKw);
     }
+    long LevelBonusAt(int kw) => World.IncomeAt(kw, Plan.DollarsPerMwh) / 2;
 
     internal int KwAt(int steps) => KwOf(steps, LoadPercent);
     /// <summary>Bedarf zu dieser Tageszeit, wie sie jetzt dasteht.</summary>
@@ -223,13 +225,6 @@ public sealed partial class City : Entity
     public double CoalNeedAtPeak => PeakKw / 1000.0 * Type.CoalGramsPerMw / 1000;
     public bool WantsCoal => Type.CoalGramsPerMw > 0;
     public int CoalCapacity => Math.Max(40, Plan.GoalKw / 1000 * Type.CoalGramsPerMw * 20 / 1000);
-
-    /// <summary>Steht dieses Kraftwerk näher am Grundriss, als sie es duldet?</summary>
-    internal bool IsNear(Source p)
-    {
-        int r = SmokeRadius;
-        return r > 0 && p.X < Layout.X + Layout.Width + r && p.X + p.Size > Layout.X - r && p.Y < Layout.Y + Layout.Height + r && p.Y + p.Size > Layout.Y - r;
-    }
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
         : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : !_fresh && ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot

@@ -179,6 +179,12 @@ static class WaterTests
         bool joined = Draw(w, (40, oil.Ports[0].Y), (40, water.Ports[0].Y));
         Check("Wasser: Öl und Wasser lassen sich nicht verbinden", !joined && oil.Ports[0].Net != water.Ports[0].Net);
         Check("Wasser: eine Pumpe passt nicht an ein Ölrohr", w.Clash(EntityKind.Booster, 41, oil.Ports[0].Y - 1, Dir.East) is (_, _) c && (c.A == Fluid.Water || c.B == Fluid.Water));
+        // Ein Tank füllte sich mit Wasser, half aber keinem Kraftwerk. Auch ein leerer Tank nimmt deshalb keins
+        int wy = water.Ports[0].Y;
+        Check("Wasser: ein Tank passt nicht an eine Wasserleitung", w.Fits(EntityKind.Tank, 36, wy + 1) && w.Clash(EntityKind.Tank, 36, wy + 1, Dir.East) is (_, Fluid.Water) or (Fluid.Water, _) && !w.TryPlace(EntityKind.Tank, 36, wy + 1, Dir.East));
+        bool stands = w.TryPlace(EntityKind.Tank, 36, wy + 6, Dir.East); var tank = w.At(36, wy + 6) as OilTank;
+        bool led = Draw(w, (36, wy), (36, wy + 5));
+        Check("Wasser: eine Wasserleitung lässt sich nicht in einen leeren Tank ziehen", stands && !led && tank!.Node.Net.Fluid != Fluid.Water && tank.Node.Net != water.Ports[0].Net && tank.Node.Net.Grams == 0);
         var p = Put<Plant>(w, EntityKind.Plant, 60, 20); var at = p.Ports[0];
         Check("Wasser: ein Ölrohr passt nicht an das Kraftwerk", w.PipeClash(at.X, at.Y + 1, Dir.South, PipeRules.Single) == null);
     }

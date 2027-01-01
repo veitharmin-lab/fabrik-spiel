@@ -155,9 +155,10 @@ public partial class WorldView
         foreach (var parts in _cityParts)
         {
             var l = parts[0].City.Layout;
-            if (l.X > x1 || l.Y > y1 || l.X + l.Width < x0 || l.Y + l.Height < y0) continue;
+            int tall = y1 + (parts[0].City.Perk == CityPerk.None ? 0 : 4); // ihr Turm ragt noch von unten ins Bild
+            if (l.X > x1 || l.Y > tall || l.X + l.Width < x0 || l.Y + l.Height < y0) continue;
             foreach (var p in parts)
-                if (p.X <= x1 && p.Y <= y1 && p.X + p.W >= x0 && p.Y + p.H >= y0) _standing.Add(new(p.Front, null, -1, p.Origin, p));
+                if (p.X <= x1 && p.Y <= tall && p.X + p.W >= x0 && p.Y + p.H >= y0) _standing.Add(new(p.Front, null, -1, p.Origin, p));
         }
     }
 
@@ -192,6 +193,7 @@ public partial class WorldView
         DrawGlow(p, stage, lit);
         // Baugerüst vor den Fenstern: Bretter kommen von unten nach oben dazu. Mehr Gerüste heißen: Strom in Reserve
         if (done >= 0) Pic(p.Scaffold[stage][Math.Min(3, (int)(done * 4))], o);
+        DrawLandmark(p);
         if (crane) { DrawCrane(p, o + Atlas.Crane.Head[MastOf(p, stage)]); Cranes++; }
     }
 

@@ -38,7 +38,7 @@ public static class CityTypes
     [
         new("wohnstadt", "Wohnstadt", "Braucht abends viel mehr Strom") { EveningPercent = 150, NightPercent = 50, PricePercent = 110 },
         new("industriestadt", "Industriestadt", "Will auch Kohle für ihre Öfen") { CoalGramsPerMw = 35, PricePercent = 120 },
-        new("kurort", "Kurort", "Duldet keinen Schornstein in der Nähe") { ExtraLevels = -1, CleanAirRadius = 35, PricePercent = 150 },
+        new("kurort", "Kurort", "Duldet kein Kraftwerk mit Schornstein in der Nähe") { ExtraLevels = -1, CleanAirRadius = 35, PricePercent = 150 },
         new("rechenstadt", "Rechenstadt", "Wächst nur mit Strom in Reserve") { ExtraLevels = 1, ReservePercent = 25, PricePercent = 130 },
     ];
 

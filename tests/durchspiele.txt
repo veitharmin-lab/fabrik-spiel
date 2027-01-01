@@ -15,12 +15,15 @@ baender        --playtest=baender
 werk           --playtest=werk
 wachstum       --karte=3,wiese --playtest=wachstum
 kontur         --playtest=kontur
+abriss         --playtest=abriss
+kurort         --laden={}/testlabor/vorlagen/0.14/windpark.json --playtest=abriss
 bahnhof        --playtest=bahnhof
 klang          --playtest=klang
 region         --karte=3,wiese --regiontest
 abschluss      --karte=3,wiese --playtest=abschluss
 karten         --karte=3,wiese --realmtest
 fenster        --karte=3,wiese --playtest=fenster
+stadt          --karte=2,wiese --playtest=stadt
 weg            --karte=3,wiese --playtest=weg
 anzeige        --laden={}/wueste-2-planet-fertig.json --playtest=anzeige
 sprache        --startbild --sprachwechsel

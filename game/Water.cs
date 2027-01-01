@@ -141,7 +141,6 @@ public partial class WorldView
             if ((joined & 1 << (int)d) == 0) continue;
             int nx = x + d.Dx(), ny = y + d.Dy();
             if (Sim.PipeAt(nx, ny) is { } p) { if (HasWater(p.On(d.Opposite()))) return true; }
-            else if (Sim.At(nx, ny) is OilTank t) { if (HasWater(t.Node)) return true; }
             else if (Sim.At(nx, ny) is IPiped m) foreach (var port in m.Ports) if (port.X == nx && port.Y == ny && port.Side == d.Opposite() && HasWater(port)) return true;
         }
         return false;

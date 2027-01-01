@@ -8,7 +8,7 @@ using Fabrik.Sim;
 static class RegionBalance
 {
     struct Fleet { public int Mines, Mills, First, Second, Fields, Refined; }
-    /// <summary>Field: ein Ölfeld mit Pumpen, Tank und Ölkraftwerken. Refine: dieselbe Menge Öl geht durch Kolonne, Koker und Motorenhallen, das Gas zurück ins Feld.</summary>
+    /// <summary>Field: ein Ölfeld mit Pumpen, Tank und Ölkraftwerken. Refine: dieselbe Menge Öl geht durch Kolonne, Koker und Dieselgeneratorfarmen, das Gas zurück ins Feld.</summary>
     enum Buy { Mine, Mill, First, Second, Speed, Power, Power2, PowerOil, Field, Refine }
     /// <summary>Gekaufte Stufen von Kraftwerk 1, Kraftwerk 2 und Öl.</summary>
     readonly record struct Stages(int One, int Two, int Oil)
@@ -127,6 +127,7 @@ static class RegionBalance
                     }
                     c.Step();
                     double paid = (double)c.SuppliedKw * c.Plan.DollarsPerMwh / World.RevenuePerDollar, bonus = c.TakeLevelBonus();
+                    if (bonus > 0 && w.ProbesForLevel(c) is > 0) { int p = (int)ResearchTree.ProbeOf(c.Type); probes[p] = Math.Min(w.ProbeRoom((Probe)p), probes[p] + w.Perks.Probes); } // die Proben führt diese Rechnung selbst
                     money += paid + bonus; earned += paid + bonus; bonuses += bonus;
                 }
                 if (i == 0) for (int k = 0; k < open; k++) cities[k].ReserveKw = (int)(spareKw = Math.Max(0, left));
@@ -139,7 +140,7 @@ static class RegionBalance
                 w.LabsFree = true; w.BlueprintsFree |= open >= BlueprintRules.FromCity;
                 double left = net; for (int k = 0; k < open; k++) left -= cities[k].SuppliedKw;
                 double used = Math.Clamp(left, 0, labs * ResearchRules.LabKw);
-                points += used * World.TicksPerSecond / ResearchRules.EnergyPerPoint * (w.Knows(Tech.Instruments) ? 1.5 : 1);
+                points += used * World.TicksPerSecond / ResearchRules.EnergyPerPoint * w.LabRate / 10_000;
                 labShare += net > 0 ? used / net : 0; labSeconds++;
                 for (int k = 0; k < open; k++) { var p = ResearchTree.ProbeOf(cities[k].Type); if (cities[k].FullyLit) probes[(int)p] = Math.Min(w.ProbeRoom(p), probes[(int)p] + (k > 0 && k < open - 1 ? 2.0 : 1.0) * World.TicksPerSecond / ResearchRules.ProbeTicks); }
                 if (labs * ResearchRules.LabKw < net / 10 && World.PriceOf(EntityKind.Lab, labs) is var price1 && money > 3 * price1) { money -= price1; labs++; }

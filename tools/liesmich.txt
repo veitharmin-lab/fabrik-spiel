@@ -24,6 +24,9 @@ Von dort zieht man sie auf einen Platz der Leiste, oder klickt sie an und baut s
 Gehilfen gibt es bei den Upgrades (Taste U). Die Taste F schickt sie dorthin, wo die Maus steht. Drückst du F über
 deiner Figur, folgen sie dir wieder.
 Ziehst du ein Förderband quer über ein anderes, entsteht eine Bandbrücke. Ein Splitter verteilt ein Band auf bis zu drei.
+Ein Rechtsklick reißt ab, worauf die Maus zeigt. Für einen ganzen Bereich nimmst du den Abrissbagger (Taste X) und ziehst
+ein Rechteck. Daneben steht, was verschwindet, was du zurückbekommst und wem danach Strom fehlt. Weg ist es erst, wenn du
+"Abreißen" drückst.
 
 Karte und Städte
 Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit. Gibt man der Karte einen Namen, bekommt man mit
@@ -90,7 +93,7 @@ zurück. Später kommen der Sonnenturm, der auch nachts Strom macht, und Kristal
 Nach dem Sprengtrupp kannst du Öl erforschen. Auf einem Ölfeld holt die Tiefpumpe Rohöl herauf, Rohre bringen es ins
 Ölkraftwerk. Ein Feld wird nie leer. Stehen viele Pumpen darauf, holt aber jede weniger, beim Aufstellen steht dabei,
 wie viel. In einem Rohr fließt immer nur ein Stoff. Hat dein Ölkraftwerk genug Rohöl verbrannt, kommen Raffinerie und
-Motorenhalle dazu: Die Raffinerie macht aus Rohöl Diesel, und die Motorenhalle holt daraus mehr Strom.
+Dieselgeneratorfarm dazu: Die Raffinerie macht aus Rohöl Diesel, und die Dieselgeneratorfarm holt daraus mehr Strom.
 
 Die Region abschließen
 Sind alle Städte fertig gebaut, fehlt noch die Fernleitung: Ein Umspannwerk nimmt den Strom aus deinen Kabeln auf, und
