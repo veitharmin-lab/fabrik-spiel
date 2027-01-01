@@ -227,7 +227,7 @@ public sealed partial class World
     /// <summary>
     /// Wie viel durch jede Verbindung noch passt, dicht beieinander: Distribute läuft dieselben Wege tausendfach ab. Aus Room und Cap ergibt sich der Fluss.
     /// </summary>
-    sealed class Rooms(int count)
+    sealed partial class Rooms(int count)
     {
         public readonly int[] Ends = new int[count], Room = new int[count];
         public readonly ulong[] Full = new ulong[(count + 63) / 64]; // ein Bit je Verbindung, durch die nichts mehr passt
@@ -371,7 +371,8 @@ public sealed partial class World
         _keep = [LabNode - _poleNets.Count - 1, LabNode, ChargeNode, ExportNode];
         _rooms = new Rooms(_net.Sum(edges => edges.Count)); int nr = 0;
         foreach (var edges in _net) foreach (var e in edges) if (e.Nr < 0) { e.Enter(_rooms, nr++); e.Back.Enter(_rooms, nr++); }
-        _ways.Clear(); _waysLeft.Clear();
+        _rooms.Order(_net);
+        _ways.Clear(); _waysLeft.Clear(); _lastWays = null;
         _gridDirty = true;
     }
 
@@ -969,85 +970,13 @@ public sealed partial class World
     }
 
     // Zettel für Distribute, immer dieselben: In einer großen Fabrik fiele sonst je Rechnung über 1 MB Müll an, und das Aufräumen ruckelt
-    int[] _limit = [];
+    int[] _limit = [], _blocked = []; // _blocked: ab diesem Knoten ist der Weg in der Runde _turn schon voll
+    int _turn;
     readonly Queue<int> _queue = new();
-    readonly PriorityQueue<int, long> _near = new(); // nach Länge, bei Gleichstand nach Nummer
     readonly List<long> _ranked = [];
-    static long Near(int way, int node) => (long)way << 32 | (uint)node; // beides in einer Zahl: Sie zu vergleichen geht viel schneller als ein Paar
     static long Ranked(int rank, int way, int source) => (long)rank << 56 | (long)way << 20 | (uint)source;
 
     Rooms _rooms = new(0);
-
-    /// <summary>
-    /// Die kürzesten Wege von überall zu einem Ziel. Sie hängen nur davon ab, welche Verbindungen voll sind, nicht davon, wie viel durch die anderen fließt.
-    /// Dieselben Lagen kommen in jeder Rechnung hundertfach wieder, deshalb bleiben sie bis zum nächsten Umbau liegen.
-    /// </summary>
-    sealed class Ways
-    {
-        public int Goal, Group, Hash;
-        public int[] Closed = [];
-        public ulong[] Full = [];
-        public int[] Next = [], Far = []; // je Knoten: Nummer der Verbindung zum Ziel hin, -1 = keine, und wie weit es ist
-        public bool[] Reaches = [];       // auch das Ziel selbst und die Knoten, durch die nichts geht
-
-        public void Sign(int goal, int group, int[] closed, ulong[] full)
-        {
-            (Goal, Group, Closed, Full) = (goal, group, closed, full);
-            ulong h = (ulong)goal << 32 | (uint)group;
-            foreach (ulong bits in full) h = (h ^ bits) * 0x9E3779B97F4A7C15 ^ h >> 29;
-            Hash = (int)(h ^ h >> 32);
-        }
-    }
-
-    /// <summary>Verglichen wird alles, eine zufällig gleiche Prüfzahl ändert also nie etwas.</summary>
-    sealed class SameWays : IEqualityComparer<Ways>
-    {
-        public bool Equals(Ways? a, Ways? b) => a!.Goal == b!.Goal && a.Group == b.Group && a.Closed.AsSpan().SequenceEqual(b.Closed) && a.Full.AsSpan().SequenceEqual(b.Full);
-        public int GetHashCode(Ways w) => w.Hash;
-    }
-
-    /// <summary>So viel Byte dürfen gemerkte Wege belegen, danach fängt der Zettel von vorn an. Nur Tests setzen etwas anderes.</summary>
-    internal int WaysMemory = 32 << 20;
-    readonly Dictionary<Ways, Ways> _ways = new(new SameWays());
-    readonly Stack<Ways> _waysLeft = new();
-    readonly Ways _asked = new();
-    /// <summary>Nur für Tests: jede Suche neu rechnen, das Ergebnis muss dasselbe sein. Und wie oft gefragt und wirklich gesucht wurde.</summary>
-    internal bool ForgetWays;
-    internal long WaysAsked, WaysSearched;
-
-    Ways FindWays(int goal, int group, int[] closed, bool strangers)
-    {
-        WaysAsked++;
-        _asked.Sign(goal, group, closed, _rooms.Full);
-        if (!ForgetWays && _ways.TryGetValue(_asked, out var known)) return known;
-        WaysSearched++;
-        int size = _net.Length;
-        if ((long)(_ways.Count + 1) * (size * 9 + _rooms.Full.Length * 8) > WaysMemory) { foreach (var old in _ways.Values) _waysLeft.Push(old); _ways.Clear(); }
-        var ways = _waysLeft.TryPop(out var used) ? used : new Ways { Full = new ulong[_rooms.Full.Length], Next = new int[size], Far = new int[size], Reaches = new bool[size] };
-        _rooms.Full.CopyTo(ways.Full, 0);
-        (ways.Goal, ways.Group, ways.Closed, ways.Hash) = (goal, group, closed, _asked.Hash);
-        // Rückwärts vom Ziel: von überall der kürzeste Weg dorthin, auf dem noch Platz ist
-        var (next, far, near) = (ways.Next, ways.Far, _near);
-        Array.Fill(next, -1); Array.Fill(far, int.MaxValue); near.Clear();
-        foreach (int c in closed) far[c] = -1; // kürzer geht es nicht, also kommt niemand hinein
-        far[goal] = 0; near.Enqueue(goal, Near(0, goal));
-        while (near.TryDequeue(out int at, out var rank))
-        {
-            if (rank >> 32 > far[at]) continue; // inzwischen gab es einen kürzeren Weg hierher
-            int here = far[at] + 1;
-            foreach (var e in CollectionsMarshal.AsSpan(_net[at]))
-            {
-                int length = here + e.Cells;
-                if (length >= far[e.To] || e.Back.Cap <= e.Back.Flow || strangers && at == goal && _groupOf[e.To] != group) continue;
-                far[e.To] = length; next[e.To] = e.Back.Nr; near.Enqueue(e.To, Near(length, e.To));
-            }
-        }
-        for (int i = 0; i < size; i++) ways.Reaches[i] = next[i] >= 0;
-        foreach (int c in closed) ways.Reaches[c] = true;
-        ways.Reaches[goal] = true;
-        if (!ForgetWays) _ways.Add(ways, ways);
-        return ways;
-    }
 
     /// <summary>
     /// Größtmöglicher Fluss zum Ziel, zusätzlich zu dem, was schon fließt. Durch die Knoten in closed geht nichts, sie behalten ihren Anteil.
@@ -1100,6 +1029,8 @@ public sealed partial class World
             // Erst aller Wind, dann Batterien, dann Kohle, sonst nähme die nähere Batterie dem Wind das Kabel weg. Innerhalb einer Art das nächste
             // zuerst. Ist ein Weg inzwischen voll, sucht die nächste Runde einen anderen, und solange wartet die nächste Art
             sources.Sort();
+            if (_blocked.Length < next.Length) _blocked = new int[next.Length];
+            _turn++;
             int turn = (int)(sources[0] >> 56); bool stuck = false;
             foreach (long one in sources)
             {
@@ -1108,8 +1039,12 @@ public sealed partial class World
                 if (rank != turn) { if (stuck) break; turn = rank; }
                 var source = _sources[i];
                 int amount = Math.Min(open, limit[i] - source.LoadKw);
-                for (int e = next[n + i]; e >= 0 && amount > 0; e = next[ends[e]]) amount = Math.Min(amount, room[e]);
-                if (amount <= 0) { stuck = true; continue; }
+                for (int at = n + i, e; (e = next[at]) >= 0 && amount > 0; at = ends[e]) amount = _blocked[at] == _turn ? 0 : Math.Min(amount, room[e]);
+                if (amount <= 0) // wer später hierher kommt, muss den Weg bis zur vollen Leitung nicht noch einmal ablaufen
+                {
+                    for (int at = n + i, e; (e = next[at]) >= 0 && _blocked[at] != _turn; at = ends[e]) { _blocked[at] = _turn; if (room[e] <= 0) break; }
+                    stuck = true; continue;
+                }
                 for (int e = next[n + i]; e >= 0; e = next[ends[e]]) rooms.Push(e, amount);
                 source.LoadKw += amount;
                 open -= amount;
