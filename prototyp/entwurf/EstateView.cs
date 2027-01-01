@@ -43,7 +43,7 @@ public partial class EstateView : Node2D
 
     /// <summary>So groß ist sie auf der Karte zu sehen: wenig gebaut, kleines Zeichen.</summary>
     public static int Look(Element design) => design.Cost < 24_000 ? 1 : design.Cost < 38_000 ? 2 : 3;
-    static (Picture body, Picture shadow) Sign(int level) { var look = RealmArt.Station(StationKind.HeatStore, level); return (Pictures.OfMap(look.Body[0], level == 3 ? "speicher" : $"speicher{level}"), Pictures.OfMap(look.Shadow!.Value, level == 3 ? "speichers" : $"speichers{level}")); }
+    static (Picture body, Picture shadow) Sign(int level) { var look = RealmArt.Station(StationKind.HeatStore, level); return (Pictures.OfMap(look.Body[0], level switch { 1 => "speicher_1", 2 => "speicher_2", _ => "speicher" }), Pictures.OfMap(look.Shadow!.Value, level switch { 1 => "speichers_1", 2 => "speichers_2", _ => "speichers" })); }
 
     public void Show(LevelCamera cam, long tick, double time, Color sky)
     {
@@ -106,7 +106,7 @@ public partial class EstateView : Node2D
         foreach (var (y, k, m) in all)
         {
             var c = Site.Corner(y); int flow = Inner.Flow(Estate, y, k); var path = PartPath.Whole.Child(y).Child(k);
-            Body(_on, m.Kind, At(c.X + m.X, c.Y + m.Y), flow, Inner.Fill(Estate), Estate.Runs(path), _beat, _bright, Colors.White);
+            Body(_on, m.Kind, At(c.X + m.X, c.Y + m.Y), flow, Inner.Fill(Estate), Estate.Runs(path), _beat, _bright, site.YardAt(y)!.Joined(k) ? Colors.White : new Color(0.72f, 0.73f, 0.76f)); // ohne Verbindung stumpf
             Lamp(m, c, Estate.IsOff(path), Estate.Runs(path) && site.YardAt(y)!.Joined(k), flow != 0);
         }
         if (Ghost is { } g) DrawGhost(g);
@@ -262,7 +262,9 @@ public partial class EstateView : Node2D
                 int s = MachineSpec.Of(d.Kind).Size; Body(_on, d.Kind, At(cx + d.X, cy + d.Y), 0, 0, true, 0, Colors.White, tint); _on.DrawRect(Box(d.X, d.Y, s, s), line, false, 3);
                 break;
             case Act.Pipe:
-                foreach (var (x, y) in Yard.Way(d.X, d.Y, d.ToX, d.ToY, d.On)) { _on.DrawRect(Box(x + 0.16, y + 0.2, 0.68, 0.6), new Color(good ? Steel : line, 0.75f)); _on.DrawRect(Box(x + 0.16, y + 0.2, 0.68, 0.6), line, false, 2); }
+                var (bx, by) = d.On ? (d.ToX, d.Y) : (d.X, d.ToY);
+                foreach (var (grow, color) in new[] { (5f, Dark), (3f, line), (0f, good ? SteelLight : Steel) }) foreach (var (x1, y1, x2, y2) in new[] { (d.X, d.Y, bx, by), (bx, by, d.ToX, d.ToY) })
+                    _on.DrawRect(new Rect2(At(cx + Math.Min(x1, x2) + 0.5, cy + Math.Min(y1, y2) + 0.5), new Vector2(Math.Abs(x2 - x1), Math.Abs(y2 - y1)) * Probe.Tile).Grow(9 + grow), color);
                 break;
             case Act.Clear:
                 int l = Math.Min(d.X, d.ToX), t = Math.Min(d.Y, d.ToY); var box = Box(l, t, Math.Abs(d.ToX - d.X) + 1, Math.Abs(d.ToY - d.Y) + 1);

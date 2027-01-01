@@ -64,6 +64,9 @@ public partial class BuildUi : Control
     }
     static Button Push(string text, Action act) { var b = new Button { Text = text, FocusMode = FocusModeEnum.None }; b.Pressed += act; return b; }
 
+    /// <summary>Was zwischen den Tafeln frei bleibt. Dorthin fliegt die Kamera, was man ansehen will, auch wenn die rechte Tafel gerade zu ist.</summary>
+    internal Rect2 Free { get { var s = GetViewportRect().Size; float l = _folded ? 20 : 342, t = 146; return new(l, t, Math.Max(200, s.X - 414 - l), Math.Max(200, s.Y - 196 - t)); } }
+
     internal bool Covers(Vector2 at) => new Control[] { _top, _path, _panel, _steps, _levels, _tools }.Any(c => c.Visible && c.GetGlobalRect().HasPoint(at));
     internal void Tell(string text) { _told.Text = text; _tellUntil = Time.GetTicksMsec() / 1000.0 + 2.5; }
     internal void Rebuild() => (_crumbKey, _panelKey, _toolKey) = ("", "", "");
@@ -106,8 +109,10 @@ public partial class BuildUi : Control
         foreach (var c in new Control[] { _panel, _steps, _path, _levels, _told, _tools }) c.ResetSize();
         _panel.Position = new(size.X - _panel.Size.X - 10, 82);
         _steps.Position = new(10, size.Y - _steps.Size.Y - 10);
-        _levels.Position = new(Math.Max(_steps.Size.X + 20, (size.X - _levels.Size.X) / 2), size.Y - _levels.Size.Y - 10);
-        _tools.Position = new(Math.Clamp((size.X - _tools.Size.X) / 2, _steps.Size.X + 20, Math.Max(_steps.Size.X + 20, size.X - _tools.Size.X - 10)), _levels.Position.Y - _tools.Size.Y - 8);
+        // Werkzeuge und Ebenen stehen nebeneinander, damit der untere Rand eines Hofs mit seinem Anschluss frei bleibt. Nur in schmalen Fenstern übereinander
+        float left = _steps.Size.X + 20, room = size.X - 10 - left, both = _levels.Size.X + 8 + _tools.Size.X; bool beside = !_tools.Visible || both <= room;
+        float x = left + Math.Max(0, (room - (beside && _tools.Visible ? both : _levels.Size.X)) / 2); _levels.Position = new(beside && _tools.Visible ? x + _tools.Size.X + 8 : x, size.Y - _levels.Size.Y - 10);
+        _tools.Position = beside ? new(x, size.Y - _tools.Size.Y - 10) : new(left + Math.Max(0, (room - _tools.Size.X) / 2), _levels.Position.Y - _tools.Size.Y - 8);
         _told.Visible = Time.GetTicksMsec() / 1000.0 < _tellUntil; _told.Position = new((size.X - _told.Size.X) / 2, 92);
     }
 
@@ -124,7 +129,7 @@ public partial class BuildUi : Control
             switch (level)
             {
                 case Level.Factory:
-                    foreach (var m in MachineSpec.All) Add(new(Tool.Kind.Machine, m.Kind), Names.Of(m.Kind), Names.Dollars(m.Cost), (on, size) => Fit(on, size, m.Size, m.Size, 0.5f, at => EstateView.Body(on, m.Kind, at, 0, 0, true, 0, Colors.White, Colors.White)), () => w.Money >= m.Cost);
+                    foreach (var m in MachineSpec.All) Add(new(Tool.Kind.Machine, m.Kind), Names.Of(m.Kind), Names.Dollars(m.Cost), (on, size) => Fit(on, size, m.Size, m.Size, m.Kind == Machine.Tank ? 0.95f : m.Kind == Machine.Boiler ? 0.75f : 0.45f, at => EstateView.Body(on, m.Kind, at, 0, 0, true, 0, Colors.White, Colors.White)), () => w.Money >= m.Cost);
                     Add(new(Tool.Kind.Pipe), T("Rohr"), T("frei", "kostet nichts"), DrawPipe);
                     Add(new(Tool.Kind.Clear), T("Abreißen"), T("voll zurück"), DrawClear);
                     break;
@@ -133,7 +138,7 @@ public partial class BuildUi : Control
                     break;
                 default:
                     Add(new(Tool.Kind.Found), T("Neues Gelände"), T("frei", "kostet nichts"), (on, size) => Fit(on, size, Site.Width, Site.Height, 0, at => EstateView.Plan(on, Site.Empty, at)));
-                    foreach (var e in w.Designs().Take(5)) { var design = e.Design; Add(new(Tool.Kind.Copy, default, e.Id), Names.Of(e), Names.Dollars(design.Cost), (on, size) => { on.DrawSetTransform(size * new Vector2(0.5f, 0.52f), 0, Vector2.One * size.Y / (Probe.CellTiles * WorldView.TileH) * 0.92f); EstateView.DrawSign(on, EstateView.Look(design), Colors.White); on.DrawSetTransform(Vector2.Zero, 0, Vector2.One); }, () => _p.World.Money >= design.Cost); }
+                    foreach (var e in w.Designs().Take(5)) { var design = e.Design; Add(new(Tool.Kind.Copy, default, e.Id), Names.Of(e), Names.Dollars(design.Cost), (on, size) => { on.DrawSetTransform(size * new Vector2(0.5f, 0.66f), 0, Vector2.One * size.Y / (Probe.CellTiles * WorldView.TileH) * 0.72f); EstateView.DrawSign(on, EstateView.Look(design), Colors.White); on.DrawSetTransform(Vector2.Zero, 0, Vector2.One); }, () => _p.World.Money >= design.Cost); }
                     break;
             }
         }
@@ -143,7 +148,7 @@ public partial class BuildUi : Control
 
         void Add(Tool t, string name, string price, Action<CanvasItem, Vector2> draw, Func<bool>? can = null)
         {
-            var b = new Button { FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.ToolButton, ToggleMode = true, CustomMinimumSize = new(104, 112), TooltipText = t.What == Tool.Kind.Machine ? Names.Does(t.Machine) : "" };
+            var b = new Button { FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.ToolButton, ToggleMode = true, CustomMinimumSize = new(96, 112), TooltipText = t.What == Tool.Kind.Machine ? Names.Does(t.Machine) : "" };
             b.Pressed += () => _p.Hold(_p.Tool == t ? Tool.None : t);
             var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; b.AddChild(box); box.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 6); box.OffsetBottom = -10; box.AddThemeConstantOverride("separation", 0);
             var art = new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true, TextureFilter = TextureFilterEnum.LinearWithMipmaps, Material = Pictures.Material() }; box.AddChild(art); art.Draw += () => draw(art, art.Size);
@@ -157,7 +162,7 @@ public partial class BuildUi : Control
     {
         Tool.Kind.Machine => T("Klicken setzt eine, Ziehen eine Reihe. Rechtsklick legt sie weg."), Tool.Kind.Pipe => T("Ziehen legt das Rohr, R dreht den Knick. Rechtsklick legt es weg."), Tool.Kind.Clear => T("Klicken oder einen Bereich aufziehen. Rechtsklick beendet."),
         Tool.Kind.Yard => T("Klick auf einen freien Hof."), Tool.Kind.Found or Tool.Kind.Copy => T("Klick auf freies Land."),
-        _ => level switch { Level.Region when _toolButtons.Count == 0 => T("Was du unten auf einem Hof baust, kannst du hier noch einmal setzen."), Level.Country when _toolButtons.Count == 1 => T("Sobald dein Gelände Strom speichert, kannst du es hier noch einmal setzen."), _ => "" },
+        _ => level switch { Level.Region when _toolButtons.Count == 0 => T("Höfe, die etwas leisten, kannst du hier noch einmal setzen."), Level.Country when _toolButtons.Count == 1 => T("Fertige Speicher kannst du hier noch einmal setzen."), _ => "" },
     };
 
     /// <summary>Zeichnet etwas, das w mal h Felder groß ist, mittig in den Knopf.</summary>
@@ -165,7 +170,7 @@ public partial class BuildUi : Control
     static void Fit(CanvasItem on, Vector2 size, float w, float h, float up, Action<Vector2> draw)
     {
         var full = new Vector2(w * WorldView.TileW, (h + 2 * up) * WorldView.TileH); float s = Math.Min(size.X / full.X, size.Y / full.Y) * 0.96f;
-        on.DrawSetTransform(size / 2 - full * s / 2, 0, Vector2.One * s); draw(new Vector2(0, up * 1.6f * WorldView.TileH)); on.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+        on.DrawSetTransform(size / 2 - full * s / 2, 0, Vector2.One * s); draw(new Vector2(0, up * 1.7f * WorldView.TileH)); on.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
     static void DrawPipe(CanvasItem on, Vector2 size)
     {
@@ -230,16 +235,16 @@ public partial class BuildUi : Control
             if (Parts(e).Sum(y => y.Own.Charge) > own.Charge || Parts(e).Sum(y => y.Own.Discharge) > own.Discharge) Note(T($"Durch deine Tanks passen nur {own.Through:#,0} MW zugleich. Mehr Tanks, mehr Leistung."));
         }
         _rows.AddChild(new HSeparator());
-        for (int i = 0; i < Site.Yards; i++) if (e.Site.YardAt(i) is { Machines: > 0 }) Part(e, PartPath.Whole.Child(i));
-        if (e.Design.Machines == 0) _rows.AddChild(Text(T("Sechs freie Höfe an gemeinsamen Rohren."), null, true));
-        Row(T("Gebaut für"), () => Names.Dollars(E().Design.Cost));
+        var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 3); _rows.AddChild(list);
+        for (int i = 0; i < Site.Yards; i++) if (e.Site.YardAt(i) is { Machines: > 0 }) Part(list, e, PartPath.Whole.Child(i));
+        if (e.Design.Machines == 0) list.AddChild(Text(T("Sechs freie Höfe an gemeinsamen Rohren."), null, true));
         if (own.Complete)
         {
             Act(T("Noch einmal setzen"), () => { if (_p.Cam.Level != Level.Country) _p.GoTo(Level.Country); _p.Hold(new(Tool.Kind.Copy, default, id)); }, () => _p.World.Money >= e.Design.Cost && _p.World.Plants.Count < BuildWorld.MostPlants);
-            Act(E().IsOff(PartPath.Whole) ? T("Einschalten") : T("Ausschalten"), () => _p.World.Do(new(0, Entwurf.Act.Switch, id, PartPath.Whole, E().IsOff(PartPath.Whole))));
+            Act(E().IsOff(PartPath.Whole) ? T("Einschalten") : T("Ausschalten"), () => _p.World.Do(new(0, Entwurf.Act.Switch, id, PartPath.Whole, E().IsOff(PartPath.Whole))), same: true);
         }
         // Eine andere eigene Bauart hierher übernehmen: bezahlt wird nur der Unterschied
-        foreach (var other in w.Designs().Where(o => o.Design != e.Design && o.Id != id).Take(2)) { int cost = other.Design.Cost - e.Design.Cost, from = other.Id; Act(cost >= 0 ? T($"Umbauen wie {Names.Of(other)} für {Names.Dollars(cost)}") : T($"Umbauen wie {Names.Of(other)}, {Names.Dollars(-cost)} zurück"), () => _p.World.Do(new(0, Entwurf.Act.Refit, id, From: from)), () => _p.World.Money >= cost); }
+        if (Baustelle.Fault(e) == null) foreach (var other in w.Designs().Where(o => o.Design != e.Design && o.Id != id).Take(1)) { int cost = other.Design.Cost - e.Design.Cost, from = other.Id; Act(cost >= 0 ? T($"Umbauen wie Speicher {from} für {Names.Dollars(cost)}") : T($"Umbauen wie Speicher {from}, {Names.Dollars(-cost)} zurück"), () => _p.World.Do(new(0, Entwurf.Act.Refit, id, From: from)), () => _p.World.Money >= cost); }
         Act(e.Design.Cost > 0 ? T($"Abreißen, {Names.Dollars(e.Design.Cost)} zurück") : T("Gelände aufgeben"), () => _p.World.Do(new(0, Entwurf.Act.Demolish, id)));
     }
     static IEnumerable<Yard> Parts(Estate e) => Enumerable.Range(0, Site.Yards).Select(i => e.Site.YardAt(i)).OfType<Yard>();
@@ -261,7 +266,7 @@ public partial class BuildUi : Control
         if (own != default)
         {
             Act(T("Noch einmal setzen"), () => { if (_p.Cam.Level != Level.Region) _p.GoTo(new Pick(Pick.Kind.Facility, id)); _p.Choose(new Pick(Pick.Kind.Facility, id, path)); _p.Hold(new(Tool.Kind.Yard, default, id, slot)); }, () => _p.World.Money >= yard.Cost);
-            Act(off ? T("Einschalten") : T("Ausschalten"), () => _p.World.Do(new(0, Entwurf.Act.Switch, id, path, off)));
+            Act(off ? T("Einschalten") : T("Ausschalten"), () => _p.World.Do(new(0, Entwurf.Act.Switch, id, path, off)), same: true);
         }
         Act(yard.Cost > 0 ? T($"Hof räumen, {Names.Dollars(yard.Cost)} zurück") : T("Hof räumen"), () => _p.World.Do(new(0, Entwurf.Act.ClearYard, id, Yard: slot)));
     }
@@ -313,17 +318,20 @@ public partial class BuildUi : Control
     static double Share(long part, long all) => all <= 0 ? 0 : Math.Clamp((double)part / all, 0, 1);
     Label Note(string text) { var l = Text(text, null, true); l.AddThemeColorOverride("font_color", Baustelle.WarnText); _rows.AddChild(l); return l; }
 
-    void Act(string text, Action act, Func<bool>? can = null, bool rebuild = true)
+    /// <param name="same">neben den vorigen Knopf in dieselbe Zeile</param>
+    void Act(string text, Action act, Func<bool>? can = null, bool rebuild = true, bool same = false)
     {
-        var b = Push(text, () => { act(); if (rebuild) _p.Ui.Rebuild(); }); _rows.AddChild(b); if (can != null) _live.Add(() => b.Disabled = !can());
+        var b = Push(text, () => { act(); if (rebuild) _p.Ui.Rebuild(); }); b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (same) { var left = _rows.GetChild(-1); var line = new HBoxContainer(); _rows.RemoveChild(left); _rows.AddChild(line); line.AddChild(left); line.AddChild(b); } else _rows.AddChild(b);
+        if (can != null) _live.Add(() => b.Disabled = !can());
     }
 
     /// <summary>Ein Hof als Zeile zum Anklicken, mit dem, was er gerade beiträgt.</summary>
-    void Part(Estate e, PartPath path)
+    void Part(Container into, Estate e, PartPath path)
     {
         var yard = e.Site.YardAt(path.Slot(0))!; bool ill = !e.Runs(path) || yard.Own == default || Limits(yard).Any(); int id = e.Id;
         var a = e.AbilityOf(path); string can = !e.Runs(path) ? T("abgeschaltet") : a.Room > 0 && a.Charge + a.Discharge == 0 ? Names.Mwh(a.Room) : Names.Mw(Math.Max(a.Charge, a.Discharge));
-        var b = Push("", () => _p.GoTo(new Pick(Pick.Kind.Facility, id, path))); b.CustomMinimumSize = new(0, 44); _rows.AddChild(b);
+        var b = Push("", () => _p.GoTo(new Pick(Pick.Kind.Facility, id, path))); b.CustomMinimumSize = new(0, 38); into.AddChild(b);
         var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; b.AddChild(line); line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 0); line.OffsetLeft = 14; line.OffsetRight = -14; line.OffsetBottom = -6;
         var l = Text(Names.Of(e, path)); l.AddThemeColorOverride("font_color", UiTheme.Text); l.SizeFlagsHorizontal = SizeFlags.ExpandFill; line.AddChild(l);
         var v = Text(can); v.AddThemeColorOverride("font_color", ill ? Baustelle.WarnText : UiTheme.Muted); line.AddChild(v);

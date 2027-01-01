@@ -85,10 +85,10 @@ public partial class Baustelle : Node
         World = Fresh(); NewUi();
 
         Cam.Screen = GetViewport().GetVisibleRect().Size;
-        Cam.JumpTo(Probe.MapTiles.X / 2, Probe.MapTiles.Y / 2, 0);
+        Home();
         _ = Sample(Climate.Meadow); // die nächsten Städte schon einmal rechnen
         Frame(0);
-        if (_args.ContainsKey("pruefen") || _args.ContainsKey("bilder")) { Manual = true; _ = new BuildScript(this, _args).Run(); }
+        if (_args.ContainsKey("pruefen") || _args.ContainsKey("bilder")) { Manual = true; _ = new BuildProbe(this, _args).Run(); }
     }
     WireView _cityWire2 = null!;
 
@@ -235,18 +235,22 @@ public partial class Baustelle : Node
         // In die Fabrik geht es auf einen Hof. Ist keiner gewählt, auf den, an dem man gerade baut, sonst auf den ersten
         if (level == Level.Factory && p.What == Pick.Kind.Facility && p.Path.Depth == 0) p = p with { Path = PartPath.Whole.Child(Nearest(p.Id)) };
         var (x, y, _, _) = Place(p);
-        Cam.FlyTo(x, y, level switch { Level.Country => 0.42, Level.Region => p.What == Pick.Kind.Town ? 4 : NearRegion, _ => p.What == Pick.Kind.Facility ? NearYard : 34 });
+        Fly(x, y, level switch { Level.Country => 0.42, Level.Region => p.What == Pick.Kind.Town ? 4 : NearRegion, _ => p.What == Pick.Kind.Facility ? NearYard : 34 }, p.What != Pick.Kind.None);
     }
     int Nearest(int id) { var s = View(id)!; return Enumerable.Range(0, Site.Yards).MinBy(i => { var (cx, cy) = Site.Corner(i); return Math.Abs(s.Corner.X + cx + Yard.Width / 2.0 - Cam.X) + Math.Abs(s.Corner.Y + cy + Yard.Height / 2.0 - Cam.Y); }); }
     /// <summary>So nah, dass ein ganzer Hof zwischen die Tafeln passt, und so, dass ein ganzes Gelände hineinpasst.</summary>
-    internal double NearYard => Math.Clamp(Math.Min((Cam.Screen.X - 740) / Yard.Width, (Cam.Screen.Y - 290) * LevelCamera.Slant / Yard.Height), LevelCamera.FactoryFrom + 0.5, 34);
-    internal double NearRegion => Math.Clamp(Math.Min((Cam.Screen.X - 740) / Site.Width, (Cam.Screen.Y - 290) * LevelCamera.Slant / Site.Height), 2.4, 10);
+    internal double NearYard => Math.Clamp(0.98 * Math.Min(Ui.Free.Size.X / Yard.Width, Ui.Free.Size.Y * LevelCamera.Slant / Yard.Height), LevelCamera.FactoryFrom + 0.5, 34);
+    internal double NearRegion => Math.Clamp(Math.Min(Ui.Free.Size.X / Site.Width, Ui.Free.Size.Y * LevelCamera.Slant / Site.Height), 2.4, 10);
 
     internal void GoTo(Pick p)
     {
         Sel = p; var (x, y, _, _) = Place(p);
-        Cam.FlyTo(x, y, p.What != Pick.Kind.Facility ? 4 : p.Path.Depth switch { 0 => NearRegion, 1 => NearYard, _ => 46 });
+        Fly(x, y, p.What != Pick.Kind.Facility ? 4 : p.Path.Depth switch { 0 => NearRegion, 1 => NearYard, _ => 46 });
     }
+    /// <summary>Bringt diese Stelle in die Mitte dessen, was zwischen den Tafeln frei ist.</summary>
+    void Fly(double x, double y, double scale, bool free = true) { var (u, v) = free ? Beside(x, y, scale) : (x, y); Cam.FlyTo(u, v, scale); }
+    (double x, double y) Beside(double x, double y, double scale) { var off = Ui.Free.GetCenter() - Cam.Screen / 2; return (x - off.X / scale, y - off.Y * LevelCamera.Slant / scale); }
+    internal void Home() { var (x, y) = Probe.Middle(Probe.First); var (u, v) = Beside(x, y, 0.36); Cam.JumpTo(u, v, 0.36); }
 
     // ---- Bauen ----
 
@@ -387,7 +391,7 @@ public partial class Baustelle : Node
     internal bool Load()
     {
         if (!FileAccess.FileExists(SavePath)) { Ui.Tell(T("Noch nichts gespeichert")); return false; }
-        try { Take(BuildSave.Read(FileAccess.GetFileAsString(SavePath))); } catch (System.IO.InvalidDataException e) { Ui.Tell(e.Message); return false; }
+        try { Take(BuildSave.Read(FileAccess.GetFileAsString(SavePath))); } catch (System.IO.InvalidDataException e) { GD.Print(e.Message); Ui.Tell(T("Der Spielstand lässt sich nicht lesen")); return false; }
         Ui.Tell(T("Geladen"));
         return true;
     }
@@ -402,7 +406,7 @@ public partial class Baustelle : Node
         }
         Ui.Rebuild();
     }
-    internal void Restart() { Take((Fresh(), null)); Steps.Reset(); Sel = Pick.None; Cam.JumpTo(Probe.MapTiles.X / 2, Probe.MapTiles.Y / 2, 0); }
+    internal void Restart() { Take((Fresh(), null)); Steps.Reset(); Sel = Pick.None; Home(); }
 
     // ---- Beschriftung ----
 
@@ -417,13 +421,13 @@ public partial class Baustelle : Node
             if (!v.Visible) continue; var e = v.Estate;
             if (s < 3)
             {
-                var r = Area(new Pick(Pick.Kind.Facility, e.Id)); bool hurt = Fault(e) != null;
+                var r = Area(new Pick(Pick.Kind.Facility, e.Id));
                 all.Add(new(new Vector2(r.GetCenter().X, r.End.Y + 20), Names.Of(e), Fault(e), calm, WarnText));
             }
             else if (s < LevelCamera.FactoryFrom) for (int i = 0; i < Site.Yards; i++) if (e.Site.YardAt(i) is { Machines: > 0 } y)
             {
                 var path = PartPath.Whole.Child(i); var r = Area(new Pick(Pick.Kind.Facility, e.Id, path)); bool off = !e.Runs(path);
-                all.Add(new(new Vector2(r.GetCenter().X, r.Position.Y + 20), Names.Of(e, path), s < 4.5 ? null : off ? T("abgeschaltet") : Names.Worth(y), calm, off || y.Own == default ? WarnText : UiTheme.Muted, 16));
+                all.Add(new(new Vector2(r.GetCenter().X, s < 4.5 ? r.End.Y - 8 : r.End.Y - 27), Names.Of(e, path), s < 4.5 ? null : off ? T("abgeschaltet") : Names.Worth(y), calm, off || y.Own == default ? WarnText : UiTheme.Muted, 16));
             }
         }
         if (s < LevelCamera.FactoryFrom)

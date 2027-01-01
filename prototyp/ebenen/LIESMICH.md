@@ -1,7 +1,7 @@
 # Versuch „Eine Welt“
 
 Ein abgegrenzter Versuch zum Ebenenkonzept, kein Teil des Spiels: zwei Wärmespeicher in einem Land, mit einer einzigen Kamera stufenlos vom Land bis zur Pumpe.
-Er liest und schreibt keine Spielstände von Kilowatt County. Fällt er weg, genügt es, diesen Ordner, `tools/ebenen-pruefung`, `sim/texte/en/ebenenprobe.txt` und `.github/workflows/ebenenprobe.yml` zu löschen.
+Er liest und schreibt keine Spielstände von Kilowatt County. Fällt er weg, genügt es, diesen Ordner, `tools/ebenen-pruefung`, `sim/texte/en/ebenenprobe.txt` und `.github/workflows/ebenenprobe.yml` zu löschen. Der zweite Versuch in `prototyp/entwurf` benutzt aber Kamera, Landschaft und Bilder von hier.
 
 ## Was er zeigen soll
 

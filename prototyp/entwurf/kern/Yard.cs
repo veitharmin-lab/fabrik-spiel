@@ -151,23 +151,22 @@ public sealed class Yard : Element
 
     public static Yard Parse(string text)
     {
-        Exception Bad(string why) => new InvalidDataException($"Hof im Spielstand ist beschädigt: {why}");
-        var half = text.Split('/'); if (half.Length != 2) throw Bad("Trennstrich");
+        var half = text.Split('/'); if (half.Length != 2) throw new InvalidDataException("Hof im Spielstand: Trennstrich");
         var placed = new List<Placed?>(); var pipes = new ulong[Height]; var taken = new bool[Width * Height]; taken[PortY * Width + PortX] = true;
         foreach (string t in half[0].Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             if (t == "-") { placed.Add(null); continue; }
-            var spec = MachineSpec.All.FirstOrDefault(s => s.Sign == t[0]) ?? throw Bad($"Maschine {t}"); var at = t[1..].Split('.');
-            if (at.Length != 2 || !Number(at[0], out int x) || !Number(at[1], out int y)) throw Bad($"Lage {t}");
-            for (int v = y; v < y + spec.Size; v++) for (int u = x; u < x + spec.Size; u++) { if (!Inside(u, v) || taken[v * Width + u]) throw Bad($"kein Platz für {t}"); taken[v * Width + u] = true; }
+            var spec = MachineSpec.All.FirstOrDefault(s => s.Sign == t[0]) ?? throw new InvalidDataException($"Hof im Spielstand: Maschine {t}"); var at = t[1..].Split('.');
+            if (at.Length != 2 || !Number(at[0], out int x) || !Number(at[1], out int y)) throw new InvalidDataException($"Hof im Spielstand: Lage {t}");
+            for (int v = y; v < y + spec.Size; v++) for (int u = x; u < x + spec.Size; u++) { if (!Inside(u, v) || taken[v * Width + u]) throw new InvalidDataException($"Hof im Spielstand: kein Platz für {t}"); taken[v * Width + u] = true; }
             placed.Add(new(spec.Kind, x, y));
         }
-        if (placed.Count > MostMachines) throw Bad("zu viele Maschinen");
+        if (placed.Count > MostMachines) throw new InvalidDataException("Hof im Spielstand: zu viele Maschinen");
         taken[PortY * Width + PortX] = false;
         foreach (string t in half[1].Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            var at = t.Split(':'); if (at.Length != 2 || !Number(at[0], out int y) || y >= Height || !ulong.TryParse(at[1], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong row) || row >> Width != 0) throw Bad($"Rohr {t}");
-            for (int x = 0; x < Width; x++) if ((row >> x & 1) != 0 && taken[y * Width + x]) throw Bad($"Rohr unter einer Maschine in Zeile {y}");
+            var at = t.Split(':'); if (at.Length != 2 || !Number(at[0], out int y) || y >= Height || !ulong.TryParse(at[1], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong row) || row >> Width != 0) throw new InvalidDataException($"Hof im Spielstand: Rohr {t}");
+            for (int x = 0; x < Width; x++) if ((row >> x & 1) != 0 && taken[y * Width + x]) throw new InvalidDataException($"Hof im Spielstand: Rohr unter einer Maschine in Zeile {y}");
             pipes[y] = row;
         }
         return Make([.. placed], pipes);

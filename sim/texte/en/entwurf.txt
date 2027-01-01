@@ -1,0 +1,155 @@
+# Versuch „Eine Welt 2“ (prototyp/entwurf)
+Kilowatt County: Versuch „Eine Welt 2“
+= Kilowatt County: “One World 2” Trial
+Test: Selbst bauen
+= Test: Build it yourself
+Zoome in Gelände 1 auf einen leeren Hof. Bau eine Ladestation: Erhitzer und Pumpen, mit Rohren bis zum Anschluss unten am Rand.
+= Zoom in on an empty yard of site 1. Build a charging station: heaters and pumps, with pipes to the port at the bottom edge.
+Bau auf zwei anderen Höfen ein Speicherfeld aus Tanks und eine Wärmeübergabe aus Dampfkesseln und Turbinen.
+= On two other yards, build a tank field and a heat exchange made of steam boilers and turbines.
+Zoome hinaus bis zum Land. Aus deinem Gelände ist ein Wärmespeicher geworden.
+= Zoom out to the country. Your site has become a heat store.
+Setz deinen Speicher auf der Landkarte ein zweites Mal.
+= Place your store on the map a second time.
+Bring beide Städte ohne Ausfall durch eine Nacht.
+= Get both towns through a night without an outage.
+Testfrage: Fühlt sich der Speicher auf der Landkarte wie dein eigener an, und was war unten zu viel Handarbeit?
+= Test question: Does the store on the map feel like your own, and what was too much manual work down below?
+Sonne {0}, Städte {1}, in die Speicher {2}
+= Sun {0}, towns {1}, into the stores {2}
+Sonne {0}, Städte {1}, aus den Speichern {2}
+= Sun {0}, towns {1}, from the stores {2}
+
+# Was man setzt
+Neues Gelände
+= New site
+Gelände {0}
+= Site {0}
+frei [kostet nichts]
+= free
+voll zurück
+= full refund
+Erhitzer
+= Heater
+Pumpe
+= Pump
+Dampfkessel
+= Steam boiler
+Turbine
+= Turbine
+Erhitzer [Mehrzahl]
+= Heaters
+Pumpen
+= Pumps
+Dampfkessel [Mehrzahl]
+= Steam boilers
+Turbinen
+= Turbines
+Freier Hof
+= Free yard
+Gemischter Hof
+= Mixed yard
+Macht mit Strom Luft glühend heiß. Braucht eine Pumpe.
+= Uses power to make air glowing hot. Needs a pump.
+Drückt die heiße Luft durch die Rohre.
+= Pushes the hot air through the pipes.
+Heiße Luft bringt hier Wasser zum Kochen. Braucht eine Turbine.
+= Hot air boils water here. Needs a turbine.
+Klicken setzt eine, Ziehen eine Reihe. Rechtsklick legt sie weg.
+= Click to place one, drag for a row. Right-click to put it away.
+Ziehen legt das Rohr, R dreht den Knick. Rechtsklick legt es weg.
+= Drag to lay the pipe, R flips the bend. Right-click to put it away.
+Klicken oder einen Bereich aufziehen. Rechtsklick beendet.
+= Click or drag out an area. Right-click to finish.
+Klick auf einen freien Hof.
+= Click a free yard.
+Klick auf freies Land.
+= Click open land.
+Höfe, die etwas leisten, kannst du hier noch einmal setzen.
+= Yards that do something can be placed again here.
+Fertige Speicher kannst du hier noch einmal setzen.
+= Finished stores can be placed again here.
+
+# Warum etwas nicht geht
+Dafür reicht das Geld nicht
+= Not enough money for that
+Mehr Anlagen gibt es in diesem Versuch nicht
+= This trial has no room for more plants
+Hier ist kein Bauland
+= You cannot build here
+Dieser Hof ist schon bebaut
+= This yard is already built on
+Hier ist kein Platz
+= No room here
+Der Spielstand lässt sich nicht lesen
+= The save cannot be read
+
+# Tafeln
+lädt {0:#,0} MW
+= charges {0:#,0} MW
+gibt {0:#,0} MW ab
+= delivers {0:#,0} MW
+leistet noch nichts
+= does nothing yet
+nicht angeschlossen
+= not connected
+Ein Speicher braucht drei Dinge: laden, Wärme halten und wieder Strom abgeben.
+= A store needs three things: charge, keep heat and give power back.
+Laden: Erhitzer und Pumpen
+= Charge: heaters and pumps
+Wärme halten: Tanks
+= Keep heat: tanks
+Abgeben: Dampfkessel und Turbinen
+= Deliver: steam boilers and turbines
+Durch deine Tanks passen nur {0:#,0} MW zugleich. Mehr Tanks, mehr Leistung.
+= Only {0:#,0} MW fit through your tanks at once. More tanks, more power.
+Sechs freie Höfe an gemeinsamen Rohren.
+= Six free yards on shared pipes.
+Gebaut für
+= Built for
+Noch einmal setzen
+= Place again
+Umbauen wie Speicher {0} für {1}
+= Rebuild like store {0} for {1}
+Umbauen wie Speicher {0}, {1} zurück
+= Rebuild like store {0}, {1} back
+Abreißen, {0} zurück
+= Demolish, {0} back
+Gelände aufgeben
+= Give up site
+Platz für Maschinen. Mit Rohren verbindest du sie mit dem Anschluss unten am Rand.
+= Room for machines. Use pipes to connect them to the port at the bottom edge.
+Hier bauen
+= Build here
+Hier weiterbauen
+= Keep building here
+Hof räumen, {0} zurück
+= Clear yard, {0} back
+Hof räumen
+= Clear yard
+Nimmt und gibt höchstens
+= Takes and gives at most
+Eine Maschine hat keine Verbindung zum Anschluss unten am Rand.
+= One machine has no connection to the port at the bottom edge.
+{0} Maschinen haben keine Verbindung zum Anschluss unten am Rand.
+= {0} machines have no connection to the port at the bottom edge.
+Keine Verbindung zum Anschluss unten am Rand.
+= No connection to the port at the bottom edge.
+Es fehlen Pumpen.
+= Pumps are missing.
+Es fehlen Erhitzer.
+= Heaters are missing.
+Es fehlen Turbinen.
+= Turbines are missing.
+Es fehlen Dampfkessel.
+= Steam boilers are missing.
+{0} schaffen {1:#,0} MW, {2} nur {3:#,0} MW.
+= {0} manage {1:#,0} MW, {2:low} only {3:#,0} MW.
+Grund: {0} ist abgeschaltet, dazu {1} weitere.
+= Reason: {0} is switched off, and {1} more.
+Liefert am Tag viel mehr, als die Städte brauchen. Nachts nichts.
+= Supplies far more than the towns need by day. Nothing at night.
+Hängt an deinem Netz.
+= Connected to your grid.
+In diesem Versuch ohne Anschluss.
+= Not connected in this trial.

@@ -1,0 +1,34 @@
+Kilowatt County, Versuch "Eine Welt 2"
+
+Ein kleiner, eigener Versuch zum Ebenenkonzept: Was du unten baust, wird oben zum Element.
+Aus Maschinen wird eine Ladestation, aus Ladestation, Speicherfeld und Wärmeübergabe ein Wärmespeicher,
+und den setzt du auf die Landkarte, so oft das Geld reicht. Das ist keine neue Spielversion.
+Deine Spielstände aus Kilowatt County liest und ändert er nicht.
+
+Starten
+{windows}1. Den ganzen Ordner aus der Zip-Datei entpacken (Rechtsklick, "Alle extrahieren").
+{windows}2. "Eine Welt 2.exe" doppelklicken. Warnt Windows, dann "Weitere Informationen" und "Trotzdem ausführen".
+{linux}1. Das Archiv entpacken, zum Beispiel mit: tar -xzf Eine-Welt-2-Linux.tar.gz
+{linux}2. "Eine Welt 2.x86_64" doppelklicken oder im Terminal starten: "./Eine Welt 2.x86_64"
+Die Dateien im Ordner gehören zusammen. Der Versuch beginnt jedes Mal gleich.
+
+Test (etwa zehn Minuten), steht auch links im Fenster
+1. In Gelände 1 auf einen leeren Hof zoomen und eine Ladestation bauen: Erhitzer und Pumpen,
+   mit Rohren bis zum Anschluss unten am Rand.
+2. Auf zwei anderen Höfen ein Speicherfeld aus Tanks und eine Wärmeübergabe aus Dampfkesseln und Turbinen bauen.
+3. Hinauszoomen bis zum Land. Aus dem Gelände ist ein Wärmespeicher geworden.
+4. Den Speicher auf der Landkarte ein zweites Mal setzen.
+5. Beide Städte ohne Ausfall durch eine Nacht bringen.
+
+Testfrage: Fühlt sich der Speicher auf der Landkarte wie dein eigener an, und was war unten zu viel Handarbeit?
+
+Bauen
+Unten ein Werkzeug anklicken, dann auf dem Hof klicken. Ziehen setzt eine ganze Reihe.
+Was sich Wand an Wand berührt, ist schon verbunden. Den Rest verbinden Rohre, die kosten nichts.
+Ein Erhitzer braucht eine Pumpe, ein Dampfkessel eine Turbine, und alles braucht Tanks.
+Abreißen gibt den vollen Preis zurück. Rechtsklick oder Esc legt das Werkzeug weg.
+
+Bedienung
+Mausrad zoomt, gedrückte linke oder rechte Maustaste verschiebt, ein Klick wählt aus.
+1, 2, 3 springen zu Land, Region und Fabrik, immer beim gewählten Objekt.
+Leertaste hält an, F5 speichert, F9 lädt. Oben rechts wechselt man die Sprache.
