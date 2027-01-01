@@ -200,7 +200,7 @@ public sealed partial class World
     int[] _forCalm = [];
     /// <summary>
     /// Ohne Sonne sind die Speicher für die Flaute da: Dem Land geben sie nur ihre obere Hälfte, und was der Wind übrig hat, füllt sie erst bis dorthin.
-    /// Sonst stünden die eigenen Städte in der nächsten Flaute im Dunkeln, weil das Land die Speicher geleert hat. Mit Sonne teilt HoldForNight ein, und
+    /// Heben sie etwas für Verträge auf, bekommt es gar nichts aus ihnen, und der Wind füllt sie ganz. Sonst stünden die eigenen Städte in der nächsten Flaute im Dunkeln, weil das Land die Speicher geleert hat. Mit Sonne teilt HoldForNight ein, und
     /// in der Abschlussaufgabe darf alles helfen. Ein Netz nur für die Fernleitung muss nichts aufheben.
     /// </summary>
     void KeepForCalm()
@@ -213,7 +213,7 @@ public sealed partial class World
             long want = 0, wind = 0;
             for (int i = 0; i < _sources.Count; i++)
                 if (_islandOf[i] != net) continue;
-                else if (_sources[i] is Store { Half: false } s) { _forCalm[i] = s.AvailableKw - s.LoadKw; if (s.LoadKw == 0) want += s.TakeKw; }
+                else if (_sources[i] is Store s && (!s.Half || s.Keep > 0)) { _forCalm[i] = s.RestKw; if (s is { LoadKw: 0, Room: true }) want += s.TakeKw; }
                 else if (_sources[i].Charges) wind += _sources[i].AvailableKw - _sources[i].LoadKw;
             long keep = Math.Min(want, wind);
             for (int i = 0; i < _sources.Count && keep > 0; i++)

@@ -588,7 +588,8 @@ public sealed partial class World
                 arrived[i] = Math.Min(came, wanted[i]);
                 // Mehr war nicht da. Kam deshalb nicht einmal an, was ihr vor der Reserve der anderen zusteht, oder nicht der ganze Vertrag, geht es mit Aufschlag für den Verlust noch einmal los
                 bool again = loss[i] > 0 && came < (second ?? first)[i];
-                if (came >= wanted[i] || sent[i] < send[i] && !again || round == 6) continue;
+                bool owed = real && came < first[i]; // einem Vertrag fehlt noch etwas, das ihm zurückgehaltene Speicher geben könnten: Ein paar Kilowatt zu wenig kosten schon Strafe
+                if (came >= wanted[i] || sent[i] < send[i] && !again || round >= (owed ? 14 : 6)) continue;
                 int more = came == 0 ? wanted[i] + loss[i] + 1 : (int)Math.Min((long)wanted[i] * sent[i] / came + 2, int.MaxValue / 8); // der Verlust wächst mit dem Strom
                 done &= more == send[i]; // dasselbe noch einmal zu schicken brächte auch nur dasselbe
                 send[i] = more;
@@ -881,7 +882,7 @@ public sealed partial class World
     {
         foreach (var p in _sources) p.OfferKw = _calm ? p.CalmKw : p.AvailableKw;
         FeedFactory(seen);
-        foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving || real && p.Holding) p.OfferKw = p.LoadKw; } // wo der Bunker leer ist, übernehmen erst die anderen
+        foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving || real && p is Plant { Holding: true }) p.OfferKw = p.LoadKw; } // wo der Bunker leer ist, übernehmen erst die anderen
         int cities = _joints.Length + _sources.Count;
         Array.Clear(came); Array.Clear(narrow);
         if (capped != null) Array.Clear(capped);

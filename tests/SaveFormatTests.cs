@@ -39,12 +39,12 @@ static class SaveFormatTests
         SaveGame.LayoutData: X Int32, Y Int32, Width Int32, Height Int32, Ground String, Kinds String[], Lots Int32[][], Sockets Int32[][], Decor Int32[][]
         SaveGame.DealData: Trust Int32, Days Int32, NoOfferUntil Int64, Contract Int64[]
         SaveGame.WorksData: Kind EntityKind, X Int32, Y Int32, Dir Dir, Stock Int32[], Output Int32, Yard Int32[], Making Int32, Done Int32, Progress Int32, Rate Int64[]
-        SaveGame.BatteryData: X Int32, Y Int32, Stored Int64, Ready Boolean, Room Boolean, Planned Int64, Half Boolean
+        SaveGame.BatteryData: X Int32, Y Int32, Stored Int64, Ready Boolean, Room Boolean, Planned Int64, Half Boolean, Keep Int64, Holding Boolean
         Realm.BoardData: Map String[], Lon Double, Lat Double, Fields Realm.FieldData[], Places Realm.PlaceData[], Stations Int64[][], Lines Int32[][], Learned Climate[], Earned Int64, Study Int64, ShortSeconds Int64, OilStock Int64, Satellites Int32, LaunchDone Int64, Exam Int64[], Version Int32, Last Int64[], MwOf Int32[], Outages Int64[][]
         Regions.IdleData: Place Int32, Biome String, Cities Int32, Built Int32, Done Boolean, DayMoney Int64, DayStudy Int64, Probes Int32[], RestMoney Int64, RestStudy Int64, Packed String, DaySurplus Int64, Coal Int64, DaySent Int64, DayRoom Int64
         Rivals.RivalData: Id String, State RivalState, Shares Int32[][], Home Int32[], Purse Int64, Mood Int32, Trade Int32, NextMove Int64, Target Int32, EnterAt Int64, Fights Int32
         Board.Live: Sum Int64[], Mw Int32[], Places Int64[][]
-        World.StoreData: X Int32, Y Int32, Stored Int64, Ready Boolean, Room Boolean, Over Boolean, Planned Int64, Half Boolean
+        World.StoreData: X Int32, Y Int32, Stored Int64, Ready Boolean, Room Boolean, Over Boolean, Planned Int64, Half Boolean, Keep Int64, Holding Boolean
         World.YardData: X Int32, Y Int32, Dir Dir, Trough Int32[], Wagon Int32[], State Int32[]
         World.SplitterData: X Int32, Y Int32, Dir Dir, Turns Int32[], In SaveGame.ItemData[], Out SaveGame.ItemData[][], Rates Int64[][]
         World.CrossingData: X Int32, Y Int32, Dir Dir, Over SaveGame.ItemData[], Under SaveGame.ItemData[], Rates Int64[][]

@@ -29,7 +29,7 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     /// <summary>Dasselbe für Verträge: Der Bunker ist leer, und was noch brennt, bleibt ihnen. Sonst nähmen die Städte die Kohle weg, die für den Vertrag gereicht hätte.</summary>
     internal bool Holding;
     /// <summary>So viel gäbe sie gerade noch dazu. Für einen Vertrag gibt ein Kraftwerk auch mehr, als sein Druck den Städten lässt, dann bleibt nichts.</summary>
-    internal int RestKw => Math.Max(0, AvailableKw - LoadKw);
+    internal int RestKw => Holding && this is Store ? 0 : Math.Max(0, AvailableKw - LoadKw);
     /// <summary>So viel darf im jetzigen Rechenschritt verteilt werden.</summary>
     internal int OfferKw;
     internal int OwnKw, OwnKwCalm; // davon für die eigene Fabrik, auch bei Flaute

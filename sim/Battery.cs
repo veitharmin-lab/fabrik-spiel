@@ -13,7 +13,7 @@ public sealed class Battery : Store
 {
     public Battery(int x, int y) : base(EntityKind.Battery, x, y) => (MaxKw, TakeKw, Capacity) = (BatteryRules.Kw, BatteryRules.Kw, BatteryRules.Capacity);
     public override int EfficiencyPercent => BatteryRules.EfficiencyPercent;
-    internal override int Rank => Late ? 6 : 1;
+    internal override int Rank => Late || Holding ? 6 : 1;
 }
 
 public sealed partial class World
