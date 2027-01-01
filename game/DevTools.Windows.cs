@@ -74,13 +74,13 @@ public partial class DevTools
             }
             await Press(Key.Escape);
             await Press(Key.V);
-            foreach (var tab in new[] { "Verträge", "Ansehen", "Konkurrenten" }) if (TryButton(tab) is { } b) { await Click(Mid(b)); await Look($"{size} {tab}", true); }
-            if (first && ui == 100) Words(hud);
+            foreach (var tab in new[] { "Verträge", "Ansehen", "Konkurrenten" }) if (TryButton(T(tab)) is { } b) { await Click(Mid(b)); await Look($"{size} {tab}", true); }
+            if (first && ui == 100 && Languages.Current == Language.German) Words(hud); // vergleicht ganze deutsche Sätze
             await Press(Key.Escape);
             await Press(Key.T); await Look($"{size} forschung", true);
             foreach (var l in new[] { "Region", "Land", "Kontinent", "Planet" })
             {
-                if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == l) is not { } b) continue;
+                if (GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text == T(l)) is not { } b) continue;
                 await Click(Mid(b)); await Look($"{size} forschung {l}", true);
                 if (!first) continue;
                 foreach (var node in GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().Where(n => n.IsVisibleInTree() && n.Size == new Vector2(80, 80) && !n.Disabled).ToList()) { node.EmitSignal(BaseButton.SignalName.Pressed); await Look($"{size} forschung {l} {FindLabelsAt(node)}"); }
