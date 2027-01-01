@@ -46,6 +46,9 @@ public sealed class Blueprint
     /// </summary>
     const int MaxWork = 30_000_000;
 
+    /// <summary>So viele Stationen verfolgt das Zählen beim Drehen höchstens, sonst dauert es bei Bandschleifen über den ganzen Bauplan über eine Sekunde. Reicht das nicht, gilt die Lage aus 0.12.</summary>
+    const int MaxSteps = 6_000_000;
+
     /// <summary>
     /// Die Rutsche von Mine, Mühle und Fabriken sitzt nicht in der Mitte und nicht in jeder Richtung an derselben Ecke. Endet sie nach dem
     /// Drehen neben ihrem Band, bei kleinen Gebäuden ein Feld, bei großen zwei, kommen dort Bänder dazu, damit nichts abreißt. Ist dafür kein
@@ -77,7 +80,9 @@ public sealed class Blueprint
         List<(int I, (int x, int y) At)>? ways = null; // was vor welcher Rutsche frei bleiben soll, neu gerechnet, sobald etwas gerückt ist
         bool follow = false; int budget = MaxWork; // follow heißt, der zweite Durchgang läuft
         var old = Lay(null); var now = Lay(old);
-        return new Blueprint(now.SequenceEqual(old) || Kept(now) >= Kept(old) ? now : old);
+        if (now.SequenceEqual(old)) return new Blueprint(now);
+        int steps = MaxSteps; bool better = Kept(now).CompareTo(Kept(old)) >= 0;
+        return new Blueprint(better && steps >= 0 ? now : old);
 
         // Ohne old wie in 0.12: Eins nach dem anderen kommt dran, und nur das Gebäude an der Brücke oder am Splitter selbst rückt, notfalls weg von
         // seinen Rohren. Wo 0.12 abstürzte, weil das Ziel schon weg war, bleibt es stehen
@@ -101,17 +106,25 @@ public sealed class Blueprint
             return turned;
         }
 
-        // So viele Rutschen, Bänder, Splitter und Brücken erreichen in dieser Lage noch alles, was sie im Bauplan erreichten
-        int Kept(List<BlueprintPart> lay)
+        // So viele Rutschen, Bänder, Splitter und Brücken erreichen in dieser Lage noch alles, was sie im Bauplan erreichten. Bei Gleichstand zählt,
+        // wie viele Gebäude ihre Ware noch bekommen
+        (int Whole, int Fed) Kept(List<BlueprintPart> lay)
         {
-            var (was, has) = (World.Links(Parts, 0), World.Links(lay, times)); var (want, have) = (new int[was.Length], new int[has.Length]);
-            return Enumerable.Range(1, Parts.Length).Count(n => Reach(was, n, want) is { Count: > 0 } all && Reach(has, n, have).Count(k => k < want.Length && want[k] == n) == all.Count);
+            var (was, has) = (World.Links(Parts, 0), World.Links(lay, times)); var (want, have) = (new int[was.Length], new int[has.Length]); var (whole, fed) = (0, 0);
+            for (int n = 1; n <= Parts.Length && steps >= 0; n++)
+            {
+                var all = Reach(was, n, want); if (all.Count == 0) continue;
+                var still = Reach(has, n, have).FindAll(k => k < want.Length && want[k] == n);
+                if (still.Count == all.Count) whole++;
+                if (World.HasChute(Parts[n - 1].Kind)) fed += still.Count(k => !World.IsBelting(Parts[k / 4].Kind));
+            }
+            return (whole, fed);
         }
-        static List<int> Reach(List<int>[] links, int n, int[] seen)
+        List<int> Reach(List<int>[] links, int n, int[] seen)
         {
             var got = new List<int>(); for (int k = 4 * n - 4; k < 4 * n; k++) Add(links[k]);
             for (int k = 0; k < got.Count; k++) Add(links[got[k]]);
-            return got;
+            steps -= got.Count; return got;
             void Add(List<int> next) { foreach (int k in next) if (seen[k] != n) { seen[k] = n; got.Add(k); } }
         }
 
