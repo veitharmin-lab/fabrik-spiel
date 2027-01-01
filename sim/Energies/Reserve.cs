@@ -33,7 +33,7 @@ public sealed partial class World
         public long LackKw;
         /// <summary>Wind im Schnitt.</summary>
         public long WindKw;
-        /// <summary>In jedem Schritt des Tages: was die Module mindestens bringen, was dazu die Türme in den Sand bringen, und was die Städte daneben noch brauchen, nachdem auch sie Kohle und Öl bekommen haben.</summary>
+        /// <summary>In jedem Schritt des Tages: was die Module mindestens bringen, was dazu die Türme in den Sand bringen, und was die Städte daneben brauchen. Kohle hilft da nicht: Sie füllt keinen Speicher, und die Sonne geht immer zuerst an die Städte.</summary>
         public readonly long[] SunKw = new long[DayPlan.Steps], HeatKw = new long[DayPlan.Steps], TownKw = new long[DayPlan.Steps];
         public bool Sunny;
         public readonly List<Store> Stores = [];
@@ -53,7 +53,7 @@ public sealed partial class World
             {
                 int at = (dayTick / DayPlan.StepTicks + n) % DayPlan.Steps, ticks = DayPlan.StepTicks - (n > 0 ? 0 : dayTick % DayPlan.StepTicks), still = Math.Min(left, ticks);
                 long lacks = Math.Max(0, LackKw - SunKw[at]); left -= still;
-                empties &= SunKw[at] + HeatKw[at] + WindKw < LackKw + TownKw[at]; // ab hier füllen sie sich wieder
+                empties &= SunKw[at] + HeatKw[at] + WindKw < LackKw + TownKw[at]; // ab hier bleibt Sonne übrig, und sie füllen sich wieder
                 if (lacks == 0) continue;
                 if (still > 0) calm = calm.And(Math.Min(lacks, WindKw) * still, lacks, still, at);
                 if (empties) night = night.And(lacks * ticks, lacks, ticks, at);
@@ -153,12 +153,7 @@ public sealed partial class World
             long kw = _cities[i - cities].Contract!.Kw * (100L + ReserveRules.LossPercent) / 100, lacks = kw - Bring(i, kw, steady, open);
             foreach (var a in At(i)) a.LackKw += lacks;
         }
-        if (all.Exists(a => a.Sunny && a.LackKw > 0)) for (int i = 0; i < _cities.Count; i++) // ohne Sonne spielen die Städte keine Rolle
-        {
-            if (_cities[i] is not { Connected: true } c) continue;
-            var needs = new int[DayPlan.Steps]; for (int k = 0; k < needs.Length; k++) needs[k] = c.KwLater(DayPlan.TickOf(k));
-            long got = Bring(cities + i, needs.Max(), steady, open); foreach (var a in At(cities + i)) for (int k = 0; k < needs.Length; k++) a.TownKw[k] += Math.Max(0, needs[k] - got);
-        }
+        for (int i = 0; i < _cities.Count; i++) if (_cities[i] is { Connected: true } c) foreach (var a in At(cities + i)) for (int k = 0; k < DayPlan.Steps; k++) a.TownKw[k] += c.KwLater(DayPlan.TickOf(k));
         return all;
     }
 

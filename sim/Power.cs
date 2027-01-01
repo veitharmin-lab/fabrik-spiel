@@ -882,7 +882,7 @@ public sealed partial class World
     {
         foreach (var p in _sources) p.OfferKw = _calm ? p.CalmKw : p.AvailableKw;
         FeedFactory(seen);
-        foreach (var p in _sources) { p.FactoryKw = p.LoadKw; p.OfferKw = p.Saving || real && p is Plant { Holding: true } ? p.LoadKw : Math.Max(p.OfferKw, p.LoadKw); } // wo der Bunker leer ist, übernehmen erst die anderen
+        foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving || real && p is Plant { Holding: true }) p.OfferKw = p.LoadKw; } // wo der Bunker leer ist, übernehmen erst die anderen
         int cities = _joints.Length + _sources.Count;
         Array.Clear(came); Array.Clear(narrow);
         if (capped != null) Array.Clear(capped);
@@ -936,19 +936,7 @@ public sealed partial class World
         }
         foreach (var edges in _net) foreach (var e in edges) e.Flow = 0;
         foreach (var p in _sources) p.LoadKw = 0;
-        for (int g = 1; g <= _groups; g++)
-        {
-            if (_groupNeed[g] == 0) continue;
-            int goal = LabNode - _poleNets.Count - 1, lacks = _groupNeed[g] - Distribute(_groupNeed[g], goal, [], seen, g);
-            if (lacks == 0 || _calm || !_dealGroups[g]) continue;
-            // Ein niedriger Druck bremst auch die Fabrik nicht, wenn die Minen Fabrik und Verträge tragen: Liefen sie deshalb langsamer, fehlte bald beiden die Kohle
-            long mined = -_groupNeed[g]; for (int i = 0; i < _plants.Count; i++) if (_groupOf[_joints.Length + i] == g) mined += OwnCoalKw(i);
-            for (int i = 0; i < _cities.Count; i++) if (GroupOf(i) == g) mined -= _cities[i].Contract?.Kw ?? 0;
-            if (mined < 0) continue;
-            for (int i = 0; i < _plants.Count; i++) if (_groupOf[_joints.Length + i] == g) _plants[i].OfferKw = Math.Max(_plants[i].OfferKw, _plants[i].DealKw);
-            Distribute(lacks, goal, [], seen, g);
-            foreach (var p in _plants) if (p.LoadKw > p.AvailableKw) p.Pushed = true;
-        }
+        for (int g = 1; g <= _groups; g++) if (_groupNeed[g] > 0) Distribute(_groupNeed[g], LabNode - _poleNets.Count - 1, [], seen, g);
         foreach (var edges in _net) foreach (var e in edges) if (_calm) e.OwnFlowCalm = e.Flow; else e.OwnFlow = e.Flow;
         foreach (var p in _sources) if (_calm) p.OwnKwCalm = p.LoadKw; else p.OwnKw = p.LoadKw;
         if (_calm) _fedCalm = true; else _fed = true;

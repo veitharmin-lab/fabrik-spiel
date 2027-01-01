@@ -9,7 +9,7 @@ using Yard = LullTests.Site;
 /// </summary>
 static class ReserveEdges
 {
-    internal static readonly Action<Checker>[] Parts = [Stuck, Shared, OnePlant, Pressure, NewColumn, LonePumps, LabsTold];
+    internal static readonly Action<Checker>[] Parts = [Stuck, Shared, OnePlant, Beside, NewColumn, LonePumps, LabsTold];
 
     /// <summary>Ehrlich gespielt: Die Stadt macht ein Angebot, das passt, und wächst danach weiter. Gezählt wird ab dem Unterschreiben.</summary>
     /// <param name="build">baut einen Tag nach dem Unterschreiben noch etwas dazu</param>
@@ -80,19 +80,19 @@ static class ReserveEdges
     }
 
     /// <summary>
-    /// Die Minen hängen an den Masten ihres Kraftwerks und bringen gerade genug für Fabrik und Vertrag. War der Bunker einmal leer, steht der Druck tief. Liefen
-    /// die Minen dann langsamer, käme er nie wieder hoch.
+    /// Sonne und Batterien hängen an beiden Städten, Kohle kommt nur von der anderen Seite in die erste. Mittags braucht sie deshalb weniger Kohle, aber für die
+    /// Batterien bleibt keine Sonne übrig, und in der Nacht danach fehlte dem Vertrag der zweiten der Strom.
     /// </summary>
-    static void Pressure(Checker Check)
+    static void Beside(Checker Check)
     {
-        World Make(int n)
+        var (late, fines, where) = All(4, 4, n =>
         {
-            var w = LullTests.Build(new Yard(101 + n, 0, 1 + n % 2, 0, 7 + n % 3, 1, 5, "", 2, 50_000)); Learn(w, Tech.ElectricFurnace, Tech.Blasting); foreach (var m in w.Miners) m.OwnPower = false;
-            foreach (var (x, y) in new[] { (84, 105), (88, 105), (71, 97), (77, 97), (82, 97), (82, 103) }) Put<Pole>(w, EntityKind.Pole, x, y); Put<Works>(w, EntityKind.ElectricFurnace, 72, 92);
-            w = Sized(Full(w), 60); Promise(w, w.City, 10_000); return w;
-        }
-        var (late, fines, where) = All(6, 4, Make); int odd = Other(Make(0));
-        Check("Trägt die Kohle Fabrik und Vertrag, hält beides auch, wenn der Bunker zwischendurch leer war", late < 900 && fines == 0 && odd == 0, $"{where}{odd} mal anders nach dem Laden");
+            var w = DealYards.Land(DealYards.Town(150, 16, 100_000), DealYards.Town(150, 56, 100_000)); Wire(w, 56, 20, 149, 20); Wire(w, 56, 7, 56, 60); Wire(w, 56, 60, 149, 60);
+            for (int i = 0; i < 3 + n % 2 + n / 2; i++) DealYards.Solar(w, 2 + 9 * i, 3); Wire(w, 2, 7, 56, 7); for (int i = 0; i < 4; i++) Put<Battery>(w, EntityKind.Battery, 62 + 4 * i, 17);
+            for (int i = 0; i < 12; i++) Put<Turbine>(w, EntityKind.Turbine, 60 + 14 * (i % 6), 26 + 14 * (i / 6)); for (int y = 28; y <= 42; y += 14) Wire(w, 56, y, 129, y);
+            DealYards.Row(w, 100, 8, 190); Wire(w, 190, 100, 190, 20); Wire(w, 190, 20, 150, 20); w = Sized(Full(w), 45 + 10 * (n % 2)); Promise(w, w.Cities[1], 10_000 + 5_000 * (n / 2)); return w;
+        });
+        Check("Kohle auf der anderen Seite einer Stadt füllt keine Speicher, sie heben trotzdem genug auf", late < 100 && fines == 0, where);
     }
 
     /// <summary>Links ein Ölfeld mit Pumpen, Tank und Ölkraftwerken am Hauptkabel von LullTests.Build.</summary>
