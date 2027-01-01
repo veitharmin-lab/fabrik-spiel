@@ -62,14 +62,18 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     internal virtual void Decide() => Selling = OutletKw > 0;
     /// <summary>Einen Tick lang so viel hergeben.</summary>
     internal virtual void Spend(int kw) { }
-    /// <summary>So viel ging in den letzten zehn Sekunden im Schnitt billig ins Netz. Reine Anzeige.</summary>
+    /// <summary>So viel ging in den letzten zehn Sekunden im Schnitt billig ins Netz. Nach dem Laden oder Bauen gilt erst der Schnitt seitdem, sonst stünde dort bis zu zehn Sekunden lang 0. Reine Anzeige.</summary>
     public int SurplusKw { get; private set; }
     long _sold;
+    int _counted; // so viele Ticks stecken in _sold
+    bool _measured; // schon einmal zehn Sekunden voll
     internal void CountSold(long tick)
     {
         if (Selling) _sold += OutletKw;
-        if (tick % (10 * World.TicksPerSecond) != 0) return;
-        SurplusKw = (int)(_sold / (10 * World.TicksPerSecond)); _sold = 0;
+        _counted++;
+        bool full = tick % (10 * World.TicksPerSecond) == 0;
+        if (full || !_measured) SurplusKw = (int)(_sold / _counted);
+        if (full) (_sold, _counted, _measured) = (0, 0, true);
     }
 
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;

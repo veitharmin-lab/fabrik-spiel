@@ -65,8 +65,8 @@ kann bekommen
 = can get
 Rohr bis hierher
 = Pipe to here
-Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft.
-= Pressure is lost on the long way. A booster station in between helps.
+Auf dem langen Weg geht Druck verloren.
+= Pressure is lost on the long way.
 Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.
 = This power plant dates from an older save and keeps running without water.
 \nder Auslass zeigt ins Wasser
@@ -75,24 +75,22 @@ der Auslass zeigt ins Wasser
 = outlet faces the water
 \nneu gebaut braucht es Wasser
 = \nrebuilt, it needs water
-Hier fehlt Wasser. Eine Grundwasserpumpe passt direkt an einen der beiden blauen Anschlüsse.
-= Water is missing here. A groundwater pump fits directly onto either of the two blue connections.
-Die erste ist umsonst.
-= The first one is free.
-In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall.
-= There is no pump on this pipe. A groundwater pump goes anywhere.
-Auf dem langen Weg geht Druck verloren. Eine Pumpe näher am Kraftwerk hilft.
-= Pressure is lost over the long distance. A pump closer to the power plant helps.
+Es ist kein Wasser angeschlossen.
+= No water is connected.
+In dieser Leitung ist keine Pumpe.
+= There is no pump on this pipe.
 Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an.
 = The booster station in this line faces the wrong way. The water arrives on its other side.
-Mehr schaffen die Pumpen nicht. Eine weitere hilft, oder Strom für die, die da sind.
-= The pumps can't deliver more. Another one helps, or power for the ones you have.
-Das Rohr ist voll, mehr als {0} passen nicht hindurch. Eine weitere Pumpe mit eigenem Rohr hilft.
-= The pipe is full, no more than {0} fits through. Another pump with its own pipe helps.
+Mehr schaffen die Pumpen nicht.
+= The pumps can't deliver more.
+Den Pumpen fehlt Strom.
+= The pumps lack power.
+Das Rohr ist voll, mehr als {0} passen nicht hindurch.
+= The pipe is full, no more than {0} fits through.
 Der Druckstation davor fehlt Strom.
 = The booster station before it lacks power.
-Schon vor der Druckstation geht Druck verloren. Noch eine davor hilft.
-= Pressure is already lost before the booster station. Another one further up helps.
+Schon vor der Druckstation geht Druck verloren.
+= Pressure is already lost before the booster station.
 Druckstationen im Umkreis
 = Booster stations in range
 Wasserpumpen im Umkreis
@@ -106,4 +104,4 @@ mehr kommt nicht durch
 schiebt
 = moves
 Wasser {0}
-= water {0}
+= Water {0}
