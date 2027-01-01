@@ -50,4 +50,29 @@ static class FirstTownTests
         });
         foreach (string row in rows) Console.WriteLine(row);
     }
+
+    /// <summary>Ein Kraftwerk, von Hand gleichmäßig oder stoßweise gefüttert, und eine Stadt, die mehr will, als die Kohle hergibt: Wie oft geht sie ganz aus, und wie viel vom Strom kommt an?</summary>
+    public static void Steam(int minutes)
+    {
+        foreach (var kind in new[] { EntityKind.Plant, EntityKind.Plant2 })
+            foreach (int clump in new[] { 1, 4 })
+                foreach (int floors in new[] { 4, 10, 18 })
+                    foreach (int percent in new[] { 30, 50, 70, 90, 97, 100, 103 })
+                    {
+                        var w = new World(64, 40, 1) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock }; int y = w.City.Y + 3, x = w.City.X - 6;
+                        w.TryPlace(kind, x - World.SizeOf(kind), kind == EntityKind.Plant ? y - 1 : y - 2, Dir.East); for (; x < w.City.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+                        if (w.Plants.Count == 0) { Console.WriteLine($"{kind} passt nicht"); continue; }
+                        var p = w.Plants[0]; w.City.SetSteps(floors); p.Coal = 8; if (floors * 1000 > w.MaxKwOf(p)) continue;
+                        long feed = 0, perTick = floors * 10L * percent, one = w.EnergyOf(kind, ItemType.Coal) * (long)clump, fed = 0, sold = 0; int outs = 0, dark = 0, changes = 0, last = -1, full = 0; bool was = false;
+                        for (int t = 0; t < minutes * Minute; t++)
+                        {
+                            if ((feed += perTick) >= one) { feed -= one; p.Coal = Math.Min(p.Spec.Capacity, p.Coal + clump); }
+                            w.City.SetSteps(floors); w.Step(); if (t < Minute) continue;
+                            fed += perTick; sold += w.City.SuppliedKw; bool now = w.City.SuppliedKw == 0; if (now) { dark++; if (!was) outs++; } was = now;
+                            if (w.City.SuppliedKw != last) { changes++; last = w.City.SuppliedKw; } if (w.City.FullyLit) full++;
+                        }
+                        double m = minutes - 1;
+                        Console.WriteLine($"{kind,-6} je {clump} Stück, Stadt {floors,2} MW, Kohle für {percent,3} %: {outs / m,5:0.0} Mal ganz aus je Minute, {dark / m / Second,5:0.0} s, Wechsel {changes / m,5:0.0} je Minute, Strom {100.0 * sold / Math.Min(fed, (long)floors * 1000 * (long)(m * Minute)),5:0.0} %, ganz hell {100 * full / m / Minute,5:0.0} %, Dampf {p.Steam}");
+                    }
+    }
 }

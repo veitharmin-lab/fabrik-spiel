@@ -13,6 +13,8 @@ public sealed partial class World
     internal long[] _coalWayKw = [];
     /// <summary>Je Kraftwerk: So viel davon gelangt höchstens bis zu ihm. Kohle, die erst hinter dem Splitter am Ast des Nachbarn dazukommt, hilft ihm nicht.</summary>
     internal long[] _plantCoalKw = [];
+    /// <summary>Je Kraftwerk: So viel davon bekommt es, wenn alle an seinem Kohlenweg gleichmäßig laufen.</summary>
+    long[] _plantShareKw = [];
 
     /// <summary>Nach jedem Umbau, jedem Upgrade und jeder Forschung. Hängt nur daran, was dasteht, deshalb kommt nach dem Laden dasselbe heraus.</summary>
     void FindCoalWays()
@@ -62,6 +64,8 @@ public sealed partial class World
         }
         _plantCoalKw = kw;
         _coalWayKw = [.. roots.Select(r => Math.Min(sum[r], Math.Min(pool[r], staub[r]) * Math.Max(best[r], bestDust[r]) / Piece + Raw(r, Math.Max(0, pool[r] - staub[r]))))];
+        var most = new long[roots.Count]; for (int i = 0; i < _plants.Count; i++) most[_coalWay[i]] += MaxKwOf(_plants[i].Kind);
+        _plantShareKw = [.. _plants.Select((p, i) => Math.Min(kw[i], _coalWayKw[_coalWay[i]] * MaxKwOf(p.Kind) / most[_coalWay[i]]))];
 
         long Raw(int root, long coal) // Hängen verschiedene Kraftwerke daran, holt das schwächere aus seinem Anteil weniger heraus
         {
