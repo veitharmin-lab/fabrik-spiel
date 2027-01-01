@@ -21,6 +21,7 @@ public static class Looks
     /// <summary>0 bis 5.</summary>
     public static int Mine(World? w) => At(StageOf, w, Upgrade.MinerSpeed);
     public static int Plant(World? w) => At(StageOf, w, Upgrade.PlantPower);
+    public static int Plant2(World? w) => Plant(w); // der Besitzer der Upgrades ersetzt das gleich
     /// <summary>0 bis 2.</summary>
     public static int Belt(World? w) => At(TypeOf, w, Upgrade.BeltSpeed);
     public static int Cable(World? w) => At(TypeOf, w, Upgrade.CableCapacity);
@@ -77,6 +78,16 @@ public static partial class Atlas
         public static readonly Vector2[] Chimney = PerDir(d => PointOf(Points.GetProperty("rauch").GetProperty(d)));
         /// <summary>Öffnungen der Kühltürme, leer, wo es noch keine gibt.</summary>
         public static readonly Vector2[][][] Towers = PerStage((s, d) => Points.GetProperty("dampf").TryGetProperty($"{s}", out var at) ? PointsOf(at.GetProperty(d)) : []);
+    }
+
+    /// <summary>Woraus Kraftwerk 2 raucht und dampft. Seine Bilder stehen in Atlas.cs.</summary>
+    public static class Plant2Mouths
+    {
+        static readonly JsonElement Points = WorkPoints.GetProperty("kraftwerk2");
+        /// <summary>Die beiden Schornsteine je Richtung.</summary>
+        public static readonly Vector2[][] Chimneys = PerDir(d => PointsOf(Points.GetProperty("rauch").GetProperty(d)));
+        /// <summary>Öffnungen der Kühltürme [Stufe][Richtung], leer, wo es noch keine gibt.</summary>
+        public static readonly Vector2[][][] Towers = Many(Looks.Stages, s => PerDir(d => Points.GetProperty("dampf").TryGetProperty($"{s + 1}", out var at) ? PointsOf(at.GetProperty(d)) : []));
     }
 
     /// <summary>Förderband in einem der drei Typen (Looks.Belt).</summary>

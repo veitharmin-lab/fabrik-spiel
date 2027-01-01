@@ -92,7 +92,7 @@ public sealed class PlanArt
                 case EntityKind.Lab: Atlas.Draw(on, Atlas.Lab, o, c); break;
                 case EntityKind.Plant or EntityKind.Plant2:
                     Inlets(true);
-                    Atlas.Draw(on, p.Kind == EntityKind.Plant ? Atlas.Plant.Body[Looks.Plant(_look)][(int)p.Dir] : Atlas.Plant2[(int)p.Dir], o, c);
+                    Atlas.Draw(on, p.Kind == EntityKind.Plant ? Atlas.Plant.Body[Looks.Plant(_look)][(int)p.Dir] : Atlas.Plant2[Looks.Plant2(_look)][(int)p.Dir], o, c);
                     Inlets(false);
                     void Inlets(bool behind)
                     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Fabrik.Sim;
 using Godot;
@@ -225,10 +226,10 @@ public partial class WorldView
         DrawJoints(r.Ports);
     }
 
-    /// <summary>Kolonnen und Koker ragen weit nach oben ins Bild, auch wenn der Fuß noch darunter steht.</summary>
+    /// <summary>Kolonnen, Koker und ausgebaute Kraftwerke ragen weit nach oben ins Bild, auch wenn der Fuß noch darunter steht.</summary>
     void StandTall(int x0, int y0, int x1, int y1)
     {
-        foreach (var r in Sim.Refiners)
+        foreach (var r in Sim.Refiners.Concat<Entity>(Sim.Plants))
         {
             int foot = r.Y + r.Size - 1;
             if (foot > y1 && foot <= y1 + 4 && r.X >= x0 - 4 && r.X <= x1) _standing.Add(new(foot + 1, r, -1, default));

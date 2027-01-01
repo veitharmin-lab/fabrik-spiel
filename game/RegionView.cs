@@ -351,7 +351,7 @@ public partial class RegionNetwork : Node2D
             Pic(e.Kind switch
             {
                 EntityKind.GridStation => LineArt.StationShadow[(int)e.Dir], EntityKind.GridTower => LineArt.TowerShadow[WorldView.TurnOf(Sim, (GridTower)e)],
-                EntityKind.Miner => Atlas.Mine.Shadow[Looks.Mine(Sim)][(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[(int)e.Dir],
+                EntityKind.Miner => Atlas.Mine.Shadow[Looks.Mine(Sim)][(int)e.Dir], EntityKind.Mill => Atlas.MillShadow[(int)e.Dir], EntityKind.Plant => Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], EntityKind.Plant2 => Atlas.Plant2Shadow[Looks.Plant2(Sim)][(int)e.Dir],
                 var k when Atlas.Works.TryGetValue(k, out var works) => works.Shadow[(int)e.Dir], var k when Atlas.Hubs.TryGetValue(k, out var hub) => hub.Shadow, EntityKind.SunTower => Atlas.Sun.TowerShadow, EntityKind.Mirror => Atlas.Sun.MirrorShadow[4][1], EntityKind.Freight => FreightArt.Of[(int)e.Dir].Shadow, EntityKind.Tank => Atlas.Oil.TankShadow, var k when Atlas.Oil.Machines.TryGetValue(k, out var oil) => oil.Shadow[(int)e.Dir], _ => Atlas.LabShadow,
             }, e.X, e.Y);
         foreach (var e in buildings)
@@ -364,7 +364,7 @@ public partial class RegionNetwork : Node2D
                 case Miner m: DrawMine(m); break;
                 case Mill: Pic(Atlas.Mill[d][0], e.X, e.Y); break;
                 case Lab l: Pic(Atlas.Lab, e.X, e.Y); if (l.Power > 0) Pic(Atlas.LabLight, e.X, e.Y); break;
-                case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant2Glow[d][1], e.X, e.Y); break;
+                case Plant { Kind: EntityKind.Plant2 } p: Pic(Atlas.Plant2[Looks.Plant2(Sim)][d], e.X, e.Y); if (p.LoadKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[Looks.Plant2(Sim)][d][1], e.X, e.Y); break;
                 case Plant p: Pic(Atlas.Plant.Body[Looks.Plant(Sim)][d], e.X, e.Y); if (p.LoadKw > 0) Pic(Atlas.Plant.Load[Looks.Plant(Sim)][d][2], e.X, e.Y); break;
                 case Works w when Atlas.Works.TryGetValue(w.Kind, out var art): Pic(art.Body[d], e.X, e.Y); if (art.Crane[d] is [var crane, ..]) Pic(crane, e.X, e.Y); break;
                 case Mirror: Pic(Atlas.Sun.Mirror[4][1], e.X, e.Y); break;

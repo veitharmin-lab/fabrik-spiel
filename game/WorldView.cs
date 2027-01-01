@@ -66,6 +66,7 @@ public partial class WorldView : Node2D
         {
             EntityKind.Miner => box.Merge(Of(Atlas.Mine.Wheel[Looks.Mine(Sim)][(int)e.Dir][0])),
             EntityKind.Plant => box.Merge(Of(Atlas.Plant.Body[Looks.Plant(Sim)][(int)e.Dir])),
+            EntityKind.Plant2 => box.Merge(Of(Atlas.Plant2[Looks.Plant2(Sim)][(int)e.Dir])),
             _ => box,
         };
     }
@@ -260,7 +261,7 @@ public partial class WorldView : Node2D
                 break;
             case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], o); break;
-            case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
+            case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[Looks.Plant2(Sim)][(int)e.Dir], o); break;
             case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
             case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil): Pic(oil.Shadow[(int)e.Dir], o); break;
             case EntityKind.Tank: Pic(Atlas.Oil.TankShadow, o); break;
