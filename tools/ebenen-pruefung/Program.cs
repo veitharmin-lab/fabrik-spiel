@@ -11,6 +11,7 @@ void Check(string what, bool ok, string more = "") { done++; if (!ok) failed++; 
 static LevelWorld Two() => Templates.TwoStores((10, 10), (20, 10));
 static PartPath At(string s) => PartPath.Parse(s);
 const int Hour = 1000; // Ticks einer Spielstunde
+const int TwoDays = 36 * Hour; // zwei Tage Sonne, lange genug zum Vollwerden
 var pump = At("2.3.2"); // Ladestation, dritter Strang, Pumpe
 
 // ---- Bauplan ----
@@ -160,6 +161,22 @@ var pump = At("2.3.2"); // Ladestation, dritter Strang, Pumpe
         }
     }
     Check("Nur Abweichungen zu rechnen ergibt dasselbe, wie jede Maschine anzusehen", wrong == 0, $"{n} Zustände auf Land, Kontinent und Planet");
+}
+
+// ---- Wo die Verdichtung heute noch falsch liegt: ein Werk des Kontinents ist acht des Landes mit acht getrennten Vorräten ----
+{
+    LevelWorld World(bool one)
+    {
+        var w = new LevelWorld { Coins = long.MaxValue / 4, Tick = LevelWorld.DayTicks * 17 / 100 }; w.Countries.Add(new Country(0, 8 * 2_300, 0));
+        for (int i = 0; i < (one ? 1 : 8); i++) w.Place(one ? PlanBook.HeatStoreContinent : PlanBook.HeatStore, 0, i * 3, 0);
+        return w;
+    }
+    var (one, eight) = (World(true), World(false));
+    one.Run(TwoDays); eight.Run(TwoDays); long whole = one.Facilities[0].Stock, parts = eight.Facilities.Sum(p => p.Stock);
+    Check("Kontinentwerk, alles läuft: so voll wie acht einzelne Landwerke, bis auf Rundung", Math.Abs(whole - parts) < 100, $"{whole:n0} und {parts:n0} MWs");
+    (one, eight) = (World(true), World(false)); one.Do(Act.Switch, 1, At("1.2")); eight.Do(Act.Switch, 1, At("2"));
+    one.Run(TwoDays); eight.Run(TwoDays); (whole, parts) = (one.Facilities[0].Stock, eight.Facilities.Sum(p => p.Stock));
+    Console.WriteLine($"       Kontinentwerk, in einem Landteil ist die Ladestation aus: {whole:n0} MWs verdichtet, {parts:n0} einzeln, also {(whole - parts) * 100.0 / parts:0.0} % zu viel. Vor dem Kontinent braucht es eine Regel dafür");
 }
 
 // ---- Gegen das echte Brett des Spiels ----

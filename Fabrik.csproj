@@ -4,6 +4,9 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Fabrik</RootNamespace>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- Ohne das verlangt .NET unter Linux die Bibliothek libicu und bricht ohne sie beim Start ab. Zahlenformate stehen in sim/Texts.cs -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
   </PropertyGroup>
   <ItemGroup>
     <!-- Simulation, Tests und Kartenwerkzeug sind eigene Projekte ohne Godot -->
