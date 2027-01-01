@@ -1,13 +1,18 @@
 Kilowatt County, Version {version}
 
 Starten
-1. Den ganzen Ordner aus der Zip-Datei entpacken (Rechtsklick, "Alle extrahieren").
-2. Im entpackten Ordner "Kilowatt County.exe" doppelklicken. Installieren muss man nichts.
-3. Windows warnt beim ersten Start vielleicht vor einer unbekannten App, weil das
-   Programm noch nicht signiert ist. Dann "Weitere Informationen" und "Trotzdem ausführen".
+{windows}1. Den ganzen Ordner aus der Zip-Datei entpacken (Rechtsklick, "Alle extrahieren").
+{windows}2. Im entpackten Ordner "Kilowatt County.exe" doppelklicken. Installieren muss man nichts.
+{windows}3. Windows warnt beim ersten Start vielleicht vor einer unbekannten App, weil das
+{windows}   Programm noch nicht signiert ist. Dann "Weitere Informationen" und "Trotzdem ausführen".
+{linux}1. Das Archiv entpacken (Rechtsklick, "Hier entpacken", oder im Terminal: tar -xzf NAME.tar.gz).
+{linux}2. Im entpackten Ordner "Kilowatt County.x86_64" doppelklicken. Installieren muss man nichts.
+{linux}3. Öffnet sich stattdessen nichts oder ein Texteditor: In den Eigenschaften der Datei das Ausführen erlauben
+{linux}   oder im Terminal starten: ./"Kilowatt County.x86_64"
 
-Die Dateien im Ordner gehören zusammen, die exe läuft nicht allein.
-Das Spiel läuft nur auf Windows mit 64 Bit.
+Die Dateien im Ordner gehören zusammen, das Programm läuft nicht allein.
+{windows}Das Spiel läuft nur auf Windows mit 64 Bit.
+{linux}Diese Fassung ist für Linux mit 64 Bit (x86_64).
 
 Einstellungen
 Esc oder der Knopf oben rechts öffnet das Menü mit Bild, Ton, Sprache und Tastenbelegung.
@@ -125,9 +130,12 @@ steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand in
 
 Spielstand
 Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
-%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand2.json
+{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand2.json
+{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand2.json
 Eine neue Version übernimmt ihn also von selbst. Willst du ihn auf einen anderen PC
-mitnehmen, kopiere diese Datei dort an dieselbe Stelle.
+mitnehmen, kopiere diese Datei dort an dieselbe Stelle. Sie passt auch zwischen Windows und Linux:
+{windows}Unter Linux liegt sie in ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
+{linux}Unter Windows liegt sie in %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
 Bis Version 0.12 hieß die Datei "spielstand.json". Beim ersten Start übernimmt das Spiel sie als Kopie, das Original
 bleibt unverändert liegen. Startest du später noch einmal eine Version bis 0.12, spielt sie mit ihrer eigenen Datei

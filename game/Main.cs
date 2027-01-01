@@ -19,7 +19,7 @@ public partial class Main : Node2D
     public float Alpha { get; private set; }
     public bool Paused { get; private set; }
     /// <summary>Die Welt steht: Pause, Menü oder eine wichtige Frage.</summary>
-    public bool Stopped => Paused || _blocked || Traveling || _hud.MenuOpen;
+    public bool Stopped => Paused || _blocked || Traveling || _hud.MenuOpen || Sim.Tick >= StopAt;
 
     /// <summary>Mausposition in der Welt, bewegt sich mit der Kamera mit.</summary>
     public Vector2 MouseWorld => GetCanvasTransform().AffineInverse() * _mouse;
@@ -55,12 +55,15 @@ public partial class Main : Node2D
         GetTree().AutoAcceptQuit = false; // erst speichern, dann schließen
         KeepReadable();
         Languages.Use(Fabrik.Sim.Language.German); // auch die Zahlen: 1.840 $ und 7,5 MW
-        bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0; // Prüfläufe fassen Spielstand und Einstellungen nie an
+        bool lab = Testlab.Asked; // das Testlabor speichert wie ein gewöhnliches Spiel, nur in eigene Ordner
+        bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0 && !lab; // Prüfläufe fassen Spielstand und Einstellungen nie an
         foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--sprache=") && Languages.Parse(a["--sprache=".Length..]) is { } wanted) Settings.SetLanguage(wanted); // sonst auf Deutsch
         if (testing) GetWindow().Title = T("Kilowatt County, Prüfmodus: Es wird nicht gespeichert");
-        else Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
+        else if (!lab) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
+        else if (!Testlab.Prepare(this)) { SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); return; }
         Settings.ApplyAll();
         AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
+        if (lab && Testlab.Current == null) { SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); AddChild(new TestlabScreen { Again = Restart, Play = Restart }); return; }
         var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {
@@ -84,7 +87,10 @@ public partial class Main : Node2D
         _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
         SetUp(world);
         if (!testing && !_saving) ShowSaveProblem(start.State);
+        if (Testlab.Current is { } game) { StopAt = TestlabNote.StopAt(game); GetWindow().Title = T($"Kilowatt County, Testlabor: {Testlab.NameOf(game)}"); AddChild(new TestlabNote { Main = this }); }
     }
+    /// <summary>Bis zu diesem Tick rechnet das Spiel, dann steht es. Nur das Testlabor setzt ihn.</summary>
+    internal long StopAt = long.MaxValue;
 
     /// <summary>Alles, was eine Welt zeigt. Beim Start und nach jeder Reise.</summary>
     void SetUp(World world)
@@ -227,6 +233,7 @@ public partial class Main : Node2D
     {
         if (!_saving) return;
         if (!Save()) return; // steht schon da
+        if (Testlab.Current != null) { Testlab.Close(); _saving = false; Restart(); return; } // die Partie bleibt liegen, es geht zurück zur Auswahl
         if (!SaveFile.SetAside("alt")) { _hud.Say(T("alter Spielstand ist gesperrt"), true); return; }
         _saving = BrokeBefore = false; // im neuen Spiel zählt ein Stillstand wieder als der erste
         Restart();
@@ -258,7 +265,7 @@ public partial class Main : Node2D
         if (!Stopped)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
-            try { while (_accumulator >= step) { Sim.Step(); _accumulator -= step; } }
+            try { while (_accumulator >= step && Sim.Tick < StopAt) { Sim.Step(); _accumulator -= step; } }
             catch (Exception e) { GD.PushError($"Rechnen: {e}"); _saving = false; ShowSaveProblem(SaveFile.State.Broken); } // halb Gerechnetes darf den guten Spielstand nicht ersetzen
         }
         Alpha = (float)(_accumulator / step);

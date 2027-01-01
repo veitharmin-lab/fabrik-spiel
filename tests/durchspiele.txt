@@ -1,0 +1,29 @@
+# Was das fertige Programm vor jeder Veröffentlichung ohne Bildschirm durchspielt, auf Windows und auf Linux (.github/workflows/fabrik-tests.yml).
+# Von Hand unter Linux: tools/durchspielen.sh PROGRAMM [NAME …]
+# Zuerst der Name, dann die Schalter. tests/SetupTests.cs achtet darauf, dass kein Lauf fehlt. {} ist der Arbeitsordner mit den mitgelieferten Ständen. Was mit ! beginnt, schreibt Dateien für spätere Läufe und läuft deshalb vorweg.
+!sichern       --oel=werk --sichern={}/werk.json
+laden          --laden={}/werk.json --sichern={}/neu.json
+migration      --laden={}/alt.json --sichern={}/migriert.json
+oel            --playtest=oel
+fabrik         --playtest=fabrik
+team           --playtest=team
+forschung      --playtest=forschung
+wind           --playtest=wind
+solar          --playtest=solar
+baender        --playtest=baender
+bahnhof        --playtest=bahnhof
+klang          --playtest=klang
+region         --karte=3,wiese --regiontest
+abschluss      --karte=3,wiese --playtest=abschluss
+karten         --karte=3,wiese --realmtest
+fenster        --karte=3,wiese --playtest=fenster
+weg            --karte=3,wiese --playtest=weg
+anzeige        --laden={}/wueste-2-planet-fertig.json --playtest=anzeige
+sprache        --startbild --sprachwechsel
+einstellungen  --sprachwechsel
+start          --start
+land           --laden={}/wueste-2-land-mitte.json --playtest=land
+kontinent      --laden={}/berge-5-kontinent-mitte.json --playtest=land
+planet         --laden={}/wueste-2-planet-fertig.json --playtest=land
+speichern      --laden={}/wueste-2-planet-fertig.json --playtest=speichern
+labor          --labor-ordner={}/testlabor --playtest=labor

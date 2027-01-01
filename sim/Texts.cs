@@ -108,7 +108,24 @@ public static class Languages
         var (_, id, _, culture) = All[(int)language];
         if (language != Language.German) _table = Read(id);
         Current = language;
-        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = new(culture);
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = Numbers(culture, language == Language.German);
+    }
+
+    /// <summary>
+    /// Die Trennzeichen stehen hier und kommen nicht vom Betriebssystem. Sonst bräuchte .NET unter Linux die Bibliothek libicu und das Programm startete ohne sie gar nicht
+    /// (Fabrik.csproj, InvariantGlobalization). Im Spiel stehen außer Zahlen keine Angaben, die von der Sprache des Systems abhängen.
+    /// </summary>
+    static CultureInfo Numbers(string culture, bool comma)
+    {
+        var (point, group) = comma ? (",", ".") : (".", ",");
+        return new(culture)
+        {
+            NumberFormat = new()
+            {
+                NumberDecimalSeparator = point, NumberGroupSeparator = group, CurrencyDecimalSeparator = point, CurrencyGroupSeparator = group,
+                PercentDecimalSeparator = point, PercentGroupSeparator = group, PercentPositivePattern = comma ? 0 : 1, PercentNegativePattern = comma ? 0 : 1, NumberDecimalDigits = 3, PercentDecimalDigits = 3, PositiveInfinitySymbol = "∞", NegativeInfinitySymbol = "-∞"
+            }
+        };
     }
 
     public static Language? Parse(string? id) { foreach (var l in All) if (l.Id == id) return l.Language; return null; }

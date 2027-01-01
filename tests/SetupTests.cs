@@ -32,7 +32,7 @@ static class SetupTests
         var unknown = called.Where(c => !modes.Contains(c.Mode)).ToList();
         check("Die Abläufe auf GitHub rufen nur Testteile auf, die es gibt", called.Count > 5 && unknown.Count == 0, unknown.Count == 0 ? $"{called.Count} Aufrufe" : string.Join(", ", unknown));
 
-        string exe = Regex.Match(File.ReadAllText(Path.Combine(Root, "tools/windows-bauen.sh")), @"exe=""([^""]+)""").Groups[1].Value + ".exe";
+        string exe = Regex.Match(File.ReadAllText(Path.Combine(Root, "tools/programm-bauen.sh")), @"exe=""([^""]+)""").Groups[1].Value + ".exe";
         var sought = flows.SelectMany(f => Regex.Matches(f.Value, @"-Filter (?:'([^'*]+\.exe)'|([^\s*]+\.exe))").Select(m => (File: f.Key, Name: m.Groups[1].Value + m.Groups[2].Value))).ToList();
         var wrong = sought.Where(s => s.Name != exe).ToList();
         check("Die Abläufe suchen das Programm unter seinem Namen", sought.Count > 0 && wrong.Count == 0, wrong.Count == 0 ? exe : $"{exe} heißt es, gesucht wird {string.Join(", ", wrong)}");
@@ -48,6 +48,7 @@ static class SetupTests
         string[] must = ["ebenen", "ebenenforschung", "regionen", "naehte", "staende", "durchspiel", "vertraege", "flaute"]; // stecken nicht im Gesamtlauf, würden also still fehlen
         check("Die ganze Prüfung enthält alle Pflichtteile", !must.Except(parts).Any(), Missing(must.Except(parts)));
         Runs(check, flows["fabrik-tests.yml"]);
+        Systems(check, flows);
         Tools(check);
     }
 
@@ -68,11 +69,22 @@ static class SetupTests
         check("Ohne bestandene Prüfung wird nichts veröffentlicht", faults.Count == 0, string.Join(", ", faults));
     }
 
-    /// <summary>Die Durchspielläufe mit dem fertigen Programm auf Windows.</summary>
+    /// <summary>Jede Fassung für Windows und Linux: ein Bau, eine Liste von Läufen, beide im Release.</summary>
+    static void Systems(Checker check, Dictionary<string, string> flows)
+    {
+        string presets = File.ReadAllText(Path.Combine(Root, "export_presets.cfg")).Replace("\r", "");
+        var each = Regex.Split(presets, @"(?m)^(?=\[preset\.\d+\]$)").Where(p => p.Contains("name=")).ToDictionary(p => Regex.Match(p, @"name=""(\w+)""").Groups[1].Value);
+        string Packed(string name) => string.Join("\n", Regex.Matches(each.GetValueOrDefault(name, name), @"(?m)^(?:export_filter|include_filter|exclude_filter|script_export_mode|dotnet/\w+)=.*$").Select(m => m.Value));
+        check("Für Windows und Linux wird dasselbe eingepackt", each.Count == 2 && Packed("Windows").Length > 100 && Packed("Windows") == Packed("Linux"), string.Join(", ", each.Keys));
+        string tests = flows["fabrik-tests.yml"];
+        check("Beide spielen dieselbe Liste durch", tests.Contains("Get-Content durchspiele.txt") && tests.Contains("tools/durchspielen.sh") && File.ReadAllText(Path.Combine(Root, "tools/durchspielen.sh")).Contains("tests/durchspiele.txt"));
+        check("Eine Veröffentlichung enthält beide", Regex.IsMatch(flows["windows.yml"], @"gh release create [^\n]*-Windows\.zip""[^\n]*-Linux\.tar\.gz"""));
+    }
+
+    /// <summary>Die Durchspielläufe mit dem fertigen Programm auf Windows und Linux.</summary>
     static void Runs(Checker check, string flow)
     {
-        string list = Regex.Match(flow, @"\$runs = \[ordered\]@\{(.+?)\n *foreach", RegexOptions.Singleline).Groups[1].Value;
-        var runs = Regex.Matches(list, @"(\w+) = (?:'([^']*)'|""([^""]*)"")").ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value + m.Groups[3].Value);
+        var runs = File.ReadAllLines(Path.Combine(Root, "tests/durchspiele.txt")).Select(l => Regex.Match(l, @"^!?(\w+) +(\S.*?)\s*$")).Where(m => m.Success).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
         // Das Ende muss stimmen: fenster,,- prüft zum Beispiel nur einen Teil
         (string Name, string Ends)[] must = [("land", "-land-mitte.json --playtest=land"), ("kontinent", "-kontinent-mitte.json --playtest=land"), ("planet", "-planet-fertig.json --playtest=land"),
             ("speichern", "-planet-fertig.json --playtest=speichern"), ("anzeige", "-planet-fertig.json --playtest=anzeige"), ("team", "--playtest=team"), ("fenster", "--karte=3,wiese --playtest=fenster")];

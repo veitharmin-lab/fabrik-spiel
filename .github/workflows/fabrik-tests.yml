@@ -1,11 +1,11 @@
-# Die ganze Prüfung: Regeln auf Windows und Linux, Programm bauen, auf einem echten Windows durchspielen, alte Versionen dagegenhalten.
+# Die ganze Prüfung: Regeln auf Windows und Linux, Programm für beide bauen, auf echtem Windows und auf nacktem Linux durchspielen, alte Versionen dagegenhalten.
 # Läuft bei Pull Requests, von Hand und als erster Schritt jeder Veröffentlichung (windows.yml). Sie selbst veröffentlicht nichts.
 name: Fabrik-Prüfung
 on:
   workflow_dispatch:
   workflow_call:
   pull_request:
-    paths: ['game/**', 'tools/windows-bauen.sh', 'Fabrik.csproj', 'project.godot', 'export_presets.cfg', 'sim/**', 'tests/**', '.github/workflows/**']
+    paths: ['game/**', 'testlabor/**', 'tools/programm-bauen.sh', 'tools/durchspielen.sh', 'Fabrik.csproj', 'project.godot', 'export_presets.cfg', 'sim/**', 'tests/**', '.github/workflows/**']
 concurrency:
   group: fabrik-pruefung-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -54,7 +54,7 @@ jobs:
           - { gruppe: Region und Reise, teile: 'naehte|regionen|abschluss|bahnhof' }
           - { gruppe: Verträge und Flaute, teile: 'vertraege 40|flaute 60|oelland' }
           - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24|abend 20' }
-          - { gruppe: Spielstände, teile: 'staende|robust|zufall 12|ganzes 1 kaputt' }
+          - { gruppe: Spielstände, teile: 'staende|robust|labor|zufall 12|ganzes 1 kaputt' }
           - { gruppe: Ganzes Spiel, teile: 'durchspiel 24 easy wiese|ebenenwerke 3|ebenendurch 9' }
     name: regeln (${{ matrix.gruppe }})
     steps:
@@ -90,11 +90,17 @@ jobs:
           unzip -q Godot_v4.8-stable_mono_linux_x86_64.zip -d ~/godot
           sudo ln -s ~/godot/*/Godot_v4.8-stable_mono_linux.x86_64 /usr/local/bin/godot
           vorlagen=~/.local/share/godot/export_templates/4.8.stable.mono; mkdir -p $vorlagen
-          unzip -q -j Godot_v4.8-stable_mono_export_templates.tpz templates/version.txt 'templates/windows_*_x86_64*.exe' -d $vorlagen
-      - name: Windows-Programm bauen
-        run: bash tools/windows-bauen.sh
+          unzip -q -j Godot_v4.8-stable_mono_export_templates.tpz templates/version.txt 'templates/windows_*_x86_64*.exe' 'templates/linux_*.x86_64' -d $vorlagen
+      - name: Programm für Windows und Linux bauen
+        run: bash tools/programm-bauen.sh
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: bin/windows/*.zip, compression-level: 0 }
+        with:
+          name: programm
+          path: |
+            bin/programm/*.zip
+            bin/programm/*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
       - uses: actions/checkout@v4
         with:
           ref: v0.10
@@ -115,16 +121,36 @@ jobs:
           dotnet run --project generator -c Release
           if (!(Test-Path alt.json)) { throw 'Stand 0.10 fehlt' }
       - name: Mitgelieferte Stände und das Prüfskript dazulegen
-        run: mkdir teststand && mv alt.json teststand/ && cp tests/spielstaende/0.11.json tests/spielstaende/ebenen/*.json tools/alte-version-pruefen.ps1 teststand/
+        run: mkdir teststand && mv alt.json teststand/ && cp -r tests/spielstaende/0.11.json tests/spielstaende/ebenen/*.json tests/durchspiele.txt tools/alte-version-pruefen.ps1 testlabor teststand/
       - uses: actions/upload-artifact@v4
         with: { name: teststand, path: teststand/, if-no-files-found: error }
+  # Ein Linux, auf dem nichts installiert ist: kein .NET, kein libicu. Was dem Programm fehlt, fällt hier auf
+  linux:
+    needs: bauen
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: programm }
+      - uses: actions/download-artifact@v4
+        with: { name: teststand, path: lauf }
+      - name: Entpacken und durchspielen
+        shell: bash
+        run: |
+          mkdir spiel && tar -xzf Kilowatt-County-*-Linux.tar.gz -C spiel
+          ORDNER=lauf tools/durchspielen.sh spiel/*/"Kilowatt County.x86_64"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pruefung-linux, path: lauf/*.log }
   pruefen:
     needs: bauen
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: windows }
+        with: { name: programm }
       - uses: actions/download-artifact@v4
         with: { name: teststand }
       - name: Entpacken und ohne installiertes .NET durchspielen
@@ -137,13 +163,11 @@ jobs:
           Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
           if (Test-Path "$env:ProgramFiles\dotnet") { Rename-Item "$env:ProgramFiles\dotnet" dotnet-weg }
           $bad = 0
-          $runs = [ordered]@{ oel = '--playtest=oel'; sichern = "--oel=werk --sichern=$pwd\werk.json"; laden = "--laden=$pwd\werk.json --sichern=$pwd\neu.json"; migration = "--laden=$pwd\alt.json --sichern=$pwd\migriert.json"
-            fabrik = '--playtest=fabrik'; team = '--playtest=team'; forschung = '--playtest=forschung'; wind = '--playtest=wind'; solar = '--playtest=solar'; baender = '--playtest=baender'; bahnhof = '--playtest=bahnhof'; klang = '--playtest=klang'
-            region = '--karte=3,wiese --regiontest'; abschluss = '--karte=3,wiese --playtest=abschluss'; karten = '--karte=3,wiese --realmtest'; fenster = '--karte=3,wiese --playtest=fenster'; weg = '--karte=3,wiese --playtest=weg'
-            anzeige = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=anzeige"; sprache = '--startbild --sprachwechsel'; einstellungen = '--sprachwechsel'; start = '--start'
-            land = "--laden=$pwd\wueste-2-land-mitte.json --playtest=land"; kontinent = "--laden=$pwd\berge-5-kontinent-mitte.json --playtest=land"; planet = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=land"; speichern = "--laden=$pwd\wueste-2-planet-fertig.json --playtest=speichern" }
-          foreach ($part in $runs.Keys) {
-            $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $($runs[$part])" -PassThru
+          # Dieselbe Liste wie unter Linux. {} steht für diesen Ordner
+          foreach ($line in Get-Content durchspiele.txt -Encoding utf8 | Where-Object { $_ -and $_ -notlike '#*' }) {
+            $part, $schalter = $line.TrimStart('!') -split '\s+', 2
+            $schalter = $schalter.Replace('{}', "$pwd".Replace('\', '/'))
+            $p = Start-Process $exe -ArgumentList "--headless --log-file $pwd\$part.log -- $schalter" -PassThru
             if (-not $p.WaitForExit(360000)) { $p.Kill(); "Zeit abgelaufen: $part"; $bad++ } elseif ($p.ExitCode -ne 0) { "Fehlercode $($p.ExitCode): $part"; $bad++ }
             Get-Content "$part.log" -Encoding utf8
           }
