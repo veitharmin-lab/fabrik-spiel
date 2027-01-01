@@ -5,7 +5,7 @@ using static WindTests;
 /// <summary>Teil "wasser": Pumpen, Druckstationen und Kohlekraftwerke, die Wasser brauchen. Entwurf, siehe docs/wasser.md.</summary>
 static class WaterTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Old, Books, Biomes3, c => Wild(c, 60), .. WaterShareTests.All]);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Old, Books, Biomes3, c => Wild(c, 60), .. WaterShareTests.All, .. WaterGridTests.All]);
 
     /// <summary>Wiese mit einer Stadt rechts und einem See links oben.</summary>
     static World Lake(int goal = 200_000, int width = 200, int height = 60, bool wet = true)

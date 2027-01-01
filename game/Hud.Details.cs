@@ -511,7 +511,7 @@ public partial class DetailPanel : PanelContainer
                 var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
                 words.AddThemeConstantOverride("separation", 0);
                 var name = new Label { ThemeTypeVariation = UiTheme.Title };
-                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Size = new Vector2(230, 0) }; // die ungefähre Breite gleich mitgeben, dann stimmt die Höhe sofort
+                var sub = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 words.AddChild(name); words.AddChild(sub);
                 head.AddChild(words);
                 var close = Hud.MakeButton(new Vector2(44, 40));
@@ -521,6 +521,7 @@ public partial class DetailPanel : PanelContainer
                 close.Pressed += () => Closed();
                 head.AddChild(close);
                 _box.AddChild(head);
+                sub.Size = new Vector2(_box.CustomMinimumSize.X - picture.CustomMinimumSize.X - close.GetCombinedMinimumSize().X - 2 * 12, 0); // die Breite gleich mitgeben, dann stimmt die Höhe sofort
                 return n => { name.Text = n.Name; sub.Text = n.Value; sub.AddThemeColorOverride("font_color", n.Warn ? Chart.Warning : UiTheme.Muted); if (n.Picture != null) picture.Texture = n.Picture; };
             }
             case Kind.Pair:

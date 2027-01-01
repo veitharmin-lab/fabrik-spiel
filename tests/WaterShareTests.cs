@@ -7,19 +7,19 @@ static class WaterShareTests
 {
     internal static readonly Action<Checker>[] All = [Wells, FarAndNear, Boosters, Pipes, Restart, Overload, TwoGrids, LabsOnly, Reload, Prices, Huge];
 
-    const int Top = 5, Bus = 43;
+    internal const int Top = 5, Bus = 43;
     /// <summary>Wiese mit einem See am linken Rand und Städten rechts. Unter dem Hauptrohr in Zeile 5 stehen die Kraftwerke, in Zeile 43 läuft ihr gemeinsames Kabel.</summary>
-    static World Map(int goal, int width = 160, int small = 0)
+    internal static World Map(int goal, int width = 160, int small = 0, CityPlan? plan = null)
     {
         var map = new MapData(width, 84, 1, Biomes.Meadow) { Start = (4, 78) };
         for (int y = 0; y < 30; y++) for (int x = 0; x < 12; x++) map.Cells[y * width + x] = Terrain.Water;
         City Town(int y, int kw) => City.Square(width - 12, y, CityPlans.Of(0, 1) with { StartKw = kw, GoalKw = kw, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
-        var w = new World(width, 84, 1, map, small > 0 ? [Town(Bus - 3, goal), Town(63, small)] : [Town(Bus - 3, goal)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, Wet = true };
+        var w = new World(width, 84, 1, map, small > 0 ? [Town(Bus - 3, goal), plan != null ? City.Square(width - 12, 63, plan) : Town(63, small)] : [Town(Bus - 3, goal)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, Wet = true };
         while (w.LevelOf(Upgrade.CableCapacity) < 8 && w.TryBuy(Upgrade.CableCapacity)) { }
         foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
         return w;
     }
-    static Plant Unit(World w, int x, EntityKind k = EntityKind.Plant2, bool wired = true)
+    internal static Plant Unit(World w, int x, EntityKind k = EntityKind.Plant2, bool wired = true)
     {
         var p = Put<Plant>(w, k, x, Top + 6); var at = p.Ports.First(q => q.Side == Dir.North); int right = x + World.SizeOf(k);
         Draw(w, (at.X, at.Y - 1), (at.X, Top));
@@ -27,7 +27,7 @@ static class WaterShareTests
         return p;
     }
     /// <summary>Masten am Rohr entlang und rechts hinunter bis ans Kabel.</summary>
-    static void Masts(World w, int from, int to)
+    internal static void Masts(World w, int from, int to)
     {
         bool Near(int x, int y) { foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (-1, 0), (2, 0), (0, 1), (0, -1) }) if (w.TryPlace(EntityKind.Pole, x + dx, y + dy, Dir.East)) return true; return false; }
         for (int x = from; x < to; x += 6) Near(x, Top + 2);
@@ -35,9 +35,9 @@ static class WaterShareTests
         Put<Pole>(w, EntityKind.Pole, to, Bus - 1);
     }
     static WaterPump Shore(World w, int y = Top - 1) => Put<WaterPump>(w, EntityKind.ShorePump, 11, y);
-    static WaterPump Well(World w, int x = 20) => Put<WaterPump>(w, EntityKind.WellPump, x, Top - 1);
-    static void Full(World w, params Plant[] none) { foreach (var p in w.Plants) p.Coal = none.Contains(p) ? 0 : p.Spec.Capacity; }
-    static void Burn(World w, int ticks, params Plant[] none) => Go(w, ticks, () => Full(w, none));
+    internal static WaterPump Well(World w, int x = 20) => Put<WaterPump>(w, EntityKind.WellPump, x, Top - 1);
+    internal static void Full(World w, params Plant[] none) { foreach (var p in w.Plants) p.Coal = none.Contains(p) ? 0 : p.Spec.Capacity; }
+    internal static void Burn(World w, int ticks, params Plant[] none) => Go(w, ticks, () => Full(w, none));
     static string Show(World w) => string.Join(" ", w.Plants.Select(p => p.WaterKw)) + ", Pumpen " + string.Join(" ", w.WaterPumps.Select(p => $"{p.GramsPerSecond / 1000:0.0}"));
     static bool Same(World w, int kw) => w.Plants.All(p => Math.Abs(p.WaterKw - kw) <= 100);
 
@@ -93,7 +93,7 @@ static class WaterShareTests
         }
         {
             var w = Map(150_000); Shore(w); Draw(w, (13, Top), (40, Top)); var b = Put<Booster>(w, EntityKind.Booster, 41, OilRules.PortsAt(EntityKind.Booster, 41, Top, Dir.West)[0].Y == Top ? Top : Top - 1, Dir.West); Draw(w, (43, Top), (60, Top)); var p = Unit(w, 50); Burn(w, 400);
-            Check("Druckstation: falsch herum sagt sie, dass davor keine Pumpe ist", b.In.Net == p.Ports[0].Net && w.NoPumpBefore(b) && w.WaterLackOf(p) == WaterLack.NoPump && p.WaterKw == 0, $"{b.In.Net == p.Ports[0].Net}, {w.WaterLackOf(p)}");
+            Check("Druckstation: steht sie falsch herum, sagen sie und das Kraftwerk es", b.In.Net == p.Ports[0].Net && w.NoPumpBefore(b) && w.Reversed(b) && w.WaterLackOf(p) == WaterLack.Reversed && p.WaterKw == 0, $"{b.In.Net == p.Ports[0].Net}, {w.WaterLackOf(p)}");
         }
     }
 

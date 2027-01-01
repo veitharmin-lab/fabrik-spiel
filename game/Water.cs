@@ -46,7 +46,7 @@ public partial class Hud
         WaterPump { Kind: EntityKind.ShorePump } p when Main.Sim.OutletInWater(p.Kind, p.X, p.Y, p.Dir) => T("der Auslass zeigt ins Wasser"),
         WaterPump p => !p.Ports[0].Used ? T("kein Rohr am Auslass") : WeakPump(p, p.Power),
         Booster b => !b.In.Used ? T("kein Rohr am Einlass") : !b.Out.Used ? T("kein Rohr am Auslass") : b.Idle ? T("ein Rohr führt außen herum")
-            : Main.Sim.NoPumpBefore(b) ? Main.Sim.WaterPumps.Any(p => p.Ports[0].Net == b.Out.Net) ? T("steht falsch herum") : T("davor ist keine Pumpe") : WeakPump(b, b.Power),
+            : Main.Sim.Reversed(b) ? T("steht falsch herum") : Main.Sim.NoPumpBefore(b) ? T("davor ist keine Pumpe") : WeakPump(b, b.Power),
         _ => null,
     };
 
@@ -106,7 +106,7 @@ public partial class Hud
         double most = World.ThirstOf(p.Kind) * World.TicksPerSecond, full = sim.MaxKwOf(p.Kind), comes = most * Math.Min(1, p.WaterKw / full);
         title(T("Wasser"));
         if (comes < most) pair(T("kann bekommen"), Kilos(comes, most)); else pair(T("verbraucht"), Kilos(sim.ThirstPerSecond(p), most));
-        bar(comes, most);
+        bar(comes < most ? comes : sim.ThirstPerSecond(p), most);
         if (!p.Ports[0].Used) { text(T("Hier fehlt Wasser. Eine Grundwasserpumpe passt direkt an einen der beiden blauen Anschlüsse.") + (sim.CostOf(EntityKind.WellPump) == 0 ? " " + T("Die erste ist umsonst.") : "")); return; }
         if (sim.WaterWay(p) is { } far)
         {
@@ -117,6 +117,7 @@ public partial class Hud
         string? why = p.WaterKw >= full * 0.95 ? null : sim.WaterLackOf(p) switch
         {
             WaterLack.NoPump => T("In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall, eine Uferpumpe am Wasser."),
+            WaterLack.Reversed => T("Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an."),
             WaterLack.Pumps => T("Mehr schaffen die Pumpen nicht. Eine weitere hilft, oder Strom für die, die da sind."),
             WaterLack.PipeFull => T($"Das Rohr ist voll, mehr als {throughput} passen nicht hindurch. Eine weitere Pumpe mit eigenem Rohr hilft."),
             WaterLack.Pressure => T("Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft."),

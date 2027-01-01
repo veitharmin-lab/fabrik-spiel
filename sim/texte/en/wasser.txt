@@ -81,6 +81,8 @@ Die erste ist umsonst.
 = The first one is free.
 In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall, eine Uferpumpe am Wasser.
 = There is no pump on this pipe. A groundwater pump goes anywhere, a shore pump at the water's edge.
+Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an.
+= The booster station in this line faces the wrong way. The water arrives on its other side.
 Mehr schaffen die Pumpen nicht. Eine weitere hilft, oder Strom für die, die da sind.
 = The pumps can't deliver more. Another one helps, or power for the ones you have.
 Das Rohr ist voll, mehr als {0} passen nicht hindurch. Eine weitere Pumpe mit eigenem Rohr hilft.

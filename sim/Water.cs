@@ -31,7 +31,7 @@ public static class WaterRules
     public static int PercentAfter(int cells) => Math.Clamp(100 - 100 * Math.Max(0, cells - FreeCells) / (10 * LossCells), 0, 100);
 }
 
-/// <summary>Warum an einem Kraftwerk oder einer Druckstation zu wenig Wasser ankommt.</summary>
+/// <summary>Warum an einem Kraftwerk zu wenig Wasser ankommt.</summary>
 public enum WaterLack : byte
 {
     None,
@@ -41,6 +41,7 @@ public enum WaterLack : byte
     Pressure,       // zu weit weg
     Booster,        // der Druckstation davor fehlt Strom
     PressureBefore, // schon bis zur Druckstation ist es zu weit
+    Reversed,       // Wasser gibt es nur auf der falschen Seite einer Druckstation
 }
 
 /// <summary>Holt Wasser aus dem Fluss oder aus dem Boden.</summary>
@@ -63,7 +64,7 @@ public sealed class WaterPump : Entity, IPiped
     internal FlowMeter Meter;
     public double GramsPerSecond => Meter.PerSecond;
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
-    /// <summary>So viel Gramm je Tick holt man gerade von dieser Pumpe. Stehen mehrere an einer Leitung, füllt jede zuerst ihren Teil nach, dann irgendeine den Rest.</summary>
+    /// <summary>So viel Gramm je Tick holt man gerade von dieser Pumpe. Stehen mehrere an einer Leitung, füllt jede zuerst ihren Teil nach, dann irgendeine den Rest. Steht im Spielstand, sonst schöben die Druckstationen gleich nach dem Laden anders.</summary>
     internal int Asked;
     internal void Step(bool first) => Grams = (first ? 0 : Grams) + (int)Ports[0].Net.Put(Fluid.Water, first ? Math.Min(Asked, Now) : Now - Grams);
 }
@@ -105,47 +106,60 @@ public sealed partial class World
     /// <summary>So viele der vier Felder einer Uferpumpe stehen im Wasser.</summary>
     public int WaterUnder(int x, int y) { int n = 0; for (int i = 0; i < 4; i++) if (TerrainAt(x + i % 2, y + i / 2) == Terrain.Water) n++; return n; }
 
-    /// <summary>Hier wird Wasser gebraucht, von einem Kraftwerk oder von einer Druckstation für alles dahinter. Mengen in Gramm je Tick.</summary>
-    sealed class Tap(Port at)
+    /// <summary>Hier braucht ein Kraftwerk Wasser. Mengen in Gramm je Tick.</summary>
+    sealed class Tap(Plant plant, int node)
     {
-        public readonly Port At = at; public Plant? Plant; public Booster? Booster;
+        public readonly Plant Plant = plant; public readonly int Node = node;
         /// <summary>Voller Bedarf, und was davon gerade gebraucht wird.</summary>
-        public long Want, Claim;
-        /// <summary>Weg von der nächsten Pumpe in Feldern, -1 = keine in Reichweite. Und der längste, über den es etwas holte.</summary>
+        public readonly long Want = ThirstOf(plant.Kind); public long Claim;
+        /// <summary>Weg von der nächsten Pumpe oder Druckstation in Feldern, -1 = so weit reicht keine. Und der längste, über den es etwas holte.</summary>
         public int Cells = -1, Far;
-        /// <summary>Nur beim Austeilen, in Tropfen: bekommen, und was der Druck noch zulässt.</summary>
-        public long Got, Reach;
+        /// <summary>In Tropfen: bekommen, und was der Druck noch zulässt. Before: Der Druck fehlt schon vor einer Druckstation.</summary>
+        public long Got, Reach; public bool Before;
         public bool Short => Got + Drops < Want * Drops;
         /// <summary>Es käme mehr, wäre der Weg nicht so weit.</summary>
         public bool TooFar => Short && Reach < Want;
     }
 
-    /// <summary>Hier kommt Wasser in die Leitung: aus einer Pumpe oder aus einer Druckstation, für die davor in Front geholt wird.</summary>
-    sealed record Spring(int Node, WaterPump? Pump, Booster? Booster, Tap? Front)
+    /// <summary>Eine Druckstation verbindet zwei Leitungen, aber nur in eine Richtung.</summary>
+    /// <param name="Way">der wievielte Nachbar der Auslass beim Einlass ist</param>
+    sealed record Lift(Booster Booster, int In, int Out, int Way)
     {
-        /// <summary>Eine Druckstation ohne Pumpe davor hat nichts.</summary>
-        public bool Dry => Front is { Cells: < 0 };
+        public int Cells = -1, Far;
+        /// <summary>Nur beim Suchen: Ihr Einlass ist erreicht, sie ist vorgemerkt.</summary>
+        public bool Turned;
     }
 
-    /// <summary>Eine Leitung mit Wasser, in der jemand etwas braucht. Alle Stücke darin haben Nummern, so geht das Suchen schnell.</summary>
-    sealed class WaterNet(PipeNet net)
+    /// <summary>
+    /// Alle Leitungen, die über Druckstationen zusammenhängen, als ein einziges Netz. Nur so teilen sich alle davor und dahinter das Wasser gerecht.
+    /// Alle Stücke darin haben Nummern, so geht das Suchen schnell.
+    /// </summary>
+    sealed class WaterGrid
     {
-        public readonly PipeNet Net = net;
+        public readonly List<PipeNet> Nets = new();
+        /// <summary>In diese Leitungen kommt Wasser, aus einer eigenen Pumpe oder über Druckstationen.</summary>
+        public readonly HashSet<PipeNet> Fed = new();
         public readonly List<Tap> Taps = new();
-        public readonly List<Spring> Springs = new();
+        public readonly List<Lift> Lifts = new();
+        public readonly List<(int Node, WaterPump Pump)> Pumps = new();
         /// <summary>Die Nachbarn jedes Stücks, und der wievielte Nachbar man selbst bei ihnen ist.</summary>
         public int[][] Beside = [], Back = [];
-        /// <summary>In welche Richtungen ein Rohr dazwischen ist. Nur das bremst, Anschlüsse untereinander nicht.</summary>
-        public bool[][] Narrow = [];
-        /// <summary>Beim Austeilen, in Tropfen: was jede Pumpe noch hat, und was von jedem Stück zu jedem Nachbarn fließt. Dort steht dasselbe mit Minus, denn Hin und Her hebt sich auf.</summary>
-        public long[] Left = []; public long[][] Flow = [];
-        // Zettel für die Suche: woher man zu einem Stück kommt (und der wievielte Nachbar man dort ist), wie weit, in welcher Reihenfolge
-        public int[] From = [], Via = [], Way = [], Order = []; public long[] Rate = []; public int Found;
+        /// <summary>In Tropfen: was von jedem Stück zu jedem Nachbarn höchstens passt und was gerade fließt. Dort steht der Fluss mit Minus, denn Hin und Her hebt sich auf.</summary>
+        public long[][] Most = [], Flow = [];
+        /// <summary>Was jede Pumpe noch hat.</summary>
+        public long[] Left = [];
+        /// <summary>Bei jedem Einlass seine Druckstation.</summary>
+        public Lift?[] Inlet = [];
+        // Zettel für die Suche: woher man zu einem Stück kommt (und der wievielte Nachbar es dort ist), wie weit es seit der letzten Pumpe oder Druckstation ist, wie viel Druck schon davor verloren ging
+        public int[] From = [], Via = [], Way = [], Lost = [], Mark = [], Kids = [], Order = [];
+        public long[] Rate = []; public int Found;
+        public readonly Queue<int> Next = new(); public readonly Queue<Lift> Waves = new();
     }
     /// <summary>So viele Tropfen hat ein Gramm, damit beim Teilen nichts verloren geht.</summary>
     const long Drops = 1_000_000;
     const long Carries = WaterRules.PipeGrams * Drops;
-    readonly List<WaterNet> _water = new();
+    const long Endless = long.MaxValue / 4;
+    readonly List<WaterGrid> _water = new();
     bool _waterDirty = true;
     /// <summary>Verbrauchte Gramm seit dem Laden. Nur für Prüfungen.</summary>
     internal long WaterDrunk;
@@ -154,29 +168,56 @@ public sealed partial class World
     public static int ThirstOf(EntityKind plant) => PlantSpec.Of(plant).BaseKw / WaterRules.PerGram;
     /// <summary>So viel trinkt es gerade, in Gramm je Sekunde.</summary>
     public double ThirstPerSecond(Plant p) => p.NeedsWater ? (double)BurntKw(p) * TicksPerSecond / PerGramOf(p) : 0;
-    /// <summary>Weg von der nächsten Pumpe oder Druckstation bis hierher in Feldern. Fehlt Druck, der Weg, auf dem er fehlt. Null ohne Pumpe in Reichweite, oder solange noch gerechnet wird.</summary>
-    public int? WaterWay(Entity e) => TapOf(e) is var (_, t) && t.Cells >= 0 ? t.TooFar ? t.Far : t.Cells : null;
-    (WaterNet Net, Tap Tap)? TapOf(Entity e)
+    /// <summary>Weg von der nächsten Pumpe oder Druckstation bis hierher in Feldern. Fehlt auf diesem Stück Druck, der Weg, auf dem er fehlt. Null ohne Pumpe in Reichweite, oder solange noch gerechnet wird.</summary>
+    public int? WaterWay(Entity e)
     {
-        if (!_waterDirty) foreach (var n in _water) foreach (var t in n.Taps) if (((Entity?)t.Plant ?? t.Booster) == e) return (n, t);
+        if (_waterDirty) return null;
+        foreach (var g in _water)
+        {
+            foreach (var t in g.Taps) if (t.Plant == e) return t.Cells < 0 ? null : t.TooFar && !t.Before ? t.Far : t.Cells;
+            foreach (var s in g.Lifts) if (s.Booster == e) return s.Cells < 0 ? null : WaterRules.PercentAfter(s.Far) < 100 ? s.Far : s.Cells;
+        }
         return null;
     }
-    /// <summary>Warum bei diesem Kraftwerk oder dieser Druckstation nicht alles ankommt, was sie brauchen könnte.</summary>
-    public WaterLack WaterLackOf(Entity e)
+    /// <summary>Warum bei diesem Kraftwerk nicht alles ankommt, was es brauchen könnte.</summary>
+    public WaterLack WaterLackOf(Plant p)
     {
-        if (TapOf(e) is not var (net, t) || !t.Short) return WaterLack.None;
-        if (net.Springs.TrueForAll(s => s.Dry)) return WaterLack.NoPump;
-        if (t.Cells < 0 || t.TooFar) return WaterLack.Pressure;
-        Search(net, ignoreFull: true);
-        if (net.Way[t.At.Nr] >= 0) return WaterLack.PipeFull; // irgendwo ist noch etwas übrig
-        if (net.Springs.Find(s => s is { Booster: not null, Dry: false }) is not { Booster: { } b }) return WaterLack.Pumps;
-        if (b.Power < 100 && b.Allowed >= b.Now) return WaterLack.Booster;
-        return WaterLackOf(b) switch { WaterLack.Pressure => WaterLack.PressureBefore, WaterLack.None => WaterLack.Pumps, var before => before };
+        if (_waterDirty || _water.Find(g => g.Taps.Exists(t => t.Plant == p)) is not { } g || g.Taps.Find(t => t.Plant == p) is not { Short: true } tap) return WaterLack.None;
+        var net = p.Ports[0].Net;
+        if (!g.Fed.Contains(net)) return g.Lifts.Exists(s => DryBehind(g, s)?.Contains(net) == true) ? WaterLack.Reversed : WaterLack.NoPump;
+        if (tap.Cells < 0) return g.Pumps.Exists(u => u.Pump.Ports[0].Net == net) || g.Lifts.Exists(s => s.Booster.Out.Net == net && s.Cells >= 0) ? WaterLack.Pressure : WaterLack.PressureBefore;
+        if (tap.TooFar) return tap.Before ? WaterLack.PressureBefore : WaterLack.Pressure;
+        Search(g, wide: true, strong: true);
+        if (g.Way[tap.Node] < 0) return WaterLack.Pumps;
+        // Irgendwo ist noch etwas übrig, es kommt nur nicht durch. Liegt es an einer Druckstation ohne Strom?
+        for (int at = tap.Node; g.From[at] is >= 0 and var from; at = from)
+            if (g.Inlet[from] is { } s && s.Way == g.Via[at] && g.Flow[from][s.Way] >= g.Most[from][s.Way] && s.Booster.Power < 100) return WaterLack.Booster;
+        return WaterLack.PipeFull;
     }
     /// <summary>Vor dieser Druckstation ist keine Pumpe. Nach einem Umbau erst bekannt, wenn neu gerechnet ist.</summary>
-    public bool NoPumpBefore(Booster b) => TapOf(b) is var (net, _) && net.Springs.TrueForAll(s => s.Dry);
-    /// <summary>Irgendwer an dieser Leitung bekommt nicht alles, was er brauchen könnte.</summary>
-    public bool WaterShort(PipeNet net) => !_waterDirty && _water.Find(n => n.Net == net) is { } known && known.Taps.Exists(t => t.Short);
+    public bool NoPumpBefore(Booster b) => !_waterDirty && _water.Exists(g => g.Lifts.Exists(s => s.Booster == b) && !g.Fed.Contains(b.In.Net));
+    /// <summary>Sie steht falsch herum: Wasser gibt es nur an ihrem Auslass, und an ihrem Einlass wartet ein Kraftwerk darauf. Wartet dort niemand, fehlt ihr wohl nur noch die Pumpe.</summary>
+    public bool Reversed(Booster b) => !_waterDirty && _water.Exists(g => g.Lifts.Find(s => s.Booster == b) is { } s && DryBehind(g, s) is { } dry && g.Taps.Exists(t => dry.Contains(t.Plant.Ports[0].Net)));
+    /// <summary>Die Leitungen ohne Pumpe, die Wasser bekämen, stünde diese Druckstation andersherum. Null, wenn das nichts brächte.</summary>
+    static HashSet<PipeNet>? DryBehind(WaterGrid g, Lift s)
+    {
+        if (g.Fed.Contains(s.Booster.In.Net) || !g.Fed.Contains(s.Booster.Out.Net)) return null;
+        var dry = new HashSet<PipeNet> { s.Booster.In.Net };
+        for (bool again = true; again;)
+        {
+            again = false;
+            foreach (var o in g.Lifts) if (o != s && (dry.Contains(o.Booster.In.Net) || dry.Contains(o.Booster.Out.Net))) foreach (var net in new[] { o.Booster.In.Net, o.Booster.Out.Net }) again |= !g.Fed.Contains(net) && dry.Add(net);
+        }
+        return dry;
+    }
+    /// <summary>An dieser Leitung oder hinter ihren Druckstationen fehlt einem Kraftwerk Wasser. Wem es nur für mehr Leistung fehlte, die gerade niemand braucht, der zählt nicht.</summary>
+    public bool WaterShort(PipeNet net)
+    {
+        if (_waterDirty || _water.Find(g => g.Nets.Contains(net)) is not { } g) return false;
+        var far = new HashSet<PipeNet> { net };
+        for (bool again = true; again;) { again = false; foreach (var s in g.Lifts) if (far.Contains(s.Booster.In.Net)) again |= far.Add(s.Booster.Out.Net); }
+        return g.Taps.Exists(t => t.Short && t.Plant.Limit is PlantLimit.LittleWater or PlantLimit.NoWater && far.Contains(t.Plant.Ports[0].Net));
+    }
     /// <summary>Der Auslass zeigt ins Wasser, dort liegt nie ein Rohr.</summary>
     public bool OutletInWater(EntityKind kind, int x, int y, Dir dir) => OilRules.PortsAt(kind, x, y, dir)[0] is var p && TerrainAt(p.X + p.Side.Dx(), p.Y + p.Side.Dy()) == Terrain.Water;
     /// <summary>Hängt an genau diesem Anschluss etwas?</summary>
@@ -188,111 +229,152 @@ public sealed partial class World
     void FindWaterWays()
     {
         _waterDirty = false; _water.Clear();
-        WaterNet Of(Port p)
+        foreach (var p in _waterPumps) p.Asked = 0;
+        var of = new Dictionary<PipeNet, WaterGrid>();
+        WaterGrid Of(PipeNet net)
         {
-            if (_water.Find(n => n.Net == p.Net) is { } known) return known;
-            var net = new WaterNet(p.Net); _water.Add(net); return net;
+            if (of.TryGetValue(net, out var known)) return known;
+            var g = of[net] = new WaterGrid(); _water.Add(g); g.Nets.Add(net); return g;
         }
-        foreach (var p in _plants) if (p.NeedsWater) Of(p.Ports[0]).Taps.Add(new Tap(p.Ports[0]) { Plant = p, Want = ThirstOf(p.Kind) });
-        foreach (var b in _boosters) if (!b.Idle) Of(b.In).Taps.Add(new Tap(b.In) { Booster = b });
-        foreach (var n in _water)
+        foreach (var p in _plants) if (p.NeedsWater) Of(p.Ports[0].Net);
+        foreach (var b in _boosters)
         {
-            var nodes = n.Net.Nodes; int count = nodes.Count;
+            if (b.Idle) { b.Allowed = 0; continue; }
+            var (one, two) = (Of(b.In.Net), Of(b.Out.Net));
+            if (one == two) continue;
+            foreach (var net in two.Nets) { of[net] = one; one.Nets.Add(net); }
+            _water.Remove(two);
+        }
+        foreach (var g in _water)
+        {
+            var nodes = g.Nets.SelectMany(n => n.Nodes).ToList(); int count = nodes.Count;
             for (int i = 0; i < count; i++) nodes[i].Nr = i;
-            n.Beside = [.. nodes.Select(o => Beside(o).Select(x => x.Nr).ToArray())];
-            bool IsPipe(int i) => nodes[i].Room == PipeRules.Room && nodes[i] is not Port;
-            n.Back = [.. n.Beside.Select((to, i) => to.Select(x => Array.IndexOf(n.Beside[x], i)).ToArray())];
-            n.Narrow = [.. n.Beside.Select((to, i) => to.Select(x => IsPipe(i) || IsPipe(x)).ToArray())];
-            n.Flow = [.. n.Beside.Select(to => new long[to.Length])];
-            (n.From, n.Via, n.Way, n.Order, n.Rate) = (new int[count], new int[count], new int[count], new int[count], new long[count]);
-            foreach (var b in _boosters) if (!b.Idle && b.Out.Net == n.Net) n.Springs.Add(new(b.Out.Nr, null, b, TapOf(b)!.Value.Tap));
-            foreach (var p in _waterPumps) if (p.Ports[0].Net == n.Net) n.Springs.Add(new(p.Ports[0].Nr, p, null, null));
-            n.Left = new long[n.Springs.Count];
-        }
-        // Eine Druckstation gibt erst etwas, wenn vor ihr eine Pumpe steht, und will, was dahinter gebraucht wird. Beides steht erst fest, wenn die Leitung davor oder dahinter gerechnet ist
-        for (bool again = true; again;)
-        {
-            again = false;
-            foreach (var n in _water)
+            var beside = nodes.Select(o => Beside(o).Select(x => x.Nr).Distinct().ToList()).ToArray();
+            g.Inlet = new Lift?[count];
+            foreach (var b in _boosters)
             {
-                for (int i = 0; i < n.Springs.Count; i++) n.Left[i] = n.Springs[i].Dry ? 0 : 1;
-                Search(n, ignoreFull: true);
-                foreach (var t in n.Taps)
+                if (b.Idle || of[b.In.Net] != g) continue;
+                var s = new Lift(b, b.In.Nr, b.Out.Nr, beside[b.In.Nr].Count); g.Lifts.Add(s); g.Inlet[s.In] = s; beside[s.In].Add(s.Out); beside[s.Out].Add(s.In);
+            }
+            bool IsPipe(int i) => nodes[i].Room == PipeRules.Room && nodes[i] is not Port; // nur Rohre bremsen, Anschlüsse untereinander nicht
+            g.Beside = [.. beside.Select(to => to.ToArray())];
+            g.Back = [.. g.Beside.Select((to, i) => to.Select(x => Array.IndexOf(g.Beside[x], i)).ToArray())];
+            g.Most = [.. g.Beside.Select((to, i) => to.Select(x => IsPipe(i) || IsPipe(x) ? Carries : Endless).ToArray())];
+            g.Flow = [.. g.Beside.Select(to => new long[to.Length])];
+            (g.From, g.Via, g.Way, g.Lost, g.Mark, g.Kids, g.Order, g.Rate) = (new int[count], new int[count], new int[count], new int[count], new int[count], new int[count], new int[count], new long[count]);
+            foreach (var s in g.Lifts) (g.Most[s.In][s.Way], g.Most[s.Out][g.Back[s.In][s.Way]]) = (1, 0);
+            foreach (var p in _waterPumps) if (of.GetValueOrDefault(p.Ports[0].Net) == g) { g.Pumps.Add((p.Ports[0].Nr, p)); g.Fed.Add(p.Ports[0].Net); }
+            foreach (var p in _plants) if (p.NeedsWater && of[p.Ports[0].Net] == g) g.Taps.Add(new(p, p.Ports[0].Nr));
+            for (bool again = true; again;) { again = false; foreach (var s in g.Lifts) if (g.Fed.Contains(s.Booster.In.Net)) again |= g.Fed.Add(s.Booster.Out.Net); }
+            g.Left = new long[g.Pumps.Count]; Array.Fill(g.Left, 1);
+            Search(g);
+            foreach (var t in g.Taps) t.Cells = CellsTo(g, t.Node);
+            foreach (var s in g.Lifts) s.Cells = CellsTo(g, s.In);
+        }
+    }
+    /// <summary>So viele Rohre liegen nach der letzten Suche davor. Der Anschluss selbst zählt nicht.</summary>
+    static int CellsTo(WaterGrid g, int node) => g.Way[node] < 0 ? -1 : Math.Max(0, g.Way[node] - 1);
+
+    /// <summary>
+    /// Von allen Pumpen, die noch etwas haben, gleichzeitig los: Zu jedem Stück der kürzeste Weg, auf dem noch Platz ist. So weit der Druck reicht.
+    /// Hinter jeder Druckstation beginnt der Weg von vorn. Wo er dadurch kürzer wird, geht es ab da über sie, außer für die Rohre, durch die sie selbst ihr Wasser holt.
+    /// </summary>
+    /// <param name="wide">als wären alle Rohre leer</param>
+    /// <param name="strong">als schöben alle Druckstationen noch nichts</param>
+    static void Search(WaterGrid g, bool wide = false, bool strong = false)
+    {
+        Array.Fill(g.Way, -1); foreach (var s in g.Lifts) s.Turned = false;
+        if (g.Lifts.Count > 0) Array.Clear(g.Mark);
+        for (int i = 0; i < g.Pumps.Count; i++) if (g.Left[i] > 0) Go(g.Pumps[i].Node, -1, -1, 0);
+        Spread(-1);
+        for (int wave = 1; g.Waves.TryDequeue(out var s); wave++)
+        {
+            if (!strong && g.Flow[s.In][s.Way] >= g.Most[s.In][s.Way]) continue;
+            for (int at = s.In; at >= 0; at = g.From[at]) g.Mark[at] = wave;
+            if (g.Mark[s.Out] == wave || g.Way[s.Out] == 0) continue;
+            Go(s.Out, s.In, s.Way, 0); Spread(wave);
+        }
+        // Wer hinten liegt, kommt zuerst: So lässt sich vom Kraftwerk zur Pumpe zusammenzählen
+        g.Found = 0; Array.Clear(g.Kids);
+        for (int i = 0; i < g.Way.Length; i++) if (g.Way[i] >= 0 && g.From[i] >= 0) g.Kids[g.From[i]]++;
+        for (int i = 0; i < g.Way.Length; i++) if (g.Way[i] >= 0 && g.Kids[i] == 0) g.Order[g.Found++] = i;
+        for (int i = 0; i < g.Found; i++) if (g.From[g.Order[i]] is >= 0 and var from && --g.Kids[from] == 0) g.Order[g.Found++] = from;
+        for (int i = g.Found - 1; i >= 0; i--)
+        {
+            int at = g.Order[i], from = g.From[at];
+            g.Lost[at] = from < 0 ? 100 : g.Inlet[from] is { } s && s.Way == g.Via[at] ? Math.Min(g.Lost[from], WaterRules.PercentAfter(g.Way[from] - 1)) : g.Lost[from];
+        }
+
+        void Go(int at, int from, int via, int way)
+        {
+            (g.Way[at], g.From[at], g.Via[at]) = (way, from, via); g.Next.Enqueue(at);
+            if (g.Inlet[at] is { Turned: false } s) { s.Turned = true; g.Waves.Enqueue(s); }
+        }
+        void Spread(int wave)
+        {
+            while (g.Next.TryDequeue(out int at))
+            {
+                int way = g.Way[at] + 1, through = g.Inlet[at]?.Way ?? -1;
+                if (WaterRules.PercentAfter(way - 1) == 0) continue;
+                for (int k = 0; k < g.Beside[at].Length; k++)
                 {
-                    int cells = n.Way[t.At.Nr] < 0 ? -1 : Math.Max(0, n.Way[t.At.Nr] - 1); // der Anschluss selbst zählt nicht
-                    if (cells >= 0 && t.Cells < 0) again = true;
-                    t.Cells = cells;
+                    int next = g.Beside[at][k];
+                    if (k == through || g.Way[next] >= 0 && g.Way[next] <= way || g.Mark[next] == wave) continue;
+                    if (!(wide && g.Most[at][k] == Carries) && g.Flow[at][k] >= g.Most[at][k]) continue;
+                    Go(next, at, k, way);
                 }
             }
         }
-        for (int round = 0; round < Math.Min(_boosters.Count, 40); round++)
-            foreach (var n in _water) foreach (var t in n.Taps) if (t.Booster is { } b) t.Want = Math.Min(WaterRules.PipeGrams, _water.Find(o => o.Net == b.Out.Net)?.Taps.Sum(o => o.Want) ?? 0);
-    }
-
-    /// <summary>Von allen Pumpen, die noch etwas haben, gleichzeitig los: Zu jedem Stück der kürzeste Weg, auf dem noch Platz ist. So weit der Druck reicht.</summary>
-    static void Search(WaterNet n, bool ignoreFull = false)
-    {
-        Array.Fill(n.Way, -1); int last = 0;
-        for (int i = 0; i < n.Springs.Count; i++) if (n.Left[i] > 0) { int at = n.Springs[i].Node; n.Way[at] = 0; n.From[at] = -1; n.Order[last++] = at; }
-        for (int i = 0; i < last; i++)
-        {
-            int at = n.Order[i], way = n.Way[at] + 1;
-            if (WaterRules.PercentAfter(way - 1) == 0) break;
-            for (int k = 0; k < n.Beside[at].Length; k++)
-            {
-                int next = n.Beside[at][k];
-                if (n.Way[next] >= 0 || !ignoreFull && n.Narrow[at][k] && n.Flow[at][k] >= Carries) continue;
-                (n.Way[next], n.From[next], n.Via[next]) = (way, at, k); n.Order[last++] = next;
-            }
-        }
-        n.Found = last;
     }
 
     /// <summary>
-    /// Teilt aus, was die Pumpen einer Leitung geben (steht in Left). Alle holen gleichzeitig, jeder nach seinem Bedarf, von der nächsten Pumpe, die noch
+    /// Teilt aus, was die Pumpen geben (steht in Left). Alle holen gleichzeitig, jeder nach seinem Bedarf, von der nächsten Pumpe, die noch
     /// etwas hat, und auf dem kürzesten Weg mit Platz. Ist eine Pumpe erschöpft oder ein Rohr voll, holt man den Rest von der nächsten oder auf einem Umweg.
     /// Fließt dabei durch ein Rohr etwas in die Gegenrichtung, hebt es sich auf: In Wahrheit nimmt dann der eine von hier und der andere von dort.
     /// Wer wenig braucht, ist früher satt, und was er nicht nimmt, bleibt den anderen. Über einen langen Weg kommt höchstens der Teil, den der Druck zulässt.
+    /// Zuerst bekommt jeder, was er gerade braucht, danach noch so viel, wie er bei voller Leistung bräuchte.
     /// </summary>
-    /// <param name="rest">danach bekommt jeder noch so viel, wie er bei voller Leistung bräuchte</param>
-    static void Deal(WaterNet n, bool rest)
+    static void Deal(WaterGrid g)
     {
-        foreach (var t in n.Taps) (t.Got, t.Reach, t.Far) = (0, t.Want * Drops, t.Cells);
-        foreach (var flow in n.Flow) Array.Clear(flow);
-        bool changed = true; int most = 1_000; // so oft kommt es nie vor, aber hängen darf das Spiel hier auf keinen Fall
-        for (int turn = 0; turn < (rest ? 2 : 1); turn++)
-            while (most-- > 0)
+        foreach (var t in g.Taps) (t.Got, t.Reach, t.Far, t.Before) = (0, t.Want * Drops, t.Cells, false);
+        foreach (var s in g.Lifts) s.Far = s.Cells;
+        foreach (var flow in g.Flow) Array.Clear(flow);
+        bool changed = true; int rounds = 1_000; // so oft kommt es nie vor, aber hängen darf das Spiel hier auf keinen Fall
+        for (int turn = 0; turn < 2; turn++)
+            while (rounds-- > 0)
             {
-                if (changed) Search(n);
+                if (changed) Search(g);
                 changed = false; long step = long.MaxValue;
                 long Open(Tap t) => Math.Min(t.Reach, (turn == 0 ? t.Claim : t.Want) * Drops - t.Got);
-                for (int i = 0; i < n.Found; i++) n.Rate[n.Order[i]] = 0;
-                foreach (var t in n.Taps)
+                Array.Clear(g.Rate);
+                foreach (var t in g.Taps)
                 {
-                    int way = n.Way[t.At.Nr] - 1;
-                    if (way < -1 || t.Want == 0 || Open(t) < t.Want) continue;
-                    t.Reach = Math.Min(t.Reach, t.Want * Drops / 100 * WaterRules.PercentAfter(way)); t.Far = Math.Max(t.Far, way);
+                    if (g.Way[t.Node] < 0 || Open(t) < t.Want) continue;
+                    int way = CellsTo(g, t.Node), last = WaterRules.PercentAfter(way), before = g.Lost[t.Node];
+                    if (t.Want * Drops / 100 * Math.Min(last, before) is var less && less < t.Reach) (t.Reach, t.Before) = (less, before < last);
+                    t.Far = Math.Max(t.Far, way);
                     if (Open(t) < t.Want) continue;
-                    n.Rate[t.At.Nr] += t.Want; step = Math.Min(step, Open(t) / t.Want);
+                    g.Rate[t.Node] += t.Want; step = Math.Min(step, Open(t) / t.Want);
                 }
                 if (step == long.MaxValue) break; // alle satt, oder es kommt niemand mehr an etwas heran
-                for (int i = n.Found - 1; i >= 0; i--)
+                for (int i = 0; i < g.Found; i++)
                 {
-                    int at = n.Order[i]; long rate = n.Rate[at];
-                    if (rate == 0) continue;
-                    if (n.From[at] is >= 0 and var from) { n.Rate[from] += rate; if (n.Narrow[from][n.Via[at]]) step = Math.Min(step, (Carries - n.Flow[from][n.Via[at]]) / rate); }
-                }
-                for (int i = 0; i < n.Springs.Count; i++) if (n.Left[i] > 0 && n.Rate[n.Springs[i].Node] is > 0 and var rate) step = Math.Min(step, n.Left[i] / rate);
-                foreach (var t in n.Taps) if (n.Way[t.At.Nr] >= 0 && Open(t) >= t.Want && t.Want > 0) { t.Got += step * t.Want; t.Reach -= step * t.Want; }
-                // Reicht es nicht mehr für einen Schritt von allen, ist es voll oder leer
-                for (int i = 0; i < n.Found; i++)
-                {
-                    int at = n.Order[i], from = n.From[at], via = n.Via[at]; long rate = n.Rate[at];
+                    int at = g.Order[i], from = g.From[at], via = g.Via[at]; long rate = g.Rate[at];
                     if (rate == 0 || from < 0) continue;
-                    long flow = n.Flow[from][via] + step * rate; if (n.Narrow[from][via] && Carries - flow < rate) { flow = Carries; changed = true; }
-                    n.Flow[from][via] = flow; n.Flow[at][n.Back[from][via]] = -flow;
+                    g.Rate[from] += rate; step = Math.Min(step, (g.Most[from][via] - g.Flow[from][via]) / rate);
                 }
-                for (int i = 0; i < n.Springs.Count; i++) if (n.Left[i] > 0 && n.Rate[n.Springs[i].Node] is > 0 and var rate && (n.Left[i] -= step * rate) < rate) { n.Left[i] = 0; changed = true; }
+                for (int i = 0; i < g.Pumps.Count; i++) if (g.Left[i] > 0 && g.Rate[g.Pumps[i].Node] is > 0 and var rate) step = Math.Min(step, g.Left[i] / rate);
+                foreach (var t in g.Taps) if (g.Way[t.Node] >= 0 && Open(t) >= t.Want) { t.Got += step * t.Want; t.Reach -= step * t.Want; }
+                // Reicht es nicht mehr für einen Schritt von allen, ist es voll oder leer
+                for (int i = 0; i < g.Found; i++)
+                {
+                    int at = g.Order[i], from = g.From[at], via = g.Via[at]; long rate = g.Rate[at];
+                    if (rate == 0 || from < 0) continue;
+                    long flow = g.Flow[from][via] + step * rate, limit = g.Most[from][via]; if (limit - flow < rate) { flow = limit; changed = true; }
+                    g.Flow[from][via] = flow; g.Flow[at][g.Back[from][via]] = -flow;
+                    if (g.Inlet[from] is { } s && s.Way == via) s.Far = Math.Max(s.Far, CellsTo(g, from));
+                }
+                for (int i = 0; i < g.Pumps.Count; i++) if (g.Left[i] > 0 && g.Rate[g.Pumps[i].Node] is > 0 and var rate && (g.Left[i] -= step * rate) < rate) { g.Left[i] = 0; changed = true; }
             }
     }
 
@@ -308,44 +390,24 @@ public sealed partial class World
     }
 
     /// <summary>Für die Rechnung beim Weggehen: was die Pumpen auf Dauer schaffen, nicht was gerade fließt.</summary>
-    void SettleWater()
-    {
-        FindWaterWays();
-        foreach (var b in _boosters) b.Allowed = 0;
-        for (int round = 0; round <= Math.Min(_boosters.Count, 40); round++) ShareWater(steady: true);
-    }
+    internal void SettleWater() { FindWaterWays(); ShareWater(steady: true); }
 
     void ShareWater(bool steady)
     {
-        long Gives(Spring s)
+        long Gives(Entity e, int most, int now) => Drops * (!steady ? now : e.Feeder != null ? most : most * WaterRules.IdlePercent / 100);
+        static int Grams(long drops) => (int)((drops + Drops - 1) / Drops);
+        foreach (var g in _water)
         {
-            var (e, most, now) = s.Pump is { } p ? ((Entity)p, p.Most, p.Now) : (s.Booster!, WaterRules.PipeGrams, s.Booster!.Now);
-            return Drops * (!steady ? now : e.Feeder != null ? most : most * WaterRules.IdlePercent / 100);
-        }
-        foreach (var n in _water) foreach (var t in n.Taps) t.Claim = t.Plant is not { } p ? 0 : steady ? t.Want : Math.Min(t.Want, ClaimOf(p));
-        bool again = _boosters.Count > 0;
-        for (int round = 0; again && round < 40; round++) // eine Druckstation will so viel, wie dahinter über sie geholt wird
-        {
-            again = false;
-            foreach (var n in _water)
+            for (int i = 0; i < g.Pumps.Count; i++) { var p = g.Pumps[i].Pump; g.Left[i] = Gives(p, p.Most, p.Now); p.Asked = Grams(g.Left[i]); }
+            foreach (var s in g.Lifts) g.Most[s.In][s.Way] = Gives(s.Booster, WaterRules.PipeGrams, s.Booster.Now);
+            foreach (var t in g.Taps) t.Claim = steady ? t.Want : Math.Min(t.Want, ClaimOf(t.Plant));
+            Deal(g);
+            for (int i = 0; i < g.Pumps.Count; i++) g.Pumps[i].Pump.Asked -= (int)(g.Left[i] / Drops);
+            foreach (var s in g.Lifts) s.Booster.Allowed = Grams(g.Flow[s.In][s.Way]);
+            foreach (var t in g.Taps)
             {
-                if (!n.Springs.Exists(s => s.Booster != null)) continue;
-                for (int i = 0; i < n.Springs.Count; i++) n.Left[i] = n.Springs[i].Dry ? 0 : Gives(n.Springs[i]);
-                Deal(n, rest: false);
-                for (int i = 0; i < n.Springs.Count; i++)
-                    if (n.Springs[i] is { Dry: false, Front: { } t } s && Math.Min(t.Want, (Gives(s) - n.Left[i] + Drops - 1) / Drops) is var claim && claim > t.Claim) { t.Claim = claim; again = true; }
-            }
-        }
-        foreach (var n in _water)
-        {
-            for (int i = 0; i < n.Springs.Count; i++) n.Left[i] = n.Springs[i].Booster is { } b ? Math.Min(b.Allowed * Drops, Gives(n.Springs[i])) : Gives(n.Springs[i]);
-            Deal(n, rest: true);
-            for (int i = 0; i < n.Springs.Count; i++) if (n.Springs[i].Pump is { } u) u.Asked = (int)((Gives(n.Springs[i]) - n.Left[i] + Drops - 1) / Drops);
-            foreach (var t in n.Taps)
-            {
-                if (t.Booster is { } b) { b.Allowed = (int)((t.Got + Drops - 1) / Drops); continue; }
-                var p = t.Plant!; long most = (t.Got + Drops / 10) / Drops;
-                int full = MaxKwOf(p.Kind), kw = most >= ThirstOf(p.Kind) ? full : (int)(most * PerGramOf(p)) / WaterRules.KwStep * WaterRules.KwStep;
+                var p = t.Plant; long most = (t.Got + Drops / 10) / Drops;
+                int full = MaxKwOf(p.Kind), kw = most >= t.Want ? full : (int)(most * PerGramOf(p)) / WaterRules.KwStep * WaterRules.KwStep;
                 if (!steady && p.WaterKw > 0 && kw > p.WaterKw && kw < full && kw < p.WaterKw + full / 20) continue; // nach oben erst in einem größeren Schritt, sonst ginge es dauernd hin und her
                 if (kw != p.WaterKw) { p.WaterKw = kw; _gridDirty = true; }
             }
@@ -355,20 +417,24 @@ public sealed partial class World
     /// <summary>So viel verfeuert es in diesem Tick, samt dem, was es verkauft.</summary>
     static int BurntKw(Plant p) => p.LoadKw + (p.Selling ? p.OutletKw : 0);
 
-    /// <summary>So viel Wasser will es: alles, wenn es gern mehr liefern würde, sonst etwas mehr als jetzt. Für das, was es nur billig verkauft, soll niemand anderem Wasser fehlen.</summary>
+    /// <summary>
+    /// So viel Wasser will es: alles, wenn es gern mehr liefern würde, sonst etwas mehr als jetzt. Für das, was es nur billig verkauft, soll niemand anderem Wasser fehlen.
+    /// Das Mehr muss auch nach dem Abrunden über den 85 Prozent liegen, ab denen es wieder alles will. Sonst ginge es alle zwei Sekunden hin und her.
+    /// </summary>
     long ClaimOf(Plant p)
     {
-        if (p.Limit == PlantLimit.NoCoal) return ThirstOf(p.Kind) / 10;
-        if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.LittleCoal or PlantLimit.CableFull) || p.LoadKw * 100L >= p.WaterKw * 85L) return ThirstOf(p.Kind);
-        return Math.Max(ThirstOf(p.Kind) / 10, p.LoadKw * 5L / 4 / PerGramOf(p));
+        int all = ThirstOf(p.Kind), per = PerGramOf(p);
+        if (p.Limit == PlantLimit.NoCoal) return all / 10;
+        if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.LittleCoal or PlantLimit.CableFull or PlantLimit.Remainder) || p.LoadKw * 100L >= p.WaterKw * 85L) return all;
+        return Math.Max(all / 10, (p.LoadKw * 5L / 4 + WaterRules.KwStep + per - 1) / per);
     }
 
-    /// <summary>Nach dem Strom: Pumpen füllen ihre Leitungen, Druckstationen schieben weiter.</summary>
+    /// <summary>Nach dem Strom: Erst gibt jede Pumpe und jede Druckstation ihren Teil, dann füllen die Pumpen nach.</summary>
     void PumpWater()
     {
         foreach (var p in _waterPumps) p.Step(first: true);
-        foreach (var p in _waterPumps) { p.Step(first: false); p.Meter.Add(p.Grams, Tick); }
         foreach (var b in _boosters) b.Step(this);
+        foreach (var p in _waterPumps) { p.Step(first: false); p.Meter.Add(p.Grams, Tick); }
     }
 
     /// <summary>Was das Kraftwerk in diesem Tick verbraucht, geht aus der Leitung.</summary>
@@ -385,11 +451,11 @@ public sealed partial class World
 
     internal sealed record WaterData(int[][] Pumps, int[][] Boosters);
     WaterData? SaveWater() => _waterPumps.Count + _boosters.Count == 0 ? null : new(
-        _waterPumps.Select(p => new[] { (int)p.Kind, p.X, p.Y, (int)p.Dir, p.Power }).ToArray(), _boosters.Select(b => new[] { b.X, b.Y, (int)b.Dir, b.Power, b.Allowed }).ToArray());
+        _waterPumps.Select(p => new[] { (int)p.Kind, p.X, p.Y, (int)p.Dir, p.Power, p.Asked }).ToArray(), _boosters.Select(b => new[] { b.X, b.Y, (int)b.Dir, b.Power, b.Allowed }).ToArray());
     void LoadWater(WaterData? d)
     {
         if (d == null) return;
-        foreach (var p in d.Pumps) Add(new WaterPump(p[1], p[2], (Dir)p[3], (EntityKind)p[0]) { Power = Math.Clamp(p[4], 0, 100) });
+        foreach (var p in d.Pumps) Add(new WaterPump(p[1], p[2], (Dir)p[3], (EntityKind)p[0]) { Power = Math.Clamp(p[4], 0, 100), Asked = p.Length > 5 ? Math.Clamp(p[5], 0, WaterRules.ShoreGrams) : 0 });
         foreach (var b in d.Boosters) Add(new Booster(b[0], b[1], (Dir)b[2]) { Power = Math.Clamp(b[3], 0, 100), Allowed = Math.Clamp(b[4], 0, WaterRules.PipeGrams) });
     }
 }
