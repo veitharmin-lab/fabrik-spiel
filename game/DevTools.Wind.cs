@@ -207,13 +207,13 @@ public partial class DevTools
         Main.Sim = old; await Frames(2);
     }
 
-    /// <summary>Alle Texte in den Karten des Katalogs mit ihrer Karte.</summary>
+    /// <summary>Alles Geschriebene auf den Karten des Katalogs mit seiner Karte: Name, Wirkung, Kosten, Werte und was noch fehlt.</summary>
     List<(Rect2 text, Rect2 card)> Cards()
     {
         var all = new List<(Rect2, Rect2)>();
-        foreach (var n in GetTree().Root.FindChildren("*", "GridContainer", true, false))
-            if (n is GridContainer { Columns: 2 } g && g.IsVisibleInTree() && g.GetParent() is Button card)
-                foreach (var c in g.GetChildren()) if (c is Label l) all.Add((l.GetGlobalRect(), card.GetGlobalRect()));
+        foreach (var card in GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>())
+            if (card.IsVisibleInTree() && card.FindChildren("*", "PanelContainer", true, false).Any(c => c is UiBlocks.CostTag))
+                foreach (var n in card.FindChildren("*", "Label", true, false)) if (n is Label l && l.IsVisibleInTree() && l.Text != "") all.Add((l.GetGlobalRect(), card.GetGlobalRect()));
         return all;
     }
 

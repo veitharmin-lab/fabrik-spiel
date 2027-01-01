@@ -407,7 +407,10 @@ public partial class DevTools : Node
         var screen = DisplayServer.ScreenGetSize();
         Settings.SetFullscreen(true); await Wait(1);
         Check($"Vollbild füllt den Bildschirm ({DisplayServer.WindowGetSize()} von {screen})", DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen && DisplayServer.WindowGetSize() == screen);
-        Settings.SetFullscreen(false); Settings.SetWindowSize(Settings.FittingSizes()[0]); await Wait(1);
+        Settings.SetFullscreen(false); await Wait(1);
+        var (seen, room) = (DisplayServer.WindowGetSizeWithDecorations(), Settings.Room.Size);
+        Check($"Ohne gewählte Größe passt das Fenster samt Rand auf den Bildschirm ({seen} auf {room}, {DisplayServer.WindowGetMode()})", seen.X <= room.X + 20 && seen.Y <= room.Y + 20); // ausgefüllt ragt Windows mit dem unsichtbaren Rand etwas hinaus
+        Settings.SetWindowSize(Settings.FittingSizes()[0]); await Wait(1);
         Check($"Fenster hat die gewählte Größe ({DisplayServer.WindowGetSize()})", DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed && DisplayServer.WindowGetSize() == Settings.FittingSizes()[0]);
         Settings.SetRate(30); Settings.SetVSync(false);
         Check("Bildrate begrenzt", Engine.MaxFps == 30);
@@ -712,7 +715,7 @@ public partial class DevTools : Node
         await Press(Key.B); await Frames(3);
         Check("Taste B öffnet den Baukatalog, die Mühle fehlt noch", FindLabel("Mine") != null && FindLabel("Kohlemühle") == null);
         Sim.SecondStageSeen = true; Sim.CoalMined = 312; await Press(Key.Space); await Frames(3); // angehalten, sonst zählt die Mine dazwischen weiter
-        Check("Dann steht sie gesperrt darin", FindLabel("Kohlemühle") != null && FindLabel("noch gesperrt") != null && FindLabel($"Kohle abgebaut: {Sim.CoalMined} von 500 kg") != null);
+        Check("Dann steht sie gesperrt darin", FindLabel("Kohlemühle") != null && CardOf("Kohlemühle")!.Disabled && FindLabel($"Kohle abgebaut: {Sim.CoalMined} von 500 kg") != null);
         await Press(Key.Space);
         await DragTo(CardAt("Kohlemühle"), Main.SlotRect(5).GetCenter()); await Click(CardAt("Kohlemühle")); await Frames(2);
         Check("Gesperrtes lässt sich weder ziehen noch wählen", Sim.Bar[5] == World.Empty && Main.Tool == Tool.None);

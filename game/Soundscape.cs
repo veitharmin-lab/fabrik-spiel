@@ -48,7 +48,12 @@ public partial class Soundscape : Node2D
         foreach (var b in GetTree().Root.FindChildren("*", "BaseButton", true, false)) Listen(b);
     }
 
-    public override void _ExitTree() => GetTree().NodeAdded -= Listen;
+    public override void _ExitTree()
+    {
+        GetTree().NodeAdded -= Listen;
+        foreach (var l in _loops.Values) { l.Flat?.Stop(); l.Placed?.Stop(); }
+        Sounds.Silence();
+    }
 
     /// <summary>Jeder Knopf klickt, auch die, die erst später entstehen.</summary>
     void Listen(Node n) { if (n is BaseButton b) b.Pressed += Click; }

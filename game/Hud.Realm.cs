@@ -17,14 +17,12 @@ public partial class Hud
     bool HideForMap()
     {
         _openUpgrades.Visible = !OnMap;
-        bool full = _contracts.Visible || _research.Visible || _regions.Visible;
-        Main.BoardShown = !full && !_overview.Visible;
+        Main.BoardShown = !BigOpen;
         ShowWord();
         if (!OnMap) return false;
-        foreach (var c in new Control[] { _infoPanel, _toolBar, _tip, _detail, _upgradePanel, _catalog }) c.Visible = false;
-        (_upgradesOpen, _catalogOpen) = (false, false);
-        Detail = null;
-        _corner.Visible = !full && !Behind(_overview, _corner);
+        foreach (var c in new Control[] { _infoPanel, _toolBar, _tip }) c.Visible = false;
+        CloseSides();
+        _corner.Visible = Clear(_corner);
         return true;
     }
 
@@ -59,14 +57,9 @@ public partial class Hud
 
     /// <summary>Kästen, die über der Karte liegen, für BoardUi.Others.</summary>
     internal IEnumerable<Rect2> OverMap => _root.GetChildren().OfType<PanelContainer>().Where(p => p.Visible).Select(p => p.GetRect());
-    /// <summary>Verdeckt ein großes Fenster die ganze Karte?</summary>
-    internal bool WindowOpen => _menu.Visible || _contracts.Visible || _research.Visible || _overview.Visible || _regions.Visible;
 
     // ---- Nur für Prüfläufe ----
 
-    IEnumerable<(string name, Control window)> Windows => [(T("Baukatalog"), _catalog), (T("Upgrades"), _upgradePanel), (T("Verträge"), _contracts), (T("Forschung"), _research), (T("Übersicht"), _overview), (T("Regionen"), _regions), (T("Werte"), _detail), (T("Einstellungen"), _menu)];
-    internal IEnumerable<string> OpenWindows => Windows.Where(w => w.window.Visible).Select(w => w.name);
-    internal IEnumerable<Rect2> OpenRects => Windows.Where(w => w.window.Visible).Select(w => w.window.GetGlobalRect());
     internal bool RegionsSettled => _regions.Settled;
     internal bool CornerShown => _corner.IsVisibleInTree();
     internal Rect2 CornerRect => _corner.GetRect();

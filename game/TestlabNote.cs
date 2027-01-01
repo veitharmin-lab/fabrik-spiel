@@ -38,6 +38,7 @@ public sealed partial class TestlabNote : CanvasLayer
         head.AddThemeConstantOverride("separation", 12);
         box.AddChild(head);
         var name = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Text = Testlab.NameOf(game), TooltipText = "", Alignment = HorizontalAlignment.Left, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        foreach (string state in (string[])["normal", "hover", "pressed", "hover_pressed"]) name.AddThemeStyleboxOverride(state, new StyleBoxEmpty()); // bündig mit der Frage darunter
         name.Pressed += () => _more.Visible = !_more.Visible;
         head.AddChild(name);
         head.AddChild(_time = new Label { VerticalAlignment = VerticalAlignment.Center });

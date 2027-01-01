@@ -25,6 +25,7 @@ Stand 22.12.2026. Es geht nur um das Aussehen, nicht um das Layout. **Veith hat 
 | Glut | `#ec9152` | Warnung, nur wenn wirklich etwas fehlt |
 
 - **Schrift:** Barlow Medium und SemiBold (freie Lizenz OFL, Datei muss mit ins Spiel). Größen bei 1600 x 900: 34 Geld, 24 Überschrift, 18 alles andere, nie kleiner. Ziffern gleich breit schalten (OpenType `tnum`), sonst zappelt das Geld.
+- **Vier Stufen auf jeder Karte** (`UiTheme`, Bausteine in `UiBlocks`): Titel `Title` 24 kräftig, was es ist. Wirkung `Effect` 20 kräftig und am hellsten, was es bringt, höchstens zwei Zeilen. Kosten `Cost` 18 kräftig auf dunklem Schild mit Münze oder Lagerkiste, blass wenn es nicht reicht. Voraussetzung `Need` 18 in Nebenschrift mit Schloss, erfüllt mit Haken. Alles Übrige 18.
 - **Verteilung (Veith):** Spielwelt und Oberfläche teilen sich die Arbeit. Was die Welt gut zeigen kann, zeigt sie, zum Beispiel dunkle Fenster und Rauch. Genaue Zahlen zeigt die Oberfläche.
 - **Layout:** kommt später als eigenes Thema. Vorarbeit liegt in `../layout-spaeter/` und ist nicht abgestimmt.
 - **Neu erzeugen:** `quelle/teile.py` zeichnet Rahmen, Knöpfe und Zeichen. Die Symbole kommen aus den Modellen in `kit.js`, nur kleiner gerendert.

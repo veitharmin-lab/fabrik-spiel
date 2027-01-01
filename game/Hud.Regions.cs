@@ -93,9 +93,7 @@ public partial class Hud
     /// <summary>Die Regionen des Lands zum Ansehen und Hinreisen. Ohne Nummer die, in der man gerade ist.</summary>
     internal void OpenRegions(int place = -1)
     {
-        if (Country == null) return;
-        _upgradesOpen = _catalogOpen = _overview.Visible = _contracts.Visible = _research.Visible = false;
-        _regions.Open(place < 0 ? Main.Sim.Regions.Active : place);
+        if (Country != null) _regions.Open(place < 0 ? Main.Sim.Regions.Active : place);
     }
 
     internal void TravelFailed(int place) => _regions.Stuck(place);
