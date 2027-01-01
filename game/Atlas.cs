@@ -77,9 +77,13 @@ public static partial class Atlas
         return all;
     }
 
-    public static readonly Sprite[] Plant2 = PerDir(d => All[$"kraftwerk2_{d}"]), Plant2Shadow = PerDir(d => All[$"kraftwerk2_{d}_schatten"]);
-    static Sprite[][] Plant2Layer(string name, int n) => PerDir(d => Many(n, i => All[$"kraftwerk2_{d}_{name}_{i + 1}"]));
-    public static readonly Sprite[][] Plant2Coal = Plant2Layer("kohle", 4), Plant2Dust = Plant2Layer("staub", 4), Plant2Glow = Plant2Layer("glut", 3), Plant2Burner = Plant2Layer("brenner", 3);
+    /// <summary>Kraftwerk 2. Erster Index ist die Stufe (Looks.Plant2), zweiter die Richtung.</summary>
+    public static readonly Sprite[][] Plant2 = PerStage(n => All[n]), Plant2Shadow = PerStage(n => All[n + "_schatten"]);
+    /// <summary>[Stufe][Richtung][Last]: Rost oder Brenner, dazu Fenster, Rohre und Stromschiene.</summary>
+    public static readonly Sprite[][][] Plant2Glow = PerStage(n => Many(3, i => All[$"{n}_glut_{i + 1}"])), Plant2Burner = PerStage(n => Many(3, i => All[$"{n}_brenner_{i + 1}"]));
+    /// <summary>[Richtung][Füllstand] der beiden Kammern, für alle Stufen gleich.</summary>
+    public static readonly Sprite[][] Plant2Coal = PerDir(d => Many(4, i => All[$"kraftwerk2_{d}_kohle_{i + 1}"])), Plant2Dust = PerDir(d => Many(4, i => All[$"kraftwerk2_{d}_staub_{i + 1}"]));
+    static T[][] PerStage<T>(Func<string, T> make) => Many(Looks.Stages, s => PerDir(d => make($"kraftwerk2_{d}_{s + 1}")));
     public static readonly Sprite[][] Mill = PerDir(d => Frames($"kohlemuehle_{d}", 6)), MillStock = PerDir(d => Many(3, i => All[$"kohlemuehle_{d}_vorrat_{i + 1}"]));
     public static readonly Sprite[] MillShadow = PerDir(d => All[$"kohlemuehle_{d}_schatten"]);
     public static readonly Sprite Lab = All["labor"], LabShadow = All["labor_schatten"], LabLight = All["labor_licht"];

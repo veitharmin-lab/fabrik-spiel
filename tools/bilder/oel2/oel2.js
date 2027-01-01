@@ -1,4 +1,4 @@
-// Oel, Teil 2: Kolonne, Motorenhalle, Koker, Einpresssonde, Koks. Gleiche Einheiten wie ueberall: 1 Feld = 1, x nach rechts, z nach vorn, y nach oben
+// Oel, Teil 2: Kolonne, Dieselgeneratorfarm, Koker, Einpresssonde, Koks. Gleiche Einheiten wie ueberall: 1 Feld = 1, x nach rechts, z nach vorn, y nach oben
 import * as THREE from 'three';
 import {teile,DIRS,DX,DZ,P} from './teile.js';import {RUTSCHE} from './hallen.js';
 import {dummy} from './welle1.js';
@@ -77,7 +77,7 @@ const FLAMME=[['...1...','...1...','..121..','..121..','.1221..','.12321.','.123
  ['....1..','...11..','..121..','..1221.','.12221.','.12321.','.123321','1233321','1233321','.123321','..1221.']];
 const flamme=(ort,i)=>(q,{OX,OY,N})=>{const X=OX+Math.floor(ort[0]*32),Y=OY+Math.round(ort[2]*25-ort[1]*19.974);const C=[,[164,82,46],[209,128,63],[230,185,104]];FLAMME[i].forEach((z,r)=>[...z].forEach((c,s)=>{if(!(+c))return;const j=((Y-11+r)*N+X-3+s)*4;C[+c].forEach((e,m)=>q[j+m]=e);q[j+3]=255}))};
 
-// ---- Motorenhalle 3x3: zwei stehende Schiffsdiesel, laengs von hinten nach vorn. Das Schwungrad vorn laeuft in einem Kranz aus Kupferspulen, dort entsteht der Strom
+// ---- Dieselgeneratorfarm 3x3: zwei stehende Schiffsdiesel, laengs von hinten nach vorn. Das Schwungrad vorn laeuft in einem Kranz aus Kupferspulen, dort entsteht der Strom
 // Ein Motor. x = Mitte, z0..z1 = Laenge des Blocks, zr = Ebene des Schwungrads, lauf 0..3, seite = Seite der Einspritzpumpen (-1 links, 1 rechts)
 const NZ=4,motor=(k,x,z0,z1,zr,lauf,seite)=>{const L=z1-z0,m=(z0+z1)/2;k.O();k.box(x,.04,(z0+zr)/2+.06,.78,.1,zr-z0+.22,'concrete','conc');
  k.O();k.box(x,.13,m,.6,.36,L,'motorD','metal');k.box(x,.49,m,.5,.05,L-.04,'motorH','metal');k.box(x,.54,m,.4,.34,L-.08,'motor','metal');k.box(x,.88,m,.44,.04,L-.06,'steelD','metal');

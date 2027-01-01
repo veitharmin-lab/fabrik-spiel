@@ -66,6 +66,7 @@ public partial class WorldView : Node2D
         {
             EntityKind.Miner => box.Merge(Of(Atlas.Mine.Wheel[Looks.Mine(Sim)][(int)e.Dir][0])),
             EntityKind.Plant => box.Merge(Of(Atlas.Plant.Body[Looks.Plant(Sim)][(int)e.Dir])),
+            EntityKind.Plant2 => box.Merge(Of(Atlas.Plant2[Looks.Plant2(Sim)][(int)e.Dir])),
             _ => box,
         };
     }
@@ -107,6 +108,7 @@ public partial class WorldView : Node2D
         AddChild(_daylight);
         AddChild(_chosen = new RouteOutline(PaintRoute));
         AddChild(_outline = new RouteOutline(PaintRoute));
+        BeginAir();
     }
 
     readonly Daylight _daylight = new();
@@ -157,11 +159,14 @@ public partial class WorldView : Node2D
         _beltTime = now;
         StepCables();
         ShowRoute();
+        ShowAir();
         StepRotors((float)delta);
         StepFreight((float)delta);
         ProcessCrew((float)delta);
-        foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Sounds.PlayAt(this, r.Size > 1 ? "abreissen" : "legen", new Vector2(r.X * TileW, r.Y * TileH), 0, r.Size > 1 ? 1 : 0.8f); if (r.Money > 0) Main.MoneyBack(); }
-        foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = T($"Level {c.Level}, +{bonus:N0} $"), new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
+        var back = Sim.TakeRefunds();
+        foreach (var r in back) { ShowRefund(r); if (r.Money > 0) Main.MoneyBack(); }
+        foreach (var r in back.OrderByDescending(r => r.Size).Take(4)) Sounds.PlayAt(this, r.Size > 1 ? "abreissen" : "legen", new Vector2(r.X * TileW, r.Y * TileH), 0, r.Size > 1 ? 1 : 0.8f); // ein ganzer Bereich soll nicht krachen wie hundert Häuser
+        foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = c.GotProbes > 0 ? T($"Level {c.Level}, +{bonus:N0} $ und {c.GotProbes} Proben") : T($"Level {c.Level}, +{bonus:N0} $"), new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
 
@@ -260,7 +265,7 @@ public partial class WorldView : Node2D
                 break;
             case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], o); break;
-            case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[(int)e.Dir], o); break;
+            case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[Looks.Plant2(Sim)][(int)e.Dir], o); break;
             case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
             case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil): Pic(oil.Shadow[(int)e.Dir], o); break;
             case EntityKind.Tank: Pic(Atlas.Oil.TankShadow, o); break;
@@ -444,11 +449,7 @@ public partial class WorldView : Node2D
         }
         else if (Main.Tool == Tool.Blueprint) DrawHeldBlueprint();
         else if (Main.Tool == Tool.Mark) DrawMarking();
-        else if (Main.Tool == Tool.Demolish)
-        {
-            if (Pick(Main.MouseWorld) is { } e && World.CanRemove(e))
-                DrawRect(MarkOf(e.Kind, e.X, e.Y), new Color(1, 0.2f, 0.15f, 0.35f));
-        }
+        else if (Main.Tool == Tool.Demolish) DrawDemolish();
         else
         {
             if (Main.Pointed is { } e && !Main.HudCovers(Main.MouseScreen)) DrawExit(e.Kind, e.X, e.Y, e.Dir);

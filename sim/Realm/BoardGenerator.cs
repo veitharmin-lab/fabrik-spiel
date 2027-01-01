@@ -349,7 +349,9 @@ internal sealed class BoardGenerator
 
     void Put(Deposit kind, int count, (int Min, int Max) size, long perCell, Func<int, bool> ground, Func<int, bool> center)
     {
-        bool Free(int c) => ground(c) && _map.FieldAt[c] == 0 && _map.River[c] == 0 && _map.Owner[c] != 255 && _map.Places.All(p => Math.Abs(p.X - _map.X(c)) > 2 || Math.Abs(p.Y - _map.Y(c)) > 2);
+        bool Free(int c) => ground(c) && _map.FieldAt[c] == 0 && _map.River[c] == 0 && _map.Owner[c] != 255 && _map.Places.All(p => Math.Abs(p.X - _map.X(c)) > 2 || Math.Abs(p.Y - _map.Y(c)) > 2) && !Mixed(c);
+        // Zwischen Öl und Gas bleiben zwei Zellen frei, sonst laufen sie auf der gemalten Karte ineinander. Öl kommt zuletzt, alles andere liegt deshalb wie immer
+        bool Mixed(int c) => kind == Deposit.Oil && _map.Around(c, 2).Any(o => _map.FieldOn(o)?.Kind == Deposit.Gas);
         for (int i = 0; i < count; i++)
         {
             var all = Enumerable.Range(0, _map.Count).Where(c => Free(c) && center(c) && _map.Fields.All(f => _map.Distance(f.Cells[0], c) > (f.Kind == kind ? 900 : 450))).ToList();

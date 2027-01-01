@@ -25,7 +25,7 @@ Gemeinsame Dateien (Main, Hud, Save, World, Commands, Entities, Research, Atlas,
 | `Tech` | bis Wind | – | dahinter |
 
 Ohne Lücken, weil einige Felder so lang sind wie die Liste. Zahlen bitte ausdrücklich hinschreiben (`Splitter = 41`), dann passt es beim Zusammenführen in jeder Reihenfolge.
-`CommandType` steht in keinem Spielstand: 18 bis 28 Ebenen, ab 40 S4, ab 60 S6, ab 80 S7.
+`CommandType` steht in keinem Spielstand: 18 bis 28 Ebenen, ab 40 S4, ab 60 S6, ab 80 S7 (81 Bereich abreißen).
 `Tech` der Fabrik bleibt für die Region. Land, Kontinent und Planet haben eine eigene Liste `RealmTech` (S5).
 
 ## Spielstand
@@ -53,7 +53,7 @@ Alles zusammen: `tests ganzes [Runden] [spiel|kaputt|tempo|dateien|land]` (`test
 - `Board.LinesTo` zählt für Industriegebiete nur Leitungen, die jede für sich zu einem Kraftwerk führen (`Fed`), tote Enden nicht.
 - `Realm.Owed` sind Kosten, für die kein Geld da war. Sie gehen von den nächsten Einnahmen ab, höchstens die Hälfte davon.
 - Alles Geld der Landkarten läuft über `Realm.Take`: Bauen und Abreißen (`Pay`, `Refund`), Einnahmen und Betrieb (`Settle`), Kampagnen und Firmen (`Book`). Die Summe steht in `Realm.Balance` und im Verlauf als Kurve `geld.landkarten`. `World.Money` dort nie direkt ändern, sonst gehen die Zeilen im Reiter Geld nicht auf (`History.MoneyLines`). Kennt ein Stand die Kurve noch nicht, rechnet `History.FillMaps` sie beim Laden aus dem Kontostand nach. Deshalb lädt der Verlauf zuletzt. Prüfen: `tests anzeige`.
-- Die Karte einer geöffneten Ebene steht im Spielstand (`BoardData.Map`). Änderungen am `BoardGenerator` gelten nur für Ebenen, die noch zu sind. Fehlt einem geladenen Planeten eine der vier Ortsarten, bliebe ein Forschungszweig für immer zu. `Board.AddMissingType` gibt sie dann dem am wenigsten gewachsenen Ort, dessen Art es zweimal gibt, alles andere an ihm bleibt. Prüfen: `tests ebenenfunde`.
+- Die Karte einer geöffneten Ebene steht im Spielstand (`BoardData.Map`), ihre Vorkommen in `BoardData.Fields`. Änderungen am `BoardGenerator` gelten nur für Ebenen, die noch zu sind. Auf neuen Karten bleiben zwischen einem Öl- und einem Gasfeld mindestens zwei Zellen frei. Fehlt einem geladenen Planeten eine der vier Ortsarten, bliebe ein Forschungszweig für immer zu. `Board.AddMissingType` gibt sie dann dem am wenigsten gewachsenen Ort, dessen Art es zweimal gibt, alles andere an ihm bleibt. Prüfen: `tests ebenenfunde`.
 
 ## Bedienung (S3)
 - `game/BoardUi.cs` ist ein Control über der Karte: gemeinsamer Zustand (Ebene, Werk in der Hand, Angeklicktes) und Eingaben. Die Teile sind `BoardPart`: Leiste, Hand, Ebenen-Knöpfe, Geld, Vorschau, Schilder, Tafel, Übergang. Sie kennen sich nur über `BoardUi`.

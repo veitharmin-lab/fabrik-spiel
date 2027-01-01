@@ -1,0 +1,71 @@
+# Bereiche abreißen
+Abbrechen
+= Cancel
+Teil
+= part
+Teile
+= parts
+schon vorgemerkt
+= already marked
+Abriss zurücknehmen
+= Keep it after all
+ganzen Abriss zurücknehmen
+= Keep the whole area after all
+{0} geht verloren
+= {0} will be lost
+{0} gehen verloren
+= {0} will be lost
+{0} aus Speichern
+= {0} of stored power
+Teil in Arbeit
+= part in progress
+Teile in Arbeit
+= parts in progress
+Teil ist außer Sicht und bleibt stehen
+= part is out of sight and stays
+Teile sind außer Sicht und bleiben stehen
+= parts are out of sight and stay
+prüft, wem danach Strom fehlt
+= checking what will lose power
+In den nächsten {0} fehlt sonst nirgends Strom.
+= Nothing else will lose power in the next {0}.
+{0} Sekunden
+= {0} seconds
+Was danach ausfällt, ließ sich nicht prüfen.
+= Couldn't check what will lose power.
+, aber erst in {0}
+= , but only after {0}
+{0}: es fehlen {1}
+= {0}: {1} short
+Vertrag {0} fällt aus: {1:N0} $ Strafe pro Minute
+= {0} contract will fail: ${1:N0} penalty per minute
+und ein weiterer Ausfall
+= and one more outage
+und {0} weitere Ausfälle
+= and {0} more outages
+Die Fernleitung ist unterbrochen
+= The transmission line is cut
+Fernleitung: {0} weniger
+= Transmission line: {0} less
+Der Tag ohne Ausfall beginnt von vorn
+= The day without an outage starts over
+Eine Maschine daneben steht still
+= One machine nearby will stop
+{0} Maschinen daneben stehen still
+= {0} machines nearby will stop
+Eine Maschine wird langsamer
+= One machine will slow down
+{0} Maschinen werden langsamer
+= {0} machines will slow down
+
+# Zweiter Klick auf Land, Kontinent und Planet
+Nochmal klicken
+= Click again
+Wirklich abreißen?
+= Really demolish?
+Wirklich?
+= Sure?
+
+# Reine Luft um den Kurort
+\nzu nah am {0}, er wächst so nicht weiter
+= \ntoo close to the {0}, it won't keep growing
