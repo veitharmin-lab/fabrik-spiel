@@ -13,30 +13,32 @@ public partial class BoardDetails
 
     TipCard.Content TipFor(Station s) => new(s.Spec.Name, s switch
     {
-        { Spec.IsStore: true } => s.Load > 0 ? $"gibt {BoardText.Mw(s.Load)} ab" : s.Taken > 0 ? $"lädt mit {BoardText.Mw(s.Taken)}" : $"{Percent((double)s.Stock / Math.Max(1, Board.StoreRoom(s)))} gefüllt",
+        { Spec.IsStore: true } => s.Load > 0 ? T($"gibt {BoardText.Mw(s.Load)} ab") : s.Taken > 0 ? T($"lädt mit {BoardText.Mw(s.Taken)}") : T($"{Percent((double)s.Stock / Math.Max(1, Board.StoreRoom(s)))} gefüllt"),
         { Kind: StationKind.Hub } => "",
-        { Kind: StationKind.SpacePort } => Board.Satellites == 1 ? "ein Satellit" : $"{Board.Satellites} Satelliten",
-        { Kind: StationKind.Institute } => $"verbraucht {BoardText.Mw(s.Taken)}",
-        { Kind: StationKind.GasWell } => $"fördert {BoardText.Mw(WellFlow(s))}",
-        { Kind: StationKind.OilRig } => TanksFull ? "die Tanks sind voll" : $"fördert {BoardText.Mw(Board.RigMw(s))}",
-        { Kind: StationKind.Fusion, Lit: false } => s.Heat >= 0 ? $"zündet, {IgnitedPercent(s)} %" : "nicht gezündet",
-        _ => $"liefert {BoardText.Mw(s.Load)}",
+        { Kind: StationKind.SpacePort } => Board.Satellites == 1 ? T("ein Satellit") : T($"{Board.Satellites} Satelliten"),
+        { Kind: StationKind.Institute } => T($"verbraucht {BoardText.Mw(s.Taken)}"),
+        { Kind: StationKind.GasWell } => T($"fördert {BoardText.Mw(WellFlow(s))}"),
+        { Kind: StationKind.OilRig } => TanksFull ? T("die Tanks sind voll") : T($"fördert {BoardText.Mw(Board.RigMw(s))}"),
+        { Kind: StationKind.Fusion, Lit: false } => s.Heat >= 0 ? T($"zündet, {IgnitedPercent(s)} %") : T("nicht gezündet"),
+        _ => T($"liefert {BoardText.Mw(s.Load)}"),
     });
 
-    TipCard.Content TipFor(Line l) => l.Kind == LineKind.Pipe ? new("Gasrohr", BoardText.Mw(PipeOf(l.A).Flow))
-        : new("Leitung", l.OutUntil > Board.Now ? "ausgefallen" : BoardText.Mw(Math.Abs(l.Flow), LimitOf(l)));
+    TipCard.Content TipFor(Line l) => l.Kind == LineKind.Pipe ? new(T("Gasrohr"), BoardText.Mw(PipeOf(l.A).Flow))
+        : new(T("Leitung"), l.OutUntil > Board.Now ? T("ausgefallen") : BoardText.Mw(Math.Abs(l.Flow), LimitOf(l)));
 
     // ---- Werke ----
 
     /// <summary>Höchste Stufe, die für dieses Werk schon erforscht ist. Die einzige Stelle, die danach fragt.</summary>
     int LevelCap(Station s) => Board.LevelCap(s.Kind);
+    /// <summary>Welche Forschung den Ausbau freigibt.</summary>
+    static string First(RealmTech? tech) => tech is { } t ? T($"\nErst erforschen: {RealmTree.Of(t).Name}") : "";
     /// <summary>Forschungspunkte pro Minute aus so viel Strom.</summary>
     double PointsPerMinute(int mw) => mw * 60.0 * Board.StudyPercent / 100 / RealmResearchRules.EnergyPerPoint(Board.Spec.Layer);
 
     void Fill(Station s)
     {
         var spec = s.Spec;
-        Head($"ebene_{spec.Id}", spec.Name, spec.Levels > 1 ? $"Stufe {s.Level} von {spec.Levels}" : spec.Tip);
+        Head($"ebene_{spec.Id}", spec.Name, spec.Levels > 1 ? T($"Stufe {s.Level} von {spec.Levels}") : spec.Tip);
         Rule();
         int peak = Board.PeakMw(s);
         if ((spec.IsStore || s.Kind == StationKind.Institute) && Trouble(s) is { } apart) Note(apart);
@@ -46,52 +48,53 @@ public partial class BoardDetails
         {
             if (Trouble(s) is { } trouble) Note(trouble);
             Bar(s.Load, peak);
-            Pair("liefert gerade", BoardText.Mw(s.Load, peak));
-            if (spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver || s.Kind == StationKind.Hydro) Pair("im Schnitt", BoardText.Mw(Board.MeanMw(s)));
+            Pair(T("liefert gerade"), BoardText.Mw(s.Load, peak));
+            if (spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver || s.Kind == StationKind.Hydro) Pair(T("im Schnitt"), BoardText.Mw(Board.MeanMw(s)));
         }
         SpecialRows(s, peak);
         if (s.Kind == StationKind.Coal && Board.CanConvert(s))
         {
             Rule();
-            Offer("umbau", "Das Feld ist leer", "Das alte Werk kann Wärme speichern.", "Zum Wärmespeicher umbauen", Ui.Realm.PriceAfterParts(StationKind.HeatStore, Board.ConvertCost(s)), null, () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Convert));
+            Offer("umbau", T("Das Feld ist leer"), T("Das alte Werk kann Wärme speichern."), T("Zum Wärmespeicher umbauen"), Ui.Realm.PriceAfterParts(StationKind.HeatStore, Board.ConvertCost(s)), null, () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Convert));
         }
         else if (s.Level < spec.Levels && (s.Kind != StationKind.Institute || Ui.Realm.Research.Left(Board.Spec.Layer)))
         {
             Rule();
             int next = s.Level + 1;
-            Offer("ausbau", $"Ausbauen auf Stufe {next}", Effect(s, next), "Ausbauen", Ui.Realm.PriceAfterParts(s.Kind, Board.CostOf(s.Kind, next)), next > LevelCap(s) ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgrade, s.Cell));
+            bool locked = next > LevelCap(s);
+            Offer("ausbau", T($"Ausbauen auf Stufe {next}"), Effect(s, next) + (locked ? First(RealmTree.NeededFor(Board.Spec.Layer, s.Spec.Group, next)) : ""), T("Ausbauen"), Ui.Realm.PriceAfterParts(s.Kind, Board.CostOf(s.Kind, next)), locked ? T("noch nicht erforscht") : null, () => Ui.Send(CommandType.BoardUpgrade, s.Cell));
         }
         Rule();
         var (cash, parts) = Ui.Realm.RefundAfterParts(Board, s);
-        Price("abriss", "Abreißen", $"bringt {BoardText.Money(cash)}{(parts.Any(n => n > 0) ? " und Teile" : "")}", () => Ui.Send(CommandType.BoardRemove, s.Cell));
+        Price("abriss", T("Abreißen"), T($"bringt {BoardText.Money(cash)}{(parts.Any(n => n > 0) ? T(" und Teile") : "")}"), () => Ui.Send(CommandType.BoardRemove, s.Cell));
     }
 
     string Effect(Station s, int level)
     {
         string most = BoardText.Mw(Board.PeakMw(s.Kind, level));
-        if (s.Spec.IsStore) return $"{most}, hält gleich lang";
-        if (s.Kind == StationKind.Hydro) return $"bis {most}, aber nicht mehr Wasser";
-        if (s.Kind == StationKind.Institute) return $"nutzt bis {most}, bis {PointsPerMinute(Board.PeakMw(s.Kind, level)):0.#} Punkte pro Minute";
-        return s.Spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver ? $"bis {most}, im Schnitt {BoardText.Mw((double)Board.MeanMw(s) * StationSpec.LevelPercent[level] / StationSpec.LevelPercent[s.Level])}" : $"bis {most}";
+        if (s.Spec.IsStore) return T($"{most}, hält gleich lang");
+        if (s.Kind == StationKind.Hydro) return T($"bis {most}, aber nicht mehr Wasser");
+        if (s.Kind == StationKind.Institute) return T($"nutzt bis {most}, bis {PointsPerMinute(Board.PeakMw(s.Kind, level)):0.#} Punkte pro Minute");
+        return s.Spec.Merit == Merit.Weather && s.Kind != StationKind.Receiver ? T($"bis {most}, im Schnitt {BoardText.Mw((double)Board.MeanMw(s) * StationSpec.LevelPercent[level] / StationSpec.LevelPercent[s.Level])}") : T($"bis {most}");
     }
 
     /// <summary>Warum ein Werk gar nichts liefern kann.</summary>
     string? Trouble(Station s)
     {
-        if (!Board.Lines.Any(l => l.Kind == LineKind.Power && (l.A == s.Cell || l.B == s.Cell))) return "Noch ohne Leitung";
+        if (!Board.Lines.Any(l => l.Kind == LineKind.Power && (l.A == s.Cell || l.B == s.Cell))) return T("Noch ohne Leitung");
         return s.Kind switch
         {
-            StationKind.Nuclear when s.Rest > 0 => $"Steht noch still für {BoardText.Time(s.Rest)}",
+            StationKind.Nuclear when s.Rest > 0 => T($"Steht noch still für {BoardText.Time(s.Rest)}"),
             // Das merkt man sonst erst, wenn es dunkel ist
-            StationKind.Nuclear when s.Unsold > 10 => $"Zu wenig Abnehmer, steht in {60 - s.Unsold} s still",
-            StationKind.Fusion when s.Lit && s.Unsold > 10 => $"Zu wenig Abnehmer, geht in {60 - s.Unsold} s aus",
-            StationKind.Coal when Board.CoalNear(s.Cell) == null && !Board.CanConvert(s) => "Das Kohlefeld ist leer",
-            StationKind.Gas when PipeOf(s.Cell).Wells.Count == 0 => "Noch ohne Rohr vom Gasfeld",
-            StationKind.Gas when PipeOf(s.Cell).Room == 0 => "Das Gasfeld ist leer",
-            StationKind.Oil when Board.OilStock == 0 => "Kein Öl in den Tanks",
-            StationKind.Receiver when Board.Satellites == 0 => "Noch kein Satellit am Himmel",
-            StationKind.Receiver when Board.SatellitesLed == 0 => "Ohne Weltraumbahnhof steuert niemand die Satelliten",
-            StationKind.Receiver when Board.SkyAt(Board.Now) < Board.SkyMw * 0.95 => "Sonnensturm, die Satelliten schützen sich",
+            StationKind.Nuclear when s.Unsold > 10 => T($"Zu wenig Abnehmer, steht in {60 - s.Unsold} s still"),
+            StationKind.Fusion when s.Lit && s.Unsold > 10 => T($"Zu wenig Abnehmer, geht in {60 - s.Unsold} s aus"),
+            StationKind.Coal when Board.CoalNear(s.Cell) == null && !Board.CanConvert(s) => T("Das Kohlefeld ist leer"),
+            StationKind.Gas when PipeOf(s.Cell).Wells.Count == 0 => T("Noch ohne Rohr vom Gasfeld"),
+            StationKind.Gas when PipeOf(s.Cell).Room == 0 => T("Das Gasfeld ist leer"),
+            StationKind.Oil when Board.OilStock == 0 => T("Kein Öl in den Tanks"),
+            StationKind.Receiver when Board.Satellites == 0 => T("Noch kein Satellit am Himmel"),
+            StationKind.Receiver when Board.SatellitesLed == 0 => T("Ohne Weltraumbahnhof steuert niemand die Satelliten"),
+            StationKind.Receiver when Board.SkyAt(Board.Now) < Board.SkyMw * 0.95 => T("Sonnensturm, die Satelliten schützen sich"),
             _ => null,
         };
     }
@@ -102,56 +105,56 @@ public partial class BoardDetails
         int near = Board.NeighbourPercent(s.Kind, s.Cell);
         switch (s.Kind)
         {
-            case StationKind.Wind: Pair("Nachbarn im Wind", near == 100 ? "keine" : $"nehmen {100 - near} %"); break;
-            case StationKind.Solar: Pair("Bonus durch Nachbarn", near == 100 ? "keiner" : $"+{near - 100} %"); break;
-            case StationKind.Algae: Pair("gewachsen", Percent(s.Stock / 1e6)); Pair("Bonus durch Abgase", near == 100 ? "keiner" : $"+{near - 100} %"); break;
-            case StationKind.Updraft: Pair("freie Fläche rundum", near == 100 ? "alles frei" : $"{near} %"); break;
+            case StationKind.Wind: Pair(T("Nachbarn im Wind"), near == 100 ? T("keine") : T($"nehmen {100 - near} %")); break;
+            case StationKind.Solar: Pair(T("Bonus durch Nachbarn"), near == 100 ? T("keiner") : T($"+{near - 100} %")); break;
+            case StationKind.Algae: Pair(T("gewachsen"), Percent(s.Stock / 1e6)); if (Board.Spec.Layer != Layer.Planet) Pair(T("Bonus durch Abgase"), near == 100 ? T("keiner") : T($"+{near - 100} %")); break;
+            case StationKind.Updraft: Pair(T("freie Fläche rundum"), near == 100 ? T("alles frei") : T($"{near} %")); break;
             case StationKind.Coal: if (Board.CoalNear(s.Cell) is { } coal) FieldRows(coal, Board.Stations.Where(o => o.Kind == StationKind.Coal && Board.CoalNear(o.Cell) == coal).Sum(o => o.Load)); break;
             case StationKind.Gas:
             {
                 var pipe = PipeOf(s.Cell);
                 if (pipe.Wells.Count == 0) break;
-                Pair("Gas im Rohr", BoardText.Mw(pipe.Flow, pipe.Room));
+                Pair(T("Gas im Rohr"), BoardText.Mw(pipe.Flow, pipe.Room));
                 break;
             }
             case StationKind.GasWell:
             {
                 int flow = WellFlow(s);
-                if (Board.Map.FieldOn(s.Cell) is { Empty: true }) { Note("Das Gasfeld ist leer"); break; }
-                if (PipeOf(s.Cell).Plants == 0) Note("Noch ohne Rohr zu einem Gaskraftwerk");
+                if (Board.Map.FieldOn(s.Cell) is { Empty: true }) { Note(T("Das Gasfeld ist leer")); break; }
+                if (PipeOf(s.Cell).Plants == 0) Note(T("Noch ohne Rohr zu einem Gaskraftwerk"));
                 Bar(flow, peak);
-                Pair("geht durch das Rohr", BoardText.Mw(flow, Board.WellMw(s)));
+                Pair(T("geht durch das Rohr"), BoardText.Mw(flow, Board.WellMw(s)));
                 if (Board.Map.FieldOn(s.Cell) is { } gas) FieldRows(gas, Board.Stations.Where(o => o.Kind == StationKind.GasWell && Board.Map.FieldOn(o.Cell) == gas).Sum(WellFlow));
                 break;
             }
             case StationKind.OilRig:
             {
                 int flow = Board.RigMw(s); bool empty = Board.Map.FieldOn(s.Cell) is { Empty: true };
-                if (empty) Note("Das Ölfeld ist leer");
-                else if (TanksFull) Pair("fördert höchstens", BoardText.Mw(flow));
-                else { Bar(flow, peak); Pair("fördert gerade", BoardText.Mw(flow, peak)); }
-                Pair("alle Tanks zusammen", $"{Percent((double)Board.OilStock / Math.Max(1, Board.OilRoom))} voll");
+                if (empty) Note(T("Das Ölfeld ist leer"));
+                else if (TanksFull) Pair(T("fördert höchstens"), BoardText.Mw(flow));
+                else { Bar(flow, peak); Pair(T("fördert gerade"), BoardText.Mw(flow, peak)); }
+                Pair(T("alle Tanks zusammen"), T($"{Percent((double)Board.OilStock / Math.Max(1, Board.OilRoom))} voll"));
                 if (!empty && Board.Map.FieldOn(s.Cell) is { } oil) FieldRows(oil, 0);
                 break;
             }
-            case StationKind.Oil: Pair("alle Tanks zusammen", $"{Percent((double)Board.OilStock / Math.Max(1, Board.OilRoom))} voll"); break;
-            case StationKind.Geo: if (Board.Map.FieldOn(s.Cell) is { } heat) Pair("Wärme im Boden", $"{heat.Percent} %"); break;
-            case StationKind.Waste: if (Board.TownNear(s.Cell) is { } town) Pair("Müll aus", town.Name); break;
+            case StationKind.Oil: Pair(T("alle Tanks zusammen"), T($"{Percent((double)Board.OilStock / Math.Max(1, Board.OilRoom))} voll")); break;
+            case StationKind.Geo: if (Board.Map.FieldOn(s.Cell) is { } heat) Pair(T("Wärme im Boden"), T($"{heat.Percent} %")); break;
+            case StationKind.Waste: if (Board.TownNear(s.Cell) is { } town) Pair(T("Müll aus"), town.Name); break;
             case StationKind.Hydro:
-                Pair("im Stausee", Percent((double)s.Stock / Math.Max(1, Board.LakeRoom(s))));
-                Pair("der Fluss bringt", BoardText.Mw(Board.Inflow(s)));
+                Pair(T("im Stausee"), Percent((double)s.Stock / Math.Max(1, Board.LakeRoom(s))));
+                Pair(T("der Fluss bringt"), BoardText.Mw(Board.Inflow(s)));
                 break;
-            case StationKind.Receiver: if (Board.Satellites > 0) Pair("alle Satelliten zusammen", BoardText.Mw(Board.SkyAt(Board.Now))); break;
+            case StationKind.Receiver: if (Board.Satellites > 0) Pair(T("alle Satelliten zusammen"), BoardText.Mw(Board.SkyAt(Board.Now))); break;
             case StationKind.Hub:
                 var ends = Board.Lines.Where(l => l.Kind == LineKind.Power && (l.A == s.Cell || l.B == s.Cell)).ToList();
-                Pair("Leitungen", $"{ends.Count}");
-                Pair("es fließt hindurch", BoardText.Mw(ends.Sum(l => (long)Math.Abs(l.Flow)) / 2));
+                Pair(T("Leitungen"), $"{ends.Count}");
+                Pair(T("es fließt hindurch"), BoardText.Mw(ends.Sum(l => (long)Math.Abs(l.Flow)) / 2));
                 break;
             case StationKind.Institute:
-                if (!Ui.Realm.Research.Left(Board.Spec.Layer)) { Note("Hier ist alles erforscht"); break; }
+                if (!Ui.Realm.Research.Left(Board.Spec.Layer)) { Note(T("Hier ist alles erforscht")); break; }
                 Bar(s.Taken, peak);
-                Pair("verbraucht", BoardText.Mw(s.Taken, peak));
-                Pair("Punkte pro Minute", $"{PointsPerMinute(s.Taken):0.#}");
+                Pair(T("verbraucht"), BoardText.Mw(s.Taken, peak));
+                Pair(T("Punkte pro Minute"), $"{PointsPerMinute(s.Taken):0.#}");
                 Labs();
                 break;
             case StationKind.SpacePort: PortRows(); break;
@@ -163,8 +166,8 @@ public partial class BoardDetails
 
     void FieldRows(Field f, int perSecond)
     {
-        Pair("noch im Feld", Percent((double)f.Left / f.Max));
-        if (perSecond > 0) Pair("reicht noch", Lasts(f.Left * 100.0 / perSecond / Math.Max(1, Board.FieldUse)));
+        Pair(T("noch im Feld"), Percent((double)f.Left / f.Max));
+        if (perSecond > 0) Pair(T("reicht noch"), Lasts(f.Left * 100.0 / perSecond / Math.Max(1, Board.FieldUse)));
     }
 
     // ---- Speicher ----
@@ -172,12 +175,12 @@ public partial class BoardDetails
     void StoreRows(Station s, int peak)
     {
         long room = Math.Max(1, Board.StoreRoom(s)); int back = s.Taken * s.Spec.Efficiency / 100;
-        Note("Vorrat");
+        Note(T("Vorrat"));
         Bar(s.Stock, room);
-        Pair("gefüllt", Percent((double)s.Stock / room));
-        if (s.Load > 0) { Pair("gibt gerade ab", BoardText.Mw(s.Load, peak)); Pair("reicht noch", Lasts((double)s.Stock / s.Load)); }
-        else if (back > 0 && s.Stock < room) { Pair("lädt gerade mit", BoardText.Mw(s.Taken, peak)); Pair("voll in", Lasts((double)(room - s.Stock) / back)); }
-        else { Pair("gibt höchstens ab", BoardText.Mw(peak)); Pair("reicht voll für", Lasts((double)room / peak)); }
+        Pair(T("gefüllt"), Percent((double)s.Stock / room));
+        if (s.Load > 0) { Pair(T("gibt gerade ab"), BoardText.Mw(s.Load, peak)); Pair(T("reicht noch"), Lasts((double)s.Stock / s.Load)); }
+        else if (back > 0 && s.Stock < room) { Pair(T("lädt gerade mit"), BoardText.Mw(s.Taken, peak)); Pair(T("voll in"), Lasts((double)(room - s.Stock) / back)); }
+        else { Pair(T("gibt höchstens ab"), BoardText.Mw(peak)); Pair(T("reicht voll für"), Lasts((double)room / peak)); }
     }
 
     // ---- Fusion ----
@@ -189,9 +192,9 @@ public partial class BoardDetails
         int need = Board.IgnitionMw(s); bool on = s.Heat >= 0;
         if (Trouble(s) is { } trouble) Note(trouble);
         Bar(on ? s.Taken : Math.Min(need, SpareFor(s)), need);
-        Pair("zum Zünden nötig", BoardText.Mw(need));
-        Pair(on ? "bekommt gerade" : "dafür gerade frei", BoardText.Mw(on ? s.Taken : SpareFor(s)));
-        Price("zuenden", on ? "Zünden abbrechen" : "Zünden", on ? $"{IgnitedPercent(s)} %" : Board.IgniteSpeed > 1 ? $"{60 / Board.IgniteSpeed} s lang" : "eine Minute lang", () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Ignite));
+        Pair(T("zum Zünden nötig"), BoardText.Mw(need));
+        Pair(on ? T("bekommt gerade") : T("dafür gerade frei"), BoardText.Mw(on ? s.Taken : SpareFor(s)));
+        Price("zuenden", on ? T("Zünden abbrechen") : T("Zünden"), on ? T($"{IgnitedPercent(s)} %") : Board.IgniteSpeed > 1 ? T($"{60 / Board.IgniteSpeed} s lang") : T("eine Minute lang"), () => Ui.Send(CommandType.BoardAct, s.Cell, (int)Realm.Act.Ignite));
     }
 
     /// <summary>
@@ -241,14 +244,14 @@ public partial class BoardDetails
     void PortRows()
     {
         int room = Board.SatelliteRoom;
-        Pair("Satelliten", $"{Board.Satellites} von {room}");
-        Pair("alle zusammen", BoardText.Mw(Board.SkyAt(Board.Now)));
-        Pair("Empfang reicht für", BoardText.Mw(Board.Stations.Where(o => o.Kind == StationKind.Receiver).Sum(o => (long)Board.PeakMw(o))));
+        Pair(T("Satelliten"), T($"{Board.Satellites} von {room}"));
+        Pair(T("alle zusammen"), BoardText.Mw(Board.SkyAt(Board.Now)));
+        Pair(T("Empfang reicht für"), BoardText.Mw(Board.Stations.Where(o => o.Kind == StationKind.Receiver).Sum(o => (long)Board.PeakMw(o))));
         Rule();
         double left = (Board.LaunchDone - Board.Now) / (double)World.TicksPerSecond;
-        string? why = Board.LaunchDone > 0 ? $"noch {BoardText.Time(Math.Max(0, left))}" : Board.Satellites >= room ? "kein Platz mehr" : null;
+        string? why = Board.LaunchDone > 0 ? T($"noch {BoardText.Time(Math.Max(0, left))}") : Board.Satellites >= room ? T("kein Platz mehr") : null;
         int cell = ((Station)Ui.Selected!).Cell;
-        Offer("start", "Nächster Satellit", $"bringt {BoardText.Mw((double)Board.SatelliteMw * Board.Spec.Scale * (100 + Board.PowerBonus[(int)StationGroup.Tech]) / 100)}", "Satellit starten", Ui.Realm.LaunchAfterParts(Board), why, () => Ui.Send(CommandType.BoardAct, cell, (int)Realm.Act.Launch));
+        Offer("start", T("Nächster Satellit"), T($"bringt {BoardText.Mw((double)Board.SatelliteMw * Board.Spec.Scale * (100 + Board.PowerBonus[(int)StationGroup.Tech]) / 100)}"), T("Satellit starten"), Ui.Realm.LaunchAfterParts(Board), why, () => Ui.Send(CommandType.BoardAct, cell, (int)Realm.Act.Launch));
     }
 
     // ---- Institute ----
@@ -258,11 +261,11 @@ public partial class BoardDetails
     {
         var research = Ui.Realm.Research; var layer = Board.Spec.Layer;
         Rule();
-        Note("Strom für alle Institute");
-        foreach (var (mode, word) in new[] { (LabMode.Rest, "Übriger"), (LabMode.First, "Vorrang"), (LabMode.Off, "Aus") })
+        Note(T("Strom für alle Institute"));
+        foreach (var (mode, word) in new[] { (LabMode.Rest, T("Übriger")), (LabMode.First, T("Vorrang")), (LabMode.Off, T("Aus")) })
             _rows.Add(new(DetailPanel.Kind.Button, word, At: research.ModeOf(layer) == mode ? 2 : 1, Press: () => { Ui.Sim.Do(CommandType.BoardResearch, (int)mode, 1, c: (int)layer); _again = true; }));
-        if (Tight < 2) Text(research.ModeOf(layer) switch { LabMode.Rest => "Sie nehmen nur, was sonst keiner braucht.", LabMode.First => "Sie gehen vor. Den Orten kann Strom fehlen.", _ => "Alle Institute stehen still." });
-        if (Research != null) { Rule(); _rows.Add(new(DetailPanel.Kind.Button, "Forschung", Press: Research)); }
+        if (Tight < 2) Text(research.ModeOf(layer) switch { LabMode.Rest => T("Sie nehmen nur, was sonst keiner braucht."), LabMode.First => T("Sie gehen vor. Den Orten kann Strom fehlen."), _ => T("Alle Institute stehen still.") });
+        if (Research != null) { Rule(); _rows.Add(new(DetailPanel.Kind.Button, T("Forschung"), Press: Research)); }
     }
 
     // ---- Leitungen und Rohre ----
@@ -270,39 +273,40 @@ public partial class BoardDetails
     void Fill(Line l)
     {
         bool pipe = l.Kind == LineKind.Pipe;
-        Head(pipe ? "zeichen_rohr" : "zeichen_kabel", pipe ? "Gasrohr" : "Leitung", $"{NameAt(l.A)} und {NameAt(l.B)}");
+        Head(pipe ? "zeichen_rohr" : "zeichen_kabel", pipe ? T("Gasrohr") : T("Leitung"), T($"{NameAt(l.A)} und {NameAt(l.B)}"));
         Rule();
         if (pipe)
         {
             var net = PipeOf(l.A);
             Bar(net.Flow, net.Room);
-            Pair("Gas im Rohr", BoardText.Mw(net.Flow, net.Room));
-            Pair("Länge", BoardText.Km(Board, l.Length));
+            Pair(T("Gas im Rohr"), BoardText.Mw(net.Flow, net.Room));
+            Pair(T("Länge"), BoardText.Km(Board, l.Length));
         }
         else
         {
             int flow = Math.Abs(l.Flow), most = LimitOf(l); bool dark = Board.Places.Any(p => p.Connected && !p.FullyLit);
-            if (l.OutUntil > Board.Now) Note($"Ausgefallen, noch {BoardText.Time((l.OutUntil - Board.Now) / (double)World.TicksPerSecond)}", dark); // Orange nur, wenn wirklich jemandem Strom fehlt
-            else if (BoardUi.IsFull(l)) Note("Die Leitung ist voll", dark);
+            if (l.OutUntil > Board.Now) Note(T($"Ausgefallen, noch {BoardText.Time((l.OutUntil - Board.Now) / (double)World.TicksPerSecond)}"), dark); // Orange nur, wenn wirklich jemandem Strom fehlt
+            else if (BoardUi.IsFull(l)) Note(T("Die Leitung ist voll"), dark);
             Bar(flow, most);
-            Pair("Länge", BoardText.Km(Board, l.Length));
-            Pair("trägt gerade", BoardText.Mw(flow, most));
-            Pair("bräuchte abends", BoardText.Mw(l.EveningFlow));
-            Pair("geht verloren", Loss(l, l.Level));
+            Pair(T("Länge"), BoardText.Km(Board, l.Length));
+            Pair(T("trägt gerade"), BoardText.Mw(flow, most));
+            if (l.EveningFlow >= 0) Pair(T("bräuchte abends"), BoardText.Mw(l.EveningFlow));
+            Pair(T("geht verloren"), Loss(l, l.Level));
             if (l.Level < LineRules.Levels)
             {
                 Rule();
                 int next = l.Level + 1;
-                Offer("ausbau", $"Ausbauen auf Stufe {next}", $"bis {BoardText.Mw(BoardUi.MostOf(Board, next))}{(Loss(l, next) is var less && less != Loss(l, l.Level) ? $", verliert nur {less}" : "")}", "Ausbauen", Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), next > Board.LineCap ? "noch nicht erforscht" : null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
+                bool locked = next > Board.LineCap;
+                Offer("ausbau", T($"Ausbauen auf Stufe {next}"), T($"bis {BoardText.Mw(BoardUi.MostOf(Board, next))}{(Loss(l, next) is var less && less != Loss(l, l.Level) ? T($", verliert nur {less}") : "")}{(locked ? First(RealmTree.NeededForLine(Board.Spec.Layer, next)) : "")}"), T("Ausbauen"), Ui.Realm.PriceAfterParts(l.Kind, Board.LineCost(l.Kind, l.A, l.B, next)), locked ? T("noch nicht erforscht") : null, () => Ui.Send(CommandType.BoardUpgradeLine, l.A, l.B, l.Kind));
             }
         }
         Rule();
-        Price("abriss", "Abreißen", "bringt nichts", () => Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind));
+        Price("abriss", T("Abreißen"), T("bringt nichts"), () => Ui.Send(CommandType.BoardCut, l.A, l.B, l.Kind));
     }
 
     /// <summary>Was sie höchstens trägt. Der Rechenkern weiß es bei einer neuen Leitung erst nach der nächsten Sekunde.</summary>
     int LimitOf(Line l) => l.Limit > 0 ? l.Limit : BoardUi.MostOf(Board, l.Level);
-    string Loss(Line l, int level) => $"{(double)LineRules.LossOf(level) * l.Length / 100 * Board.LossPercent / 100 / 10_000:0.#} %";
+    string Loss(Line l, int level) => T($"{(double)LineRules.LossOf(level) * l.Length / 100 * Board.LossPercent / 100 / 10_000:0.#} %");
     string NameAt(int cell) => Board.StationAt(cell)?.Spec.Name ?? Board.PlaceAt(cell)?.Name ?? "";
 
     /// <summary>Alle Felder, die von hier aus über Leitungen oder Rohre zusammenhängen.</summary>

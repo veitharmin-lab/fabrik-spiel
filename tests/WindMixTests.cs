@@ -82,7 +82,7 @@ static class WindMixTests
             {
                 foreach (var w in new[] { both, onlyA, onlyB })
                 {
-                    foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; // knappe Kohle verteilt sich nach Zufall und machte den Vergleich unscharf
+                    foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } // knappe Kohle verteilt sich nach Zufall und machte den Vergleich unscharf
                     if (t % 500 == 77) for (int i = 0; i < 2; i++) if (w.TrySign(i) && w == both) Interlocked.Increment(ref deals);
                     if (t == 9000) for (int i = 0; i < 2; i++) w.TryCancel(i);
                     w.Step();
@@ -111,7 +111,7 @@ static class WindMixTests
 
     static void OldSaves(Action<string, bool, string> check)
     {
-        foreach (string file in new[] { "0.8", "0.9", "0.10" })
+        foreach (string file in new[] { "0.8", "0.9", "0.10", "0.11", "0.11-wind" })
         {
             string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../spielstaende", file + ".json"));
             var w = SaveGame.Read(text); long money = w.Money;
@@ -177,7 +177,7 @@ static class WindMixTests
             for (int i = 0; i < 2400 && w.Orders.Count > 0; i++) w.Step();
             int open = w.Orders.Count; long start = w.BuiltOf(EntityKind.Turbine);
             var there = w.Factories.Where(f => f.X >= 90 && f.Kind == EntityKind.Hall).FirstOrDefault();
-            for (int i = 0; i < 20 * 60 * 11; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+            for (int i = 0; i < 20 * 60 * 11; i++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } w.Step(); }
             made.Add($"{turn}: {there?.YardCount} Windräder, {put} Teile, {open} offen");
             all &= saved == 1 && open == 0 && there is { YardCount: 4 or 5 } && WindTests.Lost(w) == null;
         }
@@ -197,7 +197,7 @@ static class WindMixTests
             for (int i = 0; i < 6 && bad == null; i++)
             {
                 int wait = r.Next(200, 4000);
-                for (int t = 0; t < wait; t++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+                for (int t = 0; t < wait; t++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } w.Step(); }
                 foreach (var (kind, x, y, dir) in kinds)
                 {
                     if (r.Next(3) == 0) continue;
@@ -236,7 +236,7 @@ static class WindMixTests
             long into = 0, from = 0;
             for (int t = 0; t < 20 * 60 * 40; t++)
             {
-                foreach (var p in w.Plants) p.Coal = p.Spec.Capacity;
+                foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; }
                 w.Step(); into += w.ChargeKw; from += w.BatteryKw;
                 if (WindTests.Balance(w) is { } odd && w.Cities.All(c => c.Limit != CityLimit.None)) { bad.Add($"Netz {seed}, Schritt {t}: {odd}"); return; }
                 if (w.ChargeKw > w.Turbines.Sum(q => q.LoadKw)) { bad.Add($"Netz {seed}, Schritt {t}: lädt {w.ChargeKw} aus {w.WindKw} kW Wind"); return; }
@@ -257,7 +257,7 @@ static class WindMixTests
         var w = WindTests.Chain(out _); Learn(w); for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine);
         foreach (var (k, x) in new[] { (EntityKind.Turbine, 50), (EntityKind.Battery, 53), (EntityKind.Turbine2, 57) }) { w.GivePieces(k, 1); w.TryPlace(k, x, 20, Dir.East); }
         foreach (var (k, y) in new[] { (EntityKind.GeneratorWorks, 40), (EntityKind.RotorWorks, 44), (EntityKind.CellWorks, 48), (EntityKind.BatteryWorks, 52) }) w.TryPlace(k, 40, y, Dir.East);
-        for (int i = 0; i < 3000; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+        for (int i = 0; i < 3000; i++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } w.Step(); }
         string json = SaveGame.Write(w); int refused = 0, fine = 0; var later = new Dictionary<string, string>();
         void Try(string what, string text)
         {

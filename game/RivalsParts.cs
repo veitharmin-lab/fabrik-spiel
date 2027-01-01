@@ -26,7 +26,7 @@ public partial class ContractsWindow
         head.AddChild(row);
         foreach (var main in Enum.GetValues<Part>())
         {
-            var b = _mains[(int)main] = new Button { Text = main switch { Part.Deals => "Verträge", Part.Standing => "Ansehen", _ => "Konkurrenten" }, ToggleMode = true, FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.Fill };
+            var b = _mains[(int)main] = new Button { Text = main switch { Part.Deals => T("Verträge"), Part.Standing => T("Ansehen"), _ => T("Konkurrenten") }, ToggleMode = true, FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.Fill };
             StyleBoxFlat Under(Color c) => new() { DrawCenter = false, BorderColor = c, BorderWidthBottom = 4 };
             foreach (var state in new[] { "normal", "hover", "disabled" }) b.AddThemeStyleboxOverride(state, Under(Colors.Transparent));
             foreach (var state in new[] { "pressed", "hover_pressed" }) b.AddThemeStyleboxOverride(state, Under(UiTheme.Text));
@@ -53,6 +53,8 @@ public partial class ContractsWindow
 
     /// <summary>Beim Öffnen: ein neues Angebot zuerst, sonst der Reiter vom letzten Mal.</summary>
     void OpenMain(bool deals) { if (deals) _main = Part.Deals; }
+
+    public void ShowRivals() { _main = Part.Rivals; Refresh(); }
 
     static bool HasStanding(World w) => w.Realm.Standing.Known;
     static bool HasRivals(World w) => w.Realm.Boards.Any(b => w.Realm.Rivals.On(b.Spec.Layer).Any());
@@ -226,7 +228,7 @@ public partial class ContractsWindow
     sealed partial class Choice : HBoxContainer
     {
         readonly Button[] _buttons;
-        public Choice(string[] texts, Vector2 size, int gap, Action<int> click)
+        public Choice(IEnumerable<string> texts, Vector2 size, int gap, Action<int> click)
         {
             MouseFilter = MouseFilterEnum.Ignore;
             SizeFlagsVertical = SizeFlags.ShrinkCenter;

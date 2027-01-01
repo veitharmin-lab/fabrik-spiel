@@ -62,7 +62,7 @@ public sealed class RealmPaint
         return new(ground.ToImage(), Image.CreateFromData(p._w, p._h, false, Image.Format.Rgba8, info));
     }
 
-    static readonly ParallelOptions Cores = new() { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 1) };
+    static readonly ParallelOptions Cores = Background.Leave(1);
 
     // ---- Felder ----
 

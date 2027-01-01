@@ -259,6 +259,9 @@ internal sealed class BoardGenerator
         }
         var types = Shuffled(PlaceTypes.All.Concat(PlaceTypes.All).ToList());
         types.Insert(0, PlaceTypes.Homes);
+        types.RemoveRange(spots.Count, types.Count - spots.Count);
+        // Auf dem Planeten bleiben zwei der acht übrig. Sind sie gleich, bekommt der letzte Ort, dessen Art es zweimal gibt, die fehlende: Sonst kämen ihre Proben nie, und ein Zweig der Forschung bliebe zu
+        foreach (var t in PlaceTypes.All) if (types.IndexOf(t, 1) < 0) types[types.FindLastIndex(x => types.Skip(1).Count(o => o == x) > 1)] = t;
         var climates = spots.Select(ClimateAt).ToList();
         if (_spec.Layer != Layer.Planet) climates[0] = _home;
         var names = new HashSet<string>();
@@ -396,5 +399,15 @@ internal static class PlaceNames
             Layer.Continent => Pick(CountryFront) + Pick(CountryBack),
             _ => Pick(ContinentFront) + Pick(ContinentBack),
         };
+    }
+
+    /// <summary>„Lindental“ heißt auf Englisch „Lindendale“: Beide Teile stehen einzeln in sim/texte/en/ortsnamen.txt, fehlt einer, bleibt er.</summary>
+    public static string Shown(string name)
+    {
+        if (Languages.Current == Language.German) return name;
+        foreach (var (front, back) in Regions.Values.Append((CountryFront, CountryBack)).Append((ContinentFront, ContinentBack)))
+            foreach (string f in front)
+                if (name.StartsWith(f, StringComparison.Ordinal) && Array.IndexOf(back, name[f.Length..]) >= 0) return (Languages.Look(f + "-") ?? f) + (Languages.Look("-" + name[f.Length..]) ?? name[f.Length..]);
+        return name;
     }
 }

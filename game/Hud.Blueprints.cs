@@ -25,7 +25,7 @@ public partial class Hud
         grid.AddChild(b);
         var pic = new MarkPicture { Position = new Vector2(68, 26), Size = new Vector2(150, 96), MouseFilter = Control.MouseFilterEnum.Ignore };
         b.AddChild(pic);
-        var text = new Label { Text = "Bereich aufnehmen", ThemeTypeVariation = UiTheme.Name, HorizontalAlignment = HorizontalAlignment.Center, Size = new Vector2(286, 0), Position = new Vector2(0, 146), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var text = new Label { Text = T("Bereich aufnehmen"), ThemeTypeVariation = UiTheme.Name, HorizontalAlignment = HorizontalAlignment.Center, Size = new Vector2(286, 0), Position = new Vector2(0, 146), MouseFilter = Control.MouseFilterEnum.Ignore };
         b.AddChild(text);
     }
 
@@ -45,13 +45,13 @@ public partial class Hud
             card.Visible = open;
             if (!open) continue;
             long cost = sim.CostOf(plan);
-            gives.Text = Catalog.About(sim, plan).gives;
+            gives.Text = Up(Catalog.About(sim, plan).gives);
             int pieces = 0, have = 0; // Windräder und Batterien kosten nichts, müssen aber fertig dastehen
             foreach (var k in Catalog.Pieces) { int n = plan.Count(k); pieces += n; if (n > 0) have += System.Math.Min(n, sim.PiecesOf(k)); }
-            price.Text = have < pieces || cost == 0 && pieces > 0 ? $"{have} von {pieces} fertig" : $"{cost:N0} $"; // was noch fehlt, geht vor
+            price.Text = have < pieces || cost == 0 && pieces > 0 ? T($"{have} von {pieces} fertig") : T($"{cost:N0} $"); // was noch fehlt, geht vor
             price.AddThemeColorOverride("font_color", have == pieces && cost <= sim.Money ? UiTheme.Text : TooExpensive);
             if (_asking == plan && !card.GetGlobalRect().HasPoint(Mouse)) _asking = null;
-            delete.Text = _asking == plan ? "Löschen?" : "×";
+            delete.Text = _asking == plan ? T("Löschen?") : "×";
             delete.Visible = card.GetGlobalRect().HasPoint(Mouse);
         }
     }
@@ -72,7 +72,7 @@ public partial class Hud
         var gives = Text(new Vector2(14, 134), "", UiTheme.Name);
         var price = Text(new Vector2(14, 136), "", null, HorizontalAlignment.Right);
         var holds = Text(new Vector2(14, 164), Catalog.About(Main.Sim, plan).holds);
-        holds.ClipText = true;
+        (holds.ClipText, holds.TextOverrunBehavior, holds.Size) = (true, TextServer.OverrunBehavior.TrimEllipsis, new Vector2(258, 0)); // erst danach gilt die Breite
         var delete = MakeButton(new Vector2(36, 34));
         delete.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         delete.GrowHorizontal = Control.GrowDirection.Begin;

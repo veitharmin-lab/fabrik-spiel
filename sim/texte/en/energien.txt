@@ -1,0 +1,299 @@
+# Solar und Sandspeicher
+am Mittag {0}, {1}
+= {0} at midday, {1}
+\nRuß vom Schornstein nimmt ihm Licht
+= \nsoot from the chimney dims its light
+bis {0}\nnoch kein Solarmodul daneben
+= up to {0}\nno solar panel next to it yet
+am Mittag {0} von {1} Modulen
+= {0} at midday from {1} {1:?panel|panels}
+speichert {0}
+= stores {0}
+\nder Turm füllt ihn
+= \nthe tower fills it
+kein Sonnenturm im Umkreis von {0}
+= no solar tower within {0}
+{0} % vom Licht kommen an, {1}
+= {0}% of the light arrives, {1}
+heizt Sandspeicher, die an ihm stehen
+= heats sand batteries standing next to it
+kein Sonnenturm in der Nähe
+= no solar tower nearby
+{0} {1}, am Mittag·
+= {0} {1}, at midday·
+{0} für die Nacht
+= {0} for the night
+\nRuß vom Schornstein nimmt manchen Licht
+= \nsoot from the chimney dims some of them
+kein Wechselrichter daneben
+= no inverter next to it
+Ruß vom Schornstein
+= soot from the chimney
+steht im Schatten
+= stands in the shade
+kein Sandspeicher daneben
+= no sand battery next to it
+noch keine Spiegel
+= no mirrors yet
+Nacht
+= Night
+Sonne {0} %
+= Sun {0}%
+{0} % vom Licht kommen an
+= {0}% of the light arrives
+füllt mit {0}
+= filling at {0}
+{0} Spiegel
+= {0} {0:?mirror|mirrors}
+der Turm füllt ihn
+= the tower is filling it
+hält die Hitze
+= holding the heat
+macht Strom aus Licht
+= turns light into power
+bei dieser Sonne
+= in this sun
+am Mittag
+= at midday
+Ertrag
+= Yield
+Ganze Fläche
+= Whole field
+Module
+= Panels
+zusammen am Mittag
+= together at midday
+Der Ruß eines Schornsteins macht es grau. Ab {0} Abstand bleibt es sauber.
+= Soot from a chimney turns it gray. At {0} or more it stays clean.
+An freien Seiten setzt sich Staub ab. Jedes Modul daneben hält ihn fern.
+= Dust settles on open sides. Every neighboring panel keeps it off.
+macht Netzstrom aus Sonne
+= turns sun into grid power
+möglich bei dieser Sonne
+= possible in this sun
+im Schnitt, Tag und Nacht
+= on average, day and night
+Module daneben
+= Panels next to it
+teilt sie mit
+= shares them with
+einem anderen
+= one other
+{0} anderen
+= {0} others
+Am Mittag kommt mehr an, als hindurchpasst. Dafür läuft er morgens und abends länger voll.
+= At midday more comes in than fits through. In return it runs at full power longer in the morning and evening.
+Er kann noch mehr Module vertragen.
+= It can handle more panels.
+vom Strom kommt zurück
+= power that comes back
+alle {0} Sandspeicher
+= all {0} sand batteries
+Der Turm füllt ihn mit glühendem Sand. Dazu lädt er mit Strom aus Wind und Sonne, den gerade niemand braucht.
+= The tower fills it with glowing sand. It also charges with wind and solar power nobody needs right now.
+Er lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Heißer Sand hält die Wärme bis in die Nacht.
+= It only charges with wind and solar power nobody needs right now. Hot sand keeps the heat into the night.
+wirft Licht auf den Turm
+= throws light onto the tower
+Licht, das ankommt
+= Light that arrives
+bis zum Turm
+= to the tower
+bringt am Mittag
+= yields at midday
+Die Sonne steht im Süden. Am besten stehen Spiegel deshalb nördlich vom Turm und nicht dicht hintereinander.
+= The sun is in the south. So mirrors work best north of the tower and not close behind one another.
+die Speicher sind voll
+= the storage is full
+bringt Sand zum Glühen
+= makes sand glow
+füllt die Speicher mit
+= fills the storage at
+Gezählt ist der Strom, der später aus dem heißen Sand wird. Ohne Strom für das Hebewerk schafft er nur ein Viertel.
+= This counts the power the hot sand will become later. Without power for the lift it only manages a quarter.
+
+# Öl
+Diesel und Koks
+= Diesel and coke
+Diesel und Schweröl
+= Diesel and heavy oil
+bis {0} Rohöl
+= up to {0} crude oil
+Gas zurück ins Ölfeld
+= Gas back into the oil field
+Platz für {0}
+= Room for {0}
+Ölfeld, {0:0} × {1:0} m
+= oil field, {0:0} × {1:0} m
+nur ein Stoff
+= one fluid only
+nur einen Stoff
+= one fluid only
+kreuzt andere
+= crosses others
+als Brücke
+= as a bridge
+{0} Diesel
+= {0} diesel
+{0} Rohöl
+= {0} crude oil
+{0} Schweröl
+= {0} heavy oil
+{0} Gas
+= {0} gas
+{0} Koks
+= {0} coke
+holt heraus
+= yields
+Loslassen: verbinden\nWeiterziehen: Brücke
+= Release: connect\nKeep dragging: bridge
+Weiterziehen: Brücke
+= Keep dragging: bridge
+ziehen, um zu verbinden
+= drag to connect
+fasst {0}
+= holds {0}
+bis {0} {1}
+= up to {0} {1:low}
+bis {0} Schweröl
+= up to {0} heavy oil
+holt mit Gas bis {0} mehr aus dem Feld
+= uses gas to get up to {0} more out of the field
+auf Dauer {0} Rohöl
+= {0} crude oil in the long run
+auf Dauer {0} mehr
+= {0} more in the long run
+das Feld gibt nicht mehr her
+= the field won't give any more
+\nalle Pumpen darauf zusammen {0}
+= \nall pumps on it together {0}
+hier liegt ein Rohr
+= there's a pipe here
+nur auf einem Ölfeld
+= only on an oil field
+Druck im Feld {0:0} %
+= Field pressure {0:0}%
+auf Dauer bis {0}
+= up to {0} in the long run
+leeres Rohr
+= empty pipe
+gerade leer
+= empty right now
+kein Rohr am Auslass
+= no pipe at the outlet
+zu viele Pumpen auf dem Feld
+= too many pumps on the field
+kein Rohr am Einlass
+= no pipe at the inlet
+kein {0}
+= no {0:low}
+kein Rohr für {0}
+= no pipe for {0:low}
+kein
+= no
+zu wenig
+= not enough
+{0} übrig
+= {0} left
+wartet, niemand nimmt Schweröl
+= waiting, nobody takes heavy oil
+wartet, niemand nimmt Diesel
+= waiting, nobody takes diesel
+darüber {0}
+= above: {0:low}
+wartet, die Leitung ist voll
+= waiting, the pipeline is full
+das Feld ist voll
+= the field is full
+fließt gleich weiter
+= flows straight on
+nichts
+= nothing
+kommt hinein
+= flows in
+reicht so noch
+= lasts at this rate
+voll in
+= full in
+zwei Rohre kreuzen sich, ohne sich zu verbinden
+= two pipes cross without connecting
+Unten
+= Below
+Darüber
+= Above
+in diesem Tank
+= in this tank
+Ganze Leitung
+= Whole pipeline
+Ein Tank macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht.
+= A tank makes its pipeline bigger. It fills up with whatever nobody needs right now.
+wartet auf Druck
+= waiting for pressure
+fördert Rohöl
+= pumps crude oil
+Öl unter der Pumpe
+= Oil under the pump
+Das Ölfeld
+= The oil field
+Druck
+= Pressure
+zusammen auf Dauer
+= together in the long run
+Es sind zu viele Pumpen. Mit weniger käme mehr heraus, denn am meisten fließt nach, wenn das Feld halb voll ist.
+= There are too many pumps. Fewer would bring up more, because the most oil flows in when the field is half full.
+Das Feld verträgt noch mehr Pumpen. Ganz leer wird es nie.
+= The field can take more pumps. It never runs completely dry.
+Mehr gibt das Feld kaum her. Ganz leer wird es nie.
+= The field won't give much more. It never runs completely dry.
+wartet, {0}
+= waiting, {0}
+liefert, was das Netz braucht
+= delivers what the grid needs
+auf Dauer möglich
+= possible in the long run
+verbrennt {0}
+= burns {0:low}
+In der Leitung
+= In the pipeline
+Die Leitung läuft fast über. Bis wieder Platz ist, liefert es noch vor der Kohle.
+= The pipeline is almost overflowing. Until there's room again, it delivers even before coal.
+Motoren holen aus jedem Kilo doppelt so viel Strom. Sie springen ein, wenn sonst nichts mehr reicht.
+= Engines get twice as much power out of every kilo. They step in when nothing else is enough.
+Läuft erst, wenn Wind, Sonne und Kohle nicht reichen.
+= Only runs when wind, sun and coal aren't enough.
+zerlegt {0}
+= splits {0:low}
+Daraus wird
+= It becomes
+davon verbrennt oben
+= of that, burned off at the top
+Im Koker wird aus dem zähen Rest noch einmal Diesel. Übrig bleibt Koks, der in Kraftwerken so gut brennt wie Kohle.
+= The coker turns the thick residue into more diesel. What's left is coke, which burns just as well as coal in power plants.
+Diesel und Schweröl müssen beide abfließen, sonst steht sie still. Nur das Gas kann als Flamme in die Luft.
+= Diesel and heavy oil both need somewhere to go, or it stops. Only the gas can be burned off into the air.
+wartet, das Feld ist voll
+= waiting, the field is full
+hält den Druck im Feld
+= keeps up the field pressure
+drückt Gas ins Feld
+= pushes gas into the field
+presst Gas ein
+= injects gas
+bringt Rohöl
+= yields crude oil
+Druck im Feld
+= Field pressure
+Jedes Kilo Gas drückt {0} kg Öl aus dem Gestein zu den Pumpen.
+= Every kilo of gas pushes {0} kg of oil out of the rock toward the pumps.
+Wasser
+= Water
+Wald
+= Forest
+Fels
+= Rock
+{0} nimmt {1}
+= {0} takes {1}
+{0} und {1} mischen sich nicht
+= {0} and {1:low} don't mix
+lädt mit
+= charging at

@@ -17,7 +17,7 @@ static class ContractTests
                 w.TryPlace(kind, px, py, s.Dir.Opposite());
             }
         }
-        void Go(World w, int ticks, bool fuel = true) { for (int i = 0; i < ticks; i++) { if (fuel) foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); } }
+        void Go(World w, int ticks, bool fuel = true) { for (int i = 0; i < ticks; i++) { foreach (var p in w.Plants) { p.Endless = fuel; if (fuel) p.Coal = p.Spec.Capacity; } w.Step(); } }
 
         var w = Fresh();
         w.Cities[0].SetSteps(w.Cities[0].MaxSteps * 59 / 100); Go(w, 5);
@@ -93,7 +93,7 @@ static class ContractTests
         Check("Danach kein Ausfall", there.Contract!.ShortTicks == 0 && there.FullyLit && far.Cities[0].FullyLit, $"frei {far.SpareKw}, Verlust {far.LossKw}");
 
         // Flackern: Aus und an in kurzen Abständen ist ein einziger Ausfall
-        void Switch(bool on, int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in far.Plants) { p.Coal = on ? p.Spec.Capacity : 0; if (!on) p.Fire = p.Steam = p.Dust = 0; } far.Step(); } }
+        void Switch(bool on, int ticks) { for (int i = 0; i < ticks; i++) { foreach (var p in far.Plants) { p.Endless = on; p.Coal = on ? p.Spec.Capacity : 0; if (!on) p.Fire = p.Steam = p.Dust = 0; } far.Step(); } }
         void Settle() { Switch(true, 600); Check("Strom ist wieder da", there.Contract is { ShortTicks: 0 }); }
         Settle(); there.Trust = 3;
         long paid = far.Fines;

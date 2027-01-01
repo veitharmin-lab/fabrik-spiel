@@ -23,10 +23,13 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     public long Capacity { get; internal set; }
     /// <summary>So viel vom Geladenen kommt wieder heraus.</summary>
     public abstract int EfficiencyPercent { get; }
-    /// <summary>Ihn heizt ein Turm.</summary>
-    internal bool Heated;
+    /// <summary>Alle mit derselben Nummer heizen dieselben Türme. 0 = ihn heizt keiner.</summary>
+    internal int Pot;
+    internal bool Heated => Pot > 0;
     /// <summary>Sein Netz lebt auch von der Sonne, dann hält er sich zurück, bis die Kohle nicht mehr reicht.</summary>
     internal bool Late;
+    /// <summary>Wind oder Sonne kommen bis zu ihm. Durch eine Stadt geht kein Strom hindurch: Steht die Sonne auf ihrer anderen Seite, lädt sie ihn nie.</summary>
+    internal bool InReach;
 
     public override bool IsHub => true;
     /// <summary>Vorrat in kW mal Tick.</summary>
@@ -45,15 +48,14 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     internal bool Room = true;
     /// <summary>Fast voll und wird geheizt: Dann gibt er zuerst ab, sonst ginge die Hitze verloren.</summary>
     internal bool Over;
-    bool _half;
+    /// <summary>Mindestens halb voll, danach bis er wieder darunter fällt. Ohne den Abstand spränge er mit der Fernleitung in jedem Tick zwischen Laden und Abgeben.</summary>
+    internal bool Half;
     /// <summary>Nur mit gutem Vorrat hilft er einem Vertrag über die Flaute. In Netzen mit Sonne rechnet der Tagesplan nach, ob der Vorrat reicht.</summary>
-    internal override int CalmKw => Late ? MaxKw : _half ? AvailableKw : 0;
+    internal override int CalmKw => Late ? MaxKw : Half ? AvailableKw : 0;
 
     /// <summary>Was er gibt, muss erst wieder hinein.</summary>
     internal override int ReserveKw => -LoadKw;
-    /// <summary>So viel Hitze bringt ihm ein Turm im Tagesmittel, gezählt als Strom.</summary>
-    internal int DayHeatKw;
-    internal override int DayKw(World w) => DayHeatKw; // alles andere gibt er nur zurück
+    internal override int DayKw(World w) => 0; // er gibt nur zurück, die Hitze der Türme zählt World.DayLimit
 
     internal override void Decide() => Selling = false;
     internal override void Spend(int kw) => Stored = Math.Max(0, Stored - kw);
@@ -64,9 +66,9 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
     {
         // Leer heißt unter einer halben Sekunde Vorrat. Weiter geht es erst mit etwas Polster, sonst flackerte das Licht
         bool ready = Stored >= (Ready ? MaxKw * World.TicksPerSecond / 2 : Capacity / 20), room = Stored < (Room ? Capacity : Capacity / 100 * 97);
-        bool half = Stored >= Capacity / 2, over = Heated && Stored >= Capacity / 100 * (Over ? 90 : 97);
-        bool changed = ready != Ready || room != Room || half != _half || over != Over;
-        (Ready, Room, _half, Over) = (ready, room, half, over);
+        bool half = Stored >= Capacity / 100 * (Half ? 50 : 53), over = Heated && Stored >= Capacity / 100 * (Over ? 90 : 97);
+        bool changed = ready != Ready || room != Room || half != Half || over != Over;
+        (Ready, Room, Half, Over) = (ready, room, half, over);
         AvailableKw = Ready ? MaxKw : 0;
         return changed;
     }
@@ -77,7 +79,7 @@ public sealed class SandStore : Store
 {
     public SandStore(int x, int y) : base(EntityKind.SandStore, x, y) => (MaxKw, TakeKw, Capacity) = (SandRules.Kw, SandRules.HeatKw, SandRules.Capacity);
     public override int EfficiencyPercent => SandRules.EfficiencyPercent;
-    internal override int Rank => Over ? 0 : 6;
+    internal override int Rank => Over ? 0 : Late || !Half ? 6 : 1;
 }
 
 public sealed partial class World
@@ -116,6 +118,44 @@ public sealed partial class World
         bool changed = false;
         foreach (var b in _stores) changed |= b.Refresh();
         return changed;
+    }
+
+    /// <summary>
+    /// Neben Kohle laden Speicher nur, wenn der Wind allein mehr bringt, als das ganze Netz braucht. Trägt die Kohle fast alles, kommt das kaum vor: Dann hülfe
+    /// ein halb voller Speicher einem neuen Vertrag durch die erste Flaute und wäre danach fast immer leer. Batterien geben sogar schon ab, wenn die Kohle noch
+    /// Platz hätte. Zählt nach, wie oft welcher Wind weht, und gibt zurück, um wie viel zu groß der Vertrag dafür ist. Gilt nach einer Verteilung für die
+    /// Flaute, in Netzen ohne Sonne.
+    /// </summary>
+    /// <param name="room">so viel hätten Kohle und Speicher in der Flaute noch übrig</param>
+    int DrainKw(int net, long room)
+    {
+        long wind = 0, load = 0, first = 0, last = 0, takes = 0, kept = 0, calm = 0;
+        for (int i = 0; i < _sources.Count; i++)
+        {
+            if (_islandOf[i] != net) continue;
+            var p = _sources[i]; load += p.LoadKw;
+            if (p is Turbine t) wind += t.MaxKw; else if (p is Store s) { calm += s.CalmKw; if (s is SandStore) last += s.MaxKw; else first += s.MaxKw; takes += s.TakeKw; kept += (long)s.TakeKw * s.EfficiencyPercent; }
+        }
+        long coal = room + load - calm; if (takes == 0 || coal >= load) return 0; // ginge auch ganz ohne Speicher
+        long shop = -load; // Fabriken an gemeinsamen Masten, auch Labore, die vor den Städten drankommen: In der Flaute trägt sie das Kohlenetz daneben, bei Wind holen sie sich den Strom zuerst von hier
+        for (int i = 0; i < _poleNets.Count; i++) if (_poleIslands[i].Contains(net)) shop += _poleNets[i].NeedKw + (LabMode == LabMode.First ? _poleNets[i].LabNeedKw : 0);
+        for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) foreach (var e in _net[_joints.Length + _sources.Count + i]) shop += e.Back.Flow;
+        load += Math.Max(0, shop);
+        for (int i = 0; i < _cities.Count; i++) if (IslandOf(i) == net) load += _cities[i].DayKw; // auch die Städte leben davon
+        bool Refills(long load)
+        {
+            long into = 0, from = 0;
+            for (int p = 0; p <= 100; p++)
+            {
+                long now = wind * p / 100;
+                into += WindRules.Often[p] * Math.Clamp(now - load, 0, takes); from += WindRules.Often[p] * (Math.Clamp(load - now, 0, first) + Math.Clamp(load - now - first - coal, 0, last));
+            }
+            return from <= into / takes * kept / 100 * (last == 0 ? 3 : 4) / 4; // Batterien allein sind klein: Kämen zwei Flauten kurz hintereinander, ginge es genau auf Kante schief
+        }
+        if (Refills(load)) return 0;
+        long low = 0, high = load; // so viel weniger, und es ginge auf
+        while (high - low > 100) { long half = (low + high) / 2; if (Refills(load - half)) high = half; else low = half; }
+        return (int)Math.Min(high, int.MaxValue);
     }
 
     /// <summary>

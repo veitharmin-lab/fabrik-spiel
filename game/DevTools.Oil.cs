@@ -173,7 +173,7 @@ public partial class DevTools
         Check("Öl ist erforscht", w.Knows(Tech.Oil));
         Move(Screen(5, 8)); await Frames(3);
         Check("Jetzt nennt das Feld, was es auf Dauer hergibt", FindLabelWith("auf Dauer bis ") != null && FindLabel("noch nicht zu gebrauchen") == null);
-        await Group("Fabriken"); Check("Die Kolonne kommt erst, wenn genug Öl verbrannt ist", FindLabel("Kolonne") != null && FindLabelWith("Rohöl verbrannt: 0 ") != null); await Press(Key.Escape);
+        await Group("Fabriken"); Check("Die Raffinerie kommt erst, wenn genug Öl verbrannt ist", FindLabel("Raffinerie") != null && FindLabelWith("Rohöl verbrannt: 0 ") != null); await Press(Key.Escape);
 
         // Die erste Pumpe
         await Take("Rohstoffe", "Tiefpumpe");
@@ -232,6 +232,8 @@ public partial class DevTools
         Cables(plant.X + 3, w.City.X - 1, plant.Y + 1); for (int y = plant.Y + 1; y <= w.City.Y + 2; y++) w.TryPlace(EntityKind.Cable, w.City.X - 1, y, Dir.South);
         w.City.SetSteps(5); for (int i = 0; i < 1_500; i++) w.Step(); await Frames(5);
         Check($"Das Kraftwerk verbrennt Öl und die Stadt bekommt Strom ({w.OilKw} kW, {w.OilBurned} kg)", w.OilKw > 0 && w.City.SuppliedKw > 0 && w.OilBurned > 0 && FindLabelWith("Ölkraftwerke: ") != null);
+        string Says(int free) => ContractsWindow.Sheet.Verdict(w, w.City, new Offer(13_000, 400, 13_000, false, false, free, 30_000, 13_000));
+        Check($"Ohne Windrad spricht ein Vertrag nicht von Flaute: {Says(0)}", w.City.OnWind && w.Turbines.Count == 0 && Says(0) == $"Es fehlen {Units.Power(13_000)}" && Says(4_000) == $"Es fehlen {Units.Power(9_000)}");
         await Look(pump); await Look(plant); await Look(w.Tanks[0]); await Look(w.PipeAt(px + 1, py)!); await Look(w.PipeAt(mid, py)!);
 
         // Die ganze Raffinerie bei Tag und Nacht
@@ -267,7 +269,7 @@ public partial class DevTools
         // Bauplan aus einem Stück
         w.Do(CommandType.SaveBlueprint, 17 * w.Width + 19, 24 * w.Width + 41); await Frames(2);
         var plan = w.Blueprints[^1]; var (gives, holds) = Catalog.About(w, plan);
-        Check($"Bauplan: {gives}, {holds}, {Catalog.PriceOf([.. plan.Parts.Select(q => q.Kind)], w.CostOf(plan))}", gives.Contains("Diesel") && holds.Contains("Kolonne"));
+        Check($"Bauplan: {gives}, {holds}, {Catalog.PriceOf([.. plan.Parts.Select(q => q.Kind)], w.CostOf(plan))}", gives.Contains("Diesel") && holds.Contains("Raffinerie"));
         await Group("Baupläne"); Check("Er steht im Katalog", FindLabel(gives) != null); await Press(Key.Escape);
 
         // Kabelwechsel an derselben Halle. Die beiden anderen Hallen bleiben getrennt.

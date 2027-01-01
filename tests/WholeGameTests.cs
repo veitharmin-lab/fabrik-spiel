@@ -73,6 +73,7 @@ static class WholeGameTests
         Belts(2, 24, 15, 24, Dir.East); Mine(ItemType.Coal, 11, 26, Dir.North); Belts(11, 25, 15, 25, Dir.East);
         Put<Works>(w, EntityKind.Furnace, ox + 16, oy + 23); Belts(19, 25, 27, 25, Dir.East);
         if (w.StateOf(EntityKind.Freight) == BuildState.Free) Put<FreightYard>(w, EntityKind.Freight, ox + 28, oy + 23);
+        Belts(21, 23, 21, 27, Dir.South); Put<Crossing>(w, EntityKind.Crossing, ox + 21, oy + 25); Put<Splitter>(w, EntityKind.Splitter, ox + 23, oy + 25); Belts(23, 26, 23, 27, Dir.South); // eine Brücke und ein Splitter, dessen zweiter Ausgang voll läuft
         // Zwei Kacheln Module, Turm mit Speichern und Spiegeln
         for (int t = 0; t < 2; t++)
         {
@@ -215,9 +216,10 @@ static class WholeGameTests
             return true;
         }
 
-        public string? Broken()
+        /// <param name="grew">Eben wurde ein Stockwerk fertig, seinen Strom rechnet erst der nächste Schritt mit.</param>
+        public string? Broken(bool grew = false)
         {
-            string? bad = ThoroughTests.Broken(W, W.Settled, Gift - Away.Values.Sum(a => a.Worth), Away.Values.Sum(a => a.Sold));
+            string? bad = ThoroughTests.Broken(W, W.Settled && !grew, Gift - Away.Values.Sum(a => a.Worth), Away.Values.Sum(a => a.Sold));
             foreach (var b in W.Realm.Boards)
             {
                 bad ??= b.Places[0].TakenMw > b.Places[0].OfferMw ? $"{b.Spec.Name}: Heimat gibt {b.Places[0].TakenMw} von {b.Places[0].OfferMw}" : null;
@@ -482,8 +484,8 @@ static class WholeGameTests
             for (int i = 0; i < length && bad == null; i++)
             {
                 if (i == leave) Go();
-                driver.Act(); g.W.Step();
-                if (g.W.Tick % 100 == 10) bad ??= g.Broken();
+                driver.Act(); int floors = g.W.Cities.Sum(c => c.Steps); g.W.Step();
+                if (g.W.Tick % 100 == 10) bad ??= g.Broken(floors != g.W.Cities.Sum(c => c.Steps));
                 if (g.W.Tick % 20 != 0) continue;
                 foreach (var b in g.W.Realm.Boards) if (b.Exam > ExamState.Ready) seen.Add($"{b.Spec.Name} {b.Exam}");
                 foreach (var x in g.W.Realm.Rivals.All) { if (x.Fights != 0) seen.Add("Preiskampf"); if (x.State > RivalState.Active) seen.Add(x.State.ToString()); }
@@ -542,7 +544,7 @@ static class WholeGameTests
         var p = w.Plants[0]; Put<Pole>(w, EntityKind.Pole, p.X - 1, p.Y + 3); Put<Lab>(w, EntityKind.Lab, p.X - 5, p.Y + 1); Put<Mill>(w, EntityKind.Mill, p.X - 5, p.Y + 6);
         Set<Turbine>(w, EntityKind.Turbine2, 100, 40); Set<Battery>(w, EntityKind.Battery, 96, 40).Stored = 5_000; Hook(w, (98, 41), (99, 41), (99, 40));
         w.Do(CommandType.SaveBlueprint, 30 * w.Width + 9, 40 * w.Width + 13);
-        Go(w, 1_000, () => { foreach (var q in w.Plants.Take(3)) q.Coal = q.Spec.Capacity; for (int i = 0; i < 2; i++) w.Do(CommandType.SignContract, i); });
+        Go(w, 1_000, () => { foreach (var q in w.Plants.Take(3)) { q.Coal = q.Spec.Capacity; q.Endless = true; } for (int i = 0; i < 2; i++) w.Do(CommandType.SignContract, i); });
         w.Player.X = 20; w.Player.Y = 50; w.Do(CommandType.Plan, 26, 54, EntityKind.Plant2); w.Do(CommandType.Plan, 16, 46, EntityKind.Furnace); w.Do(CommandType.Remove, 11, 27);
         Go(w, 30);
         return w;
@@ -682,8 +684,9 @@ static class WholeGameTests
             var w = OilTests.Works(coker: true, inject: true); w.BlueprintsFree = true; w.Step();
             var pipe = w.Pipes[w.Pipes.Count / 2]; w.Do(CommandType.SaveBlueprint, (pipe.Y - 4) * w.Width + pipe.X - 4, (pipe.Y + 4) * w.Width + pipe.X + 4);
             w.Money = 1_000_000; (w.Player.X, w.Player.Y) = (30, 70); foreach (int x in new[] { 14, 15, 16 }) w.Do(CommandType.Plan, x, 60, EntityKind.Pipe); // zu weit weg, das bleibt ein Auftrag
+            JunctionTests.Knot(w); for (int t = 0; t < 60; t++) w.Step();
             string text = SaveGame.Write(w); var fields = Fields(JsonNode.Parse(text)!);
-            foreach (string k in fields.Keys.Where(k => !k.StartsWith(".Energies.Oil") && !k.StartsWith(".Orders") && !k.StartsWith(".Blueprints")).ToArray()) fields.Remove(k);
+            foreach (string k in fields.Keys.Where(k => !k.StartsWith(".Energies.Oil") && !k.StartsWith(".Junctions") && !k.StartsWith(".Orders") && !k.StartsWith(".Blueprints")).ToArray()) fields.Remove(k);
             Console.WriteLine($"  Ölfirma mit {w.Pipes.Count} Rohren, {w.Orders.Count} Aufträgen, {w.Blueprints.Count} Bauplänen, unbeschädigt: {Survives(text, false)}");
             Check("Eine Ölfirma lädt, auch mit Rohren in Aufträgen und Bauplänen", w.Orders.Count == 3 && w.Blueprints.Count == 1 && Survives(text, false) == "gut");
             All("Öl", fields, (path, what) => Harm(text, path, what), false, 6);
@@ -718,7 +721,7 @@ static class WholeGameTests
         {
             string name = f.Split('/')[^1];
             if (f.Any(c => c > 126 || c < 33 || "<>:\"|?*\\".Contains(c)) || name.EndsWith('.') || name.Split('.')[0].ToLowerInvariant() is "con" or "aux" or "nul" or "prn") bad.Add($"{f}: Name geht nicht überall");
-            if (Path.GetExtension(f) is ".png" or ".ttf" && (!exact.Contains(f + ".import") || !File.ReadAllText(Path.Combine(root, f + ".import")).Contains("importer=\"keep\""))) bad.Add($"{f} hat keinen Import mit keep");
+            if (Path.GetExtension(f) is ".png" or ".ttf" or ".ogg" && (!exact.Contains(f + ".import") || !File.ReadAllText(Path.Combine(root, f + ".import")).Contains("importer=\"keep\""))) bad.Add($"{f} hat keinen Import mit keep");
         }
         foreach (var twice in files.GroupBy(f => f, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1)) bad.Add($"{twice.Key} gibt es zweimal, nur anders geschrieben");
         var byName = files.Where(f => !f.EndsWith(".cs") && !f.EndsWith(".import") && !f.EndsWith(".uid")).Select(f => Path.GetFileName(f)).SelectMany(n => new[] { n, Path.GetFileNameWithoutExtension(n) }).Distinct().ToLookup(n => n, StringComparer.OrdinalIgnoreCase);

@@ -327,8 +327,7 @@ static class RealmResearchTests
 
         using var file = new StreamReader(typeof(RealmResearchTests).Assembly.GetManifestResourceStream("ebenen-ohne-forschung.json")!);
         Old(check, "ebenen-ohne-forschung.json", file.ReadToEnd(), true);
-        const string folder = "/mnt/project-files/ebenen/staende";
-        if (Directory.Exists(folder)) foreach (string path in Directory.GetFiles(folder, "*.json").Order()) Old(check, Path.GetFileName(path), File.ReadAllText(path), false);
+        foreach (var (name, text) in StandTests.Late()) Old(check, name + ".json", text, false);
     }
 
     /// <summary>Ein Spielstand aus der Zeit vor der Forschung: Alles, was steht, muss weiter gehen, und danach kann man forschen.</summary>

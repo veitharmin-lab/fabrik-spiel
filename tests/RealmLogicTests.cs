@@ -11,7 +11,7 @@ static partial class RealmLogicTests
     public static void Run(Action<string, bool, string> check, int maps, string? only = null)
     {
         _maps = maps;
-        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money, Preview];
+        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Islands, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money, Preview];
         TestParts.Run(check, parts.Where(p => only == null || p.Method.Name == only).ToArray());
         if (only is null or nameof(Speed)) TestParts.Run(check, Speed); // misst Zeiten, deshalb allein
     }
@@ -243,6 +243,88 @@ static partial class RealmLogicTests
         var never = Stations.All.Where(s => (s.MakesPower || s.Kind == StationKind.Institute) && !seen.Contains(s.Kind)).Select(s => s.Name).ToList();
         Check("Dabei lief jede Art von Werk", never.Count == 0, string.Join(", ", never));
         Check("Es waren genug verschiedene Bretter", boards >= 200 && loops > boards / 4 && split > boards / 10 && lines > boards * 15);
+    }
+
+    /// <summary>Fehlt an einem Ort Strom, den ein anderes, nicht verbundenes Netz übrig hat, dann heißt der Grund nicht „volle Leitung“.</summary>
+    static void Islands(Checker Check)
+    {
+        (Board b, Place poor, Place rich) Two(int copies)
+        {
+            var b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000); var (poor, rich) = (b.Places[1], b.Places[2]);
+            (poor.Size, poor.Copy, rich.Copy) = (Place.Full, 1, copies);
+            Run(b, 5); return (b, poor, rich);
+        }
+        string Say(Board b, Place p) { var a = b.Outlook(12)[0]; return $"will {p.DemandMw}, bekommt {p.SuppliedMw}; Vorschau: fehlt {a.Missing}, Jam {a.Jam}, anderes Netz {a.Apart}, übrig {a.Spare}"; }
+        // Das andere Netz hat reichlich
+        var (b, poor, rich) = Two(20); var ahead = b.Outlook(12);
+        Check("Ein anderes Netz hätte genug: Die Vorschau sagt es", ahead.All(a => a.Missing > 1_000 && a.Apart * 10L >= a.Missing * 9L && a.Jam == 0), Say(b, poor));
+        Check("  und der Ort auch", b.OtherNetHelps(poor) && !b.OtherNetHelps(rich) && !b.OtherNetHelps(b.Places[0]), Say(b, poor));
+        // Volle Speicher hinter einer dünnen Leitung ändern daran nichts, die sind bald leer
+        var store = Put(b, StationKind.Battery, 13, 18, 3, join: false); Link(b, store.Cell, poor.Cell, 1); store.Stock = b.StoreRoom(store) / 10; Run(b, 2);
+        Check("  auch mit einem Speicher im eigenen Netz", b.OtherNetHelps(poor) || poor.FullyLit, Say(b, poor));
+        for (int i = 0; i < 4; i++) Link(b, poor.Cell, rich.Cell);
+        Run(b, 5); ahead = b.Outlook(12);
+        Check("  verbunden ist alles gut", poor.FullyLit && !b.OtherNetHelps(poor) && ahead[0].Missing == 0 && ahead[0].Apart == 0, Say(b, poor));
+        // Dasselbe Netz, aber die Leitung ist zu dünn: Dann liegt es an der Leitung
+        (b, poor, rich) = Two(20); Link(b, poor.Cell, rich.Cell, 1); Run(b, 5); ahead = b.Outlook(12);
+        Check("Im selben Netz liegt es an der Leitung", !poor.FullyLit && !b.OtherNetHelps(poor) && ahead[0].Jam > 0 && ahead[0].Apart == 0, Say(b, poor));
+        // Das andere Netz hat selbst nichts übrig
+        (b, poor, rich) = Two(2); ahead = b.Outlook(12);
+        Check("Hat das andere Netz nichts übrig, hilft es auch nicht", !b.OtherNetHelps(poor) && ahead[0].Apart * 10L < ahead[0].Missing * 9L, Say(b, poor));
+        // Ort und Vorschau sagen immer dasselbe, auch wenn der Schein trügt
+        void Same(string name, Board b, Place p, bool helps)
+        {
+            Run(b, 5); var a = b.Outlook(12)[0]; bool said = a.Missing > 0 && a.Apart * 10L >= a.Missing * 9L;
+            Check(name, !p.FullyLit && b.OtherNetHelps(p) == helps && said == helps, $"Ort sagt {b.OtherNetHelps(p)}, Vorschau {said}: {Say(b, p)}");
+        }
+        (Board b, Place poor, Place rich) Three(int copies) // wie Two, dazu ein Gasfeld
+        {
+            var b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000, more: m => m.AddField(new Field(Deposit.Gas, [m.Cell(20, 8), m.Cell(21, 8)], 900_000_000)));
+            var (poor, rich) = (b.Places[1], b.Places[2]); (poor.Size, poor.Copy, rich.Copy) = (Place.Full, 1, copies); return (b, poor, rich);
+        }
+        void Burners(Board b, Place at) // vier Gaskraftwerke an einer einzigen Bohrung
+        {
+            var well = Put(b, StationKind.GasWell, 20, 8, join: false);
+            for (int i = 0; i < 4; i++) { var gas = Put(b, StationKind.Gas, 17 + i, 11, 3, join: false); b.AddLine(new Line(LineKind.Pipe, well.Cell, gas.Cell, 500)); Link(b, gas.Cell, at.Cell); }
+        }
+        (b, poor, rich) = Three(0); Burners(b, rich);
+        Same("Gaskraftwerke ohne genug Gas sind keine Hilfe", b, poor, false);
+        (b, poor, rich) = Three(20); Burners(b, poor);
+        Same("  und verdecken sie auch nicht", b, poor, true);
+        // Im eigenen Netz steckt Strom hinter einer dünnen Leitung und lädt nebenbei Speicher: Dann liegt es an der Leitung, auch wenn ein drittes Netz genug hätte
+        foreach (bool stores in new[] { false, true })
+        {
+            b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000); poor = b.Places[1]; var near = b.Places[2]; (poor.Size, near.Copy, b.Places[3].Copy) = (Place.Full, 10, 20);
+            var hub = Put(b, StationKind.Hub, 18, 11, join: false); Link(b, near.Cell, hub.Cell, 1); Link(b, hub.Cell, poor.Cell); near.Copy = 0;
+            foreach (int c in Enumerable.Range(0, b.Map.Count).Where(c => b.Why(StationKind.Nuclear, c) == BuildLimit.None).OrderBy(c => b.Map.Distance(c, near.Cell)).Take(1).ToList()) { b.Build(StationKind.Nuclear, c, false); b.StationAt(c)!.Level = 3; Link(b, c, near.Cell); }
+            if (stores) for (int i = 0; i < 6; i++) { var s = Put(b, StationKind.Battery, 19 + i, 18, 3, join: false); Link(b, s.Cell, near.Cell); }
+            Same($"Volle Leitung im eigenen Netz geht vor{(stores ? ", auch wenn der Rest Speicher lädt" : "")}", b, poor, false);
+        }
+        // Umgekehrt hilft ein anderes Netz auch, wenn es seinen Rest gerade in Speicher lädt
+        (b, poor, rich) = Two(8); for (int i = 0; i < 12; i++) { var s = Put(b, StationKind.Battery, 17 + i, 18, 3, join: false); Link(b, s.Cell, rich.Cell); }
+        Same("Was ein anderes Netz in Speicher lädt, wäre für den Ort da", b, poor, true);
+        // Zwei andere Netze haben zusammen genug, keines allein
+        b = Flat(Layer.Country, [PlaceTypes.Homes, PlaceTypes.Homes, PlaceTypes.Homes], goalMw: 6_000); poor = b.Places[1]; (poor.Size, poor.Copy, b.Places[2].Copy, b.Places[3].Copy) = (Place.Full, 1, 2, 2);
+        Same("Zwei halbe Netze sind kein ganzes", b, poor, false);
+        b.Places[3].Copy = 4; Same("  eines, das allein genügt, schon", b, poor, true);
+        // Ein Werk allein hinter einer dünnen Leitung
+        (b, poor, rich) = Two(20); { int c = Enumerable.Range(0, b.Map.Count).Where(c => b.Why(StationKind.Nuclear, c) == BuildLimit.None).MinBy(c => b.Map.Distance(c, poor.Cell)); b.Build(StationKind.Nuclear, c, false); b.StationAt(c)!.Level = 3; Link(b, c, poor.Cell, 1); }
+        Same("Ein Werk hinter einer dünnen Leitung geht vor", b, poor, false);
+        // Zwei Orte teilen sich, was ein drittes Netz übrig hat: Zusammen bekommen sie nie mehr als das
+        int odd = 0; for (int seed = 1; seed <= 40; seed++) { var w = Wild(seed, new Random(seed), 60); Go(w, 20); foreach (var x in w.Realm.Boards) foreach (bool exam in new[] { false, true }) odd += x.Outlook(40, exam).Count(a => a.Apart < 0 || a.Apart > a.Missing || a.Apart > a.Spare + a.Missing); }
+        Check("Auf wilden Karten ist es nie mehr, als fehlt", odd == 0, $"{odd}");
+        int asked = 0, agreed = 0; string apart = "";
+        for (int seed = 1; seed <= 150; seed++)
+        {
+            var w = Wild(seed, new Random(seed), 60); Go(w, 20);
+            foreach (var x in w.Realm.Boards)
+            {
+                if (x.Places.Where(p => !p.Own && p.Connected && p.SuppliedMw * 100L < p.DemandMw * 98L).ToList() is not [var dark]) continue;
+                var a = x.Outlook(120)[0]; int none = x.Places.Where(p => !p.Own && !p.Connected).Sum(p => p.DemandMw); bool says = a.Missing - none > 0 && a.Apart * 10L >= (a.Missing - none) * 9L; asked++;
+                if (says == x.OtherNetHelps(dark)) agreed++; else apart += $" {seed}/{x.Spec.Name}";
+            }
+        }
+        Check("Auf wilden Karten sagen Ort und Vorschau dasselbe", asked > 30 && agreed * 100 >= asked * 95, $"{agreed} von {asked}, anders:{apart}");
     }
 
     static void Jams(Checker Check)
@@ -505,6 +587,13 @@ static partial class RealmLogicTests
         b = Fed(PlaceTypes.Industry, 9_000);
         int blind = b.Map.Cell(9, 20); Put(b, StationKind.Hub, 9, 20, join: false); Link(b, blind, b.Places[1].Cell); { var s = Put(b, StationKind.Battery, 9, 22, join: false); s.Stock = b.StoreRoom(s); Link(b, s.Cell, blind); }
         Case("Zweite Leitung ins Leere", b, PlaceLimit.SecondLine, () => Link(b, b.Places[0].Cell, blind));
+        // Eigener Strom am Ort genügt allen außer dem Industriegebiet, auch ganz ohne Fernleitung
+        foreach (var type in new[] { PlaceTypes.Homes, PlaceTypes.Computing, PlaceTypes.Industry })
+        {
+            b = Flat(Layer.Country, [type]); var town = b.Places[1]; town.Copy = 8;
+            Run(b, 60, dayTick: 8_000); int size = town.Size; Run(b, 60, dayTick: 8_000);
+            Check($"{type.Name} nur mit Bauplan, ohne Fernleitung", b.LinesTo(town) == 0 && (type.Lines > 1 ? town.Limit == PlaceLimit.SecondLine && town.Size == size : town.Limit == PlaceLimit.None && town.Size > size), $"{town.Limit}, {town.SuppliedMw} von {town.DemandMw} MW");
+        }
         b = Fed(PlaceTypes.Computing, 30_000, 2_900, 1);
         Case("Leitung zu voll", b, PlaceLimit.FullLine, () => b.Upgrade(b.Lines[0]));
         // Fehlt das Gas, ist nicht die Leitung schuld
@@ -599,7 +688,7 @@ static partial class RealmLogicTests
         {
             var b = w.Realm[l.Layer]!; bool last = l.Layer == Layer.Planet;
             Alone(w);
-            Check($"{l.Name}: vorher keine Prüfung", b.Exam == ExamState.Locked && !Do(w, l.Layer, CommandType.BoardExam));
+            Check($"{l.Name}: vorher keine Prüfung", b.Exam == ExamState.Locked && !b.ExamKnown && !Do(w, l.Layer, CommandType.BoardExam));
             Finish(b); foreach (var p in b.Places.Skip(2)) Do(w, l.Layer, CommandType.PlacePrice, p.Index, 0);
             var wind = l.Layer == Layer.Country ? new Station(StationKind.Wind, Enumerable.Range(0, b.Map.Count).First(c => b.Why(StationKind.Wind, c) == BuildLimit.None)) : null; if (wind != null) b.Add(wind);
             Go(w, 10);
@@ -721,7 +810,18 @@ static partial class RealmLogicTests
             var w = Finished(4, Layer.Country); var b = w.Realm[Layer.Country]!; Go(w, 5);
             bool ready = b.Exam == ExamState.Ready && b.CanStartExam; var alone = b.Places[3];
             b.RemoveLine(LineKind.Power, b.Places[0].Cell, alone.Cell); b.TakeOver(alone); bool now = b.CanStartExam; Go(w, 3);
+            Check("Dass es die Prüfung gibt, weiß man danach noch, auch nach dem Laden", b.ExamKnown && SaveGame.Read(SaveGame.Write(w)).Realm[Layer.Country]!.ExamKnown);
             Check("Wer einen fertigen Ort neu anfängt, ist nicht mehr bereit", ready && !now && b.Exam == ExamState.Locked && !Do(w, Layer.Country, CommandType.BoardExam), $"{b.Exam}");
+            {   // Stände von früher haben dieses Feld nicht. Lief die Prüfung schon einmal, weiß man es trotzdem
+                var d = b.Save(); (long known, d.Exam[1]) = (d.Exam[8], 0);
+                Check("Alte Stände: Nur eine Prüfung, die schon lief, ist bekannt", known == 1 && !Board.Load(4, Layer.Country, d with { Exam = d.Exam[..8] }).ExamKnown && Board.Load(4, Layer.Country, d with { Exam = [d.Exam[0], 5_000, .. d.Exam[2..8]] }).ExamKnown);
+            }
+            {   // „Wächst noch“ heißt: Man muss nur warten
+                var m = w.Realm.Rivals; bool own = m.Grows(b, alone); var p = b.Places[4]; p.Size = Place.Full / 2;
+                b.RemoveLine(LineKind.Power, b.Places[0].Cell, p.Cell); Go(w, 3); int size = p.Size; Go(w, 5); bool still = p.Size == size && !m.Grows(b, p);
+                Link(b, b.Places[0].Cell, p.Cell); if (p.Type.Lines > 1) Link(b, b.Places[0].Cell, p.Cell); Go(w, 3); size = p.Size; Go(w, 5);
+                Check("Ohne Leitung wächst ein Ort nicht, mit ihr schon, und so steht es da", !own && still && p.Size > size == m.Grows(b, p), $"{p.Name}: {p.Limit}, {size} auf {p.Size}"); p.Size = Place.Full;
+            }
             alone.Size = Place.Full; Go(w, 2);
             Check("Ist er wieder fertig, geht es weiter", b.Exam == ExamState.Ready && b.CanStartExam && Do(w, Layer.Country, CommandType.BoardExam) && b.Exam == ExamState.Coming, $"{b.Exam}");
             // Auch in der Pause stimmt die Anzeige: Wer allen die Leitung kappt, hat keine Kunden mehr
@@ -1121,8 +1221,7 @@ static partial class RealmLogicTests
             Check($"Älterer Spielstand {name} läuft weiter", wrong == "" && kept && w.Money >= 0, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke {wrong}");
         }
         Load("mit Planet", Embedded());
-        const string folder = "/mnt/project-files/ebenen/staende";
-        if (Directory.Exists(folder)) foreach (string file in Directory.GetFiles(folder, "*.json").Order()) Load(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
+        foreach (var (name, text) in StandTests.Late()) Load(name, text);
     }
 
     static void Replays(Checker Check)

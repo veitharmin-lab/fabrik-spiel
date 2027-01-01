@@ -24,6 +24,12 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     /// kleinen Lücke stehen, brächten noch weniger Kohle, und am Ende stünde alles.
     /// </summary>
     internal bool Saving;
+    /// <summary>Anteil, der gerade in die eigene Fabrik und an Verträge geht.</summary>
+    internal int FirmKw;
+    /// <summary>Dasselbe für Verträge: Der Bunker ist leer, und was noch brennt, bleibt ihnen. Sonst nähmen die Städte die Kohle weg, die für den Vertrag gereicht hätte.</summary>
+    internal bool Holding;
+    /// <summary>So viel gäbe sie gerade noch dazu. Für einen Vertrag gibt ein Kraftwerk auch mehr, als sein Druck den Städten lässt, dann bleibt nichts.</summary>
+    internal int RestKw => Math.Max(0, AvailableKw - LoadKw);
     /// <summary>So viel darf im jetzigen Rechenschritt verteilt werden.</summary>
     internal int OfferKw;
     internal int OwnKw, OwnKwCalm; // davon für die eigene Fabrik, auch bei Flaute
@@ -106,6 +112,15 @@ public static class WindRules
         int Between(int what, int min, int max) => (Pick(seed, g, what, min, max) * (Gust - part) + Pick(seed, g + 1, what, min, max) * part) / Gust;
         int breeze = (Between(2, 11, 90) + Between(3, 11, 99)) / 2, calm = Between(4, 0, CalmMost);
         return calm + (breeze - calm) * Math.Min(away, Change) / Change;
+    }
+
+    /// <summary>So oft weht wie viel Prozent, ausgezählt über viele Tage auf mehreren Karten.</summary>
+    internal static readonly int[] Often = Count();
+    static int[] Count()
+    {
+        var often = new int[101];
+        for (int seed = 1; seed <= 4; seed++) for (long t = 0; t < 40L * World.DayTicks; t += Hold) often[At(seed, t)]++;
+        return often;
     }
 
     /// <summary>Flaute, solange kaum etwas ankommt.</summary>

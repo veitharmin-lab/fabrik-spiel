@@ -33,7 +33,7 @@ static class ThoroughTests
             int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + w.Pumps.Concat<Entity>(w.Tanks).Concat(w.Burners).Concat(w.Refiners).Concat(w.Injectors).Count(e => e.Kind == k);
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
-        foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count), (EntityKind.Pipe, w.Pipes.Count) })
+        foreach (var (k, n) in new[] { (EntityKind.Belt, w.Belts.Count), (EntityKind.Cable, w.Cables.Count), (EntityKind.Pole, w.Poles.Count), (EntityKind.Pipe, w.Pipes.Count), (EntityKind.Splitter, w.Splitters.Count), (EntityKind.Crossing, w.Crossings.Count) })
             worth += w.CostOf(k) * (n + w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k));
         return worth;
     }
@@ -76,9 +76,7 @@ static class ThoroughTests
         }
         if (FreightTests.Broken(w) is { } freight) return freight;
         foreach (var c in w.Cables) if (c.LoadKw > w.CableMaxKw) return $"Kabel trägt {c.LoadKw} von {w.CableMaxKw}";
-        foreach (var b in w.Belts)
-            for (int i = 0; i < b.Count; i++)
-                if (b.Items[i].Pos is < 0 or >= Belt.Length || i > 0 && b.Items[i - 1].Pos - b.Items[i].Pos < Belt.Spacing) return $"Kohle liegt falsch auf dem Band {b.X},{b.Y}";
+        if (JunctionTests.Odd(w) is { } belts) return belts;
         foreach (var c in w.Cities)
         {
             if (c.SuppliedKw < 0 || c.SuppliedKw > c.DemandKw) return $"{c.Name} bekommt {c.SuppliedKw} von {c.DemandKw}";
@@ -91,7 +89,7 @@ static class ThoroughTests
     }
 
     /// <summary>Alle Kohle und aller Koks, was noch irgendwo liegt oder verbraucht ist. Muss dem Geförderten und Gebackenen gleichen, bis auf das beim Abriss Verlorene.</summary>
-    static long CoalFound(World w) => w.Belts.Sum(b => (long)World.CoalIn(b)) + w.Miners.Sum(m => (long)World.CoalIn(m)) + w.Factories.Sum(m => (long)World.CoalIn(m)) + w.UsedOf(ItemType.Coal) + w.Mills.Sum(m => (long)m.Input + m.Output) + w.Refiners.Sum(m => (long)m.Coke)
+    static long CoalFound(World w) => w.Belts.Concat<Entity>(w.Splitters).Concat(w.Crossings).Sum(b => (long)World.CoalIn(b)) + w.Miners.Sum(m => (long)World.CoalIn(m)) + w.Factories.Sum(m => (long)World.CoalIn(m)) + w.UsedOf(ItemType.Coal) + w.Mills.Sum(m => (long)m.Input + m.Output) + w.Refiners.Sum(m => (long)m.Coke)
         + w.Plants.Sum(p => (long)p.Coal + p.Dust) + w.CoalBurned + w.Player.Pocket + w.Cities.Sum(c => c.CoalGot);
 
     // ---- Wilde Spieler ----
@@ -146,6 +144,11 @@ static class ThoroughTests
                         var p = w.Plants[r.Next(w.Plants.Count)];
                         w.TryPlace(EntityKind.Pole, p.X + r.Next(-3, 7), p.Y + r.Next(-3, 7), Dir.East);
                         for (int k = 0; k < 8; k++) w.TryPlace(EntityKind.Lab, p.X + r.Next(-6, 9), p.Y + r.Next(-6, 9), Dir.East);
+                        if (wind && w.TryPlace(EntityKind.Inverter, p.X + r.Next(-6, 9), p.Y + r.Next(-6, 9), Dir.East)) // Wechselrichter mit Modulen darum herum
+                        {
+                            var u = w.Inverters[^1]; w.GivePieces(EntityKind.Module, 8); given[3] += 8;
+                            for (int k = 0; k < 12; k++) w.TryPlace(EntityKind.Module, u.X + r.Next(-3, 4), u.Y + r.Next(-3, 4), Dir.East);
+                        }
                         for (int k = 0; k < 6 && w.Knows(Tech.Oil); k++) // und Kraftwerke mit einem Tank dahinter
                         {
                             int bx = p.X + r.Next(-6, 9), by = p.Y + r.Next(-6, 9);
@@ -165,11 +168,11 @@ static class ThoroughTests
                     }
                     if (w.PipeNets.Count > 0 && r.Next(60) == 0 && w.PipeNets[r.Next(w.PipeNets.Count)] is { Fluid: not Fluid.None } net) net.Put(net.Fluid, net.Room / 3); // Öl, als käme es von anderswo
                     if (wind && r.Next(150) == 0) { int k = r.Next(big.Length); if (k > 2 && !w.Knows(Tech.Crystals)) k -= 3; int n = k > 2 ? 8 : 1; w.GivePieces(big[k], n); given[k] += n; }
-                    if (wind && r.Next(400) == 0) w.JumpTo(w.Tick + r.Next(20_000) / World.TicksPerSecond * World.TicksPerSecond);
+                    if (wind && r.Next(400) == 0) w.JumpTo(w.Tick + r.Next(20_000) / OilRules.Hold * OilRules.Hold); // in ganzen Takten, für die das Öl eingeteilt ist
                     if (r.Next(200) == 0) w.Do(CommandType.SetLabs, r.Next(-1, 4));
                     if (r.Next(1500) == 0) { w.Points += r.Next(12_000); w.GiveProbes((Probe)r.Next(4), 200); }
                     if (r.Next(100) == 0 && w.Do(CommandType.Research, r.Next(-1, ResearchTree.All.Length + 1)) == 1) Interlocked.Increment(ref learned);
-                    Entity[] Sources() => [.. w.Plants, .. w.Turbines, .. w.Batteries, .. w.Inverters, .. w.SandStores, .. w.Modules];
+                    Entity[] Sources() => [.. w.Plants, .. w.Turbines, .. w.Batteries, .. w.Inverters, .. w.SandStores, .. w.Modules, .. w.Burners];
                     var sources = Sources(); long steps = w.Cities.Sum(c => (long)c.Steps);
                     w.Step();
                     bool settled = sources.SequenceEqual(Sources()) && steps == w.Cities.Sum(c => (long)c.Steps); // ein neues Stockwerk rechnet erst der nächste Schritt ein

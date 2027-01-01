@@ -24,7 +24,8 @@ sealed class Site
         public int Length => Mines / 2 * 5 / 2 + 1; // zwei Minenpaare, dann eine Spalte für den Mast
     }
 
-    IEnumerable<(EntityKind kind, int x, int y, Dir dir)> Parts(Line l)
+    /// <summary>Alle Teile der Anlage in der Reihenfolge, in der sie gebaut werden.</summary>
+    public static IEnumerable<(EntityKind kind, int x, int y, Dir dir)> Parts(Line l)
     {
         int size = World.SizeOf(l.Plant), step = l.East ? 1 : -1;
         var along = l.East ? Dir.East : Dir.West;

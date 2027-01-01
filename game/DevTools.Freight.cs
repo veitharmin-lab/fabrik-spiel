@@ -37,7 +37,7 @@ public partial class DevTools
         int ticks = p.Length > 1 ? int.Parse(p[1]) : 900;
         for (int i = 0; i < ticks; i++)
         {
-            foreach (var plant in Sim.Plants) plant.Coal = plant.Spec.Capacity;
+            Refuel(Sim);
             if (p[0] != "leer" && i % 10 == 0) FeedBelts(kinds, i / 10);
             Sim.Step();
         }
@@ -112,7 +112,7 @@ public partial class DevTools
         // Zug fährt sichtbar ab und kommt wieder, im Menü steht alles still
         var yard = w.FreightYards[0];
         Main.LookBy(WorldView.CellCenter(yard.X + 2, yard.Y + 2) - Main.View.PositionOf(w.Player)); await Frames(2);
-        void Feed() { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; FeedBelts([ItemType.Steel], (int)w.Tick); }
+        void Feed() { Refuel(w); FeedBelts([ItemType.Steel], (int)w.Tick); }
         int trains = yard.Trains; bool away = false, loading = false;
         for (double t = 0; t < 60 && !(away && yard.Trains > trains && !yard.Away && yard.Loaded > 0); t += 0.05) { Feed(); away |= yard.Away; loading |= yard.Working; await Wait(0.05); }
         Check($"In Echtzeit lädt er, fährt ab und kommt wieder (lädt {loading}, fährt {away}, Züge {trains} und {yard.Trains}, beladen {yard.Loaded}, wartet {yard.Waited})", away && loading && yard.Trains > trains);

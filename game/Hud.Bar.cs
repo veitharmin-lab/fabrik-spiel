@@ -17,6 +17,7 @@ public partial class Hud
     ColorRect _catalogNews = null!;
 
     Control _catalog = null!;
+    ScrollContainer _catalogScroll = null!;
     readonly Button[] _groups = new Button[Catalog.Groups.Length];
     readonly ColorRect[] _groupNews = new ColorRect[Catalog.Groups.Length];
     readonly List<Card> _cards = new();
@@ -84,7 +85,7 @@ public partial class Hud
         row.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
         _demolish = Slot(Act.Demolish, UiTheme.Picture("zeichen_abreissen"));
         _demolish.Pressed += () => Main.Select(Tool.Demolish);
-        _openCatalog = Slot(Act.Catalog, null, "\nBauen");
+        _openCatalog = Slot(Act.Catalog, null, T("\nBauen"));
         _openCatalog.Pressed += ToggleCatalog;
         _catalogNews = Dot(_openCatalog);
 
@@ -111,7 +112,7 @@ public partial class Hud
         var box = Panel(root, Control.LayoutPreset.TopLeft);
         _catalog = (Control)box.GetParent().GetParent();
         _catalog.CustomMinimumSize = new Vector2(826, 0); // mit Platz für den Rollbalken
-        box.AddChild(Head("Bauen", ToggleCatalog));
+        box.AddChild(Head(T("Bauen"), ToggleCatalog));
         var body = _catalogBody = new HBoxContainer { CustomMinimumSize = new Vector2(0, 300) };
         body.AddThemeConstantOverride("separation", 14);
         box.AddChild(body);
@@ -126,11 +127,11 @@ public partial class Hud
             b.ThemeTypeVariation = UiTheme.ToolButton;
             b.Alignment = HorizontalAlignment.Left;
             b.Text = Catalog.Groups[g];
-            b.Pressed += () => _group = mine;
+            b.Pressed += () => { if (_group != mine) _catalogScroll.ScrollVertical = 0; _group = mine; }; // jede Gruppe fängt oben an
             _groupNews[g] = Dot(b);
             left.AddChild(b);
         }
-        var scroll = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = _catalogScroll = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         body.AddChild(scroll);
         var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 14);
@@ -171,8 +172,20 @@ public partial class Hud
     {
         _catalogOpen = !_catalogOpen;
         if (!_catalogOpen) return;
-        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = false; // beide zusammen verdecken zu viel
+        _upgradesOpen = _overview.Visible = _contracts.Visible = _research.Visible = _regions.Visible = false; // beide zusammen verdecken zu viel
         Detail = null;
+    }
+
+    /// <summary>Öffnet den Katalog bei diesen Gebäuden, auch wenn sie weiter unten stehen.</summary>
+    async void ShowInCatalog(params EntityKind[] kinds)
+    {
+        (_upgradesOpen, _catalogOpen, _group) = (false, true, Array.Find(Catalog.Items, i => i.Kind == kinds[0])!.Group);
+        foreach (var k in kinds.Reverse()) // das erste zuletzt, ganz zu sehen sein muss nur das
+        {
+            for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // erst dann stehen die Karten an ihrem Platz
+            if (!IsInstanceValid(this)) return;
+            _catalogScroll.EnsureControlVisible(_cards.First(c => c.Item.Kind == k).Button);
+        }
     }
 
     /// <summary>Etwas in der Leiste, das man noch nicht oder nicht mehr bauen darf, gibt es nicht. Nur Freies lässt sich ziehen.</summary>
@@ -247,7 +260,7 @@ public partial class Hud
         float tall = Mathf.Clamp(_catalogGrid.GetCombinedMinimumSize().Y, 300, Mathf.Max(300, _root.Size.Y - 330));
         if (_catalogBody.CustomMinimumSize.Y != tall) _catalogBody.CustomMinimumSize = new Vector2(0, tall);
         if (_catalog.Size.Y > _catalog.GetCombinedMinimumSize().Y) _catalog.Size = Vector2.Zero;
-        _catalogHint.Text = _group == Catalog.Blueprints ? $"[{Settings.Label(Act.Blueprint)}] Bereich aufnehmen, [{Settings.Label(Act.Rotate)}] drehen. Was nicht passt, bleibt weg" : "In die Leiste ziehen, oder anklicken und gleich bauen";
+        _catalogHint.Text = _group == Catalog.Blueprints ? T($"[{Settings.Label(Act.Blueprint)}] Bereich aufnehmen, [{Settings.Label(Act.Rotate)}] drehen. Was nicht passt, bleibt weg") : T("In die Leiste ziehen, oder anklicken und gleich bauen");
     }
 
     void UpdateCard(Card c)
@@ -260,21 +273,21 @@ public partial class Hud
         bool free = state == BuildState.Free;
         c.Button.Disabled = !free;
         c.Picture.Texture = Icon(kind, !free);
-        c.Price.Text = free ? PriceOf(kind) : "noch gesperrt";
+        c.Price.Text = free ? PriceOf(kind) : T("noch gesperrt");
         c.Price.AddThemeColorOverride("font_color", free && (World.NeedsPiece(kind) ? sim.PiecesOf(kind) > 0 : sim.CostOf(kind) <= sim.Money) ? UiTheme.Text : TooExpensive);
         c.Lock.Visible = !free;
         // Was noch fehlt, bis es frei ist
         (long done, long need, string text0) = kind switch
         {
-            EntityKind.Lab => (sim.Cities.Count(o => o.Connected), ResearchRules.FromCity, "Städte am Netz: {0} von {1}"),
-            EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 => (sim.BuiltOf(EntityKind.Turbine), PartRules.TurbinesToUnlock, "Windräder gebaut: {0} von {1}"),
-            EntityKind.GridStation or EntityKind.GridTower => (sim.Cities.Count(o => o.Built), sim.Cities.Count, "Städte fertig gebaut: {0} von {1}"),
-            EntityKind.Freight => (0, 1, "Kommt mit der Landkarte"),
-            EntityKind.Column or EntityKind.MotorHall => (sim.OilBurned, OilRules.BurnedToUnlock, "Rohöl verbrannt:"),
-            _ when World.NeededFor(kind) is { } tech => (Math.Min(sim.Points, ResearchTree.Of(tech).Points), ResearchTree.Of(tech).Points, $"Erst erforschen: {ResearchTree.Of(tech).Name}"),
+            EntityKind.Lab => (sim.Cities.Count(o => o.Connected), ResearchRules.FromCity, T("Städte am Netz: {0} von {1}")),
+            EntityKind.GeneratorWorks or EntityKind.RotorWorks or EntityKind.Turbine2 => (sim.BuiltOf(EntityKind.Turbine), PartRules.TurbinesToUnlock, T("Windräder gebaut: {0} von {1}")),
+            EntityKind.GridStation or EntityKind.GridTower => (sim.Cities.Count(o => o.Built), sim.Cities.Count, T("Städte fertig gebaut: {0} von {1}")),
+            EntityKind.Freight => (0, 1, T("Kommt mit der Landkarte")),
+            EntityKind.Column or EntityKind.MotorHall => (sim.OilBurned, OilRules.BurnedToUnlock, T("Rohöl verbrannt:")),
+            _ when World.NeededFor(kind) is { } tech => (Math.Min(sim.Points, ResearchTree.Of(tech).Points), ResearchTree.Of(tech).Points, T($"Erst erforschen: {ResearchTree.Of(tech).Name}")),
             _ => (sim.CoalMined, MillRules.CoalToUnlock, ""),
         };
-        c.Progress.Text = text0 is "" or [.., ':'] ? $"{(text0 == "" ? "Kohle abgebaut:" : text0)} {Units.Filled(Math.Min(done, need), need)}" : string.Format(text0, Math.Min(done, need), need);
+        c.Progress.Text = text0 is "" or [.., ':'] ? $"{(text0 == "" ? T("Kohle abgebaut:") : text0)} {Units.Filled(Math.Min(done, need), need)}" : string.Format(text0, Math.Min(done, need), need);
         c.Bar.MaxValue = need;
         c.Bar.Value = done;
 

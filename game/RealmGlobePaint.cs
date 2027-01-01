@@ -33,7 +33,7 @@ public sealed class RealmGlobePaint
     readonly int _gw, _gh;
     readonly float[] _gHigh, _gWarpU, _gWarpV, _gSea, _gPatch;
     readonly Lie[] _lie;
-    static readonly ParallelOptions Cores = new() { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 1) };
+    static readonly ParallelOptions Cores = Background.Leave(1);
 
     RealmGlobePaint(PlanetShape shape, BoardMap map, int seed)
     {

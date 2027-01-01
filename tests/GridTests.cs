@@ -34,6 +34,7 @@ static class GridTests
         var map = new MapData(56, 40, seed, Biomes.Meadow) { Start = (28, 36) };
         for (int i = 0; i < map.Cells.Length; i++) map.Cells[i] = r.Next(3) == 0 ? Terrain.Coal : Terrain.Meadow;
         var w = new World(56, 40, seed, map, Enumerable.Range(0, towns).Select(i => City.Square(8 + i * 16, 16, plan)).ToList()) { Money = long.MaxValue / 4, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = seed % 4 != 0 };
+        w.WaysMemory = (seed % 3) switch { 0 => w.WaysMemory, 1 => 1, _ => 5_000 }; // in zwei von drei Netzen ist der Zettel mit den gemerkten Wegen ständig voll
         for (int i = r.Next(5); i > 0; i--) w.TryBuy(Upgrade.CableCapacity);
         for (int i = r.Next(6); i > 0; i--) w.TryBuy(Upgrade.PlantPower);
         for (int i = 2 + r.Next(6); i > 0; i--) Plant();
@@ -103,7 +104,7 @@ static class GridTests
                 if (Cities(some) != Cities(none)) { bad($"Export nimmt anderen Strom weg: Schritt {turn}, mit {Cities(some)}, ohne {Cities(none)}"); return; }
             }
             World? twin = null;
-            if (turn % 6 == 5) { for (int i = r.Next(60); i >= 0; i--) w.Step(); twin = SaveGame.Read(SaveGame.Write(w)); twin.Step(); Interlocked.Increment(ref loaded); }
+            if (turn % 6 == 5) { for (int i = r.Next(60); i >= 0; i--) w.Step(); twin = SaveGame.Read(SaveGame.Write(w)); twin.ForgetWays = true; twin.Step(); Interlocked.Increment(ref loaded); }
             w.Step(); Interlocked.Increment(ref solved);
             if (twin != null)
             {
@@ -196,12 +197,87 @@ static class GridTests
         }
     }
 
+    /// <summary>
+    /// Ein dichtes Gitter aus Kabeln, in dem jedes Feld eine Kreuzung ist, wie bei jemandem, der alles mit allem verbindet. Früher dauerte eine Rechnung dort
+    /// eine halbe Sekunde, weil jeder Weg jedes Mal neu gesucht wurde. Gemerkte Wege dürfen nichts am Ergebnis ändern, auch nicht nach einem Umbau
+    /// und auch nicht, wenn der Zettel dafür voll ist und wiederverwendet wird.
+    /// </summary>
+    public static void Dense(Action<string, bool, string> check)
+    {
+        World Build()
+        {
+            var map = new MapData(64, 48, 1, Biomes.Meadow) { Start = (32, 44) };
+            for (int i = 0; i < map.Cells.Length; i++) map.Cells[i] = Terrain.Meadow;
+            var plan = CityPlans.Of(0, 1) with { GoalKw = 100_000 };
+            var w = new World(64, 48, 1, map, [.. Enumerable.Range(0, 3).Select(i => City.Square(8 + i * 18, 20, plan))]) { Money = long.MaxValue / 4, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+            for (int i = 0; i < 12; i++) w.TryPlace(EntityKind.Plant, 3 + i % 6 * 10, i < 6 ? 4 : 38, i < 6 ? Dir.South : Dir.North);
+            for (int y = 0; y < 48; y++) for (int x = 0; x < 64; x++) if (x % 3 == 0 || y % 3 == 0) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+            foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
+            return w;
+        }
+        Remembered(check, "Dichtes Kabelgitter", Build, 700);
+
+        // Dasselbe mit allem außer Kohle. Räder und Speicher stehen mitten im Gitter, der Strom geht durch sie hindurch
+        World Mixed()
+        {
+            var w = LullTests.Build(new(1, 8, 2, 2, 16, 0, 0, "", 2), 6);
+            WindTests.Learn(w, Tech.Blasting, Tech.Oil);
+            foreach (int y in new[] { 34, 44, 84 }) { WindTests.Put<Burner>(w, EntityKind.OilPlant, 90, y); WindTests.Put<OilTank>(w, EntityKind.Tank, 88, y + 1); }
+            for (int y = 1; y < 100; y++) for (int x = 58; x < 118; x++) if (x % 4 == 0 || y % 4 == 0) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+            return w;
+        }
+        Remembered(check, "Dichtes Gitter mit Sonne, Wind, Speichern und Öl", Mixed, 4_697); // so fallen neuer Wind und neues Öl in jeden Tag ab dem zweiten
+    }
+
+    /// <summary>Dreimal dieselbe Fabrik, mit gemerkten Wegen, ohne und mit zu kleinem Zettel, sechs Tage lang mit Umbauten und wechselnder Last.</summary>
+    /// <param name="later">um so viele Ticks verschiebt sich die Uhrzeit von Tag zu Tag</param>
+    static void Remembered(Action<string, bool, string> check, string name, Func<World> build, int later)
+    {
+        World w = build(), plain = build(), tight = build(); plain.ForgetWays = true; tight.WaysMemory = 60_000; // Platz für etwa zehn Suchen
+        string? odd = null; int steps = 0; HashSet<EntityKind> gave = [], loaded = [];
+        // Mit Uhr, denn an einem falsch gemerkten Weg dreht sich Distribute endlos: Es bekommt immer wieder denselben vollen Weg. Sonst dauert es eine Sekunde
+        var run = Task.Run(Compare);
+        if (Task.WaitAny([run], TimeSpan.FromMinutes(3)) < 0) odd = $"hängt nach {steps} Schritten, wahrscheinlich kommt ein falscher Weg aus dem Zettel";
+        else if (run.Exception is { } e) odd = "Absturz " + e.InnerException;
+        // Jede Art von Quelle muss einmal geliefert und jede Art von Speicher einmal geladen haben, sonst prüfte es zu wenig
+        string idle = odd != null ? "" : string.Join(", ", Sources(w).Select(s => s.Kind).Distinct().Where(k => !gave.Contains(k)).Select(k => $"{k}").Concat(w.Stores.Where(s => !loaded.Contains(s.Kind)).Select(s => $"Laden von {s.Kind}").Distinct()));
+        check($"{name}: Gemerkte Wege ändern nichts am Strom", odd == null && w.SuppliedKw > 0 && idle == "", odd ?? $"{steps} Schritte, {w.Cables.Count} Kabel, {w.SuppliedKw} kW{(idle == "" ? "" : ", kam nicht vor: " + idle)}");
+        if (odd != null) return;
+        check($"{name}: Die meisten Wege sind schon bekannt", w.WaysSearched * 5 < w.WaysAsked, $"{w.WaysSearched} von {w.WaysAsked} gesucht");
+        check($"{name}: Auch der volle Zettel kam vor", w.WaysSearched < tight.WaysSearched, $"{tight.WaysSearched} statt {w.WaysSearched} gesucht");
+
+        void Compare()
+        {
+            for (int day = 0; day < 6 && odd == null; day++)
+            {
+                foreach (var one in new[] { w, plain, tight })
+                {
+                    foreach (var p in one.Plants) { p.Coal = p.Spec.Capacity * (1 + (p.X + day) % 3) / 3; p.Fire = 200_000; p.Steam = 10; }
+                    foreach (var b in one.Stores) b.Stored = b.Capacity * ((b.X + day) % 3) / 3;
+                    foreach (var b in one.Burners) b.Net.Put(Fluid.Crude, 1_000_000);
+                    foreach (var c in one.Cities) c.SetSteps(Math.Max(1, c.MaxSteps - (c.X + day) % 4));
+                    one.JumpTo(day * World.DayTicks + day * later); // jedes Mal eine andere Uhrzeit
+                    if (day % 2 == 1 && one.Cables.Count > 40) { var cut = one.Cables[(day * 397) % one.Cables.Count]; one.Remove(cut.X, cut.Y); }
+                }
+                for (int i = 0; i < 25 && odd == null; i++, steps++)
+                {
+                    w.Step(); plain.Step(); tight.Step();
+                    foreach (var s in Sources(w)) if (s.LoadKw > 0) gave.Add(s.Kind);
+                    foreach (var s in w.Stores) if (s.ChargeKw > 0) loaded.Add(s.Kind);
+                    foreach (var one in new[] { w, tight })
+                        if (one.Checksum() != plain.Checksum() || !one.Cables.Select(c => (c.LoadKw, c.State)).SequenceEqual(plain.Cables.Select(c => (c.LoadKw, c.State)))) odd ??= $"Tag {day}, Schritt {i}{(one == tight ? ", voller Zettel" : "")}: {Sum(one)} statt {Sum(plain)} {Apart(one, plain)}";
+                }
+            }
+        }
+    }
+
     static string Apart(World a, World b)
     {
         string x = SaveGame.Write(a), y = SaveGame.Write(b); int at = x.Zip(y).TakeWhile(p => p.First == p.Second).Count(), from = Math.Max(0, at - 80);
         return $"{x[from..Math.Min(x.Length, at + 40)]} <> {y[from..Math.Min(y.Length, at + 40)]}";
     }
     static Source[] Hubs(World w) => [.. w.Turbines, .. w.Batteries, .. w.Inverters, .. w.SandStores];
+    static Source[] Sources(World w) => [.. w.Plants, .. Hubs(w), .. w.Burners];
     static string Cities(World w) => $"fabrik={w.FactoryKw} staedte={string.Join("/", w.Cities.Select(c => $"{c.SuppliedKw}+{c.Contract?.SuppliedKw}+{c.ReserveKw}"))}";
     static string Sum(World w) => $"labor={w.LabKw} stadt={string.Join("/", w.Cities.Select(c => c.SuppliedKw + (c.Contract?.SuppliedKw ?? 0)))} von={w.DemandKw} fabrik={w.FactoryKw} last={w.Plants.Sum(p => p.LoadKw)} verlust={w.LossKw} rest={string.Join("/", w.Cities.Select(c => c.ReserveKw))} verkauf={w.Plants.Sum(p => p.OutletKw)} grund={string.Join("", w.Plants.Select(p => (int)p.Limit))} tot={w.Cables.Count(c => c.State == CableState.Dead)} voll={w.Cables.Count(c => c.State == CableState.Strained)}" + (w.Turbines.Count + w.Batteries.Count == 0 ? "" : $" wind={w.WindKw} von {w.Turbines.Sum(t => t.AvailableKw)} verkauf={w.Turbines.Sum(t => t.OutletKw)} batterie={w.BatteryKw} laden={w.ChargeKw} vorrat={w.Stored}") + (w.Station == null ? "" : $" hinaus={w.ExportKw} von {w.ExportWantKw} moeglich={w.ExportOfferKw}");
 
@@ -246,7 +322,8 @@ static class GridTests
             strained |= c.State == CableState.Strained;
         }
         foreach (var p in w.Plants) if (fed.GetValueOrDefault(p) > p.LoadKw) return $"Aus dem Kraftwerk kommt mehr als seine Last: {p.X},{p.Y}";
-        foreach (var p in sources) if (p.LoadKw < 0 || p.LoadKw > p.AvailableKw || p.LoadKw + p.OutletKw > p.AvailableKw) return $"Quelle überlastet: {p.Kind} {p.X},{p.Y} gibt {p.LoadKw} und {p.OutletKw} von {p.AvailableKw}";
+        int MostOf(Source p) => p is Plant { Pushed: true } q ? Math.Max(q.AvailableKw, q.DealKw) : p.AvailableKw; // für einen Vertrag zählt der Druck nicht
+        foreach (var p in sources) if (p.LoadKw < 0 || p.LoadKw > MostOf(p) || p.LoadKw + p.OutletKw > MostOf(p)) return $"Quelle überlastet: {p.Kind} {p.X},{p.Y} gibt {p.LoadKw} und {p.OutletKw} von {p.AvailableKw}";
         foreach (var b in w.Stores) if (b.ChargeKw < 0 || b.ChargeKw > b.TakeKw || b.ChargeKw > 0 && b.LoadKw > 0 || b.OutletKw > 0 || b.Stored < 0 || b.Stored > b.Capacity) return $"Speicher falsch: {b.X},{b.Y} lädt {b.ChargeKw}, gibt {b.LoadKw}, Vorrat {b.Stored}";
         if (w.Station is { } st && fed.GetValueOrDefault(st) is var into && (into > 0 && w.ExportKw == 0 || into < w.ExportKw && !Enumerable.Range(0, 25).Any(i => Enumerable.Range(0, 4).Any(d => w.At(st.X + i % 5 + ((Dir)d).Dx(), st.Y + i / 5 + ((Dir)d).Dy()) is Source)))) return $"Am Umspannwerk kommt etwas anderes an: {into}, {Sum(w)}";
         if (w.ChargeKw != w.Stores.Sum(b => b.ChargeKw)) return "Ladeleistung passt nicht zur Summe: " + Sum(w);

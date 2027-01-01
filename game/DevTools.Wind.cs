@@ -61,7 +61,7 @@ public partial class DevTools
         Sim.TryPlace(EntityKind.Plant, 45, 34, Dir.East);
         for (int i = 0; i < 500; i++)
         {
-            foreach (var p in Sim.Plants) p.Coal = p.Spec.Capacity;
+            Refuel(Sim);
             foreach (var m in Sim.Factories)
             {
                 m.Power = 100;
@@ -118,10 +118,10 @@ public partial class DevTools
     async Task WindDeal(string what)
     {
         var c = Sim.City; c.SetSteps(what.Contains("klein") ? 1 : 8); c.Offered = true; c.Trust = 1;
-        var p = Sim.Plants[^1]; void Fuel() { if (what.Contains("kohle")) p.Coal = p.Spec.Capacity; else p.Coal = 0; }
+        var p = Sim.Plants[^1]; void Fuel() { p.Endless = what.Contains("kohle"); p.Coal = p.Endless ? p.Spec.Capacity : 0; }
         for (int i = 0; i < 40_000; i++) { int now = Sim.WindPercent; if (i > 400 && (what.StartsWith("flaute") ? now < 4 : what.StartsWith("schwach") ? now is > 10 and < 20 : now > 70)) break; Fuel(); Sim.Step(); }
         for (int i = 0; i < 40; i++) { Fuel(); Sim.Step(); }
-        GD.Print($"Wind {Sim.WindPercent}, frei {Sim.FreeKw} und {Sim.SpareKw}, {c.Offer}, Flaute {(c.Offer is { } o ? Sim.CalmShortKw(c, o) : 0)}");
+        GD.Print($"Wind {Sim.WindPercent}, frei {Sim.FreeKw} und {Sim.SpareKw}, {c.Offer}, Flaute {c.Offer?.CalmShortKw ?? 0}");
         await Frames(3); Main.ToggleContracts(); await Frames(3);
     }
 
@@ -137,13 +137,11 @@ public partial class DevTools
         Clear(0, 0, w.City.X - 2, w.Height - 1);
         async Task Group(string name) { if (FindLabel("Bauen") == null) { await Press(Key.B); await Frames(3); } await Click(FindExact(name).GetGlobalRect().GetCenter()); await Frames(3); }
         await Frames(3); await Press(Key.B); await Frames(3);
-        await Group("Fabriken");
-        Check("Vor der Forschung ist von den Windfabriken nichts zu sehen", CardOf("Glasofen") != null && CardOf("Schmelzofen") == null && CardOf("Montagehalle") == null);
-        w.Learn(Tech.SmokeFilters); await Frames(3); await Group("Fabriken");
-        Check("Dann stehen sie gesperrt da, mit dem Grund", FindLabel("Schmelzofen") != null && FindLabel("Erst erforschen: Windrad") != null && FindLabel("Generatorwerk") == null);
-        await Group("Kraftwerke");
-        Check("Auch das Windrad, die Batterie noch nicht", FindLabel("Windrad") != null && FindLabel("Batterie") == null);
-        w.Learn(Tech.Wind);
+        Check("Vor der Forschung ist von Fabriken noch nichts zu sehen", FindLabel("Bauen") != null && TryButton("Fabriken") == null);
+        w.Learn(Tech.SmokeFilters); await Frames(3); await Group("Kraftwerke");
+        Check("Dann steht das Windrad gesperrt da, mit dem Grund", FindLabel("Windrad") != null && FindLabel("Erst erforschen: Windrad") != null);
+        Check("Was sonst noch dazugehört, kommt erst mit der Forschung", FindLabel("Batterie") == null && TryButton("Fabriken") == null);
+        w.Learn(Tech.Wind); await Frames(3);
         foreach (var kind in new[] { EntityKind.Furnace, EntityKind.Hall })
         {
             await Group("Fabriken"); await Click(CardAt(Catalog.Of(kind).Name)); await Frames(3);

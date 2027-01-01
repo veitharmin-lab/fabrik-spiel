@@ -53,7 +53,7 @@ public partial class Hud
         public void Show(string change, int level, long cost, bool affordable)
         {
             _change.Text = change;
-            Buy.Text = cost < 0 ? "Maximum" : $"{cost:N0} $";
+            Buy.Text = cost < 0 ? T("Maximum") : T($"{cost:N0} $");
             Buy.Disabled = cost < 0 || !affordable;
             for (int i = 0; i < _steps.Length; i++) _steps[i].AddThemeStyleboxOverride("panel", i < level ? Done : Open);
         }
@@ -65,7 +65,7 @@ public partial class Hud
         _upgradePanel = (Control)ups.GetParent().GetParent();
         _upgradePanel.CustomMinimumSize = new Vector2(528, 0);
         ups.AddThemeConstantOverride("separation", 10);
-        ups.AddChild(Head("Upgrades", ToggleUpgrades));
+        ups.AddChild(Head(T("Upgrades"), ToggleUpgrades));
         _tabs = new HBoxContainer();
         ups.AddChild(_tabs);
         foreach (var page in new[] { Page.Factory, Page.Cables })
@@ -74,7 +74,7 @@ public partial class Hud
             tab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             tab.ToggleMode = true;
             tab.ThemeTypeVariation = UiTheme.ToolButton;
-            tab.Text = page == Page.Factory ? "Fabrik" : "Kabel";
+            tab.Text = page == Page.Factory ? T("Fabrik") : T("Kabel");
             tab.Pressed += () => _page = page;
             _tabButtons[(int)page] = tab;
             _tabs.AddChild(tab);
@@ -87,10 +87,10 @@ public partial class Hud
             var u = (Upgrade)i;
             var (icon, name) = u switch
             {
-                Upgrade.MinerSpeed => ("upgrade_minen", "Schnellere Minen"),
-                Upgrade.BeltSpeed => ("upgrade_baender", "Schnellere Bänder"),
-                Upgrade.PlantPower => ("upgrade_kraftwerke", "Stärkere Kraftwerke"),
-                _ => ("upgrade_kabel", "Mehr Strom"),
+                Upgrade.MinerSpeed => ("upgrade_minen", T("Schnellere Minen")),
+                Upgrade.BeltSpeed => ("upgrade_baender", T("Schnellere Bänder")),
+                Upgrade.PlantPower => ("upgrade_kraftwerke", T("Stärkere Kraftwerke")),
+                _ => ("upgrade_kabel", T("Mehr Strom")),
             };
             _upgrades[i] = new UpgradeRow(icon, name, World.MaxUpgradeLevel, () => Main.Sim.Do(CommandType.BuyUpgrade, (int)u));
             _pages[(int)(u == Upgrade.CableCapacity ? Page.Cables : Page.Factory)].AddChild(_upgrades[i]);
@@ -103,7 +103,7 @@ public partial class Hud
     {
         var sim = Main.Sim;
         // Geld wäre da, aber es muss noch für das erste Kraftwerk reichen
-        string Why(long cost, string text) => cost >= 0 && cost <= sim.Money && !sim.CanAfford(cost) ? "erst ein Kraftwerk bauen" : text;
+        string Why(long cost, string text) => cost >= 0 && cost <= sim.Money && !sim.CanAfford(cost) ? T("erst ein Kraftwerk bauen") : text;
         for (int i = 0; i < _upgrades.Length; i++)
         {
             var u = (Upgrade)i;
@@ -112,22 +112,21 @@ public partial class Hud
             int level = sim.LevelOf(u);
             string At(int l) => u switch
             {
-                Upgrade.MinerSpeed or Upgrade.BeltSpeed => $"{100 + 25 * l} %",
-                Upgrade.PlantPower => $"{100 + 25 * l} %",
-                _ => $"{Units.Power(sim.CableMaxKwAt(l))}, {Units.LossPerKm(sim.CableLossPpmAt(l))} Verlust",
+                Upgrade.MinerSpeed or Upgrade.BeltSpeed => T($"{100 + 25 * l} %"),
+                Upgrade.PlantPower => T($"{100 + 25 * l} %"),
+                _ => T($"{Units.Power(sim.CableMaxKwAt(l))}, {Units.LossPerKm(sim.CableLossPpmAt(l))} Verlust"),
             };
-            _upgrades[i].Show(Why(cost, cost < 0 ? At(level) : u == Upgrade.CableCapacity ? $"{Units.Power(sim.CableMaxKwAt(level))} auf {Units.Power(sim.CableMaxKwAt(level + 1))}, Verlust {Units.LossPerKm(sim.CableLossPpmAt(level))} auf {Units.LossPerKm(sim.CableLossPpmAt(level + 1))}" : $"{At(level)} auf {At(level + 1)}"), level, cost, sim.CanAfford(cost));
+            _upgrades[i].Show(Why(cost, cost < 0 ? At(level) : u == Upgrade.CableCapacity ? T($"{Units.Power(sim.CableMaxKwAt(level))} auf {Units.Power(sim.CableMaxKwAt(level + 1))}, Verlust {Units.LossPerKm(sim.CableLossPpmAt(level))} auf {Units.LossPerKm(sim.CableLossPpmAt(level + 1))}") : T($"{At(level)} auf {At(level + 1)}")), level, cost, sim.CanAfford(cost));
         }
         var next = sim.NextHelper;
         _helper.Visible = sim.HelperVisible;
         var now = next ?? CrewRules.Helpers[^1];
         _helper.Title.Text = now.Name;
-        _helper.Show(Why(next?.Cost ?? -1, $"{now.Count} Stück, Reichweite {Units.Length(now.Reach)}"), sim.HelperLevel, next?.Cost ?? -1, next != null && sim.CanAfford(next.Cost));
+        _helper.Show(Why(next?.Cost ?? -1, T($"{now.Count} Stück, Reichweite {Units.Length(now.Reach)}")), sim.HelperLevel, next?.Cost ?? -1, next != null && sim.CanAfford(next.Cost));
 
         int offers = Array.FindAll(_upgrades, x => x.Visible).Length + (sim.HelperVisible ? 1 + sim.HelperLevel : 0);
         if (_known < 0 || _upgradesOpen) _known = offers;
         _upgradePanel.Visible = offers > 0 && _upgradesOpen;
-        _corner.Visible = !_upgradePanel.Visible;
         _openUpgrades.Visible = offers > 0; // der Knopf kommt erst, wenn es etwas zu kaufen gibt
         PlaceDot(_news, offers > _known);
 
@@ -137,7 +136,7 @@ public partial class Hud
         for (int i = 0; i < _pages.Length; i++) { _pages[i].Visible = i == (int)_page; _tabButtons[i].SetPressedNoSignal(i == (int)_page); }
         _cablesSeen |= _upgradePanel.Visible && _page == Page.Cables || sim.LevelOf(Upgrade.CableCapacity) > 0;
         PlaceDot(_cableNews, !_cablesSeen);
-        _cableInfo.Text = $"Standardkabel. Jede Stufe gilt sofort für alle verlegten Kabel ({Units.Length(sim.Cables.Count)}).";
+        _cableInfo.Text = T($"Standardkabel. Jede Stufe gilt sofort für alle verlegten Kabel ({Units.Length(sim.Cables.Count)}).");
     }
 
     /// <summary>Solange es noch nichts zu kaufen gibt, passiert nichts.</summary>
@@ -145,6 +144,6 @@ public partial class Hud
     {
         if (!_upgradePanel.Visible && !_openUpgrades.Visible) return;
         _upgradesOpen = !_upgradesOpen;
-        if (_upgradesOpen) _catalogOpen = _overview.Visible = _contracts.Visible = _research.Visible = false;
+        if (_upgradesOpen) _catalogOpen = _overview.Visible = _contracts.Visible = _research.Visible = _regions.Visible = false;
     }
 }

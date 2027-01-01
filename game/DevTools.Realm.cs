@@ -23,6 +23,7 @@ public partial class DevTools
             foreach (var p in Sim.Realm[l.Layer]!.Places) p.Size = Fabrik.Sim.Place.Full;
             Sim.Realm[l.Layer]!.Exam = ExamState.Passed;
         }
+        Sim.Realm.EndingSeen = true; // sonst käme die Schrift vom Ende dazwischen
     }
 
     async Task RealmReady()
@@ -60,8 +61,8 @@ public partial class DevTools
     /// <summary>Wartet, bis die Kamera steht. Gibt zurück, wie schnell sie höchstens war: so oft das e-fache in der Sekunde.</summary>
     async Task<float> Speed()
     {
-        float top = 0, last = Main.CameraZoom; double run = 0, before = 0; var place = Main.ToScreen.Origin;
-        for (int i = 0, calm = 0; i < 2000 && calm < 12; i++)
+        float top = 0, last = Main.CameraZoom; double run = 0, before = 0, calm = 0; var place = Main.ToScreen.Origin;
+        for (int i = 0; run < 30 && (calm < 0.25 || i < 12); i++) // nach Zeit, ein schneller Rechner malt tausend Bilder in der Sekunde
         {
             await Frames(1);
             double time = GetProcessDeltaTime();
@@ -69,7 +70,7 @@ public partial class DevTools
             if ((run += time) > 0.1) top = Math.Max(top, step / (float)Math.Max(Math.Max(time, before), 1 / 60.0)); // die Bewegung kann noch zum Bild davor gehören
             before = time;
             var to = Main.ToScreen.Origin;
-            calm = step < 1e-4f && to.DistanceTo(place) < 0.5f ? calm + 1 : 0; (last, place) = (now, to);
+            calm = step < 1e-4f && to.DistanceTo(place) < 0.5f ? calm + time : 0; (last, place) = (now, to);
         }
         return top;
     }

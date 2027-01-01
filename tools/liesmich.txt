@@ -1,37 +1,46 @@
-Fabrik, Version {version}
+Kilowatt County, Version {version}
 
 Starten
 1. Den ganzen Ordner aus der Zip-Datei entpacken (Rechtsklick, "Alle extrahieren").
-2. Im entpackten Ordner "Fabrik.exe" doppelklicken. Installieren muss man nichts.
+2. Im entpackten Ordner "Kilowatt County.exe" doppelklicken. Installieren muss man nichts.
 3. Windows warnt beim ersten Start vielleicht vor einer unbekannten App, weil das
    Programm noch nicht signiert ist. Dann "Weitere Informationen" und "Trotzdem ausführen".
 
-Die Dateien im Ordner gehören zusammen, die Fabrik.exe läuft nicht allein.
+Die Dateien im Ordner gehören zusammen, die exe läuft nicht allein.
+Das Spiel läuft nur auf Windows mit 64 Bit.
 
 Einstellungen
-Esc oder der Knopf oben rechts öffnet das Menü mit Bild und Tastenbelegung.
+Esc oder der Knopf oben rechts öffnet das Menü mit Bild, Ton, Sprache und Tastenbelegung.
+Das Spiel gibt es auf Deutsch und Englisch.
 
 Bauen
 Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden und ihren Werten.
 Von dort zieht man sie auf einen Platz der Leiste, oder klickt sie an und baut sofort.
+Gehilfen gibt es bei den Upgrades (Taste U). Die Taste F schickt sie dorthin, wo die Maus steht. Drückst du F über
+deiner Figur, folgen sie dir wieder.
+Ziehst du ein Förderband quer über ein anderes, entsteht eine Bandbrücke. Ein Splitter verteilt ein Band auf bis zu drei.
 
 Karte und Städte
 Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit. Gibt man der Karte einen Namen, bekommt man mit
-demselben Namen, derselben Landschaft und Schwierigkeit immer wieder genau diese Karte. Ohne Namen ist sie zufällig. Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele.
-Ein Spielstand aus einer älteren Version läuft auf seiner alten Karte weiter. Zeigt man auf eine, stehen dort ihr
-Level und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
-Lange Kabel verlieren Strom, die ersten 150 m sind frei. Abends brauchen die Städte mehr als am Tag.
+demselben Namen, derselben Landschaft und Schwierigkeit immer wieder genau diese Karte. Ohne Namen ist sie zufällig.
+Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele. Ein Spielstand aus einer älteren Version läuft
+auf seiner alten Karte weiter. Zeigt man auf eine Stadt, stehen dort ihr Level und was sie braucht. Das Level zeigt, wie
+weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
+Lange Kabel verlieren Strom, die ersten 150 m sind frei. Wohnstädte brauchen abends mehr Strom als am Tag.
 
 Ganze Region ansehen
 Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt steht
-ihr Level, der Balken zeigt, wie viel von ihrem Strom ankommt. Ein Klick zeigt alle Werte, ein Doppelklick oder das
-Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut wird nur in der Nähe.
+ihr Level, und sobald ein Kabel ankommt, auch ein Balken. Ganz voll heißt fertig gebaut, an jeder Kerbe beginnt ein
+Level. Kupfer ist Strom, der ankommt, blass ist Strom, der für sie noch frei ist: So weit wächst sie. Ein Klick zeigt
+alle Werte, ein Doppelklick oder das Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut
+wird nur in der Nähe.
 
 Verträge
 Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. Dann gibt es oben rechts den Knopf
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
 dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
 Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
+Mit dem ersten Vertrag kommt der Reiter "Ansehen" dazu. Er zeigt, was die Leute von deiner Firma halten und warum.
 
 Baupläne
 Sobald drei Städte an deinem Netz hängen, gibt es im Baukatalog die Kategorie "Baupläne". Mit C (oder dem Feld
@@ -45,8 +54,9 @@ Sobald zwei Städte an deinem Netz hängen, steht im Baukatalog unter "Forschung
 in der Nähe und 10 MW, so viel wie ein ganzes Kraftwerk, und macht daraus Forschungspunkte. Von selbst nimmt es nur
 Strom, den die Städte übrig lassen. Ein Klick auf das Labor zeigt die Werte, dort kann man ihm auch Vorrang geben.
 Die Taste T öffnet den Forschungsbaum. Für jede Richtung sieht man, was als Nächstes kommt. Ab der zweiten Stufe
-braucht man dazu Proben. Die liefern die Städte von selbst, jede Art ihre eigene Farbe, mit Vertrag doppelt so schnell.
-Drei weitere Richtungen zeigen sich mit der dritten Stadt.
+braucht man dazu Proben, bei der Sonne schon für die erste. Die liefern die Städte von selbst, jede Art ihre eigene
+Farbe, mit Vertrag doppelt so schnell. Drei weitere Richtungen zeigen sich mit der dritten Stadt, die Sonne kommt nach
+dem Rauchfilter dazu.
 
 Windräder
 Nach dem Rauchfilter kannst du das Windrad erforschen, dann steht im Baukatalog die Kategorie "Fabriken". Windräder kauft
@@ -64,18 +74,46 @@ Das sind die nächsten beiden Stufen nach dem Windrad. Aus Lithium (hell) und Ku
 Batterien. Sie laden sich, wenn mehr Wind weht, als gebraucht wird, und geben den Strom in der Flaute zurück. Wie voll
 eine ist, zeigt die Platte in ihrem Schlitz. Der Elektro-Ofen macht Stahl ohne Kohle, aber mit viel Strom.
 
+Solar
+Nach dem Rauchfilter kannst du auch die Solarmodule erforschen. Der Glasofen macht aus Quarzsand Glas, das Modulwerk macht
+aus Glas und Kupfererz Solarmodule. Lege sie dicht aneinander zu einer Fläche und stelle einen Wechselrichter daran, von
+dort geht der Strom ins Kabel. Schornsteine in der Nähe machen die Module schmutzig, dann bringen sie weniger. Für die
+Nacht gibt es den Sandspeicher: Er nimmt übrigen Strom aus Sonne und Wind auf, etwas weniger als die Hälfte bekommst du
+zurück. Später kommen der Sonnenturm, der auch nachts Strom macht, und Kristallmodule.
+
+Öl
+Nach dem Sprengtrupp kannst du Öl erforschen. Auf einem Ölfeld holt die Tiefpumpe Rohöl herauf, Rohre bringen es ins
+Ölkraftwerk. Ein Feld wird nie leer. Stehen viele Pumpen darauf, holt aber jede weniger, beim Aufstellen steht dabei,
+wie viel. In einem Rohr fließt immer nur ein Stoff. Hat dein Ölkraftwerk genug Rohöl verbrannt, kommen Raffinerie und
+Motorenhalle dazu: Die Raffinerie macht aus Rohöl Diesel, und die Motorenhalle holt daraus mehr Strom.
+
+Die Region abschließen
+Sind alle Städte fertig gebaut, fehlt noch die Fernleitung: Ein Umspannwerk nimmt den Strom aus deinen Kabeln auf, und
+Fernmasten tragen ihn bis an den Rand der Karte. Bekommen dann alle Städte und die Fernleitung einen Tag und eine Nacht lang
+genug Strom (20 Minuten), ist die Region geschafft. Die Zeile oben links sagt, was noch fehlt.
+
+Land, Kontinent, Planet
+Danach zoomst du weiter hinaus auf die Landkarte. Dort baust du ganze Kraftwerke und Leitungen von Ort zu Ort. Deine
+Fabrik läuft weiter und liefert, was sie übrig hat. In einer Region im Land kannst du auch selbst eine neue Fabrik
+bauen, oder du kopierst eine Region, die du schon fertig hast. Die alte ruht so lange und bringt weiter Geld, wenn ihre
+Kraftwerke von allein versorgt sind. Im Fenster "Verträge" kommt der Reiter "Konkurrenten" dazu, das sind andere
+Stromfirmen, die dieselben Kunden wollen. Im Forschungsfenster hat jede Ebene ihren eigenen Baum, die Punkte kommen dort
+aus Instituten. Und in der Fabrik gibt es den Güterbahnhof: Er bringt Stahl, Rotorblätter und andere Teile hinaus und
+macht das Bauen auf der Karte billiger. Zum Abschluss wartet auf jeder Ebene eine Prüfung, danach geht die nächste auf.
+
 Übriger Strom
-Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises.
-Verkauft wird erst, wenn der Bunker des Kraftwerks voll ist. Jedes neue Stadt-Level bringt dazu einmal etwas Geld.
+Strom, den gerade keine Stadt braucht, kauft das Netz von selbst auf, aber nur für etwa ein Fünftel des Preises. Ein
+Kohlekraftwerk verkauft übrigen Strom erst, wenn sein Bunker voll ist. Jedes neue Stadt-Level bringt dazu einmal etwas
+Geld.
 
 Werte ansehen
 Beim Draufzeigen steht nur das Wichtigste. Ein Klick auf ein Gebäude oder eine Stadt öffnet rechts alle Werte.
-Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk sie wie bisher hinein.
+Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk sie hinein.
 
 Übersicht
-Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und
-Tabellen. Zeigt man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle
-hebt ihre Kurve hervor. Bei älteren Spielständen beginnt die Aufzeichnung mit dieser Version.
+Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und Tabellen. Zeigt
+man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle hebt ihre Kurve hervor.
+Ist ein Spielstand älter als die Übersicht, beginnt die Aufzeichnung beim ersten Laden.
 
 Kohlemühle und Kraftwerk 2
 Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgebauter Kohle frei.
@@ -87,6 +125,21 @@ steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand in
 
 Spielstand
 Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
-%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand.json
+%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand2.json
 Eine neue Version übernimmt ihn also von selbst. Willst du ihn auf einen anderen PC
 mitnehmen, kopiere diese Datei dort an dieselbe Stelle.
+
+Bis Version 0.12 hieß die Datei "spielstand.json". Beim ersten Start übernimmt das Spiel sie als Kopie, das Original
+bleibt unverändert liegen. Startest du später noch einmal eine Version bis 0.12, spielt sie mit ihrer eigenen Datei
+weiter und lässt deinen neuen Spielstand in Ruhe. Was du dort spielst, kommt hier nicht mehr an.
+
+Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand2.sicherung-" und das Datum).
+Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Von Hand geht es auch: Spiel beenden,
+"spielstand2.json" woanders hinlegen und die Sicherung in "spielstand2.json" umbenennen.
+Auch nach "Neues Spiel" ist das alte nicht weg: Solange du noch keine Landschaft gewählt hast, führen dort Knöpfe zurück
+zu deinen letzten drei Spielen. Sie und alle davor liegen als "spielstand2.alt-" mit dem Datum im selben Ordner.
+Spiele aus der Zeit bis Version 0.12 heißen dort "spielstand.alt-".
+
+Wenn etwas schiefgeht
+Im selben Ordner wie der Spielstand liegt unter "logs" ein Protokoll (godot.log und die letzten davor). Mit ihm und dem
+Spielstand lässt sich ein Fehler meistens finden, schick beides mit.

@@ -125,17 +125,17 @@ public partial class BoardDetails : BoardPart
     /// </summary>
     void Offer(string id, string title, string effect, string action, PartBill bill, string? why, Action press)
     {
-        why ??= bill.Cash > Ui.Sim.Money ? $"es fehlen {BoardText.Money(bill.Cash - Ui.Sim.Money)}" : null;
-        _rows.Add(new(DetailPanel.Kind.Offer, title, why ?? (bill.Percent > 0 ? $"{bill.Percent} % aus dem Lager" : "")));
+        why ??= bill.Cash > Ui.Sim.Money ? T($"es fehlen {BoardText.Money(bill.Cash - Ui.Sim.Money)}") : null;
+        _rows.Add(new(DetailPanel.Kind.Offer, title, why ?? (bill.Percent > 0 ? T($"{bill.Percent} % aus dem Lager") : "")));
         if (effect != "" && Tight < 2) Text(effect);
-        Price(id, action, bill.Cash > 0 ? BoardText.Money(bill.Cash) : "kostet nichts", why == null ? press : null);
+        Price(id, action, bill.Cash > 0 ? BoardText.Money(bill.Cash) : T("kostet nichts"), why == null ? press : null);
     }
     void Price(string id, string action, string price, Action? press) => _rows.Add(new(DetailPanel.Kind.Price, action, price, Icon: id, Press: press == null ? null : () => { press(); _again = true; }));
 
     static readonly Dictionary<string, ImageTexture> Pictures = new();
     static ImageTexture PictureOf(string icon) => Pictures.TryGetValue(icon, out var t) ? t : Pictures[icon] = UiTheme.Picture(icon);
 
-    static string Percent(double part) => part is > 0 and < 0.01 ? "unter 1 %" : $"{Math.Floor(part * 100):0} %";
+    static string Percent(double part) => part is > 0 and < 0.01 ? T("unter 1 %") : T($"{Math.Floor(part * 100):0} %");
     /// <summary>„reicht noch 3 min“, ab drei Stunden nur noch „sehr lange“.</summary>
-    static string Lasts(double seconds) => seconds > 3 * 3600 ? "sehr lange" : BoardText.Time(seconds);
+    static string Lasts(double seconds) => seconds > 3 * 3600 ? T("sehr lange") : BoardText.Time(seconds);
 }

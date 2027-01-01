@@ -1,0 +1,100 @@
+{
+ "klingend": {
+  "beschreibung": {
+   "tag": "Wind streicht durchs Gras, weit weg singt ab und zu ein Vogel",
+   "nacht": "dunkler Nachtwind, selten eine Grille, zweimal ruft fern eine Eule",
+   "mine": "tiefe Holzstäbe im Takt des Rades, dazwischen rutscht Kohle über Blech",
+   "band": "ein weicher Besen streicht ganz leise hin und her",
+   "kraftwerk": "eine tiefe Orgel atmet langsam, darunter Feuer und Dampf",
+   "windrad": "bei jedem Flügel schwillt ein weicher Flötenhauch an und ab",
+   "leitung": "feines Brummen, darüber sehr leise klingendes Glas",
+   "stadt": "einzelne Klaviertöne wie Fenster, die angehen, fern ein Wagen",
+   "hacke": "Hacke auf klingendem Stein, bei jedem zweiten Schlag bröckelt Kohle",
+   "bauen_1": "schwerer Sockel setzt auf, tiefer Holzton, Riegel rastet ein",
+   "bauen_2": "wie bauen_1, etwas voller und tiefer, der Riegel kommt später",
+   "bauen_3": "wie bauen_1, etwas höher und flinker",
+   "abreissen": "Riegel auf, drei Hölzer kippen abwärts weg, Brocken rollen aus",
+   "geht_nicht": "zweimal dumpf auf abgedecktes Holz geklopft",
+   "klick": "kleiner, trockener Tick auf einer Stahlplatte",
+   "vertrag": "zwei ruhige Klavierklänge, beim zweiten setzt ein Stempel auf",
+   "stufe": "drei Klaviertöne steigen auf, dann öffnet sich ein warmer Klang",
+   "forschung": "ein Riegel schnappt auf, drei helle Töne bleiben wie eine Frage offen",
+   "strom_weg": "der Klang der Fabrik sinkt schief ab, das Rad tickt langsam aus",
+   "strom_da": "Hebel um, alles läuft hoch und findet wieder zum vollen Klang"
+  },
+  "schwach": [
+   "tag: Das Hörmodell schwankt zwischen Wind (0,30) und Meeresrauschen (0,34). Die Vögel sind im Bild klar zu sehen; bei der letzten Einzelprobe erkannte das Modell sie nur an zwei von fünf Stellen deutlich. Danach habe ich sie nur noch leicht angehoben.",
+   "nacht: Der Wind ist im Kern gefiltertes Rauschen und wird nur schwach als Wind erkannt (0,25). Grillen und Eule sind so leise, dass das Modell sie nicht nennt.",
+   "windrad: Die Flügel kommen pünktlich (Gipfel 0,02 bis 0,06 s vor der Vorgabe). Die Flöte erkennt das Modell aber nicht, es sagt schwach Musik, Pauke oder vorbeifahrendes Auto. Der Ton ist eher Hauch als Instrument.",
+   "kraftwerk: Die atmende Orgel trägt. Feuer und Dampf erkennt das Modell nicht als solche, es hört Musik mit etwas Motor. Ohne Bild ist es also eher ein Orgelton als ein Kohlekraftwerk.",
+   "stadt: Klavier, Wagen und Gemurmel sind im Bild zu sehen, Tür und Glocke gehen fast unter. Die Klaviertöne liegen bis etwa 6 dB über dem Durchschnitt und könnten nach vielen Durchläufen wiedererkannt werden.",
+   "band: Es klingt laut Modell nach leisem Wind, nicht nach Besen oder Förderband. Das ist zurückhaltend, für sich allein aber kaum erkennbar. Hunderte Bänder gleichzeitig habe ich nicht geprüft.",
+   "leitung: Das Modell hört eher eine leise Orgel als Strom. Das Knistern ist sehr klein.",
+   "hacke: Sie ist der hellste Klang (12 % zwischen 2 und 5 kHz) und hat die härtesten Spitzen, der Begrenzer nimmt dort bis zu 4 dB weg. Ob sie nach einer Minute nervt, kann nur ein Mensch hören.",
+   "bauen_1 bis 3, vertrag, stufe, forschung: Lautheit und Aufbau stimmen, das Modell sagt aber fast nur Musik. Ob sie befriedigen oder stolz klingen, ist ungeprüft.",
+   "Messhinweis: ohr.py bricht bei klick ab, weil Klänge unter 0,2 s für die Lautheitsmessung zu kurz sind. ohr.py wertet außerdem bei Einzelklängen den Anschlag zu schwach. Ich habe ohr.py nicht geändert und mit python3 klingend/machen.py --messen [name] gemessen: gleiche Messung, klick aufgefüllt, dazu das Zusatzfeld anteile_ganzer_klang. Das betrifft vermutlich auch die anderen Ordner."
+  ]
+ },
+ "pixel": {
+  "beschreibung": {
+   "tag": "Weicher Wind über der Wiese, ab und zu ein ferner Vogel",
+   "nacht": "Dunklerer Wind, kurz ein paar Grillen, zweimal ruft ein Nachtvogel",
+   "mine": "Das Rad rastet Stück für Stück, Kohle bröselt über das Blech",
+   "band": "Leises, gleichmäßiges Schnurren von Gummi auf Rollen",
+   "kraftwerk": "Warmes Brummen in groben Stufen, Feuer bollert, Dampf zischt leise",
+   "windrad": "Ein langsames Rauschen, das mit jedem Blatt an- und abschwillt",
+   "leitung": "Feines, ruhiges Brummen, ganz selten ein winziges Knistern",
+   "stadt": "Gemurmel hinter Fenstern, eine Tür, ein Wagen, eine ferne Glocke",
+   "hacke": "Dumpfe Schläge auf Kohle, jeder zweite bricht ein Stück heraus",
+   "bauen_1": "Etwas Schweres setzt auf und rastet kurz danach ein",
+   "bauen_2": "Dasselbe Aufsetzen, etwas tiefer und schneller eingerastet",
+   "bauen_3": "Dasselbe Aufsetzen, etwas heller, der Stahl klingt kurz mit",
+   "abreissen": "Ein Riegel springt auf, es hebt sich ab und bröselt nach",
+   "geht_nicht": "Zwei dumpfe, tiefe Töne wie ein freundliches Nein",
+   "klick": "Kleiner, trockener Doppelklick auf Metall",
+   "vertrag": "Kurzes Kritzeln, ein Stempel, dann zwei ruhige Akkorde",
+   "stufe": "Vier gedämpfte Horntöne steigen auf, darunter setzt sich ein Haus",
+   "forschung": "Vier weiche Töne nach oben, die wie eine Frage offen bleiben",
+   "strom_weg": "Alles wird langsamer und tiefer, bis das letzte Rad stehen bleibt",
+   "strom_da": "Ein Schalter fällt, alles läuft an, dann gehen warme Lichter an"
+  },
+  "schwach": [
+   "Grundsätzlich: Alles ist nur über Messwerte, Spektrogramme und das Hörmodell beurteilt, niemand hat es gehört. Ob die Reduktion gewollt statt kaputt klingt, muss ein Mensch entscheiden.",
+   "tag und nacht sind am schwächsten: Das Hörmodell nennt den Wind kaum Wind, sondern eher Rauschen, Ausbruch oder Fahrzeug (tag: Eruption 0,18, White noise 0,17; nacht: Vehicle 0,25, an der stärksten Stelle 0,67). Vögel, Grillen und Nachtvogel sind im Spektrogramm klar zu sehen, kommen in der Ausgabe des Modells aber nicht vor.",
+   "kraftwerk wird vor allem als Musik eingestuft (0,72). Das Brummen besteht aus klaren Tönen und kann eher wie eine Orgel als wie eine Maschine wirken. Feuer und Dampf sind messbar, stehen aber im Hintergrund.",
+   "windrad: Der Rhythmus stimmt, die Spitzen liegen höchstens 30 ms neben 0,3, 2,3, 4,3 und 6,3 s, bei etwa 16 dB Hub. Das Modell denkt trotzdem eher an Flugzeug oder Fahrzeug (0,13 und 0,12) als an ein Windrad. Es wird wohl nur über den langsamen Takt erkannt.",
+   "mine: Wo Kohle fällt, überdeckt sie einzelne Rasten teilweise, vor allem bei 0,667 und 4,0 s. Bei der Einordnung schwankt das Modell zwischen Musik (0,27) und Tür oder dumpfem Schlag (unter 0,1).",
+   "stadt: Das Gemurmel ist sehr gedämpft, das Modell hört Musik und Gong statt Stimmen. Neben dem Kraftwerk geht die Stadt bei gleicher Lautstärke völlig unter (0 % der Zeit vor den anderen Schleifen). Sie braucht im Spiel Abstand oder eigene Lautstärke.",
+   "band und leitung sind absichtlich fast nichts. Einzeln gehört wirken sie unscheinbar, leitung besteht aus festen Tönen und könnte bei sehr langem Hören als Dauerton auffallen.",
+   "bauen_1 bis bauen_3 liegen nah beieinander, der Unterschied besteht aus etwas Tonhöhe, Zeitpunkt des Einrastens und Staub. Vielleicht zu wenig Abwechslung nach sehr vielen Malen.",
+   "Zur Messung: ohr.py bricht bei klick ab, weil seine Lautheitsmessung mindestens 0,4 s Ton braucht (es misst den Klang doppelt, klick ist 0,085 s lang). Ein Lauf von „python3 ohr.py pixel“ über alle Klänge scheitert deshalb. Ich habe über pixel/messen.py gemessen, das ohr.py benutzt und bei zu kurzen Klängen nur für die Messung Stille anhängt. ohr.py und lib.py sind unverändert, alle 20 stehen in messung.json."
+  ]
+ },
+ "werkstatt": {
+  "beschreibung": {
+   "tag": "Wind im Gras, eine Amsel, ein Fink und eine Meise am Waldrand",
+   "nacht": "Dunkler Wind, ein paar Grillen, ganz fern ruft ein Waldkauz",
+   "mine": "Eine schwere Klinke rastet im Takt des Rades, Kohle poltert ins Blech",
+   "band": "Der Gummigurt läuft leise über seine Rollen",
+   "kraftwerk": "Feuer grollt im Kessel, Dampf zischt, der Generator brummt",
+   "windrad": "Jeder Flügel rauscht langsam vorbei, das Getriebe brummt mit",
+   "leitung": "Feines Netzbrummen, ganz selten knistert es am Mast",
+   "stadt": "Stimmen hinter Fenstern, Geschirr, Schritte, eine Turmglocke",
+   "hacke": "Stahl beißt in Kohle, jeder zweite Schlag bricht ein Stück heraus",
+   "bauen_1": "Etwas Schweres setzt auf und knirscht, ein Riegel rastet ein",
+   "bauen_2": "Dasselbe Aufsetzen, etwas höher und schneller",
+   "bauen_3": "Dasselbe Aufsetzen, etwas tiefer und schwerer",
+   "abreissen": "Zwei Riegel springen auf, Blech scheppert, Steinchen rieseln",
+   "geht_nicht": "Ein Hebel, der nicht nachgibt, zweimal dumpf auf Holz",
+   "klick": "Ein kleiner Schalter auf Blech",
+   "vertrag": "Ein Stempel, Papier raschelt, die Mappe klappt zu",
+   "stufe": "Drei Schalter fallen, eine Straßenlampe nach der anderen geht an",
+   "forschung": "Ein Federwerk läuft ab, der Deckel springt auf, Glas klingt",
+   "strom_weg": "Der große Schalter fällt, die Maschinen laufen langsam aus",
+   "strom_da": "Der Schalter rastet ein, alles läuft wieder hoch"
+  },
+  "schwach": [
+   "Wind: Das Hörmodell hört eher Meer als Gras (tag 0,38), Vögel werden einzeln klar als Vögel erkannt."
+  ]
+ }
+}

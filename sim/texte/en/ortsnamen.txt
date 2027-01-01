@@ -1,0 +1,145 @@
+# Ortsnamen, zusammengesetzt aus zwei Teilen: „Linden“ + „tal“. Im Spielstand steht immer der deutsche Name.
+Auen-
+= Lea
+Linden-
+= Linden
+Klee-
+= Clover
+Birken-
+= Birch
+Mühlen-
+= Mill
+Heu-
+= Hay
+Wiesen-
+= Meadow
+Korn-
+= Corn
+Eichen-
+= Oak
+Tannen-
+= Fir
+Hirsch-
+= Stag
+Moos-
+= Moss
+Farn-
+= Fern
+Sand-
+= Sand
+Dünen-
+= Dune
+Sonnen-
+= Sun
+Salz-
+= Salt
+Kupfer-
+= Copper
+Staub-
+= Dust
+Falken-
+= Falcon
+Grau-
+= Gray
+Silber-
+= Silver
+Adler-
+= Eagle
+Stein-
+= Stone
+Hoch-
+= High
+Eisen-
+= Iron
+Möwen-
+= Gull
+Nord-
+= North
+West-
+= West
+Hafen-
+= Harbor
+Anker-
+= Anchor
+Watt-
+= Tide
+Nebel-
+= Fog
+Frost-
+= Frost
+Schnee-
+= Snow
+Eis-
+= Winter
+-tal
+= dale
+-feld
+= field
+-au
+= ley
+-gau
+= shire
+-rain
+= wick
+-brück
+= bridge
+-wald
+= wood
+-hain
+= grove
+-grund
+= hollow
+-loh
+= hurst
+-mark
+= mark
+-ebene
+= plain
+-weite
+= flat
+-land
+= land
+-becken
+= basin
+-horn
+= horn
+-fels
+= rock
+-grat
+= ridge
+-berg
+= peak
+-joch
+= pass
+-tann
+= pine
+-küste
+= shore
+-strand
+= strand
+-bucht
+= bay
+-deich
+= cove
+-sund
+= sound
+-haven
+= haven
+-heim
+= holm
+-ania
+= ania
+-avien
+= avia
+-onien
+= onia
+-ien
+= ia
+-ova
+= ova
+-atien
+= atia
+-esien
+= esia
+-adien
+= adia

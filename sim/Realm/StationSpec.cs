@@ -25,6 +25,9 @@ public enum Merit : byte { Constant, Weather, Cheap, Fuel, Dear, Reserve, None }
 /// <param name="Tip">Woran man denken muss, ein kurzer Satz</param>
 public sealed record StationSpec(StationKind Kind, string Id, string Name, StationGroup Group, int Mw, int Cost, int Run, Merit Merit, string Tip)
 {
+    // Beim Lesen übersetzt, siehe Texts.cs
+    public string Name { get => T(field); init; } = Name;
+    public string Tip { get => T(field); init; } = Tip;
     /// <summary>Auf diesen Ebenen gibt es das.</summary>
     public Layer[] On { get; init; } = [Layer.Country, Layer.Continent, Layer.Planet];
     public bool Clean { get; init; } = true;
@@ -60,7 +63,7 @@ public static class Stations
         new(StationKind.Hub, "umspannwerk", "Umspannwerk", StationGroup.Net, 0, 10_000, 0, Merit.None, "Knoten für Leitungen, wo sonst nichts steht.") { Levels = 1 },
         new(StationKind.Institute, "institut", "Institut", StationGroup.Net, 200, 30_000, 0, Merit.None, "Macht aus übrigem Strom Forschungspunkte."),
 
-        new(StationKind.Coal, "kohle", "Kohlekraftwerk", StationGroup.Fossil, 800, 90_000, 60, Merit.Fuel, "Steht am Revier und baut es leer. Regelt langsam.") { On = Lower, Clean = false },
+        new(StationKind.Coal, "kohle", "Kohlekraftwerk", StationGroup.Fossil, 800, 90_000, 60, Merit.Fuel, "Steht am Kohlefeld und baut es leer. Regelt langsam.") { On = Lower, Clean = false },
         new(StationKind.Gas, "gas", "Gaskraftwerk", StationGroup.Fossil, 900, 78_000, 140, Merit.Dear, "Braucht ein Rohr vom Gasfeld. Springt sofort an.") { On = Lower, Clean = false },
         new(StationKind.GasWell, "gasbohrung", "Gasbohrung", StationGroup.Fossil, 1_800, 40_000, 0, Merit.None, "Holt Gas aus dem Feld. Mit einem Rohr geht es zum Kraftwerk.") { On = Lower },
         new(StationKind.Wind, "wind", "Windpark", StationGroup.Green, 700, 52_000, 8, Merit.Weather, "Mit Abstand bauen, sonst nehmen sie sich den Wind."),

@@ -29,6 +29,7 @@ public partial class DevTools
         GetWindow().Size = new Vector2I(1600, 900); await Frames(3);
         var middle = GetViewport().GetVisibleRect().Size / 2;
         // Gespielt wird auf der obersten offenen Ebene
+        Sim.Realm.EndingSeen = true; // sonst käme die Schrift vom Ende dazwischen, die prüft --playtest=anzeige
         var realm = Sim.Realm; var land = realm.Top!; var layer = land.Spec.Layer; string here = land.Spec.Name, first = RealmTree.In(layer).First().Name;
         await MapsReady(); Maps.SkipLift(); await Frames(5);
         Check("In der Fabrik ist von der Landkarte nichts zu sehen", !Desk.Visible && !Main.OnMap && Main.BarFits);
@@ -70,7 +71,7 @@ public partial class DevTools
         await Press(group); await Frames(3); await Press(Key.Key1); await Frames(3);
         Check($"Taste {group.ToString()[3..]} und dann 1 nimmt ein grünes Werk in die Hand", Desk.Tool == BoardTool.Station && Desk.Kind.Spec().Group == StationGroup.Green);
         var kind = Desk.Kind;
-        int Pick() => Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && land.Places.All(p => land.Map.Distance(p.Cell, c) > 250) && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => land.MeanPercent(kind, c)).First();
+        int Pick() => Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Quote(kind, c).To >= 0 && land.Places.All(p => land.Map.Distance(p.Cell, c) > 250) && !Desk.Covers(Maps.PointOf(c)) && !Desk.Covers(Maps.PointOf(c) + new Vector2(0, 120)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderByDescending(c => (land.Places.All(p => Maps.PointOf(p.Cell).DistanceTo(Maps.PointOf(c)) > 280), land.MeanPercent(kind, c))).First(); // möglichst weit weg von allen Schildern
         int cell = Pick();
         Move(Maps.PointOf(cell)); await Frames(4);
         await Shot("bauen");
@@ -146,6 +147,7 @@ public partial class DevTools
         }
 
         if (layer < Layer.Planet && realm.CanOpen(layer + 1)) { await PlaytestOpening(land, Shot); }
+        if (Sim.LabsFree) await PlaytestNamesakes(Shot);
 
         // Zurück zur Figur
         await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? Mid(back) : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
@@ -261,6 +263,10 @@ public partial class DevTools
         if (on.Count == 0) { await Press(Key.Space); Sim.Do(CommandType.BoardCut, line.a, line.b, c: (int)land.Spec.Layer); return; }
         await Click(on[on.Count / 2]); await Calm();
         Check("Klick auf die Leitung zeigt ihre Werte", Desk.Selected == made && FindLabel("trägt gerade") != null && FindLabel("Die Leitung ist voll") == null);
+        bool early = FindLabel("bräuchte abends") != null;
+        for (int i = 0; i < 6 * World.TicksPerSecond; i++) Sim.Step(); // alle fünf Sekunden wird geplant
+        await Frames(4);
+        Check("Was sie abends bräuchte, steht erst da, wenn es gerechnet ist", !early && made.EveningFlow >= 0 && FindLabel("bräuchte abends") != null);
         await shot("leitung");
         if (land.LineCap > 1)
         {
@@ -276,6 +282,15 @@ public partial class DevTools
     /// <summary>Große Vorschau, Prüfung starten, Verlauf und Ausgang.</summary>
     async Task PlaytestForecast(Board land, Func<string, Task> shot)
     {
+        var (year, home, wrong) = (new Board(land.Seed, land.Map), land.Places[0].Site, 0); // ein leeres Brett, damit es nicht am Tag des Spielstands hängt
+        for (int day = 0; day < Weather.YearDays; day++)
+        {
+            long start = (long)day * World.DayTicks; int clock = day * 5_000 % World.DayTicks; // jeden Tag zu einer anderen Uhrzeit
+            year.Step(start, clock); var ahead = new ForecastDay(year, false);
+            int off = Enumerable.Range(0, World.DayTicks / 100).Count(i => ahead.IsNight(i * 100.0 / World.DayTicks) != (year.Weather.Sun(home.X, home.Y, start + i * 100, (clock + i * 100) % World.DayTicks) == 0));
+            if (off > 2) wrong++; // am Anfang und am Ende der Nacht darf je eine Stelle danebenliegen
+        }
+        Check("Der Nachtstreifen der Vorschau liegt an jedem Tag des Jahres dort, wo die Heimat keine Sonne hat", wrong == 0);
         var part = Desk.Part<BoardForecast>();
         if (!part.Panels.Any()) { GD.Print("--     noch kein Ort am Netz, also keine Vorschau"); return; }
         float small = part.Panels.First().Size.X;
@@ -298,7 +313,12 @@ public partial class DevTools
         land.Exam = ExamState.Ready; Sim.Step(); await Frames(5);
         if (!land.MarketReady)
         {
-            Check("Ohne genug Kunden ist der Knopf der Prüfung aus, und es steht da, wie viele fehlen", FindExact("Prüfung starten").Disabled && FindLabelWith("Nötig sind") != null);
+            Check("Ohne genug Kunden steht da, wie viele fehlen", FindLabelWith("Nötig sind") != null && TryButton("Prüfung starten") == null);
+            await shot("pruefung-kunden");
+            await Click(Mid(FindExact("Konkurrenten"))); await Frames(5);
+            Check("Der Knopf führt dann zu den Konkurrenten", Main.Hud.WindowOpen && FindLabelWith("darf die Prüfung starten") != null);
+            await shot("pruefung-konkurrenten");
+            await Press(Key.Escape); await Frames(3);
             (land.Exam, land.ExamStart, land.ExamDark) = kept; await Frames(3);
             return;
         }

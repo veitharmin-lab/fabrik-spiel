@@ -18,7 +18,7 @@ public static class StandingRules
 
     /// <summary>So viele Punkte hebt eine Kampagne je Stufe: keine, klein, mittel, groß. Höher als CampaignTop kommt sie nie.</summary>
     public static readonly int[] Lift = [0, 40, 75, 100];
-    public static readonly string[] LevelNames = ["Keine", "Klein", "Mittel", "Groß"];
+    public static readonly TextList LevelNames = ["Keine", "Klein", "Mittel", "Groß"];
     public const int CampaignTop = 40;
     /// <summary>So viel Promille vom Wert des Stroms, der einer Gruppe nicht gefällt, kosten LiftBase gekaufte Punkte. Mehr Punkte kosten überproportional mehr.</summary>
     public const int CostPermille = 300, LiftBase = 70;
@@ -199,11 +199,11 @@ public sealed class Standing(Realm realm)
         var w = realm.World;
         Array.Clear(Deeds.Worth);
         long missing = Math.Max(0, w.DemandKw - w.SuppliedKw) / 1000, wanted = w.DemandKw / 1000;
-        // Die Region, in der man gerade ist. Für die anderen zählt, womit sie zuletzt liefen
+        // Die Region, in der man gerade ist. Für die anderen zählt, womit sie an ihrem letzten Tag liefen
         var made = new long[Deeds.Worth.Length];
         w.AddMix(made);
-        long here = made.Sum();
-        if (here > 0) _mix[w.Regions.Active] = made.Select(kw => (int)(kw * 1000 / here)).ToArray();
+        var day = w.Regions.DayMix(); long whole = day.Sum();
+        if (whole > 0) _mix[w.Regions.Active] = day.Select(kw => (int)(kw * 1000 / whole)).ToArray();
         for (int c = 0; c < made.Length; c++) Deeds.Worth[c] += World.IncomeAt(1000) * made[c] / 1000;
         foreach (var r in w.Regions.Idle) { var mix = MixOf(r.Place); for (int c = 0; c < mix.Length; c++) Deeds.Worth[c] += r.IncomePerMinute * mix[c] / 1000; }
         // Mischung der Ebene darunter in Tausendsteln. Baupläne machen Strom wie das Vorbild
@@ -212,10 +212,11 @@ public sealed class Standing(Realm realm)
         {
             var mw = new long[below.Length];
             for (int k = 0; k < b.MwOf.Length; k++) if (Factions.ClassOf((StationKind)k) is { } c) mw[(int)c] += b.MwOf[k];
-            long copied = b.MwOf[(int)StationKind.Copy];
-            for (int c = 0; c < mw.Length; c++) mw[c] += copied * below[c] / 1000;
+            long copied = b.MwOf[(int)StationKind.Copy]; var plans = CopyMix(b, below);
+            for (int c = 0; c < mw.Length; c++) mw[c] += copied * plans[c] / 1000;
             // Was andere eigene Regionen abgeben. Die, in der man gerade ist, zählt nicht noch einmal, ihr Strom steht schon oben
             int active = b.Spec.Layer == Layer.Country ? w.Regions.Active : 0;
+            foreach (var p in b.Places) if (p.Own) p.OfferClean = CleanOf(p.IsHome ? below : MixOf(p.Index)); else if (p.Copy > 0) p.CopyClean = CleanOf(PlanMix(b, p, below));
             foreach (var p in b.Places) if (p.Own && p.Index != active && p.TakenMw > 0) { var mix = MixOf(p.Index); for (int c = 0; c < mw.Length; c++) mw[c] += (long)p.TakenMw * mix[c] / 1000; }
             long all = mw.Sum();
             for (int c = 0; c < mw.Length; c++) Deeds.Worth[c] += mw[c] * b.MeanPrice / 60;
@@ -269,6 +270,23 @@ public sealed class Standing(Realm realm)
     readonly Dictionary<int, int[]> _mix = new(); // je Region, womit sie Strom macht, in Tausendsteln
     static readonly int[] OnlyCoal = [1000, 0, 0, 0, 0];
     int[] MixOf(int region) => _mix.GetValueOrDefault(region, OnlyCoal);
+    /// <summary>So viel Prozent davon ohne Kohle, Öl und Gas.</summary>
+    static int CleanOf(int[] mix) => 100 - (mix[(int)PowerClass.Coal] + mix[(int)PowerClass.OilGas]) / 10;
+    int[] PlanMix(Board b, Place p, int[] below) => b.Spec.Layer == Layer.Country && b.Places.FirstOrDefault(o => o.Own && o.Built && o.Site.Climate == p.Site.Climate) is { } like ? MixOf(like.Index) : below;
+    /// <summary>Womit alle Baupläne dieser Ebene Strom machen, in Tausendsteln: jeder wie die eigene Region im selben Klima, ohne eine solche wie die Ebene darunter.</summary>
+    int[] CopyMix(Board b, int[] below)
+    {
+        long all = b.Places.Sum(p => (long)b.CopyMw(p));
+        if (all == 0 || b.Spec.Layer != Layer.Country) return below;
+        var sum = new long[below.Length];
+        foreach (var p in b.Places)
+        {
+            if (p.Copy == 0) continue;
+            var mix = PlanMix(b, p, below);
+            for (int c = 0; c < sum.Length; c++) sum[c] += (long)b.CopyMw(p) * mix[c];
+        }
+        return sum.Select(n => (int)(n / all)).ToArray();
+    }
 
     // ---- Spielstand ----
 
