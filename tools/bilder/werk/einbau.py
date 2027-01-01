@@ -76,5 +76,5 @@ von('fabriken',('generatorwerk','generatorwerk_E','generatorwerk_E_lauf_0'),('ro
 von('wind',('windrad','windrad','windrad_rotor_0'),('windrad2','windrad2','windrad2_rotor_0'),('batterie','batterie','batterie_stand_6'),('mast','strommast'),('fernmast','fernmast_0'))
 von('oel',('tiefpumpe','tiefpumpe_E','tiefpumpe_E_nick_0'));von('labor',('labor','labor','labor_licht'))
 von('wasser',('grundwasserpumpe','grundwasserpumpe_E','grundwasserpumpe_E_lauf_0'),('uferpumpe','uferpumpe_E','uferpumpe_E_lauf_0'),('druckstation','druckstation_E','druckstation_E_lauf_0','druckstation_E_druck_3'))
-von('bahnhof',('gueterbahnhof','gueterbahnhof_S','gueterbahnhof_S_licht','gueterbahnhof_S_kisten_2','gueterbahnhof_S_portal','gueterbahnhof_S_kran_0'));von('kraft2',('kraftwerk2','kraftwerk2_E','kraftwerk2_E_glut_2'))
+von('bahnhof',('gueterbahnhof','gueterbahnhof_S','gueterbahnhof_S_licht','gueterbahnhof_S_kisten_2','gueterbahnhof_S_portal','gueterbahnhof_S_kran_0'));von('kraft2',('kraftwerk2','kraftwerk2_E_1','kraftwerk2_E_1_glut_2'))
 print(len(neu),'neue Bilder, Atlas',B.size,len(J),'Namen,',len(schon),'verschiedene Bilder')

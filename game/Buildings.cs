@@ -247,27 +247,22 @@ public partial class WorldView
 
     void DrawPlant2(Vector2 o, Dir dir, Plant? p)
     {
-        int d = (int)dir;
+        int d = (int)dir, stage = Looks.Plant2(Sim);
         DrawInlets(EntityKind.Plant2, o, dir, p, behind: true);
-        Pic(Atlas.Plant2[d], o);
+        Pic(Atlas.Plant2[stage][d], o);
         DrawInlets(EntityKind.Plant2, o, dir, p, behind: false);
         if (p == null) return;
         int Level(int n) => Math.Min(3, (n * 4 - 1) / p.Spec.Capacity);
         if (p.Coal > 0) Pic(Atlas.Plant2Coal[d][Level(p.Coal)], o);
         if (p.Dust > 0) Pic(Atlas.Plant2Dust[d][Level(p.Dust)], o);
         float load = (float)p.LoadKw / Sim.MaxKwOf(p.Kind);
-        if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
+        if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[stage][d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
         if (load > 0)
         {
-            var (a, b) = dir switch
-            {
-                Dir.East => (new Vector2(190, -84), new Vector2(218, -66)),
-                Dir.West => (new Vector2(66, -84), new Vector2(38, -66)),
-                Dir.South => (new Vector2(212, 6), new Vector2(238, 6)),
-                _ => (new Vector2(138, 12), new Vector2(164, 12)),
-            };
-            DrawSmoke(o + a, load);
-            DrawSmoke(o + b, load, 0.37f);
+            var chimneys = Atlas.Plant2Mouths.Chimneys[d];
+            for (int i = 0; i < chimneys.Length; i++) DrawSmoke(o + chimneys[i], load, i * 0.37f);
+            var towers = Atlas.Plant2Mouths.Towers[stage][d];
+            for (int i = 0; i < towers.Length; i++) DrawSteam(o + towers[i], load, 0.2f + i * 0.37f);
         }
         DrawLeads(p.X, p.Y, p.Size, dir);
     }
