@@ -28,7 +28,8 @@ static class ChainTests
     }
 
     /// <summary>
-    /// Spielstände zum Ansehen: am Anfang, wenn die Reserve aufgebraucht ist, und dieselbe Anlage halb und ganz ausgebaut.
+    /// Spielstände zum Ansehen: am Anfang, wenn die Reserve aufgebraucht ist, und dieselbe Anlage kurz nach den halben und nach allen Verbesserungen,
+    /// wenn die Stadt mit der neuen Reserve wieder baut.
     /// Danach lassen sie sich mit --laden=DATEI öffnen, auch in einer älteren Fassung desselben Formats, für Bilder vorher und nachher.
     /// </summary>
     public static void WriteScenes(string folder, int seed)
@@ -48,8 +49,8 @@ static class ChainTests
         (w.Player.X, w.Player.Y) = (w.Plants[0].X + 1.5, w.Plants[0].Y + 4.5);
         Play(3); Save("1-waechst");
         Play(25); Save("2-steht");
-        Buy(4); Play(12); Save("3-ausgebaut");
-        Buy(World.MaxUpgradeLevel); Play(10); Save("4-voll-ausgebaut");
+        Buy(4); Play(2); Save("3-ausgebaut");
+        Buy(World.MaxUpgradeLevel); Play(2); Save("4-voll-ausgebaut");
     }
 
     static List<(string, bool, string)> Play(int seed)
