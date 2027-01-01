@@ -17,6 +17,7 @@ public partial class Hud
 
     public void ShowDetail(Entity? e)
     {
+        if (e != Detail) _detail.Tight = 0;
         Detail = e is Belt or Crossing ? null : e; // ein Band zeigt seinen ganzen Abschnitt, siehe ShowRoute
         DetailRoute = null;
         if (Detail != null) _upgradesOpen = _catalogOpen = false;
@@ -31,9 +32,14 @@ public partial class Hud
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
         _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;
-        _detail.Show(RowsFor(e));
-        _detail.Size = _detail.GetCombinedMinimumSize();
-        _detail.Position = new Vector2(_root.Size.X - _detail.Size.X - 12, _corner.GetRect().End.Y + 6);
+        float top = _corner.GetRect().End.Y + 6; var rows = RowsFor(e);
+        for (; ; _detail.Tight++) // passt es bei großer Schrift nicht auf den Schirm, wird es enger gesetzt und bleibt dann so
+        {
+            _detail.Show(rows);
+            _detail.Size = _detail.GetCombinedMinimumSize();
+            if (_detail.Size.Y <= _root.Size.Y - top - 6 || _detail.Tight == 2) break;
+        }
+        _detail.Position = new Vector2(_root.Size.X - _detail.Size.X - 12, top);
     }
 
     // ---- Kurz ----

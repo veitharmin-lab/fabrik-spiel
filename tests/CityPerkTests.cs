@@ -45,6 +45,16 @@ static class CityPerkTests
             bool right = c.Level == said.Level && over >= 0 && over <= house && said.MoreKw == said.AtKw - from && paid >= said.Once && paid <= said.Once * 1.1 && Pays(c) - income - said.MorePerMinute is >= 0 and var extra && extra <= World.IncomeAt(house, c.Plan.DollarsPerMwh);
             check($"Vorschau {type}: Level, Strom, Zahlung und Mehreinnahmen kommen wie angekündigt, und Nachsehen ändert nichts", right && quiet && said.Need == LevelNeed.None, $"Level {c.Level}/{said.Level} {c.DayKw}/{said.AtKw} kW, {paid}/{said.Once} $, +{Pays(c) - income}/{said.MorePerMinute} $ pro Minute, {said.Need}, {guard} Ticks");
         }
+        // Was das nächste Level bringt, darf nicht mit der Uhrzeit springen. Ein Kraftwerk reicht am Tag, am Abend nicht
+        {
+            var w = With(1, Plan("wohnstadt", 100)); var c = w.City; int steps = c.MaxSteps / 4;
+            LevelAhead At(Func<bool> time) { while (!time()) Run(w, 20); c.SetSteps(steps); Run(w, 5); return c.Ahead!.Value; }
+            var noon = At(() => c.LoadPercent == 100); bool bright = c.Lit; int got = c.SuppliedKw;
+            var late = At(() => c.LoadPercent == c.Type.EveningPercent); bool dark = !c.Lit && c.ShortAtEvening; int evening = c.SuppliedKw;
+            var night = At(() => c.LoadPercent < 100);
+            check("Abends im Dunkeln verspricht das nächste Level dasselbe wie am Mittag", bright && dark && late.MoreKw == noon.MoreKw && late.MorePerMinute == noon.MorePerMinute && late.Once == noon.Once && night.MoreKw == noon.MoreKw, $"{noon.MoreKw} {late.MoreKw} {night.MoreKw} kW, {noon.MorePerMinute} {late.MorePerMinute} $, mittags {got} und abends {evening} von {c.EveningKw} kW");
+            check("Am Abend zählt dazu, was heute schon fehlt", late.MoreEveningKw == (int)((long)late.AtKw * c.Type.EveningPercent / 100) - evening && late.MoreEveningKw > late.MoreKw, $"{late.MoreEveningKw} kW");
+        }
         var done = With(3, Plan("wohnstadt", 100)); done.City.SetSteps(done.City.MaxSteps);
         check("Eine fertige Stadt hat kein nächstes Level", done.City.Ahead == null && done.City.LevelWith(int.MaxValue) == done.City.MaxLevel, "");
     }

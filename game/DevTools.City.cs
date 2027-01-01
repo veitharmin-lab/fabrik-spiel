@@ -93,6 +93,12 @@ public partial class DevTools
         Check("Andere Städte haben keinen", Sim.Cities.All(c => c.Perk == CityPerk.Labs || Tower(c) == null));
         PlantsAt(centre, 9); centre.SetSteps(centre.MaxSteps); Advance(60);
 
+        // Auch eine fertige Stadt kann ihr Kabel verlieren
+        PlantsAway(centre); Advance(40);
+        await Look("kabel-weg", centre, () => Check("Fertig, aber ohne Kabel: Das Fenster sagt es", Has("Es kommt kein Kabel mehr an.") && Has("Zu wenig Strom")));
+        Check("und das Draufzeigen auch", Main.Hud.TipFor(centre).Problem == T("kein Kabel"));
+        PlantsAt(centre, 9); Advance(60);
+
         // Labor: Der Anteil der Rechenstädte steht dabei
         var plant = Sim.Plants.First(); bool placed = false;
         for (int r = 1; r < 14 && !placed; r++) for (int y = plant.Y - r; y <= plant.Y + 4 + r && !placed; y++) for (int x = plant.X - r; x <= plant.X + 4 + r && !placed; x++)
@@ -106,6 +112,27 @@ public partial class DevTools
             Main.Hud.ShowDetail(null);
         }
         else Check("Ein Labor steht", false);
+        // Die vollsten Fenster bei großer Schrift auf einem kleinen Schirm: nichts unter dem Rand, und der Satz zappelt nicht
+        foreach (var (c, name) in new[] { (works, "ohne-kohle"), (centre, "dunkel") })
+        {
+            c.Contract = new() { Kw = 20_000, Price = 500, SignedAt = Sim.Tick };
+            if (c == centre) { PlantsAway(c); PlantsAt(c, 2); c.SetSteps(c.MaxSteps * 60 / 100); }
+            Advance(60); GetWindow().Size = new Vector2I(1280, 720); Settings.SetUiScale(125); await Frames(4);
+            await Look($"{name}-gross", c);
+            Settings.SetUiScale(100); GetWindow().Size = new Vector2I(1600, 900); c.Contract = null; await Frames(4);
+        }
+        // Die letzte Kohle: Mal ist es hell, mal dunkel. Das Fenster darf dabei nicht dauernd umbauen
+        Main.Hud.ShowDetail(centre); var heights = new System.Collections.Generic.List<float>(); bool lit = true; int flips = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            foreach (var p in Sim.Plants) p.Coal = i % 4 < 2 ? p.Spec.Capacity : 0;
+            centre.SetSteps(centre.MaxSteps / 10); Sim.Step(); await Frames(1);
+            if (centre.Lit != lit) { lit = centre.Lit; flips++; }
+            heights.Add(Main.Hud.FindChildren("*", "", true, false).OfType<DetailPanel>().First(p => p.IsVisibleInTree()).Size.Y);
+        }
+        Check($"Flackert der Strom, bleibt das Fenster ruhig ({flips} Wechsel, {heights.Zip(heights.Skip(1)).Count(h => h.First != h.Second)} mal andere Höhe)", flips > 5 && heights.Zip(heights.Skip(1)).Count(h => h.First != h.Second) <= 2);
+        Main.Hud.ShowDetail(null); await Frames(2);
+
         // Jede Stadtart auf drei Leveln, nur für die Bilder
         if (to != null)
         {

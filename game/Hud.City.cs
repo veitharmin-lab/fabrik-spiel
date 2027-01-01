@@ -17,8 +17,8 @@ public partial class Hud
     /// <summary>Was wirklich klemmt. Ist nur gerade kein Strom übrig, steht das ruhig bei NextLevel.</summary>
     internal static string? Problem(City c, World w) => c.Limit switch
     {
-        _ when c.Connected && !c.Lit => Units.Power(c.DemandKw - c.SuppliedKw) is var lacks && c.ShortAtEvening ? T($"abends fehlen {lacks}") : T($"es fehlen {lacks}"),
-        CityLimit.NoCable => T("noch kein Kabel"),
+        _ when !c.Connected => c.Built ? T("kein Kabel") : T("noch kein Kabel"), // auch eine fertige Stadt kann ihr Kabel verlieren
+        _ when !c.Lit => Units.Power(c.DemandKw - c.SuppliedKw) is var lacks && c.ShortAtEvening ? T($"abends fehlen {lacks}") : T($"es fehlen {lacks}"),
         CityLimit.NoCoal => T("braucht Kohle per Band"),
         CityLimit.Soot => w.Burners.Count > 0 ? T("Kraftwerk zu nah") : T("Kohlekraftwerk zu nah"),
         _ => null,
@@ -40,12 +40,15 @@ public partial class Hud
     /// <summary>Was eine Stadt auf diesem Level außer Geld bringt: ein Wort dafür und wie viel. Null, wenn nichts.</summary>
     static (string word, string much)? PerkOf(City c, World w, int level) => w.LabsFree && w.PerkPercent(c, level) is > 0 and var percent ? (T("macht Labore schneller"), T($"{percent} %")) : null;
 
+    /// <summary>In $ pro Minute, mit dem, was über ihren Vertrag läuft.</summary>
+    static long Earns(City c) => World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh) + (c.Contract is { } v ? World.IncomeAt(v.SuppliedKw, v.Price) : 0);
+
     TipCard.Content TipFor(City c)
     {
         var sim = Main.Sim;
         bool done = c.Built && c.Lit;
         return new(c.Name, "", Problem(c, sim), LevelOf(c), done ? null : c,
-            [(c.LoadPercent > 100 ? T("braucht abends") : c.LoadPercent < 100 ? T("braucht nachts") : T("braucht"), Units.Power(c.DemandKw)), done ? ("", T($"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute")) : (FullyBuilt(c), Units.Power(c.PeakKw))],
+            [(c.LoadPercent > 100 ? T("braucht abends") : c.LoadPercent < 100 ? T("braucht nachts") : T("braucht"), Units.Power(c.DemandKw)), done ? ("", T($"+{Earns(c):N0} $ pro Minute")) : (FullyBuilt(c), Units.Power(c.PeakKw))],
             done ? PerkOf(c, sim, c.Level) : c.Built || Problem(c, sim) != null ? null : (NextLevel(c), UntilLevel(c, sim)));
     }
 
@@ -56,7 +59,7 @@ public partial class Hud
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
 
         rows.Add(new(DetailPanel.Kind.Head, c.Name, c.Type.Wish, Icon: "symbol_haus_hell")); Line();
-        string? stopped = Stopped(c, sim), hint = Hint(c, sim);
+        var (stopped, hint) = Say(c, sim);
         rows.Add(new(DetailPanel.Kind.Town, LevelOf(c), stopped != null ? c.Built ? T("Zu wenig Strom") : T("Der Bau ruht") : c.Built ? T("fertig gebaut") : UntilLevel(c, sim), Town: LevelBar.Reading.Of(c)));
         if (stopped != null) rows.Add(new(DetailPanel.Kind.Note, "", stopped, true));
         if (hint != null) rows.Add(new(DetailPanel.Kind.Text, "", hint));
@@ -64,9 +67,12 @@ public partial class Hud
 
         // Jetzt
         Pair(T("bekommt"), Units.Filled(c.SuppliedKw, c.DemandKw, power: true));
-        if (c.EveningKw > c.DemandKw && !c.Built) Pair(T("abends braucht sie"), Units.Power(c.EveningKw));
+        // Das Level hängt am Bedarf des Tages. Abends und nachts ist der sonst nicht zu sehen
+        string evening = Units.Power(c.EveningKw), day = Units.Power(c.DayKw);
+        if (c.LoadPercent != 100 && !c.Built) Pair(T("tagsüber braucht sie"), c.EveningKw > Math.Max(c.DemandKw, c.DayKw) ? T($"{day}, abends {evening}") : day);
+        else if (c.EveningKw > c.DemandKw && !c.Built) Pair(T("abends braucht sie"), evening);
         if (c.WantsCoal && !c.Built) Pair(T("Kohle"), T($"{Units.Rate(c.CoalRate(sim.Tick))} von {Units.Rate(c.CoalNeed)}"));
-        if (c.Connected) Pair(T("bringt dir gerade"), T($"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh) + (c.Contract is { } v ? World.IncomeAt(v.SuppliedKw, v.Price) : 0):N0} $ pro Minute"));
+        if (c.Connected) Pair(T("bringt dir gerade"), T($"{Earns(c):N0} $ pro Minute"));
         if (PerkOf(c, sim, c.Level) is var (perk, much)) Pair(perk, c.Connected && c.Lit ? much : T($"{much}, ruht gerade"));
 
         // Das nächste Level
@@ -86,11 +92,29 @@ public partial class Hud
         rows.Add(new(DetailPanel.Kind.Button, T("Verlauf"), Press: () => OpenOverview(Overview.Page.Cities)));
     }
 
+    /// <summary>So lange bleibt ein Satz mindestens stehen, in Ticks.</summary>
+    const int Steady = 3 * World.TicksPerSecond;
+    (City? City, bool Wired, string? Stopped, string? Hint, long Since, long Seen) _cityNews;
+
+    /// <summary>
+    /// Was klemmt und was man dazu wissen muss. Geht die Kohle aus, flackert der Strom mehrmals in der Sekunde. Dann bleibt der ernstere Satz stehen,
+    /// sonst spränge das ganze Fenster hin und her.
+    /// </summary>
+    (string? Stopped, string? Hint) Say(City c, World w)
+    {
+        static int Weight(string? stopped, string? hint) => (stopped != null ? 2 : 0) + (hint != null ? 1 : 0);
+        var (stopped, hint) = (Stopped(c, w), Hint(c, w));
+        bool open = _cityNews.City == c && _cityNews.Wired == c.Connected && w.Tick - _cityNews.Seen is >= 0 and < World.TicksPerSecond; // das Fenster war eben schon da
+        if (open && Weight(stopped, hint) < Weight(_cityNews.Stopped, _cityNews.Hint) && w.Tick - _cityNews.Since < Steady) _cityNews = _cityNews with { Seen = w.Tick };
+        else _cityNews = (c, c.Connected, stopped, hint, w.Tick, w.Tick);
+        return (_cityNews.Stopped, _cityNews.Hint);
+    }
+
     /// <summary>Was wirklich klemmt, als Satz in Orange. Sonst null.</summary>
     static string? Stopped(City c, World w) => c.Limit switch
     {
-        _ when c.Connected && !c.Lit => (c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : "") + Lacks(c.DemandKw - c.SuppliedKw, c.ShortAtEvening, w.WaitsForDeals(c)),
-        CityLimit.NoCable => T("Es kommt noch kein Kabel an."),
+        _ when !c.Connected => c.Built ? T("Es kommt kein Kabel mehr an.") : T("Es kommt noch kein Kabel an."),
+        _ when !c.Lit => (c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : "") + Lacks(c.DemandKw - c.SuppliedKw, c.ShortAtEvening, w.WaitsForDeals(c)),
         CityLimit.NoCoal => T("Es fehlt Kohle, sie kommt per Band."),
         CityLimit.Soot => T($"Ein {(w.Burners.Count > 0 ? T("Kraftwerk mit Schornstein") : T("Kohlekraftwerk"))} steht näher als {Units.Length(c.SmokeRadius)}."),
         _ => null,
@@ -104,7 +128,12 @@ public partial class Hud
         string? missing = next.LacksKw == 0 ? null : c.Type.ReservePercent > 0 ? T($"Für Level {next.Level} sind {more} mehr nötig, die Reserve mitgezählt.") : T($"Für Level {next.Level} sind {more} mehr nötig.");
         switch (c.Limit)
         {
-            case CityLimit.NoCable: return c.NetSpareKw == 0 ? null : missing != null ? T($"Frei sind {free}. {missing}") : c.LevelWith(c.NetSpareKw) is var far && far == c.MaxLevel ? T("Für die ganze Stadt ist genug Strom frei.") : T($"Frei sind {free}, das reicht bis Level {far}.");
+            case CityLimit.NoCable:
+                if (c.NetSpareKw == 0) return null;
+                if (missing != null) return T($"Frei sind {free}. {missing}");
+                if (c.NetSpareKw >= c.PeakKw && c.LevelWith(c.NetSpareKw) == c.MaxLevel) return T("Für die ganze Stadt ist genug Strom frei.");
+                int far = c.LevelWith(c.NetSpareKw); // gerechnet mit dem Tag, abends kann es trotzdem knapp werden
+                return c.PeakKw > c.GoalKw ? T($"Frei sind {free}, das reicht tagsüber bis Level {far}.") : T($"Frei sind {free}, das reicht bis Level {far}.");
             case CityLimit.NoCoal or CityLimit.Soot: return missing;
             case CityLimit.NoWind: return w.Burners.Count == 0 ? T("Über Flauten hinweg reicht der Wind nicht für mehr.") : w.Turbines.Count == 0 ? T("Es kommt nicht genug Öl nach, um noch mehr zu versorgen.") : T("Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.");
             case CityLimit.NoNight: return T("Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.");

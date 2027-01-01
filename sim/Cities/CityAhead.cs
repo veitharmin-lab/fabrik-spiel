@@ -37,16 +37,19 @@ public sealed partial class City
     /// </summary>
     int CouldReachKw => !Connected ? NetSpareKw : Held && Lit ? Math.Max(ReachKw, DayKw + NetSpareKw) : ReachKw;
 
+    /// <summary>So viel bekommt sie am Tag. Im Dunkeln zählt nur, was ankommt: Was abends nicht für alles reicht, ist am Tag trotzdem ganz da.</summary>
+    int HasByDayKw => !Connected ? 0 : Lit ? DayKw : Math.Min(DayKw, LoadPercent > 100 ? SuppliedKw : ReachKw);
+
     /// <summary>Das nächste Level. Null, wenn sie fertig gebaut ist.</summary>
     public LevelAhead? Ahead
     {
         get
         {
             if (Built) return null;
-            int then = ToNextLevel().Then, at = KwOf(then, 100), now = Math.Min(DayKw, ReachKw), lacks = Math.Max(0, NextLevelNeedsKw - CouldReachKw); // im Dunkeln zählt nur, was ankommt
-            int evening = Math.Max(100, Type.EveningPercent);
+            int then = ToNextLevel().Then, at = KwOf(then, 100), now = HasByDayKw, lacks = Math.Max(0, NextLevelNeedsKw - CouldReachKw);
+            int atEvening = KwOf(then, Math.Max(100, Type.EveningPercent)), evening = Lit && Connected ? EveningKw : Math.Min(EveningKw, LoadPercent > 100 ? SuppliedKw : now);
             double coal = (long)(at - now) * Type.CoalGramsPerMw / 1e6;
-            return new(LevelAt(then), at, NextLevelNeedsKw - at, at - now, (int)((long)(at - now) * evening / 100), coal, LevelBonusAt(at), World.IncomeAt(at, Plan.DollarsPerMwh) - World.IncomeAt(now, Plan.DollarsPerMwh), lacks, NeedFor(lacks));
+            return new(LevelAt(then), at, NextLevelNeedsKw - at, at - now, atEvening - evening, coal, LevelBonusAt(at), World.IncomeAt(at, Plan.DollarsPerMwh) - World.IncomeAt(now, Plan.DollarsPerMwh), lacks, NeedFor(lacks));
         }
     }
 

@@ -3,6 +3,10 @@ macht Labore schneller
 = speeds up labs
 {0}, ruht gerade
 = {0}, paused
+tagsüber braucht sie
+= needs by day
+Es kommt kein Kabel mehr an.
+= No cable reaches it any more.
 mehr Strom
 = more power
 {0}, abends {1}
@@ -25,6 +29,8 @@ Frei sind {0}. {1}
 = {0} is free. {1}
 Frei sind {0}, das reicht bis Level {1}.
 = {0} is free, enough up to level {1}.
+Frei sind {0}, das reicht tagsüber bis Level {1}.
+= {0} is free, enough by day up to level {1}.
 Für die ganze Stadt ist genug Strom frei.
 = There's enough free power for the whole town.
 Sie will {0} Reserve, frei sind {1}.
