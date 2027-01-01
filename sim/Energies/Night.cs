@@ -68,7 +68,7 @@ public sealed partial class World
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
-        foreach (var p in _plants) { long kw = MaxKwOf(p); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000; }
+        foreach (var p in _plants) { long kw = MaxKwOf(p.Kind); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000; }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += m.OwnPower || m.Feeder != null ? m.Cells * MinerSpeedPercent : 0;
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
         foreach (var m in _works)

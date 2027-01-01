@@ -673,7 +673,7 @@ static class OilTests
         if (groups.Count != w.PipeNets.Count) return $"{w.PipeNets.Count} Netze statt {groups.Count}";
         foreach (var net in w.PipeNets)
         {
-            int set = 15; foreach (var n in net.Nodes) if (n is Port p) set &= p.Accepts;
+            int set = PipeRules.AnyFluid; foreach (var n in net.Nodes) if (n is Port p) set &= p.Accepts;
             if (set == 0 || set != net.Mask) return $"Netz mit Anschlüssen für zwei Stoffe ({set}, {net.Mask})";
             if (net.Room != net.Nodes.Sum(n => (long)n.Room) || net.Tanks != net.Nodes.Count(n => n.Size == 2)) return "Größe falsch";
             if (net.Grams < 0 || net.Grams > net.Room) return $"{net.Grams} g in {net.Room}";

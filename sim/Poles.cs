@@ -60,6 +60,9 @@ public sealed partial class World
         SunTower => TowerRules.Kw,
         FreightYard => FreightRules.Kw,
         Pump => OilRules.PumpKw,
+        WaterPump { Kind: EntityKind.ShorePump } => WaterRules.ShoreKw,
+        WaterPump => WaterRules.WellKw,
+        Booster => WaterRules.BoosterKw,
         Refiner r => r.Spec.Kw,
         Injector => InjectorRules.Kw,
         Lab => LabMode != LabMode.Off && ResearchLeft ? ResearchRules.LabKw : 0,
@@ -115,7 +118,7 @@ public sealed partial class World
             _poles[i].Net = net;
         }
         FactoryNeedKw = 0;
-        foreach (var m in _miners.Concat<Entity>(_mills).Concat(_works).Concat(_yards).Concat(_sunTowers).Concat(OilUsers()))
+        foreach (var m in _miners.Concat<Entity>(_mills).Concat(_works).Concat(_yards).Concat(_sunTowers).Concat(OilUsers()).Concat(WaterUsers()))
         {
             if (m.Feeder?.Net is { } net) net.NeedKw += NeedKw(m);
             FactoryNeedKw += NeedKw(m);
@@ -133,6 +136,8 @@ public sealed partial class World
         foreach (var m in _mills) m.Power = Share(m);
         foreach (var m in _works) m.Power = Share(m);
         foreach (var t in _sunTowers) t.Power = Share(t);
+        foreach (var p in _waterPumps) p.Power = Share(p);
+        foreach (var b in _boosters) b.Power = Share(b);
         foreach (var f in _yards) f.Power = Share(f);
         foreach (var p in _pumps) p.Power = Share(p);
         foreach (var r in _refiners) r.Power = Share(r);

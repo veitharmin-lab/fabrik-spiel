@@ -68,7 +68,7 @@ public sealed partial class World
     public long CoalMilled { get; internal set; }
 
     /// <summary>Alles, was Strom braucht oder an einem Mast hängen kann.</summary>
-    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_yards).Concat(_labs).Concat(_sunTowers).Concat(AllSources).Concat(OilUsers());
+    IEnumerable<Entity> Wired() => _miners.Concat<Entity>(_mills).Concat(_works).Concat(_yards).Concat(_labs).Concat(_sunTowers).Concat(AllSources).Concat(OilUsers()).Concat(WaterUsers());
 
     public int MillStep(Mill m) => 3 * m.Power * (Knows(Tech.FastMills) ? ResearchRules.MillPercent : 100) / 100;
     /// <summary>Ohne Forschung.</summary>
@@ -83,6 +83,8 @@ public sealed partial class World
         EntityKind.Lab => LabsFree ? BuildState.Free : ContractsKnown ? BuildState.Locked : BuildState.Hidden,
         EntityKind.GridStation or EntityKind.GridTower => StateOfExport(),
         EntityKind.Freight => StateOfFreight(),
+        EntityKind.Pipe when Wet => BuildState.Free,
+        EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster => Wet ? BuildState.Free : BuildState.Hidden,
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
         EntityKind.Column or EntityKind.MotorHall when Knows(Tech.Oil) => OilBurned >= OilRules.BurnedToUnlock ? BuildState.Free : BuildState.Locked,
         EntityKind.Column or EntityKind.MotorHall => BuildState.Hidden,
@@ -112,7 +114,8 @@ public sealed partial class World
 
     /// <summary>Leistung eines Kraftwerks mit allen Upgrades. Jede Stufe bringt ein Viertel der Grundleistung.</summary>
     public int MaxKwOf(EntityKind k) => PlantSpec.Of(k).BaseKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
-    public int MaxKwOf(Plant p) => MaxKwOf(p.Kind);
+    /// <summary>Dazu, was sein Wasser gerade zulässt.</summary>
+    public int MaxKwOf(Plant p) => Math.Min(MaxKwOf(p.Kind), p.WaterKw);
     /// <summary>So viele Stück je Sekunde verbrennt es bei voller Leistung.</summary>
     public double MaxRateOf(EntityKind k, ItemType fuel) => (double)MaxKwOf(k) * TicksPerSecond / EnergyOf(k, fuel);
 

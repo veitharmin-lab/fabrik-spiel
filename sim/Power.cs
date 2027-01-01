@@ -35,11 +35,20 @@ public enum PlantLimit : byte
     CableFull,
     CityFull,   // die Stadt braucht nicht mehr
     Enough,     // hier hängen nur Labore, und die sind satt
+    NoWater,    // Kohle ist da, aber kein Wasser
+    LittleWater,
 }
 
 /// <summary>Kohle kommt hinten in den Bunker (gegenüber von Dir), Strom geht vorn auf der Seite Dir ins Kabel.</summary>
-public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant) : Source(kind, x, y, dir)
+public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant, bool wet = false) : Source(kind, x, y, dir), IPiped
 {
+    /// <summary>Anschluss für Wasser. Keiner, wenn es ohne auskommt: Kraftwerke aus Spielständen von davor laufen weiter wie bisher.</summary>
+    public Port[] Ports { get; } = wet ? PortSpec.Build(OilRules.PortsOf(kind), x, y, World.SizeOf(kind), dir) : [];
+    public bool NeedsWater => Ports.Length > 0;
+    /// <summary>So viel Leistung lässt das Wasser gerade zu, das ankommt.</summary>
+    public int WaterKw { get; internal set; } = wet ? 0 : int.MaxValue;
+    /// <summary>Verbrauchtes unter einem Gramm.</summary>
+    internal int Thirst;
     public readonly PlantSpec Spec = PlantSpec.Of(kind);
     public const int CoalCapacity = 24;
     public const int FullSteam = 10;
@@ -613,12 +622,14 @@ public sealed partial class World
     {
         if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
         if (!p.ReachesCity) return wired ? PlantLimit.NoCity : PlantLimit.NoCable;
+        if (p.WaterKw == 0 && p.Stock > 0) return PlantLimit.NoWater;
         if (p.AvailableKw == 0) return PlantLimit.NoCoal;
         if ((p.Saving || p.Holding) && dark) return PlantLimit.LittleCoal;
         int max = MaxKwOf(p);
-        if (p.LoadKw >= max) return PlantLimit.None;
+        if (p.LoadKw >= max) return p.WaterKw < MaxKwOf(p.Kind) && dark ? PlantLimit.LittleWater : PlantLimit.None;
         if (!dark) return PlantLimit.CityFull;
         if (narrow && p.RestKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
+        if (p.WaterKw < MaxKwOf(p.Kind) && p.AvailableKw >= max) return PlantLimit.LittleWater;
         // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
         if (max - p.AvailableKw + left < step || p.AvailableKw >= max) return PlantLimit.Remainder;
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow

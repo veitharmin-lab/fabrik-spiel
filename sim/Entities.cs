@@ -7,7 +7,8 @@ public enum EntityKind : byte { Belt, Miner, Plant, Cable, City, Pole, Mill, Pla
     Freight = 21,
     GlassFurnace = 22, ModuleWorks = 23, Module = 24, Inverter = 25, SandStore = 26, MirrorWorks = 27, Mirror = 28, SunTower = 29, SiliconFurnace = 30, CrystalPuller = 31, CrystalModule = 32,
     Pipe = 33, Pump = 34, Tank = 35, OilPlant = 36, Column = 37, MotorHall = 38, Coker = 39, Injector = 40,
-    Splitter = 41, Crossing = 42 } // Zahlen stehen in Spielständen, Neues nur anhängen, ohne Lücken
+    Splitter = 41, Crossing = 42,
+    WellPump = 43, ShorePump = 44, Booster = 45 } // Zahlen stehen in Spielständen, Neues nur anhängen, ohne Lücken
 
 public static class DirExt
 {

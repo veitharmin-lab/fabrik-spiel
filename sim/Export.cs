@@ -361,7 +361,7 @@ public sealed partial class World
         foreach (var p in _plants)
         {
             int one = !best ? EnergyOf(p.Kind, p.Fuel) : Math.Max(EnergyOf(p.Kind, ItemType.Coal), _mills.Count > 0 ? EnergyOf(p.Kind, ItemType.Dust) : 0);
-            energy += (long)MaxKwOf(p) * one; size += MaxKwOf(p);
+            energy += (long)MaxKwOf(p.Kind) * one; size += MaxKwOf(p.Kind);
         }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += best ? Powered(m) ? m.Cells * MinerSpeedPercent : 0 : MinerStep(m);
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
