@@ -75,6 +75,7 @@ public static class Readouts
         yield return new("", T("gefördert"), T("verbraucht", "Menge"), Kind: Kind.Head);
         foreach (var t in Raw)
             if (w.MadeOf(t) > 0) yield return new(Catalog.Of(t).Name, Units.Rate(Made(w, t)), Units.Rate(Used(w, t)));
+        if (w.WaterPumps.Count > 0) yield return new(T("Wasser"), Units.Rate(w.WaterPumps.Sum(p => p.GramsPerSecond) / 1000), Units.Rate(w.Plants.Sum(w.ThirstPerSecond) / 1000));
         if (w.MadeOf(ItemType.Coal) == 0) yield return Note(T("Noch gräbt keine Mine"));
     }
 
