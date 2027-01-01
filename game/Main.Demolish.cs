@@ -21,6 +21,9 @@ public partial class Main
     /// <summary>Seine beiden Ecken, wie sie gezogen wurden.</summary>
     internal (Vector2I From, Vector2I To)? ClearingArea => _area;
 
+    /// <summary>Nur für Prüfläufe: wie aufgezogen und losgelassen, auch dort, wo eine Leiste die Maus abfängt.</summary>
+    internal void MarkArea(Vector2I from, Vector2I to) => _area = (OnMapCell(from), OnMapCell(to));
+
     Vector2I OnMapCell(Vector2I c) => c.Clamp(Vector2I.Zero, new Vector2I(Sim.Width - 1, Sim.Height - 1));
 
     /// <summary>In jedem Bild neu: Was die Übersicht sagt, stimmt so immer mit dem überein, was ein Klick auf „Abreißen“ jetzt täte.</summary>

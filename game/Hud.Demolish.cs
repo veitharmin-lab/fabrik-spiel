@@ -98,7 +98,10 @@ public partial class Hud
         var room = _root.Size - size - Vector2.One * edge;
         float x = to.X + gap <= room.X ? to.X + gap : from.X - gap - size.X >= edge ? from.X - gap - size.X : room.X;
         float floor = _toolBar.Visible ? Mathf.Min(room.Y, _toolBar.GetGlobalRect().Position.Y - size.Y - 8) : room.Y;
-        return new Vector2(Mathf.Round(Mathf.Clamp(x, edge, Mathf.Max(edge, room.X))), Mathf.Round(Mathf.Clamp(from.Y, edge, Mathf.Max(edge, floor))));
+        x = Mathf.Round(Mathf.Clamp(x, edge, Mathf.Max(edge, room.X)));
+        // Oben nie unter die Leiste links oder die Knöpfe rechts, je nachdem, was über ihr liegt
+        float top = new[] { _infoPanel, _corner }.Where(b => b.IsVisibleInTree() && b.GetRect() is var r && r.Position.X < x + size.X + 6 && r.End.X > x - 6).Select(b => b.GetRect().End.Y + 8).Append(edge).Max();
+        return new Vector2(x, Mathf.Round(Mathf.Clamp(from.Y, Mathf.Min(top, Mathf.Max(edge, floor)), Mathf.Max(edge, floor))));
     }
 
     /// <summary>Lässt ausrechnen, was danach ausfällt, und noch einmal, wenn sich die Auswahl ändert.</summary>

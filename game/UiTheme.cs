@@ -10,7 +10,7 @@ public static class UiTheme
     const string Folder = "res://game/ui/";
     const int Scale = 2; // ein Bildpixel = 2 x 2 Einheiten, wie in der Welt
     /// <summary>Namen für Sonderformen, zu setzen als ThemeTypeVariation.</summary>
-    public const string ToolButton = "Werkzeug", Title = "Titel", Money = "Geld", Tip = "Hinweis", Name = "Name", KeyCap = "Taste";
+    public const string ToolButton = "Werkzeug", LowButton = "Niedrig", Title = "Titel", Money = "Geld", Tip = "Hinweis", Name = "Name", KeyCap = "Taste";
     /// <summary>
     /// Vier Stufen, an denen man auf jeder Karte dasselbe erkennt: was es ist (Title), was es bringt (Effect), was davor noch fehlt (Need), was es kostet (Cost).
     /// Kosten und Voraussetzung baut UiBlocks fertig zusammen.
@@ -44,6 +44,13 @@ public static class UiTheme
         t.SetTypeVariation(ToolButton, "Button"); // das Werkzeug in der Hand bleibt hell umrandet
         t.SetStylebox("pressed", ToolButton, Key("knopf_gewaehlt"));
         t.SetStylebox("hover_pressed", ToolButton, Key("knopf_gewaehlt"));
+        t.SetTypeVariation(LowButton, "Button"); // für lange Listen
+        foreach (var (state, look) in new[] { ("normal", "knopf"), ("hover", "knopf_maus"), ("pressed", "knopf_gedrueckt"), ("hover_pressed", "knopf_gedrueckt"), ("disabled", "knopf_aus") })
+        {
+            var low = Key(look);
+            (low.ContentMarginTop, low.ContentMarginBottom) = (2, 6);
+            t.SetStylebox(state, LowButton, low);
+        }
 
         foreach (var state in new[] { "normal", "focus", "read_only" }) t.SetStylebox(state, "LineEdit", new StyleBoxFlat { BgColor = new("14181d"), ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 6 });
         t.SetColor("font_color", "LineEdit", Text);

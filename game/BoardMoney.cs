@@ -62,7 +62,9 @@ public partial class BoardMoney : BoardPart
     static string Dollars(long d, long full) => Math.Abs(d) < full ? T($"{d:N0} $") : BoardText.Money(d);
 
     /// <summary>Was gerade mit Strom hereinkommt, aus Fabriken und von allen Ebenen, denn es ist überall dieselbe Kasse. Brennstoff ist schon abgezogen.</summary>
-    static long IncomeOf(World w) => w.IncomePerMinute + w.Regions.IncomePerMinute + w.Realm.Boards.Sum(b => b.IncomePerMinute)
+    static long IncomeOf(World w) => w.IncomePerMinute + w.Regions.IncomePerMinute + FromMaps(w);
+    /// <summary>Der Teil davon, den Land, Kontinent, Planet und gekaufte Konkurrenten einbringen.</summary>
+    internal static long FromMaps(World w) => w.Realm.Boards.Sum(b => b.IncomePerMinute)
         + w.Realm.Rivals.All.Where(r => r.State == RivalState.Owned).Sum(r => w.Realm.Rivals.RevenueOf(r) * RivalRules.Margin / 100);
 
     readonly Queue<long> _recent = new();

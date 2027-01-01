@@ -163,7 +163,7 @@ public partial class DevTools
 
         // Ein ganzer Park bei Tag und Nacht
         w = Fresh(); await Frames(3); BuildSolar("park"); await Frames(5);
-        Check($"Der Park läuft: {w.SunKw} kW Sonne, Turm {w.HeatKw} kW, Stadt {w.City.SuppliedKw} kW", w.SunKw > 20_000 && w.HeatKw > 5_000 && w.City.SuppliedKw > 10_000 && FindLabelWith("Solarmodule: ") != null);
+        Check($"Der Park läuft: {w.SunKw} kW Sonne, Turm {w.HeatKw} kW, Stadt {w.City.SuppliedKw} kW", w.SunKw > 20_000 && w.HeatKw > 5_000 && w.City.SuppliedKw > 10_000 && (await Unfold("strom")).Contains("Solarmodule, "));
         int made = w.PiecesOf(EntityKind.Module) + w.PiecesOf(EntityKind.CrystalModule);
         for (int i = 0; i < 20 * 150; i++) w.Step();
         Check($"Aus dem Modulwerk kommen Module ({w.PiecesOf(EntityKind.Module) + w.PiecesOf(EntityKind.CrystalModule) - made})", w.PiecesOf(EntityKind.Module) + w.PiecesOf(EntityKind.CrystalModule) > made);
@@ -175,7 +175,7 @@ public partial class DevTools
         Check("Rohstoffe mit Quarzsand und Glas", FindLabel("Quarzsand abgebaut") != null && FindLabel("Glas gemacht") != null && FindLabel("Silizium gemacht") == null);
         await Press(Key.Escape);
         w.JumpTo(w.Tick / World.DayTicks * World.DayTicks + World.DayTicks * 8 / 10); for (int i = 0; i < 300; i++) w.Step(); await Frames(5);
-        Check($"Nachts geben die Sandspeicher {w.SandKw} kW, die Module nichts", w.SunKw == 0 && w.SandKw > 5_000 && FindLabel("Solarmodule: Nacht") != null || FindLabelWith("Solarmodule: Nacht") != null);
+        Check($"Nachts geben die Sandspeicher {w.SandKw} kW, die Module nichts", w.SunKw == 0 && w.SandKw > 5_000 && (await Unfold("strom")).Contains("Solarmodule, 0 kW, Nacht"));
         foreach (var e in Some()) await Look(e);
 
         // Bauplan aus einem Stück Park

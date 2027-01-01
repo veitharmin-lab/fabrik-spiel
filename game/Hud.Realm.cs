@@ -20,7 +20,7 @@ public partial class Hud
         Main.BoardShown = !BigOpen;
         ShowWord();
         if (!OnMap) return false;
-        foreach (var c in new Control[] { _infoPanel, _toolBar, _tip }) c.Visible = false;
+        foreach (var c in new Control[] { _infoPanel, _toolBar, _tip, _card }) c.Visible = false;
         CloseSides();
         _corner.Visible = Clear(_corner);
         return true;
@@ -51,7 +51,7 @@ public partial class Hud
         _wordBox.Visible = shown;
         if (!shown) return;
         if (_word.Text != text) { _word.Text = text; _wordBox.Size = Vector2.Zero; }
-        float top = !OnMap ? 0 : Main.BoardUi?.Part<BoardForecast>().Panels.Select(r => r.End.Y).DefaultIfEmpty(0).Max() ?? 0;
+        float top = !OnMap ? _infoPanel.Visible ? _infoPanel.GetRect().End.Y : 0 : Main.BoardUi?.Part<BoardForecast>().Panels.Select(r => r.End.Y).DefaultIfEmpty(0).Max() ?? 0;
         _wordBox.Position = new Vector2((_root.Size.X - _wordBox.Size.X) / 2, top + 12).Round();
     }
 
