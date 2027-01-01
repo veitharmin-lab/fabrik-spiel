@@ -127,29 +127,37 @@ Kohlemühle und Kraftwerk 2
 Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgebauter Kohle frei.
 Kraftwerk 2 holt mehr Strom aus der Kohle, und aus Kohlenstaub noch mehr.
 
+Wasser
+Jedes Kohlekraftwerk braucht Wasser, je mehr Strom es macht, desto mehr. Es hat dafür auf zwei Seiten einen blauen
+Anschluss, einer genügt. Die Grundwasserpumpe steht überall und passt direkt daran, die erste in jeder Region ist umsonst.
+Die Forschung "Wasserbau" bringt die Uferpumpe, die am Fluss oder See fünfmal so viel holt. Weiter weg bringen es Rohre,
+auf langen Strecken hilft eine Druckstation. Pumpen brauchen einen Strommast. Ohne Strom schaffen sie noch ein Viertel,
+damit das erste Kraftwerk anläuft.
+
 Strommasten
 Minen, Mühlen und Fabriken brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk
 steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand ins Kraftwerk schaufeln.
 
 Spielstand
 Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
-{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand2.json
-{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand2.json
+{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
+{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
 Eine neue Version übernimmt ihn also von selbst. Willst du ihn auf einen anderen PC
 mitnehmen, kopiere diese Datei dort an dieselbe Stelle. Sie passt auch zwischen Windows und Linux:
 {windows}Unter Linux liegt sie in ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}Unter Windows liegt sie in %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
-Bis Version 0.12 hieß die Datei "spielstand.json". Beim ersten Start übernimmt das Spiel sie als Kopie, das Original
-bleibt unverändert liegen. Startest du später noch einmal eine Version bis 0.12, spielt sie mit ihrer eigenen Datei
-weiter und lässt deinen neuen Spielstand in Ruhe. Was du dort spielst, kommt hier nicht mehr an.
+Früher hieß die Datei "spielstand.json" (bis Version 0.12) und dann "spielstand2.json" (bis das Wasser dazukam). Beim
+ersten Start übernimmt das Spiel die neueste davon als Kopie, das Original bleibt unverändert liegen. Startest du später
+noch einmal eine ältere Version, spielt sie mit ihrer eigenen Datei weiter und lässt deinen neuen Spielstand in Ruhe.
+Was du dort spielst, kommt hier nicht mehr an. Kraftwerke aus einem alten Spielstand laufen ohne Wasser weiter.
 
-Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand2.sicherung-" und das Datum).
+Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand3.sicherung-" und das Datum).
 Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Von Hand geht es auch: Spiel beenden,
-"spielstand2.json" woanders hinlegen und die Sicherung in "spielstand2.json" umbenennen.
+"spielstand3.json" woanders hinlegen und die Sicherung in "spielstand3.json" umbenennen.
 Auch nach "Neues Spiel" ist das alte nicht weg: Solange du noch keine Landschaft gewählt hast, führen dort Knöpfe zurück
-zu deinen letzten drei Spielen. Sie und alle davor liegen als "spielstand2.alt-" mit dem Datum im selben Ordner.
-Spiele aus der Zeit bis Version 0.12 heißen dort "spielstand.alt-".
+zu deinen letzten drei Spielen. Sie und alle davor liegen als "spielstand3.alt-" mit dem Datum im selben Ordner.
+Ältere Spiele heißen dort "spielstand2.alt-" und aus der Zeit bis Version 0.12 "spielstand.alt-".
 
 Wenn etwas schiefgeht
 Im selben Ordner wie der Spielstand liegt unter "logs" ein Protokoll (godot.log und die letzten davor). Mit ihm und dem

@@ -100,8 +100,8 @@ static class SunTests
         {   // Wüste, Upgrade
             var w = Sunny(biome: Biomes.Desert); var v = Tile(w, 20, 20); w.Step();
             Check("Solar: in der Wüste kommt alles Licht an", v.ModulesKw == (4 * 90 + 4 * 95) * SunRules.ModuleKw / 100, $"{v.ModulesKw} kW");
-            int before = v.ModulesKw; for (int i = 0; i < 4; i++) w.TryBuy(Upgrade.PlantPower); w.Step();
-            Check("Solar: das Upgrade für Kraftwerke gilt auch hier", v.ModulesKw == 2 * before && v.MaxKw == 2 * SunRules.InverterKw && w.ModuleKwOf(EntityKind.Module) == 2 * SunRules.ModuleKw, $"{v.ModulesKw} {v.MaxKw}");
+            int before = v.ModulesKw; bool other = w.TryBuy(Upgrade.Plant1); w.Step(); other &= v.ModulesKw == before; while (w.TryBuy(Upgrade.Sun)) { } w.Step();
+            Check("Solar: nur das eigene Upgrade wirkt, voll ausgebaut dreifach", other && v.ModulesKw == 3 * before && v.MaxKw == 3 * SunRules.InverterKw && w.ModuleKwOf(EntityKind.Module) == 3 * SunRules.ModuleKw, $"{v.ModulesKw} {v.MaxKw}");
         }
     }
 

@@ -48,7 +48,12 @@ public partial class Soundscape : Node2D
         foreach (var b in GetTree().Root.FindChildren("*", "BaseButton", true, false)) Listen(b);
     }
 
-    public override void _ExitTree() => GetTree().NodeAdded -= Listen;
+    public override void _ExitTree()
+    {
+        GetTree().NodeAdded -= Listen;
+        foreach (var l in _loops.Values) { l.Flat?.Stop(); l.Placed?.Stop(); }
+        Sounds.Silence();
+    }
 
     /// <summary>Jeder Knopf klickt, auch die, die erst später entstehen.</summary>
     void Listen(Node n) { if (n is BaseButton b) b.Pressed += Click; }
@@ -99,6 +104,8 @@ public partial class Soundscape : Node2D
         foreach (var f in Sim.FreightYards) { if (f.Working) Hear("fabrik", f, 0.5); Hear("zug", f, Main.View.TrainSpeed(f)); }
         foreach (var l in Sim.Labs) if (l.Power > 0 && Sim.LabMode != LabMode.Off) Hear("labor", l, 0.8);
         foreach (var p in Sim.Pumps) if (p.Grams > 0) Hear("pumpe", p, 0.7);
+        foreach (var p in Sim.WaterPumps) if (p.Grams > 0) Hear("pumpe", p, 0.35);
+        foreach (var b in Sim.Boosters) if (b.Grams > 0) Hear("pumpe", b, 0.35);
         foreach (var r in Sim.Refiners) if (r.Power > 0 && r.Halt == RefinerHalt.None) Hear("raffinerie", r, 0.8);
         foreach (var p in Sim.Poles) if (p.Live) Hear("umspannwerk", p, 0.12);
         foreach (var b in Sim.Batteries) if (b.LoadKw > 0) Hear("umspannwerk", b, 0.4);

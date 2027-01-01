@@ -138,6 +138,14 @@ public static class Sounds
         return fresh;
     }
 
+    /// <summary>Alles anhalten, was gerade klingt: Sonst meldet Godot beim Beenden Klänge, die noch liefen.</summary>
+    internal static void Silence()
+    {
+        foreach (var p in Flat) if (GodotObject.IsInstanceValid(p)) p.Stop();
+        foreach (var p in Placed) if (GodotObject.IsInstanceValid(p)) p.Stop();
+        OS.DelayMsec(60); // das Mischpult läuft nebenher und gibt einen Klang erst beim übernächsten Durchgang frei
+    }
+
     /// <summary>Ein Klang ohne Ort: Knöpfe, Fenster, Erfolge. Muss von einem Knoten im Baum kommen.</summary>
     /// <param name="gain">Dezibel zur Tabelle dazu</param>
     internal static void Play(Node home, string name, float gain = 0, float pitch = 1)

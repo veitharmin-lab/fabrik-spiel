@@ -29,6 +29,6 @@ Eine Vorlage gehört in dieselbe Änderung wie das, was sie zeigt.
 
 ## Was fest bleibt
 
-- `vorlagen/0.13/` sind die 24 Ausgangslagen aus Veiths Spieltest. Sie werden nie geändert, `tests labor` vergleicht sie mit `PRUEFSUMMEN.txt`. Braucht eine neue Version andere Lagen, kommt ein neuer Ordner daneben.
-- `vergleich/vertraege-0.13.html` und `.json` sind der gemessene Vergleich der Verträge A bis D in 0.13. `tests labor` rechnet ihn nach. Ändert eine gewollte Regel die Zahlen, entsteht mit `tests labor messen DATEI` eine neue Messung neben der alten, und im Commit steht, warum.
-- Jede Vorlage muss in jeder späteren Version spielbar bleiben. So zeigt das Testlabor nebenbei, dass alte Spielstände weiterlaufen.
+- `vorlagen/0.14/` sind die 24 Ausgangslagen aus Veiths Spieltest von 0.13, umgerüstet auf die Wasserregeln vom 1.1.2027: Jedes Kohlekraftwerk hat Grundwasserpumpen für volle Leistung, mit Rohr und Strom. Zeit, Geld, Verträge und Figur sind dieselben geblieben. In `finale` und `kontinent` fehlen ein und zwei Kraftwerke, um die die Stadt herumgewachsen war. Neu dazu kamen `trocken` und `ufer`.
+- `tests labor` vergleicht sie mit `PRUEFSUMMEN.txt`, damit sie niemand aus Versehen ändert. Während der Entwicklung müssen alte Stände nicht weiterlaufen (Veith, 1.1.2027). Ändert eine gewollte Regel die Lage, werden die Vorlagen umgerüstet, und im Commit steht, warum: `tests labor umruesten VON NACH` ([LabRefit.cs](../tests/LabRefit.cs)), `tests labor wasserlage DATEI` zeigt Kraftwerke und Pumpen eines Stands.
+- `vergleich/vertraege-0.13.html` und `.json` sind der gemessene Vergleich der Verträge A bis D in 0.13, als Erinnerung. `vertraege-0.14.json` ist die Messung mit Wasser, die `tests labor` nachrechnet. Nach einer Minute hat A 1.264 statt 1.273 $, B 1.509 statt 1.519 $, C 867 statt 875 $, D wie bisher 2.084 $: Der Strom der Pumpen fehlt beim Verkauf von übrigem Strom. Eine neue Messung schreibt `tests labor messen DATEI`.

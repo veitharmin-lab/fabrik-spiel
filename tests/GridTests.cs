@@ -36,7 +36,7 @@ static class GridTests
         var w = new World(56, 40, seed, map, Enumerable.Range(0, towns).Select(i => City.Square(8 + i * 16, 16, plan)).ToList()) { Money = long.MaxValue / 4, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock, LabsFree = seed % 4 != 0 };
         w.WaysMemory = (seed % 3) switch { 0 => w.WaysMemory, 1 => 1, _ => 5_000 }; // in zwei von drei Netzen ist der Zettel mit den gemerkten Wegen ständig voll
         for (int i = r.Next(5); i > 0; i--) w.TryBuy(Upgrade.CableCapacity);
-        for (int i = r.Next(6); i > 0; i--) w.TryBuy(Upgrade.PlantPower);
+        w.Boost(r.Next(4));
         for (int i = 2 + r.Next(6); i > 0; i--) Plant();
         for (int i = r.Next(7); i > 0; i--) // Minen mit Mast in Reichweite, sie nehmen sich ihren Strom zuerst
         {

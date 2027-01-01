@@ -7,7 +7,7 @@ using Godot;
 namespace Fabrik;
 
 // Abreißen mit der Maus: einzelne Teile, ein ganzer Bereich mit Übersicht und Antwort, und die reine Luft um den Kurort. Auf der kleinen Wiese,
-// mit --laden=testlabor/vorlagen/0.13/windpark.json in einer echten Fabrik mit Kurort.
+// mit --laden=testlabor/vorlagen/0.14/windpark.json in einer echten Fabrik mit Kurort.
 public partial class DevTools
 {
     async Task PlaytestDemolish(string? to)
@@ -21,7 +21,7 @@ public partial class DevTools
             Move(Screen((from.x + until.x) / 2, (from.y + until.y) / 2)); await Frames(2); Move(Screen(until.x, until.y)); await Frames(3);
             if (let) { Mouse(Screen(until.x, until.y), MouseButton.Left, false); await Frames(2); }
         }
-        Task Known() => Until(() => Main.Hud.ClearingKnown, 6);
+        Task Known() => Until(() => Main.Hud.ClearingKnown, 15);
         if (Sim.Cities.Count > 1) { await PlaytestAir(Picture, Stand, Pull, Known); return; }
 
         // Eine kleine laufende Fabrik: sechs Minen, ein Band, ein Kraftwerk, ein Kabel zur Stadt
@@ -55,9 +55,28 @@ public partial class DevTools
         Check("Losgelassen fragt es erst, und noch ist nichts weg", Main.Hud.ClearingShown && Sim.Belts.Count == belts && Sim.Plants.Count == 1 && Sim.Orders.Count == 0);
         await Known(); await Picture("frage"); GD.Print(Main.Hud.ClearingText);
         string text = Main.Hud.ClearingText; var area = Main.Clearing!;
-        Check("Die Übersicht nennt Geld, Teile, was verloren geht und was ausfällt", text.Contains($"+{area.Money:N0} $") && text.Contains("1 Kraftwerk") && text.Contains("Kohle gehen verloren") && text.Contains("es fehlen"));
+        Check("Die Übersicht nennt Geld, Teile, was verloren geht und was ausfällt", text.Contains($"+{area.Money:N0} $") && text.Contains("1\u00a0Kraftwerk") && text.Contains("Kohle gehen verloren") && text.Contains("es fehlen"));
         var room = Main.Hud.ClearingRect; var view = new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size / (Settings.UiScale / 100f));
         Check("Sie steht ganz im Bild und nicht auf dem Bereich", view.Encloses(room) && !room.HasPoint(Screen(19, 20) / (Settings.UiScale / 100f)));
+
+        // Katalog, Menü und Werte daneben: Die Übersicht macht Platz oder liegt obenauf, die Auswahl bleibt
+        Main.Hud.ToggleCatalog(); await Frames(4); bool gone = !Main.Hud.ClearingShown && Main.ClearingAsks; Main.Hud.ToggleCatalog(); await Frames(4); bool again = Main.Hud.ClearingShown;
+        Main.Hud.OpenMenu(); await Frames(4); gone &= !Main.Hud.ClearingShown && Main.ClearingAsks; await Press(Key.Escape); await Frames(4);
+        Check("Unter Katalog und Menü ruht die Frage, danach steht sie wieder da", gone && again && Main.Hud.ClearingShown && !Main.Hud.MenuOpen && Main.Clearing?.Count == area.Count);
+        Main.Hud.ShowDetail(Sim.Plants[0]); await Frames(4); await Known(); await Picture("frage-werte"); await Click(FindExact("Abbrechen").GetGlobalRect().GetCenter()); await Frames(3);
+        Check("Auch neben den Werten eines Kraftwerks kommt man an die Knöpfe", Main.Detail != null && !Main.Hud.ClearingShown && !Main.ClearingAsks && Sim.Plants.Count == 1); Main.Hud.ShowDetail(null);
+
+        // Was inzwischen dazukommt, macht die Antwort von eben ungültig
+        await Pull((15, 17), (23, 22)); await Known(); bool ready = Main.Hud.ClearingReady; int had = Main.Clearing!.Count;
+        Sim.TryPlace(EntityKind.Pole, 22, 17, Dir.East); await Frames(1); bool stale = !Main.Hud.ClearingReady; await Known();
+        Check("Kommt etwas dazu, ist die Antwort erst wieder möglich, wenn die Folgen neu feststehen", ready && stale && Main.Hud.ClearingReady && Main.Clearing!.Count == had + 1);
+        await Press(Key.Escape); Sim.Remove(22, 17); await Frames(2); money = Sim.Money; belts = Sim.Belts.Count;
+
+        // Wer auf leeren Boden drückt und dann ein Gebäude unter die Maus bekommt, reißt es nicht ab
+        Move(Screen(21, 23)); await Frames(2); Mouse(Screen(21, 23), MouseButton.Left, true); await Frames(2); var still = Main.MouseScreen; double wasY = Sim.Player.Y;
+        Stand(Sim.Player.X, wasY - 1); await Frames(20); Mouse(still, MouseButton.Left, false); await Frames(3);
+        Check("Auf leeren Boden gedrückt und weitergelaufen: nichts weg", Sim.Plants.Count == 1 && Sim.Miners.Count == miners && Sim.Belts.Count == belts && Sim.Orders.Count == 0);
+        Main.DropClearing(); Stand(18.5, wasY); await Frames(20);
 
         // Fünf Wege, es zu lassen
         foreach (string way in new[] { "Esc", "Rechtsklick", "Abbrechen", "Klick daneben", "Werkzeug wechseln" })
@@ -122,10 +141,10 @@ public partial class DevTools
         await Click(at); await Frames(3);
         Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", asks && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
         Move(at + new Vector2(0, 90)); await Frames(4); Move(at); await Frames(4); bool forgot = !Note().Contains("Nochmal klicken");
-        await Wait(0.4f); await Click(at); await Frames(4);
+        await Wait(0.6f); await Click(at); await Frames(4);
         Check("Wer wegzieht, fängt von vorn an", forgot && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
         await Until(() => !Note().Contains("Nochmal klicken"), 6); Check("Nach ein paar Sekunden ist die Frage vorbei", land.StationAt(cell) != null && Note().Contains('+'));
-        await Click(at); await Wait(0.4f); await Click(at); await Frames(4);
+        await Click(at); await Wait(0.6f); await Click(at); await Frames(4);
         Check("Der zweite Klick reißt es samt Leitung ab", land.StationAt(cell) == null && On(cell) == 0 && Sim.Money > money);
         await Press(Key.Escape); await Frames(2); Desk.Send(CommandType.BoardRemove, other); await Frames(4);
         Check("Danach ist die Hand wieder leer", Desk.Tool == BoardTool.None && land.StationAt(other) == null);
@@ -163,6 +182,8 @@ public partial class DevTools
         await RegionReady(); var middle = new Vector2((spa.X + spa.Layout.Width / 2f) * WorldView.TileW, (spa.Y + spa.Layout.Height / 2f) * WorldView.TileH);
         stand(spa.X + spa.Layout.Width + 1.5, spa.Y + spa.Layout.Height + 1.5); Main.JumpTo(0.16f); await Frames(20); Move(Main.GetCanvasTransform() * middle); await Frames(6);
         Check("Auch in der Region zeigt der Kurort seine Zone", Main.IsFar && Main.View.ZonesShown.Count == 1 && Main.View.TooNearShown.Count == near.Count); await picture("kurort-fern");
+        Move(new Vector2(4, 4)); await Frames(4); bool none = Main.View.ZonesShown.Count == 0; Main.JumpTo(0.5f); await Frames(12); Main.Take(EntityKind.Plant); Main.JumpTo(0.16f); await Frames(20);
+        Check("Auch mit einem Kraftwerk in der Hand, ohne darauf zu zeigen", none && Main.IsFar && Main.View.ZonesShown.Count == 1); Main.Select(Tool.None); await Frames(2);
         Main.JumpTo(0.5f); await Frames(12);
 
         // Ein großer Abriss am stärksten Kraftwerk

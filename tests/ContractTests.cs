@@ -26,7 +26,7 @@ static class ContractTests
         var city = w.Cities[1];
         Check("Dann meldet sich Stadt 2, sonst keine", city.Offer != null && w.Cities.Where(c => c != city).All(c => c.Offer == null), $"{city.Type.Name} {city.Offer}");
         Check("Ohne Kabel kann man nicht unterschreiben", city.Offer is { Fits: false } && w.Do(CommandType.SignContract, 1) == 0 && city.Contract == null);
-        for (int i = 0; i < 3; i++) { w.TryBuy(Upgrade.PlantPower); w.TryBuy(Upgrade.CableCapacity); }
+        w.Boost(2); for (int i = 0; i < 3; i++) w.TryBuy(Upgrade.CableCapacity);
         Plants(w, 1, 9); Go(w, 5);
         var offer = city.Offer!.Value;
         Check("Mit genug Strom schon", offer.Fits && offer.NeedKw == offer.Kw && offer.Price == city.Plan.DollarsPerMwh * 120 / 100, offer.ToString());
@@ -77,7 +77,7 @@ static class ContractTests
         var plans = CityPlans.Roll(1, 2);
         var far = new World(240, 60, 1, null, [City.Square(20, 26, plans[0]), City.Square(200, 26, plans[1])]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
         far.Cities[0].SetSteps(far.Cities[0].MaxSteps);
-        while (far.TryBuy(Upgrade.PlantPower)) { }
+        far.Boost();
         while (far.TryBuy(Upgrade.CableCapacity)) { }
         for (int line = 28; line <= 30; line += 2)
         {

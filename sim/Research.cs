@@ -29,7 +29,7 @@ public static class ResearchRules
 public enum Probe : byte { Red, Green, Blue, White }
 
 /// <summary>Richtungen im Baum. Kohle steht in der Mitte.</summary>
-public enum Branch : byte { Coal, Bots, Tech, Dirty, Green, Sun }
+public enum Branch : byte { Coal, Bots, Tech, Dirty, Green, Sun, Water }
 
 public enum Tech : byte
 {
@@ -39,6 +39,7 @@ public enum Tech : byte
     Blasting, Oil, Gas,
     SmokeFilters, Wind, Batteries, ElectricFurnace,
     Solar, SunTower, Crystals,
+    Waterworks,
 }
 
 /// <summary>Was man von einer Stufe sieht: die nächste ganz, die danach grau, die übernächste schwarz, weiter nichts.</summary>
@@ -97,6 +98,9 @@ public static class ResearchTree
         new(Tech.Solar, Branch.Sun, "solar", "Solarmodule", "Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.", Cost: (1_500, 30)),
         new(Tech.SunTower, Branch.Sun, "sonnenturm", "Sonnenturm", "Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.", Cost: (4_000, 50)),
         new(Tech.Crystals, Branch.Sun, "kristalle", "Kristallmodule", "Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.", Cost: (9_000, 90)),
+
+        // Neben der Kohle statt in ihrer Reihe: Wer schon am Fluss bauen will, soll dafür keine Mühlen erforschen müssen
+        new(Tech.Waterworks, Branch.Water, "wasserbau", "Wasserbau", "Uferpumpen holen viel Wasser aus Fluss und See, Druckstationen bringen es weit."),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)
@@ -110,7 +114,7 @@ public static class ResearchTree
     public static TechInfo Of(Tech t) => All[(int)t];
     public static IEnumerable<TechInfo> In(Branch b) => All.Where(t => t.Branch == b);
 
-    /// <summary>Kohle und Schmutziges teilen sich die roten.</summary>
+    /// <summary>Kohle, Wasser und Schmutziges teilen sich die roten.</summary>
     public static Probe ProbeOf(Branch b) => b switch { Branch.Bots => Probe.White, Branch.Tech => Probe.Blue, Branch.Green or Branch.Sun => Probe.Green, _ => Probe.Red };
     /// <summary>Welche Proben eine Stadt liefert. Jede Art kommt in jeder Region vor.</summary>
     public static Probe ProbeOf(CityType type) => type.Id switch { "industriestadt" => Probe.Red, "kurort" => Probe.Green, "rechenstadt" => Probe.Blue, _ => Probe.White };
@@ -163,7 +167,7 @@ public sealed partial class World
     public bool LabsFree { get; internal set; }
     /// <summary>Technik, Schmutzig und Grün zeigen sich mit der dritten Stadt, genau wie die Baupläne.
     /// Die Sonne kommt erst mit dem Rauchfilter dazu, zugleich mit dem Windrad: Sonst steht der Katalog schon voller Solar, bevor man den ersten Schritt gemacht hat.</summary>
-    public bool IsVisible(Branch b) => b is Branch.Coal or Branch.Bots || BlueprintsFree && (b != Branch.Sun || Knows(Tech.SmokeFilters) || Knows(Tech.Solar));
+    public bool IsVisible(Branch b) => b == Branch.Water ? Wet : b is Branch.Coal or Branch.Bots || BlueprintsFree && (b != Branch.Sun || Knows(Tech.SmokeFilters) || Knows(Tech.Solar));
 
     /// <summary>Bedarf aller Labore am Mast und was sie bekommen.</summary>
     public int LabNeedKw { get; private set; }
@@ -183,7 +187,7 @@ public sealed partial class World
     public bool CanResearch(Tech tech) => ResearchTree.Of(tech) is var t && t.Ready && StateOf(tech) == TechState.Open && Points >= t.Points && ProbesOf(t.Kind) >= t.Probes;
 
     /// <summary>Gibt es noch etwas, wofür man Punkte braucht?</summary>
-    public bool ResearchLeft => ResearchTree.All.Any(t => t.Ready && !Knows(t.Tech));
+    public bool ResearchLeft => ResearchTree.All.Any(t => t.Ready && !Knows(t.Tech) && (Wet || t.Branch != Branch.Water));
 
     bool TryResearch(int tech)
     {

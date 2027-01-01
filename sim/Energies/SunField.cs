@@ -67,9 +67,9 @@ public sealed partial class World
     /// <summary>Was sie gerade könnten.</summary>
     public int SunPossibleKw => _inverters.Sum(i => i.AvailableKw);
 
-    public int InverterMaxKw => SunRules.InverterKw / 4 * (4 + LevelOf(Upgrade.PlantPower));
+    public int InverterMaxKw => SunRules.InverterKw / 100 * PowerPercentOf(Upgrade.Sun);
     /// <summary>Ein Modul am Mittag, ganz ohne Staub.</summary>
-    public int ModuleKwOf(EntityKind k) => (k == EntityKind.CrystalModule ? SunRules.CrystalKw : SunRules.ModuleKw) / 4 * (4 + LevelOf(Upgrade.PlantPower)) * SunPercent / 100;
+    public int ModuleKwOf(EntityKind k) => (k == EntityKind.CrystalModule ? SunRules.CrystalKw : SunRules.ModuleKw) / 100 * PowerPercentOf(Upgrade.Sun) * SunPercent / 100;
 
     static bool IsModule(EntityKind k) => k is EntityKind.Module or EntityKind.CrystalModule;
     /// <summary>Darunter ist Platz für Kabel.</summary>
@@ -150,12 +150,12 @@ public sealed partial class World
     /// <summary>Erst wenn feststeht, wer am Netz hängt: Ein Wechselrichter ohne Anschluss nimmt den anderen an derselben Fläche nichts weg.</summary>
     void ShareSun()
     {
-        int quarters = 4 + LevelOf(Upgrade.PlantPower);
+        int power = PowerPercentOf(Upgrade.Sun);
         foreach (var i in _inverters) (i.MaxKw, i.ModulesKw) = (InverterMaxKw, 0);
         foreach (var f in _fields)
         {
             if (f.Inverters.Count == 0) continue;
-            long kw = f.BaseKw100 * quarters * SunPercent / 40_000;
+            long kw = f.BaseKw100 * power * SunPercent / 1_000_000;
             int users = f.Inverters.Count(i => i.HasUse), all = users > 0 ? users : f.Inverters.Count;
             foreach (var i in f.Inverters) if (users == 0 || i.HasUse) { i.ModulesKw += (int)(kw / all); kw -= kw / all; all--; }
         }

@@ -91,7 +91,7 @@ public partial class DevTools
         await Shot("werk");
         await Click(Mid(TryPrice("Abreißen"))); await Frames(4);
         Check("Knopf in der Tafel fragt erst", land.StationAt(cell) != null && TryButton("Wirklich abreißen?") != null); await Shot("werk-wirklich");
-        await Wait(0.4f); await Click(Mid(TryPrice("Wirklich abreißen?"))); await Frames(4);
+        await Wait(0.6f); await Click(Mid(TryPrice("Wirklich abreißen?"))); await Frames(4);
         Check("Der zweite Klick reißt es ab", land.StationAt(cell) == null && Desk.Selected == null);
         await PlaytestBoardDemolish(land, kind, Pick, Shot);
 
@@ -281,7 +281,7 @@ public partial class DevTools
             Check("Ausbauen macht sie stärker", land.Lines.Any(l => l.Level == 2 && (l.A == line.a && l.B == line.b || l.A == line.b && l.B == line.a)));
         }
         await Click(Mid(TryPrice("Abreißen"))); await Frames(4); bool asks = land.Lines.Count > had;
-        await Wait(0.4f); await Click(Mid(TryPrice("Wirklich abreißen?"))); await Frames(4);
+        await Wait(0.6f); await Click(Mid(TryPrice("Wirklich abreißen?"))); await Frames(4);
         Check("Abreißen nimmt sie beim zweiten Klick wieder weg", asks && land.Lines.Count == had && Desk.Selected == null);
         await Press(Key.Space);
         Main.FlyTo(land.Spec.Layer); await Calm();

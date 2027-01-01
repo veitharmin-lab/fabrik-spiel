@@ -6,7 +6,7 @@ using static ExportTests;
 /// <summary>Teil "regionen": in eine andere Region ziehen und zurück, was mitreist, was dort bleibt und was ruhende Regionen weiter bringen.</summary>
 static partial class RegionTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Evening, Line, Country, Given, Exams, Rubbish, Towers, Nets, Cut, Drawn, Reload, Oil, Mixes);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Pumps, Evening, Line, Country, Given, Exams, Rubbish, Towers, Nets, Cut, Drawn, Reload, Oil, Mixes);
 
     /// <summary>Fertige Heimat mit laufender Fabrik, das Land ist offen.</summary>
     internal static World Open()
@@ -148,13 +148,13 @@ static partial class RegionTests
     /// <summary>Jedes Feld im Spielstand muss bewusst der Region oder der Firma gehören. Kommt eins dazu, erinnert dieser Test daran.</summary>
     static void Fields(Checker Check)
     {
-        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies", "Junctions"],
+        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies", "Wet", "Junctions"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
             both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
         var open = all.Except(land).Except(firm).Except(both).ToArray();
         Check("Für jedes Feld im Spielstand steht fest, ob es mitreist", open.Length == 0, open.Length == 0 ? $"{all.Length} Felder" : $"fehlt in Regions.Merge und hier: {string.Join(", ", open)}");
-        var a = Open().ToData(true); var b = Mined(4) is var m && m.TryBuy(Upgrade.PlantPower) ? m.ToData(true) : null!;
+        var a = Open().ToData(true); var b = Mined(4) is var m && m.TryBuy(Upgrade.Plant1) ? m.ToData(true) : null!;
         var mix = Regions.Merge(a, b); a = Regions.Later(a, b.Tick - a.Tick);
         bool Same(string name, SaveGame.Data d) { var p = typeof(SaveGame.Data).GetProperty(name)!; return JsonSerializer.Serialize(p.GetValue(mix)) == JsonSerializer.Serialize(p.GetValue(d)); }
         Check("Region bleibt, Firma reist", land.All(f => Same(f, a)) && firm.All(f => Same(f, b)), string.Join(" ", land.Where(f => !Same(f, a)).Concat(firm.Where(f => !Same(f, b)))));

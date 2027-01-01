@@ -125,28 +125,36 @@ Coal mill and power plant 2
 They appear in the catalog with your second power plant and are unlocked after mining 500 kg of coal.
 Power plant 2 gets more power out of coal, and even more out of coal dust.
 
+Water
+Every coal power plant needs water, the more power it makes, the more water. It has a blue connection on two sides, one is
+enough. The groundwater pump can stand anywhere and fits directly onto it, and the first one in each region is free.
+Researching "Waterworks" gives you the shore pump, which gets five times as much from a river or lake. Pipes carry it
+further, and a booster station helps over long distances. Pumps need a power pole. Without power they still manage a
+quarter, so that the first power plant can start.
+
 Power poles
 Mines, mills and factories need power. A power pole supplies everything in its range once a power plant is in range or a
 cable ends at it. To get started, shovel two or three pieces of coal into the power plant by hand.
 
 Save file
 The game saves every 30 seconds and when you close it. The file is outside this folder:
-{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand2.json
-{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand2.json
+{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
+{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
 So a new version picks it up on its own. To take it to another PC, copy this file to the same place there.
 {windows}It also works on Linux, there it goes into ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}It also works on Windows, there it goes into %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
-Up to version 0.12 the file was called "spielstand.json". On its first start the game takes it over as a copy, the original
-stays as it is. If you ever start a version up to 0.12 again, it continues with its own file and leaves your new saved game
-alone. What you play there no longer shows up here.
+The file used to be called "spielstand.json" (up to version 0.12) and then "spielstand2.json" (until water was added). On
+its first start the game takes over the latest of them as a copy, the original stays as it is. If you ever start an older
+version again, it continues with its own file and leaves your new saved game alone. What you play there no longer shows up
+here. Power plants from an old saved game keep running without water.
 
-Next to it are backups from the last five days you played ("spielstand2.sicherung-" and the date). If the saved game ever
-can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand2.json"
-somewhere else and rename the backup to "spielstand2.json".
+Next to it are backups from the last five days you played ("spielstand3.sicherung-" and the date). If the saved game ever
+can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand3.json"
+somewhere else and rename the backup to "spielstand3.json".
 Your old game isn't gone after "New game" either: until you choose a landscape, buttons there take you back to your last
-three games. These and all older ones are in the same folder as "spielstand2.alt-" with the date.
-Games from up to version 0.12 are called "spielstand.alt-" there.
+three games. These and all older ones are in the same folder as "spielstand3.alt-" with the date.
+Older games are called "spielstand2.alt-" there, and those from up to version 0.12 "spielstand.alt-".
 
 If something goes wrong
 In the same folder as the saved game, "logs" contains a log (godot.log and the ones before it). With it and the saved game

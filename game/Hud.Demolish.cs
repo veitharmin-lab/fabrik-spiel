@@ -63,7 +63,7 @@ public partial class Hud
     /// <summary>In jedem Bild: zeigen, was die Auswahl gerade bedeutet, oder nichts.</summary>
     void UpdateClearing()
     {
-        bool show = Main.ClearingAsks && !_contracts.Visible && !_research.Visible && !_regions.Visible && !_overview.Visible && !MenuOpen && !_catalogOpen && !_upgradesOpen;
+        bool show = Main.ClearingAsks && !WindowOpen && !_catalogOpen && !_upgradesOpen;
         if (!show) { if (_clearBox != null) _clearBox.Visible = false; Forget(); return; }
         if (_clearBox == null) BuildClearing();
         var c = Main.Clearing!;
@@ -177,7 +177,7 @@ public partial class Hud
         return string.Join("\n", lines);
     }
 
-    /// <summary>„3 Kraftwerke, 6 Minen, 24 Bänder“: große Gebäude zuerst, gleiche Arten zusammen.</summary>
+    /// <summary>„3 Kraftwerke, 6 Minen, 24 Bänder“: große Gebäude zuerst, gleiche Arten zusammen. Zahl und Wort bleiben in einer Zeile.</summary>
     static string ClearingParts(Clearing c)
     {
         var sums = new Dictionary<(string One, string Many), int>(); var order = new List<(string, string)>();
@@ -187,7 +187,7 @@ public partial class Hud
             if (!sums.ContainsKey(words)) order.Add(words);
             sums[words] = sums.GetValueOrDefault(words) + n;
         }
-        return string.Join(", ", order.Select(w => $"{sums[w]} {Low(sums[w] == 1 ? w.Item1 : w.Item2)}"));
+        return string.Join(", ", order.Select(w => $"{sums[w]}\u00a0{Low(sums[w] == 1 ? w.Item1 : w.Item2)}"));
     }
 
     static (string One, string Many) GroupOf(EntityKind k) => k switch
@@ -207,6 +207,8 @@ public partial class Hud
         EntityKind.SunTower => (T("Sonnenturm"), T("Sonnentürme")),
         EntityKind.Pump => (T("Tiefpumpe"), T("Tiefpumpen")),
         EntityKind.Tank => (T("Tank"), T("Tanks")),
+        EntityKind.WellPump or EntityKind.ShorePump => (T("Wasserpumpe"), T("Wasserpumpen")),
+        EntityKind.Booster => (T("Druckstation"), T("Druckstationen")),
         EntityKind.Column => (T("Raffinerie"), T("Raffinerien")),
         EntityKind.Coker => (T("Koker"), T("Koker", "viele")),
         EntityKind.Injector => (T("Einpresssonde"), T("Einpresssonden")),
