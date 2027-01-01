@@ -37,14 +37,23 @@ jobs:
       - if: success() || failure()
         run: dotnet run --project tests -c Release --no-build -- logic
       - if: success() || failure()
-        run: dotnet run --project tests -c Release --no-build
-      - if: success() || failure()
-        run: dotnet run --project tests -c Release --no-build -- ganzes 10 spiel
-      - if: success() || failure()
         run: dotnet run --project tests -c Release --no-build -- labor pruefwerte pruefwerte.txt
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: pruefwerte-windows, path: pruefwerte.txt, if-no-files-found: error }
+
+  # Der Gesamtlauf auf Windows, eigener Lauf, weil er allein schon etwa 20 Minuten braucht
+  gesamt:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build tests -c Release
+      - run: dotnet run --project tests -c Release --no-build
+      - if: success() || failure()
+        run: dotnet run --project tests -c Release --no-build -- ganzes 10 spiel
 
   # Was der Gesamtlauf nicht enthält, in Gruppen nebeneinander
   regeln:
