@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Fabrik.Sim;
 
 // Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "staende", "ablauf", "ebenenfunde", "spielstand", "anzeige", "kette", "strecken" oder "ebenen" [Karten].
-// Testlabor: "labor", eine neue Messung des Vertragsvergleichs schreibt "labor messen DATEI", Prüfwerte zum Vergleich zweier Fassungen oder Systeme "labor pruefwerte DATEI" (LabTests.cs)
+// Testlabor: "labor", eine neue Messung des Vertragsvergleichs schreibt "labor messen DATEI", Prüfwerte zum Vergleich zweier Fassungen oder Systeme "labor pruefwerte DATEI" (LabTests.cs), Vorlagen auf neue Wasserregeln umrüsten "labor umruesten VON NACH" (LabRefit.cs)
 // Ganzes Spiel von der ersten Kohle bis zum Planeten: "durchspiel" SEED SCHWIERIGKEIT KLIMA (FullGameTests.cs), je Ebene "ebenenwerke" und "ebenendurch" [Karten] (LayerTests.cs)
 // Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "vertraege" [Karten] (CoalTests.cs), "flaute" [Netze] (LullTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
