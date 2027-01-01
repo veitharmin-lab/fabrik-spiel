@@ -17,6 +17,7 @@ solar          --playtest=solar
 wasser         --playtest=wasser
 baender        --playtest=baender
 werk           --playtest=werk
+wachstum       --karte=3,wiese --playtest=wachstum
 kontur         --playtest=kontur
 abriss         --playtest=abriss
 kurort         --laden={}/testlabor/vorlagen/0.14/windpark.json --playtest=abriss

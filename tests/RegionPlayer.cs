@@ -483,12 +483,18 @@ sealed class RegionPlayer
                     { if (Put(EntityKind.Lab, p.X + dx, p.Y + dy, Dir.East)) First("Labor gebaut"); return; }
     }
 
-    /// <summary>Vom ersten Handgriff bis alle Städte fertig gebaut und hell sind.</summary>
-    public void BuildCities()
+    /// <summary>Der echte Anfang mit 120 $: von Hand Kohle hacken, eine Mine, ein Kraftwerk mit Pumpe, ein Kabel zur ersten Stadt. Die zweite Mine kommt vom ersten verdienten Geld.</summary>
+    public void Begin(bool secondMine = true)
     {
         if (!Dig(_w.StartX, _w.StartY, 14)) throw new Stuck("Am Start gibt es keine Kohle zum Hacken");
         if (!Extend(0, EntityKind.Plant, 2, _w.Money, true)) throw new Stuck("Die erste Anlage geht mit dem Startgeld nicht");
-        if (_later is { } mine) Put(mine.kind, mine.x, mine.y, mine.dir); // die zweite Mine kommt vom ersten verdienten Geld
+        if (secondMine && _later is { } mine) Put(mine.kind, mine.x, mine.y, mine.dir);
+    }
+
+    /// <summary>Vom ersten Handgriff bis alle Städte fertig gebaut und hell sind.</summary>
+    public void BuildCities()
+    {
+        Begin();
         while (!_w.Cities.All(c => c.Complete))
         {
             Shop(); Lab(); foreach (var p in _w.Plants.ToList()) Irrigate(p);
