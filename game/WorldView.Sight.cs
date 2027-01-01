@@ -86,7 +86,7 @@ public partial class WorldView
     /// <summary>Kleine Kamera am Schaft, die sich langsam umsieht. So erkennt man auch in der Welt, woher man das sieht.</summary>
     void DrawCamera(Pole p)
     {
-        if (!Sim.Watched(p.X, p.Y)) return;
+        if (!Sim.LooksOut(p)) return;
         var foot = PoleFoot(p.X, p.Y); float turn = (float)((_time + Shapes.Hash(p.X, p.Y) % 12) % 12); // schaut 5,7 s nach rechts, dreht sich, schaut nach links
         int side = turn < 5.7f ? 1 : turn < 6 ? 0 : turn < 11.7f ? -1 : 0;
         void Dot(int x, int y, int wide, int high, Color c) => (_on ?? this).DrawRect(new Rect2(foot + new Vector2(side < 0 ? -x - wide : x, y) * Atlas.Scale, new Vector2(wide, high) * Atlas.Scale), Fade(c));

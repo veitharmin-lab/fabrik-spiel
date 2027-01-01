@@ -16,6 +16,7 @@ Jeder Ordner hat die Bilder erzeugt, die heute in `game/pixel/atlas.png` und `ga
 | `ebenen` | Werke und Orte auf Land, Kontinent und Planet | `bash ebenen.sh` |
 | `ansehen` | Gruppen und Konkurrenzfirmen | `bash los.sh` |
 | `zeichen` | Kleine Zeichen der Oberfläche (Münze, Schloss, Buch, Stern, Blitz ...), braucht nur Python mit Pillow | `python3 zeichen.py`, zum Ansehen `python3 zeichen.py schau.png` |
+| `forschung` | Kamera am Mast und Rauchfilter im Forschungsfenster, braucht nur Python mit Pillow | `python3 mal.py` |
 | `startbild` | Hintergrund des Startbildschirms | `bash start.sh` |
 
 Was `werk` zeichnet, ersetzt die älteren Bilder gleichen Namens. Die alten Ordner nicht mehr einsetzen, ohne danach `werk/einbau.py` mit allen Sätzen laufen zu lassen, sonst kommt der alte Stil zurück.

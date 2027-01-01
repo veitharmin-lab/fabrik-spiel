@@ -46,6 +46,9 @@ static class SightTests
             }
         Check("  auf das Feld genau", edge);
         Check("Neben der Karte ist nichts zu sehen", !w.Watched(-1, 5) && !w.Watched(5, -0.1) && !w.Watched(w.Width, 5) && !w.Watched(5, w.Height));
+        bool lone = w.TryPlace(EntityKind.Pole, 80, 8, Dir.East); Go(w, 5, true);
+        Check("Ein Mast ohne Leitung zum Kraftwerk hat keine Kamera, auch wo es hell ist", lone && w.At(80, 8) is Pole { Live: false } p && w.Watched(80.5, 8.5) && !w.LooksOut(p) && w.At(60, 6) is Pole o && w.LooksOut(o));
+        w.Remove(80, 8); Go(w, 5, true);
         var none = Far(cameras: false); Go(none, 20, true);
         Check("Ohne die Forschung bleibt alles, wie es war", Bright(none) == 0 && !none.InSight(60.5, 6.5) && none.InSight(20.5, 30.5));
         none.Learn(Tech.Cameras);

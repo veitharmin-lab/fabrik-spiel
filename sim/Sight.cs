@@ -36,6 +36,10 @@ public sealed partial class World
         return _watched[(int)y * Width + (int)x];
     }
 
+    readonly HashSet<Pole> _lookouts = [];
+    /// <summary>Hängt an diesem Mast eine Kamera, die etwas sieht? Ein Mast ohne Leitung zu einem Kraftwerk hat keine.</summary>
+    public bool LooksOut(Pole p) { if (!HasCameras) return false; Look(); return _lookouts.Contains(p); }
+
     void StepSight()
     {
         foreach (var s in _sources)
@@ -52,9 +56,13 @@ public sealed partial class World
         if (!_watchStale || !HasCameras) return;
         _watchStale = false; _watchCount++;
         if (_watched.Length == 0) _watched = new bool[Width * Height]; else Array.Clear(_watched);
+        _lookouts.Clear();
         foreach (var e in OnLine())
+        {
+            if (e is Pole p) _lookouts.Add(p);
             if (e is City c) Light(c.X, c.Y, c.Layout.Width, c.Layout.Height, SightRules.Around);
             else Light(e.X, e.Y, e.Size, e.Size, e is Cable ? SightRules.AlongCable : SightRules.Around);
+        }
     }
 
     /// <summary>
