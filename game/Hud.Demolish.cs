@@ -68,7 +68,7 @@ public partial class Hud
         if (_clearBox == null) BuildClearing();
         var c = Main.Clearing!;
         Foresee(c);
-        string wait = c.Parts.Count > 0 && Main.View.WaitsForMe(new(c.X, c.Y, c.Width, c.Height)) is { Length: > 0 } far ? char.ToUpper(far[0]) + far[1..] : ""; // mit Kameras reicht die Sicht weiter, als man gerade arbeiten kann
+        string wait = Main.View.WaitsForMe(c.Parts.Select(WorldView.FieldOf)) is { Length: > 0 } far ? char.ToUpper(far[0]) + far[1..] : ""; // mit Kameras reicht die Sicht weiter, als man gerade arbeiten kann
         string key = $"{wait} {c.X} {c.Y} {c.Width} {c.Height} {c.Money} {c.Count} {c.Hidden} {c.Coal} {c.Goods} {c.Stored} {string.Join(',', c.Fluids.Values)} {_after?.GetHashCode()} {_afterAll}";
         if (key != _clearKey)
         {
