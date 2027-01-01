@@ -93,8 +93,8 @@ public partial class BoardDetails : BoardPart
         if (Ui.Mouse != _tipMouse || Ui.Selected != _tipSelected || Ui.Fresh)
         {
             (_tipMouse, _tipSelected) = (Ui.Mouse, Ui.Selected);
-            _pointed = Ui.Part<BoardPlates>().At(Ui.Mouse / BoardUi.Unit) != null ? null : (object?)Board.StationAt(Ui.Hover) ?? (Board.PlaceAt(Ui.Hover) == null ? Ui.Map.LineAt(Ui.Mouse) : null);
-            _tip.Show(_pointed == Ui.Selected ? default : _pointed switch { Station s => TipFor(s), Line l => TipFor(l), _ => default });
+            _pointed = Ui.Part<BoardPlates>().At(Ui.Mouse / BoardUi.Unit) != null ? null : (object?)Board.StationAt(Ui.Hover) ?? (Board.PlaceAt(Ui.Hover) == null ? (object?)Ui.Map.LineAt(Ui.Mouse) ?? (Ui.Hover < 0 ? null : Board.Map.FieldOn(Ui.Hover)) : null);
+            _tip.Show(_pointed == Ui.Selected ? default : _pointed switch { Station s => TipFor(s), Line l => TipFor(l), Field f => new(NameOf(f.Kind)), _ => default });
         }
         if (!_tip.Visible) return;
         _tip.Size = _tip.GetCombinedMinimumSize();
@@ -102,6 +102,8 @@ public partial class BoardDetails : BoardPart
         if (at.X > Size.X - _tip.Size.X) at.X = mouse.X - 12 - _tip.Size.X;
         _tip.Position = at.Clamp(Vector2.Zero, (Size - _tip.Size).Max(Vector2.Zero)).Round();
     }
+
+    static string NameOf(Deposit d) => d switch { Deposit.Gas => T("Gas"), Deposit.Oil => T("Öl"), Deposit.Heat => T("Erdwärme"), _ => T("Kohle") };
 
     // ---- Zeilen ----
 

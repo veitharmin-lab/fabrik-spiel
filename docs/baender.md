@@ -24,7 +24,8 @@ Ein Splitter verteilt ein Band auf bis zu drei. Auf einer Bandbrücke kreuzen si
 
 - **Band quer über ein durchlaufendes Band ziehen** (`DragBuild`, `LayBelt`, `LayBridge`): Auf dem Band steht am Mauszeiger, was geht. Loslassen oder abbiegen mündet ein, weiterziehen macht aus dem Feld eine Brücke. Ob es eine wird und wie herum sie liegt, sagt `World.BridgeFor`, Geplantes zählt wie Gebautes. An Anfang, Ende und Kurve einer Linie und wo von drüben schon etwas einmündet, gibt es keine Brücke. Führte die Brücke gegen ein Hindernis, mündet das Band ein (`GoesOn`). Ein Feld zu weit gezogen: Zurückziehen nimmt die Brücke wieder weg (`TakeBack`). Reicht das Geld nicht, hört das Ziehen davor auf und nennt den Betrag.
 - **Splitter und Bandbrücke** stehen im Katalog unter Verbindungen. In der Leiste liegen sie am Anfang nicht, man kann sie wie alles andere hineinziehen. In der Hand drehen sie sich auf jedem Feld so, wie die Bänder dort laufen (`FitDir`, `World.FittingDir`), `R` dreht danach anders.
-- **Hinweise:** beim Draufzeigen Durchsatz in ein bis zwei Zeilen und Pfeile an den offenen Ausgängen, beim Platzieren an allen. Ein Klick auf den Splitter zeigt jeden Ausgang einzeln, die Brücke hat kein Fenster.
+- **Hinweise:** beim Draufzeigen Durchsatz in ein bis zwei Zeilen und Pfeile an den offenen Ausgängen, beim Platzieren an allen. Ein Klick auf den Splitter zeigt jeden Ausgang einzeln.
+- **Klick auf ein Band oder eine Brücke:** zeigt den Abschnitt bis zum nächsten Abzweig, denselben wie der grüne Umriss, und der bleibt stehen, solange das Fenster offen ist. Auf der Brücke zählt die Bahn, die man trifft. Je Ware steht da, wie viel am Ende des Abschnitts wirklich ankommt, nicht wie viel darauf liegt. Kommt nichts an, steht da, wie viel wartet. Gemessen wird nur, während das Fenster offen ist (`RouteWatch` in sim/Routes.cs), die Simulation merkt sich dafür nichts.
 
 ## Bild (`game/Junctions.cs`)
 

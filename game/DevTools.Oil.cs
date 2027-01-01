@@ -165,14 +165,14 @@ public partial class DevTools
         Check("Vorher steht das Ölkraftwerk gesperrt da, mit dem Grund", FindLabel("Ölkraftwerk") != null && FindLabel("Erst erforschen: Öl") != null);
         await Press(Key.Escape);
         await Stand(10.5, 8.5); Move(Screen(5, 8)); await Frames(3);
-        Check("Auf dem Ölfeld steht, dass man es noch nicht braucht", FindLabel("Rohöl") != null && FindLabel("noch nicht zu gebrauchen") != null);
+        Check("Auf dem Ölfeld steht nur sein Name", Main.TipText.Trim() == "Rohöl");
         await Press(Key.T); await Frames(3);
         await Click(new Vector2(590, FindExactLabel("Öl").Y)); await Frames(3);
         Check("Im Forschungsfenster gewählt", FindLabel("Ein neuer Brennstoff aus der Tiefe. Dazu Pumpen, Rohre, Tanks und das Ölkraftwerk.") != null);
         await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Until(() => w.Knows(Tech.Oil), 2); await Press(Key.Escape); await Frames(2);
         Check("Öl ist erforscht", w.Knows(Tech.Oil));
         Move(Screen(5, 8)); await Frames(3);
-        Check("Jetzt nennt das Feld, was es auf Dauer hergibt", FindLabelWith("auf Dauer bis ") != null && FindLabel("noch nicht zu gebrauchen") == null);
+        Check("Auch danach nur der Name", Main.TipText.Trim() == "Rohöl");
         await Group("Fabriken"); Check("Die Raffinerie kommt erst, wenn genug Öl verbrannt ist", FindLabel("Raffinerie") != null && FindLabelWith("Rohöl verbrannt: 0 ") != null); await Press(Key.Escape);
 
         // Die erste Pumpe

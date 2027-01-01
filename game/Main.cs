@@ -175,6 +175,8 @@ public partial class Main : Node2D
     internal bool HudCovers(Vector2 at) => _hud.Covers(at);
     internal System.Collections.Generic.IEnumerable<Rect2> HudPanels => _hud.Panels;
     internal Entity? Detail => _hud.Detail;
+    internal Route? DetailRoute => _hud.DetailRoute;
+    internal void WatchRoute() => _hud.AfterTick(); // nur für Prüfläufe, sonst nach jedem Tick
     internal Rect2 TipRect => _hud.TipRect;
     internal string TipText => _hud.TipText;
     internal void OpenOverview(Overview.Page page) => _hud.OpenOverview(page);
@@ -259,7 +261,7 @@ public partial class Main : Node2D
         if (!Stopped)
         {
             _accumulator = Math.Min(_accumulator + delta, 0.5); // nach Hängern nicht aufholen bis zum Stillstand
-            try { while (_accumulator >= step) { Sim.Step(); _accumulator -= step; } }
+            try { while (_accumulator >= step) { Sim.Step(); _hud.AfterTick(); _accumulator -= step; } }
             catch (Exception e) { GD.PushError($"Rechnen: {e}"); _saving = false; ShowSaveProblem(SaveFile.State.Broken); } // halb Gerechnetes darf den guten Spielstand nicht ersetzen
         }
         Alpha = (float)(_accumulator / step);
@@ -363,6 +365,7 @@ public partial class Main : Node2D
                         else _hud.ShowDetail(on == _hud.Detail ? null : on);
                         break;
                     }
+                    if (Pointed is Belt or Crossing) { _hud.ShowRoute(Pointed, _view.PointsOver(Pointed)); break; }
                     _hud.ShowDetail(null);
                     _mining = true;
                     if (!Sim.CanMine(Hover.X, Hover.Y)) break;

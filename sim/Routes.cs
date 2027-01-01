@@ -1,8 +1,4 @@
-using System.Collections.Generic;
-using Fabrik.Sim;
-using Godot;
-
-namespace Fabrik;
+namespace Fabrik.Sim;
 
 /// <summary>Ein Feld einer Strecke. Sides: die Seiten, zu denen sie hier weiterläuft, ein Bit je Richtung.</summary>
 /// <param name="Way">bei Bändern die Laufrichtung, auf einer Brücke sagt sie, welche der beiden Bahnen gemeint ist</param>
@@ -10,7 +6,7 @@ public readonly record struct RoutePiece(Entity On, int Sides, Dir Way);
 
 /// <summary>
 /// Ein Stück Band, Kabel oder Rohr, das zusammengehört: über Kurven, Brücken und verdeckte Felder hinweg bis zum nächsten Abzweig, Splitter oder
-/// Gebäude. Nur zum Anzeigen, die Simulation kennt keine Strecken.
+/// Gebäude. Nur zum Anzeigen: Hier wird nur gelesen, und im Spiel selbst hängt nichts davon ab.
 /// Band: Wo ein anderes Band von der Seite einmündet, läuft die Strecke weiter, das einmündende endet dort.
 /// Kabel und Rohr: Ein Feld mit drei oder vier Seiten ist ein Abzweig und eine Strecke für sich.
 /// </summary>
@@ -77,6 +73,15 @@ public sealed class Route
         return fa ? a : b;
     }
 
+    /// <summary>Das Band auf diesem Feld, auf einer Brücke die gemeinte Bahn.</summary>
+    internal static Belt? BeltOn(RoutePiece p) => p.On is Crossing c ? c.Lane(p.Way) : p.On as Belt;
+
+    /// <summary>Wohin die Strecke ihre Ware gibt: ein Gebäude, ein Splitter oder ein Band, in das sie einmündet. Null, wenn dort nichts etwas annimmt.</summary>
+    public Entity? EndOf(World w) => Pieces[^1] is var p && w.At(p.On.X + p.Way.Dx(), p.On.Y + p.Way.Dy()) is var e && World.Takes(e, p.Way) ? e : null;
+
+    /// <summary>Dieselbe Strecke, egal von welchem Feld aus sie gefunden wurde.</summary>
+    public bool Same(Route? other) => other != null && other.Kind == Kind && other.Pieces.Count == Pieces.Count && other.Pieces[0] is var a && Pieces[0] is var b && (a.On, a.Way) == (b.On, b.Way);
+
     // ---- Kabel und Rohr ----
 
     static int Count(int sides) => System.Numerics.BitOperations.PopCount((uint)sides & 15);
@@ -135,3 +140,76 @@ public sealed class Route
         return r;
     }
 }
+
+/// <summary>
+/// Was auf einer Bandstrecke fährt. Gemessen wird am letzten Feld, denn dort kommt alles vorbei, auch was unterwegs von der Seite dazukommt.
+/// Look gehört hinter jeden Tick, dann weiß es, welche Ware dort zuletzt ankam. Am Anfang zählt, was schon auf der Strecke liegt.
+/// </summary>
+public sealed class RouteWatch
+{
+    /// <summary>So viele Ankünfte zählen höchstens, um eine gemischte Ladung auf ihre Waren zu verteilen, und so alt dürfen sie sein. Zwei bleiben immer.</summary>
+    const int Mix = 64, Age = 30 * World.TicksPerSecond;
+    readonly Queue<(ItemType Item, long Tick)> _came = new();
+    /// <summary>Die letzten Ankünfte seit dem Hinsehen, für den Durchsatz. Bei schnellen Bändern springt der Wert sonst mit jedem Stück.</summary>
+    const int Recent = 32, Window = 5 * World.TicksPerSecond;
+    readonly Queue<long> _ticks = new();
+    Route? _route; Belt? _end; long _seen;
+
+    /// <summary>Das ist jetzt die Strecke. Endet sie, wo sie vorher endete, bleibt, was dort schon ankam.</summary>
+    public void Follow(World w, Route route)
+    {
+        _route = route;
+        var end = Route.BeltOn(route.Pieces[^1]);
+        if (end == _end) return;
+        (_end, _seen) = (end, end?.Meter.Last ?? -1);
+        _came.Clear(); _ticks.Clear();
+        var near = new List<ItemType>();
+        for (int i = route.Pieces.Count - 1; i >= 0 && near.Count < Mix; i--)
+            foreach (var it in Route.BeltOn(route.Pieces[i]) is { } b ? b.Items : default) if (near.Count < Mix) near.Add(it.Type);
+        for (int i = near.Count - 1; i >= 0; i--) _came.Enqueue((near[i], w.Tick));
+    }
+
+    /// <summary>Nach jedem Tick.</summary>
+    public void Look(World w)
+    {
+        if (_end == null) return;
+        while (_came.Count > 2 && _came.Peek().Tick < w.Tick - Age) _came.Dequeue();
+        while (_ticks.Count > 0 && _ticks.Peek() < w.Tick - Window) _ticks.Dequeue();
+        if (_end.Meter.Last == _seen || _end.Count == 0) return;
+        _seen = _end.Meter.Last;
+        _came.Enqueue((_end.Items[^1].Type, w.Tick)); _ticks.Enqueue(_seen);
+        if (_came.Count > Mix) _came.Dequeue();
+        if (_ticks.Count > Recent) _ticks.Dequeue();
+    }
+
+    double RateOf(World w, Belt end) => w.RateOf(end) is > 0 and var now ? _ticks.Count < 12 ? now : Math.Min(w.BeltMaxRate, (_ticks.Count - 1.0) * World.TicksPerSecond / (_seen - _ticks.Peek())) : 0;
+
+    public RouteLoad Read(World w)
+    {
+        var goods = new SortedDictionary<ItemType, (int Came, int Lies)>();
+        foreach (var (t, _) in _came) goods[t] = (goods.GetValueOrDefault(t).Came + 1, 0);
+        int queued = 0; bool packed = true, moves = false;
+        for (int i = _route!.Pieces.Count - 1; i >= 0; i--)
+        {
+            if (Route.BeltOn(_route.Pieces[i]) is not { } b) continue;
+            if (packed &= b.Count == Belt.Capacity) queued++;
+            foreach (var it in b.Items) { var g = goods.GetValueOrDefault(it.Type); goods[it.Type] = (g.Came, g.Lies + 1); moves |= it.Moved != 0; }
+        }
+        double rate = _end == null ? 0 : RateOf(w, _end);
+        bool full = rate >= w.BeltMaxRate * 0.95; // dicht an dicht und trotzdem in Fahrt
+        int came = _came.Count;
+        return new([.. goods.Where(g => g.Value.Lies > 0 || rate > 0).Select(g => new RouteGood(g.Key, came == 0 ? 0 : rate * g.Value.Came / came, g.Value.Lies))], rate, full ? 0 : queued, moves, full);
+    }
+}
+
+/// <summary>Eine Ware auf einer Bandstrecke.</summary>
+/// <param name="PerSecond">Stück, die je Sekunde am Ende ankommen. 0, solange alles steht oder die Ware noch unterwegs ist</param>
+/// <param name="Lying">Stück, die gerade auf der Strecke liegen</param>
+public readonly record struct RouteGood(ItemType Item, double PerSecond, int Lying);
+
+/// <param name="Goods">was darauf liegt oder gerade durchkommt, immer in derselben Reihenfolge</param>
+/// <param name="PerSecond">alles zusammen</param>
+/// <param name="Queued">so viele Felder vor dem Ende stehen dicht an dicht an, weil es dort langsamer weitergeht, als das Band könnte</param>
+/// <param name="Moves">irgendetwas darauf bewegt sich</param>
+/// <param name="Full">mehr trägt das Band nicht</param>
+public sealed record RouteLoad(RouteGood[] Goods, double PerSecond, int Queued, bool Moves, bool Full);
