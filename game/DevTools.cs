@@ -1119,6 +1119,7 @@ public partial class DevTools : Node
     {
         Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
         var spots = Sim.Cities.SelectMany((c, i) => c.Layout.Sockets.Select((s, k) => (c, s, minute: 2 + i * 45 + k * 14))).OrderBy(e => e.minute).ToList();
+        var stages = new[] { Upgrade.MinerSpeed, Upgrade.BeltSpeed, Upgrade.Plant1, Upgrade.CableCapacity, Upgrade.Plant2 };
         for (int t = 0; t < minutes * 60; t++)
         {
             while (spots.Count > 0 && spots[0].minute * 60 <= t)
@@ -1130,7 +1131,7 @@ public partial class DevTools : Node
                 Sim.Credit(Math.Max(0, Sim.CostOf(kind) - Sim.Money));
                 Sim.TryPlace(kind, px, py, s.Dir.Opposite());
             }
-            if (t % 1500 == 1499) { Sim.TryBuy((Upgrade)(t / 1500 % 4)); Sim.TryBuyHelper(); }
+            if (t % 1500 == 1499) { Sim.TryBuy(stages[t / 1500 % stages.Length]); Sim.TryBuyHelper(); }
             bool short_ = t % 2400 is > 2250 and < 2300 || minutes * 60 - t is > 200 and < 235;
             for (int i = 0; i < World.TicksPerSecond; i++)
             {

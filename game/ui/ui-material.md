@@ -38,7 +38,7 @@ Fünf Bilder, alle 30 x 26 Bildpixel (im Spiel 60 x 52), Hintergrund durchsichti
 |---|---|---|
 | `upgrade_minen.png` | `Upgrade.MinerSpeed` | Förderrad mit Schwungstrichen: schneller |
 | `upgrade_baender.png` | `Upgrade.BeltSpeed` | Band, Kohle zieht Striche hinter sich her: schneller |
-| `upgrade_kraftwerke.png` | `Upgrade.PlantPower` | offener Kessel mit großem Feuer: stärker |
+| `upgrade_kraftwerke.png` | Forschung „Heiße Kessel“ (`HotBoilers`) | offener Kessel mit großem Feuer: stärker |
 | `upgrade_kabel.png` | `Upgrade.CableCapacity` | dünnes Kabel, davor ein dickes: mehr Strom passt durch |
 | `upgrade_gehilfe.png` | Gehilfen kaufen (alle Stufen) | zwei Gehilfen: mehr |
 

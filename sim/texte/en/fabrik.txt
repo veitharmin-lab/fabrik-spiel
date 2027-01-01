@@ -507,6 +507,8 @@ erst ein Kraftwerk bauen
 = {0} {0:?unit|units}, range {1}
 Standardkabel. Jede Stufe gilt sofort für alle verlegten Kabel ({0}).
 = Standard cable. Each level applies to every cable you've laid ({0}) right away.
+Jede Stufe gilt sofort für alle Kraftwerke dieser Art.
+= Each level applies to every power plant of that kind right away.
 
 # Hinweise an der Maus
 ganzen Bauplan zurücknehmen

@@ -84,6 +84,7 @@ public partial class Hud
             ups.AddChild(_pages[(int)page] = new VBoxContainer());
         }
         _pages[(int)Page.Cables].AddChild(_cableInfo = new Label());
+        _pages[(int)Page.Plants].AddChild(new Label { Text = T("Jede Stufe gilt sofort für alle Kraftwerke dieser Art.") });
         for (int i = 0; i < _upgrades.Length; i++)
         {
             var u = (Upgrade)i;

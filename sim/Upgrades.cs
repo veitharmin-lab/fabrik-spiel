@@ -68,7 +68,9 @@ public sealed partial class World
         long cost = CostOf(u);
         if (!CanAfford(cost)) return false;
         Money -= cost;
+        var full = _plants.Where(p => p.NeedsWater && p.WaterKw >= MaxKwOf(p.Kind)).ToList();
         _levels[(int)u]++;
+        foreach (var p in full) p.WaterKw = MaxKwOf(p.Kind); // ob das Wasser auch dafür reicht, zeigt sich beim nächsten Einteilen. Bis dahin fehlt keins
         foreach (var b in _burners) Scale(b);
         _dirty = _waterDirty = true; // Kabelgrenzen ändern sich, und wer mehr leistet, trinkt mehr
         return true;
