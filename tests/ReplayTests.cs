@@ -86,7 +86,7 @@ static class ReplayTests
 
     public static void Run(Action<string, bool, string> check)
     {
-        foreach (int seed in new[] { 1, 2, 3, 4, 5, 12 }) // 5 und 12 mit Wasser
+        foreach (int seed in new[] { 1, 2, 3, 4, 5, 28 }) // 5 und 28 mit Wasser
         {
             var w = Start(seed); w.Log = new();
             var r = new Random(seed);
