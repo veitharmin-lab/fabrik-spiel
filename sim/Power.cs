@@ -35,11 +35,22 @@ public enum PlantLimit : byte
     CableFull,
     CityFull,   // die Stadt braucht nicht mehr
     Enough,     // hier hängen nur Labore, und die sind satt
+    NoWater,    // Kohle ist da, aber kein Wasser
+    LittleWater,
 }
 
 /// <summary>Kohle kommt hinten in den Bunker (gegenüber von Dir), Strom geht vorn auf der Seite Dir ins Kabel.</summary>
-public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant) : Source(kind, x, y, dir)
+public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant, bool wet = false) : Source(kind, x, y, dir), IPiped
 {
+    /// <summary>Anschlüsse für Wasser auf beiden Seiten, innen verbunden. Keiner, wenn es ohne auskommt: Kraftwerke aus Spielständen von davor laufen weiter wie bisher.</summary>
+    public Port[] Ports { get; } = wet ? Port.Join(PortSpec.Build(OilRules.PortsOf(kind), x, y, World.SizeOf(kind), dir)) : [];
+    public bool NeedsWater => Ports.Length > 0;
+    /// <summary>So viel Leistung lässt das Wasser gerade zu, das ankommt.</summary>
+    public int WaterKw { get; internal set; } = wet ? 0 : int.MaxValue;
+    /// <summary>Verbrauchtes unter einem Gramm.</summary>
+    internal int Thirst;
+    /// <summary>Wie viel Wasser es zuletzt wollte, und davor, siehe World.Kept.</summary>
+    internal int Lately, Before;
     public readonly PlantSpec Spec = PlantSpec.Of(kind);
     public const int CoalCapacity = 24;
     public const int FullSteam = 10;
@@ -96,8 +107,8 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     /// <param name="deals">An seinem Kabel oder seinen Masten hängt ein Vertrag</param>
     internal bool Stoke(World w, bool deals)
     {
-        int max = w.MaxKwOf(this);
-        if (Fire < max && Stock > 0)
+        int max = w.MaxKwOf(this), least = max > 0 ? Math.Max(max, PowerRules.HouseKw) : 0; // auch mit sehr wenig Wasser muss das Feuer bis zum ersten Licht reichen
+        if (Fire < least && Stock > 0)
         {
             if (Dust > 0) { Dust--; Fuel = ItemType.Dust; } else { Coal--; Fuel = ItemType.Coal; }
             Fire += w.EnergyOf(Kind, Fuel); w.CoalBurned++; if (Fuel == ItemType.Dust) w.DustBurned++;
@@ -105,7 +116,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
             else if (Steam > 0 && Rising) Steam++;
             Hungry = false;
         }
-        else Hungry |= Fire < max;
+        else Hungry |= Fire < least;
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit) { if (++Cold >= CoolTicks) Steam = 0; } // erst nach einer Weile gilt der nächste Start als neu
         else { Cold = 0; if (Steam == 0) Steam = FullSteam; }
@@ -115,7 +126,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         Holding = deals && (held ? Stock < HoldStock : Stock == 0 && FirmKw > FactoryKw && Fire < (long)FirmKw * PowerRules.KeepTicks);
         if (Holding && !held && Steam > 1) Steam--; // mit jedem Leerlaufen eine Stufe, bis er zum Nachschub passt. Sonst gingen die Städte alle zwei Sekunden an und aus
         Hungry |= Saving || Holding; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
-        AvailableKw = !lit ? 0 : Math.Min(Fire, max * Steam / FullSteam);
+        AvailableKw = !lit ? 0 : Math.Min(Fire, Pressed(w));
         DealKw = !lit ? 0 : Fire >= FirmKw ? max : Fire; // nicht jeder kleine Rest: Reicht es für seinen Anteil, bleibt die Verteilung, wie sie ist
         bool fed = FeedsLabs;
         FeedsLabs = Stock >= (fed ? Spec.Capacity * 3 / 4 + ResearchRules.StopAboveReserve : Spec.Capacity - ResearchRules.StartBelowFull);
@@ -129,7 +140,10 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     const int HoldStock = 3;
 
     /// <summary>Was es im nächsten Tick könnte, ohne schon Kohle nachzulegen.</summary>
-    internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, w.MaxKwOf(this) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
+    internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, Pressed(w));
+
+    /// <summary>Was der Dampf gerade hergibt. Wenig Kohle und wenig Wasser begrenzen jedes für sich. Miteinander malgenommen ginge das Licht an und aus.</summary>
+    int Pressed(World w) => Math.Min(w.MaxKwOf(this), w.MaxKwOf(Kind) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
 }
 
 public enum CableState : byte
@@ -612,14 +626,17 @@ public sealed partial class World
     /// <param name="left">so viel haben alle Quellen noch übrig</param>
     PlantLimit LimitOf(Plant p, int group, bool wired, bool narrow, bool dark, int step, int left)
     {
-        if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
+        if (!p.ReachesCity && _groupLabs[group] > 0 && p.WaterKw == 0 && p.Stock > 0) return PlantLimit.NoWater;
+        if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? p.WaterKw < MaxKwOf(p.Kind) && _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleWater : PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
         if (!p.ReachesCity) return wired ? PlantLimit.NoCity : PlantLimit.NoCable;
+        if (p.WaterKw == 0 && p.Stock > 0) return PlantLimit.NoWater;
         if (p.AvailableKw == 0) return PlantLimit.NoCoal;
         if ((p.Saving || p.Holding) && dark) return PlantLimit.LittleCoal;
-        int max = MaxKwOf(p);
-        if (p.LoadKw >= max) return PlantLimit.None;
+        int max = MaxKwOf(p); bool dry = MaxKwOf(p.Kind) - max is > 0 and var lack && lack + left >= step; // käme mit genug Wasser wenigstens ein Stockwerk dazu?
+        if (p.LoadKw >= max) return dry && dark ? PlantLimit.LittleWater : PlantLimit.None;
         if (!dark) return PlantLimit.CityFull;
         if (narrow && p.RestKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
+        if (dry && p.AvailableKw >= max) return PlantLimit.LittleWater;
         // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
         if (max - p.AvailableKw + left < step || p.AvailableKw >= max) return PlantLimit.Remainder;
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
@@ -936,10 +953,19 @@ public sealed partial class World
         }
         foreach (var edges in _net) foreach (var e in edges) e.Flow = 0;
         foreach (var p in _sources) p.LoadKw = 0;
-        for (int g = 1; g <= _groups; g++) if (_groupNeed[g] > 0) Distribute(_groupNeed[g], LabNode - _poleNets.Count - 1, [], seen, g);
+        int factory = LabNode - _poleNets.Count - 1; int[] got = new int[_groups + 1];
+        if (_poleNets.Exists(p => p.WaterNeedKw > 0)) // erst das Wasser: Teilten sich die Pumpen den Strom mit allen anderen, käme eine große Anlage nach einem Ausfall nicht mehr hoch
+        {
+            int[] water = new int[_groups + 1];
+            for (int i = 0; i < _poleNets.Count; i++) { water[GroupOfPoles(i)] += _poleNets[i].WaterNeedKw; ToFactory(i).Cap = _poleNets[i].WaterNeedKw; }
+            for (int g = 1; g <= _groups; g++) if (water[g] > 0) got[g] = Distribute(water[g], factory, [], seen, g);
+            for (int i = 0; i < _poleNets.Count; i++) ToFactory(i).Cap = _poleNets[i].NeedKw;
+        }
+        for (int g = 1; g <= _groups; g++) if (_groupNeed[g] > got[g]) Distribute(_groupNeed[g] - got[g], factory, [], seen, g);
         foreach (var edges in _net) foreach (var e in edges) if (_calm) e.OwnFlowCalm = e.Flow; else e.OwnFlow = e.Flow;
         foreach (var p in _sources) if (_calm) p.OwnKwCalm = p.LoadKw; else p.OwnKw = p.LoadKw;
         if (_calm) _fedCalm = true; else _fed = true;
+        Edge ToFactory(int poles) => _net[factory + 1 + poles].Find(e => e.To == factory)!;
     }
 
     // Zettel für Distribute, immer dieselben: In einer großen Fabrik fiele sonst je Rechnung über 1 MB Müll an, und das Aufräumen ruckelt

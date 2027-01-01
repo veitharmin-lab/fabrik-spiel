@@ -69,7 +69,7 @@ public sealed partial class World
             for (int i = 0; i < _plants.Count; i++) if (Root(belts + i) == root) share++;
             for (int i = 0; i < _plants.Count; i++)
                 if (Root(belts + i) == root && EnergyOf(_plants[i].Kind, ItemType.Coal) is var e && e < best[root])
-                    most -= Math.Min(coal / share, Math.Min(MaxKwOf(_plants[i]), kw[i]) * Piece / e) * (best[root] - e) / Piece;
+                    most -= Math.Min(coal / share, Math.Min(MaxKwOf(_plants[i].Kind), kw[i]) * Piece / e) * (best[root] - e) / Piece;
             return most;
         }
         long Grinds(int mill, long[] into) => _mills[mill - mills].Feeder == null ? 0 : Math.Min(grind, into[mill]); // ohne Strom steht sie

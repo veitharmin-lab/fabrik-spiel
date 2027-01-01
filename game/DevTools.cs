@@ -10,7 +10,7 @@ namespace Fabrik;
 /// <summary>
 /// Nur zum Prüfen, läuft nie im normalen Spiel. Aufruf: godot --path . -- --playtest --shot=bild.png
 /// --demo baut direkt eine Beispielfabrik, --playtest spielt mit simulierter Maus und Tastatur,
-/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel, --playtest=speichern, --playtest=klang und --playtest=baender[,ORDNER für Bilder].
+/// auch einzeln als --playtest=fabrik und --playtest=team, dazu --playtest=forschung, --playtest=wind, --playtest=bahnhof, --playtest=solar, --playtest=oel, --playtest=wasser, --playtest=speichern, --playtest=klang und --playtest=baender[,ORDNER für Bilder].
 /// </summary>
 public partial class DevTools : Node
 {
@@ -90,6 +90,8 @@ public partial class DevTools : Node
             if (a.StartsWith("--wind=")) BuildWind(a["--wind=".Length..]);
             if (a.StartsWith("--solar=")) { BuildSolar(a["--solar=".Length..]); await Frames(3); }
             if (a.StartsWith("--oel=")) { BuildOil(a["--oel=".Length..]); await Frames(3); }
+            if (a.StartsWith("--wasser=")) { BuildWater(a["--wasser=".Length..]); await Frames(3); }
+            if (a.StartsWith("--wasser-plan=")) await WaterPlans(a["--wasser-plan=".Length..]);
             if (a.StartsWith("--baender=")) { BuildBelts(a["--baender=".Length..]); await Frames(3); }
             if (a.StartsWith("--drag=")) await DragSolar(a["--drag=".Length..]);
             if (a.StartsWith("--freight-plans=")) await FreightPlans(a["--freight-plans=".Length..]);
@@ -115,6 +117,7 @@ public partial class DevTools : Node
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=solar") { try { await Frames(3); await PlaytestSolar(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=wasser") { try { await Frames(3); await PlaytestWater(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=werk")) { try { await Frames(3); await PlaytestWorks(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=kontur")) { try { await Frames(3); await PlaytestRoutes(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=baender")) { try { await Frames(3); await PlaytestBelts(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }

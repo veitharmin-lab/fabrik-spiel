@@ -156,19 +156,19 @@ public sealed partial class World
     /// <param name="Nets">je Leitung Stoff und Gramm, in der Reihenfolge von PipeNodes</param>
     /// <param name="Fields">je Feld Gramm in Reichweite, null, solange alle voll sind</param>
     /// <param name="Rest">gefördert, verbrannt, abgefackelt</param>
-    internal sealed record OilData(int[][] Pipes, int[][] Tanks, int[][] Pumps, int[][] Burners, int[][] Refiners, int[][] Injectors, long[][] Nets, long[]? Fields, long[] Rest);
+    internal sealed record OilData(int[][] Pipes, int[][] Tanks, int[][] Pumps, int[][] Burners, int[][] Refiners, int[][] Injectors, long[][] Nets, long[]? Fields, long[] Rest, WaterData? Water = null);
 
-    OilData? SaveOil() => !Knows(Tech.Oil) && _pipes.Count + _tanks.Count + _pumps.Count + _burners.Count + _refiners.Count + _injectors.Count == 0 ? null : new(
+    OilData? SaveOil() => !Knows(Tech.Oil) && _pipes.Count + _tanks.Count + _pumps.Count + _burners.Count + _refiners.Count + _injectors.Count + _waterPumps.Count + _boosters.Count == 0 && !_plants.Exists(p => p.NeedsWater) ? null : new(
         _pipes.Select(p => new[] { p.X, p.Y, p.Links }).ToArray(), _tanks.Select(t => new[] { t.X, t.Y }).ToArray(),
         _pumps.Select(p => new[] { p.X, p.Y, (int)p.Dir, p.Carry }).ToArray(),
         _burners.Select(b => new[] { (int)b.Kind, b.X, b.Y, (int)b.Dir, b.Fire, b.AvailableKw, (b.Over ? 1 : 0) | (b.FeedsLabs ? 2 : 0) | (b.Selling ? 4 : 0) }).ToArray(),
         _refiners.Select(r => new[] { (int)r.Kind, r.X, r.Y, (int)r.Dir, r.Progress, r.Coke, r.CokeGrams }).ToArray(),
         _injectors.Select(i => new[] { i.X, i.Y, (int)i.Dir }).ToArray(),
-        _pipeNets.Select(n => new[] { (long)n.Fluid, n.Grams }).ToArray(), _oilFields != null && _oilFields.Exists(f => f.Held < f.Room) ? _oilFields.ConvertAll(f => f.Held).ToArray() : null, [_oilPumped, _oilBurned, GasFlared]);
+        _pipeNets.Select(n => new[] { (long)n.Fluid, n.Grams }).ToArray(), _oilFields != null && _oilFields.Exists(f => f.Held < f.Room) ? _oilFields.ConvertAll(f => f.Held).ToArray() : null, [_oilPumped, _oilBurned, GasFlared], SaveWater());
 
     void LoadOil(OilData? d)
     {
-        if (d == null) return;
+        if (d == null) { _pipesHeld = false; RebuildPipes(); return; }
         _pipesHeld = true; // erst wenn alles steht, wird einmal gerechnet
         foreach (var p in d.Pipes) Add(new Pipe(p[0], p[1], (Dir)(p[2] == PipeRules.Bridge ? p[2] : p[2] & PipeRules.Any)));
         foreach (var t in d.Tanks) Add(new OilTank(t[0], t[1]));
@@ -177,6 +177,7 @@ public sealed partial class World
         foreach (var b in d.Burners) Add(new Burner(b[1], b[2], (Dir)b[3], (EntityKind)b[0]) { Fire = b[4], AvailableKw = b[5], Over = (b[6] & 1) != 0, FeedsLabs = (b[6] & 2) != 0, Selling = (b[6] & 4) != 0 });
         foreach (var r in d.Refiners) Add(new Refiner(r[1], r[2], (Dir)r[3], (EntityKind)r[0]) { Progress = Math.Clamp(r[4], 0, 199), Coke = Math.Clamp(r[5], 0, Refiner.CokeRoom), CokeGrams = Math.Clamp(r[6], 0, OilRules.CokeGrams - 1) });
         foreach (var i in d.Injectors) Add(Create(EntityKind.Injector, i[0], i[1], (Dir)i[2]));
+        LoadWater(d.Water);
         _pipesHeld = false;
         // Erst einmal leer rechnen, damit feststeht, welches Netz welche Nummer hat, dann füllen
         var offers = _burners.ConvertAll(b => b.AvailableKw);
@@ -187,7 +188,7 @@ public sealed partial class World
             var net = _pipeNets[i]; long fluid = d.Nets[i][0], grams = Math.Min(d.Nets[i][1], net.Room);
             if (net.Mask == 0) throw new InvalidDataException($"Zwei Stoffe in einer Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
             if (grams <= 0) continue;
-            if (fluid is < 1 or > 4 || (net.Mask & PipeRules.Bit((Fluid)fluid)) == 0) throw new InvalidDataException($"Falscher Stoff {fluid} in der Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
+            if (fluid is < 1 or > (int)Fluid.Water || (net.Mask & PipeRules.Bit((Fluid)fluid)) == 0) throw new InvalidDataException($"Falscher Stoff {fluid} in der Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
             (net.Fluid, net.Grams) = ((Fluid)fluid, grams);
         }
         for (int i = 0; i < offers.Count; i++) _burners[i].AvailableKw = offers[i];

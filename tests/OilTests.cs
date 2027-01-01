@@ -645,8 +645,9 @@ static class OilTests
         void Add(PipeNode n) { if (!id.ContainsKey(n)) { id[n] = all.Count; root.Add(all.Count); all.Add(n); } }
         foreach (var p in w.Pipes) { Add(p.Main); if (p.Over != null) Add(p.Over); }
         foreach (var t in w.Tanks) Add(t.Node);
-        foreach (var m in w.Pumps.Concat<IPiped>(w.Burners).Concat(w.Refiners).Concat(w.Injectors)) foreach (var p in m.Ports) Add(p);
+        foreach (var m in w.Pumps.Concat<IPiped>(w.Burners).Concat(w.Refiners).Concat(w.Injectors).Concat(w.WaterPumps).Concat(w.Boosters).Concat(w.Plants)) foreach (var p in m.Ports) Add(p);
         int Find(int i) { while (root[i] != i) i = root[i]; return i; }
+        foreach (var m in w.WaterPumps.Concat<IPiped>(w.Plants)) if (m.Ports.Length == 2) root[Find(id[m.Ports[0]])] = Find(id[m.Ports[1]]); // innen verbunden
         (PipeNode? Node, bool Pipe, bool Wants) Open(int x, int y, Dir side)
         {
             if (w.PipeAt(x, y) is { } p) return (p.IsBridge && side is Dir.North or Dir.South && p.IsBridge ? p.Over : p.Main, true, (p.Links & 1 << (int)side) != 0);
@@ -673,7 +674,7 @@ static class OilTests
         if (groups.Count != w.PipeNets.Count) return $"{w.PipeNets.Count} Netze statt {groups.Count}";
         foreach (var net in w.PipeNets)
         {
-            int set = 15; foreach (var n in net.Nodes) if (n is Port p) set &= p.Accepts;
+            int set = PipeRules.AnyFluid; foreach (var n in net.Nodes) if (n is Port p) set &= p.Accepts;
             if (set == 0 || set != net.Mask) return $"Netz mit Anschlüssen für zwei Stoffe ({set}, {net.Mask})";
             if (net.Room != net.Nodes.Sum(n => (long)n.Room) || net.Tanks != net.Nodes.Count(n => n.Size == 2)) return "Größe falsch";
             if (net.Grams < 0 || net.Grams > net.Room) return $"{net.Grams} g in {net.Room}";

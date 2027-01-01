@@ -23,9 +23,9 @@ static class ThoroughTests
     internal static long Worth(World w)
     {
         long worth = 0;
-        foreach (var k in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab, EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower, EntityKind.GridStation, EntityKind.GridTower]))
+        foreach (var k in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab, EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower, EntityKind.GridStation, EntityKind.GridTower, .. WaterRules.Machines]))
         {
-            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, EntityKind.Freight => w.FreightYards.Count, EntityKind.Inverter => w.Inverters.Count, EntityKind.SandStore => w.SandStores.Count, EntityKind.SunTower => w.SunTowers.Count, EntityKind.GridStation => w.Station == null ? 0 : 1, EntityKind.GridTower => w.Towers.Count, _ => w.Plants.Count(p => p.Kind == k) + w.Factories.Count(p => p.Kind == k) };
+            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, EntityKind.Freight => w.FreightYards.Count, EntityKind.Inverter => w.Inverters.Count, EntityKind.SandStore => w.SandStores.Count, EntityKind.SunTower => w.SunTowers.Count, EntityKind.GridStation => w.Station == null ? 0 : 1, EntityKind.GridTower => w.Towers.Count, EntityKind.Booster => w.Boosters.Count, _ when WaterRules.IsPump(k) => w.WaterPumps.Count(p => p.Kind == k), _ => w.Plants.Count(p => p.Kind == k) + w.Factories.Count(p => p.Kind == k) };
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
         foreach (var k in OilRules.Machines)
@@ -59,9 +59,12 @@ static class ThoroughTests
         if (w.LossKw < 0) return $"Verlust {w.LossKw}";
         foreach (var p in w.Plants)
         {
-            if (p.LoadKw < 0 || p.LoadKw > w.MaxKwOf(p)) return $"Kraftwerk liefert {p.LoadKw} von {w.MaxKwOf(p)}";
+            bool split = p.NeedsWater && w.Tick % WaterRules.Hold == 0; // gerade wurde neu eingeteilt, der Strom folgt im nächsten Schritt
+            if (p.LoadKw < 0 || p.LoadKw > (split ? w.MaxKwOf(p.Kind) : w.MaxKwOf(p))) return $"Kraftwerk liefert {p.LoadKw} von {w.MaxKwOf(p)}";
             if (p.Fire < 0 || p.Coal < 0 || p.Dust < 0 || p.Coal > p.Spec.Capacity || p.Dust > p.Spec.Capacity) return $"Kraftwerk mit {p.Coal} Kohle, {p.Dust} Staub, Feuer {p.Fire}";
         }
+        foreach (var p in w.WaterPumps) if (p.Grams < 0 || p.Grams > p.Most || p.Power is < 0 or > 100) return $"{p.Kind} pumpt {p.Grams} von {p.Most}";
+        foreach (var b in w.Boosters) if (b.Grams is < 0 or > WaterRules.PipeGrams || b.Idle && b.Grams > 0) return $"Druckstation schiebt {b.Grams}";
         foreach (var t in w.Turbines) if (t.LoadKw < 0 || t.LoadKw > t.AvailableKw || t.AvailableKw > w.TurbineKwOf(t.Kind) || t.YieldPercent is < 40 or > 100) return $"Windrad liefert {t.LoadKw} von {t.AvailableKw}, Ertrag {t.YieldPercent}";
         foreach (var v in w.Inverters) if (v.LoadKw < 0 || v.LoadKw > v.AvailableKw || v.AvailableKw > v.MaxKw || settled && w.SunArc == 0 && v.LoadKw > 0) return $"Wechselrichter liefert {v.LoadKw} von {v.AvailableKw}";
         foreach (var m in w.Modules) if (m.Field == null ? settled : m.YieldPercent is < 50 or > 100) return $"Modul mit {m.YieldPercent} %";
@@ -104,7 +107,7 @@ static class ThoroughTests
             try
             {
                 var site = new Site(seed, Biomes.All[seed % Biomes.All.Count], (Difficulty)(seed % 3));
-                var w = site.World;
+                var w = site.World; w.Wet = seed % 3 == 2; // jede dritte Karte mit Wasserregel
                 w.Money = seed % 4 == 0 ? 20_000 : 5_000_000; w.SecondStageSeen = w.BlueprintsFree = w.LabsFree = true; // jede vierte Karte wird knapp mit Geld
                 w.CoalMined = MillRules.CoalToUnlock;
                 long gift = w.Money - 120, lost = MillRules.CoalToUnlock;
@@ -117,7 +120,7 @@ static class ThoroughTests
                 for (int i = 0; i < 4; i++) // Fabriken an den ersten beiden Städten, damit Strom fließt und Verträge kommen
                 {
                     var c = w.Cities[i % 2];
-                    if (site.Find(i < 2 ? EntityKind.Plant2 : EntityKind.Plant, 6, Site.Middle(c, true), Site.Middle(c, false), 110, 16) is { } line && site.Build(line) is { } p) site.Connect(p, c);
+                    if (site.Find(i < 2 ? EntityKind.Plant2 : EntityKind.Plant, 6, Site.Middle(c, true), Site.Middle(c, false), 110, 16) is { } line && site.Build(line) is { } p) { site.Connect(p, c); if (w.Wet) WaterTests.Offer(w, p.Ports[0]); }
                 }
                 w.City.SetSteps(w.City.MaxSteps * 65 / 100);
                 for (int t = 0; t < 20 * 400; t++)

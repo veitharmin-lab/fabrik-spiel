@@ -9,18 +9,32 @@ public static partial class Atlas
     public static class Oil
     {
         /// <summary>Index ist (int)Fluid.</summary>
-        static readonly string[] Stuff = ["", "roh", "schwer", "diesel", "gas"];
-        static Sprite[][] PerFluid(string name) => Many(5, f => f == 0 ? [] : Numbered($"{name}_{Stuff[f]}", 1));
+        static readonly string[] Stuff = ["", "roh", "schwer", "diesel", "gas", "wasser"];
+        static Sprite[][] PerFluid(string name) => Many(Stuff.Length, f => f == 0 ? [] : Numbered($"{name}_{Stuff[f]}", 1));
 
-        /// <summary>Index sind die Seiten, an denen es weitergeht, ein Bit je Richtung.</summary>
-        public static readonly Sprite[] Pipe = Frames("rohr", 16), PipeShadow = Many(16, i => All[$"rohr_{i}_schatten"]);
-        /// <summary>Gerades Rohr auf einem Sockel. Hier und bei den Gläsern: 0 = von Ost nach West, 1 = von Nord nach Süd.</summary>
-        public static readonly Sprite[] Saddle = [All["rohr_5b"], All["rohr_10b"]], SaddleShadow = [All["rohr_5b_schatten"], All["rohr_10b_schatten"]], Glass = [All["rohr_glas_5"], All["rohr_glas_10"]];
+        /// <summary>Ein Rohr in seiner Farbe: grau, für Wasser blau.</summary>
+        public sealed class PipeLook(string name)
+        {
+            /// <summary>Index sind die Seiten, an denen es weitergeht, ein Bit je Richtung.</summary>
+            public readonly Sprite[] Pipe = Frames(name, 16);
+            /// <summary>Gerades Rohr auf einem Sockel. Hier und bei den Gläsern: 0 = von Ost nach West, 1 = von Nord nach Süd.</summary>
+            public readonly Sprite[] Saddle = [All[name + "_5b"], All[name + "_10b"]];
+            /// <summary>Rohr an einem Flansch, der nach vorn zeigt. Sonst sähe man seinen Deckel.</summary>
+            public readonly Sprite FrontJoint = All[name + "_anschluss_S"];
+        }
+        static readonly PipeLook Grey = new("rohr"), Blue = new("wasserrohr");
+        public static PipeLook PipeOf(bool water) => water ? Blue : Grey;
+        public static readonly Sprite[] PipeShadow = Many(16, i => All[$"rohr_{i}_schatten"]), SaddleShadow = [All["rohr_5b_schatten"], All["rohr_10b_schatten"]], Glass = [All["rohr_glas_5"], All["rohr_glas_10"]];
         /// <summary>[Richtung][Stoff][Füllstand 0 bis 2]</summary>
         public static readonly Sprite[][][] Inside = [PerFluid("rohr_glas_5"), PerFluid("rohr_glas_10")];
-        public static readonly Sprite Bridge = All["rohr_bruecke"], BridgeShadow = All["rohr_bruecke_schatten"];
-        /// <summary>Rohr an einem Flansch, der nach vorn zeigt. Sonst sähe man seinen Deckel.</summary>
-        public static readonly Sprite FrontJoint = All["rohr_anschluss_S"];
+        static readonly Sprite[] Bridges = [All["rohr_bruecke"], All["wasserrohr_bruecke_unten"], All["wasserrohr_bruecke_oben"], All["wasserrohr_bruecke"]];
+        /// <summary>Unten läuft es von Ost nach West, darüber von Nord nach Süd.</summary>
+        public static Sprite Bridge(bool water, bool waterOver) => Bridges[(water ? 1 : 0) + (waterOver ? 2 : 0)];
+        public static readonly Sprite BridgeShadow = All["rohr_bruecke_schatten"];
+        /// <summary>[Seite] Flansch am Rand eines Kraftwerks, ein Feld groß.</summary>
+        public static readonly Sprite[] WaterInlet = PerDir(d => All[$"wasseranschluss_{d}"]);
+        /// <summary>[Richtung][Stellung 0 bis 4] Zeiger am Manometer der Druckstation.</summary>
+        public static readonly Sprite[][] Needle = PerDir(d => Numbered($"druckstation_{d}_druck", 1));
 
         public static readonly Sprite Tank = All["tank"], TankShadow = All["tank_schatten"];
         /// <summary>Das Dach schwimmt auf dem Inhalt, 0 = ganz unten.</summary>
@@ -48,6 +62,7 @@ public static partial class Atlas
         {
             [EntityKind.Pump] = new("tiefpumpe", "nick", ""), [EntityKind.OilPlant] = new("oelkraftwerk", "", "stand"), [EntityKind.Column] = new("kolonne", "", ""), [EntityKind.MotorHall] = new("motorenhalle", "lauf", ""),
             [EntityKind.Coker] = new("koker", "bohrer", "koks"), [EntityKind.Injector] = new("einpresssonde", "lauf", ""),
+            [EntityKind.WellPump] = new("grundwasserpumpe", "lauf", ""), [EntityKind.ShorePump] = new("uferpumpe", "lauf", ""), [EntityKind.Booster] = new("druckstation", "lauf", ""),
         };
     }
 }

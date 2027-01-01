@@ -95,6 +95,7 @@ public static partial class Atlas
         [EntityKind.Mirror] = "spiegel", [EntityKind.SunTower] = "sonnenturm", [EntityKind.SiliconFurnace] = "siliziumofen", [EntityKind.CrystalPuller] = "kristallzieher", [EntityKind.CrystalModule] = "kristallmodul",
         [EntityKind.GridStation] = "umspannwerk", [EntityKind.GridTower] = "fernmast", [EntityKind.Freight] = "gueterbahnhof", [EntityKind.Splitter] = "splitter", [EntityKind.Crossing] = "bandbruecke",
         [EntityKind.Pipe] = "rohr", [EntityKind.Pump] = "tiefpumpe", [EntityKind.Tank] = "tank", [EntityKind.OilPlant] = "oelkraftwerk", [EntityKind.Column] = "kolonne", [EntityKind.MotorHall] = "motorenhalle", [EntityKind.Coker] = "koker", [EntityKind.Injector] = "einpresssonde",
+        [EntityKind.WellPump] = "grundwasserpumpe", [EntityKind.ShorePump] = "uferpumpe", [EntityKind.Booster] = "druckstation",
     };
 
     /// <summary>Eine Fabrik mit allen Lagen, die es für sie gibt. Was fehlt, ist leer.</summary>

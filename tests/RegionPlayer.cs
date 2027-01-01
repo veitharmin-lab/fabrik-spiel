@@ -289,11 +289,13 @@ sealed class RegionPlayer
         {
             if (++tried > 80 || best != null && tried > 5) break;
             if (Across(l, own ??= Field(city, NetKw(l))) is not { } way || CostOf(l, way.Count) - (poor ? 11 : 0) > budget) continue;
-            if ((best == null || way.Count < best.Value.Way.Count) && !Walls(l)) best = (l, way);
+            if ((best == null || way.Count < best.Value.Way.Count) && !Walls(l) && Watery(l, way)) best = (l, way);
         }
         // Ist alles von den eigenen Kabeln umstellt, geht es quer durch sie hindurch. Dann hängen beide Netze zusammen
         int[]? field = null;
-        if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l)) { best = (l, way); break; }
+        if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l) && Watery(l, way)) { best = (l, way); break; }
+        // Und wenn nirgends Pumpen direkt daneben passen, kommt das Wasser eben über ein Rohr
+        if (best == null && _w.Wet) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l)) { best = (l, way); break; }
         if (best is not { } b) return Fail($"kein Platz für {plant} mit {mines} Minen zu {(city < 0 ? "Umspannwerk" : _w.Cities[city].Name)}, {tried} Plätze versucht, {(city < 0 ? 0 : FreeSockets(_w.Cities[city]))} freie Anschlüsse");
         if (!Pay(CostOf(b.Line, b.Way.Count) - (poor ? 11 : 0))) return Fail("zu wenig Geld");
         var parts = Site.Parts(b.Line).ToList();
@@ -301,6 +303,7 @@ sealed class RegionPlayer
         foreach (var (kind, px, py, dir) in parts) if (!Put(kind, px, py, dir)) return false;
         var p = (Plant)_w.At(Oven(b.Line).X, Oven(b.Line).Y)!;
         Lines.Add((b.Line, city));
+        if (!Irrigate(p)) return false;
         if (!Fuel(p)) return false;
         var cable = Cable(p, city, NetKw(b.Line)) ?? Across(b.Line, Field(city)) ?? b.Way;
         var trunk = Beside(cable[^1].x, cable[^1].y) ?? new Trunk { City = city };
@@ -308,6 +311,97 @@ sealed class RegionPlayer
         trunk.Lines.Add(b.Line);
         First(plant == EntityKind.Plant ? "Kraftwerk 1 am Netz" : "Kraftwerk 2 am Netz");
         return true;
+    }
+
+    /// <summary>Ist am Wasseranschluss dieser geplanten Reihe Platz für alle Grundwasserpumpen, eine hinter der anderen?</summary>
+    bool Watery(Site.Line l, List<(int x, int y)> way)
+    {
+        if (!_w.Wet) return true;
+        var p = Oven(l);
+        return Array.Exists(OilRules.PortsAt(l.Plant, p.X, p.Y, p.Dir), port => Watery(l, way, port));
+    }
+    bool Watery(Site.Line l, List<(int x, int y)> way, Port port)
+    {
+        (int x, int y) at = (port.X + port.Side.Dx(), port.Y + port.Side.Dy()); var side = port.Side.Opposite();
+        var taken = Site.Parts(l).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.x + i % World.SizeOf(q.kind), q.y + i / World.SizeOf(q.kind)))).Concat(way).ToHashSet();
+        for (int i = 0; i < WellsFor(l.Plant); i++)
+        {
+            bool found = false;
+            for (var d = Dir.East; d <= Dir.North && !found; d++) for (int k = 0; k < 4 && !found; k++)
+            {
+                int x = at.x - k % 2, y = at.y - k / 2; var ports = OilRules.PortsAt(EntityKind.WellPump, x, y, d); int mine = Array.FindIndex(ports, o => o.X == at.x && o.Y == at.y && o.Side == side);
+                if (mine < 0 || !_w.Fits(EntityKind.WellPump, x, y) || Enumerable.Range(0, 4).Any(j => taken.Contains((x + j % 2, y + j / 2)))) continue;
+                for (int j = 0; j < 4; j++) taken.Add((x + j % 2, y + j / 2));
+                var on = ports[1 - mine]; at = (on.X + on.Side.Dx(), on.Y + on.Side.Dy()); side = on.Side.Opposite(); found = true;
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+    int WellsFor(EntityKind plant) => (_w.ThirstOf(plant) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
+
+    /// <summary>Stellt Grundwasserpumpen an den Anschluss, bis es für volle Leistung reicht: eine hinter die andere, und wo das nicht geht, am Rohr.</summary>
+    bool Irrigate(Plant p)
+    {
+        if (!p.NeedsWater) return true;
+        for (int i = 0; i < 20; i++)
+        {
+            int have = _w.WaterPumps.Count(u => u.Ports[0].Net == p.Ports[0].Net), need = WellsFor(p.Kind);
+            if (have >= need) return true;
+            var open = p.Ports.Concat(_w.WaterPumps.Where(u => u.Ports[0].Net == p.Ports[0].Net).SelectMany(u => u.Ports)).Where(o => _w.At(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null && _w.PipeAt(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null).Select(o => (x: o.X + o.Side.Dx(), y: o.Y + o.Side.Dy(), o.Side)).ToList();
+            (int x, int y, Dir d)? at = null; var way = new List<(int x, int y)>();
+            foreach (var o in open) if ((at = Spot(o.x, o.y, [], o.Side.Opposite())) != null) break;
+            if (at == null) // kein Platz direkt davor, also ein Stück Rohr
+            {
+                var before = new Dictionary<(int, int), (int, int)?>(); var queue = new Queue<(int x, int y)>(); bool pipes = _w.Pipes.Any(q => q.Main.Net == p.Ports[0].Net);
+                foreach (var c in pipes ? _w.Pipes.Where(q => q.Main.Net == p.Ports[0].Net).Select(q => (q.X, q.Y)) : open.Select(o => (o.x, o.y))) if (pipes || _w.Fits(EntityKind.Pipe, c.Item1, c.Item2)) { before[c] = null; queue.Enqueue(c); }
+                while (at == null && before.Count < 3000 && queue.TryDequeue(out var c))
+                {
+                    way.Clear(); for ((int, int)? k = c; k != null; k = before[k.Value]) way.Add(k.Value);
+                    for (var d = Dir.East; d <= Dir.North && at == null; d++) at = Spot(c.x + d.Dx(), c.y + d.Dy(), way, d.Opposite());
+                    for (var d = Dir.East; d <= Dir.North; d++) { var n = (x: c.x + d.Dx(), y: c.y + d.Dy()); if (_w.InBounds(n.x, n.y) && _w.Fits(EntityKind.Pipe, n.x, n.y) && _w.PipeAt(n.x, n.y) == null && before.TryAdd(n, c)) queue.Enqueue(n); }
+                }
+                way.Reverse();
+                for (int k = 0; at != null && k < way.Count; k++)
+                {
+                    var (x, y) = way[k]; if (_w.PipeAt(x, y) != null) continue;
+                    if (!Pay(_w.CostOf(EntityKind.Pipe)) || !Go(x, y, 1)) return Fail($"Rohr bei {x},{y}");
+                    var d = k == 0 ? Dir.East : way[k].x > way[k - 1].x ? Dir.East : way[k].x < way[k - 1].x ? Dir.West : way[k].y > way[k - 1].y ? Dir.South : Dir.North;
+                    if (_w.Do(CommandType.Plan, x, y, EntityKind.Pipe, d, k == 0 ? PipeRules.Single : PipeRules.Drawn) == 0) return Fail($"Rohr bei {x},{y} geht nicht");
+                    Tick(); First("Wasserrohr gelegt");
+                }
+            }
+            if (at == null && open.Count == 0 && _w.Pipes.All(q => q.Main.Net != p.Ports[0].Net)) // die Reihe steht irgendwo an: weg damit, und gleich ein Rohr
+            {
+                foreach (var u in _w.WaterPumps.Where(u => u.Ports[0].Net == p.Ports[0].Net).ToList()) { if (!Go(u.X, u.Y, 2) || _w.Do(CommandType.Remove, u.X, u.Y) == 0) return Fail($"Pumpe bei {u.X},{u.Y} lässt sich nicht abreißen"); Tick(); }
+                var o = p.Ports[0]; int x = o.X + o.Side.Dx(), y = o.Y + o.Side.Dy();
+                if (!Go(x, y, 1) || _w.Do(CommandType.Plan, x, y, EntityKind.Pipe, Dir.East, PipeRules.Single) == 0) return Fail($"kein Rohr am Anschluss bei {x},{y}");
+                Tick(); First("Pumpen auf ein Rohr umgestellt"); continue;
+            }
+            if (at is not { } s) return Fail($"kein Platz für eine Grundwasserpumpe am Kraftwerk bei {p.X},{p.Y}");
+            if (!Put(EntityKind.WellPump, s.x, s.y, s.d)) return false;
+            First("Grundwasserpumpe steht"); Tick();
+            var pump = (WaterPump)_w.At(s.x, s.y)!;
+            for (int poles = 0; poles < 4 && pump.Feeder == null; poles++)
+            {
+                (int x, int y)? best = null; double score = double.MaxValue;
+                foreach (var q in _w.Poles.Where(q => Math.Abs(q.X - s.x) + Math.Abs(q.Y - s.y) < 40))
+                    for (int dy = -8; dy <= 8; dy++) for (int dx = -8; dx <= 8; dx++)
+                        if (dx * dx + dy * dy <= 64 && _w.Fits(EntityKind.Pole, q.X + dx, q.Y + dy) && Pole.DistanceTo(q.X + dx, q.Y + dy, s.x, s.y, 2) is var far && Math.Max(far, 3) < score) { best = (q.X + dx, q.Y + dy); score = Math.Max(far, 3); }
+                if (best is not { } m || !Put(EntityKind.Pole, m.x, m.y, Dir.East)) break;
+                Tick();
+            }
+        }
+        return Fail($"das Kraftwerk bei {p.X},{p.Y} bekommt nicht genug Pumpen");
+
+        // Pumpe, deren Anschluss genau auf diesem Feld sitzt und zu dieser Seite zeigt
+        (int x, int y, Dir d)? Spot(int px, int py, List<(int x, int y)> keep, Dir side)
+        {
+            for (var d = Dir.East; d <= Dir.North; d++)
+                for (int dy = -1; dy <= 0; dy++) for (int dx = -1; dx <= 0; dx++)
+                    if (_w.Fits(EntityKind.WellPump, px + dx, py + dy) && !keep.Exists(c => c.x - px - dx is 0 or 1 && c.y - py - dy is 0 or 1) && Array.Exists(OilRules.PortsAt(EntityKind.WellPump, px + dx, py + dy, d), o => o.X == px && o.Y == py && o.Side == side)) return (px + dx, py + dy, d);
+            return null;
+        }
     }
 
     readonly int[] _extra, _feeds; readonly long[] _coalAgain;
@@ -389,7 +483,7 @@ sealed class RegionPlayer
         if (_later is { } mine) Put(mine.kind, mine.x, mine.y, mine.dir); // die zweite Mine kommt vom ersten verdienten Geld
         while (!_w.Cities.All(c => c.Complete))
         {
-            Shop(); Lab();
+            Shop(); Lab(); foreach (var p in _w.Plants.ToList()) Irrigate(p);
             for (int i = 0; i < _w.Cities.Count; i++)
                 if (_w.Cities[i] is { WantsCoal: true, Connected: true, Built: false } c && _feeds[i] < 6 && _w.Tick >= _coalAgain[i] && (_feeds[i] == 0 || c.Limit == CityLimit.NoCoal))
                 { if (FeedCoal(i)) _feeds[i]++; _coalAgain[i] = _w.Tick + 15 * 60 * World.TicksPerSecond; }
@@ -439,7 +533,7 @@ sealed class RegionPlayer
         First("Fernleitung reicht hinaus");
         for (int i = 0; !_w.FinaleDone; i++)
         {
-            Shop();
+            Shop(); foreach (var p in _w.Plants.ToList()) Irrigate(p);
             int dark = _w.Cities.ToList().FindIndex(c => !c.FullyLit);
             if (dark >= 0 && _w.Finale == FinaleStage.Power && i % 6 == 5) Room(dark);
             else if (Have(-1) < _w.FinaleKw * 5 / 4 && !Room(-1) && ++_misses > 40) throw new Stuck("Das Umspannwerk bekommt nicht genug Strom");

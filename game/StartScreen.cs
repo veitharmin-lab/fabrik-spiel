@@ -104,7 +104,7 @@ public partial class StartScreen : CanvasLayer
         int seed = _word.Text.Trim() == "" ? Random.Shared.Next(1, int.MaxValue) : MapGenerator.SeedFromText(_word.Text);
         (_choice.Visible, _language.Visible, _wait.Visible, _wait.Text) = (false, false, true, Waiting);
         World world;
-        try { world = await Task.Run(() => World.NewRegion(seed, biome, _difficulty)); } // nebenher, damit das Fenster nicht einfriert
+        try { world = await Task.Run(() => World.NewRegion(seed, biome, _difficulty, wet: true)); } // nebenher, damit das Fenster nicht einfriert
         catch (Exception e)
         {
             GD.PrintErr(e.ToString());

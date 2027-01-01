@@ -14,6 +14,7 @@ public partial class DevTools
     async Task PlaytestFinale(string? to)
     {
         GetWindow().MousePassthrough = true;
+        Sim.Wet = false; // hier geht es nicht ums Wasser, die Kraftwerke stehen ohne Pumpen da
         async Task Picture(string name) { if (to != null) await Snap($"{to}/{name}.png"); }
         Label? Text(string part) => GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text.Contains(part));
         bool Shows(string part) => Text(part) != null;
