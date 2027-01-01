@@ -74,7 +74,7 @@ static class CoalTests
         var many = Two(40); o = many.Cities[1].Offer;
         Check("Mit genug Minen passt er", o is { Fits: true }, $"{o}, Minen {many._coalWayKw[0]} kW");
         var near = Two(12); o = near.Cities[1].Offer;
-        Check("Reicht die Kohle nur knapp, steht da, was auf Dauer übrig bleibt", o is { Fits: true } n && n.LastsKw < n.FreeKw && n.LastsKw >= n.NeedKw && n.FreeKw == near.Cities[1].NetFreeKw, $"{o}, frei {near.Cities[1].NetFreeKw}");
+        Check("Reicht die Kohle nur knapp, steht da, was auf Dauer übrig bleibt", o is { Fits: true } n && n.LastsKw < n.FreeKw && n.LastsKw >= n.NeedKw && n.LastsKw == near.Cities[1].NetFreeKw, $"{o}, frei {near.Cities[1].NetFreeKw}");
         for (int i = 0; i < 1_500; i++) many.Step(); // bis das Band voll ist
         many.Plants[0].Coal = 5; many._gridDirty = true; many.Step(); o = many.Cities[1].Offer;
         Check("Ein fast leerer Bunker sperrt ihn nicht, wenn die Minen genug bringen", o is { Fits: true } l && l.FreeKw >= l.NeedKw && many.TrySign(1), $"{o}, Vorrat {many.Plants[0].Stock}");
@@ -134,18 +134,18 @@ static class CoalTests
     static void Saves(Checker Check)
     {
         // Die Stadt leert den Bunker, der Vertrag hält weiter
-        var w = SaveGame.Read(SaveGame.Write(Wind(3, 20, 12))); int held = 0, apart = 0, loads = 0; string first = ""; // erst nach dem Laden hat die Stadt eine Art, die im Spielstand steht
+        var w = SaveGame.Read(SaveGame.Write(Wind(3, 10, 4))); int held = 0, apart = 0, loads = 0; string first = "", text = ""; // erst nach dem Laden hat die Stadt eine Art, die im Spielstand steht
         for (int t = 0; t < World.DayTicks && w.Cities[0].Contract == null; t++) { w.Step(); w.TrySign(0); }
         for (int t = 0; t < World.DayTicks; t++)
         {
-            w.Step(); if (!w.Plants[0].Holding || held++ % 97 != 0) continue;
-            loads++; var l = SaveGame.Read(SaveGame.Write(w));
+            w.Step(); if (!w.Plants[0].Holding || held++ % 10 != 0) continue;
+            loads++; var l = SaveGame.Read(text = SaveGame.Write(w));
             if (l.Plants[0] is not { Holding: true } p || p.FirmKw != w.Plants[0].FirmKw) { apart++; first = "steht nicht im Spielstand"; continue; }
             for (int i = 0; i < 40; i++) w.Step(); for (int i = 0; i < 40; i++) l.Step(); t += 40;
             if (w.Checksum() != l.Checksum()) { apart++; if (first == "") first = $"zuerst bei Schritt {w.Tick}"; }
         }
         Check("Hebt ein Kraftwerk Kohle für einen Vertrag auf, geht es nach dem Laden genauso weiter", loads > 5 && apart == 0, $"{loads} Mal geladen, {apart} Mal anders {first}");
-        string text = SaveGame.Write(w), old = System.Text.RegularExpressions.Regex.Replace(text, ",\"FirmKw\":-?\\d+,\"Holding\":(true|false)", "");
+        string old = System.Text.RegularExpressions.Regex.Replace(text, ",\"FirmKw\":-?\\d+,\"Holding\":(true|false)", "");
         var was = SaveGame.Read(old); for (int i = 0; i < 2_000; i++) was.Step();
         Check("Ein Stand aus 0.12 kennt das nicht und läuft trotzdem", old.Length < text.Length && was.Cities[0].Contract is { Failing: false }, $"{was.Cities[0].Contract?.SuppliedKw} von {was.Cities[0].Contract?.Kw} kW");
         foreach (int odd in new[] { int.MinValue, -1, int.MaxValue })

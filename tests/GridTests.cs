@@ -81,7 +81,7 @@ static class GridTests
             if (r.Next(4) == 0) { var c = w.Cities[r.Next(w.Cities.Count)]; c.Offered = true; c.Contract = r.Next(3) == 0 ? null : new Contract { Kw = 5_000 * (1 + r.Next(5)), Price = 900, SignedAt = w.Tick }; }
             if (export) { if (r.Next(8) == 0 && w.Station is { } s) { w.Remove(s.X, s.Y); foreach (var t in w.Towers.ToArray()) w.Remove(t.X, t.Y); } if (w.Station == null) Station(); if (r.Next(2) == 0) w.LoadExport(new(null, [], r.Next(4) == 0 ? 0 : r.Next(90) * 1000 + r.Next(3), true, [0, 0, 0, 0, -2])); }
             Touch();
-            foreach (var p in w.Plants) { p.Coal = r.Next(3) == 0 ? 0 : r.Next(p.Spec.Capacity + 1); p.Dust = 0; p.Fire = r.Next(6) == 0 ? 0 : r.Next(200_000); p.Steam = 1 + r.Next(10); p.Hungry = false; p.Cold = 0; p.Selling = false; p.FeedsLabs = p.Stock >= p.Spec.Capacity * 3 / 4 + 2; }
+            foreach (var p in w.Plants) { p.Coal = r.Next(3) == 0 ? 0 : r.Next(p.Spec.Capacity + 1); p.Dust = 0; p.Fire = r.Next(6) == 0 ? 0 : r.Next(200_000); p.Steam = 1 + r.Next(Fabrik.Sim.Plant.FullSteam); p.Hungry = false; p.Cold = 0; p.Selling = false; p.FeedsLabs = p.Stock >= p.Spec.Capacity * 3 / 4 + 2; }
             if (w.LabKw > 0 && w.LabMode == LabMode.Rest && SaveGame.Read(SaveGame.Write(w)) is var with && SaveGame.Read(SaveGame.Write(w)) is var without)
             {   // Labore am Rest dürfen Fabrik, Verträgen und Städten nichts wegnehmen
                 without.Do(CommandType.SetLabs, (int)LabMode.Off); with.Step(); without.Step();
@@ -252,7 +252,7 @@ static class GridTests
             {
                 foreach (var one in new[] { w, plain, tight })
                 {
-                    foreach (var p in one.Plants) { p.Coal = p.Spec.Capacity * (1 + (p.X + day) % 3) / 3; p.Fire = 200_000; p.Steam = 10; }
+                    foreach (var p in one.Plants) { p.Coal = p.Spec.Capacity * (1 + (p.X + day) % 3) / 3; p.Fire = 200_000; p.Steam = Fabrik.Sim.Plant.FullSteam; }
                     foreach (var b in one.Stores) b.Stored = b.Capacity * ((b.X + day) % 3) / 3;
                     foreach (var b in one.Burners) b.Net.Put(Fluid.Crude, 1_000_000);
                     foreach (var c in one.Cities) c.SetSteps(Math.Max(1, c.MaxSteps - (c.X + day) % 4));

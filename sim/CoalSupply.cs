@@ -13,6 +13,8 @@ public sealed partial class World
     internal long[] _coalWayKw = [];
     /// <summary>Je Kraftwerk: So viel davon gelangt höchstens bis zu ihm. Kohle, die erst hinter dem Splitter am Ast des Nachbarn dazukommt, hilft ihm nicht.</summary>
     internal long[] _plantCoalKw = [];
+    /// <summary>Je Kraftwerk: So viel davon bekommt es, wenn alle an seinem Kohlenweg gleichmäßig laufen.</summary>
+    long[] _plantShareKw = [];
 
     /// <summary>Nach jedem Umbau, jedem Upgrade und jeder Forschung. Hängt nur daran, was dasteht, deshalb kommt nach dem Laden dasselbe heraus.</summary>
     void FindCoalWays()
@@ -62,6 +64,8 @@ public sealed partial class World
         }
         _plantCoalKw = kw;
         _coalWayKw = [.. roots.Select(r => Math.Min(sum[r], Math.Min(pool[r], staub[r]) * Math.Max(best[r], bestDust[r]) / Piece + Raw(r, Math.Max(0, pool[r] - staub[r]))))];
+        var most = new long[roots.Count]; for (int i = 0; i < _plants.Count; i++) most[_coalWay[i]] += MaxKwOf(_plants[i].Kind);
+        _plantShareKw = [.. _plants.Select((p, i) => Math.Min(kw[i], _coalWayKw[_coalWay[i]] * MaxKwOf(p.Kind) / most[_coalWay[i]]))];
 
         long Raw(int root, long coal) // Hängen verschiedene Kraftwerke daran, holt das schwächere aus seinem Anteil weniger heraus
         {
@@ -96,6 +100,32 @@ public sealed partial class World
                 if (ring.Count == known) return into;
             }
         }
+    }
+
+    /// <summary>
+    /// Je Kabelnetz: So viel mehr geben seine Kohlekraftwerke, und zwar auf Dauer. Keines mehr, als es gerade kann, und alle zusammen nicht mehr, als die Minen
+    /// nachliefern. Unter null läuft dort schon mehr, als an Kohle nachkommt. Danach richtet sich, wie weit Städte wachsen und was als frei angezeigt wird.
+    /// </summary>
+    /// <param name="proven">Nur gut gefüllte Bunker zählen mit, was sie übrig haben. Die Rechnung nimmt im Zweifel zu viel Kohle an, ein Bunker, der nicht voll wird, verrät das</param>
+    long[] CoalRoom(bool proven)
+    {
+        var room = new long[_islandOf.Length + 1];
+        var can = new Dictionary<(int Way, int Net), (long Kw, long Load)>(); var all = new (long Want, long Load)[_coalWayKw.Length];
+        for (int i = 0; i < _plants.Count; i++)
+        {
+            var p = _plants[i]; if (!p.ReachesCity && p.LoadKw == 0) continue;
+            long most = proven && !p.Stocked || !p.ReachesCity ? 0 : p.RestKw;
+            if (p.Endless) { room[_islandOf[i]] += most; continue; }
+            long kw = Math.Min(most, _plantCoalKw[i] - p.LoadKw); var key = (_coalWay[i], _islandOf[i]); var (sum, load) = can.GetValueOrDefault(key);
+            can[key] = (sum + kw, load + p.LoadKw); all[key.Item1].Load += p.LoadKw;
+        }
+        foreach (var (key, v) in can) all[key.Way].Want += Math.Max(0, v.Kw);
+        foreach (var (key, v) in can) // hängen mehrere Netze an denselben Minen, bekommt jedes seinen Teil vom Rest und trägt seinen Teil vom Mangel
+        {
+            long left = _coalWayKw[key.Way] - all[key.Way].Load;
+            room[key.Net] += Math.Min(v.Kw, left >= 0 ? v.Kw <= 0 ? 0 : left * v.Kw / all[key.Way].Want : left * v.Load / all[key.Way].Load);
+        }
+        return room;
     }
 
     /// <summary>
