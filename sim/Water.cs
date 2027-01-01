@@ -12,11 +12,14 @@ public static class WaterRules
     public const int PerGram = 40;
     /// <summary>Je Tick, mal 20 sind 10, 50 und 50 kg/s. So reicht ein Rohr mit einer Uferpumpe für ein ganz ausgebautes Kraftwerk 2 (90 MW).</summary>
     public const int WellGrams = 500, ShoreGrams = 2_500, PipeGrams = 2_500;
-    public const int WellKw = 300, ShoreKw = 200, BoosterKw = 200;
+    /// <summary>2 kW je kg/s, überall gleich. Klein mit Absicht: Eine einzige Mine trägt sich selbst, ihre Pumpe und die 3 MW der Startstadt.</summary>
+    public const int WellKw = 20, ShoreKw = 100, BoosterKw = 100;
     /// <summary>So viel schaffen Pumpen und Druckstationen ohne Strom.</summary>
     public const int IdlePercent = 25;
     /// <summary>So weit kommt das Wasser mit vollem Druck, danach fehlt je Schritt ein Zehntel.</summary>
     public const int FreeCells = 60, LossCells = 10;
+    /// <summary>So viel je Tick meldet ein Kraftwerk mit Kohle und Kabel immer an, genug für 1 MW. Daran merkt es, ob jemand mehr Strom will.</summary>
+    public const int LeastGrams = 25;
     /// <summary>In diesem Takt (2 Sekunden) wird eingeteilt, was in den Leitungen steht.</summary>
     public const int Hold = 40;
     /// <summary>So lange hält ein Kraftwerk das Wasser noch fest, das es eben gebraucht hat.</summary>
@@ -403,7 +406,7 @@ public sealed partial class World
         {
             for (int i = 0; i < g.Pumps.Count; i++) { var p = g.Pumps[i].Pump; g.Left[i] = Gives(p, p.Most, p.Now); p.Asked = Grams(g.Left[i]); }
             foreach (var s in g.Lifts) g.Most[s.In][s.Way] = Gives(s.Booster, WaterRules.PipeGrams, s.Booster.Now);
-            foreach (var t in g.Taps) { t.Want = ThirstOf(t.Plant.Kind); t.Claim = Math.Min(t.Want, Kept(t.Plant)); } // auch beim Weggehen: Wer stillsteht, nimmt den anderen nichts weg
+            foreach (var t in g.Taps) { t.Want = ThirstOf(t.Plant.Kind); t.Claim = steady && Idle(t.Plant) ? 0 : Math.Min(t.Want, Kept(t.Plant)); } // beim Weggehen zählt die letzte Minute nicht mehr
             Deal(g);
             for (int i = 0; i < g.Pumps.Count; i++) g.Pumps[i].Pump.Asked -= (int)(g.Left[i] / Drops);
             foreach (var s in g.Lifts) s.Booster.Allowed = Grams(g.Flow[s.In][s.Way]);
@@ -416,6 +419,9 @@ public sealed partial class World
             }
         }
     }
+
+    /// <summary>Ohne Kohle oder ohne jeden Abnehmer steht es still. Dann bekommt es nur, was die anderen an der Leitung nicht brauchen.</summary>
+    static bool Idle(Plant p) => BurntKw(p) == 0 && (!p.HasUse || p.Stock == 0 && p.AvailableKw == 0);
 
     /// <summary>So viel verfeuert es in diesem Tick, samt dem, was es verkauft.</summary>
     static int BurntKw(Plant p) => p.LoadKw + (p.Selling ? p.OutletKw : 0);
@@ -436,10 +442,10 @@ public sealed partial class World
     /// </summary>
     long ClaimOf(Plant p)
     {
+        if (Idle(p)) return 0;
         int all = ThirstOf(p.Kind), per = WaterRules.PerGram;
-        if (p.Limit == PlantLimit.NoCoal && p.Stock == 0) return all / 10;
-        if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.LittleCoal or PlantLimit.CableFull or PlantLimit.Remainder) || p.LoadKw * 100L >= p.WaterKw * 85L) return all;
-        return Math.Max(all / 10, (p.LoadKw * 5L / 4 + WaterRules.KwStep + per - 1) / per);
+        if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.LittleCoal or PlantLimit.CableFull or PlantLimit.Remainder) || p.LoadKw > 0 && p.LoadKw * 100L >= p.WaterKw * 85L) return all;
+        return Math.Max(WaterRules.LeastGrams, (p.LoadKw * 5L / 4 + WaterRules.KwStep + per - 1) / per);
     }
 
     /// <summary>Nach dem Strom: Erst gibt jede Pumpe und jede Druckstation ihren Teil, dann füllen die Pumpen nach.</summary>
