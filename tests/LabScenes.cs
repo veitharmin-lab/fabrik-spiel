@@ -56,7 +56,7 @@ static class LabScenes
     }
 
     /// <summary>Genug Grundwasserpumpen direkt an das Kraftwerk, eine hinter die andere.</summary>
-    static bool Water(World w, Plant p)
+    internal static bool Water(World w, Plant p)
     {
         foreach (var port in p.Ports)
         {

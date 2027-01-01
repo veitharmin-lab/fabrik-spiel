@@ -104,9 +104,10 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     /// pendelt sich bei einer kleineren Leistung ein. Der Druck steigt erst wieder, wenn sich
     /// ein Polster angesammelt hat, sonst ginge es bei jedem Stück Kohle auf und ab.
     /// </summary>
-    /// <param name="deals">An seinem Kabel oder seinen Masten hängt ein Vertrag</param>
+    /// <param name="group">Was alles an seinen Kabeln und Masten hängt</param>
+    /// <param name="deals">Darunter ist ein Vertrag</param>
     /// <param name="lasts">So viel ergibt die Kohle, die seine Minen nachliefern</param>
-    internal bool Stoke(World w, bool deals, long lasts)
+    internal bool Stoke(World w, int group, bool deals, long lasts)
     {
         int max = w.MaxKwOf(this), least = max > 0 ? Math.Max(max, PowerRules.HouseKw) : 0; // auch mit sehr wenig Wasser muss das Feuer bis zum ersten Licht reichen
         if (Fire < least && Stock > 0)
@@ -118,7 +119,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
             Hungry = Eased = false;
         }
         else Hungry |= Fire < least;
-        Ease(w, deals, lasts);
+        Ease(w, group, deals, lasts);
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit)
         {
@@ -144,14 +145,14 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     /// das nächste Stück kommt. Je Stück Kohle einmal ein Schritt: auf das, was die Minen liefern, mindestens knapp unter die Last von eben. Kommt dann immer
     /// noch nichts, mit dem Rest immer weiter. Fabrik und Verträge behalten ihren Anteil.
     /// </summary>
-    void Ease(World w, bool deals, long lasts)
+    void Ease(World w, int group, bool deals, long lasts)
     {
         int kept = Math.Max(FactoryKw, deals ? FirmKw : 0); if (LoadKw <= kept || Steam <= 1) return;
         long one = w.EnergyOf(Kind, Fuel), left = Math.Max(0, Fire + Stock * one - (long)kept * PowerRules.KeepTicks), to = long.MaxValue;
         if (!Eased && left < Math.Max(one / 2, (long)LoadKw * EaseTicks)) { Eased = true; to = lasts > kept ? Math.Min(lasts, LoadKw - 1) : LoadKw - 1; }
         else if (Eased && left / EaseTicks < LoadKw - kept) to = kept + left / EaseTicks;
         if (PressedAt(w, Steam) <= to) return;
-        for (int floor = w.FloorKw(); Steam > 1 && PressedAt(w, Steam) > to && PressedAt(w, Steam - 1) >= kept + floor;) Steam--;
+        for (int floor = w.FloorKw(group); Steam > 1 && PressedAt(w, Steam) > to && PressedAt(w, Steam - 1) >= kept + floor;) Steam--;
     }
     const int EaseTicks = 6;
     /// <summary>Für dieses Stück Kohle hat er den Druck schon zurückgenommen.</summary>
@@ -669,13 +670,17 @@ public sealed partial class World
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
     }
 
-    /// <summary>So viel braucht ein Stockwerk gerade, in der Stadt, wo es am meisten ist. Mit weniger Druck bliebe alles dunkel, und niemand nähme den Rest.</summary>
-    internal int FloorKw() { int kw = PowerRules.HouseKw; foreach (var c in _cities) kw = Math.Max(kw, c.StepKw); return kw; } // alle, nicht nur die am Netz: Welche das sind, weiß ein geladener Stand erst nach dem ersten Rechnen
+    /// <summary>So viel braucht dort ein Stockwerk gerade, in der Stadt, wo es am wenigsten ist. Mit weniger Druck bliebe alles dunkel, und niemand nähme den Rest.</summary>
+    internal int FloorKw(int group)
+    {
+        int kw = int.MaxValue; for (int i = 0; i < _cities.Count; i++) if (GroupOf(i) == group) kw = Math.Min(kw, _cities[i].StepKw);
+        return kw == int.MaxValue ? PowerRules.HouseKw : kw;
+    }
 
     void StepPower()
     {
         foreach (var c in _cities) c.SetTime(DayTick); // vor den Öfen: Wie viel ein Stockwerk gerade braucht, zählt dort mit
-        for (int i = 0; i < _plants.Count; i++) _gridDirty |= _plants[i].Stoke(this, _dealGroups[_groupOf[_joints.Length + i]], i < _plantShareKw.Length ? _plantShareKw[i] : 0);
+        for (int i = 0; i < _plants.Count; i++) { int group = _groupOf[_joints.Length + i]; _gridDirty |= _plants[i].Stoke(this, group, _dealGroups[group], i < _plantShareKw.Length ? _plantShareKw[i] : 0); }
         _gridDirty |= StepWind() | StepSun() | RefreshStores() | StepBurners();
         _gridDirty |= OfferDue && FinaleDone && LineComplete; // das Angebot ans Land hängt auch an Bunkern und Tageszeit
         int stocked = 0;

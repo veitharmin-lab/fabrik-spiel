@@ -8,9 +8,10 @@ static class FirstTownTests
 {
     const int Second = World.TicksPerSecond, Minute = 60 * Second;
 
-    public sealed class Watch(World w)
+    /// <param name="lit">Die Stadt hatte schon volles Licht, es zählt ab jetzt</param>
+    public sealed class Watch(World w, bool lit = false)
     {
-        public int Ticks, Dark, Out, Outages, Changes, Idle, LastGrowth, Least = int.MaxValue, FirstOut = -1; int _steps = w.City.Steps, _lit = -1; bool _out, _seen;
+        public int Ticks, Dark, Out, Outages, Changes, Idle, LastGrowth, Least = int.MaxValue, FirstOut = -1; int _steps = w.City.Steps, _lit = -1; bool _out, _seen = lit;
         /// <summary>Nach jedem Schritt.</summary>
         public void Look()
         {
@@ -51,28 +52,60 @@ static class FirstTownTests
         foreach (string row in rows) Console.WriteLine(row);
     }
 
-    /// <summary>Ein Kraftwerk, von Hand gleichmäßig oder stoßweise gefüttert, und eine Stadt, die mehr will, als die Kohle hergibt: Wie oft geht sie ganz aus, und wie viel vom Strom kommt an?</summary>
     public static void Steam(int minutes)
     {
-        foreach (var kind in new[] { EntityKind.Plant, EntityKind.Plant2 })
-            foreach (int clump in new[] { 1, 4 })
-                foreach (int floors in new[] { 4, 10, 18 })
-                    foreach (int percent in new[] { 30, 50, 70, 90, 97, 100, 103 })
-                    {
-                        var w = new World(64, 40, 1) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock }; int y = w.City.Y + 3, x = w.City.X - 6;
-                        w.TryPlace(kind, x - World.SizeOf(kind), kind == EntityKind.Plant ? y - 1 : y - 2, Dir.East); for (; x < w.City.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
-                        if (w.Plants.Count == 0) { Console.WriteLine($"{kind} passt nicht"); continue; }
-                        var p = w.Plants[0]; w.City.SetSteps(floors); p.Coal = 8; if (floors * 1000 > w.MaxKwOf(p)) continue;
-                        long feed = 0, perTick = floors * 10L * percent, one = w.EnergyOf(kind, ItemType.Coal) * (long)clump, fed = 0, sold = 0; int outs = 0, dark = 0, changes = 0, last = -1, full = 0; bool was = false;
-                        for (int t = 0; t < minutes * Minute; t++)
-                        {
-                            if ((feed += perTick) >= one) { feed -= one; p.Coal = Math.Min(p.Spec.Capacity, p.Coal + clump); }
-                            w.City.SetSteps(floors); w.Step(); if (t < Minute) continue;
-                            fed += perTick; sold += w.City.SuppliedKw; bool now = w.City.SuppliedKw == 0; if (now) { dark++; if (!was) outs++; } was = now;
-                            if (w.City.SuppliedKw != last) { changes++; last = w.City.SuppliedKw; } if (w.City.FullyLit) full++;
-                        }
-                        double m = minutes - 1;
-                        Console.WriteLine($"{kind,-6} je {clump} Stück, Stadt {floors,2} MW, Kohle für {percent,3} %: {outs / m,5:0.0} Mal ganz aus je Minute, {dark / m / Second,5:0.0} s, Wechsel {changes / m,5:0.0} je Minute, Strom {100.0 * sold / Math.Min(fed, (long)floors * 1000 * (long)(m * Minute)),5:0.0} %, ganz hell {100 * full / m / Minute,5:0.0} %, Dampf {p.Steam}");
-                    }
+        foreach (var (kind, clump, floors, percent) in Feeds([1, 4])) if (Feed(kind, clump, floors, percent, minutes) is { } f) Console.WriteLine($"{kind,-6} je {clump} Stück, Stadt {floors,2} MW, Kohle für {percent,3} %: {f}");
+    }
+
+    static IEnumerable<(EntityKind Kind, int Clump, int Floors, int Percent)> Feeds(int[] clumps) =>
+        from kind in new[] { EntityKind.Plant, EntityKind.Plant2 } from clump in clumps from floors in new[] { 4, 10, 18 } from percent in new[] { 30, 50, 70, 90, 97, 100, 103 } select (kind, clump, floors, percent);
+
+    sealed record Fed(double Minutes, int Outs, int Out, int Changes, double Sold, double Full, int Press)
+    {
+        public override string ToString() => $"{Outs / Minutes,5:0.0} Mal ganz aus je Minute, {Out / Minutes / Second,5:0.0} s, Wechsel {Changes / Minutes,5:0.0} je Minute, Strom {100 * Sold,5:0.0} %, ganz hell {100 * Full,5:0.0} %, Dampf {Press}";
+    }
+
+    /// <summary>Ein Kraftwerk, von Hand gleichmäßig oder stoßweise gefüttert, und eine Stadt, die mehr will, als die Kohle hergibt: Wie oft geht sie ganz aus, und wie viel vom Strom kommt an?</summary>
+    static Fed? Feed(EntityKind kind, int clump, int floors, int percent, int minutes)
+    {
+        var w = new World(64, 40, 1) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock }; int y = w.City.Y + 3, x = w.City.X - 6;
+        w.TryPlace(kind, x - World.SizeOf(kind), kind == EntityKind.Plant ? y - 1 : y - 2, Dir.East); for (; x < w.City.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+        var p = w.Plants[0]; w.City.SetSteps(floors); p.Coal = 8; if (floors * 1000 > w.MaxKwOf(p)) return null;
+        long feed = 0, perTick = floors * 10L * percent, one = w.EnergyOf(kind, ItemType.Coal) * (long)clump, fed = 0, sold = 0; int outs = 0, dark = 0, changes = 0, last = -1, full = 0; bool was = false;
+        for (int t = 0; t < minutes * Minute; t++)
+        {
+            if ((feed += perTick) >= one) { feed -= one; p.Coal = Math.Min(p.Spec.Capacity, p.Coal + clump); }
+            w.City.SetSteps(floors); w.Step(); if (t < Minute) continue;
+            fed += perTick; sold += w.City.SuppliedKw; bool now = w.City.SuppliedKw == 0; if (now) { dark++; if (!was) outs++; } was = now;
+            if (w.City.SuppliedKw != last) { changes++; last = w.City.SuppliedKw; } if (w.City.FullyLit) full++;
+        }
+        double m = minutes - 1;
+        return new(m, outs, dark, changes, sold / (double)Math.Min(fed, (long)floors * 1000 * (long)(m * Minute)), full / m / Minute, p.Steam);
+    }
+
+    public static void Run(Action<string, bool, string> Check)
+    {
+        // Eine und zwei Minen, sechs Karten, vom Startgeld gebaut und dann eine halbe Stunde gewartet
+        int[] seeds = [1, 2, 3, 4, 5, 6]; var played = new (Watch Watch, World World)?[seeds.Length * 2];
+        Parallel.For(0, played.Length, i =>
+        {
+            if (Begin(seeds[i / 2], Biomes.All[seeds[i / 2] % Biomes.All.Count], 1 + i % 2) is not { } b) return;
+            var watch = new Watch(b.World); for (int t = 0; t < 30 * Minute; t++) { b.World.Step(); watch.Look(); } played[i] = (watch, b.World);
+        });
+        foreach (int mines in new[] { 1, 2 })
+        {
+            var all = played.Where((p, i) => i % 2 == mines - 1 && p != null).Select(p => p!.Value).ToList(); string on = $"Echter Anfang mit {(mines == 1 ? "einer Mine" : "zwei Minen")}"; bool any = all.Count >= 5; string info = $"{all.Count} Karten, {all.FirstOrDefault().Watch}";
+            Check($"{on}: Auf Dauer sind die Häuser hell, nur abends fehlt manchem etwas", any && all.All(p => p.Watch.Dark < p.Watch.Ticks * 8 / 100), info);
+            Check($"{on}: Nie geht die ganze Stadt aus", any && all.All(p => p.Watch.Outages == 0), string.Join("/", all.Select(p => p.Watch.Outages)));
+            Check($"{on}: Ohne Reserve steht kein Kran", any && all.All(p => p.Watch.Idle <= 3 * Second && p.World.City is { ActiveSites: 0, Limit: CityLimit.NoSpare }), string.Join("/", all.Select(p => p.Watch.Idle)));
+            Check($"{on}: Warten allein bringt kein Level, und sie wächst nur so weit, wie die Minen liefern", any && all.All(p => p.World.City.Level == 1 && p.World.City.DemandKw + p.World.FactoryNeedKw <= p.World._plantCoalKw[0]), string.Join("/", all.Select(p => p.World.City.DemandKw)));
+        }
+        Check("Echter Anfang: Mit zwei Minen ist sie größer als mit einer", Enumerable.Range(0, seeds.Length).All(i => played[2 * i] is not { } one || played[2 * i + 1] is not { } two || two.World.City.Steps > one.World.City.Steps), "");
+
+        // Zu wenig Kohle, gleichmäßig geliefert: ein Teil der Fenster ist dunkel, nie alle, und der Strom kommt trotzdem an
+        var fed = Feeds([1]).AsParallel().Select(c => (c, Fed: Feed(c.Kind, c.Clump, c.Floors, c.Percent, 5))).Where(f => f.Fed != null).ToList();
+        Check("Mit zu wenig Kohle geht nie die ganze Stadt aus", fed.Count > 20 && fed.All(f => f.Fed!.Outs == 0), string.Join(", ", fed.Where(f => f.Fed!.Outs > 0).Take(3)));
+        Check("Und was die Kohle hergibt, kommt an", fed.All(f => f.Fed!.Sold > 0.95), $"mindestens {100 * fed.Min(f => f.Fed!.Sold):0} %");
+        FirstTownScenes.Run(Check);
     }
 }
