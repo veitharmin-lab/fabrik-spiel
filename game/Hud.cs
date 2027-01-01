@@ -334,7 +334,7 @@ public partial class Hud : CanvasLayer
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
             if (World.NeedsPiece(e.Kind)) return T($"{Catalog.Piece(e.Kind)} zurück ins Lager");
             int coal = World.CoalIn(e);
-            return T($"+{sim.RefundOf(e.Kind):N0} $") + (coal > 0 ? T($"\n{Units.Mass(coal)} Kohle gehen verloren") : "");
+            return T($"+{sim.RefundOf(e.Kind):N0} $") + (coal > 0 ? T($"\n{Units.Mass(coal)} Kohle gehen verloren") : "") + (sim.Wet && e is Plant { NeedsWater: false } ? T("\nneu gebaut braucht es Wasser") : "");
         }
         if (Main.KindOf(Main.Tool) is not { } kind) return "";
         if (!sim.FitsPlan(kind, at.X, at.Y)) return WhyNot(kind, at);

@@ -167,6 +167,28 @@ static partial class RegionTests
         }
     }
 
+    /// <summary>Dasselbe mit den Wasserpumpen. Und wer sie nur kurz versetzt, darf beim Weggehen nichts verlieren.</summary>
+    static void Pumps(Checker Check)
+    {
+        World Wet()
+        {
+            var json = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(Mined(10)))!.AsObject(); json["Wet"] = true;
+            foreach (var p in json["Plants"]!.AsArray()) { p!["Dry"] = false; p["WaterKw"] = 0; }
+            var w = SaveGame.Read(json.ToJsonString()); w.Money = 100_000_000; Set(w);
+            w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0); Go(w, World.DayTicks + 1_200); return w;
+        }
+        void Set(World w) { foreach (var p in w.Plants) foreach (var port in p.Ports) if (WaterTests.Offer(w, port) is { } pump) WaterTests.Mast(w, pump); }
+        int Left(World w, out int income) { w = Travel(w, FreePlace(w)); Go(w, 2_400); income = (int)w.Regions.IncomePerMinute; return w.Realm.FactoryMw; }
+        int mw = Left(Wet(), out int all);
+        var w = Wet(); foreach (var p in w.WaterPumps.ToList()) w.Remove(p.X, p.Y); int none = Left(w, out int nothing);
+        Check("Wasserpumpen weg und gleich gegangen: Die Region liefert und verdient nichts mehr", mw > 5 && all > 0 && none == 0 && nothing == 0, $"vorher {mw} MW und {all} $, dann {none} MW und {nothing} $");
+        foreach (int wait in new[] { 0, 20, 45 })
+        {
+            w = Wet(); foreach (var p in w.WaterPumps.ToList()) w.Remove(p.X, p.Y); Go(w, 60); Set(w); Go(w, wait); int again = Left(w, out int back);
+            Check($"Wasserpumpen kurz weg, {wait} Ticks später gegangen: Die Region verdient wie vorher", again >= mw - 2 && back >= all * 97 / 100, $"{again} von {mw} MW, {back} von {all} $");
+        }
+    }
+
     /// <summary>Morgens weg, abends zurück: Die Sandspeicher haben den Tag über geladen, die Nacht bleibt hell.</summary>
     static void Evening(Checker Check)
     {

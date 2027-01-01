@@ -29,10 +29,23 @@ public partial class Hud
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
         _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;
-        _detail.Show(RowsFor(e));
-        _detail.Size = _detail.GetCombinedMinimumSize();
-        _detail.Position = new Vector2(_root.Size.X - _detail.Size.X - 12, _corner.GetRect().End.Y + 6);
+        float top = _corner.GetRect().End.Y + 6, screen = _root.Size.Y - top - 6, free = _toolBar.GetRect().Position.Y - top - 6;
+        if (_fitted != (e, screen)) (_fitted, _overBar, _detail.Tight) = ((e, screen), false, 0);
+        // Passt es nicht, wird es enger gesetzt und bleibt dann so. Erst wenn auch das nicht reicht, darf es über die Bauleiste ragen
+        for (var rows = RowsFor(e); ; _detail.Tight++)
+        {
+            _detail.Show(rows);
+            _detail.Size = _detail.GetCombinedMinimumSize();
+            if (_detail.Size.Y <= (_overBar ? screen : free)) break;
+            if (_detail.Tight < 2) continue;
+            if (_overBar) break;
+            (_overBar, _detail.Tight) = (true, -1);
+        }
+        _detail.Scale = Vector2.One * Math.Clamp(screen / _detail.Size.Y, 0.65f, 1);
+        _detail.Position = new Vector2(_root.Size.X - _detail.Size.X * _detail.Scale.X - 12, top);
     }
+    (Entity? Of, float Room) _fitted;
+    bool _overBar;
 
     // ---- Kurz ----
 
@@ -117,7 +130,7 @@ public partial class Hud
             Turbine t => Two(Units.Power(t.LoadKw, t.MaxKw), T($"Wind {sim.WindPercent} %") + (t.YieldPercent < 100 ? T(", steht zu eng") : "")),
             Battery b => Two(Stored(b), BatteryDoes(b)),
             SunModule or Inverter or SandStore or Mirror or SunTower => SunTip(e) is var (first, second) ? Two(first, second) : default,
-            Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
+            Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p.Kind))),
             WaterPump or Booster => WaterTip(e) is var (wet, own) ? Two(wet, own) : default,
             IPiped or Pipe or OilTank => OilTip(e) is var (one, more) ? Two(one, more) : default,
             Mill m => Two(T($"{Units.Rate(sim.RateOf(m), sim.MillRate)} Kohlenstaub"), OwnPower(m, m.Power)),
@@ -193,8 +206,8 @@ public partial class Hud
             case Plant p:
                 Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => T("fährt hoch"), PlantLimit.Remainder => T("Rest reicht für kein Stockwerk"), PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? T("Übriges geht billig ins Netz") : T("Stadt braucht nicht mehr"), _ => T("läuft voll") }, about != "");
                 Line();
-                Bar(p.LoadKw, sim.MaxKwOf(p), power: true);
-                Pair(T("liefert"), Units.Filled(p.LoadKw, sim.MaxKwOf(p), power: true));
+                Bar(p.LoadKw, sim.MaxKwOf(p.Kind), power: true);
+                Pair(T("liefert"), Units.Filled(p.LoadKw, sim.MaxKwOf(p.Kind), power: true));
                 if (p.FactoryKw > 0) { Pair(T("an die Städte"), Units.Power(p.LoadKw - p.FactoryKw)); Pair(T("an die eigene Fabrik"), Units.Power(p.FactoryKw)); }
                 if (p.SurplusKw >= PowerRules.HouseKw) { Pair(T("übrig, ins Netz"), Units.Power(p.SurplusKw)); Pair(T("bringt"), T($"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute")); }
                 // Übriges lohnt sich in einer Stadt mehr: die nächste ohne Kabel nennen
@@ -332,6 +345,8 @@ public partial class Hud
                 if (around.Exists(o => o is SunTower)) Pair(T("Sonnentürme im Umkreis"), $"{around.Count(o => o is SunTower)}");
                 if (around.Exists(o => o is Pump)) Pair(T("Tiefpumpen im Umkreis"), $"{around.Count(o => o is Pump)}");
                 if (around.Exists(o => o is Refiner or Injector)) Pair(T("Ölanlagen im Umkreis"), $"{around.Count(o => o is Refiner or Injector)}");
+                if (around.Exists(o => o is WaterPump)) Pair(T("Wasserpumpen im Umkreis"), $"{around.Count(o => o is WaterPump)}");
+                if (around.Exists(o => o is Booster)) Pair(T("Druckstationen im Umkreis"), $"{around.Count(o => o is Booster)}");
                 Pair(T("Kraftwerke im Umkreis"), $"{around.Count(o => o is Plant or Burner)}");
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;

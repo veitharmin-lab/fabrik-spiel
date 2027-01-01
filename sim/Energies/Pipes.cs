@@ -34,6 +34,7 @@ public class PipeNode(int x, int y, int size, int sides, int room)
     public PipeNet Net { get; internal set; } = null!;
     internal Fluid Held; internal long Share; // nur während eines Umbaus: was aus dem alten Netz hierher gehört
     internal bool Seen;
+    internal int Nr; // Platz im Netz, nur für die Wasserwege
 }
 
 /// <summary>Anschluss eines Gebäudes auf einem seiner Randfelder.</summary>

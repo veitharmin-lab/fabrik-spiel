@@ -281,7 +281,7 @@ public partial class WorldView
     }
 
     /// <summary>Was einem Rohr hier im Weg steht. Null, wenn es einfach daran endet, wie an einem Tank.</summary>
-    internal string? Blocks(int x, int y) => Sim.At(x, y) is { } e ? e is City ? T("Stadt") : e is IPiped or OilTank ? null : Catalog.Of(e.Kind).Name : Sim.OrderAt(x, y) is { Type: OrderType.Build } o ? Catalog.Of(o.Kind).Name
+    internal string? Blocks(int x, int y) => Sim.At(x, y) is { } e ? e is City ? T("Stadt") : e is OilTank || e is IPiped m && Array.Exists(m.Ports, p => p.X == x && p.Y == y) ? null : Catalog.Of(e.Kind).Name : Sim.OrderAt(x, y) is { Type: OrderType.Build } o ? Catalog.Of(o.Kind).Name
         : Sim.GroundFits(EntityKind.Pipe, x, y) ? null : Sim.TerrainAt(x, y) switch { Terrain.Water => T("Wasser"), Terrain.Forest => T("Wald"), _ => T("Fels") };
 
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>

@@ -12,8 +12,12 @@ public sealed partial class World
     public World(MapData map) : this(map.Width, map.Height, map.Seed, map, null) { }
 
     /// <summary>Eine neue Region mit 8 bis 12 Städten. Dieselben drei Angaben ergeben immer dieselbe Welt.</summary>
-    public static World NewRegion(int seed, Biome? biome, Difficulty difficulty, bool wet = false) =>
-        new(MapGenerator.Generate(seed, biome, MapSettings.Region(seed, difficulty))) { Difficulty = difficulty, Wet = wet };
+    public static World NewRegion(int seed, Biome? biome, Difficulty difficulty, bool wet = false)
+    {
+        var w = new World(MapGenerator.Generate(seed, biome, MapSettings.Region(seed, difficulty))) { Difficulty = difficulty, Wet = wet };
+        if (wet) w.Bar[5] = EntityKind.WellPump; // gehört hier schon zum ersten Kraftwerk
+        return w;
+    }
 
     /// <summary>Wie die Region beim Start eingestellt war. Karten von vor Version 0.8 gelten als mittel.</summary>
     public Difficulty Difficulty { get; private init; } = Difficulty.Normal;

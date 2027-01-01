@@ -152,7 +152,7 @@ public sealed partial class World
     /// <param name="Rest">gefördert, verbrannt, abgefackelt</param>
     internal sealed record OilData(int[][] Pipes, int[][] Tanks, int[][] Pumps, int[][] Burners, int[][] Refiners, int[][] Injectors, long[][] Nets, long[]? Fields, long[] Rest, WaterData? Water = null);
 
-    OilData? SaveOil() => !Knows(Tech.Oil) && _pipes.Count + _tanks.Count + _pumps.Count + _burners.Count + _refiners.Count + _injectors.Count + _waterPumps.Count + _boosters.Count == 0 ? null : new(
+    OilData? SaveOil() => !Knows(Tech.Oil) && _pipes.Count + _tanks.Count + _pumps.Count + _burners.Count + _refiners.Count + _injectors.Count + _waterPumps.Count + _boosters.Count == 0 && !_plants.Exists(p => p.NeedsWater) ? null : new(
         _pipes.Select(p => new[] { p.X, p.Y, p.Links }).ToArray(), _tanks.Select(t => new[] { t.X, t.Y }).ToArray(),
         _pumps.Select(p => new[] { p.X, p.Y, (int)p.Dir, p.Carry }).ToArray(),
         _burners.Select(b => new[] { (int)b.Kind, b.X, b.Y, (int)b.Dir, b.Fire, b.AvailableKw, (b.Over ? 1 : 0) | (b.FeedsLabs ? 2 : 0) | (b.Selling ? 4 : 0) }).ToArray(),

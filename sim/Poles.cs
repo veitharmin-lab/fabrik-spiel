@@ -27,6 +27,8 @@ public sealed class Pole(int x, int y) : Entity(EntityKind.Pole, x, y, Dir.East)
 internal sealed class PoleNet
 {
     public int NeedKw, SuppliedKw, LabNeedKw, LabKw;
+    /// <summary>Davon für Wasserpumpen und Druckstationen.</summary>
+    public int WaterNeedKw;
     public bool Live;
 }
 
@@ -123,11 +125,12 @@ public sealed partial class World
             if (m.Feeder?.Net is { } net) net.NeedKw += NeedKw(m);
             FactoryNeedKw += NeedKw(m);
         }
+        foreach (var e in WaterUsers()) if (e.Feeder?.Net is { } net) net.WaterNeedKw += NeedKw(e);
         LabNeedKw = 0;
         foreach (var l in _labs) if (l.Feeder?.Net is { } net) { net.LabNeedKw += NeedKw(l); LabNeedKw += NeedKw(l); }
     }
 
-    /// <summary>Reicht es nicht für alle an einem Netz, laufen dort alle gleich viel langsamer.</summary>
+    /// <summary>Reicht es nicht für alle an einem Netz, laufen dort alle gleich viel langsamer. Nur Wasser geht vor, denn ohne das gäbe es gleich noch weniger Strom.</summary>
     void PowerFactory()
     {
         FactoryKw = 0;
@@ -136,12 +139,13 @@ public sealed partial class World
         foreach (var m in _mills) m.Power = Share(m);
         foreach (var m in _works) m.Power = Share(m);
         foreach (var t in _sunTowers) t.Power = Share(t);
-        foreach (var p in _waterPumps) p.Power = Share(p);
-        foreach (var b in _boosters) b.Power = Share(b);
+        foreach (var p in _waterPumps) p.Power = First(p);
+        foreach (var b in _boosters) b.Power = First(b);
         foreach (var f in _yards) f.Power = Share(f);
         foreach (var p in _pumps) p.Power = Share(p);
         foreach (var r in _refiners) r.Power = Share(r);
         foreach (var i in _injectors) i.Power = Share(i);
-        static int Share(Entity e) => e.Feeder?.Net is { NeedKw: > 0 } net ? (int)(100L * net.SuppliedKw / net.NeedKw) : 0;
+        static int Share(Entity e) => e.Feeder?.Net is { } net && net.NeedKw - net.WaterNeedKw is > 0 and var need ? (int)(100L * Math.Max(0, net.SuppliedKw - net.WaterNeedKw) / need) : 0;
+        static int First(Entity e) => e.Feeder?.Net is { WaterNeedKw: > 0 } net ? (int)Math.Min(100, 100L * net.SuppliedKw / net.WaterNeedKw) : 0;
     }
 }

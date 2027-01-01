@@ -63,15 +63,41 @@ Auf den ersten {0} fließt Wasser von allein. Danach geht alle {1} ein Zehntel v
 = For the first {0} water flows by itself. After that, a tenth is lost every {1}. Behind the booster station the distance starts over.
 kann bekommen
 = can get
-Hier fehlt ein Rohr. Auf beiden Seiten sitzt ein blauer Anschluss, einer genügt.
-= A pipe is missing here. There is a blue connection on both sides, one is enough.
-In dieser Leitung ist keine Pumpe.
-= There is no pump on this pipeline.
 Rohr bis hierher
 = Pipe to here
 Auf dem langen Weg geht Druck verloren. Eine Druckstation dazwischen hilft.
 = Pressure is lost on the long way. A booster station in between helps.
-In dieser Leitung kommt nicht mehr an. Eine weitere Pumpe hilft, oder Strom für die, die da sind.
-= This pipeline carries no more right now. Another pump helps, or power for the ones that are there.
 Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.
 = This power plant dates from an older save and keeps running without water.
+\nder Auslass zeigt ins Wasser
+= \nthe outlet faces the water
+der Auslass zeigt ins Wasser
+= outlet faces the water
+\nneu gebaut braucht es Wasser
+= \nrebuilt, it needs water
+Hier fehlt Wasser. Eine Grundwasserpumpe passt direkt an einen der beiden blauen Anschlüsse.
+= Water is missing here. A groundwater pump fits directly onto either of the two blue connections.
+Die erste ist umsonst.
+= The first one is free.
+In dieser Leitung ist keine Pumpe. Eine Grundwasserpumpe steht überall, eine Uferpumpe am Wasser.
+= There is no pump on this pipe. A groundwater pump goes anywhere, a shore pump at the water's edge.
+Mehr schaffen die Pumpen nicht. Eine weitere hilft, oder Strom für die, die da sind.
+= The pumps can't deliver more. Another one helps, or power for the ones you have.
+Das Rohr ist voll, mehr als {0} passen nicht hindurch. Eine weitere Pumpe mit eigenem Rohr hilft.
+= The pipe is full, no more than {0} fits through. Another pump with its own pipe helps.
+Der Druckstation davor fehlt Strom.
+= The booster station before it lacks power.
+Schon vor der Druckstation geht Druck verloren. Noch eine davor hilft.
+= Pressure is already lost before the booster station. Another one further up helps.
+Druckstationen im Umkreis
+= Booster stations in range
+Wasserpumpen im Umkreis
+= Water pumps in range
+davor ist keine Pumpe
+= no pump before it
+steht falsch herum
+= facing the wrong way
+mehr kommt nicht durch
+= no more gets through
+schiebt
+= moves

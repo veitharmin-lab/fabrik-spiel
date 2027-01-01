@@ -255,7 +255,7 @@ public partial class WorldView
         int Level(int n) => Math.Min(3, (n * 4 - 1) / p.Spec.Capacity);
         if (p.Coal > 0) Pic(Atlas.Plant2Coal[d][Level(p.Coal)], o);
         if (p.Dust > 0) Pic(Atlas.Plant2Dust[d][Level(p.Dust)], o);
-        float load = (float)p.LoadKw / Sim.MaxKwOf(p);
+        float load = (float)p.LoadKw / Sim.MaxKwOf(p.Kind);
         if (p.AvailableKw > 0) Pic((p.Fuel == ItemType.Dust ? Atlas.Plant2Burner : Atlas.Plant2Glow)[d][Math.Clamp(Mathf.CeilToInt(load * 3) - 1, 0, 2)], o, _daylight.Bright);
         if (load > 0)
         {

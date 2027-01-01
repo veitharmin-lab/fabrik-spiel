@@ -37,6 +37,7 @@ public static partial class Catalog
         {
             case EntityKind.Pump: return new() { (T("liefert"), T($"bis {Kilos(OilRules.PumpGrams * ticks)} Rohöl")), (T("braucht"), Units.Power(OilRules.PumpKw)), (T("steht auf"), field) };
             case EntityKind.Tank: return new() { (T("fasst"), Units.Mass(PipeRules.TankRoom / 1000)), (T("darin"), T("nur ein Stoff")) };
+            case EntityKind.Pipe when w.Wet: return new() { (T("trägt"), T("nur einen Stoff")), (T("Wasser"), T($"bis {Kilos(WaterRules.PipeGrams * ticks)}")), (T("kreuzt andere"), T("als Brücke")) };
             case EntityKind.Pipe: return new() { (T("trägt"), T("nur einen Stoff")), (T("kreuzt andere"), T("als Brücke")) };
             case EntityKind.OilPlant or EntityKind.MotorHall:
                 string fuel = Kilos(BurnerSpec.Of(k).Grams * ticks);

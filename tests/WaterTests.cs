@@ -5,7 +5,7 @@ using static WindTests;
 /// <summary>Teil "wasser": Pumpen, Druckstationen und Kohlekraftwerke, die Wasser brauchen. Entwurf, siehe docs/wasser.md.</summary>
 static class WaterTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Old, Books, c => Biomes3(c), c => Wild(c, 60));
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Old, Books, Biomes3, c => Wild(c, 60), .. WaterShareTests.All]);
 
     /// <summary>Wiese mit einer Stadt rechts und einem See links oben.</summary>
     static World Lake(int goal = 200_000, int width = 200, int height = 60, bool wet = true)
@@ -38,7 +38,7 @@ static class WaterTests
                 }
         return null;
     }
-    static void Mast(World w, Entity e) { for (int x = e.X - 2; x <= e.X + 3; x++) for (int y = e.Y - 2; y <= e.Y + 3; y++) if (w.At(x, y) == null && w.PipeAt(x, y) == null && w.TryPlace(EntityKind.Pole, x, y, Dir.East)) { if (w.Water(e)) return; w.Remove(x, y); } throw new Exception("kein Mast"); }
+    internal static void Mast(World w, Entity e) { for (int x = e.X - 2; x <= e.X + 3; x++) for (int y = e.Y - 2; y <= e.Y + 3; y++) if (w.At(x, y) == null && w.PipeAt(x, y) == null && w.TryPlace(EntityKind.Pole, x, y, Dir.East)) { if (w.Water(e)) return; w.Remove(x, y); } throw new Exception("kein Mast"); }
     /// <summary>Das mittlere Feld vor dem Stromausgang.</summary>
     static (int X, int Y) Exit(Plant p) { int s = World.SizeOf(p.Kind); return p.Dir switch { Dir.East => (p.X + s, p.Y + 1), Dir.West => (p.X - 1, p.Y + 1), Dir.South => (p.X + 1, p.Y + s), _ => (p.X + 1, p.Y - 1) }; }
     static bool Water(this World w, Entity e) { w.Step(); return e.Feeder != null; }
@@ -88,7 +88,7 @@ static class WaterTests
             Check($"Wasser: {k} mit Pumpe ohne Mast läuft mit einem Viertel Wasser", alone is > 4_000 and <= 5_000 && w.MaxKwOf(p) is > 4_500 and <= 5_000 && p.Limit == PlantLimit.LittleWater, $"{alone} kW, {p.Limit}");
             Mast(w, pump); int took = Until(w, 4_000, () => p.LoadKw >= Math.Min(full, 10_000) * 88 / 100);
             Check($"Wasser: {k} mit Strom für die Pumpe kommt von selbst hoch", took >= 0 && pump.Power == 100, $"nach {took / 20} s, {p.LoadKw} kW, Pumpe {pump.Power} %");
-            if (k == EntityKind.Plant) { Burn(w, 1_200); Check("Wasser: eine Grundwasserpumpe reicht genau für Kraftwerk 1", p.LoadKw > 8_800 && w.MaxKwOf(p) == full, $"{p.LoadKw} kW"); }
+            if (k == EntityKind.Plant) { Burn(w, 1_200); Check("Wasser: eine Grundwasserpumpe reicht für Kraftwerk 1", p.LoadKw > 8_800 && w.MaxKwOf(p) == full, $"{p.LoadKw} kW"); }
         }
     }
 
