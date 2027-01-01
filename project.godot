@@ -22,6 +22,10 @@ window/stretch/aspect="expand"
 
 project/assembly_name="Fabrik"
 
+[internationalization]
+
+locale/include_text_server_data=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
