@@ -47,5 +47,5 @@ public partial class Main
     bool OnOpening(InputEvent ev) => !InRealm && _board?.Part<BoardOpening>() is { Busy: true } or { Settling: true } && BoardInput!(ev);
 
     /// <summary>Tasten, die nur in der Fabrik etwas tun. Über den Karten bringen sie niemanden dorthin zurück, auch nicht, wenn gerade ein Fenster offen ist.</summary>
-    static bool OnlyFactory(Key k) => Settings.ActOf(k) is >= Act.Slot1 and <= Act.Slot8 or Act.Demolish or Act.Catalog or Act.Rotate or Act.PutAway or Act.Helpers or Act.Upgrades or Act.Blueprint;
+    static bool OnlyFactory(Key k) => Settings.ActOf(k) is >= Act.Slot1 and <= Act.Slot8 or Act.Demolish or Act.Catalog or Act.Rotate or Act.PutAway or Act.Helpers or Act.Upgrades or Act.Blueprint or Act.NextView or Act.NextBar;
 }

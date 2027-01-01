@@ -233,14 +233,14 @@ public partial class DevTools
         Check("Der Tank hängt von selbst am Rohr darüber", w.Tanks[0].Node.Net == port.Net);
         Cables(plant.X + 3, w.City.X - 1, plant.Y + 1); for (int y = plant.Y + 1; y <= w.City.Y + 2; y++) w.TryPlace(EntityKind.Cable, w.City.X - 1, y, Dir.South);
         w.City.SetSteps(5); for (int i = 0; i < 1_500; i++) w.Step(); await Frames(5);
-        Check($"Das Kraftwerk verbrennt Öl und die Stadt bekommt Strom ({w.OilKw} kW, {w.OilBurned} kg)", w.OilKw > 0 && w.City.SuppliedKw > 0 && w.OilBurned > 0 && FindLabelWith("Ölkraftwerke: ") != null);
+        Check($"Das Kraftwerk verbrennt Öl und die Stadt bekommt Strom ({w.OilKw} kW, {w.OilBurned} kg)", w.OilKw > 0 && w.City.SuppliedKw > 0 && w.OilBurned > 0 && (await Unfold("strom")).Contains("Ölkraftwerke, "));
         string Says(int free) => ContractsWindow.Sheet.Verdict(w, w.City, new Offer(13_000, 400, 13_000, false, false, free, 30_000, 13_000));
         Check($"Ohne Windrad spricht ein Vertrag nicht von Flaute: {Says(0)}", w.City.OnWind && w.Turbines.Count == 0 && Says(0) == $"Es fehlen {Units.Power(13_000)}" && Says(4_000) == $"Es fehlen {Units.Power(9_000)}");
         await Look(pump); await Look(plant); await Look(w.Tanks[0]); await Look(w.PipeAt(px + 1, py)!); await Look(w.PipeAt(mid, py)!);
 
         // Die ganze Raffinerie bei Tag und Nacht
         w = Fresh(""); await Frames(3); BuildOil("werk"); await Frames(5);
-        Check($"Die Raffinerie läuft: Diesel {w.DieselKw} kW, Öl {w.OilKw} kW, Kohle {w.PlantsKw} kW, Stadt {w.City.SuppliedKw} kW", w.DieselKw > 50_000 && w.City.SuppliedKw > 70_000 && w.Refiners.All(r => r.GramsPerSecond > 0) && w.Injectors[0].GramsPerSecond > 0 && FindLabelWith("Öl und Diesel: ") != null);
+        Check($"Die Raffinerie läuft: Diesel {w.DieselKw} kW, Öl {w.OilKw} kW, Kohle {w.PlantsKw} kW, Stadt {w.City.SuppliedKw} kW", w.DieselKw > 50_000 && w.City.SuppliedKw > 70_000 && w.Refiners.All(r => r.GramsPerSecond > 0) && w.Injectors[0].GramsPerSecond > 0 && (await Unfold("strom")).Contains("Öl und Diesel, "));
         Entity[] Some() => [.. w.Pumps, .. w.Tanks, .. w.Burners, .. w.Refiners, .. w.Injectors, .. w.Plants, .. w.Pipes.Where(q => q.IsBridge)];
         foreach (var e in Some()) await Look(e);
         // In die Leitung zum Koker tropft es nur hindurch, dort darf nichts flackern

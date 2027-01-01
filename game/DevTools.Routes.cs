@@ -62,7 +62,7 @@ public partial class DevTools
 
         // Kabel, auch wo es über Bändern und der Brücke liegt. Daneben trifft man das Band
         string cable = Cells("Cable", (10, 11, 10, 23));
-        await Expect("Kabel über zwei Bänder bis zum Abzweig", cable, "kabel", (10, 12, 0, 0), (10, 16, 0, 0), (10, 21, 0, 0));
+        await Expect("Kabel über zwei Bänder bis zum Abzweig", cable, "kabel", (10, 13, 0, 0), (10, 16, 0, 0), (10, 21, 0, 0));
         await Expect("Kabel hoch über der Brücke", Cells("Cable", (12, 12, 12, 18)), "kabel-bruecke", (12, 13, 0, 0), (12, 16, 0, -20));
         await Expect("Zwischen zwei Abzweigen nur dieses Stück", Cells("Cable", (10, 23, 15, 23)), null, (13, 23, 0, 0));
         await Expect("Der Abzweig für sich", Cells("Cable", (15, 23, 15, 23)), null, (15, 23, 0, -15));
@@ -110,7 +110,7 @@ public partial class DevTools
         Sim.Remove(15, 20); await Frames(3); Check("Nimmt man ein Stück heraus, endet er dort", Main.DetailRoute is { Pieces.Count: 13 });
         Sim.Remove(12, 16); await Frames(3); Check("Ist das angeklickte Stück weg, schließt sich das Fenster", Main.Detail == null && Main.View.Chosen == null);
         Sim.TryPlace(EntityKind.Crossing, 12, 16, Dir.East); _feed = []; Run(900); await Press(20, 16); Check("Leeres Band", FindLabel("leer") != null);
-        await Press(26, 18); Check("Klick daneben schließt es", Main.Detail == null && Main.View.Chosen == null);
+        await Press(26, 20); Check("Klick daneben schließt es", Main.Detail == null && Main.View.Chosen == null);
         BuildRoutes(); Stand(16.5, 21); await Frames(3);
 
         // Die Farben der Stufen bleiben, auch nachts und von Weitem

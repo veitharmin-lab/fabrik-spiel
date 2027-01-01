@@ -21,7 +21,7 @@ public partial class Hud
     void BuildFinale(Control info)
     {
         Readout(info, OpenFinale, _finale = new Label());
-        _finale.GetParent().AddChild(_finaleBar = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(280, 20) });
+        _finale.GetParent().AddChild(_finaleBar = new DetailPanel.Gauge { CustomMinimumSize = new Vector2(200, 20) });
         Readout(info, () => OpenRegions(), _others = new Label()); // der Weg in die anderen Regionen, egal wie weit diese hier ist
         (_tries, _done) = (Main.Sim.FinaleTries, Main.Sim.FinaleDone);
     }
@@ -121,7 +121,6 @@ public partial class Hud
         var sim = Main.Sim;
         void Line() => rows.Add(new(DetailPanel.Kind.Line));
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
-        void Text(string text) => rows.Add(new(DetailPanel.Kind.Text, "", text));
         void Bar(double value, double most, bool power = false) => rows.Add(new(DetailPanel.Kind.Bar, "", "", power, value / Math.Max(1, most)));
         void Button(string text, Action press) => rows.Add(new(DetailPanel.Kind.Button, text, Press: press));
 
@@ -132,7 +131,6 @@ public partial class Hud
             Bar(sim.ExportKw, sim.ExportOfferKw, power: true);
             Pair(T("geht ins Land"), Units.Power(sim.ExportKw));
             Pair(T("möglich wären"), Units.Power(sim.ExportOfferKw));
-            Text(T("Möglich ist, was hier auf Dauer übrig bleibt. Verträge und Städte gehen vor."));
             Line();
             if (Country == null) Button(T("Weiter ins Land"), Onward); else Button(T("Regionen"), () => OpenRegions());
             return;
@@ -146,7 +144,7 @@ public partial class Hud
         Bar(sim.FinaleClean, ExportRules.CleanTicks);
         Pair(T("geschafft"), T($"{sim.FinaleClean / (World.TicksPerSecond * 60)} von {ExportRules.CleanTicks / (World.TicksPerSecond * 60)} min"));
         if (sim.FinaleOutage is { } spot) Pair(T("zuletzt fehlte Strom"), SpotName(spot));
-        Text(T("In allen Städten und an der Fernleitung darf nie länger als 5 Sekunden Strom fehlen."));
+        Pair(T("als Ausfall zählt"), T($"länger als {ContractRules.GraceTicks / World.TicksPerSecond} s zu wenig Strom"));
     }
 
     void TowerRows(List<DetailPanel.Row> rows, GridTower t, string icon, string name, string about)

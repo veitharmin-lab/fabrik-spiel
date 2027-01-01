@@ -1,0 +1,117 @@
+# Lexikon: Wind, Sonne und Speicher
+Macht Strom, solange der Wind weht, und braucht dafür nichts. Dieser Strom wird vor dem aus Kohle verbraucht, Kohlekraftwerke liefern nur noch, was dann fehlt.
+= Makes power as long as the wind blows, and needs nothing for it. This power is used before power from coal, and coal power plants only deliver what is still missing.
+Doppelt so viel Wind bringt doppelt so viel Strom, in einer Flaute kommt fast nichts. Der Rotor dreht sich so schnell, wie der Wind weht. Ist das Windrad nirgends angeschlossen, bleibt er stehen.
+= Twice the wind brings twice the power, and a calm spell brings almost nothing. The rotor turns as fast as the wind blows. If the wind turbine isn't connected to anything, it stands still.
+Steht ein anderes Windrad zu nah, nimmt es ihm Wind weg. Je näher es steht, desto weniger kommt an.
+= Another wind turbine that is too close takes some of its wind. The closer it is, the less wind is left.
+Es kostet kein Geld, sondern ein fertiges Stück aus der Montagehalle.
+= It doesn't cost money. Instead it takes a finished one from the assembly hall.
+Liefert bei gleichem Wind {0}-mal so viel Strom wie das kleine Windrad. In einer Flaute kommt auch hier fast nichts.
+= Delivers {0} times as much power as the small wind turbine in the same wind. In a calm spell it brings almost nothing either.
+Es braucht mehr Abstand zum nächsten Windrad als das kleine. Auch ein kleines in der Nähe nimmt ihm Wind weg, selbst wenn das kleine dort noch den vollen Wind hat.
+= It needs more distance to the next wind turbine than the small one does. Even a small one nearby takes some of its wind, although the small one may still get full wind there.
+Hebt Strom auf, den gerade niemand braucht, und gibt ihn später wieder ab. Von dem, was hineingeht, kommen {0} % wieder heraus.
+= Stores power nobody needs right now and gives it back later. Of what goes in, {0}% comes back out.
+Sie lädt nur mit übrigem Strom aus Wind und Sonne, nie mit Strom aus Kohle.
+= It only charges with spare wind and solar power, never with power from coal.
+Sie lädt nur mit übrigem Strom aus Wind, nie mit Strom aus Kohle.
+= It only charges with spare wind power, never with power from coal.
+In der Regel liefert sie, bevor Kohle verbrannt wird. Kommt auch Strom aus Sonne in ihr Netz, hilft sie erst, wenn die Kraftwerke nicht mehr reichen. So bleibt etwas für die Nacht.
+= It usually delivers before any coal is burned. If its grid gets solar power too, it only helps once the power plants are no longer enough. That leaves something for the night.
+Reicht der Wind nicht, liefert sie in der Regel, bevor Kohle verbrannt wird.
+= When there isn't enough wind, it usually delivers before any coal is burned.
+An den hellen Streifen vorn siehst du, wie voll sie ist. Mit voller Leistung reicht eine volle Batterie {0:0} Minuten.
+= The bright stripes at the front show how full it is. At full power, a full battery lasts {0:0} minutes.
+Macht Strom aus Licht. Mittags liefert es am meisten, morgens und abends wenig, nachts nichts.
+= Makes power from light. It delivers the most at midday, little in the morning and evening, and nothing at night.
+Module, die Seite an Seite liegen, bilden eine Fläche. Ihr Strom kommt erst ins Netz, wenn ein Wechselrichter die Fläche berührt.
+= Panels lying side by side form a field. Their power only reaches the grid if an inverter touches the field.
+An jeder freien Seite setzt sich Staub ab und kostet {0} %. Liegt dort ein anderes Modul oder ein Wechselrichter, bleibt sie sauber. Steht ein Kraftwerk mit Schornstein näher als {1}, macht Ruß das Modul grau und nimmt ihm {2} %.
+= Dust settles on every open side and costs {0}%. A side with another panel or an inverter next to it stays clean. If a power plant with a chimney is closer than {1}, soot turns the panel gray and costs it {2}%.
+Es liegt flach auf dem Boden. Du kannst darüber laufen, und Kabel gehen darunter hindurch.
+= It lies flat on the ground. You can walk over it, and cables pass underneath.
+Bringt auf demselben Platz {0}-mal so viel Strom wie ein Solarmodul.
+= Makes {0} times as much power as a solar panel in the same space.
+Sonst gilt für beide dasselbe: Staub an freien Seiten und Ruß kosten Strom, und nachts kommt nichts. Beide Sorten können zusammen in einer Fläche liegen.
+= Otherwise the same goes for both: dust on open sides and soot cost power, and nothing comes at night. Both kinds can lie in the same field.
+Ein Wechselrichter lässt mit Kristallmodulen nicht mehr Strom durch als mit Solarmodulen. Er ist also schon mit weniger Modulen ausgelastet.
+= An inverter doesn't let more power through with crystal panels than with solar panels. So it reaches full capacity with fewer panels.
+Sammelt den Strom aller Module, die zusammen eine Fläche bilden, und gibt ihn auf allen vier Seiten ins Netz. Dafür muss er die Fläche berühren.
+= Collects the power of all panels that form one field and feeds it into the grid on all four sides. To do that it has to touch the field.
+Bringen die Module mittags mehr, als durch ihn hindurchpasst, geht der Rest verloren. Dafür läuft er morgens und abends länger voll.
+= If the panels bring more at midday than fits through it, the rest is lost. In return it runs at full power longer in the morning and evening.
+Berühren mehrere Wechselrichter dieselbe Fläche, teilen sie sich ihren Strom zu gleichen Teilen. Einer ohne Anschluss bekommt dabei nichts.
+= If several inverters touch the same field, they share its power equally. One without a connection gets none of it.
+Je mehr er gerade liefert, desto mehr Klappen stehen auf seinem Dach offen.
+= The more it delivers, the more hatches are open on its roof.
+Speichert Strom als Hitze in Sand und macht daraus später wieder Strom. Auf diesem Umweg geht viel verloren, aber der Sand bleibt heiß, bis er gebraucht wird.
+= Stores power as heat in sand and turns it back into power later. A lot is lost along the way, but the sand stays hot until it is needed.
+Er lädt nur mit übrigem Strom aus Wind und Sonne, nie mit Strom aus Kohle.
+= It only charges with spare power from wind and sun, never with power from coal.
+Er lädt nur mit übrigem Strom aus Sonne, nie mit Strom aus Kohle.
+= It only charges with spare solar power, never with power from coal.
+Steht er an einem Sonnenturm, fällt dazu glühender Sand direkt hinein. Ist er dann fast voll, liefert er noch vor der Kohle, damit keine Hitze verloren geht.
+= If it stands next to a solar tower, glowing sand also falls straight into it. When it gets almost full, it delivers even before coal, so no heat is lost.
+Im Fenster vorn siehst du, wie hoch der glühende Sand steht. Das Rad oben dreht sich, solange er liefert.
+= The window at the front shows how high the glowing sand is. The wheel on top turns while it delivers.
+Wirft Sonnenlicht auf die Spitze des nächsten Sonnenturms und dreht sich dafür mit der Sonne.
+= Reflects sunlight onto the top of the nearest solar tower and turns with the sun to do so.
+Die Sonne steht im Süden. Genau nördlich vom Turm kommt deshalb das ganze Licht an, genau südlich davon nur {0} %.
+= The sun is in the south. So due north of the tower all of the light arrives, but due south of it only {0}%.
+Ein Spiegel dicht davor nimmt ihm Licht weg. Je weiter der Turm weg ist, desto mehr Abstand nach vorn braucht es. Große Gebäude, Wald und Felsen dicht davor verdecken den Turm ganz.
+= A mirror close in front takes some of its light. The farther away the tower is, the more space it needs in front. Large buildings, forest and rocks close in front block the tower completely.
+Nachts klappt er nach unten, ohne Turm in Reichweite auch am Tag.
+= At night it folds down. Without a tower in range it does so during the day, too.
+Macht aus Sonnenlicht Hitze für die Sandspeicher, die direkt an ihm stehen. Strom entsteht erst in den Speichern. Wie viel daraus später wird, steht in seinem Fenster.
+= Turns sunlight into heat for the sand batteries standing right next to it. The power itself is made in the sand batteries. Its window shows how much power the heat will become.
+Spiegel werfen das Licht auf seine Spitze. Dort rieselt Sand hindurch, wird glühend heiß und fällt in den leersten Speicher. Stehen weitere Sandspeicher an diesen, füllt er sie mit.
+= Mirrors reflect the light onto its top. Sand trickles through there, gets glowing hot and falls into the emptiest sand battery. If more sand batteries stand next to these, it fills them as well.
+Sind alle voll, geht die Hitze verloren.
+= When all of them are full, the heat is lost.
+Das Hebewerk für den Sand braucht Strom. Fehlt er, schafft der Turm weniger, aber immer mindestens {0} %. Je heller die Spitze glüht, desto mehr Licht kommt dort an.
+= The lift for the sand needs power. Without it the tower manages less, but always at least {0}%. The brighter the top glows, the more light reaches it.
+Tag und Nacht
+= Day and night
+Ein Tag dauert {0:0} Minuten, etwa {1:0} davon ist es hell. Mit der Uhrzeit ändert sich auch, wie viel Strom manche Städte brauchen.
+= A day lasts {0:0} minutes, and about {1:0} of them are light. The time of day also changes how much power some cities need.
+Abends brauchen diese Städte mehr Strom als am Tag, eine Kleinstadt zum Beispiel {0} % mehr. Der Bedarf steigt schon vor Sonnenuntergang und sinkt erst in der Nacht wieder.
+= In the evening these cities need more power than during the day, a small town {0}% more, for example. Demand rises before sunset and only falls again at night.
+Eine Wohnstadt braucht abends {0} % mehr als am Tag, nachts dafür {1} % weniger.
+= A residential town needs {0}% more in the evening than during the day, but {1}% less at night.
+Solarmodule liefern mittags am meisten und nachts nichts. Über Tag und Nacht gerechnet sind es im Schnitt {0} % der Leistung am Mittag. Speisen sie in ein Netz ein, wachsen dessen Städte nur, wenn der Strom auch durch die Nacht reicht.
+= Solar panels deliver the most at midday and nothing at night. Over day and night they average {0}% of their midday power. In a grid they feed, cities only grow if the power also lasts through the night.
+Wind und Flaute
+= Wind and calm spells
+Der Wind weht überall auf der Karte gleich stark und ändert sich ständig. Im Schnitt reicht er für {0} % der vollen Leistung eines Windrads.
+= The wind is equally strong everywhere on the map and keeps changing. On average it is enough for {0}% of a wind turbine's full power.
+Etwa alle {0:0} Minuten kommt eine Flaute. Dann weht ein paar Minuten lang fast nichts, höchstens {1} %.
+= About every {0:0} minutes there is a calm spell. Then there is almost no wind for a few minutes, {1}% at most.
+Windräder, die zu eng stehen, nehmen sich gegenseitig Wind weg, dabei zählt nur das nächste. Ab {0} Abstand hat ein Windrad den vollen Wind, ein großes erst ab {1}. Gemessen wird von Mitte zu Mitte.
+= Wind turbines that are too close take each other's wind, and only the nearest one counts. A wind turbine gets full wind from {0} apart, a large one from {1}, measured center to center.
+Windräder, die zu eng stehen, nehmen sich gegenseitig Wind weg, dabei zählt nur das nächste. Ab {0} Abstand hat ein Windrad den vollen Wind. Gemessen wird von Mitte zu Mitte.
+= Wind turbines that are too close take each other's wind, and only the nearest one counts. A wind turbine gets full wind from {0} apart, measured center to center.
+Damit eine Stadt wächst, muss der Strom auch auf Dauer reichen. Ein Windrad zählt dabei mit höchstens {0} % seiner vollen Leistung, auch wenn es gerade stärker weht. Ein Vertrag braucht auch in der Flaute Strom, dafür reicht Wind allein nie.
+= For a city to grow, the power has to be enough in the long run. A wind turbine counts for at most {0}% of its full power here, even when the wind is stronger right now. A contract needs power during calm spells too, so wind alone is never enough for one.
+Damit eine Stadt wächst, muss der Strom auch auf Dauer reichen. Ein Windrad zählt dabei mit höchstens {0} % seiner vollen Leistung, auch wenn es gerade stärker weht.
+= For a city to grow, the power has to be enough in the long run. A wind turbine counts for at most {0}% of its full power here, even when the wind is stronger right now.
+Strom speichern
+= Storing power
+Speicher heben übrigen Strom auf und liefern ihn, wenn er fehlt. Ist einer ganz leer, liefert er erst wieder, wenn er etwas nachgeladen hat.
+= Storage keeps spare power and delivers it when power runs short. Once it is completely empty, it only delivers again after charging a little.
+Sie laden nur mit Strom aus Wind, den Fabrik und Städte nicht brauchen. Kohle wird dafür nie verbrannt.
+= Storage only charges with wind power that the factory and cities don't need. Coal is never burned for it.
+Sie laden nur mit Strom aus Sonne, den Fabrik und Städte nicht brauchen. Kohle wird dafür nie verbrannt.
+= Storage only charges with solar power that the factory and cities don't need. Coal is never burned for it.
+Sie laden nur mit Strom aus Wind und Sonne, den Fabrik und Städte nicht brauchen. Kohle wird dafür nie verbrannt. Batterien laden vor Sandspeichern, weil in ihnen weniger verloren geht.
+= Storage only charges with wind and solar power that the factory and cities don't need. Coal is never burned for it. Batteries charge before sand batteries, because less is lost in them.
+Sie laden nur mit Strom aus Wind und Sonne, den Fabrik und Städte nicht brauchen. Kohle wird dafür nie verbrannt.
+= Storage only charges with wind and solar power that the factory and cities don't need. Coal is never burned for it.
+Weht zu wenig Wind, liefern sie, bevor Kohle verbrannt wird.
+= When there is too little wind, it delivers before any coal is burned.
+Wo Sonne im Netz ist, liefern sie erst, wenn die Kraftwerke nicht mehr reichen. So bleibt etwas für die Nacht.
+= In a grid with solar power, it only delivers once the power plants are no longer enough. That leaves something for the night.
+Wo Sonne im Netz ist, liefern sie erst, wenn die Kraftwerke nicht mehr reichen. So bleibt etwas für die Nacht. Wo nur Wind im Netz ist, liefern sie vor der Kohle, ein Sandspeicher aber nur mit seiner oberen Hälfte.
+= In a grid with solar power, it only delivers once the power plants are no longer enough. That leaves something for the night. In a grid with only wind, it delivers before coal, but a sand battery only does so with its upper half.
+Reichen die Kraftwerke allein nicht für einen Vertrag im Netz, heben Speicher einen Rest für ihn auf, höchstens {0} % ihres Platzes. Davon bekommen die Städte nichts, sie werden dann zuerst dunkel.
+= If the power plants alone aren't enough for a contract in the grid, storage keeps some back for it, at most {0}% of its capacity. Cities get none of that, so they go dark first.

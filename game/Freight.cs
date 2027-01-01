@@ -176,8 +176,6 @@ public partial class Hud
         if (others > 0) Pair(T("aus anderen Regionen"), T($"{others:N0} $ pro Minute"));
         Line();
         Pair(T("bekommt Strom"), Units.Filled(FreightRules.Kw * f.Power / 100, FreightRules.Kw, power: true));
-        Line();
-        rows.Add(new(DetailPanel.Kind.Text, "", T("Baust du auf der Landkarte, bezahlt das Lager von selbst einen Teil des Preises.")));
         rows.Add(new(DetailPanel.Kind.Button, T("Verlauf"), Press: () => OpenOverview(Overview.Page.Depot)));
         return rows;
     }

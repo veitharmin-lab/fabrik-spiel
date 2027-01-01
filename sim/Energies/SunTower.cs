@@ -116,12 +116,16 @@ public sealed partial class World
             m.YieldPercent = m.Tower == null ? 0 : MirrorYieldAt(m.X, m.Y, m.Tower);
             m.Tower?.Mirrors.Add(m);
         }
-        foreach (var t in _sunTowers)
-        {
-            foreach (var e in Around(t.X, t.Y, t.Size)) if (e is SandStore s && !t.Stores.Contains(s)) t.Stores.Add(s);
-            for (int i = 0; i < t.Stores.Count; i++) // von Speicher zu Speicher weiter
-                foreach (var e in Around(t.Stores[i].X, t.Stores[i].Y, t.Stores[i].Size)) if (e is SandStore s && !t.Stores.Contains(s)) t.Stores.Add(s);
-        }
+        foreach (var t in _sunTowers) StoresAround(t.X, t.Y, t.Size, t.Stores);
+    }
+
+    /// <summary>Jeden Speicher, den ein Turm hier heizt: die daneben und von Speicher zu Speicher weiter.</summary>
+    public List<SandStore> StoresAround(int x, int y, int size, List<SandStore> found)
+    {
+        foreach (var e in Around(x, y, size)) if (e is SandStore s && !found.Contains(s)) found.Add(s);
+        for (int i = 0; i < found.Count; i++)
+            foreach (var e in Around(found[i].X, found[i].Y, found[i].Size)) if (e is SandStore s && !found.Contains(s)) found.Add(s);
+        return found;
     }
 
     void RebuildTowers()

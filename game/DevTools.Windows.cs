@@ -57,6 +57,7 @@ public partial class DevTools
             // „Noch frei“ und „Übriger Strom“ stehen hier noch da, bei einem echten Ausfall kämen dafür höchstens Labore und Kabelverlust
             Check($"{size} %: Die Liste oben links bleibt auch bei vielen Ausfällen über der Bauleiste ({end:0} von {hud.BarRect.Position.Y:0})", end == hud.InfoRect.End.Y && end + 8 <= hud.BarRect.Position.Y);
             await Crisis(false);
+            await ClearingBesideBars(size, name => Look(name, true));
             await Press(Key.B);
             for (int g = 0; g < Catalog.Groups.Length; g++)
             {
@@ -104,6 +105,7 @@ public partial class DevTools
         [
             ("Baukatalog", true, () => Press(Key.B)), ("Upgrades", true, () => Press(Key.U)), ("Verträge", true, () => Press(Key.V)), ("Forschung", true, () => Press(Key.T)),
             ("Übersicht", false, () => Now(() => hud.OpenOverview(Overview.Page.Money))), ("Regionen", false, () => Now(() => hud.OpenRegions())), ("Werte", false, () => Now(() => hud.ShowDetail(plant))),
+            ("Anzeigen", false, () => Now(hud.ToggleViews)), ("Lexikon", true, () => Press(Key.L)),
         ];
         var unknown = hud.WindowNames.Except(ways.Select(w => w.name)).Except(["Einstellungen"]).ToList();
         Check($"{ui} %: Jedes angemeldete Fenster wird hier geprüft{string.Concat(unknown.Select(n => $", {n} fehlt"))}", unknown.Count == 0);
@@ -180,6 +182,8 @@ public partial class DevTools
         await Press(Key.U); await Frames(2);
         Main.FlyTo(Layer.Country); await Speed(); await Frames(5);
         Check($"{ui} %: Hinaus mit offenen Upgrades: Auf der Karte sind sie zu, die Knöpfe oben rechts sind da", Main.OnMap && !hud.OpenWindows.Any() && hud.CornerShown);
+        int set = hud.BarSet, view = Readouts.View; await Press(Settings.KeyOf(Act.NextBar)); await Press(Settings.KeyOf(Act.NextView)); await Frames(2);
+        Check($"{ui} %: Auf der Karte schalten die Tasten der Fabrikleisten nichts um", hud.BarSet == set && Readouts.View == view && Main.OnMap);
         foreach (var a in ways.Take(6).Skip(2).Append(("Einstellungen", false, () => Now(hud.OpenMenu))))
         {
             await a.open(); await Frames(2);
