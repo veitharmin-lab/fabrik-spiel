@@ -15,7 +15,11 @@ static class TextTests
             Languages.Use(Language.German);
             Is("Deutsch bleibt, wie es im Code steht", T("Neues Spiel") + T($"{mw:N1} MW") + Low("Minen") + Up("wartet"), "Neues Spiel1.840,5 MWMinenwartet");
 
+            var eve = new DateTime(2026, 3, 24, 18, 3, 0);
+            Is("Datum und Zahlen brauchen das Betriebssystem nicht", eve.ToString("d. MMMM, HH:mm") + $" {-1234567.5:N1} {0.5:P0} {1234:N0} {1.25}", "24. März, 18:03 -1.234.567,5 50 % 1.234 1,25");
+
             Languages.Use(Language.English);
+            Is("Und auf Englisch", eve.ToString("d MMMM, HH:mm") + $" {-1234567.5:N1} {0.5:P0} {1234:N0} {1.25}", "24 March, 18:03 -1,234,567.5 50% 1,234 1.25");
             Is("Einfacher Text", T("Neues Spiel"), "New game");
             Is("Ohne Übersetzung bleibt es deutsch", T("Gibt es nicht im Spiel"), "Gibt es nicht im Spiel");
             check("Und fällt beim Prüfen auf", Languages.Missing.Contains("Gibt es nicht im Spiel"), "");

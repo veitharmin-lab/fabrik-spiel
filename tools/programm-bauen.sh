@@ -18,8 +18,16 @@ mkdir -p "$out"
 
 # Eine Datei zum Doppelklicken: starter NAME SCHALTER …
 starter() {
-  if [ "$system" = windows ]; then printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "%s" -- %s\r\n' "$file" "${*:2}" > "$dir/$1.cmd"
-  else printf '#!/bin/sh\ncd "$(dirname "$0")" && exec "./%s" -- %s "$@"\n' "$file" "${*:2}" > "$dir/$1.sh"; chmod +x "$dir/$1.sh"; fi
+  if [ "$system" = windows ]; then printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "%s" -- %s\r\n' "$file" "${*:2}" > "$dir/$1.cmd"; return; fi
+  cat > "$dir/$1.sh" <<EOF
+#!/bin/sh
+cd "\$(dirname "\$0")" || exit 1
+[ \$# -eq 0 ] || exec "./$file" -- "\$@" # eigene Schalter: im Terminal, mit Ausgabe
+# Ohne Schalter läuft das Spiel für sich weiter, auch wenn das Fenster zugeht, aus dem es gestartet wurde
+log=Start.log; : 2>/dev/null > "\$log" || log=/dev/null
+nohup "./$file" -- ${*:2} > "\$log" 2>&1 &
+EOF
+  chmod +x "$dir/$1.sh"
 }
 
 for system in "$@"; do

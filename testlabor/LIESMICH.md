@@ -6,7 +6,7 @@ Feste Ausgangslagen zum Ausprobieren und Vergleichen. Jeder Start ist eine eigen
 
 - Im Teststand: `Testlabor.cmd` (Windows) oder `Testlabor.sh` (Linux).
 - Aus dem Repository: `godot --path . -- --labor`
-- Ohne Auswahl: `--labor=ID` beginnt diese Vorlage, `--labor=weiter` setzt die zuletzt gespielte Partie fort, `--labor=liste` nennt alle.
+- Ohne Auswahl, unter Linux auch hinter `./Testlabor.sh`: `--labor=ID` beginnt diese Vorlage, `--labor=weiter` setzt die zuletzt gespielte Partie fort, `--labor=liste` nennt alle.
 - Dazu nach Wunsch: `--geld=50000`, `--ort=228x270` (Platz der Figur), `--titel="Mein Versuch"`, `--labor-ordner=ORDNER` (anderer Katalog).
 
 Partien liegen im Benutzerordner unter `testlabor/partien/`, je Partie ein Ordner mit Spielstand und `partie.json`.
