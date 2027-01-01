@@ -39,11 +39,11 @@ public static partial class Lexicon
     static Article Topic(string id, string sign, Func<string> title, Func<World, bool> visible, Func<World, IEnumerable<string?>> text, params Link[] see) => new(id, title, visible, text, see) { Sign = sign };
 
     /// <summary>Eine Forschung hat ihren Satz schon im Baum. Dazu kommt, was sie freischaltet.</summary>
-    static Article Research(TechInfo t) => new(((Link)t.Tech).Id, () => t.Name, w => w.LabsFree && w.StateOf(t.Tech) >= TechState.Next, _ => [t.Effect], [.. Catalog.Items.Where(i => World.NeededFor(i.Kind) == t.Tech).Select(i => (Link)i.Kind), "forschen"])
+    static Article Research(TechInfo t) => new(((Link)t.Tech).Id, () => t.Name, w => w.LabsFree && w.StateOf(t.Tech) >= TechState.Next, _ => [t.Effect], [.. Catalog.Items.Where(i => World.NeededFor(i.Kind) == t.Tech).Select(i => (Link)i.Kind), .. t.Tech == Tech.Cameras ? (Link[])["sicht"] : [], "forschen"])
         { Research = t.Tech, Sign = "zeichen_forschung", Group = () => T("Forschung") };
 
     /// <summary>Die Begriffe in der Reihenfolge, in der man ihnen begegnet.</summary>
-    static readonly string[] Topics = ["staedte", "netz", "verluste", "geld", "abreissen", "wasser", "gehilfen", "forschen", "bauplaene", "tageslauf", "wind", "speicher", "teile", "oelweg", "fernleitung"];
+    static readonly string[] Topics = ["staedte", "netz", "verluste", "geld", "abreissen", "wasser", "sicht", "gehilfen", "forschen", "bauplaene", "tageslauf", "wind", "speicher", "teile", "oelweg", "fernleitung"];
 
     static Article[]? _all;
     /// <summary>In der Reihenfolge der Liste: Begriffe, Gebäude wie im Katalog, Forschung wie im Baum.</summary>
