@@ -23,8 +23,8 @@ Will auch Kohle für ihre Öfen
 = Also wants coal for its furnaces
 Kurort
 = Spa town
-Duldet keinen Schornstein in der Nähe
-= Won't put up with a chimney nearby
+Duldet kein Kraftwerk mit Schornstein in der Nähe
+= Won't put up with a power plant with a chimney nearby
 Rechenstadt
 = Computing town
 Wächst nur mit Strom in Reserve

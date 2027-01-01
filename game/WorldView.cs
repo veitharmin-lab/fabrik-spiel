@@ -442,11 +442,7 @@ public partial class WorldView : Node2D
         }
         else if (Main.Tool == Tool.Blueprint) DrawHeldBlueprint();
         else if (Main.Tool == Tool.Mark) DrawMarking();
-        else if (Main.Tool == Tool.Demolish)
-        {
-            if (Pick(Main.MouseWorld) is { } e && World.CanRemove(e))
-                DrawRect(MarkOf(e.Kind, e.X, e.Y), new Color(1, 0.2f, 0.15f, 0.35f));
-        }
+        else if (Main.Tool == Tool.Demolish) DrawDemolish();
         else
         {
             if (Main.Pointed is { } e && !Main.HudCovers(Main.MouseScreen)) DrawExit(e.Kind, e.X, e.Y, e.Dir);

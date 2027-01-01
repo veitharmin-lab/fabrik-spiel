@@ -32,7 +32,7 @@ static class ReplayTests
             case 0: w.Do(CommandType.Walk, r.Next(-1, 2), r.Next(-1, 2)); break;
             case 1: w.Do(CommandType.Mine, x, y); break;
             case 2: w.Do(CommandType.StopMining); break;
-            case 3: w.Do(CommandType.Remove, x, y); break;
+            case 3: if ((x + y) % 24 == 0) w.Do(CommandType.RemoveArea, x, y, c: Math.Clamp(y + 2, 0, w.Height - 1) * w.Width + Math.Clamp(x + 3, 0, w.Width - 1)); else w.Do(CommandType.Remove, x, y); break; // selten ein ganzer Bereich
             case 4: w.Do(CommandType.Cancel, x, y); break;
             case 5: w.Do(CommandType.SendHelpers, x * Command.Fine + 345, y * Command.Fine + 678); break;
             case 6: w.Do(CommandType.BuyUpgrade, r.Next(World.UpgradeCount)); break;

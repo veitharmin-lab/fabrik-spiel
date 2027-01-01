@@ -251,6 +251,7 @@ public partial class Hud : CanvasLayer
         UpdateFinale((float)delta);
         int plans = sim.Orders.Count - removals;
         Lines(_stats, plans > 0 ? T($"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? T(", wartet auf Geld") : Waits(sim) is { } big ? T($", wartet auf {Catalog.Piece(big, 2)}") : "")}") : null, removals > 0 ? T($"Vorgemerkter Abriss: {removals:N0}") : null, Main.Paused ? T("PAUSE") : null);
+        UpdateClearing();
         if (HideForMap()) return;
         // Spät im Spiel reichte die Liste bei großer Schrift bis unter die Bauleiste. Dann rücken die Zeilen zusammen
         int gaps = new[] { _power, _cities, _alarm, _stats }.Sum(l => l.Text.Count(c => c == '\n'));
@@ -330,8 +331,8 @@ public partial class Hud : CanvasLayer
         if (Main.Dragging && Main.KindOf(Main.Tool) is { } many) return AreaPreview(many);
         if (Main.Tool == Tool.Demolish)
         {
-            if (sim.OrderAt(at.X, at.Y) is { Site: > 0 } part) return sim.Orders.Any(q => q != part && q.Site == part.Site) ? T("ganzen Bauplan zurücknehmen") : T("Planung zurücknehmen");
-            if (sim.OrderAt(at.X, at.Y) is { } o) return o.Type == OrderType.Build ? T($"+{sim.RefundOf(o.Kind):N0} $") : "";
+            if (Main.Clearing is { } area) return ClearingTip(area);
+            if (Main.CancelTarget is { } o) return CancelTip(sim, o);
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
             if (World.NeedsPiece(e.Kind)) return T($"{Catalog.Piece(e.Kind)} zurück ins Lager");
             int coal = World.CoalIn(e);
