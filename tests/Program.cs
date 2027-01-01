@@ -105,6 +105,7 @@ if (part is "staende" or "ablauf")
 if (part == "texte") { TextTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "drehen") { TurnTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "spielstand") { SaveFormatTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
+if (part == "kette" && args.Length > 1 && args[1] == "messen") { FirstTownTests.Measure(args.Length > 2 ? int.Parse(args[2]) : 60, args.Length > 3 ? args[3].Split(',').Select(int.Parse).ToArray() : [1, 2, 3, 4, 5, 6]); return 0; } // der echte Anfang mit einer und zwei Minen, nur gedruckt
 if (part == "kette" && args.Length > 1) { ChainTests.WriteScenes(args[1], args.Length > 2 ? int.Parse(args[2]) : 3); return 0; } // Spielstände zum Ansehen in diesen Ordner
 if (part == "kette") { ChainTests.Run(Check); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
 if (part == "anzeige") { DisplayTests.Run(Check, args.Length > 1 ? args[1] : null); Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen."); return failed == 0 ? 0 : 1; }
