@@ -49,6 +49,8 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     public int WaterKw { get; internal set; } = wet ? 0 : int.MaxValue;
     /// <summary>Verbrauchtes unter einem Gramm.</summary>
     internal int Thirst;
+    /// <summary>Wie viel Wasser es zuletzt wollte, und davor, siehe World.Kept.</summary>
+    internal int Lately, Before;
     public readonly PlantSpec Spec = PlantSpec.Of(kind);
     public const int CoalCapacity = 24;
     public const int FullSteam = 10;
@@ -124,7 +126,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         Holding = deals && (held ? Stock < HoldStock : Stock == 0 && FirmKw > FactoryKw && Fire < (long)FirmKw * PowerRules.KeepTicks);
         if (Holding && !held && Steam > 1) Steam--; // mit jedem Leerlaufen eine Stufe, bis er zum Nachschub passt. Sonst gingen die Städte alle zwei Sekunden an und aus
         Hungry |= Saving || Holding; // sonst bliebe der Druck hoch, und das Licht ginge bei jedem Stück Kohle an und aus
-        AvailableKw = !lit ? 0 : Math.Min(Fire, max * Steam / FullSteam);
+        AvailableKw = !lit ? 0 : Math.Min(Fire, Pressed(w));
         DealKw = !lit ? 0 : Fire >= FirmKw ? max : Fire; // nicht jeder kleine Rest: Reicht es für seinen Anteil, bleibt die Verteilung, wie sie ist
         bool fed = FeedsLabs;
         FeedsLabs = Stock >= (fed ? Spec.Capacity * 3 / 4 + ResearchRules.StopAboveReserve : Spec.Capacity - ResearchRules.StartBelowFull);
@@ -138,7 +140,10 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     const int HoldStock = 3;
 
     /// <summary>Was es im nächsten Tick könnte, ohne schon Kohle nachzulegen.</summary>
-    internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, w.MaxKwOf(this) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
+    internal void Guess(World w) => AvailableKw = Fire < PowerRules.HouseKw && Stock == 0 ? 0 : Math.Min(Stock > 0 ? int.MaxValue : Fire, Pressed(w));
+
+    /// <summary>Was der Dampf gerade hergibt. Wenig Kohle und wenig Wasser begrenzen jedes für sich. Miteinander malgenommen ginge das Licht an und aus.</summary>
+    int Pressed(World w) => Math.Min(w.MaxKwOf(this), w.MaxKwOf(Kind) * (Steam == 0 ? FullSteam : Steam) / FullSteam);
 }
 
 public enum CableState : byte

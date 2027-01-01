@@ -6,7 +6,7 @@ using static WindTests;
 /// <summary>Teil "wasser": Teilen sich alle das Wasser auch über Druckstationen hinweg gerecht, und bleibt es dabei ruhig? Jeder Fall hier ging einmal schief.</summary>
 static class WaterGridTests
 {
-    internal static readonly Action<Checker>[] All = [Lines, Reasons, Notes, Ring, SmallLoads, LeftOver, WildLines, CalmLines];
+    internal static readonly Action<Checker>[] All = [Lines, LongWays, Reasons, Notes, Ring, SmallLoads, LeftOver, WildLines, CalmLines];
 
     /// <summary>
     /// Baut eine Leitung von links nach rechts. S Uferpumpe (nur ganz vorn, SS zwei), W Grundwasserpumpe, 1 und 2 Kraftwerk, B Druckstation, R eine falsch herum,
@@ -80,6 +80,21 @@ static class WaterGridTests
         {
             var w = Line(spec); Burn(w, 6_000); var fair = Fair(spec); var got = Got(w);
             Check($"Druckstation: {name}", got.Zip(fair).All(p => Math.Abs(p.First - p.Second) < 1.5), Shares(w, fair));
+        }
+    }
+
+    /// <summary>Steht eine Druckstation zu weit hinter der Pumpe, schiebt sie weniger weiter. Den Pumpen hinter ihr darf sie dabei nicht im Weg stehen.</summary>
+    static void LongWays(Checker Check)
+    {
+        foreach (var (spec, want) in new[]
+        {
+            ("S -150 B 2 -20 W W W", 100), ("S -150 B -20 2 -30 W W W", 100), ("S -110 B 2 W W W", 100), ("S -100 B 2 2 2 -20 W W W W W W W W W", 100), ("S -150 B -30 2 -20 W W W", 100), // eigene Brunnen dahinter
+            ("S -50 B 2 2", 100), ("S -90 B 2 2", 91), ("S -110 B 2", 100), ("S -150 B 2", 21), ("S -150 B 2 2", 11), ("S -170 B 2", 0), ("S -150 B 2 W", 88), // 40 kg/s mal dem, was vom Druck noch übrig ist
+            ("S -90 B -50 B 2 2", 91), ("S -50 B -90 B 2 2", 91), ("S -50 B -50 B -50 B 2 2", 100), // die schwächste Station zählt, nicht jede noch einmal
+        })
+        {
+            var w = Line(spec); Burn(w, 9_000); var got = Got(w);
+            Check($"Druckstation weit weg: {spec} gibt {want} %", got.All(g => Math.Abs(g - want) < 2), Shares(w, [.. got.Select(_ => (double)want)]));
         }
     }
 

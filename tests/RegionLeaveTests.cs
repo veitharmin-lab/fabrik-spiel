@@ -39,7 +39,7 @@ static partial class RegionTests
         foreach (var c in w.Cities) c.SetSteps(c.MaxSteps);
         return w;
     }
-    static void SunTile(World w, int x, int y, EntityKind kind = EntityKind.Module)
+    internal static void SunTile(World w, int x, int y, EntityKind kind = EntityKind.Module)
     {
         w.GivePieces(kind, 8);
         for (int k = 0; k < 9; k++) if (k != 4) Put<SunModule>(w, kind, x + 3 * (k % 3), y + 3 * (k / 3));

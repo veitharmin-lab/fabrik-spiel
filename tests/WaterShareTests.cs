@@ -5,7 +5,7 @@ using static WindTests;
 /// <summary>Teil "wasser": Wer bekommt wie viel, und läuft alles von selbst wieder an? Jeder Fall hier ging einmal schief.</summary>
 static class WaterShareTests
 {
-    internal static readonly Action<Checker>[] All = [Wells, FarAndNear, Boosters, Pipes, Restart, Overload, TwoGrids, LabsOnly, Reload, Prices, Huge];
+    internal static readonly Action<Checker>[] All = [Wells, FarAndNear, Boosters, Pipes, Restart, Steps, ThinCoal, Leaving, WithSun, Overload, TwoGrids, LabsOnly, Reload, Prices, Huge];
 
     internal const int Top = 5, Bus = 43;
     /// <summary>Wiese mit einem See am linken Rand und Städten rechts. Unter dem Hauptrohr in Zeile 5 stehen die Kraftwerke, in Zeile 43 läuft ihr gemeinsames Kabel.</summary>
@@ -143,13 +143,91 @@ static class WaterShareTests
             }
         // Viele Kraftwerke an einer einzigen Pumpe: Mit einem Viertel Wasser für alle muss trotzdem eins genug für die Pumpe haben
         string bad = "";
-        foreach (int n in new[] { 2, 4, 5, 6, 8, 12 })
+        foreach (int n in new[] { 2, 4, 5, 6, 8, 10, 11, 12 })
         {
-            var w = Map(150_000); Well(w); Draw(w, (22, Top), (100, Top)); for (int i = 0; i < n; i++) Unit(w, 24 + 9 * i); Masts(w, 20, 103); Burn(w, 9_000);
+            var w = Map(150_000); Well(w); Draw(w, (22, Top), (27 + 9 * n, Top)); for (int i = 0; i < n; i++) Unit(w, 24 + 9 * i); Masts(w, 20, 24 + 9 * n); Burn(w, 9_000);
             int cold = w.Plants.Sum(p => p.LoadKw); Burn(w, 2_400, [.. w.Plants]); Burn(w, 9_000); int again = w.Plants.Sum(p => p.LoadKw);
-            if (cold < 17_000 || again < 17_000) bad += $" {n}: erst {cold}, nach dem Ausfall {again} kW;";
+            if (cold < 17_000 || again < 17_000 || w.Plants.Any(p => p.Ports.All(q => q.Net != w.WaterPumps[0].Ports[0].Net))) bad += $" {n}: erst {cold}, nach dem Ausfall {again} kW;";
         }
         Check("Anlauf: bis zu zwölf Kraftwerke 2 an einer Grundwasserpumpe laufen an", bad == "", bad);
+    }
+
+    /// <summary>Jedes Upgrade holt aus demselben Wasser mehr heraus, auch wenn viele sich eine Pumpe teilen und der Zuwachs für jeden klein ist.</summary>
+    static void Steps(Checker Check)
+    {
+        foreach (var (kind, n) in new[] { (EntityKind.Plant, 3), (EntityKind.Plant2, 2), (EntityKind.Plant2, 3), (EntityKind.Plant2, 5) })
+        {
+            var w = Map(900_000); Well(w); Draw(w, (22, Top), (27 + 9 * n, Top)); for (int i = 0; i < n; i++) Unit(w, 24 + 9 * i, kind); Masts(w, 20, 24 + 9 * n); Burn(w, 4_000); string bad = "";
+            for (int level = 1; level <= 8; level++)
+            {
+                w.TryBuy(Upgrade.PlantPower); Burn(w, 2_400);
+                int want = (int)Math.Min(w.MaxKwOf(kind), 500.0 / n * w.MaxKwOf(kind) / World.ThirstOf(kind)), least = w.Plants.Min(p => p.WaterKw);
+                if (least < want * 94 / 100) bad += $" Level {level}: {least} statt {want} kW;";
+            }
+            Check($"Wasser teilen: jedes Upgrade wirkt, {n} {(kind == EntityKind.Plant ? "Kraftwerke 1" : "Kraftwerke 2")} an einer Pumpe", bad == "", bad);
+        }
+    }
+
+    /// <summary>Wenig Kohle und wenig Wasser zugleich: Das Licht darf nicht öfter ausgehen als bei einem Kraftwerk, dem nur die Kohle fehlt.</summary>
+    static void ThinCoal(Checker Check)
+    {
+        foreach (var (shore, n, thin, every) in new[] { (false, 2, 1, 14), (true, 3, 1, 9), (true, 3, 2, 9), (false, 2, 2, 14), (true, 3, 1, 14), (false, 3, 1, 20) })
+        {
+            (int Turns, long Kw) Run(bool wet)
+            {
+                var w = Map(150_000); if (shore) Shore(w); else Well(w); Draw(w, (shore ? 13 : 22, Top), (27 + 9 * n, Top)); if (!shore) Well(w, 28 + 9 * n);
+                for (int i = 0; i < n; i++) Unit(w, 24 + 9 * i); Masts(w, shore ? 14 : 20, 24 + 9 * n); if (!wet) w = With(w, dry: true);
+                void Feed() { for (int i = 0; i < n; i++) if (i >= thin) w.Plants[i].Coal = w.Plants[i].Spec.Capacity; else if (w.Tick % every == 0 && w.Plants[i].Coal < 24) w.Plants[i].Coal++; }
+                Go(w, 24_000, Feed); int turns = 0, last = w.Cities[0].SuppliedKw; long kw = 0;
+                Go(w, 12_000, () => { Feed(); kw += w.Cities[0].SuppliedKw; if (w.Cities[0].SuppliedKw != last) { turns++; last = w.Cities[0].SuppliedKw; } });
+                return (turns, kw / 12_000);
+            }
+            var (wet, dry) = (Run(true), Run(false));
+            Check($"Wenig Kohle, wenig Wasser: das Licht bleibt ruhig ({n} Kraftwerke an {(shore ? "einer Uferpumpe" : "zwei Brunnen")}, {thin} mit wenig Kohle)", wet.Turns <= dry.Turns + 10, $"{wet.Turns} Wechsel bei {wet.Kw} kW, ohne Wasserpflicht {dry.Turns} bei {dry.Kw} kW");
+        }
+    }
+
+    /// <summary>Dieselbe Welt, und alle Kraftwerke laufen ohne Wasser oder brauchen welches.</summary>
+    static World With(World w, bool dry)
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject(); json["Wet"] = true;
+        foreach (var p in json["Plants"]!.AsArray()) { p!["Dry"] = dry; p["WaterKw"] = 0; }
+        w = SaveGame.Read(json.ToJsonString()); w.Money = 1_000_000_000; return w;
+    }
+
+    /// <summary>Wer beim Weggehen stillsteht, nimmt den anderen an derselben Leitung danach nichts weg.</summary>
+    static void Leaving(Checker Check)
+    {
+        foreach (bool cable in new[] { false, true })
+        {
+            var w = With(ExportTests.Mined(10), dry: false); var all = w.Plants.ToArray(); int y = all[0].Ports[0].Y;
+            var ends = all.Select(p => (L: p.Ports.Min(q => q.X), R: p.Ports.Max(q => q.X))).ToArray();
+            for (int i = 0; i < 2; i++)
+            {
+                int x = ends[i].R + 1, top = y - (OilRules.PortsAt(EntityKind.WellPump, x, y, Dir.East)[0].Y == y ? 0 : 1);
+                Put<WaterPump>(w, EntityKind.WellPump, x, top); Draw(w, (x + 2, y), (ends[i + 1].L - 1, y)); w.TryPlace(EntityKind.Pole, x + 1, top + 2, Dir.East); w.TryPlace(EntityKind.Pole, x - 1, y + 4, Dir.East);
+            }
+            w.Step(); bool joined = all.Select(p => p.Ports[0].Net).Distinct().Count() == 1 && w.WaterPumps.All(p => p.Feeder != null);
+            if (cable) w.Remove(all[2].X + 1, all[2].Y - 1); foreach (var m in w.Miners.Where(m => m.X > (cable ? 50 : 25)).ToList()) w.Remove(m.X, m.Y);
+            w.Do(CommandType.RealmOpen, 0); w.Do(CommandType.Trade, 0); Go(w, 2 * World.DayTicks + 1_200);
+            long before = w.Earned; Go(w, World.DayTicks); double here = (w.Earned - before) * 60.0 * World.TicksPerSecond / World.DayTicks;
+            w = RegionTests.Travel(w, RegionTests.FreePlace(w)); Go(w, 2_400); long away = w.Regions.IncomePerMinute;
+            Check($"Weggehen: Kraftwerke ohne {(cable ? "Kabel" : "Kohle")} nehmen den laufenden kein Wasser weg", joined && here > 50 && away >= here * 0.95, $"verbunden {joined}, hier {here:0} $/min, danach {away}");
+        }
+    }
+
+    /// <summary>Ein Solarfeld dazu darf das Wachstum nicht bremsen. Reichen Kohle und Wasser je für zwei Drittel, sind es zusammen auch zwei Drittel.</summary>
+    static void WithSun(Checker Check)
+    {
+        int Grown(bool sun, out int most)
+        {
+            var w = With(ExportTests.Mined(5, 100, 100), dry: false); foreach (var c in w.Cities) c.SetSteps(3);
+            foreach (var p in w.Plants) if (WaterTests.Offer(w, p.Ports[0]) is { } pump) WaterTests.Mast(w, pump);
+            if (sun) { Learn(w, Tech.SmokeFilters, Tech.Solar); RegionTests.SunTile(w, 95, 30); Wire(w, 103, 34, 105, 34); Wire(w, 105, 34, 105, 25); Wire(w, 86, 25, 105, 25); }
+            Go(w, 10 * World.DayTicks); most = w.Cities.Sum(c => c.MaxSteps); return w.Cities.Sum(c => c.Steps);
+        }
+        int without = Grown(false, out int all), with = Grown(true, out _);
+        Check("Mit Sonne im Netz zählen knappe Kohle und knappes Wasser nicht doppelt", without > all * 8 / 10 && with > without * 8 / 10, $"{with} Stockwerke mit Solarfeld, {without} ohne, von {all}");
     }
 
     /// <summary>Mehr Öfen, als der Strom trägt: Die Öfen werden langsamer, das Wasser bleibt.</summary>

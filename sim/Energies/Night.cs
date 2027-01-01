@@ -114,7 +114,7 @@ public sealed partial class World
             if (_plans[_islandOf[i]] is not { } plan) continue;
             switch (_sources[i])
             {
-                case Plant p: long mined = Math.Min((long)MaxKwOf(p) * _coalPermille / 1000, p.AvailableKw); plan.SteadyKw += mined; plan.ThinKw += mined - OwnCoalKw(i); break;
+                case Plant p: long mined = Math.Min((long)MaxKwOf(p.Kind) * _coalPermille / 1000, p.AvailableKw); plan.SteadyKw += mined; plan.ThinKw += mined - OwnCoalKw(i); break;
                 case Burner b: plan.SteadyKw += Math.Min(b.SteadyKw, b.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
