@@ -163,7 +163,7 @@ public partial class DevTools
         var spa = Sim.Cities.First(c => c.Type.CleanAirRadius > 0); var near = Sim.Plants.Where(p => spa.IsNear(p.X, p.Y, p.Size)).ToList();
         Check("Zu Beginn sieht man nichts davon", Main.View.ZonesShown.Count == 0);
         stand(spa.X + spa.Layout.Width + 1.5, spa.Y + spa.Layout.Height + 1.5); Main.JumpTo(0.45f); await Frames(12);
-        Move(Screen(spa.X + spa.Layout.Width / 2, spa.Y + spa.Layout.Height / 2)); await Frames(4);
+        Move(Screen(spa.X + spa.Layout.Width / 2, spa.Y + spa.Layout.Height * 3 / 4)); await Frames(4); // die Mitte liegt unter der Leiste oben
         Check("Zeigt man auf den Kurort, sieht man seine Zone und die zu nahen Kraftwerke", Main.View.ZonesShown.Count == 1 && Main.View.ZonesShown[0] == spa.CleanZone && Main.View.TooNearShown.Count == near.Count && near.Count > 0); await picture("kurort-nah");
         Move(new Vector2(4, 4)); await Frames(4); Check("Ohne Maus darauf ist sie wieder weg", Main.View.ZonesShown.Count == 0);
 

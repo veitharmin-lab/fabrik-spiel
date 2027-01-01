@@ -189,7 +189,8 @@ static class ClearingTests
     static void Consequences(Action<string, bool, string> check)
     {
         var w = Load("stadt"); Go(w, 200); string save = SaveGame.Write(w);
-        static ClearingOutlook At(World of, Entity e, int seconds = ClearingOutlook.Seconds) { int s = 5; (of.Player.X, of.Player.Y) = (e.X + 1, e.Y + 1); return ClearingOutlook.Of(SaveGame.Write(of), e.X, e.Y, e.X, e.Y, () => ++s >= seconds); }
+        static ClearingOutlook At(World of, Entity e, int seconds = ClearingOutlook.Seconds) { (of.Player.X, of.Player.Y) = (e.X + 1, e.Y + 1); return ClearingOutlook.Of(SaveGame.Write(of), e.X, e.Y, e.X, e.Y, Until(seconds)); }
+        static Func<bool> Until(int reached) { int s = 0; return () => ++s >= reached; } // gefragt wird ab der ersten Sekunde, für die etwas feststeht
         ulong sum = w.Checksum();
         var lit = w.Cities.First(c => c.SuppliedKw > 0);
         var plant = w.Plants.OrderByDescending(p => p.LoadKw).First(); var o = At(SaveGame.Read(save), plant, 120);
@@ -214,6 +215,15 @@ static class ClearingTests
         var wet = Load("stadt"); Go(wet, 400); var pump = wet.WaterPumps.MaxBy(p => p.Grams)!; var dry = Copy(wet); var thirst = At(wet, pump, 60);
         dry.Remove(pump.X, pump.Y); Go(wet, 60 * World.TicksPerSecond); Go(dry, 60 * World.TicksPerSecond); int less = wet.Cities.Sum(c => c.SuppliedKw) - dry.Cities.Sum(c => c.SuppliedKw);
         check("Ohne die Wasserpumpe steht da, welcher Stadt Strom fehlt", less > 0 && thirst.Cities.Count == 1 && Math.Abs(thirst.Cities[0].LackKw - less) <= less / 5, $"{string.Join(", ", thirst.Cities.Select(c => $"{c.LackKw} kW ab {c.From} s"))}, in echt {less} kW");
+
+        // Was ohne den Abriss genauso fehlt, nur etwas früher oder später, liegt nicht an ihm. Die drei Fälle fand die Gegenprüfung, sie warnten vorher alle
+        string Said(ClearingOutlook o) => $"{string.Join(", ", o.Cities.Select(c => $"{c.LackKw} kW ab {c.From} s"))}, {o.Deals.Count} Verträge, {o.Reached} s";
+        var land = Load("land"); var soon = At(land, land.At(319, 144)!);
+        check("Dem Kurort geht ohnehin die Kohle aus: Elf Sekunden früher sind keine Folge", land.At(319, 144) is Plant && soon is { Cities.Count: 0, Deals.Count: 0, Reached: ClearingOutlook.Seconds }, Said(soon));
+        var town = Load("stadt"); Go(town, 200); var shift = At(town, town.At(302, 309)!);
+        check("Fällt der Strom ohnehin immer wieder aus, zählt nicht, dass es zu anderen Zeiten geschieht", town.At(302, 309) is Pole && shift is { Cities.Count: 0, Reached: ClearingOutlook.Seconds }, Said(shift));
+        var doomed = Load("bonus"); doomed.Remove(323, 347); Go(doomed, 2 * World.TicksPerSecond); var lost = At(doomed, doomed.At(326, 345)!);
+        check("Ein Vertrag, der auch so scheitert, steht nicht da", doomed.At(326, 345) is Miner && doomed.At(323, 347) == null && lost is { Deals.Count: 0, Reached: ClearingOutlook.Seconds }, Said(lost));
 
         // Die Fernleitung: das Umspannwerk weg, und sie ist unterbrochen. Läuft gerade der letzte Auftrag, fehlt dem Land der Strom, und der Tag fängt neu an
         var far = Load("land"); Go(far, 200); var cut = At(far, far.Station!, 20);
@@ -240,9 +250,9 @@ static class ClearingTests
         if (with < 0) { check("Vertrag in der Vorlage", false, "keiner"); return; }
         var cable = deal.Cables.Where(c => c.LoadKw > 0).MinBy(c => Math.Abs(c.X - deal.Cities[with].X) + Math.Abs(c.Y - deal.Cities[with].Y))!;
         (deal.Player.X, deal.Player.Y) = (cable.X + 1, cable.Y + 1);
-        int sec = 5; var broke = ClearingOutlook.Of(SaveGame.Write(deal), cable.X - 15, cable.Y - 15, cable.X + 15, cable.Y + 15, () => ++sec >= 60);
+        var broke = ClearingOutlook.Of(SaveGame.Write(deal), cable.X - 15, cable.Y - 15, cable.X + 15, cable.Y + 15, Until(60));
         check("Ohne Kabel fällt der Vertrag aus, mit der Strafe je Minute", broke.Deals.Any(d => d.City == with && d.Fine == deal.Cities[with].Contract!.Fine && d.Fine > 0), string.Join(", ", broke.Deals.Select(d => $"{deal.Cities[d.City].Name} {d.Fine} $")) + $" Städte {broke.Cities.Count}");
         int calls = 0; var quick = ClearingOutlook.Of(SaveGame.Write(deal), cable.X - 15, cable.Y - 15, cable.X + 15, cable.Y + 15, () => { calls++; return true; });
-        check("Auch mit wenig Geduld kommt eine Antwort", calls == 1 && quick.Cities.Count > 0 && quick.Reached == 6, $"{calls} Mal gefragt, {quick.Cities.Count} Städte");
+        check("Auch mit wenig Geduld kommt eine Antwort", calls == 1 && quick.Cities.Count > 0 && quick.Reached == 1, $"{calls} Mal gefragt, {quick.Cities.Count} Städte");
     }
 }

@@ -29,6 +29,8 @@ prüft, wem danach Strom fehlt
 = checking what will lose power
 In den nächsten {0} fehlt sonst nirgends Strom.
 = Nothing else will lose power in the next {0}.
+Geprüft sind nur die nächsten {0}.
+= Only the next {0} have been checked.
 {0} Sekunden
 = {0} seconds
 Was danach ausfällt, ließ sich nicht prüfen.
@@ -57,6 +59,11 @@ Eine Maschine wird langsamer
 = One machine will slow down
 {0} Maschinen werden langsamer
 = {0} machines will slow down
+
+Fernmasten
+= Transmission towers
+Umspannwerke
+= Substations
 
 # Zweiter Klick auf Land, Kontinent und Planet
 Nochmal klicken

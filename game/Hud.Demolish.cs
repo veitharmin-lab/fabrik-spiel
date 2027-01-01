@@ -13,13 +13,14 @@ namespace Fabrik;
 public partial class Hud
 {
     PanelContainer? _clearBox;
-    Label _clearParts = null!, _clearMoney = null!, _clearBack = null!, _clearLost = null!, _clearAfter = null!, _clearHidden = null!;
+    Label _clearParts = null!, _clearMoney = null!, _clearBack = null!, _clearLost = null!, _clearAfter = null!, _clearCheck = null!, _clearHidden = null!;
     Button _clearYes = null!;
     string _clearKey = ""; // wofür die Zeilen geschrieben sind
     Foresight? _outlook; string _outlookFor = ""; ulong _outlookDue; // die Folgen rechnet ein Helfer nebenher aus
     ClearingOutlook? _after; bool _afterAll; // was bisher feststeht, und ob das schon alles ist
     const double Patience = 1.5, Longest = 12; // Sekunden: dann darf man antworten, und dann hört er auf
     const ulong Settle = 400; // Millisekunden ohne Änderung, bevor er neu anfängt
+    Vector2 _clearMouse; bool _clearMoved; int _clearSide = -1; // wo die Maus beim Aufklappen stand, ob sie sich seitdem bewegt hat, und auf welcher Seite die Übersicht steht
 
     /// <summary>Eine Rechnung zu genau einer Auswahl. Ändert sich die, wird sie vergessen.</summary>
     sealed class Foresight
@@ -32,7 +33,7 @@ public partial class Hud
     /// <summary>Darf man antworten, und steht fest, was danach ausfällt? Nur für Prüfläufe.</summary>
     internal bool ClearingReady => ClearingShown && !_clearYes.Disabled;
     internal bool ClearingKnown => ClearingReady && _afterAll;
-    internal string ClearingText => string.Join("\n", new[] { _clearMoney, _clearParts, _clearBack, _clearLost, _clearAfter, _clearHidden }.Where(l => l?.Visible == true).Select(l => l.Text));
+    internal string ClearingText => string.Join("\n", new[] { _clearMoney, _clearParts, _clearBack, _clearLost, _clearAfter, _clearCheck, _clearHidden }.Where(l => l?.Visible == true).Select(l => l.Text));
     internal Rect2 ClearingRect => ClearingShown ? _clearBox!.GetGlobalRect() : default;
     internal Button ClearingYes => _clearYes;
 
@@ -48,7 +49,7 @@ public partial class Hud
             if (color is { } c) l.AddThemeColorOverride("font_color", c);
             box.AddChild(l); return l;
         }
-        _clearMoney = Line(UiTheme.Title); _clearParts = Line(null, UiTheme.Text); _clearBack = Line(); _clearLost = Line(); _clearAfter = Line(null, Chart.Warning); _clearHidden = Line();
+        _clearMoney = Line(UiTheme.Title); _clearParts = Line(null, UiTheme.Text); _clearBack = Line(); _clearLost = Line(); _clearAfter = Line(null, Chart.Warning); _clearCheck = Line(null, UiTheme.Muted); _clearHidden = Line();
         box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
@@ -64,7 +65,7 @@ public partial class Hud
     void UpdateClearing()
     {
         bool show = Main.ClearingAsks && !WindowOpen && !_catalogOpen && !_upgradesOpen;
-        if (!show) { if (_clearBox != null) _clearBox.Visible = false; Forget(); return; }
+        if (!show) { if (_clearBox != null) _clearBox.Visible = false; _clearSide = -1; Forget(); return; }
         if (_clearBox == null) BuildClearing();
         var c = Main.Clearing!;
         Foresee(c);
@@ -77,9 +78,8 @@ public partial class Hud
             Write(_clearParts, ClearingParts(c));
             Write(_clearBack, c.Pieces.Count > 0 && c.Money > 0 ? T($"{PiecesOf(c)} zurück ins Lager") : "");
             Write(_clearLost, LostIn(c) is { Length: > 0 } lost ? lost.StartsWith("1 ") && !lost.Contains(',') ? T($"{lost} geht verloren") : T($"{lost} gehen verloren") : "");
-            bool calm = _after is not { Any: true };
             Write(_clearAfter, AfterClearing(_after));
-            _clearAfter.AddThemeColorOverride("font_color", calm ? UiTheme.Muted : Chart.Warning);
+            Write(_clearCheck, CheckedSoFar(_after));
             Write(_clearHidden, c.Hidden > 0 ? T($"{c.Hidden} {(c.Hidden == 1 ? T("Teil ist außer Sicht und bleibt stehen") : T("Teile sind außer Sicht und bleiben stehen"))}") : "");
             _clearYes.Disabled = _after == null;
             _clearBox!.ResetSize();
@@ -89,22 +89,43 @@ public partial class Hud
         _clearBox.Position = BesideClearing(c, _clearBox.Size);
     }
 
-    /// <summary>Rechts neben dem Bereich, sonst links daneben, sonst so weit am Rand, wie es geht.</summary>
+    /// <summary>
+    /// Rechts neben dem Bereich, sonst links, darunter oder darüber, sonst am Rand des Bildes. Nie unter der Maus, solange die noch dort steht, wo sie
+    /// losgelassen hat, sonst träfe der nächste Klick „Abreißen“. Auf ihrer Seite bleibt die Übersicht, solange dort Platz ist.
+    /// </summary>
     Vector2 BesideClearing(Clearing c, Vector2 size)
     {
         const float gap = 14, edge = 12;
         var at = Main.View.GetGlobalTransformWithCanvas();
         Vector2 from = at * new Vector2(c.X * WorldView.TileW, c.Y * WorldView.TileH) / Scale, to = at * new Vector2((c.X + c.Width) * WorldView.TileW, (c.Y + c.Height) * WorldView.TileH) / Scale;
-        var room = _root.Size - size - Vector2.One * edge;
-        float x = to.X + gap <= room.X ? to.X + gap : from.X - gap - size.X >= edge ? from.X - gap - size.X : room.X;
-        float floor = _toolBar.Visible ? Mathf.Min(room.Y, _toolBar.GetGlobalRect().Position.Y - size.Y - 8) : room.Y;
-        return new Vector2(Mathf.Round(Mathf.Clamp(x, edge, Mathf.Max(edge, room.X))), Mathf.Round(Mathf.Clamp(from.Y, edge, Mathf.Max(edge, floor))));
+        var room = (_root.Size - size - Vector2.One * edge).Max(Vector2.One * edge);
+        float floor = Mathf.Max(edge, _toolBar.Visible ? Mathf.Min(room.Y, _toolBar.GetGlobalRect().Position.Y - size.Y - 8) : room.Y);
+        // Oben nie unter die Leiste links oder die Knöpfe rechts, je nachdem, was über ihr liegt
+        float Top(float x) => new[] { _infoPanel, _corner }.Where(b => b.IsVisibleInTree() && b.GetRect() is var r && r.Position.X < x + size.X + 6 && r.End.X > x - 6).Select(b => b.GetRect().End.Y + 8).Append(edge).Max();
+        if (_clearSide < 0) (_clearMouse, _clearMoved) = (Main.MouseScreen, false);
+        _clearMoved |= Main.MouseScreen.DistanceTo(_clearMouse) > 6;
+
+        float right = to.X + gap, left = from.X - gap - size.X, below = to.Y + gap, above = from.Y - gap - size.Y, along = Mathf.Clamp(to.X - size.X, edge, room.X);
+        (float X, float Y, bool Fits) Side(int side) => side switch
+        {
+            0 => (right, from.Y, right <= room.X && right >= edge), 1 => (left, from.Y, left >= edge && left <= room.X),
+            2 => (along, below, below <= floor && below >= Top(along)), 3 => (along, above, above >= Top(along) && above <= floor),
+            4 => (room.X, from.Y, true), _ => (edge, from.Y, true),
+        };
+        Vector2 At(int side) { var (x, y, _) = Side(side); x = Mathf.Clamp(x, edge, room.X); return new Vector2(x, Mathf.Clamp(y, Mathf.Min(Top(x), floor), floor)).Round(); }
+        bool Free(int side) => _clearMoved || !new Rect2(At(side), size).Grow(4).HasPoint(Mouse);
+        bool Good(int side) => Side(side).Fits && Top(At(side).X) <= floor && Free(side);
+        if (_clearSide < 0 || !Good(_clearSide))
+            _clearSide = Enumerable.Range(0, 6).Where(Good).Concat(new[] { 4, 5 }.Where(Free)).Append(4).First();
+        return At(_clearSide);
     }
 
     /// <summary>Lässt ausrechnen, was danach ausfällt, und noch einmal, wenn sich die Auswahl ändert.</summary>
     void Foresee(Clearing c)
     {
-        string now = $"{c.X} {c.Y} {c.Width} {c.Height} {c.Parts.Count} {c.Plans.Count} {c.Hidden} {c.Marked}";
+        // Dieselben Teile an denselben Stellen sind dieselbe Auswahl, auch wenn ein Gehilfe Geplantes inzwischen gebaut oder Vorgemerktes weggeräumt hat
+        long parts = c.Parts.Sum(e => (long)HashCode.Combine(e.Kind, e.X, e.Y)) + c.Plans.Sum(o => (long)HashCode.Combine(o.Kind, o.X, o.Y));
+        string now = $"{c.X} {c.Y} {c.Width} {c.Height} {c.Count} {parts}";
         if (now != _outlookFor)
         {
             bool first = _outlookFor == "";
@@ -157,12 +178,19 @@ public partial class Hud
         return string.Join(", ", all);
     }
 
-    /// <summary>Gesagt wird nur, was gerechnet ist: wem Strom fehlt, und bis wann das gilt.</summary>
+    /// <summary>Ob noch gerechnet wird, und bis wann die Antwort gilt. Nach vollen zehn Minuten mit Folgen ist alles gesagt.</summary>
+    string CheckedSoFar(ClearingOutlook? o)
+    {
+        if (!_afterAll || o == null) return T("prüft, wem danach Strom fehlt");
+        if (o.Reached == 0) return o.Any ? "" : T("Was danach ausfällt, ließ sich nicht prüfen.");
+        string far = o.Reached >= 120 ? T($"{o.Reached / 60} Minuten") : T($"{o.Reached} Sekunden");
+        return !o.Any ? T($"In den nächsten {far} fehlt sonst nirgends Strom.") : o.Reached < ClearingOutlook.Seconds ? T($"Geprüft sind nur die nächsten {far}.") : "";
+    }
+
+    /// <summary>Wem danach Strom fehlt, das Schlimmste zuerst.</summary>
     string AfterClearing(ClearingOutlook? o)
     {
-        if (o is not { Any: true })
-            return !_afterAll ? T("prüft, wem danach Strom fehlt") : o!.Reached == 0 ? T("Was danach ausfällt, ließ sich nicht prüfen.")
-                : T($"In den nächsten {(o.Reached >= 120 ? T($"{o.Reached / 60} Minuten") : T($"{o.Reached} Sekunden"))} fehlt sonst nirgends Strom.");
+        if (o is not { Any: true }) return "";
         const int most = 3, soon = 60; var cities = Main.Sim.Cities; var lines = new List<string>();
         string When(int from) => from < soon ? "" : T($", aber erst in {BoardText.Time(from / 60 * 60)}");
         foreach (var d in o.Deals.Take(most)) lines.Add(T($"Vertrag {cities[d.City].Name} fällt aus: {d.Fine:N0} $ Strafe pro Minute") + When(d.From));
@@ -218,6 +246,8 @@ public partial class Hud
         EntityKind.Cable => (T("Kabel"), T("Kabel", "viele")),
         EntityKind.Pipe => (T("Rohr"), T("Rohre")),
         EntityKind.Pole => (T("Mast"), T("Masten")),
+        EntityKind.GridTower => (T("Fernmast"), T("Fernmasten")),
+        EntityKind.GridStation => (T("Umspannwerk"), T("Umspannwerke")),
         _ when WorksSpec.Of(k) != null => (T("Fabrik"), T("Fabriken")),
         _ => (Catalog.Of(k).Name, Catalog.Of(k).Name),
     };
