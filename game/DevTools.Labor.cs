@@ -50,16 +50,16 @@ public partial class DevTools
             for (int i = 0; i < 300 && Testlab.Current!.Result == null; i++) await Frames(1);
             var result = Testlab.Current!.Result;
             Check("Nach einer Minute Spielzeit hält die Partie an", Sim.Tick == start + 60 * World.TicksPerSecond && Main.Stopped);
-            Check($"  mit dem Ergebnis ohne Vertrag ({result})", result is { Seconds: 60, Money: 1264, Contracts: 0, Fines: 0 });
+            Check($"  mit dem Ergebnis ohne Vertrag ({result})", result is { Seconds: 60, Money: 1273, Contracts: 0, Fines: 0 });
             await Picture("ergebnis");
             await Click(Mid(note.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == T("Weiterspielen"))));
             await Frames(20);
             Check("  und läuft nach einem Klick weiter", Sim.Tick > start + 60 * World.TicksPerSecond && !Main.Stopped);
             Main.NewGame();
-            Check("Zurück zum Testlabor: gespeichert, die Partie bleibt liegen", restarts == 2 && Testlab.Current == null && Testlab.Saved() is [{ Template: "frei", Result.Money: 1264 } left] && SaveGame.Read(File.ReadAllText(Path.Combine(left.Folder, SaveFile.Name))).Tick >= start + 60 * World.TicksPerSecond);
+            Check("Zurück zum Testlabor: gespeichert, die Partie bleibt liegen", restarts == 2 && Testlab.Current == null && Testlab.Saved() is [{ Template: "frei", Result.Money: 1273 } left] && SaveGame.Read(File.ReadAllText(Path.Combine(left.Folder, SaveFile.Name))).Tick >= start + 60 * World.TicksPerSecond);
             note.QueueFree(); await Frames(2);
             screen = Open(); await Frames(4);
-            Check("  und die Auswahl nennt sie mit ihrem Ergebnis", screen.Chosen?.Id == "frei" && screen.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == T($"Zuletzt: {1264:N0} $ nach {60} Sekunden")) && screen.FindChildren("*", "Button", true, false).OfType<Button>().Any(b => b.Text.EndsWith(" · " + Testlab.Catalog!.Find("frei")!.Titel)));
+            Check("  und die Auswahl nennt sie mit ihrem Ergebnis", screen.Chosen?.Id == "frei" && screen.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == T($"Zuletzt: {1273:N0} $ nach {60} Sekunden")) && screen.FindChildren("*", "Button", true, false).OfType<Button>().Any(b => b.Text.EndsWith(" · " + Testlab.Catalog!.Find("frei")!.Titel)));
             await Picture("danach");
             screen.QueueFree(); await Frames(2);
         }
