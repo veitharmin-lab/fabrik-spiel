@@ -27,6 +27,31 @@ static class ChainTests
         foreach (var list in found) foreach (var (name, ok, info) in list) Check(name, ok, info);
     }
 
+    /// <summary>
+    /// Spielstände zum Ansehen: am Anfang, wenn die Reserve aufgebraucht ist, und dieselbe Anlage halb und ganz ausgebaut.
+    /// Danach lassen sie sich mit --laden=DATEI öffnen, auch in einer älteren Fassung desselben Formats, für Bilder vorher und nachher.
+    /// </summary>
+    public static void WriteScenes(string folder, int seed)
+    {
+        Directory.CreateDirectory(folder);
+        var w = Start(seed) ?? throw new Exception("kein Platz");
+        void Save(string name)
+        {
+            File.WriteAllText(Path.Combine(folder, name + ".json"), SaveGame.Write(w));
+            var p = w.Plants[0];
+            Console.WriteLine($"{name}: Kraftwerk {p.X}x{p.Y}, Stadt {w.City.X}x{w.City.Y} ({w.City.Layout.Width}x{w.City.Layout.Height}), {w.City.DemandKw / 1000.0:0.0} MW, {w.City.Limit}, Baustellen {w.City.ActiveSites}");
+        }
+        void Play(int minutes) { for (int i = 0; i < minutes * Minute; i++) w.Step(); }
+        void Buy(int level) { w.Money = 1_000_000_000; foreach (var u in new[] { Upgrade.MinerSpeed, Upgrade.BeltSpeed, Upgrade.PlantPower, Upgrade.CableCapacity }) while (w.LevelOf(u) < level && w.TryBuy(u)) { } w.Money = 5_000; }
+        w.Money = 500;
+        // Die Figur steht neben dem Kraftwerk
+        (w.Player.X, w.Player.Y) = (w.Plants[0].X + 1.5, w.Plants[0].Y + 4.5);
+        Play(3); Save("1-waechst");
+        Play(25); Save("2-steht");
+        Buy(4); Play(12); Save("3-ausgebaut");
+        Buy(World.MaxUpgradeLevel); Play(10); Save("4-voll-ausgebaut");
+    }
+
     static List<(string, bool, string)> Play(int seed)
     {
         const int hours = 4;
