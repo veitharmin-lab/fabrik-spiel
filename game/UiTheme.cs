@@ -11,9 +11,14 @@ public static class UiTheme
     const int Scale = 2; // ein Bildpixel = 2 x 2 Einheiten, wie in der Welt
     /// <summary>Namen für Sonderformen, zu setzen als ThemeTypeVariation.</summary>
     public const string ToolButton = "Werkzeug", Title = "Titel", Money = "Geld", Tip = "Hinweis", Name = "Name", KeyCap = "Taste";
+    /// <summary>
+    /// Vier Stufen, an denen man auf jeder Karte dasselbe erkennt: was es ist (Title), was es bringt (Effect), was davor noch fehlt (Need), was es kostet (Cost).
+    /// Kosten und Voraussetzung baut UiBlocks fertig zusammen.
+    /// </summary>
+    public const string Effect = "Wirkung", Need = "Voraussetzung", Cost = "Kosten";
 
     public static readonly Color Surface = new("262d35"), Text = new("e2dfd2"), Muted = new("b0b5b1");
-    static readonly Color Bright = new("f4f1e6"), Off = new("949b9b");
+    public static readonly Color Bright = new("f4f1e6"), Off = new("949b9b"), Sunk = new("14181d");
     public static readonly Font Medium = LoadFont("Barlow-Medium.ttf"), SemiBold = LoadFont("Barlow-SemiBold.ttf");
     public static readonly Theme Shared = Build();
 
@@ -49,6 +54,13 @@ public static class UiTheme
         Label(Money, 34);
         Label(Name, 20);
         Label(KeyCap, 18);
+        Label(Effect, 20);
+        t.SetColor("font_color", Effect, Bright);
+        t.SetConstant("line_spacing", Effect, -2); // zweizeilig noch ein Block
+        Label(Cost, 18);
+        Label(Need, 18);
+        t.SetFont("font", Need, Medium);
+        t.SetColor("font_color", Need, Muted);
         t.SetStylebox("normal", KeyCap, new StyleBoxFlat { BgColor = Surface, ContentMarginLeft = 6, ContentMarginRight = 6 });
         t.SetStylebox("background", "ProgressBar", new StyleBoxFlat { BgColor = new("14181d"), BorderColor = Surface });
         t.SetStylebox("fill", "ProgressBar", new StyleBoxFlat { BgColor = new("9aa9b2") });

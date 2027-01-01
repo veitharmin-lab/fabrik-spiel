@@ -131,8 +131,6 @@ Güterbahnhof
 = Freight station
 Labor
 = Lab
-noch gesperrt
-= still locked
 Bauen
 = Build
 \nBauen

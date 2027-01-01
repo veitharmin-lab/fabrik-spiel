@@ -42,10 +42,10 @@ public partial class ResearchWindow
         var names = Box<VBoxContainer>(0);
         (names.SizeFlagsHorizontal, names.Alignment) = (SizeFlags.ExpandFill, BoxContainer.AlignmentMode.Center);
         names.AddChild(_row = Text("", 18, UiTheme.Muted, false));
-        names.AddChild(_name = Wrap(Text("", 28, UiTheme.Text)));
+        names.AddChild(_name = Wrap(new Label { ThemeTypeVariation = UiTheme.Title, MouseFilter = MouseFilterEnum.Ignore }));
         _name.AddThemeConstantOverride("line_spacing", -4);
         head.AddChild(names);
-        all.AddChild(_effect = Wrap(Text("", 20, UiTheme.Text, false)));
+        all.AddChild(_effect = Wrap(new Label { ThemeTypeVariation = UiTheme.Effect, MouseFilter = MouseFilterEnum.Ignore }));
 
         all.AddChild(_values = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore });
         _values.AddThemeConstantOverride("h_separation", 14);
@@ -71,6 +71,7 @@ public partial class ResearchWindow
             var row = Box<HBoxContainer>(8);
             row.CustomMinimumSize = new Vector2(181, 0);
             var (picture, name) = (Small(), Text("", 18, UiTheme.Text, false));
+            Wrap(name).SizeFlagsHorizontal = SizeFlags.ExpandFill; name.AddThemeConstantOverride("line_spacing", -5);
             row.AddChild(picture); row.AddChild(name); _pieces.AddChild(row);
             _piece[i] = (row, picture, name);
         }
@@ -99,7 +100,7 @@ public partial class ResearchWindow
     {
         readonly Label _word = Text("", 18, UiTheme.Muted, false), _name = Text("", 18, UiTheme.Text);
         readonly TextureRect _picture = Small();
-        readonly Tick _tick = new() { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        readonly TextureRect _sign = new() { StretchMode = TextureRect.StretchModeEnum.KeepCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
         readonly Button _button = Hud.MakeButton(new Vector2(0, 42));
         Step _shown;
         string _look = "";
@@ -114,24 +115,29 @@ public partial class ResearchWindow
             var row = Box<HBoxContainer>(8);
             row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 0);
             (row.OffsetLeft, row.OffsetRight, row.OffsetBottom) = (10, -12, -3);
-            _name.SizeFlagsHorizontal = SizeFlags.ExpandFill; _name.ClipText = true; _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            foreach (var c in new Control[] { _picture, _name, _tick }) row.AddChild(c);
+            _name.SizeFlagsHorizontal = SizeFlags.ExpandFill; _name.AutowrapMode = TextServer.AutowrapMode.WordSmart; _name.AddThemeConstantOverride("line_spacing", -5);
+            foreach (var c in new Control[] { _picture, _name, _sign }) row.AddChild(c);
             _button.AddChild(row);
             AddChild(_word); AddChild(_button);
         }
 
-        public void Show(string word, Step? step)
+        internal bool Fits => !Visible || _name.GetLineCount() * 20 <= _button.Size.Y - 8;
+
+        /// <param name="need">Steht davor: dann zeigt ein Zeichen, ob sie schon erfüllt ist</param>
+        public void Show(string word, Step? step, bool need = false)
         {
             Visible = step != null;
             if (step is not { } s) return;
             _shown = s; _word.Text = word;
-            string look = $"{s.Picture} {s.State} {s.Name}";
+            string look = $"{s.Picture} {s.State} {s.Name} {need}";
             if (look == _look) return;
             _look = look;
             _picture.Texture = s.State switch { TechState.Dark => UiTheme.Black(s.Picture), TechState.Next => UiTheme.Gray(s.Picture), _ => UiTheme.Picture(s.Picture) };
             _name.Text = s.State == TechState.Dark ? T("Noch unbekannt") : s.Name;
             _name.AddThemeColorOverride("font_color", s.State is TechState.Dark or TechState.Next ? UiTheme.Muted : UiTheme.Text);
-            _tick.Visible = s.State == TechState.Done;
+            _sign.Visible = need || s.State == TechState.Done;
+            _sign.Texture = UiTheme.Picture(s.State == TechState.Done ? "zeichen_haken" : "zeichen_schloss");
+            _button.CustomMinimumSize = new Vector2(0, UiTheme.SemiBold.GetStringSize(_name.Text, fontSize: 18).X > (_sign.Visible ? 146 : 172) ? 54 : 42); // ein langer Name bekommt eine zweite Zeile
             _button.Disabled = s.State == TechState.Dark;
         }
     }
@@ -188,7 +194,7 @@ public partial class ResearchWindow
             if (i < p.Pieces.Length) (_piece[i].Picture.Texture, _piece[i].Name.Text) = (UiTheme.Picture(p.Pieces[i].Picture), p.Pieces[i].Name);
         }
         for (int i = 0; i < _chips.Length; i++)
-            if (i < p.Before.Length) _chips[i].Show(i == 0 ? T("Voraussetzung") : "", p.Before[i]);
+            if (i < p.Before.Length) _chips[i].Show(i == 0 ? T("Voraussetzung") : "", p.Before[i], true);
             else if (i - p.Before.Length < p.After.Length) _chips[i].Show(i == p.Before.Length ? T("Öffnet danach") : "", p.After[i - p.Before.Length]);
             else _chips[i].Show("", null);
     }
@@ -263,6 +269,15 @@ public partial class ResearchWindow
         yield return (T("Punkte aus Instituten"), b => Percent(b.StudyPercent));
         yield return (T("Proben aus Orten"), b => Percent(b.ProbePercent));
         yield return (T("Baupläne: Stufen"), b => $"{b.CopyLevels}");
+        foreach (var k in Enum.GetValues<StationKind>()) yield return (T($"{k.Spec().Name}: zusätzlich"), b => T($"+{b.KindBonus[(int)k]} %"));
+        yield return (T("Algen neben Schornsteinen"), b => Percent(100 + b.AlgaeExtra));
+        yield return (T("Kohle, Öl und Gas: zählt als sauber"), b => Percent(b.FossilClean));
+        yield return (T("Vorkommen halten"), b => Percent(10_000 / b.FieldUse));
+        yield return (T("Atomkraft ruht nach dem Abschalten"), b => Percent(b.NuclearRest * 100 / Board.FullRest));
+        yield return (T("Zünden dauert"), b => Percent(100 / b.IgniteSpeed));
+        yield return (T("Zünden braucht von der Leistung"), b => Percent(b.IgnitePercent));
+        yield return (T("Satelliten im Sonnensturm"), b => Percent(100 - b.StormSky));
+        yield return (T("Lange Leitungen im Sonnensturm"), b => Percent(100 - b.StormLines));
     }
 
     Page PageOf(Layer l, RealmTech tech)

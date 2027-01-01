@@ -78,6 +78,7 @@ public partial class Hud : CanvasLayer
         root.AddChild(_tip = new TipCard());
         _menu = new SettingsPanel { Main = Main };
         root.AddChild(_menu); // zuletzt, liegt über allem
+        BuildWindows();
     }
 
     /// <summary>Ein Stück der Anzeige oben links. Führt ein Klick irgendwohin, wird es unter der Maus heller.</summary>
@@ -103,16 +104,16 @@ public partial class Hud : CanvasLayer
         label.GetParent().GetParent<Control>().Visible = label.Text != "";
     }
 
-    public void OpenOverview(Overview.Page page) { _upgradesOpen = _catalogOpen = _contracts.Visible = _research.Visible = _regions.Visible = false; _overview.Toggle(page); }
+    public void OpenOverview(Overview.Page page) => _overview.Toggle(page);
 
     /// <summary>Solange es noch kein Angebot gab, passiert nichts.</summary>
-    public void ToggleContracts() { _contracts.Toggle(); if (_contracts.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _research.Visible = _regions.Visible = false; }
+    public void ToggleContracts() => _contracts.Toggle();
 
     /// <summary>Gleich bei den Konkurrenten, egal was zuletzt offen war.</summary>
     public void OpenRivals() { if (!_contracts.Visible) ToggleContracts(); _contracts.ShowRivals(); }
 
     /// <summary>Solange man kein Labor bauen kann, passiert nichts.</summary>
-    public void ToggleResearch() { _research.Toggle(); if (_research.Visible) _upgradesOpen = _catalogOpen = _overview.Visible = _contracts.Visible = _regions.Visible = false; }
+    public void ToggleResearch() => _research.Toggle();
 
     /// <summary>Alle Texte, in denen Tasten vorkommen.</summary>
     void WriteKeys()
@@ -126,20 +127,6 @@ public partial class Hud : CanvasLayer
         _openContracts.Text = T($"[{K(Act.Contracts)}] Verträge");
         _openResearch.Text = T($"[{K(Act.Research)}] Forschung");
         foreach (var (label, act) in _keyLabels) label.Text = K(act);
-    }
-
-    public bool MenuOpen => _menu.Visible;
-    public void OpenMenu() => _menu.Open();
-    /// <summary>Schließt, was offen ist, das Menü zuerst. Wahr, wenn etwas offen war.</summary>
-    public bool CloseWindow()
-    {
-        if (_menu.Visible) { _menu.Close(); return true; }
-        if (_contracts.Visible) { _contracts.Visible = false; return true; }
-        if (_research.Visible) { _research.Visible = false; return true; }
-        if (_overview.Visible) { _overview.Visible = false; return true; }
-        if (_regions.Visible) { _regions.Visible = false; return true; }
-        if (Detail != null) { ShowDetail(null); return true; }
-        bool was = _upgradePanel.Visible || _catalogOpen; _upgradesOpen = _catalogOpen = false; return was;
     }
 
     /// <summary>Die Oberfläche hat eigene Einheiten, je nach eingestellter Größe.</summary>
@@ -157,7 +144,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Liegt an dieser Stelle eine Leiste über der Welt?</summary>
     public bool Covers(Vector2 at)
     {
-        if (_menu.Visible || _contracts.Visible || _research.Visible || _regions.Visible) return true;
+        if (_menu.Visible || AnyOpen(Room.Full)) return true;
         at /= Scale;
         foreach (var c in _root.GetChildren())
             if (c is PanelContainer { Visible: true } p and not TipCard && p.GetGlobalRect().HasPoint(at)) return true;
@@ -212,6 +199,7 @@ public partial class Hud : CanvasLayer
     public override void _Process(double delta)
     {
         var sim = Main.Sim;
+        KeepOne();
         Scale = Vector2.One * (Settings.UiScale / 100f);
         _root.Size = GetViewport().GetVisibleRect().Size / Scale;
         if (_texts != Settings.Version) { _texts = Settings.Version; WriteKeys(); }
@@ -258,8 +246,8 @@ public partial class Hud : CanvasLayer
         _infoPanel.Theme = _infoPanel.Position.Y + whole > _toolBar.Position.Y - 8 ? Dense : null;
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
-        var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain(Main.View.RemoteTip(PreviewTip())));
+        var shown = slot >= 0 && !BigOpen && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
+        _tip.Show(WindowOpen ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain(Main.View.RemoteTip(PreviewTip())));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);
@@ -273,12 +261,10 @@ public partial class Hud : CanvasLayer
         UpdateUpgrades();
         UpdateDetail();
         UpdateBar();
-        // Was halb hinter einem Fenster läge, verschwindet so lange ganz und nimmt dann auch keinen Klick mehr
-        bool full = _contracts.Visible || _research.Visible || _regions.Visible;
-        bool Free(Control c) => !full && !Behind(_overview, c);
-        _infoPanel.Visible = Free(_infoPanel);
-        _corner.Visible = Free(_corner) && !_upgradePanel.Visible && !Behind(_catalog, _corner);
-        _toolBar.Visible = Free(_toolBar) && !Main.IsFar && !Behind(_detail, _toolBar); // gebaut wird nur nah dran
+        _detail.Visible &= !BigOpen;
+        _infoPanel.Visible = Clear(_infoPanel);
+        _corner.Visible = Clear(_corner) && !_upgradePanel.Visible && !Behind(_catalog, _corner);
+        _toolBar.Visible = Clear(_toolBar) && !Main.IsFar && !Behind(_detail, _toolBar); // gebaut wird nur nah dran
         _infoPanel.Modulate = new Color(1, 1, 1, FactoryShare);
     }
 

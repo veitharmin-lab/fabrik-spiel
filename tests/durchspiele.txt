@@ -10,6 +10,8 @@ team           --playtest=team
 forschung      --playtest=forschung
 sicht          --laden={}/testlabor/vorlagen/kameras-aus.json --playtest=sicht
 sichtenglisch  --laden={}/testlabor/vorlagen/kameras-aus.json --sprache=en --playtest=sicht
+stufen         --laden={}/wueste-2-planet-fertig.json --playtest=stufen
+stufenenglisch --laden={}/wueste-2-planet-fertig.json --sprache=en --playtest=stufen
 wind           --playtest=wind
 solar          --playtest=solar
 baender        --playtest=baender

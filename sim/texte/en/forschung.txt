@@ -113,3 +113,23 @@ Baupläne: Stufen
 = Blueprints: levels
 Abstand zu Kurorten
 = Distance to spa towns
+{0}: zusätzlich
+= {0}: on top
+Algen neben Schornsteinen
+= Algae next to smokestacks
+Kohle, Öl und Gas: zählt als sauber
+= Coal, oil and gas: counts as clean
+Vorkommen halten
+= Deposits last
+Atomkraft ruht nach dem Abschalten
+= Nuclear rests after a shutdown
+Zünden dauert
+= Ignition takes
+Zünden braucht von der Leistung
+= Ignition needs, of full output
+Satelliten im Sonnensturm
+= Satellites in a solar storm
+Lange Leitungen im Sonnensturm
+= Long power lines in a solar storm
+\nohne Gehilfen musst du selbst hin
+= \nwithout helpers you have to go there yourself

@@ -64,14 +64,13 @@ public partial class DevTools
             await Press(Key.Q);
         }
 
-        await PlaytestSheets(folder);
     }
 
     /// <summary>Jede Stufe auf jeder offenen Ebene, erst mit allem, was noch fehlt, dann erforscht: Die rechte Seite muss ins Fenster passen und sagen, was sich ändert.</summary>
-    async Task PlaytestSheets(string? folder = null)
+    async Task PlaytestSteps(string? folder)
     {
-        var saved = Main.Sim; Main.Saving = false;
-        var w = Main.Sim = SaveGame.Read(SaveGame.Write(saved)); await Frames(3);
+        GetWindow().MousePassthrough = true; Main.Saving = false;
+        var w = Main.Sim; await Frames(3);
         w.LabsFree = w.BlueprintsFree = true; if (w.HelperLevel == 0) w.HireForTest(3);
         await Press(Key.T); await Frames(3);
         var window = GetTree().Root.FindChildren("*", "", true, false).OfType<ResearchWindow>().First();
@@ -94,13 +93,14 @@ public partial class DevTools
         foreach (var b in w.Realm.Boards)
             foreach (var t in RealmTree.In(b.Spec.Layer))
             {
-                await Look(b.Spec.Layer, (int)t.Tech, t.Name, false);
+                bool news = !w.Realm.Research.Knows(t.Tech); // hinter einer schon erforschten höheren Stufe ändert sie nichts mehr
+                await Look(b.Spec.Layer, (int)t.Tech, t.Name, news);
                 if (folder != null && t.Step == 3) await SaveShot($"{folder}/stufe-{b.Spec.Id}-{t.Id}.png");
-                w.Realm.Research.Learn(t.Tech); await Look(b.Spec.Layer, (int)t.Tech, t.Name, false);
+                w.Realm.Research.Learn(t.Tech); await Look(b.Spec.Layer, (int)t.Tech, t.Name, news);
             }
         Check($"Forschungsfenster: Alles passt auf die rechte Seite ({seen} Ansichten){(big.Count > 0 ? ", zu groß: " + string.Join(", ", big.Distinct()) : "")}", big.Count == 0);
         Check($"  und jede Stufe zeigt Zahlen oder neue Gebäude{(empty.Count > 0 ? ", nicht: " + string.Join(", ", empty.Distinct()) : "")}", empty.Count == 0);
-        await Press(Key.Escape); Main.Sim = saved; await Frames(3);
+        await Press(Key.Escape);
     }
     async Task SaveShot(string file) { await Frames(3); GetViewport().GetTexture().GetImage().SavePng(file); }
 }

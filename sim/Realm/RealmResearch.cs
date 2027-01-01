@@ -364,7 +364,8 @@ public sealed partial class Board
     public LabMode Labs { get; internal set; }
     /// <summary>So viele Baupläne passen in einen Ort.</summary>
     public int CopyLevels { get; internal set; } = 2;
-    internal int AlgaeExtra = 100, FossilClean, FieldUse = 100, NuclearRest = 240, IgniteSpeed = 1, IgnitePercent = 40, StormSky = 90, StormLines = 45;
+    internal const int FullRest = 240;
+    internal int AlgaeExtra = 100, FossilClean, FieldUse = 100, NuclearRest = FullRest, IgniteSpeed = 1, IgnitePercent = 40, StormSky = 90, StormLines = 45;
 
     /// <summary>Alles wie ohne Forschung, die Ausbaustufen bis cap.</summary>
     internal void Reset(int cap)
@@ -372,7 +373,7 @@ public sealed partial class Board
         Array.Fill(_caps, cap); LineCap = cap;
         Array.Clear(PowerBonus); Array.Clear(KindBonus);
         CostPercent = LossPercent = LinePercent = StorePercent = GrowthPercent = LineCostPercent = StudyPercent = ProbePercent = AlgaeExtra = FieldUse = 100;
-        (SeaPercent, CopyLevels, FossilClean, NuclearRest, IgniteSpeed, IgnitePercent, StormSky, StormLines) = (LineRules.SeaPercent, 2, 0, 240, 1, 40, 90, 45);
+        (SeaPercent, CopyLevels, FossilClean, NuclearRest, IgniteSpeed, IgnitePercent, StormSky, StormLines) = (LineRules.SeaPercent, 2, 0, FullRest, 1, 40, 90, 45);
     }
     internal void RaiseCap(StationGroup g, int level) => _caps[(int)g] = Math.Max(_caps[(int)g], level);
 }
