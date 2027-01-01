@@ -4,27 +4,33 @@ using Godot;
 
 namespace Fabrik;
 
-// Draufzeigen: die Strecke unter der Maus finden und für den Umriss zeichnen. Wie weit eine Strecke reicht, steht in Routes.cs.
+// Draufzeigen: die Strecke unter der Maus finden und für den Umriss zeichnen. Wie weit eine Strecke reicht, steht in sim/Routes.cs.
 public partial class WorldView
 {
-    RouteOutline _outline = null!;
+    /// <summary>Unter der Maus, und das angeklickte Band, solange seine Übersicht offen ist.</summary>
+    RouteOutline _outline = null!, _chosen = null!;
     internal Route? Outlined => _outline.Shown;
+    internal Route? Chosen => _chosen.Shown;
     /// <summary>Solange der Umriss gezeichnet wird, malen alle Bausteine auf seinen Knoten.</summary>
     CanvasItem? _on;
 
     void ShowRoute()
     {
-        var at = Main.MouseWorld;
+        var open = Main.IsFar || Main.OnlyRegion || Main.Traveling ? null : Main.DetailRoute;
+        _chosen.Show(open, _daylight.Bright);
         bool free = Main.Tool == Tool.None && !Main.IsFar && !Main.OnlyRegion && !Main.Traveling && !Main.HudCovers(Main.MouseScreen);
         var e = free ? Main.Pointed : null;
-        bool over = e switch
-        {
-            Crossing => at.Y < (e.Y + 1) * TileH - 20, // darunter sieht man die Öffnung, aus der das untere Band kommt
-            Pipe { IsBridge: true } => Math.Abs(at.X - CellCenter(e.X, e.Y).X) < 9,
-            _ => false,
-        };
-        _outline.Show(Route.At(Sim, e, over), _daylight.Bright);
+        var route = Route.At(Sim, e, PointsOver(e));
+        _outline.Show(route != null && route.Same(open) ? null : route, _daylight.Bright);
     }
+
+    /// <summary>Zeigt die Maus auf einer Brücke auf das, was oben liegt?</summary>
+    internal bool PointsOver(Entity? e) => e switch
+    {
+        Crossing => Main.MouseWorld.Y < (e.Y + 1) * TileH - 20, // darunter sieht man die Öffnung, aus der das untere Band kommt
+        Pipe { IsBridge: true } => Math.Abs(Main.MouseWorld.X - CellCenter(e.X, e.Y).X) < 9,
+        _ => false,
+    };
 
     /// <summary>Das Kabel über einem Band, wenn die Maus wirklich auf ihm steht. Daneben ist das Band gemeint.</summary>
     Cable? CableAbove(Entity on, Vector2 p)

@@ -108,7 +108,31 @@ public static class Languages
         var (_, id, _, culture) = All[(int)language];
         if (language != Language.German) _table = Read(id);
         Current = language;
-        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = new(culture);
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = Numbers(culture, language == Language.German);
+    }
+
+    /// <summary>
+    /// Trennzeichen und Monatsnamen stehen hier und kommen nicht vom Betriebssystem. Sonst bräuchte .NET unter Linux die Bibliothek libicu und das Programm startete ohne sie gar
+    /// nicht (Fabrik.csproj, InvariantGlobalization). Kurze Monatsnamen, Wochentage und Währungen kommen im Spiel nicht vor, wer sie braucht, ergänzt sie hier.
+    /// </summary>
+    static CultureInfo Numbers(string culture, bool comma)
+    {
+        var (point, group) = comma ? (",", ".") : (".", ",");
+        var dates = new DateTimeFormatInfo(); // ohne Weiteres englisch
+        if (comma)
+        {
+            dates.MonthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember", ""];
+            dates.MonthGenitiveNames = dates.MonthNames; // „24. Dezember“
+        }
+        return new(culture)
+        {
+            DateTimeFormat = dates,
+            NumberFormat = new()
+            {
+                NumberDecimalSeparator = point, NumberGroupSeparator = group, CurrencyDecimalSeparator = point, CurrencyGroupSeparator = group,
+                PercentDecimalSeparator = point, PercentGroupSeparator = group, PercentPositivePattern = comma ? 0 : 1, PercentNegativePattern = comma ? 0 : 1, NumberDecimalDigits = 3, PercentDecimalDigits = 3, PositiveInfinitySymbol = "∞", NegativeInfinitySymbol = "-∞"
+            }
+        };
     }
 
     public static Language? Parse(string? id) { foreach (var l in All) if (l.Id == id) return l.Language; return null; }

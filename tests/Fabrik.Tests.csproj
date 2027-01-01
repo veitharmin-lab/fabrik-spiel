@@ -4,9 +4,13 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Wie im Programm, siehe Fabrik.csproj -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../sim/Fabrik.Sim.csproj" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../testlabor/*.cs" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="spielstaende/*.json" LogicalName="%(Filename)%(Extension)" /></ItemGroup>
 </Project>

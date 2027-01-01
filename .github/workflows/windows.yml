@@ -1,6 +1,6 @@
 # Veröffentlicht eine neue Version unter "Releases". Vorher läuft die ganze Prüfung aus fabrik-tests.yml, ohne sie gibt es keine Veröffentlichung.
 # Läuft nur, wenn sich die Versionsnummer in VERSION ändert, oder von Hand.
-name: Windows-Version
+name: Version veröffentlichen
 on:
   push:
     paths: [VERSION]
@@ -37,7 +37,10 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v4
-        with: { merge-multiple: true }
+        with: { name: programm }
+      - uses: actions/download-artifact@v4
+        with: { name: pruefung } # Protokolle und Bild von Windows
       - run: |
           version=$(ls Kilowatt-County-*-Windows.zip | sed 's/^Kilowatt-County-//; s/-Windows.zip$//')
-          gh release create "v$version" Kilowatt-County-*-Windows.zip $(ls *.log bild.png 2>/dev/null) --prerelease --target "$GITHUB_SHA" --title "Version $version" --notes "Windows-Programm, automatisch gebaut und auf Windows durchgespielt."
+          test -s "Kilowatt-County-$version-Linux.tar.gz"
+          gh release create "v$version" "Kilowatt-County-$version-Windows.zip" "Kilowatt-County-$version-Linux.tar.gz" $(ls *.log bild.png 2>/dev/null) --prerelease --target "$GITHUB_SHA" --title "Version $version" --notes "Programm für Windows und Linux, automatisch gebaut und auf beiden durchgespielt."

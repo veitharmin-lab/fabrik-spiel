@@ -49,6 +49,12 @@ public sealed class Refiner(int x, int y, Dir dir, EntityKind kind) : Entity(kin
     /// </summary>
     internal long Claim => Blocked() == RefinerHalt.None ? Most * Spec.In : 0;
 
+    /// <summary>
+    /// Hinter ihr ist noch überall Platz. Dann läuft sie mit allem, was kommt, auch wenn auf Dauer niemand so viel abnimmt. Steht sie danach meist still,
+    /// bleibt immer nur ein kleiner Rest frei, und der zählt hier nicht.
+    /// </summary>
+    internal bool Fills => Claim > 0 && !Enumerable.Range(0, Spec.Out.Length).Any(i => Spec.Out[i].Fluid != Fluid.Gas && Ports[i + 1].Net is var net && net.Free * 100 < net.Room * LeavePercent);
+
     /// <summary>Der Koker lässt in der Dieselleitung so viel Platz frei, sonst stünde wegen ihm die Kolonne still.</summary>
     const int LeavePercent = 5;
 

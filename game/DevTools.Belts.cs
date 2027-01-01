@@ -220,7 +220,7 @@ public partial class DevTools
         Check($"Auf das Band gesetzt, es läuft weiter: {Row(24, 28, 7)}", w.At(27, 28) is Crossing { Over.Dir: Dir.West } && Runs(29, 28, 24, 28, ItemType.IronOre));
         Move(Screen(27, 28)); await Frames(3); Check($"Auf die Brücke zeigen: {Main.TipText}", Main.Pointed is Crossing && Main.TipRect.Size is { X: > 0, Y: < 104 });
         await Picture("6-bruecke-gezeigt");
-        await Click(Screen(27, 28)); await Frames(2); Check("Ein Klick darauf öffnet nichts", Main.Detail == null);
+        await Click(Screen(27, 28)); await Frames(2); Check("Ein Klick darauf zeigt, was auf dem Band fährt", Main.Detail is Crossing && FindLabel("führt zu") != null && Main.TipRect.Size.X == 0); await Click(Screen(27, 28)); await Frames(2); Check("Noch einer schließt es", Main.Detail == null);
 
         // Mit C aufnehmen, daneben setzen
         int splitters = w.Splitters.Count, crossings = w.Crossings.Count;

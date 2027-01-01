@@ -182,7 +182,7 @@ public partial class SettingsPanel : ColorRect
     {
         if (!Visible) return;
         if (_newGameArmed != 0 && Time.GetTicksMsec() - _newGameArmed > 4000) _newGameArmed = 0;
-        _newGame.Text = _newGameArmed != 0 ? T("Wirklich? Nochmal") : T("Neues Spiel");
+        _newGame.Text = Testlab.Current != null ? T("Zum Testlabor") : _newGameArmed != 0 ? T("Wirklich? Nochmal") : T("Neues Spiel");
         if (_version == Settings.Version) return;
         _version = Settings.Version;
         foreach (var r in _refresh) r();

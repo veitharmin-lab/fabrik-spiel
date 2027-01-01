@@ -149,6 +149,10 @@ public partial class DevTools
         if (layer < Layer.Planet && realm.CanOpen(layer + 1)) { await PlaytestOpening(land, Shot); }
         if (Sim.LabsFree) await PlaytestNamesakes(Shot);
 
+        await Click(Desk.Part<BoardLayers>().FindChild("Region", true, false) is Button regionButton ? Mid(regionButton) : throw new Exception("Knopf Region fehlt"));
+        await Speed(); await Frames(5);
+        Check("Regionsknopf zeigt die ganze Region", !Main.InRealm && Main.AtFarthest && Main.IsFar);
+        Maps.FlyTo(layer); await Speed(); await Frames(5);
         // Zurück zur Figur
         await Click(Desk.Part<BoardLayers>().FindChild("Fabrik", true, false) is Button back ? Mid(back) : throw new Exception("Knopf Fabrik fehlt")); await Speed(); await Frames(5);
         Check("Knopf „Fabrik“ führt zurück zur Figur", !Main.InRealm && !Main.IsFar && !Desk.Visible && Main.BarFits);

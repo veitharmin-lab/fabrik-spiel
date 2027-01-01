@@ -1,13 +1,18 @@
 Kilowatt County, version {version}
 
 Starting
-1. Extract the whole folder from the zip file (right-click, "Extract All").
-2. In the extracted folder, double-click "Kilowatt County.exe". Nothing needs to be installed.
-3. On the first start, Windows may warn you about an unrecognized app, because the program
-   isn't signed yet. Then choose "More info" and "Run anyway".
+{windows}1. Extract the whole folder from the zip file (right-click, "Extract All").
+{windows}2. In the extracted folder, double-click "Kilowatt County.exe". Nothing needs to be installed.
+{windows}3. On the first start, Windows may warn you about an unrecognized app, because the program
+{windows}   isn't signed yet. Then choose "More info" and "Run anyway".
+{linux}1. Extract the archive (right-click, "Extract Here", or in a terminal: tar -xzf NAME.tar.gz).
+{linux}2. In the extracted folder, double-click "Kilowatt County.x86_64". Nothing needs to be installed.
+{linux}3. If nothing happens or a text editor opens: allow the file to run in its properties
+{linux}   or start it in a terminal: ./"Kilowatt County.x86_64"
 
-The files in the folder belong together, the exe doesn't run on its own.
-The game only runs on 64-bit Windows.
+The files in the folder belong together, the program doesn't run on its own.
+{windows}The game only runs on 64-bit Windows.
+{linux}This version is for 64-bit Linux (x86_64).
 
 Settings
 Esc or the button in the top right corner opens the menu with display, sound, language and keys.
@@ -129,8 +134,11 @@ cable ends at it. To get started, shovel two or three pieces of coal into the po
 
 Save file
 The game saves every 30 seconds and when you close it. The file is outside this folder:
-%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
+{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
+{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
 So a new version picks it up on its own. To take it to another PC, copy this file to the same place there.
+{windows}It also works on Linux, there it goes into ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
+{linux}It also works on Windows, there it goes into %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
 The file used to be called "spielstand.json" (up to version 0.12) and then "spielstand2.json" (until water was added). On
 its first start the game takes over the latest of them as a copy, the original stays as it is. If you ever start an older

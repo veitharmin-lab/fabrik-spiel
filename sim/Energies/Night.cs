@@ -34,6 +34,7 @@ public sealed partial class World
     void LookAhead()
     {
         foreach (var s in _stores) s.Planned = s.Stored;
+        KeepForDeals();
         _coalPermille = Knows(Tech.Solar) ? CountCoal() : 0;
     }
 

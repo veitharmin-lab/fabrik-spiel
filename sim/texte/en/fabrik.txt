@@ -503,8 +503,6 @@ Vorgemerkter Abriss: {0:N0}
 = Marked for demolition: {0:N0}
 PAUSE
 = PAUSED
-noch nicht zu gebrauchen
-= no use for it yet
 {0:N0} fertig
 = {0:N0} ready
 {0} fertig
@@ -1125,3 +1123,18 @@ will als Reserve
 = wants in reserve
 {0} mehr nötig
 = {0} more needed
+# Klick auf ein Band
+einem anderen Band
+= another belt
+führt zu
+= leads to
+staut sich auf {0}
+= backed up over {0}
+steht
+= stopped
+voll ausgelastet
+= at full capacity
+{0:0.#}/min
+= {0:0.#}/min
+{0} auf dem Band
+= {0} on the belt

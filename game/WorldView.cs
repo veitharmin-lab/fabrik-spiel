@@ -105,6 +105,7 @@ public partial class WorldView : Node2D
         _chunks = new GroundChunk?[(Sim.Width + GroundChunk.Size - 1) / GroundChunk.Size, (Sim.Height + GroundChunk.Size - 1) / GroundChunk.Size];
         AddChild(_texts);
         AddChild(_daylight);
+        AddChild(_chosen = new RouteOutline(PaintRoute));
         AddChild(_outline = new RouteOutline(PaintRoute));
     }
 
@@ -374,7 +375,7 @@ public partial class WorldView : Node2D
     /// <summary>Vier Ecken um das, dessen Werte offen sind.</summary>
     void DrawChosen()
     {
-        if (Main.Detail is not { } e) return;
+        if (Main.Detail is not { } e || e is Belt or Crossing) return; // ein Bandabschnitt ist umrandet, siehe ShowRoute
         var r = (e is City c ? new Rect2(c.Layout.X * TileW, c.Layout.Y * TileH, c.Layout.Width * TileW, c.Layout.Height * TileH) : BoxOf(e.Kind, e.X, e.Y)).Grow(8);
         float arm = Mathf.Min(22, r.Size.X / 4);
         foreach (var (corner, x, y) in new[] { (r.Position, 1, 1), (new Vector2(r.End.X, r.Position.Y), -1, 1), (r.End, -1, -1), (new Vector2(r.Position.X, r.End.Y), 1, -1) })

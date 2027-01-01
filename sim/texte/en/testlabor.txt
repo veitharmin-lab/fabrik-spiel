@@ -1,0 +1,47 @@
+# Testlabor (--labor). Titel und Fragen der Vorlagen stehen in testlabor/katalog.json
+Testlabor
+= Test lab
+Kilowatt County, Testlabor: {0}
+= Kilowatt County, test lab: {0}
+Hier liegen keine Vorlagen. Der Ordner „testlabor“ muss neben dem Programm liegen.
+= There are no templates here. The folder “testlabor” has to be next to the program.
+Budget in $
+= Budget in $
+Name
+= Name
+leer lassen = wie in der Vorlage
+= leave empty = as in the template
+leer lassen = Name der Vorlage
+= leave empty = name of the template
+Neue Testpartie starten
+= Start a new test game
+Angefangene Partien
+= Saved test games
+Noch keine. Jede Partie speichert für sich, dein gewöhnliches Spiel bleibt unberührt.
+= None yet. Every test game saves separately and your regular game stays untouched.
+Hält nach {0} Sekunden Spielzeit an und merkt sich das Ergebnis.
+= Stops after {0} seconds of game time and remembers the result.
+Zuletzt: {0:N0} $ nach {1} Sekunden
+= Last time: ${0:N0} after {1} seconds
+, davon aus Verträgen {0:N0} $
+= , ${0:N0} of it from contracts
+, Strafen {0:N0} $
+= , penalties ${0:N0}
+Budget: ganze Dollar, höchstens 10 Milliarden
+= Budget: whole dollars, 10 billion at most
+Die Partie ließ sich nicht anlegen. Ist noch Platz auf dem Datenträger?
+= The test game could not be created. Is there space left on the disk?
+Von vorn
+= Start over
+Zum Testlabor
+= To the test lab
+Nach {0} Sekunden: {1:N0} $ auf dem Konto
+= After {0} seconds: ${1:N0} in the account
+Aus Verträgen {0:N0} $
+= From contracts ${0:N0}
+Strafen {0:N0} $
+= Penalties ${0:N0}
+{0}:{1:00}
+= {0}:{1:00}
+{0}:{1:00} von {2}:{3:00}
+= {0}:{1:00} of {2}:{3:00}

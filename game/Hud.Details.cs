@@ -17,7 +17,8 @@ public partial class Hud
 
     public void ShowDetail(Entity? e)
     {
-        Detail = e is Belt or Crossing ? null : e;
+        Detail = e is Belt or Crossing ? null : e; // ein Band zeigt seinen ganzen Abschnitt, siehe ShowRoute
+        DetailRoute = null;
         if (Detail != null) _upgradesOpen = _catalogOpen = false;
     }
 
@@ -26,6 +27,7 @@ public partial class Hud
         var sim = Main.Sim;
         if (Detail is { } gone && !(gone is City c ? sim.Cities.Contains(c) : gone == (gone is Cable ? sim.CableAt(gone.X, gone.Y) : gone is Pipe ? sim.PipeAt(gone.X, gone.Y) : sim.At(gone.X, gone.Y)))) Detail = null;
         if (_upgradesOpen || _catalogOpen) Detail = null;
+        FindRoute();
         // Unter einem großen Fenster ruht es, sonst läge es darüber und finge dessen Klicks ab. Danach ist es wieder da
         _detail.Visible = Detail != null && !_contracts.Visible && !_research.Visible && !_overview.Visible && !_regions.Visible;
         if (!_detail.Visible || Detail is not { } e) return;
@@ -116,7 +118,7 @@ public partial class Hud
     internal TipCard.Content TipFor(Entity? e)
     {
         var sim = Main.Sim;
-        if (e == null || e == Detail) return default;
+        if (e == null || e == Detail || DetailRoute != null && DetailRoute.Pieces.Any(p => p.On == e)) return default;
         TipCard.Content Two(string first, string second = "") => new(first, second, Problem(e));
         return e switch
         {
@@ -148,7 +150,10 @@ public partial class Hud
     static string Stored(Store b) => Units.Energy(b.Stored / KwhTicks, b.Capacity / KwhTicks);
     static string AllStored(IReadOnlyList<Store> all) => Units.Energy(all.Sum(b => b.Stored) / KwhTicks, all.Sum(b => b.Capacity) / KwhTicks);
     const double KwhTicks = 3600.0 * World.TicksPerSecond;
-    string BatteryDoes(Battery b) => b.LoadKw > 0 ? T($"liefert {Units.Power(b.LoadKw)}") : b.ChargeKw > 0 ? T($"lädt mit {Units.Power(b.ChargeKw)}") : b.Level > 0.96 ? T("voll") : b.Level < 0.01 ? T($"leer, wartet auf {(b.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : Main.Sim.Inverters.Count == 0 ? T("wartet auf übrigen Wind") : Main.Sim.Turbines.Count == 0 ? T("wartet auf übrige Sonne") : T("wartet auf übrigen Wind oder Sonne");
+    internal string BatteryDoes(Battery b) => b.LoadKw > 0 ? T($"liefert {Units.Power(b.LoadKw)}") : b.ChargeKw > 0 ? T($"lädt mit {Units.Power(b.ChargeKw)}") : b.Level > 0.96 ? T("voll") : b is { Keeps: true, AvailableKw: > 0 } ? T("hebt den Rest für Verträge auf") : b.Level < 0.01 ? T($"leer, wartet auf {(b.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : Main.Sim.Inverters.Count == 0 ? T("wartet auf übrigen Wind") : Main.Sim.Turbines.Count == 0 ? T("wartet auf übrige Sonne") : T("wartet auf übrigen Wind oder Sonne");
+
+    /// <summary>Was einer dunklen Stadt fehlt, und ob es an den Verträgen liegt.</summary>
+    internal static string Lacks(int kw, bool evening, bool kept) => (evening ? T($"Abends braucht sie mehr als tagsüber, es fehlen {Units.Power(kw)}.") : T($"Es fehlen {Units.Power(kw)}.")) + (kept ? " " + T("Die Speicher heben ihren Rest für Verträge auf.") : "");
 
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? T("alles erforscht") : Main.Sim.LabMode == LabMode.Off ? T("ausgeschaltet") : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? T("Labor") : T("wartet auf übrigen Strom");
@@ -164,6 +169,7 @@ public partial class Hud
         if (e is FreightYard yard) return FreightRows(yard);
         var sim = Main.Sim;
         var rows = new List<DetailPanel.Row>();
+        if (e is Belt or Crossing) { RouteRows(rows); return rows; }
         void Head(string icon, string name, string sub, bool warn = false) => rows.Add(new(DetailPanel.Kind.Head, name, sub, warn, Icon: icon));
         void Line() => rows.Add(new(DetailPanel.Kind.Line));
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
@@ -290,10 +296,12 @@ public partial class Hud
                 Head(icon, name, about != "" ? about : BatteryDoes(b), about != ""); Line();
                 Bar(b.Level, 1, power: true);
                 Pair(T("Vorrat"), Stored(b));
+                if (b.Keep > 0) Pair(T("davon für Verträge"), Units.Energy(Math.Min(b.Stored, b.Keep) / KwhTicks));
                 if (b.ChargeKw > 0) Pair(T("lädt mit"), Units.Filled(b.ChargeKw, BatteryRules.Kw, power: true)); else Pair(T("liefert"), Units.Filled(b.LoadKw, BatteryRules.Kw, power: true));
                 Pair(T("kommt wieder heraus"), T($"{BatteryRules.EfficiencyPercent} %"));
                 if (sim.Batteries.Count > 1) Pair(T($"alle {sim.Batteries.Count} Batterien"), AllStored(sim.Batteries));
-                Text(b.Late ? T("Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.") : T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird."));
+                Text(b.Late ? T("Sie lädt nur mit Strom aus Wind und Sonne, den gerade niemand braucht. Weil hier auch die Sonne liefert, hilft sie erst, wenn die Kohle nicht mehr reicht.") : b.Keep > 0 ? T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht.") : T("Sie lädt nur mit Strom aus Wind, den gerade niemand braucht, und hilft, bevor Kohle verbrannt wird."));
+                if (b.Keep > 0) Text(KeepsFor(b));
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;
             case SunModule or Inverter or SandStore or Mirror or SunTower:
@@ -364,7 +372,7 @@ public partial class Hud
             Line();
             string? stopped = c.Limit switch
             {
-                _ when c.Connected && !c.Lit => (c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : "") + (Units.Power(c.DemandKw - c.SuppliedKw) is var dark && c.ShortAtEvening ? T($"Abends braucht sie mehr als tagsüber, es fehlen {dark}.") : T($"Es fehlen {dark}.")),
+                _ when c.Connected && !c.Lit => (c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : "") + Lacks(c.DemandKw - c.SuppliedKw, c.ShortAtEvening, sim.WaitsForDeals(c)),
                 CityLimit.NoCable => T("Es kommt noch kein Kabel an."),
                 CityLimit.NoCoal => T("Es fehlt Kohle, sie kommt per Band."),
                 CityLimit.Soot => T($"Ein {(sim.Burners.Count > 0 ? T("Kraftwerk mit Schornstein") : T("Kohlekraftwerk"))} steht näher als {Units.Length(c.SmokeRadius)}."),
@@ -460,7 +468,7 @@ public partial class TipCard : PanelContainer
 public partial class DetailPanel : PanelContainer
 {
     /// <summary>Town: Level und Strom einer Stadt oder eines Orts in einem Balken. Note: heller Satz über mehrere Zeilen. Offer: Überschrift, rechts steht, was noch fehlt. Price: Knopf mit Preis rechts, ohne Press ist er aus, Icon ist hier sein fester Name.</summary>
-    public enum Kind { Head, Line, Pair, Title, Text, Bar, Town, Button, Note, Offer, Price }
+    public enum Kind { Head, Line, Pair, Good, Title, Text, Bar, Town, Button, Note, Offer, Price }
     public readonly record struct Row(Kind Kind, string Name = "", string Value = "", bool Warn = false, double At = 0, double Most = -1, string Icon = "", Action? Press = null, Texture2D? Picture = null, LevelBar.Reading Town = default);
 
     public required Action Closed;
@@ -484,8 +492,8 @@ public partial class DetailPanel : PanelContainer
 
     public void Show(List<Row> rows)
     {
-        if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Offer or Kind.Price ? r.Value : Up(r.Value) });
-        string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Button ? r.Name : r.Icon)}"));
+        if (Languages.Current != Fabrik.Sim.Language.German) rows = rows.ConvertAll(r => r with { Name = Up(r.Name), Value = r.Kind is Kind.Pair or Kind.Good or Kind.Offer or Kind.Price ? r.Value : Up(r.Value) });
+        string shape = Tight + string.Join('|', rows.Select(r => $"{r.Kind}{(r.Kind is Kind.Pair or Kind.Good or Kind.Button ? r.Name : r.Icon)}"));
         if (shape != _shape)
         {
             _shape = shape; _updates.Clear(); Held = false;
@@ -527,6 +535,15 @@ public partial class DetailPanel : PanelContainer
             case Kind.Pair:
             {
                 var (row, right) = Pair(new Label { Text = r.Name }, new Label { ThemeTypeVariation = UiTheme.Name });
+                _box.AddChild(row);
+                return n => right.Text = n.Value;
+            }
+            case Kind.Good:
+            {
+                var (row, right) = Pair(new Label { Text = r.Name }, new Label { ThemeTypeVariation = UiTheme.Name });
+                row.AddThemeConstantOverride("separation", 10);
+                var picture = new TextureRect { Texture = r.Picture, CustomMinimumSize = new Vector2(32, 28), TextureFilter = TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+                row.AddChild(picture); row.MoveChild(picture, 0);
                 _box.AddChild(row);
                 return n => right.Text = n.Value;
             }

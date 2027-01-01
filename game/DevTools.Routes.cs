@@ -30,6 +30,8 @@ public partial class DevTools
         }
     }
 
+    (int x, int y, ItemType item, int every)[] _feed = []; (int x, int y)[] _ends = []; // womit die Bänder laufen und wo jemand alles abnimmt
+
     async Task PlaytestRoutes(string? to)
     {
         GetWindow().MousePassthrough = true; await Frames(3);
@@ -87,6 +89,29 @@ public partial class DevTools
         Stand(16.5, 21); await Frames(20); await Over(10, 16);
         Check("Danach wieder da", Main.View.Outlined?.Kind == EntityKind.Cable);
         Move(new Vector2(60, 40)); await Frames(3); Check("Über der Anzeige nichts", Main.View.Outlined == null);
+
+        // Ein Klick auf ein Band zeigt, was auf genau diesem Abschnitt fährt. Er bleibt umrandet, auch wenn die Maus weg ist
+        async Task Press(int x, int y, float dx = 0, float dy = 0) { await Over(x, y, dx, dy); await Click(Main.GetCanvasTransform() * (WorldView.CellCenter(x, y) + new Vector2(dx, dy))); await Frames(3); }
+        string Shown(Route? r) => r == null ? "nichts" : $"{r.Kind} " + string.Join(" ", r.Pieces.Select(p => $"{p.On.X},{p.On.Y}").Order(StringComparer.Ordinal));
+        void Run(int ticks) { for (int i = 0; i < ticks; i++) { foreach (var (x, y, item, every) in _feed) if (Sim.Tick % every == 0) (Sim.At(x, y) as Belt)?.TryInsert(Sim, item, ((Belt)Sim.At(x, y)!).Dir.Opposite(), 0, 0); Sim.Step(); foreach (var (x, y) in _ends) if (Sim.At(x, y) is Belt { Count: > 0 } b && b.Items[0].Pos > Belt.Length * 3 / 4) { b.Count--; Array.Copy(b.Slots, 1, b.Slots, 0, b.Count); } Main.WatchRoute(); } }
+        _feed = [(8, 16, ItemType.Coal, 14), (8, 14, ItemType.IronOre, 20), (9, 14, ItemType.Steel, 70)]; _ends = [(22, 16), (18, 14), (18, 18), (15, 20)];
+        Run(1200);
+        await Press(8, 16, 0, 15); Check("Klick auf das Band: derselbe Abschnitt wie der Umriss", Shown(Main.DetailRoute) == main && Shown(Main.View.Chosen) == main && Main.View.Outlined == null && Main.TipRect.Size.X == 0);
+        Run(1200); await Frames(3);
+        Check("Es fährt Kohle bis zum Splitter", FindLabel("Förderband") != null && FindLabel("Kohle") != null && FindLabel("läuft") != null && FindLabel("Splitter") != null && FindLabel("50 m") != null); await Picture("klick-band");
+        await Over(14, 20); Check("Zeigt man auf ein anderes, leuchten beide", Shown(Main.View.Chosen) == main && Shown(Main.View.Outlined) == under); await Picture("klick-und-zeigen");
+        Move(new Vector2(60, 40)); await Frames(3); Check("Ohne Maus bleibt das gewählte umrandet", Shown(Main.View.Chosen) == main && Main.View.Outlined == null);
+        await Press(16, 16); Check("Noch ein Klick auf denselben Abschnitt schließt es", Main.Detail == null && Main.View.Chosen == null && Shown(Main.View.Outlined) == main);
+        await Press(12, 16, 20, -10); string lanes = Shown(Main.DetailRoute); await Press(12, 16, -20, 20); lanes += " | " + Shown(Main.DetailRoute);
+        Check("Auf der Brücke zählt, welches Band man trifft", lanes == main + " | " + under);
+        Run(2400); await Frames(3); Check("Zwei Güter, jedes mit eigenem Durchsatz", FindLabel("Eisenerz") != null && FindLabel("Stahl") != null && FindLabelWith("auf dem Band") == null && FindLabel("nichts") != null); await Picture("klick-gemischt");
+        foreach (int x in new[] { 16, 17, 18 }) Sim.TryPlace(EntityKind.Belt, x, 20, Dir.East); _ends = _ends[..3]; await Frames(2); Run(2400); await Frames(3);
+        Check("Baut man es weiter, wächst der Abschnitt mit, und was sich staut, steht da", Main.DetailRoute?.Pieces.Count == 17 && FindLabel("85 m") != null && FindLabel("steht") != null && FindLabelWith("auf dem Band") != null); await Picture("klick-stau");
+        Sim.Remove(15, 20); await Frames(3); Check("Nimmt man ein Stück heraus, endet er dort", Main.DetailRoute is { Pieces.Count: 13 });
+        Sim.Remove(12, 16); await Frames(3); Check("Ist das angeklickte Stück weg, schließt sich das Fenster", Main.Detail == null && Main.View.Chosen == null);
+        Sim.TryPlace(EntityKind.Crossing, 12, 16, Dir.East); _feed = []; Run(900); await Press(20, 16); Check("Leeres Band", FindLabel("leer") != null);
+        await Press(26, 18); Check("Klick daneben schließt es", Main.Detail == null && Main.View.Chosen == null);
+        BuildRoutes(); Stand(16.5, 21); await Frames(3);
 
         // Die Farben der Stufen bleiben, auch nachts und von Weitem
         SetStages("8,8,8,8"); await Over(10, 12); Main.View.TimeOfDay = 0.8f; await Frames(3); await Picture("nacht-kabel"); await Over(9, 16, 0, 15); await Picture("nacht-band");

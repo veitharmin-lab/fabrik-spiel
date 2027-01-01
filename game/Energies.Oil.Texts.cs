@@ -95,9 +95,6 @@ public partial class Hud
         return OilRules.NeedsField(kind) && sim.OilUnder(at.X, at.Y).Cells == 0 ? T("nur auf einem Ölfeld") : kind == EntityKind.ShorePump && sim.WaterUnder(at.X, at.Y) is 0 or 4 ? T("muss am Ufer stehen, halb im Wasser") : "";
     }
 
-    /// <summary>Wer auf den Boden zeigt, will wissen, ob sich das Feld lohnt.</summary>
-    string OilHere(Vector2I at) => Main.Sim.FieldAt(at.X, at.Y) is not { } f ? "" : Main.Sim.Pumps.Any(p => p.Field == f) ? T($"Druck im Feld {f.Pressure * 100:0} %") : T($"auf Dauer bis {Kilos(f.Strength)}");
-
     // ---- Kurz ----
 
     /// <summary>Steht wirklich etwas darin? Nimmt am anderen Ende jemand alles sofort ab, sind es nur ein paar Gramm, einmal da und gleich wieder weg.</summary>

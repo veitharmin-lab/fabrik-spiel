@@ -260,6 +260,7 @@ public sealed partial class World
         c.Trust = Math.Max(0, c.Trust - 1); c.TrustDays = 0;
         c.NoOfferUntil = Tick + ContractRules.CancelWaitDays * DayTicks;
         c.Offer = null;
+        if (!_cities.Exists(o => o.Contract != null)) { foreach (var s in _stores) s.Keep = 0; RefreshStores(); } // gleich jetzt, nicht erst beim nächsten Blick auf die Uhr. Hat eine andere noch einen, dauert es höchstens fünf Sekunden
         CountDeals(); _gridDirty = true;
         return true;
     }

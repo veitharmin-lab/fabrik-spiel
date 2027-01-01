@@ -15,7 +15,7 @@ public static class SandRules
 }
 
 /// <summary>Gibt ab, was er vorher aufgenommen hat. Anschlüsse auf allen vier Seiten.</summary>
-public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, Dir.East)
+public abstract partial class Store(EntityKind kind, int x, int y) : Source(kind, x, y, Dir.East)
 {
     /// <summary>Mit Upgrades: so viel gibt er, so viel nimmt er auf, so viel passt hinein (kW mal Tick).</summary>
     public int MaxKw { get; internal set; }
@@ -67,8 +67,9 @@ public abstract class Store(EntityKind kind, int x, int y) : Source(kind, x, y, 
         // Leer heißt unter einer halben Sekunde Vorrat. Weiter geht es erst mit etwas Polster, sonst flackerte das Licht
         bool ready = Stored >= (Ready ? MaxKw * World.TicksPerSecond / 2 : Capacity / 20), room = Stored < (Room ? Capacity : Capacity / 100 * 97);
         bool half = Stored >= Capacity / 100 * (Half ? 50 : 53), over = Heated && Stored >= Capacity / 100 * (Over ? 90 : 97);
-        bool changed = ready != Ready || room != Room || half != Half || over != Over;
-        (Ready, Room, Half, Over) = (ready, room, half, over);
+        bool holding = Keep > 0 && Stored < Keep + (Holding ? Capacity / 100 * ReserveRules.ReleasePercent : 0);
+        bool changed = ready != Ready || room != Room || half != Half || over != Over || holding != Holding;
+        (Ready, Room, Half, Over, Holding) = (ready, room, half, over, holding);
         AvailableKw = Ready ? MaxKw : 0;
         return changed;
     }
@@ -79,7 +80,7 @@ public sealed class SandStore : Store
 {
     public SandStore(int x, int y) : base(EntityKind.SandStore, x, y) => (MaxKw, TakeKw, Capacity) = (SandRules.Kw, SandRules.HeatKw, SandRules.Capacity);
     public override int EfficiencyPercent => SandRules.EfficiencyPercent;
-    internal override int Rank => Over ? 0 : Late || !Half ? 6 : 1;
+    internal override int Rank => Over ? 0 : Late || Holding || !Half ? 6 : 1;
 }
 
 public sealed partial class World
