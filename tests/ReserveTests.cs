@@ -118,7 +118,7 @@ static class ReserveTests
         Check("Sand und Batterien zusammen: Auch ein großer Vertrag hält bis zum Morgen, obwohl die Batterien zuerst leer sind", late == 0 && fines == 0, where);
     }
 
-    /// <summary>Durch ein sehr langes volles Kabel geht mehr verloren, als für einen Vertrag gerechnet ist. Dafür ist das Polster da.</summary>
+    /// <summary>Durch ein sehr langes Kabel geht mehr verloren, als für einen Vertrag gerechnet ist. Dafür ist das Polster da.</summary>
     static void Far(Checker Check)
     {
         var (late, fines, where) = All(1, 4, _ =>

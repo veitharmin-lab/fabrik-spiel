@@ -28,6 +28,13 @@ static class ReserveEdges
         return (got.Count(g => g.Signed), got.Sum(g => g.Late), got.Sum(g => g.Fines), $"{got.Count(g => g.Signed)} von {count} unterschrieben, " + string.Concat(got.Select((g, n) => g.Late > 0 ? $"Netz {n}: {g.Late} Ticks zu wenig, {g.Fines} $. " : "")));
     }
 
+    /// <summary>Speichert und lädt zwölfmal mittendrin. So oft ging es danach anders weiter.</summary>
+    static int Other(World w)
+    {
+        int odd = 0; for (int i = 0; i < 12; i++) { for (int k = 0; k < 733; k++) w.Step(); var twin = SaveGame.Read(SaveGame.Write(w)); for (int k = 0; k < 650; k++) { w.Step(); twin.Step(); } if (SaveGame.Write(w) != SaveGame.Write(twin)) odd++; }
+        return odd;
+    }
+
     /// <summary>Viel Kohle hinter einem vollen Kabel, Sonne und Batterien an einem anderen: Was im Kabel stecken bleibt, hilft auch der Stadt nicht, und sie zehrt nachts an den Batterien.</summary>
     static void Stuck(Checker Check)
     {
@@ -78,13 +85,14 @@ static class ReserveEdges
     /// </summary>
     static void Pressure(Checker Check)
     {
-        var (late, fines, where) = All(6, 4, n =>
+        World Make(int n)
         {
             var w = LullTests.Build(new Yard(101 + n, 0, 1 + n % 2, 0, 7 + n % 3, 1, 5, "", 2, 50_000)); Learn(w, Tech.ElectricFurnace, Tech.Blasting); foreach (var m in w.Miners) m.OwnPower = false;
             foreach (var (x, y) in new[] { (84, 105), (88, 105), (71, 97), (77, 97), (82, 97), (82, 103) }) Put<Pole>(w, EntityKind.Pole, x, y); Put<Works>(w, EntityKind.ElectricFurnace, 72, 92);
             w = Sized(Full(w), 60); Promise(w, w.City, 10_000); return w;
-        });
-        Check("Trägt die Kohle Fabrik und Vertrag, hält beides auch, wenn der Bunker zwischendurch leer war", late < 900 && fines == 0, where);
+        }
+        var (late, fines, where) = All(6, 4, Make); int odd = Other(Make(0));
+        Check("Trägt die Kohle Fabrik und Vertrag, hält beides auch, wenn der Bunker zwischendurch leer war", late < 900 && fines == 0 && odd == 0, $"{where}{odd} mal anders nach dem Laden");
     }
 
     /// <summary>Links ein Ölfeld mit Pumpen, Tank und Ölkraftwerken am Hauptkabel von LullTests.Build.</summary>
@@ -102,14 +110,14 @@ static class ReserveEdges
     /// <summary>Hinter einer neuen Kolonne ist für Diesel und Schweröl erst nur je ein Tank da. Bis beide voll sind, nimmt sie dem Kraftwerk fast das ganze Rohöl weg.</summary>
     static void NewColumn(Checker Check)
     {
-        int filling = 0, kept = 0; var gate = new object();
+        int filling = 0, kept = 0, odd = 0; var gate = new object();
         var (signed, late, fines, where) = Honest(2, 2, n => Oil(new Yard(10 + 3 * n, 0, 1, 2 + n % 2, 20 - 3 * n, 0, 0, "", 2, 100_000), 7 + n % 2, 3, 1, false), w =>
         {
             bool ok = OilTests.Draw(w, (7, 100), (19, 100)); Put<Refiner>(w, EntityKind.Column, 20, 99); ok &= OilTests.Draw(w, (23, 99), (34, 99)) & OilTests.Draw(w, (23, 101), (30, 101), (30, 106), (34, 106));
             Put<OilTank>(w, EntityKind.Tank, 28, 97); Put<OilTank>(w, EntityKind.Tank, 31, 103); Put<Pole>(w, EntityKind.Pole, 22, 89); Put<Pole>(w, EntityKind.Pole, 22, 95); if (!ok) throw new Exception("Das Rohr passt nicht");
-            for (int i = 0; i < 200; i++) w.Step(); lock (gate) { filling++; if (w.Stores.All(b => b.Keep == b.Capacity / 2)) kept++; }
+            for (int i = 0; i < 200; i++) w.Step(); lock (gate) { filling++; if (w.Stores.All(b => b.Keep == b.Capacity / 2)) kept++; odd += Other(SaveGame.Read(SaveGame.Write(w))); }
         });
-        Check("Füllt eine neue Kolonne erst ihre Tanks, zählt das Öl so lange nicht für den Vertrag", signed == 2 && kept == filling && late < 400 && fines == 0, $"{kept} von {filling} heben gleich auf, {where}");
+        Check("Füllt eine neue Kolonne erst ihre Tanks, zählt das Öl so lange nicht für den Vertrag", signed == 2 && kept == filling && late < 400 && fines == 0 && odd == 0, $"{kept} von {filling} heben gleich auf, {odd} mal anders nach dem Laden, {where}");
     }
 
     /// <summary>Die Pumpen haben nur ein eigenes Windrad. In der Flaute fördern sie viel weniger, und die Ölkraftwerke tragen den Vertrag nicht mehr allein.</summary>
