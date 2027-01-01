@@ -64,7 +64,7 @@ public sealed class DealCharts
         // Ein Punkt gilt für die Sekunde bis zu ihm, der erste ist der Anfang
         c.Times = Enumerable.Range(0, points.Length).Select(i => ((long)i, (long)i + 1)).ToArray();
         (c.Start, c.End, c.Ticks) = (0, points.Length, ChartTime.TicksAhead(span, 4));
-        (c.Note, c.XTitle) = (T("Vorhersage"), ChartTime.TitleAhead(span, 4));
+        (c.Note, c.XTitle) = (T($"Vorhersage, nächste {ChartTime.Long(span)}"), ChartTime.TitleAhead(span, 4)); // daneben stehen Diagramme, die zurückschauen
         return points;
     }
 
@@ -81,12 +81,12 @@ public sealed class DealCharts
         var c = card.Chart;
         double[] pays = p.Select(x => (double)Pays(x)).ToArray(), gain = p.Select(x => (double)x.Gain).ToArray();
         bool same = pays.SequenceEqual(gain); // dann lägen beide Linien aufeinander, und man sähe nur eine
-        c.YTitle = Scale(c, pays.Concat(gain), T("Geld"));
+        c.YTitle = Scale(c, pays.Concat(gain), same ? T("Unterschied") : T("Geld"));
         c.Lines = [.. same ? new Chart.Curve[] { } : [new(T("Geld vom Vertrag"), Overview.Violet, pays, Steps: true)], new(T("Unterschied auf dem Konto"), Overview.Deal, gain, Steps: true)];
         c.Tip = i => (In(i), [new(T("Geld vom Vertrag"), Plus(pays[i]), Overview.Violet, Swatch.Line), new(T("Unterschied auf dem Konto"), Plus(gain[i]), Overview.Deal, Swatch.Line)], null);
         var end = p[^1]; string when = ChartTime.Long(p.Count - 1); long paid = Pays(end);
         string extra = end.Bonus > 0 && end.Fines > 0 ? T(" mit Bonus und nach Abzug der Strafen") : end.Bonus > 0 ? T(" mit Bonus") : end.Fines > 0 ? T(" nach Abzug der Strafen") : "";
-        string brings = paid < 0 ? T($"In {when} kosten die Strafen {About(-paid)} mehr, als der Vertrag zahlt") : T($"In {when} bringt der Vertrag {About(paid)}{extra}");
+        string brings = paid < 0 && end.Paid + end.Bonus == 0 ? T($"In {when} kosten dich die Strafen {About(-paid)}") : paid < 0 ? T($"In {when} kosten die Strafen {About(-paid)} mehr, als der Vertrag zahlt") : T($"In {when} bringt der Vertrag {About(paid)}{extra}");
         card.Caption = paid == 0 && end.Gain == 0 ? T($"In {when} bringt der Vertrag nichts und kostet nichts.")
             : same ? paid < 0 ? brings + T(". So viel weniger hast du auf dem Konto.") : brings + T(". So viel mehr hast du auch auf dem Konto.")
             : brings + (end.Gain < 0 ? T($". Auf dem Konto hast du dann {About(-end.Gain)} weniger als ohne ihn.") : T($". Auf dem Konto hast du dann {About(end.Gain)} mehr als ohne ihn."));
@@ -106,7 +106,7 @@ public sealed class DealCharts
         c.YTitle = Scale(c, Show(with).Concat(Show(without)), change ? T("Veränderung") : T("Geld"));
         c.Lines = [new(T("ohne Vertrag"), Overview.Light, Show(without), Steps: true), new(T("mit Vertrag"), Overview.Deal, Show(with), Steps: true)];
         c.Tip = i => (In(i), [new(T("mit Vertrag"), Money(with[i]), Overview.Deal, Swatch.Line), new(T("ohne Vertrag"), Money(without[i]), Overview.Light, Swatch.Line)], null);
-        var end = p[^1]; string when = ChartTime.Long(p.Count - 1), have = T($"In {when} hast du mit Vertrag rund {About(end.With)}");
+        var end = p[^1]; string when = ChartTime.Long(p.Count - 1), have = end.With <= 0 ? T($"In {when} ist dein Konto mit Vertrag leer") : T($"In {when} hast du mit Vertrag rund {About(end.With)}");
         card.Caption = end.Gain == 0 ? have + T(", genauso viel wie ohne ihn.") : end.Gain < 0 ? have + T($", das sind {About(-end.Gain)} weniger als ohne ihn.") : have + T($", das sind {About(end.Gain)} mehr als ohne ihn.");
         if (end.Bonus > p[p.Count - 1 - p.Count / 20].Bonus) card.Caption += T(" Der Sprung am Ende ist der Bonus.");
     }
@@ -126,7 +126,7 @@ public sealed class DealCharts
     bool Since(ChartCard card, string id)
     {
         if (!_deal.Knows(id)) { card.Empty = T("Wird erst ab jetzt gemessen. Gleich gibt es hier etwas zu sehen."); return false; }
-        _deal.Reset(card.Chart, 4); card.Chart.Note = T("gemessen");
+        _deal.Reset(card.Chart, 4); card.Chart.Note = T($"gemessen, letzte {ChartTime.Long(Math.Max(1, _deal.Now - _deal.From))}");
         return true;
     }
     string Id(string what) => "stadt" + (City + 1) + "." + what;
@@ -138,14 +138,14 @@ public sealed class DealCharts
             if (Ahead(card) == null) return;
             var t = Twin!; var c = card.Chart; int n = c.Times.Length;
             double[] asked = Enumerable.Repeat((double)t.Kw, n).ToArray(), came = t.Delivered.Take(n).Select(v => (double)v).ToArray();
-            Show(c, asked, came, i => In(i));
+            Show(c, asked, came, i => In(i), T("kommt an"));
             int gaps = came.Count(v => v < t.Kw);
             card.Caption = gaps > 0 && (t.FailsAt < 0 || t.FailsAt >= n) ? T($"In dieser Zeit fehlt {ChartTime.Long(gaps)} lang Strom, das ist die orange Fläche.") : gaps == 0 ? T($"Die zugesagten {Units.Power(t.Kw)} kommen in dieser Zeit immer ganz an.") : T($"Nach {ChartTime.Long(t.FailsAt)} fällt der Vertrag aus, dann fehlen {Units.Power(t.ShortKw)}.");
             return;
         }
         if (!Since(card, Id("geliefert"))) return;
         double[] promised = _deal.Values(Id("zugesagt")), got = _deal.Values(Id("geliefert"));
-        Show(card.Chart, promised, got, _deal.Ago);
+        Show(card.Chart, promised, got, _deal.Ago, T("geliefert"));
         // Ein grober Abschnitt ist ein Durchschnitt: Ob darin eine Sekunde fehlte oder zehn Minuten, weiß dann niemand mehr
         bool exact = _deal.Spans.All(s => s.Seconds == 1); int missing = got.Where((v, i) => v < promised[i]).Count();
         var deal = Town.Contract!;
@@ -153,11 +153,11 @@ public sealed class DealCharts
             : missing == 0 ? T($"{_period} kam die zugesagte Leistung immer ganz an.")
             : exact ? T($"{_period} fehlte {ChartTime.Long(missing)} lang Strom, das ist die orange Fläche.") : T($"{_period} fehlte zeitweise Strom, das ist die orange Fläche.");
 
-        static void Show(Chart c, double[] promised, double[] got, Func<int, string> when)
+        static void Show(Chart c, double[] promised, double[] got, Func<int, string> when, string arrives)
         {
-            var lacks = Lacks(c, T("geliefert"), Overview.Deal, got, promised);
+            var lacks = Lacks(c, arrives, Overview.Deal, got, promised);
             c.Lines = [new(T("zugesagt"), Overview.Light, promised)];
-            c.Tip = i => (when(i), [new(T("zugesagt"), Kw(promised[i]), Overview.Light, Swatch.Line), new(T("geliefert"), Kw(got[i]), Overview.Deal, Swatch.Fill), .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
+            c.Tip = i => (when(i), [new(T("zugesagt"), Kw(promised[i]), Overview.Light, Swatch.Line), new(arrives, Kw(got[i]), Overview.Deal, Swatch.Fill), .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
         }
     }
 

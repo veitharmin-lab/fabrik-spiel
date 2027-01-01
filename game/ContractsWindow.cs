@@ -137,11 +137,13 @@ public partial class ContractsWindow : Control
     {
         (double part, Color color)[] _parts = [];
         double? _mark;
+        /// <summary>Der leere Teil. Auf hellem Papier sähe ein dunkler voll aus.</summary>
+        public Color Ground = Hollow;
         public PowerBar() { CustomMinimumSize = new Vector2(0, 24); MouseFilter = MouseFilterEnum.Ignore; }
         public void Set(double? mark, params (double, Color)[] parts) { (_parts, _mark) = (parts, mark); QueueRedraw(); }
         public override void _Draw()
         {
-            DrawRect(new Rect2(Vector2.Zero, Size), Hollow);
+            DrawRect(new Rect2(Vector2.Zero, Size), Ground);
             float x = 4, room = Size.X - 8;
             foreach (var (part, color) in _parts)
             {
@@ -352,7 +354,9 @@ public partial class ContractsWindow : Control
     void ShowList(bool first)
     {
         int can = Sim.PossibleKw, deals = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0), sold = Sim.SuppliedKw - deals, own = Sim.FactoryKw + Sim.LossKw;
-        _free.Text = Units.Filled(Sim.FreeKw, can, power: true);
+        // Hängt die Stadt an anderen Kabeln, sagt die ganze freie Leistung nichts über sie. Und ist ein Kabel unterbrochen, sähe wenig mögliche Leistung nach stehenden Kraftwerken aus
+        var here = Sim.Cities[_picked]; string free = Units.Filled(Sim.FreeKw, can, power: true);
+        _free.Text = here.Contract is { Lacking: true } && here.Connected && can > 0 && !Sim.Near<Source>(here) ? T($"{free}, Kabel unterbrochen") : here.Connected && Sim.FreeKw - here.NetFreeKw >= PowerRules.HouseKw ? T($"{free}, davon hier {Units.Power(here.NetFreeKw)}") : free;
         double whole = Math.Max(1, can);
         _use.Set(null, (deals / whole, Overview.Deal), (sold / whole, Overview.Ochre), (own / whole, Own));
         (_freeParts[0].Text, _freeParts[1].Text, _freeParts[2].Text) = (T($"{Units.Power(deals)} für Verträge"), T($"{Units.Power(sold)} für Häuser"), T($"{Units.Power(own)} Fabrik und Kabelverlust"));

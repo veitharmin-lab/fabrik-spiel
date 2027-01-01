@@ -62,10 +62,10 @@ public partial class DevTools
         if (city.Contract == null) { await Press(Key.Space); await Frames(5); await Press(Key.Space); } // ein Befehl wirkt erst mit dem nächsten Schritt
         Run(90); await Frames(3);
         twin = await Calculated();
-        Check("Der Vertrag läuft, der nächste Bonus steht in der Zeile", city.Contract is { ShortTicks: 0 } && FindLabel("Läuft ohne Ausfall") != null && FindLabelWith($"Bonus von {city.Contract.NextBonus:N0} $ in ") != null);
+        Check("Der Vertrag läuft, der nächste Bonus steht in der Zeile", city.Contract is { ShortTicks: 0 } && FindLabel("Läuft ohne Ausfall") != null && FindLabelWith("Nächster Bonus in ") is { } soon && soon.Text.Contains($": {city.Contract.NextBonus:N0} $"));
         Check($"Alle sechs Diagramme zugleich ({Modules().Count})", Modules().Count == 6);
         foreach (var (_, range) in DealCharts.Ranges) { await Click(Mid(FindExact(range))); await Frames(3); await Readable($"Vertrag, {range}", null); }
-        Check("Gemessenes und Vorhersage stehen getrennt da", Modules().Exists(c => c.Chart.Note.StartsWith("gemessen")) && Modules().Exists(c => c.Chart.Note == "Vorhersage"));
+        Check("Gemessenes und Vorhersage stehen getrennt da", Modules().Exists(c => c.Chart.Note.StartsWith("gemessen")) && Modules().Exists(c => c.Chart.Note.StartsWith("Vorhersage")));
         var income = Modules().First(c => Shows(c, "Einnahmen aus dieser Stadt")).Chart; double homes = income.Areas[0].Values[^1], deal = income.Areas[1].Values[^1];
         Check($"Häuser und Vertrag zusammen sind, was die Stadt zahlt ({homes:N0} + {deal:N0} $ je Minute)", Math.Abs(homes + deal - World.IncomeAt(city.SuppliedKw, city.Plan.DollarsPerMwh) - World.IncomeAt(city.Contract!.SuppliedKw, city.Contract.Price)) < 15 && deal > 0);
 
@@ -99,7 +99,7 @@ public partial class DevTools
         long before = city.DealFines; Starve(ContractRules.GraceTicks + 20); await Frames(3);
         Check($"Nach der Schonfrist ist es ein Ausfall, die Strafe ist gezählt ({city.DealFines - before} $)", city.DealFines - before == city.Contract!.Fine && FindLabelWith("Ausfall seit ") != null && FindLabelWith("fällt gerade aus") != null && FindLabelWith($" wieder {w.NextFine(city.Contract):N0} $ Strafe") != null);
         twin = await Calculated(t => t.FailsAt >= 0); // bis dahin steht noch das Ergebnis von eben da
-        Check($"Jetzt kostet er mehr, als er bringt ({twin?.End.Gain} $)", twin is { End.Gain: < 0, FailsAt: >= 0 } && FindLabelWith("weniger als ohne.") != null);
+        Check($"Jetzt kostet er mehr, als er bringt ({twin?.End.Gain} $)", twin is { End.Gain: < 0, FailsAt: >= 0 } && FindLabelWith("weniger, als wenn du jetzt kündigst.") != null);
         var gap = Modules().First(c => Shows(c, "Lieferung und Zusage"));
         Check($"Was fehlt, ist eine eigene Fläche über dem, was ankommt ({gap.Caption})", gap.Chart.Areas.Count == 2 && gap.Chart.Areas[1].Name == "fehlt" && gap.Chart.Areas[0].Values[^1] + gap.Chart.Areas[1].Values[^1] == city.Contract.Kw && gap.Chart.Areas[1].Values[0] == 0);
         await Readable("Ausfall", null);
@@ -144,7 +144,7 @@ public partial class DevTools
         string Ids() => string.Join(",", Board().Chosen);
         Button ChipOf(string text) => Board().Bar.GetChildren().OfType<Button>().First(b => b.Text == text && b.IsVisibleInTree());
         static bool Shows(ChartCard c, string title) => c.GetChildren().OfType<Label>().First().Text == title;
-        async Task<TwinResult?> Calculated(Func<TwinResult, bool>? until = null) { for (int i = 0; i < 600; i++) { await Frames(1); if (DealWindow.Twin is { } done && !DealWindow.Calculating && until?.Invoke(done) != false) { await Frames(2); return done; } } return null; }
+        async Task<TwinResult?> Calculated(Func<TwinResult, bool>? until = null) { var clock = System.Diagnostics.Stopwatch.StartNew(); while (clock.Elapsed.TotalSeconds < 120) { await Frames(1); if (DealWindow.Twin is { } done && !DealWindow.Calculating && until?.Invoke(done) != false) { await Frames(2); return done; } } return null; }
         async Task Readable(string when, string? note)
         {
             await Frames(1);
@@ -158,7 +158,7 @@ public partial class DevTools
                 if (c.Pairs.Visible) { if (!c.Pairs.YTitle.Contains(" in ")) bad.Add($"{title}: Achse ohne Einheit"); continue; }
                 var (x, y) = (c.Chart.XTitle, c.Chart.YTitle);
                 if (!y.Contains(" in ") || x == "" || !x.Contains(" in ") && x != "Zeit seit Spielbeginn") bad.Add($"{title}: Achsen „{y}“ und „{x}“");
-                if (note != null && c.Chart.Note != note) bad.Add($"{title}: {c.Chart.Note} statt {note}");
+                if (note != null && !c.Chart.Note.StartsWith(note)) bad.Add($"{title}: {c.Chart.Note} statt {note}");
                 if (c.Chart.Times.Length == 0 || c.Chart.Ticks.Count < 2) bad.Add($"{title}: keine Zeit");
                 foreach (var curve in c.Chart.Areas.Concat(c.Chart.Lines).Concat(c.Chart.Bars)) if (curve.Values.Length > 0 && curve.Values.Any(double.IsInfinity)) bad.Add($"{title}: {curve.Name} unendlich");
             }

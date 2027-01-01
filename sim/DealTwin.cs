@@ -32,10 +32,12 @@ public readonly record struct TwinPoint(long With, long Without, long Paid, long
 /// <param name="ShortKw">So viel fehlte ihm dabei</param>
 /// <param name="HomesKw">So viel Strom bekommen die Häuser aller Städte mit ihm im Durchschnitt, in kW</param>
 /// <param name="HomesKwWithout">und so viel ohne ihn</param>
-/// <param name="EndKw">So viel Strom ist am Ende mit ihm noch möglich</param>
-/// <param name="CoalEnds">Mindestens einem Kraftwerk geht bis dahin die Kohle aus, und es ist deutlich weniger möglich als am Anfang</param>
+/// <param name="StartKw">So viel Strom ist am Anfang möglich</param>
+/// <param name="EndKw">und so viel am Ende mit ihm</param>
+/// <param name="CoalAt">Kraftwerken geht die Kohle aus, und es bleibt deutlich weniger möglich: In dieser Sekunde ist die Hälfte des Rückgangs erreicht. -1 heißt, das passiert nicht</param>
+/// <param name="CoalAnyway">Das passiert auch ohne ihn</param>
 /// <param name="GrowthKw">So viel größer oder kleiner sind alle Städte am Ende mit ihm, gemessen am Bedarf ihrer Häuser</param>
-public sealed record TwinResult(TwinCase Case, int City, long Tick, int Kw, int Price, IReadOnlyList<TwinPoint> Points, IReadOnlyList<int> Delivered, int FailsAt, int ShortKw, int HomesKw, int HomesKwWithout, int EndKw, bool CoalEnds, int GrowthKw)
+public sealed record TwinResult(TwinCase Case, int City, long Tick, int Kw, int Price, IReadOnlyList<TwinPoint> Points, IReadOnlyList<int> Delivered, int FailsAt, int ShortKw, int HomesKw, int HomesKwWithout, int StartKw, int EndKw, int CoalAt, bool CoalAnyway, int GrowthKw)
 {
     public int Seconds => Points.Count - 1;
     public TwinPoint End => Points[^1];
@@ -79,31 +81,32 @@ public static class DealTwin
             points[i] = new(a.Money[i], b.Money[i], a.Paid[i] - b.Paid[i], a.Bonus[i] - b.Bonus[i], a.Fines[i] - b.Fines[i], net, a.Homes[i] - b.Homes[i]);
             if (Math.Abs(points[i].Rest) <= 2) points[i] = points[i] with { Net = net + points[i].Rest }; // jede Einnahme zählt nur ganze Dollar, das ist nur der Rest davon
         }
-        return new(kind, city, tick, kw, price, points, a.Kw, a.FailsAt, a.ShortKw, a.MeanKw, b.MeanKw, a.EndKw, a.CoalEnds, a.SizeKw - b.SizeKw);
+        return new(kind, city, tick, kw, price, points, a.Kw, a.FailsAt, a.ShortKw, a.MeanKw, b.MeanKw, a.StartKw, a.EndKw, a.CoalAt, b.CoalAt >= 0, a.SizeKw - b.SizeKw);
     }
 
     /// <summary>Eine der beiden Welten.</summary>
     sealed class Side(World w, int city, int seconds)
     {
         public readonly long[] Money = new long[seconds + 1], Paid = new long[seconds + 1], Bonus = new long[seconds + 1], Fines = new long[seconds + 1], Net = new long[seconds + 1], Homes = new long[seconds + 1];
-        public readonly int[] Kw = new int[seconds + 1];
-        public int FailsAt = -1, ShortKw, SizeKw, MeanKw, EndKw;
-        public bool CoalEnds;
+        public readonly int[] Kw = new int[seconds + 1], Possible = new int[seconds + 1];
+        public int FailsAt = -1, ShortKw, SizeKw, MeanKw, StartKw, EndKw, CoalAt = -1;
 
         public void Run(CancellationToken stop)
         {
-            long homes = 0; int could = 0, dry = 0;
+            long homes = 0; int dry = 0;
             int Dry() => w.Plants.Count(p => p.Limit == PlantLimit.NoCoal);
             Note(0);
             for (int i = 1; i <= seconds && !stop.IsCancellationRequested; i++)
             {
                 for (int t = 0; t < World.TicksPerSecond; t++) w.Step();
                 Note(i); homes += w.SuppliedKw - w.Cities.Sum(c => (long)(c.Contract?.SuppliedKw ?? 0));
-                if (i == 1) (could, dry) = (w.PossibleKw, Dry()); // gleich nach dem Laden ist das Netz noch nicht gerechnet
+                if (i == 1) (StartKw, dry) = (w.PossibleKw, Dry()); // gleich nach dem Laden ist das Netz noch nicht gerechnet
+                Possible[i] = w.PossibleKw;
                 if (FailsAt < 0 && w.Cities[city].Contract is { Lacking: true } c) (FailsAt, ShortKw) = (i, c.Kw - c.SuppliedKw);
             }
             (SizeKw, MeanKw) = (w.Cities.Sum(c => c.DayKw), (int)(homes / seconds));
-            (EndKw, CoalEnds) = (w.PossibleKw, Dry() > dry && w.PossibleKw < could * 0.9);
+            EndKw = w.PossibleKw;
+            if (Dry() > dry && EndKw < StartKw * 0.9) CoalAt = Array.FindIndex(Possible, 1, kw => kw <= (StartKw + EndKw) / 2);
         }
 
         void Note(int i)

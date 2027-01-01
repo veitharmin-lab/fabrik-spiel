@@ -275,7 +275,7 @@ public partial class Chart : Control
         foreach (var (x, row, c, kind) in _names) { DrawSwatch(this, new Vector2(x, 8 + row * Line), c.Color, kind); Write(c.Name, x + 18, 14 + row * Line, UiTheme.Text); }
         float over = Compact ? 14 + _nameRows * Line : plot.Position.Y - 20;
         if (YTitle != "") Write(YTitle, Compact ? 12 : 16, over, UiTheme.Muted);
-        if (Note != "") Write(Note, _noteBelow ? 12 : Size.X - 12, over + (_noteBelow ? Line : 0), UiTheme.Muted, _noteBelow ? 0 : 1);
+        if (Note != "") Write(Note, _noteBelow ? 12 : Size.X - 12, over + (_noteBelow ? Line : 0), UiTheme.Text, _noteBelow ? 0 : 1);
         if (XTitle != "") Write(XTitle, plot.End.X, plot.End.Y + 20 + (Compact ? Line : 22), UiTheme.Muted, 1);
         float free = float.MinValue; // so weit reicht der letzte Name eines Zeitpunkts
         foreach (var (at, text) in Events)

@@ -7,8 +7,8 @@ Einnahmen aus dieser Stadt
 = Income from this town
 Abnehmer deines Stroms
 = Where your power goes
-Vorhersage
-= forecast
+Vorhersage, nächste {0}
+= forecast, next {0}
 Unterschrift
 = Signed
 Messbeginn
@@ -177,8 +177,8 @@ Stand
 = Status
 Kein Vertrag
 = No contract
-Die Häuser bekommen {0}.
-= The houses get {0}.
+{0}. Die Häuser bekommen {1}.
+= {0}. The houses get {1}.
 Die Häuser kaufen zum normalen Preis.
 = The houses buy at the normal price.
 Kabel unterbrochen
@@ -223,8 +223,6 @@ Gerade noch ohne Strafe davongekommen.
 = Just in time, no penalty.
 Läuft ohne Ausfall
 = Running without an outage
-Bonus von {0:N0} $ in {1}.
-= Bonus of ${0:N0} in {1}.
 ·Will jetzt {0}.
 = ·Now wants {0}.
 Lieferbar
@@ -385,8 +383,8 @@ Verträge mit Bonus, abzüglich Strafen
 = Contracts with bonus, minus penalties
 Einnahmen nach Quelle
 = Income by source
-Zuletzt kommen {0} je Minute herein. Bonus, Strafen und Level-Prämien zählen hier nicht mit.
-= Most recently {0} per minute comes in. Bonuses, penalties and level rewards don't count here.
+Zuletzt kommen {0} je Minute herein{1}. Bonus, Strafen und Level-Prämien zählen hier nicht mit.
+= Most recently {0} per minute comes in{1}. Bonuses, penalties and level rewards don't count here.
 In dieser Zeit sind {0} dazugekommen, alle Käufe schon abgezogen.
 = You gained {0} during this time, with all purchases already deducted.
 In dieser Zeit sind {0} weniger geworden, Käufe mitgezählt.
@@ -468,25 +466,46 @@ verbraucht [Kurve]
 # Nach der zweiten Verständnisprüfung
 ·Der Sprung am Ende ist der Bonus.
 = ·The jump at the end is the bonus.
-·Von der hellen Linie gehen noch Fabrik und Kabelverlust ab.
-= ·Your factory and the cable loss still come off the bright line.
-·Dafür brauchst du mit Kabelverlust {0} freie Leistung, gerade {1} frei.
-= ·That takes {0} of free capacity including cable loss, right now {1} free.
-Deine Kohle reicht nicht so lange: Nach diesem Tag sind nur noch {0} möglich.
-= Your coal won't last that long: after this day only {0} are possible.
+·Nicht alles Mögliche kommt bei den Städten an: Fabrik und Kabelverlust brauchen zuletzt {0}.
+= ·Not everything possible reaches the towns: your factory and cable loss most recently use {0}.
+·Dafür brauchst du mit Kabelverlust {0} freie Leistung, gerade {1} frei. Was die Häuser bekommen, zählt nicht als frei.
+= ·That takes {0} of free capacity including cable loss, right now {1} free. What the houses get does not count as free.
+·Danach sind nur noch {0} statt {1} möglich.
+= ·After that only {0} instead of {1} are possible.
 Der Vertrag geht vor. Für die Häuser aller Städte bleiben im Schnitt {0} weniger
 = The contract comes first. On average that leaves {0} less for the houses in all towns
 Gerechnet, falls alles so bleibt, wie es ist.
 = Calculated as if everything stays the way it is.
 In dieser Zeit fehlt {0} lang Strom, das ist die orange Fläche.
 = Power is missing for {0} in this time, shown in orange.
-Jeder ganze Tag ohne Ausfall bringt den Bonus und mehr Vertrauen.
-= Every full day without an outage brings the bonus and more trust.
-Kündigst du, hören die Strafen auf, aber einen Tag lang gibt es hier kein neues Angebot.
-= If you cancel, the penalties stop, but there is no new offer here for one day.
+Jeder ganze Tag ohne Ausfall bringt den Bonus und mehr Vertrauen. Dann will die Stadt mehr Strom und zahlt besser.
+= Every full day without an outage brings the bonus and more trust. The town then wants more power and pays better.
+Kommen wieder {0} an, hören die Strafen auf. Kündigst du, hören sie auch auf, aber einen Tag lang gibt es hier kein neues Angebot.
+= Once {0} arrives again, the penalties stop. If you cancel, they stop too, but there is no new offer here for one day.
 ist nichts
 = nothing is
 sind nur {0}
 = only {0} are
 {0} vor {1}
 = {0} {1} ago
+# Nach der dritten Verständnisprüfung
+Gleich geht Kraftwerken die Kohle aus
+= Some power plants are about to run out of coal
+In rund {0} geht Kraftwerken die Kohle aus
+= In about {0} some power plants run out of coal
+, auch ohne den Vertrag.
+= , even without the contract.
+In {0} ist dein Konto mit Vertrag leer
+= In {0} your account is empty with the contract
+In {0} kosten dich die Strafen {1}
+= In {0} the penalties cost you {1}
+Läuft der Vertrag weiter, hast du in einem Tag ({0}) rund {1} mehr, als wenn du jetzt kündigst.
+= If the contract keeps running, in one day ({0}) you have about {1} more than if you cancel now.
+Läuft der Vertrag weiter, hast du in einem Tag ({0}) rund {1} weniger, als wenn du jetzt kündigst.
+= If the contract keeps running, in one day ({0}) you have about {1} less than if you cancel now.
+gemessen, letzte {0}
+= measured, last {0}
+{0}, Kabel unterbrochen
+= {0}, cable broken
+{0}, davon hier {1}
+= {0}, {1} of it here

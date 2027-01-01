@@ -35,7 +35,7 @@ public sealed class FirmCharts(Func<World> game)
         if (!_time.Knows(id)) { card.Empty = T("Wird erst ab jetzt gemessen. Gleich gibt es hier etwas zu sehen."); return false; }
         _time.Reset(card.Chart, 5);
         long since = _time.Partly(id) ? _time.Now - _time.Spans.First(s => _time.Log.Knows(id, s)).From : 0;
-        if (since > 0) card.Chart.Note = T($"gemessen seit {ChartTime.Long(since)}");
+        card.Chart.Note = since > 0 ? T($"gemessen seit {ChartTime.Long(since)}") : T("gemessen");
         card.Chart.Events = [.. _bought.Select(b => (b.At, ChartTime.NameOf(b)))];
         return true;
     }
@@ -61,7 +61,8 @@ public sealed class FirmCharts(Func<World> game)
         var areas = c.Areas;
         c.YTitle = DealCharts.Scale(c, homes.Select((_, i) => areas.Sum(a => double.IsNaN(a.Values[i]) ? 0 : a.Values[i])), T("Geld je Minute"));
         c.Tip = i => (_time.Ago(i), areas.Select(a => new Chart.TipLine(a.Name, DealCharts.Money(a.Values[i]), a.Color, Swatch.Fill)).ToList(), null);
-        card.Caption = T($"Zuletzt kommen {DealCharts.About((long)areas.Sum(a => Last(a.Values)))} je Minute herein. Bonus, Strafen und Level-Prämien zählen hier nicht mit.") + (maps ? T(" Von den Landkarten sind die Baukosten dort schon abgezogen.") : "");
+        var some = areas.Where(a => Math.Round(Last(a.Values)) >= 1).ToList(); string parts = some.Count < 2 ? "" : $" ({string.Join(", ", some.Select(a => $"{a.Name} {DealCharts.About((long)Math.Round(Last(a.Values)))}"))})"; // die Flächen liegen aufeinander, ihre Höhe allein täuscht
+        card.Caption = T($"Zuletzt kommen {DealCharts.About((long)areas.Sum(a => Last(a.Values)))} je Minute herein{parts}. Bonus, Strafen und Level-Prämien zählen hier nicht mit.") + (maps ? T(" Von den Landkarten sind die Baukosten dort schon abgezogen.") : "");
     }
 
     void Balance(ChartCard card)
@@ -96,12 +97,17 @@ public sealed class FirmCharts(Func<World> game)
         var c = card.Chart;
         double[] can = _time.Values("strom.moeglich"), need = _time.Values("strom.bedarf"), got = _time.Values("strom.staedte");
         var lacks = DealCharts.Lacks(c, T("Städte bekommen"), Overview.Ochre, got, need);
+        // Verträge gehören auch hier in ihre eigene Farbe, sonst sucht man ihren Strom bei den Häusern. Nur wo beides gemessen ist
+        double[] deals = _time.Values("strom.vertraege"); bool split = deals.Any(v => v > 0) && !deals.Zip(got, (d, g) => double.IsNaN(d) && !double.IsNaN(g)).Any(v => v);
+        double[] homes = split ? got.Zip(deals, (g, d) => Math.Max(0, g - d)).ToArray() : got;
+        if (split) { c.Areas.RemoveAt(0); c.Areas.InsertRange(0, [new(T("Verträge"), Overview.Deal, deals, 0.82f), new(T("Häuser"), Overview.Ochre, homes, 0.82f)]); }
         (c.YTitle, c.UnitSize) = DealCharts.PowerTitle(T("Leistung"), can.Concat(need).Concat(got));
         c.Lines = [new(T("Städte brauchen"), Overview.Blue, need), new(T("möglich"), Overview.Light, can)];
-        c.Tip = i => (_time.Ago(i), [new(T("möglich"), DealCharts.Kw(can[i]), Overview.Light, Swatch.Line), new(T("Städte brauchen"), DealCharts.Kw(need[i]), Overview.Blue, Swatch.Line), new(T("Städte bekommen"), DealCharts.Kw(got[i]), Overview.Ochre, Swatch.Fill), .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), DealCharts.Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
+        c.Tip = i => (_time.Ago(i), [new(T("möglich"), DealCharts.Kw(can[i]), Overview.Light, Swatch.Line), new(T("Städte brauchen"), DealCharts.Kw(need[i]), Overview.Blue, Swatch.Line), .. split ? new Chart.TipLine[] { new(T("Häuser"), DealCharts.Kw(homes[i]), Overview.Ochre, Swatch.Fill), new(T("Verträge"), DealCharts.Kw(deals[i]), Overview.Deal, Swatch.Fill) } : [new(T("Städte bekommen"), DealCharts.Kw(got[i]), Overview.Ochre, Swatch.Fill)], .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), DealCharts.Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
         long lacking = _time.Sum("strom.fehlt"), known = _time.Spans.Where(s => _time.Log.Knows("strom.fehlt", s)).Sum(s => s.Seconds);
         card.Caption = lacking == 0 ? T("Die Städte bekamen in dieser Zeit immer, was sie brauchten.") : lacking >= known ? T("Die ganze Zeit bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.") : T($"{ChartTime.Long(lacking)} lang bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.");
-        if (lacking > 0) card.Caption += T(" Von der hellen Linie gehen noch Fabrik und Kabelverlust ab.");
+        double rest = Last(_time.Values("strom.fabrik")) + Last(_time.Values("strom.labore")) + Last(_time.Values("strom.verlust"));
+        if (lacking > 0 && rest >= 1) card.Caption += T($" Nicht alles Mögliche kommt bei den Städten an: Fabrik und Kabelverlust brauchen zuletzt {Units.Power(rest)}.");
     }
 
     /// <summary>Auch im Vertragsfenster: wer vom Strom der ganzen Firma wie viel bekommt.</summary>

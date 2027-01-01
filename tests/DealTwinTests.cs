@@ -227,10 +227,10 @@ static class DealTwinTests
         var ra = Go(a, out _); check("Stand A: das Angebot annehmen", ra is { Case: TwinCase.Offer } && Math.Abs(ra.End.Gain - 246) <= 2 && ra.End.Paid == 296, Show(ra));
         // Warum den Häusern später Strom fehlt, obwohl jetzt viel frei ist, steht im Blatt: Kraftwerken geht an diesem Tag die Kohle aus
         World now = SaveGame.Read(File.ReadAllText(a)); now.Step(); int most = now.PossibleKw; string copy = DealTwin.Copy(now); int town = Enumerable.Range(0, now.Cities.Count).First(i => now.Cities[i].Offer is { Fits: true });
-        var day = DealTwin.Run(copy, town, TwinCase.Offer); World real = SaveGame.Read(copy); real.Step(); real.TrySign(town); for (int i = 0; i < World.DayTicks; i++) real.Step();
-        check("Stand A: An diesem Tag geht Kohle aus, danach ist weniger möglich", day is { CoalEnds: true, FailsAt: -1 } && day.EndKw == real.PossibleKw && day.EndKw < most / 2, $"jetzt {most}, danach {day?.EndKw}, wirklich {real.PossibleKw} kW");
+        var day = DealTwin.Run(copy, town, TwinCase.Offer); World real = SaveGame.Read(copy); real.Step(); real.TrySign(town); var could = new List<int> { most }; for (int i = 1; i <= World.DayTicks; i++) { real.Step(); if (i % World.TicksPerSecond == 0) could.Add(real.PossibleKw); } int at = could.FindIndex(kw => kw <= (most + could[^1]) / 2);
+        check("Stand A: An diesem Tag geht Kohle aus, danach ist weniger möglich", day is { CoalAt: > 0, CoalAnyway: true, FailsAt: -1 } && day.CoalAt == at && day.StartKw == most && day.EndKw == real.PossibleKw && day.EndKw < most / 2, $"jetzt {most}, nach {day?.CoalAt} s weniger, wirklich nach {at} s, am Ende {day?.EndKw}, wirklich {real.PossibleKw} kW");
         var rb = Go(b, out _); check("Stand B: der laufende Vertrag bringt dasselbe", rb is { Case: TwinCase.Runs } && Math.Abs(rb.End.Gain - 246) <= 2, Show(rb));
         var rc = Go(c, out _); check("Stand C: Er fällt aus und kostet Strafe", rc is { Case: TwinCase.Runs, FailsAt: >= 0, End.Fines: > 0 } && rc.End.Gain < 0, Show(rc));
-        var rd = Go(d, out _); check("Stand D: Der Bonus kommt in dieser Minute", rd is { Case: TwinCase.Runs, FailsAt: -1, End.Bonus: > 0, CoalEnds: false } && rd.End.Gain > 246, Show(rd));
+        var rd = Go(d, out _); check("Stand D: Der Bonus kommt in dieser Minute", rd is { Case: TwinCase.Runs, FailsAt: -1, End.Bonus: > 0, CoalAt: -1 } && rd.End.Gain > 246, Show(rd));
     }
 }
