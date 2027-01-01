@@ -23,6 +23,7 @@ sealed class ProbeScript(Ebenenprobe p, Dictionary<string, string> args)
     {
         try
         {
+            p.GetWindow().Size = new Vector2I(1600, 900); // ohne Bildschirm ist das Fenster sonst quadratisch
             // Gezeichnet wird nur kurz vor jedem Bild, das spart auf Rechnern ohne Grafikkarte fast die ganze Zeit
             RenderingServer.RenderLoopEnabled = false; await Frames(3);
             while (!p.TownsReady) await Frames(2);
