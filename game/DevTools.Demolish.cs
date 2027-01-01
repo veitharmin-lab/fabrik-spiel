@@ -106,6 +106,31 @@ public partial class DevTools
         await Frames(2);
     }
 
+    /// <summary>Land, Kontinent, Planet: Mit dem Abrisswerkzeug gilt erst der zweite Klick, und er sagt, welche Leitungen mitgehen.</summary>
+    async Task PlaytestBoardDemolish(Board land, StationKind kind, Func<int> pick, Func<string, Task> shot)
+    {
+        int cell = pick(); Desk.Send(CommandType.BoardBuild, cell, (int)kind);
+        int other = Enumerable.Range(0, land.Map.Count).Where(c => land.Why(kind, c) == BuildLimit.None && land.Map.Distance(cell, c) > 60 && !Desk.Covers(Maps.PointOf(c)) && GetViewport().GetVisibleRect().Grow(-60).HasPoint(Maps.PointOf(c))).OrderBy(c => land.Map.Distance(cell, c)).First();
+        Desk.Send(CommandType.BoardBuild, other, (int)kind);
+        Desk.Send(CommandType.BoardJoin, cell, other); await Frames(4);
+        int On(int c) => land.Lines.Count(l => l.A == c || l.B == c); int lines = On(cell); // ein neues Werk schließt sich selbst an
+        Check($"Zwei Werke stehen, am ersten hängen {lines} Leitungen", land.StationAt(cell) != null && land.StationAt(other) != null && lines > 0);
+        string Note() => Desk.Part<BoardHand>().Note; long money = Sim.Money; var at = Maps.PointOf(cell);
+        await Press(Key.X); await Frames(3); Move(at); await Frames(4);
+        Check($"Mit dem Abrisswerkzeug steht dort, was es bringt und was mitgeht ({Note().ReplaceLineEndings(", ")})", Desk.Tool == BoardTool.Demolish && Note().Contains(lines == 1 ? "mit einer Leitung" : $"mit {lines} Leitungen") && Note().Contains('+'));
+        await Click(at); await Frames(4); bool asks = Note().Contains("Nochmal klicken"); await shot("werk-nochmal");
+        await Click(at); await Frames(3);
+        Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", asks && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
+        Move(at + new Vector2(0, 90)); await Frames(4); Move(at); await Frames(4); bool forgot = !Note().Contains("Nochmal klicken");
+        await Wait(0.4f); await Click(at); await Frames(4);
+        Check("Wer wegzieht, fängt von vorn an", forgot && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
+        await Until(() => !Note().Contains("Nochmal klicken"), 6); Check("Nach ein paar Sekunden ist die Frage vorbei", land.StationAt(cell) != null && Note().Contains('+'));
+        await Click(at); await Wait(0.4f); await Click(at); await Frames(4);
+        Check("Der zweite Klick reißt es samt Leitung ab", land.StationAt(cell) == null && On(cell) == 0 && Sim.Money > money);
+        await Press(Key.Escape); await Frames(2); Desk.Send(CommandType.BoardRemove, other); await Frames(4);
+        Check("Danach ist die Hand wieder leer", Desk.Tool == BoardTool.None && land.StationAt(other) == null);
+    }
+
     /// <summary>Im Windpark: die Zone von nah und fern, das Kraftwerk in der Hand, und was ein großer Abriss dort anrichtet.</summary>
     async Task PlaytestAir(Func<string, Task> picture, Action<double, double> stand, Func<(int, int), (int, int), bool, Task> pull, Func<Task> known)
     {

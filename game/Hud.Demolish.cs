@@ -39,6 +39,7 @@ public partial class Hud
             box.AddChild(l); return l;
         }
         _clearMoney = Line(UiTheme.Title); _clearParts = Line(null, UiTheme.Text); _clearBack = Line(); _clearLost = Line(); _clearAfter = Line(null, Chart.Warning); _clearHidden = Line();
+        box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
         _clearYes = MakeButton(new Vector2(0, 40)); _clearYes.Text = T("Abreißen"); _clearYes.Pressed += () => Main.ConfirmClearing();
@@ -65,7 +66,7 @@ public partial class Hud
             Write(_clearMoney, ClearingMoney(c));
             Write(_clearParts, ClearingParts(c));
             Write(_clearBack, c.Pieces.Count > 0 && c.Money > 0 ? T($"{PiecesOf(c)} zurück ins Lager") : "");
-            Write(_clearLost, LostIn(c) is { Length: > 0 } lost ? T($"{lost} gehen verloren") : "");
+            Write(_clearLost, LostIn(c) is { Length: > 0 } lost ? c.Goods == 1 && lost.StartsWith("1 ") && !lost.Contains(',') ? T($"{lost} geht verloren") : T($"{lost} gehen verloren") : "");
             bool calm = _after is not { Any: true };
             Write(_clearAfter, _after == null ? T("prüft, was danach ausfällt") : AfterClearing(_after));
             _clearAfter.AddThemeColorOverride("font_color", calm ? UiTheme.Muted : Chart.Warning);
@@ -141,7 +142,7 @@ public partial class Hud
         foreach (var d in o.Deals.Take(most)) lines.Add(T($"Vertrag {cities[d.City].Name} platzt: {d.Fine:N0} $ Strafe pro Minute"));
         foreach (var l in o.Cities.Take(most)) lines.Add(T($"{cities[l.City].Name}: es fehlen {Units.Power(l.LackKw)}"));
         int more = Math.Max(0, o.Deals.Count - most) + Math.Max(0, o.Cities.Count - most);
-        if (more > 0) lines.Add(T($"und {more} weitere Ausfälle"));
+        if (more > 0) lines.Add(more == 1 ? T("und ein weiterer Ausfall") : T($"und {more} weitere Ausfälle"));
         if (o.Idle > 0) lines.Add(o.Idle == 1 ? T("Eine Maschine daneben steht ohne Strom") : T($"{o.Idle} Maschinen daneben stehen ohne Strom"));
         return string.Join("\n", lines);
     }

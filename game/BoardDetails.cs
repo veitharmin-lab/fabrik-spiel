@@ -43,6 +43,7 @@ public partial class BoardDetails : BoardPart
         _panel.Visible = what != null && room.Y > 0;
         if (!_panel.Visible) { (_shown, Crowded) = (null, false); return; }
         bool other = what != _shown || room != _room;
+        if (_asks && !_sure.Asks(what)) _again = true; // zu lange überlegt
         if (!other && !_again && !Ui.Fresh || !other && _panel.Held) return;
         if (other) Tight = 0;
         (_shown, _room, _again) = (what, room, false);
@@ -133,6 +134,15 @@ public partial class BoardDetails : BoardPart
         Price(id, action, bill.Cash > 0 ? BoardText.Money(bill.Cash) : T("kostet nichts"), why == null ? press : null);
     }
     void Price(string id, string action, string price, Action? press) => _rows.Add(new(DetailPanel.Kind.Price, action, price, Icon: id, Press: press == null ? null : () => { press(); _again = true; }));
+
+    readonly BoardSure _sure = new(); bool _asks;
+    /// <summary>Der Knopf zum Abreißen fragt erst nach, und dann steht rechts, was alles mitgeht.</summary>
+    void Demolish(object what, string brings, string goesToo, Action remove)
+    {
+        _asks = _sure.Asks(what);
+        string ask = goesToo.Length > 18 ? T("Wirklich?") : T("Wirklich abreißen?"); // beides steht auf einem Knopf
+        Price("abriss", _asks ? ask : T("Abreißen"), _asks && goesToo != "" ? goesToo : brings, () => { if (_sure.Click(what)) remove(); });
+    }
 
     static readonly Dictionary<string, ImageTexture> Pictures = new();
     static ImageTexture PictureOf(string icon) => Pictures.TryGetValue(icon, out var t) ? t : Pictures[icon] = UiTheme.Picture(icon);

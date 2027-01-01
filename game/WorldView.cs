@@ -162,7 +162,9 @@ public partial class WorldView : Node2D
         StepRotors((float)delta);
         StepFreight((float)delta);
         ProcessCrew((float)delta);
-        foreach (var r in Sim.TakeRefunds()) { ShowRefund(r); Sounds.PlayAt(this, r.Size > 1 ? "abreissen" : "legen", new Vector2(r.X * TileW, r.Y * TileH), 0, r.Size > 1 ? 1 : 0.8f); if (r.Money > 0) Main.MoneyBack(); }
+        var back = Sim.TakeRefunds();
+        foreach (var r in back) { ShowRefund(r); if (r.Money > 0) Main.MoneyBack(); }
+        foreach (var r in back.OrderByDescending(r => r.Size).Take(4)) Sounds.PlayAt(this, r.Size > 1 ? "abreissen" : "legen", new Vector2(r.X * TileW, r.Y * TileH), 0, r.Size > 1 ? 1 : 0.8f); // ein ganzer Bereich soll nicht krachen wie hundert Häuser
         foreach (var (c, bonus) in Sim.TakeLevelUps()) { Popup(_levelText = T($"Level {c.Level}, +{bonus:N0} $"), new Vector2((c.Layout.X + c.Layout.Width / 2f) * TileW, (c.Layout.Y + c.Layout.Height / 2f) * TileH)); Main.MoneyBack(); }
         _popups.RemoveAll(p => _time - p.born > LifeOf(p.text));
     }
