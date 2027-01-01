@@ -7,7 +7,7 @@ using static WindTests;
 /// </summary>
 static class LullTests
 {
-    public static void Run(Action<string, bool, string> check, int cases) => TestParts.Run(check, [Order, Deals, Masts, Labs, Thin, Empty, Apart, .. ReserveTests.Parts, Few, Shown, Twice, c => Growing(c, cases)]);
+    public static void Run(Action<string, bool, string> check, int cases) => TestParts.Run(check, [Order, Deals, Masts, Labs, Thin, Empty, Apart, .. ReserveTests.Parts, .. ReserveEdges.Parts, Few, Shown, Twice, c => Growing(c, cases)]);
 
     /// <summary>Ein Hauptkabel, daran Solarflächen, Speicher, Windräder, Kraftwerke mit eigenen Minen und eine Stadt.</summary>
     internal sealed record Site(int Seed, int Tiles, int Sand, int Batteries, int Turbines, int Plants, int Mines, string Type, int Start, int Goal = 150_000);

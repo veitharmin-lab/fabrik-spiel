@@ -29,16 +29,17 @@ public sealed partial class World
     /// <summary>Speicher, die Verträge erreichen, mit allem, was sie füllt und leert. Zwei Kabelnetze an derselben Stadt sind zwei Bereiche.</summary>
     sealed class DealArea
     {
-        /// <summary>Was Verträgen und Fabrik fehlt, mit Verlust, nachdem Kohle und Öl gebracht haben, was durch die Kabel passt. Und was denen dann noch bleibt.</summary>
-        public long LackKw, SpareKw;
+        /// <summary>Was Verträgen und Fabrik fehlt, mit Verlust, nachdem Kohle und Öl gebracht haben, was durch die Kabel passt.</summary>
+        public long LackKw;
         /// <summary>Wind im Schnitt.</summary>
         public long WindKw;
-        /// <summary>In jedem Schritt des Tages: was die Module mindestens bringen, was dazu die Türme in den Sand bringen, und was die Städte daneben brauchen.</summary>
+        /// <summary>In jedem Schritt des Tages: was die Module mindestens bringen, was dazu die Türme in den Sand bringen, und was die Städte daneben noch brauchen, nachdem auch sie Kohle und Öl bekommen haben.</summary>
         public readonly long[] SunKw = new long[DayPlan.Steps], HeatKw = new long[DayPlan.Steps], TownKw = new long[DayPlan.Steps];
         public bool Sunny;
         public readonly List<Store> Stores = [];
         /// <summary>So viel Hitze bekommt jeder mittags von den Türmen, in kW.</summary>
         public readonly Dictionary<Store, long> Heat = [];
+        public long StoresKw => Stores.Sum(s => (long)s.MaxKw);
 
         /// <summary>
         /// So viel müssen die Speicher den Verträgen noch geben, bis die Sonne sie wieder füllt, als wehte bis dahin kein Wind, mindestens aber durch eine Flaute,
@@ -52,7 +53,7 @@ public sealed partial class World
             {
                 int at = (dayTick / DayPlan.StepTicks + n) % DayPlan.Steps, ticks = DayPlan.StepTicks - (n > 0 ? 0 : dayTick % DayPlan.StepTicks), still = Math.Min(left, ticks);
                 long lacks = Math.Max(0, LackKw - SunKw[at]); left -= still;
-                empties &= SpareKw + SunKw[at] + HeatKw[at] + WindKw < LackKw + TownKw[at]; // ab hier füllen sie sich wieder
+                empties &= SunKw[at] + HeatKw[at] + WindKw < LackKw + TownKw[at]; // ab hier füllen sie sich wieder
                 if (lacks == 0) continue;
                 if (still > 0) calm = calm.And(Math.Min(lacks, WindKw) * still, lacks, still, at);
                 if (empties) night = night.And(lacks * ticks, lacks, ticks, at);
@@ -88,7 +89,7 @@ public sealed partial class World
             var want = a.Until(DayTick); if (want.Need == 0) continue;
             long need = want.Need + a.Stores.Sum(s => s.Capacity) / 100 * ReserveRules.SparePercent, all = 0; var gives = a.Gives(want); foreach (long kw in gives) all += kw;
             // Solange alle zusammen genug haben, hält keiner etwas zurück, auch nicht der leerste
-            for (int i = 0; i < gives.Length; i++) a.Stores[i].Keep = all <= need ? Half(a.Stores[i]) : (long)Int128.Min(Half(a.Stores[i]), (Int128)need * gives[i] / all);
+            for (int i = 0; i < gives.Length; i++) a.Stores[i].Keep = Math.Max(a.Stores[i].Keep, all <= need ? Half(a.Stores[i]) : (long)Int128.Min(Half(a.Stores[i]), (Int128)need * gives[i] / all));
         }
         static long Half(Store s) => s.Capacity / 100 * ReserveRules.MostPercent;
     }
@@ -109,28 +110,33 @@ public sealed partial class World
             {
                 if (start.To >= cities || !gives[start.To] || of[start.To] != null) continue;
                 var a = of[start.To] = new DealArea(); all.Add(a); queue.Enqueue(start.To);
-                while (queue.Count > 0) foreach (var e in _net[queue.Dequeue()]) if (e.To < cities && gives[e.To] && of[e.To] == null) { of[e.To] = a; queue.Enqueue(e.To); }
+                while (queue.Count > 0)
+                {
+                    int node = queue.Dequeue(); if (node >= n && !_sources[node - n].IsHub) continue; // auch durch ein Kraftwerk fließt nichts hindurch
+                    foreach (var e in _net[node]) if (e.To < cities && gives[e.To] && of[e.To] == null) { of[e.To] = a; queue.Enqueue(e.To); }
+                }
             }
         }
         if (all.Count == 0) return all;
-        IEnumerable<DealArea> At(int node) => _net[node].Select(e => e.To < cities ? of[e.To] : null).OfType<DealArea>().Distinct();
+        List<DealArea> At(int node) => [.. _net[node].Select(e => e.To < cities ? of[e.To] : null).Append(node < cities ? of[node] : null).OfType<DealArea>().Distinct()];
 
-        var steady = new long[_sources.Count]; var at = new Dictionary<Store, DealArea>();
+        var steady = new long[_sources.Count]; var at = new Dictionary<Store, List<DealArea>>(); var fed = new bool[_groups + 1]; // was dort an Masten hängt, hat auch in der Flaute Strom
+        for (int i = 0; i < _sources.Count; i++) fed[_groupOf[n + i]] |= _sources[i] is Plant or Burner or Store;
         for (int i = 0; i < _sources.Count; i++)
         {
-            if (_sources[i] is Plant) steady[i] = OwnCoalKw(i); else if (_sources[i] is Burner b) steady[i] = b.SteadyKw;
-            if (of[n + i] is not { } a) continue;
-            if (_sources[i] is Turbine t) a.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100;
-            else if (_sources[i] is Inverter v) { a.Sunny |= v.ModulesKw > 0; for (int k = 0; k < DayPlan.Steps; k++) a.SunKw[k] += v.At(DayPlan.LowArc[k]); }
-            else if (_sources[i] is Store s) { a.Sunny |= s.Heated; a.Stores.Add(s); at[s] = a; }
+            if (_sources[i] is Plant) steady[i] = OwnCoalKw(i); else if (_sources[i] is Burner b) steady[i] = SureKw(b, fed);
+            foreach (var a in At(n + i))
+                if (_sources[i] is Turbine t) a.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100;
+                else if (_sources[i] is Inverter v) { a.Sunny |= v.ModulesKw > 0; for (int k = 0; k < DayPlan.Steps; k++) a.SunKw[k] += v.At(DayPlan.LowArc[k]); }
+                else if (_sources[i] is Store s) { a.Sunny |= s.Heated; a.Stores.Add(s); at[s] = At(n + i); }
         }
         foreach (var t in _sunTowers)
         {
             long room = t.Stores.Sum(s => s.Capacity);
             foreach (var s in t.Stores)
             {
-                if (!at.TryGetValue(s, out var a)) continue;
-                long noon = (long)t.SteadyNoonKw * s.Capacity / room; a.Heat[s] = a.Heat.GetValueOrDefault(s) + noon; for (int k = 0; k < DayPlan.Steps; k++) a.HeatKw[k] += noon * DayPlan.LowArc[k] / SunRules.Full;
+                long noon = (long)t.SteadyNoonKw * s.Capacity / room;
+                foreach (var a in at.GetValueOrDefault(s, [])) { a.Heat[s] = a.Heat.GetValueOrDefault(s) + noon; for (int k = 0; k < DayPlan.Steps; k++) a.HeatKw[k] += noon * DayPlan.LowArc[k] / SunRules.Full; }
             }
         }
 
@@ -139,7 +145,7 @@ public sealed partial class World
         for (int i = 0; i < _poleNets.Count; i++)
         {
             long lacks = _poleNets[i].NeedKw - Bring(factory + 1 + i, _poleNets[i].NeedKw, steady, open); if (lacks <= 0) continue;
-            var near = At(factory + 1 + i).Where(a => a.Stores.Count > 0).ToList(); foreach (var a in near) a.LackKw += lacks / near.Count;
+            var near = At(factory + 1 + i).Where(a => a.Stores.Count > 0).ToList(); long kw = near.Sum(a => a.StoresKw); foreach (var a in near) a.LackKw += lacks * a.StoresKw / kw; // alle geben gleich viel von ihrer Leistung
         }
         for (int i = cities; i < factory; i++)
         {
@@ -147,8 +153,12 @@ public sealed partial class World
             long kw = _cities[i - cities].Contract!.Kw * (100L + ReserveRules.LossPercent) / 100, lacks = kw - Bring(i, kw, steady, open);
             foreach (var a in At(i)) a.LackKw += lacks;
         }
-        for (int i = 0; i < steady.Length; i++) if (of[n + i] is { } a) a.SpareKw += steady[i];
-        for (int i = 0; i < _cities.Count; i++) if (_cities[i] is { Connected: true } c) foreach (var a in At(cities + i)) for (int k = 0; k < DayPlan.Steps; k++) a.TownKw[k] += c.KwLater(DayPlan.TickOf(k));
+        if (all.Exists(a => a.Sunny && a.LackKw > 0)) for (int i = 0; i < _cities.Count; i++) // ohne Sonne spielen die Städte keine Rolle
+        {
+            if (_cities[i] is not { Connected: true } c) continue;
+            var needs = new int[DayPlan.Steps]; for (int k = 0; k < needs.Length; k++) needs[k] = c.KwLater(DayPlan.TickOf(k));
+            long got = Bring(cities + i, needs.Max(), steady, open); foreach (var a in At(cities + i)) for (int k = 0; k < needs.Length; k++) a.TownKw[k] += Math.Max(0, needs[k] - got);
+        }
         return all;
     }
 
@@ -183,13 +193,13 @@ public sealed partial class World
     public bool WaitsForDeals(City c)
     {
         int at = _cities.IndexOf(c), n = _joints.Length, cities = n + _sources.Count; if (at < 0 || _dirty || !c.Connected || c.FullyLit || _net.Length <= cities + at || !_stores.Exists(s => s.Keeps)) return false;
-        long floor = c.StepKw * 5L / 4, labs = LabMode == LabMode.First && GroupOf(at) is var g && g < _labsGot.Length ? _groupLabs[g] - _labsGot[g] : 0; // mit dem, was unterwegs verloren geht
+        long floor = c.StepKw * 5L / 4; // mit dem, was unterwegs verloren geht
         var left = new long[_sources.Count]; var room = (int[])_rooms.Room.Clone();
         for (int i = 0; i < left.Length; i++)
         {
-            if (_sources[i] is not Store { Keeps: true } s || _groupOf[n + i] != GroupOf(at)) continue;
-            long kw = Math.Max(0, s.AvailableKw - s.LoadKw), part = Math.Min(kw, labs); labs -= part; left[i] = kw - part;
+            if (_sources[i] is Store { Keeps: true } s && _groupOf[n + i] == GroupOf(at)) left[i] = Math.Max(0, s.AvailableKw - s.LoadKw);
         }
+        if (LabMode == LabMode.First) for (int i = 0; i < _poleNets.Count; i++) if (_poleNets[i].LabNeedKw > _poleNets[i].LabKw) Bring(LabNode - _poleNets.Count + i, _poleNets[i].LabNeedKw - _poleNets[i].LabKw, left, room);
         // Erst kommt jede Stadt der Reihe nach bis zu ihrem Bedarf vom Tag dran, dann jede mit dem, was sie abends mehr braucht
         bool evening = c.SuppliedKw + c.StepKw > Math.Min(c.DemandKw, c.DayKw); // nur ganze Stockwerke leuchten
         for (int pass = 0; pass < 2; pass++)

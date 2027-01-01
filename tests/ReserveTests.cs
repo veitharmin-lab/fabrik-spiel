@@ -12,21 +12,21 @@ static class ReserveTests
 
     static World Full(Yard s) => Full(LullTests.Build(s));
     /// <summary>Alle Speicher fast voll, und einmal gespeichert und geladen.</summary>
-    static World Full(World w) { foreach (var b in w.Stores) b.Planned = b.Stored = b.Capacity * 9 / 10; return SaveGame.Read(SaveGame.Write(w)); }
+    internal static World Full(World w) { foreach (var b in w.Stores) b.Planned = b.Stored = b.Capacity * 9 / 10; return SaveGame.Read(SaveGame.Write(w)); }
     /// <summary>Ein Vertrag, ohne zu fragen, ob er passt.</summary>
-    static void Promise(World w, City c, int kw) { c.Offered = true; c.Contract = new Contract { Kw = kw, Price = 500, SignedAt = w.Tick }; w._gridDirty = true; }
+    internal static void Promise(World w, City c, int kw) { c.Offered = true; c.Contract = new Contract { Kw = kw, Price = 500, SignedAt = w.Tick }; w._gridDirty = true; }
 
     /// <summary>So groß, in Prozent, und dabei bleibt es in <see cref="Short"/>.</summary>
-    static World Sized(World w, int percent) { foreach (var c in w.Cities) c.SetSteps(c.MaxSteps * percent / 100); return w; }
+    internal static World Sized(World w, int percent) { foreach (var c in w.Cities) c.SetSteps(c.MaxSteps * percent / 100); return w; }
     /// <summary>So viele Ticks kommt ein Vertrag zu kurz, ohne die ersten 300.</summary>
-    static int Short(World w, int days)
+    internal static int Short(World w, int days)
     {
         int late = 0; var steps = w.Cities.Select(c => c.Steps).ToArray();
         for (int i = 0; i < days * World.DayTicks; i++) { w.Step(); for (int c = 0; c < steps.Length; c++) if (w.Cities[c].Steps > steps[c]) w.Cities[c].SetSteps(steps[c]); if (i > 300 && w.Cities.Any(c => c.Contract is { } v && v.SuppliedKw < v.Kw)) late++; }
         return late;
     }
     /// <summary>Rechnet alle Netze und sagt, wo ein Vertrag zu kurz kam.</summary>
-    static (int Late, long Fines, string Where) All(int count, int days, Func<int, World> make)
+    internal static (int Late, long Fines, string Where) All(int count, int days, Func<int, World> make)
     {
         var got = new (int Late, long Fines)[count]; Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n => { var w = make(n); int late = Short(w, days); got[n] = (late, w.Fines); });
         return (got.Sum(g => g.Late), got.Sum(g => g.Fines), $"{count} Netze, " + string.Concat(got.Select((g, n) => g.Late > 0 ? $"Netz {n}: {g.Late} Ticks zu wenig, {g.Fines} $. " : "")));
@@ -281,12 +281,25 @@ static class ReserveTests
     /// <summary>Den Satz „Die Speicher heben ihren Rest für Verträge auf“ gibt es genau dann, wenn die Stadt ohne die Reserve heller wäre. Hängen zwei am selben Netz, zählt, wer zuerst drankommt.</summary>
     static void Told(Checker Check)
     {
-        int said = 0, wrong = 0, missing = 0, full = 0, blamed = 0, second = 0; string first = ""; var gate = new object();
-        Parallel.For(0, 16, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n =>
+        var t = Ask(16, 2 * World.DayTicks, n =>
         {
-            bool thin = n % 2 == 1, two = n % 4 > 1; var w = Sized(Full(LullTests.Build(new Yard(n + 1, 0, n % 3, 2 + n % 3, 26, 0, 0, "", 2, 75_000), thin ? 2 : 8, two)), thin ? 95 : 80); Promise(w, w.City, 15_000); int next = 200;
-            foreach (var b in w.Stores) b.Planned = b.Stored = b.Capacity * (n % 4 < 2 ? 4 : 9) / 10;
-            for (int i = 0; i < 2 * World.DayTicks; i++)
+            bool thin = n % 2 == 1, two = n % 4 > 1; var w = Sized(Full(LullTests.Build(new Yard(n + 1, 0, n % 3, 2 + n % 3, 26, 0, 0, "", 2, 75_000), thin ? 2 : 8, two)), thin ? 95 : 80); Promise(w, w.City, 15_000);
+            foreach (var b in w.Stores) b.Planned = b.Stored = b.Capacity * (n % 4 < 2 ? 4 : 9) / 10; return w;
+        });
+        Check("Dass Speicher für Verträge zurückhalten, steht nur an einer dunklen Stadt, der das auch Strom nimmt", t.Said > 200 && t.Second > 50 && t.Full > 200 && t.Blamed <= t.Said / 100 && t.Wrong <= t.Said / 50 && t.Missing <= t.Said / 50, t.ToString());
+    }
+
+    /// <param name="Second">davon an der zweiten Stadt</param>
+    /// <param name="Full">mit einem vollen Kabel gefragt, und wie oft der Satz dort falsch war</param>
+    internal readonly record struct Answers(int Said, int Second, int Wrong, int Missing, int Full, int Blamed, string First);
+    /// <summary>Fragt an jeder dunklen Stadt, ob sie auf Verträge wartet, und vergleicht es mit derselben Welt ohne Reserve.</summary>
+    internal static Answers Ask(int nets, int ticks, Func<int, World> make)
+    {
+        int said = 0, wrong = 0, missing = 0, full = 0, blamed = 0, second = 0; string first = ""; var gate = new object();
+        Parallel.For(0, nets, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n =>
+        {
+            var w = make(n); int next = 200;
+            for (int i = 0; i < ticks; i++)
             {
                 w.Step(); if (i < next || w.Cities.All(c => c.FullyLit) || w.Tick % SunRules.Hold == SunRules.Hold - 1) continue; // im nächsten Schritt setzt das Spiel die Reserve sonst gleich wieder
                 next = i + 131; bool cable = w.Cables.Any(k => k.State == CableState.Strained); var free = SaveGame.Read(SaveGame.Write(w)); var same = SaveGame.Read(SaveGame.Write(w)); // dieselbe Welt ohne Reserve
@@ -298,6 +311,6 @@ static class ReserveTests
                 }
             }
         });
-        Check("Dass Speicher für Verträge zurückhalten, steht nur an einer dunklen Stadt, der das auch Strom nimmt", said > 200 && second > 50 && full > 200 && blamed <= said / 100 && wrong <= said / 50 && missing <= said / 50, $"{said} mal gesagt, {second} davon an der zweiten Stadt, {wrong} mal falsch, {missing} mal verschwiegen, {full} mal Kabel voll, {blamed} davon falsch, {first}");
+        return new(said, second, wrong, missing, full, blamed, first);
     }
 }
