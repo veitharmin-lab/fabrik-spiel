@@ -199,6 +199,16 @@ public partial class Hud : CanvasLayer
 
     internal static Button MakeButton(Vector2 size) => new() { CustomMinimumSize = size, FocusMode = Control.FocusModeEnum.None };
 
+    /// <summary>Was die Kraftwerke noch übrig haben. Steht eine Stadt deshalb still, sagt die Zeile, woran es liegt: an zu wenig Strom oder an zu schwachen Kabeln.</summary>
+    static string? Spare(World sim)
+    {
+        int open = 0, stuck = 0, waiting = 0; // unfertige Städte am Netz, davon hinter vollen Kabeln, davon ohne freien Strom
+        foreach (var c in sim.Cities)
+            if (c is { Connected: true, Complete: false }) { open++; if (WorldView.StuckOnCables(c)) stuck++; else if (c.Limit == CityLimit.NoSpare) waiting++; }
+        return sim.FreeKw < PowerRules.HouseKw ? waiting > 0 ? T("Nichts mehr frei, zum Wachsen fehlt Strom") : null
+            : open > 0 && stuck == open ? T($"Noch frei: {Units.Power(sim.FreeKw)}, passt nicht durch die Kabel") : T($"Noch frei: {Units.Power(sim.FreeKw)}");
+    }
+
     public override void _Process(double delta)
     {
         var sim = Main.Sim;
@@ -223,7 +233,7 @@ public partial class Hud : CanvasLayer
             sim.FactoryNeedKw > 0 ? T($"Eigene Fabrik: {Units.Power(sim.FactoryKw, sim.FactoryNeedKw)}") : null,
             sim.LabKw > 0 ? T($"Labore: {Units.Power(sim.LabKw)}") : null,
             sim.LossKw * 20 >= sim.PlantsKw && sim.LossKw > 0 ? T($"Verlust in Kabeln: {Units.Power(sim.LossKw)}") : null, // erst ab 5 %, vorher ist er unwichtig
-            sim.EnergySold > 0 && sim.FreeKw >= PowerRules.HouseKw ? T($"Noch frei: {Units.Power(sim.FreeKw)}") : null,
+            sim.EnergySold > 0 ? Spare(sim) : null,
             World.IncomeAt(sim.SurplusKw, PowerRules.SurplusPrice) is >= 5 and var rest ? T($"Übriger Strom: +{rest:N0} $ pro Minute") : null);
         int done = sim.Cities.Count(c => c.Complete);
         Lines(_cities,
@@ -249,7 +259,7 @@ public partial class Hud : CanvasLayer
         if (_infoPanel.Size.Y > _infoPanel.GetCombinedMinimumSize().Y) _infoPanel.Size = new Vector2(_infoPanel.Size.X, 0); // Zeilen fallen auch wieder weg
         int slot = Main.IsFar || _dragging || Covered(Mouse) ? -1 : SlotAt(Mouse);
         var shown = slot >= 0 && !_overview.Visible && !_contracts.Visible && !_research.Visible && !_regions.Visible && sim.Bar[slot] != World.Empty ? sim.Bar[slot] : (EntityKind?)null; // Maus auf der Bauleiste
-        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null && !Main.IsFar ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
+        _tip.Show(MenuOpen || _overview.Visible || _contracts.Visible || _research.Visible || _regions.Visible ? default : shown is { } k ? Plain(SlotTip(k)) : Covers(Main.MouseScreen) ? default : Main.Tool == Tool.None || Main.IsFar ? Main.Pointed == null ? GroundTip() : TipFor(Main.Pointed) : Plain(PreviewTip()));
         static TipCard.Content Plain(string text) => text.Split('\n', 2) is [var first, var rest] ? new(first, rest) : new(text); // erste Zeile hell, der Rest gedämpft
         _tip.Size = _tip.GetCombinedMinimumSize();
         var at = Mouse + new Vector2(20, 16);
@@ -278,11 +288,12 @@ public partial class Hud : CanvasLayer
 
     static bool Behind(Control window, Control c) => window.Visible && window.GetRect().Intersects(c.GetRect());
 
-    /// <summary>Erz im Boden, solange nichts darauf steht. Kohle kennt jeder.</summary>
+    /// <summary>Was im Boden liegt, solange nichts darauf steht: nur der Name. Was man damit anfangen kann, sagen Mine und Pumpe in der Hand.</summary>
     TipCard.Content GroundTip()
     {
+        if (OnMap || Main.Traveling) return default;
         var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
-        return ore is ItemType.None or ItemType.Coal || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name, ore == ItemType.Oil && Main.Sim.Knows(Tech.Oil) ? OilHere(Main.Hover) : Main.Sim.Digs(ore) ? "" : T("noch nicht zu gebrauchen"));
+        return ore == ItemType.None || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name);
     }
 
     /// <summary>Sind Windräder oder Batterien geplant, aber keine mehr fertig?</summary>

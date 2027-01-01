@@ -50,7 +50,7 @@ jobs:
       matrix:
         include:
           - { gruppe: Netze, teile: 'netz 500|netzwind 300|netzsonne 300|netzexport 300|windmix 400' }
-          - { gruppe: Öl und Sonne, teile: 'sonne|netzoel 80|baender 60|bandwerk 20' }
+          - { gruppe: Öl und Sonne, teile: 'kette|sonne|netzoel 80|baender 60|bandwerk 20' }
           - { gruppe: Region und Reise, teile: 'naehte|regionen|abschluss|bahnhof' }
           - { gruppe: Verträge und Flaute, teile: 'vertraege 40|flaute 60|oelland' }
           - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24|abend 20' }

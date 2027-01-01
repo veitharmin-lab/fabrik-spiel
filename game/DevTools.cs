@@ -26,6 +26,11 @@ public partial class DevTools : Node
         {
             if (a == "--demo") BuildDemo();
             if (a == "--shapes") BuildShapes();
+            if (a == "--werk") BuildWorks();
+            if (a == "--ohne-hud") HideHud();
+            if (a.StartsWith("--steh=")) { var p = a["--steh=".Length..].Split('x'); (Sim.Player.X, Sim.Player.Y) = (int.Parse(p[0]) + 0.5, int.Parse(p[1]) + 0.5); await Frames(2); } // die Figur auf dieses Feld stellen
+            if (a.StartsWith("--stufen=")) SetStages(a["--stufen=".Length..]);
+            if (a.StartsWith("--lage=")) SetSupply(a["--lage=".Length..]);
             if (a == "--cables") BuildCables();
             if (a == "--merge") BuildMerge();
             if (a == "--figures") Main.View.ShowFigures = true;
@@ -36,7 +41,7 @@ public partial class DevTools : Node
             if (a.StartsWith("--plans=")) await BuildPlans(a["--plans=".Length..]);
             if (a.StartsWith("--crew=")) BuildCrewDemo(int.Parse(a["--crew=".Length..]));
             if (a.StartsWith("--at=")) { var p = a["--at=".Length..].Split('x'); await Frames(2); Main.LookBy(WorldView.CellCenter(int.Parse(p[0]), int.Parse(p[1])) - Main.View.PositionOf(Sim.Player)); }
-            if (a.StartsWith("--zoom=")) { await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
+            if (a.StartsWith("--zoom=")) { if (Main.Region != null) await RegionReady(); Main.JumpTo(float.Parse(a["--zoom=".Length..], System.Globalization.CultureInfo.InvariantCulture)); await Frames(20); }
             if (a.StartsWith("--region-game=")) BuildRegionGame(int.Parse(a["--region-game=".Length..]));
             if (a == "--region-sun") BuildRegionSun();
             if (a == "--region-oil") BuildRegionOil();
@@ -110,6 +115,8 @@ public partial class DevTools : Node
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=solar") { try { await Frames(3); await PlaytestSolar(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=werk")) { try { await Frames(3); await PlaytestWorks(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=kontur")) { try { await Frames(3); await PlaytestRoutes(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=baender")) { try { await Frames(3); await PlaytestBelts(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=abschluss")) { try { await Frames(3); await PlaytestFinale(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=weg")) { try { await Frames(3); await PlaytestPath(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }

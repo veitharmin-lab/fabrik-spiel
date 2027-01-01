@@ -85,6 +85,12 @@ static class CrewTests
             Check("Kabel liegt unter dem Band", w.CableAt(x, y) != null && w.At(x, y) is Belt);
             Check("Abriss nimmt erst das Band, dann das Kabel", w.TryPlanRemove(x, y) && w.At(x, y) == null && w.CableAt(x, y) != null
                 && w.TryPlanRemove(x, y) && w.CableAt(x, y) == null && w.Money == 1000);
+            w.TryPlace(EntityKind.Belt, x, y, Dir.East); w.TryPlace(EntityKind.Cable, x, y, Dir.East);
+            Check("Wer das Kabel meint, bekommt das Kabel, das Band bleibt", w.Do(CommandType.Remove, x, y, c: Command.Wire) == 1 && w.CableAt(x, y) == null && w.At(x, y) is Belt
+                && w.Do(CommandType.Remove, x, y, c: Command.Wire) == 0 && w.At(x, y) is Belt);
+            w.TryPlace(EntityKind.Cable, x, y, Dir.East); w.Player.MoveY = -1; Steps(w, 30); w.Player.MoveY = 0;
+            Check("Aus der Ferne lassen sich beide einzeln vormerken und zurücknehmen", w.Do(CommandType.Remove, x, y, c: Command.Wire) == 1 && w.Do(CommandType.Remove, x, y) == 1 && w.Orders.Count == 2
+                && w.Do(CommandType.Cancel, x, y, c: Command.Wire) == 1 && w.Orders is [{ Kind: EntityKind.Belt, Type: OrderType.Remove }] && w.Do(CommandType.Cancel, x, y) == 1 && w.Orders.Count == 0);
         }
         foreach (int level in Enumerable.Range(1, CrewRules.Helpers.Length))
         {   // Gehilfen bauen, was die Figur nicht erreicht

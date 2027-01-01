@@ -49,6 +49,8 @@ public struct RateMeter
     int _count;
 
     internal void Mark(long tick) => _ticks[_count++ % Marks] = tick;
+    /// <summary>Wann zuletzt etwas kam, -1 = noch nie.</summary>
+    internal readonly long Last => _count == 0 ? -1 : _ticks[(_count - 1) % Marks];
 
     internal readonly long[]? Save()
     {

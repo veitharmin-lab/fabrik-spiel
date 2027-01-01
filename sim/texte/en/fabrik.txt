@@ -477,6 +477,10 @@ Verlust in Kabeln: {0}
 = Lost in cables: {0}
 Noch frei: {0}
 = Still free: {0}
+Noch frei: {0}, passt nicht durch die Kabel
+= Still free: {0}, but the cables are too thin
+Nichts mehr frei, zum Wachsen fehlt Strom
+= Nothing left to spare, growth needs more power
 Übriger Strom: +{0:N0} $ pro Minute
 = Spare power: +${0:N0} per minute
 Städte
@@ -499,8 +503,6 @@ Vorgemerkter Abriss: {0:N0}
 = Marked for demolition: {0:N0}
 PAUSE
 = PAUSED
-noch nicht zu gebrauchen
-= no use for it yet
 {0:N0} fertig
 = {0:N0} ready
 {0} fertig
@@ -1121,3 +1123,18 @@ will als Reserve
 = wants in reserve
 {0} mehr nötig
 = {0} more needed
+# Klick auf ein Band
+einem anderen Band
+= another belt
+führt zu
+= leads to
+staut sich auf {0}
+= backed up over {0}
+steht
+= stopped
+voll ausgelastet
+= at full capacity
+{0:0.#}/min
+= {0:0.#}/min
+{0} auf dem Band
+= {0} on the belt

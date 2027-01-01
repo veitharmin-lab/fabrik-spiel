@@ -61,8 +61,8 @@ public partial class WorldView
         {
             if (Sim.CableAt(x + d.Dx(), y + d.Dy()) is not { } c) continue;
             int flow = -c.FlowTo(d.Opposite()), s = StrengthOf(c, flow);
-            Pic(Atlas.CableShadow[s][(int)d], o);
-            Pic(Atlas.Cable[s][(int)d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], o);
+            Pic(CableLook.ArmShadow[s][(int)d], o);
+            Pic(CableLook.Arm[s][(int)d][s <= Idle ? 0 : flow > 0 ? _cableFrame : 8 + _cableFrame], o);
         }
     }
 

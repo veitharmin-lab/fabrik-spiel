@@ -19,7 +19,7 @@ public partial class RegionNetwork
         List<Vector2> ends = [];
         foreach (var t in Sim.Towers) if (t.From != null) { ends.Add(Middle(t.From)); ends.Add(Middle(t)); }
         float width = Wide(18, 2.6f);
-        var color = Sim.ExportKw > 0 ? Flowing : Dead;
+        var color = Sim.ExportKw > 0 ? Live : Dead;
         Lines(ends, Shade, width * 1.8f);
         Lines(ends, color, width);
         if (Sim.ExitTower is not { } last) return;

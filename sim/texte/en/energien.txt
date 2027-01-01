@@ -185,8 +185,6 @@ nur auf einem Ölfeld
 = only on an oil field
 Druck im Feld {0:0} %
 = Field pressure {0:0}%
-auf Dauer bis {0}
-= up to {0} in the long run
 leeres Rohr
 = empty pipe
 gerade leer
