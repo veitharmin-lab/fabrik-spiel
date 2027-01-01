@@ -133,6 +133,9 @@ public partial class Hud
     const double KwhTicks = 3600.0 * World.TicksPerSecond;
     internal string BatteryDoes(Battery b) => b.LoadKw > 0 ? T($"liefert {Units.Power(b.LoadKw)}") : b.ChargeKw > 0 ? T($"lädt mit {Units.Power(b.ChargeKw)}") : b.Level > 0.96 ? T("voll") : b is { Keeps: true, AvailableKw: > 0 } ? T("hebt den Rest für Verträge auf") : b.Level < 0.01 ? T($"leer, wartet auf {(b.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : Main.Sim.Inverters.Count == 0 ? T("wartet auf übrigen Wind") : Main.Sim.Turbines.Count == 0 ? T("wartet auf übrige Sonne") : T("wartet auf übrigen Wind oder Sonne");
 
+    /// <summary>Was einer dunklen Stadt fehlt, und ob es an den Verträgen liegt.</summary>
+    internal static string Lacks(int kw, bool evening, bool kept) => (evening ? T($"Abends braucht sie mehr als tagsüber, es fehlen {Units.Power(kw)}.") : T($"Es fehlen {Units.Power(kw)}.")) + (kept ? " " + T("Die Speicher heben ihren Rest für Verträge auf.") : "");
+
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? T("alles erforscht") : Main.Sim.LabMode == LabMode.Off ? T("ausgeschaltet") : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? T("Labor") : T("wartet auf übrigen Strom");
 
@@ -342,7 +345,7 @@ public partial class Hud
             Line();
             string? stopped = c.Limit switch
             {
-                _ when c.Connected && !c.Lit => (Units.Power(c.DemandKw - c.SuppliedKw) is var dark && c.ShortAtEvening ? T($"Abends braucht sie mehr als tagsüber, es fehlen {dark}.") : T($"Es fehlen {dark}.")) + (sim.WaitsForDeals(c) ? " " + T("Die Speicher heben ihren Rest für Verträge auf.") : ""),
+                _ when c.Connected && !c.Lit => Lacks(c.DemandKw - c.SuppliedKw, c.ShortAtEvening, sim.WaitsForDeals(c)),
                 CityLimit.NoCable => T("Es kommt noch kein Kabel an."),
                 CityLimit.NoCoal => T("Es fehlt Kohle, sie kommt per Band."),
                 CityLimit.Soot => T($"Ein {(sim.Burners.Count > 0 ? T("Kraftwerk mit Schornstein") : T("Kohlekraftwerk"))} steht näher als {Units.Length(c.SmokeRadius)}."),

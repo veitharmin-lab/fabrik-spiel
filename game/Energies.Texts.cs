@@ -118,7 +118,7 @@ public partial class Hud
         : s.Level > 0.96 ? T("voll") : s is { Keeps: true, AvailableKw: > 0 } ? T("hebt den Rest für Verträge auf") : s.Heated && Main.Sim.SunTowers.Any(t => t.HeatKw > 0 && t.Stores.Contains(s)) ? T("der Turm füllt ihn") : s.Level < 0.01 ? T($"leer, wartet auf {(s.Heated || s.Late || Main.Sim.Turbines.Count == 0 ? T("Sonne") : T("Wind"))}") : T("hält die Hitze");
 
     /// <summary>Was ein Speicher für Verträge zurückhält, als Satz.</summary>
-    internal static string KeepsFor(Store s) => s.Late ? T("Was Verträge bis zum Morgen noch brauchen, bekommen die Städte nicht.") : T("Die untere Hälfte ist für Verträge, die Städte bekommen nur die obere.");
+    internal static string KeepsFor(Store s) => s.Keep >= s.Capacity / 100 * ReserveRules.MostPercent ? T("Die untere Hälfte ist für Verträge, die Städte bekommen nur die obere.") : T("Was Verträge bis zum Morgen noch brauchen, bekommen die Städte nicht.");
 
     // ---- Ausführlich ----
 
