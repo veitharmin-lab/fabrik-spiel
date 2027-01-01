@@ -85,7 +85,7 @@ public sealed partial class World
         c.Coal += coal; c.Goods += all - coal;
         if (e is Store s) c.Stored += s.Stored;
         IEnumerable<PipeNode?> nodes = e switch { OilTank t => [t.Node], Pipe p => [p.Main, p.Over], IPiped m => m.Ports, _ => [] };
-        foreach (var n in nodes) if (n?.Net is { Room: > 0, Grams: > 0, Fluid: not Fluid.Water } net) c.Fluids[net.Fluid] = c.Fluids.GetValueOrDefault(net.Fluid) + (long)((Int128)net.Grams * n.Room / net.Room);
+        foreach (var n in nodes) if (n?.Net is { Room: > 0, Grams: > 0, Fluid: not (Fluid.Water or Fluid.Pure) } net) c.Fluids[net.Fluid] = c.Fluids.GetValueOrDefault(net.Fluid) + (long)((Int128)net.Grams * n.Room / net.Room);
         if (NeedsPiece(e.Kind)) Tally(c.Pieces, e.Kind, 1);
         if (e is Works w) for (int i = 0; i < w.Yard.Length; i++) if (w.Yard[i] > 0 && w.Spec.Recipes[i].Builds is { } big) Tally(c.Pieces, big, w.Yard[i]);
     }

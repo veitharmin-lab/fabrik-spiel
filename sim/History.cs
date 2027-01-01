@@ -47,6 +47,7 @@ public sealed class History
         new("strom.fehlt", Measure.Count, w => w.ShortSeconds),
         new("strom.kraftwerk1", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant).Sum(p => (long)p.LoadKw)),
         new("strom.kraftwerk2", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant2).Sum(p => (long)p.LoadKw)),
+        new("strom.kraftwerk3", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant3).Sum(p => (long)p.LoadKw)),
         new("kohle.abgebaut", Measure.Count, w => w.CoalMined),
         new("kohle.hand", Measure.Count, w => w.Player.CoalByHand),
         new("kohle.verbrannt", Measure.Count, w => w.CoalBurned - w.DustBurned),

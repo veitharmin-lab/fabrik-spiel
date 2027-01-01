@@ -4,7 +4,7 @@ namespace Fabrik.Sim;
 // quer darüber, wird es eine Brücke. Anschlüsse von Gebäuden und Tanks greifen von selbst in das Rohr davor. Alles, was so zusammenhängt, ist
 // ein Netz mit genau einem Stoff. Was zwei Stoffe zusammenbrächte, lässt sich gar nicht erst bauen.
 
-public enum Fluid : byte { None, Crude, Heavy, Diesel, Gas, Water }
+public enum Fluid : byte { None, Crude, Heavy, Diesel, Gas, Water, Pure }
 
 public static class PipeRules
 {
@@ -16,13 +16,13 @@ public static class PipeRules
     /// <summary>Alle vier Seiten eines Rohrs, ein Bit je Richtung.</summary>
     public const int Any = 15;
     /// <summary>Menge von Stoffen, ein Bit je Stoff.</summary>
-    public const int AnyFluid = 31;
+    public const int AnyFluid = 63;
     /// <summary>In Tanks gehört kein Wasser: Im Netz hülfe es keinem Kraftwerk, weil Wasser danach geht, was die Pumpen gerade fördern.</summary>
-    public const int TankFluids = AnyFluid & ~WaterRules.Bit;
+    public const int TankFluids = AnyFluid & ~WaterRules.Any;
     public static int Bit(Fluid f) => f == Fluid.None ? 0 : 1 << (int)f - 1;
     /// <summary>Der einzige Stoff der Menge. None, wenn es mehrere sind.</summary>
     public static Fluid Only(int set) => (set & set - 1) == 0 ? First(set) : Fluid.None;
-    internal static Fluid First(int set) { for (int f = 1; f <= (int)Fluid.Water; f++) if ((set & 1 << f - 1) != 0) return (Fluid)f; return Fluid.None; }
+    internal static Fluid First(int set) { for (int f = 1; f <= (int)Fluid.Pure; f++) if ((set & 1 << f - 1) != 0) return (Fluid)f; return Fluid.None; }
 
     /// <summary>Was beim Ziehen mit einem Feld geschieht, steht in Command.C: einzeln gesetzt, vom Nachbarn hineingezogen, oder quer darüber hinweg.</summary>
     public const int Single = 0, Drawn = 1, Crossed = 2;
@@ -207,7 +207,7 @@ public sealed partial class World
         var all = PipeNodes().ToList();
         foreach (var n in all) n.Seen = false;
         _pipeNets.Clear();
-        Span<long> sums = stackalloc long[6], kept = stackalloc long[6];
+        Span<long> sums = stackalloc long[(int)Fluid.Pure + 1], kept = stackalloc long[(int)Fluid.Pure + 1];
         foreach (var start in all)
         {
             if (start.Seen) continue;
@@ -224,9 +224,10 @@ public sealed partial class World
             for (int f = 1; f < sums.Length; f++)
                 if ((net.Mask & PipeRules.Bit((Fluid)f)) != 0 && (kept[f], sums[f]).CompareTo((kept[(int)net.Fluid], net.Grams)) > 0) (net.Fluid, net.Grams) = ((Fluid)f, sums[f]);
             if (net.Grams == 0) net.Fluid = PipeRules.Only(net.Mask);
-            after += net.Grams;
             _pipeNets.Add(net);
         }
+        SameWater();
+        foreach (var net in _pipeNets) after += net.Grams;
         Spilled += before - after;
         foreach (var p in _pipes)
         {
@@ -237,6 +238,25 @@ public sealed partial class World
         foreach (var r in _refiners) r.Ports[0].Net.Refiners.Add(r);
         foreach (var net in _pipeNets) TrimOffers(net);
         _dirty = _waterDirty = true;
+    }
+
+    /// <summary>Eine Druckstation reicht weiter, was hineingeht: Vor und hinter ihr darf nur dasselbe Wasser stehen.</summary>
+    void SameWater()
+    {
+        for (bool again = true; again;)
+        {
+            again = false;
+            foreach (var b in _boosters)
+            {
+                if (b.Cleans || (b.In.Net.Mask & b.Out.Net.Mask) is not (> 0 and var both)) continue;
+                foreach (var net in new[] { b.In.Net, b.Out.Net })
+                {
+                    if (net.Mask == both) continue;
+                    net.Mask = both; again = true;
+                    if (net.Grams == 0 || (both & PipeRules.Bit(net.Fluid)) == 0) (net.Fluid, net.Grams) = (PipeRules.Only(both), 0);
+                }
+            }
+        }
     }
 
     // ---- Was darf zusammen? ----
@@ -250,13 +270,13 @@ public sealed partial class World
     {
         if (k == EntityKind.Pipe) { var p = new Pipe(x, y, dir); return Clash(p.Over == null ? [(p.Main, p.Links)] : [(p.Main, p.Links), (p.Over, p.Links)]); }
         if (k == EntityKind.Tank) return Clash([(new OilTank(x, y).Node, -1)]);
-        if (k is EntityKind.Plant or EntityKind.Plant2 && !Wet) return null;
+        if (PlantSpec.Is(k) && !Wet) return null;
         var specs = OilRules.PortsOf(k);
-        return specs.Length == 0 ? null : Clash(Array.ConvertAll(PortSpec.Build(specs, x, y, SizeOf(k), dir), p => ((PipeNode)p, -1)), k is EntityKind.WellPump or EntityKind.Plant or EntityKind.Plant2 ? 2 : 0);
+        return specs.Length == 0 ? null : Clash(Array.ConvertAll(PortSpec.Build(specs, x, y, SizeOf(k), dir), p => ((PipeNode)p, -1)), k is EntityKind.WellPump or EntityKind.Booster || PlantSpec.Is(k) ? 2 : 0);
     }
 
     /// <param name="nodes">neue Stücke mit den Seiten ihres Rohrs, -1 = Anschluss oder Tank</param>
-    /// <param name="joined">so viele davon, von vorn gezählt, hängen auch untereinander zusammen</param>
+    /// <param name="joined">so viele davon, von vorn gezählt, hängen auch untereinander zusammen oder reichen wie eine Druckstation denselben Stoff weiter</param>
     (Fluid, Fluid)? Clash((PipeNode Node, int Links)[] nodes, int joined = 0)
     {
         var groups = new List<(int Set, List<PipeNet> Nets, bool Joined)>();

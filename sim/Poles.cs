@@ -64,7 +64,7 @@ public sealed partial class World
         Pump => OilRules.PumpKw,
         WaterPump { Kind: EntityKind.ShorePump } => WaterRules.ShoreKw,
         WaterPump => WaterRules.WellKw,
-        Booster => WaterRules.BoosterKw,
+        Booster b => b.Kw,
         Refiner r => r.Spec.Kw,
         Injector => InjectorRules.Kw,
         Lab => LabMode != LabMode.Off && ResearchLeft ? ResearchRules.LabKw : 0,

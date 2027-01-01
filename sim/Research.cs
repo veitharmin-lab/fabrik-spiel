@@ -40,6 +40,7 @@ public enum Tech : byte
     SmokeFilters, Wind, Batteries, ElectricFurnace,
     Solar, SunTower, Crystals,
     Waterworks,
+    Purification,
 }
 
 /// <summary>Was man von einer Stufe sieht: die nächste ganz, die danach grau, die übernächste schwarz, weiter nichts.</summary>
@@ -101,6 +102,7 @@ public static class ResearchTree
 
         // Neben der Kohle statt in ihrer Reihe: Wer schon am Fluss bauen will, soll dafür keine Mühlen erforschen müssen
         new(Tech.Waterworks, Branch.Water, "wasserbau", "Wasserbau", "Uferpumpen holen viel Wasser aus Fluss und See, Druckstationen bringen es weit."),
+        new(Tech.Purification, Branch.Water, "aufbereitung", "Wasseraufbereitung", "Aufbereitetes Wasser für Kraftwerk 3. Es macht aus Kohlenstaub doppelt so viel Strom wie Kraftwerk 1 aus Kohle."),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)

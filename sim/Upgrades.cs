@@ -1,7 +1,7 @@
 namespace Fabrik.Sim;
 
 /// <summary>Was man verbessern kann. Die Nummern stehen im Spielstand, Neues kommt ans Ende.</summary>
-public enum Upgrade { MinerSpeed, BeltSpeed, Plant1, CableCapacity, Plant2, Wind, Sun, Oil }
+public enum Upgrade { MinerSpeed, BeltSpeed, Plant1, CableCapacity, Plant2, Wind, Sun, Oil, Plant3 }
 
 /// <summary>
 /// Ein Upgrade gilt sofort für alles seiner Art. Jedes Kraftwerk-Level hat sein eigenes mit sechs Ausbaustufen: Die erste hat es,
@@ -11,11 +11,11 @@ public static class UpgradeRules
 {
     /// <summary>Ausbaustufen je Kraftwerk-Level, und was jede gekaufte in Prozent der Grundleistung dazugibt. Voll ausgebaut ist es das Dreifache.</summary>
     public const int Stages = 6, StagePercent = 40;
-    public static bool IsPower(Upgrade u) => u is Upgrade.Plant1 or Upgrade.Plant2 or Upgrade.Wind or Upgrade.Sun or Upgrade.Oil;
+    public static bool IsPower(Upgrade u) => u is Upgrade.Plant1 or Upgrade.Plant2 or Upgrade.Plant3 or Upgrade.Wind or Upgrade.Sun or Upgrade.Oil;
     /// <summary>So oft kann man es kaufen.</summary>
     public static int MostOf(Upgrade u) => IsPower(u) ? Stages - 1 : World.MaxUpgradeLevel;
     /// <summary>Welches Upgrade macht dieses Kohlekraftwerk stärker?</summary>
-    public static Upgrade Of(EntityKind plant) => plant == EntityKind.Plant2 ? Upgrade.Plant2 : Upgrade.Plant1;
+    public static Upgrade Of(EntityKind plant) => plant switch { EntityKind.Plant3 => Upgrade.Plant3, EntityKind.Plant2 => Upgrade.Plant2, _ => Upgrade.Plant1 };
 
     /// <summary>Bis 0.13 gab es nur eine Verbesserung für jeden Strom, mit acht Schritten zu 25 %. Kann weg, sobald niemand mehr solche Stände lädt.</summary>
     internal static int[] Renewed(int[] levels)
@@ -29,7 +29,7 @@ public static class UpgradeRules
 
 public sealed partial class World
 {
-    public const int UpgradeCount = 8;
+    public const int UpgradeCount = 9;
     /// <summary>So oft kann man Minen, Bänder und Kabel verbessern. Für Strom siehe UpgradeRules.MostOf.</summary>
     public const int MaxUpgradeLevel = 8;
     readonly int[] _levels = new int[UpgradeCount];
@@ -51,6 +51,7 @@ public sealed partial class World
     public bool IsVisible(Upgrade u) => LevelOf(u) > 0 || Earned * 2 >= CostOf(u) && u switch
     {
         Upgrade.Plant2 => Owned(EntityKind.Plant2) > 0,
+        Upgrade.Plant3 => Owned(EntityKind.Plant3) > 0,
         Upgrade.Wind => _turbines.Count > 0,
         Upgrade.Sun => _modules.Count + _inverters.Count + _mirrors.Count + _sunTowers.Count + _sandStores.Count > 0,
         Upgrade.Oil => _burners.Count > 0,

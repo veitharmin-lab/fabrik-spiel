@@ -8,7 +8,7 @@ static class WaterTests
     public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Old, Books, Biomes3, c => Wild(c, 60), .. WaterShareTests.All, .. WaterGridTests.All]);
 
     /// <summary>Wiese mit einer Stadt rechts und einem See links oben.</summary>
-    static World Lake(int goal = 200_000, int width = 200, int height = 60, bool wet = true, bool all = true)
+    internal static World Lake(int goal = 200_000, int width = 200, int height = 60, bool wet = true, bool all = true)
     {
         var plan = CityPlans.Of(0, 1) with { StartKw = goal / 2, GoalKw = goal, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } };
         var map = new MapData(width, height, 1, Biomes.Meadow) { Start = (4, height - 6) };
@@ -19,7 +19,7 @@ static class WaterTests
         return w;
     }
     /// <summary>Kraftwerk mit Kabel zur Stadt und einem Mast daneben.</summary>
-    static Plant Station(World w, int x, int y, EntityKind k = EntityKind.Plant, bool coal = true)
+    internal static Plant Station(World w, int x, int y, EntityKind k = EntityKind.Plant, bool coal = true)
     {
         var p = Put<Plant>(w, k, x, y); int size = World.SizeOf(k);
         if (coal) { p.Coal = p.Spec.Capacity; p.Endless = true; }
@@ -41,7 +41,7 @@ static class WaterTests
     }
     internal static void Mast(World w, Entity e) { for (int x = e.X - 2; x <= e.X + 3; x++) for (int y = e.Y - 2; y <= e.Y + 3; y++) if (w.At(x, y) == null && w.PipeAt(x, y) == null && w.TryPlace(EntityKind.Pole, x, y, Dir.East)) { if (w.Water(e)) return; w.Remove(x, y); } throw new Exception("kein Mast"); }
     /// <summary>Das mittlere Feld vor dem Stromausgang.</summary>
-    static (int X, int Y) Exit(Plant p) { int s = World.SizeOf(p.Kind); return p.Dir switch { Dir.East => (p.X + s, p.Y + 1), Dir.West => (p.X - 1, p.Y + 1), Dir.South => (p.X + 1, p.Y + s), _ => (p.X + 1, p.Y - 1) }; }
+    internal static (int X, int Y) Exit(Plant p) { int s = World.SizeOf(p.Kind); return p.Dir switch { Dir.East => (p.X + s, p.Y + 1), Dir.West => (p.X - 1, p.Y + 1), Dir.South => (p.X + 1, p.Y + s), _ => (p.X + 1, p.Y - 1) }; }
     static bool Water(this World w, Entity e) { w.Step(); return e.Feeder != null; }
 
     // ---- Bauen ----
@@ -74,7 +74,7 @@ static class WaterTests
 
     // ---- Kaltstart, Stromausfall ----
 
-    static int Until(World w, int most, Func<bool> ok) { for (int t = 0; t < most; t++) { if (ok()) return t; Refuel(w); w.Step(); } return -1; }
+    internal static int Until(World w, int most, Func<bool> ok) { for (int t = 0; t < most; t++) { if (ok()) return t; Refuel(w); w.Step(); } return -1; }
     /// <summary>Was ewig reicht, muss man auch nachfüllen.</summary>
     static void Refuel(World w) { foreach (var p in w.Plants) if (p.Endless) p.Coal = p.Spec.Capacity; }
     static void Burn(World w, int ticks) => Go(w, ticks, () => Refuel(w));
@@ -312,8 +312,8 @@ static class WaterTests
         string bad = ""; long boosted = 0, flown = 0; int mixed = 0;
         Parallel.For(0, count, seed =>
         {
-            var w = Lake(80_000, 80, 50); w.HireForTest(1); var r = new Random(seed); if (seed % 3 == 0) { Learn(w, Tech.Blasting, Tech.Oil, Tech.Gas); w.PutOre(ItemType.Oil, 30, 30, 6); }
-            var kinds = new[] { EntityKind.WellPump, EntityKind.ShorePump, EntityKind.Booster, EntityKind.Plant, EntityKind.Plant2, EntityKind.Pole, EntityKind.Tank, EntityKind.Pump, EntityKind.OilPlant };
+            var w = Lake(80_000, 80, 50); w.Learn(Tech.Purification); w.HireForTest(1); var r = new Random(seed); if (seed % 3 == 0) { Learn(w, Tech.Blasting, Tech.Oil, Tech.Gas); w.PutOre(ItemType.Oil, 30, 30, 6); }
+            var kinds = new[] { EntityKind.WellPump, EntityKind.ShorePump, EntityKind.Booster, EntityKind.Plant, EntityKind.Plant2, EntityKind.Pole, EntityKind.Purifier, EntityKind.Plant3, EntityKind.Tank, EntityKind.Pump, EntityKind.OilPlant };
             string? odd = null;
             var first = Station(w, 30, 14, seed % 2 == 0 ? EntityKind.Plant : EntityKind.Plant2); first.Coal = 20; first.Endless = false; Mast(w, Beside(w, first.Ports[0]));
             if (w.Knows(Tech.Oil)) { var oil = Put<Pump>(w, EntityKind.Pump, 31, 31); Draw(w, (oil.Ports[0].X + 1, oil.Ports[0].Y), (40, oil.Ports[0].Y)); }

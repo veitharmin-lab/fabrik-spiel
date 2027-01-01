@@ -28,13 +28,17 @@ public static class WaterRules
     public const int KwStep = 100;
     public const double WellPrice = 20, WellGrowth = 1.2, ShorePrice = 60, ShoreGrowth = 1.15, BoosterPrice = 80, BoosterGrowth = 1.1;
     public const int Calm = 10;
-    internal const int Bit = 16;
+    /// <summary>Wasseraufbereitung: so viel, wie durch ein Rohr passt, und 10 kW je kg/s.</summary>
+    public const int PurifierGrams = PipeGrams, PurifierKw = 500;
+    public const double PurifierPrice = 400, PurifierGrowth = 1.15;
+    /// <summary>Wasser, aufbereitetes Wasser, und beides zusammen.</summary>
+    internal const int Bit = 16, PureBit = 32, Any = Bit | PureBit;
 
     /// <summary>Gramm je Tick für diese Leistung.</summary>
     public static int ThirstOf(int kw) => (kw + PerGram - 1) / PerGram;
     public static bool IsPump(EntityKind k) => k is EntityKind.WellPump or EntityKind.ShorePump;
-    public static bool Is(EntityKind k) => IsPump(k) || k == EntityKind.Booster;
-    public static readonly EntityKind[] Machines = [EntityKind.WellPump, EntityKind.ShorePump, EntityKind.Booster];
+    public static bool Is(EntityKind k) => IsPump(k) || k is EntityKind.Booster or EntityKind.Purifier;
+    public static readonly EntityKind[] Machines = [EntityKind.WellPump, EntityKind.ShorePump, EntityKind.Booster, EntityKind.Purifier];
     /// <summary>Nach so vielen Rohren kommen noch so viele Prozent an.</summary>
     public static int PercentAfter(int cells) => Math.Clamp(100 - 100 * Math.Max(0, cells - FreeCells) / (10 * LossCells), 0, 100);
 }
@@ -50,6 +54,7 @@ public enum WaterLack : byte
     Booster,        // der Druckstation davor fehlt Strom
     PressureBefore, // schon bis zur Druckstation ist es zu weit
     Reversed,       // Wasser gibt es nur auf der falschen Seite einer Druckstation
+    Purifier,       // mehr schafft die Wasseraufbereitung davor nicht
 }
 
 /// <summary>Holt Wasser aus dem Fluss oder aus dem Boden.</summary>
@@ -77,10 +82,18 @@ public sealed class WaterPump : Entity, IPiped
     internal void Step(bool first) => Grams = (first ? 0 : Grams) + (int)Ports[0].Net.Put(Fluid.Water, first ? Math.Min(Asked, Now) : Now - Grams);
 }
 
-/// <summary>Druckstation: Hinten herein, vorn mit vollem Druck wieder hinaus. Davor und dahinter sind zwei getrennte Leitungen.</summary>
-public sealed class Booster(int x, int y, Dir dir) : Entity(EntityKind.Booster, x, y, dir), IPiped
+/// <summary>
+/// Druckstation: Hinten herein, vorn mit vollem Druck wieder hinaus. Davor und dahinter sind zwei getrennte Leitungen.
+/// Die Wasseraufbereitung arbeitet genauso, macht aber aufbereitetes Wasser daraus und gibt keinen neuen Druck: Für den zählt der Weg durch sie hindurch weiter.
+/// </summary>
+public sealed class Booster(int x, int y, Dir dir, EntityKind kind = EntityKind.Booster) : Entity(kind, x, y, dir), IPiped
 {
-    public Port[] Ports { get; } = PortSpec.Build(OilRules.PortsOf(EntityKind.Booster), x, y, World.SizeOf(EntityKind.Booster), dir);
+    public Port[] Ports { get; } = PortSpec.Build(OilRules.PortsOf(kind), x, y, World.SizeOf(kind), dir);
+    /// <summary>Ist es eine Wasseraufbereitung?</summary>
+    public bool Cleans => Kind == EntityKind.Purifier;
+    /// <summary>Gramm je Tick mit Strom.</summary>
+    public int Most => Cleans ? WaterRules.PurifierGrams : WaterRules.PipeGrams;
+    public int Kw => Cleans ? WaterRules.PurifierKw : WaterRules.BoosterKw;
     public Port In => Ports[0];
     public Port Out => Ports[1];
     /// <summary>Führt außen herum noch ein Rohr, schöbe sie das Wasser nur im Kreis.</summary>
@@ -92,11 +105,13 @@ public sealed class Booster(int x, int y, Dir dir) : Entity(EntityKind.Booster, 
     internal FlowMeter Meter;
     public double GramsPerSecond => Meter.PerSecond;
     internal override bool TryInsert(World w, ItemType type, Dir from, int pos, int moved) => false;
-    internal int Now => WaterRules.PipeGrams * Math.Max(WaterRules.IdlePercent, Power) / 100;
+    internal int Now => Most * Math.Max(WaterRules.IdlePercent, Power) / 100;
+    /// <summary>Über sie geht nichts: Sie schöbe nur im Kreis, oder dahinter darf nur anderes Wasser stehen.</summary>
+    internal bool Dead => Idle || !Cleans && (In.Net.Mask & Out.Net.Mask) == 0;
     internal void Step(World w)
     {
         Grams = 0;
-        if (!Idle) { Grams = (int)Out.Net.Put(Fluid.Water, Math.Min(Math.Min(Allowed, Now), In.Net.Grams)); In.Net.Take(Grams); }
+        if (!Dead) { Grams = (int)Out.Net.Put(Cleans ? Fluid.Pure : In.Net.Fluid, Math.Min(Math.Min(Allowed, Now), In.Net.Grams)); In.Net.Take(Grams); }
         Meter.Add(Grams, w.Tick);
     }
 }
@@ -138,6 +153,8 @@ public sealed partial class World
         public long Cap;
         /// <summary>Nur beim Suchen: Ihr Einlass ist erreicht, sie ist vorgemerkt.</summary>
         public bool Turned;
+        /// <summary>Eine Wasseraufbereitung. Für die Wege ist sie ein Stück Rohr, das nur in eine Richtung geht.</summary>
+        public bool Cleans => Booster.Cleans;
     }
 
     /// <summary>
@@ -158,8 +175,8 @@ public sealed partial class World
         public long[][] Most = [], Flow = [];
         /// <summary>Was jede Pumpe noch hat.</summary>
         public long[] Left = [];
-        /// <summary>Bei jedem Einlass seine Druckstation.</summary>
-        public Lift?[] Inlet = [];
+        /// <summary>Bei jedem Einlass seine Druckstation, und bei jedem Einlass seine Wasseraufbereitung.</summary>
+        public Lift?[] Inlet = [], Cleaner = [];
         // Zettel für die Suche: woher man zu einem Stück kommt (und der wievielte Nachbar es dort ist), wie weit es seit der letzten Pumpe oder Druckstation ist
         public int[] From = [], Via = [], Way = [], Mark = [], Kids = [], Order = [];
         public long[] Rate = []; public int Found;
@@ -195,13 +212,16 @@ public sealed partial class World
         if (_waterDirty || _water.Find(g => g.Taps.Exists(t => t.Plant == p)) is not { } g || g.Taps.Find(t => t.Plant == p) is not { Short: true } tap) return WaterLack.None;
         var net = p.Ports[0].Net;
         if (!g.Fed.Contains(net)) return g.Lifts.Exists(s => DryBehind(g, s)?.Contains(net) == true) ? WaterLack.Reversed : WaterLack.NoPump;
-        if (tap.Cells < 0) return g.Pumps.Exists(u => u.Pump.Ports[0].Net == net) || g.Lifts.Exists(s => s.Booster.Out.Net == net && s.Cells >= 0) ? WaterLack.Pressure : WaterLack.PressureBefore;
+        if (tap.Cells < 0) return g.Pumps.Exists(u => u.Pump.Ports[0].Net == net) || g.Lifts.Exists(s => s.Booster.Out.Net == net && (s.Cleans || s.Cells >= 0)) ? WaterLack.Pressure : WaterLack.PressureBefore;
         if (tap.TooFar) return WaterLack.Pressure;
         Search(g, wide: true);
         if (g.Way[tap.Node] < 0) return WaterLack.Pumps;
-        // Irgendwo ist noch etwas übrig, es kommt nur nicht durch. Liegt es an einer Druckstation, der Strom fehlt oder Druck davor?
+        // Irgendwo ist noch etwas übrig, es kommt nur nicht durch. Liegt es an einer Aufbereitung, oder an einer Druckstation, der Strom fehlt oder Druck davor?
         for (int at = tap.Node; g.From[at] is >= 0 and var from; at = from)
+        {
+            if (g.Cleaner[from] is { } c && c.Way == g.Via[at] && g.Flow[from][c.Way] >= g.Most[from][c.Way]) return WaterLack.Purifier;
             if (g.Inlet[from] is { } s && s.Way == g.Via[at] && g.Flow[from][s.Way] >= s.Cap && (s.Booster.Power < 100 || s.Cap < Carries)) return s.Booster.Power < 100 ? WaterLack.Booster : WaterLack.PressureBefore;
+        }
         return WaterLack.PipeFull;
     }
     /// <summary>Vor dieser Druckstation ist keine Pumpe. Nach einem Umbau erst bekannt, wenn neu gerechnet ist.</summary>
@@ -211,12 +231,12 @@ public sealed partial class World
     /// <summary>Die Leitungen ohne Pumpe, die Wasser bekämen, stünde diese Druckstation andersherum. Null, wenn das nichts brächte.</summary>
     static HashSet<PipeNet>? DryBehind(WaterGrid g, Lift s)
     {
-        if (g.Fed.Contains(s.Booster.In.Net) || !g.Fed.Contains(s.Booster.Out.Net)) return null;
+        if (s.Cleans || g.Fed.Contains(s.Booster.In.Net) || !g.Fed.Contains(s.Booster.Out.Net)) return null;
         var dry = new HashSet<PipeNet> { s.Booster.In.Net };
         for (bool again = true; again;)
         {
             again = false;
-            foreach (var o in g.Lifts) if (o != s && (dry.Contains(o.Booster.In.Net) || dry.Contains(o.Booster.Out.Net))) foreach (var net in new[] { o.Booster.In.Net, o.Booster.Out.Net }) again |= !g.Fed.Contains(net) && dry.Add(net);
+            foreach (var o in g.Lifts) if (o != s && (dry.Contains(o.Booster.In.Net) || !o.Cleans && dry.Contains(o.Booster.Out.Net))) foreach (var net in new[] { o.Booster.In.Net, o.Booster.Out.Net }) again |= !g.Fed.Contains(net) && dry.Add(net);
         }
         return dry;
     }
@@ -247,7 +267,7 @@ public sealed partial class World
         foreach (var p in _plants) if (p.NeedsWater) Of(p.Ports[0].Net);
         foreach (var b in _boosters)
         {
-            if (b.Idle) { b.Allowed = 0; continue; }
+            if (b.Dead) { b.Allowed = 0; continue; }
             var (one, two) = (Of(b.In.Net), Of(b.Out.Net));
             if (one == two) continue;
             foreach (var net in two.Nets) { of[net] = one; one.Nets.Add(net); }
@@ -258,11 +278,11 @@ public sealed partial class World
             var nodes = g.Nets.SelectMany(n => n.Nodes).ToList(); int count = nodes.Count;
             for (int i = 0; i < count; i++) nodes[i].Nr = i;
             var beside = nodes.Select(o => Beside(o).Select(x => x.Nr).Distinct().ToList()).ToArray();
-            g.Inlet = new Lift?[count];
+            (g.Inlet, g.Cleaner) = (new Lift?[count], new Lift?[count]);
             foreach (var b in _boosters)
             {
-                if (b.Idle || of[b.In.Net] != g) continue;
-                var s = new Lift(b, b.In.Nr, b.Out.Nr, beside[b.In.Nr].Count); g.Lifts.Add(s); g.Inlet[s.In] = s; beside[s.In].Add(s.Out); beside[s.Out].Add(s.In);
+                if (b.Dead || of[b.In.Net] != g) continue;
+                var s = new Lift(b, b.In.Nr, b.Out.Nr, beside[b.In.Nr].Count); g.Lifts.Add(s); (b.Cleans ? g.Cleaner : g.Inlet)[s.In] = s; beside[s.In].Add(s.Out); beside[s.Out].Add(s.In);
             }
             bool IsPipe(int i) => nodes[i].Room == PipeRules.Room && nodes[i] is not Port; // nur Rohre bremsen, Anschlüsse untereinander nicht
             g.Beside = [.. beside.Select(to => to.ToArray())];
@@ -324,7 +344,7 @@ public sealed partial class World
                 {
                     int next = g.Beside[at][k];
                     if (k == through || g.Way[next] >= 0 && g.Way[next] <= way || g.Mark[next] == wave) continue;
-                    if (!(wide && g.Most[at][k] == Carries) && g.Flow[at][k] >= g.Most[at][k]) continue;
+                    if (!(wide && (g.Most[at][k] == Carries || g.Cleaner[at]?.Way == k)) && g.Flow[at][k] >= g.Most[at][k]) continue;
                     Go(next, at, k, way);
                 }
             }
@@ -405,7 +425,7 @@ public sealed partial class World
         foreach (var g in _water)
         {
             for (int i = 0; i < g.Pumps.Count; i++) { var p = g.Pumps[i].Pump; g.Left[i] = Gives(p, p.Most, p.Now); p.Asked = Grams(g.Left[i]); }
-            foreach (var s in g.Lifts) g.Most[s.In][s.Way] = Gives(s.Booster, WaterRules.PipeGrams, s.Booster.Now);
+            foreach (var s in g.Lifts) g.Most[s.In][s.Way] = Gives(s.Booster, s.Booster.Most, s.Booster.Now);
             foreach (var t in g.Taps) { t.Want = ThirstOf(t.Plant.Kind); t.Claim = steady && Idle(t.Plant) ? 0 : Math.Min(t.Want, Kept(t.Plant)); } // beim Weggehen zählt die letzte Minute nicht mehr
             Deal(g);
             for (int i = 0; i < g.Pumps.Count; i++) g.Pumps[i].Pump.Asked -= (int)(g.Left[i] / Drops);
@@ -470,11 +490,11 @@ public sealed partial class World
 
     internal sealed record WaterData(int[][] Pumps, int[][] Boosters);
     WaterData? SaveWater() => _waterPumps.Count + _boosters.Count == 0 ? null : new(
-        _waterPumps.Select(p => new[] { (int)p.Kind, p.X, p.Y, (int)p.Dir, p.Power, p.Asked }).ToArray(), _boosters.Select(b => new[] { b.X, b.Y, (int)b.Dir, b.Power, b.Allowed }).ToArray());
+        _waterPumps.Select(p => new[] { (int)p.Kind, p.X, p.Y, (int)p.Dir, p.Power, p.Asked }).ToArray(), _boosters.Select(b => new[] { b.X, b.Y, (int)b.Dir, b.Power, b.Allowed, (int)b.Kind }).ToArray());
     void LoadWater(WaterData? d)
     {
         if (d == null) return;
         foreach (var p in d.Pumps) Add(new WaterPump(p[1], p[2], (Dir)p[3], (EntityKind)p[0]) { Power = Math.Clamp(p[4], 0, 100), Asked = p.Length > 5 ? Math.Clamp(p[5], 0, WaterRules.ShoreGrams) : 0 });
-        foreach (var b in d.Boosters) Add(new Booster(b[0], b[1], (Dir)b[2]) { Power = Math.Clamp(b[3], 0, 100), Allowed = Math.Clamp(b[4], 0, WaterRules.PipeGrams) });
+        foreach (var b in d.Boosters) Add(new Booster(b[0], b[1], (Dir)b[2], b.Length > 5 ? (EntityKind)b[5] : EntityKind.Booster) { Power = Math.Clamp(b[3], 0, 100), Allowed = Math.Clamp(b[4], 0, WaterRules.PipeGrams) });
     }
 }

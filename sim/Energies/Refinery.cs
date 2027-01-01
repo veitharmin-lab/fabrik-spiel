@@ -188,7 +188,7 @@ public sealed partial class World
             var net = _pipeNets[i]; long fluid = d.Nets[i][0], grams = Math.Min(d.Nets[i][1], net.Room);
             if (net.Mask == 0) throw new InvalidDataException($"Zwei Stoffe in einer Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
             if (grams <= 0) continue;
-            if (fluid is < 1 or > (int)Fluid.Water || (net.Mask & PipeRules.Bit((Fluid)fluid)) == 0) throw new InvalidDataException($"Falscher Stoff {fluid} in der Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
+            if (fluid is < 1 or > (int)Fluid.Pure || (net.Mask & PipeRules.Bit((Fluid)fluid)) == 0) throw new InvalidDataException($"Falscher Stoff {fluid} in der Leitung bei {net.Nodes[0].X}, {net.Nodes[0].Y}");
             (net.Fluid, net.Grams) = ((Fluid)fluid, grams);
         }
         for (int i = 0; i < offers.Count; i++) _burners[i].AvailableKw = offers[i];

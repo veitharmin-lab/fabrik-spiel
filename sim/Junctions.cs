@@ -312,7 +312,7 @@ public sealed partial class World
     {
         (EntityKind.Belt, var d, _, _) => d != way.Opposite(),
         (EntityKind.Crossing, _, _, _) => !WillHand(x, y, way.Opposite()),
-        (EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight, var d, _, _) => d == way,
+        (EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.Mill or EntityKind.Freight, var d, _, _) => d == way,
         (EntityKind.City, _, _, _) => Takes(At(x, y), way),
         var (k, d, _, _) => WorksSpec.Of(k) != null && d == way,
         _ => false,
