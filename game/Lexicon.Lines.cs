@@ -84,10 +84,20 @@ public static partial class Lexicon
         Topic("gehilfen", "zeichen_bauen", () => T("Gehilfen"), w => w.HelperVisible, w =>
         [
             T("Gehilfen fliegen zu dem, was du geplant hast, und bauen es für dich oder reißen es ab."),
-            w.HelperLevel > 0 ? T($"Jeder Gehilfe baut im Umkreis von {Units.Length(w.HelperReach)}. Ohne Arbeit folgen sie dir, mit {Settings.Label(Act.Helpers)} schickst du sie zu der Stelle unter der Maus. Einzelne Bänder, Kabel und Maschinen bauen sie nur in deiner Sichtweite.") : null,
-            T($"Du selbst baust im Umkreis von {Units.Length(CrewRules.PlayerReach)} sofort, planen kannst du bis {Units.Length(CrewRules.Sight)} weit. Was dazwischen liegt, wartet als Planung, bis du oder ein Gehilfe nah genug ist."),
+            w.HelperLevel > 0 ? T($"Jeder Gehilfe baut im Umkreis von {Units.Length(w.HelperReach)}. Ohne Arbeit folgen sie dir, mit {Settings.Label(Act.Helpers)} schickst du sie zu der Stelle unter der Maus. {(w.HasCameras ? T("Was du einmal geplant hast, bauen sie überall, auch wo es inzwischen dunkel ist.") : T("Einzelne Bänder, Kabel und Maschinen bauen sie nur in deiner Sichtweite."))}") : null,
+            T($"Du selbst baust im Umkreis von {Units.Length(CrewRules.PlayerReach)} sofort. Was weiter weg ist, wartet als Planung, bis du oder ein Gehilfe nah genug ist."),
             T($"Kohle schaufeln Gehilfen nicht, das geht nur von Hand. Hältst du mit leerer Hand die Maustaste auf einem freien Kohlefeld in deiner Nähe gedrückt, füllt sich dein Rucksack, er fasst {Units.Mass(CrewRules.PocketSize)}. Ein Klick auf ein Kohlekraftwerk in Reichweite schaufelt die Kohle hinein."),
-        ], "bauplaene", EntityKind.Plant, Tech.LongArms, Tech.BigSwarm),
+        ], "sicht", "bauplaene", EntityKind.Plant, Tech.LongArms, Tech.BigSwarm),
+
+        // Regeln in Sight.cs. Was bei Stromausfall geschieht, steht je Spielstand fest
+        Topic("sicht", "zeichen_sicht", () => T("Sicht"), _ => true, w =>
+        [
+            T($"Du siehst {Units.Length(CrewRules.Sight)} weit, dahinter ist es dunkel. Planen und abreißen kannst du nur, wo es hell ist."),
+            w.HasCameras ? T($"Kameras sehen, was an deinem Stromnetz liegt: {Units.Length(SightRules.Around)} um Masten, Kraftwerke und angeschlossene Städte und {Units.Length(SightRules.AlongCable)} neben Kabeln. Auch dort kannst du planen und abreißen, egal, wo du stehst.") : null,
+            !w.HasCameras ? null : w.SightRule == SightRule.Live ? T("Das geht nur, solange Strom da ist. Fällt er aus, wird es dort dunkel.")
+                : T("Ein Kraftwerk muss dafür einmal gelaufen sein. Fällt der Strom aus, bleibt es hell. Dunkel wird es erst, wenn die Leitung zu keinem Kraftwerk mehr führt."),
+            !w.HasCameras ? null : w.HelperLevel > 0 ? T("Gehilfen fliegen hin und bauen dort für dich, auch wenn es inzwischen dunkel geworden ist.") : T("Ohne Gehilfen wartet, was du weit weg planst, bis du selbst dort bist."),
+        ], "gehilfen", "netz", "abreissen", Tech.Cameras),
 
         Topic("bauplaene", "zeichen_bauplan", () => T("Baupläne"), w => w.BlueprintsFree, w =>
         [
@@ -103,9 +113,9 @@ public static partial class Lexicon
             T("Mit leerer Hand geht es auch mit der rechten Maustaste. Hältst du sie gedrückt, streichst du damit über Bänder und Kabel."),
             T("Du bekommst den vollen Preis zurück. Was darin gespeichert ist, zum Beispiel Kohle, geht verloren."),
             Catalog.Pieces.Any(k => Shown(w, k)) ? T("Was statt Geld ein fertiges Stück gekostet hat, kommt zurück ins Lager.") : null,
-            w.HelperVisible ? T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist. Weiter als {Units.Length(CrewRules.Sight)} reicht das Werkzeug nicht.")
-                : T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du näher kommst. Weiter als {Units.Length(CrewRules.Sight)} reicht das Werkzeug nicht."),
-        ], "bauplaene", "gehilfen", "teile"),
+            w.HelperVisible ? T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist. Im Dunkeln geht es nicht.")
+                : T($"Was weiter als {Units.Length(CrewRules.PlayerReach)} weg ist, bleibt vorgemerkt, bis du näher kommst. Im Dunkeln geht es nicht."),
+        ], "sicht", "bauplaene", "gehilfen", "teile"),
 
         Topic("fernleitung", "zeichen_verbindung", () => T("Fernleitung"), w => w.StateOf(EntityKind.GridStation) != BuildState.Hidden, w =>
         [

@@ -93,10 +93,14 @@ Mit jedem Upgrade verlieren alle Kabel etwas weniger.
 # Gehilfen
 Gehilfen fliegen zu dem, was du geplant hast, und bauen es für dich oder reißen es ab.
 = Helpers fly to whatever you've planned and build or demolish it for you.
-Jeder Gehilfe baut im Umkreis von {0}. Ohne Arbeit folgen sie dir, mit {1} schickst du sie zu der Stelle unter der Maus. Einzelne Bänder, Kabel und Maschinen bauen sie nur in deiner Sichtweite.
-= Each helper builds within {0}. With nothing to do they follow you, and with {1} you send them to the spot under the mouse. They only build single belts, cables and machines within your sight.
-Du selbst baust im Umkreis von {0} sofort, planen kannst du bis {1} weit. Was dazwischen liegt, wartet als Planung, bis du oder ein Gehilfe nah genug ist.
-= You build instantly within {0} yourself and can plan up to {1} away. Anything in between waits as a plan until you or a helper is close enough.
+Jeder Gehilfe baut im Umkreis von {0}. Ohne Arbeit folgen sie dir, mit {1} schickst du sie zu der Stelle unter der Maus. {2}
+= Each helper builds within {0}. With nothing to do they follow you, and with {1} you send them to the spot under the mouse. {2}
+Einzelne Bänder, Kabel und Maschinen bauen sie nur in deiner Sichtweite.
+= They only build single belts, cables and machines within your sight.
+Was du einmal geplant hast, bauen sie überall, auch wo es inzwischen dunkel ist.
+= Whatever you've planned they build anywhere, even where it has gone dark since.
+Du selbst baust im Umkreis von {0} sofort. Was weiter weg ist, wartet als Planung, bis du oder ein Gehilfe nah genug ist.
+= You build instantly within {0} yourself. Anything further away waits as a plan until you or a helper is close enough.
 Kohle schaufeln Gehilfen nicht, das geht nur von Hand. Hältst du mit leerer Hand die Maustaste auf einem freien Kohlefeld in deiner Nähe gedrückt, füllt sich dein Rucksack, er fasst {0}. Ein Klick auf ein Kohlekraftwerk in Reichweite schaufelt die Kohle hinein.
 = Helpers don't shovel coal. That is only done by hand. Hold the mouse button on an open coal field near you with empty hands, and your backpack fills up with as much as {0}. Clicking a coal power plant within reach shovels the coal in.
 
@@ -128,7 +132,19 @@ Du bekommst den vollen Preis zurück. Was darin gespeichert ist, zum Beispiel Ko
 = You get the full price back. Whatever is stored inside, such as coal, is lost.
 Was statt Geld ein fertiges Stück gekostet hat, kommt zurück ins Lager.
 = Anything that cost a finished piece instead of money goes back into storage.
-Was weiter als {0} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist. Weiter als {1} reicht das Werkzeug nicht.
-= Anything more than {0} away stays marked until you or a helper is close enough. The tool does not reach further than {1}.
-Was weiter als {0} weg ist, bleibt vorgemerkt, bis du näher kommst. Weiter als {1} reicht das Werkzeug nicht.
-= Anything more than {0} away stays marked until you come closer. The tool does not reach further than {1}.
+Was weiter als {0} weg ist, bleibt vorgemerkt, bis du oder ein Gehilfe nah genug ist. Im Dunkeln geht es nicht.
+= Anything more than {0} away stays marked until you or a helper is close enough. It doesn't work in the dark.
+Was weiter als {0} weg ist, bleibt vorgemerkt, bis du näher kommst. Im Dunkeln geht es nicht.
+= Anything more than {0} away stays marked until you come closer. It doesn't work in the dark.
+Du siehst {0} weit, dahinter ist es dunkel. Planen und abreißen kannst du nur, wo es hell ist.
+= You can see {0} around you, beyond that it's dark. You can only plan and demolish where it's light.
+Kameras sehen, was an deinem Stromnetz liegt: {0} um Masten, Kraftwerke und angeschlossene Städte und {1} neben Kabeln. Auch dort kannst du planen und abreißen, egal, wo du stehst.
+= Cameras see whatever lies along your grid: {0} around poles, power plants and connected cities, and {1} beside cables. You can plan and demolish there too, no matter where you stand.
+Das geht nur, solange Strom da ist. Fällt er aus, wird es dort dunkel.
+= That only works while there is power. If it fails, it goes dark there.
+Ein Kraftwerk muss dafür einmal gelaufen sein. Fällt der Strom aus, bleibt es hell. Dunkel wird es erst, wenn die Leitung zu keinem Kraftwerk mehr führt.
+= A power plant must have run once for this. If the power fails, it stays light. It only goes dark once the line no longer leads to any power plant.
+Gehilfen fliegen hin und bauen dort für dich, auch wenn es inzwischen dunkel geworden ist.
+= Helpers fly there and build for you, even if it has gone dark since.
+Ohne Gehilfen wartet, was du weit weg planst, bis du selbst dort bist.
+= Without helpers, whatever you plan far away waits until you get there yourself.

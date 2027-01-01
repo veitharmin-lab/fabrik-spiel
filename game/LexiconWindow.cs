@@ -115,7 +115,7 @@ public sealed partial class LexiconWindow : PanelContainer
     static Texture2D SmallSign(string name)
     {
         const int wide = 28, high = 24;
-        var sign = UiTheme.Picture(name).GetImage();
+        var sign = UiTheme.Picture(name).GetImage(); sign = sign.GetRegion(sign.GetUsedRect());
         if (sign.GetWidth() > wide || sign.GetHeight() > high) sign.Resize(sign.GetWidth() / 2, sign.GetHeight() / 2, Image.Interpolation.Nearest);
         var area = Image.CreateEmpty(wide, high, false, Image.Format.Rgba8);
         area.BlitRect(sign, new Rect2I(Vector2I.Zero, sign.GetSize()), (new Vector2I(wide, high) - sign.GetSize()) / 2);

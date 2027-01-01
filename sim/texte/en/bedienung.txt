@@ -73,8 +73,6 @@ Begriffe
 = Topics
 kostet
 = costs
-{0:N0} Punkte
-= {0:N0} points
 {0:N0} Proben
 = {0:N0} samples
 dazu Landkarten

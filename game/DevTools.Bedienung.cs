@@ -216,6 +216,8 @@ public partial class DevTools
         var told = open.SelectMany(a => a.Text(Sim).OfType<string>().SelectMany(t => shut.Where(h => System.Text.RegularExpressions.Regex.IsMatch(t, $@"\b{h.Title()}")).Select(h => $"{a.Id} nennt {h.Id}"))).Distinct().ToList();
         Check($"Kein offener Artikel nennt ein verborgenes Gebäude ({open.Count} offen, {shut.Count} verborgen{(told.Count > 0 ? ": " + string.Join(", ", told) : "")})", told.Count == 0 && shut.Count > 0);
         Check($"Kein Artikel ist leer oder zu lang ({all.Max(a => string.Join(' ', a.Text(Sim).OfType<string>()).Split(' ').Length)} Wörter höchstens)", all.All(a => a.Text(Sim).OfType<string>().ToList() is { Count: > 0 } t && t.All(p => p.Trim().Length > 0) && string.Join(' ', t).Split(' ').Length <= 170));
+        List<string> Sight(bool cameras) => Sim.With(Tech.Cameras, cameras, w => Lexicon.Of("sicht")!.Text(w).OfType<string>().ToList());
+        Check("Der Artikel zur Sicht erklärt Kameras erst, wenn man sie hat", Sight(false).Count == 1 && Sight(true).Count == 4);
         Sim.SecondStageSeen = stage; await Frames(3);
 
         // Wege hinein und zurück
