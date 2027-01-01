@@ -1,0 +1,39 @@
+# Stadtfenster: was die Stadt bringt und was das nächste Level ändert
+macht Labore schneller
+= speeds up labs
+{0}, ruht gerade
+= {0}, paused
+braucht mehr Strom
+= needs more power
+{0}, abends {1}
+= {0}, evening {1}
+braucht mehr Kohle
+= needs more coal
+zahlt einmalig
+= pays once
+etwa {0:N0} $
+= about ${0:N0}
+etwa {0:N0} $ und {1} Proben
+= about ${0:N0} and {1} samples
+zahlt auf Dauer mehr
+= keeps paying more
+bis {0:N0} $ pro Minute
+= up to ${0:N0} per minute
+{0}, {1} Kohle
+= {0}, {1} coal
+Frei sind {0}. {1}
+= {0} is free. {1}
+Frei sind {0}, das reicht bis Level {1}.
+= {0} is free, enough up to level {1}.
+Für die ganze Stadt ist genug Strom frei.
+= There's enough free power for the whole town.
+Sie will {0} Reserve, frei sind {1}.
+= It wants {0} in reserve, {1} is free.
+Sie wächst noch bis {0}.
+= It will still grow up to {0}.
+Sie wächst noch bis {0} tagsüber.
+= It will still grow up to {0} by day.
+
+# Labor
+davon durch Rechenstädte
+= of that from computing towns

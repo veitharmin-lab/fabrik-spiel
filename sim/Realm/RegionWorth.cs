@@ -83,7 +83,7 @@ public sealed partial class World
         foreach (int n in order) for (int at = 0; at < steps; at++) paid += Part(housePay[at, n], houses[at, n], at, n);
         foreach (int n in order) for (int at = 0; at < steps; at++) sold += Take(long.MaxValue, at, n, sell: true) * PowerRules.SurplusPrice; // das große Netz hängt an den Städten
         return (paid * CityRules.DemandStep / RevenuePerDollar + bonus, sold * CityRules.DemandStep / RevenuePerDollar,
-            can.Sum() + pools.Sum(p => Math.Min(p.Total, p.Most.Sum())) == 0 ? 0 : (long)_labs.Count * ResearchRules.LabKw * (Knows(Tech.Instruments) ? ResearchRules.LabPercent : 100) / 100 * DayTicks);
+            can.Sum() + pools.Sum(p => Math.Min(p.Total, p.Most.Sum())) == 0 ? 0 : (long)_labs.Count * ResearchRules.LabKw * BestLabRate / 10_000 * DayTicks);
 
         long Take(long need, int at, int n, bool sell = false)
         {

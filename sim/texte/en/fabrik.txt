@@ -717,12 +717,8 @@ bekommt
 = receives
 abends braucht sie
 = needs in the evening
-Kohle höchstens
-= peak coal need
 zahlt
 = pays
-{0} $/MWh
-= ${0}/MWh
 bringt dir gerade
 = earns you right now
 Vertrag
@@ -1079,32 +1075,10 @@ Level {0} ab {1} und {2} Reserve
 = Level {0} at {1} plus {2} reserve
 Mehr Strom passt nicht durch die Kabel zu ihr.·
 = The cables to it can't carry more power.·
-Mehr passt nicht durch die Kabel zu ihr.·
-= The cables to it can't carry more.·
 Mit {0} mehr freiem Strom wächst sie schneller.
 = With {0} more spare power it grows faster.
-Sie will {0} Reserve, frei sind {1}. {2}
-= It wants {0} in reserve, {1} is free. {2}
 Sie will {0} Reserve. Gerade ist weniger frei, auf Dauer reicht es.
 = It wants {0} in reserve. There's less free right now, but enough in the long run.
-Sie wächst nur, solange Strom für sie frei ist.·
-= It only grows while there's power to spare for it.·
-Sie wächst, solange Strom für sie frei ist.
-= It grows as long as there's power to spare for it.
-Wächst
-= Growing
-Wächst gerade nicht
-= Not growing right now
-Wächst nach dem Abend weiter
-= Grows again after the evening
-Wächst nicht weiter
-= No longer growing
-Wächst noch bis {0}
-= Growing, up to {0}
-Wächst noch bis {0} tagsüber
-= Growing, up to {0} by day
-Wächst, Level {0} in {1}
-= Growing, level {0} in {1}
 abends fehlen {0}
 = {0} short in the evening
 braucht Kohle per Band
@@ -1113,14 +1087,8 @@ braucht nachts
 = needs at night
 gerade ist nichts frei
 = nothing to spare right now
-noch frei für sie
-= still free for it
-tagsüber braucht sie
-= needs by day
 voll ausgebaut
 = when fully built
-will als Reserve
-= wants in reserve
 {0} mehr nötig
 = {0} more needed
 # Klick auf ein Band

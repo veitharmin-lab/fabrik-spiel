@@ -48,29 +48,6 @@ public partial class Hud
         _ => null,
     };
 
-    /// <summary>Was wirklich klemmt. Ist nur gerade kein Strom übrig, steht das ruhig bei NextLevel.</summary>
-    internal static string? Problem(City c, World w) => c.Limit switch
-    {
-        _ when c.Connected && !c.Lit => Units.Power(c.DemandKw - c.SuppliedKw) is var lacks && c.ShortAtEvening ? T($"abends fehlen {lacks}") : T($"es fehlen {lacks}"),
-        CityLimit.NoCable => T("noch kein Kabel"),
-        CityLimit.NoCoal => T("braucht Kohle per Band"),
-        CityLimit.Soot => w.Burners.Count > 0 ? T("Kraftwerk zu nah") : T("Kohlekraftwerk zu nah"),
-        _ => null,
-    };
-
-    /// <summary>„Level 3 ab 50 MW“: Der Bedarf am Tag zählt, damit die Schwelle nicht mit der Uhrzeit wandert. Will sie Reserve, steht sie dabei.</summary>
-    static string NextLevel(City c, bool brief = false)
-    {
-        int next = c.Level + 1, kw = c.NextLevelKw, spare = Units.RoundUp(c.NextLevelNeedsKw) - Units.RoundUp(kw); // so gerundet, dass beides zusammen aufgeht
-        return spare > 0 && !brief ? T($"Level {next} ab {Units.AtLeast(kw)} und {Units.AtLeast(spare)} Reserve")
-            : c.LoadPercent == 100 ? T($"Level {next} ab {Units.AtLeast(kw)}") : T($"Level {next} ab {Units.AtLeast(kw)} tagsüber");
-    }
-
-    /// <summary>Wann sie dort ist, oder was dafür noch fehlt.</summary>
-    static string UntilLevel(City c, World w) => c.Limit == CityLimit.NoWind ? LastingLack(w) : c.Limit == CityLimit.NoNight ? T("nachts reicht es nicht")
-        : c.TicksToLevel() is { } ticks ? T($"in {Left(ticks)}") : c.LacksForLevelKw is var kw && kw == 0 ? T("gerade ist nichts frei")
-        : c.CableShort ? T("Kabel schafft nicht so viel") : T($"{Units.AtLeast(kw)} mehr nötig"); // „fehlen“ heißt, dass es jetzt schon dunkel ist
-
     string? PowerProblem(Entity e, int percent) => Main.Sim.NeedKw(e) == 0 ? null
         : e.Feeder == null ? T("kein Mast in der Nähe") : percent == 0 ? T("kein Strom") : percent < 100 ? T("zu wenig Strom") : null;
     string OwnPower(Entity e, int percent) => Main.Sim.NeedKw(e) is > 0 and var need ? Units.Power(need * percent / 100, need) : "";
@@ -123,9 +100,7 @@ public partial class Hud
             GridStation or GridTower => LineTip(e),
             Plant p => Two(Units.Power(p.LoadKw, sim.MaxKwOf(p))),
             Cable c => Two(Units.Power(c.LoadKw, sim.CableMaxKw), c.Line.LossKw > 0 ? T($"{c.Line.LossPercent:0.#} % Verlust") : ""),
-            City c => new(c.Name, "", Problem(c, sim), LevelOf(c), c.Built && c.Lit ? null : c,
-                [(c.LoadPercent > 100 ? T("braucht abends") : c.LoadPercent < 100 ? T("braucht nachts") : T("braucht"), Units.Power(c.DemandKw)), c.Built && c.Lit ? ("", T($"+{World.IncomeAt(c.GoalKw, c.Plan.DollarsPerMwh):N0} $ pro Minute")) : (FullyBuilt(c), Units.Power(c.PeakKw))],
-                c.Built || Problem(c, sim) != null ? null : (NextLevel(c), UntilLevel(c, sim))),
+            City c => TipFor(c),
             _ => default,
         };
     }
@@ -141,10 +116,6 @@ public partial class Hud
     /// <summary>Warum ein Labor ohne Strom dasteht.</summary>
     string LabRests(Lab l) => !Main.Sim.ResearchLeft ? T("alles erforscht") : Main.Sim.LabMode == LabMode.Off ? T("ausgeschaltet") : l.Feeder == null || Main.Sim.LabMode == LabMode.First ? T("Labor") : T("wartet auf übrigen Strom");
 
-    /// <summary>Das letzte Level steht mit dem Bedarf am Tag da. Braucht sie abends mehr, muss das hier dabeistehen.</summary>
-    static string FullyBuilt(City c) => c.Built ? T("höchstens") : c.PeakKw > c.GoalKw ? T("voll ausgebaut, abends") : T("voll ausgebaut");
-    static string LevelOf(City c) => T($"Level {c.Level} von {c.MaxLevel}");
-
     // ---- Ausführlich ----
 
     List<DetailPanel.Row> RowsFor(Entity e)
@@ -153,6 +124,7 @@ public partial class Hud
         var sim = Main.Sim;
         var rows = new List<DetailPanel.Row>();
         if (e is Belt or Crossing) { RouteRows(rows); return rows; }
+        if (e is City city) { CityRows(rows, city); return rows; }
         void Head(string icon, string name, string sub, bool warn = false) => rows.Add(new(DetailPanel.Kind.Head, name, sub, warn, Icon: icon));
         void Line() => rows.Add(new(DetailPanel.Kind.Line));
         void Pair(string word, string value) => rows.Add(new(DetailPanel.Kind.Pair, word, value));
@@ -168,30 +140,9 @@ public partial class Hud
         }
 
         string about = Problem(e) ?? "";
-        string icon = e is City ? "symbol_haus_hell" : Catalog.Of(e.Kind).Icon, name = e is City town ? town.Name : Catalog.Of(e.Kind).Name;
+        string icon = Catalog.Of(e.Kind).Icon, name = Catalog.Of(e.Kind).Name;
         switch (e)
         {
-            case City c:
-                Head(icon, name, c.Type.Wish); Line();
-                rows.Add(new(DetailPanel.Kind.Town, LevelOf(c), c.Built ? T("fertig gebaut") : NextLevel(c, brief: true), Town: LevelBar.Reading.Of(c)));
-                Pair(T("bekommt"), Units.Filled(c.SuppliedKw, c.DemandKw, power: true));
-                if (!c.Built && !c.Held) Pair(T("noch frei für sie"), c.SpareKw > 0 && c.Lit ? Units.Power(Math.Min(c.SpareKw, c.PeakKw - c.DayKw)) : T("nichts"));
-                if (c.NeededReserveKw > 0 && !c.Built) Pair(T("will als Reserve"), Units.Power(c.NeededReserveKw));
-                if (c.LoadPercent != 100) Pair(T("tagsüber braucht sie"), Units.Power(c.DayKw)); // daran hängt das Level
-                if (c.EveningKw > c.DemandKw && !c.Built) Pair(T("abends braucht sie"), Units.Power(c.EveningKw));
-                Pair(FullyBuilt(c), Units.Power(c.PeakKw));
-                if (c.WantsCoal)
-                {
-                    Pair(T("Kohle"), T($"{Units.Rate(c.CoalRate(sim.Tick))} von {Units.Rate(c.CoalNeed)}"));
-                    Pair(T("Kohle höchstens"), Units.Rate(c.CoalNeedAtPeak));
-                }
-                Growth(c);
-                Line();
-                Pair(T("zahlt"), T($"{c.Plan.DollarsPerMwh} $/MWh"));
-                Pair(T("bringt dir gerade"), T($"{World.IncomeAt(c.SuppliedKw, c.Plan.DollarsPerMwh):N0} $ pro Minute"));
-                if (c.Contract is { } deal) { Pair(T("Vertrag"), Units.Filled(deal.SuppliedKw, deal.Kw, power: true)); Button(T("Vertrag"), () => OpenContract(c)); }
-                Button(T("Verlauf"), () => OpenOverview(Overview.Page.Cities));
-                break;
             case Plant p:
                 Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => T("fährt hoch"), PlantLimit.Remainder => T("Rest reicht für kein Stockwerk"), PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? T("Übriges geht billig ins Netz") : T("Stadt braucht nicht mehr"), _ => T("läuft voll") }, about != "");
                 Line();
@@ -298,6 +249,7 @@ public partial class Hud
                 Bar(l.Power, 100, power: true);
                 Pair(T("bekommt Strom"), Units.Filled(ResearchRules.LabKw * l.Power / 100, ResearchRules.LabKw, power: true));
                 Pair(T("forscht"), T($"{Catalog.Points(sim, l.Power)} Punkte pro Minute"));
+                if (l.Power > 0 && sim.LabPerkPercent is > 0 and var perk) Pair(T("davon durch Rechenstädte"), $"{sim.LabPoints * l.Power / 100 * perk / (100 + perk):0.#}");
                 if (sim.Labs.Count > 1) Pair(T($"alle {sim.Labs.Count} Labore"), Units.Filled(sim.LabKw, sim.Labs.Count * ResearchRules.LabKw, power: true));
                 Line();
                 Title(T("Strom für alle Labore"));
@@ -341,43 +293,6 @@ public partial class Hud
 
         static int Away(Plant p, City c) => Math.Max(0, Math.Max(c.X - p.X, p.X - c.X - c.Layout.Width)) + Math.Max(0, Math.Max(c.Y - p.Y, p.Y - c.Y - c.Layout.Height)); // so viel Kabel braucht es etwa
 
-        // Wie es weitergeht: orange nur, wenn etwas klemmt. Ist der Strom nur verteilt, steht da ruhig, wie viel zum nächsten Level fehlt
-        void Growth(City c)
-        {
-            if (c.Built && c.Lit) return;
-            Line();
-            string? stopped = c.Limit switch
-            {
-                _ when c.Connected && !c.Lit => (c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : "") + Lacks(c.DemandKw - c.SuppliedKw, c.ShortAtEvening, sim.WaitsForDeals(c)),
-                CityLimit.NoCable => T("Es kommt noch kein Kabel an."),
-                CityLimit.NoCoal => T("Es fehlt Kohle, sie kommt per Band."),
-                CityLimit.Soot => T($"Ein {(sim.Burners.Count > 0 ? T("Kraftwerk mit Schornstein") : T("Kohlekraftwerk"))} steht näher als {Units.Length(c.SmokeRadius)}."),
-                _ => null,
-            };
-            if (stopped != null) { Title(c.Built ? T("Zu wenig Strom") : T("Der Bau ruht"), warn: true); Text(stopped); return; }
-            int next = c.Level + 1, lacks = c.LacksForLevelKw;
-            string missing = lacks == 0 ? "" : c.Type.ReservePercent > 0 ? T($"Für Level {next} sind {Units.AtLeast(lacks)} mehr nötig, die Reserve mitgezählt.") : T($"Für Level {next} sind {Units.AtLeast(lacks)} mehr nötig.");
-            switch (c.Limit)
-            {
-                case CityLimit.NoWind: Title(T("Wächst nicht weiter")); Text(sim.Burners.Count == 0 ? T("Über Flauten hinweg reicht der Wind nicht für mehr.") : sim.Turbines.Count == 0 ? T("Es kommt nicht genug Öl nach, um noch mehr zu versorgen.") : T("Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.")); return;
-                case CityLimit.NoNight: Title(T("Wächst nicht weiter")); Text(T("Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.")); return;
-                case CityLimit.NoSpare when lacks == 0 && c.LoadPercent > 100: Title(T("Wächst nach dem Abend weiter")); Text(T("Abends ist für sie kein Strom mehr frei, tagsüber schon.")); return;
-                case CityLimit.NoSpare when lacks == 0: Title(T("Wächst gerade nicht")); Text(T("Gerade ist für sie kein Strom mehr frei, auf Dauer schon.")); return;
-                case CityLimit.NoReserve when c.SpareKw >= c.NeededReserveKw: Title(T("Wächst gerade nicht")); Text(T($"Sie will {Units.Power(c.NeededReserveKw)} Reserve. Gerade ist weniger frei, auf Dauer reicht es.")); return;
-                case CityLimit.NoReserve: Title(T("Wächst nicht weiter")); Text(T($"Sie will {Units.Power(c.NeededReserveKw)} Reserve, frei sind {Units.Power(c.SpareKw)}. {missing}")); return;
-                case not CityLimit.None: Title(T("Wächst nicht weiter")); Text((c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") : T("Sie wächst nur, solange Strom für sie frei ist. ")) + missing); return;
-            }
-            bool lasts = c.GrowsToKw > c.DayKw; // sonst baut sie mit Strom, für den auf Dauer die Kohle fehlt
-            Title(c.TicksToLevel() is { } ticks ? T($"Wächst, Level {next} in {Left(ticks)}") : !lasts ? T("Wächst") : c.LoadPercent == 100 ? T($"Wächst noch bis {Units.Power(c.GrowsToKw)}") : T($"Wächst noch bis {Units.Power(c.GrowsToKw)} tagsüber"));
-            int more = Math.Max(1, c.ActiveSites) * c.ReservePerSite - c.ReserveKw;
-            Text(lacks > 0 ? (!lasts ? T("Auf Dauer ist für sie kein Strom mehr frei. ") : c.CableShort ? T("Mehr passt nicht durch die Kabel zu ihr. ") : "") + missing : c.ActiveSites < CityRules.MaxSites && c.HasFreeLot && more > 0 ? T($"Mit {Units.Power(more)} mehr freiem Strom wächst sie schneller.") : T("Sie wächst, solange Strom für sie frei ist."));
-        }
-    }
-
-    void OpenContract(City c)
-    {
-        if (!_contracts.Visible) ToggleContracts();
-        _contracts.Pick(c);
     }
 }
 

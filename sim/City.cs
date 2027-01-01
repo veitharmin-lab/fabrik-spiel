@@ -128,7 +128,8 @@ public sealed partial class City : Entity
 
     static readonly int[] LevelGoalsMw = [100, 200, 350, 550, 1100, 2200];
     public int MaxLevel => 5 + LevelGoalsMw.Count(mw => Plan.GoalKw > mw * 1000) + Type.ExtraLevels;
-    public int Level => 1 + (int)((long)(MaxLevel - 1) * Steps / MaxSteps);
+    public int Level => LevelAt(Steps);
+    int LevelAt(int steps) => 1 + (int)((long)(MaxLevel - 1) * steps / MaxSteps);
 
     int StepsOf(int level) => (int)(((long)(level - 1) * MaxSteps + MaxLevel - 2) / (MaxLevel - 1));
     /// <summary>So viel braucht sie am Tag, wenn sie dieses Level erreicht.</summary>
@@ -187,9 +188,10 @@ public sealed partial class City : Entity
     internal long TakeLevelBonus()
     {
         if (Level <= _paidLevel) return 0;
-        _paidLevel = Level;
-        return World.IncomeAt(KwOf(Steps, 100), Plan.DollarsPerMwh) / 2;
+        _paidLevel = Level; RoseNow = true;
+        return LevelBonusAt(DayKw);
     }
+    long LevelBonusAt(int kw) => World.IncomeAt(kw, Plan.DollarsPerMwh) / 2;
 
     internal int KwAt(int steps) => KwOf(steps, LoadPercent);
     /// <summary>Bedarf zu dieser Tageszeit, wie sie jetzt dasteht.</summary>

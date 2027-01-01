@@ -16,7 +16,7 @@ static class SaveFormatTests
         SaveGame.PlayerData: X Double, Y Double, Pocket Int32, CoalByHand Int64
         SaveGame.LandData: Biome String, Cells String, StartX Int32, StartY Int32, Cities Int32[][], MapVersion Int32, CityVersion Int32, Difficulty Difficulty, Ore Int32
         SaveGame.HistoryData: Since Int64, Seconds Int64, Steps Int32[], Sizes Int32[], Ids String[], Values String
-        SaveGame.ResearchData: Free Boolean, Mode LabMode, Studied Int64, Spent Int64, Probes Int64[], Known String[], Labs Int32[][], Rate Int64[]
+        SaveGame.ResearchData: Free Boolean, Mode LabMode, Studied Int64, Spent Int64, Probes Int64[], Known String[], Labs Int32[][], Rate Int64[], Perks Int32[]
         SaveGame.PartsData: Works SaveGame.WorksData[], Turbines Int32[][], Batteries SaveGame.BatteryData[], Spare Int32[], Built Int64[], Made Int64[], Used Int64[]
         Realm.Data: RegionDone Boolean, FactoryMw Int32, Boards Realm.BoardData[], Balance Int64, Research RealmResearch.Data, Owed Int64, EndingSeen Boolean
         Regions.Data: Active Int32, Idle Regions.IdleData[], Export World.ExportData, Now Int64[], Home Regions.HomeData, Earned Int64, DayMinutes Int64[][], CoalGone Int64
