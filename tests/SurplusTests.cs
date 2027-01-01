@@ -54,7 +54,10 @@ static class SurplusTests
             for (int x = x0; x < w.City.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
             for (int i = 0; i < 400; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.City.SetSteps(3); w.Step(); }
             Check("Das Kabel begrenzt den Verkauf", w.Plants.Count == 4 && Math.Abs(w.SurplusKw + 3_000 - w.CableMaxKw) <= 4 && w.CableMaxKw < 40_000, $"{w.SurplusKw} kW, Kabel {w.CableMaxKw} kW");
-            string saved = SaveGame.Write(w); var again = SaveGame.Read(saved);
+            string saved = SaveGame.Write(w); var again = SaveGame.Read(saved); int shown = w.SurplusKw;
+            for (int i = 0; i < 20; i++) { foreach (var p in again.Plants) p.Coal = p.Spec.Capacity; again.Step(); }
+            Check("Eine Sekunde nach dem Laden steht schon wieder da, was übrig ist", shown > 0 && Math.Abs(again.SurplusKw - shown) * 20 < shown, $"{again.SurplusKw} statt {shown} kW");
+            again = SaveGame.Read(saved);
             for (int i = 0; i < 2000; i++) { w.Step(); again.Step(); }
             Check("Verkauf übersteht Speichern", again.Checksum() == w.Checksum() && again.SurplusIncome == w.SurplusIncome && w.SurplusIncome > 0);
         }
