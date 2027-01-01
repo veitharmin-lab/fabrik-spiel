@@ -45,7 +45,7 @@ static class SetupTests
 
         Publishing(check, flows["windows.yml"]);
         var parts = called.Where(c => c.File == "fabrik-tests.yml").Select(c => c.Mode);
-        string[] must = ["ebenen", "ebenenforschung", "regionen", "naehte", "staende", "durchspiel", "vertraege", "flaute"]; // stecken nicht im Gesamtlauf, würden also still fehlen
+        string[] must = ["ebenen", "ebenenforschung", "regionen", "naehte", "staende", "durchspiel", "vertraege", "vertragswert", "flaute"]; // stecken nicht im Gesamtlauf, würden also still fehlen
         check("Die ganze Prüfung enthält alle Pflichtteile", !must.Except(parts).Any(), Missing(must.Except(parts)));
         Runs(check, flows["fabrik-tests.yml"]);
         Tools(check);

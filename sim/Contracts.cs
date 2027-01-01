@@ -215,7 +215,7 @@ public sealed partial class World
                 if (++c.CleanTicks % DayTicks != 0) continue;
                 long bonus = c.NextBonus;
                 c.BonusShift = 0;
-                Credit(bonus); ContractBonus += bonus; c.Extra += bonus;
+                Credit(bonus); ContractBonus += bonus; c.Extra += bonus; city.DealBonus += bonus;
                 if (city.Trust < ContractRules.MaxTrust && ++city.TrustDays >= ContractRules.DaysFor(city.Trust)) { city.Trust++; city.TrustDays = 0; _gridDirty = true; }
                 continue;
             }
@@ -225,15 +225,15 @@ public sealed partial class World
             c.CleanTicks = c.BonusShift = 0; city.TrustDays = 0;
             if (c.ShortTicks == ContractRules.GraceTicks) { city.Trust = Math.Max(0, city.Trust - 1); _gridDirty = true; }
             if ((c.ShortTicks - ContractRules.GraceTicks) % ContractRules.FineEvery != 0) continue;
-            PayFine(c);
+            PayFine(city, c);
         }
     }
 
     /// <summary>Niemand geht pleite: Das Geld für ein erstes Kraftwerk bleibt immer übrig.</summary>
-    void PayFine(Contract c)
+    void PayFine(City city, Contract c)
     {
         long fine = Math.Clamp(Money - PlantReserve, 0, c.Fine);
-        Money -= fine; Fines += fine; c.Extra -= fine;
+        Money -= fine; Fines += fine; c.Extra -= fine; city.DealFines += fine;
     }
 
     /// <summary>Nimmt das Angebot der Stadt an, neu oder statt des laufenden Vertrags. Nur, wenn der Strom dafür reicht.</summary>
@@ -255,7 +255,7 @@ public sealed partial class World
     public bool TryCancel(int city)
     {
         if (city < 0 || city >= _cities.Count || _cities[city] is not { Contract: not null } c) return false;
-        if (c.Contract is { ShortTicks: > 0, Failing: false } late) PayFine(late); // Kündigen rettet nicht vor der Strafe
+        if (c.Contract is { ShortTicks: > 0, Failing: false } late) PayFine(c, late); // Kündigen rettet nicht vor der Strafe
         c.Contract = null;
         c.Trust = Math.Max(0, c.Trust - 1); c.TrustDays = 0;
         c.NoOfferUntil = Tick + ContractRules.CancelWaitDays * DayTicks;

@@ -3,7 +3,7 @@ using Fabrik.Sim;
 
 // Aufruf: ohne Argument alles, sonst "logic", "perf", "balance", "region", "research", "wind", "sonne", "oel", "oelland", "abschluss", "regionen", "bahnhof", "naehte", "konkurrenz", "texte", "staende", "ablauf", "ebenenfunde", "spielstand", "anzeige" oder "ebenen" [Karten].
 // Ganzes Spiel von der ersten Kohle bis zum Planeten: "durchspiel" SEED SCHWIERIGKEIT KLIMA (FullGameTests.cs), je Ebene "ebenenwerke" und "ebenendurch" [Karten] (LayerTests.cs)
-// Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "vertraege" [Karten] (CoalTests.cs), "flaute" [Netze] (LullTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
+// Umfangreich, vor jeder Version: "ganzes" [Runden] [Teil] (WholeGameTests.cs), "vertraege" [Karten] (CoalTests.cs), "vertragswert" [Ordner mit den Ständen A bis D] (DealTwinTests.cs), "flaute" [Netze] (LullTests.cs), "zufall" [Karten], "robust", "gross", "warten", "netz", "netzwind", "netzsonne", "netzoel" und "netzexport" [Netze] (siehe ThoroughTests.cs, Waiting.cs, GridTests.cs)
 string part = args.Length > 0 ? args[0] : "all";
 string[] modes = [
     "durchspiel", "ebenenwerke", "ebenendurch",
@@ -15,7 +15,7 @@ string[] modes = [
     "warten", "perf", "balance", "region", "research", "regionoel",
     "logic", "all", "texte", "baender", "naehte", "wildebenen",
     "abend", "bandwerk", "vergleich", "szene", "staende", "ablauf", "ebenenfunde", "drehen", "spielstand", "anzeige",
-    "vertraege", "flaute",
+    "vertraege", "vertragswert", "flaute",
 ];
 if (!modes.Contains(part))
 {
@@ -98,6 +98,12 @@ if (part == "baender")
 if (part == "vertraege")
 {
     CoalTests.Run(Check, args.Length > 1 ? int.Parse(args[1]) : 40);
+    Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
+    return failed == 0 ? 0 : 1;
+}
+if (part == "vertragswert")
+{
+    DealTwinTests.Run(Check, args.Length > 1 ? args[1] : null);
     Console.WriteLine(failed == 0 ? "Alle Tests bestanden." : $"{failed} Tests fehlgeschlagen.");
     return failed == 0 ? 0 : 1;
 }
