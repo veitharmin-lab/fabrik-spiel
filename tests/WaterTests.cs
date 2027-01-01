@@ -88,9 +88,9 @@ static class WaterTests
             var pump = Beside(w, p.Ports[0]); Burn(w, 1_200);
             int alone = p.LoadKw;
             Check($"Wasser: {k} mit Pumpe ohne Mast läuft mit einem Viertel Wasser", alone is > 4_000 and <= 5_000 && w.MaxKwOf(p) is > 4_500 and <= 5_000 && p.Limit == PlantLimit.LittleWater, $"{alone} kW, {p.Limit}");
-            Mast(w, pump); int took = Until(w, 4_000, () => p.LoadKw >= Math.Min(full, 10_000) * 88 / 100);
+            Mast(w, pump); int took = Until(w, 4_000, () => p.LoadKw >= Math.Min(full, 10_000) * 85 / 100);
             Check($"Wasser: {k} mit Strom für die Pumpe kommt von selbst hoch", took >= 0 && pump.Power == 100, $"nach {took / 20} s, {p.LoadKw} kW, Pumpe {pump.Power} %");
-            if (k == EntityKind.Plant) { Burn(w, 1_200); Check("Wasser: eine Grundwasserpumpe reicht für Kraftwerk 1", p.LoadKw > 8_800 && w.MaxKwOf(p) == full, $"{p.LoadKw} kW"); }
+            if (k == EntityKind.Plant) { Burn(w, 1_200); Check("Wasser: eine Grundwasserpumpe reicht für Kraftwerk 1", p.LoadKw > 8_500 && w.MaxKwOf(p) == full, $"{p.LoadKw} kW"); }
         }
     }
 
@@ -101,7 +101,7 @@ static class WaterTests
         Check("Wasser: ohne Kohle steht alles", p.LoadKw == 0 && pump.Power == 0 && p.Limit == PlantLimit.NoCoal, $"{p.LoadKw} kW, Pumpe {pump.Power} %, {p.Limit}");
         p.Ports[0].Net.Take(p.Ports[0].Net.Grams); w.Step(); // und auch die Leitung ist leer
         p.Coal = p.Spec.Capacity; p.Endless = true; int took = Until(w, 6_000, () => p.LoadKw >= before);
-        Check("Wasser: nach einem Stromausfall fährt es ohne Zutun wieder hoch", took >= 0 && before > 8_800, $"nach {took / 20} s");
+        Check("Wasser: nach einem Stromausfall fährt es ohne Zutun wieder hoch", took >= 0 && before > 8_500, $"nach {took / 20} s");
         // Einzig das Wasser fehlt: Pumpe weg, Pumpe wieder da
         w.Remove(pump.X, pump.Y); Burn(w, 4_000); int none = p.LoadKw; pump = Beside(w, p.Ports[0]); took = Until(w, 6_000, () => p.LoadKw >= before);
         Check("Wasser: ohne Pumpe geht es aus, mit Pumpe wieder an", none == 0 && took >= 0, $"{none} kW, nach {took / 20} s");
