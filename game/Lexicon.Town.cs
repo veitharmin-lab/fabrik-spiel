@@ -43,7 +43,8 @@ public static partial class Lexicon
 
         Topic("vertraege", "zeichen_vertrag", () => T("Verträge"), w => w.ContractsKnown, w =>
         [
-            T($"Mit einem Vertrag lieferst du einer Stadt Tag und Nacht gleich viel Strom, zusätzlich zu dem, was sie selbst braucht. Sie zahlt dafür mindestens {ContractRules.PricePercent - 100} % mehr. Unterschreiben kannst du nur, wenn dein Strom auf Dauer dafür reicht."),
+            T($"Mit einem Vertrag lieferst du einer Stadt Tag und Nacht gleich viel Strom, zusätzlich zu dem, was sie selbst braucht. Sie zahlt dafür mindestens {ContractRules.PricePercent - 100} % mehr. Unterschreiben kannst du nur, wenn dein Strom auf Dauer dafür reicht. Was die Häuser brauchen, zählt dabei nicht als frei."),
+            T("Ob er sich lohnt, rechnet das Vertragsfenster aus: Es lässt den nächsten Tag zweimal laufen, mit und ohne den Vertrag, und baut dabei nichts um. Der Unterschied ist meist kleiner als das, was die Stadt zahlt, weil du denselben Strom sonst woanders verkauft hättest."),
             T($"Jeder Tag ohne Ausfall bringt einen Bonus, {ContractRules.BonusPercent} % von dem, was der Vertrag am Tag zahlt. Fehlt länger als {ContractRules.GraceTicks / World.TicksPerSecond} Sekunden Strom, kostet jede angefangene Minute {ContractRules.FinePercent} % davon. Der Ausfall endet erst, wenn der Strom wieder {ContractRules.SteadyTicks / World.TicksPerSecond} Sekunden am Stück fließt."),
             T($"Tage ohne Ausfall bringen Vertrauen, in höchstens {ContractRules.MaxTrust} Stufen. Mit jeder bietet die Stadt mehr Leistung zu einem besseren Preis an. Ein Ausfall kostet eine Stufe. Eine Kündigung auch, und dann macht die Stadt einen Tag lang kein Angebot. Erst wenn eine Stadt dir vertraut, meldet sich die nächste."),
             T("Verträge kommen gleich nach deiner eigenen Fabrik dran, vor allen Häusern. Wird der Strom knapp, gehen zuerst in den Städten die Lichter aus."),

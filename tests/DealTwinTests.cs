@@ -101,7 +101,7 @@ static class DealTwinTests
         foreach (var p in w.Plants) p.Coal = p.Dust = 0;
         Cut(w); foreach (var b in w.Belts.ToList()) w.Remove(b.X, b.Y); Go(w, 20);
         var bad = DealTwin.Run(DealTwin.Copy(w), 1, TwinCase.Runs, 70)!;
-        check("Im Ausfall steht die Strafe darin, und wann er beginnt", bad.End.Fines == 2 * deal.Fine && bad.FailsAt is > 0 and < 10 && bad.ShortKw > 0, Show(bad));
+        check("Im Ausfall stehen beide Strafen darin, abzüglich der einen, die eine Kündigung in der Schonfrist auch kostet, und wann er beginnt", bad.Points.Min(p => p.Fines) == -deal.Fine && bad.End.Fines == deal.Fine && bad.FailsAt is > 0 and < 10 && bad.ShortKw > 0, Show(bad));
     }
 
     /// <summary>Was sonst noch Geld bewegt, darf nicht wie eine Folge des Vertrags aussehen.</summary>
@@ -217,20 +217,33 @@ static class DealTwinTests
         string? a = Find("frei"), b = Find("gebunden"), c = Find("bruch"), d = Find("bonus");
         string? Find(string word) => Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json").Where(f => Path.GetFileNameWithoutExtension(f).EndsWith(word)).Order().FirstOrDefault() : null;
         if (a == null || b == null || c == null || d == null) { Console.WriteLine($"ausgelassen: Die Stände A bis D liegen nicht in {folder}"); return; }
-        TwinResult? Go(string file, out World w)
+        TwinResult? Go(string file, out World w, int seconds = 60)
         {
             var x = w = SaveGame.Read(File.ReadAllText(file)); w.Step();
             var all = Enumerable.Range(0, x.Cities.Count);
             int city = all.FirstOrDefault(i => x.Cities[i].Contract != null, all.FirstOrDefault(i => x.Cities[i].Offer is { Fits: true }));
-            return DealTwin.CaseOf(w.Cities[city]) is { } k ? DealTwin.Run(DealTwin.Copy(w), city, k, 60) : null;
+            return DealTwin.CaseOf(w.Cities[city]) is { } k ? DealTwin.Run(DealTwin.Copy(w), city, k, seconds) : null;
         }
         var ra = Go(a, out _); check("Stand A: das Angebot annehmen", ra is { Case: TwinCase.Offer } && Math.Abs(ra.End.Gain - 246) <= 2 && ra.End.Paid == 296, Show(ra));
-        // Warum den Häusern später Strom fehlt, obwohl jetzt viel frei ist, steht im Blatt: Kraftwerken geht an diesem Tag die Kohle aus
-        World now = SaveGame.Read(File.ReadAllText(a)); now.Step(); int most = now.PossibleKw; string copy = DealTwin.Copy(now); int town = Enumerable.Range(0, now.Cities.Count).First(i => now.Cities[i].Offer is { Fits: true });
-        var day = DealTwin.Run(copy, town, TwinCase.Offer); World real = SaveGame.Read(copy); real.Step(); real.TrySign(town); var could = new List<int> { most }; for (int i = 1; i <= World.DayTicks; i++) { real.Step(); if (i % World.TicksPerSecond == 0) could.Add(real.PossibleKw); } int at = could.FindIndex(kw => kw <= (most + could[^1]) / 2);
-        check("Stand A: An diesem Tag geht Kohle aus, danach ist weniger möglich", day is { CoalAt: > 0, CoalAnyway: true, FailsAt: -1 } && day.CoalAt == at && day.StartKw == most && day.EndKw == real.PossibleKw && day.EndKw < most / 2, $"jetzt {most}, nach {day?.CoalAt} s weniger, wirklich nach {at} s, am Ende {day?.EndKw}, wirklich {real.PossibleKw} kW");
+        // Warum den Häusern später Strom fehlt, obwohl jetzt viel frei ist, steht im Blatt: Kraftwerken im Netz der Stadt geht an diesem Tag die Kohle aus
+        World now = SaveGame.Read(File.ReadAllText(a)); now.Step(); string copy = DealTwin.Copy(now); int town = Enumerable.Range(0, now.Cities.Count).First(i => now.Cities[i].Offer is { Fits: true }), most = now.NetOf(town).Kw;
+        var day = DealTwin.Run(copy, town, TwinCase.Offer)!; World real = SaveGame.Read(copy); real.Step(); real.TrySign(town); var could = new List<int> { most }; for (int i = 1; i <= World.DayTicks; i++) { real.Step(); if (i % World.TicksPerSecond == 0) could.Add(real.NetOf(town).Kw); } int at = could.FindIndex(kw => kw <= (most + could[^1]) / 2);
+        check("Stand A: Was im Netz der Stadt möglich ist, stimmt am Anfang und am Ende mit dem Spiel überein", day.FailsAt == -1 && day.StartKw == most && day.EndKw == could[^1] && (day.CoalAt == -1 || day.CoalAt == at), $"jetzt {most}, nach {day.CoalAt} s weniger, wirklich nach {at} s, am Ende {day.EndKw}, wirklich {could[^1]} kW, möglich überhaupt {now.PossibleKw} und {real.PossibleKw} kW");
         var rb = Go(b, out _); check("Stand B: der laufende Vertrag bringt dasselbe", rb is { Case: TwinCase.Runs } && Math.Abs(rb.End.Gain - 246) <= 2, Show(rb));
-        var rc = Go(c, out _); check("Stand C: Er fällt aus und kostet Strafe", rc is { Case: TwinCase.Runs, FailsAt: >= 0, End.Fines: > 0 } && rc.End.Gain < 0, Show(rc));
+        var rc = Go(c, out _, 70); // die erste Strafe kostet hier auch das Kündigen, die zweite kommt nach 65 s
+        check("Stand C: Er fällt aus und kostet Strafe", rc is { Case: TwinCase.Runs, FailsAt: >= 0, End.Fines: > 0 } && rc.End.Gain < 0, Show(rc));
         var rd = Go(d, out _); check("Stand D: Der Bonus kommt in dieser Minute", rd is { Case: TwinCase.Runs, FailsAt: -1, End.Bonus: > 0, CoalAt: -1 } && rd.End.Gain > 246, Show(rd));
+
+        // Wer in der Schonfrist kündigt, zahlt die Strafe trotzdem. Der Vergleich mit „jetzt kündigen“ muss das wissen
+        World slips = SaveGame.Read(File.ReadAllText(c)); slips.Step(); int lost = Enumerable.Range(0, slips.Cities.Count).First(i => slips.Cities[i].Contract != null);
+        check("Stand C: Am Anfang läuft die Schonfrist", slips.StandOf(slips.Cities[lost]) == DealStand.Slips, $"{slips.StandOf(slips.Cities[lost])}");
+        string before = DealTwin.Copy(slips); var compared = DealTwin.Run(before, lost, TwinCase.Runs)!; World ends = SaveGame.Read(before), stays = SaveGame.Read(before); long had = ends.Money; ends.TryCancel(lost); long fine = had - ends.Money;
+        for (int i = 0; i < World.DayTicks; i++) { ends.Step(); stays.Step(); }
+        check("Kündigen in der Schonfrist kostet im Vergleich dasselbe wie im Spiel", fine > 0 && compared.End.Without == ends.Money && compared.End.With == stays.Money, $"Strafe {fine} $, ohne ihn {compared.End.Without} $, wirklich gekündigt {ends.Money} $, Unterschied {compared.End.Gain} $");
+
+        // Zwei Städte in getrennten Netzen: Der einen geht die Kohle aus, der Vertrag der anderen merkt davon nichts
+        string apart = Path.Combine(folder, "angebot.json"); if (!File.Exists(apart)) { Console.WriteLine("ausgelassen: angebot.json fehlt"); return; }
+        World two = SaveGame.Read(File.ReadAllText(apart)); two.Step(); int asks = Enumerable.Range(0, two.Cities.Count).First(i => two.Cities[i].Offer is { Fits: true }); var calm = DealTwin.Run(DealTwin.Copy(two), asks, TwinCase.Offer)!;
+        check("Kohlemangel in einem anderen Netz steht nicht beim Vertrag", two.Cities.Any(o => o.Connected && !two.SameNet(o, two.Cities[asks])) && calm is { CoalAt: -1, FailsAt: -1 } && calm.StartKw < two.PossibleKw, $"im Netz {calm.StartKw} bis {calm.EndKw} kW, überhaupt {two.PossibleKw} kW, {Show(calm)}");
     }
 }

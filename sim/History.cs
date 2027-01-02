@@ -114,6 +114,8 @@ public sealed partial class History
         new("stufe.oel", Measure.Last, w => w.LevelOf(Upgrade.Oil)),
         new("stufe.kabel", Measure.Last, w => w.LevelOf(Upgrade.CableCapacity)),
         new("strom.land", Measure.Mean, w => w.FinaleDone ? w.ExportKw : 0), // vorher steckt die Fernleitung in strom.netz
+        new("strom.vertraege.hoch", Measure.Peak, w => w.Cities.Sum(c => (long)(c.Contract?.SuppliedKw ?? 0))),
+        new("strom.haeuser.hoch", Measure.Peak, w => w.Cities.Sum(c => (long)c.SuppliedKw)), // der Durchschnitt ist strom.staedte ohne strom.vertraege
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>

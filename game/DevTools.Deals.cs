@@ -34,10 +34,12 @@ public partial class DevTools
         Check($"Ob der Strom reicht, steht in der Zeile ({FindLabelWith("Kabelverlust ")?.Text})", offer.Fits && FindLabel("Lieferbar") != null && FindLabelWith("Kabelverlust ") != null);
         var twin = await Calculated();
         var again = DealTwin.Run(DealTwin.Copy(w), at, TwinCase.Offer);
-        Check($"Im Fenster steht, was die Rechnung auf der Kopie ergibt ({DealCharts.About(Math.Abs(again!.End.Gain))})", twin?.End == again.End && FindLabelWith("In einem Tag (20 min) hast du mit Vertrag rund") is { } says && says.Text.Contains(DealCharts.About(Math.Abs(again.End.Gain))));
+        Check($"Im Fenster steht, was die Rechnung auf der Kopie ergibt ({DealCharts.About(Math.Abs(again!.End.Gain))})", twin?.End == again.End && FindLabelWith(Units.Together("In einem Tag (20 min) hast du mit Vertrag rund")) is { } says && says.Text.Contains(Units.Together(DealCharts.About(Math.Abs(again.End.Gain)))));
         Check("Das echte Spiel ist dabei keinen Schritt gelaufen, und niemand hat unterschrieben", w.Tick == start && city.Contract == null);
         Check($"Vor dem ersten Vertrag stehen drei Diagramme da ({Ids()})", Ids() == string.Join(",", DealCharts.First) && Modules().Count == 3);
         await Readable("Angebot", "Vorhersage");
+        float tall = DealWindow.Paged.At.Size.Y;
+        Check($"Nichts im Vertragsfenster ist kleiner als 18 ({Small(DealWindow)})", Small(DealWindow) == "");
 
         // ---- Auswählen, ordnen, merken ----
         await Click(Mid(FindExact("Bonus und Strafe"))); await Frames(3);
@@ -96,12 +98,16 @@ public partial class DevTools
         await Frames(3);
         Check($"Fehlt Strom, steht in der Zeile wie viel und wann es kostet ({FindLabelWith("kostet das")?.Text})", FindLabelWith("Es fehlen ") != null && FindLabelWith($"kostet das {city.Contract!.Fine:N0} $ Strafe") != null);
         long before = city.DealFines; Starve(ContractRules.GraceTicks + 20); await Frames(3);
-        Check($"Nach der Schonfrist ist es ein Ausfall, die Strafe ist gezählt ({city.DealFines - before} $)", city.DealFines - before == city.Contract!.Fine && FindLabelWith("Ausfall seit ") != null && FindLabelWith("fällt gerade aus") != null && FindLabelWith($" wieder {w.NextFine(city.Contract):N0} $ Strafe") != null);
-        twin = await Calculated(t => t.FailsAt >= 0); // bis dahin steht noch das Ergebnis von eben da
+        Check($"Nach der Schonfrist ist es ein Ausfall, die Strafe ist gezählt ({city.DealFines - before} $)", city.DealFines - before == city.Contract!.Fine && FindLabelWith("Ausfall seit ") != null && FindLabelWith("Fällt gerade aus") != null && FindLabelWith($" wieder {w.NextFine(city.Contract):N0} $ Strafe") != null);
+        var place = DealWindow.Paged.At;
+        twin = await Calculated(t => t.FailsAt is 0 or 1); // bis dahin steht noch das Ergebnis aus der Schonfrist da
         Check($"Jetzt kostet er mehr, als er bringt ({twin?.End.Gain} $)", twin is { End.Gain: < 0, FailsAt: >= 0 } && FindLabelWith("weniger, als wenn du jetzt kündigst.") != null);
         var gap = Modules().First(c => Shows(c, "Lieferung und Zusage"));
         Check($"Was fehlt, ist eine eigene Fläche über dem, was ankommt ({gap.Caption})", gap.Chart.Areas.Count == 2 && gap.Chart.Areas[1].Name == "fehlt" && gap.Chart.Areas[0].Values[^1] + gap.Chart.Areas[1].Values[^1] == city.Contract.Kw && gap.Chart.Areas[1].Values[0] == 0);
         await Readable("Ausfall", null);
+        Check($"Die Rechnung ist aus dem Ausfall und nicht mehr aus der Schonfrist ({twin?.FailsAt} s)", twin is { FailsAt: <= 1 } && FindLabelWith("fällt er in rund") == null);
+        Check($"Das Blatt ist so hoch wie beim Angebot, und beim Neurechnen rückt nichts ({tall} hoch)", DealWindow.Paged.At == place && Math.Abs(place.Size.Y - tall) < 0.1f);
+        Check("Auf dem Blatt stehen Ursache und nächste Strafe", GetTree().Root.FindChildren("*", "Label", true, false).OfType<Label>().Count(l => l.IsVisibleInTree() && l.Text.Contains(" wieder ") && l.Text.Contains("Strafe")) == 2); // und in der Zeile
         long money = w.Money; w.Money = 0; await Frames(3);
         Check($"Ist kein Geld mehr da, steht nicht „0 $ Strafe“ da ({FindLabelWith("keine weitere Strafe")?.Text})", FindLabelWith("Gerade kostet das keine weitere Strafe.") != null && FindLabelWith(" 0 $ Strafe") == null);
         w.Money = money;
@@ -120,6 +126,7 @@ public partial class DevTools
             Check($"Übersicht {page}: beide Achsen haben einen Namen mit Einheit, darunter steht ein Satz ({string.Join("; ", charts.Select(c => $"{c.YTitle}, {c.XTitle}"))})", charts.Count > 0 && charts.All(c => c.YTitle.Contains(" in ") && c.XTitle != "" && c.GetParent().GetChildren().OfType<Label>().First().Text.EndsWith('.')));
         }
         Main.OpenOverview(Overview.Page.Charts); await Frames(3);
+        Check($"Auch in den Diagrammen der Übersicht ist nichts kleiner als 18 ({Small(Board())})", Small(Board()) == "");
         Check("Ohne Kraftwerk gibt es kein Diagramm für ihren Vorrat", Board().Bar.GetChildren().OfType<Button>().Single(b => b.Text == "Vorrat").Visible == false);
         // Noch einmal von vorn, mit weniger Stufen, damit es etwas zu kaufen gibt
         w = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(begin, @"""Levels"":\[\d+", @"""Levels"":[3")); w.Money = 1_000_000;
@@ -136,12 +143,24 @@ public partial class DevTools
         Check("  und weiter zurück ist er da", Modules().Where(c => c.Chart.Visible).All(c => c.Chart.Events.Count > 0));
         await Press(Key.Escape); await Frames(2);
 
+        // ---- Umbau in der Pause ----
+        w = SaveGame.Read(begin); Main.Sim = w; await Frames(2); w.Step(); w.Step(); await Frames(2);
+        await Press(Key.V); await Frames(3); await Calculated();
+        Check("Vor dem Umbau ist das Angebot lieferbar und gerechnet", FindLabel("Lieferbar") != null && DealWindow.Twin != null && Main.Paused);
+        foreach (var p in w.Plants.ToList()) w.Remove(p.X, p.Y);
+        await Frames(3); int changes = DealWindow.Changes; var clock = System.Diagnostics.Stopwatch.StartNew(); while (clock.Elapsed.TotalSeconds < 2.5) await Frames(1);
+        Check($"In der Pause umgebaut: nicht mehr „Lieferbar“, keine alte Vorhersage, und nichts flackert ({DealWindow.Changes - changes} Wechsel)", FindLabel("Noch nicht geprüft") != null && FindLabel("Lieferbar") == null && DealWindow.Twin == null && DealWindow.Changes == changes && FindLabelWith("Ob dein Strom dafür reicht") != null);
+        w.Step(); w.Step(); await Frames(3);
+        Check("Danach steht fest, dass es nicht reicht", FindLabel("Noch nicht lieferbar") != null && FindExact("Unterschreiben").Disabled);
+        await Press(Key.Escape); await Frames(2);
+
         Settings.FilePath = null; System.IO.Directory.Delete(dir, true);
         if (Main.Paused) await Press(Key.Space);
         await Frames(2);
 
         string Ids() => string.Join(",", Board().Chosen);
         Button ChipOf(string text) => Board().Bar.GetChildren().OfType<Button>().First(b => b.Text == text && b.IsVisibleInTree());
+        static string Small(Control of) => string.Join("; ", of.FindChildren("*", "", true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c is Label { Text: not "" } or Button { Text: not "" }).Where(c => c.GetThemeFontSize("font_size") < 18).Select(c => c is Label l ? l.Text : ((Button)c).Text).Distinct());
         static bool Shows(ChartCard c, string title) => c.GetChildren().OfType<Label>().First().Text == title;
         async Task<TwinResult?> Calculated(Func<TwinResult, bool>? until = null) { var clock = System.Diagnostics.Stopwatch.StartNew(); while (clock.Elapsed.TotalSeconds < 120) { await Frames(1); if (DealWindow.Twin is { } done && !DealWindow.Calculating && until?.Invoke(done) != false) { await Frames(2); return done; } } return null; }
         async Task Readable(string when, string? note)
@@ -161,6 +180,8 @@ public partial class DevTools
                 if (c.Chart.Times.Length == 0 || c.Chart.Ticks.Count < 2) bad.Add($"{title}: keine Zeit");
                 foreach (var curve in c.Chart.Areas.Concat(c.Chart.Lines).Concat(c.Chart.Bars)) if (curve.Values.Length > 0 && curve.Values.Any(double.IsInfinity)) bad.Add($"{title}: {curve.Name} unendlich");
             }
+            foreach (var c in Modules()) if (c.GetChildren().OfType<Label>().First() is var head && head.GetThemeFont("font").GetStringSize(head.Text, HorizontalAlignment.Left, -1, head.GetThemeFontSize("font_size")).X > head.Size.X) bad.Add($"{head.Text}: Überschrift abgeschnitten");
+            if (DealWindow.Visible && DealWindow.Paged is var (_, holds) && !holds) bad.Add("Das Blatt ist zu klein für seinen Text");
             foreach (string b in bad) GD.Print($"       {b}");
             Check($"{when}: {Modules().Count} Diagramme, jedes mit beiden Achsen, Einheit und einem ganzen Satz", bad.Count == 0 && Modules().Count > 0);
         }

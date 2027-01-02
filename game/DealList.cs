@@ -26,7 +26,8 @@ public partial class ContractsWindow
     /// <param name="Good">Man könnte sofort unterschreiben</param>
     internal readonly record struct Status(string What, string Why, bool Bad = false, bool Quiet = false, bool Good = false);
 
-    internal static Status StatusOf(World w, City c)
+    /// <param name="stale">In der Pause umgebaut: Ob es reicht, hat noch niemand geprüft</param>
+    internal static Status StatusOf(World w, City c, bool stale = false)
     {
         var stand = w.StandOf(c);
         if (c.Contract is { } v)
@@ -43,11 +44,12 @@ public partial class ContractsWindow
         }
         return stand switch
         {
+            DealStand.Ready or DealStand.TooMuch or DealStand.NoCable when stale => new(T("Noch nicht geprüft"), T("Du hast in der Pause umgebaut.")),
             DealStand.Ready => new(T("Lieferbar"), Sheet.Verdict(w, c, c.Offer!.Value) + ".", Good: true),
             DealStand.TooMuch or DealStand.NoCable when c.Offer is { } o => new(T("Noch nicht lieferbar"), Sheet.Verdict(w, c, o) + "."),
             DealStand.Unwelcome => new(T("Kein Angebot"), T("Sie wollen dich gerade nicht, siehe „Ansehen“."), Quiet: true),
             DealStand.Waiting => new(T("Kein Angebot"), T($"Du hast gekündigt. Wieder in {Minutes(c.NoOfferUntil - w.Tick)}."), Quiet: true),
-            _ => new(T("Kein Vertrag"), !c.Connected ? T("Noch ohne Kabel.") : c.SuppliedKw < c.DemandKw ? T($"{WhyShort(w, c)}. Die Häuser bekommen {Units.Filled(c.SuppliedKw, c.DemandKw, power: true)}.") : T("Die Häuser kaufen zum normalen Preis."), Quiet: true),
+            _ => new(T("Kein Vertrag"), !c.Connected ? T("Noch ohne Kabel.") : c.SuppliedKw < c.DemandKw ? T($"{WhyShort(w, c)}, Häuser: {Units.Filled(c.SuppliedKw, c.DemandKw, power: true)}.") : T("Die Häuser kaufen zum normalen Preis."), Quiet: true),
         };
     }
 
@@ -57,16 +59,16 @@ public partial class ContractsWindow
 
     sealed partial class DealRow : PanelContainer
     {
-        public const int Height = 50;
+        public const int Height = 54;
         // Breite der Spalten. Die letzte bekommt den Rest
-        const int NameWidth = 236, KwWidth = 168, PriceWidth = 136, BonusWidth = 110, FineWidth = 122, TrustWidth = 128;
+        const int NameWidth = 216, KwWidth = 168, PriceWidth = 136, BonusWidth = 118, FineWidth = 140, TrustWidth = 128;
         static readonly StyleBoxFlat Plain = Box(Line, 0, new(0, 0, 0, 0)), Over = Box(Line, 0, new("28313a")), Chosen = Box(new("d5d3c8"), 2, new("2e3740"));
         static StyleBoxFlat Box(Color border, int side, Color ground) => new() { BgColor = ground, BorderColor = border, BorderWidthBottom = 2, BorderWidthTop = side, BorderWidthLeft = side, BorderWidthRight = side, ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 2, ContentMarginBottom = 2 };
 
         readonly CityPicture _icon = new() { Landmark = true, CustomMinimumSize = new Vector2(48, 42), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         readonly Label _name = Clip(Text("", 20, UiTheme.Text));
         readonly (Label top, Label under)[] _cells = new (Label, Label)[4];
-        readonly Label _what = Clip(Text("", 18, UiTheme.Text)), _why = Clip(Text("", 16, UiTheme.Muted, false));
+        readonly Label _what = Clip(Text("", 18, UiTheme.Text)), _why = Clip(Text("", 18, UiTheme.Muted, false));
         readonly TrustBar _trust = new(new("9aa9b2"), new("5d6a75"));
         bool _over, _picked;
 
@@ -78,7 +80,7 @@ public partial class ContractsWindow
             head.AddChild(row);
             void Add(string text, int width, bool right)
             {
-                var l = Text(text, 16, UiTheme.Muted, false);
+                var l = Text(text, 18, UiTheme.Muted, false);
                 l.CustomMinimumSize = new Vector2(width, 0);
                 l.HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                 if (width == 0) l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -106,7 +108,7 @@ public partial class ContractsWindow
             int[] widths = [KwWidth, PriceWidth, BonusWidth, FineWidth];
             for (int i = 0; i < widths.Length; i++)
             {
-                var (top, under) = _cells[i] = (Text("", 19, UiTheme.Text), Text("", 15, UiTheme.Muted, false));
+                var (top, under) = _cells[i] = (Text("", 19, UiTheme.Text), Text("", 18, UiTheme.Muted, false));
                 var cell = Column(-3);
                 (cell.CustomMinimumSize, cell.SizeFlagsVertical) = (new Vector2(widths[i], 0), SizeFlags.ShrinkCenter);
                 top.HorizontalAlignment = under.HorizontalAlignment = HorizontalAlignment.Right;
@@ -133,12 +135,12 @@ public partial class ContractsWindow
             _cells[i].top.AddThemeColorOverride("font_color", color);
         }
 
-        public void Show(World w, City c, bool picked)
+        public void Show(World w, City c, bool picked, bool stale)
         {
             if (_picked != picked) { _picked = picked; Paint(); }
             _icon.Show(w, c);
             _name.Text = c.Name;
-            var status = StatusOf(w, c);
+            var status = StatusOf(w, c, stale);
             var quiet = status.Quiet && !c.Connected ? Dim : UiTheme.Text; // eine Stadt am Kabel kauft auch ohne Vertrag Strom
             _name.AddThemeColorOverride("font_color", quiet);
             if (c.Contract is { } v)

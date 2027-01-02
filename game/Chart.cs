@@ -25,7 +25,7 @@ public partial class Chart : Control
     public string YTitle = "", XTitle = "";
     /// <summary>Kurzer Zusatz rechts über dem Bild, zum Beispiel ob gemessen oder gerechnet.</summary>
     public string Note = "";
-    /// <summary>Kleine Schrift, schmale Ränder und die Namen in Reihen darüber, für mehrere Diagramme nebeneinander.</summary>
+    /// <summary>Schmale Ränder und die Namen in Reihen darüber, für mehrere Diagramme nebeneinander.</summary>
     public bool Compact;
     /// <summary>Teiler für die Zahlen an der Skala, 1000 macht aus kW MW.</summary>
     public double UnitSize = 1;
@@ -45,8 +45,7 @@ public partial class Chart : Control
 
     public static readonly Color Ground = new("1a1f25"), Warning = new("ec9152");
     static readonly Color EventColor = new("8f9aa3"), Grid = new("2c343c"), Zero = new("4a555f"), Edge = new("14181d"), TipEdge = new("5d6a75");
-    int FontSize => Compact ? 16 : 18;
-    const int Line = 20; // Höhe einer Zeile in klein
+    const int FontSize = 18, Line = 22; // Line: Höhe einer Zeile in klein
 
     byte[] _pixels = [];
     int _w, _h;
@@ -265,7 +264,7 @@ public partial class Chart : Control
         if (_picture != null) DrawTextureRect(_picture, new Rect2(plot.Position, new Vector2(_w, _h) * 2), false);
         float Y(double v) => plot.Position.Y + Row(v) * 2 + 1;
         // Ist das Bild so niedrig, dass die Zahlen ineinander stünden, bekommt nur jede zweite oder dritte Linie eine, gezählt ab der Null
-        int every = Math.Max(1, (int)Math.Ceiling(18 / Math.Max(0.1, _step / (_top - _low) * plot.Size.Y)));
+        int every = Math.Max(1, (int)Math.Ceiling(20 / Math.Max(0.1, _step / (_top - _low) * plot.Size.Y)));
         for (double v = _low; v <= _top + _step / 100; v += _step)
         {
             if ((int)Math.Round(v / _step) % every != 0) continue;
