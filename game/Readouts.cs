@@ -112,7 +112,7 @@ public static class Readouts
     {
         int open = 0, stuck = 0, waiting = 0;
         foreach (var c in w.Cities)
-            if (c is { Connected: true, Complete: false }) { open++; if (WorldView.StuckOnCables(c)) stuck++; else if (c.Limit == CityLimit.NoSpare) waiting++; }
+            if (c is { Connected: true, Complete: false }) { open++; if (WorldView.StuckOnCables(c)) stuck++; else if (c.Limit == CityLimit.NoSpare && !c.WaitsForBunker) waiting++; }
         return (open, stuck, waiting);
     }
 

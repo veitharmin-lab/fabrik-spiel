@@ -99,6 +99,8 @@ public sealed partial class City : Entity
     /// <summary>Alles, was sie je gezahlt hat, in kW mal Tick mal Preis.</summary>
     internal long Revenue;
     public long Earned => Revenue / World.RevenuePerDollar;
+    /// <summary>Hier brannte noch nie Licht, oder erst seit höchstens einer Sekunde.</summary>
+    public bool NewToLight => Revenue <= (long)SuppliedKw * Plan.DollarsPerMwh * World.TicksPerSecond;
     public bool Connected { get; internal set; }
     /// <summary>Ein Kohlekraftwerk steht näher, als sie duldet.</summary>
     internal bool Sooty;
@@ -236,8 +238,20 @@ public sealed partial class City : Entity
     /// <summary>So viel braucht das nächste Stockwerk.</summary>
     internal int NextFloorKw => MoreKw(NextArea);
 
-    /// <summary>So viele Häuser wachsen gerade.</summary>
-    public int ActiveSites => Limit == CityLimit.None ? _sites.Count : 0;
+    /// <summary>So viele Häuser wachsen gerade. Wird der Strom knapp, etwa am Abend, warten die letzten.</summary>
+    public int ActiveSites => Limit == CityLimit.None ? Fed() : 0;
+    /// <summary>Wächst dieses Haus gerade?</summary>
+    public bool GrowsAt(int lot) => Limit == CityLimit.None && _sites.FindIndex(s => s.Lot == lot) is >= 0 and var at && at < Fed();
+    /// <summary>Für so viele ihrer Baustellen ist Strom übrig, der Reihe nach.</summary>
+    int Fed()
+    {
+        int room = NightRoomKw, area = 0, n = 0;
+        foreach (var s in _sites) { if ((room -= KwFor(s.Lot)) < 0 || MoreKw(area += AreaOf(s.Lot)) > RoomKw) break; n++; }
+        return n;
+    }
+    internal bool Builds => _sites.Count > 0;
+    /// <summary>Auf Dauer ist für das nächste Haus genug Kohle da. Sie fängt an, sobald ein Bunker gut gefüllt ist.</summary>
+    public bool WaitsForBunker => Limit == CityLimit.NoSpare && NextFloorKw <= RoomKw;
     /// <summary>Wie weit das neue Stockwerk hier ist, von 0 bis 1. Negativ, wenn hier nichts wächst.</summary>
     public float BuildingProgress(int lot)
     {
@@ -369,8 +383,7 @@ public sealed partial class City : Entity
         while (_sites.Count < wanted && NextLot() is >= 0 and var lot) _sites.Add(new Site(lot));
         // Je größer die Stadt, desto schneller: Am Ende dauert ein Stockwerk weniger als halb so lange. Reserve zählt deshalb viel
         int perTick = PerTick(Steps);
-        int room = NightRoomKw, area = 0;
-        foreach (var s in _sites) { if ((room -= KwFor(s.Lot)) < 0 || MoreKw(area += AreaOf(s.Lot)) > RoomKw) break; s.Growth += perTick; }
+        for (int i = 0, n = Fed(); i < n; i++) _sites[i].Growth += perTick;
         foreach (var s in _sites) if (s.Growth >= NeededFor(s.Lot)) { _floors[s.Lot]++; Steps += AreaOf(s.Lot); }
         return _sites.RemoveAll(s => s.Growth >= NeededFor(s.Lot)) > 0;
     }

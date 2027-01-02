@@ -715,6 +715,8 @@ fährt hoch
 = starting up
 Rest reicht für kein Stockwerk
 = the rest isn't enough for another floor
+Bunker füllt sich
+= bunker filling up
 Übriges geht billig ins Netz
 = spare power is sold cheaply to the grid
 Stadt braucht nicht mehr
@@ -997,6 +999,8 @@ Für Level {0} sind {1} mehr nötig.
 = Level {0} takes {1} more.
 Gerade ist für sie kein Strom mehr frei, auf Dauer schon.
 = There's no power left for it right now, but there is in the long run.
+Sie baut weiter, sobald im Bunker am Kraftwerk mehr Kohle liegt.
+= It will build on once there's more coal in the plant's bunker.
 Kabel schafft nicht so viel
 = cable can't carry that much
 Level {0} ab {1}

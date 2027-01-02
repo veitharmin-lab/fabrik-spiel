@@ -161,7 +161,7 @@ public partial class Hud
         switch (e)
         {
             case Plant p:
-                Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => T("fährt hoch"), PlantLimit.Remainder => T("Rest reicht für kein Stockwerk"), PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? T("Übriges geht billig ins Netz") : T("Stadt braucht nicht mehr"), _ => T("läuft voll") }, about != "");
+                Head(icon, name, about != "" ? about : p.LimitNow switch { PlantLimit.Starting => T("fährt hoch"), PlantLimit.Remainder => T("Rest reicht für kein Stockwerk"), PlantLimit.Filling => T("Bunker füllt sich"), PlantLimit.CityFull => p.SurplusKw >= PowerRules.HouseKw ? T("Übriges geht billig ins Netz") : T("Stadt braucht nicht mehr"), _ => T("läuft voll") }, about != "");
                 Line();
                 Bar(p.LoadKw, sim.MaxKwOf(p.Kind), power: true);
                 Pair(T("liefert"), Units.Filled(p.LoadKw, sim.MaxKwOf(p.Kind), power: true));

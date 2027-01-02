@@ -102,6 +102,24 @@ public sealed partial class World
         }
     }
 
+    /// <summary>Je Kabelnetz: So viel mehr brauchen seine Städte am Tag wieder, so viel fehlt ihnen schon jetzt. Kann dort noch eine wachsen, und wird gerade gebaut?</summary>
+    (int Later, int Short, bool Grows, bool Builds)[] _owed = [];
+    /// <summary>So viel vom freien Strom steht bei zwei Netzen zugleich: Eine fertige Stadt könnte es für einen Vertrag brauchen, ihre Nachbarin zum Wachsen.</summary>
+    long _twice;
+
+    /// <summary>Merkt sich bei jeder Verteilung, was anderen Netzen an denselben Minen noch zusteht.</summary>
+    void CountOwed(int[] need, int[] demand, int[] supplied)
+    {
+        _owed = new (int, int, bool, bool)[_islandOf.Length + 1]; var rest = new long[_owed.Length];
+        for (int i = 0; i < _plants.Count; i++) if (_plants[i].ReachesCity) rest[_islandOf[i]] += _plants[i].RestKw;
+        for (int i = 0; i < _cities.Count; i++)
+        {
+            ref var o = ref _owed[IslandOf(i)];
+            o.Later += need[i] - demand[i]; o.Short += Math.Max(0, demand[i] - supplied[i]); o.Builds |= _cities[i].Builds; o.Grows |= _cities[i] is { Connected: true, Built: false, Held: false };
+        }
+        for (int i = 0; i < _owed.Length; i++) if (rest[i] >= _owed[i].Short) _owed[i].Short = 0; // dann hält ein Kabel es auf, nicht die Kohle
+    }
+
     /// <summary>
     /// Je Kabelnetz: So viel mehr geben seine Kohlekraftwerke, und zwar auf Dauer. Keines mehr, als es gerade kann, und alle zusammen nicht mehr, als die Minen
     /// nachliefern. Unter null läuft dort schon mehr, als an Kohle nachkommt. Danach richtet sich, wie weit Städte wachsen und was als frei angezeigt wird.
@@ -109,23 +127,64 @@ public sealed partial class World
     /// <param name="proven">Nur gut gefüllte Bunker zählen mit, was sie übrig haben. Die Rechnung nimmt im Zweifel zu viel Kohle an, ein Bunker, der nicht voll wird, verrät das</param>
     long[] CoalRoom(bool proven)
     {
-        var room = new long[_islandOf.Length + 1];
-        var can = new Dictionary<(int Way, int Net), (long Kw, long Load)>(); var all = new (long Want, long Load)[_coalWayKw.Length];
+        var room = new long[_islandOf.Length + 1]; var size = new long[room.Length]; var load = new long[_coalWayKw.Length];
+        var can = new Dictionary<(int Way, int Net), (long Kw, long Sure, long Load, long Size, long Lacks)>();
         for (int i = 0; i < _plants.Count; i++)
         {
             var p = _plants[i]; if (!p.ReachesCity && p.LoadKw == 0) continue;
-            long most = proven && !p.Stocked || !p.ReachesCity ? 0 : p.RestKw;
-            if (p.Endless) { room[_islandOf[i]] += most; continue; }
-            long kw = Math.Min(most, _plantCoalKw[i] - p.LoadKw); var key = (_coalWay[i], _islandOf[i]); var (sum, load) = can.GetValueOrDefault(key);
-            can[key] = (sum + kw, load + p.LoadKw); all[key.Item1].Load += p.LoadKw;
+            long most = p.ReachesCity ? p.RestKw : 0, sure = p.Stocked ? most : 0; int net = _islandOf[i];
+            if (p.Endless) { room[net] += proven ? sure : most; continue; }
+            long comes = _plantCoalKw[i] - p.LoadKw, full = p.ReachesCity ? MaxKwOf(p) : 0; var key = (_coalWay[i], net); var v = can.GetValueOrDefault(key);
+            can[key] = (v.Kw + Math.Min(most, comes), v.Sure + Math.Min(sure, comes), v.Load + p.LoadKw, v.Size + full, v.Lacks + Math.Max(0, Math.Min(full - p.LoadKw, comes)));
+            load[key.Item1] += p.LoadKw; size[net] += full;
         }
-        foreach (var (key, v) in can) all[key.Way].Want += Math.Max(0, v.Kw);
-        foreach (var (key, v) in can) // hängen mehrere Netze an denselben Minen, bekommt jedes seinen Teil vom Rest und trägt seinen Teil vom Mangel
+        if (proven) _twice = 0;
+        foreach (var way in can.GroupBy(c => c.Key.Way))
         {
-            long left = _coalWayKw[key.Way] - all[key.Way].Load;
-            room[key.Net] += Math.Min(v.Kw, left >= 0 ? v.Kw <= 0 ? 0 : left * v.Kw / all[key.Way].Want : left * v.Load / all[key.Way].Load);
+            long left = _coalWayKw[way.Key] - load[way.Key];
+            if (way.Count() == 1 || left < 0) // jedes Netz trägt seinen Teil vom Mangel
+            {
+                foreach (var (key, v) in way) room[key.Net] += Math.Min(proven ? v.Sure : v.Kw, left >= 0 ? left : left * v.Load / load[way.Key]);
+                continue;
+            }
+            // Hängen mehrere Netze an denselben Minen, gehört jedem zuerst, was seine Städte am Tag wieder brauchen oder was ihnen jetzt schon fehlt. Den Rest teilen
+            // sich die, die damit bauen können: Sonst finge eine Stadt ein Haus an und bekäme den Strom dafür nicht, weil die Hälfte auf einen leeren Bunker wartet
+            long later = way.Sum(c => Later(c.Key.Net, c.Value.Size)), lacks = way.Sum(c => Lacks(c.Key.Net, c.Value.Size, c.Value.Lacks));
+            bool any = way.Any(c => _owed[c.Key.Net].Grows), nobody = way.Sum(c => Wants(c.Key.Net, c.Value.Kw, c.Value.Sure)) == 0; long want = way.Sum(c => _owed[c.Key.Net].Grows || !any ? Mine(c.Key.Net, c.Value.Kw, c.Value.Sure) : 0), given = 0;
+            foreach (var (key, v) in way)
+            {
+                long rest = Math.Max(0, left - later - (lacks - Lacks(key.Net, v.Size, v.Lacks))), mine = Mine(key.Net, v.Kw, v.Sure), all = _owed[key.Net].Grows || !any ? want : want + mine; // wo nichts mehr wächst, nimmt es den anderen nichts weg
+                long got = Math.Min(proven ? v.Sure : v.Kw, Later(key.Net, v.Size) + (mine == 0 ? 0 : rest * mine / all)); // das eigene Später zieht ab, wer danach fragt
+                room[key.Net] += got; given += Math.Max(0, got - Later(key.Net, v.Size));
+            }
+            if (proven) _twice += Math.Max(0, given - Math.Max(0, left - later));
+            long Mine(int net, long kw, long sure) => nobody ? Math.Max(0, kw) : Wants(net, kw, sure);
         }
         return room;
+
+        long Part(int net, long part, long kw) => size[net] == 0 ? 0 : kw * part / size[net]; // ein Netz kann an mehreren Kohlenwegen hängen
+        long Later(int net, long part) => Part(net, part, _owed[net].Later);
+        long Lacks(int net, long part, long most) => Math.Min(most, Part(net, part, _owed[net].Short)); // mehr gäben seine Kraftwerke auch mit mehr Kohle nicht
+        long Wants(int net, long kw, long sure) => Math.Max(0, _owed[net].Builds ? kw : sure);
+    }
+
+    /// <summary>
+    /// Je Kohlenweg und Kabelnetz: So viel übrigen Strom dürfen seine Kraftwerke billig verkaufen. Nur gefragt, wo mehrere Netze an denselben Minen hängen: Ein
+    /// volles Kraftwerk nähme sonst der Stadt nebenan die Kohle weg. Füllt sich dort noch ein Bunker, verkauft keins.
+    /// </summary>
+    Dictionary<(int Way, int Net), long> SaleLimits()
+    {
+        var limit = new Dictionary<(int, int), long>();
+        var ways = Enumerable.Range(0, _plants.Count).Where(i => !_plants[i].Endless && (_plants[i].ReachesCity || _plants[i].LoadKw > 0)).GroupBy(i => _coalWay[i]);
+        foreach (var way in ways)
+        {
+            if (way.All(i => _islandOf[i] == _islandOf[way.First()])) continue;
+            bool fills = way.Any(i => _plants[i] is { Stocked: false, ReachesCity: true, AvailableKw: > 0 } p && _plantCoalKw[i] > p.LoadKw);
+            long left = fills ? 0 : Math.Max(0, _coalWayKw[way.Key] - way.Sum(i => (long)_plants[i].LoadKw)), all = way.Sum(Rest);
+            foreach (var net in way.GroupBy(i => _islandOf[i])) limit[(way.Key, net.Key)] = all == 0 ? 0 : left * net.Sum(Rest) / all;
+        }
+        return limit;
+        long Rest(int i) => _plants[i] is { ReachesCity: true } p ? Math.Max(0, p.RestKw) : 0;
     }
 
     /// <summary>
