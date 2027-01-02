@@ -23,7 +23,7 @@ public sealed class FirmCharts(Func<World> game)
         new("kohle", T("Kohle"), T("Kohle: Abbau und Verbrauch"), Coal),
         new("bunker", T("Vorrat"), T("Vorrat in den Kraftwerken"), Bunkers, () => Sim.Plants.Count > 0),
         new("rohstoffe", T("Rohstoffe"), T("Rohstoffe außer Kohle"), Ores, () => Mined().Any()),
-        new("vertraege", T("Verträge"), T("Verträge: Lieferung und Zusage"), Deals, () => Sim.ContractsKnown),
+        new("vertraege", T("Verträge"), T("Verträge: Lieferung"), Deals, () => Sim.ContractsKnown),
         new("bonus", T("Bonus und Strafen"), T("Bonus und Strafen"), Extras, () => Sim.ContractsKnown),
         new("upgrade", T("Upgrade"), T("Upgrade: vorher und nachher"), Bought),
     ];
@@ -106,8 +106,12 @@ public sealed class FirmCharts(Func<World> game)
         c.Tip = i => (_time.Ago(i), [new(T("möglich"), DealCharts.Kw(can[i]), Overview.Light, Swatch.Line), new(T("Städte brauchen"), DealCharts.Kw(need[i]), Overview.Blue, Swatch.Line), .. split ? new Chart.TipLine[] { new(T("Häuser"), DealCharts.Kw(homes[i]), Overview.Ochre, Swatch.Fill), new(T("Verträge"), DealCharts.Kw(deals[i]), Overview.Deal, Swatch.Fill) } : [new(T("Städte bekommen"), DealCharts.Kw(got[i]), Overview.Ochre, Swatch.Fill)], .. lacks[i] > 0 ? new Chart.TipLine[] { new(T("fehlt", "Strom"), DealCharts.Kw(lacks[i]), Chart.Warning, Swatch.Fill) } : []], null);
         long lacking = _time.Sum("strom.fehlt"), known = _time.Spans.Where(s => _time.Log.Knows("strom.fehlt", s)).Sum(s => s.Seconds);
         card.Caption = lacking == 0 ? T("Die Städte bekamen in dieser Zeit immer, was sie brauchten.") : lacking >= known ? T("Die ganze Zeit bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.") : T($"{ChartTime.Long(lacking)} lang bekamen die Städte weniger, als sie brauchten. Das ist die orange Fläche.");
-        double rest = Last(_time.Values("strom.fabrik")) + Last(_time.Values("strom.labore")) + Last(_time.Values("strom.verlust"));
-        if (lacking > 0 && rest >= 1) card.Caption += T($" Nicht alles Mögliche kommt bei den Städten an: Fabrik und Kabelverlust brauchen zuletzt {Units.Power(rest)}.");
+        // Warum fehlt etwas, wo doch mehr möglich wäre? Es zählt, was zuletzt war, als etwas fehlte
+        int at = Array.FindLastIndex(lacks, v => v > 0);
+        if (lacking == 0 || at < 0) return;
+        double free = _time.Values("strom.frei")[at], rest = _time.Values("strom.fabrik")[at] + _time.Values("strom.labore")[at] + _time.Values("strom.verlust")[at];
+        if (free >= Math.Max(PowerRules.HouseKw, can[at] / 50)) card.Caption += T($" Dabei sind zuletzt {Units.Power(free)} frei, die diese Städte nicht erreichen.");
+        else if (rest >= 1 && can[at] >= need[at]) card.Caption += T($" Nicht alles Mögliche kommt bei den Städten an: Fabrik und Kabelverlust brauchen zuletzt {Units.Power(rest)}.");
     }
 
     /// <summary>Auch im Vertragsfenster: wer vom Strom der ganzen Firma wie viel bekommt.</summary>

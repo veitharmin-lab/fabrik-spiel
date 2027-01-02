@@ -103,7 +103,7 @@ static partial class RegionTests
         JoinCountry(w, 3); return Copied(w);
     }
 
-    /// <summary>Was das Land bekommt, fehlt keiner Stadt und keinem Vertrag. Daneben läuft dieselbe Region ohne Fernleitung. Mehr mit FAELLE=60, andere mit SAAT=2.</summary>
+    /// <summary>Was das Land bekommt, fehlt keiner Stadt und keinem Vertrag. Daneben läuft dieselbe Region ohne Fernleitung. Ein knapper Abend, an dem 1 % des Stroms fehlt, dauert 200 bis 290 Schritte und fällt mit und ohne Leitung auf verschiedene Tage, deshalb sind 300 erlaubt. Die gelieferte Menge muss trotzdem stimmen. Mehr mit FAELLE=60, andere mit SAAT=2.</summary>
     static void Lines(Checker Check)
     {
         int n = int.Parse(Environment.GetEnvironmentVariable("FAELLE") ?? "16"), seed = int.Parse(Environment.GetEnvironmentVariable("SAAT") ?? "1"), ran = 0; var odd = new List<string>(); var gate = new object();
@@ -121,7 +121,7 @@ static partial class RegionTests
             var again = Copied(line); again = Copied(again); Go(again, 700); Go(line, 700); var twin = Copied(line); again = Copied(again); Go(again, 1); Go(twin, 1);
             lock (gate)
             {
-                ran++; if (dark[0] > dark[1] + 200 || late[0] > late[1] + 200 || lit[0] < lit[1] / 1000 * 995 || again.Checksum() != twin.Checksum())
+                ran++; if (dark[0] > dark[1] + 300 || late[0] > late[1] + 200 || lit[0] < lit[1] / 1000 * 995 || again.Checksum() != twin.Checksum())
                     odd.Add($"\n   Fall {k}: {what}, ans Land {sent / (4 * World.DayTicks)} kW, dunkel {dark[0]} statt {dark[1]}, Verträge {late[0]} statt {late[1]}, Städte {lit[0] / (4 * World.DayTicks)} statt {lit[1] / (4 * World.DayTicks)} kW{(again.Checksum() == twin.Checksum() ? "" : ", geladen anders")}");
             }
         });

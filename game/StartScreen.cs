@@ -11,6 +11,8 @@ public partial class StartScreen : CanvasLayer
     public required Action<World> Chosen;
     /// <summary>Die Spiele, die man mit „Neues Spiel“ zuletzt weggelegt hat. Wer sich nur verklickt hat, kommt so zurück, auch nach einem kurzen Zwischenspiel.</summary>
     public SaveFile.Found[] Before = [];
+    /// <summary>Ein Stand in einem früheren Format liegt da. Nur beim ersten Spiel in dieser Version, danach weiß man es.</summary>
+    public bool Outdated;
     /// <summary>Zeigt diesen Bildschirm noch einmal neu, nach dem Wechsel der Sprache.</summary>
     public required Action Again;
     const float Wide = 558;
@@ -71,6 +73,7 @@ public partial class StartScreen : CanvasLayer
         }
         _choice.AddChild(level);
         _choice.AddChild(new Label { Text = T("Eine Karte hat 8 bis 12 Städte, je schwerer, desto mehr. Später wird auch das Geld knapper.") });
+        if (Outdated) _choice.AddChild(Lines(T("Dein Spielstand aus einer früheren Version liegt noch im Ordner. Diese Version kann ihn nicht öffnen."), 560));
         foreach (var old in Before)
         {
             var back = Hud.MakeButton(new Vector2(0, 44));

@@ -588,8 +588,7 @@ static class JunctionTests
         Check("Mitten im Lauf gespeichert, läuft es genau gleich weiter", bad == "" && items > 200, $"{items} Teile auf Splittern und Brücken {bad}");
         {
             var w = Empty(); Line(w, 20, 20, Dir.East, 3); var node = JsonNode.Parse(SaveGame.Write(w))!.AsObject();
-            Check("Ohne Splitter und Brücken steht nichts davon im Spielstand", node["Junctions"] == null); node.Remove("Junctions");
-            Check("Ein Spielstand von früher lädt", SaveGame.Read(node.ToJsonString()).Belts.Count == 3);
+            Check("Ohne Splitter und Brücken steht nichts davon im Spielstand", node["Junctions"] == null);
         }
         {   // Anzeige stimmt gleich nach dem Laden
             var (w, start, s, ends) = Star(Dir.East, 7); for (int t = 0; t < 900; t++) { Feed(w, start); w.Step(); foreach (var e in ends) Take(e!); }

@@ -145,11 +145,10 @@ public sealed partial class World
     // ---- Spielstand ----
 
     /// <param name="Ran">Ort jeder Quelle, die schon lief</param>
-    internal sealed record SightData(int[][] Ran, SightRule Rule = SightRule.Stays);
+    internal sealed record SightData(int[][] Ran, SightRule Rule);
     SightData SaveSight() => new(AllSources.Where(s => s.Ran).Select(s => new[] { s.X, s.Y }).ToArray(), SightRule);
-    void LoadSight(SightData? d)
+    void LoadSight(SightData d)
     {
-        if (d == null) return;
         SightRule = d.Rule;
         foreach (var at in d.Ran) if (At(at[0], at[1]) is Source s) s.Ran = true;
     }

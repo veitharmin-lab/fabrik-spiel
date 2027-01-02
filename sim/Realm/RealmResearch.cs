@@ -310,28 +310,14 @@ public sealed partial class RealmResearch
 
     internal Data Save() => new(RealmTree.All.Where(t => Knows(t.Tech)).Select(t => t.Id).ToArray(), _of.Select(a => new LayerData(a.Studied, a.Spent, (long[])a.Probe.Clone(), a.Mode)).ToArray());
 
-    internal void Load(Data? d)
+    internal void Load(Data d)
     {
-        if (d == null) { Adopt(); return; }
         foreach (var t in RealmTree.All) _known[(int)t.Tech] = d.Known.Contains(t.Id);
         for (int i = 0; i < Math.Min(_of.Length, d.Layers.Length); i++)
         {
             var (a, q) = (_of[i], d.Layers[i]);
             (a.Studied, a.Spent, a.Mode) = (q.Studied, q.Spent, q.Mode);
             for (int p = 0; p < Math.Min(Probes, q.Probes.Length); p++) a.Probe[p] = q.Probes[p];
-        }
-    }
-
-    /// <summary>Spielstand aus der Zeit vor der Forschung: Die ersten Stufen und alles, was schon steht, gelten als erforscht.</summary>
-    void Adopt()
-    {
-        void Up(RealmTech? tech) { if (tech is { } t) foreach (var o in RealmTree.In(RealmTree.Of(t).Layer, RealmTree.Of(t).Branch)) if (o.Step <= RealmTree.Of(t).Step) _known[(int)o.Tech] = true; }
-        foreach (var b in _realm.Boards)
-        {
-            var l = b.Spec.Layer;
-            foreach (var t in RealmTree.In(l)) if (t.Step == 0) Up(t.Tech);
-            foreach (var s in b.Stations) { Up(RealmTree.NeededFor(l, s.Kind)); Up(RealmTree.NeededFor(l, s.Spec.Group, s.Level)); }
-            foreach (var line in b.Lines) Up(RealmTree.NeededForLine(l, line.Level));
         }
     }
 }

@@ -196,7 +196,7 @@ public partial class DevTools : Node
         await Frames(3);
         CheckSmooth();
         PlaytestSave();
-        PlaytestTakeOver();
+        PlaytestOldFiles();
         await PlaytestBefore();
         if (OperatingSystem.IsWindows()) await PlaytestClose(); // nur dort sperrt eine offene Datei auch das Ersetzen
         else GD.Print("--     Schließen bei gesperrter Datei: nur unter Windows prüfbar");
@@ -603,6 +603,8 @@ public partial class DevTools : Node
             System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu");
             Check("Kein Platz für die Sicherung: der jetzige Stand bleibt, wo er ist", SaveFile.Backup() is var (much, _, _) && !SaveFile.UseBackup(much) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
             System.IO.Directory.Delete(SaveFile.FilePath + ".neu");
+            var eve = new System.DateTime(2026, 12, 24, 18, 5, 0); foreach (string one in System.IO.Directory.GetFiles(dir, $"{SaveStem}.sicherung-*.json")) System.IO.File.Delete(one);
+            System.IO.File.SetLastWriteTime(SaveFile.FilePath, eve); Check("Eine Sicherung trägt das Datum des Spielstands, nicht das der Kopie", SaveFile.Open().World != null && SaveFile.Backup() is (_, var when, _) && when == eve);
             var later = SaveGame.Read(saved); for (int i = 0; i < 10; i++) later.Step();
             System.IO.File.WriteAllText(Named("sicherung-20990101"), SaveGame.Write(later));
             Check("Auf Wunsch eine ältere Sicherung", SaveFile.Backup() is var (last, _, _) && last.EndsWith("20990101.json") && SaveFile.Backup(later.Tick) is var (older, _, _) && System.IO.File.ReadAllText(older) == saved && SaveFile.Backup(0) == null);

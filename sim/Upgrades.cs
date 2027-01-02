@@ -16,15 +16,6 @@ public static class UpgradeRules
     public static int MostOf(Upgrade u) => IsPower(u) ? Stages - 1 : World.MaxUpgradeLevel;
     /// <summary>Welches Upgrade macht dieses Kohlekraftwerk stärker?</summary>
     public static Upgrade Of(EntityKind plant) => plant == EntityKind.Plant2 ? Upgrade.Plant2 : Upgrade.Plant1;
-
-    /// <summary>Bis 0.13 gab es nur eine Verbesserung für jeden Strom, mit acht Schritten zu 25 %. Kann weg, sobald niemand mehr solche Stände lädt.</summary>
-    internal static int[] Renewed(int[] levels)
-    {
-        if (levels.Length > 4) return levels;
-        int At(Upgrade u) => levels.ElementAtOrDefault((int)u);
-        int power = (At(Upgrade.Plant1) * (UpgradeRules.Stages - 1) + World.MaxUpgradeLevel - 1) / World.MaxUpgradeLevel; // im Zweifel die höhere Stufe
-        return [At(Upgrade.MinerSpeed), At(Upgrade.BeltSpeed), power, At(Upgrade.CableCapacity), power, power, power, power];
-    }
 }
 
 public sealed partial class World

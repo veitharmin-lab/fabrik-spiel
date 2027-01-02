@@ -39,6 +39,10 @@ Dein Spielstand ist da, lässt sich aber gerade nicht öffnen.\nVielleicht benut
 = Your saved game is there but can't be opened right now.\nAnother program may be using it. Nothing has been changed.
 Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen.
 = Your saved game can't be read. It is damaged or comes from another version.\nIf you start over, the old file stays next to the new one.
+Diese Partie lässt sich nicht lesen. Sie ist beschädigt oder stammt aus einer anderen Version.\nDie Datei bleibt liegen. Im Testlabor kannst du die Ausgangslage neu beginnen.
+= This game can't be read. It is damaged or comes from another version.\nThe file stays where it is. In the test lab you can start the setup again.
+Dein Spielstand aus einer früheren Version liegt noch im Ordner. Diese Version kann ihn nicht öffnen.
+= Your saved game from an earlier version is still in the folder. This version can't open it.
 Neues Spiel anfangen
 = Start a new game
 Weiterspielen

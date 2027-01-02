@@ -42,7 +42,7 @@ public enum PlantLimit : byte
 /// <summary>Kohle kommt hinten in den Bunker (gegenüber von Dir), Strom geht vorn auf der Seite Dir ins Kabel.</summary>
 public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Plant, bool wet = false) : Source(kind, x, y, dir), IPiped
 {
-    /// <summary>Anschlüsse für Wasser auf beiden Seiten, innen verbunden. Keiner, wenn es ohne auskommt: Kraftwerke aus Spielständen von davor laufen weiter wie bisher.</summary>
+    /// <summary>Anschlüsse für Wasser auf beiden Seiten, innen verbunden. Keiner in einer Welt ohne Wasserregel, siehe World.Wet.</summary>
     public Port[] Ports { get; } = wet ? Port.Join(PortSpec.Build(OilRules.PortsOf(kind), x, y, World.SizeOf(kind), dir)) : [];
     public bool NeedsWater => Ports.Length > 0;
     /// <summary>So viel Leistung lässt das Wasser gerade zu, das ankommt.</summary>

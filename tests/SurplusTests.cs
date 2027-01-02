@@ -94,21 +94,6 @@ static class SurplusTests
             Check("Und kommt nur fürs Wachsen", w.LevelBonus == 0);
             var again = SaveGame.Read(SaveGame.Write(w)); again.Step();
             Check("Nach dem Laden kommt er nicht noch einmal", again.LevelBonus == w.LevelBonus);
-            var old = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!;
-            foreach (var c in old["Cities"]!.AsArray()) c!.AsObject().Remove("PaidLevel");
-            old.AsObject().Remove("LevelBonus");
-            again = SaveGame.Read(old.ToJsonString()); again.Step();
-            Check("Ein Spielstand aus 0.8 bekommt ihn nur für neue Level", again.LevelBonus == 0);
-        }
-        {   // Echter Spielstand aus Version 0.8: drei Städte, 14 Kraftwerke
-            using var file = new StreamReader(typeof(SurplusTests).Assembly.GetManifestResourceStream("0.8.json")!);
-            var w = SaveGame.Read(file.ReadToEnd());
-            long money = w.Money, earned = w.Earned; var levels = w.Cities.Select(c => c.Level).ToArray();
-            Check("Spielstand aus 0.8 lädt", w.Plants.Count == 14 && w.Cities.Count == 11 && money > 500_000 && w.Blueprints.Count == 0 && w.LevelBonus == 0, $"{money} $, Level {string.Join(" ", levels)}");
-            for (int i = 0; i < 20 * 600; i++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } w.Step(); }
-            Check("und läuft mit den neuen Regeln weiter", w.BlueprintsFree && w.SurplusIncome > 0 && w.Money == money + w.Earned - earned, $"Level jetzt {string.Join(" ", w.Cities.Select(c => c.Level))}, Bonus {w.LevelBonus} $, übriger Strom {w.SurplusIncome} $");
-            var again = SaveGame.Read(SaveGame.Write(w));
-            Check("Neu gespeichert bleibt alles gleich", again.Checksum() == w.Checksum());
         }
         {   // Jede einzelne Zahl einer Stadt verdreht: Entweder lehnt das Laden ab, oder das Spiel läuft
             var w = World.NewRegion(77, null, Difficulty.Normal); w.Step();

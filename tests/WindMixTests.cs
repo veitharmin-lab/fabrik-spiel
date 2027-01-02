@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using Fabrik.Sim;
 
 /// <summary>
-/// Teil "windmix": Wind im Zusammenspiel. Zwei getrennte Netze dürfen sich nicht beeinflussen, alte Spielstände laufen mit Wind weiter,
+/// Teil "windmix": Wind im Zusammenspiel. Zwei getrennte Netze dürfen sich nicht beeinflussen, gespielte Spielstände laufen mit Wind weiter,
 /// die Fertigung überlebt jede Drehung im Bauplan, und Abriss mitten im Bau verschenkt und verliert nichts.
 /// </summary>
 static class WindMixTests
@@ -13,7 +13,7 @@ static class WindMixTests
     public static void Run(Action<string, bool, string> check, int count)
     {
         Apart(check, count);
-        OldSaves(check);
+        Played(check);
         TurnedChain(check);
         TornDown(check);
         BatteryBooks(check, count);
@@ -107,14 +107,13 @@ static class WindMixTests
         check("Auch die Meldung am Kraftwerk hängt nur am eigenen Netz", words.IsEmpty, $"{words.Count} von {count} weichen ab");
     }
 
-    // ---- Alte Spielstände ----
+    // ---- Gespielte Spielstände ----
 
-    static void OldSaves(Action<string, bool, string> check)
+    static void Played(Action<string, bool, string> check)
     {
-        foreach (string file in new[] { "0.8", "0.9", "0.10", "0.11", "0.11-wind" })
+        foreach (string file in new[] { "drei-staedte", "fabrik", "windpark" })
         {
-            string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../spielstaende", file + ".json"));
-            var w = SaveGame.Read(text); long money = w.Money;
+            var w = SaveGame.Read(StandTests.Text(file)); long money = w.Money;
             for (int i = 0; i < 2000; i++) w.Step();
             string? bad = null;
             Learn(w); w.CoalMined = Math.Max(w.CoalMined, 500); w.SecondStageSeen = true;
@@ -140,7 +139,7 @@ static class WindMixTests
                 for (int k = 0; k < 500; k++) w.Step();
                 if (copy.Checksum() != twin.Checksum() || copy.Checksum() != w.Checksum()) bad = $"Schritt {i}: geladen läuft es anders weiter";
             }
-            check($"Spielstand aus {file} läuft mit Wind weiter", bad == null && mines == 9 && raised >= 6 && wind > 0 && (charge > 0 || w.Turbines.All(t => t.SurplusKw == 0)), $"{mines} Erzminen, {raised} Windräder und Batterien, {w.MadeOf(ItemType.IronOre)} Eisenerz, {w.Cities.Count} Städte. {bad}");
+            check($"Spielstand {file} läuft mit Wind weiter", bad == null && mines == 9 && raised >= 6 && wind > 0 && (charge > 0 || w.Turbines.All(t => t.SurplusKw == 0)), $"{mines} Erzminen, {raised} Windräder und Batterien, {w.MadeOf(ItemType.IronOre)} Eisenerz, {w.Cities.Count} Städte. {bad}");
         }
     }
 

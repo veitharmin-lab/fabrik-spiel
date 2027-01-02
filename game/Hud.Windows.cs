@@ -60,6 +60,8 @@ public partial class Hud
     bool AnyOpen(Room atLeast) => _panes.Exists(p => p.Room >= atLeast && p.IsOpen());
     /// <summary>Ist ein großes Fenster offen? Das Menü zählt hier nicht.</summary>
     bool BigOpen => AnyOpen(Room.Large);
+    /// <summary>Deckt ein Fenster das ganze Bild zu?</summary>
+    internal bool FullOpen => AnyOpen(Room.Full);
     /// <summary>Verdeckt ein großes Fenster die Welt?</summary>
     internal bool WindowOpen => _menu.Visible || BigOpen;
 

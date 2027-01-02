@@ -137,7 +137,14 @@ public partial class Hud
         _cornerShort = on;
         foreach (var (b, sign, _, wide) in _cornerButtons) { b.CustomMinimumSize = new Vector2(on ? 64 : wide, 40); b.Icon = on || b == _openUpgrades ? UiTheme.Picture(sign) : null; }
         WriteKeys();
-        _corner.Size = Vector2.Zero; // der Kasten wächst nach links, schrumpft aber nicht von selbst
+        FitCorner();
+    }
+
+    /// <summary>Der Kasten oben rechts wächst nach links, schrumpft aber nicht von selbst, wenn ein Knopf fehlt.</summary>
+    void FitCorner()
+    {
+        if (!IsInstanceValid(_corner) || _corner.Size == _corner.GetCombinedMinimumSize()) return;
+        _corner.Size = Vector2.Zero;
         _corner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize, 12);
     }
     bool? _cornerShort;

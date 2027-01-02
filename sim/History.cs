@@ -114,6 +114,8 @@ public sealed partial class History
         new("stufe.oel", Measure.Last, w => w.LevelOf(Upgrade.Oil)),
         new("stufe.kabel", Measure.Last, w => w.LevelOf(Upgrade.CableCapacity)),
         new("strom.land", Measure.Mean, w => w.FinaleDone ? w.ExportKw : 0), // vorher steckt die Fernleitung in strom.netz
+        new("strom.vertraege.hoch", Measure.Peak, w => w.Cities.Sum(c => (long)(c.Contract?.SuppliedKw ?? 0))),
+        new("strom.haeuser.hoch", Measure.Peak, w => w.Cities.Sum(c => (long)c.SuppliedKw)), // der Durchschnitt ist strom.staedte ohne strom.vertraege
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>
@@ -276,20 +278,6 @@ public sealed partial class History
     static long ButMaps(Func<string, long> of) => of("geld.verdient") + of("geld.regionen") - of("geld.gebaeude") - of("geld.upgrades") - of("geld.gehilfen") - of("geld.strafen");
 
     /// <summary>
-    /// Stände bis Version 0.12 kennen geld.landkarten nicht, aber alles andere ist aufgezeichnet, und der Rest vom Kontostand kam von dort.
-    /// Nur der älteste Punkt jeder Auflösung bleibt null, denn wie viel Geld davor da war, steht nirgends.
-    /// </summary>
-    void FillMaps()
-    {
-        long[][] maps = _byId["geld.landkarten"].Values, stand = _byId["geld.stand"].Values;
-        for (int l = 0; l < Levels.Length; l++)
-            for (long i = FirstOf(l) + 1, n = Levels[l].Capacity; i < EndOf(l); i++)
-                maps[l][i % n] = stand[l][i % n] - stand[l][(i - 1) % n] - ButMaps(id => _byId[id].Values[l][i % n]);
-        // Der Zähler steht beim letzten Messen. Was danach in der Pause gebaut wurde, zählt erst in der nächsten Sekunde
-        if (Seconds > Since) _byId["geld.landkarten"].Total = stand[0][(Seconds - 1) % Levels[0].Capacity] - World.StartMoney - ButMaps(TotalOf);
-    }
-
-    /// <summary>
     /// Beim Wechsel der Region läuft alles, was die ganze Firma betrifft, aus der alten Welt weiter. Die Kurven der Städte gehören zu dieser hier,
     /// solange niemand da war, steht dort null.
     /// </summary>
@@ -342,7 +330,7 @@ public sealed partial class History
     internal void Load(World w, SaveGame.HistoryData? d)
     {
         Start(w);
-        // Andere Auflösung als früher: Die Kurven fangen neu an, das Spiel geht normal weiter
+        // Keine Kurven oder andere Abstände: Sie fangen neu an, das Spiel geht normal weiter
         if (d == null || !d.Steps.SequenceEqual(Levels.Select(l => l.Seconds)) || !d.Sizes.SequenceEqual(Levels.Select(l => l.Capacity))) return;
         try { Unpack(d); }
         catch (Exception e) when (e is not OutOfMemoryException) // Kurven sind nur Anzeige, daran soll kein Spiel scheitern
@@ -375,6 +363,5 @@ public sealed partial class History
                 }
             }
         }
-        if (d.Ids.Contains("geld.gebaeude") && !d.Ids.Contains("geld.landkarten")) { FillMaps(); _byId["geld.landkarten"].From = Since; } // ruhende Regionen haben nur die Kurven ihrer Städte
     }
 }

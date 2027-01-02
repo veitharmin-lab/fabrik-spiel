@@ -403,7 +403,7 @@ static class FreightTests
             Check("Auch was in den Werken steckt, ist noch da", board.Stations.Count(s => b.InsideOf(Layer.Country, s.Cell) != null) == 3 && All.All(t => a.UsedOf(t) == b.UsedOf(t) && a.CameOf(t) == b.CameOf(t)));
             static bool Same(World a, World b, int ticks) { a = SaveGame.Read(SaveGame.Write(a)); for (int i = 0; i < ticks; i++) { a.Step(); b.Step(); } return a.Checksum() == b.Checksum(); }
         }
-        {   // Kommen später Teile dazu, sind die Listen in alten Spielständen kürzer
+        {   // Kommen später Teile dazu, sind die Listen im Spielstand kürzer
             var node = JsonNode.Parse(SaveGame.Write(w))!; int keep = (int)ItemType.Cell + 1;
             void Cut(JsonNode n) { if (n is JsonArray a) { while (a.Count > keep) a.RemoveAt(a.Count - 1); a.Add(0); a.RemoveAt(a.Count - 1); } }
             Cut(node["Freight"]!["Yards"]![0]!["Trough"]!); Cut(node["Freight"]!["Depot"]!["Have"]!);
@@ -413,11 +413,6 @@ static class FreightTests
             Check("Und längere", target.SequenceEqual([1, 2, 0, 0]) && less[0] == 1);
         }
         Check("Ohne Bahnhof steht nichts davon im Spielstand", new World(64, 40, 1).ToData(true).Freight == null && Small().ToData(true).Freight == null);
-        foreach (string v in new[] { "0.8", "0.9" })
-        {
-            var old = SaveGame.Read(OldSave(v)); Go(old, 200);
-            Check($"Ein Spielstand aus {v} läuft weiter", old.FreightYards.Count == 0 && old.Realm.Depot.Value == 0 && Broken(old) == null);
-        }
         {
             var clock = System.Diagnostics.Stopwatch.StartNew(); string json = SaveGame.Write(w); int freight = System.Text.Json.JsonSerializer.Serialize(w.ToData(false).Freight).Length;
             Check("Er bleibt klein", freight < 6_000, $"{freight} von {json.Length} Zeichen, {clock.ElapsedMilliseconds} ms");

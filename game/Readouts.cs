@@ -101,7 +101,7 @@ public static class Readouts
         if (w.Cities.Any(c => c.Contract != null)) yield return new(T("Verträge"), Units.Power(w.SuppliedKw - came, w.DemandKw - need));
         if (w.FactoryNeedKw > 0) yield return new(T("eigene Fabrik"), Units.Power(w.FactoryKw, w.FactoryNeedKw), Warn: w.FactoryKw * 10 < w.FactoryNeedKw * 9);
         if (w.LabKw > 0) yield return new(T("Labore"), Units.Power(w.LabKw));
-        if (w.ChargeKw > 0) yield return new(T("Speicher laden"), Units.Power(w.ChargeKw));
+        if (w.ChargeKw > 0) yield return new(T("lädt Speicher"), Units.Power(w.ChargeKw));
         if (w.ExportKw > 0) yield return new(T("Fernleitung"), Units.Power(w.ExportKw));
         if (w.LossKw > 0) yield return new(T("Verlust in Kabeln"), Units.Power(w.LossKw));
         if (w.EnergySold > 0) yield return new(T("noch frei"), Units.Power(w.FreeKw));
@@ -152,7 +152,7 @@ public static class Readouts
     static IEnumerable<Line> Research(World w)
     {
         yield return new(T("Punkte"), $"{w.Points:N0}");
-        yield return new(T("pro Minute"), $"+{w.Labs.Sum(l => w.LabPoints * l.Power / 100):0.#}");
+        yield return new(T("pro Minute"), $"+{w.StudyPerMinute:0.#}");
         yield return new(T("Labore"), $"{w.Labs.Count:N0}");
     }
 

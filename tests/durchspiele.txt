@@ -3,7 +3,6 @@
 # Zuerst der Name, dann die Schalter. tests/SetupTests.cs achtet darauf, dass kein Lauf fehlt. {} ist der Arbeitsordner mit den mitgelieferten Ständen. Was mit ! beginnt, schreibt Dateien für spätere Läufe und läuft deshalb vorweg.
 !sichern       --oel=werk --sichern={}/werk.json
 laden          --laden={}/werk.json --sichern={}/neu.json
-migration      --laden={}/alt.json --sichern={}/migriert.json
 oel            --playtest=oel
 fabrik         --playtest=fabrik
 team           --playtest=team

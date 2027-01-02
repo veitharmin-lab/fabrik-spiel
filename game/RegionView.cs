@@ -105,7 +105,7 @@ public partial class RegionView : Node2D
     }
 
     /// <summary>Wer aufhört, bevor das Bild fertig ist, hat Knoten, die noch nirgends hängen. Godot räumt nur auf, was im Baum ist.</summary>
-    public override void _ExitTree() { if (!Ready && !_figure.IsQueuedForDeletion()) { _network.QueueFree(); _cities.QueueFree(); Cranes.QueueFree(); _figure.QueueFree(); } }
+    public override void _ExitTree() { Background.Drop(_painting, p => p.Item2.Dispose()); if (!Ready && !_figure.IsQueuedForDeletion()) { _network.QueueFree(); _cities.QueueFree(); Cranes.QueueFree(); _figure.QueueFree(); } }
 
     internal RegionCanvas.Shrinker Shrink => _shrink;
 

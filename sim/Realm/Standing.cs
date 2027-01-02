@@ -145,7 +145,7 @@ public sealed class Standing(Realm realm)
             if (realm.Top == null && !w.Cities.Any(c => c.Contract != null || c.Trust > 0)) return;
             Known = true;
             Look();
-            // Alter Spielstand mitten im Spiel: Sie kennen dich schon lange
+            // Schon mitten im Spiel: Sie kennen dich lange
             if (realm.Top != null || w.Cities.Any(c => c.Trust > 0 || c.Contract is { } v && w.Tick - v.SignedAt > 60 * World.TicksPerSecond)) foreach (var f in Present) { _mind[(int)f.Faction] = Natural(f.Faction) * Point; _open[(int)f.Faction] = Natural(f.Faction) >= StandingRules.Access; }
         }
         else Look();
@@ -290,14 +290,14 @@ public sealed class Standing(Realm realm)
 
     // ---- Spielstand ----
 
-    internal sealed record Data(bool Known, long[] Mind, int[] Level, int[] Heat, long[] Shut, bool[] Open, bool[] Loyal, long Owed, long Missing, long Spent, int[][] Mix, long[]? Extra = null);
+    internal sealed record Data(bool Known, long[] Mind, int[] Level, int[] Heat, long[] Shut, bool[] Open, bool[] Loyal, long Owed, long Missing, long Spent, int[][] Mix, long[] Extra);
     internal Data Save() => new(Known, (long[])_mind.Clone(), (int[])_level.Clone(), (int[])_heat.Clone(), (long[])_shutUntil.Clone(), (bool[])_open.Clone(), (bool[])_loyal.Clone(), _owed, _missing, Spent, _mix.OrderBy(m => m.Key).Select(m => new[] { m.Key }.Concat(m.Value).ToArray()).ToArray(), (long[])_extra.Clone());
     internal void Load(Data d)
     {
         (Known, _owed, _missing, Spent) = (d.Known, d.Owed, d.Missing, d.Spent);
-        Fill(d.Mind, _mind); Fill(d.Level, _level); Fill(d.Heat, _heat); Fill(d.Shut, _shutUntil); Fill(d.Open, _open); Fill(d.Loyal, _loyal); Fill(d.Extra ?? [], _extra);
+        Fill(d.Mind, _mind); Fill(d.Level, _level); Fill(d.Heat, _heat); Fill(d.Shut, _shutUntil); Fill(d.Open, _open); Fill(d.Loyal, _loyal); Fill(d.Extra, _extra);
         for (int i = 0; i < Count; i++) { _level[i] = Math.Clamp(_level[i], 0, StandingRules.Lift.Length - 1); (_mind[i], _extra[i], _heat[i]) = (Math.Clamp(_mind[i], -100 * Point, 100 * Point), Math.Clamp(_extra[i], 0, 200 * Point), Math.Max(0, _heat[i])); }
-        foreach (var m in d.Mix ?? []) if (m.Length == OnlyCoal.Length + 1) _mix[m[0]] = m[1..].Select(x => Math.Clamp(x, 0, 1000)).ToArray();
+        foreach (var m in d.Mix) if (m.Length == OnlyCoal.Length + 1) _mix[m[0]] = m[1..].Select(x => Math.Clamp(x, 0, 1000)).ToArray();
         static void Fill<T>(T[] from, T[] to) => Array.Copy(from, to, Math.Min(from.Length, to.Length));
     }
 }

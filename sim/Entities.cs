@@ -181,7 +181,7 @@ public sealed class Miner(int x, int y, Dir dir, int cells, ItemType ore = ItemT
     public bool Working { get; private set; }
     /// <summary>So viel Prozent des nötigen Stroms kommen an. Ohne Strom steht sie still.</summary>
     public int Power { get; internal set; }
-    /// <summary>Stammt aus einem Spielstand von vor den Strommasten und läuft weiter ohne Strom.</summary>
+    /// <summary>Läuft ohne Strom, so bauen sie viele Prüfungen.</summary>
     public bool OwnPower { get; internal set; }
     internal RateMeter Meter;
 

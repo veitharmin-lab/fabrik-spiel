@@ -15,6 +15,12 @@ public partial class ContractsWindow : Control
 {
     public required Func<World> Game;
     public required Action Closed;
+    /// <summary>Schlägt im Lexikon nach, was Verträge sind.</summary>
+    public Action Read = () => { };
+    /// <summary>Steht das Spiel gerade? Dann wirkt ein Umbau erst, wenn es weitergeht.</summary>
+    public Func<bool> Paused = () => false;
+    Button _book = null!;
+    internal Rect2 BookRect => _book.GetGlobalRect();
     World Sim => Game();
 
     enum Tier { Cities, Region, Later }
@@ -60,6 +66,8 @@ public partial class ContractsWindow : Control
         all.AddChild(head.outer);
         BuildMainTabs(head.inner);
         head.inner.AddChild(_money = Text("", 24, UiTheme.Text));
+        head.inner.AddChild(_book = LexiconWindow.BookButton(Read));
+        _book.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         var x = Hud.MakeButton(new Vector2(44, 44));
         x.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         x.Icon = UiTheme.Picture("zeichen_schliessen");
@@ -185,7 +193,7 @@ public partial class ContractsWindow : Control
     Control BuildFree()
     {
         var box = Column(3);
-        box.CustomMinimumSize = new Vector2(620, 0); box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        box.CustomMinimumSize = new Vector2(700, 0); box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         var line = Flat();
         var name = Text(T("Freie Leistung"), 18, UiTheme.Muted, false);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -199,7 +207,7 @@ public partial class ContractsWindow : Control
         {
             var part = Flat(6);
             part.AddChild(new ColorRect { Color = color, CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-            part.AddChild(_freeParts[i] = Text("", 16, UiTheme.Muted, false));
+            part.AddChild(_freeParts[i] = Text("", 18, UiTheme.Muted, false));
             parts.AddChild(part);
         }
         return box;
@@ -229,7 +237,7 @@ public partial class ContractsWindow : Control
         below.AddChild(_single = one);
         one.AddChild(_picture = new CityPicture { SizeFlagsVertical = SizeFlags.ExpandFill });
         one.AddChild(_cityName = Text("", 24, UiTheme.Text));
-        one.AddChild(_cityWish = Wrap(Text("", 17, UiTheme.Muted, false)));
+        one.AddChild(_cityWish = Wrap(Text("", 18, UiTheme.Muted, false)));
 
         _charts = new DealCharts(Game);
         below.AddChild(_board = new ChartBoard("vertraege", _charts.Modules(), DealCharts.Standard) { SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -315,34 +323,38 @@ public partial class ContractsWindow : Control
             _cityName.Text = city.Name;
             _cityWish.Text = city.Type.Wish;
         }
-        ShowList(first);
-        _calc.Want(Sim, _picked, DealTwin.CaseOf(city));
+        bool stale = Paused() && Sim.Unchecked; // läuft das Spiel, gilt ein Umbau schon mit dem nächsten Schritt
+        ShowList(first, stale);
+        _calc.Want(Sim, _picked, stale ? null : DealTwin.CaseOf(city));
         // Die Erweiterung erst danach, sonst rechneten vier Welten zugleich
-        bool grows = DealTwin.CaseOf(city, more: true) is TwinCase.More && (_more.Result != null || _calc.Result != null && !_calc.Busy);
+        bool grows = !stale && DealTwin.CaseOf(city, more: true) is TwinCase.More && (_more.Result != null || _calc.Result != null && !_calc.Busy);
         _more.Want(Sim, _picked, grows ? TwinCase.More : null);
         _sheet.Visible = city.Contract != null || city.Offer != null;
         _nothing.Visible = !_sheet.Visible;
         _nothing.Text = Why(Sim, city);
-        if (_sheet.Visible) _sheet.Show(Sim, city, first, _sure, _calc.Result, _more.Result, _calc.Busy);
-        ShowCharts(first);
+        if (_sheet.Visible) _sheet.Show(Sim, city, first, _sure, _calc.Result, _more.Result, _calc.Busy, stale);
+        ShowCharts(first, stale);
     }
 
     readonly DealCalc _calc = new(), _more = new();
     /// <summary>Für die Prüfläufe.</summary>
     internal TwinResult? Twin => _calc.Result;
     internal bool Calculating => _calc.Busy;
+    internal int Changes => _calc.Version;
+    /// <summary>Wo das Blatt steht und ob sein Text hineinpasst.</summary>
+    internal (Rect2 At, bool Holds) Paged => (_sheet.GetGlobalRect(), _sheet.Holds);
     DealCharts _charts = null!;
     ChartBoard _board = null!;
     readonly Button[] _ranges = new Button[DealCharts.Ranges.Length];
-    (World?, long second, int city, int version, bool signed) _drawn;
+    (World?, long second, int city, int version, bool signed, bool stale) _drawn;
 
     /// <summary>Einmal je Spielsekunde und wenn sich etwas geändert hat. Jedes Bild neu zu malen wäre verschwendet.</summary>
-    void ShowCharts(bool first)
+    void ShowCharts(bool first, bool stale)
     {
-        var now = (Sim, Sim.History.Seconds, _picked, _calc.Version, Sim.Cities[_picked].Contract != null);
+        var now = (Sim, Sim.History.Seconds, _picked, _calc.Version, Sim.Cities[_picked].Contract != null, stale);
         if (now == _drawn) return;
         _drawn = now;
-        (_charts.City, _charts.Twin, _charts.Busy) = (_picked, _calc.Result, _calc.Busy);
+        (_charts.City, _charts.Twin, _charts.Busy, _charts.Stale) = (_picked, _calc.Result, _calc.Busy, stale);
         for (int i = 0; i < _ranges.Length; i++) _ranges[i].SetPressedNoSignal(i == _charts.Range);
         _charts.Prepare();
         _board.Standard = first ? DealCharts.First : DealCharts.Standard;
@@ -351,15 +363,15 @@ public partial class ContractsWindow : Control
 
     static string Minutes(long ticks) => (long)Math.Ceiling(Math.Max(0, ticks) / (60.0 * World.TicksPerSecond)) is var m && m == 1 ? T("einer Minute") : T($"{m} Minuten");
 
-    void ShowList(bool first)
+    void ShowList(bool first, bool stale)
     {
-        int can = Sim.PossibleKw, deals = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0), sold = Sim.SuppliedKw - deals, own = Sim.FactoryKw + Sim.LossKw;
+        int can = Sim.PossibleKw, deals = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0), sold = Sim.SuppliedKw - deals, own = Sim.PlantsKw - Sim.SuppliedKw; // alles andere: Fabrik, Labore, Speicher, Fernleitung und Verlust
         // Hängt die Stadt an anderen Kabeln, sagt die ganze freie Leistung nichts über sie. Und ist ein Kabel unterbrochen, sähe wenig mögliche Leistung nach stehenden Kraftwerken aus
         var here = Sim.Cities[_picked]; string free = Units.Filled(Sim.FreeKw, can, power: true);
         _free.Text = here.Contract is { Lacking: true } && here.Connected && can > 0 && !Sim.Near<Source>(here) ? T($"{free}, Kabel unterbrochen") : here.Connected && Sim.FreeKw - here.NetFreeKw >= PowerRules.HouseKw ? T($"{free}, davon hier {Units.Power(here.NetFreeKw)}") : free;
         double whole = Math.Max(1, can);
         _use.Set(null, (deals / whole, Overview.Deal), (sold / whole, Overview.Ochre), (own / whole, Own));
-        (_freeParts[0].Text, _freeParts[1].Text, _freeParts[2].Text) = (T($"{Units.Power(deals)} für Verträge"), T($"{Units.Power(sold)} für Häuser"), T($"{Units.Power(own)} Fabrik und Kabelverlust"));
+        (_freeParts[0].Text, _freeParts[1].Text, _freeParts[2].Text) = (T($"{Units.Power(deals)} für Verträge"), T($"{Units.Power(sold)} für Häuser"), T($"{Units.Power(own)} {Rest()}"));
         if (_rows.Length != Sim.Cities.Count)
         {
             foreach (var r in _rows) r.QueueFree();
@@ -370,10 +382,12 @@ public partial class ContractsWindow : Control
         // Was läuft, steht oben, dann die Angebote, dann der Rest. Innerhalb bleibt die Reihenfolge der Städte
         var order = Enumerable.Range(0, _rows.Length).OrderBy(i => Sim.Cities[i].Contract != null ? 0 : Sim.Cities[i].Offer != null ? 1 : Sim.Cities[i].Offered ? 2 : 3).ToArray();
         if (!order.SequenceEqual(_order)) { _order = order; for (int i = 0; i < order.Length; i++) _rowBox.MoveChild(_rows[order[i]], i); }
-        for (int i = 0; i < _rows.Length; i++) { _rows[i].Visible = !first || i == _picked; _rows[i].Show(Sim, Sim.Cities[i], i == _picked); }
-        int most = first ? 1 : Math.Clamp(Sim.Cities.Count(c => c.Offered), 3, 4); // mehr nähme den Diagrammen den Platz, dann wird gerollt
+        for (int i = 0; i < _rows.Length; i++) { _rows[i].Visible = !first || i == _picked; _rows[i].Show(Sim, Sim.Cities[i], i == _picked, stale); }
+        int most = first ? 1 : Math.Clamp(Sim.Cities.Count(c => c.Offered) + 1, 2, 4); // eine mehr, damit man sieht, dass es weitergeht. Noch mehr nähme den Diagrammen den Platz, dann wird gerollt
         _scroll.CustomMinimumSize = new Vector2(0, Math.Min(most, _rows.Count(r => r.Visible)) * DealRow.Height);
     }
+    /// <summary>Wohin der Strom geht, den keine Stadt bekommt. Was es nicht gibt, steht auch nicht da.</summary>
+    string Rest() => string.Join(", ", new[] { T("Fabrik", "Aufzählung"), Sim.LabKw > 0 ? T("Labore", "Aufzählung") : "", Sim.ChargeKw > 0 ? T("Speicher", "Aufzählung") : "", Sim.ExportKw > 0 ? T("Fernleitung", "Aufzählung") : "", T("Kabelverlust", "Aufzählung") }.Where(t => t != ""));
     int[] _order = [];
     ScrollContainer _scroll = null!;
 }

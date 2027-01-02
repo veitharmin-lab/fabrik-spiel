@@ -1,6 +1,6 @@
 #!/bin/bash
 # alle.sh STAENDEORDNER [weitere Startargumente, z. B. --sprache=en]: filmt alle sechs Szenen in 1920x1080, danach schnitt.sh ZIEL
-# STAENDEORDNER hält den Spielstand wiese-1-planet-mitte.json mit Land, Kontinent und Planet, er liegt nicht im Repository.
+# STAENDEORDNER hält den Spielstand wiese-1-planet-mitte.json mit Land, Kontinent und Planet, er liegt nicht im Repository. Er muss im jetzigen Format sein.
 [ -f "$1/wiese-1-planet-mitte.json" ] || { echo "Spielstand wiese-1-planet-mitte.json fehlt im Ordner „$1“. Aufruf: alle.sh STAENDEORDNER [weitere Startargumente]" >&2; exit 1; }
 E=$(cd "$1" && pwd); shift
 cd "$(git rev-parse --show-toplevel)"; F=tools/itch/film.sh; S=/tmp/s/saves; R=1920x1080

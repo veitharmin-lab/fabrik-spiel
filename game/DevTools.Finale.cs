@@ -74,7 +74,7 @@ public partial class DevTools
         await Press(Key.Escape);
         Main.Hud.OpenRegions(); await Frames(3);
         Check("Ohne Ort zeigt es die eigene Region", window.Visible && Shows("hier bist du gerade"));
-        async Task Settled() { for (double t = 0; t < 40 && !window.Settled; t += 0.1) await Wait(0.1f); await Frames(20); }
+        async Task Settled() { for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 120 && !window.Settled;) await Wait(0.1f); await Frames(20); } // gezeichnet wird nebenher, auf einem belegten Rechner dauert das
         await Settled();
         Check("Die eigene Region ist zu sehen", window.Settled && !window.Go.Visible && window.Fits);
         await Picture("7-hier");

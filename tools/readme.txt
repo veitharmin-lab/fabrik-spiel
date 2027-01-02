@@ -31,9 +31,8 @@ Map and towns
 In the menu, "New game" lets you choose a landscape and a difficulty. If you give the map a name, the same name with the
 same landscape and difficulty always creates exactly this map. Without a name it is random. A map has 8 to 12 towns,
 harder maps usually have more. Point at a town to see its level and what it needs. The M key jumps from town to town and
-then back to your character. A town's level shows how far it is built up, big towns have more levels. A saved game from
-an older version continues on its old map. Long cables lose power, the first 150 m are free. Residential towns need more
-power in the evening than during the day.
+then back to your character. A town's level shows how far it is built up, big towns have more levels. Long cables lose
+power, the first 150 m are free. Residential towns need more power in the evening than during the day.
 
 Seeing the whole region
 Keep zooming out with the mouse wheel: the factory turns smoothly into the map of the whole region. Every town shows its
@@ -145,21 +144,19 @@ Save file
 The game saves every 30 seconds and when you close it. The file is outside this folder:
 {windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
 {linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
-So a new version picks it up on its own. To take it to another PC, copy this file to the same place there.
+To take it to another PC, copy this file to the same place there.
 {windows}It also works on Linux, there it goes into ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}It also works on Windows, there it goes into %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
-The file used to be called "spielstand.json" (up to version 0.12) and then "spielstand2.json" (until water was added). On
-its first start the game takes over the latest of them as a copy, the original stays as it is. If you ever start an older
-version again, it continues with its own file and leaves your new saved game alone. What you play there no longer shows up
-here. Power plants from an old saved game keep running without water.
+The game is still being made: saved games from before water was added can no longer be loaded, and a new version may start
+from scratch again. The old files "spielstand.json" (up to version 0.12) and "spielstand2.json" stay as they are. You can
+keep playing them with the version they come from.
 
 Next to it are backups from the last five days you played ("spielstand3.sicherung-" and the date). If the saved game ever
 can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand3.json"
 somewhere else and rename the backup to "spielstand3.json".
 Your old game isn't gone after "New game" either: until you choose a landscape, buttons there take you back to your last
 three games. These and all older ones are in the same folder as "spielstand3.alt-" with the date.
-Older games are called "spielstand2.alt-" there, and those from up to version 0.12 "spielstand.alt-".
 
 If something goes wrong
 In the same folder as the saved game, "logs" contains a log (godot.log and the ones before it). With it and the saved game

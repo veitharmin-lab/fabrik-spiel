@@ -14,7 +14,7 @@ public partial class PairChart : Control
     public List<Pair> Pairs = [];
     public string YTitle = "", XTitle = "", Note = "", BeforeName = "", AfterName = "";
     static readonly Color Old = new("949b9b"), New = new("58a6e0"), Grid = new("2c343c"), Zero = new("4a555f");
-    const int FontSize = 16, Line = 20;
+    const int FontSize = 18, Line = 22;
 
     public PairChart() => MouseFilter = MouseFilterEnum.Ignore;
 
@@ -32,7 +32,7 @@ public partial class PairChart : Control
         float second = 46 + UiTheme.Medium.GetStringSize(BeforeName, HorizontalAlignment.Left, -1, FontSize).X;
         Chart.DrawSwatch(this, new Vector2(second, 8), New, Swatch.Fill); Write(AfterName, second + 18, 14, UiTheme.Text);
         Write(YTitle, 12, 14 + Line, UiTheme.Muted); Write(Note, Size.X - 12, 14 + Line, UiTheme.Muted, 1);
-        var plot = new Rect2(52, 54, Size.X - 66, Size.Y - 54 - 3 * Line - 6);
+        var plot = new Rect2(60, 58, Size.X - 74, Size.Y - 58 - 3 * Line - 6);
         double most = Math.Max(100, Pairs.Select(Share).Where(v => !double.IsNaN(v)).DefaultIfEmpty(100).Max() * 1.12), step = most <= 125 ? 25 : most <= 250 ? 50 : most <= 500 ? 100 : Math.Ceiling(most / 500) * 100;
         float Y(double v) => plot.End.Y - (float)Math.Round(v / most * plot.Size.Y / 2) * 2;
         for (double v = 0; v <= most; v += step) { DrawRect(new Rect2(plot.Position.X, Y(v), plot.Size.X, 2), v == 0 ? Zero : Grid); Write(T($"{v:0} %"), plot.Position.X - 8, Y(v), UiTheme.Muted, 1); }

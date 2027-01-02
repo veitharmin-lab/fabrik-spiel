@@ -33,9 +33,9 @@ public partial class DevTools
     async Task PlaytestMoneyPage(Func<string, Task> shot)
     {
         // Kein mitgelieferter Stand hat eine ruhende Region. Diese hier bringt nur Geld, hinreisen kann man nicht
-        Sim.Regions.Load(Sim.Regions.Save(true) with { Idle = [new(1, Sim.BiomeId, 4, 4, true, 10_000_000, 0, [], 0, 0, "")] });
+        Sim.Regions.Load(Sim.Regions.Save(true) with { Idle = [new(1, Sim.BiomeId, 4, 4, true, 10_000_000, 0, [], 0, 0, "", 0, 0, 0, 0)] });
         long before = Sim.Realm.Balance; (int X, int Y) mast = default;
-        for (int i = 0; i < 601 * World.TicksPerSecond; i++) // zehn Minuten, von denen auch ein älterer Stand alles weiß
+        for (int i = 0; i < 601 * World.TicksPerSecond; i++) // zehn Minuten
         {
             if (i == 590 * World.TicksPerSecond) Sim.Realm.Book(-Math.Max(0, Sim.Realm.Balance - before)); // ein großer Kauf auf der Karte
             if (i == 400 * World.TicksPerSecond) mast = Enumerable.Range(1, 60).Select(d => (X: Sim.StartX + d, Y: Sim.StartY)).First(p => Sim.Fits(EntityKind.Pole, p.X, p.Y) && Sim.TryPlace(EntityKind.Pole, p.X, p.Y, Dir.East));

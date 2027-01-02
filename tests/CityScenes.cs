@@ -65,7 +65,7 @@ static class CityScenes
             int built = 0;
             for (int i = 0; i < count; i++) if (site.Find(EntityKind.Plant2, 8, Site.Middle(c, true), Site.Middle(c, false), 90, 16) is { } line && site.Build(line) is { } p && site.Connect(p, c) > 0)
                 {
-                    w.Step(); if (!LabRefit.Irrigate(w, p)) Console.WriteLine($"FEHLER: kein Wasser für {p.X},{p.Y}");
+                    w.Step(); if (!Irrigation.Irrigate(w, p)) Console.WriteLine($"FEHLER: kein Wasser für {p.X},{p.Y}");
                     built++;
                 }
             return built;
