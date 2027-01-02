@@ -98,7 +98,7 @@ public static class RealmTree
         new(RealmTech.StoreThree, L, White, 3, "landesnetz", "Landesnetz", "Speicher lassen sich bis Stufe 3 ausbauen. Bauen kostet 10 % weniger.", b => b.CostPercent = Less(b.CostPercent, 10)) { Caps = [(StationGroup.Storage, 3)] },
 
         new(RealmTech.Oil, K, Red, 0, "oel", "Öl", "Ölkraftwerke an der Küste und Ölförderung.") { Frees = [StationKind.Oil, StationKind.OilRig] },
-        new(RealmTech.Exhaust, K, Red, 1, "abgas", "Abgasleitung", "Algen wachsen an Schornsteinen dreimal statt doppelt so gut. Ein Viertel vom Strom aus Kohle, Öl und Gas zählt als sauber.", b => { b.AlgaeExtra = 200; b.FossilClean = 25; }),
+        new(RealmTech.Exhaust, K, Red, 1, "abgas", "Abgasleitung", "Algen wachsen an Schornsteinen noch besser. Kohle, Öl und Gas zählen zum Teil als sauber.", b => { b.AlgaeExtra = 200; b.FossilClean = 25; }),
         new(RealmTech.HotSteam, K, Red, 2, "heissdampf", "Heißdampf", "Kohle, Öl und Gas leisten 20 % mehr.", b => More(b, StationGroup.Fossil, 20)),
         new(RealmTech.DeepMining, K, Red, 3, "tiefbau", "Tiefbau", "Kohle, Öl und Gas halten doppelt so lange, und ihre Werke leisten noch einmal 15 % mehr.", b => { b.FieldUse = 50; More(b, StationGroup.Fossil, 15); }),
         new(RealmTech.Coasts, K, Green, 0, "kuesten", "Küsten", "Gezeitenwerke und Algenfarmen.") { Frees = [StationKind.Tide, StationKind.Algae] },
@@ -161,7 +161,7 @@ public static class RealmTree
 }
 
 /// <summary>Was auf den Ebenen erforscht ist, dazu Punkte und Proben je Ebene.</summary>
-public sealed class RealmResearch
+public sealed partial class RealmResearch
 {
     static readonly int Probes = Enum.GetValues<Probe>().Length;
     readonly Realm _realm;
@@ -209,7 +209,7 @@ public sealed class RealmResearch
         return (less ? t.Points * RealmResearchRules.HeadStartPercent / 100 : t.Points, t.Probes);
     }
     /// <summary>Die Fabrik hat die passende Richtung weit erforscht: Kohle für Industrie, Wind für Grün, Technik für Technik, Bots für das Netz.</summary>
-    public bool HasHeadStart(RealmBranch b) => ResearchTree.All.Count(t => (int)ResearchTree.ProbeOf(t.Branch) == (int)b && _realm.World.Knows(t.Tech)) >= RealmResearchRules.FactorySteps;
+    public bool HasHeadStart(RealmBranch b) => ResearchTree.All.Count(t => t.Branch != Branch.Sight && (int)ResearchTree.ProbeOf(t.Branch) == (int)b && _realm.World.Knows(t.Tech)) >= RealmResearchRules.FactorySteps;
 
     /// <summary>Gibt es auf dieser Ebene noch etwas, wofür man Punkte braucht?</summary>
     public bool Left(Layer l) { foreach (var t in RealmTree.All) if (t.Layer == l && !Knows(t.Tech)) return true; return false; }
@@ -364,7 +364,8 @@ public sealed partial class Board
     public LabMode Labs { get; internal set; }
     /// <summary>So viele Baupläne passen in einen Ort.</summary>
     public int CopyLevels { get; internal set; } = 2;
-    internal int AlgaeExtra = 100, FossilClean, FieldUse = 100, NuclearRest = 240, IgniteSpeed = 1, IgnitePercent = 40, StormSky = 90, StormLines = 45;
+    internal const int FullRest = 240;
+    internal int AlgaeExtra = 100, FossilClean, FieldUse = 100, NuclearRest = FullRest, IgniteSpeed = 1, IgnitePercent = 40, StormSky = 90, StormLines = 45;
 
     /// <summary>Alles wie ohne Forschung, die Ausbaustufen bis cap.</summary>
     internal void Reset(int cap)
@@ -372,7 +373,7 @@ public sealed partial class Board
         Array.Fill(_caps, cap); LineCap = cap;
         Array.Clear(PowerBonus); Array.Clear(KindBonus);
         CostPercent = LossPercent = LinePercent = StorePercent = GrowthPercent = LineCostPercent = StudyPercent = ProbePercent = AlgaeExtra = FieldUse = 100;
-        (SeaPercent, CopyLevels, FossilClean, NuclearRest, IgniteSpeed, IgnitePercent, StormSky, StormLines) = (LineRules.SeaPercent, 2, 0, 240, 1, 40, 90, 45);
+        (SeaPercent, CopyLevels, FossilClean, NuclearRest, IgniteSpeed, IgnitePercent, StormSky, StormLines) = (LineRules.SeaPercent, 2, 0, FullRest, 1, 40, 90, 45);
     }
     internal void RaiseCap(StationGroup g, int level) => _caps[(int)g] = Math.Max(_caps[(int)g], level);
 }

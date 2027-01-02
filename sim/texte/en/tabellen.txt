@@ -95,32 +95,24 @@ Sprengtrupp
 = Blasting crew
 Minen fördern 15 % mehr und brauchen dafür mehr Strom.
 = Mines produce 15% more and need more power for it.
-Ein neuer Brennstoff aus der Tiefe. Dazu Tiefpumpen, Tanks und das Ölkraftwerk.
-= A new fuel from deep below. Comes with pumpjacks, tanks and the oil power plant.
 Gas nutzen
 = Use the gas
 Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.
 = Push gas back into the oil field and turn heavy oil into more diesel.
 Rauchfilter
 = Smoke filters
-Kurorte dulden Schornsteine schon ab 105 m Abstand.
-= Spa towns accept chimneys from 105 m away.
-Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle.
-= Power without any coal, as long as the wind blows. Comes with the smelter and the assembly hall.
 Speichern Strom für die Flaute.
 = Store power for calm spells.
 Stahl ohne Kohle.
 = Steel without coal.
-Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.
-= Power from light, as long as the sun shines. Comes with the glass furnace, the panel factory and sand batteries for the night.
 Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.
 = Mirrors heat sand until it glows. It makes power at night, too.
 Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.
 = Panels made of silicon. They yield twice as much in the same space.
 Wasserbau
 = Waterworks
-Uferpumpen holen viel Wasser aus Fluss und See, Druckstationen bringen es weit.
-= Shore pumps draw plenty of water from rivers and lakes, booster stations carry it far.
+Viel Wasser aus Fluss und See, auch über weite Wege.
+= Plenty of water from rivers and lakes, even over long distances.
 
 # Forschung auf den Ebenen
 Industrie
@@ -189,8 +181,8 @@ Speicher lassen sich bis Stufe 3 ausbauen. Bauen kostet 10 % weniger.
 = Oil power plants on the coast, and oil rigs.
 Abgasleitung
 = Exhaust pipes
-Algen wachsen an Schornsteinen dreimal statt doppelt so gut. Ein Viertel vom Strom aus Kohle, Öl und Gas zählt als sauber.
-= Next to chimneys, algae grow three times as well instead of twice. A quarter of the power from coal, oil and gas counts as clean.
+Algen wachsen an Schornsteinen noch besser. Kohle, Öl und Gas zählen zum Teil als sauber.
+= Algae grow even better next to smokestacks. Part of the power from coal, oil and gas counts as clean.
 Heißdampf
 = Superheated steam
 Kohle, Öl und Gas leisten 20 % mehr.

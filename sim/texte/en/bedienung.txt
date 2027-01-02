@@ -1,0 +1,81 @@
+# Obere Leiste und ihre Ansichten
+Anzeigen oben
+= Top bar
+Ansicht {0}
+= View {0}
+[{0}] schaltet weiter
+= [{0}] next view
+Wie am Anfang
+= Reset
+Nächste Ansicht
+= Next view
+Rucksack
+= Backpack
+Freier Strom
+= Spare power
+genau
+= exactly
+pro Minute
+= per minute
+davon übriger Strom
+= from surplus power
+dazu die andere Region
+= plus the other region
+dazu andere Regionen
+= plus other regions
+gefördert
+= mined
+verbraucht [Menge]
+= used
+Noch gräbt keine Mine
+= No mine is digging yet
+kommt aus
+= comes from
+geht an
+= goes to
+Kohlekraftwerke
+= Coal power plants
+{0} % Wind
+= {0}% wind
+{0} % Sonne
+= {0}% sun
+Noch kein Kraftwerk
+= No power plant yet
+eigene Fabrik
+= own factory
+Speicher laden
+= charging storage
+noch frei
+= still free
+könnten Kraftwerke noch liefern
+= power plants could still deliver
+Den Städten fehlt Strom zum Wachsen
+= The towns lack power to grow
+Er passt nicht durch die Kabel
+= It does not fit through the cables
+übriger Strom bringt
+= surplus power earns
+
+# Bauleiste mit drei Belegungen, Lieblinge im Katalog
+Anklicken baut gleich. In die Leiste ziehen belegt einen Platz, herausziehen leert ihn
+= Click to build right away. Drag into the bar to fill a slot, drag out to clear it
+Belegung {0}\n[{1}] schaltet weiter
+= Bar {0}\n[{1}] next bar
+Nächste Belegung
+= Next bar
+Lieblinge
+= Favorites
+
+# Lexikon, Fenster. Die Artikel stehen in lexikon-*.txt
+Lexikon
+= Encyclopedia
+Begriffe
+= Topics
+kostet
+= costs
+{0:N0} Proben
+= {0:N0} samples
+dazu Landkarten
+= plus the maps
+Kohle und Koks
+= Coal and coke

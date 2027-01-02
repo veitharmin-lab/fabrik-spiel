@@ -47,12 +47,13 @@ static class SaveCheck
             Items(c.Over, Belt.Capacity, 0, Belt.Length); Items(c.Under, Belt.Capacity, 0, Belt.Length);
         }
         foreach (var m in d.Miners) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Miner); }
-        foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); In(p.WaterKw, 0, int.MaxValue / 8, "Wasser für"); In(p.Thirst, 0, 10_000, "Wasserrest"); In(p.Lately, 0, 1_000_000, "Wasserbedarf"); In(p.Before, 0, 1_000_000, "Wasserbedarf"); }
+        foreach (var p in d.Plants) { Need(p.Kind is EntityKind.Plant or EntityKind.Plant2, $"Kraftwerk {p.Kind}"); Known(p.Dir, "Richtung"); Known(p.Fuel, "Brennstoff"); At(p.X, p.Y, p.Kind); In(p.Press, 0, Plant.FullSteam, "Dampfdruck von"); In(p.LoadKw, 0, 1_000_000, "Last von"); In(p.WaterKw, 0, int.MaxValue / 8, "Wasser für"); In(p.Thirst, 0, 10_000, "Wasserrest"); In(p.Lately, 0, 1_000_000, "Wasserbedarf"); In(p.Before, 0, 1_000_000, "Wasserbedarf"); }
         foreach (var m in d.Mills ?? []) { Known(m.Dir, "Richtung"); At(m.X, m.Y, EntityKind.Mill); }
         foreach (var c in d.Cables) At(c[0], c[1], EntityKind.Cable);
         foreach (var p in d.Poles ?? []) At(p[0], p[1], EntityKind.Pole);
         foreach (var l in d.Research?.Labs ?? []) At(l[0], l[1], EntityKind.Lab);
         if (d.Research is { } study) Known(study.Mode, "Labore");
+        if (d.Sight is { } sight) { Known(sight.Rule, "Sicht"); foreach (var s in sight.Ran) At(s[0], s[1], EntityKind.Cable); }
         if (d.Research?.Perks is { } perks) { In(perks.Length, 2, 2, "Vorteile der Städte:"); foreach (int n in perks) In(n, 0, 1000, "Vorteil einer Stadt"); }
         foreach (var k in d.Bar ?? []) Known(k, "Leiste");
         foreach (var plan in d.Blueprints ?? []) foreach (var p in plan) { Known((EntityKind)p[0], "Bauplan"); Turn(p[3], (EntityKind)p[0]); In(p[1], -4096, 4096, "Bauplan bei"); In(p[2], -4096, 4096, "Bauplan bei"); }

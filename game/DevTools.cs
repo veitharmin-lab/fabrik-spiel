@@ -115,11 +115,14 @@ public partial class DevTools : Node
             if (a is "--playtest" or "--playtest=fabrik") play = factory = true;
             if (a is "--playtest" or "--playtest=team") play = team = true;
             if (a == "--playtest=forschung") { try { await Frames(3); await PlaytestResearch(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=sicht")) { try { await Frames(3); await PlaytestSight(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=stufen")) { try { await Frames(3); await PlaytestSteps(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wind") { try { await Frames(3); await PlaytestWind(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=solar") { try { await Frames(3); await PlaytestSolar(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wasser") { try { await Frames(3); await PlaytestWater(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=werk")) { try { await Frames(3); await PlaytestWorks(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=wachstum")) { try { await Frames(3); await PlaytestGrowth(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=stadt")) { try { await Frames(3); await PlaytestCity(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=kontur")) { try { await Frames(3); await PlaytestRoutes(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=abriss")) { try { await Frames(3); await PlaytestDemolish(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
@@ -133,8 +136,10 @@ public partial class DevTools : Node
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=fenster")) { try { await Frames(3); await PlaytestWindows(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : ""); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=ansammeln")) { try { await Frames(3); await PlaytestEndurance(a.Split(',')[1..]); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=vertraege") { try { await Frames(3); await PlaytestDeals(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=klang") { try { await Frames(3); await PlaytestSound(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=labor")) { try { await Frames(3); await PlaytestLab(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=bedienung")) { try { await Frames(3); await PlaytestHandling(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--klangfilm") { await FilmSound(); GetTree().Quit(); return; }
             if (a.StartsWith("--klangreise=")) { await TourSound(a["--klangreise=".Length..]); GetTree().Quit(); return; }
             if (a == "--start") { try { await PlaytestStart(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
@@ -735,7 +740,7 @@ public partial class DevTools : Node
         Check("Klick auf die Leiste nimmt die Mühle", Main.Tool == Tool.Mill);
         await Place(EntityKind.Mill);
         await Press(Key.Q); await Press(Key.B); await Frames(2); await Press(Key.Escape); await Frames(2);
-        Check("Esc schließt den Katalog", FindLabel("In die Leiste ziehen, oder anklicken und gleich bauen") == null);
+        Check("Esc schließt den Katalog", FindLabelWith("In die Leiste ziehen") == null);
     }
 
     /// <summary>Übersicht: Klick auf die Anzeigen öffnet den passenden Reiter, Zeitraum, Zeile anklicken, schließen.</summary>
@@ -746,8 +751,7 @@ public partial class DevTools : Node
             foreach (var n in GetTree().Root.FindChildren("*", "Label", true, false)) if (n is Label l && l.IsVisibleInTree() && l.Text.StartsWith(start)) return l;
             throw new Exception($"Text fehlt: {start}");
         }
-        async Task Open(string start) { await Click(Shown(start).GetGlobalRect().GetCenter()); await Frames(3); }
-        await Open("Rucksack");
+        await Click(Main.Hud.ReadoutRect("rucksack").GetCenter()); await Frames(3);
         bool Mined() => FindLabel(Units.Mass(Sim.CoalMined)) != null; // die Zahl im Fenster folgt einmal je Sekunde
         await Until(Mined, 3);
         Check("Klick auf den Rucksack öffnet die Rohstoffe", FindLabel("Übersicht") != null && FindLabel("Kohle abgebaut") != null && Mined());
@@ -759,7 +763,7 @@ public partial class DevTools : Node
         Check("Zeitraum und Zeile angeklickt, das Fenster bleibt offen", FindLabel("Höchstwert") != null && FindExact("Alles").ButtonPressed);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt die Übersicht", FindLabel("Übersicht") == null);
-        await Open($"{Sim.IncomePerMinute:N0} $ pro");
+        await Click(Main.Hud.ReadoutRect("geld").GetCenter()); await Frames(3);
         Check("Klick auf das Geld öffnet das Geld", FindLabel("Strom verkauft") != null && FindLabel("Gehilfen") != null);
         await Press(Key.B); await Frames(2);
         Check("Der Baukatalog löst sie ab", FindLabel("Übersicht") == null && FindLabel("Bauen") != null);
@@ -787,7 +791,7 @@ public partial class DevTools : Node
         var city = w.Cities[1];
         await Frames(3);
         await Click(FindExact("[V] Verträge").GetGlobalRect().GetCenter()); await Frames(3);
-        Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
+        Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabelWith("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
         Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
         Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
         for (int i = 0; i < World.TicksPerSecond; i++) w.Step(); // das Ansehen rechnet einmal je Sekunde
@@ -860,11 +864,13 @@ public partial class DevTools : Node
         Check("Aus: Das Labor steht dunkel da", w.LabMode == LabMode.Off && lab.Power == 0 && FindLabel("ausgeschaltet") != null);
         await Click(FindExact("Übriger").GetGlobalRect().GetCenter()); await Frames(3);
         await Click(FindExact("Forschung").GetGlobalRect().GetCenter()); await Frames(3);
-        Check("Knopf öffnet das Forschungsfenster, nur Kohle und Bots sind da", FindLabel("Schnelle Mühlen") != null && FindLabel("Schnelle Rotoren") != null && FindLabel("Messtechnik") == null);
+        Check("Knopf öffnet das Forschungsfenster, nur Kohle, Bots und Kameras sind da", FindLabel("Schnelle Mühlen") != null && FindLabel("Schnelle Rotoren") != null && FindLabel("Kameras") != null && FindLabel("Messtechnik") == null);
         Check("Das Werte-Fenster macht dem Forschungsfenster Platz", Main.Detail == lab && FindLabel("Strom für alle Labore") == null);
         Check("Die übernächste Stufe hat keinen Namen", FindLabel("Sparsame Motoren") != null && FindLabel("Heißer Kessel") == null);
         w.Points = 0; await Frames(2);
         Check("Ohne Punkte geht nichts", FindExact("Erforschen").Disabled);
+        Check("Rechts steht, was es bringt: heute 1,5, danach 2,25 kg/s", FindLabel("Eine Kohlemühle mahlt") != null && FindLabel("1,5 kg/s") != null && FindLabel("2,25 kg/s") != null && FindLabel("Danach") != null && FindLabel("0 von 150") != null);
+        Check("  und was danach kommt, aber keine Voraussetzung", FindLabel("Öffnet danach") != null && FindLabel("Voraussetzung") == null);
         w.Points = 150; await Frames(2);
         long tick = w.Tick;
         await Click(FindExact("Erforschen").GetGlobalRect().GetCenter()); await Until(() => w.Knows(Tech.FastMills) && w.Tick > tick, 2); await Frames(2);
@@ -877,11 +883,11 @@ public partial class DevTools : Node
         var known = ResearchTree.All.Where(t => t.Step < 3 && !w.Knows(t.Tech)).ToArray();
         foreach (var t in known) w.Learn(t.Tech);
         w.Points = 99_999; await Frames(3);
-        Check("Alle Stufen passen ins Feld, auch die letzten", ResearchWindow.AllFit && FindLabel("Eigenes Depot") != null && FindLabel("Dampf") != null);
+        Check("Alle Stufen passen ins Feld, und was es noch nicht gibt, steht nicht da", ResearchWindow.AllFit && FindLabel("Kristallmodule") != null && FindLabel("Elektro-Ofen") != null && FindLabel("Eigenes Depot") == null && FindLabel("Dampf") == null);
         w.GiveProbes(Probe.Blue, 999);
         await Click(FindExactLabel("Atomkraft") - new Vector2(0, 58)); await Frames(3);
-        Check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", FindLabel("Sehr viel Strom aus sehr wenig Brennstoff.") != null && FindExact("Erforschen").Disabled);
-        Check("Atomkraft: Der Hinweis sagt, dass es sie ab dem Land gibt", FindLabel("In der Region gibt es das noch nicht, es kommt in einer späteren Version. Ab dem Land kannst du Atomkraft erforschen.") != null);
+        Check("Atomkraft sieht man, kann sie hier aber nicht erforschen", FindLabel("Sehr viel Strom aus sehr wenig Brennstoff.") != null && FindExact("Erforschen").Disabled);
+        Check("  der Hinweis sagt, dass es sie ab dem Land gibt, und Kosten stehen keine da", FindLabel("Ab dem Land kannst du Atomkraft erforschen.") != null && FindLabel("Kosten") == null);
         await Press(Key.Escape); await Frames(2);
         Check("Esc schließt das Fenster, die Werte des Labors sind wieder da", FindLabel("Messtechnik") == null && FindLabel("Strom für alle Labore") != null);
         await Press(Key.T); await Frames(2); await Press(Key.V); await Press(Key.B); await Frames(3);

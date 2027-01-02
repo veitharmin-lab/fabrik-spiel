@@ -1,0 +1,111 @@
+# Lexikon: Fabriken
+Fertige Stücke
+= Finished pieces
+Manches kostet kein Geld, sondern ein fertiges Stück aus einer Fabrik.
+= Some things cost no money. They take a finished piece from a factory instead.
+Im Katalog steht dann statt des Preises, wie viele davon fertig sind.
+= In place of a price, the catalog then shows how many are ready.
+Windräder kommen aus der Montagehalle, Batterien aus dem Batteriewerk.
+= Wind turbines come from the assembly hall, batteries from the battery factory.
+Windräder kommen aus der Montagehalle.
+= Wind turbines come from the assembly hall.
+Solarmodule kommen aus dem Modulwerk, Spiegel aus dem Spiegelwerk.
+= Solar panels come from the panel factory, mirrors from the mirror factory.
+Solarmodule kommen aus dem Modulwerk.
+= Solar panels come from the panel factory.
+Stellst du eins hin, kommt es aus dem Lager oder vom Hof einer Fabrik, egal wie weit sie weg ist. Ist gerade keins fertig, bleibt der Platz geplant.
+= When you place one, it comes from storage or from a factory yard, no matter how far away the factory is. If none is ready, the spot stays planned.
+Sobald es eins gibt, baut ein Gehilfe es auf oder du selbst, wenn du nah genug bist.
+= Once there is one, a helper builds it, or you do if you are close enough.
+Sobald es eins gibt und du nah genug bist, steht es dort.
+= Once there is one and you are close enough, it is built there.
+Reißt du eins ab, kommt es zurück ins Lager. Reißt du die Fabrik ab, behältst du auch alles, was auf ihrem Hof liegt.
+= If you demolish one, it goes back into storage. If you demolish the factory, you also keep everything in its yard.
+
+# Stahl und Windräder
+Macht aus Eisenerz und Kohle Stahl, den man für Windräder braucht. Erz und Kohle kommen hinten hinein, der Stahl geht vorn über die Rutsche auf ein Band oder direkt in die Maschine davor.
+= Turns iron ore and coal into steel, which is needed for wind turbines. Ore and coal go in at the back. The steel leaves down the chute at the front, onto a belt or straight into the machine ahead.
+Beides darf auf demselben Band kommen. Im Ofen hat jede Sorte ihren eigenen Platz. Ist er voll, wartet das Band, sobald diese Sorte vorn liegt.
+= Both can arrive on the same belt. Inside the smelter, each has its own space. If that space is full, the belt waits as soon as that material is next in line.
+Fehlt Erz oder Kohle, steht der Ofen still und raucht nicht mehr. Kommt zu wenig Strom an, schmilzt er langsamer.
+= Without ore or coal the smelter stops, and so does its smoke. If it gets too little power, it works more slowly.
+Statt Kohle nimmt er auch Koks.
+= It also takes coke instead of coal.
+Baut aus Stahl und Kupfererz Windräder. Die Teile kommen hinten hinein, fertige Windräder bleiben vorn auf dem Hof liegen, bis du sie aufstellst.
+= Builds wind turbines from steel and copper ore. The parts go in at the back. Finished turbines stay in the yard at the front until you place them.
+Liegen Stahl, ein Generator und Rotorblätter bereit, baut sie ein großes Windrad. Es braucht {0} Rotorblätter, aber kein Kupfererz. Liegt kein Generator oder kein Rotorblatt da, wenn sie anfängt, baut sie ein kleines.
+= If steel, a generator and rotor blades are in stock, it builds a large wind turbine. That takes {0} rotor blades but no copper ore. If there is no generator or no blade when it starts, it builds a small one.
+Man sieht das Windrad in der Mitte wachsen. Fehlt zwischendurch ein Teil, macht die Halle später am selben Windrad weiter.
+= You can watch the turbine grow in the middle. If a part runs out along the way, the hall continues with the same turbine later.
+Der Hof fasst {0} Stück. Ist er voll, wartet die Halle.
+= The yard holds {0} pieces. When it is full, the hall waits.
+Macht aus Stahl und Kupfererz Generatoren. Die Montagehalle baut sie in große Windräder ein.
+= Makes generators from steel and copper ore. The assembly hall builds them into large wind turbines.
+Solange das Werk arbeitet, dreht sich der Generator auf seinem Gestell. Fehlt Stahl oder Kupfererz, bleibt er stehen, und später geht die Arbeit am selben Generator weiter.
+= While the factory is working, the generator turns on its stand. If steel or copper ore runs out, it stops, and work on the same generator continues later.
+Fertige gehen vorn über die Rutsche hinaus, auf ein Band oder direkt in die Maschine davor. Ist die Rutsche voll, wartet das Werk.
+= Finished ones leave down the chute at the front, onto a belt or straight into the machine ahead. When the chute is full, the factory waits.
+Macht aus Stahl Rotorblätter. Jedes große Windrad braucht {0} davon.
+= Makes rotor blades from steel. Every large wind turbine needs {0} of them.
+Ein Blatt entsteht nach und nach unter der Presse. Fehlt Stahl, hält sie an und macht später am selben Blatt weiter. Kommt zu wenig Strom an, arbeitet sie langsamer.
+= A blade takes shape bit by bit under the press. If steel runs out, the press stops and continues with the same blade later. If it gets too little power, it works more slowly.
+Fertige Blätter gehen vorn über die Rutsche hinaus, auf ein Band oder direkt in die Maschine davor. Ist die Rutsche voll, wartet das Werk.
+= Finished blades leave down the chute at the front, onto a belt or straight into the machine ahead. When the chute is full, the factory waits.
+Macht aus Eisenerz Stahl, ganz ohne Kohle. Es geht genauso schnell wie im Schmelzofen, und aus derselben Menge Erz wird genauso viel Stahl.
+= Turns iron ore into steel without any coal. It is as fast as the smelter and gets the same amount of steel from the same ore.
+Die Hitze kommt allein aus Strom. Deshalb braucht er {0}, der Schmelzofen nur {1}.
+= All the heat comes from power. That is why it needs {0}, while the smelter needs only {1}.
+Den Strom nimmt er auch, während er auf Erz wartet. Kommt weniger an, schmilzt er langsamer, ohne Strom steht er still.
+= It draws that power even while it waits for ore. With less power it works more slowly, and with none it stops.
+
+# Batterien
+Macht aus Lithium und Kupfererz Zellen. Aus Zellen und Stahl entstehen Batterien.
+= Makes cells from lithium and copper ore. Cells and steel are then made into batteries.
+Das Lithium fördert eine Mine, genau wie Kohle und Erz. Lithium und Kupfererz kommen hinten hinein, auch gemischt auf einem Band, und von beidem wird gleich viel verbraucht.
+= A mine digs up the lithium, just like coal and ore. Lithium and copper ore go in at the back, even mixed on one belt, and the factory uses the same amount of each.
+Fehlt eins davon, steht die Walze still. Das tut sie auch, wenn vorn die Rutsche voll ist und niemand die Zellen abnimmt.
+= If one of them is missing, the roller stops. It also stops when the chute at the front is full and nothing takes the cells.
+Baut aus Stahl und Zellen Batterien. Fertige bleiben auf dem Hof liegen, bis du sie aufstellst.
+= Builds batteries from steel and cells. Finished ones stay in the yard until you place them.
+Eine Batterie entsteht nach und nach, in der Mitte sieht man, wie weit sie ist. Stahl und Zellen werden dabei gleich schnell verbraucht. Fehlt eins davon, macht das Werk später an derselben Batterie weiter.
+= A battery is built bit by bit, and the middle shows how far along it is. Steel and cells are used up at the same rate. If one of them runs out, the factory continues with the same battery later.
+Der Hof fasst {0} Batterien. Ist er voll, wartet das Werk.
+= The yard holds {0} batteries. When it is full, the factory waits.
+
+# Sonne
+Schmilzt Quarzsand zu Glas. Das braucht man für Solarmodule und Spiegel.
+= Melts quartz sand into glass, which is needed for solar panels and mirrors.
+Schmilzt Quarzsand zu Glas. Das braucht man für Solarmodule.
+= Melts quartz sand into glass, which is needed for solar panels.
+Den Sand fördert eine Mine. Er kommt hinten hinein, das Glas geht vorn über die Rutsche auf ein Band oder direkt in die Maschine davor.
+= A mine digs up the sand. It goes in at the back, and the glass leaves down the chute at the front, onto a belt or straight into the machine ahead.
+Kohle braucht er nicht, die Hitze kommt allein aus Strom. Den nimmt er auch, während er auf Sand wartet. Kommt weniger an, schmilzt er langsamer.
+= It needs no coal, because all the heat comes from power. It draws that power even while it waits for sand. With less power it works more slowly.
+Baut aus Glas und Kupfererz Solarmodule. Fertige bleiben auf dem Hof liegen, bis du sie aufstellst.
+= Builds solar panels from glass and copper ore. Finished ones stay in the yard until you place them.
+Liegt dazu ein Kristall bereit, wird daraus ein Kristallmodul. Liegt keiner da, wenn das Werk anfängt, baut es ein einfaches Solarmodul.
+= If there is also a crystal in stock, the factory makes a crystal panel. If there is none when it starts, it builds an ordinary solar panel.
+Auf dem Tisch in der Mitte sieht man, wie weit das Modul ist. Fehlt etwas, bleibt der Greifarm stehen, und das Werk macht später am selben Modul weiter.
+= The table in the middle shows how far along the panel is. If something is missing, the robot arm stops, and the factory continues with the same panel later.
+Der Hof fasst {0} Module. Ist er voll, wartet das Werk.
+= The yard holds {0} panels. When it is full, the factory waits.
+Baut aus Glas und Kupfererz Spiegel für den Sonnenturm. Fertige bleiben auf dem Hof liegen, bis du sie aufstellst.
+= Builds mirrors for the solar tower from glass and copper ore. Finished ones stay in the yard until you place them.
+Solange das Werk arbeitet, dreht sich der runde Tisch in der Mitte. Fehlt Glas oder Kupfererz, bleibt er stehen, und das Werk macht später am selben Spiegel weiter.
+= While the factory is working, the round table in the middle turns. If glass or copper ore runs out, it stops, and the factory continues with the same mirror later.
+Der Hof fasst {0} Spiegel. Je mehr dort liegen, desto voller sieht er aus. Ist kein Platz mehr, wartet das Werk.
+= The yard holds {0} mirrors. The more there are, the fuller it looks. When there is no room left, the factory waits.
+Macht aus Quarzsand und Kohle Silizium. Im Kristallzieher wachsen daraus Kristalle.
+= Makes silicon from quartz sand and coal. The crystal puller grows crystals from it.
+Sand und Kohle kommen hinten hinein, auch gemischt auf einem Band. Fehlt eins davon, steht der Ofen still.
+= Sand and coal go in at the back, even mixed on one belt. If one of them is missing, the furnace stops.
+Neben der Kohle braucht er viel Strom, auch während er auf Sand oder Kohle wartet. Kommt weniger an, schmilzt er langsamer.
+= Besides coal it needs a lot of power, even while it waits for sand or coal. With less power it works more slowly.
+Macht aus Silizium Kristalle. Im Modulwerk entstehen damit Kristallmodule.
+= Makes crystals from silicon. The panel factory uses them for crystal panels.
+Ein Kristall wächst bei vollem Strom {0:0} Sekunden lang an einem Stück, zu sehen im hellen Fenster. Bekommt der Kristallzieher weniger als {1} % von seinem Strom, reißt der Kristall, und das Silizium darin ist verloren.
+= At full power a crystal grows in one piece for {0:0} seconds, and you can watch it in the bright window. If the crystal puller gets less than {1}% of its power, the crystal cracks and the silicon in it is lost.
+Nach einem Riss hängt im Fenster nur noch ein kleiner Rest, bis ein neuer Kristall beginnt.
+= After a crack only a small stub hangs in the window until a new crystal starts.
+Fehlt nur Silizium, reißt nichts. Der Kristall wartet und wächst weiter, sobald wieder welches da ist.
+= If only silicon is missing, nothing cracks. The crystal waits and keeps growing once there is more.

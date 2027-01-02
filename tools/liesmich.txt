@@ -48,6 +48,9 @@ Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. D
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
 dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
 Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
+Oben stehen alle Verträge als Liste, darunter der angeklickte. Die Diagramme darunter kannst du einzeln ein- und
+ausschalten und mit den kleinen Pfeilen umordnen, das Spiel merkt es sich. "Unterschied" ist eine Rechnung:
+Das Spiel lässt den nächsten Tag zweimal laufen, mit und ohne den Vertrag.
 Mit dem ersten Vertrag kommt der Reiter "Ansehen" dazu. Er zeigt, was die Leute von deiner Firma halten und warum.
 
 Baupläne
@@ -121,6 +124,7 @@ Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk 
 Übersicht
 Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und Tabellen. Zeigt
 man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle hebt ihre Kurve hervor.
+Im Reiter "Diagramme" stellst du dir selbst zusammen, was du nebeneinander sehen willst.
 Ist ein Spielstand älter als die Übersicht, beginnt die Aufzeichnung beim ersten Laden.
 
 Kohlemühle und Kraftwerk 2

@@ -49,6 +49,8 @@ public abstract class Source(EntityKind kind, int x, int y, Dir dir) : Entity(ki
     internal virtual int DayKw(World w) => AvailableKw;
     /// <summary>Darf mit dem Rest Labore versorgen.</summary>
     internal bool FeedsLabs;
+    /// <summary>Hat schon einmal Strom geliefert, siehe World.StepSight.</summary>
+    internal bool Ran;
 
     // ---- Übriger Strom ----
 

@@ -100,7 +100,7 @@ public sealed partial class World
     readonly List<Cable> _cables = new();
     readonly List<Conveyor> _order = new();
     readonly long[] _income = new long[11]; // je Sekunde, in Energie mal Preis: 10 volle und die laufende
-    bool _dirty = true;
+    bool _dirty { get; set { field = value; _watchStale |= value; } } = true; // nach jedem Umbau sieht auch Sight.cs neu nach
 
     public IReadOnlyList<Belt> Belts => _belts;
     public IReadOnlyList<Miner> Miners => _miners;
@@ -495,6 +495,7 @@ public sealed partial class World
         StepPower();
         DrinkWater();
         StepWater();
+        StepSight();
         StepContracts();
         StepExport();
         StepResearch();

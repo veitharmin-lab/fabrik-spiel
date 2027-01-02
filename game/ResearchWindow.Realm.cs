@@ -54,8 +54,12 @@ public partial class ResearchWindow
 
     Control BuildRealm()
     {
-        _map = new Tree { CustomMinimumSize = Field, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        foreach (var t in RealmTree.All) _steps.Add((t, new TechNode(_map, PlaceOf(t), t.Name, PictureOf(t), Kinds[(int)t.Kind].color, 0, () => { _step = t.Tech; Refresh(); }, 196)));
+        _map = new Tree { Visible = false };
+        foreach (var t in RealmTree.All)
+        {
+            var at = PlaceOf(t); var before = t.Step > 0 ? RealmTree.In(t.Layer, t.Branch)[t.Step - 1] : null;
+            _steps.Add((t, _map.Add((int)t.Tech, before == null ? -1 : (int)before.Tech, before != null ? [PlaceOf(before), at] : [Start, new(Trunk, Start.Y), new(Trunk, at.Y), at], t.Name, PictureOf(t), Kinds[(int)t.Kind].color, () => { _step = t.Tech; Refresh(); }, 196)));
+        }
         foreach (var branch in Enum.GetValues<RealmBranch>())
         {
             var name = Text(branch.Name(), 18, UiTheme.Muted, false);
@@ -66,6 +70,7 @@ public partial class ResearchWindow
         core.AddThemeStyleboxOverride("panel", UiTheme.Key("knopf_gedrueckt"));
         _map.AddChild(core);
         core.AddChild(_sign = new TextureRect { Position = new Vector2(20, 17), Size = new Vector2(Core - 40, Core - 40), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = TextureFilterEnum.Nearest, MouseFilter = MouseFilterEnum.Ignore });
+        _map.Done();
         return _map;
     }
 
@@ -114,39 +119,31 @@ public partial class ResearchWindow
             _probes[i].Text = $"{research.ProbesOf(l, (Probe)i):N0}";
             _probes[i].GetParent<Control>().Visible = true;
         }
-        var lines = new List<(Vector2, Vector2, bool)>();
-        foreach (var branch in Enum.GetValues<RealmBranch>())
-        {
-            var row = RealmTree.In(l, branch);
-            float y = PlaceOf(row[0]).Y; bool begun = research.Knows(row[0].Tech);
-            lines.Add((Start, new Vector2(Trunk, Start.Y), begun));
-            lines.Add((new Vector2(Trunk, Start.Y), new Vector2(Trunk, y), begun));
-        }
         foreach (var (info, n) in _steps)
         {
-            var state = info.Layer != l ? TechState.Hidden : research.StateOf(info.Tech) switch
-            {
-                RealmTechState.Done => TechState.Done, RealmTechState.Open or RealmTechState.Ready => TechState.Open, RealmTechState.Next => TechState.Next, RealmTechState.Dark => TechState.Dark, _ => TechState.Hidden,
-            };
-            n.Show(state, info.Tech == _step);
-            if (state != TechState.Hidden) lines.Add((info.Step == 0 ? new Vector2(Trunk, n.At.Y) : n.At - new Vector2(206, 0), n.At, state == TechState.Done));
+            if (info.Layer != l) { n.Show(TechState.Hidden, false, 0, ""); continue; }
+            var (p, q) = research.Cost(info.Tech); bool known = research.Knows(info.Tech);
+            n.Show(Seen(research.StateOf(info.Tech)), info.Tech == _step, Paid(research.Points(l), p, research.ProbesOf(l, info.Kind), q), known ? T("Erforscht") : PriceOf(p, info.Kind, q));
         }
-        _map.Set(lines);
+        _map.Show((int)_step, rate > 0);
 
         var t = RealmTree.Of(_step);
         var kind = Kinds[(int)t.Kind];
         var (points, probes) = research.Cost(_step);
         var why = research.WhyNot(_step); bool done = why == ResearchLimit.Done;
-        Head(l, (int)_step, t.Name, t.Text, PictureOf(t));
+        ShowPage(l, (int)_step, Seen(research.StateOf(_step)), () => PageOf(l, _step));
+        _costs.Visible = !done;
         _pointCost.Show("forschungspunkte", T("Forschungspunkte"), research.Points(l), done ? 0 : points);
         _probeCost.Show(kind.picture, T(kind.name), research.ProbesOf(l, t.Kind), done ? 0 : probes);
-        _note.Text = done ? "" : why == ResearchLimit.EarlierFirst ? T($"Vorher kommt {RealmTree.In(l, t.Branch)[t.Step - 1].Name}.")
+        _note.Text = done || why == ResearchLimit.EarlierFirst ? ""
             : !Sim.Realm[l]!.Stations.Any(s => s.Kind == StationKind.Institute) ? T("Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz.")
-            : points < t.Points ? T("Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.")
-            : probes == 0 ? T("Die erste Stufe braucht keine Proben.")
-            : T($"{T(kind.name)} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.");
+            : Join(research.Points(l) < points && research.PointsPerMinute(l) == 0 ? T("Deine Institute stehen gerade still.") : Wait(research.MinutesUntil(_step)),
+                research.ProbesOf(l, t.Kind) < probes ? T($"{T(kind.name)} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.")
+                : points < t.Points ? T("Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.") : "");
         _note.Visible = _note.Text != "";
         _do.Text = done ? T("Erforscht") : T("Erforschen");
         _do.Disabled = why != ResearchLimit.None;
     }
+
+    static TechState Seen(RealmTechState s) => s switch { RealmTechState.Done => TechState.Done, RealmTechState.Open or RealmTechState.Ready => TechState.Open, RealmTechState.Next => TechState.Next, RealmTechState.Dark => TechState.Dark, _ => TechState.Hidden };
 }

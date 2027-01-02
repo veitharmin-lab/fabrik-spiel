@@ -29,7 +29,7 @@ public static class ResearchRules
 public enum Probe : byte { Red, Green, Blue, White }
 
 /// <summary>Richtungen im Baum. Kohle steht in der Mitte.</summary>
-public enum Branch : byte { Coal, Bots, Tech, Dirty, Green, Sun, Water }
+public enum Branch : byte { Coal, Bots, Tech, Dirty, Green, Sun, Water, Sight }
 
 public enum Tech : byte
 {
@@ -40,13 +40,14 @@ public enum Tech : byte
     SmokeFilters, Wind, Batteries, ElectricFurnace,
     Solar, SunTower, Crystals,
     Waterworks,
+    Cameras,
 }
 
 /// <summary>Was man von einer Stufe sieht: die nächste ganz, die danach grau, die übernächste schwarz, weiter nichts.</summary>
 public enum TechState : byte { Hidden, Dark, Next, Open, Done }
 
 /// <param name="Id">Steht im Spielstand, nie ändern</param>
-/// <param name="Effect">Was sie bringt, ein Satz für den Spieler</param>
+/// <param name="Effect">Was sie bringt, ein Satz für den Spieler. Welche Gebäude und Zahlen sich ändern, zeigt das Fenster selbst</param>
 /// <param name="Cost">Eigener Preis, wenn die Stufe früher gebraucht wird als in den anderen Richtungen</param>
 /// <param name="Ready">Falsch, solange es im Spiel noch keine Wirkung gibt. Dann sieht man sie, kann sie aber nicht erforschen</param>
 public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, string Effect, bool Ready = true, (int Points, int Probes)? Cost = null)
@@ -62,6 +63,8 @@ public sealed record TechInfo(Tech Tech, Branch Branch, string Id, string Name, 
     public int Points => Price.Points;
     public int Probes => Price.Probes;
     public Probe Kind => ResearchTree.ProbeOf(Branch);
+    /// <summary>Was es nirgends im Spiel gibt, steht auch nicht im Baum, nicht einmal geschwärzt.</summary>
+    public bool Planned => !Ready && Elsewhere == "";
 }
 
 public static class ResearchTree
@@ -85,22 +88,25 @@ public static class ResearchTree
         new(Tech.Nuclear, Branch.Tech, "atom", "Atomkraft", "Sehr viel Strom aus sehr wenig Brennstoff.", false) { Elsewhere = "Ab dem Land kannst du Atomkraft erforschen." }, // RealmTech.Nuclear
 
         new(Tech.Blasting, Branch.Dirty, "sprengen", "Sprengtrupp", "Minen fördern 15 % mehr und brauchen dafür mehr Strom."),
-        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe. Dazu Tiefpumpen, Tanks und das Ölkraftwerk."),
+        new(Tech.Oil, Branch.Dirty, "oel", "Öl", "Ein neuer Brennstoff aus der Tiefe."),
         new(Tech.Gas, Branch.Dirty, "erdgas", "Gas nutzen", "Gas zurück ins Ölfeld pressen und aus Schweröl mehr Diesel machen.", Cost: (9_000, 90)),
 
         // Wer auf Wind setzt, soll Batterien und Elektro-Ofen schon mit der vierten und fünften Stadt haben
-        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Schornsteine schon ab 105 m Abstand."),
-        new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht. Dazu Schmelzofen und Montagehalle."),
+        new(Tech.SmokeFilters, Branch.Green, "rauchfilter", "Rauchfilter", "Kurorte dulden Kraftwerke mit Schornstein näher an der Stadt."),
+        new(Tech.Wind, Branch.Green, "wind", "Windrad", "Strom ganz ohne Kohle, solange der Wind weht."),
         new(Tech.Batteries, Branch.Green, "batterien", "Batterien", "Speichern Strom für die Flaute.", Cost: (4_000, 50)),
         new(Tech.ElectricFurnace, Branch.Green, "elektroofen", "Elektro-Ofen", "Stahl ohne Kohle.", Cost: (9_000, 90)),
 
         // Der andere grüne Weg: kostet gleich viel wie Wind, ist aber unabhängig davon
-        new(Tech.Solar, Branch.Sun, "solar", "Solarmodule", "Strom aus Licht, solange die Sonne scheint. Dazu Glasofen, Modulwerk und Sandspeicher für die Nacht.", Cost: (1_500, 30)),
+        new(Tech.Solar, Branch.Sun, "solar", "Solarmodule", "Strom aus Licht, solange die Sonne scheint.", Cost: (1_500, 30)),
         new(Tech.SunTower, Branch.Sun, "sonnenturm", "Sonnenturm", "Spiegel erhitzen Sand, bis er glüht. Er macht auch nachts Strom.", Cost: (4_000, 50)),
         new(Tech.Crystals, Branch.Sun, "kristalle", "Kristallmodule", "Module aus Silizium. Sie bringen auf demselben Platz doppelt so viel.", Cost: (9_000, 90)),
 
         // Neben der Kohle statt in ihrer Reihe: Wer schon am Fluss bauen will, soll dafür keine Mühlen erforschen müssen
-        new(Tech.Waterworks, Branch.Water, "wasserbau", "Wasserbau", "Uferpumpen holen viel Wasser aus Fluss und See, Druckstationen bringen es weit."),
+        new(Tech.Waterworks, Branch.Water, "wasserbau", "Wasserbau", "Viel Wasser aus Fluss und See, auch über weite Wege."),
+
+        // Vorschlag: erster Kauf mit dem ersten Labor, denn mit der zweiten Stadt werden die Wege lang. Regeln in Sight.cs
+        new(Tech.Cameras, Branch.Sight, "kameras", "Kameras", "Am Stromnetz wird es hell. Dort lässt du aus der Ferne bauen."),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)
@@ -115,7 +121,7 @@ public static class ResearchTree
     public static IEnumerable<TechInfo> In(Branch b) => All.Where(t => t.Branch == b);
 
     /// <summary>Kohle, Wasser und Schmutziges teilen sich die roten.</summary>
-    public static Probe ProbeOf(Branch b) => b switch { Branch.Bots => Probe.White, Branch.Tech => Probe.Blue, Branch.Green or Branch.Sun => Probe.Green, _ => Probe.Red };
+    public static Probe ProbeOf(Branch b) => b switch { Branch.Bots or Branch.Sight => Probe.White, Branch.Tech => Probe.Blue, Branch.Green or Branch.Sun => Probe.Green, _ => Probe.Red };
     /// <summary>Welche Proben eine Stadt liefert. Jede Art kommt in jeder Region vor.</summary>
     public static Probe ProbeOf(CityType type) => type.Id switch { "industriestadt" => Probe.Red, "kurort" => Probe.Green, "rechenstadt" => Probe.Blue, _ => Probe.White };
 }
@@ -167,7 +173,7 @@ public sealed partial class World
     public bool LabsFree { get; internal set; }
     /// <summary>Technik, Schmutzig und Grün zeigen sich mit der dritten Stadt, genau wie die Baupläne.
     /// Die Sonne kommt erst mit dem Rauchfilter dazu, zugleich mit dem Windrad: Sonst steht der Katalog schon voller Solar, bevor man den ersten Schritt gemacht hat.</summary>
-    public bool IsVisible(Branch b) => b == Branch.Water ? Wet : b is Branch.Coal or Branch.Bots || BlueprintsFree && (b != Branch.Sun || Knows(Tech.SmokeFilters) || Knows(Tech.Solar));
+    public bool IsVisible(Branch b) => b == Branch.Water ? Wet : b is Branch.Coal or Branch.Bots or Branch.Sight || BlueprintsFree && (b != Branch.Sun || Knows(Tech.SmokeFilters) || Knows(Tech.Solar));
 
     /// <summary>Bedarf aller Labore am Mast und was sie bekommen.</summary>
     public int LabNeedKw { get; private set; }
@@ -179,7 +185,7 @@ public sealed partial class World
     {
         var t = ResearchTree.Of(tech);
         if (Knows(tech)) return TechState.Done;
-        if (!IsVisible(t.Branch)) return TechState.Hidden;
+        if (!IsVisible(t.Branch) || t.Planned) return TechState.Hidden;
         int ahead = ResearchTree.In(t.Branch).Count(o => o.Step < t.Step && !Knows(o.Tech));
         return ahead switch { 0 => TechState.Open, 1 => TechState.Next, 2 => TechState.Dark, _ => TechState.Hidden };
     }
@@ -210,7 +216,7 @@ public sealed partial class World
     /// <summary>Was nicht laufend nachgesehen wird, sondern an anderer Stelle steht.</summary>
     void ApplyResearch()
     {
-        foreach (var c in _cities) c.SmokeRadius = c.Type.CleanAirRadius * (Knows(Tech.SmokeFilters) ? ResearchRules.CleanAirPercent : 100) / 100;
+        foreach (var c in _cities) c.SmokeRadius = CleanAirOf(c.Type);
         _dirty = true;
     }
 

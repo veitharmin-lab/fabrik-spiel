@@ -8,21 +8,28 @@ oel            --playtest=oel
 fabrik         --playtest=fabrik
 team           --playtest=team
 forschung      --playtest=forschung
+sicht          --laden={}/testlabor/vorlagen/kameras-aus.json --playtest=sicht
+sichtenglisch  --laden={}/testlabor/vorlagen/kameras-aus.json --sprache=en --playtest=sicht
+stufen         --laden={}/wueste-2-planet-fertig.json --playtest=stufen
+stufenenglisch --laden={}/wueste-2-planet-fertig.json --sprache=en --playtest=stufen
 wind           --playtest=wind
 solar          --playtest=solar
 wasser         --playtest=wasser
 baender        --playtest=baender
 werk           --playtest=werk
+wachstum       --karte=3,wiese --playtest=wachstum
 kontur         --playtest=kontur
 abriss         --playtest=abriss
 kurort         --laden={}/testlabor/vorlagen/0.14/windpark.json --playtest=abriss
 bahnhof        --playtest=bahnhof
 klang          --playtest=klang
+vertraege      --laden={}/testlabor/vorlagen/0.14/frei.json --playtest=vertraege
 region         --karte=3,wiese --regiontest
 abschluss      --karte=3,wiese --playtest=abschluss
 karten         --karte=3,wiese --realmtest
 fenster        --karte=3,wiese --playtest=fenster
 stadt          --karte=2,wiese --playtest=stadt
+bedienung      --playtest=bedienung
 weg            --karte=3,wiese --playtest=weg
 anzeige        --laden={}/wueste-2-planet-fertig.json --playtest=anzeige
 sprache        --startbild --sprachwechsel

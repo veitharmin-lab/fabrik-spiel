@@ -36,10 +36,12 @@ public partial class Hud
     {
         AddWindow("Baukatalog", _catalog, Room.Side, () => _catalogOpen, on => _catalogOpen = on);
         AddWindow("Upgrades", _upgradePanel, Room.Side, () => _upgradesOpen, on => _upgradesOpen = on);
+        AddWindow("Anzeigen", _views, Room.Side);
         AddWindow("Verträge", _contracts, Room.Full);
         AddWindow("Forschung", _research, Room.Full);
         AddWindow("Übersicht", _overview, Room.Large);
         AddWindow("Regionen", _regions, Room.Full);
+        AddWindow("Lexikon", _lexicon, Room.Large);
         AddWindow("Werte", _detail, Room.Values, () => Detail != null, on => { if (!on) ShowDetail(null); });
     }
 
@@ -71,7 +73,7 @@ public partial class Hud
     {
         if (_menu.Visible) { _menu.Close(); return true; }
         if (_panes.Where(p => p.IsOpen()).MaxBy(p => p.Room) is not { } top) return false;
-        top.Show(false);
+        if (top.Box == _lexicon) CloseLexicon(); else top.Show(false);
         return true;
     }
 

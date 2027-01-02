@@ -61,7 +61,7 @@ static class ResearchTests
     public static void Run(Action<string, bool, string> check)
     {
         void Check(string name, bool ok, string info = "") => check(name, ok, info);
-        Tree(Check); Unlock(Check); Power(Check); Money(Check); Effects(Check); Saving(Check);
+        Tree(Check); Unlock(Check); Power(Check); Money(Check); Effects(Check); Facts(Check); Saving(Check);
         Fuzz(Check);
     }
 
@@ -90,7 +90,8 @@ static class ResearchTests
                 {
                     var s = ResearchTree.In(b).Select(t => w.StateOf(t.Tech)).ToArray();
                     int done = s.TakeWhile(x => x == TechState.Done).Count();
-                    var want = !w.IsVisible(b) ? s.Select(_ => TechState.Hidden) : Enumerable.Range(0, s.Length).Select(i => i < done ? TechState.Done : (i - done) switch { 0 => TechState.Open, 1 => TechState.Next, 2 => TechState.Dark, _ => TechState.Hidden });
+                    var row = ResearchTree.In(b).ToArray();
+                    var want = !w.IsVisible(b) ? s.Select(_ => TechState.Hidden) : Enumerable.Range(0, s.Length).Select(i => i < done ? TechState.Done : row[i].Planned ? TechState.Hidden : (i - done) switch { 0 => TechState.Open, 1 => TechState.Next, 2 => TechState.Dark, _ => TechState.Hidden });
                     rule &= s.SequenceEqual(want);
                 }
                 var can = ResearchTree.All.Where(t => t.Ready && w.StateOf(t.Tech) == TechState.Open).ToArray();
@@ -105,7 +106,7 @@ static class ResearchTests
         check("In jeder Reihenfolge lässt sich alles erforschen", ends, "");
 
         var v = Small(); v.BlueprintsFree = false;
-        check("Vor der dritten Stadt nur Kohle und Bots", ResearchTree.All.All(t => (v.StateOf(t.Tech) != TechState.Hidden) == (t.Branch is Branch.Coal or Branch.Bots && t.Step < 3)), "");
+        check("Vor der dritten Stadt nur Kohle, Bots und Kameras", ResearchTree.All.All(t => (v.StateOf(t.Tech) != TechState.Hidden) == (t.Branch is Branch.Coal or Branch.Bots or Branch.Sight && t.Step < 3)), "");
         v.Wet = true; check("Wo Kraftwerke Wasser brauchen, steht der Wasserbau von Anfang an daneben", v.StateOf(Tech.Waterworks) == TechState.Open && ResearchTree.Of(Tech.Waterworks) is { Points: 150, Probes: 0 }, ""); v.Wet = false;
         v.Points = 99999; foreach (var p in Enum.GetValues<Probe>()) v.GiveProbes(p, 999);
         check("Versteckte Richtung lässt sich nicht erforschen", v.Do(CommandType.Research, (int)Tech.Instruments) == 0 && v.Points == 99999, "");
@@ -122,7 +123,9 @@ static class ResearchTests
         foreach (var t in ResearchTree.All.Where(t => t.Ready)) v.Learn(t.Tech);
         check("Mit der dritten Stadt kommen drei Richtungen, die Sonne erst mit dem Rauchfilter", SunComesLater(), "");
         v.BlueprintsFree = true; v.Points = 99999; v.GiveProbes(Probe.Red, 999);
-        check("Was es noch nicht gibt, sieht man, kann es aber nicht erforschen", v.StateOf(Tech.Steam) == TechState.Open && v.Do(CommandType.Research, (int)Tech.Steam) == 0, "");
+        v.GiveProbes(Probe.Blue, 999);
+        check("Atomkraft gibt es erst auf dem Land: Man sieht sie, kann sie hier aber nicht erforschen", v.StateOf(Tech.Nuclear) == TechState.Open && v.Do(CommandType.Research, (int)Tech.Nuclear) == 0, "");
+        check("Was es nirgends gibt, sieht man nicht", new[] { Tech.Steam, Tech.Depot }.All(t => v.StateOf(t) == TechState.Hidden && v.Do(CommandType.Research, (int)t) == 0), "");
     }
 
     static bool SunComesLater()
@@ -291,6 +294,47 @@ static class ResearchTests
         check("Rauchfilter: 105 m statt 175 m", before == 35 && town.SmokeRadius == 21, $"{before} {town.SmokeRadius}");
         var lab = Small(); lab.TryPlace(EntityKind.Plant, 10, 5, Dir.East); AddLab(lab, lab.Plants[0]); lab.Learn(Tech.Instruments); Go(lab, 20); lab.Points = 0; Go(lab, 1200);
         check("Messtechnik: 15 Punkte je Minute", lab.Points == 15, $"{lab.Points}");
+    }
+
+    /// <summary>Was das Forschungsfenster zeigt: Wege, Werte vorher und nachher, Wartezeit.</summary>
+    static void Facts(Action<string, bool, string> check)
+    {
+        check("Zu jeder Stufe führt genau ein Weg, jede öffnet nur ihre Nachfolger", ResearchTree.All.All(t => ResearchLinks.WayTo(t.Tech) is var way && way[^1] == t.Tech && ResearchLinks.Before(way[0]) == null && way.Distinct().Count() == way.Count
+            && way.Zip(way.Skip(1)).All(p => ResearchLinks.After(p.First).Contains(p.Second))), "");
+        check("Zu den Solarmodulen führt der Rauchfilter", ResearchLinks.WayTo(Tech.Solar).SequenceEqual([Tech.SmokeFilters, Tech.Solar]), string.Join(" ", ResearchLinks.WayTo(Tech.Solar)));
+        // Der Weg im Fenster ist derselbe, nach dem sich das Freischalten richtet
+        var w = Small(); foreach (var p in Enum.GetValues<Probe>()) w.GiveProbes(p, 100_000); w.Points = 10_000_000; w.Wet = true;
+        var wrong = new List<string>();
+        foreach (var t in ResearchTree.All.Where(t => t.Ready && !t.Planned))
+            foreach (var step in ResearchLinks.WayTo(t.Tech).Where(s => !w.Knows(s)))
+                if (!w.CanResearch(step) || w.Do(CommandType.Research, (int)step) <= 0) wrong.Add($"{step}");
+        check("Entlang der Wege lässt sich der ganze Baum erforschen", wrong.Count == 0, string.Join(" ", wrong));
+
+        // „Danach“ ist genau das, was man bekommt, und Nachsehen ändert nichts
+        string Look(World x) => $"{x.MillRate} {x.MinerKw} {x.MillKw} {x.EnergyOf(EntityKind.Plant, ItemType.Coal)} {x.MaxRateOf(EntityKind.Plant, ItemType.Coal)} {x.HelperSpeed} {x.HelperReach} {x.HelperCount} {x.LabPoints} {x.CableLossPpm} {x.PoleReach} {x.PoleLink} {x.MinerRate(4)} {x.CleanAirCells} {x.HasCameras}";
+        var bad = new List<string>();
+        foreach (var t in ResearchTree.All.Where(t => t.Ready))
+        {
+            var a = Small(); ulong sum = a.Checksum(); string now = Look(a), then = a.With(t.Tech, true, Look);
+            if (Look(a) != now || a.Checksum() != sum) bad.Add($"{t.Name} verändert");
+            a.Learn(t.Tech);
+            if (Look(a) != then) bad.Add($"{t.Name}: {then} statt {Look(a)}");
+            if (a.With(t.Tech, false, Look) != now) bad.Add($"{t.Name}: vorher {now}");
+        }
+        check("Vorher und nachher stimmen für jede Stufe", bad.Count == 0, string.Join("; ", bad.Take(3)));
+
+        World dry = Small(), wet = Small(); dry.Wet = false; wet.Wet = true;
+        check("Neu ist nur, was vorher nicht ging: Rohre stehen bei Öl nur ohne Wasser dabei", dry.NewWith(Tech.Oil).Contains(EntityKind.Pipe) && !wet.NewWith(Tech.Oil).Contains(EntityKind.Pipe) && wet.NewWith(Tech.Oil).Contains(EntityKind.OilPlant), string.Join(" ", wet.NewWith(Tech.Oil)));
+        wet.Learn(Tech.Oil);
+        check("  auch nachdem es erforscht ist", !wet.NewWith(Tech.Oil).Contains(EntityKind.Pipe) && wet.NewWith(Tech.Oil).Contains(EntityKind.OilPlant), "");
+
+        // Wartezeit: gerechnet und gemessen
+        var lab = Small(); lab.TryPlace(EntityKind.Plant, 10, 5, Dir.East); AddLab(lab, lab.Plants[0]); Go(lab, 660); lab.Points = 0; // gemittelt wird über zehn Sekunden
+        double minutes = lab.MinutesUntil(Tech.Cameras); int ticks = 0;
+        while (lab.Points < ResearchTree.Of(Tech.Cameras).Points && ticks < 40_000) { Go(lab, 20); ticks += 20; }
+        check("Die Wartezeit stimmt auf 5 %", Math.Abs(ticks / 60.0 / World.TicksPerSecond / minutes - 1) < 0.05, $"gerechnet {minutes:F1}, gemessen {ticks / 60.0 / World.TicksPerSecond:F1} Minuten");
+        check("Ist alles da, wartet man nicht", lab.MinutesUntil(Tech.Cameras) == 0, $"{lab.MinutesUntil(Tech.Cameras)}");
+        check("Ohne Labor und ohne Proben gibt es keine Zahl", double.IsInfinity(Small().MinutesUntil(Tech.Cameras)) && double.IsInfinity(lab.MinutesUntil(Tech.Wind)), "");
     }
 
     static void Saving(Action<string, bool, string> check)

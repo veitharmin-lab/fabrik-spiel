@@ -69,7 +69,8 @@ public partial class Hud
         if (_clearBox == null) BuildClearing();
         var c = Main.Clearing!;
         Foresee(c);
-        string key = $"{c.X} {c.Y} {c.Width} {c.Height} {c.Money} {c.Count} {c.Hidden} {c.Coal} {c.Goods} {c.Stored} {string.Join(',', c.Fluids.Values)} {_after?.GetHashCode()} {_afterAll}";
+        string wait = Main.View.WaitsForMe(c.Parts.Select(WorldView.FieldOf)) is { Length: > 0 } far ? char.ToUpper(far[0]) + far[1..] : ""; // mit Kameras reicht die Sicht weiter, als man gerade arbeiten kann
+        string key = $"{wait} {c.X} {c.Y} {c.Width} {c.Height} {c.Money} {c.Count} {c.Hidden} {c.Coal} {c.Goods} {c.Stored} {string.Join(',', c.Fluids.Values)} {_after?.GetHashCode()} {_afterAll}";
         if (key != _clearKey)
         {
             _clearKey = key;
@@ -80,7 +81,8 @@ public partial class Hud
             Write(_clearLost, LostIn(c) is { Length: > 0 } lost ? lost.StartsWith("1 ") && !lost.Contains(',') ? T($"{lost} geht verloren") : T($"{lost} gehen verloren") : "");
             Write(_clearAfter, AfterClearing(_after));
             Write(_clearCheck, CheckedSoFar(_after, _afterAll));
-            Write(_clearHidden, c.Hidden > 0 ? T($"{c.Hidden} {(c.Hidden == 1 ? T("Teil ist außer Sicht und bleibt stehen") : T("Teile sind außer Sicht und bleiben stehen"))}") : "");
+            string hidden = c.Hidden > 0 ? T($"{c.Hidden} {(c.Hidden == 1 ? T("Teil ist außer Sicht und bleibt stehen") : T("Teile sind außer Sicht und bleiben stehen"))}") : "";
+            Write(_clearHidden, $"{hidden}\n{wait}".Trim('\n'));
             _clearYes.Disabled = _after == null;
             _clearBox!.ResetSize();
         }

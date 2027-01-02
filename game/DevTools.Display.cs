@@ -34,10 +34,12 @@ public partial class DevTools
     {
         // Kein mitgelieferter Stand hat eine ruhende Region. Diese hier bringt nur Geld, hinreisen kann man nicht
         Sim.Regions.Load(Sim.Regions.Save(true) with { Idle = [new(1, Sim.BiomeId, 4, 4, true, 10_000_000, 0, [], 0, 0, "")] });
-        long before = Sim.Realm.Balance;
+        long before = Sim.Realm.Balance; (int X, int Y) mast = default;
         for (int i = 0; i < 601 * World.TicksPerSecond; i++) // zehn Minuten, von denen auch ein älterer Stand alles weiß
         {
             if (i == 590 * World.TicksPerSecond) Sim.Realm.Book(-Math.Max(0, Sim.Realm.Balance - before)); // ein großer Kauf auf der Karte
+            if (i == 400 * World.TicksPerSecond) mast = Enumerable.Range(1, 60).Select(d => (X: Sim.StartX + d, Y: Sim.StartY)).First(p => Sim.Fits(EntityKind.Pole, p.X, p.Y) && Sim.TryPlace(EntityKind.Pole, p.X, p.Y, Dir.East));
+            if (i == 570 * World.TicksPerSecond) Sim.Remove(mast.X, mast.Y); // der Abriss gibt mehr zurück, als in dieser Zeit gebaut wurde
             Sim.Step();
         }
         async Task Look(string when)
@@ -84,7 +86,7 @@ public partial class DevTools
         var off = Enumerable.Range(0, bars.Length).Where(i => In(i, Swatch.Fill) != -bars[i] || i < last && In(i, Swatch.Line) != line[i]).ToList();
         Check($"{name}: Der Kasten am Mauszeiger sagt in allen {bars.Length} Abschnitten dasselbe{(off.Count > 0 ? $", außer in {string.Join(", ", off)}" : "")}", off.Count == 0);
         bool Has(string what, Swatch kind) => tips.Any(t => t.Any(l => l.Name == T(what) && l.Kind == kind));
-        Check($"{name}: Landkarten auf beiden Seiten und andere Regionen kommen vor", Has("Landkarten", Swatch.Line) && Has("Landkarten", Swatch.Fill) && Has("Andere Regionen", Swatch.Line));
+        Check($"{name}: Abriss, Landkarten auf beiden Seiten und andere Regionen kommen vor", Has("Abriss, Geld zurück", Swatch.Line) && Has("Landkarten", Swatch.Line) && Has("Landkarten", Swatch.Fill) && Has("Andere Regionen", Swatch.Line));
     }
 
     /// <summary>Hochspannung, Öl und Atomkraft gibt es zweimal. Nach einem Blick in den anderen Baum steht trotzdem die eigene Beschreibung da.</summary>
@@ -108,7 +110,7 @@ public partial class DevTools
             await Click(Mid(FindExact("Region"))); await Frames(2); await Click(Mid(Node(here.Name))); await Frames(2);
             Check($"„{here.Name}“ in der Region beschreibt die der Region", first && Shown(here.Effect) != null && Shown(above.Text) == null);
             await shot($"forschung-{here.Id}-region");
-            if (here.Tech == Tech.Nuclear) Check("Atomkraft: Der Hinweis sagt, dass es sie ab dem Land gibt", Shown($"{T("In der Region gibt es das noch nicht, es kommt in einer späteren Version.")} {T("Ab dem Land kannst du Atomkraft erforschen.")}") != null);
+            if (here.Tech == Tech.Nuclear) Check("Atomkraft: Der Hinweis sagt, dass es sie ab dem Land gibt", Shown(T("Ab dem Land kannst du Atomkraft erforschen.")) != null);
             await Click(Mid(Tab(layer))); await Frames(2);
             Check($"Zurück beim Reiter {layer} beschreibt „{above.Name}“ wieder die von dort", Shown(above.Text) != null && Shown(here.Effect) == null);
             await shot($"forschung-{here.Id}-{above.Layer}");
