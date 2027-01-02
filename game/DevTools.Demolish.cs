@@ -227,9 +227,9 @@ public partial class DevTools
         string Note() => Desk.Part<BoardHand>().Note; long money = Sim.Money; var at = Maps.PointOf(cell);
         await Press(Key.X); await Frames(3); Move(at); await Frames(4);
         Check($"Mit dem Abrisswerkzeug steht dort, was es bringt und was mitgeht ({Note().ReplaceLineEndings(", ")})", Desk.Tool == BoardTool.Demolish && Note().Contains(lines == 1 ? "mit einer Leitung" : $"mit {lines} Leitungen") && Note().Contains('+'));
-        await Click(at); await Frames(4); bool asks = Note().Contains("Nochmal klicken"); await shot("werk-nochmal");
-        await Click(at); await Frames(3);
-        Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", asks && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
+        for (int i = 0; i < 2; i++) { Mouse(at, MouseButton.Left, true); Mouse(at, MouseButton.Left, false); } // im selben Bild, sonst ist es auf einem langsamen Rechner kein Doppelklick mehr
+        await Frames(3);
+        Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", land.StationAt(cell) != null && Note().Contains("Nochmal klicken")); await shot("werk-nochmal");
         Move(at + new Vector2(0, 90)); await Frames(4); Move(at); await Frames(4); bool forgot = !Note().Contains("Nochmal klicken");
         await Wait(0.6f); await Click(at); await Frames(4);
         Check("Wer wegzieht, fängt von vorn an", forgot && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));

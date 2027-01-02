@@ -15,6 +15,10 @@ public partial class ContractsWindow : Control
 {
     public required Func<World> Game;
     public required Action Closed;
+    /// <summary>Schlägt im Lexikon nach, was Verträge sind.</summary>
+    public Action Read = () => { };
+    Button _book = null!;
+    internal Rect2 BookRect => _book.GetGlobalRect();
     World Sim => Game();
 
     enum Tier { Cities, Region, Later }
@@ -60,6 +64,8 @@ public partial class ContractsWindow : Control
         all.AddChild(head.outer);
         BuildMainTabs(head.inner);
         head.inner.AddChild(_money = Text("", 24, UiTheme.Text));
+        head.inner.AddChild(_book = LexiconWindow.BookButton(Read));
+        _book.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         var x = Hud.MakeButton(new Vector2(44, 44));
         x.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         x.Icon = UiTheme.Picture("zeichen_schliessen");

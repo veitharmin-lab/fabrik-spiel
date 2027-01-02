@@ -105,7 +105,7 @@ public sealed partial class ChartBoard : VBoxContainer
     /// <param name="standard">was dasteht, solange niemand etwas ändert</param>
     public ChartBoard(string key, IEnumerable<ChartModule> all, params string[] standard)
     {
-        (_key, _all, _standard) = (key, all.ToArray(), standard);
+        (_key, _all, _standard) = ("diagramme_" + key, all.ToArray(), standard);
         _chosen = [];
         AddThemeConstantOverride("separation", 10);
         SizeFlagsVertical = SizeFlags.ExpandFill; MouseFilter = MouseFilterEnum.Ignore;
@@ -149,11 +149,11 @@ public sealed partial class ChartBoard : VBoxContainer
 
     void Recall()
     {
-        if (Settings.ChartsOf(_key) is not { } saved) { _chosen = [.. _standard]; return; }
-        _chosen = saved.Split(',').Where(id => _all.Any(m => m.Id == id)).Distinct().ToList(); // was es nicht mehr gibt, fällt weg
+        if (Layouts.Of(_key) is not { } saved) { _chosen = [.. _standard]; return; }
+        _chosen = saved.Where(id => _all.Any(m => m.Id == id)).Distinct().ToList(); // was es nicht mehr gibt, fällt weg
     }
 
-    void Change(Action what) { what(); Settings.SetCharts(_key, string.Join(",", _chosen)); Refresh(); }
+    void Change(Action what) { what(); Layouts.Set(_key, _chosen); Refresh(); }
     void Toggle(string id) => Change(() => { if (!_chosen.Remove(id)) _chosen.Add(id); });
     /// <summary>Tauscht mit dem Nachbarn, der wirklich zu sehen ist.</summary>
     void Move(string id, int by)

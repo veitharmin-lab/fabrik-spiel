@@ -43,7 +43,7 @@ Noch kein Kraftwerk
 = No power plant yet
 eigene Fabrik
 = own factory
-Speicher laden
+lädt Speicher
 = charging storage
 noch frei
 = still free
