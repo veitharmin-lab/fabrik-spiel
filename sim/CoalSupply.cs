@@ -141,7 +141,8 @@ public sealed partial class World
         for (int i = 0; i < _poleNets.Count; i++) shop[GroupOfPoles(i)] += Math.Max(0, _poleNets[i].NeedKw - _net[factory + 1 + i].Find(e => e.To == factory)!.Flow);
         for (int i = 0; i < _plants.Count; i++) if (Group(i) is var at && _plants[i].ReachesCity) shop[at] = 0; else size[at] += MaxKwOf(_plants[i]);
         for (int i = 0; i < _plants.Count; i++) if (Group(i) is var at && shop[at] > 0 && size[at] > 0) _owed[_islandOf[i]].Short += (int)(shop[at] * MaxKwOf(_plants[i]) / size[at]);
-        for (int i = 0; i < _owed.Length; i++) if (rest[i] >= _owed[i].Short) _owed[i].Short = 0; // dann hält ein Kabel es auf, nicht die Kohle
+        var only = new bool[_owed.Length]; for (int i = 0; i < _plants.Count; i++) only[_islandOf[i]] |= !_plants[i].ReachesCity; // eine Stadt nimmt nur ganze Stockwerke, der Fabrik hilft jedes Kilowatt
+        for (int i = 0; i < _owed.Length; i++) if (rest[i] >= (only[i] ? 1 : _owed[i].Short)) _owed[i].Short = 0; // dann hält ein Kabel es auf, nicht die Kohle
         int Group(int plant) => _groupOf[_joints.Length + plant];
     }
 
@@ -174,13 +175,14 @@ public sealed partial class World
                 foreach (var (key, v) in way) room[key.Net] += Math.Min(proven ? v.Sure : v.Kw, left >= 0 ? left : left * v.Load / load[way.Key]);
                 continue;
             }
-            if (proven) foreach (var (key, v) in way) _kept[key] = Later(key.Net, v.Size) + Lacks(key.Net, v.Size, v.Lacks);
-            Share([.. way.Select(c => (c.Key.Net, c.Value.Kw, c.Value.Sure, Later(c.Key.Net, c.Value.Size), Lacks(c.Key.Net, c.Value.Size, c.Value.Lacks)))], left);
+            if (proven) foreach (var (key, v) in way) _kept[key] = Later(key.Net, v.Size) + Lacks(key.Net, v.Lacks);
+            Share([.. way.Select(c => (c.Key.Net, c.Value.Kw, c.Value.Sure, Later(c.Key.Net, c.Value.Size), Lacks(c.Key.Net, c.Value.Lacks)))], left);
         }
         return room;
 
         long Later(int net, long part) => Part(net, part, _owed[net].Later);
-        long Lacks(int net, long part, long most) => Math.Min(most, Part(net, part, _owed[net].Short)); // mehr gäben seine Kraftwerke auch mit mehr Kohle nicht
+        // Mehr gäben seine Kraftwerke auch mit mehr Kohle nicht. Nicht nach ihrer Größe geteilt: An einem anderen Kohlenweg ist vielleicht gar nichts mehr zu holen
+        long Lacks(int net, long most) => Math.Min(most, _owed[net].Short);
         long Part(int net, long part, long kw) => size[net] == 0 ? 0 : kw * part / size[net]; // ein Netz kann an mehreren Kohlenwegen hängen
 
         // Hängen mehrere Netze an denselben Minen, gehört jedem zuerst, was seine Städte am Tag wieder brauchen (Later) oder was ihnen jetzt schon fehlt (Lacks). Vom
@@ -213,16 +215,17 @@ public sealed partial class World
 
     /// <summary>
     /// Je Kohlenweg: So viel übrigen Strom dürfen seine Kraftwerke billig verkaufen. Nur gefragt, wo mehrere Netze an denselben Minen hängen: Ein
-    /// volles Kraftwerk nähme sonst der Stadt nebenan die Kohle weg. Füllt sich dort noch ein Bunker, verkauft keins.
+    /// volles Kraftwerk nähme sonst der Stadt oder der Fabrik nebenan die Kohle weg. Füllt sich dort noch ein Bunker, verkauft keins. Ist er einmal voll,
+    /// gilt das bis knapp über drei Viertel, sonst hielte der Verkauf ihn genau an der Grenze, ab der eine Stadt bauen darf, und alles spränge hin und her.
     /// </summary>
     long[] SaleLimits()
     {
         var limit = new long[_coalWayKw.Length]; var net = new int[limit.Length]; var load = new long[limit.Length]; var fills = new bool[limit.Length]; Array.Fill(limit, long.MaxValue);
         for (int i = 0; i < _plants.Count; i++)
         {
-            var p = _plants[i]; int way = _coalWay[i]; if (p.Endless || !p.ReachesCity && p.LoadKw == 0) continue;
+            var p = _plants[i]; int way = _coalWay[i]; if (p.Endless || !p.ReachesCity && p.LoadKw == 0 && _owed[_islandOf[i]].Short == 0) continue;
             if (net[way] == 0) net[way] = _islandOf[i]; else if (net[way] != _islandOf[i]) limit[way] = 0;
-            load[way] += p.LoadKw; fills[way] |= p is { Stocked: false, ReachesCity: true, AvailableKw: > 0 } && _plantCoalKw[i] > p.LoadKw;
+            load[way] += p.LoadKw; fills[way] |= !p.FeedsLabs && (p.ReachesCity ? p.AvailableKw > 0 : _owed[_islandOf[i]].Short > 0) && _plantCoalKw[i] > p.LoadKw;
         }
         for (int i = 0; i < limit.Length; i++) if (limit[i] == 0 && !fills[i]) limit[i] = Math.Max(0, _coalWayKw[i] - load[i]);
         return limit;
