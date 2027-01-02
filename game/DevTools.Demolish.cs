@@ -142,7 +142,7 @@ public partial class DevTools
         for (int y = y0; y < y0 + 8; y++) for (int x = x0; x < x0 + 8; x++) Sim.Do(CommandType.Plan, x, y, EntityKind.Belt, Dir.East);
         int all = Sim.Orders.Count; Main.MarkArea(new(x0, y0), new(x0 + 7, y0 + 7)); await Until(() => Main.Hud.ClearingReady, 15); Main.Do(Act.Pause);
         int from = Main.Clearing!.Plans.Count, until = from, locked = 0, looks = 0; string money = Main.Hud.ClearingText.Split('\n')[0];
-        for (; looks < 600 && until > all / 4; looks++) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; until = Main.Clearing?.Plans.Count ?? 0; }
+        for (var patience = System.Diagnostics.Stopwatch.StartNew(); patience.Elapsed.TotalSeconds < 60 && until > all / 4; looks++) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; until = Main.Clearing?.Plans.Count ?? 0; }
         await picture("gehilfe-baut");
         Check($"Während ein Gehilfe im Bereich baut, bleibt „Abreißen“ frei ({all} geplant, offen {from}, dann {until}, {locked} von {looks} Bildern gesperrt)", all == 64 && from > until && locked == 0 && Main.Hud.ClearingText.StartsWith(money));
         await Click(Main.Hud.ClearingYes.GetGlobalRect().GetCenter()); await Frames(3); int left = Sim.Orders.Count(o => o.Type == OrderType.Build);
@@ -276,8 +276,9 @@ public partial class DevTools
         Check("Mit einem Kraftwerk in der Hand sieht man die Zonen aller Kurorte, die noch wachsen, ohne darauf zu zeigen", none && Main.IsFar && Main.View.ZonesShown.Count == Sim.Cities.Count(c => !c.Built && c.CleanZone != null) && Main.View.ZonesShown.Contains(spa.CleanZone!.Value)); await picture("kurort-fern-hand"); Main.Select(Tool.None); await Frames(2);
         Main.JumpTo(0.5f); await Frames(12);
 
-        // Ein großer Abriss am stärksten Kraftwerk
-        var plant = Sim.Plants.Where(p => p.LoadKw > 0).MaxBy(p => p.LoadKw)!; stand(plant.X - 1.5, plant.Y + 1.5); await Frames(12);
+        // Ein großer Abriss am Kraftwerk neben einer Stadt, der schon Strom fehlt. Das stärkste taugt dafür nicht: Oft springen andere für es ein
+        var hungry = Sim.Cities.Where(c => c.SuppliedKw > 0 && c.SuppliedKw < c.DemandKw).MaxBy(c => c.DemandKw - c.SuppliedKw)!;
+        var plant = Sim.Plants.Where(p => p.LoadKw > 0).MinBy(p => Math.Abs(p.X - hungry.X) + Math.Abs(p.Y - hungry.Y))!; stand(plant.X - 1.5, plant.Y + 1.5); await Frames(12);
         Main.Select(Tool.Demolish); await pull((plant.X - 8, plant.Y - 5), (plant.X + 7, plant.Y + 7), true); await known();
         var clock = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) Sim.ClearingOf(plant.X - 20, plant.Y - 20, plant.X + 20, plant.Y + 20);
         GD.Print($"{Main.Hud.ClearingText}\n  Auswahl von 41 x 41 Feldern: {clock.Elapsed.TotalMilliseconds / 200:0.00} ms");
