@@ -149,10 +149,16 @@ Kraftwerk 2 holt mehr Strom aus der Kohle, und aus Kohlenstaub noch mehr.
 
 Wasser
 Jedes Kohlekraftwerk braucht Wasser, je mehr Strom es macht, desto mehr. Es hat dafür auf zwei Seiten einen blauen
-Anschluss, einer genügt. Die Grundwasserpumpe steht überall und passt direkt daran, die erste in jeder Region ist umsonst.
+Anschluss, einer genügt fast immer. Die Grundwasserpumpe steht überall und passt direkt an Kraftwerk 1 und 2, die erste in
+jeder Region ist umsonst.
 Die Forschung "Wasserbau" bringt die Uferpumpe, die am Fluss oder See fünfmal so viel holt. Weiter weg bringen es Rohre,
 auf langen Strecken hilft eine Druckstation. Pumpen brauchen einen Strommast. Ohne Strom schaffen sie noch ein Viertel,
 damit das erste Kraftwerk anläuft.
+
+Kraftwerk 3 und Wasseraufbereitung
+Beide kommen mit der Forschung "Wasseraufbereitung", die auf "Wasserbau" folgt. Kraftwerk 3 holt aus Kohlenstaub doppelt
+so viel Strom wie Kraftwerk 1 aus Kohle. Es nimmt nur aufbereitetes Wasser: Zwischen Pumpe und Kraftwerk gehört deshalb
+eine Wasseraufbereitung. Ab Ausbaustufe 5 braucht es mehr, als ein Rohr trägt, dann hilft ein zweites am anderen Anschluss.
 
 Strommasten
 Minen, Mühlen und Fabriken brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk
@@ -168,8 +174,8 @@ Windows und Linux:
 {linux}Unter Windows liegt sie in %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
 Das Spiel entsteht noch: Spielstände aus früheren Versionen lassen sich nicht laden, und auch die nächste kann wieder von
-vorn anfangen. Die alten Dateien "spielstand.json" (bis Version 0.12) und "spielstand2.json" bleiben unverändert liegen.
-Mit der Version, aus der sie stammen, spielst du sie weiter.
+vorn anfangen. Die alten Dateien "spielstand.json" (bis Version 0.12), "spielstand2.json" und "spielstand3.json" bleiben
+unverändert liegen. Mit der Version, aus der sie stammen, spielst du sie weiter.
 
 Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand4.sicherung-" und das Datum).
 Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Von Hand geht es auch: Spiel beenden,

@@ -147,10 +147,16 @@ Power plant 2 gets more power out of coal, and even more out of coal dust.
 
 Water
 Every coal power plant needs water, the more power it makes, the more water. It has a blue connection on two sides, one is
-enough. The groundwater pump can stand anywhere and fits directly onto it, and the first one in each region is free.
+almost always enough. The groundwater pump can stand anywhere and fits directly onto power plants 1 and 2, and the first
+one in each region is free.
 Researching "Waterworks" gives you the shore pump, which gets five times as much from a river or lake. Pipes carry it
 further, and a booster station helps over long distances. Pumps need a power pole. Without power they still manage a
 quarter, so that the first power plant can start.
+
+Power plant 3 and water treatment
+Both come with the research "Water treatment", which follows "Waterworks". From coal dust, power plant 3 gets twice as much
+power as power plant 1 gets from coal. It only takes treated water, so a water treatment plant has to stand between the pump
+and the power plant. From stage 5 on it needs more than one pipe can carry, then a second pipe at the other connection helps.
 
 Power poles
 Mines, mills and factories need power. A power pole supplies everything in its range once a power plant is in range or a
@@ -165,8 +171,8 @@ To take it to another PC, copy this file to the same place there.
 {linux}It also works on Windows, there it goes into %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
 The game is still being made: saved games from earlier versions can't be loaded, and the next one may start from scratch
-again. The old files "spielstand.json" (up to version 0.12) and "spielstand2.json" stay as they are. You can
-keep playing them with the version they come from.
+again. The old files "spielstand.json" (up to version 0.12), "spielstand2.json" and "spielstand3.json" stay as they are.
+You can keep playing them with the version they come from.
 
 Next to it are backups from the last five days you played ("spielstand4.sicherung-" and the date). If the saved game ever
 can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand4.json"

@@ -58,10 +58,16 @@ public partial class Hud
         PlantLimit.NoCoal => T("keine Kohle"),
         PlantLimit.NoWater => T("kein Wasser"),
         PlantLimit.LittleWater => T("zu wenig Wasser"),
-        PlantLimit.LittleCoal => T("zu wenig Kohle"),
         PlantLimit.CableFull => T("Kabel voll"),
         _ => null,
     };
+
+    /// <summary>Nennt, was es wirklich verbrennt. Ist der Bunker gut gefüllt, läuft es ohne Sorge, nur käme für noch mehr auf Dauer zu wenig nach.</summary>
+    static string Scarce(Plant p)
+    {
+        string fuel = Catalog.Of(p.Spec.DustPercent > 0 && p.Dust > p.Coal ? ItemType.Dust : p.Stock == 0 ? p.Fuel : ItemType.Coal).Name;
+        return p.Stock * 2 >= p.Spec.Capacity ? T($"für mehr fehlt {fuel}") : T($"zu wenig {fuel}");
+    }
 
     string? PowerProblem(Entity e, int percent) => Main.Sim.NeedKw(e) == 0 ? null
         : e.Feeder == null ? T("kein Mast in der Nähe") : percent == 0 ? T("kein Strom") : percent < 100 ? T("zu wenig Strom") : null;
@@ -79,6 +85,7 @@ public partial class Hud
         Source { IsHub: true } s when !Main.View.Connected(s) => T("kein Kabel"),
         Source { IsHub: true, HasUse: false } => T("keine Stadt am Kabel"),
         SunModule or Mirror or SunTower => SunProblem(e),
+        Plant { LimitNow: PlantLimit.LittleCoal } p => Scarce(p),
         Plant p => Problem(p.LimitNow),
         WaterPump or Booster => WaterProblem(e),
         IPiped => OilProblem(e),

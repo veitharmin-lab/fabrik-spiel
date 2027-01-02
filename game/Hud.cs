@@ -203,7 +203,7 @@ public partial class Hud : CanvasLayer
         PlaceDot(_researchNews, _research.News);
         UpdateFinale((float)delta);
         int plans = sim.Orders.Count - removals;
-        Lines(_stats, plans > 0 ? T($"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? T(", wartet auf Geld") : Waits(sim) is { } big ? T($", wartet auf {Catalog.Piece(big, 2)}") : "")}") : null, removals > 0 ? T($"Vorgemerkter Abriss: {removals:N0}") : null, Main.Paused ? T("PAUSE") : null);
+        Lines(_stats, plans > 0 ? T($"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? T(", wartet auf Geld") : Waits(sim) is { } big ? T($", wartet auf {Catalog.Piece(big, 2)}") : sim.Orders.All(o => o.Type != OrderType.Build || sim.Mixes(o)) ? T(", wartet, weil sich sonst zwei Stoffe mischen") : "")}") : null, removals > 0 ? T($"Vorgemerkter Abriss: {removals:N0}") : null, Main.Paused ? T("PAUSE") : null);
         _stats.AddThemeColorOverride("font_color", Main.Paused ? UiTheme.Bright : UiTheme.Muted);
         UpdateTop(sim, (float)delta);
         UpdateClearing();
@@ -217,7 +217,8 @@ public partial class Hud : CanvasLayer
         var at = Mouse + new Vector2(20, 16);
         var room = _root.Size - _tip.Size;
         if (shown != null) at = new Vector2(_slots[slot].GlobalPosition.X, _toolBar.GlobalPosition.Y - _tip.Size.Y - 8);
-        else if (!Main.IsFar && Main.KindOf(Main.Tool) != null) at.Y = Mouse.Y - _tip.Size.Y - 60; // über der Bauvorschau
+        else if (!Main.IsFar && Main.KindOf(Main.Tool) is { } held) // über der Bauvorschau und über den Schildern an ihren Anschlüssen
+            at.Y = Math.Min(Mouse.Y - 60, Main.View.OverPorts(held) is > 0 and var over ? (Main.ToScreen * new Vector2(0, Main.Spot.Y * WorldView.TileH - over)).Y / Scale.Y : Mouse.Y) - _tip.Size.Y;
         else if (Main.Tool == Tool.None && Main.Pointed is Miner or Mill or Plant or Works { Spec.HasChute: true } or IPiped && Main.Pointed!.Dir != Dir.North) at.Y = Mouse.Y - _tip.Size.Y - 14; // der Pfeil am Ausgang bleibt frei
         if (at.X > room.X) at.X = Mouse.X - 12 - _tip.Size.X; // am rechten Rand links neben die Maus
         _tip.Position = at.Clamp(Vector2.Zero, room.Max(Vector2.Zero));
@@ -305,7 +306,7 @@ public partial class Hud : CanvasLayer
             EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster or EntityKind.Purifier => WaterPreview(kind, at),
             EntityKind.Mill => T($"bis {Units.Rate(sim.MillRate)} Kohlenstaub{pole}"),
             EntityKind.Freight => T($"nimmt Teile von hinten{pole}"),
-            EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 => T($"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle") + (sim.Wet ? "\n" + T($"und {Catalog.Thirst(sim, kind)}") : ""),
+            EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 => T($"bis {Units.Rate(sim.MaxRateOf(kind, ItemType.Coal))} Kohle") + (PlantSpec.Of(kind).DustPercent > 0 ? " " + T($"oder {Units.Rate(sim.MaxRateOf(kind, ItemType.Dust))} Kohlenstaub") : "") + (sim.Wet ? "\n" + T($"und {Catalog.Thirst(sim, kind)}") : ""),
             EntityKind.Belt when Main.Across != null && !Main.Bridging => T("mündet ein"),
             EntityKind.Belt when Main.Across != null => T($"Loslassen: mündet ein\nWeiterziehen: Brücke, {sim.CostOf(EntityKind.Crossing)} $"),
             EntityKind.Belt => T($"bis {Units.Rate(sim.BeltMaxRate)}"),

@@ -261,6 +261,10 @@ public partial class WorldView
     float UnderPorts(EntityKind kind) => !World.IsPiped(kind) || PlantSpec.Is(kind) && !Sim.Wet ? 0
         : OilRules.PortsAt(kind, 0, 0, Main.BuildDir).Where(p => p.Side == Dir.South).Select(p => p.Gives ? 74f : 30f).DefaultIfEmpty(0).Max();
 
+    /// <summary>So weit ragen die Schilder nach oben über das Gebäude in der Hand hinaus. Darüber bleibt Platz für den Hinweis an der Maus.</summary>
+    internal float OverPorts(EntityKind kind) => !World.IsPiped(kind) || PlantSpec.Is(kind) && !Sim.Wet ? 0
+        : OilRules.PortsAt(kind, 0, 0, Main.BuildDir).Where(p => p.Side == Dir.North).Select(p => p.Gives ? 80f : 36f).DefaultIfEmpty(0).Max();
+
     /// <summary>Kleines Schild neben einem Anschluss, vom Gebäude weg geschrieben.</summary>
     void DrawNote(string text, Vector2 at, Dir side, float away)
     {
@@ -302,9 +306,12 @@ public partial class WorldView
         var hand = what is { } k and not EntityKind.Pipe and not EntityKind.Tank && World.IsPiped(k) ? k : EntityKind.Pipe;
         if (hand == EntityKind.Purifier && Sim.Clash(hand, x, y, dir.Opposite()) == null) return T($"{Catalog.Of(hand).Name} steht falsch herum");
         var mine = hand == EntityKind.Pipe ? [] : OilRules.PortsAt(hand, x, y, dir);
-        foreach (var p in mine) // zuerst, was das Gebäude in der Hand nicht nimmt
-            if (!p.Gives && Sim.PipeAt(p.X + p.Side.Dx(), p.Y + p.Side.Dy())?.On(p.Side.Opposite()) is { } pipe && (p.Accepts & pipe.Net.Accepts) == 0)
-                return p.Accepts == WaterRules.PureBit && pipe.Net.Accepts == WaterRules.Bit ? T($"{Catalog.Of(hand).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(hand).Name} nimmt {Catalog.Of(PipeRules.First(pipe.Net.Accepts)).None}");
+        foreach (var p in mine) // zuerst, was das Gebäude in der Hand nicht nimmt, aus einem Rohr oder gleich aus dem Gebäude daneben
+        {
+            int nx = p.X + p.Side.Dx(), ny = p.Y + p.Side.Dy(); if (p.Gives) continue;
+            int from = Sim.PipeAt(nx, ny)?.On(p.Side.Opposite()).Net.Accepts ?? (Sim.At(nx, ny) as IPiped)?.Ports.FirstOrDefault(q => q.Gives && q.X == nx && q.Y == ny && q.Side == p.Side.Opposite())?.Net.Accepts ?? p.Accepts;
+            if ((p.Accepts & from) == 0) return p.Accepts == WaterRules.PureBit && from == WaterRules.Bit ? T($"{Catalog.Of(hand).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(hand).Name} nimmt {Catalog.Of(PipeRules.First(from)).None}");
+        }
         var ends = mine.Length > 0 ? mine.Select(p => (p.X, p.Y, p.Side)) : Enumerable.Range(0, 4).Select(d => (X: x, Y: y, Side: (Dir)d));
         foreach (var (px, py, d) in ends)
             if (Sim.At(px + d.Dx(), py + d.Dy()) is IPiped m and Entity e)

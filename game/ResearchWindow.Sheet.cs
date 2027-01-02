@@ -137,7 +137,7 @@ public partial class ResearchWindow
             if (look == _look) return;
             _look = look;
             _picture.Texture = s.State switch { TechState.Dark => UiTheme.Black(s.Picture), TechState.Next => UiTheme.Gray(s.Picture), _ => UiTheme.Picture(s.Picture) };
-            _name.Text = s.State == TechState.Dark ? T("Noch unbekannt") : s.Name;
+            _name.Text = s.State == TechState.Dark ? T("Noch unbekannt") : Soft(s.Name);
             _name.AddThemeColorOverride("font_color", s.State is TechState.Dark or TechState.Next ? UiTheme.Muted : UiTheme.Text);
             _sign.Visible = need || s.State == TechState.Done;
             _sign.Texture = UiTheme.Picture(s.State == TechState.Done ? "zeichen_haken" : "zeichen_schloss");
@@ -181,7 +181,7 @@ public partial class ResearchWindow
     void Show(Page p)
     {
         bool done = p.State == TechState.Done;
-        _row.Text = p.Row; _name.Text = p.Name; _effect.Text = p.Effect;
+        _row.Text = p.Row; _name.Text = Soft(p.Name); _effect.Text = p.Effect;
         _picture.Texture = UiTheme.Picture(p.Picture);
         _values.Visible = p.Values.Length > 0;
         (_old.Text, _new.Text) = done ? (T("Vorher"), T("Heute")) : (T("Heute"), T("Danach"));
