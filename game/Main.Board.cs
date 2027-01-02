@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace Fabrik;
@@ -10,6 +11,9 @@ public partial class Main
     CanvasLayer? _boardLayer;
     /// <summary>Ein Fenster, das fast das ganze Bild füllt, verdeckt die Leisten der Karte nur halb. Sie verschwinden so lange, wie in der Fabrik.</summary>
     internal bool BoardShown { set { if (_boardLayer != null) _boardLayer.Visible = value; } }
+
+    /// <summary>Alle Kästen, die gerade zu sehen sind, in der Fabrik wie über den Landkarten.</summary>
+    internal IEnumerable<Rect2> PanelsHere => OnMap && _board != null ? _board.Panels : HudPanels;
 
     /// <summary>Nach BeginRealm. Bleibt beim Reisen dieselbe, die Welt fragt sie jedes Mal neu ab.</summary>
     void BeginBoard()

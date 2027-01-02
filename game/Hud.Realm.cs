@@ -22,6 +22,7 @@ public partial class Hud
         if (!OnMap) return false;
         foreach (var c in new Control[] { _infoPanel, _toolBar, _tip, _card }) c.Visible = false;
         CloseSides();
+        FitCorner();
         _corner.Visible = Clear(_corner);
         return true;
     }

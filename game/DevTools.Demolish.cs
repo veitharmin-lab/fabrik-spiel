@@ -194,13 +194,13 @@ public partial class DevTools
         bool before = note.Visible; var view = GetViewport().GetVisibleRect().Size; var back = Main.GetCanvasTransform().AffineInverse(); int hidden = 0, beside = 0, covered = 0;
         foreach (var (from, to) in new[] { (new Vector2(.35f, .22f), new Vector2(.6f, .69f)), (new(.25f, .04f), new(.5f, .78f)), (new(.3f, .5f), new(.45f, .7f)), (new(.55f, .4f), new(.7f, .6f)) })
         {
-            Move(view * to); Main.MarkArea(WorldView.ToCell(back * (view * from)), WorldView.ToCell(back * (view * to))); await Frames(4); if (!hud.ClearingShown) continue;
-            if (hidden == 0 && !note.Visible) { await Until(() => hud.ClearingKnown, 15); await picture("labor-zettel"); }
+            Move(view * to); Main.MarkArea(WorldView.ToCell(back * (view * from)), WorldView.ToCell(back * (view * to))); await Until(() => hud.ClearingShown, 5); await Frames(2); if (!hud.ClearingShown) continue;
+            if (hidden + beside == 0) { await Until(() => hud.ClearingKnown, 15); await picture("labor-zettel"); }
             if (note.Visible) beside++; else hidden++;
             if (note.Visible && paper.GetRect().Intersects(hud.ClearingRect)) covered++;
             Main.DropClearing(); await Frames(3); if (!note.Visible) covered++;
         }
-        Check($"Im Testlabor macht der Zettel der Übersicht Platz und kommt danach wieder ({hidden} Mal weg, {beside} Mal daneben)", before && hidden > 0 && covered == 0);
+        Check($"Im Testlabor macht der Zettel der Übersicht Platz und kommt danach wieder ({hidden} Mal weg, {beside} Mal daneben)", before && hidden + beside >= 3 && covered == 0);
         note.QueueFree(); Testlab.Current = null; Settings.SetUiScale(100); await Frames(12);
     }
 

@@ -227,6 +227,7 @@ public partial class Hud : CanvasLayer
         UpdateBar();
         _detail.Visible &= !BigOpen;
         _infoPanel.Visible = Clear(_infoPanel);
+        FitCorner();
         _corner.Visible = Clear(_corner) && !_upgradePanel.Visible && !Behind(_catalog, _corner);
         _toolBar.Visible = Clear(_toolBar) && !Main.IsFar && !Behind(_detail, _toolBar); // gebaut wird nur nah dran
         _infoPanel.Modulate = new Color(1, 1, 1, FactoryShare);
