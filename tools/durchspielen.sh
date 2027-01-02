@@ -6,7 +6,7 @@ set -uo pipefail
 hier="$(cd "$(dirname "$0")/.." && pwd)"
 programm="$(realpath "${1:?Aufruf: tools/durchspielen.sh PROGRAMM [NAME …]}")"; shift
 ordner="${ORDNER:-$(mktemp -d -t durchspielen-XXXXXX)}"; mkdir -p "$ordner"; ordner="$(realpath "$ordner")"
-cp -rn "$hier"/tests/spielstaende/ebenen/*.json "$hier/testlabor" "$ordner/" 2>/dev/null
+cp -rn "$hier"/tests/spielstaende/ebenen/*.json "$hier/tests/spielstaende/labor" "$hier/testlabor" "$ordner/" 2>/dev/null
 liste="$(grep -v '^#' "$hier/tests/durchspiele.txt" | sed 's/\r$//')"
 if [ $# -gt 0 ]; then liste="$(while read -r name rest; do for wahl in "$@"; do [ "${name#!}" = "$wahl" ] && echo "$name $rest"; done; done <<< "$liste")"; fi
 [ -n "$liste" ] || { echo "Keinen solchen Lauf gefunden"; exit 2; }

@@ -133,7 +133,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - name: Mitgelieferte Stände dazulegen
-        run: mkdir teststand && cp -r tests/spielstaende/ebenen/*.json tests/durchspiele.txt testlabor teststand/
+        run: mkdir teststand && cp -r tests/spielstaende/ebenen/*.json tests/spielstaende/labor tests/durchspiele.txt testlabor teststand/
       - uses: actions/upload-artifact@v4
         with: { name: teststand, path: teststand/, if-no-files-found: error }
   # Ein Linux, auf dem nichts installiert ist: kein .NET, kein libicu. Was dem Programm fehlt, fällt hier auf

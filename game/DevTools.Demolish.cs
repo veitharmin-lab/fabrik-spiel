@@ -7,7 +7,7 @@ using Godot;
 namespace Fabrik;
 
 // Abreißen mit der Maus: einzelne Teile, ein ganzer Bereich mit Übersicht und Antwort, und die reine Luft um den Kurort. Auf der kleinen Wiese,
-// mit --laden=testlabor/vorlagen/0.14/windpark.json in einer echten Fabrik mit Kurort.
+// mit --laden=tests/spielstaende/labor/windpark.json in einer echten Fabrik mit Kurort.
 public partial class DevTools
 {
     async Task PlaytestDemolish(string? to)

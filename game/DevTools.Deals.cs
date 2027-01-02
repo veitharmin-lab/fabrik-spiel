@@ -8,7 +8,7 @@ using Godot;
 namespace Fabrik;
 
 // Prüflauf für die Liste der Verträge, die Rechnung mit und ohne Vertrag und die Diagramme zum Zusammenstellen, hier und in der Übersicht.
-// Aufruf: --laden=testlabor/vorlagen/0.14/frei.json --playtest=vertraege
+// Aufruf: --laden=tests/spielstaende/labor/frei.json --playtest=vertraege
 public partial class DevTools
 {
     ContractsWindow DealWindow => GetTree().Root.FindChildren("*", "", true, false).OfType<ContractsWindow>().First();

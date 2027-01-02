@@ -19,10 +19,10 @@ werk           --playtest=werk
 wachstum       --karte=3,wiese --playtest=wachstum
 kontur         --playtest=kontur
 abriss         --playtest=abriss
-kurort         --laden={}/testlabor/vorlagen/0.14/windpark.json --playtest=abriss
+kurort         --laden={}/labor/windpark.json --playtest=abriss
 bahnhof        --playtest=bahnhof
 klang          --playtest=klang
-vertraege      --laden={}/testlabor/vorlagen/0.14/frei.json --playtest=vertraege
+vertraege      --laden={}/labor/frei.json --playtest=vertraege
 region         --karte=3,wiese --regiontest
 abschluss      --karte=3,wiese --playtest=abschluss
 karten         --karte=3,wiese --realmtest
