@@ -120,11 +120,11 @@ public sealed partial class World
         if (all.Count == 0) return all;
         List<DealArea> At(int node) => [.. _net[node].Select(e => e.To < cities ? of[e.To] : null).Append(node < cities ? of[node] : null).OfType<DealArea>().Distinct()];
 
-        var steady = new long[_sources.Count]; var at = new Dictionary<Store, List<DealArea>>(); var fed = new bool[_groups + 1]; // was dort an Masten hängt, hat auch in der Flaute Strom
+        var steady = new long[_sources.Count]; var at = new Dictionary<Store, List<DealArea>>(); var coal = OwnCoalKw(_coalWayKw); var fed = new bool[_groups + 1]; // was dort an Masten hängt, hat auch in der Flaute Strom
         for (int i = 0; i < _sources.Count; i++) fed[_groupOf[n + i]] |= _sources[i] is Plant or Burner or Store;
         for (int i = 0; i < _sources.Count; i++)
         {
-            if (_sources[i] is Plant) steady[i] = OwnCoalKw(i, _coalWayKw); else if (_sources[i] is Burner b) steady[i] = SureKw(b, fed);
+            if (_sources[i] is Plant) steady[i] = coal[i]; else if (_sources[i] is Burner b) steady[i] = SureKw(b, fed);
             foreach (var a in At(n + i))
                 if (_sources[i] is Turbine t) a.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100;
                 else if (_sources[i] is Inverter v) { a.Sunny |= v.ModulesKw > 0; for (int k = 0; k < DayPlan.Steps; k++) a.SunKw[k] += v.At(DayPlan.LowArc[k]); }

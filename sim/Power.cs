@@ -762,6 +762,7 @@ public sealed partial class World
     {
         _gridDirty = _fedCalm = _fed = false; CountDeals();
         foreach (var p in _plants) p.Pushed = false;
+        FollowTowns();
         FindSharedWays();
         int n = _joints.Length, k = _cities.Count;
         _solvedDemand = _cities.Select(c => c.DemandKw).ToArray(); _solvedHeld = _cities.Select(c => c.Held).ToArray(); _solvedBuilds = _cities.Select(c => c.Builds).ToArray();

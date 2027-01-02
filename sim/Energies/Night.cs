@@ -87,14 +87,14 @@ public sealed partial class World
     {
         _plans = [];
         if (!AnySun) return;
-        _plans = new DayPlan?[_sunny.Length];
+        _plans = new DayPlan?[_sunny.Length]; var coal = OwnCoalKw(_coalWayRestKw);
         for (int i = 0; i < _plans.Length; i++) if (_sunny[i]) _plans[i] = new DayPlan();
         for (int i = 0; i < _sources.Count; i++)
         {
             if (_plans[_islandOf[i]] is not { } plan) continue;
             switch (_sources[i])
             {
-                case Plant p: plan.SteadyKw += Math.Min(OwnCoalKw(i, _coalWayRestKw), p.AvailableKw); break; // am Tag ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt
+                case Plant p: plan.SteadyKw += Math.Min(coal[i], p.AvailableKw); break; // am Tag ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt
                 case Burner b: plan.SteadyKw += Math.Min(b.SteadyKw, b.AvailableKw); break;
                 case Turbine t: plan.WindKw += (long)t.MaxKw * WindRules.CountPercent / 100; break;
                 case Inverter v: plan.AddInverter(v.ModulesKw, v.MaxKw); break;
@@ -127,14 +127,21 @@ public sealed partial class World
         foreach (var plan in _plans) plan?.Close(); // die Fernleitung fehlt hier mit Absicht: Sie bekommt nur, was übrig ist
     }
 
-    /// <summary>So viel bringen die Minen an seinem eigenen Kohlenweg auf Dauer. Was sich mehrere teilen, zählt nach ihrer Größe, aber keinem mehr, als bis zu ihm gelangt.</summary>
+    /// <summary>Je Kraftwerk: So viel bringen die Minen an seinem eigenen Kohlenweg auf Dauer. Was sich mehrere teilen, zählt nach ihrer Größe, aber keinem mehr, als bis zu ihm gelangt.</summary>
     /// <param name="ways">je Kohlenweg, was er hergibt, _coalWayKw oder _coalWayRestKw</param>
-    long OwnCoalKw(int plant, long[] ways)
+    long[] OwnCoalKw(long[] ways)
     {
-        if (_plants[plant].Endless) return MaxKwOf(_plants[plant]);
-        long Cap(int i) => _plants[i].HasUse ? Math.Min(MaxKwOf(_plants[i]), _plantCoalKw[i]) : 0; // ohne Kabel verbrennt es nichts
-        long all = 0; for (int i = 0; i < _plants.Count; i++) if (_coalWay[i] == _coalWay[plant]) all += Cap(i);
-        return Math.Min(Cap(plant), ways[_coalWay[plant]] * Cap(plant) / Math.Max(1, all));
+        var cap = new long[_plants.Count]; var all = new long[ways.Length]; var shop = new long[_groups + 1];
+        for (int i = 0; i < _poleNets.Count; i++) shop[GroupOfPoles(i)] += _poleNets[i].NeedKw + _poleNets[i].LabNeedKw;
+        for (int i = 0; i < cap.Length; i++)
+        {
+            var p = _plants[i]; if (p.Endless || !p.HasUse) continue; // ohne Kabel verbrennt es nichts
+            cap[i] = Math.Min(MaxKwOf(p), _plantCoalKw[i]);
+            if (!p.ReachesCity) cap[i] = Math.Min(cap[i], shop[_groupOf[_joints.Length + i]]); // und eins, das nur an Masten steht, nur für die Fabrik dort
+            all[_coalWay[i]] += cap[i];
+        }
+        for (int i = 0; i < cap.Length; i++) cap[i] = _plants[i].Endless ? MaxKwOf(_plants[i]) : Math.Min(cap[i], ways[_coalWay[i]] * cap[i] / Math.Max(1, all[_coalWay[i]]));
+        return cap;
     }
 
     /// <summary>Vor der Fernleitung: Trägt ein Netz mit Sonne nicht alles durch die Nacht, gibt es nur ab, was es Tag und Nacht übrig hat. Sonst liefen den Städten nachts die Speicher leer.</summary>

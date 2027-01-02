@@ -2,14 +2,15 @@ namespace Fabrik.Sim;
 
 // Wie viel Kohle kommt auf Dauer bei welchen Kraftwerken an? Ein voller Bunker verrät das nicht: Solange wenig Strom gebraucht wird,
 // füllen ihn auch zwei Minen. Wer dann einen Vertrag unterschriebe, stünde nach einer Minute im Dunkeln und zahlte Strafe.
-// Bänder und Mühlen lassen nur durch, was sie schaffen. Sonst wird im Zweifel zu viel gerechnet, damit nie Kohle fehlt, die in Wirklichkeit
-// da ist: Was Fabriken und Städte unterwegs davon nehmen, zählt nur in Netzen mit Sonne, und ein Splitter gibt jedem Ausgang so viel, wie er braucht.
+// Bänder und Mühlen lassen nur durch, was sie schaffen, und was eine Industriestadt von einem Band nimmt, geht ab. Sonst wird im Zweifel zu viel
+// gerechnet, damit nie Kohle fehlt, die in Wirklichkeit da ist: Was Öfen unterwegs davon nehmen, zählt nur in Netzen mit Sonne, und ein Splitter
+// gibt jedem Ausgang so viel, wie er braucht.
 
 public sealed partial class World
 {
     /// <summary>Je Kraftwerk die Nummer seines Kohlenwegs. Kraftwerke mit derselben Nummer teilen sich dieselben Minen.</summary>
     internal int[] _coalWay = [];
-    /// <summary>Je Kohlenweg: So viel Strom ergibt auf Dauer höchstens, was darauf ankommt.</summary>
+    /// <summary>Je Kohlenweg: So viel Strom ergibt auf Dauer höchstens, was darauf ankommt und keine Industriestadt für ihre Öfen nimmt.</summary>
     internal long[] _coalWayKw = [];
     /// <summary>Je Kraftwerk: So viel davon gelangt höchstens bis zu ihm. Kohle, die erst hinter dem Splitter am Ast des Nachbarn dazukommt, hilft ihm nicht.</summary>
     internal long[] _plantCoalKw = [];
@@ -17,8 +18,12 @@ public sealed partial class World
     internal long[] _plantShareKw = [];
     /// <summary>Je Kohlenweg: So viel bleibt davon, wenn alle Öfen an seinen Bändern laufen. In Netzen mit Sonne fiele ihr Verbrauch sonst erst nachts auf.</summary>
     internal long[] _coalWayRestKw = [];
+    /// <summary>Städte, die Kohle von so einem Band nehmen, und für wie viel Strom das zuletzt gerechnet wurde.</summary>
+    readonly List<(City City, int Kw)> _coalTowns = [];
+    /// <summary>Ist so eine Stadt gewachsen, nimmt sie mehr.</summary>
+    void FollowTowns() { if (_coalTowns.Exists(t => t.City.CoalForKw != t.Kw)) FindCoalWays(); }
 
-    /// <summary>Nach jedem Umbau, jedem Upgrade und jeder Forschung. Hängt nur daran, was dasteht, deshalb kommt nach dem Laden dasselbe heraus.</summary>
+    /// <summary>Nach jedem Umbau, jedem Upgrade und jeder Forschung, und wenn eine Industriestadt am Band wächst. Hängt nur daran, was dasteht, deshalb kommt nach dem Laden dasselbe heraus.</summary>
     void FindCoalWays()
     {
         const long Piece = 1000L * Miner.ProgressNeeded; // ein Stück je Tick
@@ -71,15 +76,56 @@ public sealed partial class World
             best[root] = Math.Max(best[root], EnergyOf(_plants[i].Kind, ItemType.Coal)); if (dusty[i] > 0) bestDust[root] = Math.Max(bestDust[root], EnergyOf(_plants[i].Kind, ItemType.Dust));
         }
         _plantCoalKw = kw;
-        _coalWayKw = [.. roots.Select(r => Worth(r, pool[r]))];
-        var eats = new long[all]; // ein Ofen an zwei Bändern nimmt von jedem die Hälfte
-        foreach (var oven in Enumerable.Range(0, belts).Where(i => coal[i] > 0).SelectMany(i => Enumerable.Range(0, _order[i].Ends).Select(k => (Oven: Goal(i, k) as Works, Way: Root(i)))).Where(o => o.Oven?.Feeder != null).Distinct().GroupBy(o => o.Oven!))
-            foreach (var (_, way) in oven) eats[way] += CoalFor(oven.Key.Recipe) / oven.Count();
+        _coalTowns.Clear(); long[] towns = Eaten(false), eats = Eaten(true);
+        _coalWayKw = [.. roots.Select(r => Worth(r, Math.Max(0, pool[r] - towns[r])))];
         _coalWayRestKw = [.. roots.Select(r => Worth(r, Math.Max(0, pool[r] - eats[r])))];
         var most = new long[roots.Count]; for (int i = 0; i < _plants.Count; i++) if (runs[i]) most[_coalWay[i]] += MaxKwOf(_plants[i].Kind);
         _plantShareKw = [.. _plants.Select((p, i) => runs[i] ? Math.Min(kw[i], _coalWayKw[_coalWay[i]] * MaxKwOf(p.Kind) / most[_coalWay[i]]) : 0)];
 
         long Worth(int root, long pieces) { long ground = Math.Min(pieces, staub[root]); return Math.Min(sum[root], Burnt(root, ground, bestDust[root] > 0 ? ItemType.Dust : ItemType.Coal) + Burnt(root, pieces - ground, ItemType.Coal)); }
+        // So viel nehmen Öfen und Industriestädte höchstens von einem Weg. Liegt ein Ofen an zwei Bändern, kann er alles von einem holen. Hinter einem Splitter
+        // bleibt dem Ast zum Kraftwerk aber immer sein gleicher Anteil, auch wenn die Öfen am anderen Ast mehr wollen
+        long[] Eaten(bool ovens)
+        {
+            var wants = new long[belts]; var room = new long[belts]; var ring = new HashSet<int>(); long[] into = (long[])own.Clone(), sums = new long[all];
+            var got = new Dictionary<(Entity, int), (long Most, long Wants)>(); var grinds = new long[_mills.Count]; bool any = false;
+            for (int pass = 0; pass < 2; pass++) // von vorn nach hinten: Was wollen sie, und was nimmt ein Kraftwerk? Beim zweiten Mal steht auch fest, wohin die Mühlen mahlen
+            {
+                for (int i = 0; i < belts; i++)
+                {
+                    wants[i] = room[i] = 0;
+                    for (int k = 0; k < _order[i].Ends; k++) { var (w, r) = Ask(i, k); wants[i] += w; room[i] += r; if (Next(i, k) is var to && to < belts && to >= i) ring.Add(Root(i)); }
+                    (wants[i], room[i]) = (Math.Min(lane, wants[i]), Math.Min(lane, room[i])); any |= wants[i] > 0;
+                }
+                if (!any) return sums;
+                for (int m = 0; m < _mills.Count; m++) grinds[m] = _mills[m].Feeder == null ? 0 : Math.Min(grind, RoomAt(At(_mills[m].Target, _mills[m].Dir)));
+            }
+            for (int i = belts - 1; i >= 0; i--) // von hinten nach vorn: Was kommt davon höchstens bei ihnen an?
+            {
+                long flow = Math.Min(lane, into[i]); if (flow == 0) continue;
+                int ends = _order[i].Ends, open = 0; long want = 0, keeps = 0;
+                for (int k = 0; k < ends; k++) if (Ask(i, k) is var (w, r) && w + r > 0) { open++; if (r == 0) want += w; }
+                for (int k = 0; k < ends; k++) if (Ask(i, k) is var (w, r) && r > 0) keeps += Math.Min(w + r, flow / open);
+                long gone = Math.Min(want, flow - keeps);
+                for (int k = 0; k < ends; k++)
+                {
+                    var (w, r) = Ask(i, k); long part = r > 0 ? flow - gone : want == 0 ? 0 : gone * w / want; if (part == 0) continue;
+                    if (Next(i, k) is >= 0 and var to) { if (to < belts) into[to] += part; }
+                    else if (w > 0) { var key = (Goal(i, k)!, Root(i)); got[key] = (got.GetValueOrDefault(key).Most + part, w); }
+                }
+            }
+            foreach (var ((goal, way), (most, want)) in got)
+            {
+                sums[way] += ring.Contains(way) ? want : Math.Min(most, want);
+                if (!ovens && goal is City c && !_coalTowns.Exists(t => t.City == c)) _coalTowns.Add((c, c.CoalForKw));
+            }
+            return sums;
+
+            (long Wants, long Room) Ask(int i, int k) => Next(i, k) is >= 0 and var to ? (to < belts ? wants[to] : 0, RoomAt(to)) : (Hunger(Goal(i, k), _order[i] is Splitter s ? s.WayOf(k) : _order[i].Dir), 0);
+            long RoomAt(int at) => at < 0 ? 0 : at < belts ? room[at] : at >= mills ? grinds[at - mills] : !runs[at - belts] ? 0
+                : MaxKwOf(_plants[at - belts].Kind) * Piece / EnergyOf(_plants[at - belts].Kind, TakesDust(at) ? ItemType.Dust : ItemType.Coal);
+            long Hunger(Entity? goal, Dir way) => !Takes(goal, way) ? 0 : goal is City c ? (long)c.CoalForKw * c.Type.CoalGramsPerMw * Piece / City.BurntPerCoal : ovens && goal is Works { Feeder: not null } f ? CoalFor(f.Recipe) : 0;
+        }
         long CoalFor(Recipe r) => r.In.Where(p => p.Item == ItemType.Coal).Sum(p => p.Count * Piece / (r.Steps * r.StepTicks));
         long Burnt(int root, long pieces, ItemType fuel) // Hängen verschiedene Kraftwerke daran, holt das schwächere aus seinem Anteil weniger heraus
         {

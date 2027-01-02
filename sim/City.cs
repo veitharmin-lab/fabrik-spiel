@@ -221,11 +221,13 @@ public sealed partial class City : Entity
     /// <summary>So viel Kohle kommt gerade an, in Stück pro Sekunde.</summary>
     public double CoalRate(long tick) => Meter.PerSecond(tick) ?? 0;
     public bool HasFreeLot => NextLot() >= 0;
-    const long BurntPerCoal = 1000L * 1000 * World.TicksPerSecond;
+    internal const long BurntPerCoal = 1000L * 1000 * World.TicksPerSecond;
     /// <summary>Kohle in Stück pro Sekunde beim jetzigen und beim höchsten Bedarf.</summary>
     public double CoalNeed => DemandKw / 1000.0 * Type.CoalGramsPerMw / 1000;
     public double CoalNeedAtPeak => PeakKw / 1000.0 * Type.CoalGramsPerMw / 1000;
     public bool WantsCoal => Type.CoalGramsPerMw > 0;
+    /// <summary>Für so viel Strom nimmt sie auf Dauer Kohle, mit den nächsten Stockwerken. Hängt nur an dem, was steht: Nach dem Laden muss dasselbe herauskommen.</summary>
+    internal int CoalForKw => !WantsCoal || Built ? 0 : KwOf(Math.Min(MaxSteps, Steps + Math.Max(1, MaxSteps / 20)), Math.Max(100, Type.EveningPercent));
     public int CoalCapacity => Math.Max(40, Plan.GoalKw / 1000 * Type.CoalGramsPerMw * 20 / 1000);
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
