@@ -14,7 +14,7 @@ public sealed partial class World
     /// <summary>Je Kraftwerk: So viel davon gelangt höchstens bis zu ihm. Kohle, die erst hinter dem Splitter am Ast des Nachbarn dazukommt, hilft ihm nicht.</summary>
     internal long[] _plantCoalKw = [];
     /// <summary>Je Kraftwerk: So viel davon bekommt es, wenn alle an seinem Kohlenweg gleichmäßig laufen.</summary>
-    long[] _plantShareKw = [];
+    internal long[] _plantShareKw = [];
 
     /// <summary>Nach jedem Umbau, jedem Upgrade und jeder Forschung. Hängt nur daran, was dasteht, deshalb kommt nach dem Laden dasselbe heraus.</summary>
     void FindCoalWays()

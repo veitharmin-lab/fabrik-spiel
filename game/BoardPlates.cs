@@ -113,7 +113,7 @@ public partial class BoardPlates : BoardPart
         Ui.Part<BoardDetails>().AddTo(_over); Ui.Part<BoardBar>().AddTo(_boxes, _over); Ui.Part<BoardForecast>().AddTo(_boxes, _over);
         foreach (var part in new BoardPart[] { Ui.Part<BoardMoney>(), Ui.Part<BoardLayers>() }) _boxes.AddRange(part.Panels);
         if (Ui.Part<BoardLayers>().NameRect is { } name) _boxes.Add(name);
-        _boxes.AddRange(Ui.Others());
+        _boxes.AddRange(Ui.Others()); if (Ui.Note() is var note && note.HasArea()) _boxes.Add(note);
         for (int i = 0; i < _boxes.Count; i++) _boxes[i] = _boxes[i].Grow(4);
         _towns.Clear(); _towns.AddRange(_plates.Select(p => TownRect(p.Place)));
         bool free = Ui.Tool == BoardTool.None;

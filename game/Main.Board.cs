@@ -14,6 +14,8 @@ public partial class Main
 
     /// <summary>Alle Kästen, die gerade zu sehen sind, in der Fabrik wie über den Landkarten.</summary>
     internal IEnumerable<Rect2> PanelsHere => OnMap && _board != null ? _board.Panels : HudPanels;
+    /// <summary>Wo der Zettel des Testlabors liegt.</summary>
+    internal Rect2 NoteRect;
 
     /// <summary>Nach BeginRealm. Bleibt beim Reisen dieselbe, die Welt fragt sie jedes Mal neu ab.</summary>
     void BeginBoard()
@@ -23,7 +25,7 @@ public partial class Main
         _board?.Select(null);
         if (_board != null) return;
         AddChild(_boardLayer = new CanvasLayer { Layer = 1 });
-        _boardLayer.AddChild(_board = new BoardUi { World = () => Sim, Map = _realm, Others = () => _hud.OverMap });
+        _boardLayer.AddChild(_board = new BoardUi { World = () => Sim, Map = _realm, Others = () => _hud.OverMap, Note = () => NoteRect });
         _board.Part<BoardLayers>().ToFactory = FlyHome;
         _board.Part<BoardLayers>().ToRegion = () =>
         {

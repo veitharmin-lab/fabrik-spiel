@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -137,6 +139,24 @@ public static class Settings
     }
 
     // ---- Datei ----
+
+    /// <summary>
+    /// Jede Testfassung hat ihren eigenen Ordner. Beim ersten Start übernimmt sie Einstellungen und Ansichten aus der, mit der zuletzt gespielt wurde, Spielstände nicht.
+    /// </summary>
+    internal static void TakeOver(string path)
+    {
+        const string family = "Kilowatt-County-"; string home = ProjectSettings.GlobalizePath("user://").TrimEnd('/', '\\'), own = Path.GetFileName(home);
+        if (!own.StartsWith(family) || File.Exists(path)) return;
+        string inside = Path.GetRelativePath(home, path); // im Testlabor ein Ordner tiefer
+        try
+        {
+            var last = Directory.GetDirectories(Path.GetDirectoryName(home)!, family + "*").Where(d => Path.GetFileName(d) != own).Select(d => new FileInfo(Path.Combine(d, inside))).Where(f => f.Exists).MaxBy(f => f.LastWriteTimeUtc);
+            if (last == null) return;
+            foreach (string name in (string[])[last.Name, "ansichten.cfg"])
+                if (Path.Combine(last.DirectoryName!, name) is var from && File.Exists(from)) File.Copy(from, Path.Combine(Path.GetDirectoryName(path)!, name));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"Einstellungen der vorigen Testfassung nicht übernommen: {e.Message}"); }
+    }
 
     public static void Load(string path)
     {

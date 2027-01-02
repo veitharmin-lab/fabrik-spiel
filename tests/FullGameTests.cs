@@ -122,7 +122,7 @@ static class FullGameTests
                 for (int i = 0; i < World.TicksPerSecond; i++) w.Step();
                 if (seconds % 5 == 0 && (!b.AllBuilt || b.MarketReady || b.Exam is ExamState.Coming or ExamState.Running || b.Places.Any(p => p.Connected && !p.Own && !Rivals.CanServe(p)))) for (int i = 0; i < 4 && bot.Act(); i++) { }
                 if (seconds % 30 == 7) trader.Act();
-                if (!half && folder != null && b.Places.Count(p => p.Connected) * 2 >= b.Places.Count) { half = true; File.WriteAllText(FileOf($"{l.Id}-mitte"), SaveGame.Write(w)); }
+                if (!half && folder != null && b.Places.Count(p => p.Connected && p.FullyLit) * 2 >= b.Places.Count) { half = true; File.WriteAllText(FileOf($"{l.Id}-mitte"), SaveGame.Write(w)); }
                 if (seconds % 600 == 599) { broken ??= ThoroughTests.Broken(w, false); if (folder != null) File.WriteAllText(FileOf($"{l.Id}-unterwegs"), SaveGame.Write(w)); Say(w, $"{l.Name}: Geld {w.Money:N0}, {b.IncomePerMinute:N0} $/min, {b.SuppliedMw:N0} von {b.DemandMw:N0} MW, {b.Places.Count(p => p.Built)} von {b.Places.Count} Orten fertig, {b.Exam} {bot.Trouble}"); }
             }
             check($"{name}: {l.Name} ist versorgt, Prüfung bestanden", b.Exam == ExamState.Passed, $"nach {seconds / 60} min, {bot.Tries} Versuche, Geld {w.Money:N0} {bot.Trouble}");

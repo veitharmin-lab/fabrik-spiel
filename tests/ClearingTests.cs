@@ -6,8 +6,7 @@ using Fabrik.Sim;
 /// </summary>
 static class ClearingTests
 {
-    static readonly string Folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../testlabor/vorlagen/0.14"));
-    static World Load(string name) => SaveGame.Read(File.ReadAllText(Path.Combine(Folder, name + ".json")));
+    static World Load(string name) => SaveGame.Read(StandTests.Scene(name));
     static World Copy(World w) => SaveGame.Read(SaveGame.Write(w));
     static void Go(World w, int ticks) { for (int i = 0; i < ticks; i++) w.Step(); }
     static int Area(World w, int x0, int y0, int x1, int y1) => w.Do(CommandType.RemoveArea, x0, y0, c: y1 * w.Width + x1);

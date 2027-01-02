@@ -18,6 +18,7 @@ static class LabTests
         if (LabCatalog.Load(Folder) is not { } lab) { check("Das Testlabor ist da", false, Folder); return; }
         Catalog(check, lab);
         foreach (var e in lab.Entries) Playable(check, lab, e);
+        Healthy(check, lab);
         OwnCopies(check, lab);
         Contracts(check, lab);
     }
@@ -69,6 +70,27 @@ static class LabTests
         string info = $"{money} $ und nach einer Minute {after} $, {(w.EnergySold - sold > 0 ? "Strom fließt" : "kein Strom")}, {w.Cities.Count} Städte, hell {w.Cities.Count(c => c.FullyLit && c.SuppliedKw > 0)}, Ebenen {w.Realm.Boards.Count()}";
         check($"Vorlage {e.Id} lässt sich spielen, speichern und weiterspielen", same && w.Tick == tick + 70 * Second && (w.Money != money || w.EnergySold != sold || w.CoalMined > 0), info);
         check($"  und die Figur kann dort etwas bauen ({e.Id})", CanBuild(w), $"bei {w.Player.X:0} {w.Player.Y:0}");
+    }
+
+    /// <summary>In diesen Lagen ist es dunkel, weil die Frage davon handelt. Überall sonst lenkt eine dunkle Stadt nur ab.</summary>
+    static readonly Dictionary<string, string> Dark = new()
+    {
+        ["trocken"] = "das Kraftwerk steht still", ["ufer"] = "vier Kraftwerke ohne Wasser", ["reinwasser"] = "Kraftwerk 3 ohne Aufbereitung", ["bruch"] = "ein Stück Kabel fehlt", ["ausfall"] = "die Lieferung ist unterbrochen",
+        ["rechenstadt-dunkel"] = "drei Kraftwerke sind ab", ["ausfall-hell"] = "der Ausfall, den man beheben soll", ["ausfall-dunkel"] = "derselbe Ausfall",
+    };
+
+    /// <summary>Fünf Minuten zusehen, ohne etwas zu tun: Wo es nicht um einen Ausfall geht, bleibt jede angeschlossene Stadt hell.</summary>
+    static void Healthy(Checker check, LabCatalog lab)
+    {
+        var seen = lab.Entries.DistinctBy(e => e.Datei).AsParallel().AsOrdered().Select(e =>
+        {
+            var w = SaveGame.Read(File.ReadAllText(lab.PathOf(e))); var dark = new int[w.Cities.Count];
+            for (int s = 0; s < 300; s++) { for (int i = 0; i < Second; i++) w.Step(); if (s >= 10) for (int c = 0; c < dark.Length; c++) if (w.Cities[c] is { Connected: true, FullyLit: false }) dark[c]++; }
+            return (e.Id, Bad: string.Join(", ", dark.Select((n, c) => (n, c)).Where(d => d.n > 15).Select(d => $"{w.Cities[d.c].Name} {d.n} s dunkel")));
+        }).ToList();
+        check("Nur wo es um einen Ausfall geht, fehlt einer Stadt Strom", seen.All(s => s.Bad == "" || Dark.ContainsKey(s.Id)), string.Join("; ", seen.Where(s => s.Bad != "" && !Dark.ContainsKey(s.Id)).Select(s => $"{s.Id}: {s.Bad}")));
+        var calm = Dark.Keys.Where(k => seen.Find(s => s.Id == k).Bad is null or "").ToList();
+        check("  und dort fehlt er wirklich", calm.Count == 0, string.Join(", ", calm));
     }
 
     static bool CanBuild(World w)

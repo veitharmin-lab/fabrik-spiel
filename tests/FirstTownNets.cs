@@ -130,8 +130,22 @@ static class FirstTownNets
         return (dark, c.DemandKw, Math.Min(w.CableMaxKw, w._coalWayKw.Take(plants.Length).Sum()) + w._coalWayKw[^1]);
     }
 
+    /// <summary>Zwei Städte an denselben Minen. So lange warten sie auf fremde Bunker, und so oft stünde dort falsch, im eigenen fehle Kohle.</summary>
+    static (int Others, int Wrong) Waiting(int cells)
+    {
+        var w = Chain([Town(0), Town(1)], cells); int others = 0, wrong = 0;
+        for (int t = 1; t <= 60 * Minute; t++)
+        {
+            w.Step(); if (t % 20 != 0) continue;
+            for (int i = 0; i < 2; i++) { bool other = w.WaitsForOthers(w.Cities[i]); if (other) others++; if (w.Cities[i].WaitsForBunker && w.Plants[i].Stocked != other) wrong++; }
+        }
+        return (others, wrong);
+    }
+
     public static void Run(Action<string, bool, string> Check)
     {
+        var wait = new[] { 8, 12, 16 }.AsParallel().AsOrdered().Select(Waiting).ToList();
+        Check("Wartet eine Stadt nur auf den Bunker am Nachbarkabel, nennt sie nicht ihren eigenen", wait.Any(t => t.Others > 0) && wait.All(t => t.Wrong == 0), string.Join("; ", wait.Select(t => $"{t.Others} s gewartet, {t.Wrong} s falsch")));
         var equal = new[] { (2, 12), (3, 12), (3, 16), (4, 16), (5, 20) }.AsParallel().AsOrdered().Select(e => Equal(e.Item1, e.Item2)).ToList();
         Check("Gleiche Städte an denselben Minen wachsen, bis für kein ganzes Haus mehr Kohle da ist", equal.All(e => e.Left is >= 0 and < 1000), string.Join("/", equal.Select(e => e.Left)) + " kW übrig");
         Check("Keine davon bleibt auf einem angefangenen Haus sitzen", equal.All(e => e.Frozen == 0), string.Join("/", equal.Select(e => e.Frozen)));

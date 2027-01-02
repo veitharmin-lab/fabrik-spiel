@@ -87,12 +87,16 @@ static class LabScenes
         {
             var site = new Site(seed, Biomes.Meadow, Difficulty.Easy); var w = site.World; (w.Money, w.SecondStageSeen, w.CoalMined, w.Wet, w.LabsFree) = (1_000_000, true, MillRules.CoalToUnlock, true, true);
             foreach (var t in new[] { Tech.Waterworks, Tech.Purification }) w.Learn(t);
+            w.Do(CommandType.BuyUpgrade, (int)Upgrade.CableCapacity); // sonst ist an Kraftwerk 3 das Kabel voll
             Plant? Line(EntityKind kind) => site.Find(kind, 4, Site.Middle(w.City, true), Site.Middle(w.City, false), 70, 14, true) is { } l && site.Build(l) is { } p && site.Connect(p, w.City) > 0 ? p : null;
             if (Line(EntityKind.Plant2) is not { } two || !Water(w, two) || Line(EntityKind.Plant3) is not { } three) continue;
             if (Math.Abs(two.X - three.X) + Math.Abs(two.Y - three.Y) > 45 || Clean(w, three) is not { } cleaner) continue; // beide sollen auf ein Bild passen
             w.City.SetSteps(Math.Min(w.City.MaxSteps, 60));
             for (int k = 0; k < 6; k++) { foreach (var p in new[] { two, three }) p.Coal = Math.Max(p.Coal, 12); Go(w, 30); }
             Go(w, 180); if (w.WaterPumps.Any(u => u.Power < 100) || cleaner.Power < 100 || three.LoadKw <= two.LoadKw || two.LoadKw == 0) continue;
+            long got = 0; for (int s = 0; s < 120; s++) { Go(w, 1); got += w.City.SuppliedKw; }
+            while (w.City.NeedKw > got / 120 * 9 / 10) w.City.SetSteps(w.City.Steps - 1); // so groß, dass beide sie auch abends hell halten
+            Go(w, 120); if (!w.City.FullyLit || three.LoadKw <= two.LoadKw) continue;
             if (!runs) { w.Remove(cleaner.X, cleaner.Y); Go(w, 60); if (three.LoadKw > 0) continue; }
             w.Money = 5_000; Stand(w, (two.X + three.X) / 2 + 2, (two.Y + three.Y) / 2 + 5); return w;
         }
