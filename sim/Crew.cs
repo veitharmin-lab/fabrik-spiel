@@ -208,7 +208,7 @@ public sealed partial class World
             return true;
         }
         if (IsJunction(k) && OrderOn(k, x, y) is { Kind: EntityKind.Belt } belt) Drop(belt); // das geplante Band braucht es dann nicht mehr
-        if (OrderOn(k, x, y) == null && InReach(x, y, SizeOf(k)))
+        if (OrderOn(k, x, y) == null && InReach(x, y, SizeOf(k)) && Spoils(k, x, y, dir) == Fluid.None)
         {
             TryPlace(k, x, y, dir);
             StepAside();
@@ -296,7 +296,7 @@ public sealed partial class World
     void Refund(EntityKind k) { _planned[(int)k]--; Money += CostOf(k); }
 
     /// <summary>Reicht das Geld dafür, und gibt es ein fertiges Stück, wenn es eins braucht? Einzeln Geplantes ist schon bezahlt.</summary>
-    bool Payable(Order o) => o.Type != OrderType.Build || !TooDear(o) && (!NeedsPiece(o.Kind) || PiecesOf(o.Kind) > 0) && !Mixes(o);
+    bool Payable(Order o) => o.Type != OrderType.Build || !TooDear(o) && (!NeedsPiece(o.Kind) || PiecesOf(o.Kind) > 0) && !Mixes(o) && Spoils(o) == Fluid.None;
     /// <summary>Hier kämen gerade zwei Stoffe zusammen. Solange wartet das Teil.</summary>
     public bool Mixes(Order o) => o.Type == OrderType.Build && IsPiped(o.Kind) && Clash(o.Kind, o.X, o.Y, o.Dir) != null;
     bool TooDear(Order o) => o.Unpaid && Money < CostOf(o.Kind);
@@ -412,7 +412,7 @@ public sealed partial class World
                 if (o.Claim != null || !Wanted(o)) continue;
                 double d = o.DistanceTo(h.X, h.Y) + (o.Site > 0 ? Width + Height : 0); // Einzelnes will man meistens gleich haben
                 if (d >= bestDist) continue;
-                if (IsPiped(o.Kind) && Mixes(o)) continue;
+                if (IsPiped(o.Kind) && (Mixes(o) || Spoils(o) != Fluid.None)) continue;
                 ref sbyte pay = ref pays[o.Type == OrderType.Build ? 2 * (int)o.Kind + (o.Unpaid ? 1 : 0) : ^1];
                 if (pay == 0) pay = Payable(o) ? (sbyte)1 : (sbyte)-1;
                 if (pay > 0) { h.Job = o; bestDist = d; }

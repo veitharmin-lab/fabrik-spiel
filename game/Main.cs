@@ -594,7 +594,7 @@ public partial class Main : Node2D
         }
         if (Sim.PipeClash(at.X, at.Y, dir, how) is { } clash)
         {
-            _view.Popup(_view.ClashText(at.X, at.Y, clash), WorldView.CellCenter(at.X, at.Y));
+            _view.Popup(_view.ClashText(at.X, at.Y, clash, from: dir.Opposite()), WorldView.CellCenter(at.X, at.Y));
             _building = false;
             return false;
         }

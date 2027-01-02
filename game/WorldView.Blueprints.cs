@@ -49,8 +49,8 @@ public partial class WorldView
         if (_fitsFor.plan != plan) _heldArt = new PlanArt(plan.Parts);
         _fitsFor = now;
         _fits.Clear();
-        foreach (var p in plan.Parts) _fits[p] = Sim.FitOf(p, at.X, at.Y);
-        _heldCost = Sim.CostOf(plan, at.X, at.Y);
+        var fits = Sim.FitsOf(plan, at.X, at.Y); for (int i = 0; i < fits.Length; i++) _fits[plan.Parts[i]] = fits[i];
+        _heldCost = Sim.CostOf(plan, fits);
     }
 
     void DrawHeldBlueprint()

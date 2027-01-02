@@ -198,7 +198,7 @@ public sealed partial class World
     void RebuildPipes()
     {
         if (_pipesHeld) return;
-        long before = 0, after = 0;
+        _pipeBuilds++; long before = 0, after = 0;
         foreach (var net in _pipeNets)
         {
             long upTo = 0, room = 0; before += net.Grams;
@@ -315,7 +315,7 @@ public sealed partial class World
         for (var d = Dir.East; d <= Dir.North; d++)
         {
             int nx = x + d.Dx(), ny = y + d.Dy(), bit = 1 << (int)d, there = PipeLinks(nx, ny);
-            if (there >= 0 ? (links & bit) != 0 && (there & 1 << (int)d.Opposite()) != 0 : PipeAt(nx, ny) == null && Across(x, y, d) != null) sum |= bit;
+            if (there >= 0 ? (links & bit) != 0 && (there & 1 << (int)d.Opposite()) != 0 : PipeAt(nx, ny) == null && (OrderOn(EntityKind.Tank, nx, ny) == null ? Across(x, y, d) : new PipeWalk(this).Across(x, y, d)) != null) sum |= bit;
         }
         return sum;
     }
@@ -339,11 +339,18 @@ public sealed partial class World
         int here = how == PipeRules.Crossed && CanCross(x, y, dir) ? PipeRules.Bridge : Math.Max(old, 0) | 1 << (int)dir.Opposite(), before = from | 1 << (int)dir;
         if (here == old && before == from) return (here, before, null);
         Pipe a = new(x, y, (Dir)here), b = new(px, py, (Dir)before);
-        // Eine neue Brücke öffnet auch die Lage quer dazu nach beiden Seiten
-        (PipeNode, int) first = (a.On(dir), here), last = (b.On(dir), before);
-        var clash = Clash(a.Over == null ? [first, last] : [first, last, (a.On(dir.Next()), here)], 2);
-        if (clash == null && PlansPipes) { var walk = new PipeWalk(this); walk.Hold(a); walk.Hold(b); clash = walk.Clash(a.On(dir)) ?? (a.Over == null ? null : walk.Clash(a.On(dir.Next()))); }
-        return (here, before, clash);
+        bool lies = PipeAt(x, y) != null && OrderOn(EntityKind.Pipe, x, y) == null, near = PipeAt(px, py) != null && OrderOn(EntityKind.Pipe, px, py) == null, work = PipesInWork;
+        (Fluid, Fluid)? clash = null;
+        if (!work || lies || old < 0 && InReach(x, y, 1)) // das geschieht sofort, neben allem, was jetzt dasteht
+        {
+            // Eine neue Brücke öffnet auch die Lage quer dazu nach beiden Seiten
+            var nodes = new List<(PipeNode, int)> { (a.On(dir), here) }; if (near || !work) nodes.Add((b.On(dir), before)); int joined = nodes.Count; if (a.Over != null) nodes.Add((a.On(dir.Next()), here));
+            clash = Clash([.. nodes], joined);
+            if (clash != null && lies && a.Over != null) clash = Both(new PipeWalk(this, null, false, false)); // wird aus dem Rohr dort erst eine Brücke, sieht Clash daneben noch das alte
+        }
+        return (here, before, clash ?? (work ? Both(new PipeWalk(this)) : null));
+
+        (Fluid, Fluid)? Both(PipeWalk walk) { walk.Hold(a); walk.Hold(b); return walk.Clash(a.On(dir)) ?? (a.Over == null ? null : walk.Clash(a.On(dir.Next()))); }
     }
 
     /// <summary>Was sich mischen würde, wenn man ein Rohr auf dieses Feld zieht. Null, wenn es geht.</summary>
@@ -374,7 +381,7 @@ public sealed partial class World
         if (clash != null) return false;
         if (before >= 0) SetPipe(x - dir.Dx(), y - dir.Dy(), before);
         if (PipeLinks(x, y) >= 0) { SetPipe(x, y, here); return true; }
-        if (InReach(x, y, 1)) return TryPlace(EntityKind.Pipe, x, y, (Dir)here);
+        if (InReach(x, y, 1) && Spoils(EntityKind.Pipe, x, y, (Dir)here) == Fluid.None) return TryPlace(EntityKind.Pipe, x, y, (Dir)here);
         Money -= CostOf(EntityKind.Pipe);
         _planned[(int)EntityKind.Pipe]++;
         AddOrder(new Order(OrderType.Build, EntityKind.Pipe, x, y, (Dir)here));

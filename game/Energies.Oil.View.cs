@@ -295,7 +295,8 @@ public partial class WorldView
 
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>
     /// <param name="planned">was hier schon geplant ist. Ohne das geht es um das Teil in der Hand</param>
-    internal string ClashText(int x, int y, (Fluid A, Fluid B) c, Order? planned = null)
+    /// <param name="from">die Seite, von der ein Rohr gerade hierher gezogen wird</param>
+    internal string ClashText(int x, int y, (Fluid A, Fluid B) c, Order? planned = null, Dir? from = null)
     {
         var what = planned?.Kind ?? Main.KindOf(Main.Tool); var dir = planned?.Dir ?? Main.BuildDir;
         // Ein Rohr stößt ringsum an, ein Gebäude in der Hand nur mit seinen Anschlüssen.
@@ -303,18 +304,29 @@ public partial class WorldView
         var mine = hand == EntityKind.Pipe ? [] : OilRules.PortsAt(hand, x, y, dir);
         var ends = mine.Length > 0 ? mine.Select(p => (p.X, p.Y, p.Side)).ToArray() : [.. Enumerable.Range(0, 4).Select(d => (x, y, (Dir)d))];
         bool Is(Fluid f) => c.A == f || c.B == f;
-        if ((Is(Fluid.Water) || Is(Fluid.Pure)) && (what == EntityKind.Tank || ends.Any(e => Sim.Behind(e.Item1, e.Item2, e.Item3, planned) is { Tank: true }))) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
-        if (hand == EntityKind.Purifier && Sim.PlanClash(hand, x, y, dir.Opposite()) == null) return T($"{Catalog.Of(hand).Name} steht falsch herum");
-        foreach (var p in mine) // zuerst, was das Gebäude in der Hand nicht nimmt, aus einem Rohr oder gleich aus dem Gebäude daneben
-        {
-            if (p.Gives || Sim.Behind(p.X, p.Y, p.Side, planned) is not var (from, _)) continue;
-            if (from != 0 && (p.Accepts & from) == 0) return p.Accepts == WaterRules.PureBit && from == WaterRules.Bit ? T($"{Catalog.Of(hand).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(hand).Name} nimmt {Catalog.Of(PipeRules.First(from)).None}");
-        }
-        foreach (var (px, py, d) in ends)
-            if (Sim.At(px + d.Dx(), py + d.Dy()) is IPiped m and Entity e)
-                foreach (var p in m.Ports)
-                    if (!p.Gives && p.X == px + d.Dx() && p.Y == py + d.Dy() && p.Side == d.Opposite())
-                        foreach (var f in new[] { c.A, c.B }) if ((p.Accepts & PipeRules.Bit(f)) == 0) return f == Fluid.Water && p.Accepts == WaterRules.PureBit ? T($"{Catalog.Of(e.Kind).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(e.Kind).Name} nimmt {Catalog.Of(f).None}");
+        // Was gleich gebaut wird oder schon wartet, stößt sich an dem, was jetzt dasteht. Alles andere erst an dem, was daraus werden soll
+        if ((planned != null || Sim.InReach(x, y, World.SizeOf(what ?? EntityKind.Pipe)) ? Reason(true) : null) is { } at) return at;
+        if (Reason(false) is { } later) return later;
         return T($"{TextFormat.Cap(Catalog.Of(c.A).Name)} und {Catalog.Of(c.B).Name} mischen sich nicht");
+
+        string? Reason(bool now)
+        {
+            // An ein Rohr gehört nur, was auch zu ihm hin offen ist, oder die Leitung, aus der es gerade kommt
+            var sides = ends.Select(e => (Behind: Sim.Behind(e.Item1, e.Item2, e.Item3, planned, now, what != EntityKind.Pipe ? -1 : planned != null ? (int)dir : e.Item3 == from ? -1 : PipeRules.Any), Port: Sim.PortAcross(e.Item1, e.Item2, e.Item3, now))).ToArray();
+            if (mine.Length == 0) // ein Gebäude neben dem Rohr, und von der anderen Seite kommt sicher etwas, das es nicht nimmt
+                for (int i = 0; i < sides.Length; i++)
+                    if (sides[i].Port is ({ } kind, { Gives: false } port))
+                        for (int o = 0; o < sides.Length; o++)
+                            if (o != i && sides[o].Behind is var (comes, _) && PipeRules.Only(comes) is not Fluid.None and var f && (port.Accepts & comes) == 0) return Refuses(kind, port, f);
+            if ((Is(Fluid.Water) || Is(Fluid.Pure)) && (what == EntityKind.Tank || Array.Exists(sides, s => s.Behind is { Tank: true }))) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
+            if (hand == EntityKind.Purifier && Sim.PlanClash(hand, x, y, dir.Opposite()) == null) return T($"{Catalog.Of(hand).Name} steht falsch herum");
+            for (int i = 0; i < mine.Length; i++) // zuerst, was das Gebäude in der Hand nicht nimmt, aus einem Rohr oder gleich aus dem Gebäude daneben
+                if (!mine[i].Gives && sides[i].Behind is var (comes, _) && comes != 0 && (mine[i].Accepts & comes) == 0) return Refuses(hand, mine[i], PipeRules.First(comes));
+            foreach (var (_, next) in sides)
+                if (next is ({ } kind, { Gives: false } port))
+                    foreach (var f in new[] { c.A, c.B }) if ((port.Accepts & PipeRules.Bit(f)) == 0) return Refuses(kind, port, f);
+            return null;
+        }
+        static string Refuses(EntityKind kind, Port port, Fluid f) => f == Fluid.Water && port.Accepts == WaterRules.PureBit ? T($"{Catalog.Of(kind).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(kind).Name} nimmt {Catalog.Of(f).None}");
     }
 }

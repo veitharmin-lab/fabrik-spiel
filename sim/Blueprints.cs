@@ -309,6 +309,23 @@ public sealed partial class World
 
     /// <summary>Steht es dort schon, ist Platz, oder ist etwas im Weg? Einer Mine kann auch die Kohle fehlen, und ein Rohr kann den falschen Stoff führen.</summary>
     public PartFit FitOf(in BlueprintPart p, int left, int top)
+        => SpotOf(p, left, top) is var fit && fit == PartFit.Free && IsPiped(p.Kind) && LaterClash(p.Kind, left + p.X, top + p.Y, p.Dir) != null ? PartFit.Blocked : fit;
+
+    /// <summary>Dasselbe für alle Teile zusammen: Verbänden sie erst miteinander zwei Stoffe, bleibt das Teil weg, an dem sie zusammenkämen.</summary>
+    public PartFit[] FitsOf(Blueprint plan, int left, int top)
+    {
+        var fits = Array.ConvertAll(plan.Parts, p => SpotOf(p, left, top)); var piped = Enumerable.Range(0, fits.Length).Where(i => fits[i] == PartFit.Free && IsPiped(plan.Parts[i].Kind)).ToList();
+        var walk = new PipeWalk(this); var seen = new HashSet<PipeNode>(); bool mixes = false;
+        PipeNode[] Hold(int i) { var p = plan.Parts[i]; return walk.Hold(p.Kind, left + p.X, top + p.Y, p.Dir); }
+        foreach (var n in piped.SelectMany(Hold).ToList()) if (!mixes && !seen.Contains(n)) { mixes = walk.Allows(n) == 0; seen.UnionWith(walk.From(n)); }
+        if (!mixes) return fits;
+        walk = new PipeWalk(this);
+        foreach (int i in piped) if (Array.Exists(Hold(i), n => walk.Clash(n) != null)) { fits[i] = PartFit.Blocked; walk.Drop(plan.Parts[i].Kind, left + plan.Parts[i].X, top + plan.Parts[i].Y); }
+        return fits;
+    }
+
+    /// <summary>Ohne zu fragen, ob sich dabei zwei Stoffe mischen.</summary>
+    PartFit SpotOf(in BlueprintPart p, int left, int top)
     {
         int x = left + p.X, y = top + p.Y;
         if (p.Kind == EntityKind.Pipe && PipeLinks(x, y) is >= 0 and var links) return Holds(links, (int)p.Dir) ? PartFit.There : PartFit.Blocked;
@@ -320,16 +337,17 @@ public sealed partial class World
         if (OrderOn(p.Kind, x, y) is { Type: OrderType.Build } o && o.Kind == p.Kind && o.X == x && o.Y == y && (!turns || o.Dir == p.Dir)) return PartFit.There;
         if (p.Kind == EntityKind.Belt && OrderOn(p.Kind, x, y) is { Kind: EntityKind.Crossing, Type: OrderType.Build } planned && Crossing.WaysOf(planned.Dir) is var (above, below) && (above == p.Dir || below == p.Dir)) return PartFit.There;
         if (IsJunction(p.Kind) && OrderOn(p.Kind, x, y) is { Kind: EntityKind.Belt, Type: not OrderType.Remove }) return PartFit.Free; // wie auf einem liegenden Band
-        return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) && !(IsPiped(p.Kind) && Clash(p.Kind, x, y, p.Dir) != null) ? PartFit.Free : PartFit.Blocked;
+        return NoOrders(p.Kind, x, y) && Fits(p.Kind, x, y) ? PartFit.Free : PartFit.Blocked;
         // Eine Brücke verbindet nur, was gerade hindurchläuft
         static bool Holds(int there, int wanted) => (there & wanted) == wanted && (there != PipeRules.Bridge || wanted == PipeRules.Bridge || (wanted & 5) == 0 || (wanted & 10) == 0);
     }
 
     /// <summary>Was die noch fehlenden Teile an dieser Stelle zusammen kosten.</summary>
-    public long CostOf(Blueprint plan, int left, int top)
+    public long CostOf(Blueprint plan, int left, int top) => CostOf(plan, FitsOf(plan, left, top));
+    public long CostOf(Blueprint plan, PartFit[] fits)
     {
         Span<int> n = stackalloc int[_planned.Length];
-        foreach (var p in plan.Parts) if (FitOf(p, left, top) == PartFit.Free) n[(int)p.Kind]++;
+        for (int i = 0; i < fits.Length; i++) if (fits[i] == PartFit.Free) n[(int)plan.Parts[i].Kind]++;
         long sum = 0;
         for (int k = 0; k < n.Length; k++)
         {
@@ -360,10 +378,11 @@ public sealed partial class World
         if (!BlueprintsFree || number < 0 || number >= _blueprints.Count || dir is < Dir.East or > Dir.North) return 0;
         var plan = _blueprints[number].Turned(dir);
         if (!InSight(left + plan.Width / 2.0, top + plan.Height / 2.0)) return 0;
-        int added = 0;
-        foreach (var p in plan.Parts)
+        int added = 0; var fits = FitsOf(plan, left, top);
+        for (int i = 0; i < fits.Length; i++)
         {
-            if (FitOf(p, left, top) != PartFit.Free) continue;
+            if (fits[i] != PartFit.Free) continue;
+            var p = plan.Parts[i];
             if (added++ == 0) _placed++;
             if (IsJunction(p.Kind) && OrderOn(p.Kind, left + p.X, top + p.Y) is { } belt) Drop(belt);
             AddOrder(new Order(OrderType.Build, p.Kind, left + p.X, top + p.Y, p.Dir) { Site = _placed, Unpaid = true });

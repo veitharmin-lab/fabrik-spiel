@@ -247,6 +247,7 @@ public partial class Hud : CanvasLayer
     {
         if (OnMap || Main.Traveling) return default;
         if (Main.Sim.OrderAt(Main.Hover.X, Main.Hover.Y) is { } o && Main.Sim.Mixes(o)) return new(Main.View.ClashText(o.X, o.Y, Main.Sim.Clash(o.Kind, o.X, o.Y, o.Dir)!.Value, o));
+        if (Main.Sim.OrderAt(Main.Hover.X, Main.Hover.Y) is { } waits && Main.Sim.Spoils(waits) is not Fluid.None and var rest) return new(T($"Hier ist noch {Catalog.Of(rest).Name} in der Leitung"));
         var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
         return ore == ItemType.None || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name);
     }
