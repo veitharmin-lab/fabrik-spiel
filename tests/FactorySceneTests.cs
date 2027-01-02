@@ -70,7 +70,10 @@ static class FactorySceneTests
     {
         var open = Enum.GetValues<Tech>().Where(w.CanResearch).ToList(); int price = open.Select(t => ResearchTree.Of(t).Points).DefaultIfEmpty(1).Min(), least = int.MaxValue; long points = w.Points; bool seen = Seen(w, w.Labs);
         check("Forschung: Die Punkte reichen sofort für zwei oder drei erste Forschungen, nicht für alle", open.Count > 3 && points / price is 2 or 3, $"{points} Punkte, {open.Count} zur Wahl zu je {price}");
-        check("  für den Katalog und die Bauleiste: Mühle und Kraftwerk 2 sind frei, die Uferpumpe noch nicht, und es ist Geld zum Bauen da", w.StateOf(EntityKind.Mill) == BuildState.Free && w.StateOf(EntityKind.Plant2) == BuildState.Free && w.StateOf(EntityKind.ShorePump) != BuildState.Free && w.Money > 2 * World.PriceOf(EntityKind.Plant2, w.Plants.Count(p => p.Kind == EntityKind.Plant2)));
+        check("  für den Katalog und die Bauleiste: Mühle und Kraftwerk 2 sind frei, und es ist Geld zum Bauen da", w.StateOf(EntityKind.Mill) == BuildState.Free && w.StateOf(EntityKind.Plant2) == BuildState.Free && w.Money > 2 * World.PriceOf(EntityKind.Plant2, w.Plants.Count(p => p.Kind == EntityKind.Plant2)));
+        // Die Katalogfrage braucht beides: einen vollen Balken, dem nur der Klick fehlt, und einen, an dem man sieht, wie viel noch fehlt
+        var shut = Enum.GetValues<EntityKind>().Where(k => w.StateOf(k) == BuildState.Locked && World.NeededFor(k) != null).ToList(); bool Enough(EntityKind k) => points >= ResearchTree.Of(World.NeededFor(k)!.Value).Points;
+        check("  gesperrt stehen mehrere im Katalog: Für eins reichen die Punkte schon, für die anderen fehlt noch viel", shut.Any(Enough) && shut.Count(k => !Enough(k)) >= 2, string.Join(", ", shut.Select(k => $"{k} {Math.Min(points, ResearchTree.Of(World.NeededFor(k)!.Value).Points)} von {ResearchTree.Of(World.NeededFor(k)!.Value).Points}")));
         for (int s = 0; s < 120; s++) { Go(w, 1); least = Math.Min(least, w.LabKw); }
         check("  drei Labore stehen im Bild und arbeiten durch", seen && w.Labs.Count == 3 && least > 0.9 * w.LabNeedKw, $"mindestens {least / 1000.0:0.0} von {w.LabNeedKw / 1000.0:0.0} MW, {w.Points - points} Punkte in zwei Minuten");
     }
@@ -87,9 +90,10 @@ static class FactorySceneTests
 
     static void Resort(Checker check, World w)
     {
-        // Links neben der Bauleiste sieht man bis zum unteren Rand
-        bool Shown(FactoryScenes.Box b) => FactoryScenes.Sees(w.Player.X, w.Player.Y, b) || b.X - w.Player.X > -17.6 && b.X + b.W - w.Player.X < -12.4 && b.Y - w.Player.Y > -3.6 && b.Y + b.H - w.Player.Y < 9.8;
-        var near = w.Cities.SelectMany(c => w.Plants.Where(p => c.IsNear(p)).Select(p => (City: c, Plant: p))).ToList();
-        check("Kurort: Beim Öffnen sieht man das Kraftwerk, das stört, und Häuser vom Ort", near.Any(n => FactoryScenes.Sees(w, n.Plant) && FactoryScenes.Houses(n.City).Count(Shown) >= 2), $"{near.Count} zu nah");
+        w.Step(); var near = w.Cities.SelectMany(c => w.Plants.Where(p => c.IsNear(p)).Select(p => (City: c, Plant: p))).ToList(); var (spa, plant) = near.OrderByDescending(n => FactoryScenes.Sees(w, n.Plant)).FirstOrDefault();
+        // Der Klick auf den Ort öffnet rechts die Tafel mit dem Grund. Sie fängt 353 Punkte neben der Figur an, dahinter sähe man das Kraftwerk nicht mehr
+        check("Kurort: Man sieht das Kraftwerk, das stört, und Häuser vom Ort, auch neben der Tafel", near.Count > 0 && FactoryScenes.Sees(w, plant) && plant.X + plant.Size - w.Player.X < 7.8 && FactoryScenes.Houses(spa).Count(b => FactoryScenes.Sees(w.Player.X, w.Player.Y, b)) >= 2, near.Count > 0 ? $"{plant.X} {plant.Y}" : "");
+        bool named = near.Count > 0 && spa.FullyLit && spa.Limit == CityLimit.Soot; if (near.Count > 0) { w.Remove(plant.X, plant.Y); w.Step(); }
+        check("  nur dieses eine hält ihn auf: Ohne es ist die Luft rein", named && near.Count == 1 && !spa.Sooty, $"{near.Count} zu nah");
     }
 }

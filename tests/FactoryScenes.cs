@@ -157,7 +157,8 @@ static class FactoryScenes
     sealed class Enough : Exception;
 
     /// <summary>
-    /// Eine Region nach knapp vier Stunden, gespielt vom Testspieler: drei Städte am Netz, alle hell, Baupläne und Kraftwerk 2 sind frei. Erforscht ist noch nichts, seine Punkte nimmt man ihm jede Sekunde weg.
+    /// Eine Region nach knapp vier Stunden, gespielt vom Testspieler: drei Städte am Netz, alle hell, Baupläne und Kraftwerk 2 sind frei. Seine Punkte nimmt man ihm jede Sekunde weg, erforscht ist am Ende
+    /// nur der Rauchfilter: So stehen Windrad und Solarmodul schon gesperrt im Katalog und sind noch weit weg, während die Uferpumpe nur auf die Entscheidung wartet.
     /// Drei Labore kommen dorthin, wo der Rest Strom auf Dauer für sie reicht, und so, dass man sie sieht.
     /// </summary>
     internal static World Research()
@@ -179,7 +180,7 @@ static class FactoryScenes
                 if (least > best.Made) best = (least, SaveGame.Read(start));
             }
             if (best.World is not { } done) continue;
-            done.Money = 12_000; Go(done, 20); done.Points = 350; return done;
+            done.Money = 12_000; Go(done, 20); done.Points = 350 + ResearchTree.Of(Tech.SmokeFilters).Points; done.Do(CommandType.Research, (int)Tech.SmokeFilters); return done;
         }
     }
     static bool Lit(World w) => w.Cities.All(c => !c.Connected || c.FullyLit);
