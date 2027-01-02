@@ -10,6 +10,7 @@ sealed class Site
     {
         _map = MapGenerator.Generate(seed, biome, MapSettings.Region(seed, difficulty));
         World = new World(_map);
+        World.Bar[5] = EntityKind.WellPump; // wie in jeder neuen Region
     }
 
     /// <summary>Auf einer bestehenden Welt, etwa aus einem Spielstand. Kann Windräder und Batterien aufstellen, aber keine Kohlefelder suchen.</summary>

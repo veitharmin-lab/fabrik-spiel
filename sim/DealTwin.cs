@@ -32,9 +32,9 @@ public readonly record struct TwinPoint(long With, long Without, long Paid, long
 /// <param name="ShortKw">So viel fehlte ihm dabei</param>
 /// <param name="HomesKw">So viel Strom bekommen die Häuser aller Städte mit ihm im Durchschnitt, in kW</param>
 /// <param name="HomesKwWithout">und so viel ohne ihn</param>
-/// <param name="StartKw">So viel Strom ist am Anfang möglich</param>
+/// <param name="StartKw">So viel Strom ist am Anfang im Netz dieser Stadt möglich. Was nur andere Netze betrifft, hat mit ihrem Vertrag nichts zu tun</param>
 /// <param name="EndKw">und so viel am Ende mit ihm</param>
-/// <param name="CoalAt">Kraftwerken geht die Kohle aus, und es bleibt deutlich weniger möglich: In dieser Sekunde ist die Hälfte des Rückgangs erreicht. -1 heißt, das passiert nicht</param>
+/// <param name="CoalAt">Kraftwerken in ihrem Netz geht die Kohle aus, und es bleibt deutlich weniger möglich: In dieser Sekunde ist die Hälfte des Rückgangs erreicht. -1 heißt, das passiert nicht</param>
 /// <param name="CoalAnyway">Das passiert auch ohne ihn</param>
 /// <param name="GrowthKw">So viel größer oder kleiner sind alle Städte am Ende mit ihm, gemessen am Bedarf ihrer Häuser</param>
 public sealed record TwinResult(TwinCase Case, int City, long Tick, int Kw, int Price, IReadOnlyList<TwinPoint> Points, IReadOnlyList<int> Delivered, int FailsAt, int ShortKw, int HomesKw, int HomesKwWithout, int StartKw, int EndKw, int CoalAt, bool CoalAnyway, int GrowthKw)
@@ -94,19 +94,18 @@ public static class DealTwin
         public void Run(CancellationToken stop)
         {
             long homes = 0; int dry = 0;
-            int Dry() => w.Plants.Count(p => p.Limit == PlantLimit.NoCoal);
             Note(0);
             for (int i = 1; i <= seconds && !stop.IsCancellationRequested; i++)
             {
                 for (int t = 0; t < World.TicksPerSecond; t++) w.Step();
                 Note(i); homes += w.SuppliedKw - w.Cities.Sum(c => (long)(c.Contract?.SuppliedKw ?? 0));
-                if (i == 1) (StartKw, dry) = (w.PossibleKw, Dry()); // gleich nach dem Laden ist das Netz noch nicht gerechnet
-                Possible[i] = w.PossibleKw;
+                if (i == 1) (StartKw, dry) = w.NetOf(city); // gleich nach dem Laden ist das Netz noch nicht gerechnet
+                Possible[i] = w.NetOf(city).Kw;
                 if (FailsAt < 0 && w.Cities[city].Contract is { Lacking: true } c) (FailsAt, ShortKw) = (i, c.Kw - c.SuppliedKw);
             }
             (SizeKw, MeanKw) = (w.Cities.Sum(c => c.DayKw), (int)(homes / seconds));
-            EndKw = w.PossibleKw;
-            if (Dry() > dry && EndKw < StartKw * 0.9) CoalAt = Array.FindIndex(Possible, 1, kw => kw <= (StartKw + EndKw) / 2);
+            (EndKw, int still) = w.NetOf(city);
+            if (still > dry && EndKw < StartKw * 0.9) CoalAt = Array.FindIndex(Possible, 1, kw => kw <= (StartKw + EndKw) / 2);
         }
 
         void Note(int i)
@@ -121,12 +120,22 @@ public static class DealTwin
 
 public sealed partial class World
 {
-    /// <summary>Nur für die Vergleichsrechnung: Der Vertrag ist weg, als hätte es ihn ab jetzt nicht mehr gegeben, und es kommt auch kein neuer. Im Spiel kostet eine Kündigung Vertrauen, das ist TryCancel.</summary>
+    /// <summary>Nur für die Vergleichsrechnung: Der Vertrag ist weg, als hätte es ihn ab jetzt nicht mehr gegeben, und es kommt auch kein neuer. Im Spiel kostet eine Kündigung Vertrauen, das ist TryCancel. Die Strafe, die dort in der Schonfrist fällig wird, zählt auch hier.</summary>
     internal void DropDeal(int city)
     {
         var c = _cities[city];
+        if (c.Contract is { ShortTicks: > 0, Failing: false } late) PayFine(c, late);
         (c.Contract, c.Offer, c.NoOfferUntil) = (null, null, long.MaxValue);
         CountDeals(); _gridDirty = true;
+    }
+
+    /// <summary>Was im Kabelnetz dieser Stadt möglich ist, und wie vielen Kraftwerken darin die Kohle fehlt.</summary>
+    internal (int Kw, int Dry) NetOf(int city)
+    {
+        if (!_cities[city].Connected || _islandOf.Length != _sources.Count + _cities.Count) return (0, 0);
+        int net = IslandOf(city), kw = _cities[city].NetFreeKw, dry = 0;
+        for (int i = 0; i < _sources.Count; i++) if (_islandOf[i] == net) { kw += _sources[i].LoadKw; if (_sources[i] is Plant { Limit: PlantLimit.NoCoal }) dry++; }
+        return (kw, dry);
     }
 
     /// <summary>Nur für die Vergleichsrechnung: Was im Bauplan noch auf Geld wartet, wird nicht gebaut.</summary>

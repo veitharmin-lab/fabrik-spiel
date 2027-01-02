@@ -72,7 +72,7 @@ public sealed partial class History
         new("forschung.punkte", Measure.Count, w => w.PointsMade),
         .. Power("wind", w => w.WindKw),
         .. Power("batterie", w => w.BatteryKw),
-        new("strom.kohle.hoch", Measure.Peak, w => w.Plants.Sum(p => (long)p.LoadKw)), // im Durchschnitt die Summe beider Kraftwerke
+        new("strom.kohle.hoch", Measure.Peak, w => w.Plants.Sum(p => (long)p.LoadKw)), // im Durchschnitt die Summe der Kraftwerke
         .. Power("laden", w => w.ChargeKw),
         new("batterie.vorrat", Measure.Mean, w => w.Batteries.Sum(b => b.Stored) / (3600L * World.TicksPerSecond)), // kWh
         new("wind.staerke", Measure.Mean, w => w.WindPercent),
@@ -116,6 +116,8 @@ public sealed partial class History
         new("stufe.oel", Measure.Last, w => w.LevelOf(Upgrade.Oil)),
         new("stufe.kabel", Measure.Last, w => w.LevelOf(Upgrade.CableCapacity)),
         new("strom.land", Measure.Mean, w => w.FinaleDone ? w.ExportKw : 0), // vorher steckt die Fernleitung in strom.netz
+        new("strom.vertraege.hoch", Measure.Peak, w => w.Cities.Sum(c => (long)(c.Contract?.SuppliedKw ?? 0))),
+        new("strom.haeuser.hoch", Measure.Peak, w => w.Cities.Sum(c => (long)c.SuppliedKw)), // der Durchschnitt ist strom.staedte ohne strom.vertraege
     ];
 
     /// <summary>Leistung als Durchschnitt und dazu als Höchstwert.</summary>

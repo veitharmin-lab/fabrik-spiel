@@ -169,7 +169,7 @@ public partial class Hud
                 if (p.FactoryKw > 0) { Pair(T("an die Städte"), Units.Power(p.LoadKw - p.FactoryKw)); Pair(T("an die eigene Fabrik"), Units.Power(p.FactoryKw)); }
                 if (p.SurplusKw >= PowerRules.HouseKw) { Pair(T("übrig, ins Netz"), Units.Power(p.SurplusKw)); Pair(T("bringt"), T($"{World.IncomeAt(p.SurplusKw, PowerRules.SurplusPrice):N0} $ pro Minute")); }
                 // Übriges lohnt sich in einer Stadt mehr: die nächste ohne Kabel nennen
-                if (p.SurplusKw >= PowerRules.HouseKw && sim.Cities.Where(c => !c.Connected).MinBy(c => Away(p, c)) is { } next) Pair(T("nächste Stadt"), $"{next.Name}, {Units.Length(Away(p, next))}");
+                if (p.SurplusKw >= PowerRules.HouseKw && sim.Cities.Where(c => !c.Connected).MinBy(c => Away(p, c)) is { } next) Pair(T("nächste Stadt ohne Kabel"), $"{next.Name}, {Units.Length(Away(p, next))}");
                 Line();
                 Pair(p.Fuel == ItemType.Dust ? T("verbrennt Kohlenstaub") : T("verbrennt Kohle"), $"{Units.Rate(sim.RateOf(p), sim.MaxRateOf(p.Kind, p.Fuel))}");
                 Line();

@@ -7,12 +7,18 @@ namespace Fabrik;
 
 public partial class ContractsWindow
 {
-    /// <summary>Der gewählte Vertrag als schmales Blatt Papier: links wer und wie lange, in der Mitte was er bringt, rechts die Knöpfe. Preis, Bonus und Strafe stehen in der Zeile darüber.</summary>
+    /// <summary>
+    /// Der gewählte Vertrag als schmales Blatt Papier: links wer und wie lange, in der Mitte was er bringt, woraus das besteht und höchstens ein Satz zu dem, was gerade klemmt,
+    /// rechts die Knöpfe. Preis, Bonus und Strafe stehen in der Zeile darüber. Was immer gilt, steht im Lexikon unter „Verträge“, der Knopf mit dem Buch führt dorthin.
+    /// </summary>
     internal sealed partial class Sheet : PanelContainer
     {
-        readonly Label _title = Clip(Text("", 25, Ink)), _sub = Wrap(Text("", 17, SoftInk, false)), _dayName = Text("", 16, SoftInk, false), _dayValue = Text("", 16, Ink), _gain = Wrap(Text("", 20, Ink)), _parts = Wrap(Text("", 17, SoftInk, false)), _note = Wrap(Text("", 17, SoftInk, false)), _risk = Wrap(Text("", 17, Ink));
+        /// <summary>Immer gleich hoch, sonst rückte beim Neurechnen alles darunter. Platz für eine Überschrift und zweimal zwei Zeilen.</summary>
+        internal const int Height = 138, Edge = 6;
+        readonly Label _title = Clip(Text("", 25, Ink)), _sub = Wrap(Text("", 18, SoftInk, false)), _dayName = Text("", 18, SoftInk, false), _dayValue = Text("", 18, Ink), _gain = Wrap(Text("", 20, Ink)), _parts = Wrap(Text("", 18, SoftInk, false)), _note = Wrap(Text("", 18, Ink, false));
         readonly PowerBar _day = new() { CustomMinimumSize = new Vector2(0, 12), Ground = new("bdb9ab") };
         readonly Control _dayBox;
+        readonly HBoxContainer _row = Flat(28);
         readonly Button _left, _right;
         Action _leftClick = () => { }, _rightClick = () => { };
         readonly Action _sign, _cancel, _later;
@@ -20,14 +26,16 @@ public partial class ContractsWindow
         public Sheet(Action sign, Action cancel, Action later)
         {
             (_sign, _cancel, _later) = (sign, cancel, later);
-            CustomMinimumSize = new Vector2(0, 132);
+            CustomMinimumSize = new Vector2(0, Height);
             AddThemeStyleboxOverride("panel", new StyleBoxFlat
             {
-                BgColor = Paper, BorderColor = new("a5a194"), BorderWidthBottom = 4, ContentMarginLeft = 24, ContentMarginRight = 20, ContentMarginTop = 8, ContentMarginBottom = 8,
+                BgColor = Paper, BorderColor = new("a5a194"), BorderWidthBottom = 4, ContentMarginLeft = 24, ContentMarginRight = 20, ContentMarginTop = Edge, ContentMarginBottom = Edge,
                 ShadowColor = new Color(0, 0, 0, 0.35f), ShadowSize = 1, ShadowOffset = new Vector2(6, 6),
             });
-            var row = Flat(28);
-            AddChild(row);
+            var hold = new Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true }; // gibt nicht weiter, wie hoch der Text ist
+            AddChild(hold); hold.AddChild(_row);
+            _row.SetAnchorsPreset(LayoutPreset.FullRect);
+            var row = _row;
             var who = Column(2);
             (who.CustomMinimumSize, who.SizeFlagsVertical) = (new Vector2(300, 0), SizeFlags.ShrinkCenter);
             row.AddChild(who);
@@ -38,10 +46,10 @@ public partial class ContractsWindow
             line.AddChild(Wide(_dayName)); line.AddChild(_dayValue);
             day.AddChild(line); day.AddChild(_day);
 
-            var what = Wide(Column(2));
+            var what = Wide(Column(0));
             what.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(what);
-            what.AddChild(_gain); what.AddChild(_parts); what.AddChild(_note); what.AddChild(_risk);
+            what.AddChild(_gain); what.AddChild(_parts); what.AddChild(_note);
 
             var buttons = Column(8); // übereinander, so bleibt mehr Breite für die Sätze
             buttons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -52,64 +60,88 @@ public partial class ContractsWindow
             _right.Pressed += () => _rightClick();
         }
 
-        public void Show(World w, City c, bool first, bool sure, TwinResult? twin, TwinResult? more, bool busy)
+        /// <summary>Passt der Text ins Blatt? Für die Prüfläufe.</summary>
+        internal bool Holds => _row.GetCombinedMinimumSize().Y <= Height - 2 * Edge;
+
+        /// <param name="stale">In der Pause umgebaut: Was Angebot und Rechnung sagen, gilt noch für vorher</param>
+        public void Show(World w, City c, bool first, bool sure, TwinResult? twin, TwinResult? more, bool busy, bool stale)
         {
             _title.Text = T($"Vertrag: {c.Name}");
-            if (c.Contract is { } v) ShowRunning(w, c, v, sure, twin, more, busy); else if (c.Offer is { } o) ShowOffer(w, c, o, first, twin, busy);
+            string none = stale ? T("Was er bringt, wird gerechnet, sobald das Spiel wieder läuft.") : busy ? T("Was er bringt, wird gerade gerechnet.") : T("Der Vergleich geht gerade nicht, gleich noch einmal.");
+            if (c.Contract is { } v) ShowRunning(w, c, v, sure, twin, more, none); else if (c.Offer is { } o) ShowOffer(w, c, o, first, twin, none, stale);
         }
 
         /// <summary>Was er in einem Tag bringt und woraus sich das zusammensetzt. Alles aus der Rechnung auf der Kopie, deshalb „rund“.</summary>
-        void Worth(TwinResult? twin, string otherwise, string why)
+        void Worth(TwinResult? twin, string otherwise)
         {
             _gain.AddThemeColorOverride("font_color", twin is { End.Gain: < 0 } ? WarnInk : Ink);
-            _gain.Visible = true;
-            if (twin == null) { (_gain.Text, _parts.Text, _parts.Visible) = (otherwise, why, why != ""); return; }
-            _parts.Visible = true;
+            (_gain.Visible, _parts.Visible) = (true, twin != null);
+            if (twin == null) { _gain.Text = Units.Together(otherwise); return; }
             var end = twin.End;
             string day = ChartTime.Long(twin.Seconds);
             bool runs = twin.Case == TwinCase.Runs; // „ohne“ hieße hier auch: nie unterschrieben
-            _gain.Text = end.Gain == 0 ? T($"In einem Tag ({day}) macht der Vertrag auf dem Konto keinen Unterschied.")
+            _gain.Text = Units.Together(end.Gain == 0 ? T($"In einem Tag ({day}) macht der Vertrag auf dem Konto keinen Unterschied.")
                 : runs ? end.Gain < 0 ? T($"In einem Tag ({day}) hast du rund {DealCharts.About(-end.Gain)} weniger, als wenn du jetzt kündigst.") : T($"In einem Tag ({day}) hast du rund {DealCharts.About(end.Gain)} mehr, als wenn du jetzt kündigst.")
-                : end.Gain < 0 ? T($"In einem Tag ({day}) hast du mit Vertrag rund {DealCharts.About(-end.Gain)} weniger als ohne.") : T($"In einem Tag ({day}) hast du mit Vertrag rund {DealCharts.About(end.Gain)} mehr als ohne.");
+                : end.Gain < 0 ? T($"In einem Tag ({day}) hast du mit Vertrag rund {DealCharts.About(-end.Gain)} weniger als ohne.") : T($"In einem Tag ({day}) hast du mit Vertrag rund {DealCharts.About(end.Gain)} mehr als ohne."));
             long least = Math.Max(1, (Math.Abs(end.Paid) + Math.Abs(end.Bonus) + end.Fines) / 100); // klein gegen das Ganze lenkt nur ab
-            var parts = new (string Name, long Money, bool Always)[] { (T("Vertrag"), end.Paid, true), (T("Bonus"), end.Bonus, false), (T("Strafen"), -end.Fines, false), (T("Verkauf von übrigem Strom"), end.Net, false), (T("Häuser"), end.Homes, false), (T("andere Verträge"), end.Rest, false) };
-            _parts.Text = Units.Together(T($"Rechnung: {string.Join(", ", parts.Where(p => p.Always || Math.Abs(p.Money) >= least).Select(p => $"{p.Name} {DealCharts.WithSign(p.Money)}"))}."));
+            var parts = new (string Name, long Money, bool Always)[] { (T("Vertrag"), end.Paid, true), (T("Bonus"), end.Bonus, false), (T("Strafen"), -end.Fines, false), (T("übriger Strom"), end.Net, false), (T("Häuser"), end.Homes, false), (T("andere Verträge"), end.Rest, false) };
+            _parts.Text = Units.Together(T($"Rechnung ohne Umbau: {string.Join(", ", parts.Where(p => p.Always || Math.Abs(p.Money) >= least).Select(p => $"{p.Name} {DealCharts.WithSign(p.Money)}"))}."));
         }
 
-        void ShowOffer(World w, City c, Offer o, bool first, TwinResult? twin, bool busy)
+        void Note(string text, bool bad = false)
+        {
+            _note.Visible = text != "";
+            _note.Text = Units.Together(text);
+            _note.AddThemeColorOverride("font_color", bad ? WarnInk : Ink);
+        }
+        /// <summary>Höchstens ein Satz, der wichtigste steht vorn.</summary>
+        static string First(params string[] sentences) => sentences.FirstOrDefault(s => s != "") ?? "";
+
+        void ShowOffer(World w, City c, Offer o, bool first, TwinResult? twin, string none, bool stale)
         {
             _sub.Text = (first ? T("Dein erster Vertrag.") : T("Neues Angebot.")) + T(" Läuft, bis du kündigst.");
             _sub.AddThemeColorOverride("font_color", SoftInk); // dasselbe Feld zeigt sonst auch Ausfälle, in Warnfarbe
             _dayBox.Visible = false;
-            if (o.Fits || twin != null) Worth(twin, busy ? T("Was er bringt, wird gerade gerechnet.") : T("Der Vergleich geht gerade nicht, gleich noch einmal."), "");
-            else Worth(null, T($"Ohne Ausfall zahlt er an einem Tag {World.IncomeAt(o.Kw, o.Price) * DealTwin.DaySeconds / 60:N0} $ und {o.Bonus:N0} $ Bonus."), Missing(w, c, o));
-            _note.AddThemeColorOverride("font_color", SoftInk);
-            _note.Text = Units.Together(Say(Assumed(twin), Ahead(twin), Evening(w, c, o), T("Jeder ganze Tag ohne Ausfall bringt Bonus und Vertrauen, später will die Stadt mehr Strom und zahlt besser.")));
-            (_risk.Text, _risk.Visible) = (Units.Together(Breaks(o.Fine)), true);
+            bool can = o.Fits || twin != null || stale;
+            Worth(twin, can ? none : T($"Ohne Ausfall zahlt er an einem Tag {World.IncomeAt(o.Kw, o.Price) * DealTwin.DaySeconds / 60:N0} $ und {o.Bonus:N0} $ Bonus."));
+            Note(stale ? T("Du hast in der Pause umgebaut. Ob dein Strom dafür reicht, steht erst danach fest.") : can ? First(Fails(w, twin), Empty(w, twin), Coal(w, twin), Homes(twin), Evening(w, c, o)) : Missing(w, c, o));
             Buttons(T("Unterschreiben"), o.Fits, _sign, T("Später"), true, _later);
         }
 
-        static string Assumed(TwinResult? twin, bool lacking = false) => twin == null ? "" : lacking ? T("Gerechnet, falls alles so bleibt, wie es ist.") : T("Gerechnet, falls du nichts umbaust.");
-        static string Say(params string[] parts) => string.Join(" ", parts.Where(p => p != ""));
-        /// <summary>Was ein Ausfall kostet, schon bevor man unterschreibt.</summary>
-        static string Breaks(long fine) => T($"Fällt er länger als {ContractRules.GraceTicks / World.TicksPerSecond} s aus, kostet jede angefangene Minute {fine:N0} $, und das Vertrauen sinkt.");
+        // ---- Was die Rechnung kommen sieht ----
 
-        /// <summary>Was die Rechnung noch zeigt: ein Ausfall, ein leeres Konto oder Häuser, die für den Vertrag zurückstehen.</summary>
-        static string Ahead(TwinResult? twin)
+        /// <summary>So viele Sekunden sind es noch bis dahin. Die Rechnung ist vielleicht schon eine halbe Minute alt.</summary>
+        static long Until(World w, TwinResult twin, int second) => second < 0 ? -1 : second - (w.Tick - twin.Tick) / World.TicksPerSecond;
+        static string About(long seconds) => DealCharts.Left(seconds * World.TicksPerSecond);
+
+        static string Fails(World w, TwinResult? twin) => twin != null && Until(w, twin, twin.FailsAt) is > 0 and var s ? T($"Baust du nichts um, fällt er in rund {About(s)} aus.") : "";
+
+        static string Empty(World w, TwinResult? twin) => twin is { End.Fines: > 0 } && Until(w, twin, twin.Points.ToList().FindIndex(p => p.With <= 0)) is > 0 and var s ? T($"In rund {About(s)} ist dein Konto leer, ins Minus geht es nicht.") : "";
+
+        /// <summary>Nur Kraftwerke im Netz dieser Stadt. Sonst fragte man sich, warum den Häusern Strom fehlt, wo doch jetzt viel frei ist.</summary>
+        static string Coal(World w, TwinResult? twin)
         {
-            if (twin == null) return "";
-            int empty = twin.End.Fines > 0 ? twin.Points.ToList().FindIndex(p => p.With <= 0) : -1;
-            bool less = twin.HomesKwWithout - twin.HomesKw > twin.HomesKwWithout / 100;
-            string with = Units.Power(twin.HomesKw), without = Units.Power(twin.HomesKwWithout);
-            return Say(twin.FailsAt > 1 ? T($"In {ChartTime.Long(twin.FailsAt)} fällt er aus.") : "", empty > 0 ? T($"In {ChartTime.Long(empty)} ist dein Konto leer, ins Minus geht es nicht.") : "",
-                twin.CoalAt >= 0 ? (twin.CoalAt < 60 ? T("Gleich geht Kraftwerken die Kohle aus") : T($"In rund {DealCharts.Left((long)twin.CoalAt * World.TicksPerSecond)} geht Kraftwerken die Kohle aus")) + (twin.CoalAnyway ? T(", auch ohne den Vertrag.") : ".") + T($" Danach sind nur noch {Units.Power(twin.EndKw)} statt {Units.Power(twin.StartKw)} möglich.") : "", // sonst fragt man sich, warum den Häusern Strom fehlt, wo doch jetzt viel frei ist
-                !less ? "" : (with == without ? T($"Der Vertrag geht vor. Für die Häuser aller Städte bleiben im Schnitt {Units.Power(twin.HomesKwWithout - twin.HomesKw)} weniger") : T($"Der Vertrag geht vor. Für die Häuser aller Städte bleiben im Schnitt {with} statt {without}")) + (twin.GrowthKw < 0 ? T(", und die Städte wachsen langsamer.") : "."));
+            if (twin == null || twin.CoalAt < 0) return "";
+            string when = Until(w, twin, twin.CoalAt) is >= 60 and var s ? T($"in rund {About(s)}") : T("gleich", "Zeit"), less = Units.Power(twin.EndKw), now = Units.Power(twin.StartKw);
+            return twin.CoalAnyway ? T($"Auch ohne den Vertrag geht Kraftwerken {when} die Kohle aus, dann sind hier nur noch {less} statt {now} möglich.") : T($"Mit dem Vertrag geht Kraftwerken {when} die Kohle aus, dann sind hier nur noch {less} statt {now} möglich.");
+        }
+
+        /// <summary>Häuser, die für den Vertrag zurückstehen. Alle Städte zusammen.</summary>
+        static string Homes(TwinResult? twin)
+        {
+            int less = twin == null ? 0 : twin.HomesKwWithout - twin.HomesKw;
+            return less > (twin?.HomesKwWithout ?? 0) / 100 ? T($"Der Vertrag geht vor, für die Häuser aller Städte bleiben im Schnitt {Units.Power(less)} weniger.") : "";
         }
 
         /// <summary>Warum sich ein Angebot nicht liefern lässt. Wer oben viel freie Leistung sieht, muss erfahren, dass sie an anderen Kabeln hängt.</summary>
-        static string Missing(World w, City c, Offer o) => Verdict(w, c, o) + "." + (c.Connected && o.FreeKw < o.NeedKw && w.FreeKw - o.FreeKw >= o.NeedKw
-            ? o.FreeKw <= 0 ? T($" Im Netz dieser Stadt ist nichts frei, die freien {Units.Power(w.FreeKw)} hängen an anderen Kabeln.") : T($" Im Netz dieser Stadt sind nur {Units.Power(o.FreeKw)} frei, die übrigen {Units.Power(w.FreeKw - o.FreeKw)} hängen an anderen Kabeln.") : "")
-            + (o.NeedKw > o.Kw ? T($" Mit dem Kabelverlust brauchst du dafür {Units.Power(o.NeedKw)}.") : "");
+        static string Missing(World w, City c, Offer o)
+        {
+            if (c.Connected && o.FreeKw < o.NeedKw && w.FreeKw - o.FreeKw >= o.NeedKw)
+                return o.FreeKw <= 0 ? T($"Im Netz dieser Stadt ist nichts frei, die freien {Units.Power(w.FreeKw)} hängen an anderen Kabeln.")
+                    : T($"Nötig sind {Units.Power(o.NeedKw)}, im Netz dieser Stadt sind nur {Units.Power(o.FreeKw)} frei, der andere freie Strom hängt an anderen Kabeln.");
+            string verdict = Verdict(w, c, o);
+            return verdict + (o.NeedKw > o.Kw && w.Near<Source>(c) && !verdict.Contains(", ") ? T($", nötig sind mit Kabelverlust {Units.Power(o.NeedKw)}.") : ".");
+        }
 
         /// <summary>So viel ist frei und bleibt es auch, solange die Minen dafür Kohle bringen.</summary>
         static int Lasts(City c, Offer o) => c.Connected ? Math.Clamp(o.LastsKw, 0, o.FreeKw) : c.NetFreeKw;
@@ -144,41 +176,36 @@ public partial class ContractsWindow
                 : sun && !o.Calm ? !wind ? T("Die Speicher sind noch zu leer für diese Nacht") : w.StoresTooSmall(c, o) ? T("Für eine Nacht ohne Wind sind die Speicher zu klein") : T("Für eine Nacht ohne Wind sind die Speicher noch zu leer") : o.FreeKw < o.NeedKw ? sun ? T("Gerade ist dafür zu wenig Strom übrig") : T("Gerade weht dafür zu wenig Wind") : T("Hier kommt davon zu wenig an, es fehlen Kabel");
         }
 
-        void ShowRunning(World w, City c, Contract v, bool sure, TwinResult? twin, TwinResult? more, bool busy)
+        void ShowRunning(World w, City c, Contract v, bool sure, TwinResult? twin, TwinResult? more, string none)
         {
             long days = (w.Tick - v.SignedAt) / World.DayTicks;
-            _sub.Text = v.Lacking ? T($"{WhyShort(w, c)}, der Vertrag fällt gerade aus") : days == 0 ? T("Läuft seit heute") : T($"Läuft seit {days} {(days == 1 ? T("Tag") : T("Tagen"))}");
+            _sub.Text = v.Lacking ? v.Failing ? T("Fällt gerade aus") : T("Gerade fehlt Strom") : days == 0 ? T("Läuft seit heute") : T($"Läuft seit {days} {(days == 1 ? T("Tag") : T("Tagen"))}");
             _sub.AddThemeColorOverride("font_color", v.Lacking ? WarnInk : SoftInk);
             bool most = c.Trust == ContractRules.MaxTrust;
             int need = ContractRules.DaysFor(c.Trust);
             double done = c.TrustDays + (double)(v.CleanTicks % World.DayTicks) / World.DayTicks;
             _dayBox.Visible = true;
-            _dayName.Text = most ? T("Bis zum nächsten Bonus") : T("Bis zur nächsten Stufe Vertrauen");
+            _dayName.Text = most ? T("Bis zum nächsten Bonus") : T("Bis zu mehr Vertrauen");
             double part = most ? done - c.TrustDays : done / need;
             _dayValue.Text = T($"{Math.Floor(part * 100):0} %");
             _day.Set(null, (part, new Color("9aa9b2")));
-            Worth(twin, busy ? T("Was er bringt, wird gerade gerechnet.") : T("Der Vergleich geht gerade nicht, gleich noch einmal."), "");
+            Worth(twin, none);
             _gain.Visible &= !sure; _parts.Visible &= !sure;
-            _note.AddThemeColorOverride("font_color", sure ? WarnInk : SoftInk);
-            _risk.Visible = false;
-            _note.Text = Units.Together(sure ? T("Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot.") + (v is { ShortTicks: > 0, Failing: false } ? T(" Weil gerade Strom fehlt, kostet es auch die Strafe.") : "")
-                : !v.Failing ? Say(Assumed(twin, v.Lacking), Ahead(twin), Grow(w, c, v, more))
-                : Say(Assumed(twin, v.Lacking), Ahead(twin), Broke(w, v),
-                    c.Trust > 0 ? T("Jeder Ausfall kostet eine Stufe Vertrauen, und der Tag bis zum Bonus beginnt von vorn.") : T("Das Vertrauen ist ganz unten, und der Tag bis zum Bonus beginnt von vorn."),
-                    v.Lacking ? T($"Kommen wieder {Units.Power(v.Kw)} an, hören die Strafen auf. Kündigst du, hören sie auch auf, aber einen Tag lang gibt es hier kein neues Angebot.") : ""));
+            var status = StatusOf(w, c); // während etwas fehlt: die Ursache und die nächste Strafe
+            if (sure) Note(T("Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot.") + (v is { ShortTicks: > 0, Failing: false } ? T(" Weil gerade Strom fehlt, kostet es auch die Strafe.") : ""), true);
+            else if (w.StandOf(c) != DealStand.Runs) Note(status.Why, status.Bad);
+            else Note(First(Fails(w, twin), Empty(w, twin), Coal(w, twin), Grow(w, c, v, more), Homes(twin)));
             Buttons(sure ? T("Wirklich kündigen") : T("Kündigen"), true, _cancel, c.Offer is { } e ? T($"Auf {Units.Power(e.Kw)} erweitern") : null, c.Offer is { Fits: true }, _sign);
         }
 
-        /// <summary>Reicht das Geld nicht für die ganze Strafe, sieht ein Ausfall billig aus. Er ist es nicht.</summary>
-        static string Broke(World w, Contract v) => w.NextFine(v) is var fine && fine >= v.Fine ? "" : fine < w.Money ? T("Das Geld für ein neues Kraftwerk nimmt dir keine Strafe.") : T("Dein Geld reicht nicht mehr für die ganze Strafe, neue Einnahmen gehen dafür weg.");
-
-        /// <summary>Was das nächste Angebot dieser Stadt bringt, oder wann es kommt.</summary>
+        /// <summary>Was das nächste Angebot dieser Stadt bringt oder was ihm fehlt.</summary>
         static string Grow(World w, City c, Contract v, TwinResult? more)
         {
-            if (c.Offer is not { } o) return c.Trust == ContractRules.MaxTrust ? T("Mehr Vertrauen geht nicht.") : T("Bleibt er ohne Ausfall, steigt das Vertrauen, und die Stadt will mehr.");
-            string offer = T($"Die Stadt will jetzt {Units.Power(o.Kw)} statt {Units.Power(v.Kw)} und zahlt dann {o.Price:N0} $ je MWh.");
-            if (!o.Fits) return offer + (c.Connected && o.FreeKw < o.NeedKw ? T($" Dafür fehlen mit Kabelverlust {Units.Power(o.NeedKw - o.FreeKw)} freie Leistung. Strom für Häuser zählt nicht als frei.") : " " + Missing(w, c, o));
-            return offer + (more is not { Case: TwinCase.More } ? "" : more.End.Gain < 0 ? T($" Das kostet dich in einem Tag rund {DealCharts.About(-more.End.Gain)}.") : T($" Das bringt in einem Tag noch einmal rund {DealCharts.About(more.End.Gain)} mehr."));
+            if (c.Offer is not { } o) return "";
+            string big = Units.Power(o.Kw), small = Units.Power(v.Kw);
+            if (!o.Fits) return T($"Für {big} statt {small} reicht es noch nicht: {Verdict(w, c, o)}.");
+            return more is not { Case: TwinCase.More } ? T($"Die Stadt will jetzt {big} statt {small} und zahlt dann {o.Price:N0} $ je MWh.")
+                : more.End.Gain < 0 ? T($"Erweitert auf {big} zu {o.Price:N0} $ je MWh bringt er in einem Tag rund {DealCharts.About(-more.End.Gain)} weniger.") : T($"Erweitert auf {big} zu {o.Price:N0} $ je MWh bringt er in einem Tag rund {DealCharts.About(more.End.Gain)} mehr.");
         }
 
         void Buttons(string left, bool leftOn, Action leftClick, string? right, bool rightOn, Action rightClick)

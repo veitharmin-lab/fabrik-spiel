@@ -33,7 +33,7 @@ public partial class Hud
     TextureRect _ghost = null!;
 
     static ColorRect Dot(Control on) { var d = new ColorRect { Color = UiTheme.Text, Size = new Vector2(8, 8), MouseFilter = Control.MouseFilterEnum.Ignore }; on.AddChild(d); return d; }
-    static void PlaceDot(ColorRect dot, bool visible) { dot.Visible = visible; dot.Position = new Vector2(dot.GetParent<Control>().Size.X - 16, 8); }
+    static void PlaceDot(ColorRect dot, bool visible) { dot.Visible = visible; float wide = dot.GetParent<Control>().Size.X; dot.Position = wide > 70 ? new Vector2(wide - 16, 8) : new Vector2(wide - 10, 2); } // neben dem Zeichen steht dort die Taste
 
     readonly Dictionary<string, Texture2D> _pictures = new();
     Texture2D Icon(EntityKind k, bool gray = false)
@@ -281,8 +281,7 @@ public partial class Hud
         _catalogHint.Text = _group == Catalog.Blueprints ? T($"[{Settings.Label(Act.Blueprint)}] Bereich aufnehmen, [{Settings.Label(Act.Rotate)}] drehen. Was nicht passt, bleibt weg") : T("Anklicken baut gleich. In die Leiste ziehen belegt einen Platz, herausziehen leert ihn");
     }
 
-    /// <summary>Zwischen Zahl und Einheit bricht keine Zeile um, und auch nicht mitten in „kg/s“.</summary>
-    static string Whole(string text) => NumberWithUnit().Replace(text, "\u00A0").Replace("/", "/\u2060");
+    /// <summary>Zwischen Zahl und Einheit bricht keine Zeile um, auch nicht hinter dem Schrägstrich in „kg/s“ (dafür steht dort U+2060).</summary>
     [System.Text.RegularExpressions.GeneratedRegex(@"(?<=\d) (?=\S)")] private static partial System.Text.RegularExpressions.Regex NumberWithUnit();
 
     void UpdateCard(Card c)
@@ -309,7 +308,7 @@ public partial class Hud
         if (text == c.Shown) return;
         c.Shown = text;
         foreach (var old in c.Facts.GetChildren()) { c.Facts.RemoveChild(old); old.QueueFree(); }
-        c.Effect.Text = facts.Count > 0 ? $"{char.ToUpper(facts[0].word[0])}{facts[0].word[1..]} {Whole(facts[0].value)}" : ""; // der erste Wert ist immer, wofür man es baut
+        c.Effect.Text = facts.Count > 0 ? $"{char.ToUpper(facts[0].word[0])}{facts[0].word[1..]} {NumberWithUnit().Replace(facts[0].value, "\u00A0").Replace("/", "/\u2060")}" : ""; // der erste Wert ist immer, wofür man es baut
         c.Facts.Visible = facts.Count > 1;
         foreach (var (word, value) in facts.Skip(1))
         {

@@ -45,6 +45,9 @@ public sealed partial class World
         return !c.Connected ? DealStand.NoCable : c.Offer is { Fits: true } ? DealStand.Ready : DealStand.TooMuch;
     }
 
+    /// <summary>Gebaut oder abgerissen, aber seitdem ist noch nichts weitergelaufen: Angebote und freie Leistung gelten noch für das Netz von vorher. In der Pause bleibt das so.</summary>
+    public bool Unchecked => _dirty;
+
     /// <summary>So viele Ticks muss noch Strom fehlen, bis die nächste Strafe fällig wird. Zählt nur, während etwas fehlt.</summary>
     public static int TicksToFine(Contract c) => c.Failing
         ? ContractRules.FineEvery - (c.ShortTicks - ContractRules.GraceTicks) % ContractRules.FineEvery

@@ -4,7 +4,7 @@ using Fabrik.Sim;
 
 /// <summary>
 /// Das ganze Spiel an einem Stück: von den ersten 120 $ und der ersten von Hand gehackten Kohle über alle Städte, die Fernleitung, Land und Kontinent bis der Planet versorgt ist.
-/// Aufruf: "durchspiel [SEED] [SCHWIERIGKEIT] [KLIMA] [ORDNER] [log]". In den Ordner kommt nach jedem Abschnitt ein Spielstand. Liegt dort schon einer, geht es von ihm aus weiter.
+/// Aufruf: "durchspiel [SEED] [SCHWIERIGKEIT] [KLIMA] [ORDNER] [log]". In den Ordner kommt nach jedem Abschnitt ein Spielstand, dazu einer, wenn eine Ebene zur Hälfte fertig ist. Daraus sind die Testlabor-Vorlagen land, kontinent, planet und finale. Liegt dort schon einer, geht es von ihm aus weiter.
 /// </summary>
 static class FullGameTests
 {
@@ -116,12 +116,13 @@ static class FullGameTests
             check($"{name}: {l.Name} geht auf", w!.Do(CommandType.RealmOpen, (int)l.Layer) > 0, "");
             if (w.Realm[l.Layer] is not { } b) return;
             var bot = new RealmBot(w, l.Layer) { JoinsNets = true }; var trader = new RivalTests.Trader(w, "preis"); if (log) bot.Log = t => { if (t.StartsWith("Prüfung") || t.StartsWith("erforscht")) Say(w, t); };
-            int seconds = 0; string? broken = null;
+            int seconds = 0; string? broken = null; bool half = false;
             for (; seconds < LayerHours * 3600 && b.Exam != ExamState.Passed; seconds++)
             {
                 for (int i = 0; i < World.TicksPerSecond; i++) w.Step();
                 if (seconds % 5 == 0 && (!b.AllBuilt || b.MarketReady || b.Exam is ExamState.Coming or ExamState.Running || b.Places.Any(p => p.Connected && !p.Own && !Rivals.CanServe(p)))) for (int i = 0; i < 4 && bot.Act(); i++) { }
                 if (seconds % 30 == 7) trader.Act();
+                if (!half && folder != null && b.Places.Count(p => p.Built) * 2 >= b.Places.Count) { half = true; File.WriteAllText(FileOf($"{l.Id}-mitte"), SaveGame.Write(w)); }
                 if (seconds % 600 == 599) { broken ??= ThoroughTests.Broken(w, false); if (folder != null) File.WriteAllText(FileOf($"{l.Id}-unterwegs"), SaveGame.Write(w)); Say(w, $"{l.Name}: Geld {w.Money:N0}, {b.IncomePerMinute:N0} $/min, {b.SuppliedMw:N0} von {b.DemandMw:N0} MW, {b.Places.Count(p => p.Built)} von {b.Places.Count} Orten fertig, {b.Exam} {bot.Trouble}"); }
             }
             check($"{name}: {l.Name} ist versorgt, Prüfung bestanden", b.Exam == ExamState.Passed, $"nach {seconds / 60} min, {bot.Tries} Versuche, Geld {w.Money:N0} {bot.Trouble}");

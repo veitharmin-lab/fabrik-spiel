@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -46,6 +47,7 @@ public partial class DevTools
             var corner = Main.Hud.CornerRect;
             Check($"Der Zettel verdeckt weder Kasse noch Knöpfe ({Panel(note)})", room.Encloses(Panel(note)) && !Main.HudPanels.Any(r => r.Intersects(Panel(note))));
             await Picture("partie");
+            await PlaytestNoteBesideWindows(note, () => Panel(note), Picture);
             while (Sim.Tick < Main.StopAt - 5) Sim.Step();
             for (int i = 0; i < 300 && Testlab.Current!.Result == null; i++) await Frames(1);
             var result = Testlab.Current!.Result;
@@ -64,5 +66,25 @@ public partial class DevTools
             screen.QueueFree(); await Frames(2);
         }
         finally { Main.Restart = restart; Main.Saving = false; Main.StopAt = long.MaxValue; Testlab.Close(); Testlab.Root = root; SaveFile.FilePath = real; Directory.Delete(dir, true); }
+    }
+
+    /// <summary>Was die Testfrage verlangt, darf der Zettel nicht verdecken: Werte eines Gebäudes, Katalog, Upgrades, Lexikon, die Vorschau über den Landkarten.</summary>
+    async Task PlaytestNoteBesideWindows(TestlabNote note, Func<Rect2> panel, Func<string, Task> picture)
+    {
+        var old = GetWindow().Size; int scale = Settings.UiScale; var bad = new List<string>(); int seen = 0, away = 0; bool paused = Main.Paused; if (!paused) Main.Do(Act.Pause);
+        async Task Look(string what)
+        {
+            await Frames(8); seen++; if (!note.Visible) { away++; return; }
+            var mine = panel(); var screen = new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size / note.Scale);
+            if (!screen.Encloses(mine) || Main.PanelsHere.Any(r => r.Grow(-1).Intersects(mine))) bad.Add(what);
+        }
+        foreach (var (size, percent) in new[] { (new Vector2I(1600, 900), 100), (new Vector2I(1280, 720), 125) })
+        {
+            GetWindow().Size = size; Settings.SetUiScale(percent); await Frames(8); string at = $"{size.X}x{size.Y} {percent} %";
+            await Look($"Fabrik {at}"); Main.Hud.ShowDetail(Sim.Cities[0]); await Look($"Stadt {at}"); if (percent == 100) await picture("zettel-neben-stadt"); Main.Hud.ShowDetail(null);
+            foreach (var key in new[] { Key.B, Key.U, Key.T }) { await Press(key); await Look($"{key} {at}"); await Press(Key.Escape); await Frames(4); }
+        }
+        GetWindow().Size = old; Settings.SetUiScale(scale); await Frames(8); if (!paused) Main.Do(Act.Pause);
+        Check($"Der Zettel verdeckt auch kein offenes Fenster ({seen} Ansichten, {away} Mal weg{string.Concat(bad.Select(b => "; " + b))})", bad.Count == 0 && away < seen / 2);
     }
 }
