@@ -353,8 +353,8 @@ static class OilTests
             Check($"Koker: {halls} Dieselgeneratorfarmen, {plants} Ölkraftwerke, {(belt ? "mit" : "ohne")} Band für den Koks", Math.Abs(energy / 20_000 - steady) <= Math.Max(1_500, steady / 20) && (belt || w.Refiners[1].Halt == RefinerHalt.CokeFull), $"{energy / 20_000} kW, gerechnet {steady}");
         }
         {   // Koks zählt auch in Netzen mit Sonne als Kohle
-            var w = Works(true, false); w.Step(); int with = w.CountCoal(); foreach (int x in new[] { 32, 33, 34, 35 }) { (w.Player.X, w.Player.Y) = (x + 0.5, 35.5); w.Remove(x, 33); }
-            w.Step(); Check("Koks: zählt auf Dauer wie geförderte Kohle", with > 50 && w.CountCoal() == 0, $"{with} und {w.CountCoal()} Promille");
+            var w = Works(true, false); w.Step(); long with = w._coalWayRestKw.Sum(); foreach (int x in new[] { 32, 33, 34, 35 }) { (w.Player.X, w.Player.Y) = (x + 0.5, 35.5); w.Remove(x, 33); }
+            w.Step(); Check("Koks: zählt auf Dauer wie geförderte Kohle", with > 1_000 && w._coalWayRestKw.Sum() == 0, $"{with} und {w._coalWayRestKw.Sum()} kW");
         }
         Check("Öl: jede Stufe bringt mehr", power[1] > power[0] && flows[2] > flows[1] && power[2] >= power[1], $"{string.Join(", ", power)} kW, {string.Join(", ", flows)} g/s");
         {

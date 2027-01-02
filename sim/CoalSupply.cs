@@ -3,7 +3,7 @@ namespace Fabrik.Sim;
 // Wie viel Kohle kommt auf Dauer bei welchen Kraftwerken an? Ein voller Bunker verrät das nicht: Solange wenig Strom gebraucht wird,
 // füllen ihn auch zwei Minen. Wer dann einen Vertrag unterschriebe, stünde nach einer Minute im Dunkeln und zahlte Strafe.
 // Bänder und Mühlen lassen nur durch, was sie schaffen. Sonst wird im Zweifel zu viel gerechnet, damit nie Kohle fehlt, die in Wirklichkeit
-// da ist: Was Fabriken und Städte unterwegs davon nehmen, zählt nicht, und ein Splitter gibt jedem Ausgang so viel, wie er braucht.
+// da ist: Was Fabriken und Städte unterwegs davon nehmen, zählt nur in Netzen mit Sonne, und ein Splitter gibt jedem Ausgang so viel, wie er braucht.
 
 public sealed partial class World
 {
@@ -15,8 +15,8 @@ public sealed partial class World
     internal long[] _plantCoalKw = [];
     /// <summary>Je Kraftwerk: So viel davon bekommt es, wenn alle an seinem Kohlenweg gleichmäßig laufen.</summary>
     internal long[] _plantShareKw = [];
-    /// <summary>Je Kohlenweg: So viel fördern seine Minen mit vollem Strom, gerechnet wie Miner.Progress, samt dem Koks der Koker.</summary>
-    long[] _coalWaySteps = [];
+    /// <summary>Je Kohlenweg: So viel bleibt davon, wenn alle Öfen an seinen Bändern laufen. In Netzen mit Sonne fiele ihr Verbrauch sonst erst nachts auf.</summary>
+    internal long[] _coalWayRestKw = [];
 
     /// <summary>Nach jedem Umbau, jedem Upgrade und jeder Forschung. Hängt nur daran, was dasteht, deshalb kommt nach dem Laden dasselbe heraus.</summary>
     void FindCoalWays()
@@ -52,35 +52,43 @@ public sealed partial class World
         for (int i = belts; i < all; i++) pool[Root(i)] += i < mills ? once[i] : Grinds(i, once);
         for (int i = mills; i < all; i++) staub[Root(i)] += Grinds(i, coal);
 
-        // Ein Kraftwerk, zu dem gar keine Pumpe führt, steht still. Was nicht mehr in seinen Bunker passt, verbrennen die anderen
+        // Ein Kraftwerk, zu dem gar keine Pumpe führt, steht still, und eins ohne Kabel auch. Was nicht mehr in seinen Bunker passt, verbrennen die anderen
         var fed = Fed(); var runs = _plants.Select(p => !p.NeedsWater || fed.Contains(p.Ports[0].Net)).ToArray();
+        var live = new HashSet<int>(); for (int i = 0; i < runs.Length; i++) if (runs[i] && _plants[i].HasUse) live.Add(Root(belts + i));
+        for (int i = 0; i < runs.Length; i++) runs[i] &= _plants[i].HasUse || !live.Contains(Root(belts + i));
+        var dusty = new long[_plants.Count]; // so viel Staub kommt höchstens bis zu ihm
         _coalWay = new int[_plants.Count];
         var roots = new List<int>(); var kw = new long[_plants.Count]; long[] sum = new long[all], best = new long[all], bestDust = new long[all];
         for (int i = 0; i < belts; i++)
             for (int k = 0; k < _order[i].Ends; k++)
-                if (Next(i, k) is var at && at >= belts && at < mills && runs[at - belts]) { long d = TakesDust(at) ? Math.Min(lane, dust[i]) : 0; kw[at - belts] += Energy(at, d, Math.Min(lane - d, coal[i])); }
+                if (Next(i, k) is var at && at >= belts && at < mills && runs[at - belts]) { long d = TakesDust(at) ? Math.Min(lane, dust[i]) : 0; dusty[at - belts] += d; kw[at - belts] += Energy(at, d, Math.Min(lane - d, coal[i])); }
         for (int i = 0; i < _plants.Count; i++)
         {
             int at = belts + i, root = Root(at);
             if ((_coalWay[i] = roots.IndexOf(root)) < 0) { _coalWay[i] = roots.Count; roots.Add(root); }
             if (!runs[i]) continue;
-            sum[root] += kw[i] += Energy(at, TakesDust(at) ? ground[at] : 0, own[at]); // was ohne Band gleich hineinfällt
-            best[root] = Math.Max(best[root], EnergyOf(_plants[i].Kind, ItemType.Coal)); if (TakesDust(at)) bestDust[root] = Math.Max(bestDust[root], EnergyOf(_plants[i].Kind, ItemType.Dust));
+            long falls = TakesDust(at) ? ground[at] : 0; dusty[i] += falls; sum[root] += kw[i] += Energy(at, falls, own[at]); // was ohne Band gleich hineinfällt
+            best[root] = Math.Max(best[root], EnergyOf(_plants[i].Kind, ItemType.Coal)); if (dusty[i] > 0) bestDust[root] = Math.Max(bestDust[root], EnergyOf(_plants[i].Kind, ItemType.Dust));
         }
         _plantCoalKw = kw;
-        _coalWayKw = [.. roots.Select(r => Math.Min(sum[r], Burnt(r, Math.Min(pool[r], staub[r]), bestDust[r] > 0 ? ItemType.Dust : ItemType.Coal) + Burnt(r, Math.Max(0, pool[r] - staub[r]), ItemType.Coal)))];
+        _coalWayKw = [.. roots.Select(r => Worth(r, pool[r]))];
+        var eats = new long[all]; // ein Ofen an zwei Bändern nimmt von jedem die Hälfte
+        foreach (var oven in Enumerable.Range(0, belts).Where(i => coal[i] > 0).SelectMany(i => Enumerable.Range(0, _order[i].Ends).Select(k => (Oven: Goal(i, k) as Works, Way: Root(i)))).Where(o => o.Oven?.Feeder != null).Distinct().GroupBy(o => o.Oven!))
+            foreach (var (_, way) in oven) eats[way] += CoalFor(oven.Key.Recipe) / oven.Count();
+        _coalWayRestKw = [.. roots.Select(r => Worth(r, Math.Max(0, pool[r] - eats[r])))];
         var most = new long[roots.Count]; for (int i = 0; i < _plants.Count; i++) if (runs[i]) most[_coalWay[i]] += MaxKwOf(_plants[i].Kind);
         _plantShareKw = [.. _plants.Select((p, i) => runs[i] ? Math.Min(kw[i], _coalWayKw[_coalWay[i]] * MaxKwOf(p.Kind) / most[_coalWay[i]]) : 0)];
-        _coalWaySteps = new long[roots.Count]; for (int i = 0; i < all; i++) if (own[i] > 0 && roots.IndexOf(Root(i)) is >= 0 and var way) _coalWaySteps[way] += own[i] / 1000;
 
+        long Worth(int root, long pieces) { long ground = Math.Min(pieces, staub[root]); return Math.Min(sum[root], Burnt(root, ground, bestDust[root] > 0 ? ItemType.Dust : ItemType.Coal) + Burnt(root, pieces - ground, ItemType.Coal)); }
+        long CoalFor(Recipe r) => r.In.Where(p => p.Item == ItemType.Coal).Sum(p => p.Count * Piece / (r.Steps * r.StepTicks));
         long Burnt(int root, long pieces, ItemType fuel) // Hängen verschiedene Kraftwerke daran, holt das schwächere aus seinem Anteil weniger heraus
         {
             long top = fuel == ItemType.Dust ? bestDust[root] : best[root], most = pieces * top / Piece; int share = 0;
-            bool Burns(int i) => runs[i] && Root(belts + i) == root && (fuel == ItemType.Coal || TakesDust(belts + i));
+            bool Burns(int i) => runs[i] && Root(belts + i) == root && (fuel == ItemType.Coal || dusty[i] > 0);
             for (int i = 0; i < _plants.Count; i++) if (Burns(i)) share++;
             for (int i = 0; i < _plants.Count; i++)
                 if (Burns(i) && EnergyOf(_plants[i].Kind, fuel) is var e && e < top)
-                    most -= Math.Min(pieces / share, Math.Min(MaxKwOf(_plants[i].Kind), kw[i]) * Piece / e) * (top - e) / Piece;
+                    most -= Math.Min(fuel == ItemType.Dust ? Math.Min(pieces / share, dusty[i]) : pieces / share, Math.Min(MaxKwOf(_plants[i].Kind), kw[i]) * Piece / e) * (top - e) / Piece;
             return most;
         }
         long Grinds(int mill, long[] into) => _mills[mill - mills].Feeder == null ? 0 : Math.Min(grind, into[mill]); // ohne Strom steht sie
@@ -89,6 +97,7 @@ public sealed partial class World
         long Energy(int plant, long dust, long coal) { var kind = _plants[plant - belts].Kind; return dust * EnergyOf(kind, ItemType.Dust) / Piece + coal * EnergyOf(kind, ItemType.Coal) / Piece; }
         int At(Entity? e, Dir way) => !Takes(e, way) ? -1 : e is Conveyor c ? c.Number : places.GetValueOrDefault(e!, -1);
         int Next(int i, int k) => _order[i] is Splitter s ? At(s.After(k), s.WayOf(k)) : next[i];
+        Entity? Goal(int i, int k) => _order[i] is Splitter s ? s.After(k) : _order[i].Target;
         void Join(int from, int to) { if (to >= 0) up[Root(from)] = Root(to); }
         int Root(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
 
@@ -269,7 +278,7 @@ public sealed partial class World
 
         long Room(int at)
         {
-            if (free != null && _sunny[at]) return FreeForDeals(at, free);
+            if (free != null && _sunny[at]) return free[at];
             long sum = 0; var can = new Dictionary<int, long>();
             for (int i = 0; i < _sources.Count; i++)
             {

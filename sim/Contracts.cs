@@ -181,7 +181,7 @@ public sealed partial class World
                 if (_sunny[net])
                 {
                     calm = (calm || !fits) && NightHolds(i, need); // kommt er schon wegen der Kabel nicht an, liegt es nicht an den Speichern
-                    (has, lasts) = (now[net], Math.Max(0, FreeForDeals(net, free)));
+                    (has, lasts) = (now[net], Math.Max(0, free[net]));
                     if (fits && calm) (has, lasts) = (Math.Max(has, need), Math.Max(lasts, need)); // frei ist dort mit dem Bedarf am Abend gerechnet, ein Vertrag braucht immer gleich viel
                 }
                 else

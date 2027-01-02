@@ -6,7 +6,7 @@ using Fabrik.Sim;
 /// </summary>
 static class CoalTests
 {
-    public static void Run(Action<string, bool, string> check, int maps) => TestParts.Run(check, Ways, Reasons, Calms, Exports, Shared, Tight, Scarce, Blinks, Forks, Mixed, Dust, Retired, Idle, Fresh, Saves, Cold, C => Promises(C, maps));
+    public static void Run(Action<string, bool, string> check, int maps) => TestParts.Run(check, Ways, Reasons, Calms, Exports, Shared, Tight, Scarce, Blinks, Forks, Mixed, Dust, Branches, Retired, Ovens, Strangers, Idle, Fresh, Saves, Cold, C => Promises(C, maps));
 
     static World Empty() => new(120, 80, 1) { Money = 10_000_000, BlueprintsFree = true, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
     static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity => w.TryPlace(k, x, y, d) && w.At(x, y) is T e ? e : throw new Exception($"{k} passt nicht auf {x}, {y}");
@@ -385,7 +385,93 @@ static class CoalTests
             if (wired) WindTests.Wire(w, 110, 61, 110, 90); if (mines > 0) { DealYards.Line(w, 56, 80, Dir.East, 40); DealYards.Mines(w, 56, 80, mines); }
         }
         var all = new[] { Sunny(), Sunny(w => Old(w, false)), Sunny(w => Old(w, true)), Sunny(w => Old(w, false, 16)) }; var steps = all.Select(w => w.Cities.Sum(c => c.Steps)).ToArray();
-        Check("Sonne: alte Kraftwerke ohne Kabel oder ohne Kohle bremsen keine Stadt, und ihre Minen zählen nicht für die anderen", steps[0] > 60 && steps.All(s => Math.Abs(s - steps[0]) <= 2) && all.All(w => w.CountCoal() == all[0].CountCoal()), $"Stockwerke {string.Join("/", steps)}, Promille {string.Join("/", all.Select(w => w.CountCoal()))}");
+        Check("Sonne: alte Kraftwerke ohne Kabel oder ohne Kohle bremsen keine Stadt, und ihre Minen zählen nicht für die anderen", steps[0] > 60 && steps.All(s => Math.Abs(s - steps[0]) <= 2), $"Stockwerke {string.Join("/", steps)}");
+    }
+
+    /// <summary>Kraftwerk 2 mit Minen und zwei Solarfeldern für zwei Städte. Daneben ein altes Kraftwerk ohne Kabel, an dessen Band noch Öfen hängen.</summary>
+    static World Sunlit(int mines, int old = 0, int ovens = 0)
+    {
+        var w = DealYards.Land(DealYards.Town(150, 16, 60_000), DealYards.Town(150, 56, 60_000)); DealYards.Row(w, 20, mines); WindTests.Wire(w, 110, 20, 110, 68); WindTests.Wire(w, 110, 60, 149, 60);
+        DealYards.Solar(w, 112, 64); DealYards.Solar(w, 121, 64); WindTests.Wire(w, 111, 68, 130, 68);
+        if (old > 0)
+        {
+            DealYards.Line(w, 10, 90, Dir.East, 30); DealYards.Mines(w, 10, 90, old); int x = 40;
+            for (int i = 0; i < ovens; i++, x += 5) { Put<Splitter>(w, EntityKind.Splitter, x, 90); DealYards.Line(w, x + 1, 90, Dir.East, 4); DealYards.Line(w, x, 91, Dir.South, 2); Put<Works>(w, EntityKind.Furnace, x - 1, 93, Dir.South); }
+            DealYards.Plant(w, x, 89, EntityKind.Plant); for (int k = 38; k < 112; k += 6) Put<Pole>(w, EntityKind.Pole, k, 97); for (int y = 91; y > 66; y -= 6) Put<Pole>(w, EntityKind.Pole, 109, y);
+        }
+        w.Boost(2); foreach (var c in w.Cities) c.SetSteps(3); return w;
+    }
+    /// <summary>So viele Ticks fehlte einer Stadt am Ende Strom.</summary>
+    static int Dark(World w, int days, int last, int city = -1)
+    {
+        int dark = 0;
+        for (int t = 0; t < days * World.DayTicks; t++) { w.Step(); if (t >= (days - last) * World.DayTicks && (city < 0 ? w.SuppliedKw < w.DemandKw : w.Cities[city].SuppliedKw < w.Cities[city].DemandKw)) dark++; }
+        return dark;
+    }
+
+    /// <summary>In Netzen mit Sonne zählt je Kohlenweg, was dessen Öfen übrig lassen. Öfen und Minen an einem anderen Band gehen die Stadt nichts an.</summary>
+    static void Ovens(Checker Check)
+    {
+        var bare = Sunlit(8, 8, 6); var busy = Sunlit(8, 8, 6); (bare.Player.X, bare.Player.Y) = (39.5, 91.5); bare.Remove(39, 90); Dark(bare, 4, 1); Dark(busy, 4, 1); int a = bare.Cities.Sum(c => c.Steps), b = busy.Cities.Sum(c => c.Steps);
+        Check("Sonne: Öfen am Band eines alten Kraftwerks bremsen die Stadt nicht mehr, als sie Strom brauchen", busy.Factories.All(f => f.Feeder != null) && a > 20 && Math.Abs(a - b) <= 2, $"Stockwerke {a} und {b}");
+        int way = busy._coalWay[1]; long eats = 6L * busy.EnergyOf(EntityKind.Plant, ItemType.Coal) / 40;
+        Check("Kohlenweg: Was Öfen am selben Band brauchen, geht in Netzen mit Sonne ab", busy._coalWayKw[way] > eats && Math.Abs(busy._coalWayKw[way] - eats - busy._coalWayRestKw[way]) <= 10 && busy._coalWayRestKw[1 - way] == busy._coalWayKw[1 - way], $"{string.Join("/", busy._coalWayKw)} kW, übrig {string.Join("/", busy._coalWayRestKw)}, Öfen {eats}");
+
+        var w = Sunlit(6, 8); int before = Dark(w, 5, 2), had = w.Cities.Sum(c => c.Steps); long steady = w.PlanOf(w.Cities[0])!.SteadyKw;
+        var old = w.Plants[1]; (w.Player.X, w.Player.Y) = (old.X - 0.5, old.Y - 0.5); w.Remove(old.X, old.Y); int after = Dark(w, 5, 2);
+        Check("Sonne: Wird nur das alte Kraftwerk abgerissen, zählen seine Minen trotzdem nicht", w.Plants.Count == 1 && before == 0 && after == 0 && had > 15, $"dunkel {before} und {after} Ticks, Stockwerke {had} und {w.Cities.Sum(c => c.Steps)}, auf Dauer {steady} und {w.PlanOf(w.Cities[0])!.SteadyKw} kW");
+    }
+
+    /// <summary>Zwei Netze ohne Verbindung, nur das untere hat Sonne. Die vielen Minen oben helfen ihm nicht.</summary>
+    static void Strangers(Checker Check)
+    {
+        World Two(int above, int below)
+        {
+            var w = DealYards.Land(DealYards.Town(150, 16, 60_000), DealYards.Town(150, 56, 100_000)); if (above > 0) DealYards.Row(w, 20, above); DealYards.Row(w, 60, below);
+            DealYards.Solar(w, 112, 64); DealYards.Solar(w, 121, 64); WindTests.Wire(w, 110, 60, 110, 68); WindTests.Wire(w, 111, 68, 130, 68); w.Boost(2); foreach (var c in w.Cities) c.SetSteps(3); return w;
+        }
+        var alone = Two(0, 4); var with = Two(12, 4); int a = Dark(alone, 6, 3, 1), b = Dark(with, 6, 3, 1);
+        Check("Sonne: Minen an einem fremden Netz lassen die Stadt nicht zu weit wachsen", a == 0 && b == 0 && alone.Cities[1].Steps > 8 && with.Cities[1].Steps == alone.Cities[1].Steps, $"dunkel {a} und {b} Ticks, Stockwerke {alone.Cities[1].Steps} und {with.Cities[1].Steps}");
+    }
+
+    /// <summary>Am einen Ast haben die Minen Mühlen, der andere bleibt roh: Staub zählt nur bei dem Kraftwerk, zu dem er gelangt. Und eins ohne Kabel nimmt nichts weg.</summary>
+    static void Branches(Checker Check)
+    {
+        World Branch(int stem, int branch, EntityKind first, EntityKind second)
+        {
+            var w = DealYards.Land(DealYards.Town(150, 16, 200_000), DealYards.Town(150, 56, 200_000)); w.Learn(Tech.Purification); w.Learn(Tech.FastMills);
+            DealYards.Line(w, 10, 40, Dir.East, 30); DealYards.Mines(w, 10, 40, stem); Put<Splitter>(w, EntityKind.Splitter, 40, 40); DealYards.Line(w, 41, 40, Dir.East, 29);
+            for (int i = 0; i < branch; i++)
+            {
+                int x = 44 + i / 2 * 2, y = i % 2 == 0 ? 36 : 43; var d = i % 2 == 0 ? Dir.South : Dir.North;
+                w.PutCoal(x, y, 2); Put<Miner>(w, EntityKind.Miner, x, y, d).OwnPower = true; Put<Mill>(w, EntityKind.Mill, x, i % 2 == 0 ? 38 : 41, d);
+            }
+            DealYards.Plant(w, 70, 39, first); DealYards.Line(w, 40, 41, Dir.South, 29); DealYards.Line(w, 40, 70, Dir.East, 30); DealYards.Plant(w, 70, 69, second);
+            WindTests.Wire(w, 74, 40, 110, 40); WindTests.Wire(w, 74, 70, 110, 70); WindTests.Wire(w, 110, 20, 110, 70); WindTests.Wire(w, 111, 20, 149, 20); WindTests.Wire(w, 111, 60, 149, 60);
+            for (int x = 41; x <= 69; x += 7) { Put<Pole>(w, EntityKind.Pole, x, 35); Put<Pole>(w, EntityKind.Pole, x + 1, 45); }
+            Put<Pole>(w, EntityKind.Pole, 72, 44); Put<Pole>(w, EntityKind.Pole, 72, 37); return w;
+        }
+        var rows = new List<string>(); bool close = true;
+        void Compare(string name, World w)
+        {
+            DealYards.Plant(w, 62, 31, EntityKind.Plant).Endless = true; w.Boost(5); long got = 0; w.Step(); // das dritte versorgt nur die Mühlen
+            for (int t = 0; t < 8_000; t++)
+            {
+                w.Step(); foreach (var c in w.Cities) c.SetSteps(1);
+                foreach (var p in w.Plants.Take(2)) if (p.HasUse) { if (t >= 2_000) got += (long)p.Dust * w.EnergyOf(p.Kind, ItemType.Dust) + (long)p.Coal * w.EnergyOf(p.Kind, ItemType.Coal) + p.LoadKw; p.Dust = p.Coal = 0; }
+            }
+            long said = w._coalWayKw[w._coalWay[0]]; got /= 6_000; close &= got <= said * 1.02 && got >= said * 0.97; rows.Add($"{name}: {said}, {got} kW");
+        }
+        const EntityKind Two = EntityKind.Plant2, Three = EntityKind.Plant3;
+        foreach (var (stem, branch) in new[] { (8, 8), (4, 12) }) foreach (var (a, b) in new[] { (Three, Two), (Two, Three) }) Compare($"{stem} roh, {branch} mit Mühle, {a}+{b}", Branch(stem, branch, a, b));
+        Check("Mühlen nur an einem Ast: Der Staub zählt nur, wo er hinkommt", close, string.Join("; ", rows)); rows.Clear(); close = true;
+        foreach (int mines in new[] { 8, 12 })
+        {
+            var w = DealYards.Dusty(mines, Three, Two, 200_000); for (int x = 74; x < 110; x++) { (w.Player.X, w.Player.Y) = (x + 0.5, 51.5); w.Remove(x, 50); }
+            foreach (int x in new[] { 62, 69 }) { (w.Player.X, w.Player.Y) = (x + 0.5, 46.5); w.Remove(x, 45); }
+            foreach (int y in new[] { 35, 40, 45 }) Put<Pole>(w, EntityKind.Pole, 13, y); Compare($"{mines} Minen, das zweite ohne Kabel", w); close &= !w.Plants[1].HasUse;
+        }
+        Check("Ein Kraftwerk ohne Kabel nimmt dem anderen am selben Band nichts weg", close, string.Join("; ", rows));
     }
 
     /// <summary>Was gerade nicht arbeiten kann, bringt auch keine Kohle: eine Mühle ohne Mast, ein Koker ohne Schweröl.</summary>

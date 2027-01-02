@@ -43,11 +43,6 @@ internal sealed class DayPlan
     public readonly int[] Shape = new int[Steps];
     /// <summary>Kohle und anderes, was auf Dauer jederzeit da ist. Es springt vor den Speichern ein und lädt sie nicht.</summary>
     public long SteadyKw;
-    /// <summary>
-    /// So viel davon bringen die Minen an den eigenen Kraftwerken nicht: SteadyKw zählt den Schnitt der ganzen Region. Eine Stadt wächst danach und bremst
-    /// sich selbst, ein Vertrag kostete Strafe.
-    /// </summary>
-    public long ThinKw;
     /// <summary>Wind im Schnitt.</summary>
     public long WindKw;
     public readonly List<Tank> Tanks = new();
@@ -232,13 +227,7 @@ internal sealed class DayPlan
 
     /// <summary>Trägt es diesen Vertrag, auf Dauer und auch schon in dieser Nacht, selbst wenn kein Wind weht?</summary>
     /// <param name="full">als wären die Speicher gerade voll</param>
-    public bool Carries(int dayTick, long flat, bool full = false)
-    {
-        SteadyKw -= ThinKw;
-        bool ok = Lasts(0, flat) && LastsFromNow(dayTick, 0, flat, calm: true, keep: GrowKeep, full);
-        SteadyKw += ThinKw;
-        return ok;
-    }
+    public bool Carries(int dayTick, long flat, bool full = false) => Lasts(0, flat) && LastsFromNow(dayTick, 0, flat, calm: true, keep: GrowKeep, full);
 
     /// <summary>So viel Tagesbedarf kann noch dazukommen, geformt wie Shape. Negativ, so viel müsste weg.</summary>
     public long Spare(long step = 100)
@@ -298,11 +287,9 @@ internal sealed class DayPlan
     }
 
     /// <summary>So viel fehlt rund um die Uhr, damit es mit diesem zusätzlichen Bedarf aufgeht.</summary>
-    /// <param name="thin">zählt nur die Kohle der eigenen Minen, wie bei Verträgen</param>
-    public long Lacks(long flat, long step = 100, bool thin = false)
+    public long Lacks(long flat, long step = 100)
     {
-        long all = SteadyKw; if (thin) SteadyKw -= ThinKw;
-        if (Lasts(0, flat)) { SteadyKw = all; return 0; }
+        if (Lasts(0, flat)) return 0;
         long keep = SteadyKw, low = 0, high = flat;
         foreach (long l in LoadKw) high = Math.Max(high, l + flat);
         while (high - low > step)
@@ -311,7 +298,7 @@ internal sealed class DayPlan
             SteadyKw = keep + mid;
             if (Lasts(0, flat)) high = mid; else low = mid;
         }
-        SteadyKw = all;
+        SteadyKw = keep;
         return high;
     }
 }
