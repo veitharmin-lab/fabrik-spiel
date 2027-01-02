@@ -19,6 +19,7 @@ public sealed partial class TestlabNote : CanvasLayer
     LabEntry? _entry;
     int _second = -1;
     bool? _map;
+    double _better;
     readonly Fabrik.Sim.Language _language = Languages.Current;
 
     /// <summary>Hier hält die Partie von selbst an, damit zwei Läufe gleich lang sind.</summary>
@@ -71,7 +72,7 @@ public sealed partial class TestlabNote : CanvasLayer
         if (_language != Languages.Current) { SetProcess(false); Main.AddChild(new TestlabNote { Main = Main }); QueueFree(); return; }
         Scale = Vector2.One * (Settings.UiScale / 100f);
         _root.Size = GetViewport().GetVisibleRect().Size / Scale;
-        Visible = !Main.Traveling && !Main.Hud.MenuOpen && Place();
+        Visible = !Main.Traveling && !Main.Hud.MenuOpen && Place(delta);
         if (Testlab.Current is not { } game) return;
         int second = (int)((Main.Sim.Tick - game.StartTick) / World.TicksPerSecond);
         if (second != _second) { _second = second; _time.Text = Main.StopAt == long.MaxValue ? T($"{second / 60}:{second % 60:00}") : T($"{second / 60}:{second % 60:00} von {_entry!.Halt!.Value / 60}:{_entry.Halt.Value % 60:00}"); }
@@ -84,23 +85,21 @@ public sealed partial class TestlabNote : CanvasLayer
 
     /// <summary>
     /// Ein freier Platz neben allen Leisten und Fenstern, in der Fabrik möglichst links unter der Kasse, über der Landkarte möglichst rechts unter den Knöpfen.
-    /// Solange der alte noch frei ist, bleibt er dort. Ist keiner frei oder deckt ein Fenster alles zu, verschwindet er so lange.
+    /// Ist der alte noch frei, bleibt er erst einmal dort, damit er nicht springt. Ist keiner frei oder deckt ein Fenster alles zu, verschwindet er so lange.
     /// </summary>
-    bool Place()
+    bool Place(double delta)
     {
         if (Main.Hud.FullOpen) return false;
         bool map = Main.OnMap; const float edge = 12, air = 10;
         var size = _panel.GetCombinedMinimumSize(); _panel.Size = size; // schrumpft mit, wenn er zugeklappt wird
         var clearing = Main.Hud.ClearingRect; var boxes = Main.PanelsHere.Where(r => r != clearing).ToList();
         bool Free(Vector2 at) => at.X >= edge && at.Y >= edge && at.X + size.X <= _root.Size.X - edge + 1 && at.Y + size.Y <= _root.Size.Y - edge + 1 && !boxes.Any(r => r.Intersects(new Rect2(at, size)));
-        if (_map != map || !Free(_panel.Position))
-        {
-            var spots = from x in boxes.Select(r => r.End.X + air).Concat([edge, _root.Size.X - edge - size.X])
-                        from y in boxes.Select(r => r.End.Y + air).Append(edge)
-                        where Free(new(x, y)) orderby (map ? _root.Size.X - x : x) + 2 * y select (Vector2?)new Vector2(x, y);
-            if (spots.FirstOrDefault() is not { } best) return false;
-            (_panel.Position, _map) = (best.Round(), map);
-        }
+        var spots = from x in boxes.Select(r => r.End.X + air).Concat([edge, _root.Size.X - edge - size.X])
+                    from y in boxes.Select(r => r.End.Y + air).Append(edge)
+                    where Free(new(x, y)) orderby (map ? _root.Size.X - x : x) + 2 * y select (Vector2?)new Vector2(x, y).Round();
+        if (spots.FirstOrDefault() is not { } best) return false;
+        _better = _panel.Position == best ? 0 : _better + delta;
+        if (_map != map || _better > 1.5 || !Free(_panel.Position)) (_panel.Position, _map, _better) = (best, map, 0);
         return !clearing.Intersects(_panel.GetRect()); // die Übersicht vor dem Abreißen ist gerade wichtiger
     }
 }
