@@ -257,6 +257,10 @@ public partial class WorldView
         if (open == null && kind == EntityKind.Coker) { var (ox, oy) = World.OutputCell(x, y, World.SizeOf(kind), dir); DrawNote(T("Koks"), CellCenter(ox, oy), dir, 0.42f); }
     }
 
+    /// <summary>So viel tiefer steht ein Satz unter dem Gebäude in der Hand, damit er nicht über dem Schild eines Anschlusses liegt.</summary>
+    float UnderPorts(EntityKind kind) => !World.IsPiped(kind) || PlantSpec.Is(kind) && !Sim.Wet ? 0
+        : OilRules.PortsAt(kind, 0, 0, Main.BuildDir).Where(p => p.Side == Dir.South).Select(p => p.Gives ? 74f : 30f).DefaultIfEmpty(0).Max();
+
     /// <summary>Kleines Schild neben einem Anschluss, vom Gebäude weg geschrieben.</summary>
     void DrawNote(string text, Vector2 at, Dir side, float away)
     {

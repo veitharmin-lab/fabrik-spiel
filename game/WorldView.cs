@@ -445,9 +445,10 @@ public partial class WorldView : Node2D
             var col = clash != null ? new Color(1, 0.25f, 0.2f) : start || fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
             DrawRect(r, new Color(col, 0.18f));
             DrawRect(r, col, false, 3);
-            if (clash is { } mixed) _texts.Add(ClashText(c.X, c.Y, mixed), new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
+            var under = new Vector2(r.Position.X, r.End.Y + 28 + UnderPorts(kind));
+            if (clash is { } mixed) _texts.Add(ClashText(c.X, c.Y, mixed), under, 26, UiTheme.Text);
             else if (fits && missing > 0) // Platz passt, nur das Geld fehlt
-                _texts.Add(T($"es fehlen {missing:N0} $"), new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
+                _texts.Add(T($"es fehlen {missing:N0} $"), under, 26, UiTheme.Text);
         }
         else if (Main.Tool == Tool.Blueprint) DrawHeldBlueprint();
         else if (Main.Tool == Tool.Mark) DrawMarking();

@@ -108,10 +108,10 @@ kein aufbereitetes Wasser
 = {0} treated water
 bis {0} aufbereitetes Wasser
 = up to {0} treated water
-bereitet
-= treats
-bis {0} Wasser auf
-= up to {0} of water
+reinigt
+= cleans
+für
+= for
 {0} aufbereitet
 = {0} treated
 {0} steht falsch herum

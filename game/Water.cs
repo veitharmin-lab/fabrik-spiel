@@ -29,7 +29,7 @@ public static partial class Catalog
         ? [(T("Wasser"), T($"{Kilos(w.ThirstOf(plant) * World.TicksPerSecond)} aufbereitet"))] : [(T("und"), Thirst(w, plant))];
 
     static List<(string word, string value)> WaterFacts(World w, EntityKind k) => k == EntityKind.Purifier
-        ? new() { (T("bereitet"), T($"bis {Kilos(WaterRules.PurifierGrams * World.TicksPerSecond)} Wasser auf")), (T("braucht"), Units.Power(WaterRules.PurifierKw)) }
+        ? new() { (T("reinigt"), T($"bis {Kilos(WaterRules.PurifierGrams * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(WaterRules.PurifierKw)), (T("für"), Catalog.Of(EntityKind.Plant3).Name) }
         : k == EntityKind.Booster
         ? new() { (T("schiebt"), T($"bis {Kilos(WaterRules.PipeGrams * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(WaterRules.BoosterKw)), (T("hilft ab"), T($"{Units.Length(WaterRules.FreeCells)} Rohr")) }
         : new() { (T("liefert"), T($"bis {Kilos((k == EntityKind.ShorePump ? WaterRules.ShoreGrams : WaterRules.WellGrams) * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(k == EntityKind.ShorePump ? WaterRules.ShoreKw : WaterRules.WellKw)), (T("Platz"), k == EntityKind.ShorePump ? T("halb im Wasser") : T("überall")) };
