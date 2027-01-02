@@ -12,7 +12,7 @@ public static partial class Lexicon
         [
             T("Holt Rohöl aus dem Feld, auf dem sie steht, und gibt es vorn in ein Rohr. Steht sie nur zum Teil auf Öl, fördert sie weniger."),
             T($"Alle Pumpen auf einem Feld teilen sich dessen Druck. Je niedriger er ist, desto langsamer fördern sie, und unter {OilRules.LeastPercent} % setzen sie aus."),
-            T("Aus dem Gestein fließt Öl nach, am meisten, wenn das Feld halb voll ist. Mit zu vielen Pumpen sinkt der Druck unter die Hälfte, und zusammen fördern sie weniger."),
+            T("Aus dem Gestein fließt Öl nach, am meisten, wenn das Feld halb voll ist. Mit zu vielen Pumpen sinkt der Druck unter die Hälfte, und zusammen fördern sie weniger. Ganz leer wird ein Feld nie."),
             T($"Ist die Leitung voll, wartet sie. Ganz ohne Strom schafft sie noch {OilRules.IdlePercent} %."),
         ], EntityKind.Pipe, EntityKind.Injector, "oelweg"),
 

@@ -3,8 +3,8 @@ Holt Rohöl aus dem Feld, auf dem sie steht, und gibt es vorn in ein Rohr. Steht
 = Brings up crude oil from the field it stands on and feeds it into a pipe at the front. If only part of it stands on oil, it pumps less.
 Alle Pumpen auf einem Feld teilen sich dessen Druck. Je niedriger er ist, desto langsamer fördern sie, und unter {0} % setzen sie aus.
 = All pumps on a field share its pressure. The lower it is, the slower they pump, and below {0}% they pause.
-Aus dem Gestein fließt Öl nach, am meisten, wenn das Feld halb voll ist. Mit zu vielen Pumpen sinkt der Druck unter die Hälfte, und zusammen fördern sie weniger.
-= Oil flows in from the rock, the most when the field is half full. With too many pumps the pressure drops below half, and together they bring up less.
+Aus dem Gestein fließt Öl nach, am meisten, wenn das Feld halb voll ist. Mit zu vielen Pumpen sinkt der Druck unter die Hälfte, und zusammen fördern sie weniger. Ganz leer wird ein Feld nie.
+= Oil flows in from the rock, the most when the field is half full. With too many pumps the pressure drops below half, and together they bring up less. A field never runs completely dry.
 Ist die Leitung voll, wartet sie. Ganz ohne Strom schafft sie noch {0} %.
 = When the pipeline is full, it waits. With no power at all it still manages {0}%.
 Drückt Gas in das Ölfeld, auf dem sie steht. Jedes Kilo Gas schiebt {0} Öl aus dem Gestein dorthin, wo die Pumpen es erreichen.

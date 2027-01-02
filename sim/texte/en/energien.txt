@@ -229,8 +229,6 @@ in diesem Tank
 = in this tank
 Ganze Leitung
 = Whole pipeline
-Ein Tank macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht.
-= A tank makes its pipeline bigger. It fills up with whatever nobody needs right now.
 wartet auf Druck
 = waiting for pressure
 fördert Rohöl
@@ -243,12 +241,12 @@ Druck
 = Pressure
 zusammen auf Dauer
 = together in the long run
-Es sind zu viele Pumpen. Mit weniger käme mehr heraus, denn am meisten fließt nach, wenn das Feld halb voll ist.
-= There are too many pumps. Fewer would bring up more, because the most oil flows in when the field is half full.
-Das Feld verträgt noch mehr Pumpen. Ganz leer wird es nie.
-= The field can take more pumps. It never runs completely dry.
-Mehr gibt das Feld kaum her. Ganz leer wird es nie.
-= The field won't give much more. It never runs completely dry.
+Es sind zu viele Pumpen. Mit weniger käme mehr heraus.
+= There are too many pumps. Fewer would bring up more.
+Das Feld verträgt noch mehr Pumpen.
+= The field can take more pumps.
+Mehr gibt das Feld kaum her.
+= The field won't give much more.
 wartet, {0}
 = waiting, {0}
 liefert, was das Netz braucht
@@ -261,20 +259,12 @@ In der Leitung
 = In the pipeline
 Die Leitung läuft fast über. Bis wieder Platz ist, liefert es noch vor der Kohle.
 = The pipeline is almost overflowing. Until there's room again, it delivers even before coal.
-Motoren holen aus jedem Kilo doppelt so viel Strom. Sie springen ein, wenn sonst nichts mehr reicht.
-= Engines get twice as much power out of every kilo. They step in when nothing else is enough.
-Läuft erst, wenn Wind, Sonne und Kohle nicht reichen.
-= Only runs when wind, sun and coal aren't enough.
 zerlegt {0}
 = splits {0:low}
 Daraus wird
 = It becomes
 davon verbrennt oben
 = of that, burned off at the top
-Im Koker wird aus dem zähen Rest noch einmal Diesel. Übrig bleibt Koks, der in Kraftwerken so gut brennt wie Kohle.
-= The coker turns the thick residue into more diesel. What's left is coke, which burns just as well as coal in power plants.
-Diesel und Schweröl müssen beide abfließen, sonst steht sie still. Nur das Gas kann als Flamme in die Luft.
-= Diesel and heavy oil both need somewhere to go, or it stops. Only the gas can be burned off into the air.
 wartet, das Feld ist voll
 = waiting, the field is full
 hält den Druck im Feld
@@ -287,8 +277,6 @@ bringt Rohöl
 = yields crude oil
 Druck im Feld
 = Field pressure
-Jedes Kilo Gas drückt {0} kg Öl aus dem Gestein zu den Pumpen.
-= Every kilo of gas pushes {0} kg of oil out of the rock toward the pumps.
 Wasser
 = Water
 Wald
