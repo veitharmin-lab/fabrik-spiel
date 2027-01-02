@@ -101,7 +101,7 @@ static class FirstTownNets
         Check("Hat eine Stadt dazu eigene Minen, nimmt sie der am Nachbarkabel nicht die Kohle weg", own.All(o => o.Dark <= 10 * Minute / 50), string.Join("/", own.Select(o => o.Dark)) + " Ticks dunkel");
         Check("Und wächst trotzdem, solange genug da ist", own.All(o => o.Left is >= 0 and < 2000), string.Join("/", own.Select(o => o.Left)) + " kW übrig");
 
-        var two = new[] { (EntityKind.Plant, 12, EntityKind.Plant2, 4, 14), (EntityKind.Plant, 12, EntityKind.Plant2, 8, 18), (EntityKind.Plant, 12, EntityKind.Plant, 4, 13), (EntityKind.Plant2, 16, EntityKind.Plant, 4, 17), (EntityKind.Plant, 8, EntityKind.Plant, 4, 9) }
+        var two = new[] { (EntityKind.Plant, 12, EntityKind.Plant2, 4, 14), (EntityKind.Plant, 12, EntityKind.Plant2, 8, 18), (EntityKind.Plant, 12, EntityKind.Plant, 4, 13), (EntityKind.Plant2, 16, EntityKind.Plant, 4, 17), (EntityKind.Plant, 8, EntityKind.Plant, 4, 9), (EntityKind.Plant3, 12, EntityKind.Plant, 4, 15), (EntityKind.Plant2, 16, EntityKind.Plant3, 4, 17) }
             .AsParallel().AsOrdered().Select(t => TwoPlants(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)).ToList();
         Check("Von zwei Kraftwerken an einer Stadt gibt das mit mehr Kohle mehr, und sie bleibt hell", two.All(t => t.Dark == 0), string.Join("/", two.Select(t => t.Dark)) + " Ticks dunkel");
         Check("Das gut versorgte sagt nicht, ihm fehle Kohle", two.All(t => t.Wrong == 0), string.Join("/", two.Select(t => t.Wrong)) + " Ticks");

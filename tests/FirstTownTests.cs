@@ -58,7 +58,7 @@ static class FirstTownTests
     }
 
     static IEnumerable<(EntityKind Kind, int Clump, int Floors, int Percent)> Feeds(int[] clumps) =>
-        from kind in new[] { EntityKind.Plant, EntityKind.Plant2 } from clump in clumps from floors in new[] { 4, 10, 18 } from percent in new[] { 30, 50, 70, 90, 97, 100, 103 } select (kind, clump, floors, percent);
+        from kind in new[] { EntityKind.Plant, EntityKind.Plant2, EntityKind.Plant3 } from clump in clumps from floors in new[] { 4, 10, 18 } from percent in new[] { 30, 50, 70, 90, 97, 100, 103 } select (kind, clump, floors, percent);
 
     sealed record Fed(double Minutes, int Outs, int Out, int Changes, double Sold, double Full, int Press)
     {
@@ -68,7 +68,7 @@ static class FirstTownTests
     /// <summary>Ein Kraftwerk, von Hand gleichmäßig oder stoßweise gefüttert, und eine Stadt, die mehr will, als die Kohle hergibt: Wie oft geht sie ganz aus, und wie viel vom Strom kommt an?</summary>
     static Fed? Feed(EntityKind kind, int clump, int floors, int percent, int minutes)
     {
-        var w = new World(64, 40, 1) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock }; int y = w.City.Y + 3, x = w.City.X - 6;
+        var w = new World(64, 40, 1) { Money = 100_000, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock }; w.Learn(Tech.Purification); int y = w.City.Y + 3, x = w.City.X - 6;
         w.TryPlace(kind, x - World.SizeOf(kind), kind == EntityKind.Plant ? y - 1 : y - 2, Dir.East); for (; x < w.City.X; x++) w.TryPlace(EntityKind.Cable, x, y, Dir.East);
         var p = w.Plants[0]; w.City.SetSteps(floors); p.Coal = 8; if (floors * 1000 > w.MaxKwOf(p)) return null;
         long feed = 0, perTick = floors * 10L * percent, one = w.EnergyOf(kind, ItemType.Coal) * (long)clump, fed = 0, sold = 0; int outs = 0, dark = 0, changes = 0, last = -1, full = 0; bool was = false;

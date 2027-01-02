@@ -70,7 +70,25 @@ static class ReplayTests
         for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine); w.Used[(int)ItemType.Oil] = OilRules.BurnedToUnlock;
         foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery, EntityKind.Module, EntityKind.Module, EntityKind.CrystalModule, EntityKind.Mirror }) w.GivePieces(k, 5);
         w.PutOre(ItemType.IronOre, x - 8, y - 7, 5); w.PutOre(ItemType.CopperOre, x + 2, y + 5, 3); w.PutOre(ItemType.Lithium, x + 10, y - 6, 4); w.PutOre(ItemType.Quartz, x - 14, y + 3, 4); w.PutOre(ItemType.Oil, x + 7, y + 4, 5);
+        Somewhere(w, EntityKind.Pump);
+        if (w.Wet) { Third(w); Somewhere(w, EntityKind.Booster); }
         return w;
+    }
+
+    static void Somewhere(World w, EntityKind k) { for (int y = 2; y < w.Height - 4; y++) for (int x = 2; x < w.Width - 4; x++) if (w.Fits(k, x, y) && w.TryPlace(k, x, y, Dir.East)) return; }
+    /// <summary>Kraftwerk 3, die Aufbereitung vor seinem Anschluss und eine Pumpe dahinter, wo zuerst Platz ist.</summary>
+    static void Third(World w)
+    {
+        for (int y = 2; y < w.Height - 12; y++)
+            for (int x = 2; x < w.Width - 6; x++)
+            {
+                if (!w.Fits(EntityKind.Plant3, x, y)) continue;
+                var port = OilRules.PortsAt(EntityKind.Plant3, x, y, Dir.East).First(p => p.Side == Dir.South); var at = OilRules.PortsAt(EntityKind.Purifier, 0, 0, Dir.North)[1];
+                int px = port.X - at.X, py = port.Y + 1 - at.Y;
+                if (!w.Fits(EntityKind.Purifier, px, py) || !w.TryPlace(EntityKind.Purifier, px, py, Dir.North)) continue;
+                if (WaterTests.Offer(w, w.Boosters[^1].In) == null) { w.Remove(px, py); continue; }
+                w.TryPlace(EntityKind.Plant3, x, y, Dir.East); return;
+            }
     }
 
     static List<ulong> Replay(World w, List<Command> log)
@@ -86,31 +104,36 @@ static class ReplayTests
         return sums;
     }
 
+    static (string What, int Count)[] Standing(World w) =>
+    [
+        ("Bänder", w.Belts.Count), ("Minen", w.Miners.Count), ("Mühlen", w.Mills.Count), ("Kraftwerke 1", Plants(w, EntityKind.Plant)), ("Kraftwerke 2", Plants(w, EntityKind.Plant2)), ("Kraftwerke 3", Plants(w, EntityKind.Plant3)),
+        ("Wasserpumpen", w.WaterPumps.Count), ("Druckstationen", w.Boosters.Count(b => !b.Cleans)), ("Aufbereitungen", w.Boosters.Count(b => b.Cleans)), ("Ölpumpen", w.Pumps.Count), ("Ölkraftwerke", w.Burners.Count),
+        ("Fabriken", w.Factories.Count), ("Windräder", w.Turbines.Count), ("Batterien", w.Batteries.Count), ("Module", w.Modules.Count), ("Solarbauten", w.Inverters.Count + w.SandStores.Count + w.SunTowers.Count),
+        ("Spiegel", w.Mirrors.Count), ("Bots", w.Helpers.Count),
+    ];
+    static int Plants(World w, EntityKind k) => w.Plants.Count(p => p.Kind == k);
+
     public static void Run(Action<string, bool, string> check)
     {
+        var most = new Dictionary<string, int>();
         foreach (int seed in new[] { 1, 2, 3, 4, 5, 28 }) // 5 und 28 mit Wasser
         {
-            var w = Start(seed); w.Log = new();
+            var w = Start(seed); w.Log = new(); int start = Standing(w).Sum(s => s.Count);
             var r = new Random(seed);
             var sums = new List<ulong>();
-            int belts = 0, works = 0, users = 0, third = 0, cleaners = 0; // so viel stand höchstens, am Ende ist manches wieder abgerissen
             for (int t = 0; t < Ticks; t++)
             {
                 if (r.Next(4) == 0) Act(w, r);
                 w.Step();
-                int wet = w.WaterPumps.Count + w.Boosters.Count;
-                belts = Math.Max(belts, w.Belts.Count); works = Math.Max(works, w.Miners.Count + w.Factories.Count + wet);
-                users = Math.Max(users, w.Plants.Count + wet + w.Modules.Count + w.Burners.Count + w.Pumps.Count);
-                third = Math.Max(third, w.Plants.Count(p => p.Kind == EntityKind.Plant3)); cleaners = Math.Max(cleaners, w.Boosters.Count(b => b.Cleans));
+                if (t % 20 == 0) foreach (var (what, n) in Standing(w)) most[what] = Math.Max(most.GetValueOrDefault(what), n);
                 if (t % 20 == 0) sums.Add(w.Checksum());
             }
             var again = Replay(Start(seed), w.Log);
             int first = Enumerable.Range(0, sums.Count).FirstOrDefault(i => sums[i] != again[i], -1);
-            int water = w.WaterPumps.Count + w.Boosters.Count;
-            string info = $"{w.Log.Count} Befehle, {water} Pumpen und Druckstationen, {w.Belts.Count} Bänder, {w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke, {w.Mills.Count} Mühlen, {w.Factories.Count} Fabriken, {w.Turbines.Count} Windräder, {w.Batteries.Count} Batterien, {w.Modules.Count} Module, {w.Inverters.Count + w.SandStores.Count + w.SunTowers.Count} Solarbauten, {w.Mirrors.Count} Spiegel, {w.Helpers.Count} Bots";
+            string info = $"{w.Log.Count} Befehle, {string.Join(", ", Standing(w).Where(s => s.Count > 0).Select(s => $"{s.Count} {s.What}"))}";
             check($"Dieselben Befehle, dasselbe Spiel (Karte {seed})", first < 0, first < 0 ? info : $"auseinander ab Sekunde {first}");
-            check("Dabei ist auch wirklich etwas passiert", belts > 5 && works > 2 && users > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle, höchstens {belts} Bänder");
-            if (w.Wet && w.Knows(Tech.Purification)) check("Auch Kraftwerk 3 und Wasseraufbereitung waren dabei", third > 0 && cleaners > 0, $"höchstens {third} Kraftwerke 3, {cleaners} Aufbereitungen");
+            int stands = Standing(w).Sum(s => s.Count);
+            check("Dabei ist auch wirklich etwas passiert", stands > start + 10 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{start} Dinge am Anfang, {stands} am Ende, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle");
 
             // Ein einziger anderer Befehl muss auffallen
             var other = new List<Command>(w.Log);
@@ -118,6 +141,10 @@ static class ReplayTests
             other[at] = other[at] with { A = -other[at].A, B = -other[at].B };
             check("Ein anderer Befehl ändert den Prüfwert", !Replay(Start(seed), other).SequenceEqual(sums), "");
         }
+
+        // Was auf einer einzelnen Karte steht, hängt am Zufall und verschiebt sich mit jedem neuen Gebäude. Zusammen muss alles vorkommen
+        var never = most.Where(m => m.Value == 0).Select(m => m.Key).ToList();
+        check("Auf allen Karten zusammen kam alles einmal vor", never.Count == 0, never.Count == 0 ? "höchstens " + string.Join(", ", most.Select(m => $"{m.Value} {m.Key}")) : "nie: " + string.Join(", ", never));
 
         // Laden mitten im Spiel: Beide laufen danach genau gleich weiter, auch die Bots bleiben bei ihrer Arbeit
         int compared = 0, apart = 0;
