@@ -29,6 +29,9 @@ static class Background
         return task;
     }
 
+    /// <summary>Was niemand mehr abholt, wird gleich nach dem Malen freigegeben. Räumt es erst .NET auf, kann Godot beim Beenden schon weg sein.</summary>
+    public static void Drop<T>(Task<T>? task, Action<T> free) { if (task != null) Running.Add(task.ContinueWith(t => { if (t.IsCompletedSuccessfully) free(t.Result); })); }
+
     static void End()
     {
         Ending.Cancel();
