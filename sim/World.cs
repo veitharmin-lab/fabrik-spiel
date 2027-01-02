@@ -110,7 +110,7 @@ public sealed partial class World
     public IReadOnlyList<Plant> Plants => _plants;
     public IReadOnlyList<Cable> Cables => _cables;
 
-    /// <summary>Kleine Wiese ohne Gelände, für die Tests und alte Spielstände.</summary>
+    /// <summary>Kleine Wiese ohne Gelände, für die Tests.</summary>
     public World(int width, int height, int seed) : this(width, height, seed, null, null) { }
 
     internal World(int width, int height, int seed, MapData? map, List<City>? cities)
@@ -129,7 +129,7 @@ public sealed partial class World
             _cities.AddRange(cities ?? NewCities(map));
             NameCities(_cities);
             foreach (var c in _cities) Settle(c);
-            if (cities == null) PlaceOres(0);
+            if (cities == null) PlaceOres();
             Player.X = Player.PrevX = StartX + 1.5;
             Player.Y = Player.PrevY = StartY + 1.5;
             ApplyResearch();
@@ -229,7 +229,7 @@ public sealed partial class World
         (long)Math.Round(basis * Math.Pow(growth, Math.Min(n, calm)) * (1 + Math.Max(0L, (long)n - calm) * (growth - 1)));
 
     internal const long StartMoney = 120;
-    /// <summary>Bisher ausgegeben. Aus dem Stand gerechnet, damit es auch für ältere Spielstände stimmt.</summary>
+    /// <summary>Bisher ausgegeben. Aus dem Stand gerechnet.</summary>
     public long SpentOnUpgrades { get { long sum = 0; for (int u = 0; u < UpgradeCount; u++) for (int l = 0; l < _levels[u]; l++) sum += CostOf((Upgrade)u, l); return sum; } }
     public long SpentOnHelpers => CrewRules.Helpers.Take(HelperLevel).Sum(h => h.Cost);
     /// <summary>Gebäude samt Planungen. Was der Abriss zurückgibt, ist schon abgezogen.</summary>
@@ -254,7 +254,7 @@ public sealed partial class World
     public bool CanAfford(long cost) => cost >= 0 && cost + PlantReserve <= Money;
     long PlantReserve => _plants.Count + _planned[(int)EntityKind.Plant] + _planned[(int)EntityKind.Plant2] + _planned[(int)EntityKind.Plant3] > 0 ? 0 : CostOf(EntityKind.Plant);
 
-    /// <summary>Ältere Spielstände können ohne Kraftwerk und ohne Geld sein, dort half der Kohleverkauf.</summary>
+    /// <summary>Ein Spielstand ohne Kraftwerk und ohne Geld darf niemanden festhalten.</summary>
     void HelpIfStuck()
     {
         if (PlantReserve == 0) return;

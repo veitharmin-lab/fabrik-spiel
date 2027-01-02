@@ -367,7 +367,7 @@ static class WholeGameTests
     /// <summary>Die Karten eines anderen Spielstands über dieser Fabrik.</summary>
     internal static World Under(World w, string save)
     {
-        var top = JsonSerializer.Deserialize<SaveGame.Data>(OldSave(save))!;
+        var top = JsonSerializer.Deserialize<SaveGame.Data>(StandTests.Text(save))!;
         var x = World.FromData(w.ToData(true) with { Realm = top.Realm, Rivals = top.Rivals });
         foreach (var r in x.Regions.Idle) x.Realm[Layer.Country]!.TakeOver(x.Realm[Layer.Country]!.Places[r.Place]);
         return x;
@@ -418,7 +418,7 @@ static class WholeGameTests
             }
             clock.Restart();
             var w = SaveGame.Read(home!);
-            if (round % 3 == 1) w = Under(w, "land-mitte"); else if (round % 3 == 2) w = Under(w, "planet-mitte");
+            if (round % 3 == 1) w = Under(w, "ebenen/wueste-2-land-mitte"); else if (round % 3 == 2) w = Under(w, "planet-mitte");
             Play(Check, w, round, rounds == 0 ? 14 : 30);
             Console.WriteLine($"  Runde {round}: {clock.Elapsed.TotalSeconds:0.0} s");
         }
@@ -527,7 +527,7 @@ static class WholeGameTests
         }
     }
 
-    // ---- Beschädigte und alte Spielstände ----
+    // ---- Beschädigte Spielstände ----
 
     /// <summary>Kleine Karte, auf der alles einmal steht: Kohle, Werke, Wind, Sonne, Labor, Mühle, Bahnhof, Umspannwerk, Aufträge, ein Vertrag, das Land und eine ruhende Region.</summary>
     static World Small()
@@ -539,7 +539,7 @@ static class WholeGameTests
         w.GivePieces(EntityKind.Turbine, 2);
         foreach (var k in new[] { EntityKind.Pole, EntityKind.Belt, EntityKind.Miner, EntityKind.Plant, EntityKind.Freight, EntityKind.Turbine })
             for (int i = 0, n = 0; i < 99 && n < 2; i++) if (w.TryPlace(k, w.StartX + 6 * (i % 9) - 25, w.StartY + 6 * (i / 9) - 25, Dir.East)) n++;
-        Go(w, 600); w = Under(RegionTests.Travel(w, 0), "land-mitte");
+        Go(w, 600); w = Under(RegionTests.Travel(w, 0), "ebenen/wueste-2-land-mitte");
         foreach (var at in Works(w, 112, 8)) if (!Hook(w, at)) throw new Exception("Der Werkhof kommt nicht ans Netz");
         var p = w.Plants[0]; Put<Pole>(w, EntityKind.Pole, p.X - 1, p.Y + 3); Put<Lab>(w, EntityKind.Lab, p.X - 5, p.Y + 1); Put<Mill>(w, EntityKind.Mill, p.X - 5, p.Y + 6);
         Set<Turbine>(w, EntityKind.Turbine2, 100, 40); Set<Battery>(w, EntityKind.Battery, 96, 40).Stored = 5_000; Hook(w, (98, 41), (99, 41), (99, 40));
@@ -645,7 +645,7 @@ static class WholeGameTests
             var all = JsonNode.Parse(json)!; string values = (string)all["History"]!["Values"]!; all["History"]!["Values"] = values[..(values.Length / 2)] + "AAAA";
             World? w = null; try { w = SaveGame.Read(all.ToJsonString()); } catch { }
             Check("Kaputte Verläufe kosten nicht den Spielstand", w != null && w.Checksum() == SaveGame.Read(json).Checksum() && w.History.Seconds == w.History.Since && w.History.Seconds == w.Tick / 20);
-            foreach (var (what, value) in new (string, JsonNode)[] { ("HelperLevel", 7), ("Levels", new JsonArray(2_000_000_000, 0, 0, 0)), ("Tick", -9_000_000_000_000_000), ("Height", 2_000_000_000) })
+            foreach (var (what, value) in new (string, JsonNode)[] { ("HelperLevel", 7), ("Levels", new JsonArray(2_000_000_000, 0, 0, 0, 0, 0, 0, 0)), ("Tick", -9_000_000_000_000_000), ("Height", 2_000_000_000) })
             {
                 all = JsonNode.Parse(json)!; (what == "Height" ? all["Cities"]![0]!["Layout"]! : all)[what] = value; string message = ""; // ein riesiger Grundriss nähme sich mehrere GB
                 try { SaveGame.Read(all.ToJsonString()); } catch (Exception e) { message = $"{e.GetType().Name}: {e.Message}"; }
@@ -691,9 +691,9 @@ static class WholeGameTests
             Check("Eine Ölfirma lädt, auch mit Rohren in Aufträgen und Bauplänen", w.Orders.Count == 3 && w.Blueprints.Count == 1 && Survives(text, false) == "gut");
             All("Öl", fields, (path, what) => Harm(text, path, what), false, 6);
         }
-        foreach (string old in new[] { "0.8", "0.9", "0.10" })
+        foreach (string old in new[] { "drei-staedte", "fabrik" })
         {
-            string text = OldSave(old); var fields = Fields(JsonNode.Parse(text)!);
+            string text = StandTests.Text(old); var fields = Fields(JsonNode.Parse(text)!);
             All(old, fields, (path, what) => Harm(text, path, what), false, 2);
         }
         if (rounds == 0) foreach (var (what, how) in seen.OrderBy(x => x.Value).ThenBy(x => x.Key)) Console.WriteLine($"       {what}: {how}");

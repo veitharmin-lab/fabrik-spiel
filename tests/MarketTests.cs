@@ -352,10 +352,8 @@ static partial class MarketTests
             }
             Check($"Seed {seed}: Danach läuft es genau gleich weiter", where == "", where);
         }
-        var x = Rich(); var old = SaveGame.Read(SaveGame.Write(x).Replace("\"Rivals\"", "\"Weg\""));
-        Seconds(old, 60);
-        Check("Ein Land von vor den Konkurrenten bekommt welche, ohne dass dir etwas genommen wird", old.Realm.Rivals.On(Layer.Country).Count() == 3 && old.Realm[Layer.Country]!.Places.Where(p => p.Connected).All(p => p.RivalPermille == 0));
-        Check("Und die Leute kennen dich dort schon", old.Realm.Standing.OpinionOf(Faction.Towns) != 20);
+        string torn = SaveGame.Write(Rich()).Replace("\"Rivals\"", "\"Weg\""), said = "geladen"; try { SaveGame.Read(torn); } catch (InvalidDataException e) { said = e.Message; }
+        Check("Fehlen die Konkurrenten bei offenem Land, wird der Stand abgelehnt", said.Contains("Konkurrenten"), said);
     }
 
     static void Climbing(Checker Check)

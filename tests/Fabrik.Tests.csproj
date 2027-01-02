@@ -12,5 +12,4 @@
     <ProjectReference Include="../sim/Fabrik.Sim.csproj" />
   </ItemGroup>
   <ItemGroup><Compile Include="../testlabor/*.cs" /></ItemGroup>
-  <ItemGroup><EmbeddedResource Include="spielstaende/*.json" LogicalName="%(Filename)%(Extension)" /></ItemGroup>
 </Project>

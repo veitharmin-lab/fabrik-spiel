@@ -191,7 +191,6 @@ public partial class Hud
                 Head(!Fills(t.Node.Net) ? T("leer") : Holds(t.Node.Net));
                 Pair(T("in diesem Tank"), !Fills(t.Node.Net) ? T("nichts") : Tons(t.Node.Net.Level * PipeRules.TankRoom, PipeRules.TankRoom));
                 Line(); Title(T("Ganze Leitung")); Net(t.Node.Net);
-                Text(T("Ein Tank macht seine Leitung größer. Er füllt sich mit dem, was gerade niemand braucht."));
                 break;
             case Pump p:
                 Head(p.Full ? T("wartet, die Leitung ist voll") : p.Grams > 0 ? T("fördert") : T("wartet auf Druck"));
@@ -203,8 +202,8 @@ public partial class Hud
                     Line(); Title(T("Das Ölfeld"));
                     Pair(T("Druck"), T($"{f.Pressure * 100:0} %")); Bar(f.Pressure, 1);
                     Pair(T("zusammen auf Dauer"), Kilos(f.SteadyGrams, Math.Max(f.Strength, f.SteadyGrams)));
-                    Text(f.SteadyPressure < 4_500 ? T("Es sind zu viele Pumpen. Mit weniger käme mehr heraus, denn am meisten fließt nach, wenn das Feld halb voll ist.")
-                        : f.SteadyPressure > 6_000 ? T("Das Feld verträgt noch mehr Pumpen. Ganz leer wird es nie.") : T("Mehr gibt das Feld kaum her. Ganz leer wird es nie."));
+                    Text(f.SteadyPressure < 4_500 ? T("Es sind zu viele Pumpen. Mit weniger käme mehr heraus.")
+                        : f.SteadyPressure > 6_000 ? T("Das Feld verträgt noch mehr Pumpen.") : T("Mehr gibt das Feld kaum her."));
                 }
                 break;
             case Burner b:
@@ -216,8 +215,7 @@ public partial class Hud
                 if (b.SurplusKw >= PowerRules.HouseKw) Pair(T("übrig, ins Netz"), Units.Power(b.SurplusKw));
                 Pair(T($"verbrennt {Catalog.Of(b.Net.Fluid == Fluid.None ? motor ? Fluid.Diesel : Fluid.Crude : b.Net.Fluid).Name}"), Kilos(b.GramsPerSecond, b.Spec.Grams * World.TicksPerSecond));
                 Line(); Title(T("In der Leitung")); Net(b.Net);
-                Text(b.Over && b.Net.Fluid is Fluid.Heavy or Fluid.Diesel ? T("Die Leitung läuft fast über. Bis wieder Platz ist, liefert es noch vor der Kohle.")
-                    : motor ? T("Motoren holen aus jedem Kilo doppelt so viel Strom. Sie springen ein, wenn sonst nichts mehr reicht.") : T("Läuft erst, wenn Wind, Sonne und Kohle nicht reichen."));
+                if (b.Over && b.Net.Fluid is Fluid.Heavy or Fluid.Diesel) Text(T("Die Leitung läuft fast über. Bis wieder Platz ist, liefert es noch vor der Kohle."));
                 break;
             case Refiner r:
                 Head(Waits(r) ?? (r.GramsPerSecond > 0 ? T("arbeitet") : T("fährt hoch")));
@@ -231,8 +229,6 @@ public partial class Hud
                 }
                 if (r.Spec.Coke > 0) Pair(T("Koks"), Kilos(r.GramsPerSecond * r.Spec.Coke / r.Spec.In));
                 OwnUse(r.Power);
-                Text(r.Kind == EntityKind.Coker ? T("Im Koker wird aus dem zähen Rest noch einmal Diesel. Übrig bleibt Koks, der in Kraftwerken so gut brennt wie Kohle.")
-                    : T("Diesel und Schweröl müssen beide abfließen, sonst steht sie still. Nur das Gas kann als Flamme in die Luft."));
                 break;
             case Injector i:
                 Head(i.GramsPerSecond == 0 && i.Full ? T("wartet, das Feld ist voll") : i.Field is { Pressure: > 0.99 } ? T("hält den Druck im Feld") : T("drückt Gas ins Feld"));
@@ -240,7 +236,6 @@ public partial class Hud
                 Pair(T("presst Gas ein"), Kilos(i.GramsPerSecond, InjectorRules.Grams * World.TicksPerSecond)); Pair(T("bringt Rohöl"), Kilos(i.GramsPerSecond * InjectorRules.Lift));
                 if (i.Field is { } under) Pair(T("Druck im Feld"), T($"{under.Pressure * 100:0} %"));
                 OwnUse(i.Power);
-                Text(T($"Jedes Kilo Gas drückt {InjectorRules.Lift} kg Öl aus dem Gestein zu den Pumpen."));
                 break;
         }
     }

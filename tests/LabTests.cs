@@ -5,7 +5,7 @@ using Fabrik.Sim;
 using Fabrik.Testlabor;
 
 /// <summary>
-/// Das Testlabor (testlabor/): Jede Vorlage muss sich spielen lassen, nicht nur laden. Die Vorlagen ändert niemand aus Versehen (PRUEFSUMMEN.txt), umgerüstet werden sie mit LabRefit,
+/// Das Testlabor (testlabor/): Jede Vorlage muss sich spielen lassen, nicht nur laden. Die Vorlagen ändert niemand aus Versehen (PRUEFSUMMEN.txt),
 /// und der Vertragsvergleich A bis D ergibt noch dieselben Zahlen. Ändert eine neue Regel sie mit Absicht, kommt eine neue Messung daneben.
 /// </summary>
 static class LabTests

@@ -265,6 +265,7 @@ public partial class ResearchWindow : Control
         var state = Sim.StateOf(_picked);
         var kind = Kinds[(int)t.Kind];
         ShowPage(null, (int)_picked, state, () => PageOf(t.Tech));
+        _book.Visible = state != TechState.Dark && Lexicon.Open(Sim, Lexicon.About(_picked)) != null;
         bool priced = state != TechState.Done && t.Ready;
         _costs.Visible = priced;
         _pointCost.Show("forschungspunkte", T("Forschungspunkte"), Sim.Points, priced ? t.Points : 0);

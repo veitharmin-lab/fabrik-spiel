@@ -50,7 +50,7 @@ sealed class Site
     }
 
     /// <summary>Beste Stelle in der Nähe eines Punkts, null wenn nirgends Platz ist.</summary>
-    public Line? Find(EntityKind plant, int mines, double nearX, double nearY, double maxDistance, int minCells)
+    public Line? Find(EntityKind plant, int mines, double nearX, double nearY, double maxDistance, int minCells, bool dust = false)
     {
         Line? best = null; double score = double.MaxValue;
         foreach (var f in _map.Coal.Where(c => Math.Abs(c.X - nearX) + Math.Abs(c.Y - nearY) < maxDistance))
@@ -62,8 +62,8 @@ sealed class Site
                 for (int x = f.X - r; x <= f.X + r; x++)
                     foreach (bool east in new[] { true, false })
                     {
-                        if (!World.HasCoal(x, y - 1) && !World.HasCoal(x, y + 1)) continue;
-                        var l = new Line(plant, x, y, east, mines, 0);
+                        if (dust ? !World.HasCoal(x, y - 3) && !World.HasCoal(x, y + 3) : !World.HasCoal(x, y - 1) && !World.HasCoal(x, y + 1)) continue;
+                        var l = new Line(plant, x, y, east, mines, 0, dust);
                         int cells = 0; bool fits = true;
                         foreach (var (kind, px, py, _) in Parts(l))
                         {

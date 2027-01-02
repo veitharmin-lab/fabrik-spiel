@@ -103,7 +103,7 @@ public partial class Hud
     void PlantWater(Plant p, Action<string> title, Action<string, string> pair, Action<double, double> bar, Action<string> text)
     {
         var sim = Main.Sim;
-        if (!p.NeedsWater) { if (sim.Wet) { title(T("Wasser")); text(T("Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.")); } return; }
+        if (!p.NeedsWater) return;
         bool pure = p.Kind == EntityKind.Plant3;
         double most = sim.ThirstOf(p.Kind) * World.TicksPerSecond, full = sim.MaxKwOf(p.Kind), comes = most * Math.Min(1, p.WaterKw / full);
         title(pure ? T("Aufbereitetes Wasser") : T("Wasser"));

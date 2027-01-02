@@ -156,9 +156,8 @@ sealed class RegionPlayer
     }
 
     /// <summary>Die besten Plätze für eine Anlage, je Kohlefeld einer, der nächste zuerst.</summary>
-    IEnumerable<Site.Line> Places(EntityKind plant, int mines, double nearX, double nearY, double reach, int minCells, bool smoke = true)
+    IEnumerable<Site.Line> Places(EntityKind plant, int mines, double nearX, double nearY, double reach, int minCells, bool smoke = true, bool dust = false)
     {
-        bool dust = (Grinds || Third) && plant is EntityKind.Plant2 or EntityKind.Plant3;
         foreach (var f in _map.Coal.Where(c => Math.Abs(c.X - nearX) + Math.Abs(c.Y - nearY) < reach).OrderBy(c => Math.Abs(c.X - nearX) + Math.Abs(c.Y - nearY)))
         {
             Site.Line? best = null; double score = double.MaxValue; int r = f.Radius * 2;
@@ -221,7 +220,7 @@ sealed class RegionPlayer
         }
         return one;
     }
-    bool Joins(int x, int y, int city, int kw) => _w.Fits(EntityKind.Cable, x, y) && (_w.At(x, y) is null or Belt) && Beside(x, y) is { } t && t.City == city && t.Lines.Sum(NetKw) + kw <= _w.CableMaxKw;
+    bool Joins(int x, int y, int city, int kw) => _w.Fits(EntityKind.Cable, x, y) && (_w.At(x, y) is null or Belt) && Beside(x, y) is { } t && t.City == city && t.Lines.Sum(l => NetKw(l)) + kw <= _w.CableMaxKw;
     static Plant Oven(Site.Line l) { int size = World.SizeOf(l.Plant), end = l.X + l.Length * (l.East ? 1 : -1); return new Plant(l.East ? end : end - size + 1, l.Y - 1, l.East ? Dir.East : Dir.West, l.Plant); }
 
     /// <summary>Kabelweg vom Kraftwerk zu einer Stadt oder zum Umspannwerk.</summary>
@@ -284,11 +283,11 @@ sealed class RegionPlayer
     }
 
     /// <summary>Baut eine Reihe Minen samt Kraftwerk und Kabel. City -1 ist das Umspannwerk.</summary>
-    bool Extend(int city, EntityKind plant, int mines, long budget = long.MaxValue, bool poor = false)
+    bool Extend(int city, EntityKind plant, int mines, long budget = long.MaxValue, bool poor = false, bool dust = false)
     {
         double x = city >= 0 ? Site.Middle(_w.Cities[city], true) : _w.Station!.X, y = city >= 0 ? Site.Middle(_w.Cities[city], false) : _w.Station!.Y;
         (Site.Line Line, List<(int x, int y)> Way)? best = null; int tried = 0; int[]? own = null;
-        foreach (var l in Places(plant, mines, x, y, 1000, mines * 3))
+        foreach (var l in Places(plant, mines, x, y, 1000, mines * 3, dust: dust))
         {
             if (++tried > 80 || best != null && tried > 5) break;
             if (Across(l, own ??= Field(city, NetKw(l))) is not { } way || CostOf(l, way.Count) - (poor ? 11 : 0) > budget) continue;
@@ -296,9 +295,9 @@ sealed class RegionPlayer
         }
         // Ist alles von den eigenen Kabeln umstellt, geht es quer durch sie hindurch. Dann hängen beide Netze zusammen
         int[]? field = null;
-        if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l) && Watery(l, way)) { best = (l, way); break; }
+        if (best == null) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3, dust: dust).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l) && Watery(l, way)) { best = (l, way); break; }
         // Und wenn nirgends Pumpen direkt daneben passen, kommt das Wasser eben über ein Rohr
-        if (best == null && _w.Wet) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l)) { best = (l, way); break; }
+        if (best == null && _w.Wet) foreach (var l in Places(plant, mines, x, y, 1000, mines * 3, dust: dust).Take(25)) if (Across(l, field ??= Field(city)) is { } way && CostOf(l, way.Count) <= budget && !Walls(l)) { best = (l, way); break; }
         if (best is not { } b) return Fail($"kein Platz für {plant} mit {mines} Minen zu {(city < 0 ? "Umspannwerk" : _w.Cities[city].Name)}, {tried} Plätze versucht, {(city < 0 ? 0 : FreeSockets(_w.Cities[city]))} freie Anschlüsse");
         if (!Pay(CostOf(b.Line, b.Way.Count) - (poor ? 11 : 0))) return Fail("zu wenig Geld");
         var parts = Site.Parts(b.Line).ToList();
@@ -479,15 +478,16 @@ sealed class RegionPlayer
     bool Worth(Upgrade u)
     {
         if (u is not (Upgrade.Plant1 or Upgrade.Plant2 or Upgrade.Plant3)) return true;
+        if (u == Upgrade.Plant3) return _w.Plants.Any(p => p.Kind == EntityKind.Plant3); // davon kommen noch mehr
         return _w.Plants.Where(p => UpgradeRules.Of(p.Kind) == u).Sum(p => (long)_w.MaxKwOf(p.Kind)) * 4 >= _w.Plants.Sum(p => (long)_w.MaxKwOf(p.Kind));
     }
 
     /// <summary>Was eine Anlage auf Dauer ans Netz bringt, mit dem Tempo von jetzt.</summary>
-    int NetKw(Site.Line l)
+    int NetKw(Site.Line l, int? most = null)
     {
         double coal = Math.Min(l.Mines * Math.Min(l.CoalCells / 4.0 / l.Mines * _w.MinerRate(4), l.Dust ? _w.MillRate : 1e9), _w.BeltMaxRate); // Stück je Sekunde
-        var spec = PlantSpec.Of(l.Plant); int most = l.Plant == EntityKind.Plant3 ? Math.Min(_w.MaxKwOf(l.Plant), WaterRules.PurifierGrams * WaterRules.PerGram) : _w.MaxKwOf(l.Plant);
-        double made = Math.Min(coal * PowerRules.CoalEnergy / World.TicksPerSecond * (l.Dust ? spec.DustPercent : spec.CoalPercent) / 100, most);
+        var spec = PlantSpec.Of(l.Plant); int full = most ?? (l.Plant == EntityKind.Plant3 ? Math.Min(_w.MaxKwOf(l.Plant), WaterRules.PurifierGrams * WaterRules.PerGram) : _w.MaxKwOf(l.Plant));
+        double made = Math.Min(coal * PowerRules.CoalEnergy / World.TicksPerSecond * (l.Dust ? spec.DustPercent : spec.CoalPercent) / 100, full);
         return (int)Math.Min(made - l.Mines * (_w.MinerKw + (l.Dust ? _w.MillKw : 0)) - (l.Plant == EntityKind.Plant3 ? WaterRules.PurifierKw : 0), _w.CableMaxKw);
     }
     int Have(int city) => Lines.Where(l => l.City == city).Sum(l => NetKw(l.Line));
@@ -503,12 +503,18 @@ sealed class RegionPlayer
                     { if (Put(EntityKind.Lab, p.X + dx, p.Y + dy, Dir.East)) First("Labor gebaut"); return; }
     }
 
-    /// <summary>Vom ersten Handgriff bis alle Städte fertig gebaut und hell sind.</summary>
-    public void BuildCities()
+    /// <summary>Der echte Anfang mit 120 $: von Hand Kohle hacken, eine Mine, ein Kraftwerk mit Pumpe, ein Kabel zur ersten Stadt. Die zweite Mine kommt vom ersten verdienten Geld.</summary>
+    public void Begin(bool secondMine = true)
     {
         if (!Dig(_w.StartX, _w.StartY, 14)) throw new Stuck("Am Start gibt es keine Kohle zum Hacken");
         if (!Extend(0, EntityKind.Plant, 2, _w.Money, true)) throw new Stuck("Die erste Anlage geht mit dem Startgeld nicht");
-        if (_later is { } mine) Put(mine.kind, mine.x, mine.y, mine.dir); // die zweite Mine kommt vom ersten verdienten Geld
+        if (secondMine && _later is { } mine) Put(mine.kind, mine.x, mine.y, mine.dir);
+    }
+
+    /// <summary>Vom ersten Handgriff bis alle Städte fertig gebaut und hell sind.</summary>
+    public void BuildCities()
+    {
+        Begin();
         while (!_w.Cities.All(c => c.Complete))
         {
             Shop(); Lab(); foreach (var p in _w.Plants.ToList()) Irrigate(p);
@@ -531,10 +537,29 @@ sealed class RegionPlayer
     /// <summary>Erst die große Anlage, und wo die nicht mehr hinpasst, eine kleinere.</summary>
     bool Room(int city)
     {
-        foreach (int mines in new[] { 8, 6, 4 }) { if (_full.TryGetValue((city, mines), out long until) && _w.Tick < until) continue; if (Third && _w.StateOf(EntityKind.Plant3) == BuildState.Free && Extend(city, EntityKind.Plant3, mines) || Extend(city, EntityKind.Plant2, mines)) return true; _full[(city, mines)] = _w.Tick + 20 * 60 * World.TicksPerSecond; }
+        foreach (int mines in new[] { 8, 6, 4 }) { if (_full.TryGetValue((city, mines), out long until) && _w.Tick < until) continue; foreach (var (plant, dust) in Cheapest(mines)) if (Extend(city, plant, mines, dust: dust)) return true; _full[(city, mines)] = _w.Tick + 20 * 60 * World.TicksPerSecond; }
         return false;
     }
     readonly Dictionary<(int, int), long> _full = new();
+
+    /// <summary>Mit was für einer Anlage ein Kilowatt gerade am wenigsten kostet, die billigste zuerst. Kraftwerk 3 rechnet er so, wie es ausgebaut dasteht, samt einem Zehntel vom Rest des Ausbaus.</summary>
+    List<(EntityKind Plant, bool Dust)> Cheapest(int mines)
+    {
+        var all = new List<(EntityKind Plant, bool Dust)> { (EntityKind.Plant2, false) };
+        if (Grinds || Third) all.Add((EntityKind.Plant2, true));
+        if (Third && _w.StateOf(EntityKind.Plant3) == BuildState.Free) { all.Add((EntityKind.Plant3, false)); all.Add((EntityKind.Plant3, true)); }
+        if (all.Count == 1) return all;
+        static double Sum(EntityKind k, int have, int n) => Enumerable.Range(have, n).Sum(i => (double)World.PriceOf(k, i));
+        double PerKw((EntityKind Plant, bool Dust) o)
+        {
+            bool third = o.Plant == EntityKind.Plant3; int stage = _w.LevelOf(UpgradeRules.Of(o.Plant)), most = third ? WaterRules.PurifierGrams * WaterRules.PerGram : _w.MaxKwOf(o.Plant);
+            double net = NetKw(new(o.Plant, 0, 0, true, mines, mines * 4, o.Dust), most), water = Math.Min(net, most) / WaterRules.PerGram / WaterRules.WellGrams;
+            double cost = World.PriceOf(o.Plant, _w.Plants.Count(p => p.Kind == o.Plant)) + Sum(EntityKind.Miner, _w.Miners.Count, mines) + (o.Dust ? Sum(EntityKind.Mill, _w.Mills.Count, mines) : 0) + Sum(EntityKind.WellPump, _w.WaterPumps.Count, (int)water + 1);
+            if (third) { cost += World.PriceOf(EntityKind.Purifier, _w.Boosters.Count(b => b.Cleans)); for (int i = stage; i < UpgradeRules.Stages - 1; i++) cost += 2_000 * Math.Pow(2.5, i) / 10; }
+            return cost / Math.Max(1, net);
+        }
+        return [.. all.OrderBy(PerKw)];
+    }
     int _misses;
 
     /// <summary>Umspannwerk, Fernleitung und ein Tag samt Nacht ohne Ausfall.</summary>

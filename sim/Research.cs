@@ -321,9 +321,8 @@ public sealed partial class World
     SaveGame.ResearchData SaveResearch() => new(LabsFree, LabMode, _studied, _spent, (long[])_probeTicks.Clone(),
         ResearchTree.All.Where(t => Knows(t.Tech)).Select(t => t.Id).ToArray(), _labs.Select(l => new[] { l.X, l.Y }).ToArray(), (long[])_study.Clone(), Perks == CityPerkRules.Standard ? null : [Perks.LabsPercent, Perks.Probes]);
 
-    void LoadResearch(SaveGame.ResearchData? d)
+    void LoadResearch(SaveGame.ResearchData d)
     {
-        if (d == null) return;
         (LabsFree, LabMode, _studied, _spent) = (d.Free, d.Mode, d.Studied, d.Spent);
         for (int i = 0; i < Math.Min(Probes, d.Probes.Length); i++) _probeTicks[i] = d.Probes[i];
         foreach (var t in ResearchTree.All) _known[(int)t.Tech] = d.Known.Contains(t.Id);

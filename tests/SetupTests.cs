@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 /// </summary>
 static class SetupTests
 {
-    static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
+    internal static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
 
     /// <summary>Durchspielläufe, die auf GitHub fehlen dürfen, und warum.</summary>
     static readonly Dictionary<string, string> ByHand = new()
@@ -45,7 +45,7 @@ static class SetupTests
 
         Publishing(check, flows["windows.yml"]);
         var parts = called.Where(c => c.File == "fabrik-tests.yml").Select(c => c.Mode);
-        string[] must = ["ebenen", "ebenenforschung", "regionen", "naehte", "staende", "durchspiel", "vertraege", "flaute"]; // stecken nicht im Gesamtlauf, würden also still fehlen
+        string[] must = ["ebenen", "ebenenforschung", "regionen", "naehte", "staende", "durchspiel", "vertraege", "vertragswert", "flaute"]; // stecken nicht im Gesamtlauf, würden also still fehlen
         check("Die ganze Prüfung enthält alle Pflichtteile", !must.Except(parts).Any(), Missing(must.Except(parts)));
         Runs(check, flows["fabrik-tests.yml"]);
         Systems(check, flows);

@@ -291,10 +291,12 @@ public partial class WorldView
         for (var d = Dir.East; d <= Dir.North; d++) tank |= (Sim.PipeAt(x + d.Dx(), y + d.Dy())?.On(d.Opposite()) ?? (Sim.At(x + d.Dx(), y + d.Dy()) as OilTank)?.Node)?.Net.Tanks > 0;
         bool Is(Fluid f) => c.A == f || c.B == f;
         if (tank && (Is(Fluid.Water) || Is(Fluid.Pure))) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
-        for (var d = Dir.East; d <= Dir.North; d++)
-            if (Sim.At(x + d.Dx(), y + d.Dy()) is IPiped m and Entity e)
+        // Ein Rohr stößt ringsum an, ein Gebäude in der Hand nur mit seinen Anschlüssen.
+        var ends = Main.KindOf(Main.Tool) is { } held and not EntityKind.Pipe and not EntityKind.Tank && World.IsPiped(held) ? OilRules.PortsAt(held, x, y, Main.BuildDir).Select(p => (p.X, p.Y, p.Side)) : Enumerable.Range(0, 4).Select(d => (X: x, Y: y, Side: (Dir)d));
+        foreach (var (px, py, d) in ends)
+            if (Sim.At(px + d.Dx(), py + d.Dy()) is IPiped m and Entity e)
                 foreach (var p in m.Ports)
-                    if (!p.Gives && p.X == x + d.Dx() && p.Y == y + d.Dy() && p.Side == d.Opposite())
+                    if (!p.Gives && p.X == px + d.Dx() && p.Y == py + d.Dy() && p.Side == d.Opposite())
                         foreach (var f in new[] { c.A, c.B }) if ((p.Accepts & PipeRules.Bit(f)) == 0) return f == Fluid.Water && p.Accepts == WaterRules.PureBit ? T($"{Catalog.Of(e.Kind).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(e.Kind).Name} nimmt {Catalog.Of(f).None}");
         return T($"{Catalog.Of(c.A).Name} und {Catalog.Of(c.B).Name} mischen sich nicht");
     }

@@ -94,7 +94,11 @@
   "druckstation_E": [30.5, -5],
   "druckstation_S": [43, 3],
   "druckstation_W": [34, 15],
-  "druckstation_N": [20.5, 3]
+  "druckstation_N": [20.5, 3],
+  "wasseraufbereitung_E": [45.5, 43],
+  "wasseraufbereitung_S": [20.5, 47],
+  "wasseraufbereitung_W": [49.5, 43],
+  "wasseraufbereitung_N": [73.5, 48]
  },
  "kraftwerk_isolatoren": {
   "E": [[87, -3], [87, 23], [87, 47]],
@@ -114,6 +118,12 @@
  "kolonne_fackel": {"E": [57, -75], "S": [70, -72], "W": [70, -73], "N": [48, -74]},
  "farben": {"strom": "b27a54", "tot": "5c5a5c", "schatten": "1f1f248c", "umkreis": "c9a287"},
  "kraftwerk2_isolatoren": {
+  "E": [[119, -3], [119, 22], [119, 47], [119, 72]],
+  "S": [[16, 78], [48, 78], [80, 78], [112, 78]],
+  "W": [[8, -3], [8, 22], [8, 47], [8, 72]],
+  "N": [[16, -8], [48, -8], [80, -8], [112, -8]]
+ },
+ "kraftwerk3_isolatoren": {
   "E": [[119, -3], [119, 22], [119, 47], [119, 72]],
   "S": [[16, 78], [48, 78], [80, 78], [112, 78]],
   "W": [[8, -3], [8, 22], [8, 47], [8, 72]],

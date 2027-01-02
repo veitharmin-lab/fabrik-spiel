@@ -10,7 +10,7 @@ const ORT={E:{x0:41,x1:87,z0:13,z1:44,H:30,G:12,sch:[[95,15.5],[109,24]],SH:57,h
 // Oberkante des Hausdachs bei x
 const first=({x0,x1,H,G},x)=>{const c=(x0+x1)/2,e=(x1-x0)/2+2,a=2+H+.8,z=2+H+G+3;return z-(z-a)*Math.min(1,Math.abs(x-c)/e)};
 // ---- Technik der Stufen. T = Bauteile, B = Baukasten, an = wie hell Fenster und Rohre sind
-const technik=(k,B,an)=>{const{b,linie,rund,rohr,tank}=B;
+export const technik=(k,B,an)=>{const{b,linie,rund,rohr,tank}=B;
  // Lueftergehaeuse wie am Kraftwerk 1: rad = [x, y, halbe Breite]
  const saug=(x0,x1,z0,z1,y0,y1,rad)=>{k.O();b(x0,x1,y0,y1,z0,z1,'kasten');b(x0+1.5,x1-1.5,y1,y1+.3,z0+1.5,z1-1.5,'grauD');linie(x0+1,x1-1,y1-1,y1,z1,z1+.3,'hell');for(const[x,y,h=5.5]of rad){const X=B.sx(x);k.box(X/32,(y-h)/20,(z1+.15)/25,2*h/32,2*h/20,.02,'fluegel','eigen2',{uv:(p,i)=>[p.getX(i)*32-X,p.getY(i)*20-y].map(a=>a*4.9/h)})}};
  // Rauchgasfilter: stehende Kammern mit Schlitzen, unten spitze Trichter, oben Luken
@@ -20,9 +20,9 @@ const technik=(k,B,an)=>{const{b,linie,rund,rohr,tank}=B;
  const buehne=(x,z,r,y,u=3,links=u)=>{k.O();const q=z+r*.78,a=x-r-links,e=x+r+u;linie(a,e,y+5,y+6,q,q+1,'gold');linie(a,e,y,y+1,q,q+1,'orange');for(const m of[a+1,e-1])linie(m-.5,m+.5,y+1,y+5,q,q+.9,'grauD')};
  const kolonne=(x,z,r,y1)=>{k.O();rund(x,z,r,0,y1,'gruen',{naht:12});rund(x,z,r+.3,y1-5,y1,'orangeD');B.deckel(x,z,r,y1,'grauD');buehne(x,z,r,y1-13,2)};
  // Kuehlturm wie am Kraftwerk 1: unten breit, Taille, oben weiter Rand mit offener dunkler Muendung
- // fuss < 1 = schmaler Fuss, wo er zwischen zwei Isolatoren steht
- const turm=(x,z,r,y1,fuss=1)=>{k.O();const P=[[0,fuss],[.2,Math.min(.9,fuss)],[.42,.78],[.6,.69],[.72,.67],[.84,.72],[.95,.86]],FL=.62,X=B.sx(x)/32,Q=z/25,g=new THREE.LatheGeometry(P.map(([h,q])=>new THREE.Vector2(r*q/32,h*y1/20)),48);g.scale(1,1,FL);g.translate(X,0,Q);k.add(g,'turm','eigen1',{uv:(p,i)=>{const a=p.getX(i)-X,c=(p.getZ(i)-Q)/FL;return[a/Math.max(1e-4,Math.hypot(a,c)),0]}});
-  rund(x,z,r*.78,y1-9,y1-4,'orange',{r1:r*.87});rund(x,z,r*.94,y1-3,y1,'grauD',{r1:r,type:'werk'});rund(x,z,r,y1,y1+.2,'hell',{type:'werk'});rund(x,z+.4,r-2.2,y1+.3,y1+.4,'tief',{type:'flat',fl:FL*.94})};
+ // fuss < 1 = schmaler Fuss, wo er zwischen zwei Isolatoren steht, kr = Hoehe des orangen Kragens, weit 0 bis 1 = wie wenig Taille
+ const turm=(x,z,r,y1,fuss=1,{kr=5,weit=0}={})=>{k.O();const t=q=>q+(1-q)*weit,P=[[0,fuss],[.2,Math.min(.9,fuss)],[.42,t(.78)],[.6,t(.69)],[.72,t(.67)],[.84,t(.72)],[.95,t(.86)]],FL=.62,X=B.sx(x)/32,Q=z/25,g=new THREE.LatheGeometry(P.map(([h,q])=>new THREE.Vector2(r*q/32,h*y1/20)),48);g.scale(1,1,FL);g.translate(X,0,Q);k.add(g,'turm','eigen1',{uv:(p,i)=>{const a=p.getX(i)-X,c=(p.getZ(i)-Q)/FL;return[a/Math.max(1e-4,Math.hypot(a,c)),0]}});
+  rund(x,z,r*t(.78),y1-4-kr,y1-4,'orange',{r1:r*t(.87)});rund(x,z,r*.94,y1-3,y1,'grauD',{r1:r,type:'werk'});rund(x,z,r,y1,y1+.2,'hell',{type:'werk'});rund(x,z+.4,r-2.2,y1+.3,y1+.4,'tief',{type:'flat',fl:FL*.94})};
  // Oberlicht auf der Halle: schmaler zweiter Stock mit Fensterband
  const oberlicht=(y0,kante,[x0,x1,z0,z1,y1,n,r])=>{B.halle(x0,x1,z0,z1,y1,{y0,wand:'gruenD',dach:'grauD',kante});const h=(y1-y0-1.5)/r;for(let i=0;i<r;i++)B.fenster(x0+3,x1-3,y0+1.8+i*h,h-2,z1,n,an)};
  const kamin=(x,z,y,h=2.6)=>{k.O();rund(x,z,3,y,y+h,'grau',{type:'werk'});rund(x,z,1.8,y+h,y+h+.2,'tief',{type:'werk'})};

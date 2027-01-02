@@ -1,4 +1,4 @@
-# Die ganze Prüfung: Regeln auf Windows und Linux, Programm für beide bauen, auf echtem Windows und auf nacktem Linux durchspielen, alte Versionen dagegenhalten.
+# Die ganze Prüfung: Regeln auf Windows und Linux, Programm für beide bauen, auf echtem Windows und auf nacktem Linux durchspielen.
 # Läuft bei Pull Requests, von Hand und als erster Schritt jeder Veröffentlichung (windows.yml). Sie selbst veröffentlicht nichts.
 name: Fabrik-Prüfung
 on:
@@ -66,7 +66,7 @@ jobs:
           - { gruppe: Netze, teile: 'netz 500|netzwind 300|netzsonne 300|netzexport 300|windmix 400' }
           - { gruppe: Öl und Sonne, teile: 'kette|wasser|sonne|netzoel 80|baender 60|bandwerk 20' }
           - { gruppe: Region und Reise, teile: 'naehte|regionen|abschluss|bahnhof' }
-          - { gruppe: Verträge und Flaute, teile: 'vertraege 40|flaute 60|oelland' }
+          - { gruppe: Verträge und Flaute, teile: 'vertraege 40|vertragswert|flaute 60|oelland' }
           - { gruppe: Ebenen, teile: 'ebenen 60|ebenenforschung|konkurrenz 3|wildebenen 24|abend 20' }
           - { gruppe: Grundregeln, teile: 'logic|oel' } # auf Windows läuft dasselbe oben
           - { gruppe: Spielstände, teile: 'staende|robust|labor|zufall 12|ganzes 1 kaputt' }
@@ -132,27 +132,8 @@ jobs:
             bin/programm/*.tar.gz
           compression-level: 0
           if-no-files-found: error
-      - uses: actions/checkout@v4
-        with:
-          ref: v0.10
-          persist-credentials: false
-          sparse-checkout: sim
-          path: vorher
-      - name: Spielstand mit Version 0.10 erzeugen
-        shell: pwsh
-        run: |
-          dotnet new console -o generator --no-restore
-          dotnet add generator/generator.csproj reference vorher/sim/Fabrik.Sim.csproj
-          @'
-          using Fabrik.Sim;
-          var world = new World(64, 40, 7);
-          for (int i = 0; i < 1234; i++) world.Step();
-          File.WriteAllText("alt.json", SaveGame.Write(world));
-          '@ | Set-Content generator/Program.cs
-          dotnet run --project generator -c Release
-          if (!(Test-Path alt.json)) { throw 'Stand 0.10 fehlt' }
-      - name: Mitgelieferte Stände und das Prüfskript dazulegen
-        run: mkdir teststand && mv alt.json teststand/ && cp -r tests/spielstaende/0.11.json tests/spielstaende/ebenen/*.json tests/durchspiele.txt tools/alte-version-pruefen.ps1 testlabor teststand/
+      - name: Mitgelieferte Stände dazulegen
+        run: mkdir teststand && cp -r tests/spielstaende/ebenen/*.json tests/durchspiele.txt testlabor teststand/
       - uses: actions/upload-artifact@v4
         with: { name: teststand, path: teststand/, if-no-files-found: error }
   # Ein Linux, auf dem nichts installiert ist: kein .NET, kein libicu. Was dem Programm fehlt, fällt hier auf
@@ -205,20 +186,7 @@ jobs:
           if (!(Test-Path werk.json) -or !(Test-Path neu.json)) { throw 'Speicherdatei fehlt' }
           if ((Get-FileHash werk.json).Hash -ne (Get-FileHash neu.json).Hash) { throw 'Abweichung nach Neustart' }
           Write-Host "Werk nach Neustart bytegleich"
-          $old = Get-Content alt.json -Raw | ConvertFrom-Json
-          $new = Get-Content migriert.json -Raw | ConvertFrom-Json
-          if ($old.Tick -ne 1234 -or $new.Tick -ne $old.Tick -or $new.Money -ne $old.Money) { throw 'Fortschritt nach Migration abweichend' }
-          Write-Host "0.10 geladen: Tick $($new.Tick), Geld $($new.Money)"
           exit $bad
-      - name: Alte Versionen lassen neue Spielstände in Ruhe
-        if: success() || failure()
-        shell: pwsh
-        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
-        run: |
-          $alt = foreach ($v in '0.11', '0.12') { gh release download "v$v" --pattern '*-Windows.zip' --output "alt-$v.zip"; Expand-Archive "alt-$v.zip" -DestinationPath "alt-$v"; (Get-ChildItem "alt-$v" -Recurse -Filter *.exe | Where-Object Name -NotLike '*createdump*' | Select-Object -First 1).FullName }
-          $neu = (Get-ChildItem spiel -Recurse -Filter 'Kilowatt County.exe').FullName
-          & .\alte-version-pruefen.ps1 -Neu $neu -Alt $alt -Frueh "$pwd\0.11.json" -Spaet "$pwd\wueste-2-planet-fertig.json"
-          exit $LASTEXITCODE
       - name: Bild aus dem echten Fenster
         if: always()
         continue-on-error: true

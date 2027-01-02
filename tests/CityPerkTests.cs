@@ -16,7 +16,7 @@ static class CityPerkTests
     }
     static void Run(World w, int ticks, bool fuel = true)
     {
-        for (int i = 0; i < ticks; i++) { if (fuel) foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; w.Step(); }
+        for (int i = 0; i < ticks; i++) { foreach (var p in w.Plants) { p.Endless = fuel; if (fuel) p.Coal = p.Spec.Capacity; } w.Step(); } // Endless: Ein voller Bunker allein lässt keine Stadt wachsen
     }
     /// <summary>Ein Kabel zwischen den ersten beiden Städten, daran so viele Kraftwerke 2. Mehr als 60 MW trägt es nicht.</summary>
     static void Line(World w, int plants)
@@ -154,8 +154,8 @@ static class CityPerkTests
         long best = w.BestLabRate; foreach (var p in w.Plants) p.Coal = 0; w.Money = 0; Run(w, 60, fuel: false);
         check("Ist sie dunkel, ruht ihr Vorteil", !city.Lit && w.LabPerkPercent == 0 && w.LabRate == 150 * 100, $"{w.LabPerkPercent} %");
         check("Was die Region an einem Tag höchstens schafft, hängt nicht am Licht gerade eben", w.BestLabRate == best && best == 150 * 120, $"{w.BestLabRate}");
-        Run(w, 60);
-        check("Mit Licht ist er sofort wieder da", city.Lit && w.LabPerkPercent == 20, $"{w.LabPerkPercent} %");
+        int until = 0; while (!city.Lit && until++ < World.TicksPerSecond * 60) Run(w, 1); // der Dampf kommt Stück für Stück wieder, das Licht mit ihm
+        check("Mit Licht ist er sofort wieder da", city.Lit && w.LabPerkPercent == 20, $"{w.LabPerkPercent} % nach {until} Ticks");
 
         var far = With(0, Plan("kleinstadt", 60), Plan("rechenstadt", 60)); far.Cities[1].SetSteps(far.Cities[1].MaxSteps); Run(far, 10);
         check("Ohne Kabel bringt sie nichts", far.LabPerkPercent == 0 && far.BestLabRate == 100 * 100, "");

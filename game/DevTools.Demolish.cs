@@ -78,6 +78,9 @@ public partial class DevTools
         Check("Kommt etwas dazu, ist die Antwort erst wieder möglich, wenn die Folgen neu feststehen", ready && stale && Main.Hud.ClearingReady && Main.Clearing!.Count == had + 1);
         await Press(Key.Escape); Sim.Remove(22, 17); await Frames(2); money = Sim.Money; belts = Sim.Belts.Count;
 
+        await PlaytestClearingPlaces(Picture); ClearingWords();
+        money = Sim.Money; belts = Sim.Belts.Count; Main.JumpTo(0.85f); await Frames(12);
+
         // Wer auf leeren Boden drückt und dann ein Gebäude unter die Maus bekommt, reißt es nicht ab
         Move(Screen(21, 23)); await Frames(2); Mouse(Screen(21, 23), MouseButton.Left, true); await Frames(2); var still = Main.MouseScreen; double wasY = Sim.Player.Y;
         Stand(Sim.Player.X, wasY - 1); await Frames(20); Mouse(still, MouseButton.Left, false); await Frames(3);
@@ -128,7 +131,88 @@ public partial class DevTools
         Check("Der nächste Strich nimmt das Band darunter", Sim.Belts.Count == belts - 3 && Sim.Miners.Count == miners);
         await Stroke(0, (10, 21), (11, 21), (12, 21), (13, 21), (14, 21));
         Check("Je Druck höchstens ein Gebäude", Sim.Miners.Count == miners - 1);
+        await PlaytestClearingWhileBuilt(Picture);
         await Frames(2);
+    }
+
+    /// <summary>Ein Gehilfe baut weiter, was man gerade als Ganzes wegräumen will. Die Auswahl bleibt dabei dieselbe, also auch die Antwort.</summary>
+    async Task PlaytestClearingWhileBuilt(Func<string, Task> picture)
+    {
+        Main.Do(Act.Pause); Main.Select(Tool.Demolish); Sim.HireForTest(1); int y0 = (int)Sim.Player.Y - 1, x0 = (int)Sim.Player.X + 12; Main.JumpTo(0.5f); await Frames(12);
+        for (int y = y0; y < y0 + 8; y++) for (int x = x0; x < x0 + 8; x++) Sim.Do(CommandType.Plan, x, y, EntityKind.Belt, Dir.East);
+        int all = Sim.Orders.Count; Main.MarkArea(new(x0, y0), new(x0 + 7, y0 + 7)); await Until(() => Main.Hud.ClearingReady, 15); Main.Do(Act.Pause);
+        int from = Main.Clearing!.Plans.Count, until = from, locked = 0, looks = 0; string money = Main.Hud.ClearingText.Split('\n')[0];
+        for (var patience = System.Diagnostics.Stopwatch.StartNew(); patience.Elapsed.TotalSeconds < 60 && until > all / 4; looks++) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; until = Main.Clearing?.Plans.Count ?? 0; }
+        await picture("gehilfe-baut");
+        Check($"Während ein Gehilfe im Bereich baut, bleibt „Abreißen“ frei ({all} geplant, offen {from}, dann {until}, {locked} von {looks} Bildern gesperrt)", all == 64 && from > until && locked == 0 && Main.Hud.ClearingText.StartsWith(money));
+        await Click(Main.Hud.ClearingYes.GetGlobalRect().GetCenter()); await Frames(3); int left = Sim.Orders.Count(o => o.Type == OrderType.Build);
+        Check("Und ein Klick streicht, was noch geplant war", !Main.ClearingAsks && left == 0);
+
+        // Räumt er im Bereich gerade Vorgemerktes weg, ändert das die Auswahl auch nicht
+        for (int x = x0; x < x0 + 6; x++) Sim.TryPlace(EntityKind.Cable, x, y0 + 9, Dir.East);
+        int marks = Sim.Orders.Count; Main.MarkArea(new(x0, y0), new(x0 + 7, y0 + 9)); await Until(() => Main.Hud.ClearingReady, 15); locked = 0;
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 60 && Sim.Orders.Count > 0;) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; }
+        Check($"Auch während er Vorgemerktes wegräumt ({marks} Aufträge, am Ende {Sim.Orders.Count}, {Main.Clearing?.Count} ausgewählt, {locked} Bilder gesperrt)", marks > 0 && Sim.Orders.Count == 0 && locked == 0 && Main.Clearing?.Count == 6);
+        Main.DropClearing();
+    }
+
+    /// <summary>Wo auch immer der Bereich liegt und die Maus loslässt: Die Übersicht klappt nicht unter ihr auf und bleibt dann, wo sie ist.</summary>
+    async Task PlaytestClearingPlaces(Func<string, Task> picture)
+    {
+        var hud = Main.Hud; var bad = new System.Collections.Generic.List<string>(); int asked = 0, jumps = 0;
+        foreach (var (size, ui) in new[] { (new Vector2I(1280, 720), 125), (new Vector2I(1600, 900), 100), (new Vector2I(1280, 720), 150) })
+        {
+            GetWindow().Size = size; Settings.SetUiScale(ui); await Frames(12); float unit = ui / 100f; var screen = GetViewport().GetVisibleRect().Size; var there = Main.GetCanvasTransform().AffineInverse();
+            Vector2I w0 = WorldView.ToCell(there * (screen * new Vector2(.32f, .65f))), w1 = WorldView.ToCell(there * (screen * new Vector2(.76f, .65f))); var laid = Enumerable.Range(w0.X, w1.X - w0.X + 1).Where(x => Sim.At(x, w0.Y) == null && Sim.TryPlace(EntityKind.Cable, x, w0.Y, Dir.East)).ToList(); // damit dort etwas steht
+            foreach (var (a, b) in new[] { (new Vector2(.3f, .58f), new Vector2(.78f, .72f)), (new(.3f, .3f), new(.78f, .8f)), (new(.05f, .1f), new(.95f, .85f)), (new(.55f, .4f), new(.7f, .6f)), (new(.3f, .5f), new(.45f, .6f)) })
+                foreach (var (from, to) in new[] { (a, b), (b, a), (new Vector2(a.X, b.Y), new Vector2(b.X, a.Y)), (new Vector2(b.X, a.Y), new Vector2(a.X, b.Y)) })
+                {
+                    Vector2I one = WorldView.ToCell(there * (screen * from)), two = WorldView.ToCell(there * (screen * to)); Move(screen * to); await Frames(1);
+                    Main.MarkArea(one, two); await Frames(2); if (!hud.ClearingShown) continue;
+                    asked++; var box = hud.ClearingRect; string where = $"{size.X} bei {ui} %, {from} bis {to}";
+                    if (box.HasPoint(screen * to / unit)) bad.Add($"{where}: unter der Maus");
+                    if (!new Rect2(Vector2.Zero, screen / unit).Encloses(box)) bad.Add($"{where}: nicht ganz im Bild");
+                    if (box.Intersects(hud.CornerRect) || box.Intersects(hud.BarRect)) bad.Add($"{where}: auf Knöpfen oder Bauleiste");
+                    Move(box.GetCenter() * unit); await Frames(2); if (!hud.ClearingRect.Position.IsEqualApprox(box.Position) && hud.ClearingRect.Size == box.Size) jumps++;
+                    Main.DropClearing(); await Frames(1);
+                }
+            // Der breite, flache Bereich aus der Gegenprüfung: Ein zweiter Klick, ohne die Maus zu bewegen, reißt nichts ab
+            void Tidy() { foreach (int x in laid) Sim.Remove(x, w0.Y); }
+            if (size.X > 1280 || ui > 125) { Tidy(); continue; }
+            var (p, q) = (screen * new Vector2(.3f, .58f), screen * new Vector2(.78f, .72f)); int plants = Sim.Plants.Count, cables = Sim.Cables.Count;
+            Move(p); await Frames(2); Mouse(p, MouseButton.Left, true); await Frames(2); Move((p + q) / 2); await Frames(2); Move(q); await Frames(3); Mouse(q, MouseButton.Left, false); await Frames(3);
+            bool asks = hud.ClearingShown; await Until(() => hud.ClearingKnown, 15); await picture("breit"); Mouse(q, MouseButton.Left, true); await Frames(1); Mouse(q, MouseButton.Left, false); await Frames(3);
+            Check("Nach einem breiten Bereich reißt ein zweiter Klick an derselben Stelle nichts ab", asks && !Main.ClearingAsks && Sim.Plants.Count == plants && Sim.Cables.Count == cables && Sim.Orders.Count == 0); Tidy();
+        }
+        Check($"Die Übersicht klappt nie unter der Maus, auf Knöpfen oder außerhalb auf ({asked} Bereiche{string.Concat(bad.Take(6).Select(b => "; " + b))})", asked >= 40 && bad.Count == 0);
+        Check($"Und sie weicht der Maus danach nicht aus ({jumps} Sprünge)", jumps == 0);
+
+        // Im Testlabor liegt oben ein Zettel. Er macht Platz, wo sie ihn bräuchte, und kommt danach wieder
+        GetWindow().Size = new Vector2I(1600, 900); Settings.SetUiScale(125); await Frames(12);
+        Testlab.Catalog ??= Fabrik.Testlabor.LabCatalog.Load(Testlab.FindFolder()); Testlab.Current = new("abriss", "", DateTime.Now, Sim.Tick, 0, 0);
+        var note = new TestlabNote { Main = Main }; Main.AddChild(note); await Frames(6); var paper = note.FindChildren("*", "PanelContainer", true, false).OfType<PanelContainer>().First();
+        bool before = note.Visible; var view = GetViewport().GetVisibleRect().Size; var back = Main.GetCanvasTransform().AffineInverse(); int hidden = 0, beside = 0, covered = 0;
+        foreach (var (from, to) in new[] { (new Vector2(.35f, .22f), new Vector2(.6f, .69f)), (new(.25f, .04f), new(.5f, .78f)), (new(.3f, .5f), new(.45f, .7f)), (new(.55f, .4f), new(.7f, .6f)) })
+        {
+            Move(view * to); Main.MarkArea(WorldView.ToCell(back * (view * from)), WorldView.ToCell(back * (view * to))); await Frames(4); if (!hud.ClearingShown) continue;
+            if (hidden == 0 && !note.Visible) { await Until(() => hud.ClearingKnown, 15); await picture("labor-zettel"); }
+            if (note.Visible) beside++; else hidden++;
+            if (note.Visible && paper.GetRect().Intersects(hud.ClearingRect)) covered++;
+            Main.DropClearing(); await Frames(3); if (!note.Visible) covered++;
+        }
+        Check($"Im Testlabor macht der Zettel der Übersicht Platz und kommt danach wieder ({hidden} Mal weg, {beside} Mal daneben)", before && hidden > 0 && covered == 0);
+        note.QueueFree(); Testlab.Current = null; Settings.SetUiScale(100); await Frames(12);
+    }
+
+    /// <summary>Die Zeilen, die im Lauf nur kurz oder selten zu sehen sind.</summary>
+    void ClearingWords()
+    {
+        var plant = Sim.Plants[0]; int asked = 0; string save = SaveGame.Write(Sim);
+        var some = ClearingOutlook.Of(save, plant.X, plant.Y, plant.X, plant.Y, () => ++asked >= 240); var all = ClearingOutlook.Of(save, plant.X, plant.Y, plant.X, plant.Y);
+        Check("Solange er rechnet, steht das da, auch wenn schon Folgen feststehen", some.Any && Hud.CheckedSoFar(some, false) == "prüft, wem danach Strom fehlt" && Hud.CheckedSoFar(null, false) == Hud.CheckedSoFar(some, false));
+        Check($"Hört er früher auf, steht da, bis wann geprüft ist ({Hud.CheckedSoFar(some, true)})", Hud.CheckedSoFar(some, true) == "Geprüft sind nur die nächsten 4 Minuten." && all.Any && Hud.CheckedSoFar(all, true) == "");
+        var line = new Clearing(0, 0, 1, 1); (line.Kinds[EntityKind.GridTower], line.Kinds[EntityKind.GridStation]) = (2, 1);
+        Check($"Zwei Fernmasten heißen auch so ({Hud.ClearingParts(line)})", Hud.ClearingParts(line).Contains("2\u00a0Fernmasten") && Hud.ClearingParts(line).Contains("1\u00a0Umspannwerk"));
     }
 
     /// <summary>Land, Kontinent, Planet: Mit dem Abrisswerkzeug gilt erst der zweite Klick, und er sagt, welche Leitungen mitgehen.</summary>
@@ -143,9 +227,9 @@ public partial class DevTools
         string Note() => Desk.Part<BoardHand>().Note; long money = Sim.Money; var at = Maps.PointOf(cell);
         await Press(Key.X); await Frames(3); Move(at); await Frames(4);
         Check($"Mit dem Abrisswerkzeug steht dort, was es bringt und was mitgeht ({Note().ReplaceLineEndings(", ")})", Desk.Tool == BoardTool.Demolish && Note().Contains(lines == 1 ? "mit einer Leitung" : $"mit {lines} Leitungen") && Note().Contains('+'));
-        await Click(at); await Frames(4); bool asks = Note().Contains("Nochmal klicken"); await shot("werk-nochmal");
-        await Click(at); await Frames(3);
-        Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", asks && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
+        for (int i = 0; i < 2; i++) { Mouse(at, MouseButton.Left, true); Mouse(at, MouseButton.Left, false); } // im selben Bild, sonst ist es auf einem langsamen Rechner kein Doppelklick mehr
+        await Frames(3);
+        Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", land.StationAt(cell) != null && Note().Contains("Nochmal klicken")); await shot("werk-nochmal");
         Move(at + new Vector2(0, 90)); await Frames(4); Move(at); await Frames(4); bool forgot = !Note().Contains("Nochmal klicken");
         await Wait(0.6f); await Click(at); await Frames(4);
         Check("Wer wegzieht, fängt von vorn an", forgot && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
@@ -192,8 +276,9 @@ public partial class DevTools
         Check("Mit einem Kraftwerk in der Hand sieht man die Zonen aller Kurorte, die noch wachsen, ohne darauf zu zeigen", none && Main.IsFar && Main.View.ZonesShown.Count == Sim.Cities.Count(c => !c.Built && c.CleanZone != null) && Main.View.ZonesShown.Contains(spa.CleanZone!.Value)); await picture("kurort-fern-hand"); Main.Select(Tool.None); await Frames(2);
         Main.JumpTo(0.5f); await Frames(12);
 
-        // Ein großer Abriss am stärksten Kraftwerk
-        var plant = Sim.Plants.Where(p => p.LoadKw > 0).MaxBy(p => p.LoadKw)!; stand(plant.X - 1.5, plant.Y + 1.5); await Frames(12);
+        // Ein großer Abriss am Kraftwerk neben einer Stadt, der schon Strom fehlt. Das stärkste taugt dafür nicht: Oft springen andere für es ein
+        var hungry = Sim.Cities.Where(c => c.SuppliedKw > 0 && c.SuppliedKw < c.DemandKw).MaxBy(c => c.DemandKw - c.SuppliedKw)!;
+        var plant = Sim.Plants.Where(p => p.LoadKw > 0).MinBy(p => Math.Abs(p.X - hungry.X) + Math.Abs(p.Y - hungry.Y))!; stand(plant.X - 1.5, plant.Y + 1.5); await Frames(12);
         Main.Select(Tool.Demolish); await pull((plant.X - 8, plant.Y - 5), (plant.X + 7, plant.Y + 7), true); await known();
         var clock = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) Sim.ClearingOf(plant.X - 20, plant.Y - 20, plant.X + 20, plant.Y + 20);
         GD.Print($"{Main.Hud.ClearingText}\n  Auswahl von 41 x 41 Feldern: {clock.Elapsed.TotalMilliseconds / 200:0.00} ms");

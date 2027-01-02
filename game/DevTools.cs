@@ -122,6 +122,7 @@ public partial class DevTools : Node
             if (a == "--playtest=oel") { try { await Frames(3); await PlaytestOil(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=wasser") { try { await Frames(3); await PlaytestWater(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=werk")) { try { await Frames(3); await PlaytestWorks(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a.StartsWith("--playtest=wachstum")) { try { await Frames(3); await PlaytestGrowth(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=stadt")) { try { await Frames(3); await PlaytestCity(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=kontur")) { try { await Frames(3); await PlaytestRoutes(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=abriss")) { try { await Frames(3); await PlaytestDemolish(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
@@ -135,6 +136,7 @@ public partial class DevTools : Node
             if (a == "--playtest=bahnhof") { try { await Frames(3); await PlaytestFreight(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=fenster")) { try { await Frames(3); await PlaytestWindows(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : ""); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=ansammeln")) { try { await Frames(3); await PlaytestEndurance(a.Split(',')[1..]); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
+            if (a == "--playtest=vertraege") { try { await Frames(3); await PlaytestDeals(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a == "--playtest=klang") { try { await Frames(3); await PlaytestSound(); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=labor")) { try { await Frames(3); await PlaytestLab(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
             if (a.StartsWith("--playtest=bedienung")) { try { await Frames(3); await PlaytestHandling(a.Contains(',') ? a[(a.IndexOf(',') + 1)..] : null); } catch (Exception e) { GD.PrintErr(e.ToString()); _failed++; } play = true; }
@@ -194,7 +196,7 @@ public partial class DevTools : Node
         await Frames(3);
         CheckSmooth();
         PlaytestSave();
-        PlaytestTakeOver();
+        PlaytestOldFiles();
         await PlaytestBefore();
         if (OperatingSystem.IsWindows()) await PlaytestClose(); // nur dort sperrt eine offene Datei auch das Ersetzen
         else GD.Print("--     Schließen bei gesperrter Datei: nur unter Windows prüfbar");
@@ -601,6 +603,8 @@ public partial class DevTools : Node
             System.IO.Directory.CreateDirectory(SaveFile.FilePath + ".neu");
             Check("Kein Platz für die Sicherung: der jetzige Stand bleibt, wo er ist", SaveFile.Backup() is var (much, _, _) && !SaveFile.UseBackup(much) && System.IO.File.ReadAllText(SaveFile.FilePath) == saved);
             System.IO.Directory.Delete(SaveFile.FilePath + ".neu");
+            var eve = new System.DateTime(2026, 12, 24, 18, 5, 0); foreach (string one in System.IO.Directory.GetFiles(dir, $"{SaveStem}.sicherung-*.json")) System.IO.File.Delete(one);
+            System.IO.File.SetLastWriteTime(SaveFile.FilePath, eve); Check("Eine Sicherung trägt das Datum des Spielstands, nicht das der Kopie", SaveFile.Open().World != null && SaveFile.Backup() is (_, var when, _) && when == eve);
             var later = SaveGame.Read(saved); for (int i = 0; i < 10; i++) later.Step();
             System.IO.File.WriteAllText(Named("sicherung-20990101"), SaveGame.Write(later));
             Check("Auf Wunsch eine ältere Sicherung", SaveFile.Backup() is var (last, _, _) && last.EndsWith("20990101.json") && SaveFile.Backup(later.Tick) is var (older, _, _) && System.IO.File.ReadAllText(older) == saved && SaveFile.Backup(0) == null);
@@ -789,7 +793,7 @@ public partial class DevTools : Node
         var city = w.Cities[1];
         await Frames(3);
         await Click(FindExact("[V] Verträge").GetGlobalRect().GetCenter()); await Frames(3);
-        Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabel("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
+        Check("Knopf öffnet das Vertragsfenster mit dem Angebot", FindLabelWith("Dein erster Vertrag") != null && FindLabel(Units.Power(city.Offer!.Value.Kw)) != null);
         Fuel(); await Click(FindExact("Unterschreiben").GetGlobalRect().GetCenter()); await Frames(6);
         Check("Unterschrieben, der Strom fließt", city.Contract is { ShortTicks: 0 } c && c.SuppliedKw == c.Kw && FindLabel("Läuft seit heute") != null);
         for (int i = 0; i < World.TicksPerSecond; i++) w.Step(); // das Ansehen rechnet einmal je Sekunde

@@ -31,9 +31,8 @@ Map and towns
 In the menu, "New game" lets you choose a landscape and a difficulty. If you give the map a name, the same name with the
 same landscape and difficulty always creates exactly this map. Without a name it is random. A map has 8 to 12 towns,
 harder maps usually have more. Point at a town to see its level and what it needs. The M key jumps from town to town and
-then back to your character. A town's level shows how far it is built up, big towns have more levels. A saved game from
-an older version continues on its old map. Long cables lose power, the first 150 m are free. Residential towns need more
-power in the evening than during the day.
+then back to your character. A town's level shows how far it is built up, big towns have more levels. Long cables lose
+power, the first 150 m are free. Residential towns need more power in the evening than during the day.
 
 Seeing the whole region
 Keep zooming out with the mouse wheel: the factory turns smoothly into the map of the whole region. Every town shows its
@@ -46,8 +45,11 @@ Contracts
 Once the first town is 60% built, the second one offers you a contract. A "Contracts" button (V key) then appears in the
 top right corner. You supply a fixed amount of power day and night, on top of your regular sales, and get more per MWh
 for it. A whole day without an outage earns a bonus and trust, an outage costs a penalty. Contracts run until you
-cancel. You can do that at any time, but it costs one level of trust and a day without an offer. Your first contract
-adds the "Reputation" tab. It shows what people think of your company, and why.
+cancel. You can do that at any time, but it costs one level of trust and a day without an offer.
+The list at the top shows all contracts, below it you see the one you clicked. You can switch the charts below on and
+off one by one and reorder them with the small arrows, and the game remembers it. "Difference" is a
+calculation: the game runs the next day twice, with and without the contract.
+Your first contract adds the "Reputation" tab. It shows what people think of your company, and why.
 
 Blueprints
 As soon as three towns are on your grid, the build catalog has a "Blueprints" category. Press C (or click "Capture
@@ -121,6 +123,7 @@ Overview
 Click the values in the top left corner (money, backpack, power, towns) to open the overview with charts and tables.
 Point at a chart to see the values from back then. Click a row of the table to highlight its line. If a saved game is
 older than the overview, the recording starts when you first load it.
+On the "Charts" tab you choose for yourself what you want to see side by side.
 
 Coal mill and power plant 2
 They appear in the catalog with your second power plant and are unlocked after mining 500 kg of coal.
@@ -141,21 +144,19 @@ Save file
 The game saves every 30 seconds and when you close it. The file is outside this folder:
 {windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
 {linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
-So a new version picks it up on its own. To take it to another PC, copy this file to the same place there.
+To take it to another PC, copy this file to the same place there.
 {windows}It also works on Linux, there it goes into ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}It also works on Windows, there it goes into %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
-The file used to be called "spielstand.json" (up to version 0.12) and then "spielstand2.json" (until water was added). On
-its first start the game takes over the latest of them as a copy, the original stays as it is. If you ever start an older
-version again, it continues with its own file and leaves your new saved game alone. What you play there no longer shows up
-here. Power plants from an old saved game keep running without water.
+The game is still being made: saved games from before water was added can no longer be loaded, and a new version may start
+from scratch again. The old files "spielstand.json" (up to version 0.12) and "spielstand2.json" stay as they are. You can
+keep playing them with the version they come from.
 
 Next to it are backups from the last five days you played ("spielstand3.sicherung-" and the date). If the saved game ever
 can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand3.json"
 somewhere else and rename the backup to "spielstand3.json".
 Your old game isn't gone after "New game" either: until you choose a landscape, buttons there take you back to your last
 three games. These and all older ones are in the same folder as "spielstand3.alt-" with the date.
-Older games are called "spielstand2.alt-" there, and those from up to version 0.12 "spielstand.alt-".
 
 If something goes wrong
 In the same folder as the saved game, "logs" contains a log (godot.log and the ones before it). With it and the saved game

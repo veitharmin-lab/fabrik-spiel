@@ -25,6 +25,7 @@ public partial class RegionView : Node2D
     readonly Node2D _cities = new();
     readonly List<CityTile> _tiles = new();
     readonly RegionNetwork _network;
+    internal readonly RegionCranes Cranes;
     readonly RegionFigure _figure;
     readonly CanvasLayer _layer = new();
     public RegionPlates Plates { get; private set; } = null!;
@@ -48,6 +49,7 @@ public partial class RegionView : Node2D
     {
         (Main, World, _sim) = (main, world, main.Sim);
         _network = new RegionNetwork { Shrink = () => _shrink, Sim = _sim };
+        Cranes = new RegionCranes { Shrink = () => _shrink, Sim = _sim, World = World };
         _figure = new RegionFigure { Region = this };
         Visible = false;
     }
@@ -97,12 +99,13 @@ public partial class RegionView : Node2D
             _tiles.Add(tile);
             _cities.AddChild(tile);
         }
+        AddChild(Cranes);
         AddChild(_figure);
         Ready = true;
     }
 
-    /// <summary>Wer aufhört, bevor das Bild fertig ist, hat drei Knoten, die noch nirgends hängen. Godot räumt nur auf, was im Baum ist.</summary>
-    public override void _ExitTree() { if (!Ready && !_figure.IsQueuedForDeletion()) { _network.QueueFree(); _cities.QueueFree(); _figure.QueueFree(); } }
+    /// <summary>Wer aufhört, bevor das Bild fertig ist, hat Knoten, die noch nirgends hängen. Godot räumt nur auf, was im Baum ist.</summary>
+    public override void _ExitTree() { if (!Ready && !_figure.IsQueuedForDeletion()) { _network.QueueFree(); _cities.QueueFree(); Cranes.QueueFree(); _figure.QueueFree(); } }
 
     internal RegionCanvas.Shrinker Shrink => _shrink;
 
@@ -132,6 +135,7 @@ public partial class RegionView : Node2D
         foreach (var t in _tiles) if (t.Refresh()) break;
         foreach (var t in _tiles) t.Light(World.Daylight, Mathf.Max(zoom, farthest)); // noch weiter draußen schrumpft alles gemeinsam
         _network.Refresh(Mathf.Max(zoom, farthest * 0.7f));
+        Cranes.Refresh(Mathf.Max(zoom, farthest));
         _figure.Scale = Vector2.One / Mathf.Max(zoom, farthest) * RegionFigure.Size; _figure.Modulate = new Color(1, 1, 1, whole);
         _figure.Position = World.PositionOf(_sim.Player);
         _figure.QueueRedraw();

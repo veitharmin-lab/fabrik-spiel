@@ -12,6 +12,7 @@ public static partial class Lexicon
         Topic("staedte", "zeichen_stadt", () => T("Städte"), _ => true, w =>
         [
             T($"Städte kaufen deinen Strom. Sie wachsen Stockwerk für Stockwerk, solange Strom für sie frei ist. Je mehr frei ist, an desto mehr Häusern wird gleichzeitig gebaut, höchstens an {CityRules.MaxSites}."),
+            T("Frei ist nur, was auf Dauer übrig bleibt. Bei Kohle zählt, was die Minen nachliefern, nicht der Vorrat im Bunker. Mit Strom aus Kohle beginnt sie neue Häuser erst, wenn der Bunker zu drei Vierteln voll ist."),
             T("Das Level zeigt, wie weit eine Stadt gebaut ist. Mit jedem Stockwerk braucht sie mehr Strom. Beim höchsten Level ist sie fertig."),
             T("Ist kein Strom mehr frei, wächst sie nicht weiter, bleibt aber hell. Bekommt sie weniger, als sie braucht, gehen von außen nach innen die Lichter aus, und der Bau ruht. Kleiner wird sie nie."),
             Sentences(
@@ -37,8 +38,16 @@ public static partial class Lexicon
             T("Geld gibt es für Strom, der in einer Stadt ankommt. Jede Stadt zahlt ihren eigenen Preis, er steht in ihrem Fenster. Was unterwegs in den Kabeln verloren geht, bezahlt niemand."),
             T($"Strom, den gerade niemand braucht, geht für {PowerRules.SurplusPrice} $/MWh ins Netz, solange eine Stadt angeschlossen ist. Das ist viel weniger, als Städte zahlen. Kohlekraftwerke verkaufen ihn erst, wenn ihr Bunker voll ist."),
             T("Erreicht eine Stadt ein neues Level, zahlt sie einmal extra. Je größer sie dann ist, desto mehr ist es."),
-            w.ContractsKnown ? T($"Verträge bringen mehr Geld für dieselbe Menge Strom und einen Bonus für jeden Tag ohne Ausfall. Bekommt ein Vertrag länger als {ContractRules.GraceTicks / World.TicksPerSecond} Sekunden zu wenig Strom, kostet das Strafe.") : null,
-        ], "staedte", "netz", "verluste"),
+            w.ContractsKnown ? T("Mit einem Vertrag zahlt eine Stadt mehr für dieselbe Menge Strom, solange er nicht ausfällt.") : null,
+        ], "vertraege", "staedte", "netz", "verluste"),
+
+        Topic("vertraege", "zeichen_vertrag", () => T("Verträge"), w => w.ContractsKnown, w =>
+        [
+            T($"Mit einem Vertrag lieferst du einer Stadt Tag und Nacht gleich viel Strom, zusätzlich zu dem, was sie selbst braucht. Sie zahlt dafür mindestens {ContractRules.PricePercent - 100} % mehr. Unterschreiben kannst du nur, wenn dein Strom auf Dauer dafür reicht."),
+            T($"Jeder Tag ohne Ausfall bringt einen Bonus, {ContractRules.BonusPercent} % von dem, was der Vertrag am Tag zahlt. Fehlt länger als {ContractRules.GraceTicks / World.TicksPerSecond} Sekunden Strom, kostet jede angefangene Minute {ContractRules.FinePercent} % davon. Der Ausfall endet erst, wenn der Strom wieder {ContractRules.SteadyTicks / World.TicksPerSecond} Sekunden am Stück fließt."),
+            T($"Tage ohne Ausfall bringen Vertrauen, in höchstens {ContractRules.MaxTrust} Stufen. Mit jeder bietet die Stadt mehr Leistung zu einem besseren Preis an. Ein Ausfall kostet eine Stufe. Eine Kündigung auch, und dann macht die Stadt einen Tag lang kein Angebot. Erst wenn eine Stadt dir vertraut, meldet sich die nächste."),
+            T("Verträge kommen gleich nach deiner eigenen Fabrik dran, vor allen Häusern. Wird der Strom knapp, gehen zuerst in den Städten die Lichter aus."),
+        ], "geld", "netz", "speicher", "staedte"),
 
         Topic("forschen", "zeichen_forschung", () => T("Punkte und Proben"), w => w.LabsFree, w =>
         [

@@ -6,7 +6,7 @@ using static ExportTests;
 /// <summary>Teil "regionen": in eine andere Region ziehen und zurück, was mitreist, was dort bleibt und was ruhende Regionen weiter bringen.</summary>
 static partial class RegionTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Old, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Pumps, Evening, Line, Country, Given, Exams, Rubbish, Towers, Nets, Cut, Drawn, Reload, Oil, Mixes);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Plans, Surveys, Trip, Quiet, Fields, Finish, Replays, Curves, Played, Visit, Left, Trips, Days, Windy, Stay, Rivals, Parts, Mines, Pumps, Evening, Line, Country, Given, Exams, Rubbish, Towers, Nets, Cut, Drawn, Reload, Oil, Mixes);
 
     /// <summary>Fertige Heimat mit laufender Fabrik, das Land ist offen.</summary>
     internal static World Open()
@@ -115,7 +115,7 @@ static partial class RegionTests
     static string Firm(World w)
     {
         var d = w.ToData(true);
-        return JsonSerializer.Serialize(new { d.Tick, d.Earned, d.Revenue, d.Levels, d.CoalMined, d.CoalBurned, d.CoalMilled, d.EnergySold, d.HelperLevel, d.Player.Pocket, d.Player.CoalByHand, d.Bar, d.Blueprints, d.BlueprintsFree, d.SecondStageSeen, d.Research!.Known, d.Research.Studied, d.Research.Spent, d.Research.Probes, d.Research.Free, d.Research.Mode, d.Parts!.Spare, d.Parts.Built, d.Parts.Made, d.LevelBonus, d.Fines, w.SpentOnBuildings, w.SpentOnUpgrades });
+        return JsonSerializer.Serialize(new { d.Tick, d.Earned, d.Revenue, d.Levels, d.CoalMined, d.CoalBurned, d.CoalMilled, d.EnergySold, d.HelperLevel, d.Player.Pocket, d.Player.CoalByHand, d.Bar, d.Blueprints, d.BlueprintsFree, d.SecondStageSeen, d.Research.Known, d.Research.Studied, d.Research.Spent, d.Research.Probes, d.Research.Free, d.Research.Mode, d.Parts.Spare, d.Parts.Built, d.Parts.Made, d.LevelBonus, d.Fines, w.SpentOnBuildings, w.SpentOnUpgrades });
     }
     static int Proben(World w) => Enum.GetValues<Probe>().Sum(w.ProbesOf);
     static string Differ(string a, string b)
@@ -148,7 +148,7 @@ static partial class RegionTests
     /// <summary>Jedes Feld im Spielstand muss bewusst der Region oder der Firma gehören. Kommt eins dazu, erinnert dieser Test daran.</summary>
     static void Fields(Checker Check)
     {
-        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "CitySteps", "CityGrowth", "Orders", "CityFloors", "CitySites", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies", "Wet", "Junctions"],
+        string[] land = ["Version", "Width", "Height", "Seed", "Coal", "Belts", "Miners", "Plants", "Cables", "Orders", "Poles", "Mills", "Land", "Cities", "History", "Regions", "Energies", "Wet", "Junctions"],
             firm = ["Tick", "Money", "Earned", "CoalMined", "CoalBurned", "EnergySold", "Levels", "HelperLevel", "SecondStageSeen", "CoalMilled", "Bar", "Revenue", "DustBurned", "ShortSeconds", "ContractRevenue", "ContractBonus", "Fines", "BlueprintsFree", "Blueprints", "SurplusRevenue", "LevelBonus"],
             both = ["Player", "Helpers", "Post", "Income", "Placed", "Research", "Parts", "Realm", "Rivals", "Freight", "Sight"];
         var all = typeof(SaveGame.Data).GetProperties().Select(p => p.Name).ToArray();
@@ -236,16 +236,16 @@ static partial class RegionTests
         Check("Danach geht es ohne Sprung weiter", back.History.Read("geld.verdient", 0)[^2..].All(v => v is >= 0 and < 1_000), string.Join(" ", back.History.Read("geld.verdient", 0)[^3..]));
     }
 
-    static void Old(Checker Check)
+    static void Played(Checker Check)
     {
-        foreach (string v in new[] { "0.8", "0.9" })
+        foreach (string v in new[] { "drei-staedte", "fabrik" })
         {
-            var w = SaveGame.Read(OldSave(v)); Go(w, 200);
+            var w = SaveGame.Read(StandTests.Text(v)); Go(w, 200);
             w.FinaleDone = true; w.Realm.RegionDone = true; w.Money += 1_000_000; Go(w, 60);
             w.Do(CommandType.RealmOpen, 0); string before = Home(w); int cities = w.Cities.Count;
             var n = Travel(w, FreePlace(w)); Go(n, 200);
             var back = Travel(SaveGame.Read(SaveGame.Write(n)), 0);
-            Check($"Mit einem Spielstand aus {v} kann man auch reisen", Home(back) == before && back.Cities.Count == cities, Differ(before, Home(back)));
+            Check($"Aus der gespielten Fabrik {v} kann man auch reisen", Home(back) == before && back.Cities.Count == cities, Differ(before, Home(back)));
         }
     }
 

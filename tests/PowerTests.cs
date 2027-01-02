@@ -15,7 +15,8 @@ static partial class PowerTests
         return w.Plants[^1];
     }
 
-    static void Fuel(World w) { foreach (var p in w.Plants) p.Coal = Plant.CoalCapacity; }
+    /// <summary>Volle Bunker, und die Kohle reicht ewig.</summary>
+    static void Fuel(World w) { foreach (var p in w.Plants) { p.Coal = Plant.CoalCapacity; p.Endless = true; } }
 
     public static void Run(Action<string, bool, string> check)
     {
@@ -59,11 +60,15 @@ static partial class PowerTests
             var p = Line(w, 6);
             int[] Lots() => Enumerable.Range(0, w.City.LotCount).Where(l => w.City.BuildingProgress(l) >= 0).ToArray();
             Check("Ohne Strom wird nicht gebaut", w.City.ActiveSites == 0 && Lots().Length == 0);
-            p.Coal = 6; w.Step();
-            Check("Ohne vollen Bunker wächst nur ein Haus", w.City.ActiveSites == 1 && w.City.ReserveKw == 0);
+            p.Coal = 6; p.Endless = true; w.Step();
+            Check("Ohne gut gefüllten Bunker fängt sie kein Haus an", w.City.FullyLit && w.City.ActiveSites == 0 && w.City.ReserveKw == 0 && w.City.Limit == CityLimit.NoSpare, $"{w.City.Limit}");
+            p.Coal = Plant.CoalCapacity; p.Endless = false; w.Step();
+            Check("Ein voller Bunker ohne Nachschub reicht auch nicht", w.City.FullyLit && w.City.ActiveSites == 0 && w.City.ReserveKw == 0);
+            w.City.SetSteps(8); Fuel(w); w.Step();
+            Check("Erst mit Reserve, die bleibt, wächst sie", w.City.ActiveSites == 1 && w.City.ReserveKw == 2000, $"{w.City.ActiveSites} Häuser, {w.City.ReserveKw} kW");
             int lot = Lots()[0], high = w.City.Floors(lot);
             for (int t = 0; t < 20 * 600 && w.City.Floors(lot) == high; t++) { if (p.Coal < 6) p.Coal = 6; w.Step(); }
-            Check("Das Gerüst steht dort, wo das nächste Stockwerk entsteht", w.City.Floors(lot) == high + 1 && w.City.Steps == 4);
+            Check("Das Gerüst steht dort, wo das nächste Stockwerk entsteht", w.City.Floors(lot) == high + 1 && w.City.Steps == 9);
             w = New(); p = Line(w, 6); w.City.SetSteps(8); Fuel(w); w.Step();
             Check("Wenig Reserve: ein Haus", w.City.ReserveKw == 2000 && Lots().Length == 1);
             w.City.SetSteps(5); Fuel(w); w.Step();
@@ -74,7 +79,7 @@ static partial class PowerTests
             Check("Baustellen überstehen Speichern", SaveGame.Write(again) == json && again.City.SaveSites().Length == 3);
             for (int t = 0; t < 40; t++) { p.Coal = 4; w.Step(); }
             Check("Angefangenes wird fertig gebaut, auch ohne Reserve", w.City.ReserveKw == 0 && Lots().Length == 3);
-            w.City.SetSteps(w.City.MaxSteps - 2); w.City.SuppliedKw = w.City.GoalKw; w.City.ReserveKw = 99_000;
+            w.City.SetSteps(w.City.MaxSteps - 2); w.City.SuppliedKw = w.City.GoalKw; w.City.ReserveKw = 99_000; w.City.RoomKw = w.City.StartKw = 99_000;
             for (int t = 0; t < 20 * 600 && w.City.Steps < w.City.MaxSteps; t++) { w.City.SuppliedKw = w.City.GoalKw; w.City.Grow(); }
             Check("Am Ende geht die Stadt genau auf", w.City.Complete && Lots().Length == 0 && Enumerable.Range(0, w.City.LotCount).All(l => w.City.Floors(l) == City.MaxFloors));
             w = New(); p = Line(w, 6);
@@ -178,7 +183,7 @@ static partial class PowerTests
             bool starved = p.LimitNow == PlantLimit.LittleCoal, honest = true;
             for (int t = 0; t < 20 * 60; t++) { Fuel(w); w.Step(); honest &= p.LimitNow != PlantLimit.LittleCoal; }
             Check("Voller Bunker nach Mangel heißt Hochfahren", starved && honest && p.LimitNow == PlantLimit.None, $"{p.LimitNow}");
-            // 300 kW gehen an eine Grundwasserpumpe, und was danach bleibt, reicht für kein ganzes Stockwerk mehr. Das Kraftwerk ist von vorher und braucht kein Wasser
+            // 300 kW gehen an eine Grundwasserpumpe, und was danach bleibt, reicht für kein ganzes Stockwerk mehr. Das Kraftwerk stand schon und braucht kein Wasser
             w.Wet = true; w.City.SetSteps(20); w.TryPlace(EntityKind.WellPump, p.X, p.Y + 5, Dir.East); w.TryPlace(EntityKind.Pole, p.X + 2, p.Y + 4, Dir.East); Fuel(w); w.Step();
             Check("Was für kein Stockwerk mehr reicht, nennt den Rest als Grund", p.LoadKw is > 9_000 and < 10_000 && p.LimitNow == PlantLimit.Remainder, $"{p.LoadKw} {p.LimitNow}");
         }
@@ -299,22 +304,6 @@ static partial class PowerTests
             Check("Fehlendes Geld wird genannt", w.FitsPlan(EntityKind.Plant, x, y) && !w.CanPlan(EntityKind.Plant, x, y) && w.MissingFor(EntityKind.Plant, x, y) == 45);
             Check("Belegter Platz passt nicht", !w.FitsPlan(EntityKind.Plant, w.City.X, w.City.Y));
         }
-        {   // Spielstände der ersten Fassung haben die neuen Felder nicht
-            var w = new World(64, 40, 7);
-            Starter.Build(w); Steps(w, 600);
-            var node = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject();
-            node.Remove("Income");
-            node.Remove("Cities"); node.Remove("Revenue"); node["CitySteps"] = w.City.Steps;
-            node["CityGrowth"] = 20_000;
-            node["CoalSold"] = 40; // stammt vom früheren Kohleverkauf
-            foreach (var q in node["Plants"]!.AsArray()) q!.AsObject().Remove("Steam");
-            foreach (var q in node["Miners"]!.AsArray()) q!.AsObject().Remove("OwnPower");
-            node.Remove("Poles");
-            var old = SaveGame.Read(node.ToJsonString());
-            Check("Alter Spielstand behält die Stadt", old.City.Steps == w.City.Steps && old.City.SaveSites() is [[_, 120_000]]);
-            Steps(old, 200);
-            Check("Alter Spielstand lädt und läuft weiter, auch ohne Masten", old.Money > w.Money && old.City.FullyLit && old.Miners[0] is { Working: true, Feeder: null });
-        }
         {   // Alles abreißen und das Geld in Upgrades stecken: Ein Kraftwerk an der Stadt geht immer noch
             var w = new World(64, 40, 7);
             Starter.Build(w); w.Money += 1000;
@@ -329,9 +318,9 @@ static partial class PowerTests
             int coal = w.Shovel(w.Plants[0]); Steps(w, 20 * 60);
             Check("Von dort kommt man mit Handkohle wieder hoch", built && coal == CrewRules.PocketSize && w.Money >= 15, $"{w.Money} $ nach einer Minute");
         }
-        {   // Ein alter Spielstand ohne alles darf auch nicht festsitzen
+        {   // Ein Spielstand ohne alles darf auch nicht festsitzen
             var w = new World(64, 40, 7) { Money = 3 };
-            Check("Alter leerer Spielstand bekommt ein Kraftwerk zusammen", SaveGame.Read(SaveGame.Write(w)).Money == 50);
+            Check("Ein leerer Spielstand bekommt ein Kraftwerk zusammen", SaveGame.Read(SaveGame.Write(w)).Money == 50);
             var rich = new World(64, 40, 7) { Money = 120 };
             Starter.Build(rich); rich.Money = 0;
             Check("Wer ein Kraftwerk hat, bekommt nichts geschenkt", SaveGame.Read(SaveGame.Write(rich)).Money == 0);

@@ -132,14 +132,15 @@ public partial class ResearchWindow
         var (points, probes) = research.Cost(_step);
         var why = research.WhyNot(_step); bool done = why == ResearchLimit.Done;
         ShowPage(l, (int)_step, Seen(research.StateOf(_step)), () => PageOf(l, _step));
+        _book.Visible = false; // das Lexikon kennt bisher nur die Region
         _costs.Visible = !done;
         _pointCost.Show("forschungspunkte", T("Forschungspunkte"), research.Points(l), done ? 0 : points);
         _probeCost.Show(kind.picture, T(kind.name), research.ProbesOf(l, t.Kind), done ? 0 : probes);
         _note.Text = done || why == ResearchLimit.EarlierFirst ? ""
             : !Sim.Realm[l]!.Stations.Any(s => s.Kind == StationKind.Institute) ? T("Forschungspunkte kommen aus Instituten. Du findest sie in der Bauleiste unter Netz.")
-            : research.Points(l) < points && research.PointsPerMinute(l) == 0 ? T("Deine Institute stehen gerade still.")
-            : research.ProbesOf(l, t.Kind) < probes ? Join(Wait(research.MinutesUntil(_step)), T($"{T(kind.name)} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller."))
-            : Join(Wait(research.MinutesUntil(_step)), points < t.Points ? T("Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.") : "");
+            : Join(research.Points(l) < points && research.PointsPerMinute(l) == 0 ? T("Deine Institute stehen gerade still.") : Wait(research.MinutesUntil(_step)),
+                research.ProbesOf(l, t.Kind) < probes ? T($"{T(kind.name)} kommen aus {From[(int)t.Kind]}. Je mehr Kunden dort bei dir sind, desto schneller.")
+                : points < t.Points ? T("Deine Fabrik kennt sich hier schon aus, deshalb kostet es nur die Hälfte.") : "");
         _note.Visible = _note.Text != "";
         _do.Text = done ? T("Erforscht") : T("Erforschen");
         _do.Disabled = why != ResearchLimit.None;

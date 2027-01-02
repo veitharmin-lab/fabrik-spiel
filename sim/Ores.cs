@@ -1,11 +1,11 @@
 namespace Fabrik.Sim;
 
 // Eisen, Kupfer, Lithium, Quarzsand und Öl im Boden. Sie kommen in einem eigenen Schritt auf die fertige Karte, mit eigenem Zufall:
-// So bleibt jede Karte sonst Feld für Feld, wie sie war, und auch ältere Spielstände bekommen Erz.
+// So bleibt jede Karte sonst Feld für Feld, wie sie war.
 
 /// <param name="Item">was die Mine daraus holt</param>
 /// <param name="Radius">ungefährer Radius der Felder, von und bis</param>
-/// <param name="Since">seit dieser Fassung von OreRules</param>
+/// <param name="Since">in diesem Durchgang wird es gelegt</param>
 /// <param name="Desert">so viel größer ist der Radius in der Wüste</param>
 /// <param name="FromCity">erst bei dieser Stadt</param>
 public sealed record OreInfo(ItemType Item, Terrain Ground, int MinRadius, int MaxRadius, int Since = 1, int Desert = 0, int FromCity = 2)
@@ -16,7 +16,7 @@ public sealed record OreInfo(ItemType Item, Terrain Ground, int MinRadius, int M
 
 public static class OreRules
 {
-    /// <summary>Erhöhen, sobald ältere Spielstände noch etwas dazubekommen sollen. Steht im Spielstand.</summary>
+    /// <summary>So viele Durchgänge gibt es. Steht im Spielstand.</summary>
     public const int Version = 3;
     public static readonly OreInfo[] All = [new(ItemType.IronOre, Terrain.Iron, 6, 8), new(ItemType.CopperOre, Terrain.Copper, 4, 6), new(ItemType.Lithium, Terrain.Lithium, 4, 5),
         new(ItemType.Quartz, Terrain.Quartz, 5, 7, Since: 2, Desert: 2),
@@ -55,14 +55,10 @@ public sealed partial class World
 
     /// <summary>
     /// Je Stadt ab der zweiten ein Feld von jedem Erz, nah beieinander und möglichst bei Kohle, damit daraus eine Fabrik werden kann.
-    /// Nur auf freier Wiese, nie unter etwas Gebautem. Was später dazukam, wird in einem eigenen Durchgang mit eigenem Zufall gelegt,
-    /// so bleibt alles Ältere Feld für Feld, wo es war, auch auf neuen Karten.
+    /// Nur auf freier Wiese, nie unter einer Stadt. Was später dazukam, wird in einem eigenen Durchgang mit eigenem Zufall gelegt,
+    /// so bleibt alles Ältere Feld für Feld, wo es war.
     /// </summary>
-    /// <param name="have">bis zu dieser Fassung liegt schon alles</param>
-    void PlaceOres(int have)
-    {
-        for (int since = have + 1; since <= OreRules.Version; since++) PlaceOresOf(Math.Max(since, 1));
-    }
+    void PlaceOres() { for (int since = 1; since <= OreRules.Version; since++) PlaceOresOf(since); }
 
     void PlaceOresOf(int since)
     {
@@ -71,7 +67,7 @@ public sealed partial class World
         var free = new bool[n];
         for (int y = 0; y < Height; y++)
             for (int x = 0; x < Width; x++)
-                free[y * Width + x] = _land[y * Width + x] == Terrain.Meadow && Top(x, y) == null && OrderAt(x, y) == null && !_sites.Any(s => s.Contains(x, y))
+                free[y * Width + x] = _land[y * Width + x] == Terrain.Meadow && Top(x, y) == null && !_sites.Any(s => s.Contains(x, y))
                     && !(x >= StartX - 1 && x < StartX + 4 && y >= StartY - 1 && y < StartY + 4);
         // Summen von oben links, damit die freien Felder in jedem Rechteck sofort feststehen
         var sums = new int[(Width + 1) * (Height + 1)];

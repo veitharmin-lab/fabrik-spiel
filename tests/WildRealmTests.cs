@@ -3,13 +3,13 @@ using System.Diagnostics;
 using Fabrik.Sim;
 
 /// <summary>
-/// Teil "wildebenen" [Spiele] [erster Seed] [Ordner mit Spielständen]: Spieler ohne Plan auf allen Ebenen, in allen Schwierigkeiten und auf Spielständen
-/// aus alten Versionen. Nach jeder Sekunde muss auf jedem Brett die Strombilanz aufgehen, Anschauen darf nichts ändern, ein abgelehnter Befehl auch nicht,
+/// Teil "wildebenen" [Spiele] [erster Seed] [Ordner mit Spielständen]: Spieler ohne Plan auf allen Ebenen, in allen Schwierigkeiten und auf gespielten
+/// Spielständen. Nach jeder Sekunde muss auf jedem Brett die Strombilanz aufgehen, Anschauen darf nichts ändern, ein abgelehnter Befehl auch nicht,
 /// und ein geladenes Spiel läuft genauso weiter.
 /// </summary>
 static class WildRealmTests
 {
-    static readonly string[] Old = ["0.8", "0.9", "0.10", "0.11"];
+    static readonly string[] Stands = ["drei-staedte", "fabrik", "windpark"];
     static readonly string[] Styles = ["preis", "alles", "bund", "kauf", "teuer", "nichts"];
     static readonly int[] Odd = [0, 1, -1, 2, 3, 7, 8, 15, 16, 31, 255, 256, 1000, 65_536, int.MaxValue, int.MinValue, int.MaxValue - 1];
 
@@ -37,7 +37,7 @@ static class WildRealmTests
     {
         World w;
         if (files.Length > 0) { string file = files[seed % files.Length]; name = Path.GetFileName(file); w = SaveGame.Read(File.ReadAllText(file)); }
-        else if (seed % 2 == 0) { string v = Old[seed / 2 % Old.Length]; name = "aus " + v; w = SaveGame.Read(ExportTests.OldSave(v)); }
+        else if (seed % 2 == 0) { name = Stands[seed / 2 % Stands.Length]; w = SaveGame.Read(StandTests.Text(name)); }
         else { var d = (Difficulty)(seed / 2 % 3); name = $"{d}"; w = World.NewRegion(seed, Biomes.All[seed / 6 % Biomes.All.Count], d); }
         if (!w.Realm.RegionDone && w.Regions.Active == 0)
         {

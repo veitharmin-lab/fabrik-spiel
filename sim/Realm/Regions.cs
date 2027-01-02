@@ -313,10 +313,10 @@ public sealed class Regions(World world)
         HelperLevel = firm.HelperLevel, Helpers = firm.Helpers.Select(_ => new[] { land.Player.X, land.Player.Y, -1 }).ToArray(), Post = null,
         SecondStageSeen = firm.SecondStageSeen, Bar = firm.Bar,
         BlueprintsFree = firm.BlueprintsFree, Blueprints = firm.Blueprints, Placed = Math.Max(land.Placed, firm.Placed),
-        Research = firm.Research! with { Labs = land.Research?.Labs ?? [], Rate = [] },
-        Parts = firm.Parts! with { Works = land.Parts?.Works ?? [], Turbines = land.Parts?.Turbines ?? [], Batteries = land.Parts?.Batteries ?? [] },
+        Research = firm.Research with { Labs = land.Research.Labs, Rate = [] },
+        Parts = firm.Parts with { Works = land.Parts.Works, Turbines = land.Parts.Turbines, Batteries = land.Parts.Batteries },
         Freight = land.Freight?.OfRegion(), // das Lager hängt an Realm
-        Sight = (land.Sight ?? new([])) with { Rule = firm.Sight?.Rule ?? default },
+        Sight = land.Sight with { Rule = firm.Sight.Rule },
         Realm = null, Rivals = null, // ziehen als Ganzes mit um, siehe World.MoveTo
     };
 
@@ -327,8 +327,8 @@ public sealed class Regions(World world)
         return land with
         {
             Belts = land.Belts.Select(b => b with { Rate = Move(b.Rate) }).ToArray(), Miners = land.Miners.Select(m => m with { Rate = Move(m.Rate) }).ToArray(),
-            Mills = land.Mills?.Select(m => m with { Rate = Move(m.Rate) }).ToArray(), Cities = land.Cities?.Select(c => c with { Rate = Move(c.Rate) }).ToArray(),
-            Parts = land.Parts == null ? null : land.Parts with { Works = land.Parts.Works.Select(m => m with { Rate = Move(m.Rate) }).ToArray() },
+            Mills = land.Mills.Select(m => m with { Rate = Move(m.Rate) }).ToArray(), Cities = land.Cities.Select(c => c with { Rate = Move(c.Rate) }).ToArray(),
+            Parts = land.Parts with { Works = land.Parts.Works.Select(m => m with { Rate = Move(m.Rate) }).ToArray() },
             Junctions = land.Junctions == null ? null : new(land.Junctions.Splitters.Select(s => s with { Rates = s.Rates.Select(Move).ToArray() }).ToArray(), land.Junctions.Crossings.Select(c => c with { Rates = c.Rates.Select(Move).ToArray() }).ToArray()),
         };
     }
@@ -339,23 +339,19 @@ public sealed class Regions(World world)
     /// <param name="Now">laufende Sekunde, Stand von Geld und Forschung am Anfang der Minute, geglättetes Angebot, Stand vom Verkauf an das große Netz, ans Land geliefert, Strom je Art</param>
     /// <param name="DayMinutes">je gemessener Minute des Tages: welche, Geld, davon Verkauf an das große Netz, Forschung, ans Land geliefert, Strom je Art</param>
     /// <param name="CoalGone">siehe _coalGone</param>
-    internal sealed record Data(int Active, IdleData[] Idle, World.ExportData? Export, long[] Now, HomeData? Home = null, long Earned = 0, long[][]? DayMinutes = null, long CoalGone = 0);
-    internal sealed record IdleData(int Place, string Biome, int Cities, int Built, bool Done, long DayMoney, long DayStudy, int[] Probes, long RestMoney, long RestStudy, string Packed, long DaySurplus = 0, long Coal = 0, long DaySent = 0, long DayRoom = 0);
+    internal sealed record Data(int Active, IdleData[] Idle, World.ExportData? Export, long[] Now, HomeData? Home, long Earned, long[][] DayMinutes, long CoalGone);
+    internal sealed record IdleData(int Place, string Biome, int Cities, int Built, bool Done, long DayMoney, long DayStudy, int[] Probes, long RestMoney, long RestStudy, string Packed, long DaySurplus, long Coal, long DaySent, long DayRoom);
     internal sealed record HomeData(int Seed, string Biome, int GoalMw, Difficulty Difficulty);
 
     /// <summary>Nur was zu dieser einen Region gehört.</summary>
-    Data SaveOwn() => new(Active, [], _w.SaveExport(), [_second, _money, _study, _offer, _surplus, _sent, .. _madeNow],
-        DayMinutes: Enumerable.Range(0, Minutes).Where(i => _day[i] != null).Select(i => (long[])[i, _day[i]!.Value.Money, _day[i]!.Value.Surplus, _day[i]!.Value.Study, _day[i]!.Value.Sent, .. _made[i] ?? []]).ToArray());
-    void LoadOwn(Data? d)
+    Data SaveOwn() => new(Active, [], _w.SaveExport(), [_second, _money, _study, _offer, _surplus, _sent, .. _madeNow], null, 0,
+        Enumerable.Range(0, Minutes).Where(i => _day[i] != null).Select(i => (long[])[i, _day[i]!.Value.Money, _day[i]!.Value.Surplus, _day[i]!.Value.Study, _day[i]!.Value.Sent, .. _made[i] ?? []]).ToArray(), 0);
+    void LoadOwn(Data d)
     {
         Array.Clear(_day); Array.Clear(_made); _offer = 0;
-        StartMinute(); // aus einem älteren Spielstand: ab jetzt zählen
-        if (d == null) return;
-        foreach (var m in d.DayMinutes ?? []) (_day[m[0]], _made[m[0]]) = (new(m[1], m[2], m[3], m.Length > 4 ? m[4] : 0), m.Length == 5 + Classes ? m[5..] : null);
-        _offer = d.Now[3];
-        if (d.Now.Length > 4) (_second, _money, _study, _surplus) = ((int)d.Now[0], d.Now[1], d.Now[2], d.Now[4]);
-        if (d.Now.Length > 5) _sent = d.Now[5];
-        if (d.Now.Length == 6 + Classes) d.Now[6..].CopyTo(_madeNow, 0);
+        foreach (var m in d.DayMinutes) (_day[m[0]], _made[m[0]]) = (new(m[1], m[2], m[3], m[4]), m.Length == 5 + Classes ? m[5..] : null); // ohne Strom je Art: diese Minute noch nicht neu gemessen
+        (_second, _money, _study, _offer, _surplus, _sent) = ((int)d.Now[0], d.Now[1], d.Now[2], d.Now[3], d.Now[4], d.Now[5]);
+        d.Now[6..].CopyTo(_madeNow, 0);
     }
 
     /// <param name="land">Ohne: nur ein Prüfwert statt der gepackten Karten</param>
@@ -364,10 +360,9 @@ public sealed class Regions(World world)
         Idle = _idle.Select(r => r.Save(land)).ToArray(), Home = _home, Earned = Earned, CoalGone = _coalGone,
     };
 
-    internal void Load(Data? d)
+    internal void Load(Data d)
     {
         LoadOwn(d);
-        if (d == null) return;
         (Active, _home, Earned, _coalGone) = (d.Active, d.Home, d.Earned, d.CoalGone);
         _w.LoadExport(d.Export);
         foreach (var r in d.Idle) _idle.Add(new(r, this));
@@ -378,6 +373,13 @@ public sealed class Regions(World world)
         using var packed = new MemoryStream();
         using (var zip = new GZipStream(packed, CompressionLevel.Optimal, true)) JsonSerializer.Serialize(zip, d);
         return Convert.ToBase64String(packed.ToArray());
+    }
+
+    /// <summary>Eine gepackte Region zum Prüfen. Null, wenn sie beschädigt ist: Das verhindert nur die Reise dorthin, alles andere läuft weiter.</summary>
+    internal static SaveGame.Data? Opened(string text)
+    {
+        try { return Unpack(text); }
+        catch (Exception e) when (e is FormatException or InvalidDataException or JsonException or IOException) { return null; }
     }
 
     static SaveGame.Data Unpack(string text)

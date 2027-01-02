@@ -4,7 +4,7 @@ namespace Fabrik.Sim;
 
 public sealed partial class World
 {
-    readonly Terrain[]? _land; // ohne: überall Wiese, so rechnen die Tests und alte Spielstände
+    readonly Terrain[]? _land; // ohne: überall Wiese, so rechnen die Tests
     public string BiomeId { get; } = Biomes.Meadow.Id;
     readonly CitySite[] _sites = []; // nur für den Spielstand, was eine Stadt belegt, steht im Grundriss
 
@@ -19,7 +19,7 @@ public sealed partial class World
         return w;
     }
 
-    /// <summary>Wie die Region beim Start eingestellt war. Karten von vor Version 0.8 gelten als mittel.</summary>
+    /// <summary>Wie die Region beim Start eingestellt war.</summary>
     public Difficulty Difficulty { get; private init; } = Difficulty.Normal;
 
     static List<City> NewCities(MapData map)
@@ -89,7 +89,7 @@ public sealed partial class World
     internal SaveGame.LandData? SaveLand() => _land == null ? null
         : new(BiomeId, Pack(_land), StartX, StartY, _sites.Select(s => new[] { s.X, s.Y, s.Size }).ToArray(), MapGenerator.Version, CityPlans.Version, Difficulty, OreRules.Version);
 
-    internal static World FromLand(int width, int height, int seed, SaveGame.LandData d, List<City>? cities)
+    internal static World FromLand(int width, int height, int seed, SaveGame.LandData d, List<City> cities)
     {
         var map = new MapData(width, height, seed, Biomes.Find(d.Biome) ?? Biomes.Meadow) { Start = (d.StartX, d.StartY) };
         Unpack(d.Cells, map.Cells);

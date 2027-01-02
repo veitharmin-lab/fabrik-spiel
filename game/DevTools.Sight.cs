@@ -67,6 +67,25 @@ public partial class DevTools
             Check("  genauso beim Abriss eines Bereichs" + $" ({pulled.Trim()})", Main.Clearing is { Parts.Count: > 0, Hidden: 0 } && Has(pulled, alone) == (level == 0) && Has(Main.Hud.ClearingText, alone) == (level == 0));
             Main.DropClearing(); await Frames(2);
         }
+
+        // Nur wo ein Klick wirklich etwas anlegt: nicht ohne Geld, nicht auf einem Kabel, das schon liegt. Beim Abriss zählt die Ecke, nach der sich auch der Klick richtet
+        w.HireForTest(0);
+        long money = w.Money; w.Money = 0; string broke = await Tip(Tool.Lab, bare.X, bare.Y); w.Money = money;
+        string lies = await Tip(Tool.Cable, wire.X, wire.Y); int before = w.Orders.Count; await Click(Screen(wire.X, wire.Y)); await Frames(2);
+        Check("Ohne Geld oder auf einem liegenden Kabel steht es nicht", !Has(broke, alone) && !Has(lies, alone) && w.Orders.Count == before);
+        var rim = (from y in Enumerable.Range(0, w.Height) from x in Enumerable.Range(0, w.Width)
+            where !w.Watched(x + 0.5, y + 0.5) && w.Watched(x + 1.5, y + 1.5) && w.Fits(EntityKind.Lab, x, y) && Worker.Distance(w.Player.X, w.Player.Y, x, y, 3) > 40 select new Vector2I(x, y)).First();
+        w.TryPlace(EntityKind.Lab, rim.X, rim.Y, Dir.East);
+        string half = await Tip(Tool.Demolish, rim.X + 1, rim.Y + 1); await Click(Screen(rim.X + 1, rim.Y + 1)); await Frames(2);
+        Check("  und am Rand der Sicht sagt die Karte dasselbe wie der Klick" + $" ({half.Trim()})", Has(half, alone) == w.Orders.Count > before && w.At(rim.X, rim.Y) is Lab);
+        // Ein großer Bereich, der neben der Figur beginnt und weit weg endet
+        var near = new Vector2I((int)w.Player.X, (int)w.Player.Y); double Away(Entity e) => Worker.Distance(w.Player.X, w.Player.Y, e.X, e.Y, e.Size);
+        var last = w.Cables.Where(c => w.Watched(c.X, c.Y) && Away(c) > CrewRules.Sight + 4).MinBy(Away)!; var tail = new Vector2I(last.X, last.Y);
+        Main.Select(Tool.None); Main.Select(Tool.Demolish); Main.JumpTo(0.5f); await Frames(2); Main.LookBy((WorldView.CellCenter(near.X, near.Y) + WorldView.CellCenter(tail.X, tail.Y)) / 2 - Main.CameraAt); await Frames(3);
+        Move(Screen(near.X, near.Y)); await Frames(2); Mouse(Screen(near.X, near.Y), MouseButton.Left, true); await Frames(2); Move(Screen((near.X + tail.X) / 2, (near.Y + tail.Y) / 2)); await Frames(2); Move(Screen(tail.X, tail.Y)); await Frames(3);
+        Mouse(Screen(tail.X, tail.Y), MouseButton.Left, false); await Until(() => Main.Hud.ClearingReady, 15); await Frames(2); await Shot("sicht-abriss-weit");
+        Check("  und bei einem Bereich, der bei der Figur beginnt, zählt auch sein fernes Ende", Main.Clearing is { } wide && wide.Parts.Any(p => Away(p) > CrewRules.Sight) && Has(Main.Hud.ClearingText, alone));
+        Main.DropClearing(); w.HireForTest(crew); Main.JumpTo(0.7f);
         Main.Select(Tool.None); await Look();
 
         // Neu aufgebaut, etwa nach einem Wechsel der Sprache: gleich im ersten Bild hell
@@ -84,6 +103,7 @@ public partial class DevTools
         // In der Fernsicht etwas in die Hand nehmen: hell fliegt zur Maus, dicht daneben zur nächsten hellen Stelle, das Schild einer Stadt zur Stadt, dunkel zur Figur
         var end = Enumerable.Range(at.X, w.Width - at.X).First(x => !w.Watched(x, at.Y)); // rechts davon ist es dunkel
         bool Lit(Vector2 mouse) { var ground = Main.ToScreen.AffineInverse() * mouse; return w.Watched(ground.X / WorldView.TileW, ground.Y / WorldView.TileH); }
+        await RegionReady(); // das Bild der Region braucht auf einem langsamen Rechner länger
         foreach (string how in new[] { "hell", "daneben", "Schild", "dunkel" })
         {
             Main.JumpTo(0); await Until(() => Main.IsFar && Main.Region!.PlatesShown >= 1, 6); await Frames(6);
@@ -103,6 +123,17 @@ public partial class DevTools
                 Main.Tool != Tool.None && Main.CameraAt.DistanceTo(there) < (how == "daneben" ? 200 : 40) && dark == (how != "hell") && named == (how == "Schild"));
             await Press(Key.Q);
         }
+        // Über einer Leiste oder dem Katalog zeigt die Maus auf keinen Ort: zurück dorthin, wo man vorher war
+        foreach (bool lit in new[] { true, false })
+        {
+            if (lit) await Look(); else { Main.FlyHome(); await Wait(1.5); }
+            Main.JumpTo(0); await Until(() => Main.IsFar, 6); await Frames(6);
+            var size = GetViewport().GetVisibleRect().Size; Move((from y in Enumerable.Range(1, 40) from x in Enumerable.Range(1, 60) select new Vector2(size.X * x / 61, size.Y * y / 41)).First(Main.Hud.Covers)); await Frames(2);
+            await Press(Key.Key5); await Until(() => !Main.IsFar && Math.Abs(Main.CameraZoom - 0.7f) < 0.01f, 6); await Wait(0.5);
+            float off = Main.CameraAt.DistanceTo(lit ? place : Main.View.PositionOf(w.Player));
+            Check((lit ? "Über einer Leiste gewählt, geht es dorthin zurück, wo man vor dem Herauszoomen war" : "  oder zur Figur") + $" ({off:0} daneben)", Main.Tool != Tool.None && off < 40);
+            await Press(Key.Q);
+        }
     }
 
     /// <summary>Jede Stufe auf jeder offenen Ebene, erst mit allem, was noch fehlt, dann erforscht: Die rechte Seite muss ins Fenster passen und sagen, was sich ändert.</summary>
@@ -119,6 +150,12 @@ public partial class DevTools
             window.Pick(on, step); await Frames(2); seen++;
             if (!window.Fits) big.Add($"{name} {window.Extent}"); if (window.EffectLines > (on == null ? 2 : 3)) wordy.Add(name);
             if (says && !window.Says) empty.Add(name);
+        }
+        if (w.Realm[Layer.Country] is { } land)
+        {
+            land.Add(new Station(StationKind.Institute, Enumerable.Range(0, land.Map.Count).First(c => land.Why(StationKind.Institute, c) == BuildLimit.None))); land.Labs = LabMode.Off;
+            await Until(() => w.Realm.Research.PointsPerMinute(Layer.Country) == 0, 5); window.Pick(Layer.Country, (int)RealmTech.FossilThree); await Frames(2);
+            Check("Stehen die Institute still, steht trotzdem da, woher die Proben kommen", FindLabelWith(T("Deine Institute stehen gerade still.") + " " + T("Rote Proben")) != null);
         }
         w.Points = 1; foreach (var p in Enum.GetValues<Probe>()) w.GiveProbes(p, 0);
         foreach (var t in ResearchTree.All)

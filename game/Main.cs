@@ -64,7 +64,7 @@ public partial class Main : Node2D
         Settings.ApplyAll();
         AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
         if (lab && Testlab.Current == null) { SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); AddChild(new TestlabScreen { Again = Restart, Play = Restart }); return; }
-        var start = testing ? new SaveFile.Result(SaveFile.State.None) : SaveFile.Open();
+        var start = testing ? Wanted() : SaveFile.Open();
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {
             SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); // noch gibt es keine Welt
@@ -73,10 +73,14 @@ public partial class Main : Node2D
             return;
         }
         Begin(start.World ?? NewWorld(), start, testing);
-        if (testing) AddChild(new DevTools { Main = this });
+        if (testing && !_blocked) AddChild(new DevTools { Main = this });
     }
 
-    void Welcome(SaveFile.Result start, bool testing) => AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = testing ? [] : SaveFile.LastGames() });
+    void Welcome(SaveFile.Result start, bool testing)
+    {
+        var before = testing ? [] : SaveFile.LastGames();
+        AddChild(new StartScreen { Chosen = w => Begin(w, start, testing), Again = () => Welcome(start, testing), Before = before, Outdated = !testing && before.Length == 0 && SaveFile.Outdated });
+    }
 
     /// <summary>Nach dem Wechsel der Sprache: Alles, was Texte zeigt, entsteht neu, die Welt bleibt dieselbe.</summary>
     internal void Retell() => Callable.From(() => { DropBoard(); Enter(Sim); _hud.OpenMenu(); }).CallDeferred();
@@ -86,7 +90,7 @@ public partial class Main : Node2D
         SetProcess(true); SetProcessInput(true); SetProcessUnhandledInput(true);
         _saving = !testing && start.State is SaveFile.State.None or SaveFile.State.Loaded;
         SetUp(world);
-        if (!testing && !_saving) ShowSaveProblem(start.State);
+        if (start.State is not (SaveFile.State.None or SaveFile.State.Loaded)) ShowSaveProblem(start.State, mine: !testing);
         if (Testlab.Current is { } game) { StopAt = TestlabNote.StopAt(game); GetWindow().Title = T($"Kilowatt County, Testlabor: {Testlab.NameOf(game)}"); AddChild(new TestlabNote { Main = this }); }
     }
     /// <summary>Bis zu diesem Tick rechnet das Spiel, dann steht es. Nur das Testlabor setzt ihn.</summary>
@@ -108,12 +112,20 @@ public partial class Main : Node2D
     /// <summary>Läuft gerade ein Prüflauf? Dann bleiben Einstellungen und Spielstand unberührt.</summary>
     internal bool Testing { get; private set; }
 
+    /// <summary>Der Stand hinter --laden=. Fehlt er oder ist er unlesbar, kommt dieselbe Frage wie bei einem gewöhnlichen Spielstand, und kein Prüflauf beginnt.</summary>
+    static SaveFile.Result Wanted()
+    {
+        if (Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--laden=")) is not { } load) return new(SaveFile.State.None);
+        string path = load["--laden=".Length..]; var found = SaveFile.Read(path);
+        if (found.State == SaveFile.State.None) GD.PrintErr($"Hinter --laden= gibt es keine Datei: {path}");
+        return found.State == SaveFile.State.Loaded ? found : new(SaveFile.State.Unreadable);
+    }
+
     /// <summary>Prüfläufe spielen auf der kleinen Wiese, mit --karte=3,bergland auf einer echten Karte (--karte=3,bergland,normal,trocken ohne Wasser), mit --laden=datei.json in einem Spielstand.</summary>
     static World NewWorld()
     {
         foreach (var a in OS.GetCmdlineUserArgs())
-            if (a.StartsWith("--laden=")) return SaveGame.Read(System.IO.File.ReadAllText(a["--laden=".Length..]));
-            else if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
+            if (a.StartsWith("--solar=") || a == "--playtest=solar") return DevTools.SunWorld(a);
             else if (a.StartsWith("--baender=") || a.StartsWith("--playtest=baender")) return DevTools.BeltWorld();
             else if (a == "--werk" || a.StartsWith("--playtest=werk") || a.StartsWith("--playtest=kontur")) return DevTools.WorkWorld();
             else if (a.StartsWith("--oel=") || a == "--playtest=oel") return DevTools.OilWorld(a.Contains("--oel=") ? a["--oel=".Length..] : "");
@@ -134,13 +146,14 @@ public partial class Main : Node2D
     /// <summary>Das Rechnen blieb schon einmal stehen. Beim zweiten Mal liegt es am Stand selbst, dann hilft nur ein älterer.</summary>
     internal static bool BrokeBefore;
 
-    internal ConfirmationDialog ShowSaveProblem(SaveFile.State state)
+    /// <param name="mine">Nein: Der Stand kam mit --laden=. Dann bleibt alles, was dem Spieler gehört, unberührt</param>
+    internal ConfirmationDialog ShowSaveProblem(SaveFile.State state, bool mine = true)
     {
         _blocked = true;
-        bool broken = state == SaveFile.State.Broken, again = broken && BrokeBefore;
+        bool broken = state == SaveFile.State.Broken, again = broken && BrokeBefore, lab = mine && state == SaveFile.State.Unreadable && Testlab.Current != null; // ein neues Spiel gehört nicht in die Partie einer Vorlage
         BrokeBefore |= broken;
         var ask = new ConfirmationDialog { Theme = UiTheme.Shared, Title = T("Spielstand"), CancelButtonText = T("Beenden"), Exclusive = true, DialogCloseOnEscape = false };
-        var copy = state == SaveFile.State.Unreadable ? SaveFile.Backup() : again ? SaveFile.Backup(Sim.Tick - 5 * 60 * World.TicksPerSecond) : null;
+        var copy = !mine ? null : state == SaveFile.State.Unreadable ? SaveFile.Backup() : again ? SaveFile.Backup(Sim.Tick - 5 * 60 * World.TicksPerSecond) : null;
         (ask.DialogText, ask.OkButtonText) = state switch
         {
             SaveFile.State.OtherWindow => (T("Das Spiel ist schon in einem anderen Fenster offen.\nZwei Fenster würden sich den Spielstand gegenseitig überschreiben."), T("Nochmal versuchen")),
@@ -148,20 +161,22 @@ public partial class Main : Node2D
             SaveFile.State.Broken when copy is { When: var when } => (T($"Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEs gibt eine Sicherung vom {Units.Day(when)}. Der letzte Spielstand bleibt daneben liegen."), T("Sicherung laden")),
             SaveFile.State.Broken when again => (T("Im Spiel ist wieder ein Fehler passiert, so kann es nicht weiterrechnen.\nEine ältere Sicherung gibt es nicht. Fängst du neu an, bleibt der letzte Spielstand daneben liegen."), T("Spielstand neu laden")),
             SaveFile.State.Broken => (T("Im Spiel ist ein Fehler passiert, so kann es nicht weiterrechnen.\nWeiter geht es von da, wo zuletzt gespeichert wurde."), T("Spielstand neu laden")),
+            _ when lab && copy == null => (T("Diese Partie lässt sich nicht lesen. Sie ist beschädigt oder stammt aus einer anderen Version.\nDie Datei bleibt liegen. Im Testlabor kannst du die Ausgangslage neu beginnen."), T("Zum Testlabor")),
             _ when copy is { When: var when } => (T($"Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nEs gibt eine Sicherung vom {Units.Day(when)}. Die kaputte Datei bleibt daneben liegen."), T("Sicherung laden")),
             _ => (T("Dein Spielstand lässt sich nicht lesen. Er ist beschädigt oder stammt aus einer anderen Version.\nFängst du neu an, bleibt die alte Datei daneben liegen."), T("Neues Spiel anfangen")),
         };
         void Again(string? path, bool fresh)
         {
+            if (!mine) { _blocked = false; ask.QueueFree(); return; } // weiter auf der kleinen Wiese
             // Geht das nicht, kommt die Frage noch einmal
-            if (path != null) SaveFile.UseBackup(path); else if (fresh && SaveFile.SetAside("defekt")) BrokeBefore = false;
+            if (path == null && lab) Testlab.Close(); else if (path != null) SaveFile.UseBackup(path); else if (fresh && SaveFile.SetAside("defekt")) BrokeBefore = false;
             Restart();
         }
         ask.Confirmed += () => Again(copy?.Path, state == SaveFile.State.Unreadable);
         if (copy != null || again)
         {
             bool fresh = !broken || copy == null; // gibt es eine Sicherung, reicht als zweiter Weg der letzte Stand
-            ask.AddButton(fresh ? T("Neues Spiel anfangen") : T("Spielstand neu laden"), true, "ohne");
+            ask.AddButton(lab ? T("Zum Testlabor") : fresh ? T("Neues Spiel anfangen") : T("Spielstand neu laden"), true, "ohne");
             ask.CustomAction += _ => Again(null, fresh);
         }
         ask.Canceled += () => GetTree().Quit();

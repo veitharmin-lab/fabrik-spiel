@@ -24,7 +24,9 @@ public partial class ResearchWindow
     readonly (Control Row, TextureRect Picture, Label Name)[] _piece = new (Control, TextureRect, Label)[6];
     readonly Chip[] _chips = new Chip[4];
     Cost _pointCost = null!, _probeCost = null!;
-    Button _do = null!;
+    Button _do = null!, _book = null!;
+    /// <summary>Nur für Prüfläufe: wo der Buchknopf liegt, leer, wenn er fehlt.</summary>
+    internal Rect2 BookRect => _book.IsVisibleInTree() ? _book.GetGlobalRect() : default;
 
     Control BuildSheet()
     {
@@ -45,6 +47,8 @@ public partial class ResearchWindow
         names.AddChild(_name = Wrap(new Label { ThemeTypeVariation = UiTheme.Title, MouseFilter = MouseFilterEnum.Ignore }));
         _name.AddThemeConstantOverride("line_spacing", -4);
         head.AddChild(names);
+        head.AddChild(_book = LexiconWindow.BookButton(() => Main.Hud.ReadAbout(Lexicon.About(_picked))));
+        _book.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         all.AddChild(_effect = Wrap(new Label { ThemeTypeVariation = UiTheme.Effect, MouseFilter = MouseFilterEnum.Ignore }));
 
         all.AddChild(_values = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore });

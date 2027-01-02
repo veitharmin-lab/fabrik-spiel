@@ -62,7 +62,7 @@ public partial class Hud : CanvasLayer
         BuildUpgrades(root);
         BuildCatalog(root);
         BuildBar(root);
-        root.AddChild(_contracts = new ContractsWindow { Game = () => Main.Sim, Closed = () => _contracts.Visible = false });
+        root.AddChild(_contracts = new ContractsWindow { Game = () => Main.Sim, Closed = () => _contracts.Visible = false, Read = () => ReadAbout("vertraege") });
         root.AddChild(_research = new ResearchWindow { Main = Main, Closed = () => _research.Visible = false });
         root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
         root.AddChild(_regions = new RegionsWindow { Main = Main, Closed = () => _regions.Visible = false });
@@ -284,7 +284,7 @@ public partial class Hud : CanvasLayer
             if (Main.DemolishTarget is not { } e || !World.CanRemove(e)) return "";
             if (World.NeedsPiece(e.Kind)) return T($"{Catalog.Piece(e.Kind)} zurück ins Lager");
             int coal = World.CoalIn(e);
-            return T($"+{sim.RefundOf(e.Kind):N0} $") + (coal > 0 ? T($"\n{Units.Mass(coal)} Kohle gehen verloren") : "") + (sim.Wet && e is Plant { NeedsWater: false } ? T("\nneu gebaut braucht es Wasser") : "");
+            return T($"+{sim.RefundOf(e.Kind):N0} $") + (coal > 0 ? T($"\n{Units.Mass(coal)} Kohle gehen verloren") : "");
         }
         if (Main.KindOf(Main.Tool) is not { } kind) return "";
         if (!sim.FitsPlan(kind, at.X, at.Y)) return WhyNot(kind, at);

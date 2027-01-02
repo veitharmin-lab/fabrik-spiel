@@ -32,7 +32,7 @@ public partial class DevTools
         var p = what.Split(','); double time = p.Length > 1 ? double.Parse(p[1], CultureInfo.InvariantCulture) : 0.36;
         Main.Saving = false;
         while (Sim.LevelOf(Upgrade.CableCapacity) < 6 && Sim.TryBuy(Upgrade.CableCapacity)) { }
-        Sim.Learn(Tech.Waterworks);
+        Sim.Learn(Tech.Waterworks); Sim.Learn(Tech.Purification);
         Clear(12, 0, Sim.City.X - 1, 50);
         if (p[0] == "alle") BuildAllWater(); else BuildWaterWorks();
         Sim.City.SetSteps(Sim.City.MaxSteps);
@@ -40,7 +40,7 @@ public partial class DevTools
         for (int i = 0; i < 2400; i++) { foreach (var q in Sim.Plants) q.Coal = Math.Max(q.Coal, 12); Sim.Step(); }
     }
 
-    /// <summary>Mit Maus und Tasten: ein Kraftwerk ohne Wasser, dann Grundwasserpumpe, Uferpumpe, Rohr und Druckstation, und was dabei am Zeiger und im Fenster steht.</summary>
+    /// <summary>Mit Maus und Tasten: ein Kraftwerk ohne Wasser, dann Grundwasserpumpe, Uferpumpe, Rohr, Druckstation, Wasseraufbereitung und Kraftwerk 3, und was dabei am Zeiger und im Fenster steht.</summary>
     async Task PlaytestWater()
     {
         GetWindow().MousePassthrough = true; Main.Saving = false; await Frames(3);
@@ -101,6 +101,29 @@ public partial class DevTools
         foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (0, 1), (1, 1) }) { Move(Screen(px + 7 + dx, py - 1 + dy)); await Frames(2); if (Main.Spot.X == px + 7 && Main.Spot.Y == py - 1) { await Click(Screen(px + 7 + dx, py - 1 + dy)); break; } }
         await Until(() => w.Boosters.Count == 1, 3); await Press(Key.Q); await Frames(3);
         Check("Die Druckstation sitzt in der Leitung", w.Boosters.Count == 1 && w.Boosters[0].In.Net == from.Net); await Look(w.Boosters[0], "kein Rohr am Auslass");
+
+        // Wasseraufbereitung und Kraftwerk 3
+        async Task Drop(int x, int y, int size) { foreach (var (dx, dy) in from dy in Enumerable.Range(0, size) from dx in Enumerable.Range(0, size) select (dx, dy)) { Move(Screen(x + dx, y + dy)); await Frames(2); if (Main.Spot.X == x && Main.Spot.Y == y) { await Click(Screen(x + dx, y + dy)); return; } } }
+        async Task Face(Dir d) { for (int i = 0; i < 4 && Main.BuildDir != d; i++) { await Press(Key.R); await Frames(2); } }
+        await Group("Kraftwerke"); Check($"Kraftwerk 3 steht schon da und wartet auf die Forschung: {w.StateOf(EntityKind.Plant3)}, {w.StateOf(EntityKind.Purifier)}", FindLabel("Kraftwerk 3") != null && w.StateOf(EntityKind.Plant3) == BuildState.Locked && w.StateOf(EntityKind.Purifier) != BuildState.Free);
+        await Press(Key.Escape); w.Learn(Tech.Purification); await Frames(3);
+        int cx = px + 9; await Stand(cx + 1.5, py + 3.5); await Take("Verbindungen", "Wasseraufbereitung"); await Face(Dir.East); await Drop(cx, py - 1, 3);
+        await Until(() => w.Boosters.Count == 2, 3); await Press(Key.Q); await Frames(3); var cleaner = w.Boosters[^1];
+        Check("Die Wasseraufbereitung sitzt hinter der Druckstation", cleaner.Cleans && cleaner.In.Net == w.Boosters[0].Out.Net); await Look(cleaner, "kein Rohr am Auslass");
+        await Take("Kraftwerke", "Kraftwerk 3"); await Face(Dir.East); Move(Screen(cx + 6, py + 2)); await Frames(3);
+        Check("Beim Platzieren steht da, dass es aufbereitetes Wasser braucht", FindLabelWith("20 kg/s aufbereitetes Wasser") != null);
+        await Stand(cx + 2.5, py + 3.5); await Drop(cx + 3, py + 1, 4); await Until(() => w.Plants.Count == 2, 3); await Press(Key.Q); await Frames(3);
+        var third = w.Plants[^1]; Check("Kraftwerk 3 steht und hat noch kein Wasser", third.Kind == EntityKind.Plant3 && w.MaxKwOf(third) == 0 && w.WaterLackOf(third) == WaterLack.NoPump);
+        await Take("Verbindungen", "Rohr"); await LayPipes((cx + 3, py), (cx + 5, py)); await Press(Key.Q); await Run(200);
+        Check($"Dahinter fließt aufbereitetes Wasser, und Kraftwerk 3 kann laufen: {w.MaxKwOf(third)} kW", w.PipeAt(cx + 4, py)?.Main.Net is { Fluid: Fluid.Pure, Grams: > 0 } && w.MaxKwOf(third) > 0); await Look(third, "kein Kabel"); await Look(cleaner);
+        var south = third.Ports.First(q => q.Side == Dir.South); await Take("Rohstoffe", "Grundwasserpumpe"); string? no = null; // gewöhnliches Wasser an seinen anderen Anschluss
+        for (int turn = 0; turn < 4 && no == null; turn++)
+        {
+            foreach (var (x, y) in from y in Enumerable.Range(south.Y + 1, 2) from x in Enumerable.Range(south.X - 1, 2) where OilRules.PortsAt(EntityKind.WellPump, x, y, Main.BuildDir).Any(q => q.X == south.X && q.Y == south.Y + 1 && q.Side == Dir.North) select (x, y))
+                foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (0, 1), (1, 1) }) { Move(Screen(x + dx, y + dy)); await Frames(2); if (Main.Spot.X == x && Main.Spot.Y == y && w.Clash(EntityKind.WellPump, x, y, Main.BuildDir) is { } mixed) no = Main.View.ClashText(x, y, mixed); }
+            if (no == null) { await Press(Key.R); await Frames(2); }
+        }
+        Check($"Eine Pumpe direkt an Kraftwerk 3 geht nicht, und es steht da, warum: {no}", no == T("Kraftwerk 3 braucht aufbereitetes Wasser")); await Press(Key.Q);
         await Run(200); string save = SaveGame.Write(w);
         Check("Speichern und Laden behält alles", SaveGame.Read(save).Checksum() == w.Checksum());
     }
@@ -127,6 +150,12 @@ public partial class DevTools
         }
         Put(EntityKind.ShorePump, 8, 8, Dir.East); Put(EntityKind.ShorePump, 8, 14, Dir.East); Pipes((10, 9), (12, 9)); Pipes((10, 15), (12, 15));
         Put(EntityKind.ShorePump, 24, 51, Dir.North); Put(EntityKind.ShorePump, 30, 57, Dir.South); Put(EntityKind.ShorePump, 45, 54, Dir.East); Put(EntityKind.ShorePump, 19, 54, Dir.West);
+        for (Dir d = 0; d <= Dir.North; d++) // Kraftwerk 3 und die Aufbereitung, jede mit einem Stück Rohr an jedem Anschluss
+            foreach (var (kind, y) in new[] { (EntityKind.Plant3, 30), (EntityKind.Purifier, 41) })
+            {
+                Put(kind, 44 + 9 * (int)d, y, d);
+                if (Sim.At(44 + 9 * (int)d, y) is IPiped e) foreach (var q in e.Ports) { int x = q.X + q.Side.Dx(), v = q.Y + q.Side.Dy(); Pipes((x, v), (x + q.Side.Dx(), v + q.Side.Dy())); }
+            }
         // Jede Rohrform, und Brücken über und unter einer grauen Leitung
         Put(EntityKind.WellPump, 16, 24, Dir.East); Pipes((18, 25), (26, 25)); Pipes((22, 22), (22, 29)); Pipes((26, 25), (26, 28), (30, 28)); Put(EntityKind.Tank, 31, 28); Pipes((20, 31), (30, 31)); Pipes((24, 33), (24, 29)); Pipes((28, 28), (28, 33));
     }
@@ -138,5 +167,8 @@ public partial class DevTools
         for (int y = 19; y <= 29; y++) Sim.TryPlace(EntityKind.Cable, 86, y, Dir.South);
         Wire(87, 23, Sim.City.X - 1, 23);
         for (int x = 14; x <= 80; x += 6) Put(EntityKind.Pole, x, 13); Put(EntityKind.Pole, 81, 17);
+        // Ein Abzweig geht durch die Aufbereitung zu Kraftwerk 3
+        Pipes((60, 11), (60, 30)); Put(EntityKind.Purifier, 59, 31, Dir.South); Pipes((60, 34), (60, 36)); Put(EntityKind.Plant3, 58, 37, Dir.East); foreach (int y in new[] { 21, 29, 35 }) Put(EntityKind.Pole, 57, y);
+        Wire(62, 38, 88, 38); Wire(88, 38, 88, 23);
     }
 }

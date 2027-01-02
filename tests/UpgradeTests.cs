@@ -63,8 +63,6 @@ static class UpgradeTests
         Check("Ausbau: Speichern und Laden behält jede Stufe", Enum.GetValues<Upgrade>().All(u => v.LevelOf(u) == w.LevelOf(u)) && v.Checksum() == w.Checksum());
         string levels = "\"Levels\":[" + string.Join(",", Enum.GetValues<Upgrade>().Select(w.LevelOf)), why = ""; try { SaveGame.Read(SaveGame.Write(w).Replace(levels, levels[..^1] + "6")); } catch (Exception e) { why = e.Message; }
         Check("Ausbau: eine siebte Stufe im Spielstand fällt auf", why.Contains("Upgrade"), why);
-        int[][] old = [.. Enumerable.Range(0, 9).Select(l => UpgradeRules.Renewed([3, 2, l, 7]))];
-        Check("Ausbau: aus dem alten gemeinsamen Upgrade wird je Art die nächste Stufe, nie weniger Leistung als vorher", old.Select((n, l) => n[0] == 3 && n[1] == 2 && n[3] == 7 && Power.All(u => n[(int)u] is var s && s <= 5 && World.PowerPercentAt(s) >= 100 + 25 * l)).All(ok => ok), string.Join(" ", old.Select(n => n[2])));
     }
 
     /// <summary>Im laufenden Betrieb: Ein Kauf wirkt auf alle stehenden Kraftwerke dieses Levels und auf neue, und der Brennstoff reicht für mehr Strom.</summary>

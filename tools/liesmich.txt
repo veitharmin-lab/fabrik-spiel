@@ -31,10 +31,10 @@ ein Rechteck. Daneben steht, was verschwindet, was du zurückbekommst und wem da
 Karte und Städte
 Im Menü unter "Neues Spiel" wählt man Landschaft und Schwierigkeit. Gibt man der Karte einen Namen, bekommt man mit
 demselben Namen, derselben Landschaft und Schwierigkeit immer wieder genau diese Karte. Ohne Namen ist sie zufällig.
-Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele. Ein Spielstand aus einer älteren Version läuft
-auf seiner alten Karte weiter. Zeigt man auf eine Stadt, stehen dort ihr Level und was sie braucht. Das Level zeigt, wie
-weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von Stadt zu Stadt und dann zurück zur Figur.
-Lange Kabel verlieren Strom, die ersten 150 m sind frei. Wohnstädte brauchen abends mehr Strom als am Tag.
+Darauf liegen 8 bis 12 Städte, je schwerer, desto öfter sind es viele. Zeigt man auf eine Stadt, stehen dort ihr Level
+und was sie braucht. Das Level zeigt, wie weit sie ausgebaut ist, große Städte haben mehr davon. Die Taste M springt von
+Stadt zu Stadt und dann zurück zur Figur. Lange Kabel verlieren Strom, die ersten 150 m sind frei. Wohnstädte brauchen
+abends mehr Strom als am Tag.
 
 Ganze Region ansehen
 Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der ganzen Region über. An jeder Stadt steht
@@ -48,6 +48,9 @@ Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. D
 "Verträge" (Taste V). Du lieferst eine feste Leistung Tag und Nacht, zusätzlich zum normalen Verkauf, und bekommst
 dafür mehr je MWh. Ein ganzer Tag ohne Ausfall bringt einen Bonus und Vertrauen, ein Ausfall kostet Strafe.
 Verträge laufen, bis du kündigst. Das geht jederzeit, kostet aber eine Stufe Vertrauen und einen Tag ohne Angebot.
+Oben stehen alle Verträge als Liste, darunter der angeklickte. Die Diagramme darunter kannst du einzeln ein- und
+ausschalten und mit den kleinen Pfeilen umordnen, das Spiel merkt es sich. "Unterschied" ist eine Rechnung:
+Das Spiel lässt den nächsten Tag zweimal laufen, mit und ohne den Vertrag.
 Mit dem ersten Vertrag kommt der Reiter "Ansehen" dazu. Er zeigt, was die Leute von deiner Firma halten und warum.
 
 Baupläne
@@ -121,6 +124,7 @@ Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk 
 Übersicht
 Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und Tabellen. Zeigt
 man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle hebt ihre Kurve hervor.
+Im Reiter "Diagramme" stellst du dir selbst zusammen, was du nebeneinander sehen willst.
 Ist ein Spielstand älter als die Übersicht, beginnt die Aufzeichnung beim ersten Laden.
 
 Kohlemühle und Kraftwerk 2
@@ -142,22 +146,20 @@ Spielstand
 Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
 {windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
 {linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
-Eine neue Version übernimmt ihn also von selbst. Willst du ihn auf einen anderen PC
-mitnehmen, kopiere diese Datei dort an dieselbe Stelle. Sie passt auch zwischen Windows und Linux:
+Willst du ihn auf einen anderen PC mitnehmen, kopiere diese Datei dort an dieselbe Stelle. Sie passt auch zwischen
+Windows und Linux:
 {windows}Unter Linux liegt sie in ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}Unter Windows liegt sie in %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
-Früher hieß die Datei "spielstand.json" (bis Version 0.12) und dann "spielstand2.json" (bis das Wasser dazukam). Beim
-ersten Start übernimmt das Spiel die neueste davon als Kopie, das Original bleibt unverändert liegen. Startest du später
-noch einmal eine ältere Version, spielt sie mit ihrer eigenen Datei weiter und lässt deinen neuen Spielstand in Ruhe.
-Was du dort spielst, kommt hier nicht mehr an. Kraftwerke aus einem alten Spielstand laufen ohne Wasser weiter.
+Das Spiel entsteht noch: Spielstände aus der Zeit, bevor das Wasser dazukam, lassen sich nicht mehr laden, und eine
+neue Version kann wieder von vorn anfangen. Die alten Dateien "spielstand.json" (bis Version 0.12) und "spielstand2.json"
+bleiben unverändert liegen. Mit der Version, aus der sie stammen, spielst du sie weiter.
 
 Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand3.sicherung-" und das Datum).
 Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Von Hand geht es auch: Spiel beenden,
 "spielstand3.json" woanders hinlegen und die Sicherung in "spielstand3.json" umbenennen.
 Auch nach "Neues Spiel" ist das alte nicht weg: Solange du noch keine Landschaft gewählt hast, führen dort Knöpfe zurück
 zu deinen letzten drei Spielen. Sie und alle davor liegen als "spielstand3.alt-" mit dem Datum im selben Ordner.
-Ältere Spiele heißen dort "spielstand2.alt-" und aus der Zeit bis Version 0.12 "spielstand.alt-".
 
 Wenn etwas schiefgeht
 Im selben Ordner wie der Spielstand liegt unter "logs" ein Protokoll (godot.log und die letzten davor). Mit ihm und dem

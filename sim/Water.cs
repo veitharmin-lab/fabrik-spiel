@@ -494,7 +494,7 @@ public sealed partial class World
     void LoadWater(WaterData? d)
     {
         if (d == null) return;
-        foreach (var p in d.Pumps) Add(new WaterPump(p[1], p[2], (Dir)p[3], (EntityKind)p[0]) { Power = Math.Clamp(p[4], 0, 100), Asked = p.Length > 5 ? Math.Clamp(p[5], 0, WaterRules.ShoreGrams) : 0 });
-        foreach (var b in d.Boosters) Add(new Booster(b[0], b[1], (Dir)b[2], b.Length > 5 ? (EntityKind)b[5] : EntityKind.Booster) { Power = Math.Clamp(b[3], 0, 100), Allowed = Math.Clamp(b[4], 0, WaterRules.PipeGrams) });
+        foreach (var p in d.Pumps) Add(new WaterPump(p[1], p[2], (Dir)p[3], (EntityKind)p[0]) { Power = Math.Clamp(p[4], 0, 100), Asked = Math.Clamp(p[5], 0, WaterRules.ShoreGrams) });
+        foreach (var b in d.Boosters) Add(new Booster(b[0], b[1], (Dir)b[2], (EntityKind)b[5]) { Power = Math.Clamp(b[3], 0, 100), Allowed = Math.Clamp(b[4], 0, WaterRules.PipeGrams) });
     }
 }

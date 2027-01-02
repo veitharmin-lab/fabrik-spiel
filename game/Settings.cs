@@ -9,7 +9,7 @@ namespace Fabrik;
 public enum Act { Up, Left, Down, Right, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Demolish, Catalog, Rotate, PutAway, Helpers, City, Upgrades, Pause, Save, Contracts, Blueprint, Research, Forecast, NextView, NextBar, Lexicon }
 
 /// <summary>
-/// Bild, Ton und Tastenbelegung. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
+/// Bild, Ton, Tastenbelegung und welche Diagramme man sehen will. Liegt neben dem Spielstand in einer eigenen Datei und gilt für alle Spielstände.
 /// Esc ist fest: Es schließt Fenster und öffnet das Menü, sonst käme man nach einem Vertun nicht mehr heraus.
 /// </summary>
 public static class Settings

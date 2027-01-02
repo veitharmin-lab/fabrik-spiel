@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 using Godot;
 
@@ -97,33 +99,42 @@ public partial class WorldView
         Dot(2, -26, 8, 1, CameraTop); Dot(2, -25, 6, 2, CameraSide); Dot(8, -25, 2, 2, CameraLens);
     }
 
-    /// <summary>Weit weg und ohne Gehilfen wartet, was man plant, bis man selbst hinkommt. Das steht dann unter dem, was die kleine Karte sonst sagt. Wo ohnehin nichts geht, steht es nicht.</summary>
+    /// <summary>Weit weg und ohne Gehilfen wartet, was man plant, bis man selbst hinkommt. Das steht dann unter dem, was die kleine Karte sonst sagt. Wo ein Klick nichts anlegt, steht es nicht.</summary>
     internal string RemoteTip(string text)
     {
-        if (!Sim.HasCameras || Sim.HelperLevel > 0 || RemoteWork() is not { } at || WaitsForMe(at) is not { Length: > 0 } wait) return text;
+        if (!Sim.HasCameras || Sim.HelperLevel > 0 || WaitsForMe(RemoteWork()) is not { Length: > 0 } wait) return text;
         return text == "" ? wait : $"{text}\n{wait}";
     }
-    /// <summary>Der Satz dazu, leer, wenn jemand hinkommt. Auch die Übersicht beim Abriss eines Bereichs zeigt ihn.</summary>
-    internal string WaitsForMe(Rect2I at)
+    /// <summary>Der Satz dazu, sobald eins der Teile zu weit weg ist, leer, wenn jemand hinkommt. Auch die Übersicht beim Abriss eines Bereichs zeigt ihn.</summary>
+    internal string WaitsForMe(IEnumerable<Rect2I> parts)
     {
+        if (!Sim.HasCameras || Sim.HelperLevel > 0) return "";
         var me = new Vector2((float)Sim.Player.X, (float)Sim.Player.Y);
-        return Sim.HasCameras && Sim.HelperLevel == 0 && me.DistanceTo(me.Clamp(at.Position, at.End)) > CrewRules.Sight ? T("ohne Gehilfen musst du selbst hin") : "";
+        return parts.Any(at => me.DistanceTo(me.Clamp(at.Position, at.End)) > CrewRules.Sight) ? T("ohne Gehilfen musst du selbst hin") : "";
     }
-    /// <summary>Die Felder, auf denen das Werkzeug in der Hand gleich etwas in Auftrag gäbe. Null, wenn dort nichts geht.</summary>
-    Rect2I? RemoteWork()
+    internal static Rect2I FieldOf(Entity e) => new(e.X, e.Y, e.Size, e.Size);
+    /// <summary>Was das Werkzeug in der Hand hier in Auftrag gäbe, Teil für Teil. Leer, wenn ein Klick nichts anlegt.</summary>
+    IEnumerable<Rect2I> RemoteWork()
     {
         var at = Main.Spot;
-        if (Main.Tool == Tool.Demolish && Main.Clearing is { } area) return Main.ClearingAsks || area.Parts.Count == 0 ? null : new(area.X, area.Y, area.Width, area.Height); // liegt er fest, steht es in der Übersicht
-        if (Main.Tool == Tool.Demolish) return Sim.InSight(Main.Hover.X + 0.5, Main.Hover.Y + 0.5) && Main.CancelTarget == null && Main.DemolishTarget is { } e && World.CanRemove(e) ? new(e.X, e.Y, e.Size, e.Size) : null;
-        if (Main.Tool == Tool.Blueprint) return HeldInSight && _fits.ContainsValue(PartFit.Free) && Main.HeldTurned is { } plan ? new(Main.HeldCorner, plan.Width, plan.Height) : null;
-        if (Main.KindOf(Main.Tool) is not { } kind) return null;
+        if (Main.Tool == Tool.Demolish && Main.Clearing is { } area) return Main.ClearingAsks ? [] : area.Parts.Select(FieldOf); // liegt er fest, steht es in der Übersicht
+        if (Main.Tool == Tool.Demolish) return Main.CancelTarget == null && Main.DemolishTarget is { } e && World.CanRemove(e) && Sim.InSight(e.X + 0.5, e.Y + 0.5) ? [FieldOf(e)] : [];
+        if (Main.Tool == Tool.Blueprint) return HeldInSight ? _fits.Where(f => f.Value == PartFit.Free).Select(f => new Rect2I(Main.HeldCorner + new Vector2I(f.Key.X, f.Key.Y), Vector2I.One * f.Key.Size)) : [];
+        if (Main.KindOf(Main.Tool) is not { } kind) return [];
         int size = World.SizeOf(kind);
         if (Main.Dragging)
         {
-            var (from, to) = Main.AreaCorners; var field = new Rect2I(from.Min(to), (to - from).Abs() + Vector2I.One * size);
-            return Main.AreaSpots.Count > 0 && Sim.InSight(field.Position.X + field.Size.X / 2.0, field.Position.Y + field.Size.Y / 2.0) ? field : null;
+            var (from, to) = Main.AreaCorners;
+            return Sim.InSight((from.X + to.X + size) / 2.0, (from.Y + to.Y + size) / 2.0) ? Main.AreaSpots.Select(s => new Rect2I(s.x, s.y, size, size)) : [];
         }
-        return Sim.InSight(at.X + size / 2.0, at.Y + size / 2.0) && Sim.FitsPlan(kind, at.X, at.Y) ? new(at, size, size) : null;
+        return Orders(kind, at) ? [new(at, size, size)] : [];
+    }
+    /// <summary>Legt ein Klick hier etwas Neues an? Nicht, wenn Platz oder Geld fehlt, zwei Stoffe zusammenkämen oder es dort schon liegt.</summary>
+    bool Orders(EntityKind kind, Vector2I at)
+    {
+        if (!Sim.CanPlan(kind, at.X, at.Y) || Sim.OrderOn(kind, at.X, at.Y)?.Kind == kind) return false;
+        if (kind == EntityKind.Pipe) return !HasPipe(at.X, at.Y) && Sim.PipeClash(at.X, at.Y, Main.BuildDir, PipeRules.Single) == null;
+        return !(kind == EntityKind.Cable && Sim.CableAt(at.X, at.Y) != null || World.IsBelting(kind) && Sim.At(at.X, at.Y) is { } lies && lies.Kind == kind && lies.Dir == Main.BuildDir) && Sim.Clash(kind, at.X, at.Y, Main.BuildDir) == null;
     }
 }
 
@@ -136,12 +147,11 @@ public partial class Main
 
     /// <summary>
     /// Wer in der Fernsicht etwas in die Hand nimmt, landet zum Bauen dort, wohin die Maus zeigt, wenn eine Kamera die Stelle sieht oder dicht daneben hinsieht.
-    /// Zeigt sie auf das Schild einer Stadt, ist die Stadt gemeint. Sonst geht es zur Figur.
+    /// Zeigt sie auf das Schild einer Stadt, ist die Stadt gemeint. Liegt sie über einer Leiste, etwa dem Katalog, geht es dorthin zurück, wo man vor dem Herauszoomen war. Sonst zur Figur.
     /// </summary>
     void FlyToWork()
     {
-        bool over = _hud.Covers(_mouse);
-        var at = !over && _region?.Plates.At(_mouse) is { } c ? CenterOf(c) : ToScreen.AffineInverse() * (over ? ScreenSize / 2 : _mouse);
+        var at = _hud.Covers(_mouse) ? _view.PositionOf(Sim.Player) + _look : _region?.Plates.At(_mouse) is { } c ? CenterOf(c) : ToScreen.AffineInverse() * _mouse;
         if (Lit(at) is { } there) FlyTo(() => there); else FlyHome();
     }
     /// <summary>Die nächste Stelle, die eine Kamera sieht, höchstens ein paar Bildpunkte entfernt.</summary>

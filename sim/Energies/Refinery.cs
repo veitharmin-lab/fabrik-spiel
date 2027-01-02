@@ -156,7 +156,7 @@ public sealed partial class World
     /// <param name="Nets">je Leitung Stoff und Gramm, in der Reihenfolge von PipeNodes</param>
     /// <param name="Fields">je Feld Gramm in Reichweite, null, solange alle voll sind</param>
     /// <param name="Rest">gefördert, verbrannt, abgefackelt</param>
-    internal sealed record OilData(int[][] Pipes, int[][] Tanks, int[][] Pumps, int[][] Burners, int[][] Refiners, int[][] Injectors, long[][] Nets, long[]? Fields, long[] Rest, WaterData? Water = null);
+    internal sealed record OilData(int[][] Pipes, int[][] Tanks, int[][] Pumps, int[][] Burners, int[][] Refiners, int[][] Injectors, long[][] Nets, long[]? Fields, long[] Rest, WaterData? Water);
 
     OilData? SaveOil() => !Knows(Tech.Oil) && _pipes.Count + _tanks.Count + _pumps.Count + _burners.Count + _refiners.Count + _injectors.Count + _waterPumps.Count + _boosters.Count == 0 && !_plants.Exists(p => p.NeedsWater) ? null : new(
         _pipes.Select(p => new[] { p.X, p.Y, p.Links }).ToArray(), _tanks.Select(t => new[] { t.X, t.Y }).ToArray(),

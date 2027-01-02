@@ -68,6 +68,8 @@ public sealed partial class City : Entity
     public int ReserveKw { get; internal set; }
     /// <summary>Höchstens so viel mehr käme gerade durch die Kabel, ohne dass einer anderen Stadt etwas fehlt. Nur dort hinein wächst sie. Gerechnet mit dem Tagesbedarf, abends mit dem höheren.</summary>
     internal int RoomKw = int.MaxValue;
+    /// <summary>So viel davon kommt aus Kraftwerken, deren Bunker gut gefüllt ist. Nur damit fängt sie ein Haus an, wenn sie gerade an keinem baut. Was angefangen ist, baut sie mit RoomKw fertig, sonst verschwände das Gerüst bei jedem Stück Kohle.</summary>
+    internal int StartKw = int.MaxValue;
     /// <summary>Für so viel Bedarf am Tag reicht auf Dauer, was für sie da ist: was sie hat und was in ihrem Netz noch übrig ist.</summary>
     public int ReachKw { get; internal set; }
     /// <summary>So viel davon ist auf Dauer noch frei, höchstens so viel, wie die Kabel zu ihr tragen.</summary>
@@ -226,7 +228,7 @@ public sealed partial class City : Entity
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
         : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : !_fresh && ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot
-        : !_fresh && NextFloorKw > RoomKw ? CityLimit.NoSpare : CityLimit.None;
+        : !_fresh && NextFloorKw > (_sites.Count > 0 ? RoomKw : StartKw) ? CityLimit.NoSpare : CityLimit.None;
 
     /// <summary>So viel mehr braucht sie mit so vielen Feldern mehr.</summary>
     int MoreKw(int area) => KwOf(Steps + area, BusyPercent) - NeedKw;
@@ -257,7 +259,7 @@ public sealed partial class City : Entity
         SetSteps(FirstSteps);
     }
 
-    /// <summary>Quadratische Stadt mit 25 Häusern, wie bis Version 0.4. Für alte Spielstände und die Tests, dort bleibt der Bedarf auch abends gleich.</summary>
+    /// <summary>Quadratische Stadt mit 25 Häusern für die Tests, dort bleibt der Bedarf auch abends gleich.</summary>
     internal static City Square(int x, int y, CityPlan? plan = null)
     {
         var l = new CityLayout(CityTypes.Small.Id, x, y, Cells, Cells);
@@ -385,36 +387,20 @@ public sealed partial class City : Entity
 
     internal int[][] SaveSites() => _sites.Select(s => new[] { s.Lot, s.Growth }).ToArray();
 
-    internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
+    /// <param name="past">auch, was ihr Vertrag bisher gebracht hat. Das ist reine Anzeige und gehört wie die Verläufe nicht in den Prüfwert</param>
+    internal SaveGame.CityData Save(bool layout, bool past = true) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
         (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue, CoalGot,
-        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra, c.Steady, c.BonusShift] : null) : null, _paidLevel);
+        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra, c.Steady, c.BonusShift] : null, past ? SaveDealMoney() : null) : null, _paidLevel);
 
     internal void Load(SaveGame.CityData d)
     {
         Load(d.Floors, d.Sites);
         (Coal, _burnt, Revenue, CoalGot) = (d.Coal, d.Burnt, d.Revenue, d.CoalGot);
         Meter.Load(d.Rate);
-        _paidLevel = d.PaidLevel ?? Level;
+        _paidLevel = d.PaidLevel;
         if (d.Deal is not { } deal) return;
-        (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil);
-        if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5], Steady = v.Length > 6 ? (int)v[6] : 0, BonusShift = v.Length > 7 ? v[7] : 0 };
-    }
-
-    /// <summary>Stadt aus einem Spielstand bis 0.4: Häuser zeilenweise gezählt, ein Stockwerk waren 40.000 Punkte.</summary>
-    internal void LoadOld(SaveGame.Data d)
-    {
-        int Lot(int old) => Layout.Lots.FindIndex(l => (l.Y - 1) * 5 + l.X - 1 == old);
-        int Growth(int old) => (int)((long)old * _growthPerCell / 40_000);
-        if (d.CityFloors?.Length == LotCount)
-        {
-            var floors = new int[LotCount];
-            for (int i = 0; i < LotCount; i++) floors[Lot(i)] = d.CityFloors[i];
-            Load(floors, (d.CitySites ?? []).Select(s => new[] { Lot(s[0]), Growth(s[1]) }).ToArray());
-            _paidLevel = Level;
-            return;
-        }
-        SetSteps(d.CitySteps); // noch früher wuchs immer nur ein Haus
-        if (NextLot() is >= 0 and var lot) _sites.Add(new Site(lot, Growth(d.CityGrowth)));
+        (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil); LoadDealMoney(deal.Money);
+        if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5], Steady = (int)v[6], BonusShift = v[7] };
     }
 
     internal static City Restore(SaveGame.CityData d, int index)
