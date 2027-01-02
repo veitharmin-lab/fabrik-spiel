@@ -333,33 +333,17 @@ public sealed partial class World
             if (old >= 0) return (old, -1, null);
             int open = 0; // wer hierher zeigt, war hier schon einmal verbunden
             for (var d = Dir.East; d <= Dir.North; d++) if (PipeLinks(x + d.Dx(), y + d.Dy()) is >= 0 and var there && (there & 1 << (int)d.Opposite()) != 0) open |= 1 << (int)d;
-            if (open == PipeRules.Any || Clash(EntityKind.Pipe, x, y, (Dir)open) != null) open = 0;
-            return (open, -1, Clash(EntityKind.Pipe, x, y, (Dir)open));
+            if (open == PipeRules.Any || PlanClash(EntityKind.Pipe, x, y, (Dir)open) != null) open = 0;
+            return (open, -1, PlanClash(EntityKind.Pipe, x, y, (Dir)open));
         }
         int here = how == PipeRules.Crossed && CanCross(x, y, dir) ? PipeRules.Bridge : Math.Max(old, 0) | 1 << (int)dir.Opposite(), before = from | 1 << (int)dir;
         if (here == old && before == from) return (here, before, null);
         Pipe a = new(x, y, (Dir)here), b = new(px, py, (Dir)before);
         // Eine neue Brücke öffnet auch die Lage quer dazu nach beiden Seiten
-        var line = WithPlanned([(a.On(dir), here), (b.On(dir), before)]); int joined = line.Count;
-        if (a.Over != null) line.Add((a.On(dir.Next()), here));
-        return (here, before, Clash([.. line], joined));
-    }
-
-    /// <summary>Dazu alle geplanten Rohre, die daran hängen. Sonst ginge ein schneller Zug bis ans Ende durch, und das letzte Stück könnte danach niemand bauen.</summary>
-    List<(PipeNode Node, int Links)> WithPlanned(List<(PipeNode Node, int Links)> line)
-    {
-        var seen = line.Select(n => (n.Node.X, n.Node.Y, n.Node.Sides)).ToHashSet();
-        for (int i = 0; i < line.Count; i++)
-        {
-            var (n, links) = line[i];
-            for (var d = Dir.East; d <= Dir.North; d++)
-            {
-                int x = n.X + d.Dx(), y = n.Y + d.Dy();
-                if ((n.Sides & links & 1 << (int)d) == 0 || OrderOn(EntityKind.Pipe, x, y) is not { Type: OrderType.Build } o || ((int)o.Dir & 1 << (int)d.Opposite()) == 0) continue;
-                var next = new Pipe(x, y, o.Dir).On(d); if (seen.Add((x, y, next.Sides))) line.Add((next, (int)o.Dir));
-            }
-        }
-        return line;
+        (PipeNode, int) first = (a.On(dir), here), last = (b.On(dir), before);
+        var clash = Clash(a.Over == null ? [first, last] : [first, last, (a.On(dir.Next()), here)], 2);
+        if (clash == null && PlansPipes) { var walk = new PipeWalk(this); walk.Hold(a); walk.Hold(b); clash = walk.Clash(a.On(dir)) ?? (a.Over == null ? null : walk.Clash(a.On(dir.Next()))); }
+        return (here, before, clash);
     }
 
     /// <summary>Was sich mischen würde, wenn man ein Rohr auf dieses Feld zieht. Null, wenn es geht.</summary>

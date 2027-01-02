@@ -6,7 +6,7 @@ using static WindTests;
 /// <summary>Teil "aufbereitung": Wasseraufbereitung und Kraftwerk 3, das nur aufbereitetes Wasser nimmt. Siehe docs/wasser.md.</summary>
 static class PurifierTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Free, Chain, Apart, Presses, Limits, Reasons, Stages, Dark, Leaving, Saves]);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Free, Chain, Apart, Plans, Presses, Limits, Reasons, Stages, Dark, Leaving, Saves]);
 
     static World Lake3(int width = 200) { var w = Lake(width: width); w.Learn(Tech.Purification); return w; }
     static void Full(World w) { foreach (var p in w.Plants) if (p.Endless) p.Coal = p.Spec.Capacity; foreach (var u in w.WaterPumps) u.Power = 100; foreach (var b in w.Boosters) b.Power = 100; }
@@ -79,6 +79,63 @@ static class PurifierTests
         var u = Lake3(); var well = Put<WaterPump>(u, EntityKind.WellPump, 40, 20, Dir.East); var at = well.Ports[0]; Put<Booster>(u, EntityKind.Booster, at.X + 1, at.Y - 1, Dir.East);
         var d3 = Enumerable.Range(0, 4).Select(i => (Dir)i).First(d => OilRules.PortsAt(EntityKind.Plant3, 0, 0, d)[0].Side == Dir.West); var p3 = OilRules.PortsAt(EntityKind.Plant3, 0, 0, d3)[0];
         Check("Aufbereitung: auch direkt hinter einer Druckstation mit rohem Wasser passt Kraftwerk 3 nicht", u.Clash(EntityKind.Plant3, at.X + 3 - p3.X, at.Y - p3.Y, d3) != null && !u.TryPlace(EntityKind.Plant3, at.X + 3 - p3.X, at.Y - p3.Y, d3));
+    }
+
+    /// <summary>Wer schneller zieht, als gebaut wird: Abgelehnt wird, was am Ende zwei Wasser mischen würde, und nichts bleibt für immer liegen.</summary>
+    static void Plans(Checker Check)
+    {
+        const int y = 30;
+        // Links eine Grundwasserpumpe, so viele Felder weiter die Wasseraufbereitung mit ihrem Auslass nach links
+        static (World W, int From, int To) Gap(int cells, double below)
+        {
+            var w = Lake3(); var well = OilRules.PortsAt(EntityKind.WellPump, 0, 0, Dir.East).First(p => p.Side == Dir.East); Put<WaterPump>(w, EntityKind.WellPump, 40 - well.X, y - well.Y, Dir.East); int from = 41;
+            var outlet = OilRules.PortsAt(EntityKind.Purifier, 0, 0, Dir.West).First(p => p.Gives); Put<Booster>(w, EntityKind.Purifier, from + cells - outlet.X, y - outlet.Y, Dir.West);
+            (w.Player.X, w.Player.Y) = (from + cells * 0.5, y + below); return (w, from, from + cells);
+        }
+        static bool Lay(World w, int x, int row, Dir d, int how = PipeRules.Drawn) => w.Do(CommandType.Plan, x, row, EntityKind.Pipe, d, how) != 0;
+        static int Pull(World w, int from, int to, int row = y) { int n = 0; while (from + n < to && Lay(w, from + n, row, Dir.East, n == 0 && w.PipeJoins(from - 1, row) == 0 ? PipeRules.Single : PipeRules.Drawn)) n++; return n; }
+        static void Build(World w) { w.HireForTest(1); Go(w, 20 * 240); }
+
+        string got = "";
+        foreach (int cells in new[] { 13, 21 }) foreach (double at in new[] { 2.5, 14 })
+        {
+            var (w, from, to) = Gap(cells, at); int laid = Pull(w, from, to); Build(w);
+            if (laid != cells - 1 || w.Orders.Count > 0 || w.Pipes.Count != laid || !Lay(w, to - 2, y + 1, Dir.South)) got += $" {cells} Felder, Figur {at} darunter: {laid} gelegt, {w.Orders.Count} offen;";
+        }
+        Check("Geplante Rohre: auch mit der Figur mitten in der Strecke endet der Zug vor dem falschen Wasser", got == "", got);
+        {
+            var (w, from, to) = Gap(17, 14); Put<Booster>(w, EntityKind.Booster, from + 7, y - 1, Dir.East); var (into, ahead) = (w.Boosters.Last().In, w.Boosters.Last().Out);
+            int first = Pull(w, from, into.X), second = Pull(w, ahead.X + 1, to); Build(w);
+            Check("Geplante Rohre: durch eine Druckstation hindurch zählen sie auch", into.Y == y && first == into.X - from && second == to - ahead.X - 2 && w.Orders.Count == 0, $"{first} davor, {second} dahinter, {w.Orders.Count} offen");
+        }
+        {
+            // Ein Stück zurücknehmen, hinten weiterziehen, das Stück wieder anklicken: Beide Nachbarn zeigen noch dorthin
+            var (w, from, to) = Gap(12, 14); int first = Pull(w, from, from + 8); bool back = w.Do(CommandType.Cancel, from + 4, y) != 0; int second = Pull(w, from + 8, to);
+            bool click = Lay(w, from + 4, y, Dir.East, PipeRules.Single), draw = Lay(w, from + 4, y, Dir.East) && Lay(w, from + 5, y, Dir.East); int open = w.Orders.Count; Build(w);
+            Check("Geplante Rohre: die Lücke zwischen zwei Wassern lässt sich auch mit einem Klick nicht schließen", first == 8 && back && second == 4 && click && !draw && open == 12 && w.Orders.Count == 0 && w.Boosters[0].Out.Net != w.WaterPumps[0].Ports[0].Net, $"{first} und {second} Rohre, Klick {click}, Ziehen {draw}, {open} geplant, {w.Orders.Count} offen");
+        }
+        {   // Die alte Leitung ist schon zum Abriss vorgemerkt, die neue darf dann weiter
+            var (w, from, to) = Gap(23, 14); var at = (w.Player.X, w.Player.Y); Draw(w, (from, y), (from + 8, y)); (w.Player.X, w.Player.Y) = at; int laid = Pull(w, from + 9, from + 15), gone = 0;
+            for (int x = from; x < from + 9; x++) if (w.Do(CommandType.Remove, x, y) != 0) gone++;
+            int more = Pull(w, from + 15, to); Build(w);
+            Check("Geplante Rohre: eine Leitung, die abgerissen wird, hält die neue nicht auf", laid == 6 && gone == 9 && more == to - from - 15 && w.Orders.Count == 0 && w.Pipes.Count == laid + more, $"{laid} und {more} gelegt, {gone} vorgemerkt, {w.Orders.Count} offen, {w.Pipes.Count} Rohre");
+        }
+        {   // Gebäude an geplanten Rohren und Rohre zu geplanten Gebäuden
+            var (w, from, to) = Gap(20, 14); int laid = 0; for (int x = to - 1; x >= to - 8; x--) if (Lay(w, x, y, Dir.West, laid == 0 ? PipeRules.Single : PipeRules.Drawn)) laid++;
+            var port = OilRules.PortsAt(EntityKind.WellPump, 0, 0, Dir.East).First(p => p.Side == Dir.East); int px = to - 9 - port.X, py = y - port.Y;
+            bool pump = w.Do(CommandType.Plan, px, py, EntityKind.WellPump, Dir.East) != 0, clash = w.PlanClash(EntityKind.WellPump, px, py, Dir.East) is (Fluid.Water, Fluid.Pure) or (Fluid.Pure, Fluid.Water);
+            bool away = w.Do(CommandType.Plan, px - 1, py, EntityKind.WellPump, Dir.East) != 0, last = Lay(w, to - 9, y, Dir.West); Build(w);
+            Check("Geplante Rohre: eine Pumpe am falschen Ende wird gleich abgelehnt, und zu einer geplanten Pumpe geht kein falsches Rohr", laid == 8 && !pump && clash && away && !last && w.Orders.Count == 0 && w.WaterPumps.Count == 2, $"{laid} gelegt, Pumpe {pump} {clash}, daneben {away}, letztes Rohr {last}, {w.Orders.Count} offen");
+        }
+        {   // Ein leerer Tank am anderen Ende: Der Hinweis soll ihn nennen, nicht das Rohöl, das er nehmen könnte
+            var (w, from, _) = Gap(16, 14); w.Learn(Tech.Oil); Put<OilTank>(w, EntityKind.Tank, from + 9, y - 1); int laid = 0; for (int x = from + 8; x > from; x--) if (Lay(w, x, y, Dir.West, laid == 0 ? PipeRules.Single : PipeRules.Drawn)) laid++;
+            Check("Geplante Rohre: hinter ihnen ist der leere Tank bekannt", laid == 8 && !Lay(w, from, y, Dir.West) && w.Behind(from, y, Dir.East) is { Tank: true } && w.Behind(from, y, Dir.West) is { Tank: false, Accepts: WaterRules.Bit } && w.Behind(from, y, Dir.South) == null, $"{laid} gelegt, {w.Behind(from, y, Dir.East)}, {w.Behind(from, y, Dir.West)}");
+        }
+        {   // Verkauf und Lieferung zusammen sind nie mehr, als das Kraftwerk kann
+            var w = Lake(goal: 30_000); var p = Station(w, 40, 20); double most = 0, top = w.ThirstOf(p.Kind) * World.TicksPerSecond; int sold = 0; w.Cities[0].SetSteps(3); Mast(w, Offer(w, p.Ports[0])!);
+            for (int i = 0; i < 20 * 120; i++) { if (i == 1_210) { sold = p.SurplusKw; w.Cities[0].SetSteps(w.Cities[0].Steps + 6); } p.Coal = p.Spec.Capacity; w.Step(); if (i > 1_210) most = Math.Max(most, w.ThirstPerSecond(p)); }
+            Check("Wasser: die Anzeige verbraucht nie mehr, als das Kraftwerk höchstens braucht", sold > 1_000 && most > 0 && most <= top, $"{most:0} von {top:0} g/s, vorher {sold} kW verkauft");
+        }
     }
 
     /// <summary>Die Aufbereitung ersetzt keine Druckstation: Der Weg zählt durch sie hindurch weiter.</summary>

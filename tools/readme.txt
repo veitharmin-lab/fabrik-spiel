@@ -156,7 +156,8 @@ quarter, so that the first power plant can start.
 Power plant 3 and water treatment
 Both come with the research "Water treatment", which follows "Waterworks". From coal dust, power plant 3 gets twice as much
 power as power plant 1 gets from coal. It only takes treated water, so a water treatment plant has to stand between the pump
-and the power plant. From stage 5 on it needs more than one pipe can carry, then a second pipe at the other connection helps.
+and the power plant. From stage 5 on it needs more than one pipe can carry. Then the other connection needs
+a second pipe with its own water treatment plant.
 
 Power poles
 Mines, mills and factories need power. A power pole supplies everything in its range once a power plant is in range or a

@@ -203,7 +203,7 @@ public partial class Hud : CanvasLayer
         PlaceDot(_researchNews, _research.News);
         UpdateFinale((float)delta);
         int plans = sim.Orders.Count - removals;
-        Lines(_stats, plans > 0 ? T($"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? T(", wartet auf Geld") : Waits(sim) is { } big ? T($", wartet auf {Catalog.Piece(big, 2)}") : sim.Orders.All(o => o.Type != OrderType.Build || sim.Mixes(o)) ? T(", wartet, weil sich sonst zwei Stoffe mischen") : "")}") : null, removals > 0 ? T($"Vorgemerkter Abriss: {removals:N0}") : null, Main.Paused ? T("PAUSE") : null);
+        Lines(_stats, plans > 0 ? T($"Noch zu bauen: {plans:N0}{(sim.OutOfMoney ? T(", wartet auf Geld") : Waits(sim) is { } big ? T($", wartet auf {Catalog.Piece(big, 2)}") : sim.Orders.All(o => o.Type == OrderType.Remove || sim.Mixes(o)) ? T(", wartet, weil sich sonst zwei Stoffe mischen") : "")}") : null, removals > 0 ? T($"Vorgemerkter Abriss: {removals:N0}") : null, Main.Paused ? T("PAUSE") : null);
         _stats.AddThemeColorOverride("font_color", Main.Paused ? UiTheme.Bright : UiTheme.Muted);
         UpdateTop(sim, (float)delta);
         UpdateClearing();

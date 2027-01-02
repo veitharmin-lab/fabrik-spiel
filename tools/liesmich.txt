@@ -158,7 +158,8 @@ damit das erste Kraftwerk anläuft.
 Kraftwerk 3 und Wasseraufbereitung
 Beide kommen mit der Forschung "Wasseraufbereitung", die auf "Wasserbau" folgt. Kraftwerk 3 holt aus Kohlenstaub doppelt
 so viel Strom wie Kraftwerk 1 aus Kohle. Es nimmt nur aufbereitetes Wasser: Zwischen Pumpe und Kraftwerk gehört deshalb
-eine Wasseraufbereitung. Ab Ausbaustufe 5 braucht es mehr, als ein Rohr trägt, dann hilft ein zweites am anderen Anschluss.
+eine Wasseraufbereitung. Ab Ausbaustufe 5 braucht es mehr, als ein Rohr trägt. Dann kommt an den anderen Anschluss eine
+zweite Leitung mit eigener Wasseraufbereitung.
 
 Strommasten
 Minen, Mühlen und Fabriken brauchen Strom. Ein Strommast versorgt alles in seinem Umkreis, sobald dort ein Kraftwerk

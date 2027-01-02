@@ -21,7 +21,7 @@ static class SaveFormatTests
         Realm.Data: RegionDone Boolean, FactoryMw Int32, Boards Realm.BoardData[], Balance Int64, Research RealmResearch.Data, Owed Int64, EndingSeen Boolean
         Regions.Data: Active Int32, Idle Regions.IdleData[], Export World.ExportData, Now Int64[], Home Regions.HomeData, Earned Int64, DayMinutes Int64[][], CoalGone Int64
         Rivals.Data: Standing Standing.Data, Firms Rivals.RivalData[], Price Int32[][], Habit Int32[][], Bridge Int32[][], Trades Boolean, News Int64[][], FirmIncome Int64, Live Board.Live[], Since Int32[][], Was Int32[][]
-        World.EnergiesData: Modules Int32[][], Inverters Int32[][], Sand World.StoreData[], Mirrors Int32[][], Towers Int32[][], Coal Int32, Oil World.OilData
+        World.EnergiesData: Modules Int32[][], Inverters Int32[][], Sand World.StoreData[], Mirrors Int32[][], Towers Int32[][], Oil World.OilData
         World.FreightData: Yards World.YardData[], Depot Depot.Data
         World.JunctionData: Splitters World.SplitterData[], Crossings World.CrossingData[]
         World.SightData: Ran Int32[][], Rule SightRule

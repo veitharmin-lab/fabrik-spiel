@@ -134,7 +134,7 @@ public partial class WorldView
     {
         if (!Sim.CanPlan(kind, at.X, at.Y) || Sim.OrderOn(kind, at.X, at.Y)?.Kind == kind) return false;
         if (kind == EntityKind.Pipe) return !HasPipe(at.X, at.Y) && Sim.PipeClash(at.X, at.Y, Main.BuildDir, PipeRules.Single) == null;
-        return !(kind == EntityKind.Cable && Sim.CableAt(at.X, at.Y) != null || World.IsBelting(kind) && Sim.At(at.X, at.Y) is { } lies && lies.Kind == kind && lies.Dir == Main.BuildDir) && Sim.Clash(kind, at.X, at.Y, Main.BuildDir) == null;
+        return !(kind == EntityKind.Cable && Sim.CableAt(at.X, at.Y) != null || World.IsBelting(kind) && Sim.At(at.X, at.Y) is { } lies && lies.Kind == kind && lies.Dir == Main.BuildDir) && Sim.PlanClash(kind, at.X, at.Y, Main.BuildDir) == null;
     }
 }
 

@@ -330,5 +330,9 @@ static class WaterShareTests
         double worst = took.OrderDescending().ElementAt(3); // neu eingeteilt wird alle zwei Sekunden, das wäre zehnmal langsam. Einmal hakt auch der Rechner selbst
         w.TryPlace(EntityKind.Pipe, 30, 4, Dir.East); double build = 0; for (int t = 0; t < 41; t++) { clock.Restart(); w.Step(); build = Math.Max(build, clock.Elapsed.TotalMilliseconds); }
         Check("Wasser: eine riesige Leitung rechnet sich schnell genug", worst < 50 && build < 120, $"{w.Pipes.Count} Rohre, {w.Plants.Count} Kraftwerke, {w.Boosters.Count} Druckstationen: höchstens {worst:0.0} ms je Tick, nach einem Umbau {build:0.0} ms");
+        // Ein geplantes Rohr daneben: Jetzt geht die Vorschau in jedem Bild durch die ganze Leitung
+        (w.Player.X, w.Player.Y) = (200.5, 14.5); bool plan = w.Do(CommandType.Plan, 200, 3, EntityKind.Pipe) != 0 && w.Do(CommandType.Plan, 200, 4, EntityKind.Pipe, Dir.South, PipeRules.Drawn) != 0 && w.Orders.Count == 2; bool free = true;
+        for (int t = 0; t < 40; t++) { clock.Restart(); free &= w.PipeClash(200, 5, Dir.South, PipeRules.Drawn) == null; took[t] = clock.Elapsed.TotalMilliseconds; }
+        double look = took.Take(40).Order().ElementAt(20); Check("Wasser: auch beim Ziehen an eine riesige Leitung hakt nichts", plan && free && look < 8, $"{look:0.0} ms je Blick");
     }
 }

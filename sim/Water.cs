@@ -198,7 +198,7 @@ public sealed partial class World
     /// <summary>Gramm je Tick, die so ein Kraftwerk bei voller Leistung braucht, mit allen Upgrades.</summary>
     public int ThirstOf(EntityKind plant) => WaterRules.ThirstOf(MaxKwOf(plant));
     /// <summary>So viel trinkt es gerade, in Gramm je Sekunde. Was es nur verkauft, zählt wie bei der Kohle im Schnitt der letzten Sekunden, sonst spränge die Zahl hin und her.</summary>
-    public double ThirstPerSecond(Plant p) => p.NeedsWater ? (double)(p.LoadKw + p.SurplusKw) * TicksPerSecond / WaterRules.PerGram : 0;
+    public double ThirstPerSecond(Plant p) => p.NeedsWater ? BurnsKw(p) * TicksPerSecond / WaterRules.PerGram : 0;
     /// <summary>Weg von der nächsten Pumpe oder Druckstation bis hierher in Feldern. Fehlt auf diesem Stück Druck, der Weg, auf dem er fehlt. Null ohne Pumpe in Reichweite, oder solange noch gerechnet wird.</summary>
     public int? WaterWay(Entity e)
     {

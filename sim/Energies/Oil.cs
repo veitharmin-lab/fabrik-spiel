@@ -186,7 +186,7 @@ public sealed class Burner(int x, int y, Dir dir, EntityKind kind) : Source(kind
     /// <summary>Energie aus einem Gramm.</summary>
     internal int PerGram => MaxKw / Spec.Grams;
     /// <summary>So viel Gramm verbrennt es gerade je Sekunde.</summary>
-    public double GramsPerSecond => (double)(LoadKw + SurplusKw) * World.TicksPerSecond / PerGram;
+    public double GramsPerSecond => (double)Math.Min(LoadKw + SurplusKw, MaxKw) * World.TicksPerSecond / PerGram;
     /// <summary>So viel Gramm fehlen für diese Leistung so viele Ticks lang.</summary>
     internal long GramsFor(int kw, int ticks) => Math.Max(0, ((long)kw * ticks - Fire + PerGram - 1) / PerGram);
 

@@ -200,7 +200,7 @@ public sealed partial class World
     public bool TryPlan(EntityKind k, int x, int y, Dir dir, int how = 0)
     {
         if (k == EntityKind.Pipe) return TryPlanPipe(x, y, dir, how);
-        if (!CanPlan(k, x, y) || Clash(k, x, y, dir) != null) return false;
+        if (!CanPlan(k, x, y) || PlanClash(k, x, y, dir) != null) return false;
         if (k == EntityKind.Cable && CableAt(x, y) != null) return true;
         if (NeedsPiece(k) && (PiecesOf(k) == 0 || !InReach(x, y, SizeOf(k))))
         {   // Nichts wird vorher zurückgelegt: Wer zuerst dran ist, bekommt das nächste fertige Stück. Bots bauen es auch allein, deshalb eine eigene Baustelle

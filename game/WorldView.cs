@@ -431,7 +431,7 @@ public partial class WorldView : Node2D
             int size = World.SizeOf(kind);
             if (kind == EntityKind.Pipe) DrawOpenPorts();
             bool fits = Sim.FitsPlan(kind, c.X, c.Y), start = kind == EntityKind.Pipe && fits && HasPipe(c.X, c.Y); // von einem liegenden Rohr aus zieht man weiter
-            var clash = !fits || start ? null : kind == EntityKind.Pipe ? Sim.PipeClash(c.X, c.Y, Main.BuildDir, PipeRules.Single) : Sim.Clash(kind, c.X, c.Y, Main.BuildDir);
+            var clash = !fits || start ? null : kind == EntityKind.Pipe ? Sim.PipeClash(c.X, c.Y, Main.BuildDir, PipeRules.Single) : Sim.PlanClash(kind, c.X, c.Y, Main.BuildDir);
             long missing = Sim.MissingFor(kind, c.X, c.Y);
             DrawReach(true);
             DrawPolePlan(kind, c.X, c.Y, Main.BuildDir);

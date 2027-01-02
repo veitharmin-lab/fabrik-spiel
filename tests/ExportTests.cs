@@ -171,7 +171,7 @@ static class ExportTests
     internal static World Mined(int mines, int evening = 120, int night = 60)
     {
         var w = Ready(evening: evening, night: night);
-        w.FinaleDone = true; w.Realm.RegionDone = true;
+        w.FinaleDone = true; w.Realm.RegionDone = true; foreach (var p in w.Plants) p.Endless = false;
         // Drei Bänder von Westen, eins je Kraftwerk, dazu die Minen beiderseits
         for (int i = 0; i < 3; i++)
         {

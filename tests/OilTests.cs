@@ -500,10 +500,11 @@ static class OilTests
         }
         {   // Was mischen würde, wartet, der Rest geht weiter
             var w = Oily(); Put<Refiner>(w, EntityKind.Column, 40, 20); (w.Player.X, w.Player.Y) = (30, 30); // Diesel bei (43, 20), Schweröl bei (43, 22)
-            w.Do(CommandType.Plan, 43, 21, EntityKind.Tank); w.Do(CommandType.Plan, 43, 20, EntityKind.Pipe); w.Do(CommandType.Plan, 46, 30, EntityKind.Pipe);
-            // Der Tank steht unten am Schweröl, oben kommt danach ein Dieselrohr daran
+            w.Do(CommandType.Plan, 43, 21, EntityKind.Tank); bool never = w.Do(CommandType.Plan, 43, 20, EntityKind.Pipe) == 0;
+            // Der Tank steht unten am Schweröl, oben käme ein Dieselrohr daran. Das geht erst, wenn die Kolonne weg soll, und dann soll sie doch bleiben
+            w.Do(CommandType.Remove, 40, 20); w.Do(CommandType.Plan, 43, 20, EntityKind.Pipe); w.Do(CommandType.Cancel, 40, 20); w.Do(CommandType.Plan, 46, 30, EntityKind.Pipe);
             w.HireForTest(1); Go(w, 800);
-            Check("Bots: was mischen würde, bleibt liegen", w.Orders.Count == 1 && w.Mixes(w.Orders[0]) && w.PipeAt(46, 30) != null, $"{w.Orders.Count} offen, {string.Join(", ", w.Orders.Select(o => $"{o.Kind} {o.X},{o.Y} {w.Mixes(o)}"))}, Tank {w.Tanks.Count}");
+            Check("Bots: was mischen würde, bleibt liegen", never && w.Orders.Count == 1 && w.Mixes(w.Orders[0]) && w.PipeAt(46, 30) != null, $"{w.Orders.Count} offen, {string.Join(", ", w.Orders.Select(o => $"{o.Kind} {o.X},{o.Y} {w.Mixes(o)}"))}, Tank {w.Tanks.Count}");
             w.Remove(40, 20); Go(w, 400); Check("Bots: ist der Grund weg, geht es weiter", w.Orders.Count == 0);
         }
         {   // Schnell gezogen ist alles erst geplant. Auch dann geht der Zug nur so weit, wie man es bauen kann
