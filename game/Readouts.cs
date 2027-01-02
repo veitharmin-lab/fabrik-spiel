@@ -152,7 +152,7 @@ public static class Readouts
     static IEnumerable<Line> Research(World w)
     {
         yield return new(T("Punkte"), $"{w.Points:N0}");
-        yield return new(T("pro Minute"), $"+{w.Labs.Sum(l => w.LabPoints * l.Power / 100):0.#}");
+        yield return new(T("pro Minute"), $"+{w.StudyPerMinute:0.#}");
         yield return new(T("Labore"), $"{w.Labs.Count:N0}");
     }
 
