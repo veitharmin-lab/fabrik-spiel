@@ -506,6 +506,11 @@ static class OilTests
             Check("Bots: was mischen würde, bleibt liegen", w.Orders.Count == 1 && w.Mixes(w.Orders[0]) && w.PipeAt(46, 30) != null, $"{w.Orders.Count} offen, {string.Join(", ", w.Orders.Select(o => $"{o.Kind} {o.X},{o.Y} {w.Mixes(o)}"))}, Tank {w.Tanks.Count}");
             w.Remove(40, 20); Go(w, 400); Check("Bots: ist der Grund weg, geht es weiter", w.Orders.Count == 0);
         }
+        {   // Schnell gezogen ist alles erst geplant. Auch dann geht der Zug nur so weit, wie man es bauen kann
+            var w = Oily(); Put<Refiner>(w, EntityKind.Column, 40, 20); (w.Player.X, w.Player.Y) = (30, 30); bool Lay(int x, int y, Dir d, int how = PipeRules.Drawn) => w.Do(CommandType.Plan, x, y, EntityKind.Pipe, d, how) != 0;
+            bool laid = Lay(43, 20, Dir.East, 0) && Lay(44, 20, Dir.East) && Lay(44, 21, Dir.South), mixed = Lay(44, 22, Dir.South) && Lay(43, 22, Dir.West), around = Lay(44, 23, Dir.South) && Lay(44, 24, Dir.South); int open = w.Orders.Count;
+            w.HireForTest(1); Go(w, 1_200); Check("Bots: was erst geplant ist, zählt beim Ziehen mit, und nichts bleibt liegen", laid && !mixed && around && open == 6 && w.Orders.Count == 0 && NetAt(w, 44, 24).Mask == 4, $"{open} geplant, {w.Orders.Count} offen");
+        }
     }
 
     // ---- Spielstand ----

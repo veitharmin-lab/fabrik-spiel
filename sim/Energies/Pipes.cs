@@ -340,7 +340,26 @@ public sealed partial class World
         if (here == old && before == from) return (here, before, null);
         Pipe a = new(x, y, (Dir)here), b = new(px, py, (Dir)before);
         // Eine neue Brücke öffnet auch die Lage quer dazu nach beiden Seiten
-        return (here, before, Clash(a.Over == null ? [(a.On(dir), here), (b.On(dir), before)] : [(a.On(dir), here), (b.On(dir), before), (a.On(dir.Next()), here)], 2));
+        var line = WithPlanned([(a.On(dir), here), (b.On(dir), before)]); int joined = line.Count;
+        if (a.Over != null) line.Add((a.On(dir.Next()), here));
+        return (here, before, Clash([.. line], joined));
+    }
+
+    /// <summary>Dazu alle geplanten Rohre, die daran hängen. Sonst ginge ein schneller Zug bis ans Ende durch, und das letzte Stück könnte danach niemand bauen.</summary>
+    List<(PipeNode Node, int Links)> WithPlanned(List<(PipeNode Node, int Links)> line)
+    {
+        var seen = line.Select(n => (n.Node.X, n.Node.Y, n.Node.Sides)).ToHashSet();
+        for (int i = 0; i < line.Count; i++)
+        {
+            var (n, links) = line[i];
+            for (var d = Dir.East; d <= Dir.North; d++)
+            {
+                int x = n.X + d.Dx(), y = n.Y + d.Dy();
+                if ((n.Sides & links & 1 << (int)d) == 0 || OrderOn(EntityKind.Pipe, x, y) is not { Type: OrderType.Build } o || ((int)o.Dir & 1 << (int)d.Opposite()) == 0) continue;
+                var next = new Pipe(x, y, o.Dir).On(d); if (seen.Add((x, y, next.Sides))) line.Add((next, (int)o.Dir));
+            }
+        }
+        return line;
     }
 
     /// <summary>Was sich mischen würde, wenn man ein Rohr auf dieses Feld zieht. Null, wenn es geht.</summary>

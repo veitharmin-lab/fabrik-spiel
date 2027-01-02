@@ -108,6 +108,13 @@ static class PurifierScenes
         w = Load("reinwasser"); Frames("reinwasser", w); three = w.Plants.First(p => p.Kind == EntityKind.Plant3); var (gx, gy) = (three.X + CleanX - 1, three.Y + CleanY - 2);
         var lit = Lit(w, Town(w), 120, () => { if (three.LoadKw > 0) runs++; });
         check("  Kraftwerk 3 steht, obwohl Staub und Pumpen mit Strom da sind, und der Grund ist die fehlende Aufbereitung", runs == 0 && lit.Max() < 60 && w.Boosters.Count == 0 && three.Dust > three.Spec.Capacity * 3 / 4 && w.WaterPumps.All(p => p.Power == 100) && w.WaterLackOf(three) == WaterLack.NoPurifier, $"hell {lit.Max()} %, {three.Dust} kg Staub, {w.WaterLackOf(three)}");
+        foreach (bool quick in new[] { false, true }) // der naheliegende erste Versuch: die Lücke nur mit Rohr schließen, einmal zügig gezogen und einmal so, dass jedes Stück gleich steht
+        {
+            w = Load("reinwasser"); bool laid = true;
+            for (int x = gx; x < gx + 2; x++) { laid &= w.TryPlan(EntityKind.Pipe, x, gy + 1, Dir.East, PipeRules.Drawn); if (!quick) Wait(w); }
+            bool mixed = w.PipeClash(gx + 2, gy + 1, Dir.East, PipeRules.Drawn) is (Fluid.Water, Fluid.Pure) or (Fluid.Pure, Fluid.Water), last = w.TryPlan(EntityKind.Pipe, gx + 2, gy + 1, Dir.East, PipeRules.Drawn); int open = w.Orders.Count; Wait(w);
+            check($"  nur mit Rohr geht es nicht, und das steht {(quick ? "auch beim zügigen" : "beim langsamen")} Ziehen gleich da, statt dass ein Stück ewig auf den Bau wartet", laid && mixed && !last && w.Orders.Count == 0, $"{open} vorgemerkt, am Ende {w.Orders.Count}");
+        }
         // Nachrüsten wie mit der Maus: einmal von dort, wo die Figur steht, einmal ist sie schon weggelaufen, und der Gehilfe muss hin
         foreach (bool far in new[] { false, true })
         {

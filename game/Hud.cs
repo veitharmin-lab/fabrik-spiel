@@ -238,10 +238,14 @@ public partial class Hud : CanvasLayer
 
     static bool Behind(Control window, Control c) => window.Visible && window.GetRect().Intersects(c.GetRect());
 
-    /// <summary>Was im Boden liegt, solange nichts darauf steht: nur der Name. Was man damit anfangen kann, sagen Mine und Pumpe in der Hand.</summary>
+    /// <summary>
+    /// Was im Boden liegt, solange nichts darauf steht: nur der Name. Was man damit anfangen kann, sagen Mine und Pumpe in der Hand. Wartet hier etwas Geplantes, weil sich zwei Stoffe
+    /// mischen würden, steht das da: Von selbst wird es nie gebaut.
+    /// </summary>
     TipCard.Content GroundTip()
     {
         if (OnMap || Main.Traveling) return default;
+        if (Main.Sim.OrderAt(Main.Hover.X, Main.Hover.Y) is { } o && Main.Sim.Mixes(o)) return new(Main.View.ClashText(o.X, o.Y, Main.Sim.Clash(o.Kind, o.X, o.Y, o.Dir)!.Value, o));
         var ore = Main.Sim.OreAt(Main.Hover.X, Main.Hover.Y);
         return ore == ItemType.None || Main.Sim.At(Main.Hover.X, Main.Hover.Y) != null ? default : new(Catalog.Of(ore).Name);
     }

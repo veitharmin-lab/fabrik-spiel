@@ -290,16 +290,18 @@ public partial class WorldView
         : Sim.GroundFits(EntityKind.Pipe, x, y) ? null : Sim.TerrainAt(x, y) switch { Terrain.Water => T("Wasser"), Terrain.Forest => T("Wald"), _ => T("Fels") };
 
     /// <summary>„Diesel und Schweröl mischen sich nicht“, oder wer etwas nicht nimmt.</summary>
-    internal string ClashText(int x, int y, (Fluid A, Fluid B) c)
+    /// <param name="planned">was hier schon geplant ist. Ohne das geht es um das Teil in der Hand</param>
+    internal string ClashText(int x, int y, (Fluid A, Fluid B) c, Order? planned = null)
     {
-        bool tank = Main.KindOf(Main.Tool) == EntityKind.Tank;
+        var what = planned?.Kind ?? Main.KindOf(Main.Tool); var dir = planned?.Dir ?? Main.BuildDir;
+        bool tank = what == EntityKind.Tank;
         for (var d = Dir.East; d <= Dir.North; d++) tank |= (Sim.PipeAt(x + d.Dx(), y + d.Dy())?.On(d.Opposite()) ?? (Sim.At(x + d.Dx(), y + d.Dy()) as OilTank)?.Node)?.Net.Tanks > 0;
         bool Is(Fluid f) => c.A == f || c.B == f;
         if (tank && (Is(Fluid.Water) || Is(Fluid.Pure))) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
         // Ein Rohr stößt ringsum an, ein Gebäude in der Hand nur mit seinen Anschlüssen.
-        var hand = Main.KindOf(Main.Tool) is { } k and not EntityKind.Pipe and not EntityKind.Tank && World.IsPiped(k) ? k : EntityKind.Pipe;
-        if (hand == EntityKind.Purifier && Sim.Clash(hand, x, y, Main.BuildDir.Opposite()) == null) return T($"{Catalog.Of(hand).Name} steht falsch herum");
-        var mine = hand == EntityKind.Pipe ? [] : OilRules.PortsAt(hand, x, y, Main.BuildDir);
+        var hand = what is { } k and not EntityKind.Pipe and not EntityKind.Tank && World.IsPiped(k) ? k : EntityKind.Pipe;
+        if (hand == EntityKind.Purifier && Sim.Clash(hand, x, y, dir.Opposite()) == null) return T($"{Catalog.Of(hand).Name} steht falsch herum");
+        var mine = hand == EntityKind.Pipe ? [] : OilRules.PortsAt(hand, x, y, dir);
         foreach (var p in mine) // zuerst, was das Gebäude in der Hand nicht nimmt
             if (!p.Gives && Sim.PipeAt(p.X + p.Side.Dx(), p.Y + p.Side.Dy())?.On(p.Side.Opposite()) is { } pipe && (p.Accepts & pipe.Net.Accepts) == 0)
                 return p.Accepts == WaterRules.PureBit && pipe.Net.Accepts == WaterRules.Bit ? T($"{Catalog.Of(hand).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(hand).Name} nimmt {Catalog.Of(PipeRules.First(pipe.Net.Accepts)).None}");

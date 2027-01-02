@@ -151,7 +151,7 @@ public partial class Hud
         _ghost.ZIndex = 1;
     }
 
-    const int CardWidth = 286, CardTop = 148, GroupWidth = 190;
+    const int CardWidth = 286, CardTop = 148, GroupWidth = 190, SignsFrom = CardWidth - 76; // ab hier liegen beim Draufzeigen Buch und Stern
     static readonly string[] GroupSigns = ["zeichen_rohstoffe", "zeichen_strom", "zeichen_werk", "zeichen_verbindung", "zeichen_forschung", "zeichen_bauplan"];
 
     Card MakeCard(Catalog.Item item)
@@ -161,7 +161,9 @@ public partial class Hud
         b.ButtonDown += () => Hold(item.Kind);
         b.Pressed += () => { if (!_dragging && Main.Sim.StateOf(item.Kind) == BuildState.Free) { _catalogOpen = false; Main.Take(item.Kind); } };
         T Put<T>(T c, Vector2 at, Vector2 size) where T : Control { c.MouseFilter = Control.MouseFilterEnum.Ignore; (c.Position, c.Size) = (at, size); b.AddChild(c); return c; }
-        Put(new Label { Text = item.Name, ThemeTypeVariation = UiTheme.Title }, new Vector2(14, 8), new Vector2(226, 0));
+        var name = Put(new Label { Text = item.Name, ThemeTypeVariation = UiTheme.Title }, new Vector2(14, 8), new Vector2(226, 0));
+        int letters = 24; while (UiTheme.SemiBold.GetStringSize(item.Name, HorizontalAlignment.Left, -1, letters).X > SignsFrom - 14) letters--; // ein langer Name wird etwas kleiner, sonst läge das Buch darauf
+        name.AddThemeFontSizeOverride("font_size", letters);
         var pic = Put(new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered }, new Vector2(12, 48), new Vector2(88, 92));
         // Rechts neben dem Bild: oben, was es bringt, unten bündig mit dem Bild, was es kostet
         var side = Put(new VBoxContainer(), new Vector2(112, 46), new Vector2(162, 94));

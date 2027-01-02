@@ -40,7 +40,7 @@ public partial class Hud
     /// <summary>Das Buch auf einer Katalogkarte, links neben dem Stern, nur solange die Maus auf der Karte liegt.</summary>
     Button MakeBook(Button card, EntityKind kind)
     {
-        var book = CornerSign(card, CardWidth - 76);
+        var book = CornerSign(card, SignsFrom);
         book.Icon = UiTheme.Picture("zeichen_lexikon");
         book.Pressed += () => ReadAbout(kind);
         return book;
