@@ -13,7 +13,7 @@ public sealed partial class TestlabScreen : CanvasLayer
     public required Action Again;
     /// <summary>Die Partie ist gewählt (<see cref="Testlab.Current"/>), jetzt soll sie anfangen.</summary>
     public required Action Play;
-    static string _last = "gebunden"; // nach einer Partie steht man wieder bei ihrer Vorlage
+    static string _last = "frei"; // nach einer Partie steht man wieder bei ihrer Vorlage
     internal LabEntry? Chosen { get; private set; }
     Label _title = null!, _question = null!, _before = null!, _fault = null!;
     LineEdit _money = null!, _name = null!;
