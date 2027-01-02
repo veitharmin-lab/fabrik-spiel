@@ -107,6 +107,7 @@ static class FirstTownTests
         Check("Mit zu wenig Kohle geht nie die ganze Stadt aus", fed.Count > 20 && fed.All(f => f.Fed!.Outs == 0), string.Join(", ", fed.Where(f => f.Fed!.Outs > 0).Take(3)));
         Check("Und was die Kohle hergibt, kommt an", fed.All(f => f.Fed!.Sold > 0.95), $"mindestens {100 * fed.Min(f => f.Fed!.Sold):0} %");
         FirstTownShared.Run(Check);
+        FirstTownNets.Run(Check);
         FirstTownScenes.Run(Check);
     }
 }

@@ -7,12 +7,12 @@ static class FirstTownShared
 {
     const int Second = World.TicksPerSecond, Minute = 60 * Second;
 
-    static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity => w.TryPlace(k, x, y, d) && w.At(x, y) is T e ? e : throw new Exception($"{k} passt nicht auf {x}, {y}");
-    static void Line(World w, int x, int y, Dir d, int n) { for (int i = 0; i < n; i++) Put<Belt>(w, EntityKind.Belt, x + i * d.Dx(), y + i * d.Dy(), d); }
-    static void Cable(World w, int x, int y, int to) { for (; x < to; x++) if (!w.TryPlace(EntityKind.Cable, x, y, Dir.East)) throw new Exception($"Kabel passt nicht auf {x}, {y}"); }
+    internal static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity => w.TryPlace(k, x, y, d) && w.At(x, y) is T e ? e : throw new Exception($"{k} passt nicht auf {x}, {y}");
+    internal static void Line(World w, int x, int y, Dir d, int n) { for (int i = 0; i < n; i++) Put<Belt>(w, EntityKind.Belt, x + i * d.Dx(), y + i * d.Dy(), d); }
+    internal static void Cable(World w, int x, int y, int to) { for (; x < to; x++) if (!w.TryPlace(EntityKind.Cable, x, y, Dir.East)) throw new Exception($"Kabel passt nicht auf {x}, {y}"); }
 
     /// <summary>Ein Band nach Osten, daran Minen ohne eigenen Strombedarf mit zusammen so vielen Feldern Kohle.</summary>
-    static void Mines(World w, int x, int y, int cells, int length)
+    internal static void Mines(World w, int x, int y, int cells, int length)
     {
         Line(w, x, y, Dir.East, length);
         for (int i = 0; i < cells / 4; i++)
@@ -23,8 +23,9 @@ static class FirstTownShared
     }
 
     /// <summary>Den ganzen Tag gleich viel Bedarf, damit ein dunkles Fenster hier immer an der Kohle liegt.</summary>
-    static City Town(int x, int y, int goalMw = 100) => City.Square(x, y, CityPlans.Of(0, 1) with { StartKw = 1000, GoalKw = goalMw * 1000, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
-    static World Empty(params City[] cities) => new(160, 90, 1, new MapData(160, 90, 1, Biomes.Meadow) { Start = (4, 84) }, cities.ToList()) { Money = 10_000_000, BlueprintsFree = true, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
+    internal static City Town(int x, int y, int goalMw = 100) => City.Square(x, y, CityPlans.Of(0, 1) with { StartKw = 1000, GoalKw = goalMw * 1000, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } });
+    static World Empty(params City[] cities) => Empty(90, cities);
+    internal static World Empty(int height, params City[] cities) => new(160, height, 1, new MapData(160, height, 1, Biomes.Meadow) { Start = (4, height - 6) }, cities.ToList()) { Money = 10_000_000, BlueprintsFree = true, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
 
     /// <summary>Eine Stadt, die 4 MW will, und so viele Minen mit Strom vom selben Kraftwerk. Wie oft geht sie je Minute ganz aus, und wie viel bekommt die Fabrik?</summary>
     static (double Outs, double Changes, double Factory) WithFactory(int miners, int cells)
@@ -57,11 +58,11 @@ static class FirstTownShared
     static Pair Play(int done, int goal, int cells)
     {
         var (w, one, two) = TwoTowns(done, goal, cells); int dark = 0, stuck = 0;
-        for (int t = 1; t <= 38 * Minute; t++)
+        for (int t = 1; t <= 50 * Minute; t++) // so lange füllen sich das Band zur zweiten Stadt und beide Bunker
         {
             w.Step();
             if (two.StartKw > two.RoomKw || one.StartKw > one.RoomKw) stuck++; // ein Haus begänne, für das der Strom auf Dauer nicht reicht
-            if (t > 28 * Minute && !(one.FullyLit && two.FullyLit)) dark++;
+            if (t > 40 * Minute && !(one.FullyLit && two.FullyLit)) dark++;
         }
         return new($"{done} und {goal} MW an {cells} Feldern", w._coalWayKw[0], one.DemandKw, two.DemandKw, dark, stuck);
     }
