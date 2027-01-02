@@ -91,6 +91,35 @@ static class FirstTownNets
         return (p.OutletKw, Math.Min(w._coalWayKw[0] - Load(w), w.MaxKwOf(p) - p.LoadKw));
     }
 
+    /// <summary>Kraftwerke untereinander, jedes an eigenen Minen, alle am selben Kabel zur Stadt. Darunter noch eines mit eigenem Kabel, wenn es Felder dafür gibt.</summary>
+    static World Column(City town, (EntityKind Kind, int Cells)[] plants, int own = 0)
+    {
+        var w = FirstTownShared.Empty(150, town); int row = 0;
+        foreach (var (kind, cells) in plants)
+        {
+            int y = 23 + row++ * 16; FirstTownShared.Mines(w, 2, y, cells, 38); Put<Plant>(w, kind, 40, y - 1); Cable(w, 40 + World.SizeOf(kind), y, 51);
+            if (row > 1) for (int q = y - 1; q > y - 16; q--) w.TryPlace(EntityKind.Cable, 50, q, Dir.East);
+        }
+        Cable(w, 51, 23, 60); if (own == 0) return w;
+        int z = 23 + row * 16; FirstTownShared.Mines(w, 2, z, own, 38); Put<Plant>(w, EntityKind.Plant, 40, z - 1); Cable(w, 43, z, 64); for (int q = z - 1; q > town.Y + 6; q--) w.TryPlace(EntityKind.Cable, 63, q, Dir.East);
+        return w;
+    }
+
+    /// <summary>Drei Kraftwerke, eines mit wenig Kohle, zusammen stärker als das Kabel. So viel verkaufen sie im Schnitt, und so viel wäre übrig und ginge durch.</summary>
+    static (long Sold, long Could) ThreeSell((EntityKind, int)[] plants, int mw)
+    {
+        var c = Town(0, mw, done: true); var w = Column(c, plants); long sold = 0;
+        for (int t = 1; t <= 30 * Minute; t++) { w.Step(); if (t > 20 * Minute) sold += w.Plants.Where(p => p.Selling).Sum(p => p.OutletKw); }
+        return (sold / (10 * Minute), Math.Min(w.CableMaxKw, w._coalWayKw.Sum()) - c.DemandKw);
+    }
+
+    /// <summary>Ein Kabel ist voll, dahinter liegt noch viel Kohle. Am zweiten hängt ein Kraftwerk mit wenigen Minen. So weit wächst die Stadt, und so weit reicht es.</summary>
+    static (int Dark, int Kw, long Could) TwoCables((EntityKind, int)[] plants, int own)
+    {
+        var c = Town(0, steps: 10); var w = Column(c, plants, own); int dark = Dark(w, 60, c);
+        return (dark, c.DemandKw, Math.Min(w.CableMaxKw, w._coalWayKw.Take(plants.Length).Sum()) + w._coalWayKw[^1]);
+    }
+
     public static void Run(Action<string, bool, string> Check)
     {
         var equal = new[] { (2, 12), (3, 12), (3, 16), (4, 16), (5, 20) }.AsParallel().AsOrdered().Select(e => Equal(e.Item1, e.Item2)).ToList();
@@ -106,12 +135,18 @@ static class FirstTownNets
         Check("Von zwei Kraftwerken an einer Stadt gibt das mit mehr Kohle mehr, und sie bleibt hell", two.All(t => t.Dark == 0), string.Join("/", two.Select(t => t.Dark)) + " Ticks dunkel");
         Check("Das gut versorgte sagt nicht, ihm fehle Kohle", two.All(t => t.Wrong == 0), string.Join("/", two.Select(t => t.Wrong)) + " Ticks");
 
-        var shop = new[] { (16, 26), (12, 20), (16, 18) }.AsParallel().AsOrdered().Select(s => Shop(s.Item1, s.Item2)).ToList();
-        Check("Hängt am anderen Kraftwerk nur die Fabrik, wächst die Stadt nicht in deren Kohle hinein", shop.All(s => s.Dark == 0 && s.Factory >= 0.8 && s.Left >= 0), string.Join("; ", shop.Select(s => $"dunkel {s.Dark}, Fabrik {s.Factory:0%}, übrig {s.Left}")));
+        var shop = new[] { (16, 26), (12, 20), (16, 18), (12, 25), (16, 33) }.AsParallel().AsOrdered().Select(s => Shop(s.Item1, s.Item2)).ToList();
+        Check("Hängt am anderen Kraftwerk nur die Fabrik, nimmt ihr die Stadt die Kohle weder zum Wachsen noch zum Verkaufen weg", shop.All(s => s.Dark == 0 && s.Factory >= 0.98 && s.Left is >= 0 and < 1000), string.Join("; ", shop.Select(s => $"dunkel {s.Dark}, Fabrik {s.Factory:0%}, übrig {s.Left}")));
 
         var deals = new[] { (16, 6), (16, 7), (20, 9), (12, 5) }.AsParallel().AsOrdered().Select(d => Promised(d.Item1, d.Item2)).ToList();
         Check("Ein Vertrag verspricht nicht, was die Stadt am Nachbarkabel an Kohle braucht", deals.All(d => !d), string.Join("/", deals));
         var (sold, left) = FullCable();
         Check("Steht die Nachbarstadt vor einem vollen Kabel, verkauft das andere Kraftwerk alles, was übrig ist", sold >= left * 9 / 10 && left > 3000, $"{sold} von {left} kW");
+
+        var (big, small) = (EntityKind.Plant2, EntityKind.Plant);
+        var three = new[] { (new[] { (big, 4), (small, 12), (small, 12) }, 9), ([(small, 4), (small, 4), (small, 12)], 12) }.AsParallel().AsOrdered().Select(t => ThreeSell(t.Item1, t.Item2)).ToList();
+        Check("Ein Kraftwerk mit wenig Kohle versperrt den anderen nicht das Kabel für übrigen Strom", three.All(t => t.Sold >= t.Could * 3 / 4), string.Join("; ", three.Select(t => $"{t.Sold} von {t.Could} kW")));
+        var wide = new[] { (new[] { (big, 32) }, 4), ([(small, 12), (small, 12), (small, 12)], 4), ([(big, 24)], 8) }.AsParallel().AsOrdered().Select(t => TwoCables(t.Item1, t.Item2)).ToList();
+        Check("Kohle hinter einem vollen Kabel lässt die Stadt nicht weiter wachsen, als Strom ankommt", wide.All(t => t.Dark == 0 && t.Could - t.Kw is >= 0 and < 2000), string.Join("; ", wide.Select(t => $"dunkel {t.Dark}, {t.Kw} von {t.Could} kW")));
     }
 }
