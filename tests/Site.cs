@@ -21,9 +21,10 @@ sealed class Site
     const int FirstCoal = 12;
 
     /// <param name="Dust">hinter jeder Mine eine Mühle, auf dem Band läuft Kohlenstaub</param>
-    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells, bool Dust = false)
+    /// <param name="Gap">so viele Felder läuft das Band hinter der letzten Mine noch bis zum Kraftwerk</param>
+    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells, bool Dust = false, int Gap = 0)
     {
-        public int Length => Mines / 2 * 5 / 2 + 1; // zwei Minenpaare, dann eine Spalte für den Mast
+        public int Length => Mines / 2 * 5 / 2 + 1 + Gap; // zwei Minenpaare, dann eine Spalte für den Mast
     }
 
     /// <summary>Alle Teile der Anlage in der Reihenfolge, in der sie gebaut werden.</summary>
@@ -158,7 +159,7 @@ sealed class Site
         return null;
     }
 
-    int Attach(Source h)
+    internal int Attach(Source h)
     {
         var w = World; var before = new Dictionary<int, int>(); var queue = new Queue<int>();
         void Visit(int x, int y, int from) { int k = y * w.Width + x; if (w.InBounds(x, y) && w.At(x, y) == null && w.Fits(EntityKind.Cable, x, y) && before.TryAdd(k, from)) queue.Enqueue(k); }

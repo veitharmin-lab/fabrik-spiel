@@ -1,21 +1,22 @@
 using Fabrik.Sim;
 
 /// <summary>
-/// Baut die Vorlagen „Bandklick“, „Ausbau“ und die beiden zu Kraftwerk 3 des Testlabors auf echten Karten: "labor vorlagen ORDNER". Ändern sich Regeln so, dass eine ihren Zweck verliert, entsteht sie hier neu.
+/// Baut die Vorlagen „Bandklick“ und die beiden zu Kraftwerk 3 des Testlabors auf echten Karten und mit demselben Aufruf die Szenen aus DealScenes, FactoryScenes und PowerScenes: "labor vorlagen ORDNER".
+/// Ändern sich Regeln so, dass eine ihren Zweck verliert, entsteht sie hier neu.
 /// Jede Lage zeigt in wenigen Sekunden, worum es geht. Die Fragen dazu stehen in testlabor/katalog.json.
 /// </summary>
 static class LabScenes
 {
-    sealed class Enough : Exception;
-
     public static void Write(string folder)
     {
         Directory.CreateDirectory(folder);
         void Save(string name, World w) { File.WriteAllText(Path.Combine(folder, name + ".json"), SaveGame.Write(w)); Console.WriteLine($"{name}: {w.Cities[0].Name}, {w.Money} $, Kraftwerke {w.Plants.Count}, Pumpen {w.WaterPumps.Count}, Stufe {w.LevelOf(Upgrade.Plant1) + 1}, {w.SuppliedKw / 1000.0:0.0} MW, {w.Tick / 1200} min, Figur bei {w.Player.X:0} {w.Player.Y:0}"); }
-        Save("bandklick", Belt()); Save("ausbau", Stages()); Save("kraftwerk3", Third(true)); Save("reinwasser", Third(false));
+        Save("bandklick", Belt()); Save("kraftwerk3", Third(true)); Save("reinwasser", Third(false));
+        DealScenes.Write(folder);
+        Save("anschluss", FactoryScenes.First()); Save("stadt", FactoryScenes.Town(2)); Save("wachstum", FactoryScenes.Town(4)); Save("band", FactoryScenes.Belts()); Save("forschung", FactoryScenes.Research()); Save("konkurrenz", FactoryScenes.Rivals());
+        PowerScenes.Write(Save);
     }
 
-    static void Stand(World w, Entity e, int size) => Stand(w, e.X + size / 2, e.Y + size + 2);
     /// <summary>Auf das nächste freie Feld.</summary>
     static void Stand(World w, int x, int y)
     {
@@ -34,11 +35,11 @@ static class LabScenes
     }
 
     /// <summary>Ein Band zu Kraftwerk 2, auf dem Kohle und Kohlenstaub gemischt fahren: Statt zweier Minen stehen Mühlen am Band, jede mit ihrer Mine dahinter.</summary>
-    static World Belt()
+    internal static World Belt()
     {
         for (int seed = 1; ; seed++)
         {
-            var (w, p, line) = Works(seed, EntityKind.Plant2, 8, true); int mills = 0;
+            var (w, p, _) = Works(seed, EntityKind.Plant2, 6, true); int mills = 0;
             foreach (var m in w.Miners.Where(m => m.Dir is Dir.South or Dir.North).ToList())
             {
                 int behind = m.Dir == Dir.South ? m.Y - 2 : m.Y + 2;
@@ -48,10 +49,13 @@ static class LabScenes
                 else { w.Remove(m.X, m.Y); w.TryPlace(EntityKind.Miner, m.X, m.Y, m.Dir); }
             }
             if (mills < 2 || !Water(w, p)) continue;
-            w.City.SetSteps(Math.Min(w.City.MaxSteps, 20));
+            // Die Minen hinter den Mühlen stehen weiter vom Band weg als die anderen, dorthin reicht kein Mast der Reihe
+            foreach (var m in w.Miners) for (int k = 0; k < 81 && w.PoleFor(m.X, m.Y, 2) == null; k++) if (w.PolesNear(m.X - 4 + k % 9, m.Y - 4 + k / 9).Any() && Pole.DistanceTo(m.X - 4 + k % 9, m.Y - 4 + k / 9, m.X, m.Y, 2) <= PoleRules.Reach) w.TryPlace(EntityKind.Pole, m.X - 4 + k % 9, m.Y - 4 + k / 9, Dir.East);
+            if (!FactoryScenes.Frame(w, [.. w.Belts.Concat<Entity>(w.Miners).Concat(w.Mills).Append(p).Select(FactoryScenes.Of)], [])) continue;
+            w.TryBuy(Upgrade.CableCapacity); w.City.SetSteps(w.City.MaxSteps * 16 / 100); // ein dickeres Kabel, sonst wird der Bunker voll, und das Band steht
             for (int k = 0; k < 4; k++) { p.Coal = Math.Max(p.Coal, 20); Go(w, 60); }
-            if (w.Belts.SelectMany(b => b.Items.ToArray()).Select(i => i.Type).Distinct().Count() < 2) continue;
-            w.Money = 2_000; Stand(w, line.X + line.Length * (line.East ? 1 : -1), line.Y + 5); return w;
+            if (w.Belts.SelectMany(b => b.Items.ToArray()).Select(i => i.Type).Distinct().Count() < 2 || w.Mills.Any(m => m.Turns == 0 && m.Output == 0 && m.Input == 0) || w.Miners.Any(m => m.Power < 100)) continue;
+            w.Money = 2_000; return w;
         }
     }
 
@@ -118,15 +122,5 @@ static class LabScenes
             }
         }
         return null;
-    }
-
-    /// <summary>Eine Region nach gut einer Stunde, gespielt vom Testspieler: Geld für ein paar Stufen ist da, das Wasser reicht gerade für die jetzige, und Kraftwerk 2 ist frei.</summary>
-    static World Stages()
-    {
-        var map = MapGenerator.Generate(24, Biomes.Meadow, MapSettings.Region(24, Difficulty.Normal)); var w = World.NewRegion(24, Biomes.Meadow, Difficulty.Normal, true);
-        var player = new RegionPlayer(w, map);
-        player.EachSecond = () => { if (w.Tick > 60 * 1200 && w.Plants.Count > 1 && w.StateOf(EntityKind.Plant2) == BuildState.Free) throw new Enough(); };
-        try { player.BuildCities(); } catch (Enough) { }
-        var late = SaveGame.Read(SaveGame.Write(w)); late.Money = 20_000; Stand(late, late.Plants[0], 3); return late;
     }
 }
