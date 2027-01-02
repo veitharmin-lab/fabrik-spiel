@@ -27,7 +27,7 @@ public sealed partial class City
     public long DealFines { get; internal set; }
 
     long[]? SaveDealMoney() => _dealPaid == 0 && DealBonus == 0 && DealFines == 0 ? null : [_dealPaid, DealBonus, DealFines];
-    void LoadDealMoney(long[]? v) { if (v is { Length: >= 3 }) (_dealPaid, DealBonus, DealFines) = (v[0], v[1], v[2]); }
+    void LoadDealMoney(long[]? v) { if (v != null) (_dealPaid, DealBonus, DealFines) = (v[0], v[1], v[2]); }
 }
 
 public sealed partial class World

@@ -642,7 +642,7 @@ public sealed class Rivals
 
     // ---- Spielstand ----
 
-    internal sealed record Data(Standing.Data Standing, RivalData[] Firms, int[]?[] Price, int[]?[] Habit, int[]?[] Bridge, bool Trades, long[][] News, long FirmIncome, Board.Live?[] Live, int[]?[]? Since = null, int[]?[]? Was = null);
+    internal sealed record Data(Standing.Data Standing, RivalData[] Firms, int[]?[] Price, int[]?[] Habit, int[]?[] Bridge, bool Trades, long[][] News, long FirmIncome, Board.Live?[] Live, int[]?[] Since, int[]?[] Was);
     internal sealed record RivalData(string Id, RivalState State, int[]?[] Shares, int[] Home, long Purse, int Mood, int Trade, long NextMove, int Target, long EnterAt, int Fights);
 
     internal Data Save() => new(_realm.Standing.Save(),
@@ -650,19 +650,16 @@ public sealed class Rivals
         Copy(_price), Copy(_habit), Copy(_bridge), Trades, _news.Select(n => new[] { n.Tick, (long)n.Kind, n.Firm < 0 ? -1 : n.Firm, n.Layer, n.Place, n.Faction }).ToArray(), FirmIncome, Layers.All.Select(l => _realm[l.Layer]?.SaveLive()).ToArray(), Copy(_since), Copy(_was));
     static int[]?[] Copy(int[]?[] from) => from.Select(a => (int[]?)a?.Clone()).ToArray();
 
-    internal void Load(Data? d)
+    internal void Load(Data d)
     {
-        if (d?.Bridge == null || d.Live == null) return; // vor dem Zukauf gespeichert, dann fängt der Markt neu an
         _realm.Standing.Load(d.Standing);
         (Trades, FirmIncome) = (d.Trades, d.FirmIncome);
         for (int l = 0; l < _price.Length; l++)
         {
             // Nur übernehmen, was zum Brett passt, sonst fängt der Markt dort neu an
-            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || d.Price[l]?.Length != b.Places.Count || d.Habit[l]?.Length != b.Places.Count || d.Bridge?[l]?.Length != b.Places.Count) continue;
+            if (_realm[(Layer)l] is not { } b || l >= d.Price.Length || new[] { d.Price[l], d.Habit[l], d.Bridge[l], d.Since[l], d.Was[l] }.Any(a => a?.Length != b.Places.Count)) continue;
             (_price[l], _habit[l], _bridge[l]) = (Within(d.Price[l]!, -1, 1), Within(d.Habit[l]!, RivalRules.HabitLow * 1000, RivalRules.HabitTop * 1000), Within(d.Bridge[l]!, 0, RivalRules.BridgeSeconds * 2));
-            // Ältere Spielstände: Wer dich lange kennt, wird wohl schon versorgt
-            _since[l] = d.Since?.ElementAtOrDefault(l) is { } since && since.Length == b.Places.Count ? Within(since, -RivalRules.RememberSeconds, RivalRules.ServedSeconds) : _habit[l]!.Select(h => h >= 5_000 ? RivalRules.ServedSeconds : 0).ToArray();
-            _was[l] = d.Was?.ElementAtOrDefault(l) is { } was && was.Length == b.Places.Count ? Within(was, 0, Place.Full) : b.Places.Select(p => p.Size).ToArray();
+            (_since[l], _was[l]) = (Within(d.Since[l]!, -RivalRules.RememberSeconds, RivalRules.ServedSeconds), Within(d.Was[l]!, 0, Place.Full));
         }
         foreach (var q in d.Firms)
         {
@@ -680,7 +677,7 @@ public sealed class Rivals
         foreach (var n in d.News) if (n.Length == 6 && n[1] >= 0 && Enum.IsDefined((NewsKind)n[1]) && n[2] >= -1 && n[2] < All.Count && n[5] >= -1 && n[5] < Factions.All.Count && n[3] >= -1 && n[3] < Layers.All.Count
             && (n[4] == -1 || n[3] >= 0 && IsPlace(_realm[(Layer)n[3]], n[4]))) _news.Add(new(n[0], (NewsKind)n[1], (int)n[2], (int)n[3], (int)n[4], (int)n[5]));
         NewsCount = _news.Count;
-        foreach (var b in _realm.Boards) if ((int)b.Spec.Layer < d.Live?.Length) b.LoadLive(d.Live[(int)b.Spec.Layer]);
+        foreach (var b in _realm.Boards) if ((int)b.Spec.Layer < d.Live.Length) b.LoadLive(d.Live[(int)b.Spec.Layer]);
 
         // Ein beschädigter Spielstand soll beim Laden auffallen oder harmlos sein, nicht erst mitten im Spiel stören
         static int[] Within(int[] values, int low, int high) => values.Select(v => Math.Clamp(v, low, high)).ToArray();

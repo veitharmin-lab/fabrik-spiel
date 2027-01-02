@@ -347,32 +347,6 @@ static class RealmResearchTests
         World Again() { var v = At(Layer.Country, 5); v.Realm.FactoryMw = 6_000; var b = v.Realm[Layer.Country]!; Lab(v, b); for (int s = 0; s < 1_200; s++) { Seconds(v, 1); if (s % 60 == 0) for (int t = 0; t < 16; t++) Do(v, (RealmTech)t); if (s == 400) Mode(v, Layer.Country, LabMode.First); } return v; }
         var (one, two) = (Again(), Again());
         check("Dieselben Befehle ergeben dieselbe Forschung", one.Checksum() == two.Checksum() && one.Realm.Research.Knows(RealmTech.Gas), "");
-
-        using var file = new StreamReader(typeof(RealmResearchTests).Assembly.GetManifestResourceStream("ebenen-ohne-forschung.json")!);
-        Old(check, "ebenen-ohne-forschung.json", file.ReadToEnd(), true);
-        foreach (var (name, text) in StandTests.Late()) Old(check, name + ".json", text, false);
-    }
-
-    /// <summary>Ein Spielstand aus der Zeit vor der Forschung: Alles, was steht, muss weiter gehen, und danach kann man forschen.</summary>
-    static void Old(Action<string, bool, string> check, string name, string text, bool must)
-    {
-        var w = SaveGame.Read(text); var r = w.Realm.Research;
-        if (!must && !text.Contains("\"Realm\":{") || text.Contains("\"Research\":{\"Known\":[\"") && text.Contains("\"Layers\":[{\"Studied\"")) return; // keine Ebenen oder schon mit Forschung
-        var bad = new List<string>();
-        foreach (var b in w.Realm.Boards)
-        {
-            var l = b.Spec.Layer;
-            foreach (var s in b.Stations) if (!b.IsUnlocked(s.Kind) || s.Level > b.LevelCap(s.Kind)) bad.Add($"{l} {s.Spec.Name} {s.Level}");
-            if (b.Lines.Any(o => o.Level > b.LineCap)) bad.Add($"{l} Leitungen");
-            foreach (var branch in Enum.GetValues<RealmBranch>())
-            {
-                var row = RealmTree.In(l, branch).Select(t => r.Knows(t.Tech)).ToList();
-                if (!row[0] || row.SkipWhile(k => k).Any(k => k)) bad.Add($"{l} {branch} mit Lücke");
-            }
-        }
-        Seconds(w, 30);
-        var back = SaveGame.Read(SaveGame.Write(w));
-        check($"Alter Spielstand {name} lädt und geht weiter", bad.Count == 0 && back.Checksum() == w.Checksum(), bad.Count > 0 ? string.Join(", ", bad.Distinct().Take(6)) : string.Join(", ", w.Realm.Boards.Select(b => $"{b.Spec.Name} {RealmTree.In(b.Spec.Layer).Count(t => r.Knows(t.Tech))} Stufen")));
     }
 
     static void Nonsense(Action<string, bool, string> check)

@@ -262,9 +262,8 @@ static class SightTests
         var land = Far(SightRule.Stays); Go(land, 20, true); var firm = Small(); firm.SightRule = SightRule.Live;
         var mix = Regions.Merge(land.ToData(true), firm.ToData(true));
         Check("Beim Reisen bleibt in der Region, was dort schon lief. Die Regel reist mit", mix.Sight is { Ran: [[100, 5]], Rule: SightRule.Live });
-        var old = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(land))!.AsObject(); old.Remove("Sight");
-        var back = SaveGame.Read(old.ToJsonString()); Go(back, 1);
-        Check("Ein Stand von vorher weiß es nach dem ersten Schritt", Bright(back) == Bright(land));
+        var back = SaveGame.Read(SaveGame.Write(land)); Go(back, 1);
+        Check("Nach dem Laden ist dasselbe hell", Bright(back) == Bright(land));
         bool Refused(string from, string to) { string text = SaveGame.Write(land); try { SaveGame.Read(text.Replace(from, to)); return !text.Contains(from); } catch (InvalidDataException) { return true; } }
         Check("Beschädigt wird er abgelehnt", Refused("\"Ran\":[[100,5]]", "\"Ran\":[[9999,5]]") && Refused("\"Rule\":0}", "\"Rule\":7}"));
     }

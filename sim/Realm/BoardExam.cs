@@ -95,9 +95,9 @@ public sealed partial class Board
     }
 
     long[][] SaveOutages() => _outages.Where(o => o.Value > Now).Select(o => o.Key).Union(_tested).Order().Select(k => new[] { k.A, k.B, Math.Max(0, _outages.GetValueOrDefault(k) - Now), _tested.Contains(k) ? 1 : 0 }).ToArray();
-    void LoadOutages(long[][]? d)
+    void LoadOutages(long[][] d)
     {
-        foreach (var o in d ?? [])
+        foreach (var o in d)
         {
             var ends = ((int)o[0], (int)o[1]);
             if (o[2] > 0) _outages[ends] = Now + o[2];

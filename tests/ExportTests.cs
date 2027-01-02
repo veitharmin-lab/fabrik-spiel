@@ -259,12 +259,6 @@ static class ExportTests
         return false;
     }
 
-    internal static string OldSave(string version)
-    {
-        using var file = new StreamReader(typeof(ExportTests).Assembly.GetManifestResourceStream(version + ".json")!);
-        return file.ReadToEnd();
-    }
-
     static void Saves(Checker Check)
     {
         var w = Ready(); Go(w, 1_000, () => Fuel(w));
@@ -297,13 +291,7 @@ static class ExportTests
             trip = RegionTests.Travel(trip, 0); long home = trip.Tick; Go(trip, 20); long again = trip.SaveExport()!.Offered![2];
             Check("Wer aus einer anderen Region zurückkommt, sagt dem Land gleich den neuen Stand", told < home && again >= home, $"gegangen mit {told}, zurück bei {home}, gerechnet bei {again}");
         }
-        l = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(SaveGame.Write(w), ",\"Offered\":\\[[-\\d,]*\\]", "")); Go(l, 1_200);
-        Check("Ein Stand aus 0.12 kennt das nicht und läuft trotzdem", l.Realm.FactoryMw == l.ExportNowKw / 1000 && l.ExportNowKw > 0, $"{l.Realm.FactoryMw} MW, {l.ExportNowKw} kW");
-        foreach (string v in new[] { "0.8", "0.9" })
-        {
-            var old = SaveGame.Read(OldSave(v));
-            Go(old, 400);
-            Check($"Spielstand aus {v}: nichts davon ist da, und es läuft", old.Station == null && old.Finale == FinaleStage.Cities && old.ExportKw == 0 && !old.Realm.RegionDone && old.Regions.Active == 0 && old.StateOf(EntityKind.GridStation) == BuildState.Hidden);
-        }
+        l = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(SaveGame.Write(w), "\"Offered\":\\[[-\\d,]*\\]", "\"Offered\":null")); Go(l, 1_200);
+        Check("Hat das Land noch nichts gehört, läuft es trotzdem", l.Realm.FactoryMw == l.ExportNowKw / 1000 && l.ExportNowKw > 0, $"{l.Realm.FactoryMw} MW, {l.ExportNowKw} kW");
     }
 }

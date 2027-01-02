@@ -24,7 +24,7 @@ public sealed partial class Board
             var q = d.Places[p.Index];
             (p.DemandMw, p.SuppliedMw, p.CleanMw, p.BoughtMw, p.Firm, p.Limit, _paid[p.Index]) = ((int)q[0], (int)q[1], (int)q[2], (int)q[3], q[4] != 0, (PlaceLimit)q[5], q[6]);
             (p.RivalPermille, p.PricePercent, p.TradeCost, p.Held) = ((int)Math.Clamp(q[7], 0, 1000), (int)Math.Clamp(q[8], 0, 200), (int)Math.Clamp(q[9], 0, 1000), q[10] != 0);
-            if (q.Length > 15) (p.LostMw, p.Pace, p.SizeWas, p.Drift, p.ShareWas) = ((int)q[11], (int)q[12], (int)q[13], (int)q[14], (int)q[15]);
+            (p.LostMw, p.Pace, p.SizeWas, p.Drift, p.ShareWas) = ((int)q[11], (int)q[12], (int)q[13], (int)q[14], (int)q[15]);
         }
     }
 }

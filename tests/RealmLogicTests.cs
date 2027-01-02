@@ -11,7 +11,7 @@ static partial class RealmLogicTests
     public static void Run(Action<string, bool, string> check, int maps, string? only = null)
     {
         _maps = maps;
-        Action<Checker>[] parts = [Saves, Old, Replays, Flows, Jams, Islands, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money, Preview];
+        Action<Checker>[] parts = [Saves, Played, Replays, Flows, Jams, Islands, Stores, Riches, Fusion, Sky, Limits, Growth, Rules, Exams, Outages, Tricks, Maps, Edges, Nonsense, Money, Preview];
         TestParts.Run(check, parts.Where(p => only == null || p.Method.Name == only).ToArray());
         if (only is null or nameof(Speed)) TestParts.Run(check, Speed); // misst Zeiten, deshalb allein
     }
@@ -812,10 +812,6 @@ static partial class RealmLogicTests
             b.RemoveLine(LineKind.Power, b.Places[0].Cell, alone.Cell); b.TakeOver(alone); bool now = b.CanStartExam; Go(w, 3);
             Check("Dass es die Prüfung gibt, weiß man danach noch, auch nach dem Laden", b.ExamKnown && SaveGame.Read(SaveGame.Write(w)).Realm[Layer.Country]!.ExamKnown);
             Check("Wer einen fertigen Ort neu anfängt, ist nicht mehr bereit", ready && !now && b.Exam == ExamState.Locked && !Do(w, Layer.Country, CommandType.BoardExam), $"{b.Exam}");
-            {   // Stände von früher haben dieses Feld nicht. Lief die Prüfung schon einmal, weiß man es trotzdem
-                var d = b.Save(); (long known, d.Exam[1]) = (d.Exam[8], 0);
-                Check("Alte Stände: Nur eine Prüfung, die schon lief, ist bekannt", known == 1 && !Board.Load(4, Layer.Country, d with { Exam = d.Exam[..8] }).ExamKnown && Board.Load(4, Layer.Country, d with { Exam = [d.Exam[0], 5_000, .. d.Exam[2..8]] }).ExamKnown);
-            }
             {   // „Wächst noch“ heißt: Man muss nur warten
                 var m = w.Realm.Rivals; bool own = m.Grows(b, alone); var p = b.Places[4]; p.Size = Place.Full / 2;
                 b.RemoveLine(LineKind.Power, b.Places[0].Cell, p.Cell); Go(w, 3); int size = p.Size; Go(w, 5); bool still = p.Size == size && !m.Grows(b, p);
@@ -1062,7 +1058,7 @@ static partial class RealmLogicTests
     static void Speed(Checker Check)
     {
         {
-            var w = SaveGame.Read(Embedded()); Go(w, 30); var one = new double[3];
+            var w = SaveGame.Read(StandTests.Text("ebenen")); Go(w, 30); var one = new double[3];
             foreach (var b in w.Realm.Boards)
             {
                 double best = double.MaxValue;
@@ -1209,18 +1205,16 @@ static partial class RealmLogicTests
         }
     }
 
-    static string Embedded() { using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ebenen.json")!; return new StreamReader(stream).ReadToEnd(); }
-
-    static void Old(Checker Check)
+    static void Played(Checker Check)
     {
         void Load(string name, string json)
         {
             var w = SaveGame.Read(json); var sizes = w.Realm.Boards.SelectMany(b => b.Places).Select(p => p.Size).ToList();
             Go(w, 30); string wrong = Continue(w, 60);
             bool kept = w.Realm.Boards.SelectMany(b => b.Places).Select(p => p.Size).Zip(sizes).All(x => x.First >= x.Second);
-            Check($"Älterer Spielstand {name} läuft weiter", wrong == "" && kept && w.Money >= 0, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke {wrong}");
+            Check($"Spielstand {name} läuft weiter", wrong == "" && kept && w.Money >= 0, $"{string.Join("/", w.Realm.Boards.Select(b => b.Stations.Count))} Werke {wrong}");
         }
-        Load("mit Planet", Embedded());
+        Load("ebenen", StandTests.Text("ebenen"));
         foreach (var (name, text) in StandTests.Late()) Load(name, text);
     }
 

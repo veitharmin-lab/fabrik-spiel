@@ -145,9 +145,6 @@ static class CoalTests
             if (w.Checksum() != l.Checksum()) { apart++; if (first == "") first = $"zuerst bei Schritt {w.Tick}"; }
         }
         Check("Hebt ein Kraftwerk Kohle für einen Vertrag auf, geht es nach dem Laden genauso weiter", loads > 5 && apart == 0, $"{loads} Mal geladen, {apart} Mal anders {first}");
-        string old = System.Text.RegularExpressions.Regex.Replace(text, ",\"FirmKw\":-?\\d+,\"Holding\":(true|false)", "");
-        var was = SaveGame.Read(old); for (int i = 0; i < 2_000; i++) was.Step();
-        Check("Ein Stand aus 0.12 kennt das nicht und läuft trotzdem", old.Length < text.Length && was.Cities[0].Contract is { Failing: false }, $"{was.Cities[0].Contract?.SuppliedKw} von {was.Cities[0].Contract?.Kw} kW");
         foreach (int odd in new[] { int.MinValue, -1, int.MaxValue })
         {
             var l = SaveGame.Read(System.Text.RegularExpressions.Regex.Replace(text, "\"FirmKw\":-?\\d+,\"Holding\":(true|false)", $"\"FirmKw\":{odd},\"Holding\":true"));
