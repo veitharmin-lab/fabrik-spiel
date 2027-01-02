@@ -289,7 +289,7 @@ static class SightTests
         Go(w, 20);
     }
     static readonly (int X, int Y)[] Gaps = [(268, 132), (276, 101)];
-    static World Template(Action<World> set) { var w = SaveGame.Read(File.ReadAllText(Path.Combine(LabFolder, "0.14", "forschung.json"))); w.HireForTest(3); Settle(w); set(w); Go(w, 20); return w; }
+    static World Template(Action<World> set) { var w = SaveGame.Read(StandTests.Scene("forschung")); w.HireForTest(3); Settle(w); set(w); Go(w, 20); return w; }
     /// <summary>Beide Städte so groß, dass ihr Strom auf Dauer reicht, sonst sähe man auch nach der Reparatur dunkle Fenster.</summary>
     static void Settle(World w)
     {
