@@ -69,7 +69,7 @@ public sealed partial class TestlabNote : CanvasLayer
         if (_language != Languages.Current) { SetProcess(false); Main.AddChild(new TestlabNote { Main = Main }); QueueFree(); return; }
         Scale = Vector2.One * (Settings.UiScale / 100f);
         _root.Size = GetViewport().GetVisibleRect().Size / Scale;
-        Visible = !Main.Traveling && !Main.Hud.MenuOpen;
+        Visible = !Main.Traveling && !Main.Hud.MenuOpen && !Main.Hud.ClearingRect.Intersects(_panel.GetRect()); // die Übersicht vor dem Abreißen ist gerade wichtiger
         Place();
         if (Testlab.Current is not { } game) return;
         int second = (int)((Main.Sim.Tick - game.StartTick) / World.TicksPerSecond);
