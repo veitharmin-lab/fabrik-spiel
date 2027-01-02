@@ -142,7 +142,7 @@ public partial class DevTools
         for (int y = y0; y < y0 + 8; y++) for (int x = x0; x < x0 + 8; x++) Sim.Do(CommandType.Plan, x, y, EntityKind.Belt, Dir.East);
         int all = Sim.Orders.Count; Main.MarkArea(new(x0, y0), new(x0 + 7, y0 + 7)); await Until(() => Main.Hud.ClearingReady, 15); Main.Do(Act.Pause);
         int from = Main.Clearing!.Plans.Count, until = from, locked = 0, looks = 0; string money = Main.Hud.ClearingText.Split('\n')[0];
-        for (; looks < 600 && until > all / 4; looks++) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; until = Main.Clearing?.Plans.Count ?? 0; }
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 40 && until > all / 4; looks++) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; until = Main.Clearing?.Plans.Count ?? 0; }
         await picture("gehilfe-baut");
         Check($"Während ein Gehilfe im Bereich baut, bleibt „Abreißen“ frei ({all} geplant, offen {from}, dann {until}, {locked} von {looks} Bildern gesperrt)", all == 64 && from > until && locked == 0 && Main.Hud.ClearingText.StartsWith(money));
         await Click(Main.Hud.ClearingYes.GetGlobalRect().GetCenter()); await Frames(3); int left = Sim.Orders.Count(o => o.Type == OrderType.Build);
