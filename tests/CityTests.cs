@@ -14,7 +14,7 @@ static class CityTests
     static void PlantAt(World w, City c) => w.TryPlace(EntityKind.Plant2, c.X - 4, c.Y + 1, Dir.East);
     static void Run(World w, int ticks, Action? each = null)
     {
-        for (int i = 0; i < ticks; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; each?.Invoke(); w.Step(); }
+        for (int i = 0; i < ticks; i++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } each?.Invoke(); w.Step(); }
     }
     /// <summary>Zwei Städte an einer Leitung, dazwischen zwei Kraftwerke mit zusammen 60 MW, so viel trägt auch das Kabel. Die vordere will am Ende 200 MW, die hintere 100.</summary>
     static World Pair(string type, int steps, int behind)
@@ -71,7 +71,7 @@ static class CityTests
             w = With(Plan("kleinstadt", 100), Plan("kleinstadt", 100, 720));
             foreach (var c in w.Cities) { PlantAt(w, c); c.SetSteps(10); }
             Run(w, 20); long money = w.Money, rest = w.SurplusIncome;
-            for (int i = 0; i < 1200; i++) { foreach (var p in w.Plants) p.Coal = p.Spec.Capacity; foreach (var c in w.Cities) c.SetSteps(10); w.Step(); }
+            for (int i = 0; i < 1200; i++) { foreach (var p in w.Plants) { p.Coal = p.Spec.Capacity; p.Endless = true; } foreach (var c in w.Cities) c.SetSteps(10); w.Step(); }
             Check("Jede Stadt zahlt ihren eigenen Preis", w.Money - money - (w.SurplusIncome - rest) is >= 179 and <= 181 && Math.Abs(w.IncomePerMinute - (w.Money - money)) <= 1, $"{w.Money - money} $, davon übriger Strom {w.SurplusIncome - rest}, in einer Minute, Anzeige {w.IncomePerMinute}");
         }
         foreach (var biome in Biomes.All)
@@ -140,7 +140,7 @@ static class CityTests
             // Ein halbvoller Bunker gibt nachts nicht weniger her als am Tag
             var w = With(Plan("wohnstadt", 100)); var c = w.City; w.TryPlace(EntityKind.Plant2, c.X - 4, c.Y + 1, Dir.East);
             c.SetSteps(20); int low = int.MaxValue;
-            for (int t = 0; t < World.DayTicks; t++) { w.Plants[0].Coal = 8; w.Step(); if (t > 5 && c.FullyLit) low = Math.Min(low, c.ReachKw - c.DayKw); }
+            for (int t = 0; t < World.DayTicks; t++) { w.Plants[0].Coal = 8; w.Plants[0].Endless = true; w.Step(); if (t > 5 && c.FullyLit) low = Math.Min(low, c.ReachKw - c.DayKw); }
             Check("Was noch fehlt, hängt nicht an der Uhrzeit", low >= 0, $"{low} kW unter dem Tagesbedarf");
         }
         {

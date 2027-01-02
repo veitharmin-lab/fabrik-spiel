@@ -46,8 +46,11 @@ Contracts
 Once the first town is 60% built, the second one offers you a contract. A "Contracts" button (V key) then appears in the
 top right corner. You supply a fixed amount of power day and night, on top of your regular sales, and get more per MWh
 for it. A whole day without an outage earns a bonus and trust, an outage costs a penalty. Contracts run until you
-cancel. You can do that at any time, but it costs one level of trust and a day without an offer. Your first contract
-adds the "Reputation" tab. It shows what people think of your company, and why.
+cancel. You can do that at any time, but it costs one level of trust and a day without an offer.
+The list at the top shows all contracts, below it you see the one you clicked. You can switch the charts below on and
+off one by one and reorder them with the small arrows, and the game remembers it. "Difference" is a
+calculation: the game runs the next day twice, with and without the contract.
+Your first contract adds the "Reputation" tab. It shows what people think of your company, and why.
 
 Blueprints
 As soon as three towns are on your grid, the build catalog has a "Blueprints" category. Press C (or click "Capture
@@ -121,6 +124,7 @@ Overview
 Click the values in the top left corner (money, backpack, power, towns) to open the overview with charts and tables.
 Point at a chart to see the values from back then. Click a row of the table to highlight its line. If a saved game is
 older than the overview, the recording starts when you first load it.
+On the "Charts" tab you choose for yourself what you want to see side by side.
 
 Coal mill and power plant 2
 They appear in the catalog with your second power plant and are unlocked after mining 500 kg of coal.

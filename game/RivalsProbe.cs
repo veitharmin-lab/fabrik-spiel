@@ -77,6 +77,7 @@ public partial class RivalsProbe : Node
                 {
                     var c = Find(rest);
                     if (c is Button { Disabled: true }) throw new Exception($"„{rest}“ ist aus");
+                    for (Node? n = c; n != null; n = n.GetParent()) if (n is ScrollContainer list) { list.EnsureControlVisible(c); await Frames(2); } // wie ein Mensch: erst hinrollen
                     var at = c.GetGlobalRect().GetCenter();
                     Push(new InputEventMouseMotion { Position = at, GlobalPosition = at });
                     foreach (bool down in new[] { true, false }) { Push(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = down }); await Frames(1); }

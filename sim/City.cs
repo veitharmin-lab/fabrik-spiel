@@ -68,6 +68,8 @@ public sealed partial class City : Entity
     public int ReserveKw { get; internal set; }
     /// <summary>Höchstens so viel mehr käme gerade durch die Kabel, ohne dass einer anderen Stadt etwas fehlt. Nur dort hinein wächst sie. Gerechnet mit dem Tagesbedarf, abends mit dem höheren.</summary>
     internal int RoomKw = int.MaxValue;
+    /// <summary>So viel davon kommt aus Kraftwerken, deren Bunker gut gefüllt ist. Nur damit fängt sie ein Haus an, wenn sie gerade an keinem baut. Was angefangen ist, baut sie mit RoomKw fertig, sonst verschwände das Gerüst bei jedem Stück Kohle.</summary>
+    internal int StartKw = int.MaxValue;
     /// <summary>Für so viel Bedarf am Tag reicht auf Dauer, was für sie da ist: was sie hat und was in ihrem Netz noch übrig ist.</summary>
     public int ReachKw { get; internal set; }
     /// <summary>So viel davon ist auf Dauer noch frei, höchstens so viel, wie die Kabel zu ihr tragen.</summary>
@@ -226,7 +228,7 @@ public sealed partial class City : Entity
 
     public CityLimit Limit => Built ? CityLimit.Done : !Connected ? CityLimit.NoCable : !Lit ? CityLimit.NoPower
         : Windy ? CityLimit.NoWind : NightShort ? CityLimit.NoNight : !_fresh && ReserveKw < NeededReserveKw ? CityLimit.NoReserve : WantsCoal && Coal == 0 ? CityLimit.NoCoal : Sooty ? CityLimit.Soot
-        : !_fresh && NextFloorKw > RoomKw ? CityLimit.NoSpare : CityLimit.None;
+        : !_fresh && NextFloorKw > (_sites.Count > 0 ? RoomKw : StartKw) ? CityLimit.NoSpare : CityLimit.None;
 
     /// <summary>So viel mehr braucht sie mit so vielen Feldern mehr.</summary>
     int MoreKw(int area) => KwOf(Steps + area, BusyPercent) - NeedKw;
@@ -385,9 +387,10 @@ public sealed partial class City : Entity
 
     internal int[][] SaveSites() => _sites.Select(s => new[] { s.Lot, s.Growth }).ToArray();
 
-    internal SaveGame.CityData Save(bool layout) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
+    /// <param name="past">auch, was ihr Vertrag bisher gebracht hat. Das ist reine Anzeige und gehört wie die Verläufe nicht in den Prüfwert</param>
+    internal SaveGame.CityData Save(bool layout, bool past = true) => new(Type.Id, Plan.StartKw, Plan.GoalKw, Plan.MinutesToGoal, Plan.DollarsPerMwh,
         (int[])_floors.Clone(), SaveSites(), Coal, _burnt, Meter.Save(), layout ? Pack(Layout) : null, Revenue, CoalGot,
-        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra, c.Steady, c.BonusShift] : null) : null, _paidLevel);
+        Offered ? new(Trust, TrustDays, NoOfferUntil, Contract is { } c ? [c.Kw, c.Price, c.SignedAt, c.ShortTicks, c.CleanTicks, c.Extra, c.Steady, c.BonusShift] : null, past ? SaveDealMoney() : null) : null, _paidLevel);
 
     internal void Load(SaveGame.CityData d)
     {
@@ -396,7 +399,7 @@ public sealed partial class City : Entity
         Meter.Load(d.Rate);
         _paidLevel = d.PaidLevel ?? Level;
         if (d.Deal is not { } deal) return;
-        (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil);
+        (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil); LoadDealMoney(deal.Money);
         if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5], Steady = v.Length > 6 ? (int)v[6] : 0, BonusShift = v.Length > 7 ? v[7] : 0 };
     }
 

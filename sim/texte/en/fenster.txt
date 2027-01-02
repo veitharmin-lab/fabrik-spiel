@@ -21,8 +21,6 @@ einer Minute
 = one minute
 {0} Minuten
 = {0} minutes
-{0} für Verträge, {1} normaler Verkauf, {2} Fabrik und Kabelverlust
-= {0} for contracts, {1} regular sales, {2} factory and cable loss
 Kein Kabel zur Stadt
 = No cable to the town
 Zu wenig Strom in der Nacht
@@ -31,66 +29,28 @@ Zu wenig Strom in der Flaute
 = Not enough power during a calm
 Zu wenig Kabel
 = Not enough cables
-Vertrag läuft, bietet mehr an
-= Contract active, offers more
-Vertrag läuft
-= Contract active
-Neues Angebot
-= New offer
-Noch ohne Kabel
-= No cable yet
-Will keinen Vertrag
-= Wants no contract
-Normaler Verkauf
-= Regular sales
-Du lieferst
-= You deliver
-Du bekommst
-= You receive
 Bonus
 = Bonus
-Bei Ausfall
-= During an outage
 Vertrauen
 = Trust
 Vertrag: {0}
 = Contract: {0}
 {0:N0} $ je MWh
 = ${0:N0} per MWh
-für jeden Tag ohne Ausfall (20 Minuten)
-= for every day without an outage (20 minutes)
 {0:N0} $ Strafe
 = ${0:N0} penalty
-je angefangene Minute, und das Vertrauen sinkt
-= per minute or part of one, and trust drops
-Dein erster Vertrag
-= Your first contract
-Tag und Nacht, zusätzlich zum normalen Verkauf
-= day and night, on top of regular sales
-{0:N0} $ pro Minute, {1} % über dem normalen Preis
-= ${0:N0} per minute, {1}% above the regular price
-Für diesen Vertrag frei
-= Free for this contract
-Nötig sind {0}, davon gehen {1} im Kabel verloren.
-= It takes {0}, of which {1} is lost in the cable.
-Nötig sind {0}.
-= It takes {0}.
-·Der Vertrag geht immer vor.
-= ·The contract always comes first.
 Unterschreiben
 = Sign
 Später
 = Later
-·Abends brauchen die Häuser {0} mehr als jetzt, dann wird es knapp.
-= ·In the evening the houses need {0} more than now, so it will be tight.
-Reicht, {0} bleiben übrig
-= Enough, {0} to spare
+Abends brauchen die Häuser {0} mehr als jetzt, dann wird es knapp.
+= In the evening the houses need {0} more than now, so it will be tight.
 Zu dieser Stadt führt noch kein Kabel
 = No cable leads to this town yet
-Nachts fehlen {0}, dafür braucht es mehr Speicher, Module oder Kohle
-= {0} short at night, so you need more storage, panels or coal
-Bei Flaute fehlen {0}, dafür braucht es Kohle oder volle Batterien
-= {0} short during a calm, so you need coal or full batteries
+Nachts fehlen {0}, Speicher und Module reichen dafür nicht
+= {0} short at night, your storage and panels are not enough
+Bei Flaute fehlen {0}, der übrige Strom reicht dann nicht
+= {0} short during a calm, your other power is not enough then
 {0} {1} [Mangel]
 = {1} {0}
 Auf Dauer fehlen
@@ -111,8 +71,8 @@ Hier kommt davon zu wenig an, es fehlen Kabel
 = Too little of it arrives here, more cables are needed
 Auf Dauer fehlen {0}, die Minen bringen zu wenig Kohle
 = {0} short in the long run, the mines bring too little coal
-Auf Dauer fehlen {0}, dafür braucht es mehr Kraftwerke und mehr Kohle
-= {0} short in the long run, so you need more power plants and more coal
+Auf Dauer fehlen {0}, Kraftwerke und Kohle reichen dafür nicht
+= {0} short in the long run, your power plants and coal are not enough
 Der Vertrag ist um {0} zu groß, die Speicher würden danach nie wieder voll
 = The contract is {0} too big, your storage would never fill up again
 {0}, der Vertrag fällt gerade aus
@@ -125,22 +85,12 @@ Tag
 = day
 Tagen
 = days
-Heute ohne Ausfall
-= Today without an outage
-Ein Tag ohne Ausfall
-= One day without an outage
-{0} Tage ohne Ausfall
-= {0} days without an outage
 Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier kein neues Angebot.
 = If you cancel, trust drops by one level, and there won't be a new offer here for a day.
 ·Weil gerade Strom fehlt, kostet es auch die Strafe.
 = ·Because power is short right now, you also pay the penalty.
-Angebot: {0} statt {1} für {2:N0} $ je MWh. Dafür sind {3} mehr nötig, frei sind {4}.
-= Offer: {0} instead of {1} for ${2:N0} per MWh. That takes {3} more, and you have {4} free.
 Mehr Vertrauen geht nicht.
 = Trust can't go any higher.
-Danach steigt das Vertrauen, und die Stadt bietet dir einen größeren Vertrag an.
-= After that trust rises, and the town offers you a bigger contract.
 Wirklich kündigen
 = Really cancel
 Kündigen
@@ -165,8 +115,6 @@ Alles
 = All
 in {0} [Zeitraum]
 = last {0}
-Start
-= Start
 ab hier aufgezeichnet
 = recorded from here
 vor {0} {1}
@@ -285,16 +233,12 @@ Stunde
 = 6 hours
 24 Stunden
 = 24 hours
-Kontostand in $
-= Balance in $
 Verträge
 = Contracts
 Übriger Strom
 = Spare power
 Neue Stadt-Level
 = New town levels
-Mio.
-= M
 Kontostand
 = Balance
 Gebäude
@@ -303,22 +247,18 @@ Gehilfen
 = Helpers
 Strafen
 = Penalties
-Je {0} in $
-= Per {0}, in $
 Ausgaben
 = Spending
 Einnahmen
 = Income
 Strom verkauft
 = Power sold
-Verträge, abzüglich Strafen
-= Contracts, minus penalties
 Landkarten
 = Maps
 Landkarten, abzüglich aller Kosten
 = Maps, minus all costs
-wächst bis
-= grows to
+Ausbau, wächst bis
+= Built, grows to
 , noch ohne Kabel
 = , no cable yet
 Die Aufzeichnung beginnt gerade
@@ -739,5 +679,3 @@ Atomkraft [Quelle]
 = oil, gas and {0}
 ·Eine größere hebt es gerade nicht weiter.
 = ·A bigger campaign won't help more right now.
-Mrd.
-= B

@@ -12,6 +12,9 @@ public static class Units
 
     static readonly string[] Watts = { "kW", "MW", "GW" }, Masses = { "kg", "t", "kt" }, Meters = { "m", "km", "km" };
 
+    /// <summary>Hält Zahl und Einheit in einer Zeile zusammen, für Sätze, die umbrechen: Zwischen beiden steht dann ein Leerzeichen, an dem keine Zeile endet.</summary>
+    public static string Together(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"(?<=\d) (?=(\$|[kMG]W|MWh|kg|k?t|s|min|Std|h|%)(?![\p{L}\d]))", "\u00a0");
+
     public static string Power(double kw) => Write(kw, null, Watts, "", 1);
     /// <summary>„2,6 von 4 MW“, oder nur „4 MW“, wenn nichts fehlt.</summary>
     public static string Power(double kw, double of) => Write(kw, of, Watts, "", 1);
