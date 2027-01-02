@@ -167,6 +167,8 @@ public partial class ResearchWindow : Control
         l.AddThemeColorOverride("font_color", color);
         return l;
     }
+    /// <summary>Diese Namen sind für ihre Spalte zu lang. Sie brechen nur an dieser Stelle um, mit Trennstrich.</summary>
+    static string Soft(string name) => name.Replace("Wasseraufbereitung", "Wasser\u00ADaufbereitung");
     static Label Wrap(Label l) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; return l; }
     static HBoxContainer With(string picture, Label label)
     {

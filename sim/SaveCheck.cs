@@ -83,8 +83,8 @@ static class SaveCheck
             foreach (var b in oil.Burners) { Piped(b[0], b[1], b[2], b[3], EntityKind.OilPlant, EntityKind.MotorHall); In(b[4], 0, 1_000_000_000, "Feuer"); In(b[5], 0, 1_000_000_000, "Leistung"); }
             foreach (var o in oil.Refiners) Piped(o[0], o[1], o[2], o[3], EntityKind.Column, EntityKind.Coker);
             foreach (var i in oil.Injectors) Piped((int)EntityKind.Injector, i[0], i[1], i[2], EntityKind.Injector);
-            foreach (var p in oil.Water?.Pumps ?? []) Piped(p[0], p[1], p[2], p[3], EntityKind.WellPump, EntityKind.ShorePump);
-            foreach (var b in oil.Water?.Boosters ?? []) Piped(b.Length > 5 ? b[5] : (int)EntityKind.Booster, b[0], b[1], b[2], EntityKind.Booster, EntityKind.Purifier);
+            foreach (var p in oil.Water?.Pumps ?? []) { Need(p.Length == 6, "eine Wasserpumpe ist nicht vollständig"); Piped(p[0], p[1], p[2], p[3], EntityKind.WellPump, EntityKind.ShorePump); }
+            foreach (var b in oil.Water?.Boosters ?? []) { Need(b.Length == 6, "eine Druckstation ist nicht vollständig"); Piped(b[5], b[0], b[1], b[2], EntityKind.Booster, EntityKind.Purifier); }
             foreach (var n in oil.Nets) In(n[1], 0, long.MaxValue / 1000, "Leitung mit");
             foreach (long gone in oil.Rest) In(gone, 0, long.MaxValue / 1000, "Öl gezählt");
         }

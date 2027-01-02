@@ -6,7 +6,7 @@ using static WindTests;
 /// <summary>Teil "aufbereitung": Wasseraufbereitung und Kraftwerk 3, das nur aufbereitetes Wasser nimmt. Siehe docs/wasser.md.</summary>
 static class PurifierTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Free, Chain, Apart, Presses, Limits, Stages, Dark, Saves]);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Free, Chain, Apart, Presses, Limits, Reasons, Stages, Dark, Leaving, Saves]);
 
     static World Lake3(int width = 200) { var w = Lake(width: width); w.Learn(Tech.Purification); return w; }
     static void Full(World w) { foreach (var p in w.Plants) if (p.Endless) p.Coal = p.Spec.Capacity; foreach (var u in w.WaterPumps) u.Power = 100; foreach (var b in w.Boosters) b.Power = 100; }
@@ -101,7 +101,7 @@ static class PurifierTests
     static void Limits(Checker Check)
     {
         var (w, p, b) = Line(6, 6); Go(w, 3_000, () => { Full(w); b.Power = 0; });
-        Check("Aufbereitung: ohne Strom schafft sie ein Viertel, und das Kraftwerk weiß, woran es liegt", Math.Abs(w.MaxKwOf(p) - 25_000) < 500 && w.WaterLackOf(p) == WaterLack.Purifier, $"{w.MaxKwOf(p)} kW, {w.WaterLackOf(p)}");
+        Check("Aufbereitung: ohne Strom schafft sie ein Viertel, und das Kraftwerk weiß, woran es liegt", Math.Abs(w.MaxKwOf(p) - 25_000) < 500 && w.WaterLackOf(p) == WaterLack.PurifierPower, $"{w.MaxKwOf(p)} kW, {w.WaterLackOf(p)}");
         var far = w.WaterPumps[0]; w.Remove(far.X, far.Y); Go(w, 3_000, () => Full(w));
         Check("Aufbereitung: ohne Pumpe davor steht alles", w.MaxKwOf(p) == 0 && p.Limit == PlantLimit.NoWater && w.NoPumpBefore(b) && w.WaterLackOf(p) == WaterLack.NoPump, $"{w.MaxKwOf(p)} kW, {p.Limit}, {w.WaterLackOf(p)}");
         // Zwei Kraftwerke 3 an einer Aufbereitung sind genau versorgt, drei teilen sich, was sie schafft
@@ -109,6 +109,28 @@ static class PurifierTests
         foreach (int i in new[] { 1, 2 }) { Draw(v, (x, y), (x, y + 10 * i)); Draw(v, (x, y + 10 * i), (x + 1, y + 10 * i)); At(v, EntityKind.Plant3, x + 1, y + 10 * i); }
         Go(v, 4_000, () => Full(v)); var got = v.Plants.Select(q => v.MaxKwOf(q)).ToList();
         Check("Aufbereitung: reicht sie nicht, bekommt jeder gleich viel", got.Count == 3 && got.Max() - got.Min() <= 1_600 && got.Sum() is > 96_000 and <= 101_000, string.Join(" ", got));
+    }
+
+    /// <summary>Was im Fenster von Kraftwerk 3 steht, wenn Wasser fehlt, auch wenn eine Druckstation dazwischenliegt.</summary>
+    static void Reasons(Checker Check)
+    {
+        foreach (bool station in new[] { false, true })
+        {
+            string how = station ? "mit Druckstation dahinter" : "ohne Druckstation";
+            (World, Plant, Booster) New() { var (w, p, b) = Line(6, 8); if (station) { foreach (int i in new[] { 3, 4 }) w.Remove(b.Out.X + i, b.Out.Y); Put<Booster>(w, EntityKind.Booster, b.Out.X + 3, b.Out.Y - 1, Dir.East); } return (w, p, b); }
+            var (w, p, b) = New(); Go(w, 3_000, () => { Full(w); w.WaterPumps[0].Power = 0; });
+            Check($"Aufbereitung, der Rat stimmt {how}: der Pumpe fehlt Strom", w.MaxKwOf(p) < 30_000 && w.WaterLackOf(p) == WaterLack.PumpPower, $"{w.MaxKwOf(p)} kW, {w.WaterLackOf(p)}");
+            Go(w, 1_000, () => { Full(w); b.Power = 0; });
+            Check($"Aufbereitung, der Rat stimmt {how}: der Aufbereitung fehlt Strom", w.MaxKwOf(p) < 30_000 && w.WaterLackOf(p) == WaterLack.PurifierPower, $"{w.MaxKwOf(p)} kW, {w.WaterLackOf(p)}");
+            w.Remove(w.WaterPumps[0].X, w.WaterPumps[0].Y); Go(w, 200, () => Full(w));
+            Check($"Aufbereitung, der Rat stimmt {how}: vor ihr ist keine Pumpe", w.WaterLackOf(p) == WaterLack.NoPump, $"{w.WaterLackOf(p)}");
+            w.Remove(b.X, b.Y); Go(w, 200, () => Full(w));
+            Check($"Aufbereitung, der Rat stimmt {how}: es gibt gar keine", w.WaterLackOf(p) == WaterLack.NoPurifier, $"{w.WaterLackOf(p)}");
+            // Ab Stufe 5 braucht es mehr, als ein Rohr trägt
+            string got = ""; (w, p, b) = New();
+            for (int s = 1; s <= UpgradeRules.Stages; s++) { Go(w, 1_000, () => Full(w)); got += $" {w.WaterLackOf(p)}"; w.TryBuy(Upgrade.Plant3); }
+            Check($"Aufbereitung, der Rat stimmt {how}: ab Stufe 5 fehlt die zweite Leitung", got == " None None None None OnePipe OnePipe", got);
+        }
     }
 
     static void Stages(Checker Check)
@@ -121,7 +143,7 @@ static class PurifierTests
         var back = p.Ports[1]; var c = Put<Booster>(w, EntityKind.Purifier, back.X + back.Side.Dx(), back.Y - 1, Dir.West);
         for (int i = 0; i < 2; i++) { var well = Offer(w, w.Boosters[^1].In); if (well != null) { var end = well.Ports[1]; Draw(w, (end.X + end.Side.Dx(), end.Y + end.Side.Dy()), (end.X + end.Side.Dx() * 2, end.Y + end.Side.Dy() * 2)); } }
         Go(w, 4_000, () => Full(w));
-        Check("Aufbereitung: voll ausgebaut braucht es mehr als ein Rohr, eine zweite Leitung auf der anderen Seite hilft", alone == 100_000 && lack is WaterLack.PipeFull or WaterLack.Purifier or WaterLack.Pumps && w.MaxKwOf(p) >= 119_000, $"{alone} kW ({lack}), dann {w.MaxKwOf(p)} kW");
+        Check("Aufbereitung: voll ausgebaut braucht es mehr als ein Rohr, eine zweite Leitung auf der anderen Seite hilft", alone == 100_000 && lack == WaterLack.OnePipe && w.MaxKwOf(p) >= 119_000, $"{alone} kW ({lack}), dann {w.MaxKwOf(p)} kW");
     }
 
     /// <summary>Nur Kraftwerk 3, Grundwasser und eine Mühle, alles am eigenen Strom: Kommt das nach einem Stillstand ohne Hilfe von außen wieder hoch?</summary>
@@ -152,9 +174,9 @@ static class PurifierTests
             int Shoveled(int coal) { w.Player.Pocket = coal; (w.Player.X, w.Player.Y) = (p.X - 1, p.Y - 1); return w.Shovel(p) != coal ? -1 : Until(w, 3_000, () => p.Dust >= 6 && p.Fuel == ItemType.Dust && b.Power == 100 && mill.Power == 100 && p.LoadKw > 3_000); }
         }
     }
-    static (World W, Plant P, Mill M, Booster B) Alone(Biome biome)
+    static (World W, Plant P, Mill M, Booster B) Alone(Biome biome, int startKw = 4_000)
     {
-        var plan = CityPlans.Of(0, 1) with { StartKw = 4_000, GoalKw = 8_000, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } };
+        var plan = CityPlans.Of(0, 1) with { StartKw = startKw, GoalKw = startKw * 2, Type = CityTypes.Small with { EveningPercent = 100, NightPercent = 100 } };
         var map = new MapData(120, 60, 1, biome) { Start = (4, 54) };
         for (int y = 18; y < 22; y++) for (int x = 20; x < 28; x++) map.Cells[y * 120 + x] = Terrain.Coal;
         var w = new World(120, 60, 1, map, [City.Square(108, 27, plan)]) { Money = 1_000_000_000, SecondStageSeen = true, CoalMined = 500, Wet = true };
@@ -180,6 +202,16 @@ static class PurifierTests
         for (int y = 17; y < 36; y += 4) for (int x = 18; x < 50; x += 4) for (int i = 0; i < 4; i++) if (w.TryPlace(EntityKind.Pole, x + i % 2, y + i / 2, Dir.East)) break;
     }
 
+    /// <summary>Wer auf Kraftwerk 3 umsteigt, lässt oft alte Kraftwerke stehen. Die verbrennen nichts und dürfen die Rechnung für die Kohle nicht verschlechtern.</summary>
+    static void Leaving(Checker Check)
+    {
+        var (w, p, _, _) = Alone(Biomes.Meadow, 30_000); Go(w, 4_000); w.Settle(); var alone = w.DayLimit(); long missing = w.MissingCoalKw();
+        for (int i = 0; i < 6; i++) { var old = Put<Plant>(w, EntityKind.Plant, 60 + 4 * (i % 3), 40 + 4 * (i / 3), Dir.East); if (i % 2 == 0) old.Coal = old.Spec.Capacity; }
+        Go(w, 40); w.Settle(); var with = w.DayLimit();
+        Check("Weggehen: alte Kraftwerke ohne Kabel drücken nicht, was Kraftwerk 3 am Tag verdient", alone.Cities + alone.Surplus > 0 && p.Fuel == ItemType.Dust && with == alone, $"{alone.Cities + alone.Surplus} $, mit ihnen {with.Cities + with.Surplus} $");
+        Check("Fernleitung: und auch nicht, was die Minen auf Dauer hergeben", Math.Abs(w.MissingCoalKw() - missing) < 100, $"es fehlen {missing} kW, mit ihnen {w.MissingCoalKw()} kW");
+    }
+
     static void Saves(Checker Check)
     {
         var (w, p, b) = Line(10, 12); Go(w, 900, () => Full(w)); w.TryBuy(Upgrade.Plant3); p.Endless = false; int apart = 0;
@@ -198,6 +230,8 @@ static class PurifierTests
         }
         if (Taken(o => o["Energies"]!["Oil"]!["Water"]!["Boosters"]![0]![5] = 1)) took += " ein Band als Aufbereitung,";
         if (Taken(o => o["Energies"]!["Oil"]!["Nets"]!.AsArray().Last(n => (int)n![0]! == (int)Fluid.Pure)![0] = (int)Fluid.Water)) took += " rohes Wasser vor Kraftwerk 3,";
+        if (Taken(o => o["Energies"]!["Oil"]!["Water"]!["Boosters"]![0]!.AsArray().RemoveAt(5))) took += " eine Druckstation ohne Art,";
+        if (Taken(o => o["Energies"]!["Oil"]!["Water"]!["Pumps"]![0]!.AsArray().RemoveAt(5))) took += " eine Pumpe ohne letzten Wert,";
         Check("Aufbereitung: beschädigte Spielstände werden abgelehnt", took == "", $"angenommen:{took}");
     }
 }

@@ -242,13 +242,14 @@ public partial class WorldView
 
     /// <summary>Was wo hinausgeht, bei mehreren Rohren mit dem Namen. Den Eingang nennt es nur beim Bauen.</summary>
     /// <param name="open">nur was noch nirgends hinführt</param>
-    void DrawPorts(EntityKind kind, int x, int y, Dir dir, bool inputs, Port[]? open = null)
+    /// <param name="each">jeder Anschluss braucht seine eigene Leitung, auch wenn am anderen schon eine hängt</param>
+    void DrawPorts(EntityKind kind, int x, int y, Dir dir, bool inputs, Port[]? open = null, bool each = false)
     {
         if (open == null && PlantSpec.Is(kind) && !(inputs ? Sim.Wet : Sim.At(x, y) is Plant { NeedsWater: true })) return;
         var ports = open ?? OilRules.PortsAt(kind, x, y, dir);
         foreach (var p in ports)
         {
-            if (open != null && p.Used || !p.Gives && !inputs) continue;
+            if (open != null && (each ? Sim.Hangs(p) : p.Used) || !p.Gives && !inputs) continue;
             var at = CellCenter(p.X + p.Side.Dx(), p.Y + p.Side.Dy());
             if (p.Gives) DrawArrow(at, p.Side);
             if (ports.Length > 1 || !p.Gives) DrawNote(Catalog.Of(p), at, p.Side, p.Gives ? 0.42f : -0.42f);
@@ -270,14 +271,14 @@ public partial class WorldView
     void DrawOpenPorts()
     {
         var c = Main.Spot;
-        void Show(Entity e, Port[] ports) { if (Math.Abs(e.X - c.X) < 16 && Math.Abs(e.Y - c.Y) < 12) DrawPorts(e.Kind, e.X, e.Y, e.Dir, true, ports); }
+        void Show(Entity e, Port[] ports, bool each = false) { if (Math.Abs(e.X - c.X) < 16 && Math.Abs(e.Y - c.Y) < 12) DrawPorts(e.Kind, e.X, e.Y, e.Dir, true, ports, each); }
         foreach (var p in Sim.Pumps) Show(p, p.Ports);
         foreach (var b in Sim.Burners) Show(b, b.Ports);
         foreach (var r in Sim.Refiners) Show(r, r.Ports);
         foreach (var i in Sim.Injectors) Show(i, i.Ports);
         foreach (var p in Sim.WaterPumps) Show(p, p.Ports);
         foreach (var b in Sim.Boosters) Show(b, b.Ports);
-        foreach (var p in Sim.Plants) Show(p, p.Ports);
+        foreach (var p in Sim.Plants) Show(p, p.Ports, Sim.ThirstOf(p.Kind) > WaterRules.PipeGrams); // erst wenn eine Leitung nicht mehr reicht, gehört auch an den zweiten Anschluss eine
     }
 
     /// <summary>Was einem Rohr hier im Weg steht. Null, wenn es einfach daran endet, wie an einem Tank.</summary>
@@ -292,12 +293,18 @@ public partial class WorldView
         bool Is(Fluid f) => c.A == f || c.B == f;
         if (tank && (Is(Fluid.Water) || Is(Fluid.Pure))) return T($"{Catalog.Of(EntityKind.Tank).Name} nimmt {Catalog.Of(Fluid.Water).None}");
         // Ein Rohr stößt ringsum an, ein Gebäude in der Hand nur mit seinen Anschlüssen.
-        var ends = Main.KindOf(Main.Tool) is { } held and not EntityKind.Pipe and not EntityKind.Tank && World.IsPiped(held) ? OilRules.PortsAt(held, x, y, Main.BuildDir).Select(p => (p.X, p.Y, p.Side)) : Enumerable.Range(0, 4).Select(d => (X: x, Y: y, Side: (Dir)d));
+        var hand = Main.KindOf(Main.Tool) is { } k and not EntityKind.Pipe and not EntityKind.Tank && World.IsPiped(k) ? k : EntityKind.Pipe;
+        if (hand == EntityKind.Purifier && Sim.Clash(hand, x, y, Main.BuildDir.Opposite()) == null) return T($"{Catalog.Of(hand).Name} steht falsch herum");
+        var mine = hand == EntityKind.Pipe ? [] : OilRules.PortsAt(hand, x, y, Main.BuildDir);
+        foreach (var p in mine) // zuerst, was das Gebäude in der Hand nicht nimmt
+            if (!p.Gives && Sim.PipeAt(p.X + p.Side.Dx(), p.Y + p.Side.Dy())?.On(p.Side.Opposite()) is { } pipe && (p.Accepts & pipe.Net.Accepts) == 0)
+                return p.Accepts == WaterRules.PureBit && pipe.Net.Accepts == WaterRules.Bit ? T($"{Catalog.Of(hand).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(hand).Name} nimmt {Catalog.Of(PipeRules.First(pipe.Net.Accepts)).None}");
+        var ends = mine.Length > 0 ? mine.Select(p => (p.X, p.Y, p.Side)) : Enumerable.Range(0, 4).Select(d => (X: x, Y: y, Side: (Dir)d));
         foreach (var (px, py, d) in ends)
             if (Sim.At(px + d.Dx(), py + d.Dy()) is IPiped m and Entity e)
                 foreach (var p in m.Ports)
                     if (!p.Gives && p.X == px + d.Dx() && p.Y == py + d.Dy() && p.Side == d.Opposite())
                         foreach (var f in new[] { c.A, c.B }) if ((p.Accepts & PipeRules.Bit(f)) == 0) return f == Fluid.Water && p.Accepts == WaterRules.PureBit ? T($"{Catalog.Of(e.Kind).Name} braucht aufbereitetes Wasser") : T($"{Catalog.Of(e.Kind).Name} nimmt {Catalog.Of(f).None}");
-        return T($"{Catalog.Of(c.A).Name} und {Catalog.Of(c.B).Name} mischen sich nicht");
+        return T($"{TextFormat.Cap(Catalog.Of(c.A).Name)} und {Catalog.Of(c.B).Name} mischen sich nicht");
     }
 }

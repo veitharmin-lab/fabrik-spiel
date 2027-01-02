@@ -55,7 +55,7 @@ static class ThoroughTests
         if (w.LabKw < 0 || w.LabKw > w.LabNeedKw) return $"Labore bekommen {w.LabKw} von {w.LabNeedKw}";
         foreach (var l in w.Labs) if (l.Power is < 0 or > 100) return $"Labor mit {l.Power} % Strom";
         if (w.Points < 0 || Enum.GetValues<Probe>().Any(p => w.ProbesOf(p) < 0)) return $"{w.Points} Forschungspunkte";
-        foreach (var t in ResearchTree.All) if (w.Knows(t.Tech) && t.Step > 0 && !w.Knows(ResearchTree.All[(int)t.Tech - 1].Tech)) return $"{t.Name} ohne die Stufe davor";
+        foreach (var t in ResearchTree.All) if (w.Knows(t.Tech) && t.Step > 0 && ResearchLinks.Before(t.Tech) is { } first && !w.Knows(first)) return $"{t.Name} ohne die Stufe davor";
         if (w.LossKw < 0) return $"Verlust {w.LossKw}";
         foreach (var p in w.Plants)
         {

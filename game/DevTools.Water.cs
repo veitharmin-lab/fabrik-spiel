@@ -113,6 +113,7 @@ public partial class DevTools
         await Take("Kraftwerke", "Kraftwerk 3"); await Face(Dir.East); Move(Screen(cx + 6, py + 2)); await Frames(3);
         Check("Beim Platzieren steht da, dass es aufbereitetes Wasser braucht", FindLabelWith("20 kg/s aufbereitetes Wasser") != null);
         await Stand(cx + 2.5, py + 3.5); await Drop(cx + 3, py + 1, 4); await Until(() => w.Plants.Count == 2, 3); await Press(Key.Q); await Frames(3);
+        await Run(WaterRules.Hold); // erst dann ist das Wasser neu eingeteilt
         var third = w.Plants[^1]; Check("Kraftwerk 3 steht und hat noch kein Wasser", third.Kind == EntityKind.Plant3 && w.MaxKwOf(third) == 0 && w.WaterLackOf(third) == WaterLack.NoPump);
         await Take("Verbindungen", "Rohr"); await LayPipes((cx + 3, py), (cx + 5, py)); await Press(Key.Q); await Run(200);
         Check($"Dahinter fließt aufbereitetes Wasser, und Kraftwerk 3 kann laufen: {w.MaxKwOf(third)} kW", w.PipeAt(cx + 4, py)?.Main.Net is { Fluid: Fluid.Pure, Grams: > 0 } && w.MaxKwOf(third) > 0); await Look(third, "kein Kabel"); await Look(cleaner);

@@ -108,8 +108,18 @@ kein aufbereitetes Wasser
 = {0} treated water
 bis {0} aufbereitetes Wasser
 = up to {0} treated water
-gleich viel Wasser
-= the same amount of water
+bereitet
+= treats
+bis {0} Wasser auf
+= up to {0} of water
+{0} aufbereitet
+= {0} treated
+{0} steht falsch herum
+= {0} faces the wrong way
+Wasser {0}, zwei Rohre
+= Water {0}, two pipes
+Durch ein Rohr passen höchstens {0}. Der zweite Anschluss ist noch frei.
+= One pipe carries {0} at most. The second connection is still free.
 bereitet auf
 = treats
 bereitet Wasser auf

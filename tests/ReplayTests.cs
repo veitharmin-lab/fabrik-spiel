@@ -17,6 +17,7 @@ static class ReplayTests
             if (r.Next(12) == 0) { var k = r.Next(4) switch { 0 => EntityKind.Mirror, 1 => EntityKind.CrystalModule, _ => EntityKind.Module }; w.Do(CommandType.PlanArea, x, y, k, c: Math.Clamp(y + r.Next(-8, 9), 0, w.Height - 1) * w.Width + Math.Clamp(x + r.Next(-10, 11), 0, w.Width - 1)); return; }
         }
         if (w.Wet) kinds = [.. kinds, .. WaterRules.Machines, EntityKind.WellPump, EntityKind.Pipe];
+        if (w.Wet && w.Knows(Tech.Purification)) kinds = [.. kinds, EntityKind.Plant3, EntityKind.Plant3, EntityKind.Purifier];
         if (w.Knows(Tech.Oil) || w.Wet)
         {
             if (w.Knows(Tech.Oil)) kinds = [.. kinds, .. OilRules.Machines, EntityKind.Pump, EntityKind.OilPlant, EntityKind.Pipe];
@@ -64,7 +65,8 @@ static class ReplayTests
         w.Plants[0].Coal = 6;
         if (w.Wet) WaterTests.Offer(w, w.Plants[0].Ports[0]);
         if (seed % 4 != 0) return w;
-        for (var t = Tech.Blasting; t <= Tech.Crystals; t++) w.Learn(t); // jede vierte mit Öl, Wind, Sonne und allem, was dazugehört
+        for (var t = Tech.Blasting; t <= Tech.Crystals; t++) w.Learn(t); // jede vierte mit Öl, Wind, Sonne, Kraftwerk 3 und allem, was dazugehört
+        w.Learn(Tech.Waterworks); w.Learn(Tech.Purification);
         for (int i = 0; i < 10; i++) w.CountBuilt(EntityKind.Turbine); w.Used[(int)ItemType.Oil] = OilRules.BurnedToUnlock;
         foreach (var k in new[] { EntityKind.Turbine, EntityKind.Turbine2, EntityKind.Battery, EntityKind.Module, EntityKind.Module, EntityKind.CrystalModule, EntityKind.Mirror }) w.GivePieces(k, 5);
         w.PutOre(ItemType.IronOre, x - 8, y - 7, 5); w.PutOre(ItemType.CopperOre, x + 2, y + 5, 3); w.PutOre(ItemType.Lithium, x + 10, y - 6, 4); w.PutOre(ItemType.Quartz, x - 14, y + 3, 4); w.PutOre(ItemType.Oil, x + 7, y + 4, 5);

@@ -142,8 +142,8 @@ cable ends at it. To get started, shovel two or three pieces of coal into the po
 
 Save file
 The game saves every 30 seconds and when you close it. The file is outside this folder:
-{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
-{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
+{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand4.json
+{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand4.json
 To take it to another PC, copy this file to the same place there.
 {windows}It also works on Linux, there it goes into ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}It also works on Windows, there it goes into %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
@@ -152,11 +152,11 @@ The game is still being made: saved games from before water was added can no lon
 from scratch again. The old files "spielstand.json" (up to version 0.12) and "spielstand2.json" stay as they are. You can
 keep playing them with the version they come from.
 
-Next to it are backups from the last five days you played ("spielstand3.sicherung-" and the date). If the saved game ever
-can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand3.json"
-somewhere else and rename the backup to "spielstand3.json".
+Next to it are backups from the last five days you played ("spielstand4.sicherung-" and the date). If the saved game ever
+can't be read, the game offers you the latest of them. You can also do it by hand: quit the game, move "spielstand4.json"
+somewhere else and rename the backup to "spielstand4.json".
 Your old game isn't gone after "New game" either: until you choose a landscape, buttons there take you back to your last
-three games. These and all older ones are in the same folder as "spielstand3.alt-" with the date.
+three games. These and all older ones are in the same folder as "spielstand4.alt-" with the date.
 
 If something goes wrong
 In the same folder as the saved game, "logs" contains a log (godot.log and the ones before it). With it and the saved game

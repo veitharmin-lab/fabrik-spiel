@@ -195,7 +195,7 @@ public partial class ResearchWindow
         for (int i = 0; i < _piece.Length; i++)
         {
             _piece[i].Row.Visible = i < p.Pieces.Length;
-            if (i < p.Pieces.Length) (_piece[i].Picture.Texture, _piece[i].Name.Text) = (UiTheme.Picture(p.Pieces[i].Picture), p.Pieces[i].Name);
+            if (i < p.Pieces.Length) (_piece[i].Picture.Texture, _piece[i].Name.Text) = (UiTheme.Picture(p.Pieces[i].Picture), Soft(p.Pieces[i].Name));
         }
         for (int i = 0; i < _chips.Length; i++)
             if (i < p.Before.Length) _chips[i].Show(i == 0 ? T("Voraussetzung") : "", p.Before[i], true);

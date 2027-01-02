@@ -24,8 +24,12 @@ public static partial class Catalog
     /// <summary>Wasser für volle Leistung: „5 kg/s Wasser“.</summary>
     internal static string Thirst(World w, EntityKind plant) => Kilos(w.ThirstOf(plant) * World.TicksPerSecond) is var much && plant == EntityKind.Plant3 ? T($"{much} aufbereitetes Wasser") : T($"{much} Wasser");
 
+    /// <summary>Die Zeile über Wasser auf der Karte eines Kohlekraftwerks. Auf Karten ohne Wasserregel gibt es sie nicht.</summary>
+    static (string, string)[] WaterFact(World w, EntityKind plant) => !w.Wet ? [] : plant == EntityKind.Plant3
+        ? [(T("Wasser"), T($"{Kilos(w.ThirstOf(plant) * World.TicksPerSecond)} aufbereitet"))] : [(T("und"), Thirst(w, plant))];
+
     static List<(string word, string value)> WaterFacts(World w, EntityKind k) => k == EntityKind.Purifier
-        ? new() { (T("liefert"), T($"bis {Kilos(WaterRules.PurifierGrams * World.TicksPerSecond)} aufbereitetes Wasser")), (T("braucht"), T("gleich viel Wasser")), (T("und"), Units.Power(WaterRules.PurifierKw)) }
+        ? new() { (T("bereitet"), T($"bis {Kilos(WaterRules.PurifierGrams * World.TicksPerSecond)} Wasser auf")), (T("braucht"), Units.Power(WaterRules.PurifierKw)) }
         : k == EntityKind.Booster
         ? new() { (T("schiebt"), T($"bis {Kilos(WaterRules.PipeGrams * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(WaterRules.BoosterKw)), (T("hilft ab"), T($"{Units.Length(WaterRules.FreeCells)} Rohr")) }
         : new() { (T("liefert"), T($"bis {Kilos((k == EntityKind.ShorePump ? WaterRules.ShoreGrams : WaterRules.WellGrams) * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(k == EntityKind.ShorePump ? WaterRules.ShoreKw : WaterRules.WellKw)), (T("Platz"), k == EntityKind.ShorePump ? T("halb im Wasser") : T("überall")) };
@@ -112,15 +116,19 @@ public partial class Hud
         if (!p.Ports[0].Used) { text(T("Es ist kein Wasser angeschlossen.")); return; }
         if (sim.WaterWay(p) is { } far && WaterRules.PercentAfter(far) is < 100 and var pressure) { pair(T("Rohr bis hierher"), Units.Length(far)); pair(T("Druck"), T($"{pressure} %")); }
         string throughput = Kilos(WaterRules.PipeGrams * World.TicksPerSecond);
-        string? why = p.WaterKw >= full * 0.95 ? null : sim.WaterLackOf(p) switch
+        string? why = comes >= most ? null : sim.WaterLackOf(p) switch
         {
-            WaterLack.NoPump => pure && !sim.Boosters.Any(b => b.Cleans && b.Out.Net == p.Ports[0].Net) ? T("In dieser Leitung ist keine Wasseraufbereitung.") : pure ? T("Vor der Wasseraufbereitung ist keine Pumpe.") : T("In dieser Leitung ist keine Pumpe."),
+            WaterLack.NoPump => pure ? T("Vor der Wasseraufbereitung ist keine Pumpe.") : T("In dieser Leitung ist keine Pumpe."),
+            WaterLack.NoPurifier => T("In dieser Leitung ist keine Wasseraufbereitung."),
             WaterLack.Reversed => T("Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an."),
-            WaterLack.Pumps => sim.WaterPumps.Any(q => q.Power < 100 && q.Ports[0].Net == p.Ports[0].Net) ? T("Den Pumpen fehlt Strom.") : T("Mehr schaffen die Pumpen nicht."),
+            WaterLack.Pumps => T("Mehr schaffen die Pumpen nicht."),
+            WaterLack.PumpPower => T("Den Pumpen fehlt Strom."),
             WaterLack.PipeFull => T($"Das Rohr ist voll, mehr als {throughput} passen nicht hindurch."),
+            WaterLack.OnePipe => T($"Durch ein Rohr passen höchstens {throughput}. Der zweite Anschluss ist noch frei."),
             WaterLack.Pressure => T("Auf dem langen Weg geht Druck verloren."),
             WaterLack.Booster => T("Der Druckstation davor fehlt Strom."),
-            WaterLack.Purifier => sim.Boosters.Any(b => b.Cleans && b.Power < 100 && b.Out.Net == p.Ports[0].Net) ? T("Der Wasseraufbereitung fehlt Strom.") : T("Mehr schafft die Wasseraufbereitung nicht."),
+            WaterLack.Purifier => T("Mehr schafft die Wasseraufbereitung nicht."),
+            WaterLack.PurifierPower => T("Der Wasseraufbereitung fehlt Strom."),
             WaterLack.PressureBefore => T("Schon vor der Druckstation geht Druck verloren."),
             _ => null,
         };

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 
 namespace Fabrik;
@@ -89,7 +90,7 @@ public static partial class Lexicon
             [
                 T($"Holt aus Kohlenstaub {PlantSpec.Third.DustPercent * 100 / PlantSpec.Second.DustPercent - 100} % mehr Strom als Kraftwerk 2. Mit roher Kohle läuft es auch, dann ist es nicht sparsamer."),
                 w.Wet ? T("Es braucht aufbereitetes Wasser, für dieselbe Leistung so viel wie die anderen Kraftwerke. Gewöhnliches Wasser nimmt es nicht an.") : null,
-                w.Wet ? T($"Voll ausgebaut braucht es {Kilos(WaterRules.ThirstOf(PlantSpec.Third.BaseKw / 100 * World.PowerPercentAt(UpgradeRules.Stages - 1)))}, mehr als durch ein Rohr passt. Dann kommt an den zweiten Anschluss eine eigene Leitung.") : null,
+                w.Wet ? T($"Ab Ausbaustufe {Enumerable.Range(1, UpgradeRules.Stages).First(s => WaterRules.ThirstOf(PlantSpec.Third.BaseKw / 100 * World.PowerPercentAt(s - 1)) > WaterRules.PipeGrams)} braucht es mehr, als durch ein Rohr passt. Dann kommt an den zweiten Anschluss eine eigene Leitung, mit eigener Wasseraufbereitung.") : null,
                 w.IsVisible(Upgrade.Plant3) ? T("Eine Ausbaustufe gilt sofort für jedes Kraftwerk 3.") : null,
             ], EntityKind.Purifier, EntityKind.Mill, EntityKind.Cable, "wasser"),
         ];

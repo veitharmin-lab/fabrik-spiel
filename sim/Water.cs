@@ -48,13 +48,17 @@ public enum WaterLack : byte
 {
     None,
     NoPump,         // in dieser Leitung ist keine Pumpe
+    NoPurifier,     // Kraftwerk 3 hängt an keiner Wasseraufbereitung
     Pumps,          // alle Pumpen davor geben, was sie können
+    PumpPower,      // und einer davon fehlt Strom
     PipeFull,       // die Pumpen könnten mehr, aber es passt nicht durch das Rohr
+    OnePipe,        // es braucht mehr, als ein Rohr trägt, und nur an einem Anschluss hängt eins
     Pressure,       // zu weit weg
     Booster,        // der Druckstation davor fehlt Strom
     PressureBefore, // schon bis zur Druckstation ist es zu weit
     Reversed,       // Wasser gibt es nur auf der falschen Seite einer Druckstation
     Purifier,       // mehr schafft die Wasseraufbereitung davor nicht
+    PurifierPower,  // der Wasseraufbereitung davor fehlt Strom
 }
 
 /// <summary>Holt Wasser aus dem Fluss oder aus dem Boden.</summary>
@@ -211,18 +215,30 @@ public sealed partial class World
     {
         if (_waterDirty || _water.Find(g => g.Taps.Exists(t => t.Plant == p)) is not { } g || g.Taps.Find(t => t.Plant == p) is not { Short: true } tap) return WaterLack.None;
         var net = p.Ports[0].Net;
-        if (!g.Fed.Contains(net)) return g.Lifts.Exists(s => DryBehind(g, s)?.Contains(net) == true) ? WaterLack.Reversed : WaterLack.NoPump;
+        if (!g.Fed.Contains(net))
+        {
+            if (g.Lifts.Exists(s => DryBehind(g, s)?.Contains(net) == true)) return WaterLack.Reversed;
+            return p.Kind == EntityKind.Plant3 && Before(g, net) is var dry && !g.Lifts.Exists(s => s.Cleans && dry.Contains(s.Booster.Out.Net)) ? WaterLack.NoPurifier : WaterLack.NoPump;
+        }
+        if (tap.Got >= Carries - Drops && !Array.TrueForAll(p.Ports, Hangs)) return WaterLack.OnePipe;
         if (tap.Cells < 0) return g.Pumps.Exists(u => u.Pump.Ports[0].Net == net) || g.Lifts.Exists(s => s.Booster.Out.Net == net && (s.Cleans || s.Cells >= 0)) ? WaterLack.Pressure : WaterLack.PressureBefore;
         if (tap.TooFar) return WaterLack.Pressure;
         Search(g, wide: true);
-        if (g.Way[tap.Node] < 0) return WaterLack.Pumps;
+        if (g.Way[tap.Node] < 0) return Before(g, net) is var all && g.Pumps.Exists(u => u.Pump.Power < 100 && all.Contains(u.Pump.Ports[0].Net)) ? WaterLack.PumpPower : WaterLack.Pumps;
         // Irgendwo ist noch etwas übrig, es kommt nur nicht durch. Liegt es an einer Aufbereitung, oder an einer Druckstation, der Strom fehlt oder Druck davor?
         for (int at = tap.Node; g.From[at] is >= 0 and var from; at = from)
         {
-            if (g.Cleaner[from] is { } c && c.Way == g.Via[at] && g.Flow[from][c.Way] >= g.Most[from][c.Way]) return WaterLack.Purifier;
+            if (g.Cleaner[from] is { } c && c.Way == g.Via[at] && g.Flow[from][c.Way] >= g.Most[from][c.Way]) return c.Booster.Power < 100 ? WaterLack.PurifierPower : WaterLack.Purifier;
             if (g.Inlet[from] is { } s && s.Way == g.Via[at] && g.Flow[from][s.Way] >= s.Cap && (s.Booster.Power < 100 || s.Cap < Carries)) return s.Booster.Power < 100 ? WaterLack.Booster : WaterLack.PressureBefore;
         }
         return WaterLack.PipeFull;
+    }
+    /// <summary>Diese Leitung und alle, aus denen über Druckstationen und Aufbereitungen Wasser in sie fließen kann.</summary>
+    static HashSet<PipeNet> Before(WaterGrid g, PipeNet net)
+    {
+        var all = new HashSet<PipeNet> { net };
+        for (bool again = true; again;) { again = false; foreach (var s in g.Lifts) if (all.Contains(s.Booster.Out.Net)) again |= all.Add(s.Booster.In.Net); }
+        return all;
     }
     /// <summary>Vor dieser Druckstation ist keine Pumpe. Nach einem Umbau erst bekannt, wenn neu gerechnet ist.</summary>
     public bool NoPumpBefore(Booster b) => !_waterDirty && _water.Exists(g => g.Lifts.Exists(s => s.Booster == b) && !g.Fed.Contains(b.In.Net));

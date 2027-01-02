@@ -169,8 +169,8 @@ public partial class ResearchWindow
             _button.AddChild(_strip = new ColorRect { Position = new Vector2(8, Node - 9), Size = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
             _button.AddChild(_dot = new ColorRect { Color = UiTheme.Text, Position = new Vector2(Node - 16, 8), Size = new Vector2(8, 8), MouseFilter = MouseFilterEnum.Ignore });
             _button.AddChild(_tick = new Tick { Position = new Vector2(Node - 24, 8) });
-            if (wide < 150) wide = Math.Max(100, name.Split(' ').Max(w => UiTheme.SemiBold.GetStringSize(w, fontSize: 18).X) + 4); // eng nebeneinander: zwei Wörter lieber untereinander, aber keins zerteilt
-            _name = Wrap(Text(name, 18, UiTheme.Text));
+            if (wide < 150) wide = Math.Max(100, Soft(name).Split(' ', '\u00AD').Max(w => UiTheme.SemiBold.GetStringSize(w, fontSize: 18).X) + 4); // eng nebeneinander: zwei Wörter lieber untereinander, aber keins zerteilt
+            _name = Wrap(Text(Soft(name), 18, UiTheme.Text));
             (_name.Size, _name.Position, _name.HorizontalAlignment, _name.VerticalAlignment, _name.MouseFilter) = (new Vector2(wide, 26), At + new Vector2(-wide / 2, Node / 2 + 5), HorizontalAlignment.Center, VerticalAlignment.Top, MouseFilterEnum.Ignore);
             _name.AddThemeConstantOverride("line_spacing", -2);
             on.AddChild(_name);

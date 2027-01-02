@@ -17,7 +17,7 @@ Teil 3 aus Veiths Grafikauftrag vom 1.1.2027. Gebaut ist Kohle mit Wasser für K
 - **Ohne Wasser** liefert ein Kraftwerk weniger oder nichts und sagt im Fenster, warum (`PlantLimit.NoWater`, `LittleWater`). Der Hinweis nennt nur die Ursache, nie das passende Gebäude.
 
 ## Spielstände
-Format 3, eigene Datei `spielstand3.json`, ältere Dateien bleiben unberührt liegen und werden nicht mehr gelesen (Veith, 1.1.2027). Karten der Tests ohne Wasserregel sind trocken (`Wet` falsch), nur ihre Kraftwerke haben keinen Anschluss (`Plant.NeedsWater` falsch). Beides zusammen, Wasserregel und Kraftwerk ohne Anschluss, lehnt das Laden ab.
+Wasser steht seit Format 3 im Spielstand, Kraftwerk 3 seit Format 4 (`spielstand4.json`), ältere Dateien bleiben unberührt liegen und werden nicht mehr gelesen (Veith, 1.1.2027). Karten der Tests ohne Wasserregel sind trocken (`Wet` falsch), nur ihre Kraftwerke haben keinen Anschluss (`Plant.NeedsWater` falsch). Beides zusammen, Wasserregel und Kraftwerk ohne Anschluss, lehnt das Laden ab.
 
 ## Prüfen
 `tests wasser` (WaterTests, WaterShareTests und WaterGridTests, dort 250 zufällige Leitungen gegen eine unabhängige Rechnung), `tests aufbereitung` (Kraftwerk 3 und Wasseraufbereitung), `tests regionen` (Weggehen ohne Pumpen), dazu `tests zufall` (jede dritte Karte nass), `tests logic` (Wiederholung mit Wasser) und `tests durchspiel 171 normal wueste wasser`. Mit Maus und Tasten: `--playtest=wasser`. Bilder: `--wasser=alle`, `--wasser=werk`, dahinter `--wasser-plan=hand`, `kraftwerk` oder `liste`.

@@ -33,7 +33,7 @@ public partial class DevTools
         InOwnFolder(dir =>
         {
             // Auch solche, die sich lesen ließen: Gefragt wird nur nach dem Namen
-            foreach (string name in new[] { "spielstand", "spielstand2" }) foreach (var (kind, text) in new[] { ("", old), (".alt-20261221-090000", now), (".sicherung-20261220-101500-abcdef12", now), (".defekt-20261219-090000", "{ kaputt") }) File.WriteAllText(Path.Combine(dir, name + kind + ".json"), text);
+            foreach (int n in Enumerable.Range(1, SaveGame.Version - 1)) foreach (var (kind, text) in new[] { ("", old), (".alt-20261221-090000", now), (".sicherung-20261220-101500-abcdef12", now), (".defekt-20261219-090000", "{ kaputt") }) File.WriteAllText(Path.Combine(dir, (n == 1 ? "spielstand" : $"spielstand{n}") + kind + ".json"), text);
             string[] theirs = [.. Directory.GetFiles(dir).Order()];
             string Look() => string.Join("\n", theirs.Select(p => File.Exists(p) ? $"{p} {File.GetLastWriteTimeUtc(p).Ticks} {File.ReadAllText(p)}" : $"{p} fehlt"));
             string before = Look();
@@ -47,7 +47,7 @@ public partial class DevTools
             Check("Ein alter Stand unter dem neuen Namen wird gemeldet und bleibt liegen", SaveFile.Open().State == SaveFile.State.Unreadable && File.ReadAllText(SaveFile.FilePath) == old);
             Check("  neu anfangen: Er liegt als defekt daneben", SaveFile.SetAside("defekt") && Directory.GetFiles(dir, SaveStem + ".defekt-*") is [var broken] && File.ReadAllText(broken) == old && SaveFile.Open().State == SaveFile.State.None);
             Check("Hinter --laden= ist er genauso unlesbar", SaveFile.Read(theirs.First(p => p.EndsWith("spielstand2.json"))).State == SaveFile.State.Unreadable);
-            Check("Die alten Dateien sind danach noch genau dieselben", Look() == before && theirs.Length == 8);
+            Check("Die alten Dateien sind danach noch genau dieselben", Look() == before && theirs.Length == 4 * (SaveGame.Version - 1));
         });
     }
 

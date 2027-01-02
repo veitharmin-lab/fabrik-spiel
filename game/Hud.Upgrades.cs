@@ -116,7 +116,9 @@ public partial class Hud
         if (u is not (Upgrade.Plant1 or Upgrade.Plant2 or Upgrade.Plant3)) return Step(l => $"{World.PowerPercentAt(l)} %");
         int kw = PlantSpec.Of(u switch { Upgrade.Plant2 => EntityKind.Plant2, Upgrade.Plant3 => EntityKind.Plant3, _ => EntityKind.Plant }).BaseKw / 100;
         string power = Step(l => Units.Power(kw * World.PowerPercentAt(l)));
-        return w.Wet ? power + "\n" + T($"Wasser {Step(l => Kilos(WaterRules.ThirstOf(kw * World.PowerPercentAt(l)) * World.TicksPerSecond))}") : power;
+        if (!w.Wet) return power;
+        string water = Step(l => Kilos(WaterRules.ThirstOf(kw * World.PowerPercentAt(l)) * World.TicksPerSecond));
+        return power + "\n" + (WaterRules.ThirstOf(kw * World.PowerPercentAt(more ? level + 1 : level)) > WaterRules.PipeGrams ? T($"Wasser {water}, zwei Rohre") : T($"Wasser {water}"));
     }
 
     void UpdateUpgrades()

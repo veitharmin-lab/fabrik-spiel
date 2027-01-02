@@ -83,7 +83,7 @@ Holt aus Kohlenstaub {0} % mehr Strom als Kraftwerk 2. Mit roher Kohle läuft es
 = Gets {0}% more power out of coal dust than power plant 2. It also runs on raw coal, but then it is no more economical.
 Es braucht aufbereitetes Wasser, für dieselbe Leistung so viel wie die anderen Kraftwerke. Gewöhnliches Wasser nimmt es nicht an.
 = It needs treated water, as much as the other power plants for the same output. It does not accept ordinary water.
-Voll ausgebaut braucht es {0}, mehr als durch ein Rohr passt. Dann kommt an den zweiten Anschluss eine eigene Leitung.
-= Fully upgraded it needs {0}, more than fits through one pipe. Then the second connection gets a line of its own.
+Ab Ausbaustufe {0} braucht es mehr, als durch ein Rohr passt. Dann kommt an den zweiten Anschluss eine eigene Leitung, mit eigener Wasseraufbereitung.
+= From upgrade level {0} on it needs more than fits through one pipe. Then the second connection gets a line of its own, with its own water treatment.
 Eine Ausbaustufe gilt sofort für jedes Kraftwerk 3.
 = An upgrade level applies to every power plant 3 at once.
