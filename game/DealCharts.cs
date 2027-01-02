@@ -20,7 +20,7 @@ public sealed class DealCharts
     readonly Func<World> _game;
     public int City;
     public TwinResult? Twin;
-    public bool Busy;
+    public bool Busy, Stale; // Stale: in der Pause umgebaut, gerechnet wird erst danach
     ChartTime _time = null!, _deal = null!; // _deal beginnt frühestens mit der Unterschrift
 
     public DealCharts(Func<World> game) => _game = game;
@@ -30,7 +30,7 @@ public sealed class DealCharts
 
     public IEnumerable<ChartModule> Modules() =>
     [
-        new("mehr", T("Unterschied"), T("Unterschied durch den Vertrag"), Gain),
+        new("mehr", T("Unterschied"), T("Was der Vertrag ändert"), Gain),
         new("konto", T("Kontostand"), T("Kontostand im Vergleich"), Balance),
         new("lieferung", T("Lieferung"), T("Lieferung und Zusage"), Delivery),
         new("bonus", T("Bonus und Strafe"), T("Bonus und Strafe"), Extras),
@@ -68,7 +68,7 @@ public sealed class DealCharts
         return points;
     }
 
-    public string Why => Busy ? T("Wird gerade gerechnet. Dafür läuft eine Kopie deiner Welt einmal mit und einmal ohne den Vertrag.")
+    public string Why => Stale ? T("Das wird gerechnet, sobald das Spiel wieder läuft.") : Busy ? T("Wird gerade gerechnet. Dafür läuft eine Kopie deiner Welt einmal mit und einmal ohne den Vertrag.")
         : Town.Contract == null && Town.Offer is null ? T("Hier gibt es gerade keinen Vertrag und kein Angebot zu vergleichen.")
         : Town.Contract == null ? T("Rechnen lässt sich das erst, wenn dein Strom für diesen Vertrag reicht.")
         : T("Der Vergleich geht gerade nicht, gleich noch einmal.");
@@ -86,10 +86,11 @@ public sealed class DealCharts
         c.Tip = i => (In(i), [new(T("Geld vom Vertrag"), Plus(pays[i]), Overview.Violet, Swatch.Line), new(T("Unterschied auf dem Konto"), Plus(gain[i]), Overview.Deal, Swatch.Line)], null);
         var end = p[^1]; string when = ChartTime.Long(p.Count - 1); long paid = Pays(end);
         string extra = end.Bonus > 0 && end.Fines > 0 ? T(" mit Bonus und nach Abzug der Strafen") : end.Bonus > 0 ? T(" mit Bonus") : end.Fines > 0 ? T(" nach Abzug der Strafen") : "";
-        string brings = paid < 0 && end.Paid + end.Bonus == 0 ? T($"In {when} kosten dich die Strafen {About(-paid)}") : paid < 0 ? T($"In {when} kosten die Strafen {About(-paid)} mehr, als der Vertrag zahlt") : T($"In {when} bringt der Vertrag {About(paid)}{extra}");
+        // Wie groß der Unterschied ist, steht schon groß im Blatt. Hier steht, woher er kommt
+        long other = paid - end.Gain;
         card.Caption = paid == 0 && end.Gain == 0 ? T($"In {when} bringt der Vertrag nichts und kostet nichts.")
-            : same ? paid < 0 ? brings + T(". So viel weniger hast du auf dem Konto.") : brings + T(". So viel mehr hast du auch auf dem Konto.")
-            : brings + (end.Gain < 0 ? T($". Auf dem Konto hast du dann {About(-end.Gain)} weniger als ohne ihn.") : T($". Auf dem Konto hast du dann {About(end.Gain)} mehr als ohne ihn."));
+            : paid < 0 ? end.Paid + end.Bonus <= 0 ? T("Jede Stufe nach unten ist eine Strafe.") : T($"Die Strafen kosten {About(-paid)} mehr, als der Vertrag zahlt.")
+            : T($"Der Vertrag zahlt {About(paid)}{extra}") + (Math.Abs(other) <= paid / 100 ? T(", nichts davon fehlt an anderer Stelle.") : other > 0 ? T($", dafür fehlen {About(other)} an anderer Stelle.") : T($", dazu kommen {About(-other)} an anderer Stelle."));
     }
     static long Pays(TwinPoint p) => p.Paid + p.Bonus - p.Fines;
 
@@ -102,13 +103,15 @@ public sealed class DealCharts
         // Ist viel Geld da, wären beide Linien ab null gleich hoch und flach. Dann zählt, was ab jetzt dazukommt
         bool change = least > range;
         double[] Show(double[] v) => change ? v.Select(x => x - now).ToArray() : v;
-        if (change) card.Title = T("Kontostand: Veränderung ab jetzt");
+        if (change) card.Title = T("Kontostand ab jetzt");
         c.YTitle = Scale(c, Show(with).Concat(Show(without)), change ? T("Veränderung") : T("Geld"));
         c.Lines = [new(T("ohne Vertrag"), Overview.Light, Show(without), Steps: true), new(T("mit Vertrag"), Overview.Deal, Show(with), Steps: true)];
         c.Tip = i => (In(i), [new(T("mit Vertrag"), Money(with[i]), Overview.Deal, Swatch.Line), new(T("ohne Vertrag"), Money(without[i]), Overview.Light, Swatch.Line)], null);
-        var end = p[^1]; string when = ChartTime.Long(p.Count - 1), have = end.With <= 0 ? T($"In {when} ist dein Konto mit Vertrag leer") : T($"In {when} hast du mit Vertrag rund {About(end.With)}");
-        card.Caption = end.Gain == 0 ? have + T(", genauso viel wie ohne ihn.") : end.Gain < 0 ? have + T($", das sind {About(-end.Gain)} weniger als ohne ihn.") : have + T($", das sind {About(end.Gain)} mehr als ohne ihn.");
-        if (end.Bonus > p[p.Count - 1 - p.Count / 20].Bonus) card.Caption += T(" Der Sprung am Ende ist der Bonus.");
+        var end = p[^1];
+        // Beide Beträge, nicht noch einmal der Unterschied. Ist viel Geld da, rundete er sich sonst weg
+        card.Caption = change ? T($"Mit Vertrag sind es am Ende {WithSign(end.With - p[0].With)}, ohne {WithSign(end.Without - p[0].With)}.")
+            : end.With <= 0 ? T($"Mit Vertrag ist dein Konto am Ende leer, ohne sind es {About(end.Without)}.") : T($"Mit Vertrag sind es am Ende {About(end.With)}, ohne {About(end.Without)}.");
+        if (end.Bonus > p[p.Count - 1 - p.Count / 20].Bonus) card.Caption += T(" Der Sprung ist der Bonus.");
     }
 
     // ---- Gemessen, bis jetzt ----
@@ -149,7 +152,7 @@ public sealed class DealCharts
         // Ein grober Abschnitt ist ein Durchschnitt: Ob darin eine Sekunde fehlte oder zehn Minuten, weiß dann niemand mehr
         bool exact = _deal.Spans.All(s => s.Seconds == 1); int missing = got.Where((v, i) => v < promised[i]).Count();
         var deal = Town.Contract!;
-        card.Caption = deal.SuppliedKw < deal.Kw ? T($"Gerade fehlen {Units.Power(deal.Kw - deal.SuppliedKw)}, das ist die orange Fläche. Kommen länger als 5 s weniger als {Units.Power(deal.Kw)} an, kostet das Strafe.")
+        card.Caption = deal.SuppliedKw < deal.Kw ? T($"Gerade fehlen {Units.Power(deal.Kw - deal.SuppliedKw)}, das ist die orange Fläche.")
             : missing == 0 ? T($"{_period} kam die zugesagte Leistung immer ganz an.")
             : exact ? T($"{_period} fehlte {ChartTime.Long(missing)} lang Strom, das ist die orange Fläche.") : T($"{_period} fehlte zeitweise Strom, das ist die orange Fläche.");
 
@@ -189,7 +192,7 @@ public sealed class DealCharts
             long got = _deal.Sum(Id("bonus")), lost = _deal.Sum(Id("strafe"));
             if (got == 0 && lost == 0) { card.Empty = T($"{_period} gab es weder Bonus noch Strafe.") + " " + next + " " + costs; return; }
             (bonus, fines, when) = (Running(_deal.Values(Id("bonus"))), Running(_deal.Values(Id("strafe")), -1), _deal.Ago);
-            card.Caption = T($"{_period}: Bonus {Plus(got)}, Strafen {Plus(-lost)}.") + " " + next;
+            card.Caption = T($"{_period}: Bonus {Plus(got)}, Strafen {Plus(-lost)}.");
         }
         var c = card.Chart;
         c.YTitle = Scale(c, bonus.Concat(fines), T("Summe"));

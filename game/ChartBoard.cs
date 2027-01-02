@@ -23,16 +23,16 @@ public sealed partial class ChartCard : Control
     float _foot = 48;
     /// <summary>So hoch muss der Platz unter dem Bild sein, damit der ganze Satz passt. Die Karten nebeneinander bekommen alle denselben, sonst stünden die Bilder verschieden hoch.</summary>
     internal float Foot { get => _foot; set { if (_foot == value) return; _foot = value; Place(); QueueRedraw(); } }
-    internal float FootNeeded => Empty != null || Caption == "" ? 0 : 8 + UiTheme.Medium.GetMultilineStringSize(Caption, HorizontalAlignment.Left, Size.X - 4, 16).Y;
+    internal float FootNeeded => Empty != null || Caption == "" ? 0 : 8 + UiTheme.Medium.GetMultilineStringSize(Caption, HorizontalAlignment.Left, Size.X - 4, 18).Y;
 
     public ChartCard()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_title = Words(18, UiTheme.Text, UiTheme.SemiBold)); _title.ClipText = true;
         AddChild(Chart); AddChild(Pairs);
-        AddChild(_empty = Words(17, UiTheme.Muted, UiTheme.Medium)); _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        AddChild(_empty = Words(18, UiTheme.Muted, UiTheme.Medium)); _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         (_empty.HorizontalAlignment, _empty.VerticalAlignment) = (HorizontalAlignment.Center, VerticalAlignment.Center);
-        AddChild(_caption = Words(16, UiTheme.Text, UiTheme.Medium)); _caption.AutowrapMode = TextServer.AutowrapMode.WordSmart; _caption.AddThemeConstantOverride("line_spacing", 0);
+        AddChild(_caption = Words(18, UiTheme.Text, UiTheme.Medium)); _caption.AutowrapMode = TextServer.AutowrapMode.WordSmart; _caption.AddThemeConstantOverride("line_spacing", 0);
         Button Small(string text, string tip)
         {
             var b = new Button { Text = text, Flat = true, FocusMode = FocusModeEnum.None, TooltipText = tip, Size = new Vector2(28, 28) };
@@ -130,10 +130,10 @@ public sealed partial class ChartBoard : VBoxContainer
     public static Button Chip(string text)
     {
         var b = new Button { Text = text, ToggleMode = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 32) };
-        StyleBoxFlat Box(Color ground, Color edge) => new() { BgColor = ground, BorderColor = edge, BorderWidthBottom = 2, BorderWidthTop = 2, BorderWidthLeft = 2, BorderWidthRight = 2, ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 2, ContentMarginBottom = 2 };
+        StyleBoxFlat Box(Color ground, Color edge) => new() { BgColor = ground, BorderColor = edge, BorderWidthBottom = 2, BorderWidthTop = 2, BorderWidthLeft = 2, BorderWidthRight = 2, ContentMarginLeft = 9, ContentMarginRight = 9, ContentMarginTop = 2, ContentMarginBottom = 2 };
         b.AddThemeStyleboxOverride("normal", Box(new("20262c"), new("3a434c"))); b.AddThemeStyleboxOverride("hover", Box(new("2e3740"), new("5d6a75")));
         b.AddThemeStyleboxOverride("pressed", Box(new("465866"), new("d5d3c8"))); b.AddThemeStyleboxOverride("hover_pressed", Box(new("4f6473"), new("f4f1e6")));
-        b.AddThemeFontSizeOverride("font_size", 17);
+        b.AddThemeFontSizeOverride("font_size", 18);
         b.AddThemeColorOverride("font_color", UiTheme.Muted);
         foreach (var state in new[] { "hover", "pressed", "hover_pressed" }) b.AddThemeColorOverride($"font_{state}_color", UiTheme.Text);
         return b;

@@ -40,7 +40,10 @@ Wer etwas baut oder abreißt, setzt `_dirty`, bei allem außer Band, Splitter, B
 
 ## Was ein Vertrag bringt
 - Was ein Vertrag zahlt, ist nicht das, was er mehr bringt: Dieselbe Leistung fehlt danach bei den Häusern und beim übrigen Strom. Angezeigt wird deshalb nur der Unterschied aus [DealTwin.cs](../sim/DealTwin.cs): zwei Kopien derselben Welt laufen einen Tag, eine mit und eine ohne den Vertrag, sonst wird nichts gebaut. Die echte Welt ändert sich dabei nicht. Zahlungen, Bonus, Strafen, übriger Strom (auch der ins Land), Häuser und der Rest ergeben zusammen genau den Unterschied im Kontostand (`Rest`). Was im Bauplan noch auf Geld wartet, lassen beide Kopien weg (`DropUnpaid`), sonst kaufte die reichere mehr und es sähe aus wie ein Verlust.
-- Die Kopie kennt das Wetter des nächsten Tages, weil es aus dem Seed kommt. Die Werte stehen deshalb gerundet und mit „rund“ da, und dabei steht „falls du nichts umbaust“.
+- Die Kopie kennt das Wetter des nächsten Tages, weil es aus dem Seed kommt. Die Werte stehen deshalb gerundet und mit „rund“ da, und dabei steht „Rechnung ohne Umbau“.
+- „Ohne“ heißt beim laufenden Vertrag: jetzt kündigen. In der Schonfrist kostet das die Strafe wie im Spiel ([DealTwin.cs](../sim/DealTwin.cs) `DropDeal`). Dass Kraftwerken die Kohle ausgeht, zählt nur im Kabelnetz der Stadt ([DealTwin.cs](../sim/DealTwin.cs) `NetOf`).
+- Gerechnet wird neu, sobald sich am Vertrag etwas ändert, auch wenn nach der Schonfrist der Ausfall beginnt, sonst alle 30 Spielsekunden ([DealCalc.cs](../game/DealCalc.cs)). Wer in der Pause umbaut, sieht „Noch nicht geprüft“, bis das Spiel weiterläuft ([Deals.cs](../sim/Deals.cs) `Unchecked`).
+- Das Blatt ([DealSheet.cs](../game/DealSheet.cs)) ist immer gleich hoch und hat neben Überschrift und Rechnung höchstens einen Satz zu dem, was gerade klemmt. Was immer gilt, steht im Lexikon unter „Verträge“.
 - „Vorhersage“ an einem Diagramm heißt: aus den Kopien, ab jetzt. „gemessen“ heißt: aus dem Verlauf ([History.cs](../sim/History.cs)), bis jetzt. Was nie gemessen wurde, ist keine Zahl (NaN) und wird nicht gezeichnet, eine gezeichnete Null ist immer ein Messwert.
 
 ## Stadt

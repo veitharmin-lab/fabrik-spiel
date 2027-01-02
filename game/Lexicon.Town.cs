@@ -43,10 +43,11 @@ public static partial class Lexicon
 
         Topic("vertraege", "zeichen_vertrag", () => T("Verträge"), w => w.ContractsKnown, w =>
         [
-            T($"Mit einem Vertrag lieferst du einer Stadt Tag und Nacht gleich viel Strom, zusätzlich zu dem, was sie selbst braucht. Sie zahlt dafür mindestens {ContractRules.PricePercent - 100} % mehr. Unterschreiben kannst du nur, wenn dein Strom auf Dauer dafür reicht."),
+            T($"Mit einem Vertrag lieferst du einer Stadt Tag und Nacht gleich viel Strom, zusätzlich zu dem, was sie selbst braucht. Sie zahlt dafür mindestens {ContractRules.PricePercent - 100} % mehr. Unterschreiben kannst du nur, wenn neben allen Häusern auf Dauer genug übrig bleibt."),
+            T("Ob er sich lohnt, zeigt das Vertragsfenster: Es rechnet den nächsten Tag mit und ohne ihn durch."),
             T($"Jeder Tag ohne Ausfall bringt einen Bonus, {ContractRules.BonusPercent} % von dem, was der Vertrag am Tag zahlt. Fehlt länger als {ContractRules.GraceTicks / World.TicksPerSecond} Sekunden Strom, kostet jede angefangene Minute {ContractRules.FinePercent} % davon. Der Ausfall endet erst, wenn der Strom wieder {ContractRules.SteadyTicks / World.TicksPerSecond} Sekunden am Stück fließt."),
             T($"Tage ohne Ausfall bringen Vertrauen, in höchstens {ContractRules.MaxTrust} Stufen. Mit jeder bietet die Stadt mehr Leistung zu einem besseren Preis an. Ein Ausfall kostet eine Stufe. Eine Kündigung auch, und dann macht die Stadt einen Tag lang kein Angebot. Erst wenn eine Stadt dir vertraut, meldet sich die nächste."),
-            T("Verträge kommen gleich nach deiner eigenen Fabrik dran, vor allen Häusern. Wird der Strom knapp, gehen zuerst in den Städten die Lichter aus."),
+            T("Verträge kommen gleich nach deiner Fabrik dran. Wird der Strom knapp, gehen zuerst in den Häusern die Lichter aus."),
         ], "geld", "netz", "speicher", "staedte"),
 
         Topic("forschen", "zeichen_forschung", () => T("Punkte und Proben"), w => w.LabsFree, w =>
