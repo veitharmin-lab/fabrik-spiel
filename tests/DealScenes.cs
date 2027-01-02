@@ -22,10 +22,10 @@ static class DealScenes
         }
     }
 
-    /// <summary>Karte 30 zuerst: Minen, Kraftwerk, Kabel und Stadt stehen dort in einer Reihe und passen nebeneinander auf den Bildschirm. Passt sie nach neuen Regeln nicht mehr, kommt die nächste dran.</summary>
+    /// <summary>Karte 30 und 31 zuerst: Minen, Kraftwerk, Kabel und Stadt stehen dort in einer Reihe und passen nebeneinander auf den Bildschirm. Passt eine nach neuen Regeln nicht mehr, kommt die nächste dran.</summary>
     internal static List<(string Name, World World)> Build()
     {
-        var all = Maps(30).Select(Signed).First(s => s != null)!; all.Add(("angebot", Maps(23).Select(Choice).First(w => w != null)!)); return all;
+        var all = Maps(30).Select(Signed).First(s => s != null)!; all.Add(("angebot", Maps(31).Select(Choice).First(w => w != null)!)); return all;
     }
     /// <summary>Immer eine Rechenstadt: Sie braucht abends nicht mehr als am Tag, so fehlt ihr später nichts, und sie wächst nur mit Strom in Reserve. Die nimmt ihr ein Vertrag.</summary>
     static IEnumerable<int> Maps(int from) => Enumerable.Range(from, 60).Where(seed => CityPlans.Of(seed, Town + 1).Type.Id == "rechenstadt");
@@ -60,20 +60,33 @@ static class DealScenes
         var later = Copy(w); var deal = later.Cities[Town].Contract!;
         while (deal.CleanTicks < World.DayTicks - 20 * Second) { later.Step(); if (later.Tick - w.Tick > World.DayTicks) return null; }
         var bonus = Copy(later); bonus.Money = Money; Go(later, 20 + 7 * 60);
-        // Strafe: Dasselbe Kraftwerk steht, weil das Band kurz davor aufhört. Die Kohle liegt bis an die Lücke, mit dem Band läuft es gleich wieder an
-        var dry = Copy(w); Go(dry, 5 * 60); int step = line!.East ? 1 : -1, end = line.X + (line.Length - 1) * step;
-        dry.Remove(end, line.Y); dry.Remove(end - step, line.Y);
+        // Strafe: Dasselbe Kraftwerk steht, weil das Band kurz davor aufhört. Die Kohle liegt bis an die Lücke, mit dem Band läuft es gleich wieder an. Die Minen und Pumpen dort hängen
+        // mit an den anderen Kraftwerken, sonst stünden auch sie still, und man suchte zuerst bei den Masten. Und kein Mast steht vor der Lücke
+        var dry = Copy(w); int step = line!.East ? 1 : -1, end = line.X + (line.Length - 1) * step;
+        foreach (var p in dry.Poles.Where(p => Math.Abs(p.X - end) <= 2 && (p.Y - line.Y) is 1 or 2).ToList()) dry.Remove(p.X, p.Y);
+        if (!Join(dry, line)) return null;
+        Go(dry, 5 * 60); dry.Remove(end, line.Y); dry.Remove(end - step, line.Y);
         for (int s = 0; dry.Fines == 0; s++) { if (s > 600) return null; Go(dry, 1); }
         Go(dry, 10); Stand(dry, end + 5 * step, line.Y - 3);
         return [("frei", free), ("gebunden", w), ("bruch", torn), ("bonus", bonus), ("lieferung", later), ("ausfall", dry)];
     }
 
-    /// <summary>Der Strom reicht für den Vertrag oder für das Wachsen, aber nicht für beides: Mit ihm bliebe etwas übrig, doch längst nicht genug für die ganze Stadt. Und nichts steht halb fertig herum.</summary>
+    /// <summary>
+    /// Der Strom reicht für den Vertrag oder für das Wachsen, aber nicht für beides, und das sieht man sofort: Die Stadt baut mit allen Kränen, und mit dem Vertrag bliebe gerade nicht mehr
+    /// so viel Reserve, wie sie zum Bauen haben will. Der erste solche Augenblick, denn jedes neue Haus nimmt dem Angebot Strom weg. Und nichts steht halb fertig herum.
+    /// </summary>
     static World? Choice(int seed)
     {
-        var w = Play(seed, (w, _) => w.Cities[Town] is { Offer: { Fits: true } o } c && c.DayKw > c.GoalKw * 2 / 5 && o.LastsKw - o.NeedKw is > 15_000 and var left && left < (c.GoalKw - c.DayKw) / 2
-            && w.Orders.Count == 0 && w.Cities.All(t => !t.Connected || t.FullyLit) && w.Plants.All(p => p.ReachesCity));
+        bool rich = false;
+        var w = Play(seed, (w, _) =>
+        {
+            if (w.Cities[Town] is not { Offer: { Fits: true } o } c) return rich = false;
+            bool was = rich; rich = o.LastsKw - o.NeedKw >= c.NeededReserveKw;
+            return was && !rich && c.DayKw > c.GoalKw * 2 / 5 && c.ActiveSites == CityRules.MaxSites && w.Orders.Count == 0 && w.Cities.All(t => !t.Connected || t.FullyLit) && w.Plants.All(p => p.ReachesCity);
+        });
         if (w == null) return null;
+        // Lange genug zum Überlegen, und wer nicht unterschreibt, sieht sie in dieser Zeit deutlich wachsen
+        var idle = Copy(w); Go(idle, 200); if (idle.StandOf(idle.Cities[Town]) != DealStand.Ready || idle.Cities[Town].DayKw < w.Cities[Town].DayKw * 11 / 10) return null;
         // Zwischen Stadt und nächstem Kraftwerk, so sind beide im Bild
         var t = w.Cities[Town]; double x = Site.Middle(t, true), y = Site.Middle(t, false); var near = w.Plants.MinBy(p => Math.Abs(p.X - x) + Math.Abs(p.Y - y))!;
         Stand(w, (int)(x + near.X + 2) / 2, (int)(y + near.Y + 2) / 2); return w;
@@ -88,6 +101,22 @@ static class DealScenes
         while (q.TryDequeue(out var a)) for (var d = Dir.East; d <= Dir.North; d++) Visit(a.X + d.Dx(), a.Y + d.Dy(), a.N + 1);
         int most = far.Count == 0 ? 0 : far.Values.Max(); if (most is < 10 or > 24) return null; // zu kurz sieht man die Lücke schlecht, zu lang passt es nicht aufs Bild
         return far.Where(f => far.ContainsKey((f.Key.Item1 - 2, f.Key.Item2)) && far.ContainsKey((f.Key.Item1 + 2, f.Key.Item2))).OrderBy(f => Math.Abs(f.Value - most / 2)).ThenBy(f => f.Key).Select(f => ((int, int)?)f.Key).FirstOrDefault();
+    }
+
+    /// <summary>Verbindet die Masten dieser Anlage mit den nächsten anderen, mit so wenigen dazwischen wie möglich. Danach muss alles noch an einem Mast hängen.</summary>
+    static bool Join(World w, Site.Line line)
+    {
+        w.Step(); var own = w.Poles.First(p => p.X == line.X + (line.East ? 4 : -4) && p.Y == line.Y - 1).Net; int reach = (int)w.PoleLink;
+        double Far(Pole p, int x, int y) => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2));
+        var (at, to) = (from a in w.Poles where a.Net == own from b in w.Poles where b.Net != own orderby Far(a, b.X, b.Y) select (a, b)).FirstOrDefault(); if (at == null) return false;
+        while (Far(to, at.X, at.Y) is var left && left > w.PoleLink)
+        {
+            var next = (from y in Enumerable.Range(at.Y - reach, 2 * reach + 1) from x in Enumerable.Range(at.X - reach, 2 * reach + 1)
+                        where w.InBounds(x, y) && Far(at, x, y) <= w.PoleLink && Far(to, x, y) < left && w.CableAt(x, y) == null && w.Fits(EntityKind.Pole, x, y) orderby Far(to, x, y) select (x, y)).FirstOrDefault((x: -1, y: -1));
+            if (next.x < 0 || !w.TryPlace(EntityKind.Pole, next.x, next.y, Dir.East)) return false;
+            at = w.Poles[^1];
+        }
+        w.Step(); return w.Miners.All(m => m.Feeder != null) && w.WaterPumps.All(p => p.Feeder != null);
     }
 
     static World Copy(World w) => SaveGame.Read(SaveGame.Write(w));

@@ -37,9 +37,11 @@ static class DealSceneTests
         check("  A, B und D bleiben zwanzig Minuten hell", Bright(a, 19 * 60) && Bright(b, 19 * 60) && Bright(d, 19 * 60) && b.Fines + d.Fines == 0, "");
 
         // Angebot: Wer unterschreibt, hat mehr Geld und die kleinere Stadt. Dunkel wird es so und so nicht
-        World no = Load("angebot"), yes = Load("angebot"); bool signed = yes.TrySign(DealScenes.Town); int size = Town(no).DayKw; bool lasts = Bright(no, 180) && Deal(no) == DealStand.Ready, lit = Bright(no, 420) & Bright(yes, 600);
+        World no = Load("angebot"), yes = Load("angebot"); int cranes = Town(no).ActiveSites, size = Town(no).DayKw; bool signed = yes.TrySign(DealScenes.Town); Go(yes, 5); int idle = Town(yes).ActiveSites;
+        bool lasts = Bright(no, 180) && Deal(no) == DealStand.Ready; int grown = Town(no).DayKw, busy = Town(no).ActiveSites; bool lit = Bright(no, 420) & Bright(yes, 595);
         check("Angebot prüfen: lässt sich drei Minuten lang unterschreiben, und der Strom reicht nicht für beides", signed && lasts && lit && yes.Money > no.Money + 1_000 && Town(no).DayKw - size > 2 * (Town(yes).DayKw - size),
             $"nach zehn Minuten mit Vertrag {yes.Money} $ und {Town(yes).DayKw / 1000} MW Stadt, ohne {no.Money} $ und {Town(no).DayKw / 1000} MW");
+        check("  nach der Unterschrift stehen gleich alle Kräne, ohne sie baut die Stadt sichtbar weiter", cranes == CityRules.MaxSites && idle == 0 && busy > 0 && grown > size * 21L / 20, $"{cranes} Kräne, mit Vertrag {idle}, ohne nach drei Minuten {busy} und {(grown - size) / 1000} MW mehr");
 
         var l = Load("lieferung"); long age = l.Tick - Town(l).Contract!.SignedAt;
         check("Laufender Vertrag: über einen Tag alt, mit Bonus und ohne Strafe", age > World.DayTicks && l.ContractBonus > 0 && l.Fines == 0 && Bright(l, 300) && Deal(l) == DealStand.Runs, $"{age / Minute} min");
@@ -48,6 +50,7 @@ static class DealSceneTests
         var f = Load("ausfall"); var cold = f.Plants.Where(p => p.Coal == 0).ToList(); var holes = new List<(int X, int Y)>(); var way = cold.Count == 1 ? cold[0].Dir : Dir.East;
         if (cold.Count == 1) for (int x = way == Dir.East ? cold[0].X - 1 : cold[0].X + cold[0].Size, y = cold[0].Y + 1; holes.Count < 5 && f.At(x, y) == null; x -= way.Dx()) holes.Add((x, y));
         check("Vertragsstrafe: Die Kabel liegen, aber vor einem Kraftwerk fehlt Band, und die Figur sieht es", Deal(f) == DealStand.Fails && f.Fines > 0 && f.Plants.All(p => p.ReachesCity) && holes.Count is > 0 and < 5 && holes.All(h => Near(f, h.X, h.Y, 14, 8)), $"{cold.Count} ohne Kohle, {holes.Count} Felder Lücke");
+        check("  sonst fehlt nichts: Minen und Pumpen haben Strom, und kein Mast verdeckt die Lücke", f.FactoryKw == f.FactoryNeedKw && f.Poles.All(p => p.Live) && !f.Poles.Any(p => holes.Any(h => Math.Abs(p.X - h.X) < 2 && p.Y - h.Y is 1 or 2)), $"{f.FactoryKw} von {f.FactoryNeedKw} kW");
         long paid = f.Money; int again = holes.All(h => f.TryPlace(EntityKind.Belt, h.X, h.Y, way)) ? Until(f) : -1;
         check("  mit dem Band läuft die Lieferung gleich wieder, und das bleibt so", again is >= 0 and <= 15 && Bright(f, 300) && Deal(f) == DealStand.Runs, $"nach {again} s, von {paid} $");
     }
