@@ -13,6 +13,7 @@ static class LabScenes
         Directory.CreateDirectory(folder);
         void Save(string name, World w) { File.WriteAllText(Path.Combine(folder, name + ".json"), SaveGame.Write(w)); Console.WriteLine($"{name}: {w.Cities[0].Name}, {w.Money} $, Kraftwerke {w.Plants.Count}, Pumpen {w.WaterPumps.Count}, Stufe {w.LevelOf(Upgrade.Plant1) + 1}, {w.SuppliedKw / 1000.0:0.0} MW, {w.Tick / 1200} min, Figur bei {w.Player.X:0} {w.Player.Y:0}"); }
         Save("bandklick", Belt()); Save("ausbau", Stages());
+        DealScenes.Write(folder);
     }
 
     static void Stand(World w, Entity e, int size) => Stand(w, e.X + size / 2, e.Y + size + 2);
