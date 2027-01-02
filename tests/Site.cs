@@ -152,7 +152,7 @@ sealed class Site
         return null;
     }
 
-    int Attach(Source h)
+    internal int Attach(Source h)
     {
         var w = World; var before = new Dictionary<int, int>(); var queue = new Queue<int>();
         void Visit(int x, int y, int from) { int k = y * w.Width + x; if (w.InBounds(x, y) && w.At(x, y) == null && w.Fits(EntityKind.Cable, x, y) && before.TryAdd(k, from)) queue.Enqueue(k); }

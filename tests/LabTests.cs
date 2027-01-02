@@ -19,6 +19,7 @@ static class LabTests
         Catalog(check, lab);
         foreach (var e in lab.Entries) Playable(check, lab, e);
         Healthy(check, lab);
+        PowerScenes.Run(check, lab);
         OwnCopies(check, lab);
         Contracts(check, lab);
     }
@@ -73,6 +74,7 @@ static class LabTests
     {
         ["trocken"] = "das Kraftwerk steht still", ["ufer"] = "vier Kraftwerke ohne Wasser", ["bruch"] = "ein Stück Kabel fehlt", ["ausfall"] = "die Lieferung ist unterbrochen",
         ["rechenstadt-dunkel"] = "drei Kraftwerke sind ab", ["ausfall-hell"] = "der Ausfall, den man beheben soll", ["ausfall-dunkel"] = "derselbe Ausfall",
+        ["windpark"] = "die Flaute kommt", ["abend"] = "am Abend reicht es nicht mehr", ["nacht"] = "die Sonne geht ohne Speicher unter", ["ausbau"] = "der Bedarf liegt weit über dem Angebot",
     };
 
     /// <summary>Fünf Minuten zusehen, ohne etwas zu tun: Wo es nicht um einen Ausfall geht, bleibt jede angeschlossene Stadt hell.</summary>
