@@ -61,7 +61,7 @@ static class UpgradeTests
         var w = Empty(); for (int i = 0; i < Power.Length; i++) for (int k = 0; k <= i % 5; k++) w.TryBuy(Power[i]); w.TryBuy(Upgrade.BeltSpeed);
         var v = SaveGame.Read(SaveGame.Write(w));
         Check("Ausbau: Speichern und Laden behält jede Stufe", Enum.GetValues<Upgrade>().All(u => v.LevelOf(u) == w.LevelOf(u)) && v.Checksum() == w.Checksum());
-        string why = ""; try { SaveGame.Read(SaveGame.Write(w).Replace("\"Levels\":[0,1,1,0,2,3,4,5]", "\"Levels\":[0,1,1,0,2,3,4,6]")); } catch (Exception e) { why = e.Message; }
+        string levels = "\"Levels\":[" + string.Join(",", Enum.GetValues<Upgrade>().Select(w.LevelOf)), why = ""; try { SaveGame.Read(SaveGame.Write(w).Replace(levels, levels[..^1] + "6")); } catch (Exception e) { why = e.Message; }
         Check("Ausbau: eine siebte Stufe im Spielstand fällt auf", why.Contains("Upgrade"), why);
     }
 

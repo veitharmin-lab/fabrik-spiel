@@ -8,9 +8,9 @@ public static class SaveGame
     /// <summary>
     /// Nummer des Formats. Sie muss steigen, sobald ein Feld dazukommt, dessen Fehlen Fortschritt kostet: Eine alte Version überginge es sonst still und schriebe
     /// den Stand ohne es zurück. Der Dateiname in game/SaveFile.cs hängt daran, damit alte Versionen den neuen Stand gar nicht erst finden.
-    /// 1 bis Spielversion 0.12, 2 in 0.13, 3 seit es Wasser gibt.
+    /// 1 bis Spielversion 0.12, 2 in 0.13, 3 seit es Wasser gibt, 4 seit Kraftwerk 3 mit einem Upgrade mehr.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
     /// <summary>Ältestes Format, das noch gelesen wird. Während der Entwicklung nur das neueste (Veith, 1.1.2027).</summary>
     public const int OldestVersion = Version;
 

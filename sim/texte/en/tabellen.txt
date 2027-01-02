@@ -113,6 +113,8 @@ Wasserbau
 = Waterworks
 Viel Wasser aus Fluss und See, auch über weite Wege.
 = Plenty of water from rivers and lakes, even over long distances.
+Sauberes Wasser für Kraftwerk 3. Es holt aus Kohlenstaub am meisten Strom.
+= Clean water for power plant 3. It gets the most power out of coal dust.
 
 # Forschung auf den Ebenen
 Industrie

@@ -12,19 +12,25 @@ public static partial class Catalog
 {
     static void AddWater(Blueprint plan, Action<int, string, string> add)
     {
-        add(plan.Count(EntityKind.WellPump) + plan.Count(EntityKind.ShorePump), T("Wasserpumpe"), T("Wasserpumpen")); add(plan.Count(EntityKind.Booster), T("Druckstation"), T("Druckstationen"));
+        add(plan.Count(EntityKind.WellPump) + plan.Count(EntityKind.ShorePump), T("Wasserpumpe"), T("Wasserpumpen")); add(plan.Count(EntityKind.Booster), T("Druckstation"), T("Druckstationen")); add(plan.Count(EntityKind.Purifier), T("Wasseraufbereitung"), T("Wasseraufbereitungen"));
     }
 
     static string? WaterGives(Blueprint plan)
     {
         int grams = plan.Count(EntityKind.WellPump) * WaterRules.WellGrams + plan.Count(EntityKind.ShorePump) * WaterRules.ShoreGrams;
-        return grams > 0 ? T($"bis {Kilos(grams * World.TicksPerSecond)} Wasser") : plan.Count(EntityKind.Booster) > 0 ? T("Druck für lange Rohre") : null;
+        return grams > 0 ? T($"bis {Kilos(grams * World.TicksPerSecond)} Wasser") : plan.Count(EntityKind.Purifier) > 0 ? T("aufbereitetes Wasser") : plan.Count(EntityKind.Booster) > 0 ? T("Druck für lange Rohre") : null;
     }
 
     /// <summary>Wasser für volle Leistung: „5 kg/s Wasser“.</summary>
-    internal static string Thirst(World w, EntityKind plant) => T($"{Kilos(w.ThirstOf(plant) * World.TicksPerSecond)} Wasser");
+    internal static string Thirst(World w, EntityKind plant) => Kilos(w.ThirstOf(plant) * World.TicksPerSecond) is var much && plant == EntityKind.Plant3 ? T($"{much} aufbereitetes Wasser") : T($"{much} Wasser");
 
-    static List<(string word, string value)> WaterFacts(World w, EntityKind k) => k == EntityKind.Booster
+    /// <summary>Die Zeile über Wasser auf der Karte eines Kohlekraftwerks. Auf Karten ohne Wasserregel gibt es sie nicht.</summary>
+    static (string, string)[] WaterFact(World w, EntityKind plant) => !w.Wet ? [] : plant == EntityKind.Plant3
+        ? [(T("Wasser"), T($"{Kilos(w.ThirstOf(plant) * World.TicksPerSecond)} aufbereitet"))] : [(T("und"), Thirst(w, plant))];
+
+    static List<(string word, string value)> WaterFacts(World w, EntityKind k) => k == EntityKind.Purifier
+        ? new() { (T("reinigt"), T($"bis {Kilos(WaterRules.PurifierGrams * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(WaterRules.PurifierKw)), (T("für"), Catalog.Of(EntityKind.Plant3).Name) }
+        : k == EntityKind.Booster
         ? new() { (T("schiebt"), T($"bis {Kilos(WaterRules.PipeGrams * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(WaterRules.BoosterKw)), (T("hilft ab"), T($"{Units.Length(WaterRules.FreeCells)} Rohr")) }
         : new() { (T("liefert"), T($"bis {Kilos((k == EntityKind.ShorePump ? WaterRules.ShoreGrams : WaterRules.WellGrams) * World.TicksPerSecond)} Wasser")), (T("braucht"), Units.Power(k == EntityKind.ShorePump ? WaterRules.ShoreKw : WaterRules.WellKw)), (T("Platz"), k == EntityKind.ShorePump ? T("halb im Wasser") : T("überall")) };
 }
@@ -35,6 +41,7 @@ public partial class Hud
     {
         string weak = kind == EntityKind.ShorePump && Main.Sim.OutletInWater(kind, at.X, at.Y, Main.BuildDir) ? T("\nder Auslass zeigt ins Wasser")
             : Main.Sim.PoleFor(at.X, at.Y, World.SizeOf(kind)) == null ? T("\nohne Strommast nur ein Viertel") : "";
+        if (kind == EntityKind.Purifier) return T($"bis {Kilos(WaterRules.PurifierGrams * World.TicksPerSecond)} aufbereitetes Wasser") + weak;
         return T($"bis {Kilos((kind switch { EntityKind.ShorePump => WaterRules.ShoreGrams, EntityKind.WellPump => WaterRules.WellGrams, _ => WaterRules.PipeGrams }) * World.TicksPerSecond)} Wasser") + weak;
     }
 
@@ -53,6 +60,7 @@ public partial class Hud
     (string, string) WaterTip(Entity e) => e switch
     {
         WaterPump p => (T($"{Kilos(p.GramsPerSecond, p.Most * World.TicksPerSecond)} Wasser"), Resting(p) ?? OwnPower(p, p.Power)),
+        Booster { Cleans: true } c => (T($"{Kilos(c.GramsPerSecond, c.Most * World.TicksPerSecond)} aufbereitetes Wasser"), OwnPower(c, c.Power)),
         Booster b => (T($"{Kilos(b.GramsPerSecond, WaterRules.PipeGrams * World.TicksPerSecond)} Wasser"), OwnPower(b, b.Power)),
         _ => ("", ""),
     };
@@ -87,8 +95,9 @@ public partial class Hud
         }
         else if (e is Booster b)
         {
-            Head(b.GramsPerSecond > 0 ? T("schiebt Wasser weiter") : T("wartet"));
-            Bar(b.GramsPerSecond, WaterRules.PipeGrams * World.TicksPerSecond); Pair(T("schiebt weiter"), Kilos(b.GramsPerSecond, WaterRules.PipeGrams * World.TicksPerSecond));
+            double most = b.Most * World.TicksPerSecond;
+            Head(b.GramsPerSecond > 0 ? b.Cleans ? T("bereitet Wasser auf") : T("schiebt Wasser weiter") : T("wartet"));
+            Bar(b.GramsPerSecond, most); Pair(b.Cleans ? T("bereitet auf") : T("schiebt weiter"), Kilos(b.GramsPerSecond, most));
             if (sim.WaterWay(b) is { } far && WaterRules.PercentAfter(far) is < 100 and var pressure) { Pair(T("Rohr davor"), Units.Length(far)); Pair(T("Druck davor"), T($"{pressure} %")); }
             OwnUse(b.Power);
         }
@@ -99,21 +108,27 @@ public partial class Hud
     {
         var sim = Main.Sim;
         if (!p.NeedsWater) return;
+        bool pure = p.Kind == EntityKind.Plant3;
         double most = sim.ThirstOf(p.Kind) * World.TicksPerSecond, full = sim.MaxKwOf(p.Kind), comes = most * Math.Min(1, p.WaterKw / full);
-        title(T("Wasser"));
+        title(pure ? T("Aufbereitetes Wasser") : T("Wasser"));
         if (comes < most) pair(T("kann bekommen"), Kilos(comes, most)); else pair(T("verbraucht"), Kilos(sim.ThirstPerSecond(p), most));
         bar(comes < most ? comes : sim.ThirstPerSecond(p), most);
         if (!p.Ports[0].Used) { text(T("Es ist kein Wasser angeschlossen.")); return; }
         if (sim.WaterWay(p) is { } far && WaterRules.PercentAfter(far) is < 100 and var pressure) { pair(T("Rohr bis hierher"), Units.Length(far)); pair(T("Druck"), T($"{pressure} %")); }
         string throughput = Kilos(WaterRules.PipeGrams * World.TicksPerSecond);
-        string? why = p.WaterKw >= full * 0.95 ? null : sim.WaterLackOf(p) switch
+        string? why = comes >= most ? null : sim.WaterLackOf(p) switch
         {
-            WaterLack.NoPump => T("In dieser Leitung ist keine Pumpe."),
+            WaterLack.NoPump => pure ? T("Vor der Wasseraufbereitung ist keine Pumpe.") : T("In dieser Leitung ist keine Pumpe."),
+            WaterLack.NoPurifier => T("In dieser Leitung ist keine Wasseraufbereitung."),
             WaterLack.Reversed => T("Die Druckstation in dieser Leitung steht falsch herum. Das Wasser kommt auf der anderen Seite an."),
-            WaterLack.Pumps => sim.WaterPumps.Any(q => q.Power < 100 && q.Ports[0].Net == p.Ports[0].Net) ? T("Den Pumpen fehlt Strom.") : T("Mehr schaffen die Pumpen nicht."),
+            WaterLack.Pumps => T("Mehr schaffen die Pumpen nicht."),
+            WaterLack.PumpPower => T("Den Pumpen fehlt Strom."),
             WaterLack.PipeFull => T($"Das Rohr ist voll, mehr als {throughput} passen nicht hindurch."),
+            WaterLack.OnePipe => T($"Durch ein Rohr passen höchstens {throughput}. Der zweite Anschluss ist noch frei."),
             WaterLack.Pressure => T("Auf dem langen Weg geht Druck verloren."),
             WaterLack.Booster => T("Der Druckstation davor fehlt Strom."),
+            WaterLack.Purifier => T("Mehr schafft die Wasseraufbereitung nicht."),
+            WaterLack.PurifierPower => T("Der Wasseraufbereitung fehlt Strom."),
             WaterLack.PressureBefore => T("Schon vor der Druckstation geht Druck verloren."),
             _ => null,
         };
@@ -129,17 +144,17 @@ public partial class WorldView
         foreach (var b in Sim.Boosters) if (b.GramsPerSecond > 0) _flowing.Add(b.Out.Net);
     }
 
-    /// <summary>Hängt das Rohr in der Hand an etwas mit Wasser? Dann ist es gleich blau.</summary>
-    bool WaterNext(int x, int y, int joined)
+    /// <summary>Hängt das Rohr in der Hand an etwas mit Wasser? Dann hat es gleich dessen Farbe.</summary>
+    Fluid WaterNext(int x, int y, int joined)
     {
         for (var d = Dir.East; d <= Dir.North; d++)
         {
             if ((joined & 1 << (int)d) == 0) continue;
             int nx = x + d.Dx(), ny = y + d.Dy();
-            if (Sim.PipeAt(nx, ny) is { } p) { if (HasWater(p.On(d.Opposite()))) return true; }
-            else if (Sim.At(nx, ny) is IPiped m) foreach (var port in m.Ports) if (port.X == nx && port.Y == ny && port.Side == d.Opposite() && HasWater(port)) return true;
+            if (Sim.PipeAt(nx, ny) is { } p) { if (p.On(d.Opposite()).Net.Fluid is (Fluid.Water or Fluid.Pure) and var f) return f; }
+            else if (Sim.At(nx, ny) is IPiped m) foreach (var port in m.Ports) if (port.X == nx && port.Y == ny && port.Side == d.Opposite() && port.Net.Fluid is (Fluid.Water or Fluid.Pure) and var g) return g;
         }
-        return false;
+        return Fluid.None;
     }
 
     void DrawWaterPump(EntityKind kind, Vector2 o, Dir dir, WaterPump? p)
@@ -153,23 +168,24 @@ public partial class WorldView
         DrawJoints(p.Ports);
     }
 
-    void DrawBooster(Vector2 o, Dir dir, Booster? b)
+    /// <summary>Druckstation und Wasseraufbereitung.</summary>
+    void DrawBooster(EntityKind kind, Vector2 o, Dir dir, Booster? b)
     {
-        var art = Atlas.Oil.Machines[EntityKind.Booster]; int d = (int)dir;
+        var art = Atlas.Oil.Machines[kind]; int d = (int)dir;
         Pic(art.Body[d], o);
         Pic(art.Run[d][b == null ? 0 : (int)(Move(b, b.GramsPerSecond > 0 ? 1.6f : 0).Fast * art.Run[d].Length)], o);
         var needle = Atlas.Oil.Needle[d]; // zeigt, wie voll die Leitung dahinter steht
-        Pic(b == null || b.Idle || b.Out.Net.Grams == 0 ? needle[0] : Step(needle, b.Out.Net.Level), o);
+        if (kind == EntityKind.Booster) Pic(b == null || b.Idle || b.Out.Net.Grams == 0 ? needle[0] : Step(needle, b.Out.Net.Level), o);
         if (b == null) return;
-        if (OnPole(b)) Pic(Atlas.RoofInsulator, o + Roof(EntityKind.Booster, dir));
+        if (OnPole(b)) Pic(Atlas.RoofInsulator, o + Roof(kind, dir));
         DrawJoints(b.Ports);
     }
 
-    /// <summary>Blaue Flansche an beiden Seiten eines Kraftwerks. Den hinten muss man vor dem Gebäude zeichnen.</summary>
+    /// <summary>Flansche für Wasser an beiden Seiten eines Kraftwerks. Den hinten muss man vor dem Gebäude zeichnen.</summary>
     void DrawInlets(EntityKind kind, Vector2 o, Dir dir, Plant? p, bool behind)
     {
         if (p == null ? !Sim.Wet : !p.NeedsWater) return;
-        foreach (var port in OilRules.PortsAt(kind, 0, 0, dir)) if (port.Side == Dir.North == behind) Pic(Atlas.Oil.WaterInlet[(int)port.Side], o + new Vector2(port.X * TileW, port.Y * TileH));
+        foreach (var port in OilRules.PortsAt(kind, 0, 0, dir)) if (port.Side == Dir.North == behind) Pic(Atlas.Oil.InletOf(kind)[(int)port.Side], o + new Vector2(port.X * TileW, port.Y * TileH));
         if (p != null && !behind) DrawJoints(p.Ports);
     }
 }

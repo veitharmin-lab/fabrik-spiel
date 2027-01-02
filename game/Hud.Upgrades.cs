@@ -94,6 +94,7 @@ public partial class Hud
                 Upgrade.BeltSpeed => ("upgrade_baender", T("Schnellere Bänder")),
                 Upgrade.Plant1 => ("symbol_kraftwerk", T("Kraftwerk 1")),
                 Upgrade.Plant2 => ("symbol_kraftwerk2", T("Kraftwerk 2")),
+                Upgrade.Plant3 => ("symbol_kraftwerk3", T("Kraftwerk 3")),
                 Upgrade.Wind => ("symbol_windrad", T("Windräder")),
                 Upgrade.Sun => ("symbol_modul", T("Solarstrom")),
                 Upgrade.Oil => ("symbol_oelkraftwerk", T("Ölkraftwerke")),
@@ -112,10 +113,12 @@ public partial class Hud
     static string PowerChange(World w, Upgrade u, int level, bool more)
     {
         string Step(Func<int, string> at) => more ? T($"{at(level)} auf {at(level + 1)}") : at(level);
-        if (u is not (Upgrade.Plant1 or Upgrade.Plant2)) return Step(l => $"{World.PowerPercentAt(l)} %");
-        int kw = PlantSpec.Of(u == Upgrade.Plant2 ? EntityKind.Plant2 : EntityKind.Plant).BaseKw / 100;
+        if (u is not (Upgrade.Plant1 or Upgrade.Plant2 or Upgrade.Plant3)) return Step(l => $"{World.PowerPercentAt(l)} %");
+        int kw = PlantSpec.Of(u switch { Upgrade.Plant2 => EntityKind.Plant2, Upgrade.Plant3 => EntityKind.Plant3, _ => EntityKind.Plant }).BaseKw / 100;
         string power = Step(l => Units.Power(kw * World.PowerPercentAt(l)));
-        return w.Wet ? power + "\n" + T($"Wasser {Step(l => Kilos(WaterRules.ThirstOf(kw * World.PowerPercentAt(l)) * World.TicksPerSecond))}") : power;
+        if (!w.Wet) return power;
+        string water = Step(l => Kilos(WaterRules.ThirstOf(kw * World.PowerPercentAt(l)) * World.TicksPerSecond));
+        return power + "\n" + (WaterRules.ThirstOf(kw * World.PowerPercentAt(more ? level + 1 : level)) > WaterRules.PipeGrams ? T($"Wasser {water}, zwei Rohre") : T($"Wasser {water}"));
     }
 
     void UpdateUpgrades()

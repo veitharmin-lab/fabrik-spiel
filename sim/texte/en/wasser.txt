@@ -91,3 +91,46 @@ schiebt
 = moves
 Wasser {0}
 = Water {0}
+# Wasseraufbereitung und Kraftwerk 3
+Kraftwerk 3
+= Power plant 3
+Wasseraufbereitung
+= Water treatment
+Wasseraufbereitungen
+= Water treatment plants
+Aufbereitetes Wasser
+= Treated water
+aufbereitetes Wasser
+= treated water
+kein aufbereitetes Wasser
+= no treated water
+{0} aufbereitetes Wasser
+= {0} treated water
+bis {0} aufbereitetes Wasser
+= up to {0} treated water
+reinigt
+= cleans
+für
+= for
+{0} aufbereitet
+= {0} treated
+{0} steht falsch herum
+= {0} faces the wrong way
+Wasser {0}, zwei Rohre
+= Water {0}, two pipes
+Durch ein Rohr passen höchstens {0}. Der zweite Anschluss ist noch frei.
+= One pipe carries {0} at most. The second connection is still free.
+bereitet auf
+= treats
+bereitet Wasser auf
+= treating water
+{0} braucht aufbereitetes Wasser
+= {0} needs treated water
+In dieser Leitung ist keine Wasseraufbereitung.
+= There is no water treatment on this line.
+Vor der Wasseraufbereitung ist keine Pumpe.
+= There is no pump before the water treatment.
+Der Wasseraufbereitung fehlt Strom.
+= The water treatment is short of power.
+Mehr schafft die Wasseraufbereitung nicht.
+= The water treatment cannot do more.

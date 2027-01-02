@@ -215,7 +215,7 @@ public partial class Overview : PanelContainer
         int deal = split ? 1 : 0, first = 5 + deal + lab; // die Zeile nach „Noch frei“
         _chart.Areas = [new(towns, Ochre, cities, Strength(1, Solid)), .. split ? new Chart.Curve[] { new(T("Verträge"), Deal, deals, Strength(2, Solid)) } : [], new(T("Eigene Fabrik"), Blue, own, Strength(2 + deal, Solid)), .. lab > 0 ? new Chart.Curve[] { new(T("Labore"), Violet, labs, Strength(3 + deal, Solid)) } : [], new(T("Verlust"), Rose, loss, Strength(first - 2, Solid))];
         _chart.Lines = [new(T("Möglich"), Light, can, _picked == first - 1 ? 1 : Strength(0))];
-        double[] blown = Values("strom.wind"), coal = Values("strom.kraftwerk1").Zip(Values("strom.kraftwerk2"), (a, b) => a + b).ToArray(), stored = Values("strom.batterie"), sunny = Values("strom.sonne"), sand = Values("strom.sand");
+        double[] blown = Values("strom.wind"), coal = Values("strom.kraftwerk1").Zip(Values("strom.kraftwerk2"), Values("strom.kraftwerk3")).Select(k => k.First + k.Second + k.Third).ToArray(), stored = Values("strom.batterie"), sunny = Values("strom.sonne"), sand = Values("strom.sand");
         bool wind = Sim.Turbines.Count > 0 || blown.Any(v => v > 0), sun = Sim.Inverters.Count > 0 || sunny.Any(v => v > 0);
         double[] crude = Values("strom.oel"), diesel = Values("strom.diesel");
         bool oil = Sim.Burners.Any(b => b.Kind == EntityKind.OilPlant) || crude.Any(v => v > 0), motors = Sim.Burners.Any(b => b.Kind == EntityKind.MotorHall) || diesel.Any(v => v > 0), more = wind || sun || oil || motors || Sim.Stores.Count > 0;

@@ -34,7 +34,7 @@ public partial class WorldView
         RoofTip = Point(points.RootElement.GetProperty("isolator_spitze"));
         var roof = points.RootElement.GetProperty("dach");
         LabRoof = Point(roof.GetProperty("labor"));
-        (EntityKind, string)[] fronts = [(EntityKind.Plant, "kraftwerk"), (EntityKind.Plant2, "kraftwerk2"), (EntityKind.OilPlant, "oelkraftwerk"), (EntityKind.MotorHall, "motorenhalle")];
+        (EntityKind, string)[] fronts = [(EntityKind.Plant, "kraftwerk"), (EntityKind.Plant2, "kraftwerk2"), (EntityKind.Plant3, "kraftwerk3"), (EntityKind.OilPlant, "oelkraftwerk"), (EntityKind.MotorHall, "motorenhalle")];
         (EntityKind, string)[] mouths = [(EntityKind.OilPlant, "oelkraftwerk_rauch"), (EntityKind.MotorHall, "motorenhalle_rauch"), (EntityKind.Column, "kolonne_fackel")];
         foreach (var (kind, _) in fronts) FrontTips[kind] = new Vector2[4][];
         foreach (var (side, dir) in new[] { ("E", Dir.East), ("S", Dir.South), ("W", Dir.West), ("N", Dir.North) })

@@ -310,7 +310,7 @@ public partial class Hud
                 Count(T("Tiefpumpen"), o => o is Pump);
                 Count(T("Ölanlagen"), o => o is Refiner or Injector);
                 Count(T("Wasserpumpen"), o => o is WaterPump);
-                Count(T("Druckstationen"), o => o is Booster);
+                Count(T("Druckstationen"), o => o is Booster { Cleans: false }); Count(T("Wasseraufbereitungen"), o => o is Booster { Cleans: true });
                 Count(T("Kraftwerke"), o => o is Plant or Burner);
                 Button(T("Verlauf"), () => OpenOverview(Overview.Page.Power));
                 break;

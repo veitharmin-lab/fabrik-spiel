@@ -58,7 +58,7 @@ static class FactoryScenes
         for (int y = c.Y - reach; y < c.Y + c.Layout.Height + reach; y++) for (int x = c.X - reach; x < c.X + c.Layout.Width + reach; x++) foreach (bool east in new[] { true, false })
         {
             if (!w.HasCoal(x, y - 1) || !w.HasCoal(x, y + 1)) continue;
-            var l = new Site.Line(plant, x, y, east, mines, 0, gap); int cells = 0; bool fits = true;
+            var l = new Site.Line(plant, x, y, east, mines, 0, Gap: gap); int cells = 0; bool fits = true;
             foreach (var (kind, px, py, _) in Site.Parts(l)) { if (!(fits = w.Fits(kind, px, py))) break; if (kind == EntityKind.Miner) cells += w.CoalUnder(px, py); }
             if (!fits || cells < mines * 4 - 2) continue;
             int end = x + (east ? l.Length + World.SizeOf(plant) : -l.Length - World.SizeOf(plant));

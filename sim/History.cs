@@ -51,6 +51,7 @@ public sealed partial class History
         new("strom.fehlt", Measure.Count, w => w.ShortSeconds),
         new("strom.kraftwerk1", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant).Sum(p => (long)p.LoadKw)),
         new("strom.kraftwerk2", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant2).Sum(p => (long)p.LoadKw)),
+        new("strom.kraftwerk3", Measure.Mean, w => w.Plants.Where(p => p.Kind == EntityKind.Plant3).Sum(p => (long)p.LoadKw)),
         new("kohle.abgebaut", Measure.Count, w => w.CoalMined),
         new("kohle.hand", Measure.Count, w => w.Player.CoalByHand),
         new("kohle.verbrannt", Measure.Count, w => w.CoalBurned - w.DustBurned),
@@ -71,7 +72,7 @@ public sealed partial class History
         new("forschung.punkte", Measure.Count, w => w.PointsMade),
         .. Power("wind", w => w.WindKw),
         .. Power("batterie", w => w.BatteryKw),
-        new("strom.kohle.hoch", Measure.Peak, w => w.Plants.Sum(p => (long)p.LoadKw)), // im Durchschnitt die Summe beider Kraftwerke
+        new("strom.kohle.hoch", Measure.Peak, w => w.Plants.Sum(p => (long)p.LoadKw)), // im Durchschnitt die Summe der Kraftwerke
         .. Power("laden", w => w.ChargeKw),
         new("batterie.vorrat", Measure.Mean, w => w.Batteries.Sum(b => b.Stored) / (3600L * World.TicksPerSecond)), // kWh
         new("wind.staerke", Measure.Mean, w => w.WindPercent),
@@ -109,6 +110,7 @@ public sealed partial class History
         new("stufe.baender", Measure.Last, w => w.LevelOf(Upgrade.BeltSpeed)),
         new("stufe.kohle1", Measure.Last, w => w.LevelOf(Upgrade.Plant1)),
         new("stufe.kohle2", Measure.Last, w => w.LevelOf(Upgrade.Plant2)),
+        new("stufe.kohle3", Measure.Last, w => w.LevelOf(Upgrade.Plant3)),
         new("stufe.wind", Measure.Last, w => w.LevelOf(Upgrade.Wind)),
         new("stufe.sonne", Measure.Last, w => w.LevelOf(Upgrade.Sun)),
         new("stufe.oel", Measure.Last, w => w.LevelOf(Upgrade.Oil)),

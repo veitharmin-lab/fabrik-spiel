@@ -160,8 +160,8 @@ steht oder ein Kabel an ihm endet. Zum Start zwei, drei Stück Kohle von Hand in
 
 Spielstand
 Er wird alle 30 Sekunden und beim Schließen gespeichert und liegt außerhalb dieses Ordners:
-{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand3.json
-{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand3.json
+{windows}%APPDATA%\Godot\app_userdata\Fabrik-Prototyp\spielstand4.json
+{linux}~/.local/share/Godot/app_userdata/Fabrik-Prototyp/spielstand4.json
 Willst du ihn auf einen anderen PC mitnehmen, kopiere diese Datei dort an dieselbe Stelle. Sie passt auch zwischen
 Windows und Linux:
 {windows}Unter Linux liegt sie in ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
@@ -171,11 +171,11 @@ Das Spiel entsteht noch: Spielstände aus früheren Versionen lassen sich nicht 
 vorn anfangen. Die alten Dateien "spielstand.json" (bis Version 0.12) und "spielstand2.json" bleiben unverändert liegen.
 Mit der Version, aus der sie stammen, spielst du sie weiter.
 
-Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand3.sicherung-" und das Datum).
+Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand4.sicherung-" und das Datum).
 Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Von Hand geht es auch: Spiel beenden,
-"spielstand3.json" woanders hinlegen und die Sicherung in "spielstand3.json" umbenennen.
+"spielstand4.json" woanders hinlegen und die Sicherung in "spielstand4.json" umbenennen.
 Auch nach "Neues Spiel" ist das alte nicht weg: Solange du noch keine Landschaft gewählt hast, führen dort Knöpfe zurück
-zu deinen letzten drei Spielen. Sie und alle davor liegen als "spielstand3.alt-" mit dem Datum im selben Ordner.
+zu deinen letzten drei Spielen. Sie und alle davor liegen als "spielstand4.alt-" mit dem Datum im selben Ordner.
 
 Wenn etwas schiefgeht
 Im selben Ordner wie der Spielstand liegt unter "logs" ein Protokoll (godot.log und die letzten davor). Mit ihm und dem

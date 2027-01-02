@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Fabrik.Sim;
 
 namespace Fabrik;
@@ -20,7 +21,8 @@ public static partial class Lexicon
                 T($"Jedes Kraftwerk holt sein Wasser zuerst von der nächsten Pumpe. Durch ein Rohr passen höchstens {Kilos(WaterRules.PipeGrams)}. Schaffen die Pumpen nicht genug für alle an einer Leitung, bekommt jedes Kraftwerk den gleichen Anteil von seinem Bedarf."),
                 T($"Auf den ersten {Units.Length(WaterRules.FreeCells)} Rohr bleibt der Druck voll. Danach gehen alle {Units.Length(WaterRules.LossCells)} {loss} % verloren, und nach {Units.Length(dry)} kommt nichts mehr an. Gezählt wird ab der Pumpe, aus der das Wasser kommt."),
                 w.StateOf(EntityKind.Booster) != BuildState.Hidden ? T("Hinter einer Druckstation ist der Druck wieder voll, und der Weg zählt von vorn.") : null,
-            ], EntityKind.WellPump, EntityKind.ShorePump, EntityKind.Booster, EntityKind.Pipe),
+                w.StateOf(EntityKind.Purifier) != BuildState.Hidden ? T("Aufbereitetes Wasser fließt in hellen Rohren und mischt sich nicht mit anderem. Kraftwerk 3 läuft nur damit, die beiden ersten nehmen beides.") : null,
+            ], EntityKind.WellPump, EntityKind.ShorePump, EntityKind.Booster, EntityKind.Purifier, EntityKind.Pipe),
 
             Building(EntityKind.Miner, w =>
             [
@@ -33,9 +35,10 @@ public static partial class Lexicon
             Building(EntityKind.Mill, w =>
             [
                 T($"Mahlt Kohle zu Kohlenstaub. Kraftwerk 2 macht daraus {PlantSpec.Second.DustPercent * 100 / PlantSpec.Second.CoalPercent - 100} % mehr Strom als aus gleich viel Kohle. Kraftwerk 1 nimmt keinen Staub an."),
+                w.StateOf(EntityKind.Plant3) == BuildState.Free ? T($"Kraftwerk 3 holt aus dem Staub {PlantSpec.Third.DustPercent * 100 / PlantSpec.First.CoalPercent - 100} % mehr als Kraftwerk 1 aus der Kohle.") : null,
                 T("Kohle kommt hinten hinein, der Staub rutscht vorn auf ein Band oder direkt ins Kraftwerk. Es wird genauso viel Staub, wie Kohle hineingeht."),
                 T("Bekommt sie weniger Strom, mahlt sie langsamer, ohne Strom steht sie still. Ist das Band vorn voll, staut sich der Staub auf der Rutsche, und die Trommel bleibt stehen."),
-            ], EntityKind.Plant2, EntityKind.Miner, EntityKind.Belt, EntityKind.Pole),
+            ], EntityKind.Plant2, EntityKind.Plant3, EntityKind.Miner, EntityKind.Belt, EntityKind.Pole),
 
             Building(EntityKind.WellPump, w =>
             [
@@ -60,6 +63,13 @@ public static partial class Lexicon
                 T("Der Zeiger an der Station zeigt, wie voll die Leitung hinter ihr ist."),
             ], "wasser", EntityKind.Pipe, EntityKind.WellPump, EntityKind.ShorePump),
 
+            Building(EntityKind.Purifier, w =>
+            [
+                T("Filtert Wasser so rein, wie es Kraftwerk 3 braucht. Hinten kommt Wasser hinein, vorn geht gleich viel aufbereitetes hinaus. In den Säulen sieht man, wie es von Stufe zu Stufe klarer wird."),
+                T($"Sie schafft {Kilos(WaterRules.PurifierGrams)}, so viel, wie durch ein Rohr passt. Mit weniger Strom wird es weniger, ganz ohne Strom bleiben {WaterRules.IdlePercent} %."),
+                T("Druck gibt sie nicht dazu. Der Weg des Wassers zählt ab der Pumpe weiter, als wäre sie ein Stück Rohr."),
+            ], "wasser", EntityKind.Plant3, EntityKind.Pipe, EntityKind.Pole),
+
             Building(EntityKind.Plant, w =>
             [
                 T("Verbrennt Kohle und macht daraus Strom für Städte und Maschinen. Kohle kommt hinten hinein, vorn schließt das Kabel an. Je dichter der Rauch, desto mehr liefert es."),
@@ -75,6 +85,14 @@ public static partial class Lexicon
                 w.Wet ? T("Auch Kraftwerk 2 braucht Wasser, für dieselbe Leistung so viel wie Kraftwerk 1.") : null,
                 w.IsVisible(Upgrade.Plant2) ? T("Ausgebaut wird es getrennt von Kraftwerk 1. Eine Stufe gilt sofort für jedes Kraftwerk 2.") : null,
             ], EntityKind.Mill, EntityKind.Plant, EntityKind.Cable, "wasser"),
+
+            Building(EntityKind.Plant3, w =>
+            [
+                T($"Holt aus Kohlenstaub {PlantSpec.Third.DustPercent * 100 / PlantSpec.Second.DustPercent - 100} % mehr Strom als Kraftwerk 2. Mit roher Kohle läuft es auch, dann ist es nicht sparsamer."),
+                w.Wet ? T("Es braucht aufbereitetes Wasser, für dieselbe Leistung so viel wie die anderen Kraftwerke. Gewöhnliches Wasser nimmt es nicht an.") : null,
+                w.Wet ? T($"Ab Ausbaustufe {Enumerable.Range(1, UpgradeRules.Stages).First(s => WaterRules.ThirstOf(PlantSpec.Third.BaseKw / 100 * World.PowerPercentAt(s - 1)) > WaterRules.PipeGrams)} braucht es mehr, als durch ein Rohr passt. Dann kommt an den zweiten Anschluss eine eigene Leitung, mit eigener Wasseraufbereitung.") : null,
+                w.IsVisible(Upgrade.Plant3) ? T("Eine Ausbaustufe gilt sofort für jedes Kraftwerk 3.") : null,
+            ], EntityKind.Purifier, EntityKind.Mill, EntityKind.Cable, "wasser"),
         ];
     }
 }

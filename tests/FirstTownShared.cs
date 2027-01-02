@@ -7,7 +7,11 @@ static class FirstTownShared
 {
     const int Second = World.TicksPerSecond, Minute = 60 * Second;
 
-    internal static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity => w.TryPlace(k, x, y, d) && w.At(x, y) is T e ? e : throw new Exception($"{k} passt nicht auf {x}, {y}");
+    internal static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity
+    {
+        if (k == EntityKind.Plant3) w.Learn(Tech.Purification);
+        return w.TryPlace(k, x, y, d) && w.At(x, y) is T e ? e : throw new Exception($"{k} passt nicht auf {x}, {y}");
+    }
     internal static void Line(World w, int x, int y, Dir d, int n) { for (int i = 0; i < n; i++) Put<Belt>(w, EntityKind.Belt, x + i * d.Dx(), y + i * d.Dy(), d); }
     internal static void Cable(World w, int x, int y, int to) { for (; x < to; x++) if (!w.TryPlace(EntityKind.Cable, x, y, Dir.East)) throw new Exception($"Kabel passt nicht auf {x}, {y}"); }
 
@@ -107,7 +111,7 @@ static class FirstTownShared
         var apart = new[] { (1, 100, 12), (3, 200, 16), (100, 100, 8), (100, 200, 12) }.AsParallel().AsOrdered().Select(p => Apart(p.Item1, p.Item2, p.Item3)).ToList();
         Check("Nach dem Laden geht es mit zwei Städten an denselben Minen genau gleich weiter", apart.All(n => n == 0), string.Join("/", apart));
 
-        var firsts = (from kind in new[] { EntityKind.Plant, EntityKind.Plant2 } from cells in new[] { 4, 8, 12 } select (kind, cells)).AsParallel().AsOrdered().Select(f => FirstPower(f.kind, f.cells)).ToList();
+        var firsts = (from kind in new[] { EntityKind.Plant, EntityKind.Plant2, EntityKind.Plant3 } from cells in new[] { 4, 8, 12 } select (kind, cells)).AsParallel().AsOrdered().Select(f => FirstPower(f.kind, f.cells)).ToList();
         Check("Beim ersten Strom sagt das Kraftwerk, dass sich der Bunker füllt", firsts.All(f => f.Wrong == 0) && firsts.Count(f => f.Filling) >= 4, $"{firsts.Count(f => f.Filling)} von {firsts.Count}, falscher Grund {firsts.Max(f => f.Wrong)} Ticks");
         Check("Steht die Anlage, springt der Grund am Kraftwerk nicht hin und her", firsts.All(f => f.Turns <= 3), string.Join("/", firsts.Select(f => f.Turns)));
     }

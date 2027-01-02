@@ -20,8 +20,9 @@ sealed class Site
 
     const int FirstCoal = 12;
 
+    /// <param name="Dust">hinter jeder Mine eine Mühle, auf dem Band läuft Kohlenstaub</param>
     /// <param name="Gap">so viele Felder läuft das Band hinter der letzten Mine noch bis zum Kraftwerk</param>
-    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells, int Gap = 0)
+    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells, bool Dust = false, int Gap = 0)
     {
         public int Length => Mines / 2 * 5 / 2 + 1 + Gap; // zwei Minenpaare, dann eine Spalte für den Mast
     }
@@ -38,15 +39,20 @@ sealed class Site
         {
             // Die Rutsche einer Mine nach Süden oder Norden liegt an ihrer linken Spalte
             int from = l.X + (pair + pair / 2) * step + pair * step, x = l.East ? from : from - 1;
-            yield return (EntityKind.Miner, x, l.Y - 2, Dir.South);
-            if (pair * 2 + 1 < l.Mines) yield return (EntityKind.Miner, x, l.Y + 1, Dir.North);
+            int off = l.Dust ? 2 : 0; bool two = pair * 2 + 1 < l.Mines;
+            yield return (EntityKind.Miner, x, l.Y - 2 - off, Dir.South);
+            if (two) yield return (EntityKind.Miner, x, l.Y + 1 + off, Dir.North);
+            if (!l.Dust) continue;
+            yield return (EntityKind.Mill, x, l.Y - 2, Dir.South);
+            if (two) yield return (EntityKind.Mill, x, l.Y + 1, Dir.North);
         }
         for (int i = 4; i <= l.Length; i += 5) yield return (EntityKind.Pole, l.X + i * step, l.Y - 1, Dir.East);
+        if (l.Dust) for (int i = 4; i < l.Length; i += 5) yield return (EntityKind.Pole, l.X + i * step, l.Y + 1, Dir.East); // die Minen unten stehen sonst zu weit weg
         if (l.Length < 5) yield return (EntityKind.Pole, l.X + (l.Length - 1) * step, l.Y - 3, Dir.East);
     }
 
     /// <summary>Beste Stelle in der Nähe eines Punkts, null wenn nirgends Platz ist.</summary>
-    public Line? Find(EntityKind plant, int mines, double nearX, double nearY, double maxDistance, int minCells)
+    public Line? Find(EntityKind plant, int mines, double nearX, double nearY, double maxDistance, int minCells, bool dust = false)
     {
         Line? best = null; double score = double.MaxValue;
         foreach (var f in _map.Coal.Where(c => Math.Abs(c.X - nearX) + Math.Abs(c.Y - nearY) < maxDistance))
@@ -58,8 +64,8 @@ sealed class Site
                 for (int x = f.X - r; x <= f.X + r; x++)
                     foreach (bool east in new[] { true, false })
                     {
-                        if (!World.HasCoal(x, y - 1) && !World.HasCoal(x, y + 1)) continue;
-                        var l = new Line(plant, x, y, east, mines, 0);
+                        if (dust ? !World.HasCoal(x, y - 3) && !World.HasCoal(x, y + 3) : !World.HasCoal(x, y - 1) && !World.HasCoal(x, y + 1)) continue;
+                        var l = new Line(plant, x, y, east, mines, 0, dust);
                         int cells = 0; bool fits = true;
                         foreach (var (kind, px, py, _) in Parts(l))
                         {

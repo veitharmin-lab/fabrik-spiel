@@ -41,6 +41,7 @@ public enum Tech : byte
     Solar, SunTower, Crystals,
     Waterworks,
     Cameras,
+    Purification,
 }
 
 /// <summary>Was man von einer Stufe sieht: die nächste ganz, die danach grau, die übernächste schwarz, weiter nichts.</summary>
@@ -107,6 +108,7 @@ public static class ResearchTree
 
         // Vorschlag: erster Kauf mit dem ersten Labor, denn mit der zweiten Stadt werden die Wege lang. Regeln in Sight.cs
         new(Tech.Cameras, Branch.Sight, "kameras", "Kameras", "Am Stromnetz wird es hell. Dort lässt du aus der Ferne bauen."),
+        new(Tech.Purification, Branch.Water, "aufbereitung", "Wasseraufbereitung", "Sauberes Wasser für Kraftwerk 3. Es holt aus Kohlenstaub am meisten Strom."),
     ]);
 
     static TechInfo[] Number(TechInfo[] all)

@@ -143,6 +143,7 @@ public sealed class ChartTime
         Upgrade.BeltSpeed => T("Schnellere Bänder"),
         Upgrade.Plant1 => T("Kraftwerk 1"),
         Upgrade.Plant2 => T("Kraftwerk 2"),
+        Upgrade.Plant3 => T("Kraftwerk 3"),
         Upgrade.Wind => T("Windräder"),
         Upgrade.Sun => T("Solarstrom"),
         Upgrade.Oil => T("Ölkraftwerke"),

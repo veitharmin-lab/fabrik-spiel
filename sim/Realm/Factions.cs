@@ -95,7 +95,7 @@ public static class Factions
     public static Faction Of(PlaceType t) => t.Id switch { "industrie" => Faction.Industry, "ferien" => Faction.Greens, "rechnen" => Faction.Scholars, _ => Faction.Towns };
 
     /// <summary>Quellen in der Fabrik. Neue Energien, die nicht grün sind, hier eintragen.</summary>
-    public static PowerClass ClassOf(EntityKind k) => k is EntityKind.Plant or EntityKind.Plant2 ? PowerClass.Coal : k is EntityKind.OilPlant or EntityKind.MotorHall ? PowerClass.OilGas : PowerClass.Green;
+    public static PowerClass ClassOf(EntityKind k) => PlantSpec.Is(k) ? PowerClass.Coal : k is EntityKind.OilPlant or EntityKind.MotorHall ? PowerClass.OilGas : PowerClass.Green;
     /// <summary>Null bei Speichern, Knoten und allem, was von einer Ebene darunter kommt.</summary>
     public static PowerClass? ClassOf(StationKind k) => k switch
     {

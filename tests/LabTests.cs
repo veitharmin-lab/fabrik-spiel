@@ -46,12 +46,16 @@ static class LabTests
 
         int kept = 0; var changed = new List<string>();
         foreach (string sums in Directory.GetFiles(root, "PRUEFSUMMEN.txt", SearchOption.AllDirectories))
+        {
+            var open = Directory.GetFiles(Path.GetDirectoryName(sums)!, "*.json").Select(f => Path.GetFileName(f)!).ToHashSet();
             foreach (string line in File.ReadLines(sums).Where(l => l.Trim() != ""))
             {
-                string file = Path.Combine(Path.GetDirectoryName(sums)!, line[66..].Trim()); kept++;
+                string file = Path.Combine(Path.GetDirectoryName(sums)!, line[66..].Trim()); kept++; open.Remove(line[66..].Trim());
                 if (!File.Exists(file) || Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file))) != line[..64]) changed.Add(Path.GetRelativePath(root, file));
             }
-        check("Die Vorlagen sind unverändert", kept >= 24 && changed.Count == 0, changed.Count == 0 ? $"{kept} Dateien" : string.Join(", ", changed));
+            changed.AddRange(open.Order().Select(f => $"{f} ohne Prüfsumme"));
+        }
+        check("Die Vorlagen sind unverändert, und jede hat ihre Prüfsumme", kept >= 24 && changed.Count == 0, changed.Count == 0 ? $"{kept} Dateien" : string.Join(", ", changed));
     }
 
     /// <summary>Eine Minute spielen, speichern, laden, weiterspielen. Und die Figur kann dort auch etwas tun.</summary>
@@ -74,7 +78,7 @@ static class LabTests
     /// <summary>In diesen Lagen ist es dunkel, weil die Frage davon handelt. Überall sonst lenkt eine dunkle Stadt nur ab.</summary>
     static readonly Dictionary<string, string> Dark = new()
     {
-        ["trocken"] = "das Kraftwerk steht still", ["ufer"] = "vier Kraftwerke ohne Wasser", ["bruch"] = "ein Stück Kabel fehlt", ["ausfall"] = "die Lieferung ist unterbrochen",
+        ["trocken"] = "das Kraftwerk steht still", ["ufer"] = "vier Kraftwerke ohne Wasser", ["reinwasser"] = "Kraftwerk 3 ohne Aufbereitung", ["bruch"] = "ein Stück Kabel fehlt", ["ausfall"] = "die Lieferung ist unterbrochen",
         ["rechenstadt-dunkel"] = "drei Kraftwerke sind ab", ["ausfall-hell"] = "der Ausfall, den man beheben soll", ["ausfall-dunkel"] = "derselbe Ausfall",
         ["windpark"] = "die Flaute kommt", ["abend"] = "am Abend reicht es nicht mehr", ["nacht"] = "die Sonne geht ohne Speicher unter", ["ausbau"] = "der Bedarf liegt weit über dem Angebot",
     };

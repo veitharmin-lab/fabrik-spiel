@@ -345,31 +345,35 @@ public sealed partial class World
     static int SteadyKw(Source p) => p is Plant q ? q.Stock * 4 >= q.Spec.Capacity ? q.RestKw : 0 : p.ReserveKw;
 
     /// <summary>So viel mehr verbrauchten alle Kohlekraftwerke bei voller Reserve, als die Minen auf Dauer fördern. Ein voller Bunker sähe sonst nach mehr aus, als dahintersteckt.</summary>
-    long MissingCoalKw()
+    internal long MissingCoalKw()
     {
         long could = 0;
-        foreach (var p in _plants) could += p.LoadKw + SteadyKw(p);
+        foreach (var p in _plants) could += LastingKw(p);
         return Math.Max(0, could - MinedKw());
     }
+    /// <summary>So viel gäbe ein Kraftwerk mit seiner Reserve auf Dauer. Was an keiner Stadt hängt, hat nichts übrig.</summary>
+    static int LastingKw(Plant p) => p.LoadKw + (p.ReachesCity ? SteadyKw(p) : 0);
 
-    /// <summary>So viel Strom ergibt die Kohle, die die Minen auf Dauer fördern.</summary>
-    /// <param name="best">wie viel es höchstens sein kann: jede Mine am Netz mit vollem Strom, und wo es Mühlen gibt, alles als Staub</param>
+    /// <summary>So viel Strom ergibt die Kohle, die die Minen auf Dauer fördern. Jedes Kraftwerk verbrennt seinen Teil davon, und was nur ungenutzt herumsteht, zählt nicht.</summary>
+    /// <param name="best">wie viel es höchstens sein kann: jede Mine am Netz mit vollem Strom, und alles in dem Kraftwerk, das am meisten daraus macht, wo es Mühlen gibt als Staub</param>
     long MinedKw(bool best = false)
     {
         if (_plants.Count == 0) return 0;
-        long energy = 0, size = 0, steps = 0;
+        const long Parts = 1_000_000; // so fein wird ein Stück Kohle beim Teilen gerechnet
+        long energy = 0, kw = 0, coal = 0, steps = 0;
         foreach (var p in _plants)
         {
-            int one = !best ? EnergyOf(p.Kind, p.Fuel) : Math.Max(EnergyOf(p.Kind, ItemType.Coal), _mills.Count > 0 ? EnergyOf(p.Kind, ItemType.Dust) : 0);
-            energy += (long)MaxKwOf(p.Kind) * one; size += MaxKwOf(p.Kind);
+            if (best) { if (p.ReachesCity && p.DayKw(this) > 0) energy = Math.Max(energy, Math.Max(EnergyOf(p.Kind, ItemType.Coal), _mills.Count > 0 ? EnergyOf(p.Kind, ItemType.Dust) : 0)); continue; }
+            kw += LastingKw(p); coal += LastingKw(p) * Parts / EnergyOf(p.Kind, p.Fuel);
         }
+        if (coal > 0) energy = kw * Parts / coal;
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += best ? Powered(m) ? m.Cells * MinerSpeedPercent : 0 : MinerStep(m);
-        long mined = steps * (energy / size) / Miner.ProgressNeeded;
-        if (best) return mined + CokePower(energy / size); // ob die Öfen wirklich etwas davon verbrauchen, weiß niemand, sie können auch stehen
+        long mined = steps * energy / Miner.ProgressNeeded;
+        if (best) return mined + CokePower(energy); // ob die Öfen wirklich etwas davon verbrauchen, weiß niemand, sie können auch stehen
         foreach (var m in _works)
             foreach (var part in m.Recipe.In)
-                if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * (energy / size) / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
-        return Math.Max(0, mined + CokePower(energy / size));
+                if (part.Item == ItemType.Coal) mined -= (long)part.Count * m.Power * energy / (100L * m.Recipe.Steps * m.Recipe.StepTicks);
+        return Math.Max(0, mined + CokePower(energy));
     }
 
     /// <summary>So viel Strom ergibt der Koks, den die Koker auf Dauer machen.</summary>

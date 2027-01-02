@@ -224,7 +224,7 @@ public sealed class Blueprint
         {
             EntityKind.Belt => p.Dir != way.Opposite(),
             EntityKind.Crossing => Crossing.WaysOf(p.Dir) is var (over, under) && (over == way || under == way),
-            EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Mill or EntityKind.Freight => p.Dir == way,
+            EntityKind.Splitter or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.Mill or EntityKind.Freight => p.Dir == way,
             _ => WorksSpec.Of(p.Kind) != null && p.Dir == way,
         };
         static bool Leads(BlueprintPart p, BlueprintPart to) => Covers(to, (p.X + to.Dir.Dx(), p.Y + to.Dir.Dy()));

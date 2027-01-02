@@ -1,7 +1,7 @@
 using Fabrik.Sim;
 
 /// <summary>
-/// Baut die Vorlage „Bandklick“ des Testlabors auf einer echten Karte und mit demselben Aufruf die Szenen aus DealScenes, FactoryScenes und PowerScenes: "labor vorlagen ORDNER".
+/// Baut die Vorlagen „Bandklick“ und die beiden zu Kraftwerk 3 des Testlabors auf echten Karten und mit demselben Aufruf die Szenen aus DealScenes, FactoryScenes und PowerScenes: "labor vorlagen ORDNER".
 /// Ändern sich Regeln so, dass eine ihren Zweck verliert, entsteht sie hier neu.
 /// Jede Lage zeigt in wenigen Sekunden, worum es geht. Die Fragen dazu stehen in testlabor/katalog.json.
 /// </summary>
@@ -11,7 +11,7 @@ static class LabScenes
     {
         Directory.CreateDirectory(folder);
         void Save(string name, World w) { File.WriteAllText(Path.Combine(folder, name + ".json"), SaveGame.Write(w)); Console.WriteLine($"{name}: {w.Cities[0].Name}, {w.Money} $, Kraftwerke {w.Plants.Count}, Pumpen {w.WaterPumps.Count}, Stufe {w.LevelOf(Upgrade.Plant1) + 1}, {w.SuppliedKw / 1000.0:0.0} MW, {w.Tick / 1200} min, Figur bei {w.Player.X:0} {w.Player.Y:0}"); }
-        Save("bandklick", Belt());
+        Save("bandklick", Belt()); Save("kraftwerk3", Third(true)); Save("reinwasser", Third(false));
         DealScenes.Write(folder);
         Save("anschluss", FactoryScenes.First()); Save("stadt", FactoryScenes.Town(2)); Save("wachstum", FactoryScenes.Town(4)); Save("band", FactoryScenes.Belts()); Save("forschung", FactoryScenes.Research()); Save("konkurrenz", FactoryScenes.Rivals());
         PowerScenes.Write(Save);
@@ -62,22 +62,65 @@ static class LabScenes
     /// <summary>Genug Grundwasserpumpen direkt an das Kraftwerk, eine hinter die andere.</summary>
     internal static bool Water(World w, Plant p)
     {
+        int need = (w.ThirstOf(p.Kind) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
+        foreach (var port in p.Ports) if (Wells(w, port, need)) return true;
+        return false;
+    }
+    /// <summary>So viele Grundwasserpumpen hinter diesen Anschluss, eine hinter die andere.</summary>
+    static bool Wells(World w, Port on, int need)
+    {
+        for (; need > 0; need--)
+        {
+            int ax = on.X + on.Side.Dx(), ay = on.Y + on.Side.Dy(); bool found = false;
+            for (var d = Dir.East; d <= Dir.North && !found; d++) for (int k = 0; k < 4 && !found; k++)
+            {
+                int x = ax - k % 2, y = ay - k / 2; var side = on.Side.Opposite();
+                if (OilRules.PortsAt(EntityKind.WellPump, x, y, d).Any(o => o.X == ax && o.Y == ay && o.Side == side) && w.TryPlace(EntityKind.WellPump, x, y, d)) { found = true; on = w.WaterPumps[^1].Ports.First(o => o.X != ax || o.Y != ay || o.Side != side); }
+            }
+            if (!found) return false;
+            Wire(w, w.WaterPumps[^1]);
+        }
+        return true;
+    }
+    static void Wire(World w, Entity e) { for (int k = 0; k < 64 && w.PoleFor(e.X, e.Y, e.Size) == null; k++) w.TryPlace(EntityKind.Pole, e.X - 3 + k % 8, e.Y - 3 + k / 8, Dir.East); }
+
+    /// <summary>Kraftwerk 2 und Kraftwerk 3 nebeneinander an einer Stadt, jedes mit vier Minen und vier Mühlen. Einmal läuft alles, einmal fehlt zwischen den Pumpen und Kraftwerk 3 die Aufbereitung.</summary>
+    static World Third(bool runs)
+    {
+        for (int seed = 1; ; seed++)
+        {
+            var site = new Site(seed, Biomes.Meadow, Difficulty.Easy); var w = site.World; (w.Money, w.SecondStageSeen, w.CoalMined, w.Wet, w.LabsFree) = (1_000_000, true, MillRules.CoalToUnlock, true, true);
+            foreach (var t in new[] { Tech.Waterworks, Tech.Purification }) w.Learn(t);
+            w.Do(CommandType.BuyUpgrade, (int)Upgrade.CableCapacity); // sonst ist an Kraftwerk 3 das Kabel voll
+            Plant? Line(EntityKind kind) => site.Find(kind, 4, Site.Middle(w.City, true), Site.Middle(w.City, false), 70, 14, true) is { } l && site.Build(l) is { } p && site.Connect(p, w.City) > 0 ? p : null;
+            if (Line(EntityKind.Plant2) is not { } two || !Water(w, two) || Line(EntityKind.Plant3) is not { } three) continue;
+            if (Math.Abs(two.X - three.X) + Math.Abs(two.Y - three.Y) > 45 || Clean(w, three) is not { } cleaner) continue; // beide sollen auf ein Bild passen
+            w.City.SetSteps(Math.Min(w.City.MaxSteps, 60));
+            for (int k = 0; k < 6; k++) { foreach (var p in new[] { two, three }) p.Coal = Math.Max(p.Coal, 12); Go(w, 30); }
+            Go(w, 180); if (w.WaterPumps.Any(u => u.Power < 100) || cleaner.Power < 100 || three.LoadKw <= two.LoadKw || two.LoadKw == 0) continue;
+            long got = 0; for (int s = 0; s < 120; s++) { Go(w, 1); got += w.City.SuppliedKw; }
+            while (w.City.NeedKw > got / 120 * 9 / 10) w.City.SetSteps(w.City.Steps - 1); // so groß, dass beide sie auch abends hell halten
+            Go(w, 120); if (!w.City.FullyLit || three.LoadKw <= two.LoadKw) continue;
+            if (!runs) { w.Remove(cleaner.X, cleaner.Y); Go(w, 60); if (three.LoadKw > 0) continue; }
+            w.Money = 5_000; Stand(w, (two.X + three.X) / 2 + 2, (two.Y + three.Y) / 2 + 5); return w;
+        }
+    }
+
+    /// <summary>Eine Aufbereitung direkt an das Kraftwerk, dahinter die Pumpen.</summary>
+    static Booster? Clean(World w, Plant p)
+    {
         foreach (var port in p.Ports)
         {
-            var on = port; int need = (w.ThirstOf(p.Kind) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
-            for (; need > 0; need--)
+            int ax = port.X + port.Side.Dx(), ay = port.Y + port.Side.Dy();
+            for (var d = Dir.East; d <= Dir.North; d++) for (int k = 0; k < 9; k++)
             {
-                int ax = on.X + on.Side.Dx(), ay = on.Y + on.Side.Dy(); bool found = false;
-                for (var d = Dir.East; d <= Dir.North && !found; d++) for (int k = 0; k < 4 && !found; k++)
-                {
-                    int x = ax - k % 2, y = ay - k / 2; var side = on.Side.Opposite();
-                    if (OilRules.PortsAt(EntityKind.WellPump, x, y, d).Any(o => o.X == ax && o.Y == ay && o.Side == side) && w.TryPlace(EntityKind.WellPump, x, y, d)) { found = true; on = w.WaterPumps[^1].Ports.First(o => o.X != ax || o.Y != ay || o.Side != side); }
-                }
-                if (!found) break;
-                var u = w.WaterPumps[^1]; if (w.PoleFor(u.X, u.Y, 2) == null) for (int k = 0; k < 64 && w.PoleFor(u.X, u.Y, 2) == null; k++) w.TryPlace(EntityKind.Pole, u.X - 3 + k % 8, u.Y - 3 + k / 8, Dir.East);
+                int x = ax - k % 3, y = ay - k / 3;
+                if (!OilRules.PortsAt(EntityKind.Purifier, x, y, d).Any(o => o.Gives && o.X == ax && o.Y == ay && o.Side == port.Side.Opposite()) || !w.TryPlace(EntityKind.Purifier, x, y, d)) continue;
+                var c = w.Boosters[^1]; Wire(w, c);
+                if (Wells(w, c.In, (w.ThirstOf(p.Kind) + WaterRules.WellGrams - 1) / WaterRules.WellGrams)) return c;
+                w.Remove(c.X, c.Y);
             }
-            if (need == 0) return true;
         }
-        return false;
+        return null;
     }
 }

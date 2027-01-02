@@ -1,6 +1,6 @@
 # Was Figur und Gehilfen auf dem Ruecken tragen, von Hand gesetzt: bei 14 Punkten Breite wird jede Verkleinerung Matsch. einbau.py nimmt es mit auf.
 from PIL import Image
-FARBE={'.':None,'k':'10191c','d':'2f3b3d','r':'5a8582','s':'677779','l':'a2aaa0','v':'415057','c':'efe3c2','o':'d9602b','g':'8b9795','b':'8a3f2b','w':'5c2a22','y':'f3bf55','x':'20272c','z':'39434a','f':'ffb23c','t':'3d7a70','n':'28534d','i':'bfdcd6','h':'5fd6e2','u':'45689a','q':'c9862f','m':'2b6f78'}
+FARBE={'.':None,'k':'10191c','d':'2f3b3d','r':'5a8582','s':'677779','l':'a2aaa0','v':'415057','c':'efe3c2','o':'d9602b','g':'8b9795','b':'8a3f2b','w':'5c2a22','y':'f3bf55','x':'20272c','z':'39434a','f':'ffb23c','t':'3d7a70','n':'28534d','i':'bfdcd6','h':'5fd6e2','u':'45689a','q':'c9862f','m':'2b6f78','e':'82bac2','j':'477f70'}
 BILD={
 'last_band':"""kkkkkkkkkkkkkk
 kssssssssssssk
@@ -247,6 +247,36 @@ kgggkbbbbbbbbkkkkk
 kssskbkffkffbktttk
 kssskbkffkffbkththk
 kkkkkkkkkkkkkkkkkkk""",
+'last_kraftwerk3':"""...............kkkk
+....kkkkkk.....kook
+...kllllllk....kcck
+...kttttnnk....kcck
+...ktyytnnk....kook
+...kttttnnk....kcck
+kkkkttttnnkkkkkkcck
+kxzkttttnnkllllllkk
+kzxkkkkkkkkssssssvk
+kxxkbbbbbbkyyyyyyyk
+kzxkbwkkwbkvvkkkkkk
+kxzkbwffwbkvvkciekk
+ksskbbffbbkvvkciekk
+kkkkkkkkkkkkkkkkkkk""",
+'last_wasseraufbereitung':"""............kkkkk
+........kkkkklssk
+....kkkkklssklssk
+kkkkklssklssklssk
+klssklssklssklsvk
+klsvklsvklsvklsvk
+kkkkkkkkkkkkkkkkk
+kuuukjjjkeeekiiik
+kuuukjjjkeeekiiik
+kuuukjjjkeeekiiik
+kkukkkkkkkkkkkekk
+uuuvklsvklsvkeeee
+kkkkkkkkkkkkkkkkk
+klllllllllllllllk
+kvvvvvvvvvvvvvvvk
+kkkkkkkkkkkkkkkkk""",
 'last_kabel':"""..kkkkkkkk..
 .kllkkkkllk.
 .klkoyoyklk.

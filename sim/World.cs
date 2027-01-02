@@ -8,6 +8,7 @@ public static class Prices
     public const double Plant = 50, PlantGrowth = 1.25;
     public const double Mill = 60, MillGrowth = 1.15;
     public const double Plant2 = 300, Plant2Growth = 1.35;
+    public const double Plant3 = 900, Plant3Growth = 1.35;
     public const double Lab = 1_500, LabGrowth = 1.3;
     public const int LabCalm = 5;
     public const int MineCalm = 30, MillCalm = 15, PlantCalm = 10, Plant2Calm = 5; // ab hier steigt der Preis nur noch gleichmäßig, siehe Scaled
@@ -38,7 +39,7 @@ public sealed partial class World
     /// <summary>Kostet immer gleich viel, egal wie viele man schon hat.</summary>
     static bool IsFlat(EntityKind k) => k is EntityKind.Cable or EntityKind.Pole or EntityKind.Pipe || IsBelting(k);
     /// <summary>Gebaut oder geplant.</summary>
-    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.WellPump or EntityKind.ShorePump => _waterPumps.Count(p => p.Kind == k), EntityKind.Booster => _boosters.Count, EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.Inverter => _inverters.Count, EntityKind.SandStore => _sandStores.Count, EntityKind.SunTower => _sunTowers.Count, EntityKind.Module or EntityKind.CrystalModule => _modules.Count(m => m.Kind == k), EntityKind.Mirror => _mirrors.Count, EntityKind.Pump => _pumps.Count, EntityKind.Tank => _tanks.Count, EntityKind.OilPlant or EntityKind.MotorHall => _burners.Count(b => b.Kind == k), EntityKind.Column or EntityKind.Coker => _refiners.Count(r => r.Kind == k), EntityKind.Injector => _injectors.Count, EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, EntityKind.Freight => _yards.Count, _ => _works.Count(m => m.Kind == k) });
+    int Owned(EntityKind k) => _planned[(int)k] + (k switch { EntityKind.Miner => _miners.Count, EntityKind.Mill => _mills.Count, EntityKind.WellPump or EntityKind.ShorePump => _waterPumps.Count(p => p.Kind == k), EntityKind.Booster or EntityKind.Purifier => _boosters.Count(b => b.Kind == k), EntityKind.Lab => _labs.Count, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 => _plants.Count(p => p.Kind == k), EntityKind.Battery => _batteries.Count, EntityKind.Turbine or EntityKind.Turbine2 => _turbines.Count(t => t.Kind == k), EntityKind.Inverter => _inverters.Count, EntityKind.SandStore => _sandStores.Count, EntityKind.SunTower => _sunTowers.Count, EntityKind.Module or EntityKind.CrystalModule => _modules.Count(m => m.Kind == k), EntityKind.Mirror => _mirrors.Count, EntityKind.Pump => _pumps.Count, EntityKind.Tank => _tanks.Count, EntityKind.OilPlant or EntityKind.MotorHall => _burners.Count(b => b.Kind == k), EntityKind.Column or EntityKind.Coker => _refiners.Count(r => r.Kind == k), EntityKind.Injector => _injectors.Count, EntityKind.GridStation => Station == null ? 0 : 1, EntityKind.GridTower => _towers.Count, EntityKind.Freight => _yards.Count, _ => _works.Count(m => m.Kind == k) });
     /// <summary>Windräder und Batterien kosten kein Geld, sondern ein fertiges Stück.</summary>
     internal static long PriceOf(EntityKind k, int n) => WorksSpec.Of(k) is { } s ? Scaled(s.Price, s.Growth, n, s.Calm) : k switch
     {
@@ -47,12 +48,14 @@ public sealed partial class World
         EntityKind.WellPump => n == 0 ? 0 : Scaled(WaterRules.WellPrice, WaterRules.WellGrowth, n - 1, WaterRules.Calm), // die erste jeder Region ist umsonst, damit niemand ohne Wasser dasteht
         EntityKind.ShorePump => Scaled(WaterRules.ShorePrice, WaterRules.ShoreGrowth, n, WaterRules.Calm),
         EntityKind.Booster => Scaled(WaterRules.BoosterPrice, WaterRules.BoosterGrowth, n, WaterRules.Calm),
+        EntityKind.Purifier => Scaled(WaterRules.PurifierPrice, WaterRules.PurifierGrowth, n, WaterRules.Calm),
         EntityKind.Inverter => Scaled(SunRules.InverterPrice, SunRules.InverterGrowth, n, SunRules.InverterCalm),
         EntityKind.SandStore => Scaled(SandRules.Price, SandRules.Growth, n, SandRules.Calm),
         EntityKind.SunTower => Scaled(TowerRules.Price, TowerRules.Growth, n, TowerRules.Calm),
         EntityKind.Miner => Scaled(Prices.Mine, Prices.MineGrowth, n, Prices.MineCalm),
         EntityKind.Mill => Scaled(Prices.Mill, Prices.MillGrowth, n, Prices.MillCalm),
         EntityKind.Plant2 => Scaled(Prices.Plant2, Prices.Plant2Growth, n, Prices.Plant2Calm),
+        EntityKind.Plant3 => Scaled(Prices.Plant3, Prices.Plant3Growth, n, Prices.Plant2Calm),
         EntityKind.Lab => Scaled(Prices.Lab, Prices.LabGrowth, n, Prices.LabCalm),
         EntityKind.GridStation => ExportRules.StationPrice,
         EntityKind.GridTower => ExportRules.TowerPrice,
@@ -182,7 +185,7 @@ public sealed partial class World
     {
         EntityKind.Belt or EntityKind.Cable or EntityKind.Pole or EntityKind.Pipe or EntityKind.Splitter or EntityKind.Crossing => 1,
         EntityKind.Miner or EntityKind.Mill or EntityKind.Turbine or EntityKind.GridTower or EntityKind.Mirror or EntityKind.Pump or EntityKind.Tank or EntityKind.Injector or EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster => 2,
-        EntityKind.Plant2 or EntityKind.SunTower or EntityKind.Coker => 4,
+        EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.SunTower or EntityKind.Coker => 4,
         EntityKind.GridStation or EntityKind.Freight => 5,
         EntityKind.City => City.Cells, // nur die alte quadratische, sonst gilt der Grundriss
         _ => WorksSpec.Of(k)?.Size ?? 3,
@@ -249,14 +252,14 @@ public sealed partial class World
     /// eines übrig. Alles andere gibt es beim Abriss zurück, so kann man sich nie festfahren.
     /// </summary>
     public bool CanAfford(long cost) => cost >= 0 && cost + PlantReserve <= Money;
-    long PlantReserve => _plants.Count + _planned[(int)EntityKind.Plant] + _planned[(int)EntityKind.Plant2] > 0 ? 0 : CostOf(EntityKind.Plant);
+    long PlantReserve => _plants.Count + _planned[(int)EntityKind.Plant] + _planned[(int)EntityKind.Plant2] + _planned[(int)EntityKind.Plant3] > 0 ? 0 : CostOf(EntityKind.Plant);
 
     /// <summary>Ein Spielstand ohne Kraftwerk und ohne Geld darf niemanden festhalten.</summary>
     void HelpIfStuck()
     {
         if (PlantReserve == 0) return;
         long worth = Money + _belts.Count * CostOf(EntityKind.Belt) + _cables.Count * CostOf(EntityKind.Cable) + _pipes.Count * CostOf(EntityKind.Pipe) + _poles.Count * CostOf(EntityKind.Pole) + _splitters.Count * CostOf(EntityKind.Splitter) + _crossings.Count * CostOf(EntityKind.Crossing);
-        foreach (var o in _orders) if (o.Type == OrderType.Build && !o.Unpaid && o.Kind is EntityKind.Belt or EntityKind.Splitter or EntityKind.Crossing or EntityKind.Cable or EntityKind.Pole or EntityKind.Pipe or EntityKind.Plant or EntityKind.Plant2) worth += CostOf(o.Kind);
+        foreach (var o in _orders) if (o.Type == OrderType.Build && !o.Unpaid && o.Kind is EntityKind.Belt or EntityKind.Splitter or EntityKind.Crossing or EntityKind.Cable or EntityKind.Pole or EntityKind.Pipe or EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3) worth += CostOf(o.Kind);
         for (int i = 0; i < _miners.Count + _planned[(int)EntityKind.Miner]; i++) worth += PriceOf(EntityKind.Miner, i);
         for (int i = 0; i < Owned(EntityKind.Mill); i++) worth += PriceOf(EntityKind.Mill, i);
         for (int i = 0; i < Owned(EntityKind.Lab); i++) worth += PriceOf(EntityKind.Lab, i);
@@ -337,10 +340,10 @@ public sealed partial class World
             case EntityKind.Belt: return new Belt(x, y, dir);
             case EntityKind.Splitter: return new Splitter(x, y, dir);
             case EntityKind.Crossing: return new Crossing(x, y, dir);
-            case EntityKind.Plant or EntityKind.Plant2: return new Plant(x, y, dir, k, Wet);
+            case EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3: return new Plant(x, y, dir, k, Wet);
             case EntityKind.Mill: return new Mill(x, y, dir);
             case EntityKind.WellPump or EntityKind.ShorePump: return new WaterPump(x, y, dir, k);
-            case EntityKind.Booster: return new Booster(x, y, dir);
+            case EntityKind.Booster or EntityKind.Purifier: return new Booster(x, y, dir, k);
             case EntityKind.Cable: return new Cable(x, y);
             case EntityKind.Pole: return new Pole(x, y);
             case EntityKind.Lab: return new Lab(x, y);

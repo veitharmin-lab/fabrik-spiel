@@ -20,7 +20,10 @@ public sealed record PlantSpec(int BaseKw, int CoalPercent, int DustPercent, int
 {
     public static readonly PlantSpec First = new(World.PlantBaseKw, 100, 0, Plant.CoalCapacity);
     public static readonly PlantSpec Second = new(3 * World.PlantBaseKw, 120, 150, 48);
-    public static PlantSpec Of(EntityKind k) => k == EntityKind.Plant2 ? Second : First;
+    public static readonly PlantSpec Third = new(4 * World.PlantBaseKw, 120, 200, 48);
+    public static PlantSpec Of(EntityKind k) => k switch { EntityKind.Plant3 => Third, EntityKind.Plant2 => Second, _ => First };
+    /// <summary>Kohlekraftwerke, gleich welchen Levels.</summary>
+    public static bool Is(EntityKind k) => k is EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3;
 
     public int EnergyOf(ItemType fuel) => (int)((long)PowerRules.CoalEnergy * (fuel == ItemType.Dust ? DustPercent : CoalPercent) / 100);
 }
@@ -85,7 +88,8 @@ public sealed partial class World
         EntityKind.Freight => StateOfFreight(),
         EntityKind.Pipe when Wet => BuildState.Free,
         EntityKind.WellPump when Wet => BuildState.Free,
-        EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster when !Wet => BuildState.Hidden,
+        EntityKind.WellPump or EntityKind.ShorePump or EntityKind.Booster or EntityKind.Purifier when !Wet => BuildState.Hidden,
+        EntityKind.Plant3 when !SecondStageSeen && !Knows(Tech.Purification) => BuildState.Hidden, // erst Kraftwerk 2, dann das nächste
         EntityKind.Mill or EntityKind.Plant2 => !SecondStageSeen ? BuildState.Hidden : CoalMined < MillRules.CoalToUnlock ? BuildState.Locked : BuildState.Free,
         EntityKind.Column or EntityKind.MotorHall when Knows(Tech.Oil) => OilBurned >= OilRules.BurnedToUnlock ? BuildState.Free : BuildState.Locked,
         EntityKind.Column or EntityKind.MotorHall => BuildState.Hidden,
@@ -95,7 +99,7 @@ public sealed partial class World
     };
 
     /// <summary>Vor der Forschung steht nur das Wichtigste grau im Katalog, sonst kämen ein Dutzend Gebäude auf einmal. Der Rest folgt mit der Forschung.</summary>
-    static bool IsFaceOf(EntityKind k) => k is EntityKind.ShorePump or EntityKind.Turbine or EntityKind.Battery or EntityKind.ElectricFurnace or EntityKind.Module or EntityKind.SunTower or EntityKind.CrystalModule or EntityKind.OilPlant or EntityKind.Coker;
+    static bool IsFaceOf(EntityKind k) => k is EntityKind.ShorePump or EntityKind.Turbine or EntityKind.Battery or EntityKind.ElectricFurnace or EntityKind.Module or EntityKind.SunTower or EntityKind.CrystalModule or EntityKind.OilPlant or EntityKind.Coker or EntityKind.Plant3;
 
     /// <summary>Diese Forschung schaltet das Gebäude frei.</summary>
     public static Tech? NeededFor(EntityKind k) => k switch
@@ -106,6 +110,7 @@ public sealed partial class World
         EntityKind.Pipe or EntityKind.Pump or EntityKind.Tank or EntityKind.OilPlant or EntityKind.Column or EntityKind.MotorHall => Tech.Oil,
         EntityKind.Coker or EntityKind.Injector => Tech.Gas,
         EntityKind.ShorePump or EntityKind.Booster => Tech.Waterworks,
+        EntityKind.Purifier or EntityKind.Plant3 => Tech.Purification,
         EntityKind.Furnace or EntityKind.Hall or EntityKind.Turbine => Tech.Wind,
         EntityKind.CellWorks or EntityKind.BatteryWorks or EntityKind.Battery => Tech.Batteries,
         EntityKind.ElectricFurnace => Tech.ElectricFurnace,

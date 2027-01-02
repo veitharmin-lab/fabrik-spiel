@@ -36,7 +36,7 @@ public partial class ResearchWindow : Control
         Tech.Blasting => "symbol_mine", Tech.Oil => "forschung_oel", Tech.Gas => "symbol_einpresssonde",
         Tech.SmokeFilters => "forschung_rauchfilter", Tech.Wind => "forschung_windrad", Tech.Batteries => "symbol_batterie", Tech.ElectricFurnace => "symbol_elektroofen",
         Tech.Solar => "symbol_modul", Tech.SunTower => "symbol_sonnenturm", Tech.Crystals => "symbol_kristallmodul",
-        Tech.Waterworks => "symbol_uferpumpe", Tech.Cameras => "forschung_kameras",
+        Tech.Waterworks => "symbol_uferpumpe", Tech.Purification => "symbol_wasseraufbereitung", Tech.Cameras => "forschung_kameras",
         _ => "forschung_kraftwerk",
     };
 
@@ -167,6 +167,8 @@ public partial class ResearchWindow : Control
         l.AddThemeColorOverride("font_color", color);
         return l;
     }
+    /// <summary>Diese Namen sind für ihre Spalte zu lang. Sie brechen nur an dieser Stelle um, mit Trennstrich.</summary>
+    static string Soft(string name) => name.Replace("Wasseraufbereitung", "Wasser\u00ADaufbereitung");
     static Label Wrap(Label l) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; return l; }
     static HBoxContainer With(string picture, Label label)
     {

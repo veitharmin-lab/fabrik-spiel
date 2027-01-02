@@ -69,3 +69,21 @@ Auch Kraftwerk 2 braucht Wasser, für dieselbe Leistung so viel wie Kraftwerk 1.
 = Power plant 2 needs water too, as much as power plant 1 for the same output.
 Ausgebaut wird es getrennt von Kraftwerk 1. Eine Stufe gilt sofort für jedes Kraftwerk 2.
 = It is upgraded separately from power plant 1. A level applies to every power plant 2 at once.
+Aufbereitetes Wasser fließt in hellen Rohren und mischt sich nicht mit anderem. Kraftwerk 3 läuft nur damit, die beiden ersten nehmen beides.
+= Treated water runs in light pipes and does not mix with other water. Power plant 3 runs on nothing else, the first two accept both.
+Kraftwerk 3 holt aus dem Staub {0} % mehr als Kraftwerk 1 aus der Kohle.
+= Power plant 3 gets {0}% more out of the dust than power plant 1 gets out of coal.
+Filtert Wasser so rein, wie es Kraftwerk 3 braucht. Hinten kommt Wasser hinein, vorn geht gleich viel aufbereitetes hinaus. In den Säulen sieht man, wie es von Stufe zu Stufe klarer wird.
+= Filters water as pure as power plant 3 needs it. Water goes in at the back, and the same amount of treated water comes out at the front. In the columns you can see it getting clearer step by step.
+Sie schafft {0}, so viel, wie durch ein Rohr passt. Mit weniger Strom wird es weniger, ganz ohne Strom bleiben {1} %.
+= It handles {0}, as much as fits through one pipe. With less power it handles less, and with none at all {1}% remain.
+Druck gibt sie nicht dazu. Der Weg des Wassers zählt ab der Pumpe weiter, als wäre sie ein Stück Rohr.
+= It adds no pressure. The distance from the pump keeps counting, as if it were a piece of pipe.
+Holt aus Kohlenstaub {0} % mehr Strom als Kraftwerk 2. Mit roher Kohle läuft es auch, dann ist es nicht sparsamer.
+= Gets {0}% more power out of coal dust than power plant 2. It also runs on raw coal, but then it is no more economical.
+Es braucht aufbereitetes Wasser, für dieselbe Leistung so viel wie die anderen Kraftwerke. Gewöhnliches Wasser nimmt es nicht an.
+= It needs treated water, as much as the other power plants for the same output. It does not accept ordinary water.
+Ab Ausbaustufe {0} braucht es mehr, als durch ein Rohr passt. Dann kommt an den zweiten Anschluss eine eigene Leitung, mit eigener Wasseraufbereitung.
+= From upgrade level {0} on it needs more than fits through one pipe. Then the second connection gets a line of its own, with its own water treatment.
+Eine Ausbaustufe gilt sofort für jedes Kraftwerk 3.
+= An upgrade level applies to every power plant 3 at once.

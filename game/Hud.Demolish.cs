@@ -232,7 +232,7 @@ public partial class Hud
 
     static (string One, string Many) GroupOf(EntityKind k) => k switch
     {
-        EntityKind.Plant or EntityKind.Plant2 or EntityKind.OilPlant or EntityKind.MotorHall => (T("Kraftwerk"), T("Kraftwerke")),
+        EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.OilPlant or EntityKind.MotorHall => (T("Kraftwerk"), T("Kraftwerke")),
         EntityKind.Turbine or EntityKind.Turbine2 => (T("Windrad"), T("Windräder")),
         EntityKind.Miner => (T("Mine"), T("Minen")),
         EntityKind.Mill => (T("Mühle"), T("Mühlen")),
@@ -249,6 +249,7 @@ public partial class Hud
         EntityKind.Tank => (T("Tank"), T("Tanks")),
         EntityKind.WellPump or EntityKind.ShorePump => (T("Wasserpumpe"), T("Wasserpumpen")),
         EntityKind.Booster => (T("Druckstation"), T("Druckstationen")),
+        EntityKind.Purifier => (T("Wasseraufbereitung"), T("Wasseraufbereitungen")),
         EntityKind.Column => (T("Raffinerie"), T("Raffinerien")),
         EntityKind.Coker => (T("Koker"), T("Koker", "viele")),
         EntityKind.Injector => (T("Einpresssonde"), T("Einpresssonden")),

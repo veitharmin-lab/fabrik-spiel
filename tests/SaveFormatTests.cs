@@ -10,7 +10,7 @@ namespace Fabrik.Sim;
 /// </summary>
 static class SaveFormatTests
 {
-    /// <summary>Alles, was Format 3 schreibt: je Zeile ein Datensatz, dahinter seine Felder mit ihrer Art. Was in einer Liste an welcher Stelle steht, sieht man hier nicht.</summary>
+    /// <summary>Alles, was Format 4 schreibt: je Zeile ein Datensatz, dahinter seine Felder mit ihrer Art. Was in einer Liste an welcher Stelle steht, sieht man hier nicht.</summary>
     const string Known = """
         SaveGame.Data: Version Int32, Width Int32, Height Int32, Seed Int32, Tick Int64, Money Int64, Earned Int64, CoalMined Int64, CoalBurned Int64, EnergySold Int64, Levels Int32[], Coal String, Belts SaveGame.BeltData[], Miners SaveGame.MinerData[], Plants SaveGame.PlantData[], Cables Int32[][], Player SaveGame.PlayerData, HelperLevel Int32, Helpers Double[][], Post Double[], Orders SaveGame.OrderData[], Income Int64[], Poles Int32[][], Mills SaveGame.MillData[], SecondStageSeen Boolean, CoalMilled Int64, Bar EntityKind[], Land SaveGame.LandData, Cities SaveGame.CityData[], Revenue Int64, DustBurned Int64, ShortSeconds Int64, ContractRevenue Int64, ContractBonus Int64, Fines Int64, History SaveGame.HistoryData, BlueprintsFree Boolean, Blueprints Int32[][][], Placed Int32, SurplusRevenue Int64, LevelBonus Int64, Research SaveGame.ResearchData, Parts SaveGame.PartsData, Realm Realm.Data, Regions Regions.Data, Rivals Rivals.Data, Energies World.EnergiesData, Freight World.FreightData, Junctions World.JunctionData, Wet Boolean, Sight World.SightData
         SaveGame.PlayerData: X Double, Y Double, Pocket Int32, CoalByHand Int64
@@ -59,11 +59,12 @@ static class SaveFormatTests
 
     public static void Run(Checker Check)
     {
-        Check("Geschrieben wird Format 3", SaveGame.Version == 3 && NumberOf(SaveGame.Write(new World(64, 40, 7))) == 3, $"{SaveGame.Version}");
+        Check("Geschrieben wird Format 4", SaveGame.Version == 4 && NumberOf(SaveGame.Write(new World(64, 40, 7))) == 4, $"{SaveGame.Version}");
+        Check("Format 4 hat neun Upgrades, mit jedem weiteren steigt die Nummer", World.UpgradeCount == 9, $"{World.UpgradeCount}");
         // Vor dem Laden, denn an einem fehlenden Feld stürzt das schon ab
         string[] fields = [.. Written()], known = [.. Known.Split('\n', StringSplitOptions.TrimEntries).SelectMany(l => l[(l.IndexOf(": ") + 2)..].Split(", ").Select(f => $"{l[..l.IndexOf(": ")]}.{f}"))];
         string[] added = [.. fields.Except(known)], gone = [.. known.Except(fields)];
-        Check("Die Felder im Spielstand sind die von Format 3", added.Length == 0 && gone.Length == 0, added.Length + gone.Length == 0 ? $"{fields.Length} Felder"
+        Check("Die Felder im Spielstand sind die von Format 4", added.Length == 0 && gone.Length == 0, added.Length + gone.Length == 0 ? $"{fields.Length} Felder"
             : $"neu: {string.Join(", ", added)}; fehlt: {string.Join(", ", gone)}. Kostet es Fortschritt, wenn eine ältere Version das übergeht und den Stand ohne es zurückschreibt, oder liest sie es falsch? Dann SaveGame.Version erhöhen und die Liste Known hier anpassen. Sonst genügt die Liste.");
 
         string good = SaveGame.Write(new World(64, 40, 7));

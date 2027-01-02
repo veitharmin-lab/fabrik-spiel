@@ -23,9 +23,9 @@ static class ThoroughTests
     internal static long Worth(World w)
     {
         long worth = 0;
-        foreach (var k in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Lab, EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower, EntityKind.GridStation, EntityKind.GridTower, .. WaterRules.Machines]))
+        foreach (var k in WorksSpec.All.Select(s => s.Kind).Concat([EntityKind.Miner, EntityKind.Mill, EntityKind.Plant, EntityKind.Plant2, EntityKind.Plant3, EntityKind.Lab, EntityKind.Freight, EntityKind.Inverter, EntityKind.SandStore, EntityKind.SunTower, EntityKind.GridStation, EntityKind.GridTower, .. WaterRules.Machines]))
         {
-            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, EntityKind.Freight => w.FreightYards.Count, EntityKind.Inverter => w.Inverters.Count, EntityKind.SandStore => w.SandStores.Count, EntityKind.SunTower => w.SunTowers.Count, EntityKind.GridStation => w.Station == null ? 0 : 1, EntityKind.GridTower => w.Towers.Count, EntityKind.Booster => w.Boosters.Count, _ when WaterRules.IsPump(k) => w.WaterPumps.Count(p => p.Kind == k), _ => w.Plants.Count(p => p.Kind == k) + w.Factories.Count(p => p.Kind == k) };
+            int n = w.Orders.Count(o => o is { Type: OrderType.Build, Unpaid: false } && o.Kind == k) + k switch { EntityKind.Miner => w.Miners.Count, EntityKind.Mill => w.Mills.Count, EntityKind.Lab => w.Labs.Count, EntityKind.Freight => w.FreightYards.Count, EntityKind.Inverter => w.Inverters.Count, EntityKind.SandStore => w.SandStores.Count, EntityKind.SunTower => w.SunTowers.Count, EntityKind.GridStation => w.Station == null ? 0 : 1, EntityKind.GridTower => w.Towers.Count, EntityKind.Booster or EntityKind.Purifier => w.Boosters.Count(b => b.Kind == k), _ when WaterRules.IsPump(k) => w.WaterPumps.Count(p => p.Kind == k), _ => w.Plants.Count(p => p.Kind == k) + w.Factories.Count(p => p.Kind == k) };
             for (int i = 0; i < n; i++) worth += World.PriceOf(k, i);
         }
         foreach (var k in OilRules.Machines)
@@ -55,7 +55,7 @@ static class ThoroughTests
         if (w.LabKw < 0 || w.LabKw > w.LabNeedKw) return $"Labore bekommen {w.LabKw} von {w.LabNeedKw}";
         foreach (var l in w.Labs) if (l.Power is < 0 or > 100) return $"Labor mit {l.Power} % Strom";
         if (w.Points < 0 || Enum.GetValues<Probe>().Any(p => w.ProbesOf(p) < 0)) return $"{w.Points} Forschungspunkte";
-        foreach (var t in ResearchTree.All) if (w.Knows(t.Tech) && t.Step > 0 && !w.Knows(ResearchTree.All[(int)t.Tech - 1].Tech)) return $"{t.Name} ohne die Stufe davor";
+        foreach (var t in ResearchTree.All) if (w.Knows(t.Tech) && t.Step > 0 && ResearchLinks.Before(t.Tech) is { } first && !w.Knows(first)) return $"{t.Name} ohne die Stufe davor";
         if (w.LossKw < 0) return $"Verlust {w.LossKw}";
         foreach (var p in w.Plants)
         {

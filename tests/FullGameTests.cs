@@ -84,7 +84,7 @@ static class FullGameTests
         {
             var map = MapGenerator.Generate(seed, biome, MapSettings.Region(seed, difficulty));
             w ??= World.NewRegion(seed, biome, difficulty, args.Contains("wasser"));
-            var player = new RegionPlayer(w, map); if (log) player.Log = t => Say(w, t);
+            var player = new RegionPlayer(w, map) { Grinds = args.Contains("staub"), Third = args.Contains("stufe3") }; if (log) player.Log = t => Say(w, t);
             string? broken = null; long seconds = 0, start = w.Tick; double slow = 0;
             player.EachSecond = () =>
             {
@@ -101,7 +101,7 @@ static class FullGameTests
                     foreach (string what in new[] { "Kohle von Hand gehackt", "von Hand geschaufelt", "Kraftwerk 1 am Netz", "Kraftwerk 2 am Netz", "Upgrade gekauft", "Gehilfe gekauft", "Labor gebaut", "etwas erforscht", "Vertrag unterschrieben", "Kohleband zur Industriestadt" })
                         check($"{name}: {what}", player.Firsts.ContainsKey(what), player.Firsts.TryGetValue(what, out long at) ? $"nach {at / 1200} min" : "nie");
                     w = Pause(w, "staedte");
-                    var next = new RegionPlayer(w, map) { Log = player.Log, EachSecond = player.EachSecond }; player = next; start = w.Tick;
+                    var next = new RegionPlayer(w, map) { Grinds = player.Grinds, Third = player.Third, Log = player.Log, EachSecond = player.EachSecond }; player = next; start = w.Tick;
                 }
                 player.Leave();
             }

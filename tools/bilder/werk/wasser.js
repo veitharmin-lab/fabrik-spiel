@@ -3,11 +3,11 @@
 import {bau,DIRS,FARBEN as F,SHADER} from './bau.js';
 export {SHADER};export const FARBEN={...F,rohrB:'#2f6fb0',rohrBD:'#1f4d82',rohrBH:'#7cc0e4',saug:'#8fd0d6',saugH:'#d6f3ef',petrol:'#3f8a90',petrolH:'#86cfc9',petrolD:'#2a5a61',see:'#23495c',seeH:'#4d8796',zifferblatt:'#efe6cf'},N=230;
 const TAU=Math.PI*2,BILDER=6,UV={uv:()=>[0,1]};
-const helfer=(k,B)=>{const{b}=B;
+export const helfer=(k,B)=>{const{b}=B;
  // Rohr am Boden durch diese Punkte, y = Hoehe der Mitte
  const rohr=(w,y=5,p='rohrB',h='rohrBH')=>{k.O();for(let i=0;i+1<w.length;i++){const[a,c]=[w[i],w[i+1]];B.balken([a[0],y,a[1]],[c[0],y,c[1]],6,4.6,p,'werk');const q=a[0]==c[0]?-1.2:0;B.balken([a[0]+q,y+4.6,a[1]],[c[0]+q,y+4.6,c[1]],q?.9:1.4,.4,h,'werk')}};
  const schelle=(x,z,quer)=>{k.O();quer?b(x-4.6,x+4.6,2,11,z-.8,z+.8,'hell'):b(x-1.6,x+1.6,2,11,z-4.2,z+4.2,'hell')};
- const flansch=(x,z,s)=>{k.O();if(s=='E'||s=='W'){const i=s=='E'?-1:1;b(Math.min(x,x+i*3.4),Math.max(x,x+i*3.4),1,11.5,z-4.4,z+4.4,'hell')}else{const i=s=='S'?-1:1;b(x-4.8,x+4.8,1,11,Math.min(z,z+i*1.6),Math.max(z,z+i*1.6),'hell');if(s=='S'){B.scheibe(x,5.6,3.6,z,z+.2,'rohrBD');B.scheibe(x,5.6,2,z+.2,z+.4,'tief')}}};
+ const flansch=(x,z,s,d='rohrBD')=>{k.O();if(s=='E'||s=='W'){const i=s=='E'?-1:1;b(Math.min(x,x+i*3.4),Math.max(x,x+i*3.4),1,11.5,z-4.4,z+4.4,'hell')}else{const i=s=='S'?-1:1;b(x-4.8,x+4.8,1,11,Math.min(z,z+i*1.6),Math.max(z,z+i*1.6),'hell');if(s=='S'){B.scheibe(x,5.6,3.6,z,z+.2,d);B.scheibe(x,5.6,2,z+.2,z+.4,'tief')}}};
  const handrad=(x,z,y=15)=>{k.O();b(x-.7,x+.7,8,y-2,z-.5,z+.5,'grauD');B.ring(x,y,4,2,z-.2,z+.5,'orange','cable',UV);B.scheibe(x,y,1.2,z-.2,z+.5,'gold','cable',UV)};
  // Motor: dunkler Kasten mit Rippen auf dem Dach und einem Luefter vorn
  const motor=(x0,x1,h,z0,z1,w=0)=>{k.O();b(x0,x1,2,h,z0,z1,'schieferD');for(let z=z0+1.5;z<z1-1;z+=3)B.linie(x0+.5,x1-.5,h,h+.5,z,z+1.2,'grau');B.linie(x0,x1,h-1,h,z1,z1+.2,'hell');B.luefter((x0+x1)/2,(h+2)/2,Math.min((x1-x0)/2,(h-2)/2)-1,z1,w)};
@@ -57,6 +57,6 @@ const druck=(k,R,v)=>{const o=DRUCK[R],B=bau(k,{W:2}),H=helfer(k,B),{b}=B,quer=R
  if(v.druck!=null){k.eigen(1);const w=TAU*(.62-.31*v.druck/2);k.O();B.strich([px-Math.cos(w)*1.2,my-Math.sin(w)*1.2],[px+Math.cos(w)*3.8,my+Math.sin(w)*3.8],1.3,pz+.5,pz+.8,'tief','cable',UV);k.eigen(0)}
  if(v.lauf!=null){k.eigen(1);k.O();for(let i=0;i<4;i++){const w=v.lauf*TAU/4/BILDER+i*TAU/4,q=(a,l)=>[px+Math.cos(w+a)*l,y+Math.sin(w+a)*l];B.vieleck([q(-.2,1.4),q(-.5,r-4.9),q(.35,r-5.6),q(.9,1.8)],pz+.5,pz+.8,'hell')}B.scheibe(px,y,1.9,pz+.8,pz+1.2,'orange');B.scheibe(px,y,.9,pz+1.2,pz+1.4,'gold');k.eigen(0)}};
 // ---- Anschluss am Rand eines Kraftwerks, ein Feld gross
-const anschluss=(k,R)=>{const B=bau(k,{W:1}),H=helfer(k,B),e={E:[32,12.5],W:[0,12.5],S:[16,25],N:[16,0]}[R],i={E:[22,12.5],W:[10,12.5],S:[16,17],N:[16,8]}[R];H.rohr([i,e]);k.O();R=='E'||R=='W'?B.b(i[0]-2.4,i[0]+2.4,1,12,7,18,'grauD'):B.b(10,22,1,12,i[1]-2,i[1]+2,'grauD');H.flansch(...e,R)};
+export const anschluss=(k,R,p='rohrB',h='rohrBH',d='rohrBD')=>{const B=bau(k,{W:1}),H=helfer(k,B),e={E:[32,12.5],W:[0,12.5],S:[16,25],N:[16,0]}[R],i={E:[22,12.5],W:[10,12.5],S:[16,17],N:[16,8]}[R];H.rohr([i,e],5,p,h);k.O();R=='E'||R=='W'?B.b(i[0]-2.4,i[0]+2.4,1,12,7,18,'grauD'):B.b(10,22,1,12,i[1]-2,i[1]+2,'grauD');H.flansch(...e,R,d)};
 const satz=(n,h,bild,mehr=[])=>DIRS.flatMap(R=>[{name:`${n}_${R}`,w:2,d:2,h,links:55,nurSchatten:1,build:k=>bild(k,R,{lauf:0,druck:2})},{name:`${n}_${R}`,w:2,d:2,h,links:55,noShadow:1,build:(k,v)=>bild(k,R,v),base:{},layers:[...Array(BILDER)].map((_,i)=>[`${n}_${R}_lauf_${i}`,{lauf:i},'eigen']).concat(mehr.map(([q,v])=>[`${n}_${R}_${q}`,v,'eigen']))}]);
 export function bilder(){return[...satz('grundwasserpumpe',3,brunnen),...satz('uferpumpe',2,ufer),...satz('druckstation',3,druck,[0,1,2,3,4].map(i=>[`druck_${i+1}`,{druck:i}])),...DIRS.map(R=>({name:'wasseranschluss_'+R,w:1,d:1,h:1,links:20,noShadow:1,build:k=>anschluss(k,R)}))]}

@@ -14,7 +14,7 @@ public readonly record struct CleanZone(int X, int Y, int Width, int Height)
 public static class CleanAir
 {
     /// <summary>Hat einen Schornstein, der rußt: Kohle- und Ölkraftwerke. Dieselgeneratorfarm und Schmelzofen stören niemanden.</summary>
-    public static bool HasChimney(EntityKind k) => k is EntityKind.Plant or EntityKind.Plant2 or EntityKind.OilPlant;
+    public static bool HasChimney(EntityKind k) => PlantSpec.Is(k) || k == EntityKind.OilPlant;
 }
 
 public sealed partial class City

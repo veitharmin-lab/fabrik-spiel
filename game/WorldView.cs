@@ -45,7 +45,7 @@ public partial class WorldView : Node2D
         Popup(_refundText, new Vector2(r.X * TileW, r.Y * TileH) + new Vector2(TileW, TileH) * r.Size / 2f);
     }
 
-    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt or EntityKind.Splitter => BeltHeight, EntityKind.Crossing => 26,
+    static float HeightOf(EntityKind k) => k switch { EntityKind.Miner or EntityKind.Mill => 14, EntityKind.Plant or EntityKind.Plant2 or EntityKind.Plant3 or EntityKind.Lab => 40, EntityKind.Cable => 0, EntityKind.Pole => 61, EntityKind.Turbine or EntityKind.Turbine2 => 10, EntityKind.Battery => 24, EntityKind.Belt or EntityKind.Splitter => BeltHeight, EntityKind.Crossing => 26,
         EntityKind.Module or EntityKind.CrystalModule => 0, EntityKind.Inverter => 12, EntityKind.Mirror => 24, EntityKind.SandStore => 72, EntityKind.SunTower => 60,
         EntityKind.Pipe => 0, EntityKind.Pump => 24, EntityKind.Tank or EntityKind.Injector => 14, EntityKind.MotorHall => 62, EntityKind.Coker => 90, EntityKind.WellPump or EntityKind.Booster => 24, EntityKind.ShorePump => 8, _ => 40 };
     /// <summary>Fläche auf dem Schirm mit Dach. Ein Mast ist schmal und verdeckt kaum, was hinter ihm liegt.</summary>
@@ -66,7 +66,7 @@ public partial class WorldView : Node2D
         {
             EntityKind.Miner => box.Merge(Of(Atlas.Mine.Wheel[Looks.Mine(Sim)][(int)e.Dir][0])),
             EntityKind.Plant => box.Merge(Of(Atlas.Plant.Body[Looks.Plant(Sim)][(int)e.Dir])),
-            EntityKind.Plant2 => box.Merge(Of(Atlas.Plant2[Looks.Plant2(Sim)][(int)e.Dir])),
+            EntityKind.Plant2 or EntityKind.Plant3 => box.Merge(Of(Atlas.DustPlant.Of(e.Kind).Body[Looks.Plant(Sim, e.Kind)][(int)e.Dir])),
             _ => box,
         };
     }
@@ -267,7 +267,7 @@ public partial class WorldView : Node2D
                 break;
             case EntityKind.Mill: Pic(Atlas.MillShadow[(int)e.Dir], o); break;
             case EntityKind.Plant: Pic(Atlas.Plant.Shadow[Looks.Plant(Sim)][(int)e.Dir], o); break;
-            case EntityKind.Plant2: Pic(Atlas.Plant2Shadow[Looks.Plant2(Sim)][(int)e.Dir], o); break;
+            case EntityKind.Plant2 or EntityKind.Plant3: Pic(Atlas.DustPlant.Of(e.Kind).Shadow[Looks.Plant(Sim, e.Kind)][(int)e.Dir], o); break;
             case EntityKind.Lab: Pic(Atlas.LabShadow, o); break;
             case var k when Atlas.Oil.Machines.TryGetValue(k, out var oil): Pic(oil.Shadow[(int)e.Dir], o); break;
             case EntityKind.Tank: Pic(Atlas.Oil.TankShadow, o); break;
@@ -356,7 +356,7 @@ public partial class WorldView : Node2D
             case EntityKind.Miner: DrawMiner(o, dir, m as Miner); break;
             case EntityKind.Mill: DrawMill(o, dir, m as Mill); break;
             case EntityKind.Plant: DrawPlant(o, dir, m as Plant); break;
-            case EntityKind.Plant2: DrawPlant2(o, dir, m as Plant); break;
+            case EntityKind.Plant2 or EntityKind.Plant3: DrawDustPlant(kind, o, dir, m as Plant); break;
             case EntityKind.Lab: DrawLab(o, m as Lab); break;
             case EntityKind.Freight: DrawFreight(o, dir, m as FreightYard); break;
             case EntityKind.Cable: DrawCable(x, y, null, _alpha); break;
@@ -372,7 +372,7 @@ public partial class WorldView : Node2D
             case EntityKind.Pump: DrawPump(o, dir, m as Pump); break;
             case EntityKind.Injector: DrawInjector(o, dir, m as Injector); break;
             case EntityKind.WellPump or EntityKind.ShorePump: DrawWaterPump(kind, o, dir, m as WaterPump); break;
-            case EntityKind.Booster: DrawBooster(o, dir, m as Booster); break;
+            case EntityKind.Booster or EntityKind.Purifier: DrawBooster(kind, o, dir, m as Booster); break;
             case EntityKind.OilPlant or EntityKind.MotorHall: DrawBurner(kind, o, dir, m as Burner); break;
             case EntityKind.Column or EntityKind.Coker: DrawRefiner(kind, o, dir, m as Refiner); break;
             default: DrawWorks(kind, o, dir, m as Works); break;
@@ -407,7 +407,7 @@ public partial class WorldView : Node2D
         }
         Vector2 at;
         if (World.HasChute(kind)) { var (ox, oy) = World.OutputCell(x, y, size, dir); at = CellCenter(ox, oy); }
-        else if (kind is EntityKind.Plant or EntityKind.Plant2 or EntityKind.GridStation or EntityKind.OilPlant or EntityKind.MotorHall) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
+        else if (PlantSpec.Is(kind) || kind is EntityKind.GridStation or EntityKind.OilPlant or EntityKind.MotorHall) at = new((x + size / 2f + dir.Dx() * (size + 1) / 2f) * TileW, (y + size / 2f + dir.Dy() * (size + 1) / 2f) * TileH); // Strom, an der ganzen Seite
         else return;
         DrawArrow(at, dir);
     }
@@ -445,9 +445,10 @@ public partial class WorldView : Node2D
             var col = clash != null ? new Color(1, 0.25f, 0.2f) : start || fits && missing > 0 ? new Color(0.80f, 0.78f, 0.72f) : fits ? (Sim.InReach(c.X, c.Y, size) ? new Color(0.3f, 1, 0.4f) : new Color(0.45f, 0.75f, 1)) : new Color(1, 0.25f, 0.2f);
             DrawRect(r, new Color(col, 0.18f));
             DrawRect(r, col, false, 3);
-            if (clash is { } mixed) _texts.Add(ClashText(c.X, c.Y, mixed), new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
+            var under = new Vector2(r.Position.X, r.End.Y + 28 + UnderPorts(kind));
+            if (clash is { } mixed) _texts.Add(ClashText(c.X, c.Y, mixed), under, 26, UiTheme.Text);
             else if (fits && missing > 0) // Platz passt, nur das Geld fehlt
-                _texts.Add(T($"es fehlen {missing:N0} $"), new Vector2(r.Position.X, r.End.Y + 28), 26, UiTheme.Text);
+                _texts.Add(T($"es fehlen {missing:N0} $"), under, 26, UiTheme.Text);
         }
         else if (Main.Tool == Tool.Blueprint) DrawHeldBlueprint();
         else if (Main.Tool == Tool.Mark) DrawMarking();

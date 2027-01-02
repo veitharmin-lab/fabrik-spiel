@@ -7,7 +7,7 @@ namespace Fabrik;
 
 public enum Tool { None, Belt, Miner, Plant, Cable, Pole, Mill, Plant2, Lab, Furnace, Hall, Turbine, GeneratorWorks, RotorWorks, Turbine2, ElectricFurnace, CellWorks, BatteryWorks, Battery, GridStation, GridTower, Freight,
     GlassFurnace, ModuleWorks, Module, Inverter, SandStore, MirrorWorks, Mirror, SunTower, SiliconFurnace, CrystalPuller, CrystalModule,
-    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, WellPump, ShorePump, Booster, Splitter, Crossing, Demolish, Mark, Blueprint }
+    Pipe, Pump, Tank, OilPlant, Column, MotorHall, Coker, Injector, WellPump, ShorePump, Booster, Purifier, Plant3, Splitter, Crossing, Demolish, Mark, Blueprint }
 
 /// <summary>Verbindet Simulation, Eingabe, Kamera und Anzeige.</summary>
 public partial class Main : Node2D
