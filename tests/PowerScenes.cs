@@ -8,12 +8,18 @@ using Fabrik.Testlabor;
 static class PowerScenes
 {
     const int Second = World.TicksPerSecond, Minute = 60 * Second;
+    /// <summary>So viele Karten probiert eine Szene höchstens. Findet sie keine, ist etwas kaputt, und das soll man lesen können, statt endlos zu warten.</summary>
+    const int Maps = 100;
 
     /// <summary>Jede Szene nimmt die erste Karte ab einer festen Nummer, auf der sie zeigt, was sie soll. Ändert sich eine Regel, findet sie sich selbst eine andere.</summary>
     public static void Write(Action<string, World> save)
     {
-        void Make(string name, int first, Func<int, World?> build) { for (int seed = first; ; seed++) if (build(seed) is { } w) { save(name, w); return; } }
-        Make("windpark", 8, WindPark); Make("speicher", 15, Buffer); Make("nacht", 13, Night); Make("abend", 24, Evening); Make("solar", 16, Tower);
+        void Make(string name, int first, Func<int, World?> build)
+        {
+            for (int seed = first; seed < first + Maps; seed++) if (build(seed) is { } w) { save(name, w); return; }
+            throw new InvalidOperationException($"Szene {name}: Auf {Maps} Karten ab Nummer {first} zeigt keine, was sie soll. Der Bau der Szene in PowerScenes.cs passt nicht mehr zu den Regeln.");
+        }
+        Make("windpark", 8, WindPark); Make("speicher", 45, Buffer); Make("nacht", 13, Night); Make("abend", 24, Evening); Make("solar", 16, Tower);
         Make("oel", 9, Refinery); Make("ausbau", 67, Stages); Make("abriss", 45, Works); Make("kurort", 20, Spa);
     }
 
@@ -68,6 +74,13 @@ static class PowerScenes
         return site.Find(kind, mines, nearX ?? Site.Middle(c, true), nearY ?? Site.Middle(c, false), reach, mines * 7 / 2) is { } line && site.Build(line) is { } p && site.Connect(p, c) > 0 && LabScenes.Water(w, p) ? p : null;
     }
 
+    /// <summary>Ein Windrad ragt mit Mast und Flügeln nach hinten über alles, was dort steht. Vor einer Batterie nähme es die Sicht auf ihren Füllstand.</summary>
+    static bool Hides(EntityKind turbine, int x, int y, Entity e)
+    {
+        var (up, wide) = turbine == EntityKind.Turbine2 ? (6, 2.2) : (4, 1.3); // so weit in Feldern, über dem Sockel und zu beiden Seiten
+        return y > e.Y && y - up < e.Y + e.Size && Math.Abs(x + World.SizeOf(turbine) / 2.0 - e.X - e.Size / 2.0) < wide + e.Size / 2.0;
+    }
+
     /// <summary>Stellt etwas möglichst nah an diesen Punkt und hängt es an das nächste Kabel. Das Bild ist breiter als hoch, deshalb zählt auf und ab doppelt.</summary>
     static Source? Near(Site site, EntityKind k, double x, double y, int reach, int minYield = 0)
     {
@@ -76,7 +89,7 @@ static class PowerScenes
         foreach (var (px, py) in (from py in Enumerable.Range((int)y - reach, 2 * reach) from px in Enumerable.Range((int)x - reach, 2 * reach)
                                   let dx = px + size / 2.0 - x let dy = 2 * (py + size / 2.0 - y) let d = dx * dx + dy * dy where d <= reach * reach orderby d select (px, py)))
         {
-            if (!Free(px, py) || k is EntityKind.Turbine or EntityKind.Turbine2 && w.YieldAt(k, px, py) < minYield) continue;
+            if (!Free(px, py) || k is EntityKind.Turbine or EntityKind.Turbine2 && (w.YieldAt(k, px, py) < minYield || w.Batteries.Any(b => Hides(k, px, py, b)))) continue;
             if (World.NeedsPiece(k)) w.GivePieces(k, 1);
             if (!w.TryPlace(k, px, py, Dir.East)) return null;
             var s = (Source)w.At(px, py)!; if (site.Attach(s) >= 0) return s;
@@ -126,10 +139,11 @@ static class PowerScenes
         if (Coal(site, c, EntityKind.Plant, 6, 34) is not { } p) return null;
         int side = p.X > c.X ? 1 : -1; var parts = new List<Entity> { p }; double x = Site.Middle(c, true) + side * 12, y = Site.Middle(c, false) + 1;
         foreach (var k in new[] { EntityKind.Battery, EntityKind.Battery, EntityKind.Battery, EntityKind.Turbine2, EntityKind.Turbine2, EntityKind.Turbine2, EntityKind.Turbine }) if (Near(site, k, x, y, 26, 45) is { } s) parts.Add(s); else return null;
-        if (!Frame(w, c, 40, parts.Take(6))) return null;
+        if (!Frame(w, c, 40, parts.Take(6).Concat(w.Miners))) return null;
         Until(w, calm - 20 * Second); Size(c, 22_000);
-        for (int i = 0; i < w.Batteries.Count; i++) w.Batteries[i].Stored = BatteryRules.Capacity * (50 + 5 * i) / 100;
-        Until(w, calm); w.Money = 5_000; w.GivePieces(EntityKind.Turbine, 2); w.GivePieces(EntityKind.Battery, 1); w.SetBar(6, EntityKind.Turbine); w.SetBar(7, EntityKind.Battery); return w;
+        foreach (var b in w.Batteries) b.Stored = BatteryRules.Capacity * 61 / 100; // knapp unter dem fünften von sechs Leuchtstreifen: Den gewinnen alle drei zugleich, wenn sie laden, und verlieren ihn, wenn sie liefern
+        Until(w, calm); if (w.ChargeKw < 18_000) return null;
+        w.Money = 5_000; w.GivePieces(EntityKind.Turbine, 2); w.GivePieces(EntityKind.Battery, 1); w.SetBar(6, EntityKind.Turbine); w.SetBar(7, EntityKind.Battery); return w;
     }
 
     /// <summary>Kohle und ein Solarfeld ohne Speicher. Es wird Abend, und was die Sonne trug, geht aus. Die Fabrik und der Rest der Stadt laufen mit Kohle durch die Nacht.</summary>
@@ -196,7 +210,7 @@ static class PowerScenes
         if (!Frame(w, c, 15, w.Miners.Append<Entity>(p).Append(q))) return null;
         long morning = World.DayTicks - 20 * Second; // der zweite Morgen, damit bis zum Abend viel Zeit bleibt
         Until(w, morning - 20 * Second); Size(c, 20_000);
-        Until(w, morning); w.Money = 5_000; return w;
+        Until(w, morning); w.Money = 5_000; w.HireForTest(3); return w; // mit Gehilfen, denn die Figur reicht nur vier Felder weit, und die Folge soll man gleich nach dem Klick sehen
     }
 
     /// <summary>Kürzester Weg für ein Kabel von diesem Gebäude zu einem Anschluss der Stadt.</summary>
@@ -276,23 +290,85 @@ static class PowerScenes
     }
 
     /// <summary>
-    /// Zwei Kraftwerke der ersten Art und eins der zweiten, dem eine Pumpe fehlt, an einer Stadt, die viel mehr braucht. Jeder Weg aus der Frage bringt etwas, und
-    /// man kann es ablesen: die Pumpe wenig, weil nur ein Kraftwerk durstig ist, die Stufen mehr, das neue Kraftwerk am meisten, und für das liegt Kohle bereit.
+    /// Drei Kraftwerke an einem Kohlefeld vor einer Stadt, die viel mehr braucht, und daneben Platz und Kohle für ein viertes. Jeder Weg aus der Frage bringt gleich etwas,
+    /// das man ablesen kann: Kraftwerk 1 und ein Kraftwerk 2 haben Wasser und Kohle für mehr Stufen, dem anderen Kraftwerk 2 fehlt eine Pumpe.
     /// </summary>
     internal static World? Stages(int seed)
     {
-        var site = Open(seed, Biomes.Meadow); var w = site.World; var c = w.City;
-        Buy(w, Upgrade.CableCapacity, 5);
-        if (Coal(site, c, EntityKind.Plant2, 8, 50) is not { } dry) return null; var spare = w.WaterPumps[^1];
-        // Der Platz für das nächste bleibt frei: erst hinstellen, dann wieder weg
-        if (site.Find(EntityKind.Plant2, 8, dry.X, dry.Y, 40, 28) is not { } free || site.Build(free) is not { } next || site.Connect(next, c, false) < 0) return null;
-        for (int i = 0; i < 2; i++) if (Coal(site, c, EntityKind.Plant, 6, 70) == null) return null;
-        foreach (var (_, x, y, _) in Site.Parts(free)) w.Remove(x, y);
-        w.Remove(spare.X, spare.Y); w.Step();
-        if (!Frame(w, c, 50, [dry, w.WaterPumps[0], new Pole(free.X, free.Y)])) return null;
-        long morning = World.DayTicks - 20 * Second;
-        Until(w, morning - 20 * Second); Size(c, 85_000);
-        Until(w, morning); w.Money = 20_000; w.SetBar(6, EntityKind.Plant2); return w;
+        var site = Open(seed, Biomes.Meadow); var w = site.World;
+        foreach (var u in new[] { Upgrade.MinerSpeed, Upgrade.BeltSpeed, Upgrade.CableCapacity }) Buy(w, u, World.MaxUpgradeLevel); // zu kaufen bleibt nur, wonach gefragt wird, und vier Minen reichen für ein Kraftwerk 2
+        foreach (var c in w.Cities.Where(c => c.Type.Id != "kurort")) foreach (var rows in Rows(w, c))
+        {
+            if (Four(site, c, rows))
+            {
+                long morning = World.DayTicks - 20 * Second;
+                Until(w, morning - 20 * Second); Size(c, 95_000);
+                Until(w, morning); w.Money = 20_000; w.SetBar(6, EntityKind.Plant2); w.HireForTest(2); return w;
+            }
+            foreach (var e in w.Miners.Concat<Entity>(w.Plants).Concat(w.Poles).Concat(w.WaterPumps).Concat(w.Belts).ToList()) w.Remove(e.X, e.Y);
+            foreach (var e in w.Cables.ToList()) w.Remove(e.X, e.Y);
+        }
+        return null;
+    }
+
+    /// <summary>Baut die vier Reihen auf, stellt die Figur und nimmt die letzte wieder weg. Falsch, wenn Kabel, Wasser oder Bild nicht passen.</summary>
+    static bool Four(Site site, City c, Site.Line[] rows)
+    {
+        var w = site.World; var all = new List<Plant>(); int before = 0;
+        foreach (var l in rows) if (site.Build(l) is { } p) all.Add(p); else return false;
+        foreach (var p in all) { before = w.Cables.Count; if (!(before == 0 ? site.Connect(p, c) > 0 : Tie(w, p))) return false; }
+        foreach (var p in all) if (!LabScenes.Water(w, p)) return false;
+        LabScenes.Water(w, all[0]); w.Step(); // auf der anderen Seite noch mehr, für die nächsten Stufen
+        List<WaterPump> Of(int i) => [.. w.WaterPumps.Where(u => u.Ports[0].Net == all[i].Ports[0].Net)];
+        if (all.Select(p => p.Ports[0].Net).Distinct().Count() < 4 || Of(0).Count < 3) return false;
+        var gone = Of(3).Concat<Entity>(Of(1).TakeLast(1)).Concat(Of(0).Skip(3)).ToList();
+        if (!Frame(w, c, 50, w.Plants.Concat<Entity>(w.Miners).Concat(w.WaterPumps).Except(Of(3)))) return false;
+        foreach (var e in gone.Concat(w.Cables.Skip(before).ToList())) w.Remove(e.X, e.Y);
+        foreach (var (_, x, y, _) in Site.Parts(rows[3])) w.Remove(x, y);
+        w.Step(); return true;
+    }
+
+    /// <summary>Lagen für vier Reihen an der Kohle bei dieser Stadt, die zusammen ins Bild passen: das Kraftwerk 2 mit Luft nach oben, das durstige, Kraftwerk 1 und der freie Platz.</summary>
+    static IEnumerable<Site.Line[]> Rows(World w, City c)
+    {
+        var known = new Dictionary<Site.Line, bool>(); double mx = Site.Middle(c, true), my = Site.Middle(c, false); int rx = 14 + c.Layout.Width / 2, ry = 6 + c.Layout.Height / 2;
+        bool Good(Site.Line l) => known.TryGetValue(l, out bool ok) ? ok : known[l] = Ground(w, l);
+        static Site.Line Big(int x, int y, bool east) => new(EntityKind.Plant2, x, y, east, 4, 0);
+        // Zwei Reihen Rücken an Rücken, die dritte darüber oder darunter
+        var trios = (from y in Enumerable.Range((int)my - ry, 2 * ry + 1) from x in Enumerable.Range((int)mx - rx, 2 * rx + 1) let a = Big(x, y, false) where Good(a)
+                     from side in Enumerable.Range(x + 1, 2) from next in Enumerable.Range(y - 2, 5) let b = Big(side, next, true) where Good(b)
+                     from dy in Enumerable.Range(-9, 19) where Math.Abs(dy) >= 6 && Math.Abs(y + dy - next) >= 6 from dx in Enumerable.Range(x - 1, side - x + 3) from east in new[] { true, false } let d = Big(dx, y + dy, east) where Good(d)
+                     orderby Math.Abs(x - mx) + 2 * Math.Abs(y + dy / 2 - my) select new[] { a, b, d }).ToList();
+        foreach (var t in trios.Where((_, i) => i % (1 + trios.Count / 100) == 0)) // Nachbarn gleichen sich, deshalb nur jede soundsovielte
+        {
+            var boxes = t.Select(Box).ToList(); int x0 = boxes.Min(b => b.X), y0 = boxes.Min(b => b.Y), x1 = boxes.Max(b => b.Right), y1 = boxes.Max(b => b.Bottom);
+            for (int y = y1 - 12; y <= y0 + 12; y++) for (int x = x0 - 8; x <= x1 + 8; x++) foreach (bool east in new[] { true, false })
+            {
+                var one = new Site.Line(EntityKind.Plant, x, y, east, 2, 0); if (!Good(one)) continue; var o = Box(one);
+                if (Math.Max(y1, o.Bottom) - Math.Min(y0, o.Y) > 14 || boxes.Exists(b => o.X < b.Right && o.Right > b.X && o.Y < b.Bottom && o.Bottom > b.Y)) continue;
+                foreach (var (i, j, k) in new[] { (0, 1, 2), (1, 0, 2), (2, 0, 1), (2, 1, 0), (0, 2, 1), (1, 2, 0) }) yield return [t[i], t[j], one, t[k]];
+            }
+        }
+    }
+    static (int X, int Y, int Right, int Bottom) Box(Site.Line l) { var all = Site.Parts(l).ToList(); return (all.Min(o => o.x), all.Min(o => o.y), all.Max(o => o.x + World.SizeOf(o.kind)), all.Max(o => o.y + World.SizeOf(o.kind))); }
+
+    /// <summary>Passt die Reihe hierhin, und liegt unter jeder Mine genug Kohle?</summary>
+    static bool Ground(World w, Site.Line l) => Site.Parts(l).All(o => w.Fits(o.kind, o.x, o.y)) && Site.Parts(l).Where(o => o.kind == EntityKind.Miner).Sum(o => w.CoalUnder(o.x, o.y)) >= l.Mines * 3;
+
+    /// <summary>Kürzester Weg für ein Kabel vom Kraftwerk zum nächsten, das schon liegt.</summary>
+    static bool Tie(World w, Plant p)
+    {
+        var before = new Dictionary<(int x, int y), (int x, int y)?>(); var queue = new Queue<(int x, int y)>();
+        void Visit(int x, int y, (int, int)? was) { if (w.InBounds(x, y) && w.At(x, y) == null && w.Fits(EntityKind.Cable, x, y) && before.TryAdd((x, y), was)) queue.Enqueue((x, y)); }
+        for (int i = 0; i < p.Size; i++) Visit(p.Dir == Dir.East ? p.X + p.Size : p.X - 1, p.Y + i, null);
+        while (before.Count < 6000 && queue.TryDequeue(out var at))
+            for (var d = Dir.East; d <= Dir.North; d++)
+            {
+                if (w.CableAt(at.x + d.Dx(), at.y + d.Dy()) == null) { Visit(at.x + d.Dx(), at.y + d.Dy(), at); continue; }
+                for ((int x, int y)? k = at; k != null; k = before[k.Value]) w.TryPlace(EntityKind.Cable, k.Value.x, k.Value.y, Dir.East);
+                return true;
+            }
+        return false;
     }
 
     // ---- Zeigt jede Szene noch, wonach sie fragt? ----
@@ -313,8 +389,10 @@ static class PowerScenes
 
         w = Load("speicher"); c = Town(w); Seen("speicher", w, c, w.Batteries, w.Turbines.Take(2), w.Plants, w.Miners);
         var bare = Load("speicher"); foreach (var b in bare.Batteries.ToList()) bare.Remove(b.X, b.Y);
-        var full = new List<int>(); lit = Lit(w, c, 120, () => full.Add((int)(w.Batteries.Sum(b => b.Level) * 100 / w.Batteries.Count)));
-        check("  die Batterien laden sichtbar und geben es in der Flaute wieder her", full.Max() > full[0] + 8 && full[119] < full.Max() - 5 && full.IndexOf(full.Max()) is > 20 and < 100, $"voll {S(full)} %");
+        var full = new List<int>(); var bars = w.Batteries.Select(_ => new List<int>()).ToArray(); // sechs Leuchtstreifen, siehe DrawHub im Spiel
+        lit = Lit(w, c, 120, () => { full.Add((int)(w.Batteries.Sum(b => b.Level) * 100 / w.Batteries.Count)); for (int i = 0; i < bars.Length; i++) bars[i].Add(1 + (int)(w.Batteries[i].Level * 6)); });
+        check("  jede Batterie bekommt beim Laden einen Leuchtstreifen dazu und verliert ihn in der Flaute wieder", bars.All(b => b[40] > b[5] && b[75] > b[5] && b[115] < b[75]), $"voll {S(full)} %, Streifen {string.Join(" | ", bars.Select(S))}");
+        check("  kein Windrad verdeckt eine Batterie", !w.Turbines.Any(t => w.Batteries.Any(b => Hides(t.Kind, t.X, t.Y, b))));
         check("  nur ihretwegen bleibt es hell", lit.Skip(5).All(p => p == 100) && Lit(bare, Town(bare), 120)[119] < 95, $"hell {S(lit)} %, ohne sie am Ende {100L * Town(bare).SuppliedKw / Town(bare).DemandKw} %");
 
         w = Load("nacht"); c = Town(w); Seen("nacht", w, c, w.Inverters, w.Modules, w.Plants); var sun = new List<int>();
@@ -331,9 +409,12 @@ static class PowerScenes
         check("  nur der Rauch hält ihn auf, Strom ist übrig", lit.Skip(5).All(p => p == 100) && c.Limit == CityLimit.Soot && w.MaxKwOf(near) - near.LoadKw > 4_000, $"{c.Limit}, Kraftwerk {near.LoadKw} von {w.MaxKwOf(near)} kW");
 
         w = Load("abriss"); c = Town(w); Seen("abriss", w, c, w.Plants, w.Miners); int parts = w.Plants.Count;
-        var without = Enumerable.Range(0, parts).Select(i => { var cut = Load("abriss"); cut.Remove(cut.Plants[i].X, cut.Plants[i].Y); return Lit(cut, Town(cut), 60)[59]; }).ToList();
-        var poles = w.Poles.Select(p => { var cut = Load("abriss"); cut.Remove(p.X, p.Y); cut.Step(); return cut.Miners.Count(m => m.Feeder is not { Live: true }); }).ToList();
-        check("  alles ist hell, und jedes Kraftwerk und jeder Mast hat eine Folge, wenn er fehlt", parts == 2 && Lit(w, c, 120).Skip(5).All(p => p == 100) && without.All(p => p < 80) && poles.All(n => n > 0), $"ohne ein Kraftwerk hell {string.Join(" ", without)} %, ohne einen Mast stehen {string.Join(" ", poles)} Minen");
+        // Einrahmen und bestätigen, wie im Spiel: Die Gehilfen müssen gleich fertig sein
+        World Cut(Entity e, out int took) { var cut = Load("abriss"); cut.Do(CommandType.RemoveArea, e.X, e.Y, c: (e.Y + e.Size - 1) * cut.Width + e.X + e.Size - 1); took = Wait(cut); return cut; }
+        int slowest = 0; var without = w.Plants.Select(p => { var cut = Cut(p, out int took); slowest = Math.Max(slowest, took); return cut.Plants.Count == parts - 1 ? Lit(cut, Town(cut), 60)[59] : 100; }).ToList();
+        var poles = w.Poles.Select(p => { var cut = Cut(p, out int took); slowest = Math.Max(slowest, took); cut.Step(); return cut.Miners.Count(m => m.Feeder is not { Live: true }); }).ToList();
+        check("  wer abreißt, sieht gleich, was fehlt: Jedes Kraftwerk und jeder Mast hat eine Folge", slowest < 10 && without.All(p => p < 80) && poles.All(n => n > 0), $"fertig nach {slowest} s, ohne ein Kraftwerk hell {string.Join(" ", without)} %, ohne einen Mast stehen {string.Join(" ", poles)} Minen");
+        check("  vorher ist alles hell", parts == 2 && Lit(w, c, 120).Skip(5).All(p => p == 100));
 
         w = Load("solar"); c = Town(w); Seen("solar", w, c, w.SunTowers, w.SandStores); full.Clear(); var heat = new List<int>();
         lit = Lit(w, c, 240, () => { full.Add((int)(100 * w.SandStores.Sum(s => s.Stored) / w.SandStores.Sum(s => s.Capacity))); heat.Add(w.SunTowers[0].HeatKw); });
@@ -343,7 +424,7 @@ static class PowerScenes
         lit = Lit(w, c, 290, () => { foreach (var p in w.Pumps) if (p.Grams == 0) still.Add("Pumpe"); foreach (var r in w.Refiners) if (r.GramsPerSecond <= 0) still.Add("Kolonne"); foreach (var b in w.Burners) if (b.LoadKw == 0) still.Add($"{b.Kind}"); });
         check("  von der Pumpe bis zur Stadt steht nichts still", lit.Skip(5).All(p => p == 100) && still.Count == 0 && w.Burners.Count == 2, $"{w.Pumps.Sum(p => p.GramsPerSecond):0} g/s, {string.Join(" und ", w.Burners.Select(b => $"{b.LoadKw} kW"))}, still: {string.Join(", ", still.GroupBy(s => s).Select(g => $"{g.Key} {g.Count()} s"))}");
 
-        Ways(check, Load); w = Load("ausbau"); Seen("ausbau", w, Town(w), w.Plants.Where(p => p.Kind == EntityKind.Plant2), w.WaterPumps.Take(1));
+        Ways(check, Load); w = Load("ausbau"); Seen("ausbau", w, Town(w), w.Plants, w.Miners, w.WaterPumps);
     }
 
     static City Town(World w) => w.Cities.Where(c => c.Connected).MaxBy(c => c.DayKw)!;
@@ -356,22 +437,40 @@ static class PowerScenes
         return all;
     }
 
-    /// <summary>Die drei Wege aus der Frage zum Ausbauen, jeder auf seiner eigenen Kopie und mit dem Geld, das da ist.</summary>
+    /// <summary>Jeder Weg aus der Frage zum Ausbauen, auf seiner eigenen Kopie, mit dem Geld, das da ist, und in zwei Minuten. Die Stufen zählen für jede Kraftwerksart einzeln.</summary>
     static void Ways(Checker check, Func<string, World> load)
     {
+        int took = 0;
         (int Kw, long Cost) Try(Func<World, bool> build)
         {
             var w = load("ausbau"); long money = w.Money; if (!build(w)) return (0, 0);
-            long cost = money - w.Money; Go(w, 150); long sum = 0; for (int s = 0; s < 50; s++) { Go(w, 1); sum += Town(w).SuppliedKw; }
-            return ((int)(sum / 50), cost);
+            long cost = money - w.Money; took = Wait(w); Go(w, 90 - took); long sum = 0; for (int s = 0; s < 30; s++) { Go(w, 1); sum += Town(w).SuppliedKw; }
+            return ((int)(sum / 30), cost);
         }
-        static Plant Dry(World w) => w.Plants.First(p => p.Kind == EntityKind.Plant2);
         var now = Try(_ => true);
-        var pump = Try(w => { var p = Dry(w); var u = w.WaterPumps.MinBy(u => Math.Abs(u.X - p.X) + Math.Abs(u.Y - p.Y))!; w.Remove(u.X, u.Y); return LabScenes.Water(w, p); });
-        var stages = Try(w => { while (w.TryBuy(Upgrade.Plant1)) { } return true; });
-        var plant = Try(w => Coal(new Site(w, MapGenerator.Generate(w.Seed, Biomes.Meadow, MapSettings.Region(w.Seed, Difficulty.Easy))), w.City, EntityKind.Plant2, 8, 40, Dry(w).X, Dry(w).Y) != null);
-        string info = $"jetzt {now.Kw} kW, Pumpe {pump.Kw - now.Kw} kW für {pump.Cost} $, Stufen {stages.Kw - now.Kw} kW für {stages.Cost} $, Kraftwerk 2 {plant.Kw - now.Kw} kW für {plant.Cost} $";
-        check("Szene ausbau: Pumpe, Stufen und Kraftwerk 2 bringen alle etwas, und jedes deutlich mehr als das davor", pump.Kw > now.Kw + 3_000 && stages.Kw > pump.Kw + 3_000 && plant.Kw > stages.Kw + 3_000, info);
-        check("  und jeder Weg ist zu bezahlen", new[] { pump, stages, plant }.All(t => t.Cost is > 0 and <= 20_000), info);
+        var pump = Try(w => Ask(w, plan => { var dry = plan.Plants.Where(p => p.Kind == EntityKind.Plant2).MinBy(p => p.WaterKw)!; foreach (var u in plan.WaterPumps.Where(u => u.Ports[0].Net == dry.Ports[0].Net).ToList()) plan.Remove(u.X, u.Y); return LabScenes.Water(plan, dry); }));
+        var first = Try(w => w.TryBuy(Upgrade.Plant1)); var second = Try(w => w.TryBuy(Upgrade.Plant2));
+        var plant = Try(w => Ask(w, plan => Spots(plan).Any(l => new Site(plan).Build(l) is { } p && Tie(plan, p) && LabScenes.Water(plan, p))));
+        string info = $"jetzt {now.Kw} kW, Pumpe {pump.Kw - now.Kw} kW für {pump.Cost} $, Stufe Kraftwerk 1 {first.Kw - now.Kw} kW für {first.Cost} $, Stufe Kraftwerk 2 {second.Kw - now.Kw} kW für {second.Cost} $, neues Kraftwerk 2 {plant.Kw - now.Kw} kW für {plant.Cost} $, gebaut in {took} s";
+        check("Szene ausbau: Pumpe, jede Stufe und Kraftwerk 2 bringen in zwei Minuten alle etwas, das neue Kraftwerk mit Abstand am meisten", new[] { pump, first, second }.All(t => t.Kw > now.Kw + 2_500 && plant.Kw > t.Kw + 8_000), info);
+        check("  und jeder Weg ist zu bezahlen, und der Gehilfe baut schnell genug", new[] { pump, first, second, plant }.All(t => t.Cost is > 0 and <= 20_000) && took is > 0 and < 30, info);
     }
+
+    /// <summary>Plätze im Bild, auf die noch ein Kraftwerk 2 mit vier Minen passt.</summary>
+    static IEnumerable<Site.Line> Spots(World w)
+    {
+        var v = new View((int)w.Player.X, (int)w.Player.Y);
+        return from y in Enumerable.Range(v.Y - 7, 14) from x in Enumerable.Range(v.X - 17, 35) from east in new[] { true, false } let l = new Site.Line(EntityKind.Plant2, x, y, east, 4, 0)
+               where Ground(w, l) && Site.Parts(l).All(o => v.Shows(o.x, o.y, World.SizeOf(o.kind), World.SizeOf(o.kind))) select l;
+    }
+
+    /// <summary>Plant alles, was auf einer Kopie dazukommt, auch hier, wie mit der Maus. Bauen müssen es die Gehilfen.</summary>
+    static bool Ask(World w, Func<World, bool> build)
+    {
+        static IEnumerable<Entity> All(World w) => w.Belts.Concat<Entity>(w.Miners).Concat(w.Plants).Concat(w.Poles).Concat(w.WaterPumps).Concat(w.Cables);
+        var plan = SaveGame.Read(SaveGame.Write(w)); plan.Step();
+        return build(plan) && All(plan).Where(e => (e.Kind == EntityKind.Cable ? w.CableAt(e.X, e.Y) : w.At(e.X, e.Y)) == null).ToList().TrueForAll(e => w.TryPlan(e.Kind, e.X, e.Y, e.Dir));
+    }
+    /// <summary>So viele Sekunden, bis kein Auftrag mehr offen ist.</summary>
+    static int Wait(World w) { int s = 0; for (; w.Orders.Count > 0 && s < 90; s++) Go(w, 1); return s; }
 }
