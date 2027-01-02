@@ -1,23 +1,22 @@
 using Fabrik.Sim;
 
 /// <summary>
-/// Baut die Vorlagen „Bandklick“ und „Ausbau“ des Testlabors auf echten Karten: "labor vorlagen ORDNER". Ändern sich Regeln so, dass eine ihren Zweck verliert, entsteht sie hier neu. Die aus FactoryScenes.cs schreibt derselbe Aufruf.
+/// Baut die Vorlage „Bandklick“ des Testlabors auf einer echten Karte und mit demselben Aufruf die Szenen aus DealScenes, FactoryScenes und PowerScenes: "labor vorlagen ORDNER".
+/// Ändern sich Regeln so, dass eine ihren Zweck verliert, entsteht sie hier neu.
 /// Jede Lage zeigt in wenigen Sekunden, worum es geht. Die Fragen dazu stehen in testlabor/katalog.json.
 /// </summary>
 static class LabScenes
 {
-    sealed class Enough : Exception;
-
     public static void Write(string folder)
     {
         Directory.CreateDirectory(folder);
         void Save(string name, World w) { File.WriteAllText(Path.Combine(folder, name + ".json"), SaveGame.Write(w)); Console.WriteLine($"{name}: {w.Cities[0].Name}, {w.Money} $, Kraftwerke {w.Plants.Count}, Pumpen {w.WaterPumps.Count}, Stufe {w.LevelOf(Upgrade.Plant1) + 1}, {w.SuppliedKw / 1000.0:0.0} MW, {w.Tick / 1200} min, Figur bei {w.Player.X:0} {w.Player.Y:0}"); }
-        Save("bandklick", Belt()); Save("ausbau", Stages());
+        Save("bandklick", Belt());
         DealScenes.Write(folder);
         Save("anschluss", FactoryScenes.First()); Save("stadt", FactoryScenes.Town(2)); Save("wachstum", FactoryScenes.Town(4)); Save("band", FactoryScenes.Belts()); Save("forschung", FactoryScenes.Research()); Save("konkurrenz", FactoryScenes.Rivals());
+        PowerScenes.Write(Save);
     }
 
-    static void Stand(World w, Entity e, int size) => Stand(w, e.X + size / 2, e.Y + size + 2);
     /// <summary>Auf das nächste freie Feld.</summary>
     static void Stand(World w, int x, int y)
     {
@@ -80,15 +79,5 @@ static class LabScenes
             if (need == 0) return true;
         }
         return false;
-    }
-
-    /// <summary>Eine Region nach gut einer Stunde, gespielt vom Testspieler: Geld für ein paar Stufen ist da, das Wasser reicht gerade für die jetzige, und Kraftwerk 2 ist frei.</summary>
-    static World Stages()
-    {
-        var map = MapGenerator.Generate(24, Biomes.Meadow, MapSettings.Region(24, Difficulty.Normal)); var w = World.NewRegion(24, Biomes.Meadow, Difficulty.Normal, true);
-        var player = new RegionPlayer(w, map);
-        player.EachSecond = () => { if (w.Tick > 60 * 1200 && w.Plants.Count > 1 && w.StateOf(EntityKind.Plant2) == BuildState.Free) throw new Enough(); };
-        try { player.BuildCities(); } catch (Enough) { }
-        var late = SaveGame.Read(SaveGame.Write(w)); late.Money = 20_000; Stand(late, late.Plants[0], 3); return late;
     }
 }
