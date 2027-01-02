@@ -6,7 +6,7 @@ using Fabrik.Sim;
 /// </summary>
 static class CoalTests
 {
-    public static void Run(Action<string, bool, string> check, int maps) => TestParts.Run(check, Ways, Reasons, Calms, Exports, Shared, Tight, Scarce, Blinks, Forks, Mixed, Idle, Fresh, Saves, Cold, C => Promises(C, maps));
+    public static void Run(Action<string, bool, string> check, int maps) => TestParts.Run(check, Ways, Reasons, Calms, Exports, Shared, Tight, Scarce, Blinks, Forks, Mixed, Dust, Retired, Idle, Fresh, Saves, Cold, C => Promises(C, maps));
 
     static World Empty() => new(120, 80, 1) { Money = 10_000_000, BlueprintsFree = true, SecondStageSeen = true, CoalMined = MillRules.CoalToUnlock };
     static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity => w.TryPlace(k, x, y, d) && w.At(x, y) is T e ? e : throw new Exception($"{k} passt nicht auf {x}, {y}");
@@ -342,6 +342,50 @@ static class CoalTests
                 (kind == EntityKind.Plant ? cases : alike).Add(($"{mines} Minen", () => { var w = DealYards.Fork(mines, 0, true, goal, kind); w.Cities[0].SetSteps(1); (w.Cities[1].Offered, w.Cities[1].Trust) = (true, trust); w.Boost(3); return w; }));
         var (signed, failed, first) = DealYards.Count(cases, city: 1, days: 3, grow: true); var same = DealYards.Count(alike, city: 1, days: 3, grow: true);
         Check("Verschiedene Kraftwerke an einem Band: Was angeboten wird, hält drei Tage", signed > 0 && failed == 0 && same is { Signed: > 0, Failed: 0 }, $"{cases.Count} Anlagen, {signed} unterschrieben, {failed} ausgefallen {first}, bei gleichen Kraftwerken {same.Signed} und {same.Failed} {same.First}");
+    }
+
+    /// <summary>Kraftwerk 2 und 3 an einem Band mit Kohlenstaub: Jedes verbrennt seinen Anteil mit seinem eigenen Wert.</summary>
+    static void Dust(Checker Check)
+    {
+        const EntityKind Two = EntityKind.Plant2, Three = EntityKind.Plant3; var rows = new List<string>(); bool close = true;
+        foreach (int mines in new[] { 4, 12 })
+            foreach (var (a, b) in new[] { (Two, Two), (Three, Three), (Three, Two), (Two, Three) })
+            {
+                var w = DealYards.Dusty(mines, a, b, 60_000); DealYards.Plant(w, 62, 31, EntityKind.Plant).Endless = true; w.Boost(5); long got = 0; w.Step(); // das dritte versorgt nur die Mühlen
+                for (int t = 0; t < 8_000; t++)
+                {
+                    w.Step(); foreach (var c in w.Cities) c.SetSteps(1);
+                    foreach (var p in w.Plants.Take(2)) { if (t >= 2_000) got += (long)p.Dust * w.EnergyOf(p.Kind, ItemType.Dust) + p.LoadKw; p.Dust = 0; }
+                }
+                long said = w._coalWayKw[w._coalWay[0]]; got /= 6_000; close &= got <= said * 1.02 && got >= said * 0.97; rows.Add($"{mines} Minen {a}+{b}: {said}, {got} kW");
+            }
+        Check("Verschiedene Kraftwerke an einem Band mit Kohlenstaub: Es kommt an, was gerechnet ist", close, string.Join("; ", rows));
+
+        long alone = DealYards.Dusty(8, Two, Two, 60_000) is var two && Stepped(two) ? two._coalWayKw[0] : 0; var still = DealYards.Dusty(8, Two, Three, 60_000, dry: true); still.Step();
+        Check("Ein Kraftwerk 3 ohne Pumpe steht still: Den Staub verbrennt das andere", still._coalWayKw is [var kw] && kw == alone && still._plantShareKw[1] == 0 && still._plantShareKw[0] == kw, $"{string.Join("/", still._coalWayKw)} kW, zwei Kraftwerke 2 {alone} kW");
+
+        var cases = from m in new[] { 7, 9, 10, 12 } from goal in new[] { 60_000, 125_000 } from trust in new[] { 2, 4 } from steps in new[] { 3, 20 } from flip in new[] { false, true }
+                    select ($"{m} Minen, {goal} kW, Vertrauen {trust}, {steps} Stockwerke{(flip ? ", getauscht" : "")}", (Func<World>)(() => { var w = DealYards.Dusty(m, flip ? Two : Three, flip ? Three : Two, goal); w.Boost(3); w.Cities[0].SetSteps(steps); (w.Cities[1].Offered, w.Cities[1].Trust) = (true, trust); return w; }));
+        var (signed, failed, first) = DealYards.Count(cases, city: 1, settle: 3_000, days: 3);
+        Check("Kraftwerk 2 und 3 an einem Staubband: Was angeboten wird, hält drei Tage", signed > 10 && failed == 0, $"{signed} unterschrieben, {failed} ausgefallen {first}");
+        static bool Stepped(World w) { w.Step(); return true; }
+    }
+
+    /// <summary>In Netzen mit Sonne zählen Kraftwerke nicht mit, die nur noch dastehen. Sonst bremst jedes stehen gelassene die Städte, als fehlte nachts Kohle.</summary>
+    static void Retired(Checker Check)
+    {
+        World Sunny(Action<World>? add = null)
+        {
+            var w = DealYards.Dusty(12, EntityKind.Plant3, EntityKind.Plant3, 60_000); w.Boost(2); DealYards.Solar(w, 112, 64); DealYards.Solar(w, 121, 64); WindTests.Wire(w, 111, 61, 111, 68); WindTests.Wire(w, 112, 68, 130, 68);
+            add?.Invoke(w); foreach (var c in w.Cities) c.SetSteps(3); for (int i = 0; i < 4 * World.DayTicks; i++) w.Step(); return w;
+        }
+        void Old(World w, bool wired, int mines = 0)
+        {
+            for (int i = 0; i < 2; i++) { Put<Plant>(w, EntityKind.Plant2, 96, 79 + 10 * i); if (wired) WindTests.Wire(w, 100, 80 + 10 * i, 110, 80 + 10 * i); }
+            if (wired) WindTests.Wire(w, 110, 61, 110, 90); if (mines > 0) { DealYards.Line(w, 56, 80, Dir.East, 40); DealYards.Mines(w, 56, 80, mines); }
+        }
+        var all = new[] { Sunny(), Sunny(w => Old(w, false)), Sunny(w => Old(w, true)), Sunny(w => Old(w, false, 16)) }; var steps = all.Select(w => w.Cities.Sum(c => c.Steps)).ToArray();
+        Check("Sonne: alte Kraftwerke ohne Kabel oder ohne Kohle bremsen keine Stadt, und ihre Minen zählen nicht für die anderen", steps[0] > 60 && steps.All(s => Math.Abs(s - steps[0]) <= 2) && all.All(w => w.CountCoal() == all[0].CountCoal()), $"Stockwerke {string.Join("/", steps)}, Promille {string.Join("/", all.Select(w => w.CountCoal()))}");
     }
 
     /// <summary>Was gerade nicht arbeiten kann, bringt auch keine Kohle: eine Mühle ohne Mast, ein Koker ohne Schweröl.</summary>

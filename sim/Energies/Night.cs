@@ -63,14 +63,22 @@ public sealed partial class World
 
     /// <summary>
     /// So viel Promille ihrer Leistung halten die Kohlekraftwerke auf Dauer, gemessen an dem, was die Minen mit vollem Strom fördern und die Koker an Koks geben. Mit Sonne stehen sie am Tag
-    /// still, dann ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt.
+    /// still, dann ist jeder Bunker voll, auch wenn nachts nur halb so viel Kohle nachkommt. Was ohne Kabel, ohne Pumpe oder ohne Kohle nur noch dasteht, zählt nicht mit,
+    /// und auch nicht die Minen, deren Kohle nur dorthin führt.
     /// </summary>
     internal int CountCoal()
     {
         if (_plants.Count == 0) return 0;
         long energy = 0, size = 0, steps = 0;
-        foreach (var p in _plants) { long kw = MaxKwOf(p.Kind); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000; }
+        bool Runs(int i) => _plants[i].HasUse && (_plants[i].Endless || _plantCoalKw[i] > 0 || _plants[i] is { Stock: > 0, WaterKw: > 0 });
+        bool known = _plantCoalKw.Length == _plants.Count && _coalWaySteps.Length == _coalWayKw.Length, any = known && Enumerable.Range(0, _plants.Count).Any(Runs); var used = new bool[_coalWaySteps.Length];
+        for (int i = 0; i < _plants.Count; i++)
+        {
+            if (any && !Runs(i)) continue;
+            var p = _plants[i]; if (known) used[_coalWay[i]] = true; long kw = MaxKwOf(p.Kind); energy += kw / 1000 * EnergyOf(p.Kind, p.Fuel); size += kw / 1000;
+        }
         foreach (var m in _miners) if (m.Ore == ItemType.Coal) steps += m.OwnPower || m.Feeder != null ? m.Cells * MinerSpeedPercent : 0;
+        if (known) for (int i = 0; i < used.Length; i++) if (!used[i]) steps -= _coalWaySteps[i];
         long mined = steps * (energy / size) / Miner.ProgressNeeded;
         foreach (var m in _works)
             if (m.Feeder != null) foreach (var part in m.Recipe.In)

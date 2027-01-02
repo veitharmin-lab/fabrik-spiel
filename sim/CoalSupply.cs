@@ -15,6 +15,8 @@ public sealed partial class World
     internal long[] _plantCoalKw = [];
     /// <summary>Je Kraftwerk: So viel davon bekommt es, wenn alle an seinem Kohlenweg gleichmäßig laufen.</summary>
     internal long[] _plantShareKw = [];
+    /// <summary>Je Kohlenweg: So viel fördern seine Minen mit vollem Strom, gerechnet wie Miner.Progress, samt dem Koks der Koker.</summary>
+    long[] _coalWaySteps = [];
 
     /// <summary>Nach jedem Umbau, jedem Upgrade und jeder Forschung. Hängt nur daran, was dasteht, deshalb kommt nach dem Laden dasselbe heraus.</summary>
     void FindCoalWays()
@@ -50,30 +52,35 @@ public sealed partial class World
         for (int i = belts; i < all; i++) pool[Root(i)] += i < mills ? once[i] : Grinds(i, once);
         for (int i = mills; i < all; i++) staub[Root(i)] += Grinds(i, coal);
 
+        // Ein Kraftwerk, zu dem gar keine Pumpe führt, steht still. Was nicht mehr in seinen Bunker passt, verbrennen die anderen
+        var fed = Fed(); var runs = _plants.Select(p => !p.NeedsWater || fed.Contains(p.Ports[0].Net)).ToArray();
         _coalWay = new int[_plants.Count];
         var roots = new List<int>(); var kw = new long[_plants.Count]; long[] sum = new long[all], best = new long[all], bestDust = new long[all];
         for (int i = 0; i < belts; i++)
             for (int k = 0; k < _order[i].Ends; k++)
-                if (Next(i, k) is var at && at >= belts && at < mills) { long d = TakesDust(at) ? Math.Min(lane, dust[i]) : 0; kw[at - belts] += Energy(at, d, Math.Min(lane - d, coal[i])); }
+                if (Next(i, k) is var at && at >= belts && at < mills && runs[at - belts]) { long d = TakesDust(at) ? Math.Min(lane, dust[i]) : 0; kw[at - belts] += Energy(at, d, Math.Min(lane - d, coal[i])); }
         for (int i = 0; i < _plants.Count; i++)
         {
             int at = belts + i, root = Root(at);
             if ((_coalWay[i] = roots.IndexOf(root)) < 0) { _coalWay[i] = roots.Count; roots.Add(root); }
+            if (!runs[i]) continue;
             sum[root] += kw[i] += Energy(at, TakesDust(at) ? ground[at] : 0, own[at]); // was ohne Band gleich hineinfällt
             best[root] = Math.Max(best[root], EnergyOf(_plants[i].Kind, ItemType.Coal)); if (TakesDust(at)) bestDust[root] = Math.Max(bestDust[root], EnergyOf(_plants[i].Kind, ItemType.Dust));
         }
         _plantCoalKw = kw;
-        _coalWayKw = [.. roots.Select(r => Math.Min(sum[r], Math.Min(pool[r], staub[r]) * Math.Max(best[r], bestDust[r]) / Piece + Raw(r, Math.Max(0, pool[r] - staub[r]))))];
-        var most = new long[roots.Count]; for (int i = 0; i < _plants.Count; i++) most[_coalWay[i]] += MaxKwOf(_plants[i].Kind);
-        _plantShareKw = [.. _plants.Select((p, i) => Math.Min(kw[i], _coalWayKw[_coalWay[i]] * MaxKwOf(p.Kind) / most[_coalWay[i]]))];
+        _coalWayKw = [.. roots.Select(r => Math.Min(sum[r], Burnt(r, Math.Min(pool[r], staub[r]), bestDust[r] > 0 ? ItemType.Dust : ItemType.Coal) + Burnt(r, Math.Max(0, pool[r] - staub[r]), ItemType.Coal)))];
+        var most = new long[roots.Count]; for (int i = 0; i < _plants.Count; i++) if (runs[i]) most[_coalWay[i]] += MaxKwOf(_plants[i].Kind);
+        _plantShareKw = [.. _plants.Select((p, i) => runs[i] ? Math.Min(kw[i], _coalWayKw[_coalWay[i]] * MaxKwOf(p.Kind) / most[_coalWay[i]]) : 0)];
+        _coalWaySteps = new long[roots.Count]; for (int i = 0; i < all; i++) if (own[i] > 0 && roots.IndexOf(Root(i)) is >= 0 and var way) _coalWaySteps[way] += own[i] / 1000;
 
-        long Raw(int root, long coal) // Hängen verschiedene Kraftwerke daran, holt das schwächere aus seinem Anteil weniger heraus
+        long Burnt(int root, long pieces, ItemType fuel) // Hängen verschiedene Kraftwerke daran, holt das schwächere aus seinem Anteil weniger heraus
         {
-            long most = coal * best[root] / Piece; int share = 0;
-            for (int i = 0; i < _plants.Count; i++) if (Root(belts + i) == root) share++;
+            long top = fuel == ItemType.Dust ? bestDust[root] : best[root], most = pieces * top / Piece; int share = 0;
+            bool Burns(int i) => runs[i] && Root(belts + i) == root && (fuel == ItemType.Coal || TakesDust(belts + i));
+            for (int i = 0; i < _plants.Count; i++) if (Burns(i)) share++;
             for (int i = 0; i < _plants.Count; i++)
-                if (Root(belts + i) == root && EnergyOf(_plants[i].Kind, ItemType.Coal) is var e && e < best[root])
-                    most -= Math.Min(coal / share, Math.Min(MaxKwOf(_plants[i].Kind), kw[i]) * Piece / e) * (best[root] - e) / Piece;
+                if (Burns(i) && EnergyOf(_plants[i].Kind, fuel) is var e && e < top)
+                    most -= Math.Min(pieces / share, Math.Min(MaxKwOf(_plants[i].Kind), kw[i]) * Piece / e) * (top - e) / Piece;
             return most;
         }
         long Grinds(int mill, long[] into) => _mills[mill - mills].Feeder == null ? 0 : Math.Min(grind, into[mill]); // ohne Strom steht sie

@@ -316,6 +316,14 @@ public sealed partial class World
             foreach (var s in g.Lifts) s.Cells = CellsTo(g, s.In);
         }
     }
+    /// <summary>In diese Leitungen gibt eine Pumpe, auch über Druckstationen und Aufbereitungen hinweg. Wie viel ankommt, steht hier nicht.</summary>
+    HashSet<PipeNet> Fed()
+    {
+        var fed = _waterPumps.Select(p => p.Ports[0].Net).ToHashSet();
+        for (bool again = fed.Count > 0; again;) { again = false; foreach (var b in _boosters) if (!b.Dead && fed.Contains(b.In.Net)) again |= fed.Add(b.Out.Net); }
+        return fed;
+    }
+
     /// <summary>So viele Rohre liegen nach der letzten Suche davor. Der Anschluss selbst zählt nicht.</summary>
     static int CellsTo(WaterGrid g, int node) => g.Way[node] < 0 ? -1 : Math.Max(0, g.Way[node] - 1);
 

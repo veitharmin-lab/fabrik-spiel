@@ -38,6 +38,23 @@ static class DealYards
         w.Cities[0].SetSteps(3); return w;
     }
 
+    /// <summary>Ein Band, an dem jede Mine ihre eigene Mühle hat, dahinter ein Splitter auf zwei Kraftwerke mit vollem Staubbunker.</summary>
+    internal static World Dusty(int mines, EntityKind first, EntityKind second, int goal, bool dry = false)
+    {
+        var w = Land(Town(150, 16, goal), Town(150, 56, goal)); w.Learn(Tech.Purification); Line(w, 20, 40, Dir.East, 40);
+        for (int i = 0; i < mines; i++)
+        {
+            int x = 20 + i / 2 * 2, y = i % 2 == 0 ? 36 : 43; var d = i % 2 == 0 ? Dir.South : Dir.North;
+            w.PutCoal(x, y, 2); Put<Miner>(w, EntityKind.Miner, x, y, d).OwnPower = true; Put<Mill>(w, EntityKind.Mill, x, i % 2 == 0 ? 38 : 41, d);
+        }
+        Put<Splitter>(w, EntityKind.Splitter, 60, 40); Line(w, 61, 40, Dir.East, 9); Plant(w, 70, 39, first);
+        Line(w, 60, 41, Dir.South, 9); Line(w, 60, 50, Dir.East, 10); w.Wet = dry; Plant(w, 70, 49, second); w.Wet = false;
+        Wire(w, 74, 40, 110, 40); Wire(w, 74, 50, 110, 50); Wire(w, 110, 20, 110, 60); Wire(w, 111, 20, 149, 20); Wire(w, 111, 60, 149, 60);
+        for (int x = 20; x <= 69; x += 7) { Put<Pole>(w, EntityKind.Pole, x, 35); Put<Pole>(w, EntityKind.Pole, x, 45); }
+        foreach (var p in w.Plants) (p.Coal, p.Dust) = (0, p.Spec.Capacity);
+        return w;
+    }
+
     /// <summary>Oben ein Kohlenetz, unten eines mit Wind oder Sonne. Öfen mit je 10 MW hängen an Masten, die beide versorgen.</summary>
     internal static World Masts(int mines, int turbines, int tiles, int furnaces, int goal)
     {
