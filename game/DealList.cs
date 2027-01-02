@@ -39,7 +39,7 @@ public partial class ContractsWindow
                 DealStand.Slips => new(T($"Es fehlen {missing}"), T($"{WhyShort(w, c)}. In {Seconds(World.TicksToFine(v))} kostet das {fine}."), true),
                 DealStand.Fails => new(T($"Ausfall seit {ChartTime.Long(v.ShortTicks / World.TicksPerSecond)}, es fehlen {missing}"), broke ? T($"{WhyShort(w, c)}. Gerade kostet das keine weitere Strafe.") : T($"{WhyShort(w, c)}. In {Seconds(World.TicksToFine(v))} wieder {fine}."), true),
                 DealStand.Recovers => new(T("Strom ist wieder da"), v.Failing ? T($"Noch {Seconds(World.TicksToSteady(v))}, dann ist der Ausfall vorbei.") : T("Gerade noch ohne Strafe davongekommen.")),
-                _ => new(T("Läuft ohne Ausfall"), T($"Nächster Bonus in {DealCharts.Left(World.DayTicks - v.CleanTicks % World.DayTicks)}: {v.NextBonus:N0} $.") + (c.Offer is { } more ? T($" Will jetzt {Units.Power(more.Kw)}.") : "")),
+                _ => new(T("Läuft ohne Ausfall"), c.Offer is { } more ? T($"Bonus in {DealCharts.Left(World.DayTicks - v.CleanTicks % World.DayTicks)}: {v.NextBonus:N0} $. Will jetzt {Units.Power(more.Kw)}.") : T($"Nächster Bonus in {DealCharts.Left(World.DayTicks - v.CleanTicks % World.DayTicks)}: {v.NextBonus:N0} $.")),
             };
         }
         return stand switch

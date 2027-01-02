@@ -195,8 +195,8 @@ Gerade noch ohne Strafe davongekommen.
 = Just in time, no penalty.
 Läuft ohne Ausfall
 = Running without an outage
-·Will jetzt {0}.
-= ·Now wants {0}.
+Bonus in {0}: {1:N0} $. Will jetzt {2}.
+= Bonus in {0}: ${1:N0}. Now wants {2}.
 Lieferbar
 = You can deliver
 Noch nicht lieferbar
