@@ -78,7 +78,7 @@ public partial class DevTools
         Check("Kommt etwas dazu, ist die Antwort erst wieder möglich, wenn die Folgen neu feststehen", ready && stale && Main.Hud.ClearingReady && Main.Clearing!.Count == had + 1);
         await Press(Key.Escape); Sim.Remove(22, 17); await Frames(2); money = Sim.Money; belts = Sim.Belts.Count;
 
-        await PlaytestClearingPlaces(Picture); ClearingWords();
+        await PlaytestClearingCatchesUp(Stand); await PlaytestClearingPlaces(Picture); ClearingWords();
         money = Sim.Money; belts = Sim.Belts.Count; Main.JumpTo(0.85f); await Frames(12);
 
         // Wer auf leeren Boden drückt und dann ein Gebäude unter die Maus bekommt, reißt es nicht ab
@@ -153,7 +153,26 @@ public partial class DevTools
         int marks = Sim.Orders.Count; Main.MarkArea(new(x0, y0), new(x0 + 7, y0 + 9)); await Until(() => Main.Hud.ClearingReady, 15); locked = 0;
         for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 60 && Sim.Orders.Count > 0;) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; }
         Check($"Auch während er Vorgemerktes wegräumt ({marks} Aufträge, am Ende {Sim.Orders.Count}, {Main.Clearing?.Count} ausgewählt, {locked} Bilder gesperrt)", marks > 0 && Sim.Orders.Count == 0 && locked == 0 && Main.Clearing?.Count == 6);
-        Main.DropClearing();
+        Main.DropClearing(); await Frames(2);
+
+        // Ersetzt er etwas, sind es danach weniger Teile, aber dieselben Plätze
+        for (int y = y0 + 11; y < y0 + 15; y++) for (int x = x0; x < x0 + 8; x++) Sim.TryPlace(EntityKind.Belt, x, y, Dir.East);
+        for (int y = y0 + 11; y < y0 + 15; y += 2) for (int x = x0; x < x0 + 8; x += 2) Sim.Do(CommandType.Plan, x, y, EntityKind.Splitter, Dir.East);
+        int swaps = Sim.Orders.Count; Main.MarkArea(new(x0, y0 + 11), new(x0 + 7, y0 + 14)); await Until(() => Main.Hud.ClearingReady, 15); locked = 0;
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 60 && Sim.Orders.Count > 0;) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; }
+        Check($"Und während er Bänder durch Splitter ersetzt ({swaps} Aufträge, am Ende {Sim.Orders.Count}, {locked} Bilder gesperrt)", swaps > 0 && Sim.Orders.Count == 0 && locked == 0 && Main.Hud.ClearingText.Contains("Splitter")); Main.DropClearing(); await Frames(2);
+    }
+
+    /// <summary>Was man bei offener Frage im Vorbeigehen baut, ändert die Folgen. Die Übersicht holt das nach, ohne den Knopf zu sperren.</summary>
+    async Task PlaytestClearingCatchesUp(Action<double, double> stand)
+    {
+        double px = Sim.Player.X, py = Sim.Player.Y; var wire = Sim.Cables.Where(c => c.Y == 20).OrderBy(c => c.X).ElementAt(3); var plant = Sim.Plants[0]; int lights = Sim.City.SuppliedKw; bool paused = Main.Paused; if (!paused) Main.Do(Act.Pause);
+        stand(wire.X - 12, 23.5); Main.JumpTo(0.5f); await Frames(12); var (wx, wy) = (wire.X, wire.Y); Sim.Remove(wx, wy); Sim.Do(CommandType.Plan, wx, wy, EntityKind.Cable, Dir.East); for (int i = 0; i < 40; i++) Sim.Step();
+        bool cut = Sim.City.SuppliedKw == 0 && Sim.Orders.Count == 1; if (Main.Tool != Tool.Demolish) Main.Select(Tool.Demolish); Main.MarkArea(new(plant.X, plant.Y), new(wx + 1, plant.Y + 2)); await Until(() => Main.Hud.ClearingKnown, 15); string before = Main.Hud.ClearingText; int locked = 0;
+        stand(wx - 1, wy + 2); for (int i = 0; i < 40; i++) Sim.Step();
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 20 && !Main.Hud.ClearingText.Contains("es fehlen");) { await Frames(1); if (!Main.Hud.ClearingReady) locked++; }
+        Check($"Wer im Vorbeigehen das Kabel zur Stadt schließt, liest danach, dass ihr Strom fehlen wird ({locked} Bilder gesperrt)", lights > 0 && cut && !before.Contains("es fehlen") && Sim.Orders.Count == 0 && Sim.City.SuppliedKw > 0 && Main.Hud.ClearingText.Contains("es fehlen") && locked == 0);
+        Main.DropClearing(); if (!paused) Main.Do(Act.Pause); stand(px, py); Main.JumpTo(0.85f); await Frames(12);
     }
 
     /// <summary>Wo auch immer der Bereich liegt und die Maus loslässt: Die Übersicht klappt nicht unter ihr auf und bleibt dann, wo sie ist.</summary>
@@ -180,9 +199,16 @@ public partial class DevTools
             void Tidy() { foreach (int x in laid) Sim.Remove(x, w0.Y); }
             if (size.X > 1280 || ui > 125) { Tidy(); continue; }
             var (p, q) = (screen * new Vector2(.3f, .58f), screen * new Vector2(.78f, .72f)); int plants = Sim.Plants.Count, cables = Sim.Cables.Count;
-            Move(p); await Frames(2); Mouse(p, MouseButton.Left, true); await Frames(2); Move((p + q) / 2); await Frames(2); Move(q); await Frames(3); Mouse(q, MouseButton.Left, false); await Frames(3);
-            bool asks = hud.ClearingShown; await Until(() => hud.ClearingKnown, 15); await picture("breit"); Mouse(q, MouseButton.Left, true); await Frames(1); Mouse(q, MouseButton.Left, false); await Frames(3);
-            Check("Nach einem breiten Bereich reißt ein zweiter Klick an derselben Stelle nichts ab", asks && !Main.ClearingAsks && Sim.Plants.Count == plants && Sim.Cables.Count == cables && Sim.Orders.Count == 0); Tidy();
+            bool asks = true, leapt = false;
+            foreach (var slip in new[] { Vector2.Zero, new(9, 0), new(-7, 3) }) // auch wenn die Hand beim Loslassen verrutscht
+            {
+                Main.Select(Tool.None); Main.Select(Tool.Demolish); await Frames(2);
+                Move(p); await Frames(2); Mouse(p, MouseButton.Left, true); await Frames(2); Move((p + q) / 2); await Frames(2); Move(q); await Frames(3); Mouse(q, MouseButton.Left, false); await Frames(3);
+                asks &= hud.ClearingShown; var first = hud.ClearingRect; Move(q + slip); await Until(() => hud.ClearingKnown, 15); await Frames(2); if (slip == Vector2.Zero) await picture("breit");
+                leapt |= Mathf.Abs(hud.ClearingRect.Position.X - first.Position.X) > 1; Mouse(q + slip, MouseButton.Left, true); await Frames(1); Mouse(q + slip, MouseButton.Left, false); await Frames(3); asks &= !Main.ClearingAsks;
+            }
+            Check("Nach einem breiten Bereich reißt ein zweiter Klick an derselben Stelle nichts ab", asks && Sim.Plants.Count == plants && Sim.Cables.Count == cables && Sim.Orders.Count == 0);
+            Check("Und kommen die Folgen dazu, bleibt die Übersicht auf ihrer Seite", !leapt); Tidy();
         }
         Check($"Die Übersicht klappt nie unter der Maus, auf Knöpfen oder außerhalb auf ({asked} Bereiche{string.Concat(bad.Take(6).Select(b => "; " + b))})", asked >= 40 && bad.Count == 0);
         Check($"Und sie weicht der Maus danach nicht aus ({jumps} Sprünge)", jumps == 0);
@@ -201,6 +227,15 @@ public partial class DevTools
             Main.DropClearing(); await Frames(3); if (!note.Visible) covered++;
         }
         Check($"Im Testlabor macht der Zettel der Übersicht Platz und kommt danach wieder ({hidden} Mal weg, {beside} Mal daneben)", before && hidden + beside >= 3 && covered == 0);
+        // Wer ihn daneben aufklappt, verliert ihn nicht, und was nur für die Übersicht zugeklappt war, geht danach wieder auf
+        var full = paper.Size; int lost = 0, opened = 0; Move(view * new Vector2(.5f, .9f));
+        foreach (var (from, to) in new[] { (new Vector2(.25f, .2f), new Vector2(.4f, .6f)), (new(.35f, .2f), new(.5f, .6f)), (new(.45f, .3f), new(.6f, .6f)) })
+        {
+            Main.MarkArea(WorldView.ToCell(back * (view * from)), WorldView.ToCell(back * (view * to))); await Until(() => hud.ClearingKnown, 15); await Frames(2); if (!note.Visible) { Main.DropClearing(); await Frames(3); continue; }
+            await Click((paper.Position + new Vector2(60, 24)) * 1.25f); await Frames(3); opened++; if (!note.Visible || paper.GetRect().Intersects(hud.ClearingRect)) lost++;
+            Main.DropClearing(); await Frames(3); if (paper.Size.Y < full.Y) { await Click((paper.Position + new Vector2(60, 24)) * 1.25f); await Frames(3); }
+        }
+        Check($"Ein Klick auf den Zettel neben der Übersicht lässt ihn nicht verschwinden ({opened} Mal geklickt, {lost} Mal weg)", opened > 0 && lost == 0);
         note.QueueFree(); Testlab.Current = null; Settings.SetUiScale(100); await Frames(12);
     }
 
@@ -211,6 +246,11 @@ public partial class DevTools
         var some = ClearingOutlook.Of(save, plant.X, plant.Y, plant.X, plant.Y, () => ++asked >= 240); var all = ClearingOutlook.Of(save, plant.X, plant.Y, plant.X, plant.Y);
         Check("Solange er rechnet, steht das da, auch wenn schon Folgen feststehen", some.Any && Hud.CheckedSoFar(some, false) == "prüft, wem danach Strom fehlt" && Hud.CheckedSoFar(null, false) == Hud.CheckedSoFar(some, false));
         Check($"Hört er früher auf, steht da, bis wann geprüft ist ({Hud.CheckedSoFar(some, true)})", Hud.CheckedSoFar(some, true) == "Geprüft sind nur die nächsten 4 Minuten." && all.Any && Hud.CheckedSoFar(all, true) == "");
+        // Fällt nichts aus, steht da, dass es am Abriss liegt. Geht den Städten ohnehin gleich der Strom aus, behauptet die Übersicht nicht das Gegenteil
+        int bx = plant.X - 12, by = plant.Y + 8; Sim.TryPlace(EntityKind.Belt, bx, by, Dir.East); var fine = ClearingOutlook.Of(SaveGame.Write(Sim), bx, by, bx, by);
+        var poor = SaveGame.Read(SaveGame.Write(Sim)); foreach (var m in poor.Miners.ToList()) poor.Remove(m.X, m.Y); foreach (var p in poor.Plants) p.Coal = 30; var dark = ClearingOutlook.Of(SaveGame.Write(poor), bx, by, bx, by); Sim.Remove(bx, by);
+        Check($"Ohne Folgen steht da, dass durch den Abriss nichts ausfällt ({Hud.CheckedSoFar(fine, true)})", fine is { Any: false, Anyway: false } && Hud.CheckedSoFar(fine, true) == "Durch den Abriss fällt in den nächsten 10 Minuten nirgends der Strom aus.");
+        Check($"Wird es ohnehin dunkel, steht das da ({Hud.CheckedSoFar(dark, true)})", dark is { Any: false, Anyway: true } && Hud.CheckedSoFar(dark, true) == "In den nächsten 10 Minuten fehlt Strom, aber nicht wegen des Abrisses.");
         var line = new Clearing(0, 0, 1, 1); (line.Kinds[EntityKind.GridTower], line.Kinds[EntityKind.GridStation]) = (2, 1);
         Check($"Zwei Fernmasten heißen auch so ({Hud.ClearingParts(line)})", Hud.ClearingParts(line).Contains("2\u00a0Fernmasten") && Hud.ClearingParts(line).Contains("1\u00a0Umspannwerk"));
     }

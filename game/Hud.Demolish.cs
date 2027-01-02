@@ -18,9 +18,11 @@ public partial class Hud
     string _clearKey = ""; // wofür die Zeilen geschrieben sind
     Foresight? _outlook; string _outlookFor = ""; ulong _outlookDue; // die Folgen rechnet ein Helfer nebenher aus
     ClearingOutlook? _after; bool _afterAll; // was bisher feststeht, und ob das schon alles ist
+    long _afterTick, _afterParts; // aus welchem Augenblick die Antwort stammt, und was da schon stand
     const double Patience = 1.5, Longest = 12; // Sekunden: dann darf man antworten, und dann hört er auf
-    const ulong Settle = 400; // Millisekunden ohne Änderung, bevor er neu anfängt
-    Vector2 _clearMouse; bool _clearMoved; int _clearSide = -1; // wo die Maus beim Aufklappen stand, ob sie sich seitdem bewegt hat, und auf welcher Seite die Übersicht steht
+    const ulong Settle = 400, Rest = 2000; // Millisekunden ohne Änderung, bevor er neu anfängt, und Pause, bevor er eine Antwort auffrischt
+    const long Stale = 60 * World.TicksPerSecond; // so alt darf eine Antwort werden, dann stimmt „erst in 5 min“ nicht mehr
+    Rect2 _clearWas; int _clearSide = -1; // wo die Übersicht im letzten Bild stand, und auf welcher Seite des Bereichs
 
     /// <summary>Eine Rechnung zu genau einer Auswahl. Ändert sich die, wird sie vergessen.</summary>
     sealed class Foresight
@@ -70,7 +72,7 @@ public partial class Hud
         var c = Main.Clearing!;
         Foresee(c);
         string wait = Main.View.WaitsForMe(c.Parts.Select(WorldView.FieldOf)) is { Length: > 0 } far ? char.ToUpper(far[0]) + far[1..] : ""; // mit Kameras reicht die Sicht weiter, als man gerade arbeiten kann
-        string key = $"{wait} {c.X} {c.Y} {c.Width} {c.Height} {c.Money} {c.Count} {c.Hidden} {c.Coal} {c.Goods} {c.Stored} {string.Join(',', c.Fluids.Values)} {_after?.GetHashCode()} {_afterAll}";
+        string key = $"{wait} {c.X} {c.Y} {c.Width} {c.Height} {c.Money} {c.Count} {c.Hidden} {c.Coal} {c.Goods} {c.Stored} {string.Join(',', c.Fluids.Values)} {string.Join(',', c.Kinds)} {string.Join(',', c.Pieces)} {_after?.GetHashCode()} {_afterAll}";
         if (key != _clearKey)
         {
             _clearKey = key;
@@ -92,58 +94,65 @@ public partial class Hud
     }
 
     /// <summary>
-    /// Rechts neben dem Bereich, sonst links, darunter oder darüber, sonst am Rand des Bildes. Nie unter der Maus, solange die noch dort steht, wo sie
-    /// losgelassen hat, sonst träfe der nächste Klick „Abreißen“. Auf ihrer Seite bleibt die Übersicht, solange dort Platz ist.
+    /// Rechts neben dem Bereich, sonst links, darunter oder darüber, sonst am Rand des Bildes. Unter die Maus kommt sie nie von selbst, sonst träfe der
+    /// nächste Klick „Abreißen“. Fährt man selbst hinein, bleibt sie stehen. Auf ihrer Seite bleibt sie, solange dort Platz ist.
     /// </summary>
     Vector2 BesideClearing(Clearing c, Vector2 size)
     {
-        const float gap = 14, edge = 12;
+        const float gap = 14, edge = 12, tall = 350; // so hoch wird sie, wenn die Folgen dazukommen. Der Platz dafür ist von Anfang an da, sonst spränge sie dann weg
         var at = Main.View.GetGlobalTransformWithCanvas();
         Vector2 from = at * new Vector2(c.X * WorldView.TileW, c.Y * WorldView.TileH) / Scale, to = at * new Vector2((c.X + c.Width) * WorldView.TileW, (c.Y + c.Height) * WorldView.TileH) / Scale;
         var room = (_root.Size - size - Vector2.One * edge).Max(Vector2.One * edge);
         float floor = Mathf.Max(edge, _toolBar.Visible ? Mathf.Min(room.Y, _toolBar.GetGlobalRect().Position.Y - size.Y - 8) : room.Y);
         // Oben nie unter die Leiste links oder die Knöpfe rechts, je nachdem, was über ihr liegt
         float Top(float x) => new[] { _infoPanel, _corner }.Where(b => b.IsVisibleInTree() && b.GetRect() is var r && r.Position.X < x + size.X + 6 && r.End.X > x - 6).Select(b => b.GetRect().End.Y + 8).Append(edge).Max();
-        if (_clearSide < 0) (_clearMouse, _clearMoved) = (Main.MouseScreen, false);
-        _clearMoved |= Main.MouseScreen.DistanceTo(_clearMouse) > 6;
+        float more = _afterAll ? 0 : Mathf.Max(0, tall - size.Y);
 
         float right = to.X + gap, left = from.X - gap - size.X, below = to.Y + gap, above = from.Y - gap - size.Y, along = Mathf.Clamp(to.X - size.X, edge, room.X);
         (float X, float Y, bool Fits) Side(int side) => side switch
         {
             0 => (right, from.Y, right <= room.X && right >= edge), 1 => (left, from.Y, left >= edge && left <= room.X),
-            2 => (along, below, below <= floor && below >= Top(along)), 3 => (along, above, above >= Top(along) && above <= floor),
+            2 => (along, below, below + more <= floor && below >= Top(along)), 3 => (along, above, above - more >= Top(along) && above <= floor),
             4 => (room.X, from.Y, true), _ => (edge, from.Y, true),
         };
         Vector2 At(int side) { var (x, y, _) = Side(side); x = Mathf.Clamp(x, edge, room.X); return new Vector2(x, Mathf.Clamp(y, Mathf.Min(Top(x), floor), floor)).Round(); }
-        bool Free(int side) => _clearMoved || !new Rect2(At(side), size).Grow(4).HasPoint(Mouse);
-        bool Good(int side) => Side(side).Fits && Top(At(side).X) <= floor && Free(side);
-        if (_clearSide < 0 || !Side(_clearSide).Fits || !Free(_clearSide))
-            _clearSide = Enumerable.Range(0, 6).Where(Good).Concat(new[] { 4, 5 }.Where(Free)).Append(4).First();
+        bool Free(Rect2 box) => !box.Grow(4).HasPoint(Mouse);
+        bool Good(int side) => Side(side).Fits && Top(At(side).X) <= floor && Clear(side);
+        bool Clear(int side) { var at = At(side); return Free(new(at, size)) && Free(new(at.X, side == 3 ? at.Y - more : Mathf.Min(at.Y, Mathf.Max(edge, floor - more)), size.X, size.Y + more)); } // auch wenn sie noch wächst
+        if (_clearSide < 0) _clearWas = default;
+        if (_clearSide < 0 || !Side(_clearSide).Fits || Free(_clearWas) && !Free(new(At(_clearSide), size)))
+            _clearSide = Enumerable.Range(0, 6).Where(Good).Concat(new[] { 4, 5 }.Where(s => Free(new(At(s), size)))).Append(4).First();
+        _clearWas = new(At(_clearSide), size);
         return At(_clearSide);
     }
 
-    /// <summary>Lässt ausrechnen, was danach ausfällt, und noch einmal, wenn sich die Auswahl ändert.</summary>
+    /// <summary>
+    /// Lässt ausrechnen, was danach ausfällt, und von vorn, wenn sich die Auswahl ändert. Wird nur gebaut, was darin schon geplant war, oder steht die Frage
+    /// lange offen, frischt er die Antwort nebenher auf: Bis die neue da ist, gilt die alte.
+    /// </summary>
     void Foresee(Clearing c)
     {
-        // Dieselben Teile an denselben Stellen sind dieselbe Auswahl, auch wenn ein Gehilfe Geplantes inzwischen gebaut oder Vorgemerktes weggeräumt hat
-        long parts = c.Parts.Sum(e => (long)HashCode.Combine(e.Kind, e.X, e.Y)) + c.Plans.Sum(o => (long)HashCode.Combine(o.Kind, o.X, o.Y));
-        string now = $"{c.X} {c.Y} {c.Width} {c.Height} {c.Count} {parts}";
+        // Dieselben Plätze sind dieselbe Auswahl, auch wenn ein Gehilfe Geplantes inzwischen gebaut, etwas ersetzt oder Vorgemerktes weggeräumt hat
+        long places = c.Parts.Select(e => (World.LayerOf(e.Kind), e.X, e.Y)).Concat(c.Plans.Select(o => (World.LayerOf(o.Kind), o.X, o.Y))).ToHashSet().Sum(p => (long)p.GetHashCode());
+        long parts = c.Parts.Sum(e => (long)HashCode.Combine(e.Kind, e.X, e.Y));
+        string now = $"{c.X} {c.Y} {c.Width} {c.Height} {places}";
         if (now != _outlookFor)
         {
             bool first = _outlookFor == "";
             Forget();
             (_outlookFor, _outlookDue) = (now, Time.GetTicksMsec() + (first ? 0 : Settle)); // wer daran entlangläuft, ändert die Auswahl dauernd
         }
-        if (_outlook == null && !_afterAll && Time.GetTicksMsec() >= _outlookDue)
+        if (_outlook == null && Time.GetTicksMsec() >= _outlookDue && (!_afterAll || parts != _afterParts || Main.Sim.Tick - _afterTick > Stale))
         {
             string save = SaveGame.Write(Main.Sim); var (a, b) = Main.ClearingArea!.Value; var run = _outlook = new();
+            (_afterTick, _afterParts) = (Main.Sim.Tick, parts);
             run.Work = Task.Run(() => ClearingOutlook.Of(save, a.X, a.Y, b.X, b.Y, () => run.Stop.IsCancellationRequested || run.Clock.Elapsed.TotalSeconds > Longest, o => run.SoFar = o));
         }
         if (_outlook is not { } at) return;
-        if (!at.Work.IsCompleted) { if (at.Clock.Elapsed.TotalSeconds > Patience && at.SoFar != null) _after = at.SoFar; return; }
+        if (!at.Work.IsCompleted) { if (!_afterAll && at.Clock.Elapsed.TotalSeconds > Patience && at.SoFar != null) _after = at.SoFar; return; }
         if (at.Work.IsCompletedSuccessfully) _after = at.Work.Result;
         else { GD.PushError($"Folgen des Abrisses: {at.Work.Exception}"); _after = new(); } // Reached = 0: nicht bekannt
-        (_afterAll, _outlook) = (true, null);
+        (_afterAll, _outlook, _outlookDue) = (true, null, Time.GetTicksMsec() + Rest);
     }
 
     /// <summary>Was für eine andere Auswahl gerechnet wurde, gilt nicht mehr.</summary>
@@ -186,7 +195,8 @@ public partial class Hud
         if (!done || o == null) return T("prüft, wem danach Strom fehlt");
         if (o.Reached == 0) return o.Any ? "" : T("Was danach ausfällt, ließ sich nicht prüfen.");
         string far = o.Reached >= 120 ? T($"{o.Reached / 60} Minuten") : T($"{o.Reached} Sekunden");
-        return !o.Any ? T($"In den nächsten {far} fehlt sonst nirgends Strom.") : o.Reached < ClearingOutlook.Seconds ? T($"Geprüft sind nur die nächsten {far}.") : "";
+        if (o.Any) return o.Reached < ClearingOutlook.Seconds ? T($"Geprüft sind nur die nächsten {far}.") : "";
+        return o.Anyway ? T($"In den nächsten {far} fehlt Strom, aber nicht wegen des Abrisses.") : T($"Durch den Abriss fällt in den nächsten {far} nirgends der Strom aus.");
     }
 
     /// <summary>Wem danach Strom fehlt, das Schlimmste zuerst.</summary>

@@ -123,6 +123,8 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         }
         else Hungry |= Fire < least;
         Ease(w, group, deals, lasts);
+        // Reicht der Druck für kein einziges Stockwerk, brennt nichts, und er käme nie wieder hoch. Ist der Bunker voll, steigt er deshalb auch so
+        if (Steam is > 0 and < FullSteam && Stock >= Spec.Capacity && LoadKw <= Math.Max(FactoryKw, deals ? FirmKw : 0)) Steam++;
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit)
         {
@@ -938,15 +940,21 @@ public sealed partial class World
     void FindOutlets(bool[] seen)
     {
         int cities = _joints.Length + _sources.Count, left = 0; var limit = SaleLimits();
-        for (int i = 0; i < _sources.Count; i++)
+        foreach (var p in _sources) p.OutletKw = p.LoadKw; // merkt sich die echte Last
+        // Erst verkauft jedes, was seine Minen nachliefern, und dann aus dem Bunker. Sonst belegte ein großes Kraftwerk mit einer Mine das ganze Kabel
+        for (int round = 0; round < 2; round++)
         {
-            var p = _sources[i];
-            p.OutletKw = p.LoadKw; // merkt sich die echte Last
-            p.OfferKw = p.LoadKw + (p.ReachesCity && p.MaySell ? (int)Math.Min(p.RestKw, LimitAt(i)) : 0);
-            left += p.OfferKw - p.LoadKw;
+            left = 0;
+            for (int i = 0; i < _sources.Count; i++)
+            {
+                var p = _sources[i]; long most = p.ReachesCity && p.MaySell ? Math.Min(Math.Max(0, p.AvailableKw - p.OutletKw), LimitAt(i)) : 0;
+                if (round == 0 && p is Plant { Endless: false }) most = Math.Clamp(_plantCoalKw[i] - p.OutletKw, 0, most);
+                p.OfferKw = p.OutletKw + (int)most;
+                left += p.OfferKw - p.LoadKw;
+            }
+            for (int i = 0; i < _cities.Count && left > 0; i++)
+                if (_cities[i].Connected) left -= Distribute(left, cities + i, _keep, seen);
         }
-        for (int i = 0; i < _cities.Count && left > 0; i++)
-            if (_cities[i].Connected) left -= Distribute(left, cities + i, _keep, seen);
         foreach (var p in _sources) (p.LoadKw, p.OutletKw) = (p.OutletKw, p.LoadKw - p.OutletKw);
         // Erst hier geteilt: Wer vor einem vollen Kabel steht, soll den anderen an denselben Minen nichts vorenthalten
         var sold = new long[limit.Length];
@@ -966,6 +974,8 @@ public sealed partial class World
     {
         foreach (var p in _sources) p.OfferKw = _calm ? p.CalmKw : p.AvailableKw;
         FeedFactory(seen);
+        // Wie weit eine Stadt wachsen kann, entscheidet, was auf Dauer durch die Kabel kommt. Kohle, die hinter einem vollen Kabel liegt, ersetzt nicht, was einem anderen Kraftwerk fehlt
+        if (capped != null) for (int i = 0; i < _plants.Count; i++) if (_plants[i] is { Endless: false } p) p.OfferKw = (int)Math.Max(p.LoadKw, Math.Min(p.OfferKw, _plantCoalKw[i]));
         foreach (var p in _sources) { p.FactoryKw = p.LoadKw; if (p.Saving || real && p is Plant { Holding: true }) p.OfferKw = p.LoadKw; } // wo der Bunker leer ist, übernehmen erst die anderen
         int cities = _joints.Length + _sources.Count;
         Array.Clear(came); Array.Clear(narrow);

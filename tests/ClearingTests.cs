@@ -225,6 +225,23 @@ static class ClearingTests
         var doomed = Load("bonus"); doomed.Remove(323, 347); Go(doomed, 2 * World.TicksPerSecond); var lost = At(doomed, doomed.At(326, 345)!);
         check("Ein Vertrag, der auch so scheitert, steht nicht da", doomed.At(326, 345) is Miner && doomed.At(323, 347) == null && lost is { Deals.Count: 0, Reached: ClearingOutlook.Seconds }, Said(lost));
 
+        check("Dort wird es ohnehin dunkel, und das weiß die Vorschau auch. Wer schon jetzt im Dunkeln sitzt, zählt dafür nicht", soon is { Any: false, Anyway: true } && !shift.Anyway, $"{soon.Any} {soon.Anyway}, {shift.Anyway}");
+        // Die Regel selbst, Sekunde für Sekunde: so viel fehlt einer Stadt mit 100 MW Bedarf mit dem Abriss, und so viel ohne ihn
+        static ClearingOutlook.Toll Sum(int seconds, Func<int, int> with, Func<int, int> without)
+        {
+            var t = new ClearingOutlook.Toll(); const int least = 2000;
+            for (int s = 0; s < seconds; s++) { int has = with(s), had = without(s); t.Add(has - had, has - had > least ? has - had : 0, s, (has > least ? 1 : 0) - (had > least ? 1 : 0), least); }
+            return t;
+        }
+        var fades = Sum(600, s => s < 60 ? 12_000 - s * 160 : 0, _ => 0);
+        check("Auch ein Ausfall, der stark beginnt und nach einer Minute abgeklungen ist, steht da", fades is { Counts: true, From: 0, Usual: > 6000 and < 8000 }, $"{fades.Counts} {fades.Usual} kW ab {fades.From} s");
+        var early = Sum(600, s => s >= 56 ? 100_000 : 0, s => s >= 100 ? 100_000 : 0);
+        check("Kommt derselbe Ausfall nur 44 Sekunden früher, steht er nicht da", !early.Counts, $"{early.Usual} kW");
+        var sways = Sum(600, s => 50_000 + (s / 40 % 2 == 0 ? 3000 : 0), s => 50_000 + (s / 40 % 2 == 0 ? 0 : 3000));
+        check("Schwankt ein Mangel, den es ohnehin gibt, steht er nicht da", !sways.Counts, $"{sways.Usual} kW");
+        var spike = Sum(600, s => s is >= 200 and < 205 ? 19_000 : 3000, _ => 0);
+        check("Fünf Sekunden mit 19 MW machen aus 3 MW keine 19", spike is { Counts: true, Usual: 3000 }, $"{spike.Usual} kW");
+
         // Die Fernleitung: das Umspannwerk weg, und sie ist unterbrochen. Läuft gerade der letzte Auftrag, fehlt dem Land der Strom, und der Tag fängt neu an
         var far = Load("land"); Go(far, 200); var cut = At(far, far.Station!, 20);
         check("Ohne das Umspannwerk ist die Fernleitung unterbrochen", cut is { LineCut: true, FinaleLost: false, Any: true }, $"{cut.LineCut} {cut.ExportKw}");
