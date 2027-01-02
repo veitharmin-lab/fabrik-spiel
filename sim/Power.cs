@@ -32,6 +32,7 @@ public enum PlantLimit : byte
     LittleCoal, // Nachschub reicht nicht für mehr
     Starting,   // Vorrat ist wieder da, der Druck steigt noch
     Remainder,  // was übrig ist, reicht für kein weiteres Stockwerk
+    Filling,    // die Kohle reicht für mehr, der Bunker füllt sich nur noch
     CableFull,
     CityFull,   // die Stadt braucht nicht mehr
     Enough,     // hier hängen nur Labore, und die sind satt
@@ -65,7 +66,9 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     /// <summary>Dampfdruck von 1 bis FullSteam, 0 = kalt.</summary>
     public int Steam { get; internal set; }
     /// <summary>Der Vorrat ändert sich öfter als das Netz, deshalb wird das Hochfahren erst beim Ablesen erkannt.</summary>
-    public PlantLimit LimitNow => Limit == PlantLimit.LittleCoal && Rising ? PlantLimit.Starting : Limit;
+    public PlantLimit LimitNow => Limit == PlantLimit.LittleCoal && Rising && !Scarce ? PlantLimit.Starting : Limit;
+    /// <summary>Die Stadt ist hell und wüchse gern, aber dafür liefern die Minen auf Dauer zu wenig. Mehr Druck ändert daran nichts.</summary>
+    internal bool Scarce;
     /// <summary>So viele Ticks ist der Ofen schon aus.</summary>
     internal int Cold;
     /// <summary>Der Ofen hat auf das nächste Stück gewartet. Reicht der Nachschub für die Last, kommt das nicht vor.</summary>
@@ -114,7 +117,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         {
             if (Dust > 0) { Dust--; Fuel = ItemType.Dust; } else { Coal--; Fuel = ItemType.Coal; }
             Fire += w.EnergyOf(Kind, Fuel); w.CoalBurned++; if (Fuel == ItemType.Dust) w.DustBurned++;
-            if (Hungry && !Eased && Steam > 2 * Stock + 3) Steam--;
+            if (Hungry && !Eased && Steam > 2 * Stock + 3 && (deals || lasts < FactoryKw || PressedAt(w, Steam - 1) >= FactoryKw)) Steam--; // die Fabrik soll es nicht treffen, solange die Minen wenigstens für sie reichen
             else if (Steam > 0 && Rising) Steam++;
             Hungry = Eased = false;
         }
@@ -137,7 +140,7 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         DealKw = !lit ? 0 : Fire >= FirmKw ? max : Fire; // nicht jeder kleine Rest: Reicht es für seinen Anteil, bleibt die Verteilung, wie sie ist
         bool fed = FeedsLabs;
         FeedsLabs = Stock >= (fed ? Spec.Capacity * 3 / 4 + ResearchRules.StopAboveReserve : Spec.Capacity - ResearchRules.StartBelowFull);
-        return AvailableKw != before || Saving != saved || Holding != held || Pushed && DealKw != had || fed != FeedsLabs && w.LabNeedKw > 0;
+        return AvailableKw != before || Saving != saved || Holding != held || Pushed && DealKw != had || fed != FeedsLabs && (w.LabNeedKw > 0 || w.Plants.Count > 1);
     }
 
     /// <summary>
@@ -149,10 +152,12 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
     {
         int kept = Math.Max(FactoryKw, deals ? FirmKw : 0); if (LoadKw <= kept || Steam <= 1) return;
         long one = w.EnergyOf(Kind, Fuel), left = Math.Max(0, Fire + Stock * one - (long)kept * PowerRules.KeepTicks), to = long.MaxValue;
-        if (!Eased && left < Math.Max(one / 2, (long)LoadKw * EaseTicks)) { Eased = true; to = lasts > kept ? Math.Min(lasts, LoadKw - 1) : LoadKw - 1; }
+        if (!Eased && left < Math.Max(one / 2, (long)LoadKw * EaseTicks)) to = lasts > kept ? Math.Min(lasts, LoadKw - 1) : LoadKw - 1;
         else if (Eased && left / EaseTicks < LoadKw - kept) to = kept + left / EaseTicks;
         if (PressedAt(w, Steam) <= to) return;
+        int had = Steam;
         for (int floor = w.FloorKw(group); Steam > 1 && PressedAt(w, Steam) > to && PressedAt(w, Steam - 1) >= kept + floor;) Steam--;
+        Eased |= Steam < had; // war schon nur noch ein Stockwerk hell, entscheidet das nächste Stück Kohle, siehe Stoke: Sonst ginge es mit jedem Stück an und aus
     }
     const int EaseTicks = 6;
     /// <summary>Für dieses Stück Kohle hat er den Druck schon zurückgenommen.</summary>
@@ -282,7 +287,7 @@ public sealed partial class World
     readonly List<Run> _runs = new();
     internal bool _gridDirty = true;
     int _solvedStock = -1;
-    int[] _solvedDemand = []; bool[] _solvedHeld = [];
+    int[] _solvedDemand = []; bool[] _solvedHeld = [], _solvedBuilds = [];
 
     /// <summary>Ist das Kabel auf dieser Seite mit einem Kabel, einer Quelle oder der Stadt verbunden?</summary>
     public bool Links(int x, int y, Dir d)
@@ -653,8 +658,12 @@ public sealed partial class World
     /// <param name="step">so viel bräuchte die nächste dunkle Etage</param>
     /// <param name="left">so viel haben alle Quellen noch übrig</param>
     /// <param name="lasts">So viel ergibt die Kohle, die seine Minen nachliefern</param>
-    PlantLimit LimitOf(Plant p, int group, bool wired, bool narrow, bool dark, int step, int left, long lasts)
+    /// <param name="grows">Alle Städte sind hell, und eine wüchse gern, bekommt dafür aber auf Dauer zu wenig</param>
+    /// <param name="scarce">Eine Stadt ist nicht hell, und dafür reicht die Kohle in diesem Netz auch auf Dauer nicht</param>
+    /// <param name="fills">Eine Stadt baut weiter, sobald ein Bunker gut gefüllt ist</param>
+    PlantLimit LimitOf(Plant p, int group, bool wired, bool narrow, bool dark, int step, int left, long lasts, bool grows, bool scarce, bool fills)
     {
+        p.Scarce = false;
         if (!p.ReachesCity && _groupLabs[group] > 0 && p.WaterKw == 0 && p.Stock > 0) return PlantLimit.NoWater;
         if (!p.ReachesCity && _groupLabs[group] > 0 && p.LoadKw > p.FactoryKw) return p.LoadKw >= MaxKwOf(p) ? p.WaterKw < MaxKwOf(p.Kind) && _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleWater : PlantLimit.None : _labsGot[group] < _groupLabs[group] ? PlantLimit.LittleCoal : PlantLimit.Enough;
         if (!p.ReachesCity) return wired ? PlantLimit.NoCity : PlantLimit.NoCable;
@@ -663,10 +672,11 @@ public sealed partial class World
         if ((p.Saving || p.Holding) && dark) return PlantLimit.LittleCoal;
         int max = MaxKwOf(p); bool dry = MaxKwOf(p.Kind) - max is > 0 and var lack && lack + left >= step; // käme mit genug Wasser wenigstens ein Stockwerk dazu?
         if (p.LoadKw >= max) return dry && dark ? PlantLimit.LittleWater : PlantLimit.None;
-        if (!dark) return PlantLimit.CityFull;
+        if (!dark) return fills && !p.Stocked ? PlantLimit.Filling : PlantLimit.CityFull;
         if (narrow && p.RestKw >= PowerRules.HouseKw) return PlantLimit.CableFull;
         if (dry && p.AvailableKw >= max) return PlantLimit.LittleWater;
-        if (left >= step && lasts < (long)p.LoadKw + step && !p.Endless) return PlantLimit.LittleCoal; // gerade ginge noch ein Stockwerk, auf Dauer fehlt die Kohle dafür
+        bool little = !p.Endless && lasts < max && (lasts < (long)p.LoadKw + step || grows && p.RestKw >= step); p.Scarce = little && (grows || scarce); // bekommt es mehr, als es verbrennen kann, fehlt die Kohle woanders
+        if (left >= step && little) return PlantLimit.LittleCoal; // gerade ginge noch ein Stockwerk, auf Dauer fehlt die Kohle dafür
         // Brächte volle Leistung hier überhaupt ein Stockwerk mehr?
         if (max - p.AvailableKw + left < step || p.AvailableKw >= max) return PlantLimit.Remainder;
         return PlantLimit.LittleCoal; // ob er schon wieder hochfährt, entscheidet LimitNow
@@ -686,9 +696,9 @@ public sealed partial class World
         _gridDirty |= StepWind() | StepSun() | RefreshStores() | StepBurners();
         _gridDirty |= OfferDue && FinaleDone && LineComplete; // das Angebot ans Land hängt auch an Bunkern und Tageszeit
         int stocked = 0;
-        foreach (var p in _plants) if (p.Stocked) stocked += p.AvailableKw;
+        foreach (var p in _plants) stocked = unchecked(stocked * 31 + (p.Stocked ? p.AvailableKw + 1 : 0)); // auch wenn zwei Kraftwerke die Rollen tauschen
         bool changed = _solvedDemand.Length != _cities.Count;
-        for (int i = 0; i < _cities.Count; i++) changed |= !changed && (_cities[i].DemandKw != _solvedDemand[i] || _cities[i].Held != _solvedHeld[i]);
+        for (int i = 0; i < _cities.Count; i++) changed |= !changed && (_cities[i].DemandKw != _solvedDemand[i] || _cities[i].Held != _solvedHeld[i] || _cities[i].Builds != _solvedBuilds[i]);
         if (_gridDirty || changed || stocked != _solvedStock)
         {
             _solvedStock = stocked; SolveGrid();
@@ -737,8 +747,9 @@ public sealed partial class World
     {
         _gridDirty = _fedCalm = _fed = false; CountDeals();
         foreach (var p in _plants) p.Pushed = false;
+        FindSharedWays();
         int n = _joints.Length, k = _cities.Count;
-        _solvedDemand = _cities.Select(c => c.DemandKw).ToArray(); _solvedHeld = _cities.Select(c => c.Held).ToArray();
+        _solvedDemand = _cities.Select(c => c.DemandKw).ToArray(); _solvedHeld = _cities.Select(c => c.Held).ToArray(); _solvedBuilds = _cities.Select(c => c.Builds).ToArray();
         var demand = _cities.Select(c => c.Connected ? c.DemandKw + (c.Contract?.Kw ?? 0) : 0).ToArray();
         var first = _cities.Select(c => c.Connected ? c.Contract?.Kw ?? 0 : 0).ToArray();
         var seen = new bool[_net.Length];
@@ -754,6 +765,7 @@ public sealed partial class World
         var tried = TryOffers(demand, first, day, seen);
         var supplied = Deliver(demand, first, seen, out var narrow, day, real: true);
         PlanDays(supplied);
+        CountOwed(need, demand, supplied, most);
         var (free, now) = CountFree(); // was übrig ist, zählt nur für die Städte im selben Netz
         SetOffers(tried, demand, supplied, PlantsKw, free, now);
         for (int i = 0; i < free.Length; i++) if (PlanAt(i) is { } plan) free[i] = Math.Min(free[i], (int)Math.Clamp(plan.FreeInCalm, int.MinValue / 4, int.MaxValue / 4)); // wachsen dürfen Städte nur so weit, wie es auch in der Flaute reicht
@@ -783,17 +795,19 @@ public sealed partial class World
         void Again() => supplied = Deliver(supplied, Least(first, supplied), seen, out _, day == null ? null : Least(day, supplied), real: true);
         static int[] Least(int[] a, int[] b) => a.Zip(b, Math.Min).ToArray();
         var dark = new bool[free.Length]; var lacking = new bool[_groups + 1]; var step = new int[free.Length]; Array.Fill(step, int.MaxValue); // je Netz: Fehlt einer Stadt etwas, und wie viel mindestens?
+        var unlit = new bool[free.Length]; var fills = new bool[free.Length];
         void Short(int city, int kw) { dark[IslandOf(city)] = lacking[GroupOf(city)] = true; step[IslandOf(city)] = Math.Min(step[IslandOf(city)], kw); }
         for (int i = 0; i < k; i++)
         {
             var c = _cities[i];
             int deal = Math.Min(first[i], supplied[i]);
-            if (c.Contract is { } v) { v.SuppliedKw = deal; if (deal < v.Kw) Short(i, v.Kw - deal); }
+            if (c.Contract is { } v) { v.SuppliedKw = deal; if (deal < v.Kw) { Short(i, v.Kw - deal); unlit[IslandOf(i)] = true; } }
             c.Supply(supplied[i] - deal);
             // Lebt das Netz gerade von mehr, als es auf Dauer hat, etwa von Sturm, zählt das nicht mit: Jede Stadt trägt davon ihren Teil
             long owed = needs[IslandOf(i)] > 0 ? Math.Min(0L, lasting[IslandOf(i)]) * c.NeedKw / needs[IslandOf(i)] : 0;
             c.ReachKw = !c.Connected ? 0 : !c.FullyLit ? (int)Math.Min(c.DayKw, (long)c.SuppliedKw * 100 / c.LoadPercent) : (int)Math.Max(0, (_sunny[IslandOf(i)] ? c.DayKw : c.NeedKw + owed) + c.SpareKw);
-            if (c.Connected && !c.FullyLit) Short(i, c.StepKw);
+            if (c.Connected && !c.FullyLit) { Short(i, c.StepKw); unlit[IslandOf(i)] = true; }
+            else if (c.WaitsForBunker) fills[IslandOf(i)] = true;
             else if (c.Limit == CityLimit.NoSpare) { Short(i, c.NextFloorKw); narrow[IslandOf(i)] |= tight[IslandOf(i)]; } // sie wüchse gern: Auch dann sagt das Kraftwerk, woran es liegt
         }
         int factory = n + _sources.Count + k;
@@ -819,11 +833,14 @@ public sealed partial class World
 
         var left = new int[free.Length];
         for (int i = 0; i < _sources.Count; i++) if (_sources[i].ReachesCity) left[_islandOf[i]] += _sources[i].RestKw;
+        var coal = new long[free.Length]; // so viel gäben die Minen auf Dauer noch her, nachdem alle Städte hell sind
+        for (int i = 0; i < _plants.Count; i++) if (_plants[i].ReachesCity) coal[_islandOf[i]] += (_plants[i].Endless ? MaxKwOf(_plants[i]) : _plantShareKw[i]) - _plants[i].LoadKw;
+        for (int i = 0; i < k; i++) coal[IslandOf(i)] -= Math.Max(0, demand[i] - supplied[i]);
         for (int i = 0; i < _plants.Count; i++)
         {
             int at = _islandOf[i], group = _groupOf[n + i];
             // Über Masten hilft es vielleicht einer Stadt nebenan. Bremst dabei sein Kabel, fehlt auch hier etwas
-            _plants[i].Limit = LimitOf(_plants[i], group, _net[n + i].Count > 0, narrow[at], dark[at] || narrow[at] && lacking[group], step[at], left[at], _plantShareKw[i]);
+            _plants[i].Limit = LimitOf(_plants[i], group, _net[n + i].Count > 0, narrow[at], dark[at] || narrow[at] && lacking[group], step[at], left[at], _plantShareKw[i], grows: !unlit[at], scarce: coal[at] < 0, fills[at]);
         }
 
         // Unter Spannung steht alles, was mit einem laufenden Kraftwerk verbunden ist
@@ -910,6 +927,7 @@ public sealed partial class World
             SpareKw += Math.Max(0, free[i]);
             FreeKw += now[i] = Math.Clamp(now[i], 0, Math.Max(0, free[i])); // in der Flaute ist auf Dauer mehr frei als gerade jetzt
         }
+        if (_twice > 0) (SpareKw, FreeKw) = ((int)Math.Max(free.Max(), SpareKw - _twice), (int)Math.Max(now.Max(), FreeKw - _twice)); // nie weniger als allein in einem Netz
         return (free, now);
     }
 
@@ -919,16 +937,23 @@ public sealed partial class World
     /// </summary>
     void FindOutlets(bool[] seen)
     {
-        int cities = _joints.Length + _sources.Count, left = 0;
-        foreach (var p in _sources)
+        int cities = _joints.Length + _sources.Count, left = 0; var limit = SaleLimits();
+        for (int i = 0; i < _sources.Count; i++)
         {
+            var p = _sources[i];
             p.OutletKw = p.LoadKw; // merkt sich die echte Last
-            p.OfferKw = p.LoadKw + (p.ReachesCity && p.MaySell ? p.RestKw : 0);
+            p.OfferKw = p.LoadKw + (p.ReachesCity && p.MaySell ? (int)Math.Min(p.RestKw, LimitAt(i)) : 0);
             left += p.OfferKw - p.LoadKw;
         }
         for (int i = 0; i < _cities.Count && left > 0; i++)
             if (_cities[i].Connected) left -= Distribute(left, cities + i, _keep, seen);
         foreach (var p in _sources) (p.LoadKw, p.OutletKw) = (p.OutletKw, p.LoadKw - p.OutletKw);
+        // Erst hier geteilt: Wer vor einem vollen Kabel steht, soll den anderen an denselben Minen nichts vorenthalten
+        var sold = new long[limit.Length];
+        for (int i = 0; i < _plants.Count; i++) if (LimitAt(i) < long.MaxValue) sold[_coalWay[i]] += _plants[i].OutletKw;
+        for (int i = 0; i < _plants.Count; i++) if (LimitAt(i) is var most && most < long.MaxValue && sold[_coalWay[i]] > most) _plants[i].OutletKw = (int)(_plants[i].OutletKw * most / sold[_coalWay[i]]);
+
+        long LimitAt(int i) => i < _plants.Count && !_plants[i].Endless ? limit[_coalWay[i]] : long.MaxValue;
     }
 
     /// <summary>Was in allen Städten zusammen ankommt und was sie brauchen, mit Verträgen. Nur angeschlossene zählen.</summary>
@@ -1019,11 +1044,13 @@ public sealed partial class World
 
     Rooms _rooms = new(0);
 
+    const int Depths = 3; // siehe Part
     /// <summary>
     /// Größtmöglicher Fluss zum Ziel, zusätzlich zu dem, was schon fließt. Durch die Knoten in closed geht nichts, sie behalten ihren Anteil.
     /// Immer wieder den kürzesten Weg mit freiem Platz füllen. Dadurch ist erst
     /// die kurze Leitung voll, bevor der Rest einen Umweg nimmt. Wind geht vor Batterien, die vor Kohle. Alle Quellen
     /// derselben Art, die noch durchkommen, teilen sich die Last nach ihrer Leistung, so sieht man jede davon einspeisen.
+    /// Kohlekraftwerke geben dabei zuerst, was ihre Minen nachliefern: Sonst liefe das mit der einen Mine leer, während das mit dreien Übriges verkauft.
     /// Quellen in anderen Netzen zählen nicht mit, sonst verschöben sie die Anteile und meldeten ihre vollen Kabel hier.
     /// </summary>
     /// <param name="group">Fabrik, Labore und Laden sind je ein Ziel für alle Netze. Damit zählt nur diese Gruppe</param>
@@ -1046,18 +1073,29 @@ public sealed partial class World
         {
             bool all = ++rounds > 4; // danach darf jedes, was es kann
             FindWays(goal, group, closed, strangers).Reaches.CopyTo(seen, 0); // wer kommt noch durch?
-            Span<long> spares = stackalloc long[Source.Ranks];
-            spares.Clear();
-            for (int i = 0; i < _sources.Count; i++) if (seen[n + i]) spares[_sources[i].Rank] += _sources[i].OfferKw - _sources[i].LoadKw;
+            Span<long> spares = stackalloc long[Source.Ranks], parts = stackalloc long[Source.Ranks * Depths];
+            spares.Clear(); parts.Clear();
+            for (int i = 0; i < _sources.Count; i++) if (seen[n + i]) { spares[_sources[i].Rank] += _sources[i].OfferKw - _sources[i].LoadKw; for (int d = 0; d < Depths; d++) parts[_sources[i].Rank * Depths + d] += Part(i, d); }
             Span<long> wants = stackalloc long[Source.Ranks]; // so viel bleibt für jede Art, wenn die davor alles geben
             wants[0] = open;
             for (int r = 1; r < Source.Ranks; r++) wants[r] = Math.Max(0, wants[r - 1] - spares[r - 1]);
             for (int i = 0; i < _sources.Count; i++)
             {
-                var p = _sources[i];
-                long free = p.OfferKw - p.LoadKw, spare = spares[p.Rank], want = wants[p.Rank];
-                limit[i] = !Mine(i) ? p.LoadKw : all || spare <= want && want > 0 ? p.OfferKw : p.LoadKw + (seen[n + i] && spare > 0 ? (int)((free * want + spare - 1) / spare) : 0);
+                var p = _sources[i]; long want = wants[p.Rank], give = 0;
+                if (!Mine(i) || !all && (!seen[n + i] || spares[p.Rank] == 0)) { limit[i] = p.LoadKw; continue; }
+                if (all || spares[p.Rank] <= want && want > 0) { limit[i] = p.OfferKw; continue; }
+                for (int d = 0; d < Depths && want > 0; d++) if (parts[p.Rank * Depths + d] is > 0 and var sum) { give += want >= sum ? Part(i, d) : (Part(i, d) * want + sum - 1) / sum; want -= sum; }
+                limit[i] = p.LoadKw + (int)give;
             }
+        }
+
+        // Kohlekraftwerke geben erst, was ihre eigenen Minen nachliefern (0), dann, was Minen liefern, an denen auch ein anderes Netz hängt (1), und zuletzt aus dem
+        // Bunker (2). Ein voller Bunker zeigt, dass mehr ankommt, als es braucht. Wird einer nicht voll, geben die anderen mehr, bis er sich gefüllt hat
+        long Part(int i, int depth)
+        {
+            long free = _sources[i].OfferKw - _sources[i].LoadKw; if (i >= _plants.Count || _plants[i].Endless) return depth == 0 ? free : 0;
+            long calm = Math.Clamp((_plants[i].FeedsLabs ? _plantCoalKw[i] : _plantShareKw[i] * 7 / 8) - _sources[i].LoadKw, 0, Math.Max(0, free));
+            return depth == 2 ? free - calm : depth == 1 == _sharedWay[_coalWay[i]] ? calm : 0;
         }
 
         while (open > 0)

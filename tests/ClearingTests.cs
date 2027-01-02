@@ -218,7 +218,7 @@ static class ClearingTests
 
         // Was ohne den Abriss genauso fehlt, nur etwas früher oder später, liegt nicht an ihm. Die drei Fälle fand die Gegenprüfung, sie warnten vorher alle
         string Said(ClearingOutlook o) => $"{string.Join(", ", o.Cities.Select(c => $"{c.LackKw} kW ab {c.From} s"))}, {o.Deals.Count} Verträge, {o.Reached} s";
-        var land = Load("land"); var soon = At(land, land.At(319, 144)!);
+        var land = SaveGame.Read(StandTests.Text("kurort-dunkel")); var soon = At(land, land.At(319, 144)!);
         check("Dem Kurort geht ohnehin die Kohle aus: Elf Sekunden früher sind keine Folge", land.At(319, 144) is Plant && soon is { Cities.Count: 0, Deals.Count: 0, Reached: ClearingOutlook.Seconds }, Said(soon));
         var town = Load("stadt"); Go(town, 200); var shift = At(town, town.At(302, 309)!);
         check("Fällt der Strom ohnehin immer wieder aus, zählt nicht, dass es zu anderen Zeiten geschieht", town.At(302, 309) is Pole && shift is { Cities.Count: 0, Reached: ClearingOutlook.Seconds }, Said(shift));

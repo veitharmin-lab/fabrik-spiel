@@ -41,7 +41,7 @@ public partial class WorldView
             (t.Dark, t.SweepAt) = (away ? 0 : t.Dark + now - t.SeenAt, double.NegativeInfinity);
         else
         {
-            if (!away && t.Dark >= DarkBefore)
+            if (!away && t.Dark >= DarkBefore || c.NewToLight && double.IsNegativeInfinity(t.SweepAt)) // der allererste Strom zählt auch gleich nach dem Laden
             {
                 int n = 0; for (int i = 0; i < c.LotCount; i++) { t.Turn[i] = n; if (c.LitFloors(i) > 0) n++; } // die Häuser stehen schon von der Mitte nach außen
                 (t.SweepAt, t.Pause) = (now, Math.Min(PerHouse, WholeSweep / Math.Max(1, n)));
