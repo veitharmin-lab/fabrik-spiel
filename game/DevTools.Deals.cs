@@ -17,8 +17,7 @@ public partial class DevTools
 
     async Task PlaytestDeals()
     {
-        string path = ProjectSettings.GlobalizePath("user://pruefung-diagramme.cfg");
-        if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+        string dir = System.IO.Directory.CreateTempSubdirectory("fabrik-diagramme").FullName, path = System.IO.Path.Combine(dir, "einstellungen.cfg"); // eigener Ordner, daneben liegt ansichten.cfg
         Settings.Load(path); Settings.SetLanguage(Fabrik.Sim.Language.German); // gibt es noch nicht, es gilt der Anfang, die Sprache nicht die des Rechners
         GetWindow().Size = new Vector2I(1600, 900); GetWindow().MousePassthrough = true;
         var w = Sim; Main.Saving = false;
@@ -48,11 +47,11 @@ public partial class DevTools
         await Click(Mid(Modules()[0].Away)); await Frames(3);
         Check($"Und ausblenden ({Ids()})", Ids() == "konto,bonus,lieferung" && Modules().Count == 3 && !FindExact("Unterschied").ButtonPressed);
         Check("Ganz links und ganz rechts geht es nicht weiter", Modules()[0].Left.Disabled && Modules()[^1].Right.Disabled && !Modules()[1].Left.Disabled);
-        Settings.Load(path);
+        Settings.Load(path); Layouts.Reread();
         var fresh = new ChartBoard("vertraege", new DealCharts(() => w).Modules(), DealCharts.Standard);
         Check($"Auswahl und Reihenfolge überstehen einen Neustart ({string.Join(",", fresh.Chosen)})", fresh.Chosen.SequenceEqual(["konto", "bonus", "lieferung"]));
         fresh.Free();
-        Settings.SetCharts("vertraege", "gibtesnicht,konto,konto,mehr"); fresh = new ChartBoard("vertraege", new DealCharts(() => w).Modules(), DealCharts.Standard);
+        Layouts.Set("diagramme_vertraege", ["gibtesnicht", "konto", "konto", "mehr"]); fresh = new ChartBoard("vertraege", new DealCharts(() => w).Modules(), DealCharts.Standard);
         Check("Was es nicht mehr gibt oder doppelt ist, fällt weg", fresh.Chosen.SequenceEqual(["konto", "mehr"]));
         fresh.Free();
 
@@ -137,7 +136,7 @@ public partial class DevTools
         Check("  und weiter zurück ist er da", Modules().Where(c => c.Chart.Visible).All(c => c.Chart.Events.Count > 0));
         await Press(Key.Escape); await Frames(2);
 
-        Settings.ForgetCharts(); System.IO.File.Delete(path); Settings.FilePath = null;
+        Settings.FilePath = null; System.IO.Directory.Delete(dir, true);
         if (Main.Paused) await Press(Key.Space);
         await Frames(2);
 

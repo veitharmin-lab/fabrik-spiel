@@ -245,6 +245,35 @@ public partial class DevTools
         await Press(Key.B); await Frames(4); Check("Ein anderes Fenster löst es ab, ohne dass etwas zurückkommt", hud.OpenWindows.SequenceEqual(["Baukatalog"]));
         await Press(Key.Escape); await Frames(3);
 
+        // Aus der Forschung und aus den Verträgen: ein Klick hinein, Schließen führt zurück
+        bool labs = Sim.LabsFree; Sim.LabsFree = true;
+        var vague = ResearchTree.All.Where(t => Lexicon.Of(Lexicon.About(t.Tech)) == null).Select(t => t.Id).ToList();
+        Check($"Zu jeder Forschung steht fest, welcher Artikel sie erklärt ({string.Join(", ", vague)})", vague.Count == 0);
+        hud.ToggleResearch(); await Frames(4);
+        var tree = GetTree().Root.FindChildren("*", "", true, false).OfType<ResearchWindow>().First();
+        foreach (var tech in new[] { Tech.HighVoltage, Tech.Cameras })
+        {
+            tree.Pick(null, (int)tech); await Frames(3); if (tech == Tech.Cameras) await picture("forschung-buch");
+            await Click(tree.BookRect.GetCenter()); await Frames(4);
+            Check($"Das Buch in der Forschung erklärt, worum es geht ({tech}: {hud.ReadingOf})", hud.ReadingOf == Lexicon.About(tech).Id && hud.OpenWindows.SequenceEqual(["Lexikon"]));
+            await Press(Key.Escape); await Frames(4);
+            Check("  und zurück zur selben Stufe", hud.OpenWindows.SequenceEqual(["Forschung"]) && FindExactLabel(ResearchTree.Of(tech).Name) != default);
+        }
+        tree.Pick(null, (int)Tech.Crystals); await Frames(3);
+        Check("Wo es noch nichts zu lesen gibt, fehlt das Buch", tree.BookRect == default);
+        await Press(Key.Escape); await Frames(3); Sim.LabsFree = labs;
+        var asker = Sim.Cities[0]; bool offered = asker.Offered; asker.Offered = true;
+        await Press(Settings.KeyOf(Act.Contracts)); await Frames(4);
+        if (hud.OpenWindows.SequenceEqual(["Verträge"]))
+        {
+            await Click(GetTree().Root.FindChildren("*", "", true, false).OfType<ContractsWindow>().First().BookRect.GetCenter()); await Frames(4);
+            Check($"Das Buch bei den Verträgen ({hud.ReadingOf})", hud.ReadingOf == "vertraege"); await picture("lexikon-vertraege");
+            await Press(Key.Escape); await Frames(4); Check("  und zurück zu ihnen", hud.OpenWindows.SequenceEqual(["Verträge"]));
+            await Press(Key.Escape); await Frames(3);
+        }
+        else Check("Die Verträge lassen sich öffnen", false);
+        asker.Offered = offered;
+
         // Alle Artikel einmal aufgeschlagen: nichts ragt hinaus
         foreach (int ui in new[] { 125, 100 })
         {

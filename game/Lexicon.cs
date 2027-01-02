@@ -39,11 +39,12 @@ public static partial class Lexicon
     static Article Topic(string id, string sign, Func<string> title, Func<World, bool> visible, Func<World, IEnumerable<string?>> text, params Link[] see) => new(id, title, visible, text, see) { Sign = sign };
 
     /// <summary>Eine Forschung hat ihren Satz schon im Baum. Dazu kommt, was sie freischaltet.</summary>
-    static Article Research(TechInfo t) => new(((Link)t.Tech).Id, () => t.Name, w => w.LabsFree && w.StateOf(t.Tech) >= TechState.Next, _ => [t.Effect], [.. Catalog.Items.Where(i => World.NeededFor(i.Kind) == t.Tech).Select(i => (Link)i.Kind), .. t.Tech == Tech.Cameras ? (Link[])["sicht"] : [], "forschen"])
+    static Article Research(TechInfo t) => new(((Link)t.Tech).Id, () => t.Name, w => w.LabsFree && w.StateOf(t.Tech) >= TechState.Next, _ => [t.Effect],
+        [.. Catalog.Items.Select(i => i.Kind).Where(k => World.NeededFor(k) == t.Tech).Select(k => (Link)k).Prepend(About(t.Tech)).Append("forschen").Distinct()])
         { Research = t.Tech, Sign = "zeichen_forschung", Group = () => T("Forschung") };
 
     /// <summary>Die Begriffe in der Reihenfolge, in der man ihnen begegnet.</summary>
-    static readonly string[] Topics = ["staedte", "netz", "verluste", "geld", "abreissen", "wasser", "sicht", "gehilfen", "forschen", "bauplaene", "tageslauf", "wind", "speicher", "teile", "oelweg", "fernleitung"];
+    static readonly string[] Topics = ["staedte", "netz", "verluste", "geld", "vertraege", "abreissen", "wasser", "sicht", "gehilfen", "forschen", "bauplaene", "tageslauf", "wind", "speicher", "teile", "oelweg", "fernleitung"];
 
     static Article[]? _all;
     /// <summary>In der Reihenfolge der Liste: Begriffe, Gebäude wie im Katalog, Forschung wie im Baum.</summary>
@@ -56,6 +57,17 @@ public static partial class Lexicon
 
     /// <summary>Der passende Artikel zu etwas in der Welt.</summary>
     public static Link For(Entity e) => e is City ? "staedte" : e.Kind;
+
+    /// <summary>Woran eine Forschung etwas ändert. Ihr eigener Artikel sagt nur, was auch im Baum steht.</summary>
+    public static Link About(Tech t) => t switch
+    {
+        Tech.FastMills => EntityKind.Mill, Tech.ThriftyMotors or Tech.Blasting => EntityKind.Miner, Tech.HotBoilers or Tech.Steam => EntityKind.Plant,
+        Tech.FastRotors or Tech.LongArms or Tech.BigSwarm or Tech.Depot => "gehilfen",
+        Tech.Instruments => EntityKind.Lab, Tech.HighVoltage => "verluste", Tech.WidePoles => EntityKind.Pole,
+        Tech.Oil or Tech.Gas => "oelweg", Tech.SmokeFilters => "staedte", Tech.Wind => "wind", Tech.Batteries => "speicher", Tech.ElectricFurnace => EntityKind.ElectricFurnace,
+        Tech.Solar => "tageslauf", Tech.SunTower => EntityKind.SunTower, Tech.Crystals => EntityKind.CrystalModule, Tech.Waterworks => "wasser", Tech.Cameras => "sicht",
+        _ => "forschen",
+    };
 
     /// <summary>Die Werte darunter: bei Gebäuden dieselben wie im Katalog, dazu der Preis.</summary>
     public static List<(string word, string value)> Facts(World w, Article a)

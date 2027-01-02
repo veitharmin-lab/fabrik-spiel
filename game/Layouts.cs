@@ -5,7 +5,7 @@ using Godot;
 namespace Fabrik;
 
 /// <summary>
-/// Was man sich in der Oberfläche selbst zurechtgelegt hat: welche Anzeigen oben stehen, was in der Bauleiste liegt, welche Gebäude Lieblinge sind.
+/// Was man sich in der Oberfläche selbst zurechtgelegt hat: welche Anzeigen oben stehen, was in der Bauleiste liegt, welche Gebäude Lieblinge sind, welche Diagramme in einem Fenster stehen.
 /// Je Fläche ein Name und eine Liste von Ids. Liegt neben den Einstellungen in ansichten.cfg, damit ältere Versionen, die ihre Einstellungen neu schreiben, nichts davon verlieren.
 /// In Prüfläufen ohne Einstellungsdatei bleibt alles im Speicher.
 /// </summary>
@@ -50,4 +50,6 @@ public static class Layouts
 
     /// <summary>Nur für Prüfläufe: alles wie am ersten Tag, ohne etwas zu schreiben.</summary>
     internal static void Forget() { Read(); All.Clear(); Version++; }
+    /// <summary>Nur für Prüfläufe: liest die Datei neu, wie nach einem Neustart.</summary>
+    internal static void Reread() => _from = "-";
 }
