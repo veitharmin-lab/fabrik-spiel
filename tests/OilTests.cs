@@ -407,22 +407,25 @@ static class OilTests
     {
         void Watch(string name, World w, int least, Action<World>? each = null)
         {
-            int late = 0, windows = 0, dark = 0; long sent = 0, got = 0, over = 0; string worst = "", twin = ""; World? copy = null;
+            int late = 0, asked = 0, dark = 0, grown = 0; long sent = 0, got = 0, over = 0; string worst = "", twin = ""; World? copy = null;
             for (int t = 0; t < World.DayTicks; t++)
             {
                 if (t == 9_010) copy = SaveGame.Read(SaveGame.Write(w)); // mitten im Einteilen
                 int steps = w.City.Steps;
                 each?.Invoke(w); w.Step();
+                if (w.City.Steps != steps) grown = t;
                 if (copy != null) { each?.Invoke(copy); copy.Step(); if (t == 13_000) { twin = copy.Checksum() == w.Checksum() ? "gleich" : "anders"; copy = null; } }
                 if (t < 1_200) continue;
                 if (!w.City.FullyLit && w.City.Steps == steps) dark++; // ein neues Stockwerk leuchtet erst einen Schritt später
                 sent += w.ExportKw; got += w.Regions.TakenMw * 1000;
                 if (w.Tick % 200 != 180) continue; // alle zehn Sekunden fragt das Land neu
-                windows++; over = Math.Max(over, w.ExportNowKw - w.ExportOfferKw);
+                over = Math.Max(over, w.ExportNowKw - w.ExportOfferKw);
+                if (t - grown <= 400) continue; // sind gerade Häuser fertig geworden, erfährt es das Land erst beim nächsten oder übernächsten Mal
+                asked++;
                 if (w.ExportWantKw > w.ExportKw * 1.02 + 2_000) { late++; worst = $"in Schritt {w.Tick} {w.ExportKw} von {w.ExportWantKw} kW, zugesagt {w.ExportNowKw}"; }
             }
             long n = World.DayTicks - 1_200;
-            Check($"Öl ans Land, {name}: Was zugesagt ist, geht hinaus", got <= sent * 101 / 100 && late <= windows / 12 && over == 0 && dark == 0 && sent / n >= least && (least > 0 || sent == 0) && twin == "gleich", $"hinaus {sent / n} kW, angekommen {got / n}, {late} von {windows} mal zu wenig, {dark} Schritte dunkel, geladen {twin} {worst}");
+            Check($"Öl ans Land, {name}: Was zugesagt ist, geht hinaus", got <= sent * 101 / 100 && late == 0 && asked > 50 && over == 0 && dark == 0 && sent / n >= least && (least > 0 || sent == 0) && twin == "gleich", $"hinaus {sent / n} kW, angekommen {got / n}, {late} von {asked} mal zu wenig, {dark} Schritte dunkel, geladen {twin} {worst}");
         }
         Watch("genug Öl", Abroad(Stage1(4, 3, 1, 60_000), 18, 6), 50_000);
         Watch("zu wenig Öl", Abroad(Stage1(2, 3, 0, 60_000), 18, 6), 20_000);
