@@ -39,7 +39,9 @@ static class Balance
 
         double MineRate(int speed) => 0.5 * speed / 100;
         // Nutzbare Leistung in kW, wenn alles eingeschwungen ist
-        double Net(Fleet f, int speed, int power, int power2)
+        double Net(Fleet f, int speed, int power, int power2) { var (one, two) = Lasts(f, speed, power, power2); return one + two; }
+        // Dasselbe getrennt für alle Kraftwerke 1 und alle Kraftwerke 2, die zuerst gefüttert werden. Den Eigenverbrauch tragen beide
+        (double One, double Two) Lasts(Fleet f, int speed, int power, int power2)
         {
             double c = f.Mines * MineRate(speed), e = PowerRules.CoalEnergy * 20.0; // kW je Stück und Sekunde
             double cap1 = f.First * 100.0 * power, cap2 = f.Second * 300.0 * power2; // Ausbau in Prozent
@@ -47,7 +49,8 @@ static class Balance
             double d = Math.Min(Math.Min(f.Mills * World.MillMaxRate, c), cap2 / (1.5 * e));
             double two = d * 1.5 * e; c -= d;
             double raw = Math.Min(c, (cap2 - two) / (1.2 * e)); two += raw * 1.2 * e; c -= raw;
-            return two + Math.Min(cap1, c * e) - f.Mines * PowerRules.MinerKw * speed / 100 - f.Mills * MillRules.Kw;
+            double one = Math.Min(cap1, c * e), own = f.Mines * PowerRules.MinerKw * speed / 100 + f.Mills * MillRules.Kw, left = one + two > 0 ? 1 - own / (one + two) : 0;
+            return (one * left, two * left);
         }
 
         while (w.Tick < 20 * 3600 * 4 && !w.City.Complete)
@@ -109,7 +112,8 @@ static class Balance
                 double price = PriceOf(best, have);
                 if (stuck) (best, price) = ("Kabel", w.CostOf(Upgrade.CableCapacity) is > 0 and var cc ? cc : 1e12);
                 int goal = Math.Min(w.City.GoalKw, w.City.DemandKw + style.AheadKw);
-                if (!stuck && w.City.FullyLit && net >= goal) { idle++; longest = Math.Max(longest, ++run); }
+                bool asks = w.City is { Limit: CityLimit.NoSpare, WaitsForBunker: false }; // dann steht dort, dass ihr Strom fehlt, und jeder baut weiter
+                if (!stuck && !asks && w.City.FullyLit && net >= goal) { idle++; longest = Math.Max(longest, ++run); }
                 else if (w.Money < price) { poor++; longest = Math.Max(longest, ++run); }
                 else
                 {
@@ -122,6 +126,8 @@ static class Balance
                     log.Add($"{now / 60:F0}:{best}"); run = 0;
                 }
             }
+            var (lasts1, lasts2) = Lasts(have, w.MinerSpeedPercent, w.PowerPercentOf(Upgrade.Plant1), w.PowerPercentOf(Upgrade.Plant2));
+            Supply(w, p => Array.IndexOf(first, p) is >= 0 and var i ? i < have.First ? lasts1 / have.First : 0 : Array.IndexOf(second, p) < have.Second ? lasts2 / have.Second : 0);
             w.Step();
             sites += w.City.ActiveSites;
             if (verbose && w.Tick % (20 * 300) == 0) lines.Add($"  Minute {w.Tick / 1200,2}: {w.City.SuppliedKw / 1000,3} von {w.City.Steps,3} MW, möglich {Net(have, w.MinerSpeedPercent, w.PowerPercentOf(Upgrade.Plant1), w.PowerPercentOf(Upgrade.Plant2)) / 1000:F0}, {have.First}+{have.Second} Kraftwerke, {have.Mines} Minen, {have.Mills} Mühlen, {w.Money} $, {w.IncomePerMinute} $/min");
@@ -129,6 +135,13 @@ static class Balance
         double all = w.Tick;
         string text = $"{style.Name}: {(w.City.Complete ? "fertig" : "NICHT fertig")} nach {all / 1200:F0} Minuten, frei ab {free / 60}, {have.First}+{have.Second} Kraftwerke, {have.Mines} Minen, {have.Mills} Mühlen, {log.Count} Käufe, baut {busy / all:P0}, wartet auf Geld {poor / all:P0}, auf die Stadt {idle / all:P0}, am längsten {longest / 20} s, im Schnitt {sites / all:F1} Baustellen, übrig {w.Money} $";
         return verbose ? string.Join("\n", lines) + (lines.Count > 0 ? "\n" : "") + text + "\n  " + string.Join(" ", log) : text;
+    }
+
+    /// <summary>So viel Strom ergibt die Kohle auf Dauer an jedem Kraftwerk. Im Spiel steht das in Minen und Bändern, die es hier nicht gibt, und ohne sie wüchse die Stadt nicht.</summary>
+    static void Supply(World w, Func<Plant, double> lasts)
+    {
+        long[] kw = [.. w.Plants.Select(p => (long)lasts(p))]; if (kw.SequenceEqual(w._plantCoalKw)) return;
+        w._coalWay = [.. Enumerable.Range(0, kw.Length)]; w._coalWayKw = kw; w._plantCoalKw = kw; w._plantShareKw = kw; w._gridDirty = true;
     }
 
     /// <summary>Zwölf Kraftwerke 1 auf zwei Leitungen und drei Kraftwerke 2 auf der anderen Seite der Stadt. Ohne Kohle bleiben sie aus.</summary>
