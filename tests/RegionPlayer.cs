@@ -16,6 +16,8 @@ sealed class RegionPlayer
     public readonly List<(Site.Line Line, int City)> Lines = new();
     public readonly Dictionary<string, long> Firsts = new(); // wann etwas zum ersten Mal gelang, in Ticks
     public int Failures, Orders, Shovels;
+    /// <summary>Mahlt Kohle zu Staub, sobald es Mühlen gibt, und baut Kraftwerk 3, sobald es erforscht ist. Ohne beides verbrennt er nur Kohle.</summary>
+    public bool Grinds, Third;
 
     public RegionPlayer(World w, MapData map) { (_w, _map, _land) = (w, map, map.Cells); _extra = new int[w.Cities.Count]; _feeds = new int[w.Cities.Count]; _coalAgain = new long[w.Cities.Count]; }
 
@@ -156,6 +158,7 @@ sealed class RegionPlayer
     /// <summary>Die besten Plätze für eine Anlage, je Kohlefeld einer, der nächste zuerst.</summary>
     IEnumerable<Site.Line> Places(EntityKind plant, int mines, double nearX, double nearY, double reach, int minCells, bool smoke = true)
     {
+        bool dust = (Grinds || Third) && plant is EntityKind.Plant2 or EntityKind.Plant3;
         foreach (var f in _map.Coal.Where(c => Math.Abs(c.X - nearX) + Math.Abs(c.Y - nearY) < reach).OrderBy(c => Math.Abs(c.X - nearX) + Math.Abs(c.Y - nearY)))
         {
             Site.Line? best = null; double score = double.MaxValue; int r = f.Radius * 2;
@@ -163,8 +166,8 @@ sealed class RegionPlayer
                 for (int x = f.X - r; x <= f.X + r; x++)
                     foreach (bool east in new[] { true, false })
                     {
-                        if (!_w.HasCoal(x, y - 1) && !_w.HasCoal(x, y + 1)) continue;
-                        var l = new Site.Line(plant, x, y, east, mines, 0); int cells = 0; bool fits = true;
+                        if (dust ? !_w.HasCoal(x, y - 3) && !_w.HasCoal(x, y + 3) : !_w.HasCoal(x, y - 1) && !_w.HasCoal(x, y + 1)) continue;
+                        var l = new Site.Line(plant, x, y, east, mines, 0, dust); int cells = 0; bool fits = true;
                         foreach (var (kind, px, py, _) in Site.Parts(l))
                         {
                             if (!_w.Fits(kind, px, py)) { fits = false; break; }
@@ -275,8 +278,8 @@ sealed class RegionPlayer
 
     long CostOf(Site.Line l, int cable)
     {
-        long sum = cable * _w.CostOf(EntityKind.Cable) + _w.CostOf(l.Plant); int mines = _w.Miners.Count;
-        foreach (var (k, _, _, _) in Site.Parts(l)) sum += k == EntityKind.Miner ? World.PriceOf(k, mines++) : k == l.Plant ? 0 : _w.CostOf(k);
+        long sum = cable * _w.CostOf(EntityKind.Cable) + _w.CostOf(l.Plant) + (l.Plant == EntityKind.Plant3 ? _w.CostOf(EntityKind.Purifier) : 0); int mines = _w.Miners.Count, mills = _w.Mills.Count;
+        foreach (var (k, _, _, _) in Site.Parts(l)) sum += k == EntityKind.Miner ? World.PriceOf(k, mines++) : k == EntityKind.Mill ? World.PriceOf(k, mills++) : k == l.Plant ? 0 : _w.CostOf(k);
         return sum;
     }
 
@@ -309,7 +312,7 @@ sealed class RegionPlayer
         var trunk = Beside(cable[^1].x, cable[^1].y) ?? new Trunk { City = city };
         foreach (var (cx, cy) in cable) { if (_w.CableAt(cx, cy) != null) { First("Kabelnetze gekreuzt"); continue; } if (!Put(EntityKind.Cable, cx, cy, Dir.East)) return false; _trunks[(cx, cy)] = trunk; }
         trunk.Lines.Add(b.Line);
-        First(plant == EntityKind.Plant ? "Kraftwerk 1 am Netz" : "Kraftwerk 2 am Netz");
+        First(plant switch { EntityKind.Plant => "Kraftwerk 1 am Netz", EntityKind.Plant2 => "Kraftwerk 2 am Netz", _ => "Kraftwerk 3 am Netz" });
         return true;
     }
 
@@ -324,37 +327,48 @@ sealed class RegionPlayer
     {
         (int x, int y) at = (port.X + port.Side.Dx(), port.Y + port.Side.Dy()); var side = port.Side.Opposite();
         var taken = Site.Parts(l).SelectMany(q => Enumerable.Range(0, World.SizeOf(q.kind) * World.SizeOf(q.kind)).Select(i => (q.x + i % World.SizeOf(q.kind), q.y + i / World.SizeOf(q.kind)))).Concat(way).ToHashSet();
-        for (int i = 0; i < WellsFor(l.Plant); i++)
+        for (int i = l.Plant == EntityKind.Plant3 ? -1 : 0; i < WellsFor(l.Plant); i++) // vor Kraftwerk 3 zuerst die Aufbereitung
         {
-            bool found = false;
-            for (var d = Dir.East; d <= Dir.North && !found; d++) for (int k = 0; k < 4 && !found; k++)
+            bool found = false; var kind = i < 0 ? EntityKind.Purifier : EntityKind.WellPump; int size = World.SizeOf(kind);
+            for (var d = Dir.East; d <= Dir.North && !found; d++) for (int k = 0; k < size * size && !found; k++)
             {
-                int x = at.x - k % 2, y = at.y - k / 2; var ports = OilRules.PortsAt(EntityKind.WellPump, x, y, d); int mine = Array.FindIndex(ports, o => o.X == at.x && o.Y == at.y && o.Side == side);
-                if (mine < 0 || !_w.Fits(EntityKind.WellPump, x, y) || Enumerable.Range(0, 4).Any(j => taken.Contains((x + j % 2, y + j / 2)))) continue;
-                for (int j = 0; j < 4; j++) taken.Add((x + j % 2, y + j / 2));
+                int x = at.x - k % size, y = at.y - k / size; var ports = OilRules.PortsAt(kind, x, y, d); int mine = Array.FindIndex(ports, o => o.X == at.x && o.Y == at.y && o.Side == side && (i >= 0 || o.Gives));
+                if (mine < 0 || !_w.Fits(kind, x, y) || Enumerable.Range(0, size * size).Any(j => taken.Contains((x + j % size, y + j / size)))) continue;
+                for (int j = 0; j < size * size; j++) taken.Add((x + j % size, y + j / size));
                 var on = ports[1 - mine]; at = (on.X + on.Side.Dx(), on.Y + on.Side.Dy()); side = on.Side.Opposite(); found = true;
             }
             if (!found) return false;
         }
         return true;
     }
-    int WellsFor(EntityKind plant) => (_w.ThirstOf(plant) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
+    int WellsFor(EntityKind plant) => (Math.Min(WaterRules.PipeGrams, _w.ThirstOf(plant)) + WaterRules.WellGrams - 1) / WaterRules.WellGrams;
 
     /// <summary>Stellt Grundwasserpumpen an den Anschluss, bis es für volle Leistung reicht: eine hinter die andere, und wo das nicht geht, am Rohr.</summary>
     bool Irrigate(Plant p)
     {
         if (!p.NeedsWater) return true;
+        var cleaner = p.Kind == EntityKind.Plant3 ? _w.Boosters.FirstOrDefault(b => b.Cleans && b.Out.Net == p.Ports[0].Net) : null;
+        if (p.Kind == EntityKind.Plant3 && cleaner == null) // steht nicht direkt daneben, sonst käme es hier nicht hin
+        {
+            foreach (var o in p.Ports) if (Spot(o.X + o.Side.Dx(), o.Y + o.Side.Dy(), [], o.Side.Opposite(), EntityKind.Purifier) is { } c)
+            {
+                if (!Put(EntityKind.Purifier, c.x, c.y, c.d)) return false;
+                Tick(); cleaner = (Booster)_w.At(c.x, c.y)!; Wire(cleaner); First("Wasseraufbereitung steht"); break;
+            }
+            if (cleaner == null) return Fail($"kein Platz für die Aufbereitung am Kraftwerk bei {p.X},{p.Y}");
+        }
+        Port[] ends = cleaner != null ? [cleaner.In] : p.Ports; var first = ends[0];
         for (int i = 0; i < 20; i++)
         {
-            int have = _w.WaterPumps.Count(u => u.Ports[0].Net == p.Ports[0].Net), need = WellsFor(p.Kind);
+            int have = _w.WaterPumps.Count(u => u.Ports[0].Net == first.Net), need = WellsFor(p.Kind);
             if (have >= need) return true;
-            var open = p.Ports.Concat(_w.WaterPumps.Where(u => u.Ports[0].Net == p.Ports[0].Net).SelectMany(u => u.Ports)).Where(o => _w.At(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null && _w.PipeAt(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null).Select(o => (x: o.X + o.Side.Dx(), y: o.Y + o.Side.Dy(), o.Side)).ToList();
+            var open = ends.Concat(_w.WaterPumps.Where(u => u.Ports[0].Net == first.Net).SelectMany(u => u.Ports)).Where(o => _w.At(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null && _w.PipeAt(o.X + o.Side.Dx(), o.Y + o.Side.Dy()) == null).Select(o => (x: o.X + o.Side.Dx(), y: o.Y + o.Side.Dy(), o.Side)).ToList();
             (int x, int y, Dir d)? at = null; var way = new List<(int x, int y)>();
             foreach (var o in open) if ((at = Spot(o.x, o.y, [], o.Side.Opposite())) != null) break;
             if (at == null) // kein Platz direkt davor, also ein Stück Rohr
             {
-                var before = new Dictionary<(int, int), (int, int)?>(); var queue = new Queue<(int x, int y)>(); bool pipes = _w.Pipes.Any(q => q.Main.Net == p.Ports[0].Net);
-                foreach (var c in pipes ? _w.Pipes.Where(q => q.Main.Net == p.Ports[0].Net).Select(q => (q.X, q.Y)) : open.Select(o => (o.x, o.y))) if (pipes || _w.Fits(EntityKind.Pipe, c.Item1, c.Item2)) { before[c] = null; queue.Enqueue(c); }
+                var before = new Dictionary<(int, int), (int, int)?>(); var queue = new Queue<(int x, int y)>(); bool pipes = _w.Pipes.Any(q => q.Main.Net == first.Net);
+                foreach (var c in pipes ? _w.Pipes.Where(q => q.Main.Net == first.Net).Select(q => (q.X, q.Y)) : open.Select(o => (o.x, o.y))) if (pipes || _w.Fits(EntityKind.Pipe, c.Item1, c.Item2)) { before[c] = null; queue.Enqueue(c); }
                 while (at == null && before.Count < 3000 && queue.TryDequeue(out var c))
                 {
                     way.Clear(); for ((int, int)? k = c; k != null; k = before[k.Value]) way.Add(k.Value);
@@ -371,36 +385,42 @@ sealed class RegionPlayer
                     Tick(); First("Wasserrohr gelegt");
                 }
             }
-            if (at == null && open.Count == 0 && _w.Pipes.All(q => q.Main.Net != p.Ports[0].Net)) // die Reihe steht irgendwo an: weg damit, und gleich ein Rohr
+            if (at == null && open.Count == 0 && _w.Pipes.All(q => q.Main.Net != first.Net)) // die Reihe steht irgendwo an: weg damit, und gleich ein Rohr
             {
-                foreach (var u in _w.WaterPumps.Where(u => u.Ports[0].Net == p.Ports[0].Net).ToList()) { if (!Go(u.X, u.Y, 2) || _w.Do(CommandType.Remove, u.X, u.Y) == 0) return Fail($"Pumpe bei {u.X},{u.Y} lässt sich nicht abreißen"); Tick(); }
-                var o = p.Ports[0]; int x = o.X + o.Side.Dx(), y = o.Y + o.Side.Dy();
+                foreach (var u in _w.WaterPumps.Where(u => u.Ports[0].Net == first.Net).ToList()) { if (!Go(u.X, u.Y, 2) || _w.Do(CommandType.Remove, u.X, u.Y) == 0) return Fail($"Pumpe bei {u.X},{u.Y} lässt sich nicht abreißen"); Tick(); }
+                var o = first; int x = o.X + o.Side.Dx(), y = o.Y + o.Side.Dy();
                 if (!Go(x, y, 1) || _w.Do(CommandType.Plan, x, y, EntityKind.Pipe, Dir.East, PipeRules.Single) == 0) return Fail($"kein Rohr am Anschluss bei {x},{y}");
                 Tick(); First("Pumpen auf ein Rohr umgestellt"); continue;
             }
             if (at is not { } s) return Fail($"kein Platz für eine Grundwasserpumpe am Kraftwerk bei {p.X},{p.Y}");
             if (!Put(EntityKind.WellPump, s.x, s.y, s.d)) return false;
             First("Grundwasserpumpe steht"); Tick();
-            var pump = (WaterPump)_w.At(s.x, s.y)!;
-            for (int poles = 0; poles < 4 && pump.Feeder == null; poles++)
-            {
-                (int x, int y)? best = null; double score = double.MaxValue;
-                foreach (var q in _w.Poles.Where(q => Math.Abs(q.X - s.x) + Math.Abs(q.Y - s.y) < 40))
-                    for (int dy = -8; dy <= 8; dy++) for (int dx = -8; dx <= 8; dx++)
-                        if (dx * dx + dy * dy <= 64 && _w.Fits(EntityKind.Pole, q.X + dx, q.Y + dy) && Pole.DistanceTo(q.X + dx, q.Y + dy, s.x, s.y, 2) is var far && Math.Max(far, 3) < score) { best = (q.X + dx, q.Y + dy); score = Math.Max(far, 3); }
-                if (best is not { } m || !Put(EntityKind.Pole, m.x, m.y, Dir.East)) break;
-                Tick();
-            }
+            Wire((WaterPump)_w.At(s.x, s.y)!);
         }
         return Fail($"das Kraftwerk bei {p.X},{p.Y} bekommt nicht genug Pumpen");
 
         // Pumpe, deren Anschluss genau auf diesem Feld sitzt und zu dieser Seite zeigt
-        (int x, int y, Dir d)? Spot(int px, int py, List<(int x, int y)> keep, Dir side)
+        (int x, int y, Dir d)? Spot(int px, int py, List<(int x, int y)> keep, Dir side, EntityKind kind = EntityKind.WellPump)
         {
+            int size = World.SizeOf(kind);
             for (var d = Dir.East; d <= Dir.North; d++)
-                for (int dy = -1; dy <= 0; dy++) for (int dx = -1; dx <= 0; dx++)
-                    if (_w.Fits(EntityKind.WellPump, px + dx, py + dy) && !keep.Exists(c => c.x - px - dx is 0 or 1 && c.y - py - dy is 0 or 1) && Array.Exists(OilRules.PortsAt(EntityKind.WellPump, px + dx, py + dy, d), o => o.X == px && o.Y == py && o.Side == side)) return (px + dx, py + dy, d);
+                for (int dy = 1 - size; dy <= 0; dy++) for (int dx = 1 - size; dx <= 0; dx++)
+                    if (_w.Fits(kind, px + dx, py + dy) && !keep.Exists(c => c.x - px - dx is var ox && c.y - py - dy is var oy && ox >= 0 && ox < size && oy >= 0 && oy < size) && Array.Exists(OilRules.PortsAt(kind, px + dx, py + dy, d), o => (kind != EntityKind.Purifier || o.Gives) && o.X == px && o.Y == py && o.Side == side)) return (px + dx, py + dy, d);
             return null;
+        }
+    }
+
+    /// <summary>Stellt Masten, bis die Anlage Strom hat. Reicht es nicht hin, läuft sie mit einem Viertel.</summary>
+    void Wire(Entity e)
+    {
+        for (int poles = 0; poles < 4 && e.Feeder == null; poles++)
+        {
+            (int x, int y)? best = null; double score = double.MaxValue;
+            foreach (var q in _w.Poles.Where(q => Math.Abs(q.X - e.X) + Math.Abs(q.Y - e.Y) < 40))
+                for (int dy = -8; dy <= 8; dy++) for (int dx = -8; dx <= 8; dx++)
+                    if (dx * dx + dy * dy <= 64 && _w.Fits(EntityKind.Pole, q.X + dx, q.Y + dy) && Pole.DistanceTo(q.X + dx, q.Y + dy, e.X, e.Y, e.Size) is var far && Math.Max(far, 3) < score) { best = (q.X + dx, q.Y + dy); score = Math.Max(far, 3); }
+            if (best is not { } m || !Put(EntityKind.Pole, m.x, m.y, Dir.East)) break;
+            Tick();
         }
     }
 
@@ -458,17 +478,17 @@ sealed class RegionPlayer
     /// <summary>Ein Kraftwerk-Level baut er nur aus, solange es einen guten Teil seines Stroms macht.</summary>
     bool Worth(Upgrade u)
     {
-        if (u is not (Upgrade.Plant1 or Upgrade.Plant2)) return true;
-        long Of(EntityKind k) => (long)_w.Plants.Count(p => p.Kind == k) * _w.MaxKwOf(k); long one = Of(EntityKind.Plant), two = Of(EntityKind.Plant2);
-        return (u == Upgrade.Plant1 ? one : two) * 4 >= one + two;
+        if (u is not (Upgrade.Plant1 or Upgrade.Plant2 or Upgrade.Plant3)) return true;
+        return _w.Plants.Where(p => UpgradeRules.Of(p.Kind) == u).Sum(p => (long)_w.MaxKwOf(p.Kind)) * 4 >= _w.Plants.Sum(p => (long)_w.MaxKwOf(p.Kind));
     }
 
     /// <summary>Was eine Anlage auf Dauer ans Netz bringt, mit dem Tempo von jetzt.</summary>
     int NetKw(Site.Line l)
     {
-        double coal = Math.Min(l.CoalCells / 4.0 * _w.MinerRate(4), _w.BeltMaxRate); // Stück je Sekunde
-        double made = Math.Min(coal * PowerRules.CoalEnergy / World.TicksPerSecond * PlantSpec.Of(l.Plant).CoalPercent / 100, _w.MaxKwOf(l.Plant));
-        return (int)Math.Min(made - l.Mines * _w.MinerKw, _w.CableMaxKw);
+        double coal = Math.Min(l.Mines * Math.Min(l.CoalCells / 4.0 / l.Mines * _w.MinerRate(4), l.Dust ? _w.MillRate : 1e9), _w.BeltMaxRate); // Stück je Sekunde
+        var spec = PlantSpec.Of(l.Plant); int most = l.Plant == EntityKind.Plant3 ? Math.Min(_w.MaxKwOf(l.Plant), WaterRules.PurifierGrams * WaterRules.PerGram) : _w.MaxKwOf(l.Plant);
+        double made = Math.Min(coal * PowerRules.CoalEnergy / World.TicksPerSecond * (l.Dust ? spec.DustPercent : spec.CoalPercent) / 100, most);
+        return (int)Math.Min(made - l.Mines * (_w.MinerKw + (l.Dust ? _w.MillKw : 0)) - (l.Plant == EntityKind.Plant3 ? WaterRules.PurifierKw : 0), _w.CableMaxKw);
     }
     int Have(int city) => Lines.Where(l => l.City == city).Sum(l => NetKw(l.Line));
     int Want(int city) { var c = _w.Cities[city]; return (int)(c.PeakKw * (108L + c.Type.ReservePercent + _extra[city]) / 100); }
@@ -511,7 +531,7 @@ sealed class RegionPlayer
     /// <summary>Erst die große Anlage, und wo die nicht mehr hinpasst, eine kleinere.</summary>
     bool Room(int city)
     {
-        foreach (int mines in new[] { 8, 6, 4 }) { if (_full.TryGetValue((city, mines), out long until) && _w.Tick < until) continue; if (Extend(city, EntityKind.Plant2, mines)) return true; _full[(city, mines)] = _w.Tick + 20 * 60 * World.TicksPerSecond; }
+        foreach (int mines in new[] { 8, 6, 4 }) { if (_full.TryGetValue((city, mines), out long until) && _w.Tick < until) continue; if (Third && _w.StateOf(EntityKind.Plant3) == BuildState.Free && Extend(city, EntityKind.Plant3, mines) || Extend(city, EntityKind.Plant2, mines)) return true; _full[(city, mines)] = _w.Tick + 20 * 60 * World.TicksPerSecond; }
         return false;
     }
     readonly Dictionary<(int, int), long> _full = new();

@@ -19,7 +19,8 @@ sealed class Site
 
     const int FirstCoal = 12;
 
-    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells)
+    /// <param name="Dust">hinter jeder Mine eine Mühle, auf dem Band läuft Kohlenstaub</param>
+    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells, bool Dust = false)
     {
         public int Length => Mines / 2 * 5 / 2 + 1; // zwei Minenpaare, dann eine Spalte für den Mast
     }
@@ -36,10 +37,15 @@ sealed class Site
         {
             // Die Rutsche einer Mine nach Süden oder Norden liegt an ihrer linken Spalte
             int from = l.X + (pair + pair / 2) * step + pair * step, x = l.East ? from : from - 1;
-            yield return (EntityKind.Miner, x, l.Y - 2, Dir.South);
-            if (pair * 2 + 1 < l.Mines) yield return (EntityKind.Miner, x, l.Y + 1, Dir.North);
+            int off = l.Dust ? 2 : 0; bool two = pair * 2 + 1 < l.Mines;
+            yield return (EntityKind.Miner, x, l.Y - 2 - off, Dir.South);
+            if (two) yield return (EntityKind.Miner, x, l.Y + 1 + off, Dir.North);
+            if (!l.Dust) continue;
+            yield return (EntityKind.Mill, x, l.Y - 2, Dir.South);
+            if (two) yield return (EntityKind.Mill, x, l.Y + 1, Dir.North);
         }
         for (int i = 4; i <= l.Length; i += 5) yield return (EntityKind.Pole, l.X + i * step, l.Y - 1, Dir.East);
+        if (l.Dust) for (int i = 4; i < l.Length; i += 5) yield return (EntityKind.Pole, l.X + i * step, l.Y + 1, Dir.East); // die Minen unten stehen sonst zu weit weg
         if (l.Length < 5) yield return (EntityKind.Pole, l.X + (l.Length - 1) * step, l.Y - 3, Dir.East);
     }
 
