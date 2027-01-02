@@ -1,0 +1,117 @@
+using Fabrik.Sim;
+
+/// <summary>
+/// Mehrere Kraftwerke und Kabelnetze an denselben Minen: Jede Stadt bekommt ihren Teil der Kohle, keine nimmt der anderen das Licht, und keine bleibt stehen,
+/// solange für ein ganzes Haus Kohle übrig ist.
+/// </summary>
+static class FirstTownNets
+{
+    const int Minute = 60 * World.TicksPerSecond, Apart = 30;
+
+    /// <summary>Ein Stammband mit Minen, je Stadt ein Splitter und ein Ast nach Osten, daran ein Kraftwerk mit eigenem Kabel.</summary>
+    static World Chain(City[] towns, int cells, int cableTo = 60)
+    {
+        var w = FirstTownShared.Empty(Apart * towns.Length + 40, towns); FirstTownShared.Mines(w, 10, 23, cells, 20);
+        for (int i = 0; i < towns.Length; i++)
+        {
+            int y = 23 + i * Apart;
+            if (i < towns.Length - 1) { Put<Splitter>(w, EntityKind.Splitter, 30, y, i == 0 ? Dir.East : Dir.South); Line(w, 31, y, Dir.East, 9); Line(w, 30, y + 1, Dir.South, Apart - 1); } else Line(w, 30, y, Dir.East, 10);
+            Put<Plant>(w, EntityKind.Plant, 40, y - 1); Cable(w, 43, y, cableTo);
+        }
+        return w;
+    }
+    static T Put<T>(World w, EntityKind k, int x, int y, Dir d = Dir.East) where T : Entity => FirstTownShared.Put<T>(w, k, x, y, d);
+    static void Line(World w, int x, int y, Dir d, int n) => FirstTownShared.Line(w, x, y, d, n);
+    static void Cable(World w, int x, int y, int to) => FirstTownShared.Cable(w, x, y, to);
+    static City Town(int i, int goalMw = 100, bool done = false, int steps = 1) { var c = FirstTownShared.Town(60, 20 + i * Apart, goalMw); c.SetSteps(done ? c.MaxSteps : steps); return c; }
+
+    /// <summary>Spielt so lange und zählt am Ende, wie oft in den letzten zehn Minuten Fenster dunkel waren.</summary>
+    static int Dark(World w, int minutes, params City[] towns)
+    {
+        int dark = 0; for (int t = 1; t <= minutes * Minute; t++) { w.Step(); if (t > (minutes - 10) * Minute && towns.Any(c => !c.FullyLit)) dark++; }
+        return dark;
+    }
+    static int Load(World w) => w.Cities.Sum(c => c.DemandKw);
+
+    /// <summary>Gleiche Städte an denselben Minen. So viel Kohle bleibt am Ende liegen, und so viele Häuser sind angefangen und werden nicht fertig.</summary>
+    static (long Left, int Frozen, int Dark) Equal(int towns, int cells)
+    {
+        var w = Chain([.. Enumerable.Range(0, towns).Select(i => Town(i))], cells); int dark = Dark(w, 40, [.. w.Cities]);
+        return (w._coalWayKw[0] - Load(w), w.Cities.Count(c => c.Builds), dark);
+    }
+
+    /// <summary>Die erste Stadt hat dazu ein Kraftwerk an eigenen Minen. Die zweite ist mit so viel MW fertig und lebt nur von den gemeinsamen.</summary>
+    static (int Dark, long Left) Own(int shared, int own, int otherMw)
+    {
+        City a = Town(0, steps: 2), b = Town(1, otherMw, done: true); var w = Chain([a, b], shared);
+        FirstTownShared.Mines(w, 32, 35, own, 8); Put<Plant>(w, EntityKind.Plant, 40, 34); Cable(w, 43, 35, 47); for (int y = 24; y < 35; y++) w.TryPlace(EntityKind.Cable, 46, y, Dir.East);
+        int dark = Dark(w, 40, a, b); return (dark, w._coalWayKw.Sum() - Load(w));
+    }
+
+    /// <summary>Zwei verschieden gut versorgte Kraftwerke an einer Stadt, zusammen mit gerade so viel Kohle, wie sie braucht. Dunkle Ticks, und so lange klagt das gut versorgte über Kohle.</summary>
+    static (int Dark, int Wrong) TwoPlants(EntityKind first, int cells, EntityKind second, int more, int mw)
+    {
+        var c = Town(0, mw, done: true); var w = FirstTownShared.Empty(90, c);
+        FirstTownShared.Mines(w, 20, 23, cells, 20); var p = Put<Plant>(w, first, 40, 22); Cable(w, 40 + World.SizeOf(first), 23, 60);
+        FirstTownShared.Mines(w, 20, 35, more, 20); Put<Plant>(w, second, 40, 34); int x = 40 + World.SizeOf(second); Cable(w, x, 35, 47); for (int y = 24; y < 35; y++) w.TryPlace(EntityKind.Cable, 46, y, Dir.East);
+        int dark = 0, wrong = 0;
+        for (int t = 1; t <= 30 * Minute; t++) { w.Step(); if (t <= 10 * Minute) continue; if (!c.FullyLit) dark++; if (p.LimitNow == PlantLimit.LittleCoal) wrong++; }
+        return (dark, wrong);
+    }
+
+    /// <summary>Am zweiten Kraftwerk hängt nur eine Fabrik aus Minen. Wächst die Stadt am ersten in deren Kohle hinein?</summary>
+    static (int Dark, double Factory, long Left) Shop(int cells, int miners)
+    {
+        var a = Town(0); var w = FirstTownShared.Empty(100, a); FirstTownShared.Mines(w, 10, 23, cells, 20);
+        Put<Splitter>(w, EntityKind.Splitter, 30, 23); Line(w, 31, 23, Dir.East, 9); Line(w, 30, 24, Dir.South, 29); Line(w, 30, 53, Dir.East, 10);
+        Put<Plant>(w, EntityKind.Plant, 40, 22); Cable(w, 43, 23, 60); Put<Plant>(w, EntityKind.Plant, 40, 52); Cable(w, 43, 53, 46); Put<Pole>(w, EntityKind.Pole, 46, 53);
+        for (int i = 0; i < miners; i++) { int x = 50 + i % 10 * 3, y = 56 + i / 10 * 4; w.PutCoal(x, y, 2); Put<Miner>(w, EntityKind.Miner, x, y, Dir.South); }
+        for (int i = 0; i < 33; i++) w.TryPlace(EntityKind.Pole, 49 + i % 11 * 3, 56 + i / 11 * 4, Dir.East);
+        long got = 0, want = 0; int dark = 0;
+        for (int t = 1; t <= 40 * Minute; t++) { w.Step(); if (t <= 30 * Minute) continue; got += w.FactoryKw; want += w.FactoryNeedKw; if (!a.FullyLit) dark++; }
+        return (dark, got / (double)Math.Max(1, want), w._coalWayKw[0] - a.DemandKw - w.FactoryKw);
+    }
+
+    /// <summary>Die erste Stadt ist fertig und bekommt ein Vertragsangebot, die zweite braucht die Kohle selbst. Heißt es je, der Strom reiche dafür?</summary>
+    static bool Promised(int cells, int otherMw)
+    {
+        City a = Town(0, 5, done: true), b = Town(1, steps: otherMw); var w = Chain([a, b], cells); a.Offered = true; b.NoOfferUntil = long.MaxValue;
+        for (int t = 1; t <= 12 * Minute; t++) { w.Step(); if (a.Offer is { Fits: true } o && o.Kw + Load(w) > w._coalWayKw[0]) return true; }
+        return false;
+    }
+
+    /// <summary>Die zweite Stadt steht vor einem vollen Kabel. Verkauft das Kraftwerk der ersten, was an Kohle übrig ist?</summary>
+    static (int Sold, long Left) FullCable()
+    {
+        City a = Town(0, 3, done: true), b = Town(1, steps: 20); var w = FirstTownShared.Empty(100, a, b);
+        FirstTownShared.Mines(w, 10, 23, 24, 20); Put<Splitter>(w, EntityKind.Splitter, 30, 23); Line(w, 31, 23, Dir.East, 9); Line(w, 30, 24, Dir.South, 29); Line(w, 30, 53, Dir.East, 10);
+        for (int i = 0; i < 3; i++) { int x = i % 2 == 0 ? 28 : 31, y = 27 + i / 2 * 2; w.PutCoal(x, y, 2); Put<Miner>(w, EntityKind.Miner, x, y, i % 2 == 0 ? Dir.East : Dir.West).OwnPower = true; }
+        var p = Put<Plant>(w, EntityKind.Plant, 40, 22); Cable(w, 43, 23, 60); Put<Plant>(w, EntityKind.Plant2, 40, 52); Cable(w, 44, 53, 60);
+        for (int t = 0; t < 30 * Minute; t++) w.Step();
+        return (p.OutletKw, Math.Min(w._coalWayKw[0] - Load(w), w.MaxKwOf(p) - p.LoadKw));
+    }
+
+    public static void Run(Action<string, bool, string> Check)
+    {
+        var equal = new[] { (2, 12), (3, 12), (3, 16), (4, 16), (5, 20) }.AsParallel().AsOrdered().Select(e => Equal(e.Item1, e.Item2)).ToList();
+        Check("Gleiche Städte an denselben Minen wachsen, bis für kein ganzes Haus mehr Kohle da ist", equal.All(e => e.Left is >= 0 and < 1000), string.Join("/", equal.Select(e => e.Left)) + " kW übrig");
+        Check("Keine davon bleibt auf einem angefangenen Haus sitzen", equal.All(e => e.Frozen == 0), string.Join("/", equal.Select(e => e.Frozen)));
+
+        var own = new[] { (8, 8, 5), (8, 12, 6), (12, 12, 9), (12, 8, 8) }.AsParallel().AsOrdered().Select(o => Own(o.Item1, o.Item2, o.Item3)).ToList();
+        Check("Hat eine Stadt dazu eigene Minen, nimmt sie der am Nachbarkabel nicht die Kohle weg", own.All(o => o.Dark <= 10 * Minute / 50), string.Join("/", own.Select(o => o.Dark)) + " Ticks dunkel");
+        Check("Und wächst trotzdem, solange genug da ist", own.All(o => o.Left is >= 0 and < 2000), string.Join("/", own.Select(o => o.Left)) + " kW übrig");
+
+        var two = new[] { (EntityKind.Plant, 12, EntityKind.Plant2, 4, 14), (EntityKind.Plant, 12, EntityKind.Plant2, 8, 18), (EntityKind.Plant, 12, EntityKind.Plant, 4, 13), (EntityKind.Plant2, 16, EntityKind.Plant, 4, 17), (EntityKind.Plant, 8, EntityKind.Plant, 4, 9) }
+            .AsParallel().AsOrdered().Select(t => TwoPlants(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)).ToList();
+        Check("Von zwei Kraftwerken an einer Stadt gibt das mit mehr Kohle mehr, und sie bleibt hell", two.All(t => t.Dark == 0), string.Join("/", two.Select(t => t.Dark)) + " Ticks dunkel");
+        Check("Das gut versorgte sagt nicht, ihm fehle Kohle", two.All(t => t.Wrong == 0), string.Join("/", two.Select(t => t.Wrong)) + " Ticks");
+
+        var shop = new[] { (16, 26), (12, 20), (16, 18) }.AsParallel().AsOrdered().Select(s => Shop(s.Item1, s.Item2)).ToList();
+        Check("Hängt am anderen Kraftwerk nur die Fabrik, wächst die Stadt nicht in deren Kohle hinein", shop.All(s => s.Dark == 0 && s.Factory >= 0.8 && s.Left >= 0), string.Join("; ", shop.Select(s => $"dunkel {s.Dark}, Fabrik {s.Factory:0%}, übrig {s.Left}")));
+
+        var deals = new[] { (16, 6), (16, 7), (20, 9), (12, 5) }.AsParallel().AsOrdered().Select(d => Promised(d.Item1, d.Item2)).ToList();
+        Check("Ein Vertrag verspricht nicht, was die Stadt am Nachbarkabel an Kohle braucht", deals.All(d => !d), string.Join("/", deals));
+        var (sold, left) = FullCable();
+        Check("Steht die Nachbarstadt vor einem vollen Kabel, verkauft das andere Kraftwerk alles, was übrig ist", sold >= left * 9 / 10 && left > 3000, $"{sold} von {left} kW");
+    }
+}

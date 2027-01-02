@@ -42,12 +42,16 @@ static class LabTests
 
         int kept = 0; var changed = new List<string>();
         foreach (string sums in Directory.GetFiles(root, "PRUEFSUMMEN.txt", SearchOption.AllDirectories))
+        {
+            var open = Directory.GetFiles(Path.GetDirectoryName(sums)!, "*.json").Select(f => Path.GetFileName(f)!).ToHashSet();
             foreach (string line in File.ReadLines(sums).Where(l => l.Trim() != ""))
             {
-                string file = Path.Combine(Path.GetDirectoryName(sums)!, line[66..].Trim()); kept++;
+                string file = Path.Combine(Path.GetDirectoryName(sums)!, line[66..].Trim()); kept++; open.Remove(line[66..].Trim());
                 if (!File.Exists(file) || Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file))) != line[..64]) changed.Add(Path.GetRelativePath(root, file));
             }
-        check("Die Vorlagen sind unverändert", kept >= 24 && changed.Count == 0, changed.Count == 0 ? $"{kept} Dateien" : string.Join(", ", changed));
+            changed.AddRange(open.Order().Select(f => $"{f} ohne Prüfsumme"));
+        }
+        check("Die Vorlagen sind unverändert, und jede hat ihre Prüfsumme", kept >= 24 && changed.Count == 0, changed.Count == 0 ? $"{kept} Dateien" : string.Join(", ", changed));
     }
 
     /// <summary>Eine Minute spielen, speichern, laden, weiterspielen. Und die Figur kann dort auch etwas tun.</summary>

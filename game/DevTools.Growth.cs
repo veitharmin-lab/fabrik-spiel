@@ -29,36 +29,55 @@ public partial class DevTools
         Sim.Money = 1_000_000_000; Sim.Wet = false; Sim.SecondStageSeen = true; Sim.CoalMined = MillRules.CoalToUnlock;
         var c = Sim.Cities[0]; Main.View.TimeOfDay = 0.3f;
 
-        // Der erste Strom: Die Häuser gehen von der Mitte nach außen nacheinander an
-        c.SetSteps(8); Stand(c); Main.JumpTo(0.9f); await Frames(10); await Wait(0.5);
-        Check("Ohne Strom ist jedes Haus dunkel, und nichts leuchtet auf", Main.View.SeenIn(c) == (0, 0));
-        PowerTown(c, 1, EntityKind.Plant); _refuel = true;
-        await Until(() => c.FullyLit, 5); int houses = Enumerable.Range(0, c.LotCount).Count(i => c.LitFloors(i) > 0), steps = 0, last = 0, glowing = 0; bool back = false;
-        ulong since = Time.GetTicksMsec();
-        while (Main.View.SeenIn(c).Lit < houses && Time.GetTicksMsec() - since < 15_000)
+        // Das Spiel steht, und zwischen zwei Bildern laufen hier immer gleich viele Takte: So sieht auch ein langsamer Rechner jeden Schritt
+        Main.Do(Act.Pause);
+        async Task Play(int ticks) { for (int i = 0; i < ticks; i++) { Refuel(Sim); Sim.Step(); } await Frames(1); }
+        async Task<(int Steps, int Last, int Glowing, bool Back)> LightUp(string? picture)
         {
-            await Frames(1); var (glow, lit) = Main.View.SeenIn(c); back |= lit < last; if (lit > last) steps++; last = lit; glowing = Math.Max(glowing, glow);
-            if (lit == houses / 2 && glow > 0) await Picture("erster-strom");
+            int steps = 0, last = 0, glowing = 0; bool back = false;
+            for (int i = 0; i < 300 && (last == 0 || last < Lit()); i++)
+            {
+                await Play(2); var (glow, lit) = Main.View.SeenIn(c); back |= lit < last; if (lit > last) steps++; last = lit; glowing = Math.Max(glowing, glow);
+                if (picture != null && lit == Lit() / 2 && glow > 0) await Picture(picture);
+            }
+            return (steps, last, glowing, back);
         }
+        int Lit() => Enumerable.Range(0, c.LotCount).Count(i => c.LitFloors(i) > 0);
+
+        // Der erste Strom: Die Häuser gehen von der Mitte nach außen nacheinander an
+        c.SetSteps(8); Stand(c); Main.JumpTo(0.9f); await Frames(10); for (int i = 0; i < 25; i++) await Play(2);
+        Check("Ohne Strom ist jedes Haus dunkel, und nichts leuchtet auf", Main.View.SeenIn(c) == (0, 0));
+        PowerTown(c, 1, EntityKind.Plant); var (steps, last, glowing, back) = await LightUp("erster-strom"); int houses = Lit();
         Check($"Kommt der erste Strom, gehen {houses} Häuser nacheinander an ({steps} Schritte) und leuchten dabei auf ({glowing})", houses > 2 && steps > houses / 2 && !back && last == houses && glowing > 0);
-        await Wait(3); Check("Danach leuchtet es ruhig", Main.View.SeenIn(c) == (0, houses));
+        for (int i = 0; i < 30; i++) await Play(2);
+        Check("Danach leuchtet es ruhig", Main.View.SeenIn(c) == (0, houses));
 
         // Kurz weg ist kein neuer Anfang
-        _refuel = false; foreach (var p in Sim.Plants) (p.Endless, p.Coal, p.Fire) = (false, 0, 0);
-        await Until(() => c.SuppliedKw == 0, 3); _refuel = true; await Until(() => c.FullyLit, 3); await Frames(2);
-        Check("Nach einem kurzen Ausfall sind gleich alle wieder an", Main.View.SeenIn(c).Lit == houses);
+        foreach (var p in Sim.Plants) (p.Endless, p.Coal, p.Fire) = (false, 0, 0);
+        for (int i = 0; i < 40 && c.SuppliedKw > 0; i++) { Sim.Step(); await Frames(1); }
+        bool dark = c.SuppliedKw == 0; for (int i = 0; i < 40 && !c.FullyLit; i++) await Play(1);
+        Check("Nach einem kurzen Ausfall sind gleich alle wieder an", dark && Main.View.SeenIn(c).Lit == houses);
 
         // Ein fertiges Stockwerk
         int before = c.Steps, most = 0, cranes = 0;
         for (int i = 0; i < 400 && c.Steps == before; i++) { for (int t = 0; t < 20 && c.Steps == before; t++) { Refuel(Sim); Sim.Step(); } await Frames(1); cranes = Math.Max(cranes, Main.View.Cranes); }
-        for (int i = 0; i < 4; i++) { await Frames(1); most = Math.Max(most, Main.View.SeenIn(c).Glowing); }
-        await Picture("fertig"); Main.View.TimeOfDay = 0.95f; await Picture("fertig-nachts"); Main.View.TimeOfDay = 0.3f; await Wait(3);
+        for (int i = 0; i < 4; i++) { await Play(1); most = Math.Max(most, Main.View.SeenIn(c).Glowing); }
+        await Picture("fertig"); Main.View.TimeOfDay = 0.95f; await Picture("fertig-nachts"); Main.View.TimeOfDay = 0.3f; for (int i = 0; i < 30; i++) await Play(2);
         Check($"Ist ein Stockwerk fertig, leuchtet sein Haus kurz auf ({most}), und ein Kran stand daneben ({cranes})", c.Steps > before && most == 1 && cranes > 0 && Main.View.SeenIn(c).Glowing == 0);
 
         // Geladen: Was schon da ist, fällt nicht auf
-        Main.Enter(SaveGame.Read(SaveGame.Write(Sim))); _refuel = true; await Frames(3); c = Sim.Cities[0]; Main.View.TimeOfDay = 0.3f;
-        Main.JumpTo(1.1f); await Frames(2); var now = Main.View.SeenIn(c);
-        Check($"Nach dem Laden leuchten alle Häuser gleich, keins auffällig ({now})", now.Glowing == 0 && now.Lit == Enumerable.Range(0, c.LotCount).Count(i => c.LitFloors(i) > 0) && now.Lit > 0);
+        var played = Sim; Main.Enter(SaveGame.Read(SaveGame.Write(Sim))); await Frames(3); c = Sim.Cities[0]; Main.View.TimeOfDay = 0.3f;
+        Main.JumpTo(1.1f); await Play(1); await Play(1); var now = Main.View.SeenIn(c);
+        Check($"Nach dem Laden leuchten alle Häuser gleich, keins auffällig ({now})", now.Glowing == 0 && now.Lit == Lit() && now.Lit > 0);
+
+        // Ein Spielstand kurz vor dem ersten Strom, wie die Vorlage „Erster Anschluss“ im Testlabor: Da geht es auch gleich nach dem Laden nacheinander
+        var early = SaveGame.Read(SaveGame.Write(played)); foreach (var p in early.Plants.ToList()) early.Remove(p.X, p.Y);
+        early.Cities[0].Revenue = 0; Main.Enter(SaveGame.Read(SaveGame.Write(early))); c = Sim.Cities[0]; Main.View.TimeOfDay = 0.3f; PowerTown(c, 2, EntityKind.Plant);
+        (steps, last, _, _) = await LightUp(null);
+        Check($"Kurz vor dem ersten Strom geladen, gehen sie auch nacheinander an ({last} Häuser, {steps} Schritte)", last > 2 && steps > last / 2);
+        Main.Enter(SaveGame.Read(SaveGame.Write(played))); c = Sim.Cities[0]; Main.View.TimeOfDay = 0.3f; await Frames(3);
+        if (Main.Paused) Main.Do(Act.Pause);
+        _refuel = true;
 
         // Von weit oben: ein Kran je Baustelle, auch in mehreren Städten, und keiner, wo nichts wächst
         PowerTown(c, 4, EntityKind.Plant); foreach (var other in Sim.Cities.Skip(1).Where(o => o.Type.Id != "kurort").Take(2)) { other.SetSteps(other.MaxSteps / 3); PowerTown(other, 6, EntityKind.Plant2); }

@@ -480,7 +480,7 @@ public sealed partial class World
     {
         if (Idle(p)) return 0;
         int all = ThirstOf(p.Kind), per = WaterRules.PerGram;
-        if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.LittleCoal or PlantLimit.CableFull or PlantLimit.Remainder) || p.LoadKw > 0 && p.LoadKw * 100L >= p.WaterKw * 85L) return all;
+        if (p.Limit is not (PlantLimit.CityFull or PlantLimit.Enough or PlantLimit.NoCity or PlantLimit.NoCable or PlantLimit.LittleCoal or PlantLimit.CableFull or PlantLimit.Remainder or PlantLimit.Filling) || p.LoadKw > 0 && p.LoadKw * 100L >= p.WaterKw * 85L) return all;
         return Math.Max(WaterRules.LeastGrams, (p.LoadKw * 5L / 4 + WaterRules.KwStep + per - 1) / per);
     }
 
