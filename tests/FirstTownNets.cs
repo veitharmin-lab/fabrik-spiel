@@ -105,6 +105,16 @@ static class FirstTownNets
         return w;
     }
 
+    /// <summary>Städte an einer einzigen halben Mine, abends braucht ein Stockwerk mehr. So lange am Stück bleibt eine ganz dunkel, obwohl ihr Bunker voll ist.</summary>
+    static int Idle(int towns, int evening)
+    {
+        City Of(int i) => City.Square(60, 20 + i * Apart, CityPlans.Of(0, 1) with { StartKw = 1000, GoalKw = 100_000, Type = CityTypes.Small with { EveningPercent = evening, NightPercent = 80 } });
+        var w = Chain([.. Enumerable.Range(0, towns).Select(Of)], 0); w.PutCoal(12, 21, 1); w.PutCoal(13, 21, 1); Put<Miner>(w, EntityKind.Miner, 12, 21, Dir.South).OwnPower = true;
+        int most = 0; var run = new int[towns];
+        for (int t = 0; t < 60 * Minute; t++) { w.Step(); for (int i = 0; i < towns; i++) most = Math.Max(most, run[i] = w.Cities[i].SuppliedKw == 0 && w.Plants[i].Stock >= w.Plants[i].Spec.Capacity ? run[i] + 1 : 0); }
+        return most;
+    }
+
     /// <summary>Drei Kraftwerke, eines mit wenig Kohle, zusammen stärker als das Kabel. So viel verkaufen sie im Schnitt, und so viel wäre übrig und ginge durch.</summary>
     static (long Sold, long Could) ThreeSell((EntityKind, int)[] plants, int mw)
     {
@@ -148,5 +158,7 @@ static class FirstTownNets
         Check("Ein Kraftwerk mit wenig Kohle versperrt den anderen nicht das Kabel für übrigen Strom", three.All(t => t.Sold >= t.Could * 3 / 4), string.Join("; ", three.Select(t => $"{t.Sold} von {t.Could} kW")));
         var wide = new[] { (new[] { (big, 32) }, 4), ([(small, 12), (small, 12), (small, 12)], 4), ([(big, 24)], 8) }.AsParallel().AsOrdered().Select(t => TwoCables(t.Item1, t.Item2)).ToList();
         Check("Kohle hinter einem vollen Kabel lässt die Stadt nicht weiter wachsen, als Strom ankommt", wide.All(t => t.Dark == 0 && t.Could - t.Kw is >= 0 and < 2000), string.Join("; ", wide.Select(t => $"dunkel {t.Dark}, {t.Kw} von {t.Could} kW")));
+        var idle = new[] { (2, 110), (2, 150), (3, 150) }.AsParallel().AsOrdered().Select(t => Idle(t.Item1, t.Item2)).ToList();
+        Check("Mit vollem Bunker bleibt keine Stadt ganz dunkel, auch wenn der Druck vorher für kein Stockwerk reichte", idle.All(i => i < 20), string.Join("/", idle) + " Ticks am Stück");
     }
 }

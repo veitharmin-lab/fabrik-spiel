@@ -123,6 +123,8 @@ public sealed class Plant(int x, int y, Dir dir, EntityKind kind = EntityKind.Pl
         }
         else Hungry |= Fire < least;
         Ease(w, group, deals, lasts);
+        // Reicht der Druck für kein einziges Stockwerk, brennt nichts, und er käme nie wieder hoch. Ist der Bunker voll, steigt er deshalb auch so
+        if (Steam is > 0 and < FullSteam && Stock >= Spec.Capacity && LoadKw <= Math.Max(FactoryKw, deals ? FirmKw : 0)) Steam++;
         bool lit = Fire >= PowerRules.HouseKw; // ein kleinerer Rest reicht für kein Licht mehr
         if (!lit)
         {
