@@ -50,7 +50,7 @@ static partial class RealmLogicTests
         var saves = new List<(string, string)>();
         if (Environment.GetEnvironmentVariable("VORSCHAU") is { Length: > 0 } folders)
             foreach (string folder in folders.Split(':')) foreach (string file in Directory.GetFiles(folder, "*.json").Order()) saves.Add((Path.GetFileNameWithoutExtension(file), File.ReadAllText(file)));
-        else { saves.Add(("eingebaut", Embedded())); saves.AddRange(Played(6)); }
+        else { saves.Add(("eingebaut", StandTests.Text("ebenen"))); saves.AddRange(Played(6)); }
         foreach (var (name, json) in saves)
             for (int v = 0; v < variants; v++)
             {

@@ -616,16 +616,6 @@ static class WindTests
                 Check("Eine Kohlemine bleibt nach dem Laden eine Kohlemine, auch wenn unter ihr mehr Erz liegt", m.Ore == ItemType.Coal && v.OreUnder(m.X, m.Y).Item == ItemType.IronOre && (again.Ore, again.Cells) == (m.Ore, m.Cells), $"{m.Ore} {m.Cells}, geladen {again.Ore} {again.Cells}, heute wäre es {v.OreUnder(m.X, m.Y)}");
             }
         }
-        foreach (string file in new[] { "0.8", "0.9" })
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, "../../../spielstaende", file + ".json");
-            var old = SaveGame.Read(File.ReadAllText(path));
-            var found = new int[PartRules.ItemTypes]; int under = 0;
-            for (int y = 0; y < old.Height; y++) for (int x = 0; x < old.Width; x++) { var t = old.OreAt(x, y); found[(int)t]++; if (t is not (ItemType.None or ItemType.Coal) && (old.At(x, y) != null || old.CableAt(x, y) != null)) under++; }
-            Check($"Spielstand aus {file} bekommt Erz, nichts Gebautes ändert sich", OreRules.All.All(o => found[(int)o.Item] > 45 * (old.Cities.Count - 2)) && under == 0, $"{found[(int)ItemType.IronOre]} Eisen, {found[(int)ItemType.CopperOre]} Kupfer, {found[(int)ItemType.Lithium]} Lithium, {found[(int)ItemType.Quartz]} Quarzsand");
-            var once = SaveGame.Write(old);
-            Check($"Beim zweiten Laden bleibt es, wo es ist ({file})", SaveGame.Write(SaveGame.Read(once)) == once);
-        }
     }
 }
 delegate void Checker(string name, bool ok, string info = "");

@@ -273,7 +273,7 @@ public sealed partial class City : Entity
         SetSteps(FirstSteps);
     }
 
-    /// <summary>Quadratische Stadt mit 25 Häusern, wie bis Version 0.4. Für alte Spielstände und die Tests, dort bleibt der Bedarf auch abends gleich.</summary>
+    /// <summary>Quadratische Stadt mit 25 Häusern für die Tests, dort bleibt der Bedarf auch abends gleich.</summary>
     internal static City Square(int x, int y, CityPlan? plan = null)
     {
         var l = new CityLayout(CityTypes.Small.Id, x, y, Cells, Cells);
@@ -410,27 +410,10 @@ public sealed partial class City : Entity
         Load(d.Floors, d.Sites);
         (Coal, _burnt, Revenue, CoalGot) = (d.Coal, d.Burnt, d.Revenue, d.CoalGot);
         Meter.Load(d.Rate);
-        _paidLevel = d.PaidLevel ?? Level;
+        _paidLevel = d.PaidLevel;
         if (d.Deal is not { } deal) return;
         (Offered, Trust, TrustDays, NoOfferUntil) = (true, deal.Trust, deal.Days, deal.NoOfferUntil); LoadDealMoney(deal.Money);
-        if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5], Steady = v.Length > 6 ? (int)v[6] : 0, BonusShift = v.Length > 7 ? v[7] : 0 };
-    }
-
-    /// <summary>Stadt aus einem Spielstand bis 0.4: Häuser zeilenweise gezählt, ein Stockwerk waren 40.000 Punkte.</summary>
-    internal void LoadOld(SaveGame.Data d)
-    {
-        int Lot(int old) => Layout.Lots.FindIndex(l => (l.Y - 1) * 5 + l.X - 1 == old);
-        int Growth(int old) => (int)((long)old * _growthPerCell / 40_000);
-        if (d.CityFloors?.Length == LotCount)
-        {
-            var floors = new int[LotCount];
-            for (int i = 0; i < LotCount; i++) floors[Lot(i)] = d.CityFloors[i];
-            Load(floors, (d.CitySites ?? []).Select(s => new[] { Lot(s[0]), Growth(s[1]) }).ToArray());
-            _paidLevel = Level;
-            return;
-        }
-        SetSteps(d.CitySteps); // noch früher wuchs immer nur ein Haus
-        if (NextLot() is >= 0 and var lot) _sites.Add(new Site(lot, Growth(d.CityGrowth)));
+        if (deal.Contract is { } v) Contract = new() { Kw = (int)v[0], Price = (int)v[1], SignedAt = v[2], ShortTicks = (int)v[3], CleanTicks = v[4], Extra = v[5], Steady = (int)v[6], BonusShift = v[7] };
     }
 
     internal static City Restore(SaveGame.CityData d, int index)

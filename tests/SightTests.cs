@@ -262,9 +262,8 @@ static class SightTests
         var land = Far(SightRule.Stays); Go(land, 20, true); var firm = Small(); firm.SightRule = SightRule.Live;
         var mix = Regions.Merge(land.ToData(true), firm.ToData(true));
         Check("Beim Reisen bleibt in der Region, was dort schon lief. Die Regel reist mit", mix.Sight is { Ran: [[100, 5]], Rule: SightRule.Live });
-        var old = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(land))!.AsObject(); old.Remove("Sight");
-        var back = SaveGame.Read(old.ToJsonString()); Go(back, 1);
-        Check("Ein Stand von vorher weiß es nach dem ersten Schritt", Bright(back) == Bright(land));
+        var back = SaveGame.Read(SaveGame.Write(land)); Go(back, 1);
+        Check("Nach dem Laden ist dasselbe hell", Bright(back) == Bright(land));
         bool Refused(string from, string to) { string text = SaveGame.Write(land); try { SaveGame.Read(text.Replace(from, to)); return !text.Contains(from); } catch (InvalidDataException) { return true; } }
         Check("Beschädigt wird er abgelehnt", Refused("\"Ran\":[[100,5]]", "\"Ran\":[[9999,5]]") && Refused("\"Rule\":0}", "\"Rule\":7}"));
     }
@@ -290,7 +289,14 @@ static class SightTests
         Go(w, 20);
     }
     static readonly (int X, int Y)[] Gaps = [(268, 132), (276, 101)];
-    static World Template(Action<World> set) { var w = SaveGame.Read(File.ReadAllText(Path.Combine(LabFolder, "0.14", "forschung.json"))); w.HireForTest(3); set(w); Go(w, 20); return w; }
+    static World Template(Action<World> set) { var w = SaveGame.Read(File.ReadAllText(Path.Combine(LabFolder, "0.14", "forschung.json"))); w.HireForTest(3); Settle(w); set(w); Go(w, 20); return w; }
+    /// <summary>Beide Städte so groß, dass ihr Strom auf Dauer reicht, sonst sähe man auch nach der Reparatur dunkle Fenster.</summary>
+    static void Settle(World w)
+    {
+        Go(w, 60); int[] had = [.. w.Cities.Select(c => c.Connected ? c.SuppliedKw : int.MaxValue)];
+        for (int s = 0; s < 120; s++) { Go(w, 1); for (int i = 0; i < had.Length; i++) if (w.Cities[i].Connected) had[i] = Math.Min(had[i], w.Cities[i].SuppliedKw); }
+        for (int i = 0; i < had.Length; i++) { var c = w.Cities[i]; for (int n = c.Steps; c.Connected && n > 1 && c.DemandKw > had[i] * 0.9;) c.SetSteps(--n); }
+    }
     /// <summary>Aufruf: tests sicht vorlagen. Schreibt sie neu, etwa wenn sich das Format der Spielstände geändert hat.</summary>
     public static void WriteTemplates() { foreach (var (name, set) in Templates) { File.WriteAllText(Path.Combine(LabFolder, name + ".json"), SaveGame.Write(Template(set))); Console.WriteLine($"{name}.json"); } }
 
@@ -303,8 +309,10 @@ static class SightTests
         Check("Testlabor: Erst mit Kameras sieht man von der ersten Stadt aus die zweite", !Far(off) && Far(on) && on.Helpers.Count == 3 && off.Helpers.Count == 3);
         Check("  Beim Ausfall bleibt es in der einen Vorlage hell, in der anderen dunkel", Far(bright) && !Far(dark) && bright.Cities[1].SuppliedKw == 0 && dark.Cities[1].SuppliedKw == 0 && bright.Cities[0].SuppliedKw > 0, $"{bright.Cities[0].SuppliedKw} und {bright.Cities[1].SuppliedKw} kW");
         foreach (var (x, y) in Gaps) bright.Do(CommandType.Plan, x, y, EntityKind.Belt, Dir.East);
-        int t = 0; while (bright.Cities[1].SuppliedKw < 15_000 && t < 20 * 180) { bright.Step(); t++; }
-        Check("  Von dort aus lässt es sich beheben", bright.Cities[1].SuppliedKw >= 15_000, $"{bright.Cities[1].SuppliedKw} kW nach {t / 20} s, noch {bright.Orders.Count} Aufträge, Kohle {string.Join(", ", bright.Plants.Select(p => p.Coal))}");
+        int t = 0; while (!(bright.Cities[1] is { SuppliedKw: > 0, FullyLit: true }) && t < 20 * 180) { bright.Step(); t++; }
+        int dim = 0; for (int i = 0; i < 20 * 300; i++) { bright.Step(); if (bright.Cities.Any(c => c.Connected && !c.Lit)) dim++; }
+        Check("  Danach sind beide Städte fünf Minuten lang ganz hell", dim < 20 * 5, $"{dim / 20} s zu wenig Strom, {string.Join(" und ", bright.Cities.Where(c => c.Connected).Select(c => $"{c.SuppliedKw} von {c.DemandKw} kW"))}");
+        Check("  Von dort aus lässt es sich beheben", t < 20 * 180, $"{bright.Cities[1].SuppliedKw} kW nach {t / 20} s, noch {bright.Orders.Count} Aufträge, Kohle {string.Join(", ", bright.Plants.Select(p => p.Coal))}");
         var tree = Of("forschungsbaum");
         Check("  Im Forschungsbaum steht der Sonnenturm als Übernächstes da", tree.StateOf(Tech.Solar) == TechState.Open && tree.StateOf(Tech.SunTower) == TechState.Next && !tree.CanResearch(Tech.Solar));
     }

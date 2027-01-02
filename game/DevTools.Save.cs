@@ -10,7 +10,7 @@ namespace Fabrik;
 
 // Speichern im laufenden Spiel zu ungünstigen Zeiten: auf jeder Ebene, im Flug, in der Prüfung, auf Reisen, beim Schließen und nach einem Fehler beim Rechnen.
 // Aufruf: --laden=STAND.json --playtest=speichern. Schreibt in einen eigenen Ordner, der echte Spielstand bleibt unberührt.
-// Was mit Dateien früherer Versionen geschieht, prüft --playtest=team. Mit der echten alten Version: tools/alte-version-pruefen.sh
+// Dass Dateien früherer Formate unberührt liegen bleiben, prüft --playtest=team.
 public partial class DevTools
 {
     /// <summary>So beginnen alle Dateien dieser Version.</summary>
@@ -25,68 +25,29 @@ public partial class DevTools
         finally { SaveFile.Unlock(); SaveFile.FilePath = real; Directory.Delete(dir, true); }
     }
 
-    /// <summary>Der erste Start nach Version 0.12: Der alte Stand wird abgeschrieben, und keine Datei der alten Version ändert sich je.</summary>
-    void PlaytestTakeOver()
+    /// <summary>Dateien früherer Formate bleiben liegen: Das Spiel liest, ändert, verschiebt und bietet sie nie an.</summary>
+    void PlaytestOldFiles()
     {
-        var sim = SaveGame.Read(SaveGame.Write(Sim)); for (int i = 0; i < 100; i++) sim.Step(); // weit genug weg vom Tick 5 der Sicherung
-        string now = SaveGame.Write(sim), old = now.Replace($"\"Version\":{SaveGame.Version},", "\"Version\":1,");
-        string Later(int ticks) { var w = SaveGame.Read(now); for (int i = 0; i < ticks; i++) w.Step(); return SaveGame.Write(w); }
-        string later = Later(40), earlier = old.Replace($"\"Tick\":{sim.Tick},", "\"Tick\":5,");
-        string[] Mine(string dir) => [.. Directory.GetFiles(dir).Select(p => Path.GetFileName(p)!).Where(n => n.StartsWith(SaveStem) && !n.EndsWith(".offen")).Order()];
-        string Theirs(string dir) => string.Join("\n", Directory.GetFiles(dir, "spielstand.*").Where(p => !p.EndsWith(".offen")).Order().Select(p => $"{Path.GetFileName(p)} {File.GetLastWriteTimeUtc(p).Ticks} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(p)))}"));
-        void Put(string dir, string name, string text) { string path = Path.Combine(dir, name); File.WriteAllText(path, text); File.SetLastWriteTime(path, new DateTime(2026, 12, 24, 18, 30, 0)); }
-
-        Check("Der eigene Name ist ein anderer als der alte und hat keinen Bindestrich", SaveFile.Name != "spielstand.json" && !SaveStem.Contains('-'));
+        string now = SaveGame.Write(Sim), old = now.Replace($"\"Version\":{SaveGame.Version},", $"\"Version\":{SaveGame.Version - 1},");
+        Check("Der Name des Spielstands nennt sein Format und hat keinen Bindestrich", SaveStem == $"spielstand{SaveGame.Version}");
         InOwnFolder(dir =>
         {
-            Put(dir, "spielstand.json", old); Put(dir, "spielstand.sicherung-20261220-101500-abcdef12.json", earlier); Put(dir, "spielstand.alt-20261221-090000.json", earlier);
-            Put(dir, "spielstand.defekt-20261219-090000.json", "{ kaputt"); Put(dir, "spielstand.altsicherung-20261218-090000-abcdef12.json", earlier);
-            string before = Theirs(dir);
-            Check("Der Stand der Version davor wird übernommen", SaveFile.Open().World is { } w && SaveGame.Write(w) == now && File.ReadAllText(SaveFile.FilePath) == old);
-            Check("  mit seiner Sicherung und dem Tag, an dem man gespielt hat", SaveFile.Backup(sim.Tick) is { Tick: 5, When: { Day: 24, Hour: 18 } } copy && Path.GetFileName(copy.Path) == $"{SaveStem}.sicherung-20261220-101500-abcdef12.json"
-                && SaveFile.Backup() is { When.Day: 24 } newest && File.ReadAllText(newest.Path) == old);
-            Check("  und alle alten Dateien bleiben, wie sie sind", Theirs(dir) == before);
-            Check("Gespeichert wird nur der eigene", SaveFile.Write(SaveGame.Read(later)) && File.ReadAllText(SaveFile.FilePath) == later && Theirs(dir) == before);
-            Put(dir, "spielstand.json", earlier); before = Theirs(dir); // jemand hat in der alten Version weitergespielt
-            Check("Beim nächsten Mal gilt der eigene, nicht noch einmal der alte", SaveFile.Open().World is { } own && SaveGame.Write(own) == later);
-            // So sucht 0.12 nach seinen Dateien, 0.11 kennt nur die eine
-            Check("Nichts davon fände eine alte Version", new[] { "spielstand.json*", "spielstand.*-*.json" }.All(p => Directory.GetFiles(dir, p).All(f => !Path.GetFileName(f).StartsWith(SaveStem))));
-            Check("Nach „Neues Spiel“ kommt das alte nicht noch einmal", SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None && SaveFile.Open().State == SaveFile.State.None && !File.Exists(SaveFile.FilePath));
-            Check("  zur Wahl stehen das eigene und das, was die alte Version beiseitegelegt hat", SaveFile.LastGames() is [{ Tick: var a }, { Tick: 5 } b] && a == sim.Tick + 40 && Path.GetFileName(b.Path) == "spielstand.alt-20261221-090000.json");
-            Check("  dieses wird abgeschrieben, nicht verschoben", SaveFile.BringBack(Path.Combine(dir, "spielstand.alt-20261221-090000.json")) && SaveFile.Open().World is { Tick: 5 } && Theirs(dir) == before);
-            File.WriteAllText(SaveFile.FilePath, "{ kaputt");
-            Check("Wird der eigene unlesbar, gelten die eigenen Sicherungen", SaveFile.Open().State == SaveFile.State.Unreadable && SaveFile.Backup() is { } mine && Path.GetFileName(mine.Path).StartsWith(SaveStem + ".sicherung-"));
-            Check("  und die alten Dateien sind noch immer dieselben", Theirs(dir) == before);
-        });
-        InOwnFolder(dir =>
-        {
-            Put(dir, "spielstand.json", "{ kaputt"); string before = Theirs(dir);
-            Check("Ein unlesbarer alter Stand wird gemeldet, angelegt wird noch nichts", SaveFile.Open().State == SaveFile.State.Unreadable && SaveFile.Backup() == null && Mine(dir).Length == 0);
-            Check("  neu anfangen: Er liegt als defekt daneben und kommt nicht wieder", SaveFile.SetAside("defekt") && Mine(dir) is [var broken] && broken.Contains(".defekt-") && File.ReadAllText(Path.Combine(dir, broken)) == "{ kaputt" && SaveFile.Open().State == SaveFile.State.None);
-            Check("  der alte bleibt auch dort liegen", Theirs(dir) == before);
-        });
-        InOwnFolder(dir =>
-        {
-            Put(dir, "spielstand.json", "{ kaputt"); Put(dir, "spielstand.sicherung-20261220-101500-abcdef12.json", earlier); string before = Theirs(dir);
-            Check("Ist er unlesbar, wird die Sicherung der alten Version angeboten", SaveFile.Open().State == SaveFile.State.Unreadable && SaveFile.Backup() is { Tick: 5 } copy && SaveFile.UseBackup(copy.Path) && SaveFile.Open().World is { Tick: 5 } && Theirs(dir) == before);
-        });
-        InOwnFolder(dir =>
-        {
-            Put(dir, "spielstand.json", "{ kaputt"); SaveFile.Open(); SaveFile.Unlock(); Put(dir, "spielstand.json", old);
-            Check("Bringt die alte Version ihn wieder in Ordnung, wird er doch noch übernommen", SaveFile.Open().World is { } w && w.Tick == sim.Tick);
-        });
-        InOwnFolder(dir =>
-        {
-            Put(dir, "spielstand.json", old);
-            using (new FileStream(Path.Combine(dir, "spielstand.json.offen"), FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
-                Check("Läuft die alte Version noch, wird gewartet", SaveFile.Open().State == SaveFile.State.OtherWindow && Mine(dir).Length == 0);
-            Put(dir, "spielstand.json", later); // was sie beim Schließen gespeichert hat
-            using (new FileStream(Path.Combine(dir, "spielstand.json"), FileMode.Open, System.IO.FileAccess.Read, FileShare.None))
-                Check("Lässt sich der alte gerade nicht öffnen, auch", SaveFile.Open().State == SaveFile.State.Busy && Mine(dir).Length == 0);
-            Directory.CreateDirectory(SaveFile.FilePath + ".neu");
-            Check("Kein Platz: Es wird gefragt, statt neu anzufangen", SaveFile.Open().State == SaveFile.State.Busy && !File.Exists(SaveFile.FilePath));
-            Directory.Delete(SaveFile.FilePath + ".neu"); string before = Theirs(dir);
-            Check("Danach kommt der letzte Fortschritt mit", SaveFile.Open().World is { } w && SaveGame.Write(w) == later && Theirs(dir) == before);
+            // Auch solche, die sich lesen ließen: Gefragt wird nur nach dem Namen
+            foreach (string name in new[] { "spielstand", "spielstand2" }) foreach (var (kind, text) in new[] { ("", old), (".alt-20261221-090000", now), (".sicherung-20261220-101500-abcdef12", now), (".defekt-20261219-090000", "{ kaputt") }) File.WriteAllText(Path.Combine(dir, name + kind + ".json"), text);
+            string[] theirs = [.. Directory.GetFiles(dir).Order()];
+            string Look() => string.Join("\n", theirs.Select(p => File.Exists(p) ? $"{p} {File.GetLastWriteTimeUtc(p).Ticks} {File.ReadAllText(p)}" : $"{p} fehlt"));
+            string before = Look();
+            var held = theirs.Select(p => new FileStream(p, FileMode.Open, System.IO.FileAccess.Read, FileShare.None)).ToList(); // wer sie lesen wollte, käme nicht heran
+            Check("Mit alten Dateien beginnt ein neues Spiel, angeboten werden sie nicht", SaveFile.Open().State == SaveFile.State.None && SaveFile.Backup() == null && SaveFile.LastGames().Length == 0);
+            Check("  der Startbildschirm weiß, dass es sie gibt", SaveFile.Outdated);
+            Check("Speichern, laden, neu anfangen und zurückholen geht daneben wie immer", SaveFile.Write(Sim) && SaveFile.Open().World is { } w && SaveGame.Write(w) == now && SaveFile.SetAside("alt") && SaveFile.Open().State == SaveFile.State.None
+                && SaveFile.LastGames() is [var mine] && SaveFile.BringBack(mine.Path) && File.ReadAllText(SaveFile.FilePath) == now);
+            held.ForEach(f => f.Dispose());
+            File.WriteAllText(SaveFile.FilePath, old);
+            Check("Ein alter Stand unter dem neuen Namen wird gemeldet und bleibt liegen", SaveFile.Open().State == SaveFile.State.Unreadable && File.ReadAllText(SaveFile.FilePath) == old);
+            Check("  neu anfangen: Er liegt als defekt daneben", SaveFile.SetAside("defekt") && Directory.GetFiles(dir, SaveStem + ".defekt-*") is [var broken] && File.ReadAllText(broken) == old && SaveFile.Open().State == SaveFile.State.None);
+            Check("Hinter --laden= ist er genauso unlesbar", SaveFile.Read(theirs.First(p => p.EndsWith("spielstand2.json"))).State == SaveFile.State.Unreadable);
+            Check("Die alten Dateien sind danach noch genau dieselben", Look() == before && theirs.Length == 8);
         });
     }
 
@@ -120,13 +81,13 @@ public partial class DevTools
         SaveFile.Unlock(); SaveFile.FilePath = Path.Combine(dir, SaveFile.Name);
         var restart = Main.Restart; int restarts = 0; Main.Restart = () => restarts++;
         string[] Aside() => Directory.GetFiles(dir, "*.defekt-*");
-        async Task<string> Ask(SaveFile.State state, string? press = null)
+        async Task<string> Ask(SaveFile.State state, string? press = null, bool mine = true)
         {
-            var ask = Main.ShowSaveProblem(state); await Frames(3);
+            var ask = Main.ShowSaveProblem(state, mine); await Frames(3);
             var buttons = ask.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => b.Visible && b.Text != "").ToArray();
             string all = string.Join(" / ", buttons.Select(b => b.Text).Order());
             if (press != null) { buttons.FirstOrDefault(b => b.Text == press)?.EmitSignal(BaseButton.SignalName.Pressed); await Frames(2); }
-            ask.QueueFree(); await Frames(2);
+            if (IsInstanceValid(ask)) ask.QueueFree(); await Frames(2);
             return all;
         }
         try
@@ -134,6 +95,7 @@ public partial class DevTools
             SaveFile.Open(); SaveFile.Write(Sim); SaveFile.Open(); string saved = File.ReadAllText(SaveFile.FilePath);
             foreach (var state in new[] { SaveFile.State.OtherWindow, SaveFile.State.Busy })
                 Check($"{state}: noch einmal versuchen verändert nichts", await Ask(state, "Nochmal versuchen") == "Beenden / Nochmal versuchen" && restarts-- == 1 && Aside().Length == 0 && File.ReadAllText(SaveFile.FilePath) == saved);
+            Check("Unlesbar hinter --laden=: weiter ohne ihn, der eigene Stand und seine Sicherung bleiben aus dem Spiel", await Ask(SaveFile.State.Unreadable, "Neues Spiel anfangen", mine: false) == "Beenden / Neues Spiel anfangen" && restarts == 0 && Aside().Length == 0 && File.ReadAllText(SaveFile.FilePath) == saved);
             Check("Erster Stillstand: neu laden", await Ask(SaveFile.State.Broken, "Spielstand neu laden") == "Beenden / Spielstand neu laden" && restarts-- == 1 && Aside().Length == 0 && File.ReadAllText(SaveFile.FilePath) == saved);
             string again = await Ask(SaveFile.State.Broken, "Neues Spiel anfangen");
             Check($"Zweiter Stillstand ohne ältere Sicherung: Es gibt auch ein neues Spiel ({again})", again == "Beenden / Neues Spiel anfangen / Spielstand neu laden" && restarts-- == 1);

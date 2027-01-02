@@ -1,11 +1,12 @@
 using System;
+using System.Linq;
 using Fabrik.Sim;
 using Fabrik.Testlabor;
 using Godot;
 
 namespace Fabrik;
 
-/// <summary>Der Zettel oben in der Mitte, solange eine Partie aus dem Testlabor läuft: Testfrage, Spielzeit und der Weg zurück. Ein Klick klappt ihn zu.</summary>
+/// <summary>Der Zettel am Rand, solange eine Partie aus dem Testlabor läuft: Testfrage, Spielzeit und der Weg zurück. Ein Klick klappt ihn zu.</summary>
 public sealed partial class TestlabNote : CanvasLayer
 {
     public required Main Main;
@@ -17,6 +18,8 @@ public sealed partial class TestlabNote : CanvasLayer
     Button _on = null!;
     LabEntry? _entry;
     int _second = -1;
+    bool? _map;
+    double _better;
     readonly Fabrik.Sim.Language _language = Languages.Current;
 
     /// <summary>Hier hält die Partie von selbst an, damit zwei Läufe gleich lang sind.</summary>
@@ -69,8 +72,7 @@ public sealed partial class TestlabNote : CanvasLayer
         if (_language != Languages.Current) { SetProcess(false); Main.AddChild(new TestlabNote { Main = Main }); QueueFree(); return; }
         Scale = Vector2.One * (Settings.UiScale / 100f);
         _root.Size = GetViewport().GetVisibleRect().Size / Scale;
-        Visible = !Main.Traveling && !Main.Hud.MenuOpen && !Main.Hud.ClearingRect.Intersects(_panel.GetRect()); // die Übersicht vor dem Abreißen ist gerade wichtiger
-        Place();
+        Visible = !Main.Traveling && !Main.Hud.MenuOpen && Place(delta);
         if (Testlab.Current is not { } game) return;
         int second = (int)((Main.Sim.Tick - game.StartTick) / World.TicksPerSecond);
         if (second != _second) { _second = second; _time.Text = Main.StopAt == long.MaxValue ? T($"{second / 60}:{second % 60:00}") : T($"{second / 60}:{second % 60:00} von {_entry!.Halt!.Value / 60}:{_entry.Halt.Value % 60:00}"); }
@@ -81,13 +83,23 @@ public sealed partial class TestlabNote : CanvasLayer
         Show(game.Result!); _on.Visible = _more.Visible = true;
     }
 
-    /// <summary>Oben zwischen Kasse und Knöpfen. Reicht der Platz dort nicht, zum Beispiel bei großer Oberfläche, rechts unter den Knöpfen.</summary>
-    void Place()
+    /// <summary>
+    /// Ein freier Platz neben allen Leisten und Fenstern, in der Fabrik möglichst links unter der Kasse, über der Landkarte möglichst rechts unter den Knöpfen.
+    /// Ist der alte noch frei, bleibt er erst einmal dort, damit er nicht springt. Ist keiner frei oder deckt ein Fenster alles zu, verschwindet er so lange.
+    /// </summary>
+    bool Place(double delta)
     {
-        float left = 0, size = _panel.Size.X; var corner = Main.Hud.CornerRect;
-        foreach (var r in Main.HudPanels) if (r.Position.Y < 60 && r.Position.X < 60) left = Mathf.Max(left, r.End.X);
-        _panel.Size = Vector2.Zero; // schrumpft mit, wenn er zugeklappt wird
-        float room = (Main.Hud.CornerShown ? corner.Position.X : _root.Size.X) - left;
-        _panel.Position = room >= size + 24 ? new(left + (room - size) / 2, 12) : new(_root.Size.X - size - 12, corner.End.Y + 10);
+        if (Main.Hud.FullOpen) return false;
+        bool map = Main.OnMap; const float edge = 12, air = 10;
+        var size = _panel.GetCombinedMinimumSize(); _panel.Size = size; // schrumpft mit, wenn er zugeklappt wird
+        var clearing = Main.Hud.ClearingRect; var boxes = Main.PanelsHere.Where(r => r != clearing).ToList();
+        bool Free(Vector2 at) => at.X >= edge && at.Y >= edge && at.X + size.X <= _root.Size.X - edge + 1 && at.Y + size.Y <= _root.Size.Y - edge + 1 && !boxes.Any(r => r.Intersects(new Rect2(at, size)));
+        var spots = from x in boxes.Select(r => r.End.X + air).Concat([edge, _root.Size.X - edge - size.X])
+                    from y in boxes.Select(r => r.End.Y + air).Append(edge)
+                    where Free(new(x, y)) orderby (map ? _root.Size.X - x : x) + 2 * y select (Vector2?)new Vector2(x, y).Round();
+        if (spots.FirstOrDefault() is not { } best) return false;
+        _better = _panel.Position == best ? 0 : _better + delta;
+        if (_map != map || _better > 1.5 || !Free(_panel.Position)) (_panel.Position, _map, _better) = (best, map, 0);
+        return !clearing.Intersects(_panel.GetRect()); // die Übersicht vor dem Abreißen ist gerade wichtiger
     }
 }

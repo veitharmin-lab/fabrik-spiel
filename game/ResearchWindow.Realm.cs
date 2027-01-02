@@ -132,6 +132,7 @@ public partial class ResearchWindow
         var (points, probes) = research.Cost(_step);
         var why = research.WhyNot(_step); bool done = why == ResearchLimit.Done;
         ShowPage(l, (int)_step, Seen(research.StateOf(_step)), () => PageOf(l, _step));
+        _book.Visible = false; // das Lexikon kennt bisher nur die Region
         _costs.Visible = !done;
         _pointCost.Show("forschungspunkte", T("Forschungspunkte"), research.Points(l), done ? 0 : points);
         _probeCost.Show(kind.picture, T(kind.name), research.ProbesOf(l, t.Kind), done ? 0 : probes);

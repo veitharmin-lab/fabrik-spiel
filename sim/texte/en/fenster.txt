@@ -75,8 +75,6 @@ Auf Dauer fehlen {0}, Kraftwerke und Kohle reichen dafür nicht
 = {0} short in the long run, your power plants and coal are not enough
 Der Vertrag ist um {0} zu groß, die Speicher würden danach nie wieder voll
 = The contract is {0} too big, your storage would never fill up again
-{0}, der Vertrag fällt gerade aus
-= {0}, the contract is failing right now
 Läuft seit heute
 = Signed today
 Läuft seit {0} {1}
@@ -89,8 +87,6 @@ Kündigst du, sinkt das Vertrauen um eine Stufe, und einen Tag lang gibt es hier
 = If you cancel, trust drops by one level, and there won't be a new offer here for a day.
 ·Weil gerade Strom fehlt, kostet es auch die Strafe.
 = ·Because power is short right now, you also pay the penalty.
-Mehr Vertrauen geht nicht.
-= Trust can't go any higher.
 Wirklich kündigen
 = Really cancel
 Kündigen

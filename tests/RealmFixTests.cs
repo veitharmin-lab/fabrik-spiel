@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Text.Json.Nodes;
 using Fabrik.Sim;
 
 /// <summary>
@@ -7,7 +5,7 @@ using Fabrik.Sim;
 /// </summary>
 static class RealmFixTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Deposits, Branches, Evenings, Nights, Repairs);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, Kinds, Deposits, Branches, Evenings, Nights);
 
     // ---- Werkzeug ----
 
@@ -38,9 +36,6 @@ static class RealmFixTests
         foreach (var l in Layers.All) w.Realm.Start(l.Layer);
         return w;
     }
-
-    /// <summary>Einer der eingebauten Spielstände.</summary>
-    static string Stand(string name) { using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name + ".json")!; return new StreamReader(stream).ReadToEnd(); }
 
     // ---- Jede Ortsart kommt vor ----
 
@@ -99,16 +94,17 @@ static class RealmFixTests
     {
         var closed = new List<string>(); int[] seeds = [1, 25, 35, 157, 2]; // vier Welten, denen früher je eine andere Art fehlte, und eine mit allen
         foreach (int seed in seeds) if (Unreachable(WithPlanet(seed)) is { Count: > 0 } left) closed.Add($"Karte {seed}: {string.Join(", ", left)}");
-        Check("Auf dem Planeten lässt sich jeder Zweig bis zum Ende erforschen", closed.Count == 0, closed.Count == 0 ? $"{seeds.Length} Welten" : string.Join("; ", closed));
+        foreach (string stand in new[] { "planet-mitte", "ebenen" }) if (Unreachable(SaveGame.Read(StandTests.Text(stand))) is { Count: > 0 } left) closed.Add($"Stand {stand}: {string.Join(", ", left)}");
+        Check("Auf dem Planeten lässt sich jeder Zweig bis zum Ende erforschen", closed.Count == 0, closed.Count == 0 ? $"{seeds.Length} Welten und 2 Spielstände" : string.Join("; ", closed));
     }
     // ---- Was eine Leitung abends bräuchte ----
 
     /// <summary>Ist es noch nicht gerechnet, steht dort -1, und die Tafel lässt die Zeile weg. Eine 0 hieße, dass sie abends leer ist.</summary>
     static void Evenings(Checker Check)
     {
-        foreach (string stand in new[] { "land-mitte", "planet-mitte", "ebenen" })
+        foreach (string stand in new[] { "ebenen/wueste-2-land-mitte", "planet-mitte", "ebenen" })
         {
-            var w = SaveGame.Read(Stand(stand)); Go(w, 20);
+            var w = SaveGame.Read(StandTests.Text(stand)); Go(w, 20);
             var l = SaveGame.Read(SaveGame.Write(w)); int lies = 0, open = 0, seconds = 0; string first = ""; long before = Lines(w).Sum(x => (long)x.EveningFlow);
             for (; seconds <= 6; seconds++)
             {
@@ -159,40 +155,6 @@ static class RealmFixTests
                 }
             bool usual = layer.Wraps || shortest is > 330 and < 342 && longest == shortest; // unten sind alle Nächte gleich lang, 28 Hundertstel des Tages
             Check($"{layer.Name}: Der Nachtstreifen der Vorschau passt zu dem, was ein Solarfeld gibt", wrong == 0 && usual, $"{days} Tage, Nächte von {shortest} bis {longest} s, {wrong} falsch{first}");
-        }
-    }
-
-    // ---- Schon geöffnete Planeten, denen eine Art fehlt ----
-
-    static string[] TypesIn(string json) => [.. Planet(JsonNode.Parse(json)!).Select(p => (string)p!["Type"]!)];
-    static JsonArray Planet(JsonNode save) => save["Realm"]!["Boards"]![(int)Layer.Planet]!["Places"]!.AsArray();
-
-    static void Repairs(Checker Check)
-    {
-        // Je eine Art fehlt, die anderen drei gibt es zweimal. Der kleinste Ort bekommt die fehlende, sonst bleibt jedes Zeichen im Spielstand gleich
-        var planet = WithPlanet(2); Go(planet, 6); string whole = SaveGame.Write(planet); var wrong = new List<string>();
-        foreach (var lacks in PlaceTypes.All)
-            foreach (int small in new[] { 0, 1, 4, 6 }) // 0 = alle gleich groß, dann der letzte
-            {
-                var save = JsonNode.Parse(whole)!; var places = Planet(save); var others = PlaceTypes.All.Where(t => t != lacks).ToArray();
-                for (int i = 1; i < places.Count; i++) (places[i]!["Type"], places[i]!["Size"]) = (others[i % 3].Id, i == small ? 200_000 : 500_000);
-                string before = save.ToJsonString(); places[small == 0 ? places.Count - 1 : small]!["Type"] = lacks.Id; string want = save.ToJsonString();
-                string once = SaveGame.Write(SaveGame.Read(before)), twice = SaveGame.Write(SaveGame.Read(once));
-                if (once != want || twice != want || SaveGame.Write(SaveGame.Read(before)) != once) wrong.Add($"ohne {lacks.Name}, Ort {small}: {string.Join(" ", TypesIn(once))} statt {string.Join(" ", TypesIn(want))}");
-            }
-        Check("Fehlt einem geladenen Planeten eine Ortsart, bekommt sie der kleinste Ort, der sie abgeben kann, und sonst ändert sich nichts", wrong.Count == 0, string.Join("; ", wrong.Take(2)));
-
-        var stands = new List<(string Name, string Json)> { ("ebenen", Stand("ebenen")), ("ebenen-ohne-forschung", Stand("ebenen-ohne-forschung")), ("planet-mitte", Stand("planet-mitte")) };
-        const string folder = "/mnt/project-files/ebenen/staende/echt";
-        if (Directory.Exists(folder)) foreach (string file in Directory.GetFiles(folder, "wiese-1-planet-*.json").Order()) stands.Add((Path.GetFileNameWithoutExtension(file), File.ReadAllText(file)));
-        else Console.WriteLine($"       {folder} fehlt, geprüft werden nur die Stände aus dem Repository");
-        foreach (var (name, json) in stands)
-        {
-            var w = SaveGame.Read(json); var types = TypesIn(json); var now = w.Realm[Layer.Planet]!.Places.Select(p => p.Type).ToList(); bool full = Lacking(types.Select(PlaceTypes.Find)).Count == 0;
-            var other = Enumerable.Range(0, types.Length).Where(i => now[i].Id != types[i]).ToList();
-            var left = Lacking(now).Count > 0 ? RealmTree.In(Layer.Planet).Select(t => t.Tech).ToList() : Unreachable(w);
-            Check($"Stand {name}: {(full ? "Alle Arten waren da, also bleibt alles" : "Ein Ort wechselt die Art")}, und jeder Zweig lässt sich erforschen", other.Count == (full ? 0 : 1) && Lacking(now).Count == 0 && left.Count == 0,
-                string.Join(", ", other.Select(i => $"{w.Realm[Layer.Planet]!.Places[i].Name} war {PlaceTypes.Find(types[i]).Name}, ist {now[i].Name}")) + (Lacking(now).Count > 0 ? $"es fehlt {Lacking(now)[0].Name}" : string.Join(", ", left)));
         }
     }
 }

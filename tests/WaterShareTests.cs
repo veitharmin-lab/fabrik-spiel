@@ -202,7 +202,7 @@ static class WaterShareTests
     /// <summary>Dieselbe Welt, und alle Kraftwerke laufen ohne Wasser oder brauchen welches.</summary>
     static World With(World w, bool dry)
     {
-        var json = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject(); json["Wet"] = true;
+        var json = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject(); json["Wet"] = !dry;
         foreach (var p in json["Plants"]!.AsArray()) { p!["Dry"] = dry; p["WaterKw"] = 0; }
         w = SaveGame.Read(json.ToJsonString()); w.Money = 1_000_000_000; return w;
     }

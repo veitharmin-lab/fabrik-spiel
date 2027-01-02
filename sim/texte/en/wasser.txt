@@ -61,14 +61,10 @@ Rohr bis hierher
 = Pipe to here
 Auf dem langen Weg geht Druck verloren.
 = Pressure is lost on the long way.
-Dieses Kraftwerk steht seit einem älteren Spielstand und läuft ohne Wasser weiter.
-= This power plant dates from an older save and keeps running without water.
 \nder Auslass zeigt ins Wasser
 = \nthe outlet faces the water
 der Auslass zeigt ins Wasser
 = outlet faces the water
-\nneu gebaut braucht es Wasser
-= \nrebuilt, it needs water
 Es ist kein Wasser angeschlossen.
 = No water is connected.
 In dieser Leitung ist keine Pumpe.

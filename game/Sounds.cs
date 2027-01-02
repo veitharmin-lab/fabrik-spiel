@@ -131,7 +131,7 @@ public static class Sounds
     static readonly List<AudioStreamPlayer2D> Placed = new();
     static T? Free<T>(List<T> pool, Func<T, bool> busy, Node home, int most) where T : Node, new()
     {
-        pool.RemoveAll(p => !GodotObject.IsInstanceValid(p)); // mit einem neuen Spiel entsteht alles neu
+        pool.RemoveAll(p => !GodotObject.IsInstanceValid(p) || !p.IsInsideTree()); // mit einem neuen Spiel entsteht alles neu, das alte ist schon aus dem Baum, aber noch nicht gelöscht
         foreach (var p in pool) if (!busy(p)) return p;
         if (pool.Count >= most) return null;
         var fresh = new T(); home.AddChild(fresh); pool.Add(fresh);

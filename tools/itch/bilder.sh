@@ -1,6 +1,6 @@
 #!/bin/bash
 # bilder.sh ZIELORDNER STAENDEORDNER [weitere Startargumente, z. B. --sprache=en]: nimmt die Bilder für die Seite auf, 1920x1080.
-# STAENDEORDNER hält die zwei späten Spielstände, die nicht im Repository liegen: berge-5-planet-mitte.json und wiese-1-planet-mitte.json.
+# STAENDEORDNER hält die zwei späten Spielstände, die nicht im Repository liegen: berge-5-planet-mitte.json und wiese-1-planet-mitte.json. Sie müssen im jetzigen Format sein.
 # 1 bis 5 kommen auf die Seite, der Rest ist Reserve. Vorher staende.sh laufen lassen.
 for s in berge-5-planet-mitte wiese-1-planet-mitte; do
   [ -f "$2/$s.json" ] || { echo "Spielstand $s.json fehlt im Ordner „$2“. Aufruf: bilder.sh ZIELORDNER STAENDEORDNER [weitere Startargumente]" >&2; exit 1; }

@@ -38,9 +38,9 @@ static class HistoryTests
         Check("Nach dem Laden geht es gleich weiter", h.Read("geld.verdient", 0).SequenceEqual(again.History.Read("geld.verdient", 0)));
 
         var node = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
-        node.Remove("History");
+        node["History"] = null;
         var old = SaveGame.Read(node.ToJsonString());
-        Check("Alter Spielstand fängt mit leeren Kurven an", old.History.Read("strom.erzeugt", 0).Length == 0);
+        Check("Ohne Verlauf fängt er mit leeren Kurven an", old.History.Read("strom.erzeugt", 0).Length == 0);
         for (int i = 0; i < 20 * 15; i++) old.Step();
         Check("Und zeichnet ab dann auf", old.History.Read("strom.erzeugt", 0).Length == 15 && old.History.Read("geld.verdient", 0).Max() < 1000);
         node["History"] = System.Text.Json.Nodes.JsonNode.Parse(json)!["History"]!.DeepClone();

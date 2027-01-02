@@ -208,23 +208,29 @@ public partial class Overview : PanelContainer
     {
         double[] can = Values("strom.moeglich"), cities = Values("strom.staedte"), need = Values("strom.bedarf"), own = Values("strom.fabrik"), loss = Values("strom.verlust"), labs = Values("strom.labore"), missing = Values("strom.fehlt");
         int lab = Sim.PointsMade > 0 || Sim.Labs.Count > 0 ? 1 : 0; // Labore stehen erst da, wenn es welche gibt
-        _chart.Areas = [new(T("Städte"), Ochre, cities, Strength(1, Solid)), new(T("Eigene Fabrik"), Blue, own, Strength(2, Solid)), .. lab > 0 ? new Chart.Curve[] { new(T("Labore"), Violet, labs, Strength(3, Solid)) } : [], new(T("Verlust"), Rose, loss, Strength(3 + lab, Solid))];
-        _chart.Lines = [new(T("Möglich"), Light, can, _picked == 4 + lab ? 1 : Strength(0))];
+        // „Städte“ sind hier wie in der oberen Leiste nur die Häuser, Verträge haben ihre eigene Zeile. Nur wo beides gemessen ist
+        double[] deals = Values("strom.vertraege"), promised = Values("strom.zugesagt"); bool split = deals.Any(v => v > 0) && !deals.Zip(cities, (d, c) => double.IsNaN(d) && !double.IsNaN(c)).Any(v => v);
+        if (split) (cities, need) = (cities.Zip(deals, (c, d) => Math.Max(0, c - d)).ToArray(), need.Zip(promised, (n, p) => Math.Max(0, n - p)).ToArray());
+        string towns = !split && (deals.Any(v => v > 0) || Sim.Cities.Any(c => c.Contract != null)) ? T("Städte und Verträge") : T("Städte");
+        int deal = split ? 1 : 0, first = 5 + deal + lab; // die Zeile nach „Noch frei“
+        _chart.Areas = [new(towns, Ochre, cities, Strength(1, Solid)), .. split ? new Chart.Curve[] { new(T("Verträge"), Deal, deals, Strength(2, Solid)) } : [], new(T("Eigene Fabrik"), Blue, own, Strength(2 + deal, Solid)), .. lab > 0 ? new Chart.Curve[] { new(T("Labore"), Violet, labs, Strength(3 + deal, Solid)) } : [], new(T("Verlust"), Rose, loss, Strength(first - 2, Solid))];
+        _chart.Lines = [new(T("Möglich"), Light, can, _picked == first - 1 ? 1 : Strength(0))];
         double[] blown = Values("strom.wind"), coal = Values("strom.kraftwerk1").Zip(Values("strom.kraftwerk2"), (a, b) => a + b).ToArray(), stored = Values("strom.batterie"), sunny = Values("strom.sonne"), sand = Values("strom.sand");
         bool wind = Sim.Turbines.Count > 0 || blown.Any(v => v > 0), sun = Sim.Inverters.Count > 0 || sunny.Any(v => v > 0);
         double[] crude = Values("strom.oel"), diesel = Values("strom.diesel");
         bool oil = Sim.Burners.Any(b => b.Kind == EntityKind.OilPlant) || crude.Any(v => v > 0), motors = Sim.Burners.Any(b => b.Kind == EntityKind.MotorHall) || diesel.Any(v => v > 0), more = wind || sun || oil || motors || Sim.Stores.Count > 0;
-        if (wind) _chart.Lines.Add(new(T("Wind"), Green, blown, Strength(5 + lab)));
-        if (sun) _chart.Lines.Add(new(T("Sonne"), Amber, sunny, Strength(5 + lab + (wind ? 1 : 0))));
-        if (oil) _chart.Lines.Add(new(T("Öl"), Rust, crude, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0))));
-        if (motors) _chart.Lines.Add(new(T("Diesel"), Slate, diesel, Strength(5 + lab + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
+        if (wind) _chart.Lines.Add(new(T("Wind"), Green, blown, Strength(first)));
+        if (sun) _chart.Lines.Add(new(T("Sonne"), Amber, sunny, Strength(first + (wind ? 1 : 0))));
+        if (oil) _chart.Lines.Add(new(T("Öl"), Rust, crude, Strength(first + (wind ? 1 : 0) + (sun ? 1 : 0))));
+        if (motors) _chart.Lines.Add(new(T("Diesel"), Slate, diesel, Strength(first + (wind ? 1 : 0) + (sun ? 1 : 0) + (oil ? 1 : 0))));
         _chart.Marks = missing.Select(m => m > 0).ToArray();
         PowerScale(_chart, can);
         _caption.Text = T("Die Flächen zeigen, wohin dein Strom geht. Erreichen sie die helle Linie, ist nichts mehr frei.") + (missing.Any(m => m > 0) ? T(" Wo unten ein oranger Strich steht, bekam mindestens eine Stadt zu wenig.") : "");
         _chart.Tip = i => (Ago(_spans[i].From, _spans[i].To),
         [
             new(T("Möglich"), DealCharts.Kw(can[i]), Light, Swatch.Line),
-            new(T("Städte"), Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
+            new(towns, Units.Power(cities[i], Math.Max(cities[i], need[i])), Ochre, Swatch.Fill),
+            .. split ? new Chart.TipLine[] { new(T("Verträge"), Units.Power(deals[i], Math.Max(deals[i], promised[i])), Deal, Swatch.Fill) } : [],
             new(T("Eigene Fabrik"), DealCharts.Kw(own[i]), Blue, Swatch.Fill),
             .. lab > 0 ? new Chart.TipLine[] { new(T("Labore"), DealCharts.Kw(labs[i]), Violet, Swatch.Fill) } : [],
             new(T("Verlust"), DealCharts.Kw(loss[i]), Rose, Swatch.Fill),
@@ -235,9 +241,16 @@ public partial class Overview : PanelContainer
         ], missing[i] == 0 ? null : _spans[i].Seconds > 1 && missing[i] < _spans[i].Seconds ? T($"{Long((long)missing[i])} lang zu wenig Strom") : T("Zu wenig Strom"));
 
         Heads(T("jetzt"), T("Durchschnitt"), T("Höchstwert"));
+        double Peak(string id, double[] v) => _spans.All(s => Log.Knows(id, s)) ? Most(id) : v.Where(x => !double.IsNaN(x)).DefaultIfEmpty().Max();
         void Line(string name, Color c, Swatch kind, string id, int now) => AddRow(name, c, kind, Units.Power(now), Units.Power(Mean("strom." + id)), Units.Power(Most($"strom.{id}.hoch")));
         Line(more ? T("Alle Quellen könnten liefern") : T("Kraftwerke könnten liefern"), Light, Swatch.Line, "moeglich", Sim.PossibleKw);
-        Line(T("Städte"), Ochre, Swatch.Fill, "staedte", Sim.SuppliedKw);
+        if (!split) Line(towns, Ochre, Swatch.Fill, "staedte", Sim.SuppliedKw);
+        else
+        {
+            int now = Sim.Cities.Sum(c => c.Contract?.SuppliedKw ?? 0);
+            AddRow(T("Städte"), Ochre, Swatch.Fill, Units.Power(Sim.SuppliedKw - now), Units.Power(Average(cities)), Units.Power(Peak("strom.haeuser.hoch", cities)));
+            AddRow(T("Verträge"), Deal, Swatch.Fill, Units.Power(now), Units.Power(Average(deals)), Units.Power(Peak("strom.vertraege.hoch", deals)));
+        }
         Line(T("Eigene Fabrik"), Blue, Swatch.Fill, "fabrik", Sim.FactoryKw);
         if (lab > 0) Line(T("Labore"), Violet, Swatch.Fill, "labore", Sim.LabKw);
         Line(T("Verlust in Kabeln"), Rose, Swatch.Fill, "verlust", Sim.LossKw);

@@ -6,8 +6,8 @@ public sealed partial class World
     /// <param name="Modules">x, y, 1 = Kristallmodul</param>
     /// <param name="Towers">x, y</param>
     /// <param name="Coal">siehe _coalPermille</param>
-    internal sealed record EnergiesData(int[][] Modules, int[][] Inverters, StoreData[] Sand, int[][] Mirrors, int[][] Towers, int Coal, OilData? Oil = null);
-    internal sealed record StoreData(int X, int Y, long Stored, bool Ready, bool Room, bool Over, long Planned, bool Half = false, long Keep = 0, bool Holding = false);
+    internal sealed record EnergiesData(int[][] Modules, int[][] Inverters, StoreData[] Sand, int[][] Mirrors, int[][] Towers, int Coal, OilData? Oil);
+    internal sealed record StoreData(int X, int Y, long Stored, bool Ready, bool Room, bool Over, long Planned, bool Half, long Keep, bool Holding);
 
     /// <summary>Null, solange es nichts davon geben kann. So bleiben Spielstände ohne neue Energien, wie sie waren.</summary>
     EnergiesData? SaveEnergies() => _modules.Count + _inverters.Count + _sandStores.Count + _mirrors.Count + _sunTowers.Count == 0 && !Knows(Tech.Solar) && SaveOil() == null ? null : new(

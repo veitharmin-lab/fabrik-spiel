@@ -194,13 +194,13 @@ public partial class DevTools
         bool before = note.Visible; var view = GetViewport().GetVisibleRect().Size; var back = Main.GetCanvasTransform().AffineInverse(); int hidden = 0, beside = 0, covered = 0;
         foreach (var (from, to) in new[] { (new Vector2(.35f, .22f), new Vector2(.6f, .69f)), (new(.25f, .04f), new(.5f, .78f)), (new(.3f, .5f), new(.45f, .7f)), (new(.55f, .4f), new(.7f, .6f)) })
         {
-            Move(view * to); Main.MarkArea(WorldView.ToCell(back * (view * from)), WorldView.ToCell(back * (view * to))); await Frames(4); if (!hud.ClearingShown) continue;
-            if (hidden == 0 && !note.Visible) { await Until(() => hud.ClearingKnown, 15); await picture("labor-zettel"); }
+            Move(view * to); Main.MarkArea(WorldView.ToCell(back * (view * from)), WorldView.ToCell(back * (view * to))); await Until(() => hud.ClearingShown, 5); await Frames(2); if (!hud.ClearingShown) continue;
+            if (hidden + beside == 0) { await Until(() => hud.ClearingKnown, 15); await picture("labor-zettel"); }
             if (note.Visible) beside++; else hidden++;
             if (note.Visible && paper.GetRect().Intersects(hud.ClearingRect)) covered++;
             Main.DropClearing(); await Frames(3); if (!note.Visible) covered++;
         }
-        Check($"Im Testlabor macht der Zettel der Übersicht Platz und kommt danach wieder ({hidden} Mal weg, {beside} Mal daneben)", before && hidden > 0 && covered == 0);
+        Check($"Im Testlabor macht der Zettel der Übersicht Platz und kommt danach wieder ({hidden} Mal weg, {beside} Mal daneben)", before && hidden + beside >= 3 && covered == 0);
         note.QueueFree(); Testlab.Current = null; Settings.SetUiScale(100); await Frames(12);
     }
 
@@ -227,9 +227,9 @@ public partial class DevTools
         string Note() => Desk.Part<BoardHand>().Note; long money = Sim.Money; var at = Maps.PointOf(cell);
         await Press(Key.X); await Frames(3); Move(at); await Frames(4);
         Check($"Mit dem Abrisswerkzeug steht dort, was es bringt und was mitgeht ({Note().ReplaceLineEndings(", ")})", Desk.Tool == BoardTool.Demolish && Note().Contains(lines == 1 ? "mit einer Leitung" : $"mit {lines} Leitungen") && Note().Contains('+'));
-        await Click(at); await Frames(4); bool asks = Note().Contains("Nochmal klicken"); await shot("werk-nochmal");
-        await Click(at); await Frames(3);
-        Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", asks && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));
+        for (int i = 0; i < 2; i++) { Mouse(at, MouseButton.Left, true); Mouse(at, MouseButton.Left, false); } // im selben Bild, sonst ist es auf einem langsamen Rechner kein Doppelklick mehr
+        await Frames(3);
+        Check("Der erste Klick fragt, ein Doppelklick ist keine Antwort", land.StationAt(cell) != null && Note().Contains("Nochmal klicken")); await shot("werk-nochmal");
         Move(at + new Vector2(0, 90)); await Frames(4); Move(at); await Frames(4); bool forgot = !Note().Contains("Nochmal klicken");
         await Wait(0.6f); await Click(at); await Frames(4);
         Check("Wer wegzieht, fängt von vorn an", forgot && land.StationAt(cell) != null && Note().Contains("Nochmal klicken"));

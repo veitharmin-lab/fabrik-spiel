@@ -227,9 +227,9 @@ public partial class DevTools
     {
         var window = GetTree().Root.FindChildren("*", "", true, false).OfType<ContractsWindow>().First(); var town = Sim.Cities[^1]; var was = (town.Contract, town.Offer);
         (town.Contract, town.Offer) = (new Contract { Kw = 40_000, Price = 400, ShortTicks = ContractRules.GraceTicks + 1 }, null); window.Pick(town);
-        var line = window.FindChildren("*", "Label", true, false).OfType<Label>().First(l => l.IsVisibleInTree() && l.Text.EndsWith("fällt gerade aus")); var warn = line.GetThemeColor("font_color");
+        var line = window.FindChildren("*", "Label", true, false).OfType<Label>().First(l => l.IsVisibleInTree() && l.Text.EndsWith("Fällt gerade aus")); var warn = line.GetThemeColor("font_color");
         (town.Contract, town.Offer) = (null, new Offer(40_000, 400, 41_000, true)); window.Pick(town);
-        Check($"Ein neues Angebot steht nicht in der Warnfarbe vom letzten Ausfall ({line.Text})", line.IsVisibleInTree() && !line.Text.EndsWith("fällt gerade aus") && line.GetThemeColor("font_color") != warn);
+        Check($"Ein neues Angebot steht nicht in der Warnfarbe vom letzten Ausfall ({line.Text})", line.IsVisibleInTree() && !line.Text.EndsWith("Fällt gerade aus") && line.GetThemeColor("font_color") != warn);
         (town.Contract, town.Offer) = was; window.Pick(town);
         var fed = Sim.Cities.First(c => c.Connected); string Says(Offer o) => ContractsWindow.Sheet.Verdict(Sim, fed, o); int MW = 1_000; bool wind = fed.OnWind; // Bedarf 40 MW, frei, davon auf Dauer
         Check($"Ein Vertrag, nach dem die Speicher leer blieben, ist zu groß, statt dass etwas fehlt ({Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 33 * MW, 0, 7 * MW))})", !Sim.HasSun(fed) && Says(new(39 * MW, 400, 40 * MW, false, true, 45 * MW, 33 * MW, 0, 7 * MW)) == $"Der Vertrag ist um {Units.Power(7 * MW)} zu groß, die Speicher würden danach nie wieder voll");

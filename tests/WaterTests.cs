@@ -5,7 +5,7 @@ using static WindTests;
 /// <summary>Teil "wasser": Pumpen, Druckstationen und Kohlekraftwerke, die Wasser brauchen. Entwurf, siehe docs/wasser.md.</summary>
 static class WaterTests
 {
-    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Old, Books, Biomes3, c => Wild(c, 60), .. WaterShareTests.All, .. WaterGridTests.All]);
+    public static void Run(Action<string, bool, string> check) => TestParts.Run(check, [Placing, Cold, Blackout, Far, Shared, Mixing, Saves, Books, Biomes3, c => Wild(c, 60), .. WaterShareTests.All, .. WaterGridTests.All]);
 
     /// <summary>Wiese mit einer Stadt rechts und einem See links oben.</summary>
     static World Lake(int goal = 200_000, int width = 200, int height = 60, bool wet = true, bool all = true)
@@ -232,36 +232,9 @@ static class WaterTests
             if (Taken(o => o["Energies"]!["Oil"]!["Water"]!["Boosters"]![0]![2] = 7)) took += " Druckstation nach Richtung 7,";
             if (Taken(o => o["Energies"]!["Oil"]!["Nets"]![0]![0] = 1)) took += " Öl in der Wasserleitung,";
             if (Taken(o => o["Plants"]![0]!["WaterKw"] = -5)) took += " weniger als kein Wasser,";
+            if (Taken(o => o["Plants"]![0]!["Dry"] = true)) took += " ein Kraftwerk ohne Anschluss,";
             Check("Wasser: beschädigte Spielstände werden abgelehnt", took == "", $"angenommen:{took}");
         }
-    }
-
-    /// <summary>Spielstände von früher: gleiche Leistung ohne Wasser, erst Neues braucht welches.</summary>
-    static void Old(Checker Check)
-    {
-        foreach (string name in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "../../../spielstaende"), "*.json").Order(StringComparer.Ordinal))
-        {
-            string text = File.ReadAllText(name), file = Path.GetFileName(name); var w = SaveGame.Read(text); var dry = SaveGame.Read(text); dry.Wet = false;
-            foreach (var v in new[] { w, dry }) for (int i = v.Orders.Count - 1; i >= 0; i--) if (i < v.Orders.Count && v.Orders[i].Kind is EntityKind.Plant or EntityKind.Plant2) v.Do(CommandType.Cancel, v.Orders[i].X, v.Orders[i].Y); // erst Geplantes ist schon neu
-            if (w.Plants.Count == 0) continue;
-            bool none = w.Plants.All(p => !p.NeedsWater), same = true; long a = w.EnergySold, b = dry.EnergySold;
-            for (int i = 0; i < 6_000; i++) { w.Step(); dry.Step(); same &= w.SuppliedKw == dry.SuppliedKw && w.Money == dry.Money; }
-            var again = SaveGame.Read(SaveGame.Write(w));
-            Check($"Wasser: {file} läuft ohne Wasser genauso weiter", none && same && again.Plants.All(p => !p.NeedsWater) && again.Wet == w.Wet, $"{w.Plants.Count} Kraftwerke, {(w.EnergySold - a) / 1000} gegen {(dry.EnergySold - b) / 1000}, Wasserregel {(w.Wet ? "an" : "aus")}");
-        }
-        // Ein Stand, den diese Version ohne Wasserregel schrieb, als wäre er von 0.13
-        {
-            var w = World.NewRegion(5, Biomes.Meadow, Difficulty.Normal); w.Money = 100_000;
-            var p = PlantSomewhere(w); w.Step(); var json = System.Text.Json.Nodes.JsonNode.Parse(SaveGame.Write(w))!.AsObject();
-            json["Version"] = 2; json.Remove("Wet"); foreach (var q in json["Plants"]!.AsArray()) foreach (string f in new[] { "Dry", "WaterKw", "Thirst" }) q!.AsObject().Remove(f);
-            var v = SaveGame.Read(json.ToJsonString()); var fresh = PlantSomewhere(v);
-            Check("Wasser: in einer Region von 0.13 braucht erst ein neues Kraftwerk Wasser", v.Wet && !v.Plants[0].NeedsWater && fresh.NeedsWater && v.MaxKwOf(v.Plants[0]) == 10_000 && v.MaxKwOf(fresh) == 0);
-        }
-    }
-    static Plant PlantSomewhere(World w)
-    {
-        for (int r = 2; r < 40; r++) for (int dx = -r; dx <= r; dx++) if (w.Fits(EntityKind.Plant, w.StartX + dx, w.StartY + r)) return Put<Plant>(w, EntityKind.Plant, w.StartX + dx, w.StartY + r);
-        throw new Exception("kein Platz");
     }
 
     /// <summary>Kein Gramm verschwindet: gepumpt = getrunken + in den Leitungen + beim Umbau verloren.</summary>

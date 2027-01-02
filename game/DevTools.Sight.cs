@@ -103,6 +103,7 @@ public partial class DevTools
         // In der Fernsicht etwas in die Hand nehmen: hell fliegt zur Maus, dicht daneben zur nächsten hellen Stelle, das Schild einer Stadt zur Stadt, dunkel zur Figur
         var end = Enumerable.Range(at.X, w.Width - at.X).First(x => !w.Watched(x, at.Y)); // rechts davon ist es dunkel
         bool Lit(Vector2 mouse) { var ground = Main.ToScreen.AffineInverse() * mouse; return w.Watched(ground.X / WorldView.TileW, ground.Y / WorldView.TileH); }
+        await RegionReady(); // das Bild der Region braucht auf einem langsamen Rechner länger
         foreach (string how in new[] { "hell", "daneben", "Schild", "dunkel" })
         {
             Main.JumpTo(0); await Until(() => Main.IsFar && Main.Region!.PlatesShown >= 1, 6); await Frames(6);

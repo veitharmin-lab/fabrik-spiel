@@ -729,8 +729,8 @@ an die eigene Fabrik
 = to your factory
 übrig, ins Netz
 = spare, to the grid
-nächste Stadt
-= nearest town
+nächste Stadt ohne Kabel
+= nearest town without a cable
 verbrennt Kohlenstaub
 = burns coal dust
 verbrennt Kohle
