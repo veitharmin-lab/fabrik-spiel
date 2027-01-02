@@ -28,7 +28,7 @@ public sealed partial class TestlabNote : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 3; // über Anzeige und Landkarten, unter dem Vorhang der Reise
+        Layer = 1; // unter der Anzeige: Klappt dort beim Draufzeigen eine Tafel auf, liegt sie darüber
         var game = Testlab.Current!;
         _entry = Testlab.Catalog?.Find(game.Template);
         _root = new Control { Theme = UiTheme.Shared, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -65,7 +65,7 @@ public sealed partial class TestlabNote : CanvasLayer
     {
         _result.Visible = true;
         _result.Text = T($"Nach {r.Seconds} Sekunden: {r.Money:N0} $ auf dem Konto")
-            + (r.Contracts > 0 ? "\n" + T($"Aus Verträgen {r.Contracts:N0} $") : "") + (r.Fines > 0 ? "\n" + T($"Strafen {r.Fines:N0} $") : "");
+            + (r.Contracts > 0 ? "\n" + T($"Aus Verträgen {r.Contracts:N0} $") : "") + (r.Fines > 0 ? "\n" + T($"Strafen {r.Fines:N0} $") : "") + (r.Points > 0 ? "\n" + T($"{r.Points:N0} Forschungspunkte") : "");
     }
 
     public override void _Process(double delta)
@@ -74,12 +74,13 @@ public sealed partial class TestlabNote : CanvasLayer
         Scale = Vector2.One * (Settings.UiScale / 100f);
         _root.Size = GetViewport().GetVisibleRect().Size / Scale;
         Visible = !Main.Traveling && !Main.Hud.MenuOpen && Place(delta);
+        Main.NoteRect = Visible ? _panel.GetRect() : default;
         if (Testlab.Current is not { } game) return;
         int second = (int)((Main.Sim.Tick - game.StartTick) / World.TicksPerSecond);
         if (second != _second) { _second = second; _time.Text = Main.StopAt == long.MaxValue ? T($"{second / 60}:{second % 60:00}") : T($"{second / 60}:{second % 60:00} von {_entry!.Halt!.Value / 60}:{_entry.Halt.Value % 60:00}"); }
         if (Main.Sim.Tick < Main.StopAt || _on.Visible) return;
         var w = Main.Sim;
-        Testlab.Current = game = game with { Result = new(second, w.Money, w.ContractIncome - game.StartContracts, w.Fines - game.StartFines) };
+        Testlab.Current = game = game with { Result = new(second, w.Money, w.ContractIncome - game.StartContracts, w.Fines - game.StartFines, w.Labs.Count > 0 ? w.Points : 0) };
         LabCatalog.Note(game); Main.Save();
         Show(game.Result!); _on.Visible = _more.Visible = true;
     }

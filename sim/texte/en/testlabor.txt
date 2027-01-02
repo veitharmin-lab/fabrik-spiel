@@ -41,6 +41,8 @@ Aus Verträgen {0:N0} $
 = From contracts ${0:N0}
 Strafen {0:N0} $
 = Penalties ${0:N0}
+{0:N0} Forschungspunkte
+= {0:N0} research points
 {0}:{1:00}
 = {0}:{1:00}
 {0}:{1:00} von {2}:{3:00}

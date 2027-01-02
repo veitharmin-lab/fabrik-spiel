@@ -21,6 +21,8 @@ public partial class BoardUi : Control
     public required IBoardMap Map;
     /// <summary>Kästen, die nicht hierher gehören, aber Platz wegnehmen, etwa die Knöpfe oben rechts. In Einheiten der Oberfläche.</summary>
     public Func<IEnumerable<Rect2>> Others = () => [];
+    /// <summary>Der Zettel des Testlabors. Nur die Schilder weichen ihm aus, allen Tafeln weicht er selbst aus.</summary>
+    public Func<Rect2> Note = () => default;
 
     public World Sim => World();
     public Realm Realm => Sim.Realm;
@@ -200,7 +202,7 @@ public partial class BoardUi : Control
     public bool Handle(InputEvent ev)
     {
         var opening = Part<BoardOpening>();
-        if (opening.Busy) { if (ev is InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true }) opening.Skip(); return true; }
+        if (opening.Busy) { if (ev is InputEventKey { Pressed: true } || ev is InputEventMouseButton { Pressed: true } mb0 && opening.Skips(mb0)) opening.Skip(); return true; }
         if (opening.Settling)
         {
             if (ev is InputEventKey { Pressed: true, PhysicalKeycode: Godot.Key.Escape }) return true;

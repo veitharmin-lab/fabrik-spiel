@@ -23,7 +23,7 @@ public sealed record Words(string De, string En)
 public sealed record LabEntry(string Id, string Datei, string Gruppe, Words Titel, Words Frage, int? Halt = null, int[]? Ort = null);
 
 /// <summary>Was eine Partie ergeben hat, als sie angehalten hat.</summary>
-public sealed record LabResult(int Seconds, long Money, long Contracts, long Fines);
+public sealed record LabResult(int Seconds, long Money, long Contracts, long Fines, long Points = 0);
 
 /// <summary>Eine angefangene Partie. Ihr Ordner enthält den Spielstand und diese Angaben in partie.json.</summary>
 /// <param name="StartContracts">Was Verträge in der Vorlage schon eingebracht hatten. Zum Ergebnis zählt nur, was danach kommt, ebenso bei den Strafen.</param>

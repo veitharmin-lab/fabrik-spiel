@@ -7,11 +7,12 @@ namespace Fabrik;
 
 /// <summary>
 /// Übergang, wenn eine neue Ebene aufgeht: Die Leisten blenden aus, die Kamera zieht hinaus, der Nebel weicht (das macht die Karte selbst), und zwei Zeilen
-/// Schrift sagen, was geschafft ist. Dasselbe ohne Nebel, wenn die ganze Welt Strom hat. Jede Taste und jeder Klick überspringt die Schrift.
+/// Schrift sagen, was geschafft ist. Dasselbe ohne Nebel, wenn die ganze Welt Strom hat. Jede Taste und jeder Klick überspringt die Schrift, das Mausrad erst nach ein paar Sekunden.
 /// </summary>
 public partial class BoardOpening : BoardPart
 {
     const double TextAt = 1.2, Fade = 0.5, Shown = 6; // Sekunden: wann die Schrift kommt, wie lange sie braucht, wann sie frühestens geht
+    const double Read = 4;     // ab dann überspringt auch das Mausrad die Schrift
     const double Rest = 0.6;   // so lange nach dem Überspringen gilt Esc noch der Schrift
     const double Longest = 25; // falls die Karte einmal nicht fertig wird
 
@@ -111,7 +112,9 @@ public partial class BoardOpening : BoardPart
         MouseFilter = MouseFilterEnum.Stop; // auch unsichtbare Knöpfe sollen jetzt nichts abbekommen
     }
 
-    public override void _GuiInput(InputEvent ev) { if (ev is InputEventMouseButton { Pressed: true }) { Skip(); AcceptEvent(); } }
+    public override void _GuiInput(InputEvent ev) { if (ev is InputEventMouseButton { Pressed: true } m) { if (Skips(m)) Skip(); AcceptEvent(); } }
+    /// <summary>Das Mausrad überspringt die Schrift erst, wenn man sie lesen konnte: Wer hinauszoomt, dreht im selben Augenblick noch weiter und sähe sie sonst nie.</summary>
+    internal bool Skips(InputEventMouseButton m) => m.ButtonIndex is MouseButton.Left or MouseButton.Right or MouseButton.Middle || _time > Read;
 
     /// <summary>Schrift weg, weiter geht es. Der Nebel zieht zu Ende, bauen darf man schon.</summary>
     public void Skip()
