@@ -21,6 +21,7 @@ static class LabTests
         Healthy(check, lab);
         OwnCopies(check, lab);
         Contracts(check, lab);
+        DealSceneTests.Run(check, lab);
     }
 
     static void Catalog(Checker check, LabCatalog lab)
