@@ -14,26 +14,29 @@ static class PowerScenes
     /// <summary>Jede Szene nimmt die erste Karte ab einer festen Nummer, auf der sie zeigt, was sie soll. Ändert sich eine Regel, findet sie sich selbst eine andere.</summary>
     public static void Write(Action<string, World> save)
     {
-        void Make(string name, int first, Func<int, World?> build)
-        {
-            for (int seed = first; seed < first + Maps; seed++) if (build(seed) is { } w) { save(name, w); return; }
-            throw new InvalidOperationException($"Szene {name}: Auf {Maps} Karten ab Nummer {first} zeigt keine, was sie soll. Der Bau der Szene in PowerScenes.cs passt nicht mehr zu den Regeln.");
-        }
+        void Make(string name, int first, Func<int, World?> build) => save(name, FirstOf(name, first, Maps, build));
         Make("windpark", 8, WindPark); Make("speicher", 45, Buffer); Make("nacht", 13, Night); Make("abend", 24, Evening); Make("solar", 16, Tower);
         Make("oel", 9, Refinery); Make("ausbau", 67, Stages); Make("abriss", 45, Works); Make("kurort", 20, Spa);
+    }
+
+    /// <summary>Die erste Karte, auf der die Szene gelingt. Sonst steht in der Meldung, welche Szene es ist und wo sie gebaut wird.</summary>
+    internal static T FirstOf<T>(string name, int first, int maps, Func<int, T?> build, [System.Runtime.CompilerServices.CallerFilePath] string file = "") where T : class
+    {
+        for (int seed = first; seed < first + maps; seed++) if (build(seed) is { } found) return found;
+        throw new InvalidOperationException($"Szene {name}: Auf {maps} Karten ab Nummer {first} zeigt keine, was sie soll. Der Bau der Szene in {Path.GetFileName(file)} passt nicht mehr zu den Regeln.");
     }
 
     // ---- Was man beim Öffnen sieht ----
 
     /// <summary>Der Ausschnitt um die Figur bei 1600x900, in Feldern. Oben und unten liegen die Leisten, oben links der Zettel mit der Frage.</summary>
-    readonly record struct View(int X, int Y)
+    internal readonly record struct View(int X, int Y)
     {
         public bool Shows(int x, int y, int w = 1, int h = 1) => x >= X - 17 && x + w <= X + 18 && y >= Y - 7 && y + h <= Y + 7 && !(x < X - 6 && y < Y - 3);
         public bool Shows(Entity e) => Shows(e.X, e.Y, e.Size, e.Size);
     }
 
     /// <summary>So viele Häuser der Stadt sieht man von hier, in Prozent.</summary>
-    static int Seen(View v, City c) => 100 * c.Layout.Lots.Count(l => v.Shows(c.X + l.X, c.Y + l.Y, l.W, l.H)) / c.Layout.Lots.Count;
+    internal static int Seen(View v, City c) => 100 * c.Layout.Lots.Count(l => v.Shows(c.X + l.X, c.Y + l.Y, l.W, l.H)) / c.Layout.Lots.Count;
 
     /// <summary>Stellt die Figur so, dass alles davon im Bild ist und möglichst viel von der Stadt. Falsch, wenn es nicht zusammen hineinpasst.</summary>
     static bool Frame(World w, City c, int least, IEnumerable<Entity> must)
@@ -51,7 +54,7 @@ static class PowerScenes
 
     // ---- Bauen ----
 
-    static void Go(World w, int seconds) { for (int i = 0; i < seconds * Second; i++) w.Step(); }
+    internal static void Go(World w, int seconds) { for (int i = 0; i < seconds * Second; i++) w.Step(); }
     /// <summary>Läuft bis zu diesem Tick. Anfangs schaufelt jemand nach, wie im Spiel auch.</summary>
     static void Until(World w, long tick) { while (w.Tick < tick) { if (w.Tick < 3 * Minute && w.Tick % Minute == 0) foreach (var p in w.Plants) p.Coal = Math.Max(p.Coal, 20); w.Step(); } }
 
@@ -64,8 +67,8 @@ static class PowerScenes
         return site;
     }
     /// <summary>So groß, dass die Stadt am Tag ungefähr so viel braucht.</summary>
-    static void Size(City c, int kw) { int n = 0; do c.SetSteps(++n); while (c.DayKw < kw && n < c.MaxSteps); }
-    static void Buy(World w, Upgrade u, int times) { for (int i = 0; i < times; i++) w.TryBuy(u); }
+    internal static void Size(City c, int kw) { int n = 0; do c.SetSteps(++n); while (c.DayKw < kw && n < c.MaxSteps); }
+    internal static void Buy(World w, Upgrade u, int times) { for (int i = 0; i < times; i++) w.TryBuy(u); }
 
     /// <summary>Kohlekraftwerk mit Minen, Masten, Kabel zur Stadt und so viel Wasser, wie es voll braucht. Null ohne Platz.</summary>
     static Plant? Coal(Site site, City c, EntityKind kind, int mines, int reach = 60, double? nearX = null, double? nearY = null)
@@ -214,7 +217,7 @@ static class PowerScenes
     }
 
     /// <summary>Kürzester Weg für ein Kabel von diesem Gebäude zu einem Anschluss der Stadt.</summary>
-    static bool Link(World w, Entity from, City c)
+    internal static bool Link(World w, Entity from, City c)
     {
         var before = new Dictionary<(int x, int y), (int x, int y)?>(); var queue = new Queue<(int x, int y)>();
         void Visit(int x, int y, (int, int)? was) { if (w.InBounds(x, y) && w.At(x, y) == null && w.Fits(EntityKind.Cable, x, y) && before.TryAdd((x, y), was)) queue.Enqueue((x, y)); }
@@ -427,10 +430,10 @@ static class PowerScenes
         Ways(check, Load); w = Load("ausbau"); Seen("ausbau", w, Town(w), w.Plants, w.Miners, w.WaterPumps);
     }
 
-    static City Town(World w) => w.Cities.Where(c => c.Connected).MaxBy(c => c.DayKw)!;
+    internal static City Town(World w) => w.Cities.Where(c => c.Connected).MaxBy(c => c.DayKw)!;
 
     /// <summary>So viel Prozent ihres Bedarfs bekommt die Stadt, Sekunde für Sekunde.</summary>
-    static List<int> Lit(World w, City c, int seconds, Action? each = null)
+    internal static List<int> Lit(World w, City c, int seconds, Action? each = null)
     {
         var all = new List<int>();
         for (int s = 0; s < seconds; s++) { Go(w, 1); all.Add(c.DemandKw == 0 ? 0 : (int)(100L * c.SuppliedKw / c.DemandKw)); each?.Invoke(); }
@@ -472,5 +475,5 @@ static class PowerScenes
         return build(plan) && All(plan).Where(e => (e.Kind == EntityKind.Cable ? w.CableAt(e.X, e.Y) : w.At(e.X, e.Y)) == null).ToList().TrueForAll(e => w.TryPlan(e.Kind, e.X, e.Y, e.Dir));
     }
     /// <summary>So viele Sekunden, bis kein Auftrag mehr offen ist.</summary>
-    static int Wait(World w) { int s = 0; for (; w.Orders.Count > 0 && s < 90; s++) Go(w, 1); return s; }
+    internal static int Wait(World w) { int s = 0; for (; w.Orders.Count > 0 && s < 90; s++) Go(w, 1); return s; }
 }

@@ -21,6 +21,7 @@ static class LabTests
         Healthy(check, lab);
         FactorySceneTests.Run(check, lab);
         PowerScenes.Run(check, lab);
+        PurifierScenes.Run(check, lab);
         OwnCopies(check, lab);
         Contracts(check, lab);
         DealSceneTests.Run(check, lab);
