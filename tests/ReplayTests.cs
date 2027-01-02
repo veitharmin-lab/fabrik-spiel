@@ -93,10 +93,15 @@ static class ReplayTests
             var w = Start(seed); w.Log = new();
             var r = new Random(seed);
             var sums = new List<ulong>();
+            int belts = 0, works = 0, users = 0, third = 0, cleaners = 0; // so viel stand höchstens, am Ende ist manches wieder abgerissen
             for (int t = 0; t < Ticks; t++)
             {
                 if (r.Next(4) == 0) Act(w, r);
                 w.Step();
+                int wet = w.WaterPumps.Count + w.Boosters.Count;
+                belts = Math.Max(belts, w.Belts.Count); works = Math.Max(works, w.Miners.Count + w.Factories.Count + wet);
+                users = Math.Max(users, w.Plants.Count + wet + w.Modules.Count + w.Burners.Count + w.Pumps.Count);
+                third = Math.Max(third, w.Plants.Count(p => p.Kind == EntityKind.Plant3)); cleaners = Math.Max(cleaners, w.Boosters.Count(b => b.Cleans));
                 if (t % 20 == 0) sums.Add(w.Checksum());
             }
             var again = Replay(Start(seed), w.Log);
@@ -104,7 +109,8 @@ static class ReplayTests
             int water = w.WaterPumps.Count + w.Boosters.Count;
             string info = $"{w.Log.Count} Befehle, {water} Pumpen und Druckstationen, {w.Belts.Count} Bänder, {w.Miners.Count} Minen, {w.Plants.Count} Kraftwerke, {w.Mills.Count} Mühlen, {w.Factories.Count} Fabriken, {w.Turbines.Count} Windräder, {w.Batteries.Count} Batterien, {w.Modules.Count} Module, {w.Inverters.Count + w.SandStores.Count + w.SunTowers.Count} Solarbauten, {w.Mirrors.Count} Spiegel, {w.Helpers.Count} Bots";
             check($"Dieselben Befehle, dasselbe Spiel (Karte {seed})", first < 0, first < 0 ? info : $"auseinander ab Sekunde {first}");
-            check("Dabei ist auch wirklich etwas passiert", w.Belts.Count > 5 && w.Miners.Count + w.Factories.Count + water > 2 && w.Plants.Count + water + w.Modules.Count + w.Burners.Count + w.Pumps.Count > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle");
+            check("Dabei ist auch wirklich etwas passiert", belts > 5 && works > 2 && users > 2 && w.Helpers.Count > 0 && w.CoalMined > MillRules.CoalToUnlock, $"{info}, {w.CoalMined - MillRules.CoalToUnlock} kg Kohle, höchstens {belts} Bänder");
+            if (w.Wet && w.Knows(Tech.Purification)) check("Auch Kraftwerk 3 und Wasseraufbereitung waren dabei", third > 0 && cleaners > 0, $"höchstens {third} Kraftwerke 3, {cleaners} Aufbereitungen");
 
             // Ein einziger anderer Befehl muss auffallen
             var other = new List<Command>(w.Log);
