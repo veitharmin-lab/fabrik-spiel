@@ -59,18 +59,19 @@ public sealed class ClearingOutlook
     }
 
     /// <summary>Was der Kopie mit Abriss über die Zeit mehr fehlt als der anderen. Holt sie es wieder auf, beginnt es von vorn.</summary>
-    struct Toll
+    internal struct Toll
     {
         long _sum; int _dark, _worst; List<int>? _seen;
         internal int From { get; private set; }
         /// <param name="more">so viel fehlte ihr in dieser Sekunde mehr, auch weniger als nichts</param>
         /// <param name="steady">so viel fehlt ihr seit einer Weile durchgehend mehr, 0 = nicht der Rede wert</param>
         /// <param name="dark">1 = ihr fehlt es, und der anderen nicht, -1 = umgekehrt</param>
-        internal void Add(int more, int steady, int at, int dark, int seconds = 1)
+        /// <param name="least">bis hierhin ist auch eine einzelne Sekunde nicht der Rede wert</param>
+        internal void Add(int more, int steady, int at, int dark, int least = 0, int seconds = 1)
         {
             _sum += (long)more * seconds; _dark += dark * seconds;
             if (_sum <= 0) { this = default; return; }
-            if (more > 0) (_seen ??= new()).Add(more);
+            if (more > least) (_seen ??= new()).Add(more);
             if (steady <= 0) return;
             if (_worst == 0) From = at;
             _worst = Math.Max(_worst, steady);
@@ -99,7 +100,7 @@ public sealed class ClearingOutlook
             for (int i = 0; i <= _cities; i++)
             {
                 int steady = full ? _after.Min(l => l[i]) - _before.Max(l => l[i]) : 0, least = (i < _cities ? cleared.Cities[i].DemandKw : kept.ExportKw) / Part; // was nur kurz flackert, zählt nicht
-                _lack[i].Add(has[i] - had[i], steady > least ? steady : 0, Ran - Look, i < _cities ? (has[i] > least ? 1 : 0) - (had[i] > least ? 1 : 0) : 0);
+                _lack[i].Add(has[i] - had[i], steady > least ? steady : 0, Ran - Look, i < _cities ? (has[i] > least ? 1 : 0) - (had[i] > least ? 1 : 0) : 0, least);
                 if (i == _cities) break;
                 if (Ran == 1) _lit[i] = had[i] <= least;
                 if (full && _before.Min(l => l[i]) > least) _dark[i]++;
@@ -129,7 +130,7 @@ public sealed class ClearingOutlook
                 int idle = (now < least ? 1 : 0) - (had < least ? 1 : 0), slow = now * 4 < had * 3 ? 1 : had * 4 < now * 3 ? -1 : 0;
                 if (idle <= 0 && slow <= 0 && !_machines.ContainsKey(key)) continue;
                 var m = _machines.GetValueOrDefault(key);
-                m.Idle.Add(idle, idle, Ran, idle, Look); m.Slow.Add(slow, slow, Ran, slow, Look);
+                m.Idle.Add(idle, idle, Ran, idle, seconds: Look); m.Slow.Add(slow, slow, Ran, slow, seconds: Look);
                 _machines[key] = m;
             }
         }
