@@ -225,6 +225,13 @@ static class ClearingTests
         var doomed = Load("bonus"); doomed.Remove(323, 347); Go(doomed, 2 * World.TicksPerSecond); var lost = At(doomed, doomed.At(326, 345)!);
         check("Ein Vertrag, der auch so scheitert, steht nicht da", doomed.At(326, 345) is Miner && doomed.At(323, 347) == null && lost is { Deals.Count: 0, Reached: ClearingOutlook.Seconds }, Said(lost));
 
+        check("Dort wird es ohnehin dunkel, und das weiß die Vorschau auch. Wer schon jetzt im Dunkeln sitzt, zählt dafür nicht", soon is { Any: false, Anyway: true } && !shift.Anyway, $"{soon.Any} {soon.Anyway}, {shift.Anyway}");
+        // Ein Ausfall, der stark beginnt und dann abklingt, dauert trotzdem eine Minute. Genannt wird, was im Mittel fehlt, nicht die Spitze von fünf Sekunden
+        var fading = Load("ausbau"); Go(fading, 900 * World.TicksPerSecond); var fades = At(fading, fading.At(200, 252)!);
+        check("Auch ein Ausfall, der nach einer Minute abklingt, steht da", fading.At(200, 252) is Plant && fades.Cities is [{ From: < 5, LackKw: > 1000 }], Said(fades));
+        var spike = Load("naechstes-level"); Go(spike, 200); var calm = At(spike, spike.At(303, 272)!);
+        check("Ein paar Sekunden mit viel Mangel machen aus 3 MW keine 19", spike.At(303, 272) is Plant && calm.Cities is [{ LackKw: > 1000 and < 6000 }], Said(calm));
+
         // Die Fernleitung: das Umspannwerk weg, und sie ist unterbrochen. Läuft gerade der letzte Auftrag, fehlt dem Land der Strom, und der Tag fängt neu an
         var far = Load("land"); Go(far, 200); var cut = At(far, far.Station!, 20);
         check("Ohne das Umspannwerk ist die Fernleitung unterbrochen", cut is { LineCut: true, FinaleLost: false, Any: true }, $"{cut.LineCut} {cut.ExportKw}");

@@ -5,7 +5,7 @@ namespace Fabrik.Sim;
 // was über die Zeit zusammenkommt. Die echte Welt merkt davon nichts.
 
 /// <param name="City">Nummer der Stadt in World.Cities</param>
-/// <param name="LackKw">so viel fehlt ihr im schlimmsten Augenblick mehr als ohne Abriss</param>
+/// <param name="LackKw">so viel fehlt ihr mehr als ohne Abriss: in der Hälfte der Zeit ist es mehr, in der anderen weniger</param>
 /// <param name="From">nach so vielen Sekunden fängt es an</param>
 public readonly record struct CityLoss(int City, int LackKw, int From);
 
@@ -16,7 +16,7 @@ public sealed class ClearingOutlook
 {
     /// <summary>So weit sehen die Kopien höchstens voraus. So lange versorgt auch eine volle Batterie oder ein Sandspeicher weiter, ein voller Öltank noch länger.</summary>
     public const int Seconds = 600;
-    /// <summary>So viele Sekunden am Stück muss etwas mindestens fehlen, und so viele müssen zusammenkommen. Um beides laufen die Kopien weiter, als die Antwort reicht. Gemessen an allen Vorlagen: Was nur früher kommt, kommt bis 30 Sekunden früher, was wirklich am Abriss liegt, fehlt über eine Minute.</summary>
+    /// <summary>So viele Sekunden am Stück muss etwas mindestens fehlen, und so viele müssen zusammenkommen. Um beides laufen die Kopien weiter, als die Antwort reicht. Gemessen an allen Vorlagen: Was auch ohne Abriss ausfällt, kommt dadurch höchstens 44 Sekunden früher.</summary>
     const int Look = 5, Enough = 45;
     internal const int Beyond = Look + Enough;
     const int Part = 50; // weniger als ein Fünfzigstel des Bedarfs zählt nicht
@@ -33,6 +33,8 @@ public sealed class ClearingOutlook
     public int ExportKw { get; private init; }
     /// <summary>Die Abschlussaufgabe der Region beginnt dadurch von vorn.</summary>
     public bool FinaleLost { get; private init; }
+    /// <summary>Einer Stadt, die jetzt Strom hat, fehlt er bald auch ohne den Abriss.</summary>
+    public bool Anyway { get; private init; }
     public bool Any => Cities.Count + Deals.Count + Idle + Slow + ExportKw > 0 || LineCut || FinaleLost;
     /// <summary>So viele Sekunden weit gilt die Antwort: Was bis dahin anfängt, steht darin.</summary>
     public int Reached { get; private init; }
@@ -59,21 +61,24 @@ public sealed class ClearingOutlook
     /// <summary>Was der Kopie mit Abriss über die Zeit mehr fehlt als der anderen. Holt sie es wieder auf, beginnt es von vorn.</summary>
     struct Toll
     {
-        long _sum; int _from;
-        internal int Worst { get; private set; }
-        internal readonly int From => _from;
+        long _sum; int _dark, _worst; List<int>? _seen;
+        internal int From { get; private set; }
         /// <param name="more">so viel fehlte ihr in dieser Sekunde mehr, auch weniger als nichts</param>
         /// <param name="steady">so viel fehlt ihr seit einer Weile durchgehend mehr, 0 = nicht der Rede wert</param>
-        internal void Add(int more, int steady, int at, int seconds = 1)
+        /// <param name="dark">1 = ihr fehlt es, und der anderen nicht, -1 = umgekehrt</param>
+        internal void Add(int more, int steady, int at, int dark, int seconds = 1)
         {
-            _sum += (long)more * seconds;
+            _sum += (long)more * seconds; _dark += dark * seconds;
             if (_sum <= 0) { this = default; return; }
+            if (more > 0) (_seen ??= new()).Add(more);
             if (steady <= 0) return;
-            if (Worst == 0) _from = at;
-            Worst = Math.Max(Worst, steady);
+            if (_worst == 0) From = at;
+            _worst = Math.Max(_worst, steady);
         }
-        /// <summary>Es kommt so viel zusammen, als hätte das Schlimmste eine Dreiviertelminute gedauert.</summary>
-        internal readonly bool Counts => Worst > 0 && _sum >= (long)Worst * Enough;
+        /// <summary>Es fehlt lange genug, wo es ohne Abriss nicht fehlte, oder zusammen so viel, als hätte das Schlimmste so lange gedauert.</summary>
+        internal readonly bool Counts => _worst > 0 && (_dark >= Enough || _sum >= (long)_worst * Enough);
+        /// <summary>So viel fehlt, wenn etwas fehlt: der mittlere Wert, denn der höchste hält oft nur ein paar Sekunden.</summary>
+        internal readonly int Usual => _seen is { Count: > 0 } all ? all.Order().ElementAt(all.Count / 2) : 0;
     }
 
     /// <summary>Beide Welten im Gleichschritt, und was ihr bis hierhin fehlt.</summary>
@@ -82,6 +87,7 @@ public sealed class ClearingOutlook
         readonly int _cities = kept.Cities.Count;
         readonly Queue<int[]> _before = new(), _after = new(); // die letzten Blicke: was jeder Stadt fehlt, zuletzt was hinausgeht
         readonly Toll[] _lack = new Toll[kept.Cities.Count + 1], _deals = new Toll[kept.Cities.Count]; Toll _finale;
+        readonly int[] _dark = new int[kept.Cities.Count]; readonly bool[] _lit = new bool[kept.Cities.Count]; // wie lange es wem ohne Abriss fehlt, und wer am Anfang versorgt ist
         readonly Dictionary<(EntityKind, int, int), (Toll Idle, Toll Slow)> _machines = new();
         internal int Ran { get; private set; }
 
@@ -92,12 +98,14 @@ public sealed class ClearingOutlook
             int[] had = Note(_before, kept), has = Note(_after, cleared); bool full = _before.Count == Look;
             for (int i = 0; i <= _cities; i++)
             {
-                int steady = full ? _after.Min(l => l[i]) - _before.Max(l => l[i]) : 0; // was nur kurz flackert, zählt nicht
-                if (steady <= (i < _cities ? cleared.Cities[i].DemandKw : kept.ExportKw) / Part) steady = 0;
-                _lack[i].Add(has[i] - had[i], steady, Ran - Look);
+                int steady = full ? _after.Min(l => l[i]) - _before.Max(l => l[i]) : 0, least = (i < _cities ? cleared.Cities[i].DemandKw : kept.ExportKw) / Part; // was nur kurz flackert, zählt nicht
+                _lack[i].Add(has[i] - had[i], steady > least ? steady : 0, Ran - Look, i < _cities ? (has[i] > least ? 1 : 0) - (had[i] > least ? 1 : 0) : 0);
+                if (i == _cities) break;
+                if (Ran == 1) _lit[i] = had[i] <= least;
+                if (full && _before.Min(l => l[i]) > least) _dark[i]++;
             }
-            for (int i = 0; i < _cities; i++) { int off = Fails(cleared.Cities[i]) - Fails(kept.Cities[i]); _deals[i].Add(off, off, Ran); }
-            int lost = kept.FinaleClean - cleared.FinaleClean > Enough * World.TicksPerSecond ? 1 : -Enough; _finale.Add(lost, lost, Ran);
+            for (int i = 0; i < _cities; i++) { int off = Fails(cleared.Cities[i]) - Fails(kept.Cities[i]); _deals[i].Add(off, off, Ran, off); }
+            int lost = kept.FinaleClean - cleared.FinaleClean > Enough * World.TicksPerSecond ? 1 : -Enough; _finale.Add(lost, lost, Ran, lost);
             if (Ran % Look == 0) Machines();
         }
 
@@ -121,7 +129,7 @@ public sealed class ClearingOutlook
                 int idle = (now < least ? 1 : 0) - (had < least ? 1 : 0), slow = now * 4 < had * 3 ? 1 : had * 4 < now * 3 ? -1 : 0;
                 if (idle <= 0 && slow <= 0 && !_machines.ContainsKey(key)) continue;
                 var m = _machines.GetValueOrDefault(key);
-                m.Idle.Add(idle, idle, Ran, Look); m.Slow.Add(slow, slow, Ran, Look);
+                m.Idle.Add(idle, idle, Ran, idle, Look); m.Slow.Add(slow, slow, Ran, slow, Look);
                 _machines[key] = m;
             }
         }
@@ -131,12 +139,13 @@ public sealed class ClearingOutlook
             var o = new ClearingOutlook
             {
                 Idle = _machines.Values.Count(m => m.Idle.Counts), Slow = _machines.Values.Count(m => m.Slow.Counts && !m.Idle.Counts),
-                ExportKw = _lack[_cities].Counts ? _lack[_cities].Worst : 0, LineCut = kept.LineComplete && !cleared.LineComplete, FinaleLost = _finale.Counts,
+                ExportKw = _lack[_cities].Counts ? _lack[_cities].Usual : 0, LineCut = kept.LineComplete && !cleared.LineComplete, FinaleLost = _finale.Counts,
+                Anyway = Enumerable.Range(0, _cities).Any(i => _lit[i] && _dark[i] >= Enough),
                 Reached = Math.Clamp(Ran - Beyond, 0, Seconds),
             };
             for (int i = 0; i < _cities; i++)
             {
-                if (_lack[i].Counts) o.Cities.Add(new(i, _lack[i].Worst, _lack[i].From));
+                if (_lack[i].Counts) o.Cities.Add(new(i, _lack[i].Usual, _lack[i].From));
                 if (_deals[i].Counts) o.Deals.Add(new(i, kept.Cities[i].Contract?.Fine ?? 0, _deals[i].From));
             }
             o.Cities.Sort((a, b) => (b.LackKw, a.City).CompareTo((a.LackKw, b.City)));
