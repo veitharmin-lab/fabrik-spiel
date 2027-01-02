@@ -20,9 +20,10 @@ sealed class Site
 
     const int FirstCoal = 12;
 
-    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells)
+    /// <param name="Gap">so viele Felder läuft das Band hinter der letzten Mine noch bis zum Kraftwerk</param>
+    public sealed record Line(EntityKind Plant, int X, int Y, bool East, int Mines, int CoalCells, int Gap = 0)
     {
-        public int Length => Mines / 2 * 5 / 2 + 1; // zwei Minenpaare, dann eine Spalte für den Mast
+        public int Length => Mines / 2 * 5 / 2 + 1 + Gap; // zwei Minenpaare, dann eine Spalte für den Mast
     }
 
     /// <summary>Alle Teile der Anlage in der Reihenfolge, in der sie gebaut werden.</summary>

@@ -19,6 +19,7 @@ static class LabTests
         Catalog(check, lab);
         foreach (var e in lab.Entries) Playable(check, lab, e);
         Healthy(check, lab);
+        FactorySceneTests.Run(check, lab);
         OwnCopies(check, lab);
         Contracts(check, lab);
     }
