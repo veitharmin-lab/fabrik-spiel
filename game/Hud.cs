@@ -62,7 +62,7 @@ public partial class Hud : CanvasLayer
         BuildUpgrades(root);
         BuildCatalog(root);
         BuildBar(root);
-        root.AddChild(_contracts = new ContractsWindow { Game = () => Main.Sim, Closed = () => _contracts.Visible = false, Read = () => ReadAbout("vertraege"), Paused = () => Main.Paused });
+        root.AddChild(_contracts = new ContractsWindow { Game = () => Main.Sim, Closed = () => _contracts.Visible = false, Read = () => ReadAbout("vertraege"), Paused = () => Main.Halted });
         root.AddChild(_research = new ResearchWindow { Main = Main, Closed = () => _research.Visible = false });
         root.AddChild(_overview = new Overview { Main = Main, Closed = () => _overview.Visible = false });
         root.AddChild(_regions = new RegionsWindow { Main = Main, Closed = () => _regions.Visible = false });

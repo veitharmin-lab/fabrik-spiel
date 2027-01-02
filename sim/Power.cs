@@ -485,6 +485,19 @@ public sealed partial class World
     /// <summary>Hängen beide Städte am selben Kabelnetz? Direkt nach einem Umbau noch nicht, bis neu gerechnet ist.</summary>
     public bool SameNet(City a, City b) => a == b || a.Connected && b.Connected && _islandOf.Length == _sources.Count + _cities.Count && IslandOf(_cities.IndexOf(a)) == IslandOf(_cities.IndexOf(b));
 
+    /// <summary>
+    /// Wartet diese Stadt auf fremde Bunker? An ihrem eigenen Netz sind alle gut gefüllt, aber dieselben Minen versorgen noch ein Kraftwerk an einem anderen, und
+    /// dort füllt er sich nicht.
+    /// </summary>
+    public bool WaitsForOthers(City c)
+    {
+        if (!c.WaitsForBunker || !c.Connected || _coalWay.Length != _plants.Count || _islandOf.Length != _sources.Count + _cities.Count) return false;
+        int net = IslandOf(_cities.IndexOf(c)); var ways = new HashSet<int>();
+        for (int i = 0; i < _plants.Count; i++) if (_islandOf[i] == net && _plants[i] is { ReachesCity: true, Endless: false } p) { if (!p.Stocked) return false; ways.Add(_coalWay[i]); }
+        for (int i = 0; i < _plants.Count; i++) if (_islandOf[i] != net && _plants[i] is { ReachesCity: true, Stocked: false, Endless: false } && ways.Contains(_coalWay[i])) return true;
+        return false;
+    }
+
     void FindIslands(int cables, int factory)
     {
         var seen = new int[factory]; var queue = new Queue<int>(); int islands = 0;

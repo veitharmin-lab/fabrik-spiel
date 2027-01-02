@@ -20,6 +20,7 @@ public sealed partial class TestlabNote : CanvasLayer
     int _second = -1;
     bool? _map;
     double _better;
+    bool _tucked; // zugeklappt, weil die Übersicht vor dem Abreißen daneben steht
     readonly Fabrik.Sim.Language _language = Languages.Current;
 
     /// <summary>Hier hält die Partie von selbst an, damit zwei Läufe gleich lang sind.</summary>
@@ -42,7 +43,7 @@ public sealed partial class TestlabNote : CanvasLayer
         box.AddChild(head);
         var name = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Text = Testlab.NameOf(game), TooltipText = "", Alignment = HorizontalAlignment.Left, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         foreach (string state in (string[])["normal", "hover", "pressed", "hover_pressed"]) name.AddThemeStyleboxOverride(state, new StyleBoxEmpty()); // bündig mit der Frage darunter
-        name.Pressed += () => _more.Visible = !_more.Visible;
+        name.Pressed += () => (_more.Visible, _tucked) = (!_more.Visible, false);
         head.AddChild(name);
         head.AddChild(_time = new Label { VerticalAlignment = VerticalAlignment.Center });
 
@@ -100,6 +101,10 @@ public sealed partial class TestlabNote : CanvasLayer
         if (spots.FirstOrDefault() is not { } best) return false;
         _better = _panel.Position == best ? 0 : _better + delta;
         if (_map != map || _better > 1.5 || !Free(_panel.Position)) (_panel.Position, _map, _better) = (best, map, 0);
-        return !clearing.Intersects(_panel.GetRect()); // die Übersicht vor dem Abreißen ist gerade wichtiger
+        // Die Übersicht vor dem Abreißen ist gerade wichtiger: Der Zettel klappt zu, und reicht das nicht, verschwindet er so lange
+        if (!clearing.HasArea()) { if (_tucked) (_more.Visible, _tucked) = (true, false); return true; }
+        if (!clearing.Intersects(_panel.GetRect())) return true;
+        if (_more.Visible) { (_more.Visible, _tucked) = (false, true); _panel.Size = _panel.GetCombinedMinimumSize(); }
+        return !clearing.Intersects(_panel.GetRect());
     }
 }

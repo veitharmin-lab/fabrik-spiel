@@ -27,8 +27,10 @@ Teile sind außer Sicht und bleiben stehen
 = parts are out of sight and stay
 prüft, wem danach Strom fehlt
 = checking what will lose power
-In den nächsten {0} fehlt sonst nirgends Strom.
-= Nothing else will lose power in the next {0}.
+Durch den Abriss fällt in den nächsten {0} nirgends der Strom aus.
+= This won't cause any outages in the next {0}.
+In den nächsten {0} fehlt Strom, aber nicht wegen des Abrisses.
+= Power will run short in the next {0}, but not because of this.
 Geprüft sind nur die nächsten {0}.
 = Only the next {0} have been checked.
 {0} Sekunden

@@ -9,6 +9,15 @@ Starting
 {linux}2. In the extracted folder, double-click "Kilowatt County.x86_64". Nothing needs to be installed.
 {linux}3. If nothing happens or a text editor opens: allow the file to run in its properties
 {linux}   or start it in a terminal: ./"Kilowatt County.x86_64"
+{test}
+{test}Test lab
+{test}{windows}"Testlabor.cmd" opens ready-made situations to try out, each with one question. Every
+{test}{linux}"Testlabor.sh" opens ready-made situations to try out, each with one question (in a terminal: ./Testlabor.sh). Every
+{test}one starts over at the press of a button, and your own game isn't touched.
+{test}
+{test}Test versions
+{test}Every test version starts a new game and has its own folder. Your game from the previous one stays in that one's folder
+{test}unchanged and only continues with that version. On its first start, a new one takes over your settings and views.
 
 The files in the folder belong together, the program doesn't run on its own.
 {windows}The game only runs on 64-bit Windows.
@@ -17,6 +26,13 @@ The files in the folder belong together, the program doesn't run on its own.
 Settings
 Esc or the button in the top right corner opens the menu with display, sound, language and keys.
 The game runs in English or German.
+
+Encyclopedia and bars
+The book in the top right corner (L key) opens the encyclopedia. It explains how every building and every topic works. The
+book in the research window, next to contracts and on a building you clicked takes you straight to the right article.
+The bar at the top shows the values you want: the button with A, B or C lets you arrange three views, and the I key
+switches between them. The building bar has three layouts too, switch them with the dots to its left or the Tab key. In the
+build catalog, the star marks your favorites.
 
 Building
 The "Build" button or the B key opens the build catalog with all buildings and their values. Drag them onto a slot of
@@ -38,8 +54,9 @@ Seeing the whole region
 Keep zooming out with the mouse wheel: the factory turns smoothly into the map of the whole region. Every town shows its
 level, and a bar once a cable reaches it. A full bar means the town is fully built, and a new level starts at each
 notch. Copper is power that arrives, pale is power still free for the town: that's how far it will grow. A click shows
-all values, a double-click or the mouse wheel over a town takes you there, Esc takes you back to your character. You can
-only build nearby.
+all values, a double-click or the mouse wheel over a town takes you there, Esc takes you back to your character. You
+build near your character. Once you have researched "Cameras", you can also plan and demolish from afar, wherever your
+power reaches.
 
 Contracts
 Once the first town is 60% built, the second one offers you a contract. A "Contracts" button (V key) then appears in the
@@ -121,8 +138,7 @@ If you have coal in your backpack and stand close enough, clicking a power plant
 
 Overview
 Click the values in the top left corner (money, backpack, power, towns) to open the overview with charts and tables.
-Point at a chart to see the values from back then. Click a row of the table to highlight its line. If a saved game is
-older than the overview, the recording starts when you first load it.
+Point at a chart to see the values from back then. Click a row of the table to highlight its line.
 On the "Charts" tab you choose for yourself what you want to see side by side.
 
 Coal mill and power plant 2
@@ -148,8 +164,8 @@ To take it to another PC, copy this file to the same place there.
 {windows}It also works on Linux, there it goes into ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}It also works on Windows, there it goes into %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
-The game is still being made: saved games from before water was added can no longer be loaded, and a new version may start
-from scratch again. The old files "spielstand.json" (up to version 0.12) and "spielstand2.json" stay as they are. You can
+The game is still being made: saved games from earlier versions can't be loaded, and the next one may start from scratch
+again. The old files "spielstand.json" (up to version 0.12) and "spielstand2.json" stay as they are. You can
 keep playing them with the version they come from.
 
 Next to it are backups from the last five days you played ("spielstand3.sicherung-" and the date). If the saved game ever

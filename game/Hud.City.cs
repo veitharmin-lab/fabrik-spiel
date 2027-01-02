@@ -141,6 +141,7 @@ public partial class Hud
             case CityLimit.NoWind: return w.Burners.Count == 0 ? T("Über Flauten hinweg reicht der Wind nicht für mehr.") : w.Turbines.Count == 0 ? T("Es kommt nicht genug Öl nach, um noch mehr zu versorgen.") : T("Auf Dauer reicht der Strom nicht für mehr, weder aus Wind noch aus Öl.");
             case CityLimit.NoNight: return T("Durch die Nacht reicht der Strom nicht für mehr. Es fehlen Speicher, oder die Sonne füllt sie am Tag nicht.");
             case CityLimit.NoReserve: return c.SpareKw >= c.NeededReserveKw ? T($"Sie will {Units.Power(c.NeededReserveKw)} Reserve. Gerade ist weniger frei, auf Dauer reicht es.") : T($"Sie will {Units.Power(c.NeededReserveKw)} Reserve, frei sind {Units.Power(c.SpareKw)}.");
+            case CityLimit.NoSpare when w.WaitsForOthers(c): return T("Dieselben Minen versorgen noch andere Kraftwerke, und dort füllt sich der Bunker nicht.");
             case CityLimit.NoSpare when c.WaitsForBunker: return T("Sie baut weiter, sobald im Bunker am Kraftwerk mehr Kohle liegt.");
             case CityLimit.NoSpare when missing == null: return c.LoadPercent > 100 ? T("Abends ist für sie kein Strom mehr frei, tagsüber schon.") : T("Gerade ist für sie kein Strom mehr frei, auf Dauer schon.");
             case CityLimit.NoSpare: return c.CableShort ? T("Mehr Strom passt nicht durch die Kabel zu ihr. ") + missing : null;

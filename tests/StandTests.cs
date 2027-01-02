@@ -12,6 +12,8 @@ static class StandTests
     /// <param name="name">etwa „fabrik“ oder „ebenen/wueste-2-land-mitte“</param>
     public static string Text(string name) => File.ReadAllText(Path.Combine(Folder, name + ".json"));
     static IEnumerable<(string Name, string Text)> In(string folder) => Directory.GetFiles(Path.Combine(Folder, folder), "*.json").Order(StringComparer.Ordinal).Select(f => (Path.GetFileNameWithoutExtension(f), File.ReadAllText(f)));
+    /// <summary>Eine Lage für Prüfungen: Die liegt in spielstaende/labor, wenn die Vorlage im Testlabor inzwischen etwas anderes zeigt, sonst ist es die Vorlage selbst.</summary>
+    public static string Scene(string name) => File.ReadAllText(Path.Combine(Folder, "labor", name + ".json") is var own && File.Exists(own) ? own : Path.Combine(Folder, "../../testlabor/vorlagen/0.14", name + ".json"));
     /// <summary>Die späten Stände mit Karten.</summary>
     public static IEnumerable<(string Name, string Text)> Late() => In("ebenen");
 

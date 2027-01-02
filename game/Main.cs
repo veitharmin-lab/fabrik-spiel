@@ -19,7 +19,9 @@ public partial class Main : Node2D
     public float Alpha { get; private set; }
     public bool Paused { get; private set; }
     /// <summary>Die Welt steht: Pause, Menü oder eine wichtige Frage.</summary>
-    public bool Stopped => Paused || _blocked || Traveling || _hud.MenuOpen || Sim.Tick >= StopAt;
+    public bool Stopped => Halted || _blocked || Traveling || _hud.MenuOpen;
+    /// <summary>Sie steht, bis jemand weiterspielen will: Pause, oder eine Partie im Testlabor hat ihre Zeit erreicht.</summary>
+    public bool Halted => Paused || Sim.Tick >= StopAt;
 
     /// <summary>Mausposition in der Welt, bewegt sich mit der Kamera mit.</summary>
     public Vector2 MouseWorld => GetCanvasTransform().AffineInverse() * _mouse;
@@ -59,11 +61,11 @@ public partial class Main : Node2D
         bool testing = Testing = OS.GetCmdlineUserArgs().Length > 0 && !lab; // Prüfläufe fassen Spielstand und Einstellungen nie an
         foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--sprache=") && Languages.Parse(a["--sprache=".Length..]) is { } wanted) Settings.SetLanguage(wanted); // sonst auf Deutsch
         if (testing) GetWindow().Title = T("Kilowatt County, Prüfmodus: Es wird nicht gespeichert");
-        else if (!lab) Settings.Load(ProjectSettings.GlobalizePath("user://einstellungen.cfg"));
+        else if (!lab) { string mine = ProjectSettings.GlobalizePath("user://einstellungen.cfg"); Settings.TakeOver(mine); Settings.Load(mine); }
         else if (!Testlab.Prepare(this)) { SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); return; }
         Settings.ApplyAll();
         AddChild(Sound = new Soundscape { Main = this }); // klingt schon auf dem Startbildschirm
-        if (lab && Testlab.Current == null) { SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); AddChild(new TestlabScreen { Again = Restart, Play = Restart }); return; }
+        if (lab && Testlab.Current == null) { GetWindow().Title = ProjectSettings.GetSetting("application/config/name").AsString(); SetProcess(false); SetProcessInput(false); SetProcessUnhandledInput(false); AddChild(new TestlabScreen { Again = Restart, Play = Restart }); return; }
         var start = testing ? Wanted() : SaveFile.Open();
         if (start.State == SaveFile.State.None && (!testing || Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--start"))))
         {

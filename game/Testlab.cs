@@ -31,7 +31,7 @@ public static class Testlab
     internal static bool Prepare(Node scene)
     {
         Directory.CreateDirectory(Root);
-        Settings.Load(Path.Combine(Root, "einstellungen.cfg"));
+        Settings.TakeOver(Path.Combine(Root, "einstellungen.cfg")); Settings.Load(Path.Combine(Root, "einstellungen.cfg"));
         if (Catalog != null) return true; // Neustart der Szene, die Befehlszeile galt nur beim ersten Mal
         if (Languages.Parse(Argument("--sprache")) is { } spoken) Settings.SetLanguage(spoken);
         try { Catalog = LabCatalog.Load(FindFolder()); } catch (Exception e) { GD.PrintErr($"Katalog des Testlabors: {e.Message}"); }

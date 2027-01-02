@@ -36,8 +36,8 @@ for system in "$@"; do
   godot --headless --path . --export-release "$preset" "$dir/$file"
   test -s "$dir/$file" && test -s "$dir/$exe.pck" # Godot meldet Fehler nicht immer
   compgen -G "$dir/data_*/Fabrik.dll" >/dev/null || { echo "Das mitgelieferte .NET fehlt"; exit 1; }
-  # Zeilen mit {windows} oder {linux} am Anfang gelten nur für dieses System
-  legebei() { sed "/^{$other}/d; s/^{$system}//; s/{version}/$version/; s/\$/$end/" "tools/$1" > "$dir/$2"; }
+  # Zeilen mit {windows} oder {linux} am Anfang gelten nur für dieses System, die mit {test} davor nur für einen Teststand
+  legebei() { sed "${TESTLABOR:+s/^{test\}//;}/^{test}/d; /^{$other}/d; s/^{$system}//; s/{version}/$version/; s/\$/$end/" "tools/$1" > "$dir/$2"; }
   legebei readme.txt "Read me.txt"; legebei liesmich.txt "Lies mich.txt"; legebei lizenzen.txt "Lizenzen (Licences).txt"
   test "$(wc -c < "$dir/Lizenzen (Licences).txt")" -gt 50000 # Schrift, .NET und Godot dürfen nur mit ihren Lizenztexten weitergegeben werden
   if [ -n "${TESTLABOR:-}" ]; then mkdir "$dir/testlabor"; cp -r testlabor/katalog.json testlabor/vorlagen "$dir/testlabor/"; starter Testlabor --labor; fi

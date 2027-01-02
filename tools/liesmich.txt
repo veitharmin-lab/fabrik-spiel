@@ -9,6 +9,15 @@ Starten
 {linux}2. Im entpackten Ordner "Kilowatt County.x86_64" doppelklicken. Installieren muss man nichts.
 {linux}3. Öffnet sich stattdessen nichts oder ein Texteditor: In den Eigenschaften der Datei das Ausführen erlauben
 {linux}   oder im Terminal starten: ./"Kilowatt County.x86_64"
+{test}
+{test}Testlabor
+{test}{windows}"Testlabor.cmd" öffnet fertige Lagen mit je einer Frage zum Ausprobieren. Jede Lage
+{test}{linux}"Testlabor.sh" öffnet fertige Lagen mit je einer Frage zum Ausprobieren (im Terminal: ./Testlabor.sh). Jede Lage
+{test}beginnt auf Knopfdruck von vorn, und dein eigenes Spiel bleibt davon unberührt.
+{test}
+{test}Testfassungen
+{test}Jede Testfassung fängt ein neues Spiel an und hat ihren eigenen Ordner. Deine Partie aus der vorigen liegt unverändert in
+{test}deren Ordner und läuft nur mit dieser weiter. Einstellungen und Ansichten nimmt die neue beim ersten Start mit.
 
 Die Dateien im Ordner gehören zusammen, das Programm läuft nicht allein.
 {windows}Das Spiel läuft nur auf Windows mit 64 Bit.
@@ -17,6 +26,13 @@ Die Dateien im Ordner gehören zusammen, das Programm läuft nicht allein.
 Einstellungen
 Esc oder der Knopf oben rechts öffnet das Menü mit Bild, Ton, Sprache und Tastenbelegung.
 Das Spiel gibt es auf Deutsch und Englisch.
+
+Lexikon und Leisten
+Das Buch oben rechts (Taste L) öffnet das Lexikon. Dort steht zu jedem Gebäude und jedem Thema, wie es funktioniert. Das
+Buch in der Forschung, bei den Verträgen und an einem angeklickten Gebäude führt gleich zum passenden Artikel.
+Die Leiste oben zeigt die Werte, die du willst: Der Knopf mit A, B oder C richtet drei Ansichten ein, die Taste I wechselt
+zwischen ihnen. Auch die Bauleiste hat drei Belegungen, sie wechseln mit den Punkten links daneben oder mit der Taste Tab.
+Im Baukatalog merkst du dir mit dem Stern deine Lieblinge.
 
 Bauen
 Der Knopf "Bauen" oder die Taste B öffnet den Baukatalog mit allen Gebäuden und ihren Werten.
@@ -41,7 +57,8 @@ Mit dem Mausrad weiter hinauszoomen: Die Fabrik geht fließend in die Karte der 
 ihr Level, und sobald ein Kabel ankommt, auch ein Balken. Ganz voll heißt fertig gebaut, an jeder Kerbe beginnt ein
 Level. Kupfer ist Strom, der ankommt, blass ist Strom, der für sie noch frei ist: So weit wächst sie. Ein Klick zeigt
 alle Werte, ein Doppelklick oder das Mausrad über der Stadt bringt dich hin, Esc bringt dich zurück zur Figur. Gebaut
-wird nur in der Nähe.
+wird in der Nähe deiner Figur. Mit der Forschung "Kameras" planst und reißt du auch aus der Ferne ab, überall dort, wo
+dein Strom hinkommt.
 
 Verträge
 Ist die erste Stadt zu 60 % ausgebaut, bietet dir die zweite einen Vertrag an. Dann gibt es oben rechts den Knopf
@@ -125,7 +142,6 @@ Hast du Kohle im Rucksack und stehst nah genug, füllt der Klick aufs Kraftwerk 
 Ein Klick auf die Werte oben links (Geld, Rucksack, Strom, Städte) öffnet die Übersicht mit Graphen und Tabellen. Zeigt
 man auf einen Graphen, stehen dort die Werte von damals. Ein Klick auf eine Zeile der Tabelle hebt ihre Kurve hervor.
 Im Reiter "Diagramme" stellst du dir selbst zusammen, was du nebeneinander sehen willst.
-Ist ein Spielstand älter als die Übersicht, beginnt die Aufzeichnung beim ersten Laden.
 
 Kohlemühle und Kraftwerk 2
 Sie tauchen mit dem zweiten Kraftwerk im Katalog auf und sind nach 500 kg abgebauter Kohle frei.
@@ -151,9 +167,9 @@ Windows und Linux:
 {windows}Unter Linux liegt sie in ~/.local/share/Godot/app_userdata/Fabrik-Prototyp/
 {linux}Unter Windows liegt sie in %APPDATA%\Godot\app_userdata\Fabrik-Prototyp\
 
-Das Spiel entsteht noch: Spielstände aus der Zeit, bevor das Wasser dazukam, lassen sich nicht mehr laden, und eine
-neue Version kann wieder von vorn anfangen. Die alten Dateien "spielstand.json" (bis Version 0.12) und "spielstand2.json"
-bleiben unverändert liegen. Mit der Version, aus der sie stammen, spielst du sie weiter.
+Das Spiel entsteht noch: Spielstände aus früheren Versionen lassen sich nicht laden, und auch die nächste kann wieder von
+vorn anfangen. Die alten Dateien "spielstand.json" (bis Version 0.12) und "spielstand2.json" bleiben unverändert liegen.
+Mit der Version, aus der sie stammen, spielst du sie weiter.
 
 Daneben liegen Sicherungen von den letzten fünf Tagen, an denen du gespielt hast ("spielstand3.sicherung-" und das Datum).
 Lässt sich der Spielstand einmal nicht lesen, bietet das Spiel die neueste davon an. Von Hand geht es auch: Spiel beenden,
