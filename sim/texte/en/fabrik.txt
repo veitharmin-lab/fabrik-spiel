@@ -999,6 +999,8 @@ Für Level {0} sind {1} mehr nötig.
 = Level {0} takes {1} more.
 Gerade ist für sie kein Strom mehr frei, auf Dauer schon.
 = There's no power left for it right now, but there is in the long run.
+Dieselben Minen versorgen noch andere Kraftwerke, und dort füllt sich der Bunker nicht.
+= The same mines also feed other power plants, and the bunkers there aren't filling up.
 Sie baut weiter, sobald im Bunker am Kraftwerk mehr Kohle liegt.
 = It will build on once there's more coal in the plant's bunker.
 Kabel schafft nicht so viel
